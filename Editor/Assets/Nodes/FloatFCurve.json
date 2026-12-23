@@ -5,6 +5,7 @@
   "kind": "FloatFCurve",
   "name": "Float F-Curve",
   "displayNameKey": "Editor.Node.FloatFCurve",
+  "descriptionKey": "Editor.NodeHelp.FloatFCurve",
   "groupNameKey": "Editor.NodeGroup.Curves",
   "group": "Curve nodes",
   "portType": "Float",

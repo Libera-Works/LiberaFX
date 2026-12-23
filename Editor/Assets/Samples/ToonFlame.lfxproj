@@ -17199,8 +17199,8 @@
                       },
                       {
                         "Id": "5d8ff94a-d899-6557-5083-70b39d17bd96",
-                        "Kind": "Time",
-                        "Name": "Time",
+                        "Kind": "CpuParticleAge",
+                        "Name": "Particle Age",
                         "X": 0,
                         "Y": 238,
                         "PortType": "Float",
@@ -17217,7 +17217,7 @@
                       {
                         "Id": "b864717c-c02f-2a25-84ea-4c9b8b11733e",
                         "Kind": "Multiply",
-                        "Name": "Time * Flow Speed",
+                        "Name": "Age * Flow Speed",
                         "X": 330,
                         "Y": 276,
                         "PortType": "Float",
@@ -17397,7 +17397,7 @@
                         "SourceNodeId": "5d8ff94a-d899-6557-5083-70b39d17bd96",
                         "TargetNodeId": "b864717c-c02f-2a25-84ea-4c9b8b11733e",
                         "TargetPortId": "a",
-                        "SourcePortId": null
+                        "SourcePortId": "value"
                       },
                       {
                         "SourceNodeId": "7deb1993-3da9-85f4-2ac0-010ea7c7ea08",
@@ -17603,7 +17603,7 @@
                   "Parameters": null,
                   "GroupAsset": {
                     "Id": "29000000-0000-4000-8000-000000000017",
-                    "Revision": 1,
+                    "Revision": 2,
                     "Locked": true
                   },
                   "IsPolymorphic": false,
@@ -38270,8 +38270,8 @@
                               },
                               {
                                 "Id": "5d8ff94a-d899-6557-5083-70b39d17bd96",
-                                "Kind": "Time",
-                                "Name": "Time",
+                                "Kind": "CpuParticleAge",
+                                "Name": "Particle Age",
                                 "X": 0,
                                 "Y": 238,
                                 "PortType": "Float",
@@ -38288,7 +38288,7 @@
                               {
                                 "Id": "b864717c-c02f-2a25-84ea-4c9b8b11733e",
                                 "Kind": "Multiply",
-                                "Name": "Time * Flow Speed",
+                                "Name": "Age * Flow Speed",
                                 "X": 330,
                                 "Y": 276,
                                 "PortType": "Float",
@@ -38468,7 +38468,7 @@
                                 "SourceNodeId": "5d8ff94a-d899-6557-5083-70b39d17bd96",
                                 "TargetNodeId": "b864717c-c02f-2a25-84ea-4c9b8b11733e",
                                 "TargetPortId": "a",
-                                "SourcePortId": null
+                                "SourcePortId": "value"
                               },
                               {
                                 "SourceNodeId": "7deb1993-3da9-85f4-2ac0-010ea7c7ea08",
@@ -38674,7 +38674,7 @@
                           "Parameters": null,
                           "GroupAsset": {
                             "Id": "29000000-0000-4000-8000-000000000017",
-                            "Revision": 1,
+                            "Revision": 2,
                             "Locked": true
                           },
                           "IsPolymorphic": false,
@@ -42161,7 +42161,7 @@
       },
       {
         "Id": "29000000-0000-4000-8000-000000000017",
-        "Revision": 1
+        "Revision": 2
       },
       {
         "Id": "29000000-0000-4000-8000-000000000018",

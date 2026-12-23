@@ -19,8 +19,9 @@ namespace liberafx {
 namespace vfx_runtime_detail {
 struct ProgramAccess;
 struct InstanceAccess;
-// #316: a phase (0 Start, 1 Loop, 2 End) and how long it has run. Negative seconds: the time is before its start.
-struct OwnerPhase final { std::int32_t phase = 0; double seconds = 0; };
+// What a particle stage reads of the effect or Spawnable instance its system belongs to. #316: a phase (0 Start, 1 Loop,
+// 2 End) and how long it has run (negative seconds: the time is before its start). #389: time, the seconds it has run.
+struct OwnerPhase final { std::int32_t phase = 0; double seconds = 0, time = 0; };
 }
 
 enum class ValueType : std::uint8_t {
@@ -105,7 +106,7 @@ struct CustomNodeInvocation final {
     std::size_t constantCount = 0;
     void* state = nullptr;
     std::size_t stateBytes = 0;
-    double time = 0;
+    double time = 0; // what a Time node gives there (#389)
     std::uint8_t selectedBranch = 0xff;
     void* context = nullptr;
     double effectTime = 0;
@@ -131,6 +132,8 @@ struct CustomNodeInvocation final {
     // #213: the owning effect instance's seed when the VM is an instance's Effect Graph or Emission (null elsewhere,
     // e.g. particle stages, whose Seeds already carry it). Random nodes mix it into their Seed.
     const std::uint32_t* instanceSeed = nullptr;
+    // The time the graph was evaluated at: a particle's age in its stages, else the same as time. Emitter Rate counts it.
+    double evaluationTime = 0;
     // #270: batch calls only. Every input column word is finite (the plan's producers checked them when they wrote
     // them), so a column path may skip its own input scan. False elsewhere.
     bool inputsFinite = false;
@@ -407,6 +410,7 @@ public:
     Result refreshTimeContext() noexcept;
     double effectTime() const noexcept { return pendingEffectTime_; } // as last set
     double realEffectTime() const noexcept { return realEffectTime_; }
+    double realInstanceAge() const noexcept { return realInstanceAge_; }
     double realFrameDelta() const noexcept { return realFrameDelta_; }
     Result clearTimeContext() noexcept;
     Result setHostQuality(const HostQualitySnapshot& snapshot) noexcept;
@@ -530,6 +534,8 @@ private:
     // #368: what a Time node adds to time_ (InstanceAccess::setTimeNode): a Render Graph updates at time 0, so only its
     // Time nodes see the time of the effect it draws.
     double timeNodeOffset_ = 0;
+    // The time of the scope the graph stands for (#389): a particle stage is evaluated at the particle's age.
+    double nodeTime() const noexcept { return ownerPhase_ != nullptr ? ownerPhase_->time : time_ + timeNodeOffset_; }
     double effectTime_ = 0, frameDelta_ = 0;
     double pendingEffectTime_ = 0, pendingFrameDelta_ = 0;
     double realEffectTime_ = 0, realInstanceAge_ = 0, realFrameDelta_ = 0;
@@ -551,7 +557,8 @@ private:
     void setForceScope(std::uint8_t scope) noexcept;
     std::uint8_t currentPhase_ = 0, pendingPhase_ = 0;
     double phaseStartTime_ = 0, pendingPhaseTime_ = 0;
-    // #316: set in a particle stage's VM (InstanceAccess::setOwnerPhase): Current Phase and Phase Time read it.
+    // #316: set in a particle stage's VM (InstanceAccess::setOwnerPhase): Current Phase, Phase Time and
+    // what reads the time (nodeTime) take it from there.
     const vfx_runtime_detail::OwnerPhase* ownerPhase_ = nullptr;
     HostQualitySnapshot quality_{};
     std::uint32_t instanceSeed_ = 0;

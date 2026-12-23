@@ -277,7 +277,7 @@ auto run(RenderGraphBatch& batch, const Instance& instance, float time, std::siz
             const auto lut = step.table != kLbNoCurveLut ? readCurveLut(plan.curveLuts, step.table) : CurveLut{};
             for (auto p = std::size_t{}; p < size; ++p)
             {
-                const auto sampleTime = source ? static_cast<double>(source[p]) : 0.0;
+                const auto sampleTime = source ? static_cast<double>(source[p]) : static_cast<double>(time);
                 if (!std::isfinite(sampleTime)) return Result::NonFinite;
                 const auto value = step.table != kLbNoCurveLut ? curveLutLookup(lut, static_cast<float>(sampleTime))
                     : static_cast<float>(evaluateCurve(keys, step.auxCount, sampleTime));

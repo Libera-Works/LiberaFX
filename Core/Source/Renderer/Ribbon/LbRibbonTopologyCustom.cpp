@@ -161,7 +161,7 @@ auto finiteFloat(double value) -> bool { return std::isfinite(value) && std::abs
 } // namespace ribbon_topology_custom_detail
 using namespace ribbon_topology_custom_detail;
 
-auto build(Rule& rule, const std::vector<LiberaCpuParticleSnapshot>& ordered, std::vector<Segment>& out) -> bool
+auto build(Rule& rule, const std::vector<LiberaCpuParticleSnapshot>& ordered, double time, std::vector<Segment>& out) -> bool
 {
     out.clear();
     const auto n = ordered.size();
@@ -206,6 +206,7 @@ auto build(Rule& rule, const std::vector<LiberaCpuParticleSnapshot>& ordered, st
             rule.custom[index * slots + slot] = value;
         }
     }
+    if (rule.program->readsTime() && rule.evaluator->setTime(time) != Result::Ok) return false;
     const auto stride = rule.program->stride();
     rule.outputs.assign(n * stride, 0.0);
     if (rule.evaluator->evaluate(rule.particles.data(), n, slots ? rule.custom.data() : nullptr, slots,

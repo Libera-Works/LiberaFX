@@ -440,7 +440,7 @@ auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
             status = execute(node.op, operands, vals, constants);
             break;
         case NodeKind::Time:
-            vals[operands[0]] = static_cast<float>(time_ + timeNodeOffset_);
+            vals[operands[0]] = static_cast<float>(nodeTime());
             break;
         case NodeKind::CurrentPhase:
         case NodeKind::PhaseTime:
@@ -462,7 +462,7 @@ auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
         case NodeKind::Curve:
         {
             const auto sampleTime =
-                operands[1] == kLbNoInput ? time_ : static_cast<double>(*operandPointer(operands[1]));
+                operands[1] == kLbNoInput ? nodeTime() : static_cast<double>(*operandPointer(operands[1]));
             if (!std::isfinite(sampleTime))
             {
                 status = Result::NonFinite;

@@ -1,5 +1,5 @@
 #include "LbRenderGraphInternal.h"
-#include "../Vm/LbVfxProgramAccess.h"
+#include "../Particles/LbCpuParticleBatchDecode.h"
 #include "liberafx/engine/Package/LbFormatVersions.h"
 #include <algorithm>
 #include <cstring>
@@ -79,7 +79,16 @@ auto RenderGraphProgram::load(const void* bytes, std::size_t size,
     if (status != Result::Ok) return status;
     const auto view = vfx_runtime_detail::ProgramAccess::view(impl->program);
     for (auto index = 0u; index < view.nodeCount && !impl->time; ++index)
-        impl->time = view.node(index).kind == vfx_runtime_detail::NodeKind::Time;
+    {
+        using vfx_runtime_detail::NodeKind;
+        const auto node = view.node(index);
+        impl->time = node.kind == NodeKind::Time;
+        if (node.kind != NodeKind::Curve) continue;
+        std::uint32_t operands[3 + kLbCustomMaxInputs]; // #389: a curve without a Time wire
+        auto count = std::uint8_t{};
+        static_cast<void>(cpu_particle_batch_detail::operands(view, node, operands, count));
+        impl->time = count > 1 && operands[1] == vfx_runtime_detail::kLbNoInput;
+    }
 
     const auto inputCount = reader.read<std::uint32_t>();
     if (!reader.ok || inputCount > kLbMaximumInputs) return Result::InvalidBinary;

@@ -209,7 +209,7 @@ struct Cpu {
     }
     void spawn(std::uint32_t k, const Particle& particle)
     {
-        storage.reset(k, k + 1, 0);
+        storage.reset(k, k + 1);
         for (auto axis = 0u; axis < 3; ++axis) {
             storage.position[axis][k] = particle.position[axis];
             storage.velocity[axis][k] = particle.velocity[axis];

@@ -29,6 +29,7 @@ internal static class LinkedStandardModuleTests
         EveryStandardModule();
         SameIdInALibrary();
         AnOlderArrangementIsTheSameModule();
+        AnEarlierRevision();
         RegisteredModule();
         LiveTransfer();
         SamplesKeepTheirPackages();
@@ -108,6 +109,24 @@ internal static class LinkedStandardModuleTests
         File.WriteAllBytes(library.PathFor(asset.Id), GroupAssetLibrary.SerializeAsset(asset with { Graph = Moved(asset.Graph) }));
         Require(GraphSnapshot.EquivalentIgnoringIds(asset.Graph, Resolve(Linked(asset), [library]).ChildGraph!, ignorePlaces: true),
             "A library copy that is only arranged differently is no conflict.");
+    }
+
+    // #389: Noise Force read the node Time, the particle's age then; revision 2 reads Particle Age. Revision 1 is still
+    // there to compare a saved copy with, and a use with its own values takes the update and keeps them.
+    private static void AnEarlierRevision()
+    {
+        var standard = new StandardGroupAssetLibrary();
+        var (first, now) = (standard.LoadRevision(CpuParticleModuleLibrary.NoiseForceId, 1), standard.Load(CpuParticleModuleLibrary.NoiseForceId));
+        static bool Reads(GroupAsset asset, string kind) => asset.Graph.Nodes.Any(node => node.Kind.Value == kind);
+        Require(first.Revision == 1 && Reads(first, "Time") && !Reads(first, "CpuParticleAge") &&
+            now.Revision == 2 && Reads(now, "CpuParticleAge") && !Reads(now, "Time"), "Noise Force has both revisions.");
+        Refused(() => { try { standard.LoadRevision(now.Id, 3); } catch (FileNotFoundException error) { throw new InvalidDataException(error.Message); } },
+            "", "a revision that never was");
+        var strength = first.Graph.ExposedItems!.Single(item => item.Name == "Strength");
+        GroupInstanceValue[] values = [new(strength.Id, [new(JsonSerializer.SerializeToElement(14d))])];
+        Require(GroupExposedItems.ValuesWithoutPlace(values, first.Graph, now.Graph).Count == 0, "Every setting of Noise Force is in revision 2.");
+        Require(Resolve(Linked(first), []).GroupAsset?.Revision == 2, "A use without own values takes revision 2 by itself.");
+        Refused(() => Resolve(Linked(first) with { GroupOverrides = values }, []), "Group updates available", "revision 1 with own values");
     }
 
     private static void RegisteredModule()

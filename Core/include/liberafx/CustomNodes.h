@@ -44,7 +44,9 @@ typedef struct LiberaCustomNodeInvocation {
     void* state;                       /* stateBytes of per-instance state, stateAlignment aligned */
     uint64_t stateBytes;
     void* context;                     /* the descriptor's context */
-    double time, effectTime, frameDelta;
+    double time;                       /* what the node Time gives there: the effect's or Spawnable instance's seconds,
+                                          also in a particle stage (a particle's age is an input: Particle Age) */
+    double effectTime, frameDelta;
     double realEffectTime, realInstanceAge, realFrameDelta;
     uint32_t hasTimeContext;
     uint32_t qualityTier;              /* the owning instance's live quality tier */

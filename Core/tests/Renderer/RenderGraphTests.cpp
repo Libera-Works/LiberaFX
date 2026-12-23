@@ -503,7 +503,7 @@ void verifyProjection(const std::filesystem::path& folder)
         "A rejected view leaves the last projection");
 }
 
-// #368: Size = (Time, an F-Curve without a Time wire, which stays at its first key). Blocks and one particle at a time
+// #368: Size = (Time, an F-Curve without a Time wire, which samples the same time (#389): 0.25 at 0 s to 1 at 1 s). Blocks and one particle at a time
 // give the time the engine set, 0 before; another graph does not ask for it.
 void verifyTime(const std::filesystem::path& folder)
 {
@@ -521,7 +521,7 @@ void verifyTime(const std::filesystem::path& folder)
             auto out = std::vector<double>(program->stride() * particles.size());
             require(evaluator->evaluate(particles.data(), particles.size(), nullptr, 0, out.data()) == Result::Ok, "Evaluate failed.");
             for (auto index = std::size_t{}; index < particles.size(); ++index)
-                requireVector(out.data() + index * program->stride() + size, {seconds, 0.25}, "Size = (Time, the curve's first key)");
+                requireVector(out.data() + index * program->stride() + size, {seconds, 0.25 + 0.75 * std::min(seconds, 1.0)}, "Size = (Time, the curve at that time)");
         };
         check(0);
         for (const auto seconds : {1.5, 0.25, 100.0}) {

@@ -530,10 +530,10 @@ void rebuildSequential(LiberaRibbonTopology& topology, const std::vector<LiberaC
     addStyledStrip(topology, strip, 0, 0, ids.data());
 }
 
-auto rebuildCustom(LiberaRibbonTopology& topology, const std::vector<LiberaCpuParticleSnapshot>& ordered) -> bool
+auto rebuildCustom(LiberaRibbonTopology& topology, const std::vector<LiberaCpuParticleSnapshot>& ordered, double time) -> bool
 {
     auto segments = std::vector<liberafx::ribbon_custom::Segment>{};
-    if (!liberafx::ribbon_custom::build(*topology.custom, ordered, segments)) return false;
+    if (!liberafx::ribbon_custom::build(*topology.custom, ordered, time, segments)) return false;
     auto strip = std::vector<LiberaRibbonStripPoint>(2);
     for (const auto& segment : segments)
     {
@@ -866,7 +866,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_update(
         else if (topology->desc.rule == LIBERA_RIBBON_TOPOLOGY_CUSTOM)
         {
             if (!topology->custom) return LIBERA_NOT_READY;
-            if (!rebuildCustom(*topology, byId({particles, particles + count})))
+            if (!rebuildCustom(*topology, byId({particles, particles + count}), time))
             {
                 topology->points.clear();
                 topology->starts.clear();

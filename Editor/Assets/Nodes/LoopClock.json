@@ -12,7 +12,7 @@
   "portCategory": "Parameter",
   "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable" },
   "inputPorts": [
-    { "id": "time", "name": "Time (-1: instance age)", "portType": "Float", "category": "Parameter", "defaultValue": -1 },
+    { "id": "time", "name": "Time (-1: age of the instance; in a particle stage the particle's age)", "portType": "Float", "category": "Parameter", "defaultValue": -1 },
     { "id": "length", "name": "Interval", "portType": "Float", "category": "Parameter", "defaultValue": 1 },
     { "id": "count", "name": "Count", "portType": "Float", "category": "Parameter", "defaultValue": 0 },
     { "id": "bounded", "name": "Limit count (0/1)", "portType": "Float", "category": "Parameter", "defaultValue": 0 },

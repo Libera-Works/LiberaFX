@@ -21,7 +21,7 @@
   "Lifecycle.EndLength": "End length",
   "Lifecycle.EndLengthHelp": "Seconds until End Complete; does not determine Life Time or destruction.",
   "Lifecycle.LoopClock": "Loop Clock",
-  "Lifecycle.LoopClockHelp": "Connect Phase Time for a phase-local loop, or leave Time at -1 for instance age. Break the Vector4 into interval time, zero-based index, cumulative boundaries and completion. Long jumps emit one boundary signal with the cumulative count. Arm waits for a strictly later boundary; a completed clock cannot arm. Reset captures the interval/count inputs again. No Life Time or destruction is inferred.",
+  "Lifecycle.LoopClockHelp": "Connect Phase Time for a phase-local loop, or leave Time at -1 for the age of the instance; in a particle stage, -1 is the particle's age. Break the Vector4 into interval time, zero-based index, cumulative boundaries and completion. Long jumps emit one boundary signal with the cumulative count. Arm waits for a strictly later boundary; a completed clock cannot arm. Reset captures the interval/count inputs again. No Life Time or destruction is inferred.",
   "Lifecycle.Start": "Start",
   "Lifecycle.Loop": "Loop",
   "Lifecycle.End": "End",

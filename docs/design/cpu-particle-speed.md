@@ -255,9 +255,9 @@ object (`base64`, `stride`, `outputs`) plus `customStride` and `cpuInputs`. Core
 - Time is the seconds the drawn scope (the effect, or the Spawnable instance) has run at its last step, as for GPU
   particles (#368): render uniform 1 here, `RenderGraphEvaluator::setTime` on the CPU path, a lane of the segment in a
   batch. `RenderGraphProgram::readsTime()` says at load if a graph has a Time node; without one the engines ask the host
-  for nothing. The evaluator still updates its program at time 0 and only Time nodes see the seconds, so an F-Curve
-  without a Time wire stays at its value at 0 on both paths. A Point rule and the Custom Topology of CPU particles use
-  the same evaluator without a time: Time reads 0 there. A package compiled before #368 has the constant 0 in its GPU
+  for nothing. An F-Curve without a wire is a Time node wired into it (#389), so it asks for the time too. The Custom
+  Topology of CPU particles gets the same time from its ribbon's update. A Point rule runs once, when its Point Set is
+  built, without a time: Time reads 0 there. A package compiled before #368 has the constant 0 in its GPU
   program until it is exported again.
 - F-Curves read what the CPU VM reads. With the F-Curve table on (the default, #270, vm-speed.md "F-Curve tables")
   that is one CurveLut instruction on the same table, so the GPU gives the CPU's bits. With the table off, the keys
@@ -869,8 +869,8 @@ constants, then those that also read this step's bound inputs or the host's qual
 only the columns that later steps and commands read are filled: the constants' once, the others' once per step and lane.
 An error there fails every block, so the interpreter still reports it in order. Nothing is folded or removed.
 
-The host time nodes count as per particle: they read the particle's age, or the time of the Spawn call, of which a step
-can have several. `CpuBatch-shared` (a constant, a Scalability node whose tier the test changes, and Runtime Effect Age)
+The host time nodes counted as per particle until #389 (below): they read the particle's age, or the time of the Spawn
+call, of which a step can have several. `CpuBatch-shared` (a constant, a Scalability node whose tier the test changes, and Runtime Effect Age)
 fails when such a value is kept too long.
 
 ms per frame under the measure lock: 15 rounds in which the builds run back to back for each package, in rotated order;
@@ -912,6 +912,16 @@ the effect or Spawnable instance the system belongs to: `System::tick` takes it 
 evaluation (`InstanceAccess::phase`, the values the owner's own nodes gave), and the stage VMs read it (`setOwnerPhase`).
 It is one value for the step, so on the batch path the two nodes are steps that run once per step (`BatchStepKind::OwnerPhase`).
 `CpuPhase` plays the three phases at the root and in a Spawnable instance.
+
+### The owner's time (#389, 2026-12-23)
+
+Time in a stage was the particle's age. It is now the time of the effect or Spawnable instance, as everywhere else;
+Particle Age is the only node that reads the age. `OwnerPhase` carries the time beside the phase, `Instance::nodeTime()`
+gives it to Time nodes, F-Curves without a wire and the `time` of custom nodes, and a warm-up adds its own steps to it.
+It is one value for the step, so on the batch path Time and such a curve are steps that run once per step instead of once
+per particle. The evaluation itself still runs at the particle's age: Emitter Rate counts it
+(`CustomNodeInvocation::evaluationTime`), and Loop Clock at -1 means it. `CpuStageTime` plays all of this at the root and in
+a Spawnable instance.
 
 ### And, Or, Signal to Number, Quality Branch (2026-12-20)
 

@@ -98,7 +98,7 @@
   "Modules.GravityForce.Description": "Adds gravitational acceleration to Velocity: Velocity + Gravity * Delta.",
   "Modules.Inputs.GravityForce": "Velocity (Vector3), Gravity (Vector3), Delta (Float).",
   "Modules.NoiseForce.Name": "Noise Force",
-  "Modules.NoiseForce.Description": "Pushes Velocity along curl noise that flows over time: Velocity + CurlNoise(Position * Frequency + Time * Flow Speed) * Strength * Delta. Curl noise swirls without piling particles up; its typical length is about 0.5, so Strength is about twice the typical acceleration (m/s²). The same noise as the GPU curlnoise.",
+  "Modules.NoiseForce.Description": "Pushes Velocity along curl noise that flows with the particle's age: Velocity + CurlNoise(Position * Frequency + Particle Age * Flow Speed) * Strength * Delta. Curl noise swirls without piling particles up; its typical length is about 0.5, so Strength is about twice the typical acceleration (m/s²). The same noise as the GPU curlnoise.",
   "Modules.Inputs.NoiseForce": "Position, Velocity, Strength, Frequency (1/m), Flow Speed, Octaves (1-8), Seed, Delta.",
   "Modules.VortexForce.Name": "Vortex Force",
   "Modules.VortexForce.Description": "Applies a tangential swirl force around Center and Axis to Velocity.",

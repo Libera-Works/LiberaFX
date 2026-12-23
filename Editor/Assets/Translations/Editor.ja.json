@@ -44,6 +44,8 @@
   "Editor.Node.OwnerDestroy": "親の終了要求",
   "Editor.Node.OnDestroy": "自然終了時",
   "Editor.Node.Delay": "遅延",
+  "Editor.NodeHelp.Time": "エフェクトが始まってからの秒数です。Spawnable Group の中では、そのインスタンスが始まってからの秒数です。パーティクルの Spawn・Update や Render Graph の中でも同じで、どのパーティクルも同じ時間を読みます。パーティクルの年齢には Particle Age を使います。Point Attributes の中では 0 です。",
+  "Editor.NodeHelp.FloatFCurve": "Time につないだ時間での F カーブの値を出力します。つながないときは「時間」ノードと同じで、エフェクトまたは Spawnable インスタンスが始まってからの秒数を使います。パーティクルの寿命に沿ったカーブには、Particle Age（秒）か正規化した年齢（0〜1）を Time につなぎます。",
   "Editor.NodeHelp.LifeTime": "エフェクトのルート、または Spawnable Group の直下に、それぞれ 1 つまで配置します。秒数はエフェクト（またはそのインスタンス）の開始時に一度だけ確定します。時間が来ると放出を止め、残っているものが終わるのを待って自然に終わります。それより前には、処理がなくなっても終わりません。ノードがないインスタンスは無限寿命です。ノードがないエフェクトは「アイドル時に自動終了」の設定に従います。",
   "Editor.NodeHelp.OwnerDestroy": "Spawnable Group の直下に配置します。親が自然終了または明示終了するとき一度通知されます。インスタンスを強制終了しません。",
   "Editor.NodeHelp.OnDestroy": "エフェクトのルート、または Spawnable Group の直下に配置します。エフェクト（またはそのインスタンス）が自然に終わり、パーティクルも、中で始めたインスタンスも、待っている処理もなくなったときに一度発火します。Spawnable Group の中では Destroy (natural) の直前に発火し、Destroy (natural) は これで始めたものが終わるのを待ちます。Stop や強制終了では発火しません。",

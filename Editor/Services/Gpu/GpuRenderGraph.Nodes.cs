@@ -187,7 +187,8 @@ public static partial class GpuRenderGraph
         {
             if (!t.Builder.IsCpuParticles) throw t.Missing();
             if (t.Node.Curve is null) throw new InvalidDataException($"Node '{t.Node.Name}' has no F-Curve data.");
-            var time = t.Source("time") is { } source ? t.Builder.Coerce(source, GpuType.Float) : t.Scalar(0);
+            var time = t.Source("time") is { } source ? t.Builder.Coerce(source, GpuType.Float)
+                : t.Builder.Emit(GpuOp.ReadUniform, GpuType.Float, uniform: "time"); // #389: without a wire as a Time node
             var settings = CurveLutSettings.Current.For(t.Node);
             t.Output(settings.Enabled ? t.Builder.CurveTable(FCurveLut.Bake(t.Node.Curve, settings.Samples, settings.Bits), time)
                 : t.Builder.CurveFromKeys(FCurve.ExpandWeightedCurves(t.Node.Curve.Keys), time));

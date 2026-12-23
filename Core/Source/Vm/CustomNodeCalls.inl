@@ -84,7 +84,8 @@ auto Instance::callCustom(std::uint32_t index, const std::uint32_t* operands, co
     invocation.constantCount = inputWords;
     invocation.state = state;
     invocation.stateBytes = descriptor->stateBytes;
-    invocation.time = time_;
+    invocation.time = nodeTime();
+    invocation.evaluationTime = time_;
     invocation.context = descriptor->context;
     invocation.effectTime = effectTime_;
     invocation.frameDelta = frameDelta_;

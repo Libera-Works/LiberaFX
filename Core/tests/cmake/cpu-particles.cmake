@@ -54,6 +54,15 @@ else()
     add_test(NAME liberafx_cpu_particle_phase_tests COMMAND liberafx_cpu_particle_phase_tests)
 endif()
 set_tests_properties(liberafx_cpu_particle_phase_tests PROPERTIES SKIP_RETURN_CODE 77)
+# #389: Time in the particle stages is the owner's.
+add_executable(liberafx_cpu_particle_stage_time_tests tests/Particles/CpuParticleStageTimeTests.cpp)
+target_link_libraries(liberafx_cpu_particle_stage_time_tests PRIVATE liberafx_runtime)
+if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
+    add_test(NAME liberafx_cpu_particle_stage_time_tests COMMAND liberafx_cpu_particle_stage_time_tests "${batch}/CpuStageTime.lfxp" "${batch}/CpuStageTime.ids")
+else()
+    add_test(NAME liberafx_cpu_particle_stage_time_tests COMMAND liberafx_cpu_particle_stage_time_tests)
+endif()
+set_tests_properties(liberafx_cpu_particle_stage_time_tests PROPERTIES SKIP_RETURN_CODE 77)
 target_link_libraries(liberafx_cpu_particle_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_cpu_particle_tests COMMAND liberafx_cpu_particle_tests)
 # #255: the same program with the compiler packages its other checks need (native-fixture-ctest).
@@ -74,4 +83,4 @@ liberafx_fixture_tests(liberafx_cpu_particle_fixture_tests liberafx_cpu_particle
     liberafx_cpu_particle_material_z_fixture_tests liberafx_cpu_particle_material_high_fixture_tests
     liberafx_cpu_particle_material_dynamic_fixture_tests
     liberafx_cpu_particle_batch_tests liberafx_cpu_particle_batch_logic_tests liberafx_cpu_particle_batch_event_tests
-    liberafx_cpu_particle_phase_tests)
+    liberafx_cpu_particle_phase_tests liberafx_cpu_particle_stage_time_tests)

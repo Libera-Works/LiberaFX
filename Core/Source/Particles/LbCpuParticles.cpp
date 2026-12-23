@@ -1,4 +1,5 @@
 #include "LbCpuParticlesInternal.h"
+#include "../Vm/LbVfxProgramAccess.h"
 #include "../Host/LbCostTiming.h"
 #include "../Host/LbPhaseTimers.h"
 #include "../Math/LbRandomMath.h"
@@ -664,7 +665,7 @@ auto CpuParticleWorld::advance(Instance& root, double time, bool emitting, const
                 simTime += dt;
                 system->warmupRemaining -= dt;
                 system->frameDelta = dt;
-                system->realTime = simTime;
+                system->realTime = system->ownerRealAge = system->warmupTimeNow = simTime;
                 system->realDelta = dt;
                 auto warmupResult = system->tick(root, simTime, true, quality);
                 if (warmupResult != Result::Ok)
@@ -674,9 +675,11 @@ auto CpuParticleWorld::advance(Instance& root, double time, bool emitting, const
                 }
             }
             system->lastTime = 0;
+            system->warmupTimeNow = 0;
         }
         system->frameDelta = frameDelta;
         system->realTime = root.realEffectTime();
+        system->ownerRealAge = root.realInstanceAge();
         system->realDelta = root.realFrameDelta();
         auto result = system->tick(root, time, emitting, quality);
         if (result != Result::Ok)
@@ -724,7 +727,8 @@ auto CpuParticleWorld::advance(Instance& root, double time, bool emitting, const
             if (impl_->pointSets->hasConstrained)
                 if (const auto result = impl_->pointSets->constrain(time); result != Result::Ok) return result;
             if (impl_->pointSets->hasTopologies)
-                if (const auto result = impl_->buildPointSetTopologies(*this, time); result != Result::Ok) return result;
+                if (const auto result = impl_->buildPointSetTopologies(*this,
+                        vfx_runtime_detail::InstanceAccess::time(root)); result != Result::Ok) return result;
             if (impl_->pointSets->gpu && impl_->pointSets->revision != impl_->packedPointSetRevision) impl_->rebuildGpuData();
             else if (impl_->pointSets->gpu && impl_->pointSets->poseRevision != impl_->packedPoseRevision) impl_->patchGpuPoses();
         }
@@ -1216,7 +1220,7 @@ Result CpuParticleWorld::resetForPoolReuse() noexcept
         system.burst=system.initialBurst;
         if (system.emitterMotion) *system.emitterMotion={};
         system.remainder=system.lastTotal=0; system.lastTime=-1; system.qualityStopped=false;
-        system.stepDelta=system.frameDelta=system.realTime=system.realDelta=0;
+        system.stepDelta=system.frameDelta=system.realTime=system.realDelta=system.ownerRealAge=system.warmupTimeNow=0;
         system.nextId=1; system.setCurrent(UINT32_MAX); system.failure=Result::Ok;
         system.renderPrevious.reset(); // #250: ids restart, so a previous step could name a new particle
         system.droppedSpawns=system.droppedEvents=system.droppedSignals=0;

@@ -124,6 +124,7 @@ To make particles follow a moving emitter, connect a transform to **CPU Particle
 Inside Spawn and Update:
 
 * Readers such as Position give the value at the start of the stage, not a value written earlier in the same stage.
+* **Particle Age** is the particle's own age in seconds. **Time** is the time of the effect (or of the Spawnable instance) and the same for every particle; an F-Curve without a wire follows it. See [Time](signals-and-lifecycle.md#time).
 * **Particle Step Delta** is the simulation step time (zero at birth). **Frame Delta** is the game frame time.
 * A particle is removed when its age reaches its life.
 

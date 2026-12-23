@@ -157,7 +157,7 @@ internal static class CpuEmitterMatrixLowering
                                 nodes.Add(Node("CpuParticleDeltaPosition", replacementId));
                                 break;
                             case "time":
-                                // The effect's time, as the pin says. The stage's own clock ("Time") is the particle's age in Update.
+                                // The whole effect's time, as the pin says; "Time" is the Spawnable instance's in a group.
                                 nodes.Add(Node("RuntimeEffectAge", replacementId));
                                 break;
                             case "seed":

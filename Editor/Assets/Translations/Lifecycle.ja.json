@@ -21,7 +21,7 @@
   "Lifecycle.EndLength": "終了区間長",
   "Lifecycle.EndLengthHelp": "End Complete までの秒数です。Life Time や破棄の条件にはなりません。",
   "Lifecycle.LoopClock": "区間ループ時計",
-  "Lifecycle.LoopClockHelp": "フェーズ内ループには Phase Time を接続し、Time が -1 の場合はインスタンス age を使用します。Vector4 は区間時間・0 始まり index・累積境界数・完了値です。長いジャンプは境界 Signal 1 回と累積数で通知します。Arm は要求より後の境界だけを待ち、完了済みでは使用できません。Reset で長さ・回数を再取得します。寿命や破棄は推測しません。",
+  "Lifecycle.LoopClockHelp": "フェーズ内ループには Phase Time を接続し、Time が -1 の場合はインスタンスの経過時間を使用します。パーティクルのステージの中では、-1 はパーティクルの年齢です。Vector4 は区間時間・0 始まり index・累積境界数・完了値です。長いジャンプは境界 Signal 1 回と累積数で通知します。Arm は要求より後の境界だけを待ち、完了済みでは使用できません。Reset で長さ・回数を再取得します。寿命や破棄は推測しません。",
   "Lifecycle.Start": "開始",
   "Lifecycle.Loop": "ループ",
   "Lifecycle.End": "終了",

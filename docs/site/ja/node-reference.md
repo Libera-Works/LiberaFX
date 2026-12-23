@@ -225,9 +225,9 @@ title: 標準ノード図鑑
 <span id="node-loopclock"></span>
 #### 区間ループ時計
 
-`LoopClock` — フェーズ内ループには Phase Time を接続し、Time が -1 の場合はインスタンス age を使用します。Vector4 は区間時間・0 始まり index・累積境界数・完了値です。長いジャンプは境界 Signal 1 回と累積数で通知します。Arm は要求より後の境界だけを待ち、完了済みでは使用できません。Reset で長さ・回数を再取得します。寿命や破棄は推測しません。
+`LoopClock` — フェーズ内ループには Phase Time を接続し、Time が -1 の場合はインスタンスの経過時間を使用します。パーティクルのステージの中では、-1 はパーティクルの年齢です。Vector4 は区間時間・0 始まり index・累積境界数・完了値です。長いジャンプは境界 Signal 1 回と累積数で通知します。Arm は要求より後の境界だけを待ち、完了済みでは使用できません。Reset で長さ・回数を再取得します。寿命や破棄は推測しません。
 
-- **入力:** Time (-1: instance age) `time`: `Float`, Interval `length`: `Float`, Count `count`: `Float`, Limit count (0/1) `bounded`: `Float`, Arm next boundary `arm`: `Signal`, Reset `reset`: `Signal`
+- **入力:** Time (-1: age of the instance; in a particle stage the particle's age) `time`: `Float`, Interval `length`: `Float`, Count `count`: `Float`, Limit count (0/1) `bounded`: `Float`, Arm next boundary `arm`: `Signal`, Reset `reset`: `Signal`
 - **出力:** Time / Index / Boundaries / Complete `value`: `FloatX4`, Boundary `boundary`: `Signal`, Complete `complete`: `Signal`, Next boundary after request `armedBoundary`: `Signal`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 - **設定と既定値:**
@@ -1389,7 +1389,7 @@ title: 標準ノード図鑑
 <span id="node-time"></span>
 ##### 時間
 
-`Time` — 現在の実行スコープの時刻を読み取ります。
+`Time` — エフェクトが始まってからの秒数です。Spawnable Group の中では、そのインスタンスが始まってからの秒数です。パーティクルの Spawn・Update や Render Graph の中でも同じで、どのパーティクルも同じ時間を読みます。パーティクルの年齢には Particle Age を使います。Point Attributes の中では 0 です。
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Float`
@@ -2449,7 +2449,7 @@ title: 標準ノード図鑑
 <span id="node-floatfcurve"></span>
 #### Fカーブ（スカラー）
 
-`FloatFCurve` — 編集したカーブをサンプリングして数値を出力します。
+`FloatFCurve` — Time につないだ時間での F カーブの値を出力します。つながないときは「時間」ノードと同じで、エフェクトまたは Spawnable インスタンスが始まってからの秒数を使います。パーティクルの寿命に沿ったカーブには、Particle Age（秒）か正規化した年齢（0〜1）を Time につなぎます。
 
 - **入力:** Time `time`: `Float`
 - **出力:** 定義上の既定ピン: `Float`
@@ -6252,7 +6252,7 @@ title: 標準ノード図鑑
 
 ### ノイズフォース (Noise Force)
 
-時間とともに流れるカール ノイズに沿って Velocity を押します：Velocity + CurlNoise(Position × Frequency + Time × Flow Speed) × Strength × Delta。カール ノイズは渦を巻き、パーティクルを一か所に溜めません。長さはだいたい 0.5 なので、Strength は典型的な加速度（m/s²）のおよそ 2 倍です。GPU の curlnoise と同じノイズです。
+パーティクルの Age とともに流れるカール ノイズに沿って Velocity を押します：Velocity + CurlNoise(Position × Frequency + Particle Age × Flow Speed) × Strength × Delta。カール ノイズは渦を巻き、パーティクルを一か所に溜めません。長さはだいたい 0.5 なので、Strength は典型的な加速度（m/s²）のおよそ 2 倍です。GPU の curlnoise と同じノイズです。
 
 - **入力:** Position, Velocity, Strength, Frequency (1/m), Flow Speed, Octaves (1〜8), Seed, Delta
 - **出力:** 次の速度（Vector3）。

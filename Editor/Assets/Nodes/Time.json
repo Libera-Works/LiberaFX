@@ -5,6 +5,7 @@
   "kind": "Time",
   "name": "Time",
   "displayNameKey": "Editor.Node.Time",
+  "descriptionKey": "Editor.NodeHelp.Time",
   "groupNameKey": "Editor.NodeGroup.Math",
   "group": "Math",
   "portType": "Float",

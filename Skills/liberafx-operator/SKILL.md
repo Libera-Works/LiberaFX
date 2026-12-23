@@ -604,6 +604,10 @@ For groups and runtime mapping use `libera_graph_describe_group`,
 - Time: `libera_graph_set_curve` replaces F-Curve keys (seconds, slopes per
   second); `libera_graph_set_signal_keys` replaces timeline keys on a Signal
   entry. Runtime keys are relative to the owning scope's start.
+  The node Time, and an F-Curve without a wire, give the seconds of the effect
+  or Spawnable instance everywhere, also in a particle's Spawn and Update. For
+  a curve over a particle's life wire Particle Age (seconds) or Normalize Age
+  (0-1) into its Time.
 - Parameter values are actual JSON values, not JSON serialized into a string.
   Take parameter IDs, types, enum options and defaults from node definitions.
 - Preserve `sourcePortId` and `targetPortId`. A multi-output node's outputs are

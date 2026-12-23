@@ -86,7 +86,7 @@ auto System::run(std::uint32_t slot, std::uint32_t stageIndex, double time, cons
             pointSets->eventTotals.data());
     if (result == Result::Ok)
     {
-        result = instance.setTimeContext(time, frameDelta, realTime, std::max(0.0, realTime - particleData.realStart[slot]), realDelta);
+        result = instance.setTimeContext(time, frameDelta, realTime, ownerRealAge, realDelta);
     }
     for (const auto& io : stage.io)
     {
@@ -213,6 +213,7 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
     stepDelta = lastTime < 0 ? 0 : ticks::elapsedSeconds(time, lastTime);
     lastTime = time;
     ownerPhase = vfx_runtime_detail::InstanceAccess::phase(root);
+    ownerPhase.time += warmupTimeNow; // the steps of a warm-up run before the owner's time does
     selectPhasePlans();
     // #92: the Draw Matrix World Fields map this system with (identity when unconnected or unreadable).
     if (drawRows)
@@ -479,7 +480,7 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
         {
             continue;
         }
-        particleData.reset(slot, nextId++, realTime);
+        particleData.reset(slot, nextId++);
         for (auto stageIndex = 0u; stageIndex < 2; ++stageIndex)
         {
             const auto& stage = tables->stages[stageIndex];

@@ -317,7 +317,7 @@ internal static class RenderGraphTests
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph))));
     }
 
-    /// <summary>#368: Size = (Time, Time) for a ribbon, (Time, an F-Curve without a Time wire: 0.25 at its first key) for a sprite.</summary>
+    /// <summary>#368: Size = (Time, Time) for a ribbon, (Time, an F-Curve without a Time wire: 0.25 at 0 s to 1 at 1 s) for a sprite.</summary>
     internal static GraphNodeSnapshot TimeRenderer(string rendererType)
     {
         var renderer = Definition(rendererType);

@@ -46,6 +46,8 @@
   "Editor.Node.OwnerDestroy": "Owner Destroy (request)",
   "Editor.Node.OnDestroy": "On Destroy",
   "Editor.Node.Delay": "Delay",
+  "Editor.NodeHelp.Time": "Seconds since the effect started; inside a Spawnable Group, since that instance started. It is the same in a particle's Spawn and Update and in a Render Graph: every particle reads the same time. For the age of a particle use Particle Age. In Point Attributes it is 0.",
+  "Editor.NodeHelp.FloatFCurve": "Gives the value of an F-Curve at the time wired into Time. Without a wire it follows the node Time: seconds since the effect or Spawnable instance started. For a curve over a particle's life, wire Particle Age (seconds) or the normalized age (0 to 1) into Time.",
   "Editor.NodeHelp.LifeTime": "Place directly at the effect root or inside a Spawnable Group, at most one in each. Seconds are captured once when the effect (or that instance) starts. When they are over it stops emitting, waits for what is left and ends naturally; before that it does not end, even with nothing left to do. Without this node an instance is infinite, and an effect follows End automatically when idle.",
   "Editor.NodeHelp.OwnerDestroy": "Place directly inside a Spawnable Group. The owner sends this once when it naturally ends or is explicitly ended; it does not force the instance to stop.",
   "Editor.NodeHelp.OnDestroy": "Place directly at the effect root or inside a Spawnable Group. Fires once when the effect (or the instance) has ended naturally and nothing of it is left: no particles, no instances it started, no waiting work. In a Spawnable Group it fires just before Destroy (natural), which waits for what On Destroy starts. Stop and Force do not fire it.",

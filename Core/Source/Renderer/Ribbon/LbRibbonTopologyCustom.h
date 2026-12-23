@@ -26,6 +26,7 @@ auto load(const void* bytes, std::size_t size) -> std::shared_ptr<Rule>;
 
 // Runs the rule over the live particles sorted by id (birth order: index 0 is the
 // oldest) and returns one segment per distinct link. False when the VM fails.
-auto build(Rule& rule, const std::vector<LiberaCpuParticleSnapshot>& ordered, std::vector<Segment>& out) -> bool;
+// time: what its Time nodes read, the seconds the scope has run (#389).
+auto build(Rule& rule, const std::vector<LiberaCpuParticleSnapshot>& ordered, double time, std::vector<Segment>& out) -> bool;
 
 }

@@ -225,9 +225,9 @@ This reference covers 481 built-in authoring definitions. Some typed variants ar
 <span id="node-loopclock"></span>
 #### Loop Clock
 
-`LoopClock` — Connect Phase Time for a phase-local loop, or leave Time at -1 for instance age. Break the Vector4 into interval time, zero-based index, cumulative boundaries and completion. Long jumps emit one boundary signal with the cumulative count. Arm waits for a strictly later boundary; a completed clock cannot arm. Reset captures the interval/count inputs again. No Life Time or destruction is inferred.
+`LoopClock` — Connect Phase Time for a phase-local loop, or leave Time at -1 for the age of the instance; in a particle stage, -1 is the particle's age. Break the Vector4 into interval time, zero-based index, cumulative boundaries and completion. Long jumps emit one boundary signal with the cumulative count. Arm waits for a strictly later boundary; a completed clock cannot arm. Reset captures the interval/count inputs again. No Life Time or destruction is inferred.
 
-- **Inputs:** Time (-1: instance age) `time`: `Float`, Interval `length`: `Float`, Count `count`: `Float`, Limit count (0/1) `bounded`: `Float`, Arm next boundary `arm`: `Signal`, Reset `reset`: `Signal`
+- **Inputs:** Time (-1: age of the instance; in a particle stage the particle's age) `time`: `Float`, Interval `length`: `Float`, Count `count`: `Float`, Limit count (0/1) `bounded`: `Float`, Arm next boundary `arm`: `Signal`, Reset `reset`: `Signal`
 - **Outputs:** Time / Index / Boundaries / Complete `value`: `FloatX4`, Boundary `boundary`: `Signal`, Complete `complete`: `Signal`, Next boundary after request `armedBoundary`: `Signal`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 - **Settings and defaults:**
@@ -1389,7 +1389,7 @@ This reference covers 481 built-in authoring definitions. Some typed variants ar
 <span id="node-time"></span>
 ##### Time
 
-`Time` — Read time in the current evaluation scope.
+`Time` — Seconds since the effect started; inside a Spawnable Group, since that instance started. It is the same in a particle's Spawn and Update and in a Render Graph: every particle reads the same time. For the age of a particle use Particle Age. In Point Attributes it is 0.
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Float`
@@ -2449,7 +2449,7 @@ This reference covers 481 built-in authoring definitions. Some typed variants ar
 <span id="node-floatfcurve"></span>
 #### Float F-Curve
 
-`FloatFCurve` — Sample an editable curve to produce a numeric value.
+`FloatFCurve` — Gives the value of an F-Curve at the time wired into Time. Without a wire it follows the node Time: seconds since the effect or Spawnable instance started. For a curve over a particle's life, wire Particle Age (seconds) or the normalized age (0 to 1) into Time.
 
 - **Inputs:** Time `time`: `Float`
 - **Outputs:** Implicit definition port: `Float`
@@ -6252,7 +6252,7 @@ Adds gravitational acceleration to Velocity: Velocity + Gravity * Delta.
 
 ### Noise Force
 
-Pushes Velocity along curl noise that flows over time: Velocity + CurlNoise(Position * Frequency + Time * Flow Speed) * Strength * Delta. Curl noise swirls without piling particles up; its typical length is about 0.5, so Strength is about twice the typical acceleration (m/s²). The same noise as the GPU curlnoise.
+Pushes Velocity along curl noise that flows with the particle's age: Velocity + CurlNoise(Position * Frequency + Particle Age * Flow Speed) * Strength * Delta. Curl noise swirls without piling particles up; its typical length is about 0.5, so Strength is about twice the typical acceleration (m/s²). The same noise as the GPU curlnoise.
 
 - **Inputs:** Position, Velocity, Strength, Frequency (1/m), Flow Speed, Octaves (1-8), Seed, Delta.
 - **Outputs:** Next Velocity (Vector3).

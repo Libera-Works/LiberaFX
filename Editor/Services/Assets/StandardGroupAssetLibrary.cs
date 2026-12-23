@@ -124,10 +124,8 @@ public sealed class StandardGroupAssetLibrary
             return registered.Asset with { Origin = GroupAssetOrigin.Standard };
         }
         if (!ReadMetadata().ContainsKey(id)) throw new FileNotFoundException($"Standard group asset {id} is not registered.");
-        if ((id == BillboardGraphLibrary.AssetId || CpuParticleModuleLibrary.TryCreate(id, out _)) && revision == 1)
-        {
-            return Load(id);
-        }
+        if (id == BillboardGraphLibrary.AssetId && revision == 1) return Load(id);
+        if (CpuParticleModuleLibrary.TryCreateRevision(id, revision, out var module)) return module;
         var asset = _assets.LoadRevision(id, revision);
         if (!asset.Locked)
             throw new InvalidDataException($"Standard group asset {id} revision {revision} must be shipped locked.");

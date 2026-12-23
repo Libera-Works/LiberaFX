@@ -29,8 +29,8 @@ inline constexpr std::size_t kLbBatchMaxCommands = 256;
 
 enum class BatchStepKind : std::uint8_t {
     Table,         // a VM table operation (op = LbVmOp)
-    Time,          // the stage's evaluation time: the particle's age as float
-    Curve,         // F-Curve sample (aux = first key, auxCount = key count; one input or none for the age)
+    Time,          // #389 the time of the system's owner, one value for the step
+    Curve,         // F-Curve sample (aux = first key, auxCount = key count; one input, or none for the owner's time)
     Attribute,     // particle reads (op = particle operation 0x10..0x18)
     LifetimeColor, // fused lifetime colour (particle operation 0x49)
     Call,          // a stateless custom parameter node called per particle (also particle operations with `current`)

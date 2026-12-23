@@ -1079,18 +1079,19 @@ struct EmitterState final {
 auto rate(CustomNodeInvocation& call) noexcept -> Result
 {
     auto& state = *static_cast<EmitterState*>(call.state);
-    if (call.inputs[0] < 0 || call.time < state.previousTime)
+    const auto now = call.evaluationTime; // in a stage the particle's age: it starts at 0 and never goes back
+    if (call.inputs[0] < 0 || now < state.previousTime)
     {
         return Result::InvalidArgument;
     }
-    auto delta = state.previousTime < 0 ? 0 : call.time - state.previousTime;
+    auto delta = state.previousTime < 0 ? 0 : now - state.previousTime;
     auto total = state.total + call.inputs[0] * delta;
     if (!std::isfinite(total) || total > 4294967295.0)
     {
         return Result::InsufficientWork;
     }
     state.total = total;
-    state.previousTime = call.time;
+    state.previousTime = now;
     call.outputs[0] = std::floor(total);
     return Result::Ok;
 }

@@ -102,6 +102,17 @@ public static partial class TopologyLayerTests
         return new GraphSnapshot([nearest, output], [new(nearest.Id, output.Id, "linkTo", "point")]);
     }
 
+    // Rule graph: Time, or the curve y = x without a wire → Link To.
+    private static GraphSnapshot TimeRule(bool curve)
+    {
+        var rule = NearestRule(1, "any");
+        var definition = GraphNodeDefinition.Find(curve ? GraphNodeKind.FloatFCurve : GraphNodeKind.Time)!;
+        var source = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory,
+            Curve: curve ? new([new(Guid.NewGuid(), 0, 0, 0, 0, CurveInterpolation.Linear), new(Guid.NewGuid(), 100, 100, 0, 0, CurveInterpolation.Linear)]) : null);
+        var output = rule.Nodes[1];
+        return new([source, output], [new(source.Id, output.Id, "linkTo", definition.OutputPorts?.FirstOrDefault()?.Id)]);
+    }
+
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     private struct Desc
     {
@@ -157,7 +168,7 @@ public static partial class TopologyLayerTests
         var points = Enumerable.Range(0, 4).Select(index => new Snapshot
             { id = (ulong)(index + 1), x = index, r = 1, g = 1, b = 1, a = 1, width = 0.1f, height = 0.1f }).ToArray();
         // Segments drawn: each 2-point strip is 4 vertices.
-        int Segments(GraphSnapshot? rule)
+        int Segments(GraphSnapshot? rule, double time = 0)
         {
             var desc = new Desc { rule = 7, maxParticles = 64, tailWidth = 1, tailAlpha = 1, subdivisions = 1 };
             Require(create(ref desc, out var handle) == 0, "A custom topology is created.");
@@ -166,7 +177,7 @@ public static partial class TopologyLayerTests
                 Require(update(handle, 0, points, (uint)points.Length) == 7, "A custom topology needs its program first.");
                 var program = CustomTopologyCompilation.Compile(Custom(rule));
                 Require(setProgram(handle, program, (uint)program.Length) == 0, "The rule graph program loads.");
-                Require(update(handle, 0, points, (uint)points.Length) == 0, "The Topology VM runs the rule graph.");
+                Require(update(handle, time, points, (uint)points.Length) == 0, "The Topology VM runs the rule graph.");
                 var options = new Options { facing = 0, uvMode = 0, upY = 1, repeatLength = 1 };
                 var result = generate(handle, ref options, 0, 1, [1, 1, 1, 1], IntPtr.Zero, 0, IntPtr.Zero, 0, out var counts);
                 var vertices = (uint)(counts & 0xffffffff);
@@ -179,6 +190,10 @@ public static partial class TopologyLayerTests
         Require(Segments(NearestRule(1.5, "any")) == 3, "Nearest Point links neighbours once per pair.");
         Require(Segments(NearestRule(0.5, "any")) == 0, "Nothing is linked when no point is within the radius.");
         Require(Segments(NearestRule(1.5, "younger")) == 3, "Nearest younger point: 0→1, 1→2, 2→3.");
+        // #389: Time and an F-Curve without a wire follow the time of the update: every point links to point 0, then to a point that is not there.
+        foreach (var curve in new[] { false, true })
+            Require(Segments(TimeRule(curve)) == 3 && Segments(TimeRule(curve), 100) == 0,
+                $"{(curve ? "An F-Curve without a wire" : "Time")} in a Custom Topology follows the effect's time.");
         var bad = new Desc { rule = 7, maxParticles = 64, tailWidth = 1, tailAlpha = 1, subdivisions = 1 };
         Require(create(ref bad, out var other) == 0, "A second custom topology is created.");
         Require(setProgram(other, [1, 2, 3, 4], 4) != 0, "An invalid program is rejected.");

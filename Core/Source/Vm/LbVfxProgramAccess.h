@@ -104,15 +104,16 @@ struct InstanceAccess final {
         return reinterpret_cast<std::uint8_t*>(instance.work_) + ProgramAccess::view(*instance.program_).branchClocks + std::size_t{guard} * 24;
     }
     // The phase an Instance's Current Phase and Phase Time gave at its last evaluation. Read when it is not running.
+    static auto time(const Instance& instance) noexcept -> double { return instance.time_; }
     static auto phase(const Instance& instance) noexcept -> OwnerPhase
     {
         return {instance.currentPhase_, instance.time_ < instance.phaseStartTime_
-            ? -1.0 : ticks::elapsedSeconds(instance.time_, instance.phaseStartTime_)};
+            ? -1.0 : ticks::elapsedSeconds(instance.time_, instance.phaseStartTime_), instance.time_};
     }
     // #316: the phase this Instance's Current Phase and Phase Time read instead of its own. The pointer is kept until
     // the next initialize; null: its own phase.
     static void setOwnerPhase(Instance& instance, const OwnerPhase* phase) noexcept { instance.ownerPhase_ = phase; }
-    // #368: what Time nodes give at update time 0; nothing else reads it (an F-Curve without a Time wire stays at 0).
+    // #368: what Time nodes, F-Curves without a Time wire and custom nodes read at update time 0 (a Render Graph).
     static void setTimeNode(Instance& instance, double seconds) noexcept { instance.timeNodeOffset_ = seconds; }
     // The instance's constant words (its defaults: parameters the host set, else the program's constants).
     static auto constants(const Instance& instance) noexcept -> const float* { return instance.constantBase(); }
@@ -126,7 +127,8 @@ struct InstanceAccess final {
     // The context fields Instance::callCustom sets, as updateAsync(time) would leave them.
     static void invocationContext(const Instance& instance, double time, CustomNodeInvocation& out) noexcept
     {
-        out.time = time;
+        out.time = time + instance.timeNodeOffset_;
+        out.evaluationTime = time;
         out.effectTime = instance.pendingEffectTime_;
         out.frameDelta = instance.pendingFrameDelta_;
         out.hasTimeContext = instance.pendingTimeContext_;

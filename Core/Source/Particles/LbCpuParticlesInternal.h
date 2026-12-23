@@ -40,7 +40,7 @@ struct Stage final {
 // rendering snapshots are assembled only at the read boundary. Stable slot indices retain ID, retirement and
 // interpreter ordering without an AoS mirror. Slots are allocated lazily: `slots` grows in chunks up to the
 // system's capacity when spawning needs a free slot and never shrinks, so a steady state allocates nothing.
-// Age and the real start time stay double (exact accumulation; stage 5 replaces them with tick counts).
+// Age stays double (exact accumulation; stage 5 replaces it with a tick count).
 // #384: the columns are parts of one block, so that a small system is not mostly vectors and allocations.
 template <class T> struct Column final {
     T* values = nullptr;
@@ -56,7 +56,7 @@ struct ParticleStorage final {
     std::vector<Column<float>> custom;
     // The value each custom channel starts at (0 unless a feature reserves the channel, e.g. InvMass 1).
     std::vector<float> customDefaults;
-    Column<double> age, realStart;
+    Column<double> age;
     Column<float> life;
     Column<std::uint64_t> id;
     Column<std::uint8_t> active;
@@ -82,7 +82,6 @@ struct ParticleStorage final {
     template <class Visit> void columns(Visit&& visit)
     {
         visit(age, 0.0);
-        visit(realStart, 0.0);
         visit(id, std::uint64_t{});
         for (auto& state : logical) visit(state, 0.0);
         for (auto& clock : clocks) visit(clock, kLbClockNotStarted);
@@ -118,7 +117,7 @@ struct ParticleStorage final {
         blockBytes = words * sizeof(double);
         slots = slotCount;
     }
-    void reset(std::uint32_t slot, std::uint64_t identity, double realTime) noexcept
+    void reset(std::uint32_t slot, std::uint64_t identity) noexcept
     {
         for (auto& channel : position) { channel[slot] = 0; }
         for (auto& channel : velocity) { channel[slot] = 0; }
@@ -129,7 +128,7 @@ struct ParticleStorage final {
         for (auto& state : logical) { state[slot] = 0; }
         for (auto& clock : clocks) { clock[slot] = kLbClockNotStarted; }
         id[slot] = identity; age[slot] = 0; life[slot] = 2;
-        realStart[slot] = realTime; active[slot] = 0;
+        active[slot] = 0;
     }
     CpuParticleSnapshot snapshot(std::uint32_t slot) const noexcept
     {
@@ -698,7 +697,9 @@ struct System final : ProgramTraits {
     double rate = 0, warmupTime = 0, warmupRemaining = 0, remainder = 0, lastTotal = 0, lastTime = -1, stepDelta = 0;
     double frameDelta = 0;
     double realTime = 0, realDelta = 0;
-    // #316: the phase of the effect or Spawnable instance this system belongs to, as of this step.
+    double ownerRealAge = 0;  // #389: Instance Age's real output, of the owner
+    double warmupTimeNow = 0; // how far a warm-up has run; 0 outside of it
+    // #316: the phase of the effect or Spawnable instance this system belongs to and its time (#389), as of this step.
     vfx_runtime_detail::OwnerPhase ownerPhase{};
     std::uint32_t initialBurst = 0;
     std::unique_ptr<EmitterMotion> emitterMotion; // usesEmitterMotion

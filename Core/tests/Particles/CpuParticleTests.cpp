@@ -459,7 +459,7 @@ void scopedNodeTests()
     using namespace cpu_particle_detail;
     auto system = System{};
     system.particleData.initialize(1);
-    system.particleData.reset(0,23,0);
+    system.particleData.reset(0,23);
     system.setCurrent(0);
     system.seed = 7;
     system.stepDelta = 0.5;
@@ -627,7 +627,7 @@ void pathPositionTests()
     {
         LIBERAFX_CHECK(!storage.active[slot]);
         const auto id = nextId++;
-        storage.reset(slot, id, 0);
+        storage.reset(slot, id);
         storage.position[0][slot] = x;
         record(topology::SequentialEventKind::Spawn, slot);
         path.noteBirth(slot, id);
@@ -1098,6 +1098,64 @@ auto pathWorldPayload(std::uint32_t capacity, std::uint32_t burst, double rate, 
     u32(bytes, 0); // No Local Fields (#120).
     return bytes;
 }
+// #389: a custom node in a particle stage gets the owner's time, in a batch and one particle at a time.
+void customNodeTimeTests()
+{
+    using namespace cpu_particle_detail;
+    struct Seen { std::vector<double> times, own; };
+    auto seen = Seen{};
+    auto descriptors = std::array<CustomNodeDescriptor, 5>{};
+    const auto known = pathTypingDescriptors();
+    std::copy(known.begin(), known.end(), descriptors.begin());
+    auto& probe = descriptors[4];
+    std::fill(std::begin(probe.typeId), std::end(probe.typeId), std::uint8_t{0x5A});
+    probe.abiVersion = 1;
+    probe.outputCount = 1;
+    probe.outputTypes[0] = 1;
+    probe.context = &seen;
+    probe.function = [](CustomNodeInvocation& call) noexcept -> Result {
+        static_cast<Seen*>(call.context)->times.push_back(call.time);
+        static_cast<Seen*>(call.context)->own.push_back(call.evaluationTime);
+        call.outputs[0] = 50;
+        return Result::Ok;
+    };
+    // 0 stage event -> 2 SetLife(1 the probe).
+    auto builder = PathProgramBuilder{3};
+    builder.custom(0, true, 5, 0);
+    builder.branch(0, 2);
+    builder.custom(1, false, 0x16, 0);
+    std::fill_n(builder.bytes.begin() + 16 + 256 + 24, 16, std::uint8_t{0x5A});
+    builder.custom(2, true, 0x24, 1);
+    builder.sourceInput(2, 0, 1);
+    const auto update = runtime_test_fixture::promoteSimpleProgram(builder.bytes, descriptors.data(), descriptors.size());
+
+    auto programBytes = emptyProgram();
+    auto program = Program{};
+    LIBERAFX_CHECK(Program::load(programBytes.data(), programBytes.size(), program) == Result::Ok);
+    for (const auto batching : {false, true})
+    {
+        auto root = Instance{};
+        alignas(16) auto work = std::array<double, 128>{};
+        LIBERAFX_CHECK(root.initialize(program, work.data(), work.size()) == Result::Ok);
+        const auto bytes = payload(8, 3, 1);
+        auto systems = std::vector<std::unique_ptr<System>>{};
+        LIBERAFX_CHECK(parse(bytes.data(), bytes.size(), systems) == Result::Ok);
+        auto& system = *systems[0];
+        system.tables->stages[1].bytes = std::make_shared<const std::vector<std::uint8_t>>(update);
+        system.tables->stages[1].entry[0] = 1;
+        LIBERAFX_CHECK(system.initialize(&probe, 1, batching) == Result::Ok);
+        LIBERAFX_CHECK(system.stages[1].batched == batching);
+        for (const auto time : {0.0, 1.0, 2.0, 3.0})
+        {
+            seen = {};
+            LIBERAFX_CHECK(root.updateAsync(time, inlineJob, nullptr) == Result::Ok);
+            LIBERAFX_CHECK(system.tick(root, time, true, {}) == Result::Ok && !seen.times.empty());
+            LIBERAFX_CHECK(std::all_of(seen.times.begin(), seen.times.end(), [&](double value) { return value == time; }));
+        }
+        // The particles are 0, 1, 2 and 3 seconds old: the node's own clock still is the age.
+        LIBERAFX_CHECK(*std::min_element(seen.own.begin(), seen.own.end()) < 3);
+    }
+}
 void pathPositionWorldTests()
 {
     using namespace cpu_particle_detail;
@@ -1411,7 +1469,7 @@ void readByIdOperationTests()
     system.particleData.initialize(capacity);
     for (auto slot = 0u; slot < capacity; ++slot)
     {
-        system.particleData.reset(slot, 10 + slot, 0);
+        system.particleData.reset(slot, 10 + slot);
     }
     system.particleData.active[0] = 1;
     system.particleData.active[1] = 1;
@@ -1625,6 +1683,7 @@ auto main(int argc, char** argv) -> int
     liberafx::cpu_particle_tests::neighborIndexTests();
     liberafx::cpu_particle_tests::readByIdOperationTests();
     liberafx::cpu_particle_tests::pathPositionTests();
+    liberafx::cpu_particle_tests::customNodeTimeTests();
     liberafx::cpu_particle_tests::pathPositionWorldTests();
     if (argc == 2)
     {

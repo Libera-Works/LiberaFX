@@ -371,7 +371,6 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
     std::vector<std::pair<std::uint32_t, std::uint32_t>> senders;
     std::vector<std::uint32_t> signalNodes;
     std::vector<SignalTarget> targets;
-    auto ageCurves = false; // a Curve over the stage's own time
     auto branches = EnumBranches{view, map, {}};
     auto entry = kLbNoInput;
     std::uint32_t operandWords[3 + kLbCustomMaxInputs];
@@ -493,9 +492,9 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
             if (literal) branches.known.push_back({operandWords[0], step.output, number});
             break;
         }
-        case NodeKind::Time:
-            pure = false;
+        case NodeKind::Time: // the owner's (#389): one value for the step
             step.kind = BatchStepKind::Time;
+            least = ValueChange::Frame;
             if (count < 1 || !map.define(operandWords[0], 1, step.output)) return columns();
             break;
         case NodeKind::CurrentPhase:
@@ -516,8 +515,7 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
         case NodeKind::Curve:
             if (count != 6) return fail(F::Operation, index);
             step.kind = BatchStepKind::Curve;
-            ageCurves = ageCurves || operandWords[1] == kLbNoInput;
-            pure = operandWords[1] != kLbNoInput; // without an input it samples the particle's age
+            if (operandWords[1] == kLbNoInput) least = ValueChange::Frame; // without an input it samples the owner's time
             if (operandWords[1] != kLbNoInput && !addInput(operandWords[1], kLbTypeFloat)) return columns();
             step.aux = operandWords[3];
             step.auxCount = operandWords[4];
@@ -843,7 +841,6 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
     if (const auto reason = walk(); reason != F::None) return reason;
     visited[entry] = false;
     plan.generated = plan.commands.size();
-    const auto generatedSignals = plan.gateSignals.size();
     queue.push_back({{entry, 0}, kLbNoMask});
     if (const auto reason = walk(); reason != F::None) return reason;
     plan.generatedFirst = true;
@@ -853,11 +850,6 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
         const auto simple = command.operation >= 0x20 && command.operation <= 0x28 && command.operation != 0x25 && command.operation != 0x27;
         plan.generatedFirst = plan.generatedFirst && (index >= plan.generated ? command.operation != 0x28 : simple);
         plan.entryMasked = plan.entryMasked || (index >= plan.generated && command.mask != kLbNoMask);
-        // A Signal at a gate in the entry's flow makes a program with shared value words compute its Curves again, then at
-        // the age a Compare node's Signal may have set.
-        if (index < plan.generated && command.operation == 0x26 && ageCurves && (view.flags & 1u) != 0 &&
-            plan.gateSignals.size() != generatedSignals)
-            return fail(F::Logical, command.node);
     }
     // The output Properties read their node as the Signals left it.
     for (const auto& io : stage.io)

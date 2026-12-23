@@ -59,7 +59,7 @@ auto System::spawnBatches(std::uint32_t count, double time, const HostQualitySna
         {
             const auto slot = cursor++;
             if (particleData.active[slot]) continue;
-            particleData.reset(slot, nextId++, realTime);
+            particleData.reset(slot, nextId++);
             particles[size++] = slot;
         }
         if (size == 0) return Result::InsufficientWork;
@@ -86,7 +86,7 @@ auto System::spawnBatches(std::uint32_t count, double time, const HostQualitySna
         {
             // Restore the speculative block, then replay Spawn -> Update per particle so an earlier Update failure
             // precedes a later Spawn one.
-            for (auto p = 0u; p < size; ++p) particleData.reset(particles[p], 0, realTime);
+            for (auto p = 0u; p < size; ++p) particleData.reset(particles[p], 0);
             spawnEvents.clear();
             spawned = updated = spawnEnd = 0;
             spawnSent = updateSent = sentEnd = 0;
@@ -95,7 +95,7 @@ auto System::spawnBatches(std::uint32_t count, double time, const HostQualitySna
             for (auto p = 0u; p < size; ++p)
             {
                 const auto slot = particles[p];
-                particleData.reset(slot, nextId++, realTime);
+                particleData.reset(slot, nextId++);
                 status = run(slot, 0, time, quality);
                 if (status == Result::Ok && particleData.life[slot] > 0) status = run(slot, 1, time, quality);
                 if (status != Result::Ok) return status;

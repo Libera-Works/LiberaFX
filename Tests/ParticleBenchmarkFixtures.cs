@@ -180,6 +180,7 @@ internal static class ParticleBenchmarkFixtures
         EngineComparisonFixtures.Write(Path.Combine(directory, "comparison"));
         WriteEmitPatterns(directory);
         LiberaFx.Tests.PhaseFixtures.Write(directory);
+        LiberaFx.Tests.StageTimeFixtures.Write(directory);
     }
 
     // #257 (docs/site/emit-without-new-effects.md): the two launcher samples for liberafx_emit_patterns_fixture_tests and

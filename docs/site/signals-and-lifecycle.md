@@ -88,14 +88,17 @@ The same four nodes are in the kernels of a GPU Particle.
 
 | Node | Reads |
 | --- | --- |
-| **Time** | Seconds since the current scope started: the effect at the root, the instance inside a Spawnable Group. |
+| **Time** | Seconds since the current scope started: the effect at the root, the instance inside a Spawnable Group. A particle's Spawn and Update, a Render Graph and a Custom Topology read the same time. In **Point Attributes** it is 0. |
+| **Particle Age** | Seconds since the particle was born. In a CPU particle's Spawn and Update. |
 | **Effect Age** | Seconds since the whole effect started (scaled and real time). |
 | **Instance Age** | Seconds since the current Spawnable instance started (scaled and real). |
 | **Instance Normalized Age** / **Instance Remaining** | Age divided by the instance's Life Time, and the time left. Use them in a Spawnable Group that has a Life Time. |
 | **Delta Time** | The length of the current update. |
 | **Phase Time** | Seconds since the current phase was entered (below). |
 
-"Scaled" time follows the effect's play rate (the editor's **Speed ×**, the engine component's play rate); "real" time does not. To shape a value over time, feed a time into a **Float F-Curve** and edit its keys in the [F-Curve pane](editor-reference.md#f-curve).
+"Scaled" time follows the effect's play rate (the editor's **Speed ×**, the engine component's play rate); "real" time does not. To shape a value over time, feed a time into a **Float F-Curve** and edit its keys in the [F-Curve pane](editor-reference.md#f-curve). An F-Curve without a wire follows **Time**, wherever it stands. For a curve over a particle's life, wire **Particle Age** (keys in seconds) or the normalized age (keys from 0 to 1; the module **Normalize Age**) into it.
+
+In a step, all particles read the same **Time**, also those that are born in it. While an effect warms up, the time runs along.
 
 ## Phases: Start, Loop, End
 
@@ -106,7 +109,7 @@ Every effect and every Spawnable instance has one current phase: **Start**, **Lo
 * **Enter Start**, **Enter Loop**, **Enter End**: switch phase when a Signal arrives. Entering a phase, even the current one, restarts its **Phase Time**. The switch takes effect at the next update. State, random streams, children and Life Time are kept.
 * **Current Phase** outputs the phase; feed it to an **Enum Select** to choose values per phase and skip the branches of the other phases.
 * **In the Spawn and Update stages of CPU particles**, Current Phase and Phase Time give the phase of the effect or Spawnable instance the particles belong to, so every particle reads the same values in a step. Enter Start, Enter Loop and Enter End cannot be placed in these stages: enter the phase in the effect or in the Spawnable Group. In a Render Graph, a Custom Topology and Point Attributes the two nodes do not follow the phase yet: they always give Start and 0. Pass the value in through the particle instead, for example its colour or a custom value written in Update.
-* **Loop Clock** turns a time into repeating intervals (time in interval, index, boundaries passed, complete) and sends **Boundary** and **Complete** Signals. Connect **Phase Time** for a loop that restarts with the phase, or leave **Time** at −1 for the instance's age.
+* **Loop Clock** turns a time into repeating intervals (time in interval, index, boundaries passed, complete) and sends **Boundary** and **Complete** Signals. Connect **Phase Time** for a loop that restarts with the phase, or leave **Time** at −1 for the instance's age. In a particle's Spawn and Update, −1 is the age of the particle.
 * The standard module **Start / Loop / End** (Node List, standard groups) wires these together: Start for a set time, Loop for a count of intervals or until an End request, then End. **End Complete** reports when End has run its length. Clone it to your project library to change it.
 
 ## How an effect ends

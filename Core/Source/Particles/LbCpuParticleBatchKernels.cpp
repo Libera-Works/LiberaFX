@@ -454,7 +454,9 @@ auto System::callBatchStep(BatchWork& work, const BatchStep& step, const std::ui
     invocation.constantCount = inputWords;
     invocation.state = state;
     invocation.context = descriptor->context;
+    invocation.time = ownerPhase.time;
     invocation.effectTime = time;
+    invocation.realInstanceAge = ownerRealAge;
     invocation.frameDelta = frameDelta;
     invocation.hasTimeContext = true;
     invocation.realEffectTime = realTime;
@@ -481,8 +483,6 @@ auto System::callBatchStep(BatchWork& work, const BatchStep& step, const std::ui
             for (auto word = 0u; word < outputSlots[output].words; ++word)
                 outputColumns[outputCount++] = work.column(step.output + outputSlots[output].offset + word);
         setCurrent(particles[0]);
-        invocation.time = particleData.age[particles[0]];
-        invocation.realInstanceAge = std::max(0.0, realTime - particleData.realStart[particles[0]]);
         const auto status = descriptor->functionBatch(invocation, size, inputColumns, outputColumns);
         if (status != Result::Ok) return status;
         // The columns were just collected: check them directly.
@@ -530,8 +530,7 @@ auto System::callBatchStep(BatchWork& work, const BatchStep& step, const std::ui
             const auto slot = particles[p];
             for (auto word = 0u; word < gathered; ++word) std::memcpy(inputs + gatherTo[word], gatherFrom[word] + p, sizeof(float));
             setCurrent(slot);
-            invocation.time = particleData.age[slot];
-            invocation.realInstanceAge = std::max(0.0, realTime - particleData.realStart[slot]);
+            invocation.evaluationTime = particleData.age[slot];
 #if defined(LIBERAFX_PHASE_TIMERS)
             const auto t1 = phase_timers::cycleCounter();
 #endif
@@ -629,7 +628,7 @@ auto System::runBatchSteps(BatchWork& work, std::size_t firstStep, std::size_t l
         {
         case BatchStepKind::Table: status = table(work, step, size); break;
         case BatchStepKind::Time:
-            for (auto p = std::size_t{}; p < size; ++p) out[p] = static_cast<float>(data.age[particles[p]]);
+            std::fill_n(out, size, static_cast<float>(ownerPhase.time));
             break;
         case BatchStepKind::Temporal: status = temporal(work, step, data, particles, size); break;
         case BatchStepKind::BranchClock:
@@ -653,7 +652,7 @@ auto System::runBatchSteps(BatchWork& work, std::size_t firstStep, std::size_t l
                 auto finite = true;
                 for (auto p = std::size_t{}; p < size; ++p)
                 {
-                    const auto sampleTime = source ? static_cast<double>(source[p]) : data.age[particles[p]];
+                    const auto sampleTime = source ? static_cast<double>(source[p]) : ownerPhase.time;
                     finite &= std::isfinite(sampleTime);
                     out[p] = curveLutLookup(lut, static_cast<float>(sampleTime));
                 }
@@ -677,7 +676,7 @@ auto System::runBatchSteps(BatchWork& work, std::size_t firstStep, std::size_t l
                 const auto first = readDouble(keys + 8), last = readDouble(keys + std::size_t{count - 1} * kLbCurveKeySize + 8);
                 for (auto p = std::size_t{}; p < size; ++p)
                 {
-                    const auto sampleTime = source ? static_cast<double>(source[p]) : data.age[particles[p]];
+                    const auto sampleTime = source ? static_cast<double>(source[p]) : ownerPhase.time;
                     if (!std::isfinite(sampleTime)) return Result::NonFinite;
                     auto curve = 0.0;
                     if (sampleTime <= times[0]) curve = first;
@@ -697,7 +696,7 @@ auto System::runBatchSteps(BatchWork& work, std::size_t firstStep, std::size_t l
             }
             for (auto p = std::size_t{}; p < size; ++p)
             {
-                const auto sampleTime = source ? static_cast<double>(source[p]) : data.age[particles[p]];
+                const auto sampleTime = source ? static_cast<double>(source[p]) : ownerPhase.time;
                 if (!std::isfinite(sampleTime)) return Result::NonFinite;
                 const auto value = static_cast<float>(evaluateCurve(keys, step.auxCount, sampleTime));
                 if (!std::isfinite(value)) return Result::NonFinite;
