@@ -50,11 +50,15 @@ public static class SpawnableGroupSchema
                     return CpuParticleSchema.PortId(newBoundaries[index].Id);
                 }
             }
-            // A Direct Draw's Ribbon card pin is the card's own id: the clone keeps the node order.
+            // A Direct Draw's Ribbon card pin is the card's own id, with the name of the value after it for Width, Tint or a material
+            // parameter: the clone keeps the node order.
             if (originalChild.Nodes.Count == clone.Nodes.Count)
                 for (var index = 0; index < originalChild.Nodes.Count; index++)
-                    if (CpuParticleSchema.PortId(originalChild.Nodes[index].Id) == port)
-                        return CpuParticleSchema.PortId(clone.Nodes[index].Id);
+                {
+                    var pin = CpuParticleSchema.PortId(originalChild.Nodes[index].Id);
+                    if (port == pin || port?.StartsWith(pin + ":", StringComparison.Ordinal) == true)
+                        return CpuParticleSchema.PortId(clone.Nodes[index].Id) + port[pin.Length..];
+                }
             return port;
         }
         if (ProceduralGraph.IsOwner(original.Kind))

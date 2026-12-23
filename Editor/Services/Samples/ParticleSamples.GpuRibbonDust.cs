@@ -135,11 +135,8 @@ public static partial class ParticleSamples
         var width = spawn.Add("ScalarToVector2", "Ribbon width");
         spawn.Wire(spawn.Add("RandomFloat", "Wide or thin", ("sampleIndex", "float", 9d), ("min", "float", .4), ("max", "float", 1.4)), width, "a", "value");
         spawn.Wire(width, born, "size");
-        var mix = spawn.Add("LerpVector4", "Orange or pink", ("a", "vector4", new[] { 2.8, .74, .08, 1 }), ("b", "vector4", new[] { 2.3, .42, .72, 1 }));
-        spawn.Wire(spawn.Add("RandomFloat", "Which colour", ("sampleIndex", "float", 8d), ("min", "float", 0d), ("max", "float", 1d)), mix, "c", "value");
-        var colour = spawn.Add("Vector4ToColor", "Ribbon colour");
-        spawn.Wire(mix, colour, "a", "value");
-        spawn.Wire(colour, born, "color");
+        // White: the material Glowing Line mixes the ribbon's own color from orange and pink.
+        spawn.Wire(spawn.Add("Color", "Ribbon color", ("value", "color", new double[] { 1, 1, 1, 1 })), born, "color");
 
         var update = new Builder();
         var moved = update.Add("CpuParticleAttributesOutput", "Update output");
@@ -165,9 +162,9 @@ public static partial class ParticleSamples
         var topology = new GraphSnapshot([source, .. made.Nodes.Select(node => node with { Y = node.Y + 200 })],
             [new(source.Id, trail, TopologyLayer.DrawPort), .. made.Connections]);
         var flow = new Builder();
-        flow.Add(RibbonRendererSchema.CpuKindName, "CPU Ribbon Renderer", (TopologyLayer.DrawParameter, "string", RibbonDustTopology), ("width", "float", 1d));
+        flow.Add(RibbonRendererSchema.CpuKindName, "CPU Ribbon Renderer", (TopologyLayer.DrawParameter, "string", RibbonDustTopology), ("width", "float", .55d));
         var card = flow.Graph.Nodes.Single();
-        card = card with { X = 720, Y = 600, ChildGraph = SoftHead(TaperAlongRibbon(card.ChildGraph!)) };
+        card = card with { X = 720, Y = 600, ChildGraph = GlowAlongRibbon(card.ChildGraph!, .08) };
         var child = owner.ChildGraph!;
         child = Builder.WithRendererInputs(child with
         {
@@ -214,21 +211,6 @@ public static partial class ParticleSamples
         return sets.Graph;
     }
 
-    // The ribbon fades in behind its head: its colour is also multiplied by Smoothstep(0, 0.08, Normalized Age). The width
-    // stays smooth, because a line in the middle of a ribbon bends where the width jumps between two points.
-    private static GraphSnapshot SoftHead(GraphSnapshot render)
-    {
-        var particle = render.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.ParticleKind);
-        var fade = render.Nodes.Single(node => node.Name == "1 − Normalized Age");
-        var four = render.Nodes.Single(node => node.Name == "Fade ×4");
-        var nodes = new Builder();
-        var rise = nodes.Add("Smoothstep", "Soft head", ("b", "float", 0d), ("c", "float", .08));
-        var both = nodes.Add("Multiply", "Fade at both ends");
-        return new GraphSnapshot([.. render.Nodes, .. nodes.Graph.Nodes.Select((node, i) => node with { X = 200, Y = 700 + i * 160 })],
-            [.. render.Connections.Where(edge => edge.TargetNodeId != four.Id), new(both, four.Id, "a"),
-                new(particle.Id, rise, "a", "normalizedAge"), new(rise, both, "a", "value"), new(fade.Id, both, "b", "value")]);
-    }
-
     // Light only: white × the last operation as alpha, added to what is behind it.
     private static ProceduralRecipe AddedLight(params ProceduralPixelOperation[] operations) => ProceduralResourceSchema.Default("ProceduralMaterial") with
     {
@@ -242,8 +224,6 @@ public static partial class ParticleSamples
         Pixel(27, 2, 0, [0, 0, 0, 0, 1, 1, 1, 1, .5f, .72f]), Pixel(23, 2, 0, [2]), Pixel(1, 0, 0, [.16f, .16f, .16f, .16f]), Pixel(18, 4, 5, []),
         Pixel(17, 3, 6, []), Pixel(24, 7, 0, []));
 
-    // Across the ribbon: a thin hot line and a wide glow.
-    private static readonly ProceduralRecipe RibbonDustRibbon = AddedLight(
-        Pixel(4, 0, 0, [0, 1, -.5f]), Pixel(18, 1, 1, []), Pixel(23, 2, 0, [.5f]), Pixel(1, 0, 0, [2, 2, 2, 2]), Pixel(18, 3, 4, []), Pixel(25, 5, 0, []),
-        Pixel(23, 6, 0, [30]), Pixel(23, 6, 0, [3]), Pixel(1, 0, 0, [.045f, .045f, .045f, .045f]), Pixel(18, 8, 9, []), Pixel(17, 7, 10, []), Pixel(24, 11, 0, []));
+    // Orange or pink, or between: each ribbon has its own mixture.
+    private static readonly ProceduralRecipe RibbonDustRibbon = GlowingLineMaterial.Create([1, .27f, .03f], soft: GlowingLineMaterial.SoftEnds.None, other: [1, .18f, .32f]);
 }

@@ -48,9 +48,9 @@ internal static class CpuCostTests
             "MCP cpuCost and schedule.measuredMs: " + json);
 
         // An effect that ends within the warm-up is measured over its whole life.
-        var burst = EffectStatisticsMeasurement.Measure(LoadSample("ReferenceHitImpact"), library, 0.5, cpuCost: true).CpuCost!;
-        Require(burst.WarmupSkipped && burst.Single.Frames is > 0 and < 30 && burst.Single.MeanMs > 0,
-            "ReferenceHitImpact (0.35 s) is measured over its whole life: " + string.Join("; ", burst.Lines()));
+        var burst = EffectStatisticsMeasurement.Measure(LoadSample("HitMarkBasic"), library, 1, cpuCost: true).CpuCost!;
+        Require(burst.WarmupSkipped && burst.Single.Frames is > 30 and < 60 && burst.Single.MeanMs > 0,
+            "HitMarkBasic (0.55 s) is measured over its whole life: " + string.Join("; ", burst.Lines()));
         Require(burst.Lines()[0].Contains("the whole effect"), "the card says the warm-up was skipped");
 
         // Spawnable children: Fireworks starts child instances, so their spawn and retirement take time.

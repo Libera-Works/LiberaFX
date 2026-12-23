@@ -587,8 +587,10 @@ Sweeps (`SweepShapes`, the last one along a closed spline) and compare every ver
 **Sample: vine** (`DirectVine`). A Procedural Spline with the name Path. A Sweep along it, thick at the start and thin at the end, and a
 Leaf on each knot: two nodes of one model read the same Point Set. End grows it.
 
-**Sample: beam** (`DirectSplineBeam`). An Engine Spline with the slot Path, and a Sweep along it with *Tile*. The tests of the three engines
-give it a spline, move its knots while it plays, and compare every vertex with that of Core.
+**Test graph: tube on a spline of the game** (`Tests/SplineBeamFixture.cs`). An Engine Spline with the slot Path, and a Sweep along it with
+*Tile*. The tests of the three engines give it a spline, move its knots while it plays, and compare every vertex with that of Core. It was the
+sample `DirectSplineBeam` until #368. The sample `CpuSplineBeam` is a ribbon that faces the camera now: a tube cannot be brightest in its middle from every
+view, because a material does not know the view angle.
 
 **Tests.** Core: a line with a constant radius has the points of a Cylinder; a circle has those of a Torus within a given distance;
 no jump at a closed end; part of a path; a scale and a roll from the knots; damaged packets; no memory taken after the first

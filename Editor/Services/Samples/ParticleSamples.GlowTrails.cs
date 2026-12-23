@@ -8,8 +8,8 @@ namespace LiberaFx.Services.Samples;
 
 // #149 glowing trails (docs/site/ribbon-renderer.md): several swirling heads, each leaving a glowing trail that keeps a
 // fixed length (Topology Trail: Max Length) and a texture pinned to the world (UV mode Tile (World)), thinner and dimmer
-// toward its tail (the card's Render Graph scales width and colour by 1 - Normalized Age, which runs along a ribbon from
-// the newest point to the oldest). Bright head sprites and sparks complete the look.
+// toward its tail (the card's Render Graph). Normalized Age runs along a ribbon from the newest point to
+// the oldest. The CPU trail is a Glowing Line (GlowingLineMaterial). Bright head sprites and sparks complete the look.
 //   CpuGlowTrails: six CPU particles ride and circle the Loop curve (Follow Curve); sparks are born along the loop.
 //   GpuGlowTrails: six GPU particles on swirling paths; the sparks are born on the same paths.
 public static partial class ParticleSamples
@@ -40,13 +40,15 @@ public static partial class ParticleSamples
                 "Six heads ride the Point Set Loop and circle it (Follow Curve). The particle's Topology graph keeps a Trail of each " +
                 "head's path with Max Length 2.5 m, so every trail is as long as the others whatever the head's speed, and the tail " +
                 "is cut smoothly. The CPU Ribbon Renderer uses UV mode Tile (World): the texture stays where it was laid down " +
-                "instead of sliding with the head. Its Render Graph multiplies width and colour by 1 − Normalized Age (0 at the " +
-                "head, 1 at the tail end), so the trail thins and fades along its length.\n" +
+                "instead of sliding with the head. Its Render Graph multiplies the alpha by 1 − Normalized Age (0 at the head, 1 at the tail end): that is the heat of the light. " +
+                "The width stays the same. The material is Glowing Line: across the trail it goes from a white core over a light color to the full color and ends softly, " +
+                "and its step Cooling down turns the heat into color: white and yellow at the head, then gold and orange, dark red at the tail.\n" +
                 "6 個の光の頭が Point Set「Loop」に沿って、そのまわりを回りながら進みます（Follow Curve）。パーティクルの Topology グラフの Trail は " +
                 "最大の長さ 2.5 m で、頭の速さによらず同じ長さを保ち、末尾はなめらかに切れます。CPU Ribbon Renderer の UV モードは「タイル（ワールド）」で、" +
-                "テクスチャは置かれた場所にとどまり、頭といっしょに流れません。Render Graph が幅と色に 1 − Normalized Age（頭で 0、末尾で 1）を掛けるので、" +
-                "末尾へ向かって細く、暗くなります。");
-            return WithGlowTrail(root.Graph, heads, RibbonRendererSchema.CpuKindName) with { AutoDestroyWhenIdle = false };
+                "テクスチャは置かれた場所にとどまり、頭といっしょに流れません。Render Graph はアルファに 1 − Normalized Age（頭で 0、末尾で 1）を掛けます。これが光の熱です。幅は変えません。" +
+                "マテリアルは「光る線」です。軌跡を横切る方向に、中央の白から明るい色、本来の色へと変わり、ふちはなめらかに消えます。「Cooling down」が熱を色に変えます。頭は白と黄色、次に金とオレンジ、末尾は暗い赤です。");
+            var line = root.AddProcedural("ProceduralMaterial", "Glowing line", GlowingLineMaterial.Create([1, .5f, .14f], soft: GlowingLineMaterial.SoftEnds.None, cooling: true));
+            return WithTrailMaterial(WithGlowTrail(root.Graph, heads, RibbonRendererSchema.CpuKindName), heads, line) with { AutoDestroyWhenIdle = false };
         }
         var gpuHeads = GlowGpuParticle(root, "Glow heads", capacity: 16, rate: 0, burst: 6, """
             @Position = float3(0, 0, 0);
@@ -83,11 +85,14 @@ public static partial class ParticleSamples
         var glow = root.AddProcedural("ProceduralMaterial", "Plain glow material", PlainGlowMaterial);
         root.WireGpu(glow, gpuSparks);
         root.WireGpu(glow, gpuHeads);
-        var graph = WithGlowTrail(root.Graph, gpuHeads, RibbonRendererSchema.GpuKindName);
-        var ribbon = graph.Nodes.Single(node => node.Id == gpuHeads).ChildGraph!;
-        var card = ribbon.Nodes.Single(node => node.Kind.Value == RibbonRendererSchema.GpuKindName);
-        var pin = ribbon.Connections.Single(edge => edge.TargetNodeId == card.Id && edge.TargetPortId == RendererInputs.MaterialPort).SourceNodeId;
-        return graph with { Connections = [.. graph.Connections, new(glow, gpuHeads, CpuParticleSchema.PortId(pin), "value")], AutoDestroyWhenIdle = false };
+        return WithTrailMaterial(WithGlowTrail(root.Graph, gpuHeads, RibbonRendererSchema.GpuKindName), gpuHeads, glow) with { AutoDestroyWhenIdle = false };
+    }
+
+    private static GraphSnapshot WithTrailMaterial(GraphSnapshot graph, Guid heads, Guid material)
+    {
+        var particle = graph.Nodes.Single(node => node.Id == heads).ChildGraph!;
+        var card = particle.Nodes.Single(node => RibbonRendererSchema.Is(node.Kind));
+        return graph with { Connections = [.. graph.Connections, new(material, heads, RendererInputs.OuterPin(particle, card.Id, RendererInputs.MaterialPort)!, "value")] };
     }
 
     // Six long-lived CPU particles spread along the Loop curve; Update rides and circles it (Follow Curve). Bright additive
@@ -108,7 +113,7 @@ public static partial class ParticleSamples
         spawn.Wire(place, spawnOut, "position", "value");
         spawn.Wire(sample, spawnOut, "location", "location");
         spawn.Wire(spawn.Add("Float", "Long life", ("value", "float", 1000d)), spawnOut, "life");
-        spawn.Wire(spawn.Add("FloatX2", "Head size", ("value", "vector2", new double[] { .09, .09 })), spawnOut, "size");
+        spawn.Wire(spawn.Add("FloatX2", "Head size", ("value", "vector2", new double[] { .26, .26 })), spawnOut, "size");
         spawn.Wire(spawn.Add("Color", "Head colour", ("value", "color", new double[] { 3, 2.4, 1.2, 1 })), spawnOut, "color");
 
         var update = new Builder();
@@ -116,7 +121,7 @@ public static partial class ParticleSamples
         var updateOut = update.Add("CpuParticleAttributesOutput", "Update output");
         var attributes = update.Add("CpuParticleAttributesInput", "Particle attributes");
         var follow = update.Add("PointSetCurveFollow", "Ride and circle the loop", ("pointSet", "string", CurvePointSet), ("end", "string", "loop"),
-            ("start", "float", 0d), ("speed", "float", .12), ("radius", "float", .45), ("angularSpeed", "float", 300d), ("phase", "float", 0d));
+            ("start", "float", 0d), ("speed", "float", .12), ("radius", "float", .45), ("angularSpeed", "float", 200d), ("phase", "float", 0d));
         update.Wire(tick, follow, "signal", "then");
         update.Wire(attributes, follow, "location", "location");
         update.Wire(attributes, follow, "age", "age");
@@ -177,12 +182,12 @@ public static partial class ParticleSamples
         var gpu = cardKind == RibbonRendererSchema.GpuKindName;
         var values = new List<(string, string, object)>
         {
-            (TopologyLayer.DrawParameter, "string", GlowTopology), ("width", "float", gpu ? 3.2d : 1.6d), // #378: the GPU trail keeps the look it had
+            (TopologyLayer.DrawParameter, "string", GlowTopology), ("width", "float", gpu ? 3.2d : .92d), // #378: the GPU trail keeps the look it had
             ("uvMode", "enum:864fea49-8719-4c36-a7d1-1f3000000e01", 4), ("repeatLength", "float", GlowRepeat)
         };
         flow.Add(cardKind, gpu ? "GPU Ribbon Renderer" : "CPU Ribbon Renderer", [.. values]);
         var card = flow.Graph.Nodes.Single();
-        var ribbon = card with { X = 720, Y = 600, ChildGraph = TaperAlongRibbon(card.ChildGraph!) };
+        var ribbon = card with { X = 720, Y = 600, ChildGraph = gpu ? TaperAlongRibbon(card.ChildGraph!) : GlowAlongRibbon(card.ChildGraph!, under: .08) };
         var child = withTopology.ChildGraph!;
         var updated = withTopology with
         {
@@ -226,5 +231,54 @@ public static partial class ParticleSamples
             Edge(colour, output.Id, "color")
         ]);
         return new GraphSnapshot([.. render.Nodes, .. added], edges);
+    }
+
+    // For a Glowing Line on a trail: the alpha falls to 0 at both ends. The material reads the alpha as the line's brightness, so
+    // the line gets narrower there, and has the color itself, so red, green and blue are 1 here. When the light cools, the alpha is
+    // its heat: 1 at the head, 0 at the tail end. Such a trail reaches its particle and fades in only below the glow of that particle
+    // (under, a length), or its straight end would show as a cut in the glow. The ribbon keeps its width: a
+    // piece of a ribbon is two triangles, and between two different widths the middle of the texture jumps to the side.
+    private static GraphSnapshot GlowAlongRibbon(GraphSnapshot render, double head = .035, double? under = null)
+    {
+        var particle = render.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.ParticleKind);
+        var output = render.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+        var nodes = new Builder();
+        var tail = nodes.Add("Lerp", "1 − Normalized Age", ("a", "float", 1d), ("b", "float", 0d));
+        nodes.Wire(particle.Id, tail, "c", "normalizedAge");
+        var both = tail;
+        if (under is null)
+        {
+            var rise = nodes.Add("Smoothstep", "Soft head", ("b", "float", 0d), ("c", "float", head));
+            nodes.Wire(particle.Id, rise, "a", "normalizedAge");
+            both = nodes.Add("Multiply", "Fade at both ends");
+            nodes.Wire(rise, both, "a", "value");
+            nodes.Wire(tail, both, "b", "value");
+        }
+        var colour = nodes.Add("ColorToVector4", "Color as vector");
+        nodes.Wire(particle.Id, colour, "a", "color");
+        var fade = nodes.Add("ScalarToVector4", "Fade ×4");
+        nodes.Wire(both, fade, "a", under is null ? null : "value");
+        var faded = nodes.Add("MultiplyVector4", "Alpha along the trail");
+        nodes.Wire(colour, faded, "a");
+        nodes.Wire(fade, faded, "b");
+        var alpha = nodes.Add("MultiplyVector4", "Only the alpha", ("b", "vector4", new double[] { 0, 0, 0, 1 }));
+        nodes.Wire(faded, alpha, "a");
+        var white = nodes.Add("AddVector4", "White, the material has the color", ("b", "vector4", new double[] { 1, 1, 1, 0 }));
+        if (under is { } length)
+        {
+            var rise = nodes.Add("Smoothstep", "Fade in below the glow", ("b", "float", 0d), ("c", "float", length));
+            nodes.Wire(particle.Id, rise, "a", "age");
+            var rise4 = nodes.Add("ScalarToVector4", "Fade in ×4");
+            nodes.Wire(rise, rise4, "a", "value");
+            var dim = nodes.Add("MultiplyVector4", "Not the alpha", ("b", "vector4", new double[] { 1, 1, 1, 0 }));
+            nodes.Wire(rise4, dim, "a");
+            nodes.Wire(dim, white, "b");
+        }
+        nodes.Wire(alpha, white, "a");
+        var made = nodes.Add("Vector4ToColor", under is not null ? "Heat in the alpha" : "White with this alpha");
+        nodes.Wire(white, made, "a");
+        nodes.Wire(made, output.Id, "color");
+        return new GraphSnapshot([.. render.Nodes, .. nodes.Graph.Nodes.Select((node, index) => node with { X = 360 + index % 3 * 200, Y = 300 + index / 3 * 180 })],
+            [.. render.Connections.Where(edge => !(edge.TargetNodeId == output.Id && edge.TargetPortId is "color")), .. nodes.Graph.Connections]);
     }
 }

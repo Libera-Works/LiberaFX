@@ -14,7 +14,7 @@ internal static class SampleRegeneration
     public static void Run(string samples)
     {
         Save(Path.Combine(samples, "SolarSystem.lfxproj"), SolarSystemSample.Create());
-        foreach (var name in new[] { "Beam", "Shockwave", "Slash" })
+        foreach (var name in new[] { "Shockwave", "Slash" })
             Save(Path.Combine(samples, $"Procedural{name}.lfxproj"), ProceduralSamples.Create(name));
     }
 

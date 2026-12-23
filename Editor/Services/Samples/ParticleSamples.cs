@@ -15,7 +15,7 @@ public static partial class ParticleSamples
     public const string MeshSurfacePointSet = "Sphere";
     public const string ParticlePointSet = "Trail";
     public static IReadOnlyList<string> Names { get; } =
-        ["CpuRadial", "CpuFountain", "CpuMeshSurface", "CpuParticlePoints", "CpuPointSetField", "CpuPointSetTopology", "CpuPointSetFieldTopology", PointSetRingsName, TwoPointBeamName, SharedChandelierName, SharedChainsName, "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "CpuRibbonGlow", "CpuTopologyRibbons", "FieldTethers", "FieldExplosion", "FieldImplodeExplode", "FieldPlasmaBall", "FieldActorSwarm", "FieldNoiseSphere", "FieldVortexPuff", "FieldSmokeSwirl", "FieldWebLines", "FieldSdfCrawl", "FieldFluidCarry", "FieldParticleVortex", "FieldParentExplosion", "FluidSmoke", "FluidInk", "FluidWater", "FluidShallowWater", "FluidFire", "FluidWind", "Fireworks",
+        ["CpuRadial", "CpuFountain", "CpuMeshSurface", "CpuParticlePoints", "CpuPointSetField", "CpuPointSetTopology", "CpuPointSetFieldTopology", PointSetRingsName, SharedChandelierName, SharedChainsName, "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "CpuRibbonGlow", "CpuTopologyRibbons", "FieldTethers", "FieldExplosion", "FieldImplodeExplode", "FieldPlasmaBall", "FieldActorSwarm", "FieldNoiseSphere", "FieldVortexPuff", "FieldSmokeSwirl", "FieldWebLines", "FieldSdfCrawl", "FieldFluidCarry", "FieldParticleVortex", "FieldParentExplosion", "FluidSmoke", "FluidInk", "FluidWater", "FluidShallowWater", "FluidFire", "FluidWind", "Fireworks",
             "Fluid3DSmoke", "Fluid3DFire", "Fluid3DWater", "Fluid3DParticles", "Fluid3DWorldField", LitSmokeName, LitExplosionName, "CpuCurveSweep", "CpuPointAttributes", FireBreathName, LightningStrikeName, LightningStrikeToonName, LightningStrikeInkName, "CpuLogoMorph",
             "CpuConstraintRope", "CpuConstraintCloth", ClothOnBallName, RubberBandName, "CpuMetaball", "GpuMetaball", "DirectMetaball", "HitFlash", PointFileName,
             "DistortionShockwave", "DistortionTrailFade", CpuTrailLights, RibbonFacingName,
@@ -85,7 +85,6 @@ public static partial class ParticleSamples
         if (name == "CpuPointSetTopology") return PointSetTopology();
         if (name == PointSetRingsName) return PointSetRings();
         if (name == RubberBandName) return RubberBand();
-        if (name == TwoPointBeamName) return TwoPointBeam();
         if (name == PetalsName) return Petals();
         if (name == TornadoName) return Tornado();
         if (name == VineName) return Vine();
@@ -753,6 +752,12 @@ public static partial class ParticleSamples
             var card = new Builder();
             card.Add(RibbonRendererSchema.CpuKindName, "Direct Ribbon Renderer", values);
             return AddChild(DirectDrawSchema.KindName, name, WithRendererInputs(card.Graph));
+        }
+        // The material of the Ribbon card that DirectRibbon made.
+        public void WireRibbon(Guid material, Guid draw)
+        {
+            var child = Node(draw).ChildGraph!;
+            Wire(material, draw, RendererInputs.OuterPin(child, child.Nodes.Single(node => RibbonRendererSchema.Is(node.Kind)).Id, RendererInputs.MaterialPort)!, "value");
         }
         // #181: every renderer card gets its Material (and Model) input nodes, shown as its container's pins.
         public static GraphSnapshot WithRendererInputs(GraphSnapshot graph)

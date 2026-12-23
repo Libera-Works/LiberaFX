@@ -237,7 +237,7 @@ a stretched spark, a Spawn matrix): Start/End/Up/Width → a 3x4 Matrix with Tra
 at Start (1), the `lengthAxis` (0 X, 1 Y default, 2 Z) along End − Start and scaled by the distance, the other two
 axes scaled by Width. The axis after the length axis (Y for X and Z, Z for Y) leans toward Up; Up parallel to the
 direction falls back to +Z, then +X. Start = End gives no rotation and Length 0. It also outputs Length and Direction.
-Do not hand-build aim math from Cross/Normalize/Compose Matrix. Sample: `DirectBeamBetweenPoints`. **Compose Vector2 / Compose Vector3** (#205) build a
+Do not hand-build aim math from Cross/Normalize/Compose Matrix. Sample: `ReferenceBeam`. **Compose Vector2 / Compose Vector3** (#205) build a
 vector from Float lanes (opposites of Break Vector2/3). All three work in the Effect Graph and in CPU and GPU Render
 Graphs (they compile into ordinary vector and matrix nodes).
 
@@ -1338,7 +1338,9 @@ and refreshes the graph context before the next shared message.
   B, A each to an operation's channel or a constant (signed allowed). Add
   Node offers the preset **Distortion Ring (built-in)**
   (`builtin:distortion-ring`: ring offset × Strength × particle alpha in RG;
-  Radius 0.65, Width 0.25, Strength 0.03 are material inputs). Unreal draws
+  Radius 0.65, Width 0.25, Strength 0.03 are material inputs), and **Glowing Line** for ribbons
+  (`builtin:glowing-line`) and for sprites (`builtin:glowing-line-sprite`): white core, light color, full color, soft edge.
+  Set its Line color, keep the ribbon's RGB at 1 and fade with the alpha. Unreal draws
   CPU, GPU and Direct sprites with a Procedural or default material into the
   slot and runs the Distortion composite (slots bound by Libera Render Target
   Subsystem; Auto Create Default Slots is on by default), plus Model, CPU and
@@ -1364,8 +1366,8 @@ and refreshes the graph context before the next shared message.
   **Sweep** (`GeometrySweep`) starts a branch like a Shape: `path` `line`,
   `circle`, `helix`, or `pointSet` with `pointSet` = the name of a spline
   Point Set (a Procedural Spline is read once, sample `DirectVine`; an Engine
-  Spline is followed while the game moves it, at most 16,384 vertices, sample
-  `DirectSplineBeam`); `section` `round` or `strip`; `radiusCurve` and
+  Spline is followed while the game moves it, at most 16,384 vertices; a beam
+  of light is a ribbon instead, sample `CpuSplineBeam`); `section` `round` or `strip`; `radiusCurve` and
   `twistCurve` are lists of keys (`{"time":0,"value":1,"interpolation":"linear"}`,
   time 0 to 1) that multiply `radius` and `twist`. `radius`, `twist`, `start`
   and `end` can be pins. Sample `DirectTornado`.

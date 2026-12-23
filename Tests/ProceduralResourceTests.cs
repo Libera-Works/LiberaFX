@@ -463,7 +463,7 @@ internal static class ProceduralResourceTests
         return gpu with { Nodes = [.. gpu.Nodes.Select(n => n.Id == made.Id ? made : n), GraphLayers.Find(ParticleSamples.Create("CpuCurveSweep"), GraphLayer.Attribute)!] };
     }
 
-    // #192: the spline that the engine tests give DirectSplineBeam, and move: position, arrive and leave of each knot in metres.
+    // #192: the spline that the engine tests give SplineBeamFixture, and move: position, arrive and leave of each knot in metres.
     // It is flat, so that the frames need no up direction, which each engine gives in its own way.
     private static readonly float[][] BeamKnots =
     [
@@ -474,10 +474,10 @@ internal static class ProceduralResourceTests
     ];
 
     // Before it moves the spline is flat on z = 0, and half a metre higher.
-    // DirectSplineBeam with a Twist that travels: a model that a spline and the time move.
+    // SplineBeamFixture with a Twist that travels: a model that a spline and the time move.
     private static GraphSnapshot TwistingBeam()
     {
-        var beam = ParticleSamples.Create(ParticleSamples.SplineBeamName);
+        var beam = ParticleSamples.Place(LiberaFx.Tests.SplineBeamFixture.Create(), "SplineBeam");
         return beam with { Nodes = [.. beam.Nodes.Select(n => !ProceduralGraph.IsModel(n.Kind) ? n : n with { ChildGraph = Twisted(n.ChildGraph!, 40, 90) })] };
     }
 
@@ -539,7 +539,7 @@ internal static class ProceduralResourceTests
         static GraphSnapshot Fine(GraphSnapshot effect) => effect with { Nodes = [.. effect.Nodes.Select(n => !ProceduralGraph.IsModel(n.Kind) ? n : n with { ChildGraph = n.ChildGraph! with {
             Nodes = [.. n.ChildGraph!.Nodes.Select(c => c.Kind.Value != ProceduralGeometryGraph.SweepKind ? c : c with { Parameters = [.. c.Parameters!.Where(value => value.Id is not ("segments" or "sides")),
                 new("segments", "int", JsonSerializer.SerializeToElement(256)), new("sides", "int", JsonSerializer.SerializeToElement(64))] })] } })] };
-        Require(Error(Fine(ParticleSamples.Create(ParticleSamples.SplineBeamName))).Contains("a model that changes while playing can have 16,384", StringComparison.Ordinal), "The limit of a moving spline.");
+        Require(Error(Fine(ParticleSamples.Place(LiberaFx.Tests.SplineBeamFixture.Create(), "SplineBeam"))).Contains("a model that changes while playing can have 16,384", StringComparison.Ordinal), "The limit of a moving spline.");
         // The points of a model that changes cannot be read by a model.
         GraphSnapshot Source(Func<GraphSnapshot, GraphSnapshot> edit) => good with { Nodes = [.. good.Nodes.Select(n => n.Kind != GraphLayers.AttributeKind ? n :
             n with { ChildGraph = n.ChildGraph! with { Nodes = [.. n.ChildGraph!.Nodes.Select(m => ProceduralGraph.IsModel(m.Kind) ? m with { ChildGraph = edit(m.ChildGraph!) } : m)] } })] };

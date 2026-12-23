@@ -483,10 +483,6 @@
           "to": "ReferenceExplosion.lfxp"
         },
         {
-          "from": "samples/ReferenceHitImpact.lfxp",
-          "to": "ReferenceHitImpact.lfxp"
-        },
-        {
           "from": "samples/ReferenceMuzzleFlash.lfxp",
           "to": "ReferenceMuzzleFlash.lfxp"
         },
@@ -4112,8 +4108,8 @@
     "preview_pictures_smoke": {
       "files": [
         {
-          "from": "samples/ReferenceHitImpact.lfxp",
-          "to": "ReferenceHitImpact.lfxp"
+          "from": "samples/HitMarkBasic.lfxp",
+          "to": "HitMarkBasic.lfxp"
         }
       ],
       "repoFiles": [

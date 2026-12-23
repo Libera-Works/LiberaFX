@@ -300,14 +300,15 @@ public sealed class NodeCatalogEntryViewModel : ObservableObject
         if (preset.Kind == NamedNodePreset.Material)
         {
             // Add Node ▸ Procedural ▸ a built-in Procedural Material preset.
-            Name = text.Get("Procedural.Preset.DistortionRing");
+            Name = text.Get(ProceduralResourceSchema.MaterialPresetKey(preset.Name));
+            if (canCreate) ToolTipText = text.Get(ProceduralResourceSchema.MaterialPresetKey(preset.Name) + ".Help");
             OriginalName = preset.Name;
             KindName = preset.NodeKind.Value;
             Namespace = "Procedural";
             QualifiedName = "Procedural." + preset.Name;
             Group = GraphNodeDefinition.Find(preset.NodeKind) is { } material
                 ? $"{text.Get("Editor.CoreNodes")} / {text.GetOrDefault(material.GroupNameKey, material.Group)}" : "Procedural";
-            SearchTerms = $"{preset.Name} distortion ring shockwave heat haze render target procedural material {Name}";
+            SearchTerms = $"{preset.Name} {text.Get(ProceduralResourceSchema.MaterialPresetKey(preset.Name) + ".Search")} procedural material {Name}";
             return;
         }
         if (preset.Kind == NamedNodePreset.Bones)

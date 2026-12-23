@@ -118,11 +118,11 @@ public static partial class ParticleSamples
     {
         var root = new Builder();
         var sparks = root.AddChild("CpuParticle", "Sparks", Drifting(PlasmaHand, "On the glass", [PlasmaRadius, PlasmaRadius, PlasmaRadius], [0, 0, 0],
-                [.75, .45, 1, 1], .9, .07, .99, glowFromCapture: true, onSphere: PlasmaRadius),
+                [.75, .45, 1, 1], .9, .16, .99, glowFromCapture: true, onSphere: PlasmaRadius),
             ("capacity", "int", 128), ("burst", "int", 12), ("rate", "float", 14d));
         Material(root, sparks);
-        root.DirectRibbon(PlasmaFilaments, (TopologyLayer.DrawParameter, "string", PlasmaFilaments),
-            ("width", "float", .03d), ("tint", "vector4", new double[] { .7, .5, 1, .9 }));
+        var filaments = root.DirectRibbon(PlasmaFilaments, (TopologyLayer.DrawParameter, "string", PlasmaFilaments), ("width", "float", .08d));
+        root.WireRibbon(root.AddProcedural("ProceduralMaterial", "Glowing line", GlowingLineMaterial.Create([.5f, .25f, 1], soft: GlowingLineMaterial.SoftEnds.Tail)), filaments);
         root.Comment("FieldPlasmaBall · Collect External Shapes + Field topology (W7a)\n" +
             "Sparks run over a glass ball of radius 1; Arcs remembers them and the World Topology graph draws a filament from the center to each. " +
             "Put a Libera Field Source tagged Libera.Hand on the player's hand (Unreal / Unity component, Godot node): Hand collects it with a negative Push strength, " +
@@ -143,7 +143,7 @@ public static partial class ParticleSamples
         graph = GraphLayers.Ensure(graph, GraphLayer.Topology, out var topologyLayer);
         var topology = new Builder();
         var source = topology.Add("TopologySource", PlasmaArcs, (TopologyLayer.SourceParameter, "string", PlasmaArcs));
-        var radial = topology.Add("TopologyRadial", "Radial", ("tailWidth", "float", .2d), ("tailAlpha", "float", .6d));
+        var radial = topology.Add("TopologyRadial", "Radial", ("tailWidth", "float", 1d), ("tailAlpha", "float", .5d));
         var output = topology.Add("TopologyOutput", PlasmaFilaments, (TopologyLayer.OutputParameter, "string", PlasmaFilaments));
         topology.Wire(source, radial, TopologyLayer.DrawPort);
         topology.Wire(radial, output, TopologyLayer.DrawPort);

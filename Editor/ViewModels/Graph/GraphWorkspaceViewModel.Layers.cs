@@ -426,7 +426,7 @@ public sealed partial class GraphWorkspaceViewModel
         var node = CreateNodeCore(NamedNodePreset.MaterialKind, x, y, false,
             ProceduralPixelGraph.OwnerParameters(NamedNodePreset.MaterialKind, recipe),
             ProceduralPixelGraph.FromRecipe(recipe, ids, ownStages: false));
-        node.Name = LiberaFx.Services.Settings.LocalizationService.Shared.Get("Procedural.Preset.DistortionRing");
+        node.Name = LiberaFx.Services.Settings.LocalizationService.Shared.Get(ProceduralResourceSchema.MaterialPresetKey(preset));
         return node;
     }
 

@@ -10,7 +10,7 @@ extends SceneTree
 # Fixtures: LiberaFx.Tests --particle-sample-fixtures <dir>; copy <dir>/Reference*.lfxp
 # next to this script (smokes.json lists them).
 
-const NAMES := ["ReferenceFire", "ReferenceSmoke", "ReferenceSparks", "ReferenceExplosion", "ReferenceHitImpact",
+const NAMES := ["ReferenceFire", "ReferenceSmoke", "ReferenceSparks", "ReferenceExplosion",
 	"ReferenceMuzzleFlash", "ReferenceMagicCircle", "ReferenceRainSnow", "ReferencePortal", "ReferenceTrail",
 	"ReferenceLandingDust", "ReferenceSplash", "ReferenceAura", "ReferenceBeam", "ReferenceToonFlame",
 	"ReferenceMagicFire"]
@@ -44,7 +44,7 @@ func run() -> void:
 		player.set_process(false)
 		var peak := 0
 		for frame in 60:
-			# A short one-shot (Hit Impact, 0.3 s) ends inside the second; it is not advanced after that.
+			# A short one-shot (Muzzle Flash) ends inside the second; it is not advanced after that.
 			if not player.is_playing():
 				break
 			if not check(player._advance(1.0 / 60.0) == 0, name + " advances (frame " + str(frame) + ")"):

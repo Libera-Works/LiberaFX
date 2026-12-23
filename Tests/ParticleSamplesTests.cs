@@ -55,6 +55,13 @@ internal static class ParticleSamplesTests
                 if (!System.Text.Encoding.UTF8.GetString(package.RootRenderConfiguration).Contains("\"rule\":\"chain\"", StringComparison.Ordinal))
                     throw new InvalidOperationException(name + " must draw its particles as a Chain ribbon.");
             }
+            else if (name == ParticleSamples.SplineBeamName)
+            {
+                using var render = JsonDocument.Parse(package.RootRenderConfiguration);
+                if (!render.RootElement.GetProperty("cpuParticles").EnumerateArray().Any(draw => draw.TryGetProperty("kind", out var kind) && kind.GetString() == "ribbon" &&
+                        draw.GetProperty("assetPath").GetString() == "builtin:procedural-material"))
+                    throw new InvalidOperationException(name + " must draw its line as a ribbon with a Procedural Material.");
+            }
             else if (name.StartsWith("Cpu", StringComparison.Ordinal) && name != "CpuMetaball")
             {
                 using var render = JsonDocument.Parse(package.RootRenderConfiguration);

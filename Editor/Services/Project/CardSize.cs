@@ -72,7 +72,7 @@ internal static class CardSize
     private static (double Width, double Height) Special(string kind) => kind switch
     {
         "CpuParticle" => (443, 62), "GpuParticle" => (300, 48), "DirectDraw" => (296, 34), "SpawnableGroup" => (0, 46), "GraphGroup" => (0, 30),
-        "CpuParticleAttributesOutput" => (0, 32), "RenderOutput" => (272, 22), "Sequence" => (0, 36), "Select" => (0, 18), "Delay" => (0, 42), "LifeTime" => (0, 38),
+        "CpuParticleAttributesOutput" => (0, 32), "RibbonPointList" => (0, 18), "RenderOutput" => (272, 22), "Sequence" => (0, 36), "Select" => (0, 18), "Delay" => (0, 42), "LifeTime" => (0, 38),
         "CurrentCamera" => (406, 0), "e9778c40-209b-4ce8-918d-35c000000001" => (0, 6), "PointSetCurveFollow" => (0, 10), "ProceduralModel" => (320, 2), "ProceduralMaterial" => (0, 14), "Fluid3D" => (284, 2), "Fluid2D" => (306, 2), "CurlNoise" => (380, 0),
         "VertexAnimation" => (0, 108), "ImageResult" => (0, 100), "GeometryShape" or "GeometryCopyToPoints" or "GeometryPointSet" => (372, 108),
         "ImageDistanceToLines" => (362, 84), // the long names of its outputs

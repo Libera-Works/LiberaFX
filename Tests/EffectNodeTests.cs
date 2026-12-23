@@ -464,7 +464,7 @@ internal static class EffectNodeTests
     // A short burst: one CPU system that emits 8 particles at start, each living 0.5 s.
     private static GraphSnapshot Burst()
     {
-        var path = Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", "ReferenceHitImpact.lfxproj");
+        var path = Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", "HitMarkBasic.lfxproj");
         return EffectNodeAssets.Load(path).Root;
     }
 

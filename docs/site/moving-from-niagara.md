@@ -97,7 +97,7 @@ Decals, soft particles, distortion, fluids and GPU particles also depend on the 
 | Facing and alignment modes | ✓ Same idea | Render Graph orientation presets: **Camera Billboard**, **Particle Facing (velocity)**, **Target LookAt**; the **Facing** node for a fixed axis. |
 | Mesh Renderer | ✓ Same idea | **CPU / GPU Model Renderer** card (Engine Model or Procedural Model). |
 | Ribbon Renderer | ✓ Same idea | **CPU/GPU Ribbon Renderer** along a particle Trail, or a **Direct Ribbon Renderer** drawing a Ribbon Point History. Trails can keep a fixed length (**Length (distance)** / **Maximum length**), pin the texture to the world (UV mode **Tile (World)**) and thin or fade along their length (Render Graph **Normalized Age**). See [Ribbon renderer](ribbon-renderer.md). |
-| Beam Emitter Setup (beam start and end) | ↔ Different way | A **Direct Draw** of a Procedural **Cylinder** placed and stretched by **Transform Between Points** (Start and End give the position, the aim and the length; width pulsing with **Effect Age**), plus CPU particles for the source glow and the hit; see `ReferenceBeam.lfxproj`. Wire moving points to Start and End for a beam between them. |
+| Beam Emitter Setup (beam start and end) | ↔ Different way | A **Direct Ribbon** with the material [Glowing Line](procedural-resources.md#glowing-line), placed and stretched by **Transform Between Points** (Start and End give the position, the aim and the length; width pulsing with **Effect Age**), plus CPU particles for the source glow and the hit; see `ReferenceBeam.lfxproj`. Wire moving points to Start and End for a beam between them. |
 | Light Renderer | ✗ Missing | The [Light renderer](light-renderer.md) works only in Godot so far (#150). |
 | Decal Renderer | ✓ Same idea | **CPU Decal Renderer** (one decal per particle) or **Direct Decal Renderer** in a Direct Draw; see [Decal renderer](decal-renderer.md). GPU particles have a **GPU Decal Renderer** (its decals follow a few frames late). |
 | Component Renderer | ✗ Missing | No per-particle scene objects; call game code with Game I/O script actions. |
@@ -138,7 +138,7 @@ Bundled samples build the classic effects with the Effect Graph and simple shape
 | `ReferenceSmoke.lfxproj` | Smoke: alpha-blended puffs that grow as they rise. |
 | `ReferenceSparks.lfxproj` | Sparks: velocity-aligned streaks under gravity. |
 | `ReferenceExplosion.lfxproj` | Explosion (one shot): flash, fireball, debris sparks, smoke, a shock ring and a scorch mark decal. |
-| `ReferenceHitImpact.lfxproj` | Hit impact (one shot): flash, sparks and a ring. |
+| `HitMarkBasic.lfxproj` | Hit mark (one shot): a white core, uneven spikes and sparks. |
 | `ReferenceMuzzleFlash.lfxproj` | Muzzle flash (one shot): core, cone along +Z and smoke. |
 | `ReferenceMagicCircle.lfxproj` | Magic circle: two turning Direct Draw circles, a glow decal on the ground and rising motes. |
 | `ReferenceRainSnow.lfxproj` | Rain and snow: a box of rain streaks and drifting snow. |
@@ -147,7 +147,7 @@ Bundled samples build the classic effects with the Effect Graph and simple shape
 | `ReferenceLandingDust.lfxproj` | Landing dust (one shot): a dust ring pushed out along the ground and pebbles that bounce (Collide Plane). |
 | `ReferenceSplash.lfxproj` | Water splash (one shot): velocity-stretched droplets that fall and stop on the ground, spray mist and a ripple ring. |
 | `ReferenceAura.lfxproj` | Aura: wisps rising around a character and swayed by curl noise, sparks and a turning ring at the feet. |
-| `ReferenceBeam.lfxproj` | Beam: a 10 m beam along +Z with a pulsing core and glow (Direct Draw of a procedural Cylinder placed by Transform Between Points), a source glow and hit sparks. |
+| `ReferenceBeam.lfxproj` | Beam: a beam of about 10 m between two moving points, with a pulsing width (a Direct Ribbon with the material Glowing Line, placed by Transform Between Points), a source glow and hit sparks. |
 | `ReferenceToonFlame.lfxproj` | Toon flame: flat colours with a hard edge, from a **Masked** Procedural Material whose opacity loses the particle's age. |
 | `ReferenceMagicFire.lfxproj` | A campfire beside a magic fire: the campfire follows the camera's exposure, the magic fire looks the same at every exposure ([Exposure compensation](procedural-resources.md#exposure-compensation)). |
 

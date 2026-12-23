@@ -54,7 +54,7 @@ Maximum age, Capacity and Maximum length all limit a trail; whichever is reached
 
 ### Thin and fade a trail along its length
 
-In a Ribbon card's Render Graph, the **Render Particle** values Age, Life and Normalized Age run along each strip: Age is the distance from the newest point, Life the strip's length, so Normalized Age is 0 at the head and 1 at the tail end. Multiply Size and Color by 1 − Normalized Age (a **Lerp** from 1 to 0) for a trail that thins and fades toward its tail, on CPU and GPU ribbons alike. The bundled samples below do this.
+In a Ribbon card's Render Graph, the **Render Particle** values Age, Life and Normalized Age run along each strip: Age is the distance from the newest point, Life the strip's length, so Normalized Age is 0 at the head and 1 at the tail end. Multiply Size and Color by 1 − Normalized Age (a **Lerp** from 1 to 0) for a trail that thins and fades toward its tail, on CPU and GPU ribbons alike. For a trail that looks like light, use the material [Glowing Line](procedural-resources.md#glowing-line) and multiply only the alpha. The bundled samples below do this.
 
 ## Draw a ◆ topology
 

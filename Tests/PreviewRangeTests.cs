@@ -223,7 +223,7 @@ internal static class PreviewRangeTests
             "A measurement can be cancelled.");
     }
 
-    private const string EndingSample = "ReferenceHitImpact";
+    private const string EndingSample = "HitMarkBasic";
     private const string ContinuousSample = "CpuFountain";
     private const string GpuSample = "GpuCurlTurbulence";
 

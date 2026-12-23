@@ -2,7 +2,6 @@
 
 ProceduralSlash.lfxproj: 斬撃 / Slash
 ProceduralShockwave.lfxproj: 衝撃波 / Shockwave
-ProceduralBeam.lfxproj: ビーム / Beam
 
 モデル、テクスチャー、マテリアルを生成し、既存の Model Draw で描画します。
 プロシージャルノードをダブルクリックして Flow を編集してください。

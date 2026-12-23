@@ -97,7 +97,7 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 | Facing and alignment modes | ✓ あり | Render Graph の向きのプリセット：**Camera Billboard（カメラを向く）**・**Particle Facing（速度の向き）**・**Target LookAt（対象を向く）**。固定の軸は **Facing** ノード。 |
 | Mesh Renderer | ✓ あり | **CPU / GPU Model Renderer** のカード（Engine Model か Procedural Model）。 |
 | Ribbon Renderer | ✓ あり | パーティクルのトレイルに沿う **CPU/GPU Ribbon Renderer**、またはリボン点履歴を描く **Direct Ribbon Renderer**。軌跡の長さを一定に保つ（**長さ（距離）** / **最大の長さ**）、テクスチャをワールドに固定する（UV モード **タイル (ワールド)**）、長さに沿って細く・薄くする（Render Graph の **Normalized Age**）ことができる。[リボンレンダラー](ribbon-renderer.md) を参照。 |
-| Beam Emitter Setup（ビームの始点と終点） | ↔ 別のやり方 | Procedural の **Cylinder** を **2 点の間の変換**で置いて伸ばす **Direct Draw**（始点と終点で位置・向き・長さが決まる。太さは **エフェクト経過時間**（Effect Age）で脈打つ）と、根元の光と当たった所の CPU パーティクル。`ReferenceBeam.lfxproj` を参照。動く 2 点の間のビームは、その 2 点を始点と終点につなぐだけです。 |
+| Beam Emitter Setup（ビームの始点と終点） | ↔ 別のやり方 | マテリアル [光る線](procedural-resources.md#glowing-line) の **Direct Ribbon** を **2 点の間の変換**で置いて伸ばす（始点と終点で位置・向き・長さが決まる。太さは **エフェクト経過時間**（Effect Age）で脈打つ）と、根元の光と当たった所の CPU パーティクル。`ReferenceBeam.lfxproj` を参照。動く 2 点の間のビームは、その 2 点を始点と終点につなぐだけです。 |
 | Light Renderer | ✗ なし | [Light のレンダラー](light-renderer.md)が動くのは、今は Godot だけ（#150）。 |
 | Decal Renderer | ✓ あり | **CPU Decal Renderer**（パーティクルごとに 1 枚）または Direct Draw の **Direct Decal Renderer**。[デカールのレンダラー](decal-renderer.md)を参照。GPU パーティクルには **GPU Decal Renderer** がある（デカールは数フレーム遅れてついていく）。 |
 | Component Renderer | ✗ なし | パーティクルごとのシーンオブジェクトはない。ゲームのコードは Game I/O のスクリプトアクションで呼ぶ。 |
@@ -138,7 +138,7 @@ Effect Graph だけではまだ作れないものと、その課題です。近�
 | `ReferenceSmoke.lfxproj` | 煙：上がりながら大きくなるアルファブレンドの煙。 |
 | `ReferenceSparks.lfxproj` | 火花：重力で落ちる、速度の向きに伸びた筋。 |
 | `ReferenceExplosion.lfxproj` | 爆発（1 回）：閃光・火球・破片の火花・煙・衝撃波のリング・焦げ跡のデカール。 |
-| `ReferenceHitImpact.lfxproj` | ヒット（1 回）：閃光・火花・リング。 |
+| `HitMarkBasic.lfxproj` | ヒットマーク（1 回）：白い芯・長さのそろわないトゲ・火花。 |
 | `ReferenceMuzzleFlash.lfxproj` | マズルフラッシュ（1 回）：コア・+Z へのコーン・煙。 |
 | `ReferenceMagicCircle.lfxproj` | 魔法陣：回る 2 つの Direct Draw の円、地面の光のデカール、上がる光の粒。 |
 | `ReferenceRainSnow.lfxproj` | 雨と雪：箱の中の雨の筋と、漂う雪。 |
@@ -147,7 +147,7 @@ Effect Graph だけではまだ作れないものと、その課題です。近�
 | `ReferenceLandingDust.lfxproj` | 着地の土ぼこり（1 回）：地面に沿って広がる土煙と、地面で跳ねる小石（Collide Plane）。 |
 | `ReferenceSplash.lfxproj` | 水しぶき（1 回）：速度の向きに伸びて落ち、地面で止まるしずく、霧、波紋のリング。 |
 | `ReferenceAura.lfxproj` | オーラ：キャラクターの周りで上がり、カールノイズで揺れる炎、火花、足元で回るリング。 |
-| `ReferenceBeam.lfxproj` | ビーム：+Z へ 10 m、脈打つ芯と光（Procedural の Cylinder を 2 点の間の変換で置く Direct Draw）、根元の光、当たった所の火花。 |
+| `ReferenceBeam.lfxproj` | ビーム：動く 2 点の間に約 10 m、脈打つ太さ（マテリアル「光る線」の Direct Ribbon を 2 点の間の変換で置く）、根元の光、当たった所の火花。 |
 | `ReferenceToonFlame.lfxproj` | トゥーンの炎：くっきりした輪郭と塗り分けの色。ブレンドが **マスク** の Procedural Material で、粒が年を取ると欠けて消える。 |
 | `ReferenceMagicFire.lfxproj` | 焚き火と魔法の炎：焚き火はカメラの露出に従い、魔法の炎はどの露出でも同じに見える（[露出の打ち消し](procedural-resources.md#exposure-compensation)）。 |
 

@@ -22,6 +22,14 @@ Engine targets and versions (Unreal latest two, Unity 6.3 LTS + 7.0, Godot 4.8 m
   that is better as a whole, although the other had many good single frames. A contact sheet alone does not decide a look: a choice of looks is shown as a film in real time.
 - **In a group of living things each one has its own time** (user, 2026-12-24, #351): own clock, own order of movements, own place to fly about. *Why: when all of them scatter and gather at the same
   moments, none of them looks alive.* `CpuButterflies` plays at the real speed (user, 2026-12-24); one number, Speed, slows all of them.
+- **Anything that glows as a line has a continuous course across its width** (user, 2026-12-23, #368: a white stripe in the middle without a gradient "feels really wrong"): nearly white core, light color, full color, then a soft end at 0 on the edge, with no visible border. The ends run out softly or round. The core is above 1 so that a game's bloom takes it up, and it must look right without bloom.
+  - One recipe: `GlowingLineMaterial` (the only place with the numbers), offered to authors as the material preset **Glowing Line**. Never stack a thin bright shape on a wide one of one color.
+  - Make the brightness weaker before it is colored (alpha), not the finished color: a weaker line then gets narrower and keeps its course.
+  - A glowing ribbon keeps one width along its length and thins by its alpha: between two widths the middle of the texture jumps to the side (each piece is two triangles), and the core runs in zigzags. Half of the width stays below the radius of the tightest bend.
+  - A glow must not follow small kinks (user, 2026-12-23, #357: it looks jagged): core and glow are one brightness course, and small bends fade out with the distance from the core.
+  - An end under a star or a ball does not fade (user, 2026-12-23, #368: star and ribbon were apart): the line keeps full light and width right to it, and the glow of the star, at least as wide as the visible line, rounds it off. A trail fades only at its tail.
+  - A trail of hot light cools down (`GlowingLineMaterial.Create(cooling: true)`): white and yellow above 1, gold, orange, at last dark red. Light and hue fall together; a pale core that only turns transparent looks painted.
+  - Lines that show geometry (rope, rubber band, ribbon facing, curves) stay plain.
 - Sample generators write `.lfxproj`; regenerate (`--write-authoring-samples`), never hand-edit or script-edit project files.
 - Polished showcase effects need professional VFX artists; technical and feature demos are fine to build in-house.
 - **`GpuCameraSnowFollow` stays a sample; `GpuCameraDustAhead` and `GpuGlowTrails` go** (#368; decided by the coordinator by recommendation while the user was away, shown to the user on 2026-12-23 without objection; not the user's words). A GPU twin of a CPU sample that the tests still need becomes a test graph.

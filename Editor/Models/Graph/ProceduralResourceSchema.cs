@@ -369,8 +369,10 @@ public static class ProceduralResourceSchema
     }
 
     /// <summary>Built-in Procedural Material presets, by id (post-process.md §1.4).</summary>
-    public static IReadOnlyList<string> MaterialPresets { get; } = [DistortionRingPreset];
-    public const string DistortionRingPreset = "builtin:distortion-ring";
+    public static IReadOnlyList<string> MaterialPresets { get; } = [DistortionRingPreset, GlowingLinePreset, GlowingLineSpritePreset];
+    public const string DistortionRingPreset = "builtin:distortion-ring", GlowingLinePreset = "builtin:glowing-line", GlowingLineSpritePreset = "builtin:glowing-line-sprite";
+    /// <summary>The text key of a preset's name; its search words are under the same key with "Search".</summary>
+    public static string MaterialPresetKey(string id) => "Procedural.Preset." + string.Concat(id["builtin:".Length..].Split('-').Select(word => char.ToUpperInvariant(word[0]) + word[1..]));
 
     /// <summary>
     /// builtin:distortion-ring: the shock-wave ring offset (outward from the quad centre, a smooth bump at Radius with
@@ -398,6 +400,8 @@ public static class ProceduralResourceSchema
                 new() { Constant = 0 }, new() { Constant = 0 }
             ]
         },
+        GlowingLinePreset => GlowingLineMaterial.Create([.09f, .3f, 1]),
+        GlowingLineSpritePreset => GlowingLineMaterial.Create([.09f, .3f, 1], sprite: true),
         _ => throw new ArgumentException($"Unknown Procedural Material preset '{id}'. Known: {string.Join(", ", MaterialPresets)}.")
     };
 

@@ -234,10 +234,11 @@ that the game gives.
 
 The sample `DirectVine.lfxproj` has a **Procedural Spline** with the name Path. A Sweep makes
 the stem along it, and **Copy to Points** puts a leaf on each knot of the same Point Set.
-**Effect Age** drives the pin of **End**, so the vine grows.
+**Effect Age** drives the pin of **End**, so the vine grows. The same works with a spline that
+the game sends: use an **Engine Spline** in place of the Procedural Spline.
 
-The sample `DirectSplineBeam.lfxproj` has an **Engine Spline** with the slot Path. Put a
-spline on the object that plays the effect: the beam appears on it and follows it.
+For a beam of light along a spline of the game, use a ribbon that faces the camera instead of a
+tube: see the sample `CpuSplineBeam.lfxproj` and [Glowing line](#glowing-line).
 
 ## Bend, twist or repeat an imported model {#start-from-an-imported-model}
 
@@ -441,6 +442,25 @@ colour's alpha and maps it to R and G, with B and A set to 0. Radius, Width and
 Strength are material inputs you can wire. The editor preview shows only the
 positive part of R and G.
 
+## A line that glows {#glowing-line}
+
+A beam or a trail looks like light when its brightness falls smoothly from the middle to the edge: a nearly white core, a light color, the full color, then nothing. A single bright color looks like a painted stripe. Two materials in **Add Node** have this course ready:
+
+- **Glowing Line for ribbons (built-in)**: for a ribbon, a trail or a beam of two points.
+- **Glowing Line for sprites (built-in)**: for a stretched sprite, such as a spark (Render Graph preset *Stretch by Speed*).
+
+1. Add one of them and connect it to the renderer's **Material** pin.
+2. Pick the color at the node **Line color**. Give its largest channel the value 1; the core gets white by itself.
+3. Set the width at the ribbon or the sprite. Take it about three times as wide as the bright line you want: the outer part is the soft glow.
+4. To make the line fade, lower the **alpha** of the particle or the ribbon. The line gets narrower as it gets weaker. Leave red, green and blue at 1.
+5. Keep the **width** of a ribbon the same along its whole length. Where the width changes from point to point, the bright middle runs in small zigzags. In tight bends, keep half of the width smaller than the radius of the bend; a wider ribbon folds over itself.
+
+The core is above 1, so a game with bloom makes it shine; without bloom it is white. **Emission** on the Result makes all of it stronger.
+
+The ribbon version also fades both ends of the line (**Soft ends**). This needs the UV mode **Stretch**. With a **Tile** mode, U starts again in every repeat: connect **Soft course** straight to **Weaker with the alpha**. An end that lies under the glow of a star or a ball must not fade, or a gap shows between the two: set the keys at that end of the **Soft ends** curve to 1.
+
+The samples `ReferenceBeam`, `ReferenceTrail`, `CpuGlowTrails`, `CpuSplineBeam`, `GpuRibbonDust` and `FieldPlasmaBall` use this material.
+
 ## Make a noise {#noise}
 
 Add **Noise** to a Procedural Texture or Material. Every kind tiles: the left edge meets the right edge, and the top meets the bottom.
@@ -612,8 +632,8 @@ Materials are unlit, with Alpha, Additive, Opaque or Masked [blending](#blending
 geometry. Only the material decides this, on every renderer and in every engine. Over-budget recipes report errors instead of silently
 truncating geometry or freezing animation.
 
-The bundled `ProceduralSlash.lfxproj`, `ProceduralShockwave.lfxproj` and
-`ProceduralBeam.lfxproj` samples require no external mesh or image assets. Use
+The bundled `ProceduralSlash.lfxproj` and `ProceduralShockwave.lfxproj`
+samples require no external mesh or image assets. Use
 the target engine preview to inspect their final appearance.
 
 ## Next steps

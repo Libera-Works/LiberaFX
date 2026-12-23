@@ -6,13 +6,13 @@
       "ReferenceExplosion": { "ground": true, "times": [0.05, 0.2, 0.6, 2.0] }, "ReferenceMuzzleFlash": { "yaw": 75, "times": [0.0167, 0.05, 0.12, 0.5] }, "ReferenceLandingDust": { "ground": true },
       "DarkFlame": { "ground": true }, "ToonFlame": { "ground": true }, "FireBreath": { "ground": true, "yaw": 65, "times": [0.3, 1.0, 1.7, 2.2] } } },
     { "name": "Beams and trails", "samples": {
-      "ProceduralBeam": {}, "ReferenceBeam": { "yaw": 65 }, "DirectBeamBetweenPoints": {},
-      "DirectSplineBeam": { "spline": { "slot": "Path", "knots": [[-2, 0, 0], [-0.7, 0.9, 0.4], [0.7, -0.3, -0.4], [2, 0.6, 0]] }, "note": "needs a spline of the game (made by the script)" },
+      "ReferenceBeam": { "yaw": 65 },
+      "CpuSplineBeam": { "spline": { "slot": "Path", "knots": [[-2, 0, 0], [-0.7, 0.9, 0.4], [0.7, -0.3, -0.4], [2, 0.6, 0]] }, "note": "needs a spline of the game (made by the script)" },
       "ReferenceTrail": {}, "CpuGlowTrails": {}, "CpuTrailLights": { "ground": true }, "CpuRibbonGlow": {}, "CpuTopologyRibbons": {},
       "CpuRibbonFaceCamera": {}, "ProceduralSlash": {},
       "LightningStrike": { "ground": true, "times": [0.05, 0.2, 0.4, 1.0] }, "LightningStrikeToon": { "ground": true, "times": [0.05, 0.2, 0.4, 1.0] }, "LightningStrikeInk": { "ground": true, "times": [0.05, 0.2, 0.4, 1.0] } } },
     { "name": "Hits", "samples": {
-      "HitMarkBasic": {}, "HitMarkCritical": {}, "HitMarkFire": {}, "ReferenceHitImpact": {},
+      "HitMarkBasic": {}, "HitMarkCritical": {}, "HitMarkFire": {},
       "HitShield": { "signals": [["ShieldHit", 0.3, 1.1, 1.3, -1.05], ["ShieldHit", 0.9, -1.2, 0.9, -1.32], ["ShieldHit", 1.5, 0, 1.9, -0.62]], "times": [0.2, 0.5, 1.1, 1.8], "note": "waits for Signals: three hits sent" },
       "ElementHits": { "signals": [["HitFire", 0.05, -1.5, 0, 0], ["HitIce", 0.4, 0, 0, 0], ["HitThunder", 0.75, 1.5, 0, 0]], "note": "waits for Signals: fire, ice, thunder sent" },
       "HitFlash": { "times": [0.0333, 0.1, 0.25, 1.0], "ground": true, "wall": true, "boxes": [[-1.5, 0.5, 1, 1, 1, 1], [1.4, 0.75, 0.6, 0.8, 1.5, 0.8]], "eye": [0, 1.4, -6], "look": [0, 0.8, 0] },

@@ -228,7 +228,7 @@ internal static class GlobalGameIoTests
             SpawnableGroupPackageBinary.Serialize(read).AsSpan().SequenceEqual(bytes), "the block round-trips");
         Require(read.GlobalGameIo.Single(item => item.Id == Wind).Initial.SequenceEqual([1, 2, 3]), "with the initial value");
         // An effect without globals gives the same bytes whatever the project's list holds.
-        var sample = EffectNodeAssets.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", "ReferenceHitImpact.lfxproj")).Root;
+        var sample = EffectNodeAssets.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", "HitMarkBasic.lfxproj")).Root;
         var with = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(sample));
         Require((BitConverter.ToUInt32(with, 20) & 1024) == 0, "no globals, no block");
         GlobalGameIo.ResetCurrent();

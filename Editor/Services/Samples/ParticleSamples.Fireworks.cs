@@ -100,14 +100,14 @@ public static partial class ParticleSamples
             @Position = pointSetRead("Position", at);
             @Velocity = float3(cos(angle) * radius, height, sin(angle) * radius) * (11.5 + random(@Seed + 1u) * 2.5);
             @Lifetime = 2 + random(@Seed + 2u) * 0.8;
-            @Size = float2(0.3, 0.3);
-            @Color = float4(7, 3.7, 0.95, 1);
+            @Size = float2(0.45, 0.45);
+            @Color = float4(1, 1, 1, 1);
             @Custom0 = random(@Seed + 3u);
             """), """
             @Velocity = @Velocity * exp(-1.75 * dt) + float3(0, -4.8, 0) * dt;
             @Position += @Velocity * dt;
             let part = saturate(@Age / @Lifetime);
-            @Color = float4(lerp(7, 4.2, part), lerp(3.7, 1.5, part), lerp(0.95, 0.3, part), 1 - part * part);
+            @Color.a = 1 - part * part;
             let turns = @Age * 3 + @Custom0;
             let fired = emitEvent(floor(turns) - floor(turns - dt * 3));
             """);
@@ -126,10 +126,10 @@ public static partial class ParticleSamples
             """);
         var glint = FireMaterial(root, "Glint material", GlintMaterial);
         root.WireGpu(glint, rockets);
-        root.WireGpu(glint, stars);
+        root.WireGpu(FireMaterial(root, "Star material", StarMaterial), stars);
         root.WireGpu(glint, glitter);
         root.WireGpu(FireMaterial(root, "Soft glow material", SoftMaterial), flash);
-        var trail = FireMaterial(root, "Trail material", TrailFireMaterial);
+        var trail = FireMaterial(root, "Trail material", GlowingLineMaterial.Create([1, .5f, .13f], soft: GlowingLineMaterial.SoftEnds.None, cooling: true));
         FireTrails(root, stars, trail);
         var sets = new Builder();
         FireEvents(sets, "Burst", "Rockets", "death");
@@ -158,7 +158,7 @@ public static partial class ParticleSamples
             (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)));
     }
 
-    // A Trail of each star drawn by a GPU Ribbon Renderer, thinner and darker toward its old end.
+    // A Trail of each star drawn by a GPU Ribbon Renderer as a Glowing Line, thinner and weaker toward its old end.
     private static void FireTrails(Builder root, Guid system, Guid material)
     {
         var particle = GraphLayers.EnsureParticleTopology(root.Node(system), out var container);
@@ -171,9 +171,9 @@ public static partial class ParticleSamples
         var topology = new GraphSnapshot([source, .. made.Nodes.Select(node => node with { Y = node.Y + 200 })],
             [new(source.Id, rule, TopologyLayer.DrawPort), .. made.Connections]);
         var flow = new Builder();
-        flow.Add(RibbonRendererSchema.GpuKindName, "GPU Ribbon Renderer", (TopologyLayer.DrawParameter, "string", "Trails"), ("width", "float", 2.6));
+        flow.Add(RibbonRendererSchema.GpuKindName, "GPU Ribbon Renderer", (TopologyLayer.DrawParameter, "string", "Trails"), ("width", "float", 1d));
         var card = flow.Graph.Nodes.Single();
-        var ribbon = card with { X = 720, Y = 600, ChildGraph = TaperAlongRibbon(card.ChildGraph!) };
+        var ribbon = card with { X = 720, Y = 600, ChildGraph = GlowAlongRibbon(card.ChildGraph!, under: .09) };
         var child = particle.ChildGraph!;
         child = Builder.WithRendererInputs(child with
         {
@@ -563,6 +563,27 @@ public static partial class ParticleSamples
         Pixel(17, 3, 6, []), Pixel(17, 13, 12, []), Pixel(24, 14, 0, [])
     ]);
 
+    // The star at the tip of a trail: the round end of the same glowing line, and the glint on top.
+    private static readonly ProceduralRecipe StarMaterial = Star(GlowingLineMaterial.Create([1, .5f, .13f], cooling: true, round: true));
+
+    private static ProceduralRecipe Star(ProceduralRecipe end)
+    {
+        var first = (uint)end.Operations.Length;
+        var result = first + 10;
+        return end with
+        {
+            Operations =
+            [
+                .. end.Operations,
+                Pixel(3, 0, 0, [1, 39, 0, 0, 0, .5f, .5f]), Pixel(5, first + 1, 0, [.5f, .5f, 2]), Pixel(25, first + 2, 0, []), Pixel(23, first + 3, 0, [4.5f]),
+                Pixel(1, 0, 0, [4.2f, 2.2f, .6f, 0]), Pixel(18, first + 4, first + 5, []), // 6: glint
+                Pixel(37, 0, 0, []), Pixel(28, first + 7, 0, [3]), Pixel(18, first + 6, first + 8, []), Pixel(17, end.OutputRegister, first + 9, [])
+            ],
+            OutputRegister = result,
+            OutputChannels = [.. end.OutputChannels!.Select(channel => channel.Register == end.OutputRegister ? channel with { Register = result } : channel)]
+        };
+    }
+
     private static readonly ProceduralRecipe SoftMaterial = Light([Pixel(5, 0, 0, [.5f, .5f, 2]), Pixel(25, 1, 0, []), Pixel(23, 2, 0, [3.6f])]);
 
     // Across: a hot line and a glow. Along: bright at the head (the sprite's top), gone at the tail.
@@ -573,11 +594,5 @@ public static partial class ParticleSamples
         Pixel(18, 4, 4, []), Grey(.55f), Pixel(18, 6, 7, []), Pixel(17, 5, 8, []), Pixel(19, 3, 9, []), Pixel(24, 10, 0, []), // 11: thinner at both ends
         Pixel(23, 11, 0, [16]), Pixel(23, 11, 0, [4]), Grey(.13f), Pixel(18, 13, 14, []), Pixel(17, 12, 15, []),  // 16: a hot line and its glow
         Pixel(25, 4, 0, []), Pixel(23, 17, 0, [1.2f]), Pixel(18, 16, 18, []), Pixel(24, 19, 0, [])
-    ]);
-
-    private static readonly ProceduralRecipe TrailFireMaterial = Light(
-    [
-        Pixel(4, 0, 0, [0, 1, -.5f]), Pixel(18, 1, 1, []), Pixel(23, 2, 0, [.5f]), Grey(2), Pixel(18, 3, 4, []), Pixel(25, 5, 0, []),
-        Pixel(23, 6, 0, [9]), Pixel(23, 6, 0, [3]), Grey(.06f), Pixel(18, 8, 9, []), Pixel(17, 7, 10, []), Pixel(24, 11, 0, [])
     ]);
 }

@@ -5,7 +5,7 @@ extends SceneTree
 # effect says so, and requests it cannot draw get a reason instead of pictures. The whole way from the MCP tool is
 # checked by godot_editor_preview.
 
-const FX := "ReferenceHitImpact"
+const FX := "HitMarkBasic"
 const GREY := [0.35, 0.35, 0.35]
 
 

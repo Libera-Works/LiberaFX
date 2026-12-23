@@ -99,7 +99,7 @@ Decals, soft particles, distortion, fluids and GPU particles also depend on the 
 | Orient: Face Camera, Along Velocity, Fixed Axis | ✓ Same idea | Render Graph orientation presets: **Camera Billboard**, **Particle Facing (velocity)**, **Target LookAt**; the **Facing** node for a fixed axis. |
 | Output Particle Mesh | ✓ Same idea | **CPU / GPU Model Renderer** card (Engine Model or Procedural Model). |
 | Output Particle Strip | ✓ Same idea | **CPU/GPU Ribbon Renderer** along a particle Trail, or a **Direct Ribbon Renderer** drawing a Ribbon Point History. Trails can keep a fixed length (**Length (distance)** / **Maximum length**), pin the texture to the world (UV mode **Tile (World)**) and thin or fade along their length (Render Graph **Normalized Age**). See [Ribbon renderer](ribbon-renderer.md). |
-| Output Particle Line / beams | ↔ Different way | Particles stretched along their velocity (Render Graph preset **Stretch by Speed**) for lines; for a beam, a **Direct Draw** of a Procedural **Cylinder** placed and stretched between two points by **Transform Between Points**, see `ReferenceBeam.lfxproj`. |
+| Output Particle Line / beams | ↔ Different way | Particles stretched along their velocity (Render Graph preset **Stretch by Speed**) for lines; for a beam, a **Direct Ribbon** with the material [Glowing Line](procedural-resources.md#glowing-line), placed and stretched between two points by **Transform Between Points**, see `ReferenceBeam.lfxproj`. |
 | Output Point / Line | ↔ Different way | **Particle Facing (velocity)** sprite with a thin Size. |
 | Output Decal | ✓ Same idea | **CPU Decal Renderer** (one decal per particle) or **Direct Decal Renderer** in a Direct Draw, drawn by URP Decal Projectors; see [Decal renderer](decal-renderer.md). GPU particles have a **GPU Decal Renderer** (its decals follow a few frames late). |
 | Sort | ✓ Same idea | **Sort particles** on the CPU and GPU Sprite / Model Renderer: view depth, distance, oldest or youngest first ([Draw smoke back to front](cpu-particles.md#sort-particles)). An exact or a faster approximate [Sort method](cpu-particles.md#sort-method). Order between renderers and effects: [Draw order](draw-order.md). |
@@ -137,7 +137,7 @@ Bundled samples build the classic effects with the Effect Graph and simple shape
 | `ReferenceSmoke.lfxproj` | Smoke: alpha-blended puffs that grow as they rise. |
 | `ReferenceSparks.lfxproj` | Sparks: velocity-aligned streaks under gravity. |
 | `ReferenceExplosion.lfxproj` | Explosion (one shot): flash, fireball, debris sparks, smoke, a shock ring and a scorch mark decal. |
-| `ReferenceHitImpact.lfxproj` | Hit impact (one shot): flash, sparks and a ring. |
+| `HitMarkBasic.lfxproj` | Hit mark (one shot): a white core, uneven spikes and sparks. |
 | `ReferenceMuzzleFlash.lfxproj` | Muzzle flash (one shot): core, cone along +Z and smoke. |
 | `ReferenceMagicCircle.lfxproj` | Magic circle: two turning Direct Draw circles, a glow decal on the ground and rising motes. |
 | `ReferenceRainSnow.lfxproj` | Rain and snow: a box of rain streaks and drifting snow. |
@@ -146,7 +146,7 @@ Bundled samples build the classic effects with the Effect Graph and simple shape
 | `ReferenceLandingDust.lfxproj` | Landing dust (one shot): a dust ring pushed out along the ground and pebbles that bounce (Collide Plane). |
 | `ReferenceSplash.lfxproj` | Water splash (one shot): velocity-stretched droplets that fall and stop on the ground, spray mist and a ripple ring. |
 | `ReferenceAura.lfxproj` | Aura: wisps rising around a character and swayed by curl noise, sparks and a turning ring at the feet. |
-| `ReferenceBeam.lfxproj` | Beam: a 10 m beam along +Z with a pulsing core and glow (Direct Draw of a procedural Cylinder placed by Transform Between Points), a source glow and hit sparks. |
+| `ReferenceBeam.lfxproj` | Beam: a beam of about 10 m between two moving points, with a pulsing width (a Direct Ribbon with the material Glowing Line, placed by Transform Between Points), a source glow and hit sparks. |
 | `ReferenceToonFlame.lfxproj` | Toon flame: flat colours with a hard edge, from a **Masked** Procedural Material whose opacity loses the particle's age. |
 | `ReferenceMagicFire.lfxproj` | A campfire beside a magic fire: the campfire follows the camera's exposure, the magic fire looks the same at every exposure ([Exposure compensation](procedural-resources.md#exposure-compensation)). |
 

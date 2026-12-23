@@ -57,5 +57,5 @@ it must be exported again.
 - `.NET --host-read-outputs` (`Tests/HostReadOutputTests.cs`, needs the native library) goes through every node
   definition, wires each value output straight into every kind of host-read input and through an ordinary node, plays
   both, and compares the values.
-- `ReferenceBeam` places its Cylinders with the node, so the reference-effect checks in Unreal, Unity and Godot cover
+- `ReferenceBeam` places its ribbon with the node, so the reference-effect checks in Unreal, Unity and Godot cover
   it in engines.

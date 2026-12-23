@@ -14,7 +14,7 @@ public static partial class ParticleSamples
 {
     // A computed property: Names (another part of this class) reads it while its own static fields initialise.
     public static IReadOnlyList<string> ReferenceNames =>
-        ["ReferenceFire", "ReferenceSmoke", "ReferenceSparks", "ReferenceExplosion", "ReferenceHitImpact",
+        ["ReferenceFire", "ReferenceSmoke", "ReferenceSparks", "ReferenceExplosion",
          "ReferenceMuzzleFlash", "ReferenceMagicCircle", "ReferenceRainSnow", "ReferencePortal", "ReferenceTrail",
          "ReferenceLandingDust", "ReferenceSplash", "ReferenceAura", "ReferenceBeam", "ReferenceToonFlame", "ReferenceMagicFire"];
 
@@ -184,23 +184,6 @@ public static partial class ParticleSamples
                     "fading over 6 s.\n" +
                     "閃光・火の玉・破片の火花・煙・地面の衝撃波・焦げ跡（デカール、6 秒で消える）の 6 層。1 回だけ再生します。");
                 break;
-            case "ReferenceHitImpact":
-                loop = false;
-                AddLayer(root, new Layer("Contact flash")
-                {
-                    Burst = 1, Life = (.1, .1), Size = [1.2, 1.2], SizeOverLife = (.5, 1.3),
-                    ColorStart = [5, 4.5, 3.5, 1], ColorEnd = [3, 2, 1, 1], Alpha = [(0, 1), (1, 0)]
-                });
-                AddLayer(root, new Layer("Impact sparks")
-                {
-                    Burst = 40, Shape = EmitShape.Sphere, ShapeSize = [.05], RadialSpeed = (3, 8), Life = (.15, .35),
-                    Size = [.02, .25], Drag = 4, ColorStart = [5, 4, 2.5, 1], ColorEnd = [3, 1.4, .4, 1],
-                    Alpha = [(0, 1), (1, 0)], AlongVelocity = true
-                });
-                AddRing(root, "Impact ring", [2.5, 2.2, 1.6], growth: 3, startScale: .2, duration: .25, height: .02);
-                root.Comment("Reference · Hit impact (one shot, 0.3 s)\nA bright contact flash, short streak sparks with strong drag and " +
-                    "a fast ring.\nヒット：接触点の閃光、強い減速の短い火花、速いリング。");
-                break;
             case "ReferenceMuzzleFlash":
                 loop = false;
                 AddLayer(root, new Layer("Flash core")
@@ -272,10 +255,10 @@ public static partial class ParticleSamples
                 AddReferenceTrail(root);
                 root.Comment("Reference · Trail (looping)\nA glowing head circles and bobs (position from Effect Age). Ribbon " +
                     "Point History keeps its path with Max Length 3 m and Point spacing 0.05 m; a Direct Ribbon Renderer draws it " +
-                    "with UV mode Tile (World), and its Render Graph thins and dims the trail toward the tail (1 − Normalized " +
-                    "Age). The head glow and the sparks are CPU Particles emitted at the head.\n" +
+                    "with UV mode Tile (World), and its Render Graph makes the alpha weaker toward the tail (1 − Normalized " +
+                    "Age). The width stays the same: the material Glowing Line makes a weaker line narrower. Across the trail it has a white core, a light color, the full color and a soft edge. The head glow and the sparks are CPU Particles emitted at the head.\n" +
                     "光の頭が回りながら上下し（位置は Effect Age から）、Ribbon Point History が最大の長さ 3 m で通り道を覚え、" +
-                    "Direct Ribbon Renderer がタイル（ワールド）で描きます。Render Graph で末尾へ向かって細く暗くします。頭の光と火花は頭から出る CPU パーティクルです。");
+                    "Direct Ribbon Renderer がタイル（ワールド）で描きます。Render Graph で末尾へ向かってアルファを小さくします。幅は変えません。アルファが弱いと「光る線」が自分で細くなります。マテリアルは「光る線」です。中央の白から明るい色、本来の色へと変わり、ふちはなめらかに消えます。頭の光と火花は頭から出る CPU パーティクルです。");
                 break;
             case "ReferenceLandingDust":
                 loop = false;
@@ -339,28 +322,7 @@ public static partial class ParticleSamples
                     "オーラ。エフェクトの原点に立つキャラクターの周り：半径 0.55 m の円から上がり、カールノイズで揺れる加算の炎、小さな火花、足元で回るリング。キャラクターに付けると追従します。");
                 break;
             case "ReferenceBeam":
-                AddBeam(root, "Beam core", diameter: .08, length: 10, color: [2.5, 3, 5]);
-                AddBeam(root, "Beam glow", diameter: .3, length: 10, color: [.5, .8, 2]);
-                AddLayer(root, new Layer("Source glow")
-                {
-                    Rate = 30, Life = (.1, .15), Size = [.5, .5], SizeRandom = .2, ColorStart = [3, 3.5, 5, 1], ColorEnd = [2, 2.5, 5, 1],
-                    Alpha = [(0, 1), (1, 0)]
-                });
-                AddLayer(root, new Layer("Impact flash")
-                {
-                    Rate = 30, ShapeCenter = [0, 0, 10], Life = (.08, .12), Size = [.8, .8], SizeRandom = .3,
-                    ColorStart = [3, 3.5, 5, 1], ColorEnd = [2, 2.5, 5, 1], Alpha = [(0, 1), (1, 0)]
-                });
-                AddLayer(root, new Layer("Impact sparks")
-                {
-                    Rate = 80, ShapeCenter = [0, 0, 10], Velocity = [0, 0, -2], VelocitySpread = [3, 3, 1.5], Life = (.2, .4),
-                    Size = [.02, .2], Gravity = [0, -4, 0], Drag = 3, ColorStart = [3, 3.5, 5, 1], ColorEnd = [1, 1.5, 4, 1],
-                    Alpha = [(0, 1), (1, 0)], AlongVelocity = true
-                });
-                root.Comment("Reference · Beam (looping)\nA 10 m beam along the emitter's +Z (forward): a thin core and a wide glow " +
-                    "(a procedural Cylinder placed by Transform Between Points, whose Width pulses with Effect Age), a glow at the source " +
-                    "and a flash and sparks where it hits. Wire moving points to the placements' Start and End to aim the beam between them.\n" +
-                    "ビーム。エミッターの +Z（前）へ 10 m：細い芯と太い光（Procedural の Cylinder を 2 点の間の変換で置く。太さは Effect Age で脈打つ）、根元の光、当たった所の閃光と火花。配置の始点と終点に動く点をつなぐと、その間にビームを向けられます。");
+                AddReferenceBeam(root);
                 break;
             default:
                 throw new ArgumentException("Unknown reference effect.", nameof(name));
@@ -525,16 +487,16 @@ public static partial class ParticleSamples
         }
         var xz = root.Add("AddVector3", "Circle");
         root.Wire(Lane(cos, "Circle x", [1.5, 0, 0]), xz, "a");
-        root.Wire(Lane(sin, "Circle z", [0, 0, 1.5]), xz, "b");
+        // Upright, so that the ribbon does not run straight at a camera in front, where it would fold.
+        root.Wire(Lane(sin, "Circle y and z", [0, .8, .5]), xz, "b");
         var head = root.Add("AddVector3", "Head position", ("b", "vector3", new[] { 0, 1.2, 0d }));
         var withBob = root.Add("AddVector3", "Circle + bob");
         root.Wire(xz, withBob, "a");
-        root.Wire(Lane(bob, "Bob y", [0, .4, 0]), withBob, "b");
+        root.Wire(Lane(bob, "Bob y", [0, .15, 0]), withBob, "b");
         root.Wire(withBob, head, "a");
 
         var history = root.Add("RibbonPointHistory", "Head path", ("capacity", "int", 128), ("maxAge", "float", 2d),
-            ("maxLength", "float", 3d), ("minDistance", "float", .05), ("width", "float", .3),
-            ("color", "vector4", new[] { 2.5, 1.4, .5, 1 }));
+            ("maxLength", "float", 3d), ("minDistance", "float", .05), ("width", "float", .34));
         root.Wire(head, history, "position");
         var draw = root.DirectRibbon("Trail ribbon", ("uvMode", "enum:864fea49-8719-4c36-a7d1-1f3000000e01", 4), ("repeatLength", "float", .5));
         var drawNode = root.Node(draw);
@@ -542,9 +504,10 @@ public static partial class ParticleSamples
         root.Replace(draw, drawNode with
         {
             ChildGraph = drawNode.ChildGraph with { Nodes = [.. drawNode.ChildGraph.Nodes.Select(node =>
-                node.Id == card.Id ? card with { ChildGraph = TaperAlongRibbon(card.ChildGraph!) } : node)] }
+                node.Id == card.Id ? card with { ChildGraph = GlowAlongRibbon(card.ChildGraph!, under: .12) } : node)] }
         });
         root.Wire(history, draw, RibbonRendererSchema.PointsPin(card.Id));
+        root.WireRibbon(root.AddProcedural("ProceduralMaterial", "Glowing line", GlowingLineMaterial.Create([1, .48f, .14f], soft: GlowingLineMaterial.SoftEnds.None, cooling: true)), draw);
 
         var place = root.Add("Transform", "At the head");
         root.Wire(head, place, "position");
@@ -711,27 +674,5 @@ public static partial class ParticleSamples
         {
             Shape = shape, SegmentsU = 96, SegmentsV = 2, Size = [2, 1, 2], InnerRadius = .82f, PivotMode = 3, Turns = 3
         }, color, turn);
-    }
-
-    // A beam along +Z: a procedural Cylinder (centre pivot, 1 m along Y) placed by Transform Between Points (#206) from
-    // the origin to (0, 0, length); its diameter (Width) pulses ±20 % with Effect Age. Wire moving points to Start and
-    // End to aim it between them.
-    private static void AddBeam(Builder root, string name, double diameter, double length, double[] color)
-    {
-        var age = root.Add("EffectAge", name + " age");
-        var phase = root.Add("Multiply", name + " pulse speed", ("b", "float", 30d));
-        root.Wire(age, phase, "a", "value");
-        var wave = root.Add("Sin", name + " pulse");
-        root.Wire(phase, wave, "a");
-        var width = root.Add("Mad", name + " width", ("b", "float", diameter * .2), ("c", "float", diameter));
-        root.Wire(wave, width, "a", "value");
-        var placement = root.Add("TwoPointTransform", name + " placement", ("start", "vector3", new[] { 0d, 0, 0 }),
-            ("end", "vector3", new[] { 0, 0, length }),
-            ("lengthAxis", "enum:b0af61d2-29f6-4cc9-a71e-000000000205", 1));
-        root.Wire(width, placement, "width", "value");
-        AddDirectModel(root, name, new ProceduralRecipe
-        {
-            Shape = 8, SegmentsU = 24, SegmentsV = 1, Size = [1, 1, 1], PivotMode = 0
-        }, color, placement);
     }
 }

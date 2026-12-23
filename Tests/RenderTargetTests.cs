@@ -149,6 +149,7 @@ public static class RenderTargetTests
             UnknownSlot();
             OutputMapping();
             DistortionRing();
+            GlowingLines();
             BlendOverride();
             EngineCopies();
         }
@@ -554,6 +555,43 @@ public static class RenderTargetTests
         }
         var onRing = ProceduralTexturePreview.SampleParticle(material, 0.5f + 0.65f / 2, 0.5f, [1, 1, 1, 1]);
         Require(onRing[0] > 0.02, "On the ring the offset points outwards at almost full strength.");
+    }
+
+    // #368: the material preset Glowing Line, across, along and with a weaker alpha.
+    private static void GlowingLines()
+    {
+        foreach (var (preset, sprite) in new[] { (ProceduralResourceSchema.GlowingLinePreset, false), (ProceduralResourceSchema.GlowingLineSpritePreset, true) })
+        {
+            Require(ProceduralResourceSchema.MaterialPresets.Contains(preset), $"{preset} is a preset.");
+            var recipe = ProceduralResourceSchema.MaterialPreset(preset);
+            ProceduralResourceSchema.Validate(recipe, "ProceduralMaterial");
+            var key = ProceduralResourceSchema.MaterialPresetKey(preset);
+            foreach (var part in new[] { "", ".Help", ".Search" })
+                Require(LiberaFx.Services.Settings.LocalizationService.Shared.GetOrDefault(key + part, "") != "", $"{key}{part} has a text.");
+            var material = ProceduralPixelGraph.WithRecipe(Node("ProceduralMaterial", 0, 300), recipe);
+            float[] At(double across, double along = .5, float alpha = 1) =>
+                ProceduralTexturePreview.SampleParticle(material, (float)(sprite ? across : along), (float)(sprite ? along : across), [1, 1, 1, alpha]);
+            // What a screen without bloom shows of the brightest channel and of the darkest one.
+            static double Shown(double light) => light <= .0031308 ? 12.92 * Math.Max(0, light) : Math.Min(1, 1.055 * Math.Pow(Math.Min(1, light), 1 / 2.4) - .055);
+
+            var core = At(.5);
+            Require(core.Take(3).All(value => value > 1) && core[3] == 1, $"{preset}: the core is above 1 in every channel: {string.Join(", ", core)}.");
+            Require(At(0).Take(3).All(value => value == 0) && At(1).Take(3).All(value => value == 0), $"{preset}: nothing is left at the edges.");
+            for (var step = 0; step < 200; ++step)
+            {
+                var (inner, outer) = (At(.5 + step / 400d), At(.5 + (step + 1) / 400d));
+                for (var channel = 0; channel < 3; ++channel)
+                {
+                    var fall = Shown(inner[channel]) - Shown(outer[channel]);
+                    Require(fall is >= -1e-4 and < .12, $"{preset}: channel {channel} falls by {fall} at {step / 200d} of the way to the edge; the course has no border and never rises.");
+                }
+                Require(Math.Abs(At(.5 - step / 400d)[2] - inner[2]) < Math.Max(1e-3, inner[2] * .02), $"{preset}: both sides are the same at {step / 200d}: {At(.5 - step / 400d)[2]} and {inner[2]}.");
+            }
+            Require(At(.5, 0).Take(3).All(value => value == 0) && At(.5, 1).Take(3).All(value => value == 0) && At(.5, .1)[2] == core[2], $"{preset}: the ends are soft and the middle is whole.");
+            // A weaker line is narrower: it ends earlier, and what is left keeps the full color at its edge.
+            double Width(float alpha) => Enumerable.Range(0, 200).Count(step => At(.5 + step / 400d, alpha: alpha)[2] > .2) / 200d;
+            Require(Width(.4f) < Width(1) * .7 && Width(.4f) > 0, $"{preset}: alpha 0.4 gives a narrower line ({Width(.4f)} of {Width(1)}).");
+        }
     }
 
     private static void RequireRejected(Action action, string expected, string label)
