@@ -182,14 +182,29 @@ def command(folder: Path) -> None:
             check(len(set(logs)) == 1 and (logs[0] == str(given) if given else logs[0].count('-Log=') == 1 and 'ubt-logs' in logs[0]), f'{kind}: the build has one log of its own: {logs}')
             check(done.stdout.count('building\n') == runs, f'{kind}: all of its output is shown once: {done.stdout}')
         check("'compile' taken (slot 1 of 2) with 'unreal-build'" in result.stdout, f'an Unreal build is known by its program: {result}')
-    for engine, program in (('godot', 'cmake'), ('unreal', 'C:/UE_5.9/Engine/Build/BatchFiles/RunUAT.bat')):
+    # A script under 'compile' builds and then asks for 'tests'.
+    tree = folder / 'tree'
+    tree.mkdir()
+    lists_after = [*python, lists, str(folder)]
+    result = invoke('--engine', 'compile', '--', *script, '--engine', 'tests', '--', *lists_after)
+    check(result.returncode == 0 and "['tests.lock']" in result.stdout, f'the tests run without the compile slot of their job: {result}')
+    result = invoke('--engine', 'tests', '--unchanged', str(tree), '--', *python, 'print("ran")')
+    check(result.returncode == 5 and 'Nothing is built' in result.stderr and 'ran' not in result.stdout, f'without a build no test starts: {result}')
+    (tree / 'a.dll').write_text('1')
+    result = invoke('--engine', 'tests', '--unchanged', str(tree), '--', *lists_after)
+    check(result.returncode == 0, f'the build is as it was: {result}')
+    result = invoke('--engine', 'tests', '--unchanged', str(tree), '--', *python, f'open({str(tree / "a.dll")!r}, "w").write("22")', '--then', *python, 'print("ran")')
+    check(result.returncode == 5 and 'built again' in result.stderr and 'ran' not in result.stdout, f'another build in the same folder is noticed: {result}')
+    result = invoke('--engine', 'tests', '--unchanged', str(tree), '--', *python, 'import sys; sys.exit(7)')
+    check(result.returncode == 7 and names(folder) == [], f'red tests are red, and nothing is held: {result}')
+    for engine, program in (('godot', 'cmake'), ('tests', 'cmake'), ('unreal', 'C:/UE_5.9/Engine/Build/BatchFiles/RunUAT.bat')):
         result = invoke('--engine', engine, '--', *python, '0', '--then', program, '--version')
         check(result.returncode == 2 and 'use --engine compile' in result.stderr, f'a compile under the lock of {engine} is refused: {result}')
     with engine_lock.EngineLocks(say=lambda text: None).held('godot', 'status test'):
         lines = invoke('--status').stdout.splitlines()
     lines = [line for line in lines if 'in no queue' not in line]   # the machine's real jobs, which know nothing of this folder
     check(any(f'with the lock of {TOOLS.parent})' in line for line in lines), f'and the copy that a job uses: {lines}')
-    check(len(lines) == 6 and any(f"'godot' slot 1/1 is held by process {os.getpid()}: status test" in line for line in lines) and
+    check(len(lines) == 7 and any(f"'godot' slot 1/1 is held by process {os.getpid()}: status test" in line for line in lines) and
           any("'unity' is free, 2 slot(s)" in line for line in lines), f'--status shows who holds what: {lines}')
     # Copies of before the tickets cannot be asked; their command is known by its name.
     old = folder / 'old/Invoke-WithEngineLock.py'

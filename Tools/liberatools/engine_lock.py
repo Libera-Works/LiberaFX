@@ -16,6 +16,10 @@ the usual two, too, leaves those above them free while the CI waits to compile.
 While the machine has memory to spare, one more compile runs, in slot 4: 35 GB of commit must be free at the moment of taking it. The file
 compile.room in the lock folder holds another number of GB; a job that waits reads it at each try, so a very large one goes back to two at once.
 
+Test suites that need no engine run under 'tests' (2 slots, the second one while there is memory in the same way: tests.room), so that they
+do not keep others from compiling. When a step of a compile job asks for 'tests', the compile slot of that job is given back at once: it has
+built. So nobody waits for 'tests' with a compile slot in the hand, and 'tests' and 'compile' cannot wait for each other.
+
 Who waits longest is served first: a waiting job draws a numbered ticket (lock_queue.py) and takes a slot only when no living older
 ticket counts that slot too. So the slot that only the CI counts is free for it, whoever waits for the common ones. An exclusive job
 goes into its queue file (<engine>.wait.lock) when its turn comes, and the Unreal build of the CI into that of 'unreal-build' at once. A step of a running job
@@ -61,11 +65,11 @@ from pathlib import Path
 from . import lock_queue, paths, processes, quiet
 
 ENGINES = ('unreal', 'unity', 'godot')
-COMPILE, UNREAL_BUILD = 'compile', 'unreal-build'
-NAMES = (*ENGINES, COMPILE, UNREAL_BUILD, 'measure')   # and build-<hash>
+COMPILE, UNREAL_BUILD, TESTS = 'compile', 'unreal-build', 'tests'
+NAMES = (*ENGINES, COMPILE, UNREAL_BUILD, TESTS, 'measure')   # and build-<hash>
 FIRST, SLOTS, MOST_SLOTS = 'LIBERAFX_COMPILES_FIRST', 'LIBERAFX_ENGINE_SLOTS', 8
 ROOM_SLOT, ROOM_GB = 4, 35   # not slot 3: the CI counts that one as its own, also with older copies
-DEFAULT_SLOTS = {'unity': 2, 'unreal': 1, 'godot': 1, COMPILE: 2}
+DEFAULT_SLOTS = {'unity': 2, 'unreal': 1, 'godot': 1, COMPILE: 2, TESTS: 2}
 MEASURE_OWNER = 'LIBERAFX_ENGINE_LOCK_OWNER_MEASURE'
 
 # Tools/Test-EngineLockSlots.py replaces these two in the processes it starts.
@@ -105,10 +109,10 @@ def compiles_first() -> dict[str, str]:
     return {FIRST: '1', 'LIBERAFX_ENGINE_SLOTS': f'{slots},{COMPILE}={min(slot_count(COMPILE) + 1, MOST_SLOTS)}'.lstrip(',')}
 
 
-def room_to_compile() -> bool:
-    """Is there memory for one compile more than usual?"""
+def has_room(name: str) -> bool:
+    """Is there memory for one job more than usual?"""
     try:
-        wanted = float(lock_path(COMPILE).with_name(f'{COMPILE}.room').read_text())
+        wanted = float(lock_path(name).with_name(f'{name}.room').read_text())
     except (OSError, ValueError):
         wanted = ROOM_GB
     return processes.machine_memory().free_commit >= wanted * 2 ** 30
@@ -213,8 +217,11 @@ def without_ticket() -> list[tuple[int, str]]:
     copies of before the tickets, or have only just started. Other programs with such a copy cannot be told from those that do not wait."""
     known = holder_ids() | {ticket.pid for ticket in lock_queue.waiting(lock_folder(), '*')} | {os.getpid()}
     parents, found = processes.parents(), []
+    above = {parents.get(pid) for pid in known}
+    while more := {parents.get(pid) for pid in above} - above:   # a job that gave its compile slot back and has a step in 'tests'
+        above |= more
     for pid, name in processes.names().items():
-        if pid in known or not name.lower().startswith('py') or parents.get(pid) in known or not processes.is_running(pid):
+        if pid in known | above or not name.lower().startswith('py') or parents.get(pid) in known or not processes.is_running(pid):
             continue
         words = processes.command_line(pid).split(' -- ')[0]
         if 'Invoke-WithEngineLock.py' in words and '--status' not in words:
@@ -355,6 +362,14 @@ class EngineLocks:
                 self._remove_file(slot_path(name, slot))
         taken.clear()
 
+    def _give_starters_compile_back(self) -> None:
+        """That process sees at its end that the slot is not its own any more, also with an older copy."""
+        for slot in range(1, MOST_SLOTS + 1):
+            holder = read_lock(slot_path(COMPILE, slot))
+            if self._is_starters(holder, owner_variable(COMPILE)):
+                self._remove_file(slot_path(COMPILE, slot))
+                self.say(f"Engine lock 'compile' given back for process {holder['pid']}: what follows are tests.")
+
     def _give_ticket_back(self, name: str) -> None:
         if name in self._tickets:
             self._remove_file(self._tickets.pop(name).path)
@@ -416,6 +431,9 @@ class EngineLocks:
         common = min(slots, DEFAULT_SLOTS[COMPILE]) if name == COMPILE else slots
         room = name == COMPILE and not first and slots == DEFAULT_SLOTS[COMPILE]
         counted = [*range(1, slots + 1), *([ROOM_SLOT] if room else [])]
+        needs_room = {ROOM_SLOT} if room else {2} if name == TESTS and slots == DEFAULT_SLOTS[TESTS] else set()
+        if name == TESTS:
+            self._give_starters_compile_back()
         started = processes.started_at(self.pid)
         asked = {
             'pid': self.pid, 'processStart': _iso(started) if started else '', 'purpose': purpose, 'user': _user_name(),
@@ -498,7 +516,8 @@ class EngineLocks:
             if name != 'measure' and os.environ.get('LIBERAFX_ENGINE_LOCK_TEST_RACE_SECONDS'):
                 _sleep(float(os.environ['LIBERAFX_ENGINE_LOCK_TEST_RACE_SECONDS']))
             last_slot = common if slots > common and not first and ci_waits_to_compile() else slots
-            open_slots = [slot for slot in counted if first_slot <= slot and (slot <= last_slot or room and (exclusive or room_to_compile()))]
+            open_slots = [slot for slot in counted if first_slot <= slot and slot <= max(last_slot, *needs_room, 0)
+                          and (slot not in needs_room or exclusive or has_room(name))]
             busy = self._take_slots(name, open_slots, exclusive, queued, asked, taken, variable)
             done = len(taken) == len(counted) if exclusive else bool(taken)
             # Check the measuring lock again now that the slot is ours. A measuring job writes its lock first and then

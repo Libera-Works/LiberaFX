@@ -3,12 +3,15 @@ Godot) one of that engine (Unity 2 slots, Unreal and Godot 1), a compile (Build.
 
   python Tools/Invoke-WithEngineLock.py --engine compile --purpose "UE 5.9 build for #153" -- "C:/Program Files/Epic Games/UE_5.9/Engine/Build/BatchFiles/Build.bat" MyProject28Editor Win64 Development G:/.../MyProject28.uproject
   python Tools/Invoke-WithEngineLock.py --engine compile --purpose "GDExtension" -- cmake -S src -B build --then cmake --build build
+  python Tools/Invoke-WithEngineLock.py --engine tests --unchanged <build folder> --purpose "#153 .NET suites" -- python .agents/skills/.../run-dotnet-suites.py <results>
   python Tools/Invoke-WithEngineLock.py --engine measure --purpose "VM baseline" -- python Tools/Measure-VmBaseline.py --output-directory <new folder>
   python Tools/Invoke-WithEngineLock.py --status     # who holds each engine's slots and the measuring lock now, and who waits
 
 The command is an argument list, never a shell text. --then starts another command under the same lock when the one before
 ended with 0. The exit code is that of the last command that ran. Build.bat gets a log file of its own (Tools/liberatools/unreal_build.py).
-Who waits longest gets the next slot. --exclusive takes every slot. A compile under an engine's lock is refused, as the tests of that engine would wait for it; start the build and the run one after the other. --engine measure takes the
+Who waits longest gets the next slot. --exclusive takes every slot. A compile under an engine's lock is refused, as the tests of that engine would wait for it; start the build and the run one after the other. --engine tests is for
+suites that need no engine, after their build: it may stand in the script of a compile job, whose compile slot is then given back.
+--engine measure takes the
 quiet-machine lock for timings: it waits until no other engine or build job runs and keeps new ones out while the command
 runs. If running jobs have not ended after LIBERAFX_MEASURE_DRAIN_MINUTES (default 5), it gives the lock back so queued
 jobs run, and tries again later. An engine, or a compiler at work, that asked for no lock is waited for as well, for
@@ -25,6 +28,7 @@ from liberatools import engine_lock, processes, quiet, unreal_build
 
 
 # The programs that only compile, and those of them that start Unreal's build tool.
+BUILT_AGAIN = 5
 UNREAL_BUILDS = {'build', 'runuat'}
 COMPILERS = {'cmake', 'ninja', 'make', 'msbuild', *UNREAL_BUILDS}
 
@@ -46,6 +50,11 @@ def show_status(engine: str) -> None:
             print(f"  waits for '{name}', place {place}: process {job['pid']}: {job.get('purpose')} (waiting since {job.get('started')}; {copy(job)})")
     for pid, words in engine_lock.without_ticket():
         print(f'  in no queue, so probably waiting with a copy of before the tickets: process {pid}: {words}')
+
+
+def built(folders: list[Path]) -> dict[Path, tuple[int, int]]:
+    """Time and size of every program and library there."""
+    return {file: (file.stat().st_mtime_ns, file.stat().st_size) for folder in folders for kind in ('*.dll', '*.exe') for file in folder.rglob(kind)}
 
 
 def split_commands(words: list[str]) -> list[list[str]]:
@@ -76,6 +85,8 @@ def main() -> int:
     parser.add_argument('--purpose', default='')
     parser.add_argument('--timeout-minutes', type=float, default=240)
     parser.add_argument('--exclusive', action='store_true')
+    parser.add_argument('--unchanged', nargs='+', type=Path, default=[], metavar='FOLDER',
+                        help='build folders: when their programs change while this waits or runs, it ends with 5, as another build was tested')
     parser.add_argument('--status', action='store_true')
     options = parser.parse_args(words[:cut])
     if options.status:
@@ -83,21 +94,30 @@ def main() -> int:
         return 0
     commands = split_commands(words[cut + 1:])
     if not options.engine:
-        parser.error('Give the lock to take with --engine unreal|unity|godot|compile|measure.')
+        parser.error('Give the lock to take with --engine unreal|unity|godot|compile|tests|measure.')
     if not all(commands):
         parser.error('Give the command to run after "--" (and after every "--then").')
     compilers = COMPILERS & {Path(command[0]).stem.lower() for command in commands}
-    if compilers and options.engine in engine_lock.ENGINES:
+    if compilers and options.engine in (*engine_lock.ENGINES, engine_lock.TESTS):
         parser.error(f"{' and '.join(sorted(compilers))} only compiles: use --engine compile, so that no test of {options.engine} waits for it.")
+    before = built(options.unchanged)
+    if empty := [str(folder) for folder in options.unchanged if not any(folder in file.parents for file in before)]:
+        print(f"Nothing is built in {', '.join(empty)}.", file=sys.stderr)
+        return BUILT_AGAIN
     locks, code = engine_lock.EngineLocks(), 0
     purpose, how = options.purpose or ' '.join(commands[0]), {'timeout_minutes': options.timeout_minutes, 'exclusive': options.exclusive}
     try:
         with (locks.compiling(purpose, unreal=bool(compilers & UNREAL_BUILDS), **how) if options.engine == engine_lock.COMPILE
               else locks.held(options.engine, purpose, **how)):
             for command in commands:
+                if built(options.unchanged) != before:
+                    break
                 code = run(command)
                 if code:
                     break
+        if built(options.unchanged) != before:
+            print(f"{', '.join(map(str, options.unchanged))} was built again meanwhile, so these tests say nothing about the first build.", file=sys.stderr)
+            return BUILT_AGAIN
         return code or (quiet.DISTURBED if locks.disturbed else 0)
     except engine_lock.NotQuiet as error:
         print(error, file=sys.stderr)

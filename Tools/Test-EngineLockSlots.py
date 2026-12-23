@@ -186,13 +186,14 @@ class Case:
         self.label = name if mix == 'new' else f'{name}, {mix}'
         self.markers = folder / 'markers'
         self.markers.mkdir(parents=True)
+        self.room(1_000_000, 'tests')
         self.room(1_000_000)   # no case depends on the memory of this machine
         self.failures: list[str] = []
         self.running: dict[str, subprocess.Popen] = {}
         self.made = 0
 
-    def room(self, gigabytes: int) -> None:
-        (self.folder / 'compile.room').write_text(str(gigabytes))
+    def room(self, gigabytes: int, lock: str = 'compile') -> None:
+        (self.folder / f'{lock}.room').write_text(str(gigabytes))
 
     # --- Holders -----------------------------------------------------------------------------------------
     def command(self, name: str, lock: str, kind: str = '', child: list[str] | None = None, wait_go: bool = False,
@@ -694,6 +695,43 @@ def room(case: Case) -> None:
     case.wait_holds('step', 'a step of that job')
 
 
+def testing(case: Case) -> None:
+    # Two jobs have built and go on with their tests: others compile, and the second one's tests wait for memory in the order of the tickets.
+    for name in ('job1', 'job2'):
+        case.start(name, 'compiling', kind='new', child=case.command(f'{name}Tests', 'tests', kind='new'), wait_go=True)
+        case.wait_lock('compile' if name == 'job1' else 'compile.slot2', name, 'two compiles')
+    case.start('next1', 'compiling', kind='new')
+    case.stays('next1', 'A third compile ran.')
+    case.flag('job1.go')
+    case.wait_holds('job1Tests', 'the tests of the first job')
+    case.wait_holds('next1', 'the next compile while the tests run')
+    case.start('next2', 'compiling', kind='new')
+    case.stays('next2', 'A third compile ran.')
+    case.flag('job2.go')
+    case.wait_ticket('tests', 'job2Tests')
+    case.wait_holds('next2', 'the next compile while the tests of the second job only wait')
+    case.stays('job2Tests', 'Two test runs without memory for the second.')
+    case.start('later', 'tests', kind='new')
+    case.wait_ticket('tests', 'later')
+    case.suspend('job2Tests')
+    case.room(0, 'tests')
+    case.stays('later', 'A test run started out of turn.')
+    case.resume('job2Tests')
+    case.wait_holds('job2Tests', 'the second test run with memory for it')
+    case.stays('later', 'Three test runs at once.')
+    # A measurement waits for the tests, and new ones wait for it.
+    case.start('measure', 'measure', drain_minutes=60)
+    case.wait_lock('measure', 'measure', 'the measuring job to take its lock and drain')
+    for name in ('next1', 'next2', 'job1', 'job2', 'job1Tests'):
+        case.stays('measure', 'The machine was measured while tests ran.')
+        case.stop(name)
+    case.stays('later', 'Tests started while a measurement waited.')
+    case.stop('job2Tests')
+    case.wait_holds('measure', 'the measurement after the tests')
+    case.stop('measure')
+    case.wait_holds('later', 'the last tests')
+
+
 def order(case: Case) -> None:
     # Who waits longest is next. The waiters are new in every mix; in the mixed ones two older copies, which know no tickets, wait too.
     case.start('running', 'godot')
@@ -753,7 +791,7 @@ def tickets(case: Case) -> None:
     case.wait_lock('unity.wait', 'exclusive', 'the exclusive job to have its turn')
 
 
-CASES = {case.__name__: case for case in (order, tickets, compiling, together, first, extra, room, slots, keep, measure, step, drain, race, stale, release)}
+CASES = {case.__name__: case for case in (order, tickets, compiling, together, first, extra, room, testing, slots, keep, measure, step, drain, race, stale, release)}
 
 
 def main() -> int:
