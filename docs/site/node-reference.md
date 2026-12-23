@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 503 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 504 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -50,7 +50,7 @@ This reference covers 503 built-in authoring definitions. Some typed variants ar
   - [Instance Game I/O (4)](#family-6)
   - [Host transforms (3)](#family-11)
 - [Rendering and particles](#category-visuals)
-  - [Rendering (11)](#family-14)
+  - [Rendering (12)](#family-14)
   - [Ribbon (2)](#family-group-ribbon)
   - [Emitters (10)](#family-group-emitters)
   - [CPU Particles (61)](#family-group-cpu-particles)
@@ -2889,6 +2889,18 @@ This reference covers 503 built-in authoring definitions. Some typed variants ar
 - **Usable in:** particle level
 - **Settings and defaults:**
   - Max angle `maxAngle` (`float`): `180`
+
+<span id="node-cpuparticlelightrenderer"></span>
+#### CPU Light Renderer
+
+`CpuParticleLightRenderer` — Lets live CPU particles (or a Direct Draw point) light the scene around them. The Render Graph gives each light its Position, Color (alpha multiplies), Brightness (1 lights a white matte surface one metre away to white) and Radius in metres, where the light ends. Light type: a Fake light is drawn over the picture and is cheap with many lights; an Engine light is a real light of the engine, and at most Engine lights at once particles are one, the strongest first. Where a renderer cannot draw fake lights, the card makes engine lights. Neither has shadows: the light goes through walls, so keep the Radius small near thin ones.
+
+- **Inputs:** None
+- **Outputs:** None
+- **Usable in:** particle level
+- **Settings and defaults:**
+  - Light type `lightType` (`string`): `"fake"`
+  - Engine lights at once `maxLights` (`int`): `8`
 
 <span id="node-cpuparticlemetaballrenderer"></span>
 #### CPU Metaball Renderer

@@ -56,4 +56,40 @@ func run() -> void:
 			return
 		second.stop()
 		print("PASS ", mode, ": ", rendered, "; independent producer lifetime and replay")
-	quit(0)
+	if await decal_without_fluid(viewport, first):
+		quit(0)
+
+
+# #428: a Godot decal cannot show a fluid's texture. The effect plays, and the decal draws with its material's own textures.
+func decal_without_fluid(viewport: SubViewport, player: Variant) -> bool:
+	var wall := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(100, 100)
+	var black := StandardMaterial3D.new()
+	black.albedo_color = Color.BLACK
+	quad.material = black
+	wall.mesh = quad
+	viewport.add_child(wall)
+	var image := Image.create(4, 4, false, Image.FORMAT_RGBA8)
+	image.fill(Color.GREEN)
+	var material := StandardMaterial3D.new()
+	material.emission_enabled = true
+	material.emission_texture = ImageTexture.create_from_image(image)
+	if not check(player.set_material_binding("/Game/LiberaTests/GeneratedMaterial.GeneratedMaterial", material) == 0, "Decal material binding"):
+		return false
+	var before: Dictionary = await capture(viewport, true)
+	var package := FileAccess.get_file_as_bytes("res://generated-material-decal.lfxp")
+	if not check(player._play_package(package) == 0, "The decal's package loads: " + player.get_gpu_error()):
+		return false
+	player.set_process(false)
+	for frame in range(30):
+		if not check(player._advance(1.0 / 60.0) == 0, "The decal's effect advances"):
+			return false
+	var rendered: Dictionary = await capture(viewport, true)
+	save_capture(viewport, "fluid-generated-material-decal.png")
+	if not check(before.colored == 0 and rendered.colored > 1000, "The decal draws with its material's own texture: " + str(rendered)):
+		return false
+	player.stop()
+	wall.queue_free()
+	print("PASS generated-material-decal: ", rendered, "; without the fluid")
+	return true

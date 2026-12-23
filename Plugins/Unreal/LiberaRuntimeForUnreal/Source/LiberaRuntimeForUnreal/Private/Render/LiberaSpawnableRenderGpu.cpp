@@ -433,14 +433,14 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
         binding.Slot = source.slot;
         binding.bMainTexture = source.mainTexture;
         binding.Parameter = FMaterialParameterInfo(*Text(source.name), EMaterialParameterAssociation(source.association), source.index);
-        // A Direct Draw / CPU Model card's Engine Material, or a CPU / Direct Metaball card's (slot 0).
+        // A Direct Draw / CPU Model card's Engine Material, or a CPU / Direct Metaball or Decal card's (slot 0).
         FDraw* draw = nullptr;
         auto* cpuModel = definition.CpuParticles.FindByPredicate([&](const auto& item) {
             return item.bModel && item.HasModelMaterials() && item.Id == binding.NodeId; });
         if (cpuModel) draw = &cpuModel->ModelDraw;
-        auto* cpuMetaball = draw ? nullptr : definition.CpuParticles.FindByPredicate([&](const auto& item) {
-            return item.bMetaball && item.Material.IsValid() && item.Id == binding.NodeId; });
-        if (cpuMetaball) draw = &cpuMetaball->SpriteMaterial;
+        auto* surface = draw ? nullptr : definition.CpuParticles.FindByPredicate([&](const auto& item) {
+            return (item.bMetaball || item.bDecal) && item.Material.IsValid() && item.Id == binding.NodeId; });
+        if (surface) draw = &surface->SpriteMaterial;
         const auto* plane = definition.Ribbons.FindByPredicate([&](const auto& item) { return item.Definition.nodeId == binding.NodeId; });
         if (binding.bMainTexture)
         {

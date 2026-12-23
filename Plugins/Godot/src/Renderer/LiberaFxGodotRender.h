@@ -411,7 +411,8 @@ private:
                            CpuParticleRenderInstance& renderable, godot::Node3D& node) -> Result;
     // #171 CPU decals (LiberaFxGodotCpuDecals.cpp): reading, the decal pool, one frame of placement and visibility.
     static auto readCpuDecal(const draw::Draw& described, const TextureBindings& textureBindings,
-        const MaterialBindings& materialBindings, CpuParticleDraw& draw) -> Result;
+        const MaterialBindings& materialBindings, const std::vector<GeneratedGpuDrawTexture>* generated,
+        CpuParticleDraw& draw) -> Result;
     auto makeCpuDecalRenderable(const CpuParticleDraw& draw, CpuParticleRenderInstance& out) -> Result;
     auto updateCpuDecals(SpawnableHost& host, const SpawnableScope& scope, const CpuParticleDraw& draw,
         CpuParticleRenderInstance& renderable, godot::Node3D& node) -> Result;

@@ -4641,6 +4641,7 @@
         "Plugins/Unity/Runtime/Renderer/Decal/LiberaFxDecalColors.cs",
         "Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Decal.cs",
         "Plugins/Unity/Editor/Tests/Renderer/Decal/LiberaGpuDecalVerification.cs",
+        "Plugins/Unity/Editor/Tests/Renderer/Decal/LiberaFluidDecalVerification.cs",
         "Plugins/Godot/src/Gpu/LiberaFxGodotGpuDecals.h",
         "Plugins/Godot/src/Gpu/LiberaFxGodotGpuDecals.cpp",
         "Plugins/Godot/Tests/gpu_decal_smoke.gd",
@@ -4661,7 +4662,7 @@
         "ctest": ["liberafx_draw_description_tests", "liberafx_interop_draw_description_tests"],
         "unreal": ["Libera.Runtime.GpuDecal"],
         "godot": ["gpu_decal_smoke", "decal_box_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaGpuDecalVerification.Run"]
+        "unity": ["LiberaFx.Unity.Editor.LiberaFluidDecalVerification.Run", "LiberaFx.Unity.Editor.LiberaGpuDecalVerification.Run"]
       },
       "smoke": {
         "dotnet": ["--decal-renderer"],

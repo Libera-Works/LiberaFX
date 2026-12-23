@@ -293,20 +293,20 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnCpuBatch(FInstance& instance, cons
         return instance.Gpu.IsValidIndex(sourceIndex)
             ? instance.Gpu[sourceIndex]->GetFluidOutputTexture(binding.Output) : nullptr;
     };
-    if (system.bDecal) return SpawnCpuDecal(system, batch);
-    if (system.bMetaball)
+    if (system.bDecal || system.bMetaball)
     {
-        if (!SpawnCpuMetaball(system, batch)) return false;
+        if (system.bDecal ? !SpawnCpuDecal(system, batch) : !SpawnCpuMetaball(system, batch)) return false;
         // Fluid 2D generated textures bound to the Material pin's Engine Material.
         for (const auto& binding : instance.Definition->GeneratedDrawTextures)
         {
             if (binding.NodeId != system.Id || binding.bMainTexture) continue;
-            auto* material = Cast<UMaterialInstanceDynamic>(batch.MetaballMaterial.Get());
+            auto* material = system.bDecal ? batch.Material.Get() : Cast<UMaterialInstanceDynamic>(batch.MetaballMaterial.Get());
             auto* texture = resolveGenerated(binding);
-            if (!material || !texture || binding.Slot != 0) return Fail(TEXT("Generated metaball material texture is unavailable."));
+            if (!material || !texture || binding.Slot != 0) return Fail(TEXT("Generated metaball or decal material texture is unavailable."));
             material = LiberaSharedMaterials::Own(material, Owner); // #300: this effect's own texture
-            batch.MetaballMaterial.Reset(material);
-            if (!material) return Fail(TEXT("Could not create a CPU metaball material."));
+            if (!material) return Fail(TEXT("Could not create a CPU metaball or decal material."));
+            if (system.bDecal) batch.Material.Reset(material);
+            else batch.MetaballMaterial.Reset(material);
             material->SetTextureParameterValueByInfo(binding.Parameter, texture);
         }
         return true;

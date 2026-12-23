@@ -126,7 +126,7 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
                 : described.kind == draw::Kind::Light
                 ? readCpuLight(described, particle)
                 : described.kind == draw::Kind::Decal
-                ? readCpuDecal(described, textureBindings, materialBindings, particle)
+                ? readCpuDecal(described, textureBindings, materialBindings, generated, particle)
                 : readCpuMetaball(described, textureBindings, materialBindings, generated, particle);
             if (result == Result::Ok) result = material_parameters::check(described.materialParameters, problem); // #300
             if (result == Result::Ok && !described.materialParameters.empty())

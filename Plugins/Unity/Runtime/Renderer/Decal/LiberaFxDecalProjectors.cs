@@ -24,6 +24,11 @@ namespace LiberaFx.Unity
         private readonly string nodeId;
         private readonly float maxAngle;
         private readonly LiberaFxMetaballMaterialInstance material;
+        // #428: a copy of the Engine Material with the card's textures, values and Fluid 2D textures. A projector has no
+        // property block to take them; null when the card sets none, and the material itself draws.
+        private Material valued;
+        private int valuedState;
+        internal static int MaterialUpdates { get; private set; } // tests: how often a copy was written again
         // Without an Engine Material: the shared material with URP's Shader Graphs/Decal shader.
         private Material defaultMaterial;
         private LiberaFxDecalColors colors; // null: the material takes no colour
@@ -53,6 +58,13 @@ namespace LiberaFx.Unity
                     Debug.LogWarning("LIBERA FX: " + nodeId + " has no decal material and URP's Shader Graphs/Decal " +
                         "shader is not in the build; connect an Engine Material with a URP decal shader.");
             }
+            if (ProjectorType != null && material != null && material.HasValues)
+            {
+                valued = new Material(material.material)
+                    { name = material.material.name + " (Libera FX decal)", hideFlags = HideFlags.DontSave | HideFlags.NotEditable };
+                material.Apply(valued);
+                valuedState = material.material.ComputeCRC();
+            }
             if (ProjectorType != null)
             {
                 materialProperty = ProjectorType.GetProperty("material");
@@ -79,7 +91,21 @@ namespace LiberaFx.Unity
         {
             if (disposed) throw new ObjectDisposedException(nameof(LiberaFxDecalProjectors));
             shown = 0;
+            FollowMaterial();
             colors?.Follow();
+        }
+
+        // The copy takes the values of a material that the game has changed, and keeps the card's own.
+        private void FollowMaterial()
+        {
+            if (!valued || !material.material) return;
+            var now = material.material.ComputeCRC();
+            if (now == valuedState) return; // the usual frame: one checksum, nothing written
+            valuedState = now;
+            ++MaterialUpdates;
+            valued.shader = material.material.shader;
+            valued.CopyPropertiesFromMaterial(material.material);
+            material.Apply(valued);
         }
 
         // One decal box in Unity world space: its centre and its X (width), Y (projection depth) and Z (length) edges.
@@ -155,7 +181,7 @@ namespace LiberaFx.Unity
         // Tests: the material the decal at index draws with.
         internal Material DecalMaterial(int index) => materialProperty?.GetValue(projectors[index]) as Material;
 
-        private Material SourceMaterial => material != null ? material.material : defaultMaterial;
+        private Material SourceMaterial => valued ? valued : material != null ? material.material : defaultMaterial;
 
         private void Tint(int index, Component projector, Color color)
         {
@@ -190,7 +216,7 @@ namespace LiberaFx.Unity
                 gameObject.transform.SetParent(parent, false);
                 var projector = gameObject.AddComponent(ProjectorType);
                 pivotProperty?.SetValue(projector, Vector3.zero);
-                var decalMaterial = material != null ? material.material : defaultMaterial;
+                var decalMaterial = SourceMaterial;
                 if (decalMaterial) materialProperty?.SetValue(projector, decalMaterial);
                 projectors.Add(projector);
                 tinted.Add(null);
@@ -219,6 +245,9 @@ namespace LiberaFx.Unity
             nearest.Clear();
             LiberaFxDecalColors.Renderers.Remove(this);
             NearestColors = 0;
+            if (valued && Application.isPlaying) UnityEngine.Object.Destroy(valued);
+            else if (valued) UnityEngine.Object.DestroyImmediate(valued);
+            valued = null;
             material?.Dispose();
             LiberaFxSharedMaterials.Release(defaultMaterial);
             defaultMaterial = null;

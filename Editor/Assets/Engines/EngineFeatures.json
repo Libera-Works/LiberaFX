@@ -14,6 +14,7 @@
     { "id": "proceduralMaterials", "nameKey": "EngineFeature.proceduralMaterials", "page": "procedural-resources.md" },
     { "id": "depthFade", "nameKey": "EngineFeature.depthFade", "page": "procedural-resources.md#soft-particles" },
     { "id": "decals", "nameKey": "EngineFeature.decals", "page": "decal-renderer.md" },
+    { "id": "decalFluidTextures", "nameKey": "EngineFeature.decalFluidTextures", "page": "decal-renderer.md#material" },
     { "id": "lights", "nameKey": "EngineFeature.lights", "page": "light-renderer.md" },
     { "id": "sceneDepth", "nameKey": "EngineFeature.sceneDepth", "page": "fields.md#collide-with-the-scene-scene-depth" },
     { "id": "postProcess", "nameKey": "EngineFeature.postProcess", "page": "engine-integration.md#post-process" },

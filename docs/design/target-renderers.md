@@ -86,6 +86,7 @@ on wiring or a setting is a rule in code (§4). A test fails for a renderer, flu
 | Render Target | The renderer's slot is not the screen; for models, ribbons and metaballs a feature of its own | `renderTargets`, `renderTargetModels` |
 | Distortion | The effect uses the Distortion slot | `distortion` |
 | Engine Material on a GPU Metaball or a GPU particle ribbon | A material is connected | `gpuSurfaceMaterials` |
+| Engine Material on a Decal | A Fluid 2D's texture is connected to it | `decalFluidTextures` |
 | Scene Depth | **Collide Scene Depth** on the CPU, the Scene Depth operations inside a GPU Particle's program | `sceneDepth` |
 
 **The rule for textures is Core's, not a second one.** `staticIdentity` (`Procedural/LbProceduralCache.h`) decides in the package, and
@@ -115,6 +116,7 @@ GPU particles whose operations live only inside a program, not as graph nodes, a
 | `proceduralMaterials` | ✓ r | ? | ? | ✓ r | ✓ r | ✓ r | ✓ r | ✓ c (7) |
 | `depthFade` | ✓ r | ? | ? | ✓ r (8) | ? | ✓ r | ✓ r | ? |
 | `decals` | △ r (9) | ? (13) | ? (13) | △ r (8, 9) | ✗ c | △ r (9) | △ r (9) | ? (10) |
+| `decalFluidTextures` | ✓ r | ? | ✗ c (2) | ✓ r | ✗ c | ✗ r (16) | ✗ r (16) | ✗ c (16) |
 | `lights` (15) | ✗ c | ✗ c | ✗ c | ✗ c | ✗ c | △ r | △ r | △ r |
 | `sceneDepth` | ✓ r | ? | ✗ c (14) | ? | ✓ r | ✓ r | ✓ r | ✗ c |
 | `postProcess` | △ r (11) | ? | ? | ? | △ r (11) | △ r (11) | ✗ c | ✗ c |
@@ -145,6 +147,8 @@ GPU particles whose operations live only inside a program, not as graph nodes, a
     values go through the view's own settings, so that cell stays `?`.
 15. Stage 1 of the Light Renderer ([light-renderer.md](light-renderer.md)): Godot makes a Fake Light as an engine light; Unity and
     Unreal leave the card out. Each later stage changes its cells.
+16. A Godot decal runs no shader, and Godot copies a decal's textures into an 8-bit atlas when they are set. A texture that a compute
+    shader writes is not copied again. The player leaves the fluid's texture out and warns once (#428).
 
 **What the table shows:** Unreal Forward and Mobile are almost entirely unknown: no test was found that runs with them. Checking them says
 little until the tests have run there once. Each `r` names its test in the definition file.

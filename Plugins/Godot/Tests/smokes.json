@@ -1869,6 +1869,10 @@
         {
           "from": "f2d/generated-material-metaball.lfxp",
           "to": "generated-material-metaball.lfxp"
+        },
+        {
+          "from": "f2d/generated-material-decal.lfxp",
+          "to": "generated-material-decal.lfxp"
         }
       ],
       "repoFiles": [

@@ -108,6 +108,21 @@ namespace LiberaFx.Unity
             }
         }
 
+        // For a draw without a property block (a decal, #428): the values go into a copy of the material.
+        internal bool HasValues => prepared.texturePropertyIds.Length + prepared.parameterPropertyIds.Length + generated.Length > 0;
+
+        internal void Apply(Material copy)
+        {
+            for (var i = 0; i < prepared.texturePropertyIds.Length; ++i) copy.SetTexture(prepared.texturePropertyIds[i], prepared.textureValues[i]);
+            for (var i = 0; i < generated.Length; ++i) copy.SetTexture(prepared.generatedTextures[i].name, generated[i]);
+            for (var i = 0; i < prepared.parameterPropertyIds.Length; ++i)
+            {
+                var lanes = prepared.parameterValues[i];
+                if (lanes.Length == 1) copy.SetFloat(prepared.parameterPropertyIds[i], lanes[0]);
+                else copy.SetVector(prepared.parameterPropertyIds[i], Vector(lanes));
+            }
+        }
+
         private static Vector4 Vector(float[] lanes) => new Vector4(Lane(lanes, 0), Lane(lanes, 1), Lane(lanes, 2), Lane(lanes, 3));
         private static float Lane(float[] lanes, int lane) => lanes.Length > lane ? lanes[lane] : 0;
 

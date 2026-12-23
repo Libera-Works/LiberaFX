@@ -16,6 +16,7 @@
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/classes/world3d.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
 #include <algorithm>
 #include <cmath>
 
@@ -34,7 +35,8 @@ auto normalFade(double maxAngle) -> float
 } // namespace cpu_decals_detail
 
 auto PackageRenderRenderer::readCpuDecal(const draw::Draw& described, const TextureBindings& textureBindings,
-    const MaterialBindings& materialBindings, CpuParticleDraw& draw) -> Result
+    const MaterialBindings& materialBindings, const std::vector<GeneratedGpuDrawTexture>* generated,
+    CpuParticleDraw& draw) -> Result
 {
     draw.decal = true;
     if (const auto read = readCpuCommon(described, draw); read != Result::Ok) return read;
@@ -45,6 +47,16 @@ auto PackageRenderRenderer::readCpuDecal(const draw::Draw& described, const Text
         source.material = "builtin:engine-material";
         const auto result = prepareSpriteMaterial(source, textureBindings, materialBindings, draw.material);
         if (result != Result::Ok) return result;
+    }
+    // #428: a Godot decal runs no shader and copies its textures once into an 8-bit atlas, so a Fluid 2D's texture cannot
+    // reach it: left out, and said once (docs/site/engine-differences.md).
+    static auto warned = false; // main thread only
+    if (!warned && generated && std::any_of(generated->begin(), generated->end(),
+            [&](const auto& binding) { return binding.nodeId == draw.nodeId; }))
+    {
+        warned = true;
+        godot::UtilityFunctions::push_warning("LIBERA FX: a Decal Renderer's Engine Material reads a Fluid 2D's texture. "
+            "Godot's decals cannot show it; the decal draws without it.");
     }
     return Result::Ok;
 }

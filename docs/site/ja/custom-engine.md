@@ -121,7 +121,7 @@ ctest --test-dir build -C Release
 - `id` はプロジェクトとエフェクトに保存されるので、後から変えないでください。`name` はエンジン名の後ろに表示します。`engineName` はエンジンでの名前です。
 - `featureLevel` は必須です。3（フル）、2（控えめ）、1（最小）のどれかを書きます。この Feature Level は LIBERA FX 独自の段階で、エンジンや Direct3D の Feature Level とは別のものです。プロジェクトがレンダラーをまとめて扱うための分け方で、プロジェクトごとに変えられます。何が描けるかは表しません。
 - 1 つのレンダラーに `usual: true` を付けると、新しいプロジェクトで最初からチェックが付きます。`note` は、設定画面でそのレンダラーの横に出す文です。どちらも省略できます。
-- `features` には、そのレンダラーで各機能がどうなるかを書きます。書かなかった機能は「不明」になるので、短いファイルでも間違ったことは言いません。機能は `cpuSprites`、`cpuModels`、`cpuRibbons`、`cpuMetaballs`、`gpuParticles`、`gpuSurfaceMaterials`、`fluids`、`stillTextures`、`movingTextures`、`proceduralMaterials`、`depthFade`、`decals`、`sceneDepth`、`postProcess`、`renderTargets`、`renderTargetModels`、`distortion` です。意味は[エンジンごとの違い](engine-differences.md#renderers)の表を見てください。
+- `features` には、そのレンダラーで各機能がどうなるかを書きます。書かなかった機能は「不明」になるので、短いファイルでも間違ったことは言いません。機能は `cpuSprites`、`cpuModels`、`cpuRibbons`、`cpuMetaballs`、`gpuParticles`、`gpuSurfaceMaterials`、`fluids`、`stillTextures`、`movingTextures`、`proceduralMaterials`、`depthFade`、`decals`、`decalFluidTextures`、`sceneDepth`、`postProcess`、`renderTargets`、`renderTargetModels`、`distortion` です。意味は[エンジンごとの違い](engine-differences.md#renderers)の表を見てください。
 - `is` は `yes`、`limited`（制限付き）、`no`、`unknown` のどれかです。`from` は、エンジンで見たなら `run`、コードで確認しただけなら `code` です。`run` には `check` でテストの名前を書けます。
 - `no` には `then` が必要です。エフェクトの残りが再生されるなら `leftOut`、全体が始まらないなら `effectDoesNotStart` です。
 - `why` は、エフェクトを作る人に見せる文です。制限、理由、必要な設定を書きます。

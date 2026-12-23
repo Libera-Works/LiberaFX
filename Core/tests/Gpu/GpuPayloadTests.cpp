@@ -878,10 +878,10 @@ void fluidRules()
         payload.generatedDrawBindings[0].output == GeneratedOutput::Color && payload.generatedDrawBindings[0].mainTexture);
     binding.programs = replace(binding.programs, R"("outputId":"ColorOutput")", R"("outputId":"DyeOutput")");
     rejects(binding, "main texture");
-    // A slot of an Engine Material: of a Model or Metaball renderer; the engines bind no other kind.
+    // A slot of an Engine Material: of a Model, Metaball or Decal renderer; no other kind reads one.
     binding.programs = replace(binding.programs, R"("mainTexture":true,"name":"")", R"("mainTexture":false,"name":"FluidTexture")");
     rejects(binding, "draw target");
-    for (const auto* kind : {"model", "metaball"})
+    for (const auto* kind : {"model", "metaball", "decal"})
     {
         auto material = binding;
         material.render = replace(binding.render, R"("kind":"ribbon")", std::string(R"("kind":")") + kind + '"');

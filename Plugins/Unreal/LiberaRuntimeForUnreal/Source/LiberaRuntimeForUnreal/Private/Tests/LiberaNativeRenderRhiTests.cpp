@@ -15,6 +15,8 @@
 #include "Engine/Engine.h"
 #include "Engine/SceneCapture2D.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/Texture2D.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
@@ -25,6 +27,7 @@
 #include "HAL/FileManager.h"
 #include "HAL/PlatformProcess.h"
 #include "Materials/Material.h"
+#include "Materials/MaterialExpressionConstant.h"
 #include "Materials/MaterialExpressionMultiply.h"
 #include "Materials/MaterialExpressionTextureSampleParameter2D.h"
 #include "Materials/MaterialExpressionVertexColor.h"
@@ -667,7 +670,8 @@ bool FLiberaGeneratedDrawConsumerRhiTest::RunTest(const FString& parameters)
     camera->SetWorldLocationAndRotation(FVector(0, 0, 200), FRotator(-90, 0, 0));
     component->EffectCameraOverride = camera;
     // Sprites sample textures through their material only; the Model card's Engine Material covers that path.
-    for (const auto* mode : {TEXT("generated-ribbon"), TEXT("generated-material"), TEXT("generated-material-dye"), TEXT("generated-material-fields")})
+    for (const auto* mode : {TEXT("generated-ribbon"), TEXT("generated-material"), TEXT("generated-material-dye"), TEXT("generated-material-fields"),
+        TEXT("generated-material-decal")})
     {
         auto bytes = TArray<uint8>{};
         if (!TestTrue(TEXT("Generated ordinary draw fixture loads"), FFileHelper::LoadFileToArray(bytes,
@@ -685,6 +689,31 @@ bool FLiberaGeneratedDrawConsumerRhiTest::RunTest(const FString& parameters)
         {
             sample->ParameterName = TEXT("FluidTexture");
             const auto fields = FString(mode).EndsWith(TEXT("-fields"));
+            if (FString(mode).EndsWith(TEXT("-decal")))
+            {
+                // #428: the same material as a deferred decal, on a black wall in the plane of the other draws.
+                material->MaterialDomain = MD_DeferredDecal;
+                material->SetShadingModel(MSM_DefaultLit);
+                // Black, rough and without a highlight, as the ground of Libera.Runtime.VisualDecalSoft: it shows nothing itself.
+                auto* black = NewObject<UMaterial>(actor, NAME_None, RF_Transient);
+                const auto constant = [&](float value)
+                {
+                    auto* node = NewObject<UMaterialExpressionConstant>(black);
+                    node->R = value;
+                    black->GetExpressionCollection().AddExpression(node);
+                    return node;
+                };
+                black->GetEditorOnlyData()->BaseColor.Connect(0, constant(0));
+                black->GetEditorOnlyData()->Specular.Connect(0, constant(0));
+                black->GetEditorOnlyData()->Roughness.Connect(0, constant(1));
+                black->PostEditChange();
+                black->ForceRecompileForRendering(EMaterialShaderPrecompileMode::Synchronous);
+                auto* wall = world->SpawnActor<AStaticMeshActor>();
+                wall->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+                wall->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")));
+                wall->SetActorScale3D(FVector(2));
+                wall->GetStaticMeshComponent()->SetMaterial(0, black);
+            }
             material->GetEditorOnlyData()->EmissiveColor.Connect(fields ? 3 : 0, sample);
             opacity->A.Connect(fields ? 3 : 4, sample);
             if (FString(mode).EndsWith(TEXT("-dye")))
@@ -743,6 +772,12 @@ bool FLiberaGeneratedDrawConsumerRhiTest::RunTest(const FString& parameters)
             }
         }
         AddInfo(FString::Printf(TEXT("%s actual ordinary scene colored pixels=%d"), mode, colored));
+        // 80 x 80 of the 160 units in 256 pixels: a decal without the fluid's texture would be empty or full.
+        if (FString(mode).EndsWith(TEXT("-decal")))
+        {
+            LiberaTestCapture::Save(TEXT("fluid-decal"), capture.Target, pixels);
+            TestTrue(TEXT("The decal shows the fluid, not its box"), colored > 100 && colored < 16000);
+        }
         component->Stop();
         pixels.Reset();
         TestTrue(TEXT("Stopped generated ordinary draw scene capture"), CapturePixels(*world, capture, pixels));
