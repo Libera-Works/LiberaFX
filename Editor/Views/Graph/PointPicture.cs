@@ -23,8 +23,15 @@ internal static class PointPicture
         {
             if (stats.IsPath)
             {
+                var starts = stats.Starts.ToHashSet();
                 draw.BeginFigure(places[0], isFilled: false);
-                foreach (var place in places.Skip(1)) draw.LineTo(place);
+                for (var point = 1; point < places.Length; point++)
+                    if (starts.Contains(point))
+                    {
+                        draw.EndFigure(false);
+                        draw.BeginFigure(places[point], isFilled: false);
+                    }
+                    else draw.LineTo(places[point]);
                 draw.EndFigure(false);
             }
             else

@@ -24,6 +24,7 @@ internal static class ReferencePictureTests
         Wires();
         Names();
         Lines();
+        Letters();
         Edges();
         Choice();
         Logos();
@@ -131,7 +132,25 @@ internal static class ReferencePictureTests
         var (line, dots) = (Coloured(new(4, 3, true, steps) { IsPath = true }), Coloured(new(4, 0, false, steps)));
         Require(Coloured(new(4, 2, true, steps)) == dots, "Lines that do not touch are not joined.");
         Require(line > 3 * dots && dots > 0, $"A spline is a line, points are dots: {line} and {dots} coloured pixels.");
+        var two = Coloured(new(4, 2, true, steps) { IsPath = true, Starts = [2] });
+        Require(two > dots && two < line, $"Two curves of a set are not joined: {two} of {line} coloured pixels.");
         Require(PointPicture.Create(new(4, 3, true, [0, 0, 0, 1, 0, 0]) { IsPath = true }, 96, 64)!.Size == new Size(96, 64), "A flat line keeps the size of the picture.");
+    }
+
+    // A text as curves: the inner square of an O is a line of its own.
+    private static void Letters()
+    {
+        TextCurves.Knot[] Square(int half) => [new(-half, -half), new(half, -half), new(half, half), new(-half, half)];
+        var letters = new TextCurves("O", "", "", 700) { CapHeight = 0, Letters = [new("O", TextLetterState.Drawn, 0, [Square(4096), Square(2048)])], Lines = [[0]] };
+        var definition = GraphNodeDefinition.Find(new(TextPointSource.TextKind))!;
+        var values = new (string Id, string Type, object Value)[] { ("text", "string", "O"), ("curves", NodeParameter.BakedDataType, Convert.ToBase64String(letters.Encode())),
+            ("size", "float", 2), ("points", "string", "curves") };
+        var text = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, "Letter", 0, 0, definition.PortType, definition.PortCategory,
+            Parameters: [.. values.Select(value => new NodeParameterSnapshot(value.Id, value.Type, JsonSerializer.SerializeToElement(value.Value)))]);
+        PointSetStats? stats;
+        for (var until = DateTime.UtcNow.AddSeconds(30); !PointSetCardStats.TryGet(text, out stats) && DateTime.UtcNow < until;) Thread.Sleep(5);
+        Require(stats is { IsPath: true, Primitives: 8, Starts.Count: 1 } && stats.Starts[0] * 2 == stats.Sample.Length / 3,
+            $"A letter with a hole is two lines: {stats?.Error} {stats?.Primitives} {stats?.Starts.Count}.");
     }
 
     // A box made of twelve triangles whose faces share no points: its twelve edges, without the diagonals.

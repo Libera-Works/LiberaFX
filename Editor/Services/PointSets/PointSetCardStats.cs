@@ -16,6 +16,8 @@ public sealed record PointSetStats(int Points, int Primitives, bool Lines, float
     public IReadOnlyList<(int From, int To)> Edges { get; init; } = [];
     /// <summary>The sample is one line, from its first point to its last. Lines alone may be many that do not touch.</summary>
     public bool IsPath { get; init; }
+    /// <summary>The points of a path that begin another line: a text has one line or more for each letter.</summary>
+    public IReadOnlyList<int> Starts { get; init; } = [];
 }
 
 // The Attribute Graph's card flow asks for stats while it draws: a Procedural Model is evaluated (at time 0) and a
@@ -147,23 +149,32 @@ public static class PointSetCardStats
     private static PointSetStats Curve(GraphNodeSnapshot source, ProceduralCurve curve)
     {
         var table = CurvePreviewTable.Evaluate(source.Name, curve);
+        // Every fourth step of a segment, fewer in a long curve; a text of thousands of segments is shown as dots.
+        var stride = new[] { 4, 8, 16 }.FirstOrDefault(every => table.SegmentCount * (CurvePreviewTable.Steps / every + 1) <= MaxFlatSample, CurvePreviewTable.Steps);
+        var count = table.SegmentCount * (CurvePreviewTable.Steps / stride + 1);
         var points = new List<float>();
         for (var segment = 0; segment < table.SegmentCount; segment++)
-            for (var step = 0; step <= CurvePreviewTable.Steps; step += 4)
+            for (var step = 0; step <= CurvePreviewTable.Steps; step += stride)
             {
                 var sample = table.Sample(segment, step);
                 points.AddRange([sample[0], sample[1], sample[2]]);
             }
-        return new PointSetStats(table.KnotCount, table.SegmentCount, true, Thin([.. points], 3, ends: true), Ability: ShapeAbility.Lines) { IsPath = true };
+        // A set of several curves (the letters of a text): each begins anew.
+        var (starts, next) = (new List<int>(), 0);
+        foreach (var (knots, closed) in curve.Strips ?? [])
+        {
+            if (next > 0 && knots > 0) starts.Add(next);
+            next += Math.Max(closed ? knots : knots - 1, 0) * (CurvePreviewTable.Steps / stride + 1);
+        }
+        var path = count <= MaxFlatSample;
+        return new PointSetStats(table.KnotCount, table.SegmentCount, true, path ? [.. points] : Thin([.. points], 3), Ability: ShapeAbility.Lines)
+        {
+            IsPath = path, Starts = path ? starts : []
+        };
     }
 
-    // Some positions of vertices of `stride` floats (position first). A line is thinned evenly and keeps its last point (ends).
-    private static float[] Thin(float[] vertices, int stride, bool ends = false)
-    {
-        var count = vertices.Length / stride;
-        return !ends ? Take(vertices, stride, Choose(count, Limit(vertices, stride))) : count <= MaxSample ? Take(vertices, stride, Enumerable.Range(0, count))
-            : Take(vertices, stride, Enumerable.Range(0, MaxSample).Select(i => (int)((long)i * (count - 1) / (MaxSample - 1))));
-    }
+    // Some positions of vertices of `stride` floats (position first).
+    private static float[] Thin(float[] vertices, int stride) => Take(vertices, stride, Choose(vertices.Length / stride, Limit(vertices, stride)));
 
     internal static float[] Take(float[] vertices, int stride, IEnumerable<int> points) =>
         [.. points.SelectMany(point => new[] { vertices[point * stride], vertices[point * stride + 1], vertices[point * stride + 2] })];
