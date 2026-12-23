@@ -49,7 +49,7 @@ internal static partial class WorldFieldTests
 
         // The numbers that the Godot picture of the GPU dust is compared with (line_velocity_smoke.gd).
         var (slow, fast) = LineCarryOnCpu();
-        Require(Math.Abs(slow - 1.68) < .04 && Math.Abs(fast - 2.86) < .04, $"The slow line carries its dust 1.68 m, the fast one 2.86 m: {slow}, {fast}.");
+        Require(Math.Abs(slow - 1.69) < .03 && Math.Abs(fast - 2.89) < .03, $"The slow line carries its dust 1.69 m, the fast one 2.89 m: {slow}, {fast}.");
 
         static void Near(double[] values, double[] expected, string what) =>
             Require(values.Zip(expected).All(pair => Math.Abs(pair.First - pair.Second) < 1e-3), $"{what}: {string.Join(", ", values)}, expected {string.Join(", ", expected)}.");
@@ -150,7 +150,7 @@ internal static partial class WorldFieldTests
     // The middle of LineCarry's two heaps after 3 s, moved by the rule of its GPU kernel with the Field read on the CPU.
     private static (double Slow, double Fast) LineCarryOnCpu()
     {
-        const int Dust = 200;
+        const int Dust = 4000; // the middle of a small random heap differs by centimetres
         const double Delta = 1d / 60;
         var graph = LineCarry();
         var carry = (uint)WorldFieldTable.Extract(graph).Find("Carry");

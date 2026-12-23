@@ -9,8 +9,8 @@ const HEIGHT := 1.8
 const SLOW := 1.2
 const FAST := 2.4
 # Where the middle of the dust is after 3 s when the CPU moves it by the same rule (LineCarryOnCpu in the same file).
-const SLOW_END := 1.68
-const FAST_END := 2.86
+const SLOW_END := 1.69
+const FAST_END := 2.89
 
 
 class Preview extends RefCounted:
