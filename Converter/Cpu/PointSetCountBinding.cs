@@ -14,17 +14,11 @@ public static class PointSetCountBinding
         if (!Contains(graph)) return graph;
         // #175: Event Points of GPU particles reach the CPU 2-3 frames late and a busy readback skips a frame, so their
         // cumulative count ("events") is not available on the CPU.
-        var gpuEvents = table.Sets.Where(set => set.Events != 0 && set.ParticleSystem is { } system && GpuSystemNamed(graph, system))
-            .Select(set => set.Name).ToHashSet(StringComparer.Ordinal);
-        return Bind(graph, table, gpuEvents);
+        return Bind(graph, table, LiberaFx.Services.Gpu.GpuPointSetSources.GpuEventSets(graph, table));
     }
 
     private static GraphSnapshot Bind(GraphSnapshot graph, PointSetTable table, HashSet<string> gpuEvents) =>
         graph with { Nodes = graph.Nodes.Select(node => BindNode(node, table, gpuEvents)).ToArray() };
-
-    private static bool GpuSystemNamed(GraphSnapshot graph, string name) =>
-        graph.Nodes.Any(node => node.KindDomain == "GpuParticle" && node.Name == name ||
-            node.ChildGraph is { } child && GpuSystemNamed(child, name));
 
     private static bool Contains(GraphSnapshot graph) =>
         graph.Nodes.Any(node => node.Kind.Value == Kind || node.ChildGraph is { } child && Contains(child));

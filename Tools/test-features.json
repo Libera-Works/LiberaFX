@@ -3510,6 +3510,7 @@
         "Editor/Services/Gpu/GpuEventSpawnLowering.cs",
         "Editor/Services/Samples/ParticleSamples.GpuEventSpawn.cs",
         "Tests/GpuEventSpawnTests.cs",
+        "Tests/GpuEventSpawnGroupTests.cs",
         "Core/Shared/Shaders/GpuParticle/**",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuEventSpawnTests.cpp",
         "Plugins/Godot/Tests/gpu_event_spawn_smoke.gd",

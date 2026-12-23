@@ -239,6 +239,7 @@ internal static class GpuPointSetSourceTests
         File.WriteAllLines(Path.Combine(directory, "gpu-fireworks.nodes.txt"),
             fireworks.Nodes.Where(node => node.Name is ParticleSamples.GpuFireworksRockets or ParticleSamples.GpuFireworksSparks)
                 .Select(node => $"{node.Name} {node.Id:D}"));
+        GpuEventSpawnGroupTests.WriteFixture(directory);
         // #399 spray of a Fluid 3D's water: "Drops <id>".
         FluidSprayTests.WriteFixture(directory);
         // #175 GPU Collide Hit → Emit Event: the GpuCollideSplash sample, "Drops <id>", "Splash <id>".

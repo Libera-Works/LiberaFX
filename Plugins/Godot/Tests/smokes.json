@@ -2935,6 +2935,10 @@
         {
           "from": "point-set/gpu-fireworks.lfxp",
           "to": "gpu-fireworks.lfxp"
+        },
+        {
+          "from": "point-set/gpu-fireworks-group.lfxp",
+          "to": "gpu-fireworks-group.lfxp"
         }
       ],
       "repoFiles": [],

@@ -80,10 +80,30 @@ public static class GpuPointSetSources
         return ScopeWaters(scope).Where(node => node.Name == name).Take(2).ToArray() switch
         {
             [var water] => water,
+            [] when GroupWith(scope, group => ScopeWaters(group).Any(node => node.Name == name)) is { } group =>
+                throw new InvalidDataException($"Point Set '{set.Name}' reads the spray of '{name}', which is inside the Spawnable Group '{group}'. Water in a group throws no spray yet. Move the Fluid 3D and the particles that read '{set.Name}' out of the group."),
             [] => throw new InvalidDataException($"Point Set '{set.Name}' reads the spray of '{name}', which is not a Fluid 3D with water of this effect."),
             _ => throw new InvalidDataException($"Point Set '{set.Name}': more than one Fluid 3D is named '{name}'. Rename one.")
         };
     }
+
+    /// <summary>The Spawnable Groups of a scope, not the groups inside them.</summary>
+    private static IEnumerable<GraphNodeSnapshot> ScopeGroups(GraphSnapshot scope) => scope.Nodes.SelectMany(node =>
+        node.ChildGraph is not { } child ? [] : node.Kind == GraphNodeKind.SpawnableGroup ? [node] : node.Kind == GraphNodeKind.GraphGroup ? ScopeGroups(child)
+        : Enumerable.Empty<GraphNodeSnapshot>());
+
+    /// <summary>The name of the first Spawnable Group in <paramref name="scope"/>, at any depth, whose own scope <paramref name="has"/> it; or null.</summary>
+    public static string? GroupWith(GraphSnapshot scope, Func<GraphSnapshot, bool> has) =>
+        ScopeGroups(scope).Select(group => has(group.ChildGraph!) ? group.Name : GroupWith(group.ChildGraph!, has)).FirstOrDefault(name => name is not null);
+
+    /// <summary>Whether a GPU system or a water of this scope itself makes the Event Points of <paramref name="set"/>.</summary>
+    public static bool MakesEvents(GraphSnapshot scope, PointSetDefinition set) => set.Events != 0 && set.ParticleSystem is { } name &&
+        (set.Spray is not null ? ScopeWaters(scope) : WorldFieldTable.ScopeParticleSystems(scope).Where(IsGpuSystem)).Any(node => node.Name == name);
+
+    /// <summary>The sets with GPU Event Points, by name, wherever their source is: in the effect or in one of its Spawnable Groups.</summary>
+    public static HashSet<string> GpuEventSets(GraphSnapshot effect, PointSetTable table) =>
+        table.Sets.Where(set => MakesEvents(effect, set) || GroupWith(effect, scope => MakesEvents(scope, set)) is not null)
+            .Select(set => set.Name).ToHashSet(StringComparer.Ordinal);
 
     /// <summary>The points of a water in a frame at most: one for each block of 4 x 4 x 4 cells (Core gpu::fluid3DEventPoints).</summary>
     public static int SprayPoints(Fluid3DSettings water) => (int)((water.Width + 3) / 4 * ((water.Height + 3) / 4) * ((water.Depth + 3) / 4));
@@ -121,9 +141,9 @@ public static class GpuPointSetSources
     /// topology it builds), per scope (Spawnable Groups compile with the same table and their own systems).
     /// </summary>
     public static GraphSnapshot Bind(GraphSnapshot graph, PointSetTable table) =>
-        table.Sets.Any(set => set.ParticleSystem is not null || set.TopologyRoute is { Gpu: true }) ? BindScope(graph, table) : graph;
+        table.Sets.Any(set => set.ParticleSystem is not null || set.TopologyRoute is { Gpu: true }) ? BindScope(graph, table, root: true) : graph;
 
-    private static GraphSnapshot BindScope(GraphSnapshot scope, PointSetTable table)
+    private static GraphSnapshot BindScope(GraphSnapshot scope, PointSetTable table, bool root = false)
     {
         var publishes = new Dictionary<Guid, List<Pending>>();
         for (var index = 0; index < table.Sets.Count; index++)
@@ -131,7 +151,8 @@ public static class GpuPointSetSources
             var set = table.Sets[index];
             GraphNodeSnapshot? source = null;
             string? route = null;
-            if (set.Spray is not null) source = SpraySource(scope, set);
+            // The water stands in the effect itself; a group beside it has none to give.
+            if (set.Spray is not null) source = root ? SpraySource(scope, set) : null;
             else if (set.ParticleSystem is { } name)
             {
                 var found = WorldFieldTable.ScopeParticleSystems(scope).Where(node => node.Name == name).Take(2).ToArray();

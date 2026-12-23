@@ -657,6 +657,7 @@ internal static class Program
         {
             InitializeIsolatedUi();
             LiberaFx.Tests.GpuEventSpawnTests.Run();
+            LiberaFx.Tests.GpuEventSpawnGroupTests.Run();
             return;
         }
         if (args is ["--fluid-spray"])

@@ -9,6 +9,7 @@ namespace LiberaFx.Services.Gpu;
 /// Point Set Count (Events so far) of a GPU Event Points set, times a constant K (or alone, K = 1), added into the
 /// Requested total, becomes the program's event spawn: K children per event, decided on the GPU. The term leaves the
 /// host emission graph (it becomes 0 there). Any other use of that count stays the #175 compile error.
+/// The same in every Spawnable Group: its systems count the events of the group's own systems.
 /// </summary>
 public static class GpuEventSpawnLowering
 {
@@ -20,12 +21,12 @@ public static class GpuEventSpawnLowering
 
     public static GraphSnapshot Bind(GraphSnapshot graph, PointSetTable table)
     {
-        var gpuEvents = table.Sets.Where(set => set.Events != 0 && set.ParticleSystem is { } system && GpuSystemNamed(graph, system))
-            .Select(set => set.Name).ToHashSet(StringComparer.Ordinal);
-        return gpuEvents.Count == 0 ? graph : Bind(graph, table, gpuEvents);
+        var gpuEvents = GpuPointSetSources.GpuEventSets(graph, table);
+        return gpuEvents.Count == 0 ? graph : Bind(graph, graph, table, gpuEvents);
     }
 
-    private static GraphSnapshot Bind(GraphSnapshot graph, PointSetTable table, HashSet<string> gpuEvents)
+    // `scope`: the effect or the Spawnable Group that `graph` belongs to.
+    private static GraphSnapshot Bind(GraphSnapshot graph, GraphSnapshot scope, PointSetTable table, HashSet<string> gpuEvents)
     {
         var changed = false;
         var nodes = graph.Nodes.Select(node =>
@@ -34,6 +35,9 @@ public static class GpuEventSpawnLowering
             {
                 var (lowered, spawn) = Lower(node.Name, emission, table, gpuEvents);
                 if (spawn is null) return node;
+                var set = table.Sets[spawn.Set];
+                if (!GpuPointSetSources.MakesEvents(scope, set))
+                    throw new InvalidDataException($"GPU particles '{node.Name}' counts the events of '{set.Name}', but '{set.ParticleSystem}' makes them in another place: put both {(set.Spray is null ? "into the same Spawnable Group, or both " : "")}outside of the groups.");
                 changed = true;
                 var stageNode = stage with { ChildGraph = lowered };
                 return node with
@@ -43,9 +47,9 @@ public static class GpuEventSpawnLowering
                         new NodeParameterSnapshot(ParameterId, "string", JsonSerializer.SerializeToElement(JsonSerializer.Serialize(spawn)))]
                 };
             }
-            if (node.Kind.Value != "SpawnableGroup" && node.ChildGraph is { } nested)
+            if (node.ChildGraph is { } nested)
             {
-                var bound = Bind(nested, table, gpuEvents);
+                var bound = Bind(nested, node.Kind == GraphNodeKind.SpawnableGroup ? nested : scope, table, gpuEvents);
                 if (!ReferenceEquals(bound, nested)) { changed = true; return node with { ChildGraph = bound }; }
             }
             return node;
@@ -57,10 +61,6 @@ public static class GpuEventSpawnLowering
     public static EventSpawn? Read(GraphNodeSnapshot node) =>
         node.Parameters?.FirstOrDefault(parameter => parameter.Id == ParameterId)?.Value is { ValueKind: JsonValueKind.String } text
             ? JsonSerializer.Deserialize<EventSpawn>(text.GetString() ?? "null") : null;
-
-    private static bool GpuSystemNamed(GraphSnapshot graph, string name) =>
-        graph.Nodes.Any(node => node.KindDomain == "GpuParticle" && node.Name == name ||
-            node.ChildGraph is { } child && GpuSystemNamed(child, name));
 
     private static string? Text(GraphNodeSnapshot node, string id) =>
         node.Parameters?.FirstOrDefault(p => p.Id == id)?.Value is { ValueKind: JsonValueKind.String } text ? (text.GetString() ?? "").Trim() : null;

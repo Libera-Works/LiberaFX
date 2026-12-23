@@ -848,6 +848,8 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
                 throw new InvalidDataException($"Point Set '{set.Name}' reads the broken links of Point Set '{source}', but its Constrain Points never breaks a link. Set Break Stretch above 1.");
             return set with { BrokenOf = of };
         }
+        if (systems.Length == 0 && Services.Gpu.GpuPointSetSources.GroupWith(root, scope => WorldFieldTable.ScopeParticleSystems(scope).Any(node => node.Name == source)) is { } group)
+            throw new InvalidDataException($"Point Set '{set.Name}' reads the broken links of '{source}', which is inside the Spawnable Group '{group}'. Broken links are read only from a system outside of the groups. Move '{source}' and the particles that read '{set.Name}' out of the group.");
         if (systems.Length == 0)
             throw new InvalidDataException($"Point Set '{set.Name}' reads the broken links of '{source}', which is not a particle system or a Point Set of this effect.");
         if (systems.Length > 1) throw new InvalidDataException($"Point Set '{set.Name}': more than one particle system is named '{source}'. Rename one.");
