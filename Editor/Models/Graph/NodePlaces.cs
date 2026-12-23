@@ -48,7 +48,9 @@ public enum NodePlace
     /// <summary>A Procedural Material's graph of image nodes: also those that read particles, sprites and the scene.</summary>
     ProceduralMaterial,
     /// <summary>A Procedural Model's graph of geometry nodes (#192).</summary>
-    ProceduralModel
+    ProceduralModel,
+    /// <summary>The preview's Motion graph (#187): where each copy of the effect stands in the preview. Never exported.</summary>
+    PreviewMotion
 }
 
 /// <summary>How a node can be used in one place.</summary>
@@ -79,7 +81,7 @@ public sealed class NodePlaces
     public static readonly IReadOnlyList<NodePlace> DefaultPlaces = Array.AsReadOnly(new[]
     {
         NodePlace.Effect, NodePlace.Spawnable, NodePlace.Emission, NodePlace.CpuSpawn, NodePlace.CpuUpdate,
-        NodePlace.CpuRender, NodePlace.CustomTopology, NodePlace.PointAttributes
+        NodePlace.CpuRender, NodePlace.CustomTopology, NodePlace.PointAttributes, NodePlace.PreviewMotion
     });
 
     public static bool IsGpuStage(NodePlace place) => place is NodePlace.GpuSpawn or NodePlace.GpuUpdate;
@@ -88,7 +90,7 @@ public sealed class NodePlaces
     /// <summary>Per-element graphs: one pure function per particle, point or view. They carry no Signals.</summary>
     public static bool IsPure(NodePlace place) =>
         place is NodePlace.CpuRender or NodePlace.GpuRender or NodePlace.CustomTopology or NodePlace.PointAttributes or
-            NodePlace.ProceduralTexture or NodePlace.ProceduralMaterial or NodePlace.ProceduralModel;
+            NodePlace.ProceduralTexture or NodePlace.ProceduralMaterial or NodePlace.ProceduralModel or NodePlace.PreviewMotion;
 
     public static bool IsEffectLayer(NodePlace place) => place is not (NodePlace.Field or NodePlace.Topology or NodePlace.Attribute or NodePlace.LocalField or NodePlace.Constraint);
 

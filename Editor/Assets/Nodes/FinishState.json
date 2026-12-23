@@ -10,7 +10,7 @@
   "groupNameKey": "Editor.NodeGroup.Lifecycle",
   "portType": "Bool",
   "portCategory": "Parameter",
-  "places": { "default": "usable", "gpuRender": "usable" },
+  "places": { "default": "usable", "gpuRender": "usable", "previewMotion": "unusable" },
   "inputPorts": [],
   "outputPorts": [
     { "id": "finishing", "name": "Is Finishing", "displayNameKey": "Lifecycle.FinishActive", "portType": "Bool", "category": "Parameter" },

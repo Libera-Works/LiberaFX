@@ -8,6 +8,7 @@
   "group": "Spawnable Group",
   "portType": "Float",
   "portCategory": "Parameter",
+  "places": { "default": "usable", "previewMotion": "unusable" },
   "inputPorts": [],
   "outputPorts": [
     { "id": "value", "name": "Scaled Age", "portType": "Float", "category": "Parameter" },

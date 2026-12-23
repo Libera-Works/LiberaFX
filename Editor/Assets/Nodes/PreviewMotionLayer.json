@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c08",
+  "namespace": "LiberaFx",
+  "kind": "PreviewMotionLayer",
+  "name": "Motion Graph",
+  "displayNameKey": "Layers.PreviewMotion",
+  "group": "Layers",
+  "rendererTarget": "Preview",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "places": { "effect": "usable" },
+  "renderGraph": {
+    "outputs": [
+      { "id": "matrix", "name": "Matrix", "displayNameKey": "RenderGraph.Port.Matrix", "portType": "Matrix", "space": "None", "default": { "value": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] } }
+    ]
+  }
+}

@@ -34,6 +34,7 @@ Code: `Editor/Models/Graph/NodePlaces.cs` (format), `Editor/Models/Graph/NodeAva
 | `gpuRender` | A GPU Render Graph (GPU Sprite/Model/Metaball renderers) |
 | `customTopology` | A Custom Topology's per-point rule graph |
 | `pointAttributes` | A Point Attributes rule graph |
+| `previewMotion` | The Motion graph of the preview ([motion-graph.md](motion-graph.md)): never in a package |
 | `field` | The World Field graph |
 | `topology` | The World Topology graph and a particle's Topology Graph |
 | `attribute` | The Attribute graph |
@@ -63,7 +64,7 @@ Procedural Texture or Material `proceduralTexture` or `proceduralMaterial`. Any 
   apply first, then the stages, then single places. Places not listed are unusable.
 - `gpuSpawn` and `gpuUpdate` follow `gpuRender` when the entry names neither them nor `gpuStage` or `all`: one table translates both (#360).
 - **No `places` field = the default group**: `effect`, `spawnable`, `emission`, `cpuStage`, `cpuRender`,
-  `customTopology`, `pointAttributes`. Most math and utility nodes need no field. The GPU Render Graph, the particle
+  `customTopology`, `pointAttributes`, `previewMotion`. Most math and utility nodes need no field. The GPU Render Graph, the particle
   level, the World layers and GPU kernels are opt-in, because each needs a translation or has its own contract.
   A renderer definition (`rendererTarget` set) without the field is usable only at the particle level.
 - Errors at load: a value that is not an object, an unknown key or use, a key listed twice, and a node usable nowhere.
@@ -73,7 +74,7 @@ Typical entries:
 | Nodes | places |
 |---|---|
 | Math that the GPU Render Graph translates | `{ "default": "usable", "gpuRender": "usable" }` |
-| Signal, preview-only and resource nodes | `{ "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable" }` |
+| Signal, preview-only and resource nodes | `{ "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable", "previewMotion": "unusable" }` |
 | CPU stage nodes | `{ "cpuStage": "usable" }` |
 | Render Graph context nodes | `{ "cpuRender": "usable", "gpuRender": "usable" }` |
 | World Field nodes | `{ "field": "usable" }` |

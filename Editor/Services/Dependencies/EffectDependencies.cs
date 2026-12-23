@@ -34,6 +34,7 @@ public static class EffectDependencies
     /// </param>
     public static EffectDependencyList Collect(GraphSnapshot root, string? fullPath, string name, bool embedded = false)
     {
+        root = PreviewMotionGraph.Strip(root);
         var self = EffectVertex(root.AssetId, fullPath, name);
         var targets = new List<DependencyVertex>();
         var edges = new List<DependencyEdge>();

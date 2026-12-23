@@ -11,7 +11,8 @@
     "default": "usable",
     "cpuRender": "unusable",
     "customTopology": "unusable",
-    "pointAttributes": "unusable"
+    "pointAttributes": "unusable",
+    "previewMotion": "unusable"
   },
   "inputPorts": [
     {

@@ -68,7 +68,7 @@ internal static class NodeAvailabilityTests
         foreach (var place in Enum.GetValues<NodePlace>())
         {
             var expected = place is NodePlace.Effect or NodePlace.Spawnable or NodePlace.Emission or NodePlace.CpuSpawn or NodePlace.CpuUpdate or
-                NodePlace.CpuRender or NodePlace.CustomTopology or NodePlace.PointAttributes;
+                NodePlace.CpuRender or NodePlace.CustomTopology or NodePlace.PointAttributes or NodePlace.PreviewMotion;
             Require(NodePlaces.Default.IsUsable(place) == expected, $"Default places disagree for {place}.");
         }
         var places = Parse("{ \"default\": \"usable\", \"gpuRender\": \"usable\", \"cpuRender\": \"unusable\", \"field\": \"lowered\" }");
@@ -433,6 +433,8 @@ internal static class NodeAvailabilityTests
                     node.Id == attribute.Id ? node with { ChildGraph = node.ChildGraph! with { Nodes = [.. node.ChildGraph.Nodes, points] } } :
                     node).ToArray()
             };
+            root = PreviewMotionGraph.With(root, PreviewMotionGraph.CreateDefault());
+            var motion = PreviewMotionGraph.Find(root)!;
             var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
             workspace.InitializeFromSnapshot(root);
             var cpuNode = root.Nodes.Single(node => node.Id == cpu.Id);
@@ -457,6 +459,7 @@ internal static class NodeAvailabilityTests
                 [NodePlace.Constraint] = [cpu.Id, constraint.Id],
                 [NodePlace.ProceduralTexture] = [texture.Id],
                 [NodePlace.ProceduralMaterial] = [material.Id],
+                [NodePlace.PreviewMotion] = [motion.Id],
             });
         }
 

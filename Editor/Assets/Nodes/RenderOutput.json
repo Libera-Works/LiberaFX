@@ -5,7 +5,7 @@
   "displayNameKey": "RenderGraph.Node.Output", "descriptionKey": "RenderGraph.Help.Output",
   "group": "Render Graph", "groupNameKey": "RenderGraph.Group",
   "portType": "FloatX3", "portCategory": "Parameter",
-  "places": { "cpuRender": "usable", "gpuRender": "usable", "gpuStage": "unusable", "customTopology": "usable", "pointAttributes": "usable" },
+  "places": { "cpuRender": "usable", "gpuRender": "usable", "gpuStage": "unusable", "customTopology": "usable", "pointAttributes": "usable", "previewMotion": "usable" },
   "inputPorts": [],
   "outputPorts": [],
   "parameters": [

@@ -365,6 +365,7 @@
   "Layers.Card.Constrain": "Constraint: ◆ {0}",
   "Layers.Card.ConstrainField": "Pushed by: ◇ {0}",
   "Layers.LocalTopology": "Local Topology",
+  "Layers.PreviewMotion": "Motion Graph (preview)",
   "Layers.LocalTopologyDescription": "Points and lines inside this effect, per scope: from Point Sets, Local Fields that remember and particles. A Spawnable Group draws its own and its parents' ◆ names.",
   "LocalTopology.GraphTitle": "Local Topology · {0}",
   "LocalTopology.Hint": "No ◆ topology yet. Edit Graph adds a Source, a rule and a Topology Output, as in World Topology.",

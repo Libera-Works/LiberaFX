@@ -277,7 +277,9 @@ indices). A valued Input Signal gets a **value** output pin: each firing writes
 its value before Then runs, so wire Value into the Spawn Input of the Spawnable
 that Then spawns when every spawn needs its own value (two hits in one frame).
 A valued Output Signal gets a **value** input pin and its events carry it. Use
-a property when only the latest state matters. Preview keys use **previewValue**
+a property when only the latest state matters. An Input Property's
+**previewValue** (its own type; none for Matrix or a global property) is what
+the editor preview plays until the game sets one; never exported. Preview keys use **previewValue**
 (Vector4). The game must fire with exactly the type's value count; 256
 valued firings per frame unless the platform profile's `signalValuesPerFrame`
 (1-65536) sets another limit; one more returns QueueRejected and is counted
@@ -761,6 +763,8 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   Color from logo A and Target / Target Color from logo B; Arrive's Color).
   Endless shape after shape: `CpuDroneShow` (Life 1e9; in Update one Lerp per
   shape moves the goal, Spring → Target flies there; the last shape is the first).
+  One after the other: the module **One by One** (Time and Number in, Delay and
+  Duration as settings, Amount 0-1 out, then Ease and Lerp), sample `CpuOneByOne`.
   Avoid, break, fall: `CpuDroneShowBreak` (World Field push added to the Spring;
   attribute `Broken for` = seconds since the hit; broken = gravity + Collide Plane, no Spring).
 - Hit marks (#354): start from `HitMarkBasic`, `HitMarkFire` (torn flames, black
@@ -976,7 +980,15 @@ and refreshes the graph context before the next shared message.
   effect at random places inside ±`scatterSize` [x,y,z] m, `scatterYaw` random
   turn around Y, `scatterSeed`; re-drawn every loop; each copy is its own
   instance, and all instances step together in the engine's shared effect world,
-  so they write to and read from World Fields together like game instances). Use
+  so they write to and read from World Fields together like game instances),
+  `graph` (#187, the Motion graph; `scatterCount` copies). `graph` makes the
+  graph when there is none and returns `graphNodeId`: enter that node and edit
+  it with the ordinary node tools. **Preview Copy** gives `index`, `count`,
+  `loop`, `seed`; Time is the timeline; wire a matrix into Render Output's
+  `matrix`. Random nodes without a wired Seed draw per copy and loop. Only pure
+  value nodes (no Signals, Previous Value, Loop Clock, Game I/O). `asGraph` true
+  turns circle / sphere / scatter into the graph. `problem` says why a graph
+  cannot run. Use
   it to check Spawn per Unit Distance, Inherit Velocity, trails, many copies at
   once and field interaction between copies (overlapping wind adds up). Saved in the
   .lfxproj (undoable), never in a package; the result has `offset` and the

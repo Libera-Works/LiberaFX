@@ -10,6 +10,7 @@
   "groupNameKey": "Editor.NodeGroup.Emitters",
   "portType": "Location",
   "portCategory": "Parameter",
+  "places": { "default": "usable", "previewMotion": "unusable" },
   "inputPorts": [
     {
       "id": "index",

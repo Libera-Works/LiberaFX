@@ -128,7 +128,10 @@ the graph would need its own copy of each of these.
 places in each loop; the package bytes with and without the graph; a broken graph keeps the last places; undo, save and load; each refused node says why. The three engines
 need no new test: what they receive does not change.
 
-**Stages 1 and 2 land together or shortly after each other.** Stage 1 alone would leave two ways to make a circle.
+**Stages 1 and 2 land together.** Stage 1 alone would leave two ways to make a circle.
+
+**Tested:** the .NET suites (`--preview-motion` holds the list above). Nobody has looked at a Motion graph in the previews of the three engines yet; they get the same
+matrices as before. Stage 0 has a check in Godot (§7).
 
 ## 7. The lingering wind in Godot
 
@@ -136,12 +139,12 @@ The issue says: Godot's preview keeps lingering wind after a restart. **It was s
 (`__LiberaFxSharedWorld`), which stays when the preview starts over. Core clears the wind for an effect that plays alone, but not in a shared world **[code]**. Unity throws its
 preview world away on a restart, and Unreal resets it.
 
-**The repair** is a commit of its own. Every way to start over goes through `_build_copies` in `liberafx_package_preview.gd`; it now calls `_clear_lingering_wind`, which clears
+**The repair** is a commit of its own and lands by itself. Every way to start over goes through `_build_copies` in `liberafx_package_preview.gd`; it now calls `_clear_lingering_wind`, which clears
 only the wind. The world itself is not made anew: in Godot it also holds the shared points, the shapes of the Field nodes and the global values of everything else in the tree, and
 those would be lost. When the preview plays inside a scene with other effects, their lingering wind is cleared too; it builds up again
 while they blow.
 
-`package_preview_smoke` plays 0.1 s of wind with Linger, seeks back, plays it again and wants the same wind. **The commit was neither compiled nor run when this was written.**
+`package_preview_smoke` plays 0.1 s of wind with Linger, seeks back, plays it again and wants the same wind.
 
 ## 8. Questions and what was decided
 

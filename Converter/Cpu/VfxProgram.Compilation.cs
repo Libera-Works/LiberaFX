@@ -14,6 +14,7 @@ public sealed partial class VfxProgram
     {
         // #270: the effect's F-Curve table defaults while its programs compile (a child scope keeps its root's).
         using var curveLut = CurveLutSettings.Use(graph.CurveLut ?? CurveLutSettings.Current);
+        graph = PreviewMotionGraph.Strip(graph); // #187: it moves the preview and is no part of the effect
         graph = FixedChoiceLowering.Lower(graph);
         graph = RibbonRendererCompiler.BindDrawMatrices(DirectDrawSchema.Lower(GraphLayers.StripLayers(TopologyLayer.Lower(OwnerMatrixLowering.Lower(CameraFollowLowering.Lower(InnerGameIoLowering.Lift(graph)))))));
         ValidateForCompilation(graph);

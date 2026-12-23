@@ -9,5 +9,5 @@
   "group": "Signal nodes",
   "portType": "Signal",
   "portCategory": "Signal",
-  "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable" }
+  "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable", "previewMotion": "unusable" }
 }

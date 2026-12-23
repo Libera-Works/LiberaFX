@@ -10,6 +10,7 @@
   "groupNameKey": "Editor.NodeGroup.Emitters",
   "portType": "FloatX4",
   "portCategory": "Parameter",
+  "places": { "default": "usable", "previewMotion": "unusable" },
   "inputPorts": [
     {
       "id": "location",

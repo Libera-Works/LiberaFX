@@ -2,8 +2,9 @@ namespace LiberaFx.Models.Graph;
 
 /// <summary>#179 how the preview moves the effect's owner. Stationary, Circle and Sphere orbit the origin;
 /// Drag follows the motion pad (the user moves the owner by hand); Path travels along points; Scatter plays several
-/// instances at random places in a box at once.</summary>
-public enum PreviewMotionKind { Stationary, Circle, Sphere, Drag, Path, Scatter }
+/// instances at random places in a box at once; Graph asks the document's Motion graph where each copy stands (#187,
+/// <see cref="PreviewMotionGraph"/>).</summary>
+public enum PreviewMotionKind { Stationary, Circle, Sphere, Drag, Path, Scatter, Graph }
 
 /// <summary>#179 what the owner does when the drag on the motion pad ends: stay where it was let go, or go back to
 /// the origin.</summary>
@@ -41,7 +42,7 @@ public sealed record PreviewMotion
     public PreviewPathEnd PathEnd { get; init; }
     /// <summary>Path: the owner turns to face along the path (its forward, +Z, follows the tangent).</summary>
     public bool PathOrient { get; init; }
-    /// <summary>Scatter: how many instances play at once (1-64).</summary>
+    /// <summary>Scatter and Graph: how many copies play at once (1-64).</summary>
     public int ScatterCount { get; init; } = 5;
     /// <summary>Scatter: the box's half size in metres; each instance is placed in ±this around the origin.</summary>
     public PreviewPoint ScatterSize { get; init; } = new(2, 0, 2);
@@ -49,6 +50,13 @@ public sealed record PreviewMotion
     public bool ScatterRandomYaw { get; init; }
     /// <summary>Scatter: the random seed; the places are drawn again on every loop of the timeline.</summary>
     public int ScatterSeed { get; init; } = 1;
+
+    /// <summary>How many copies of the effect play.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int Copies => Kind is PreviewMotionKind.Scatter or PreviewMotionKind.Graph ? ScatterCount : 1;
+
+    // A new graph is a ring, which one copy does not show; Circle and Sphere stay the one copy that they are.
+    internal int CopiesAsGraph => Kind is PreviewMotionKind.Circle or PreviewMotionKind.Sphere ? 1 : ScatterCount;
 
     public bool Equals(PreviewMotion? other) =>
         other is not null && Kind == other.Kind && Radius.Equals(other.Radius) && Speed.Equals(other.Speed) &&
@@ -81,7 +89,7 @@ public sealed record PreviewMotion
         if (!double.IsFinite(motion.PathSpeed) || motion.PathSpeed is < 0 or > 1000)
             throw new InvalidDataException("The preview path speed must be 0 to 1000 m/s.");
         if (motion.ScatterCount is < 1 or > MaxInstances)
-            throw new InvalidDataException($"Scatter plays 1 to {MaxInstances} instances.");
+            throw new InvalidDataException($"The preview plays 1 to {MaxInstances} copies.");
         if (!InRange(motion.ScatterSize.X) || !InRange(motion.ScatterSize.Y) || !InRange(motion.ScatterSize.Z) ||
             motion.ScatterSize.X < 0 || motion.ScatterSize.Y < 0 || motion.ScatterSize.Z < 0)
             throw new InvalidDataException($"The scatter box size must be 0 to {PositionLimit} m on each axis.");

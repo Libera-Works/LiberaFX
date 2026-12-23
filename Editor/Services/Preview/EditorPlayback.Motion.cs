@@ -16,12 +16,23 @@ public sealed partial class EditorPlayback
     private PreviewMotion _motionSettings = new();
     private PreviewPoint? _dragPosition;
     private bool _dragging;
+    private GraphSnapshot? _documentGraph; // as the document has it
+    private GraphSnapshot? _motionGraph; // the last one that could run
+    private Exception? _motionProblem;
+    private IRelayCommand? _editMotionGraphCommand;
+    private IRelayCommand? _showMotionProblemCommand;
     private IRelayCommand? _addPathPointCommand;
     private IRelayCommand? _clearPathCommand;
 
     /// <summary>Raised when the user changes the motion (null = the default Stationary); not raised by
     /// <see cref="ApplyDocumentMotion"/> or by dragging.</summary>
     public event EventHandler<PreviewMotion?>? UserMotionChanged;
+
+    /// <summary>#187: the user wants to see the Motion graph (Edit Graph, Edit as graph).</summary>
+    public event EventHandler? MotionGraphRequested;
+
+    /// <summary>#187: the user wants to see the node that keeps the Motion graph from running.</summary>
+    public event EventHandler<Exception>? MotionProblemRequested;
 
     public PreviewMotion MotionSettings => _motionSettings;
 
@@ -41,6 +52,19 @@ public sealed partial class EditorPlayback
     public bool IsDragMotion => _motionSettings.Kind == PreviewMotionKind.Drag;
     public bool IsPathMotion => _motionSettings.Kind == PreviewMotionKind.Path;
     public bool IsScatterMotion => _motionSettings.Kind == PreviewMotionKind.Scatter;
+    public bool IsGraphMotion => _motionSettings.Kind == PreviewMotionKind.Graph;
+    /// <summary>The choice is a ready-made graph that the author can take over and change.</summary>
+    public bool IsReadyMadeMotion => _motionSettings.Kind is PreviewMotionKind.Circle or PreviewMotionKind.Sphere or PreviewMotionKind.Scatter;
+    public bool PlaysCopies => IsScatterMotion || IsGraphMotion;
+    /// <summary>Why the Motion graph cannot run; the copies then keep the last one that could.</summary>
+    public string? MotionProblem => IsGraphMotion ? _motionProblem?.Message : null;
+    public bool HasMotionProblem => MotionProblem is not null;
+    public bool HasMotionProblemNode => HasMotionProblem && NodeAvailability.TryGetNode(_motionProblem!, out _, out _);
+    public IRelayCommand EditMotionGraphCommand => _editMotionGraphCommand ??= new RelayCommand(() => MotionGraphRequested?.Invoke(this, EventArgs.Empty));
+    public IRelayCommand ShowMotionProblemCommand => _showMotionProblemCommand ??= new RelayCommand(() =>
+    {
+        if (_motionProblem is { } problem) MotionProblemRequested?.Invoke(this, problem);
+    });
     public bool PathOrient
     {
         get => _motionSettings.PathOrient;
@@ -82,7 +106,7 @@ public sealed partial class EditorPlayback
         }
     }
     /// <summary>The motion pad shows a place to drag (Drag) or the path and a place to add points (Path).</summary>
-    public bool ShowMotionPad => IsDragMotion || IsPathMotion || IsScatterMotion;
+    public bool ShowMotionPad => IsDragMotion || IsPathMotion || PlaysCopies;
 
     public string MotionRadiusText
     {
@@ -200,23 +224,40 @@ public sealed partial class EditorPlayback
         if (_motionSettings.PathPoints.Count > 0) SetUserMotion(_motionSettings with { PathPoints = [] });
     });
 
-    /// <summary>The document's motion (null = Stationary), applied without raising <see cref="UserMotionChanged"/>.</summary>
-    public void ApplyDocumentMotion(PreviewMotion? motion)
+    /// <summary>The document's motion (null = Stationary) and Motion graph, applied without raising <see cref="UserMotionChanged"/>.
+    /// A graph that cannot run leaves the last one that could, but not the one of another document.</summary>
+    public void ApplyDocumentMotion(PreviewMotion? motion, GraphSnapshot? graph = null, bool otherDocument = false)
     {
         PreviewMotion.Validate(motion);
         motion ??= new PreviewMotion();
-        if (motion == _motionSettings) return;
+        var sameGraph = ReferenceEquals(graph, _documentGraph) && !otherDocument;
+        if (!sameGraph)
+        {
+            _documentGraph = graph;
+            _motionProblem = null;
+            if (otherDocument) _motionGraph = null;
+            try
+            {
+                if (graph is not null) PreviewMotionPlayer.Require(graph);
+                _motionGraph = graph;
+            }
+            catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or NotSupportedException or KeyNotFoundException)
+            {
+                _motionProblem = ex;
+            }
+        }
+        if (motion == _motionSettings && sameGraph) return;
         _motionSettings = motion;
         NotifyMotion();
     }
 
     /// <summary>The owner matrices of every preview instance for a playback state (what the engines are sent).</summary>
     public static double[][] PreviewInstances(PreviewPlaybackState state) =>
-        PreviewMotionEvaluator.Instances(state.MotionSettings, state.Frame / state.FramesPerSecond, state.LoopCount, state.DragPosition);
+        PreviewMotionEvaluator.Instances(state.MotionSettings, state.Frame / state.FramesPerSecond, state.LoopCount, state.DragPosition, state.MotionGraph);
 
     /// <summary>The owner offset (effect space, metres) for a playback state.</summary>
     public static double[] PreviewOffset(PreviewPlaybackState state) =>
-        PreviewMotionEvaluator.Offset(state.MotionSettings, state.Frame / state.FramesPerSecond, state.DragPosition);
+        PreviewMotionEvaluator.Offset(state.MotionSettings, state.Frame / state.FramesPerSecond, state.DragPosition, state.MotionGraph);
 
     private void SetUserMotion(PreviewMotion motion)
     {
@@ -243,6 +284,12 @@ public sealed partial class EditorPlayback
         OnPropertyChanged(nameof(IsDragMotion));
         OnPropertyChanged(nameof(IsPathMotion));
         OnPropertyChanged(nameof(IsScatterMotion));
+        OnPropertyChanged(nameof(IsGraphMotion));
+        OnPropertyChanged(nameof(IsReadyMadeMotion));
+        OnPropertyChanged(nameof(PlaysCopies));
+        OnPropertyChanged(nameof(MotionProblem));
+        OnPropertyChanged(nameof(HasMotionProblem));
+        OnPropertyChanged(nameof(HasMotionProblemNode));
         OnPropertyChanged(nameof(PathOrient));
         OnPropertyChanged(nameof(ScatterCountText));
         OnPropertyChanged(nameof(ScatterSizeText));

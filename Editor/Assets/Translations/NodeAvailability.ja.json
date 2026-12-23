@@ -19,6 +19,7 @@
   "NodeAvailability.Place.Field": "World Field グラフ",
   "NodeAvailability.Place.Topology": "Topology Graph",
   "NodeAvailability.Place.Attribute": "Attribute Graph",
+  "NodeAvailability.Place.PreviewMotion": "プレビューの動きのグラフ",
   "NodeAvailability.Place.LocalField": "Local Field グラフ",
   "NodeAvailability.Place.Constraint": "パーティクルの Constraint グラフ",
   "NodeAvailability.Place.ProceduralTexture": "Procedural Texture のグラフ",

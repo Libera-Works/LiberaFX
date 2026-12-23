@@ -34,6 +34,9 @@ public static class ParticleRandomLowering
     public static bool UsesParticleSeed(NodePlace place) => place is NodePlace.CpuSpawn or NodePlace.CpuUpdate or NodePlace.CpuRender ||
         NodePlaces.IsGpuStage(place);
 
+    /// <summary>Whether it takes any seed there: the particle's, or in the preview's Motion graph (#187) the copy's.</summary>
+    public static bool HasAutomaticSeed(NodePlace place) => UsesParticleSeed(place) || place == NodePlace.PreviewMotion;
+
     /// <summary>The Sample Index an unconnected, zero Sample Index of node <paramref name="id"/> stands for.</summary>
     public static uint AutomaticSampleIndex(Guid id)
     {
@@ -57,7 +60,7 @@ public static class ParticleRandomLowering
         if (randoms.Length == 0) return graph;
         var nodes = graph.Nodes.ToList();
         var edges = graph.Connections.ToList();
-        (Guid NodeId, string? PortId)? seedSource = UsesParticleSeed(place) ? AddSeedSource(nodes, edges, place, randoms[0]) : null;
+        (Guid NodeId, string? PortId)? seedSource = HasAutomaticSeed(place) ? AddSeedSource(nodes, edges, place, randoms[0]) : null;
         foreach (var random in randoms)
         {
             if (seedSource is { } source)
@@ -110,6 +113,11 @@ public static class ParticleRandomLowering
         if (NodePlaces.IsCpuStage(place) || NodePlaces.IsGpuStage(place))
         {
             Add("CpuParticleAttributesInput", reader, 200);
+            return (reader, "seed");
+        }
+        if (place == NodePlace.PreviewMotion)
+        {
+            Add(PreviewMotionGraph.CopyKind, reader, 200);
             return (reader, "seed");
         }
         Add(RenderGraphSchema.ParticleKind, reader, 360);

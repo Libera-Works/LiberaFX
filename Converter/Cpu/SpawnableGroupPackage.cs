@@ -183,6 +183,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         // #217: an engine export names each resource by the engine asset it is bound to.
         var dependencies = PackageDependency.From(graph,
             resourceContext is LiberaFx.Services.Assets.ResourceIdentityRenderContext context ? context.EngineIdentity : null);
+        graph = PreviewMotionGraph.Strip(graph); // #187: it moves the preview and is no part of the effect
         // #147: root-only; read before the lowering passes rebuild the root snapshot.
         var fixedStep = (Rate: graph.FixedStepRate, MaxSteps: graph.FixedStepMaxSteps);
         var fixedSeed = graph.FixedSeed; // #213: root-only, as the fixed step

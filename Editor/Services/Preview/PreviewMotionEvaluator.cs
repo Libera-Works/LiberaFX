@@ -3,71 +3,40 @@ using LiberaFx.Models.Graph;
 namespace LiberaFx.Services.Preview;
 
 /// <summary>
-/// #179 the owner offset (effect space, metres) the preview sends to the engines for a motion at a timeline time.
-/// Circle, Sphere and Path follow the timeline (scrubbing shows the same place); Drag follows the motion pad.
+/// #179 the owner matrices the preview sends to the engines for a motion at a timeline time. Circle, Sphere, Random scatter and
+/// Graph are Motion graphs (#187), which Core evaluates (<see cref="PreviewMotionPlayer"/>); Path follows its points, and Drag the
+/// motion pad. Everything but Drag depends on the time alone, so scrubbing shows the same place.
 /// </summary>
 public static class PreviewMotionEvaluator
 {
     private const int SamplesPerSegment = 32;
+    private static (PreviewMotion Motion, GraphSnapshot Graph)? _readyMade;
 
-    public static double[] Offset(PreviewMotion? motion, double seconds, PreviewPoint? dragPosition)
+    /// <summary>The place of the owner (effect space, metres); the origin for a motion with several copies.</summary>
+    public static double[] Offset(PreviewMotion? motion, double seconds, PreviewPoint? dragPosition, GraphSnapshot? graph = null)
     {
-        // Engines refuse offsets beyond ±1000 m; a path can overshoot its points a little.
-        var offset = RawOffset(motion ?? new PreviewMotion(), seconds, dragPosition);
-        for (var lane = 0; lane < 3; lane++)
-            offset[lane] = double.IsFinite(offset[lane])
-                ? Math.Clamp(offset[lane], -PreviewMotion.PositionLimit, PreviewMotion.PositionLimit) : 0;
-        return offset;
-    }
-
-    private static double[] RawOffset(PreviewMotion motion, double seconds, PreviewPoint? dragPosition)
-    {
-        switch (motion.Kind)
-        {
-            case PreviewMotionKind.Circle:
-            case PreviewMotionKind.Sphere:
-            {
-                var angle = seconds * motion.Speed;
-                var elevation = motion.Kind == PreviewMotionKind.Sphere ? Math.Sin(angle * .7) * Math.PI * .5 : 0;
-                var horizontal = Math.Cos(elevation) * motion.Radius;
-                return [Math.Cos(angle) * horizontal, Math.Sin(elevation) * motion.Radius, Math.Sin(angle) * horizontal];
-            }
-            case PreviewMotionKind.Drag:
-                return dragPosition is { } drag ? [drag.X, drag.Y, drag.Z] : [0, 0, 0];
-            case PreviewMotionKind.Path:
-            {
-                var point = PathPosition(motion, seconds);
-                return [point.X, point.Y, point.Z];
-            }
-            default:
-                return [0, 0, 0];
-        }
+        if (motion is null || motion.Kind is PreviewMotionKind.Scatter) return [0, 0, 0];
+        var first = Instances(motion, seconds, 0, dragPosition, graph)[0];
+        return [first[3], first[7], first[11]];
     }
 
     /// <summary>
     /// The owner matrices of every preview instance (row-major, column vectors, effect space in metres: the basis
-    /// vectors in columns 0-2, the place in column 3). One instance for every motion but Scatter. Scatter draws its
-    /// places again on every loop of the timeline (<paramref name="loopCount"/>), the same way every time.
+    /// vectors in columns 0-2, the place in column 3). <paramref name="loopCount"/> is how often the timeline has started
+    /// again: a Random node gives other places in each loop. <paramref name="graph"/> is the document's Motion graph, for
+    /// Graph; without it that choice plays the graph a new one starts with.
     /// </summary>
-    public static double[][] Instances(PreviewMotion? motion, double seconds, long loopCount, PreviewPoint? dragPosition)
+    public static double[][] Instances(PreviewMotion? motion, double seconds, long loopCount, PreviewPoint? dragPosition,
+        GraphSnapshot? graph = null)
     {
         motion ??= new PreviewMotion();
-        if (motion.Kind == PreviewMotionKind.Scatter)
-        {
-            var instances = new double[motion.ScatterCount][];
-            for (var index = 0; index < instances.Length; index++)
-            {
-                double Draw(int lane) => Random01(motion.ScatterSeed, loopCount, index, lane);
-                var size = motion.ScatterSize;
-                var place = new PreviewPoint((Draw(0) * 2 - 1) * size.X, (Draw(1) * 2 - 1) * size.Y, (Draw(2) * 2 - 1) * size.Z);
-                var yaw = motion.ScatterRandomYaw ? Draw(3) * 2 * Math.PI : 0;
-                instances[index] = Yawed(place, yaw);
-            }
-            return instances;
-        }
-        var offset = Offset(motion, seconds, dragPosition);
-        var point = new PreviewPoint(offset[0], offset[1], offset[2]);
-        if (motion.Kind == PreviewMotionKind.Path && motion.PathOrient && motion.PathPoints.Count >= 2 && motion.PathSpeed > 0)
+        if (((motion.Kind == PreviewMotionKind.Graph ? graph : null) ?? ReadyMade(motion)) is { } motionGraph)
+            return PreviewMotionPlayer.Run(motionGraph, motion.Copies, seconds, loopCount);
+        if (motion.Kind == PreviewMotionKind.Drag) return [Yawed(dragPosition ?? default, 0)];
+        if (motion.Kind != PreviewMotionKind.Path) return [Yawed(default, 0)];
+        // A path can overshoot its points a little; Yawed and Facing keep the place inside the limit of the engines.
+        var point = PathPosition(motion, seconds);
+        if (motion.PathOrient && motion.PathPoints.Count >= 2 && motion.PathSpeed > 0)
         {
             // The tangent from a short step either side (a ping-pong path faces the way it travels).
             var step = 0.01 / motion.PathSpeed;
@@ -76,6 +45,15 @@ public static class PreviewMotionEvaluator
             return [Facing(point, new(ahead.X - behind.X, ahead.Y - behind.Y, ahead.Z - behind.Z))];
         }
         return [Yawed(point, 0)];
+    }
+
+    // The same settings give the same graph object, so it is compiled once.
+    private static GraphSnapshot? ReadyMade(PreviewMotion motion)
+    {
+        if (_readyMade is { } last && last.Motion == motion) return last.Graph;
+        if (PreviewMotionGraph.ReadyMade(motion) is not { } graph) return null;
+        _readyMade = (motion, graph);
+        return graph;
     }
 
     /// <summary>A matrix that turns by <paramref name="yaw"/> radians around Y (forward +Z towards +X) at a place.</summary>
@@ -104,18 +82,6 @@ public static class PreviewMotionEvaluator
 
     private static double Clamp(double value) =>
         double.IsFinite(value) ? Math.Clamp(value, -PreviewMotion.PositionLimit, PreviewMotion.PositionLimit) : 0;
-
-    // SplitMix64 over (seed, loop, instance, lane): the same places on every machine and every run.
-    private static double Random01(int seed, long loop, int index, int lane)
-    {
-        var x = unchecked((ulong)seed * 0x9E3779B97F4A7C15UL ^ (ulong)loop * 0xBF58476D1CE4E5B9UL ^
-                          (ulong)index * 0x94D049BB133111EBUL ^ (ulong)lane * 0xD6E8FEB86659FD93UL);
-        x = unchecked(x + 0x9E3779B97F4A7C15UL);
-        x = unchecked((x ^ (x >> 30)) * 0xBF58476D1CE4E5B9UL);
-        x = unchecked((x ^ (x >> 27)) * 0x94D049BB133111EBUL);
-        x ^= x >> 31;
-        return (x >> 11) * (1.0 / (1UL << 53));
-    }
 
     /// <summary>The place on the path after <paramref name="seconds"/> at the path speed. Loop goes round the closed
     /// path; PingPong goes to the last point and back.</summary>

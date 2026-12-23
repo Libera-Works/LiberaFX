@@ -23,8 +23,8 @@ PAGES = ("render-graph.md",)
 
 PLACES = ("effect", "spawnable", "emission", "particle", "cpuSpawn", "cpuUpdate", "gpuSpawn", "gpuUpdate", "cpuRender", "gpuRender",
           "customTopology", "pointAttributes", "field", "topology", "attribute", "localField", "constraint",
-          "proceduralTexture", "proceduralMaterial", "proceduralModel")
-DEFAULT_PLACES = ("effect", "spawnable", "emission", "cpuSpawn", "cpuUpdate", "cpuRender", "customTopology", "pointAttributes")
+          "proceduralTexture", "proceduralMaterial", "proceduralModel", "previewMotion")
+DEFAULT_PLACES = ("effect", "spawnable", "emission", "cpuSpawn", "cpuUpdate", "cpuRender", "customTopology", "pointAttributes", "previewMotion")
 # One name for both stages of a particle, as in NodePlaces.cs.
 STAGES = {"cpuStage": ("cpuSpawn", "cpuUpdate"), "gpuStage": ("gpuSpawn", "gpuUpdate")}
 USES = ("usable", "lowered", "unusable")

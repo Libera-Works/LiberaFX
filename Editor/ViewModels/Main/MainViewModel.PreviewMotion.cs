@@ -20,6 +20,12 @@ public partial class MainViewModel
             {
                 if (_motionDocument is { } document && document.PreviewMotion != motion) document.SetRootPreviewMotion(motion);
             };
+            Playback.MotionGraphRequested += (_, _) => _motionDocument?.EnterPreviewMotion();
+            Playback.MotionProblemRequested += (_, problem) =>
+            {
+                if (_motionDocument is { } document && NodeAvailability.TryGetNode(problem, out var node, out var path))
+                    document.ShowPreviewMotionNode(path, node);
+            };
         }
         if (previous is not null)
         {
@@ -29,7 +35,7 @@ public partial class MainViewModel
         _motionDocument = next;
         next.PropertyChanged += OnMotionDocumentPropertyChanged;
         next.History.StateChanged += OnMotionDocumentHistoryChanged;
-        ApplyDocumentMotion(next);
+        ApplyDocumentMotion(next, otherDocument: true);
     }
 
     private void OnMotionDocumentPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -45,9 +51,9 @@ public partial class MainViewModel
         if (_motionDocument is { } document) ApplyDocumentMotion(document);
     }
 
-    private void ApplyDocumentMotion(GraphWorkspaceViewModel document)
+    private void ApplyDocumentMotion(GraphWorkspaceViewModel document, bool otherDocument = false)
     {
-        try { Playback.ApplyDocumentMotion(document.PreviewMotion); }
+        try { Playback.ApplyDocumentMotion(document.PreviewMotion, document.MotionGraph, otherDocument); }
         catch (InvalidDataException) { Playback.ApplyDocumentMotion(null); }
     }
 }

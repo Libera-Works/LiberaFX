@@ -19,6 +19,7 @@
   "NodeAvailability.Place.Field": "the World Field graph",
   "NodeAvailability.Place.Topology": "a Topology Graph",
   "NodeAvailability.Place.Attribute": "the Attribute Graph",
+  "NodeAvailability.Place.PreviewMotion": "the preview's Motion graph",
   "NodeAvailability.Place.LocalField": "a Local Field graph",
   "NodeAvailability.Place.Constraint": "a particle's Constraint graph",
   "NodeAvailability.Place.ProceduralTexture": "a Procedural Texture's graph",

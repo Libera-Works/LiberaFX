@@ -211,7 +211,7 @@ public sealed class PreviewHost : IDisposable
 
     private void OnHistoryChanged(object? sender, EventArgs e)
     {
-        try { Publish(); }
+        try { Publish(motionOnly: true); }
         catch (Exception ex)
         {
             if (_model is not null) _model.PreviewStatus = $"Snapshot error: {ex.Message}";
@@ -274,21 +274,33 @@ public sealed class PreviewHost : IDisposable
         _graph?.SetConnectionStatus(key);
     }
 
-    private void Publish(bool reuseGraph = false, bool reusePlayback = false)
+    // Two states of a document, without their Motion graphs, that play the same: the preview's motion is all that can differ.
+    internal static bool SameEffect(GraphSnapshot before, GraphSnapshot after) =>
+        ReferenceEquals(before.GameTags, after.GameTags) && before.AssetId == after.AssetId &&
+        GraphSnapshot.ContentEquals(before with { PreviewMotion = after.PreviewMotion }, after);
+
+    private void Publish(bool reuseGraph = false, bool reusePlayback = false, bool motionOnly = false)
     {
         if (_model?.ActiveDocument is not { } document || _graph is null) return;
         // Invalidate commands before capturing the new history state, even if capture fails.
-        if (!reuseGraph || _latest?.DocumentId != document.Id)
+        var before = _latest?.DocumentId == document.Id ? _latest.Graph : null;
+        PreviewSignalRequest[] requests = [];
+        if (!reuseGraph || before is null)
         {
             lock (_sync)
             {
+                requests = _signalRequests.ToArray();
                 _signalRequests.Clear();
                 _latest = null;
             }
         }
-        var graph = reuseGraph && _latest?.DocumentId == document.Id ? _latest.Graph : _graph.CreateSnapshot();
+        var graph = reuseGraph && before is not null ? before : PreviewMotionGraph.Strip(_graph.CreateSnapshot());
+        // #187: an edit of the preview's motion alone leaves the effect playing; only the matrices change.
+        var sameEffect = motionOnly && before is not null && !ReferenceEquals(graph, before) && SameEffect(before, graph);
+        if (sameEffect) graph = before!;
         lock (_sync)
         {
+            if (sameEffect) _signalRequests.AddRange(requests);
             var publication = new PreviewPublication(++_sequence, document.Id, graph, GraphNodeDefinition.All,
                 reusePlayback ? _latest?.Playback : _model.Playback.Snapshot)
             {

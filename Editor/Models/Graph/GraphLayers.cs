@@ -59,7 +59,7 @@ public static class GraphLayers
 
     public static bool IsLayer(GraphNodeKind kind) => kind == FieldKind || kind == TopologyKind || kind == AttributeKind;
     // Containers no canvas shows: the root layers, and a particle's Topology and Constraint graphs.
-    public static bool IsHidden(GraphNodeKind kind) => IsLayer(kind) || IsParticleGraph(kind) || kind == LocalFieldKind || kind == LocalTopologyKind;
+    public static bool IsHidden(GraphNodeKind kind) => IsLayer(kind) || IsParticleGraph(kind) || kind == LocalFieldKind || kind == LocalTopologyKind || PreviewMotionGraph.Is(kind);
 
     /// <summary>A particle's own container (its Topology or Constraint graph): directly inside the particle.</summary>
     public static bool IsParticleGraph(GraphNodeKind kind) => kind == ParticleTopologyKind || kind == ParticleConstraintKind;
@@ -327,8 +327,9 @@ public static class GraphLayers
                 if (node.ChildGraph is null) throw new InvalidDataException($"The {Name(layer)} graph container has no graph.");
                 CheckScope(node.ChildGraph, layer, node);
             }
-            else CheckNode(node, GraphLayer.Effect);
+            else if (!PreviewMotionGraph.Is(node.Kind)) CheckNode(node, GraphLayer.Effect);
         }
+        PreviewMotionGraph.ValidateRoot(root);
         if (root.Nodes.Count(node => node.Kind == LocalFieldKind) > 1) throw new InvalidDataException("A scope has at most one Local Field graph.");
         if (root.Nodes.Count(node => node.Kind == LocalTopologyKind) > 1) throw new InvalidDataException("A scope has at most one Local Topology graph.");
         foreach (var node in root.Nodes)
@@ -396,6 +397,7 @@ public static class GraphLayers
             if (IsLayer(node.Kind) && layer != GraphLayer.Effect)
                 throw new InvalidDataException("Field, Topology and Attribute graphs belong directly in the document root.");
             if (IsLayer(node.Kind)) return;
+            if (PreviewMotionGraph.Is(node.Kind)) throw new InvalidDataException("The preview's Motion graph belongs directly in the document root.");
             if (node.Kind == ParticleTopologyKind)
                 throw new InvalidDataException("A particle's Topology Graph belongs directly inside a CPU or GPU particle.");
             if (node.Kind == ParticleConstraintKind)

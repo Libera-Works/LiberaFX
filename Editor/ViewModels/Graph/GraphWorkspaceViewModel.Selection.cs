@@ -125,6 +125,7 @@ public sealed partial class GraphWorkspaceViewModel
 
     private void PasteDocumentParts(GraphSnapshot snapshot, double x, double y)
     {
+        snapshot = PreviewMotionGraph.Strip(snapshot); // it moves the preview of the document it was copied from
         // The root's Local Field graph (#120) merges like the World layers: a document holds one per scope.
         static bool Merged(GraphNodeSnapshot node) => GraphLayers.IsLayer(node.Kind) || GraphLayers.IsScopeContainer(node.Kind);
         var layers = snapshot.Nodes.Where(Merged).ToArray();

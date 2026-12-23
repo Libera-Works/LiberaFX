@@ -10,6 +10,7 @@
   "groupNameKey": "Editor.NodeGroup.Emitters",
   "portType": "Float",
   "portCategory": "Parameter",
+  "places": { "default": "usable", "previewMotion": "unusable" },
   "inputPorts": [
     {
       "id": "pointSet",

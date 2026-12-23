@@ -7,7 +7,7 @@
   "group": "Internal",
   "portType": "FloatX3",
   "portCategory": "Parameter",
-  "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable" },
+  "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable", "previewMotion": "unusable" },
   "inputPorts": [
     {
       "id": "value",

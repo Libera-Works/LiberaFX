@@ -79,6 +79,7 @@ public static partial class EffectNodeAssets
     /// same file always gives the same copy for the same node).</summary>
     public static GraphSnapshot ToTemplate(GraphSnapshot root, Guid nodeId, string effectName)
     {
+        root = PreviewMotionGraph.Strip(root);
         // #369: cards inside groups become pins like those of the root. Global cards (#290) and Current Camera stay in the
         // copy: the effect that is played in the end brings them to its root (InnerGameIoLowering).
         // A GPU particle's jump inputs take the effect's Owner Discontinuity here, as they do at the root when it compiles.

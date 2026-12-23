@@ -10,7 +10,7 @@
   "groupNameKey": "Editor.NodeGroup.Emitters",
   "portType": "Float",
   "portCategory": "Parameter",
-  "places": { "default": "usable", "emission": "usable", "cpuRender": "unusable", "gpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable" },
+  "places": { "default": "usable", "emission": "usable", "cpuRender": "unusable", "gpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable", "previewMotion": "unusable" },
   "runtime": { "kind": "custom", "abiVersion": 1, "execution": "parameter" },
   "inputPorts": [],
   "outputPorts": [{ "id": "value", "name": "Count", "displayNameKey": "PointSet.Count", "portType": "Float", "category": "Parameter" }],

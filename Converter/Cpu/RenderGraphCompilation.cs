@@ -41,6 +41,9 @@ public static class RenderGraphCompilation
     /// <summary>What a Render View's Projection reads before the engine sets a view (C++ defaultRenderProjection).</summary>
     public static readonly double[] DefaultProjection = [0, Math.PI / 2, 1, 0.1];
 
+    /// <summary>The columns of a Matrix output, in the order of its Float3 outputs (the outputs of Matrix Axes).</summary>
+    public static readonly IReadOnlyList<string> MatrixColumns = ["xAxis", "yAxis", "zAxis", "translation"];
+
     public sealed record Result(byte[] Binary, IReadOnlyList<RenderGraphInputBinding> Inputs,
         IReadOnlyList<RenderGraphOutputBinding> Outputs, int Stride);
 
@@ -223,6 +226,30 @@ public static class RenderGraphCompilation
             if (incoming.Length > 1)
             {
                 throw new InvalidDataException($"Render Output '{slot.Name}' has more than one source.");
+            }
+            if (slot.PortType == "Matrix")
+            {
+                // #187: a matrix leaves as its three axes and its place, four Float3 outputs; the caller puts it together again.
+                var axes = Id($"LiberaFx.render.axes:{renderer.Id:D}:{slot.Id}");
+                if (incoming.Length == 1)
+                {
+                    var split = definitions.Values.Single(item => item.Namespace == "LiberaFx" && item.TypeName == "MatrixAxes");
+                    nodes.Add(new GraphNodeSnapshot(axes, split.Kind, split.Name, output.X - 100, output.Y, split.PortType, split.PortCategory));
+                    edges.Remove(incoming[0]);
+                    edges.Add(incoming[0] with { TargetNodeId = axes, TargetPortId = "matrix" });
+                }
+                for (var column = 0; column < MatrixColumns.Count; column++)
+                {
+                    var name = MatrixColumns[column];
+                    var part = Id($"LiberaFx.render.output:{renderer.Id:D}:{slot.Id}:{name}");
+                    var constant = slot.Default.Value!;
+                    nodes.Add(Value(part, "FloatX3", $"Render Output: {slot.Id} {name}", output.X, output.Y,
+                        [constant[column], constant[4 + column], constant[8 + column]]));
+                    if (incoming.Length == 1) edges.Add(new(axes, part, null, name));
+                    outputs.Add(new(part, $"{slot.Id}_{name}", 3, slot.Space, offset));
+                    offset += 3;
+                }
+                continue;
             }
             nodes.Add(Value(id, slot.PortType, $"Render Output: {slot.Id}", output.X, output.Y, slot.Default.Value));
             if (incoming.Length == 1)

@@ -9,6 +9,7 @@
   "groupNameKey": "Editor.NodeGroup.Lifecycle",
   "portType": "Float",
   "portCategory": "Parameter",
+  "places": { "default": "usable", "previewMotion": "unusable" },
   "inputPorts": [],
   "outputPorts": [
     { "id": "value", "name": "Scaled Time", "portType": "Float", "category": "Parameter" },

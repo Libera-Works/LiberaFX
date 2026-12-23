@@ -366,8 +366,17 @@ Matrix node does not move.
 | **Drag by hand** | Drag on the **motion pad**, a top view of the preview (X to the right, Z up), the way you move an actor with a manipulator in an engine viewport. How fast you drag is how fast the owner moves. **Height Y** sets the height. **When you let go** chooses **Stay there** or **Go back to the origin**. |
 | **Path** | The owner travels through points along a smooth curve at **Speed** metres per second. Type the points one per line (`x, y, z` in metres), or drag on the pad and click **Add point**. **At the last point**: **Loop** goes on to the first point (the path is closed, nothing jumps), **Ping-pong** goes back the same way. **Face along the path** turns the owner so its forward (+Z) points the way it travels. |
 | **Random scatter** | Several copies of the effect play at once (**Count**, 1 to 64), each at a random place inside a box around the origin (**Box half size** `x, y, z` in metres), optionally turned by a random angle around Y (**Random turn around Y**). The places are drawn again on every loop; the **Seed** picks which places. Each copy is its own instance of the effect, placed by its own Owner Matrix. The copies and the previewed effect step together in the engine's shared effect world, so they write to and read from [World Fields](fields.md) together, the way game instances do: the wind every copy publishes adds up, and each copy reads the others'. When the count changes, every instance starts again and catches up to the preview time together. |
+| **Graph** | A **Motion graph** says where each copy stands. Set the **Count** and click **Edit Graph**. |
 
-Circle, Sphere and Path follow the timeline, so scrubbing shows the owner at the
+**The Motion graph** is a small value graph that runs once for each copy. The node **Preview Copy** gives the number of the copy (**Index**), how many play
+(**Count**), how often the timeline has started again (**Loop**) and a **Seed** that differs for each copy and each loop; **Time** gives the seconds of
+the timeline. Wire a matrix, for example from **Transform**, into **Render Output**: metres, Y up. A new graph is a ring that turns. Random nodes without a wired
+Seed draw a new place for each copy in each loop; wire **Index** into Seed to keep the places. Nodes that remember something and Signals are not offered,
+because the same time must always show the same place. If the graph cannot run, the copies keep the last graph that could, and the panel says why.
+
+**Edit as graph**, beside Circle, Sphere and Random scatter, turns that motion with its settings into a Motion graph that you can change.
+
+Circle, Sphere, Path and Graph follow the timeline, so scrubbing shows the owner at the
 same place every time. The pad shows every owner as a dot with a tick for the way it faces. **Pad size** only changes how much of the scene the pad
 shows.
 

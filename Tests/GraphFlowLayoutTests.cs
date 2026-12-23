@@ -192,6 +192,9 @@ internal static class GraphFlowLayoutTests
         // What a new node starts with.
         foreach (var definition in GraphNodeDefinition.All)
             if (CpuParticleSchema.HasChild(definition.Kind)) Check(CpuParticleSchema.CreateChild(definition.Kind), "New " + definition.TypeName);
+        // #187 the graphs that "Edit as graph" opens.
+        foreach (var kind in new[] { PreviewMotionKind.Circle, PreviewMotionKind.Sphere, PreviewMotionKind.Scatter })
+            Check(PreviewMotionGraph.ReadyMade(new PreviewMotion { Kind = kind, ScatterRandomYaw = true })!, $"Motion graph {kind}");
         Require(problems.Count == 0, $"{problems.Count} layout problems in the samples, the modules and new nodes: " + string.Join("; ", problems.Take(12)));
         Console.WriteLine($"Sample layout: {graphs} graphs.");
 

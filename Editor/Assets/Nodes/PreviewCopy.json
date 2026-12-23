@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c09",
+  "namespace": "LiberaFx",
+  "kind": "PreviewCopy",
+  "name": "Preview Copy",
+  "displayNameKey": "PreviewMotion.Node.Copy",
+  "descriptionKey": "PreviewMotion.Help.Copy",
+  "group": "Preview",
+  "groupNameKey": "PreviewMotion.Group",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "places": { "previewMotion": "usable" },
+  "inputPorts": [],
+  "outputPorts": [
+    { "id": "index", "name": "Index", "displayNameKey": "PreviewMotion.Port.Index", "portType": "Float" },
+    { "id": "count", "name": "Count", "displayNameKey": "PreviewMotion.Port.Count", "portType": "Float" },
+    { "id": "loop", "name": "Loop", "displayNameKey": "PreviewMotion.Port.Loop", "portType": "Float" },
+    { "id": "seed", "name": "Seed", "displayNameKey": "PreviewMotion.Port.Seed", "portType": "Float" }
+  ]
+}

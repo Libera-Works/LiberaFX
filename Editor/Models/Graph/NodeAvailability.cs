@@ -60,6 +60,7 @@ public static class NodeAvailability
         if (CpuParticleSchema.IsStage(owner)) return CpuParticleSchema.Name(owner) == "CpuParticleSpawn" ? NodePlace.CpuSpawn : NodePlace.CpuUpdate;
         if (CustomTopologyCompilation.IsCustom(owner)) return NodePlace.CustomTopology;
         if (PointAttributeCompilation.IsOwner(owner)) return NodePlace.PointAttributes;
+        if (PreviewMotionGraph.Is(owner)) return NodePlace.PreviewMotion;
         if (ProceduralGraph.IsOwner(owner))
             return ProceduralResourceSchema.Name(owner) switch
             {
@@ -151,6 +152,7 @@ public static class NodeAvailability
         NodePlace.ProceduralTexture => "a Procedural Texture's graph",
         NodePlace.ProceduralMaterial => "a Procedural Material's graph",
         NodePlace.ProceduralModel => "a Procedural Model's graph",
+        NodePlace.PreviewMotion => "the preview's Motion graph",
         _ => place.ToString()
     };
 

@@ -17,7 +17,7 @@ public sealed class PreviewMotionMcpTools
     [McpServerTool(Name = "libera_preview_motion", Destructive = false, OpenWorld = false)]
     [Description("Read or set how the editor preview moves the active effect's owner (it reaches the effect through its Owner Matrix, so Spawn per Unit Distance and Inherit Velocity react). kind: 'stationary' (default), 'circle' / 'sphere' (orbit the origin: radius metres, speed radians/second), 'drag' (the user drags the owner by hand on the motion pad in the Preview motion panel; release 'stay' or 'return' to the origin; dragX/dragY/dragZ move it now, like a drag, without saving), 'path' (travel through points [[x,y,z],...] in metres with Catmull-Rom curves at pathSpeed metres/second; pathEnd 'loop' closes the path, 'pingPong' goes back the same way; pathOrient turns the owner to face along the path), 'scatter' (scatterCount 1-64 copies of the same effect play at once, each at a random place inside ±scatterSize [x,y,z] metres around the origin, scatterYaw adds a random turn around Y, scatterSeed; the places are drawn again on every timeline loop; each copy is its own instance placed by its own Owner Matrix; the copies and the previewed effect step together in the engine's shared effect world, so they write to and read from World Fields together like game instances, and a change of count restarts them all together). Circle, sphere and path follow the timeline, so scrubbing shows the same place. The settings are saved in the .lfxproj (never in a package) so everyone who opens the file previews the same motion; changes are undoable. Omitted arguments keep their current value; call with no arguments to read. The result includes the current owner matrices of every instance (row-major, column vectors, effect space).")]
     public static async Task<string> PreviewMotion(ActiveGraphProvider graphs, EditorPlayback playback,
-        [Description("'stationary', 'circle', 'sphere', 'drag' or 'path'; omit to keep.")] string? kind = null,
+        [Description("'stationary', 'circle', 'sphere', 'drag', 'path', 'scatter' or 'graph'; omit to keep. 'graph' makes the document's Motion graph when it has none: enter it with the node tools through graphNodeId.")] string? kind = null,
         [Description("Circle/sphere radius in metres (0-1000).")] double? radius = null,
         [Description("Circle/sphere speed in radians per second (0-100).")] double? speed = null,
         [Description("Drag: 'stay' or 'return' when the drag ends.")] string? release = null,
@@ -25,13 +25,14 @@ public sealed class PreviewMotionMcpTools
         [Description("Path speed in metres per second (0-1000).")] double? pathSpeed = null,
         [Description("Path end: 'loop' or 'pingPong'.")] string? pathEnd = null,
         [Description("Path: face along the path.")] bool? pathOrient = null,
-        [Description("Scatter: how many copies play at once (1-64).")] int? scatterCount = null,
+        [Description("Scatter and graph: how many copies play at once (1-64).")] int? scatterCount = null,
         [Description("Scatter: the box half size [x, y, z] in metres.")] double[]? scatterSize = null,
         [Description("Scatter: also turn each copy by a random angle around Y.")] bool? scatterYaw = null,
         [Description("Scatter: the random seed.")] int? scatterSeed = null,
         [Description("Drag: move the owner to this X now (metres; live, not saved).")] double? dragX = null,
         [Description("Drag: Y (metres).")] double? dragY = null,
-        [Description("Drag: Z (metres).")] double? dragZ = null) =>
+        [Description("Drag: Z (metres).")] double? dragZ = null,
+        [Description("true: turn the present circle, sphere or scatter into the Motion graph, to change it there (replaces the graph).")] bool? asGraph = null) =>
         await ChatMcpExecution.InvokeAsync(() =>
         {
             var document = graphs.Graph.Document;
@@ -59,11 +60,19 @@ public sealed class PreviewMotionMcpTools
                 }
                 if (scatterYaw is { } yaw) motion = motion with { ScatterRandomYaw = yaw };
                 if (scatterSeed is { } seed) motion = motion with { ScatterSeed = seed };
-                document.SetRootPreviewMotion(motion);
+                var ready = motion.Kind is PreviewMotionKind.Circle or PreviewMotionKind.Sphere or PreviewMotionKind.Scatter;
+                if (asGraph == true && !ready) throw new McpException("asGraph needs kind circle, sphere or scatter.");
+                if (motion.Kind != PreviewMotionKind.Graph && asGraph != true) document.SetRootPreviewMotion(motion);
+                else
+                    document.History.RunCompound(Settings.LocalizationService.Shared.Get("Messages.History.PreviewMotion"), () =>
+                    {
+                        document.SetRootPreviewMotion(motion);
+                        if (!document.UsePreviewMotionGraph()) throw new McpException("The document is read-only and has no Motion graph.");
+                    });
             }
             catch (InvalidDataException ex) { throw new McpException(ex.Message); }
             // The editor's playback follows the document; outside the editor (tests) apply it here.
-            playback.ApplyDocumentMotion(document.PreviewMotion);
+            playback.ApplyDocumentMotion(document.PreviewMotion, document.MotionGraph);
             if (dragX is not null || dragY is not null || dragZ is not null)
             {
                 var place = playback.DragPosition ?? default;
@@ -73,7 +82,7 @@ public sealed class PreviewMotionMcpTools
                     throw new McpException("dragX, dragY and dragZ must be finite and within ±1000 m.");
                 playback.PlaceDrag(next);
             }
-            return JsonSerializer.Serialize(Describe(playback), JsonOptions);
+            return JsonSerializer.Serialize(Describe(playback, PreviewMotionGraph.Find(document.CreateSnapshot())?.Id), JsonOptions);
         });
 
     private static TEnum ParseEnum<TEnum>(string text, string name) where TEnum : struct, Enum =>
@@ -83,7 +92,7 @@ public sealed class PreviewMotionMcpTools
 
     private static string Camel(string name) => char.ToLowerInvariant(name[0]) + name[1..];
 
-    private static object Describe(EditorPlayback playback)
+    private static object Describe(EditorPlayback playback, Guid? graphNode)
     {
         var motion = playback.MotionSettings;
         return new
@@ -101,6 +110,8 @@ public sealed class PreviewMotionMcpTools
             scatterSize = new[] { motion.ScatterSize.X, motion.ScatterSize.Y, motion.ScatterSize.Z },
             scatterYaw = motion.ScatterRandomYaw,
             scatterSeed = motion.ScatterSeed,
+            graphNodeId = graphNode?.ToString("D"),
+            problem = playback.MotionProblem,
             drag = playback.DragPosition is { } drag ? new[] { drag.X, drag.Y, drag.Z } : null,
             offset = EditorPlayback.PreviewOffset(playback.Snapshot),
             instances = EditorPlayback.PreviewInstances(playback.Snapshot)

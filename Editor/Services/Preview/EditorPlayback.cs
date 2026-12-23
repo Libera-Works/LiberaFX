@@ -23,6 +23,8 @@ public sealed record PreviewPlaybackState(bool Playing, double Frame, double Fra
     /// <summary>#179 the preview motion (null = Stationary) and the place dragged on the motion pad.</summary>
     public LiberaFx.Models.Graph.PreviewMotion? MotionSettings { get; init; }
     public LiberaFx.Models.Graph.PreviewPoint? DragPosition { get; init; }
+    /// <summary>#187 the document's Motion graph, for the choice Graph (the last one that could run).</summary>
+    public LiberaFx.Models.Graph.GraphSnapshot? MotionGraph { get; init; }
     /// <summary>#109 tier preview sent to engines: -1 = the engine's own quality, 0 Low … 4 Cinematic.</summary>
     public int QualityTier { get; init; } = -1;
     /// <summary>#146/#185 LOD preview sent to engines: a fixed camera distance in metres, -1 = Auto (each camera's own).</summary>
@@ -266,7 +268,7 @@ public sealed partial class EditorPlayback : ObservableObject, IDisposable
         SignalEpoch = _signalEpoch, ForwardSeconds = _forwardSeconds,
         SeekTimeSeconds = _seekTime, SignalStartSeconds = _signalStart, LoopCount = _loopCount,
         IncludeSignalStart = _includeSignalStart, DebugDrawStopped = _debugDrawStopped, TimeScale = _timeScale,
-        MotionSettings = _motionSettings, DragPosition = _dragPosition, QualityTier = QualityTierSelection,
+        MotionSettings = _motionSettings, DragPosition = _dragPosition, MotionGraph = _motionGraph, QualityTier = QualityTierSelection,
         LodDistance = _lodDistance
     };
 

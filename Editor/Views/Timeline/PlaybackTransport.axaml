@@ -17,6 +17,16 @@
                     <TextBlock Text="{DynamicResource Text.Timeline.MotionSpeed}" />
                     <TextBox Text="{Binding MotionSpeedText, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" />
                 </StackPanel>
+                <StackPanel Spacing="4" IsVisible="{Binding IsGraphMotion}">
+                    <TextBlock Text="{DynamicResource Text.Timeline.MotionGraphHelp}" TextWrapping="Wrap" Opacity="0.75" />
+                    <TextBlock Text="{DynamicResource Text.Timeline.MotionScatterCount}" />
+                    <TextBox x:Name="GraphCopies" Text="{Binding ScatterCountText, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" />
+                    <Button x:Name="EditMotionGraph" Content="{DynamicResource Text.Timeline.MotionEditGraph}" Command="{Binding EditMotionGraphCommand}" />
+                    <TextBlock x:Name="MotionProblem" Text="{Binding MotionProblem}" IsVisible="{Binding HasMotionProblem}" TextWrapping="Wrap"
+                               Foreground="{DynamicResource EffectErrorBrush}" />
+                    <Button x:Name="ShowMotionProblem" Content="{DynamicResource Text.Timeline.MotionShowNode}" Command="{Binding ShowMotionProblemCommand}"
+                            IsVisible="{Binding HasMotionProblemNode}" />
+                </StackPanel>
                 <StackPanel Spacing="4" IsVisible="{Binding ShowMotionPad}">
                     <TextBlock Text="{DynamicResource Text.Timeline.MotionPadHelp}" TextWrapping="Wrap" Opacity="0.75" />
                     <viewsTimeline:PreviewMotionPad x:Name="MotionPad" Extent="{Binding MotionPadExtent}" HorizontalAlignment="Left" />
@@ -60,6 +70,8 @@
                     <TextBlock Text="{DynamicResource Text.Timeline.MotionScatterSeed}" />
                     <TextBox Text="{Binding ScatterSeedText, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" />
                 </StackPanel>
+                <Button x:Name="EditAsGraph" Content="{DynamicResource Text.Timeline.MotionEditAsGraph}" Command="{Binding EditMotionGraphCommand}"
+                        IsVisible="{Binding IsReadyMadeMotion}" ToolTip.Tip="{DynamicResource Text.Timeline.MotionEditAsGraphHelp}" />
             </StackPanel>
         </Expander>
         <Border Classes="editor-toolbar-group" Padding="4,2">

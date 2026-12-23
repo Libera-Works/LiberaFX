@@ -114,6 +114,8 @@ public sealed record GraphNodeDefinition(
         [GraphLayers.FieldLayerTypeId] = GraphLayers.FieldLayerKind,
         [GraphLayers.TopologyLayerTypeId] = GraphLayers.TopologyLayerKind,
         [GraphLayers.AttributeLayerTypeId] = GraphLayers.AttributeLayerKind,
+        [PreviewMotionGraph.ContainerTypeId] = PreviewMotionGraph.ContainerKind,
+        [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c09")] = PreviewMotionGraph.CopyKind,
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c40")] = "PointSetOutput",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c41")] = "PointSetParticles",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c56")] = "PointSetEvents",
@@ -489,7 +491,7 @@ public sealed record GraphNodeDefinition(
          TypeName is "CpuParticleCustomRead" or "CpuParticleCustomWrite" || // #359: numbered; authors place the cards that name an attribute
          TypeName is "CpuParticleReadByIdBool" or "CpuParticlePathScalar" or "CpuParticlePathBool" ||
          TypeName is "CpuParticleWorldFieldScalar" or "CpuParticleWorldFieldVec3" or "CpuParticleWorldFieldColor" ||
-         TypeName is GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or GraphLayers.AttributeLayerKind or GraphLayers.ParticleTopologyLayerKind or GraphLayers.ParticleConstraintLayerKind or GraphLayers.LocalFieldLayerKind ||
+         TypeName is PreviewMotionGraph.ContainerKind or GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or GraphLayers.AttributeLayerKind or GraphLayers.ParticleTopologyLayerKind or GraphLayers.ParticleConstraintLayerKind or GraphLayers.LocalFieldLayerKind ||
          TypeName.StartsWith("CpuParticlePointSetRuntime", StringComparison.Ordinal) ||
          TypeName.StartsWith("CpuParticleLocationRuntime", StringComparison.Ordinal) ||
          TypeName.StartsWith("CpuParticleEmitterRuntime", StringComparison.Ordinal) ||
@@ -772,8 +774,8 @@ public sealed record GraphNodeDefinition(
             }
             // Topology: a Custom Topology, whose rule graph uses the Render Graph contract machinery.
             // Attribute: Point Attributes (#106), whose value graph runs once per point of a Point Set.
-            if (node.RendererTarget is not (null or "Cpu" or "Gpu" or "Both" or "Topology" or "Attribute"))
-                throw new InvalidDataException("RendererTarget must be Cpu, Gpu, Both, Topology or Attribute.");
+            if (node.RendererTarget is not (null or "Cpu" or "Gpu" or "Both" or "Topology" or "Attribute" or "Preview"))
+                throw new InvalidDataException("RendererTarget must be Cpu, Gpu, Both, Topology, Attribute or Preview.");
             if (outputs.Count == 0 && node.Runtime?.Execution != "signal" &&
                 node.RendererTarget is null &&
                 node.TypeId != Guid.Parse("57980d8e-701f-443c-91f6-8db56a09d2fc") &&
@@ -908,7 +910,7 @@ public sealed record GraphNodeDefinition(
         {
             if (node.RendererTarget is null)
                 throw new InvalidDataException("Only renderer definitions declare a Render Graph contract.");
-            renderGraph = RenderGraphContract.Parse(node.RenderGraph?.Outputs) with { Strip = node.RenderGraph?.Strip == true };
+            renderGraph = RenderGraphContract.Parse(node.RenderGraph?.Outputs, matrices: node.RendererTarget == "Preview") with { Strip = node.RenderGraph?.Strip == true };
         }
         var cards = new Dictionary<string, RendererCard>(StringComparer.Ordinal);
         foreach (var (context, card) in node.RendererCards ?? [])

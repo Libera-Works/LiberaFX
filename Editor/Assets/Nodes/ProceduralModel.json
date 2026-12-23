@@ -10,7 +10,7 @@
   "group": "Procedural",
   "portType": "Model",
   "portCategory": "Parameter",
-  "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable", "attribute": "usable" },
+  "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable", "attribute": "usable", "previewMotion": "unusable" },
   "inputPorts": [],
   "outputPorts": [
     {

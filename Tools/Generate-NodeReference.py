@@ -22,6 +22,7 @@ PLACE_NAMES = {
     "gpuSpawn": ("GPU Spawn kernel", "GPU の Spawn カーネル"), "gpuUpdate": ("GPU Update kernel", "GPU の Update カーネル"),
     "cpuRender": ("CPU Render Graph", "CPU Render Graph"), "gpuRender": ("GPU Render Graph", "GPU Render Graph"),
     "customTopology": ("Custom Topology", "Custom Topology"), "pointAttributes": ("Point Attributes", "Point Attributes"),
+    "previewMotion": ("Motion graph of the preview", "プレビューの動きのグラフ"),
     "field": ("World Field", "World Field"), "topology": ("Topology", "Topology"), "attribute": ("Attribute", "Attribute"),
     "localField": ("Local Field", "Local Field"), "constraint": ("particle's Constraint", "パーティクルの Constraint"),
     "proceduralTexture": ("Procedural Texture", "Procedural Texture"),
@@ -40,7 +41,7 @@ INTERNAL_KINDS = {"FinishStateActive", "FinishStateTime", "FinishStateProgress",
                   "CpuParticlePathPosition",
                   # Graph containers of the file's cards and a particle's Topology and Constraint graphs, not placeable nodes.
                   "FieldLayer", "TopologyLayer", "AttributeLayer", "ParticleTopologyLayer", "ParticleConstraintLayer", "LocalFieldLayer",
-                  "LocalTopologyLayer"}
+                  "LocalTopologyLayer", "PreviewMotionLayer"}
 
 OPERATIONS = {
     "Abs": ("Absolute value.", "絶対値を求めます。"),

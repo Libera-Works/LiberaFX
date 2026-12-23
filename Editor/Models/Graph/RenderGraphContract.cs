@@ -73,6 +73,7 @@ public sealed record RenderGraphContract(IReadOnlyList<RenderGraphOutputDefiniti
         "FloatX2" => 2,
         "FloatX3" => 3,
         "FloatX4" or "Color" => 4,
+        "Matrix" => 16, // row-major; only the preview's Motion graph (#187) declares one
         _ => throw new InvalidDataException($"Render Output type '{portType}' is not numeric.")
     };
 
@@ -81,7 +82,7 @@ public sealed record RenderGraphContract(IReadOnlyList<RenderGraphOutputDefiniti
 
     public RenderGraphOutputDefinition? Find(string id) => Outputs.FirstOrDefault(output => output.Id == id);
 
-    internal static RenderGraphContract Parse(IReadOnlyList<RenderGraphOutputFile>? outputs)
+    internal static RenderGraphContract Parse(IReadOnlyList<RenderGraphOutputFile>? outputs, bool matrices = false)
     {
         if (outputs is not { Count: > 0 and <= MaximumOutputs })
         {
@@ -98,6 +99,8 @@ public sealed record RenderGraphContract(IReadOnlyList<RenderGraphOutputDefiniti
                 throw new InvalidDataException("A Render Output requires a unique identifier, name and type.");
             }
             var width = Width(output.PortType);
+            if (width == 16 && !matrices)
+                throw new InvalidDataException($"Render Output type '{output.PortType}' is not numeric.");
             if (!Enum.TryParse<RenderGraphSpace>(output.Space ?? "None", out var space) || !Enum.IsDefined(space))
             {
                 throw new InvalidDataException($"Render Output '{output.Id}' has an unknown space.");

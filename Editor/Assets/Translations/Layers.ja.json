@@ -365,6 +365,7 @@
   "Layers.Card.Constrain": "拘束: ◆ {0}",
   "Layers.Card.ConstrainField": "押す力: ◇ {0}",
   "Layers.LocalTopology": "Local Topology",
+  "Layers.PreviewMotion": "動きのグラフ（プレビュー）",
   "Layers.LocalTopologyDescription": "このエフェクトの中だけの点と線（スコープごと）。Point Set、覚える Local Field、パーティクルから作ります。Spawnable Group は自分と親の ◆ 名前を描けます。",
   "LocalTopology.GraphTitle": "Local Topology · {0}",
   "LocalTopology.Hint": "◆ トポロジーはまだありません。グラフを編集で、World Topology と同じくソース・規則・Topology Output を足します。",

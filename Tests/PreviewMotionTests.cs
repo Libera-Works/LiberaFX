@@ -20,6 +20,7 @@ internal static class PreviewMotionTests
         Playback();
         Persistence();
         Pad();
+        PreviewMotionGraphTests.Run();
         Console.WriteLine("Preview motion (orbit, drag by hand, path; saved in the project) passed.");
     }
 
@@ -29,7 +30,8 @@ internal static class PreviewMotionTests
             "Stationary stays at the origin.");
         var circle = new PreviewMotion { Kind = PreviewMotionKind.Circle, Radius = 2, Speed = Math.PI / 2 };
         var quarter = PreviewMotionEvaluator.Offset(circle, 1, null);
-        Require(Near(quarter[0], 0) && Near(quarter[1], 0) && Near(quarter[2], 2), $"A circle turns speed × time radians ({string.Join(", ", quarter)}).");
+        // The runtime calculates in 32-bit floats.
+        Require(Near(quarter[0], 0, 1e-6) && Near(quarter[1], 0, 1e-6) && Near(quarter[2], 2, 1e-6), $"A circle turns speed × time radians ({string.Join(", ", quarter)}).");
         var drag = new PreviewMotion { Kind = PreviewMotionKind.Drag };
         Require(PreviewMotionEvaluator.Offset(drag, 7, new PreviewPoint(1, 2, 3)).SequenceEqual(new double[] { 1, 2, 3 }) &&
                 PreviewMotionEvaluator.Offset(drag, 7, null).SequenceEqual(new double[] { 0, 0, 0 }),
@@ -85,7 +87,7 @@ internal static class PreviewMotionTests
         Require(first.Zip(again).All(pair => pair.First.SequenceEqual(pair.Second)), "Within a loop the places stay put.");
         Require(first.Zip(next).Any(pair => !pair.First.SequenceEqual(pair.Second)), "The next loop draws new places.");
         Require(first.Select(m => m[3]).Distinct().Count() == 8, "Every copy has its own place.");
-        Require(first.All(m => Near(m[0] * m[0] + m[8] * m[8], 1, 1e-12) && m[5] == 1 && Near(m[0], m[10], 1e-12) && Near(m[2], -m[8], 1e-12)),
+        Require(first.All(m => Near(m[0] * m[0] + m[8] * m[8], 1, 1e-6) && Near(m[5], 1, 1e-6) && Near(m[0], m[10], 1e-6) && Near(m[2], -m[8], 1e-6)),
             "A random yaw is a turn around Y.");
         Require(PreviewMotionEvaluator.Instances(scatter with { ScatterSeed = 8 }, 0, 0, null)[0][3] != first[0][3], "The seed changes the places.");
         Require(PreviewMotionEvaluator.Instances(scatter with { ScatterRandomYaw = false }, 0, 0, null).All(m => m[0] == 1 && m[10] == 1),

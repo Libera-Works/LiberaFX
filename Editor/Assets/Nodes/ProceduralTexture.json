@@ -11,7 +11,7 @@
   "portType": "ProceduralTexture",
   "portCategory": "Parameter",
   "needs": ["stillTextures"],
-  "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "usable" },
+  "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "usable", "previewMotion": "unusable" },
   "inputPorts": [],
   "outputPorts": [
     {

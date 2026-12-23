@@ -526,7 +526,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     private GraphInputPortItem[] WithAutomaticSeed(GraphInputPortItem[] items)
     {
         if (!ParticleRandomLowering.IsRandom(Definition.Kind) ||
-            !ParticleRandomLowering.UsesParticleSeed(_workspace.CurrentPlace)) return items;
+            !ParticleRandomLowering.HasAutomaticSeed(_workspace.CurrentPlace)) return items;
         for (var i = 0; i < items.Length; i++)
         {
             if (items[i].Port.Id != "seed" ||
@@ -534,7 +534,8 @@ public sealed partial class GraphNodeViewModel : ObservableObject
             items[i] = items[i] with
             {
                 Parameter = null,
-                AutomaticText = LocalizationService.Shared.Get("QuaternionRandom.ParticleSeed")
+                AutomaticText = LocalizationService.Shared.Get(ParticleRandomLowering.UsesParticleSeed(_workspace.CurrentPlace)
+                    ? "QuaternionRandom.ParticleSeed" : "PreviewMotion.CopySeed")
             };
         }
         return items;

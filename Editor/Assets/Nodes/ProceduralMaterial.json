@@ -11,7 +11,7 @@
   "portType": "Material",
   "portCategory": "Parameter",
   "needs": ["proceduralMaterials"],
-  "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable" },
+  "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable", "previewMotion": "unusable" },
   "inputPorts": [
     {
       "id": "texture0",

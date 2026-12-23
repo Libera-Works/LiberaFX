@@ -282,6 +282,7 @@ public sealed partial class GraphWorkspaceViewModel
                 : node.Kind == GraphLayers.ParticleTopologyKind ? localization.Get("Layers.ParticleTopology")
                 : node.Kind == GraphLayers.ParticleConstraintKind ? localization.Get("Layers.ParticleConstraint")
                 : node.Kind == GraphLayers.LocalTopologyKind ? localization.Get("Layers.LocalTopology")
+                : PreviewMotionGraph.Is(node.Kind) ? localization.Get("Layers.PreviewMotion")
                 : CardGraph.IsOwner(node.Kind) && GraphNodeDefinition.Find(node.Kind) is { } owner && node.Name == owner.Name
                     ? localization.GetNodeLabel(owner.DisplayNameKey, node.Name) // the name the stack shows
                 : node.Name;

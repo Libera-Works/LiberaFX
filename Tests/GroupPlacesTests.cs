@@ -31,7 +31,7 @@ internal static class GroupPlacesTests
     private static void VerifyWorkedOut()
     {
         string Places(GraphSnapshot graph) => string.Join(" ", Enum.GetValues<NodePlace>().Where(place => GroupPlaces.IsUsable(graph, place)).Select(NodePlaces.Id));
-        Require(Places(Of("GroupInputFloat", "Sin", "GroupOutputFloat")) == "effect spawnable emission cpuSpawn cpuUpdate gpuSpawn gpuUpdate cpuRender gpuRender customTopology pointAttributes", "Maths works in every graph of numbers: " + Places(Of("Sin")));
+        Require(Places(Of("GroupInputFloat", "Sin", "GroupOutputFloat")) == "effect spawnable emission cpuSpawn cpuUpdate gpuSpawn gpuUpdate cpuRender gpuRender customTopology pointAttributes previewMotion", "Maths works in every graph of numbers: " + Places(Of("Sin")));
         Require(Places(Of("CpuParticleAge")) == "cpuSpawn cpuUpdate gpuSpawn gpuUpdate", "A particle's Age keeps a group in the stages.");
         Require(Places(Of("Variable")) == "effect spawnable emission cpuUpdate", "A Variable keeps a group out of Spawn: " + Places(Of("Variable")));
         Require(Places(Of("RenderParticle")) == "cpuRender gpuRender", "Render Particle keeps a group in Render Graphs: " + Places(Of("RenderParticle")));
