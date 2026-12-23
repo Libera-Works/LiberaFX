@@ -39,6 +39,31 @@ public static class ResourceWorkspaceTests
         Console.WriteLine("Resource origins, local/Group previews, explicit GPU/material targets, UI commands and Undo passed.");
     }
 
+    /// <summary>#426: a group of the standard library is found by its English and its Japanese name, whichever one is shown.</summary>
+    private static void VerifySearchInBothLanguages(ProjectResourcesViewModel model)
+    {
+        var text = LocalizationService.Shared;
+        var (language, nodeLanguage) = (text.SelectedLanguage, text.SelectedNodeLanguage);
+        try
+        {
+            foreach (var shown in text.Languages)
+            {
+                text.SelectedLanguage = shown;
+                text.SelectedNodeLanguage = shown;
+                foreach (var name in new[] { "Gravity Force", "重力" })
+                {
+                    model.Query = name;
+                    Require(model.Entries.Any(entry => entry.NameKey == "Modules.GravityForce.Name"), $"'{name}' finds Gravity Force in the {shown.Name} editor.");
+                }
+            }
+        }
+        finally
+        {
+            text.SelectedLanguage = language;
+            text.SelectedNodeLanguage = nodeLanguage;
+        }
+    }
+
     private static void VerifyLocalAndGroupResources()
     {
         var root = Path.Combine(AppDataDirectory.Root, "resource-tests", Guid.NewGuid().ToString("N"));
@@ -84,6 +109,10 @@ public static class ResourceWorkspaceTests
             model.SelectedEntry = model.Entries[0];
             Complete(model.PreviewTask);
             Require(model.PreviewGraph?.Nodes.Count == 1, "Groups must have a separate read-only graph preview.");
+            VerifySearchInBothLanguages(model);
+            model.Query = "Reusable glow";
+            model.SelectedEntry = model.Entries[0];
+            Complete(model.PreviewTask);
             var view = new ProjectResourcesView { DataContext = model };
             var window = new Window { Content = view, Width = 1000, Height = 650 };
             window.Show();

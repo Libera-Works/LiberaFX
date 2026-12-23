@@ -13,10 +13,13 @@ using LiberaFx.ViewModels.Main;
 namespace LiberaFx.ViewModels.Assets;
 
 public sealed record WorkspaceResourceEntry(string Name, string Origin, string? Path = null,
-    LocalResourceKind? LocalKind = null, GroupAsset? Group = null)
+    LocalResourceKind? LocalKind = null, GroupAsset? Group = null, string? NameKey = null)
 {
-    public string KindLabel => LocalizationService.Shared.Get(Group is not null ? "Resources.Group" :
-        LocalKind == LocalResourceKind.Image ? "Resources.Image" : "Resources.Effect");
+    private string KindKey => Group is not null ? "Resources.Group" :
+        LocalKind == LocalResourceKind.Image ? "Resources.Image" : "Resources.Effect";
+    public string KindLabel => LocalizationService.Shared.Get(KindKey);
+    /// <summary>What a search finds the entry by: its name and kind in every language (#426).</summary>
+    public string SearchTerms => $"{Name} {LocalizationService.Shared.GetNodeSearchTerms(NameKey, Group?.Name ?? Name)} {LocalizationService.Shared.GetNodeSearchTerms(KindKey, KindLabel)}";
     public bool PreviewOnly => LocalKind == LocalResourceKind.Image;
 }
 
@@ -157,10 +160,9 @@ public sealed class ProjectResourcesViewModel : ObservableObject, IDisposable, I
                 group.Origin == GroupAssetOrigin.Standard
                     ? LocalizationService.Shared.Get("Modules.StandardLibrary")
                     : _main.TeamProfiles.Active.Name,
-                Group: group)).ToArray();
+                Group: group, NameKey: _main.GroupAssets.Metadata(group.Id)?.NameKey)).ToArray();
         var filtered = candidates.Where(entry =>
-            entry.Name.Contains(Query.Trim(), StringComparison.OrdinalIgnoreCase) ||
-            entry.KindLabel.Contains(Query.Trim(), StringComparison.OrdinalIgnoreCase) ||
+            entry.SearchTerms.Contains(Query.Trim(), StringComparison.OrdinalIgnoreCase) ||
             entry.Origin.Contains(Query.Trim(), StringComparison.OrdinalIgnoreCase)).ToArray();
         var previous = SelectedEntry;
         var listed = List.Sorted(filtered);

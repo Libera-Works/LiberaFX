@@ -299,7 +299,7 @@ public partial class GpuWorkspaceView : UserControl
             entries.Add(("Delta Time", "deltaTime", null, "deltaTime", GpuType.Float, null));
             entries.Add(("Time", "time", null, "time", GpuType.Float, null));
             foreach (var (_, key) in GpuFinishUniforms.Ports)
-                entries.Add((LocalizationService.Shared.Get("Gpu.Uniform." + key), key, null, key, GpuType.Float, null));
+                entries.Add((LocalizationService.Shared.Get("Gpu.Uniform." + key), GpuNodeCards.UniformSearchTerms(key), null, key, GpuType.Float, null));
             entries.Add(("Particle ID", "particleId", null, "particleId", GpuType.Float, null));
             entries.Add(("Spawn Index", "spawnIndex", null, "spawnIndex", GpuType.Float, null));
         }

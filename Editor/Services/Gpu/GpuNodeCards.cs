@@ -30,6 +30,9 @@ public static class GpuNodeCards
     public static string SearchTerms(GpuOp op) => Node(op) is { } node
         ? string.Join(" ", node.Keywords.Prepend(LocalizationService.Shared.GetNodeSearchTerms(node.DisplayNameKey, node.Name))) : "";
 
+    /// <summary>What a search finds an input of the program by (Finish State): its name in the program and its label in every language.</summary>
+    public static string UniformSearchTerms(string key) => LocalizationService.Shared.GetNodeSearchTerms("Gpu.Uniform." + key, key);
+
     /// <param name="byBool">A Bool is wired to the first input (Select).</param>
     public static string? InputName(GpuOp op, int input, bool byBool = false) => Node(op) is not { } node ? null :
         op == GpuOp.SetVariable && input == 0 ? LocalizationService.Shared.Get("Variable.Port.Condition") :
