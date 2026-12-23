@@ -2,6 +2,7 @@
 #include "LiberaGameApiScene.h"
 #include "LiberaLibraryAsset.h"
 #include "LiberaSpawnableAsset.h"
+#include "LiberaSpawnableComponent.h"
 #include "LiberaTestSkip.h"
 #include "Async/Async.h"
 #include "Engine/World.h"
@@ -426,6 +427,33 @@ static void WaitsForLibrary(FGameScene& scene, const FString& directory)
     effect->Stop();
     library->RemoveFromRoot();
 }
+
+// #416: the low-level component, whose Package a game writes directly while the one before waits for a library.
+static void AnotherEffectWhileWaiting(FGameScene& scene, const FString& directory, ULiberaSpawnableAsset* other)
+{
+    TArray<uint8> bytes;
+    if (!scene.Check(FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("gpu-point-set-library-soft.lfxp"))), TEXT("Read the effect that waits"))) return;
+    bytes[28] = 0; // as FGameScene::Read
+    bytes[21] |= 0x80;
+    bytes[22] |= 2; // the seed comes from the game, as in LiberaGlobalsTests
+    auto* waiting = NewObject<ULiberaSpawnableAsset>();
+    if (!scene.Check(waiting->SetPackageBytes(bytes) == kLbOk, TEXT("Accept the effect that waits"))) return;
+    scene.Place(nullptr);
+    auto* component = NewObject<ULiberaSpawnableComponent>(scene.Actor);
+    component->bAutoPlay = component->bUseSharedSimulation = false;
+    component->Package = waiting;
+    component->RegisterComponent();
+    (void)component->Play();
+    scene.Check(component->GetState() == ELiberaEffectState::Loading, TEXT("Its library is not bound"));
+    const auto waited = component->GetInstanceSeed();
+    component->Package = other;
+    for (auto frame = 0; frame < 2; ++frame) component->TickComponent(static_cast<float>(kLbStep), LEVELTICK_All, &component->PrimaryComponentTick);
+    scene.Check(component->bIsPlaying, *FString::Printf(TEXT("The other effect plays (%s)"), *component->LastError));
+    const auto played = component->GetInstanceSeed();
+    scene.Check(component->Restart() == kLbOk && waited != 0 && played != waited && played == component->GetInstanceSeed(),
+        *FString::Printf(TEXT("Its own seed is %lld; it played with %lld, and the one before waited with %lld"), component->GetInstanceSeed(), played, waited));
+    component->Stop();
+}
 }
 
 bool FLiberaGameApiTest::RunTest(const FString&)
@@ -460,6 +488,7 @@ bool FLiberaGameApiTest::RunTest(const FString&)
     Fails(scene, asset);
     if (GUsingNullRHI) return LiberaTestSkip::Skip(*this, TEXT("rhi:real"), TEXT("The effect that waits for a library has GPU particles."));
     WaitsForLibrary(scene, pointSet);
+    AnotherEffectWhileWaiting(scene, pointSet, asset);
     return !HasAnyErrors();
 }
 #endif

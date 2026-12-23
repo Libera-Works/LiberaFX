@@ -588,8 +588,8 @@ void ULiberaSpawnableComponent::TickComponent(float deltaTime, ELevelTick tickTy
     if (DebugState) { TickDebugger(deltaTime); return; }
     if (bLoading)
     {
-        // #290: one of the libraries was not bound; the game may have bound it since.
-        if (!SoftLibraryLoad && Package && Package->SoftLibraries != AwaitedLibraries) FinishLoading();
+        // #290: one of the libraries was not bound; the game may have bound it since, or given another effect.
+        if (!SoftLibraryLoad && Package && (Package != AwaitedPackage.Get() || Package->SoftLibraries != AwaitedLibraries)) FinishLoading();
         return;
     }
     if (!bIsPlaying || !NativeHost)

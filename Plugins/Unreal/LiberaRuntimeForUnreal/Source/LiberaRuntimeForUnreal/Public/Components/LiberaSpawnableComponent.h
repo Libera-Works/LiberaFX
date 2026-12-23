@@ -868,6 +868,7 @@ private:
     bool bGameIoWaiting = false;
     // The asset's Soft Libraries that a Loading effect waits for: another set is tried at once.
     TArray<TSoftObjectPtr<ULiberaLibraryAsset>> AwaitedLibraries;
+    TWeakObjectPtr<const ULiberaSpawnableAsset> AwaitedPackage; // the asset that they and the chosen seed belong to
     FString ReportedError; // LastError as last broadcast
     ELiberaRuntimeResult NotifyEndRequestScope(FGuid containerId, int64 instanceId,
         FGuid userSignalNodeId, bool wholeEffect);

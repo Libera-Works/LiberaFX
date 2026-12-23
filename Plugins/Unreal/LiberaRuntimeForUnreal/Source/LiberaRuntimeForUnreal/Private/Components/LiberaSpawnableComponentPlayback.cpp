@@ -123,6 +123,7 @@ ELiberaRuntimeResult ULiberaSpawnableComponent::BindSoftLibraries(TConstArrayVie
         LastError = error;
         bLoading = result == ELiberaRuntimeResult::NotReady;
         AwaitedLibraries = Package->SoftLibraries;
+        AwaitedPackage = Package.Get();
         return result;
     }
     const auto cannotLoad = [this](int32 slot)
@@ -133,6 +134,7 @@ ELiberaRuntimeResult ULiberaSpawnableComponent::BindSoftLibraries(TConstArrayVie
     };
     bLoading = true;
     AwaitedLibraries = Package->SoftLibraries;
+    AwaitedPackage = Package.Get();
     LastError = TEXT("Loading the effect's soft Point Set libraries; it plays once they are loaded.");
     SoftLibraryLoad = UAssetManager::GetStreamableManager().RequestAsyncLoad(paths, FStreamableDelegate::CreateWeakLambda(this, [this, cannotLoad]()
     {
@@ -165,6 +167,7 @@ void ULiberaSpawnableComponent::FinishLoading()
     const auto paused = bPaused;
     SoftLibraryLoad.Reset();
     bPaused = false;
+    if (Package != AwaitedPackage.Get()) ChooseSeed(); // the seed it waited with is the other effect's
     (void)StartHost();
     if (paused) SetPaused(true);
     OnSharedFrameCompleted.Broadcast(); // the effect component mirrors the state and takes the ticking over
