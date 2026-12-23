@@ -74,15 +74,16 @@ Messages of the very last step are not lost: an effect or an instance waits unti
 found another fault: when the Life Time of a group's instance was over while its particles still lived and sent, `advance`
 failed and the whole effect stopped. Now the graph of such an instance runs on, as for any other late Signal.
 
-**A part that could go:** "Pop CPU Particle Event" (C interface and three engines). When Signals carry their particle's
-values, it does nothing that a Signal does not do better. Question 1 below.
+**A part that goes** (decided by the user, 2026-12-23): "Pop CPU Particle Event", in the C interface and all three engines, with
+its queue and without a shim. Signals carry their particle's values now, so it does nothing that a Signal does not do better.
+It is a commit of its own after #402, with a line in the release notes.
 
 ## 2. The ID and the State Signal
 
 Decided by the user (2026-12-23), not built yet:
 
 - Every Signal carries an ID of the Play.
-- The system itself always tells when an effect is **gone**, **hidden** or **shown**, whether anything is wired or not, and
+- The system itself always tells when an effect is **gone**, **hidden**, **shown**, **paused** or **resumed**, whether anything is wired or not, and
   without a node, like the "then" of a spawn. It does so through **one function, State Signal, that gets the type**.
 - An Output Signal only goes out. It gets no input with another meaning, so no pin that ends it.
 - Fading a sound out is the work of the sound engine.
@@ -113,7 +114,7 @@ flame has the same effect ID, so each Signal also says which instance sent it: 0
 | --- | --- |
 | Gone | the Play is over, however it ended; the only type with a reason |
 | Hidden, Shown | the effect as a whole stops or starts to be drawn |
-| Paused, Resumed | the effect's own time stops or goes on: Pause, or Freeze by game tag [proposal] |
+| Paused, Resumed | the effect's own time stops or goes on: Pause, or Freeze by game tag |
 
 | Reason of Gone | When |
 | --- | --- |
@@ -194,6 +195,8 @@ I/O* are enough.
   **The Output Signal has to be inside the group.** Outside it, it is sent by the effect with the number 0, and the flames
   cannot be told apart. The receiver remembers the sound under effect
   ID and instance number, and Gone with both stops it.
+- **One per particle:** in the first version there is no sure end, because no message comes when a particle dies (decided by the
+  user, 2026-12-23). Short sounds such as hits need none. When the end matters, use a group instance for each; the guide says so.
 - **Hidden and paused:** the receiver silences or pauses the sounds of the ID until Shown or Resumed.
 
 ### Left out
@@ -282,10 +285,7 @@ Each one can land alone.
 
 ## 8. Questions for the user
 
-1. **May "Pop CPU Particle Event" go, in the C interface and all three engines?** Recommended: yes, together with stage 1
-   or right after it. Signals then do the same with less for the project to write, and unused public parts are to go before
-   the release candidate. Until the answer it stays, separate from the graph's queue.
-2. **Show sent Signals on the card in the editor?** Recommended: yes, as its own stage after the reference.
-3. **Is it enough that a long sound of a single particle has no sure end?** Recommended: yes. Short sounds such as hits need
-   none, and a sound of an effect or a group instance has one.
-4. **Paused and Resumed as types of the State Signal too?** Recommended: yes, in the same way as Hidden and Shown.
+Decided by the user on 2026-12-23: "Pop CPU Particle Event" goes; Paused and Resumed are types of the State Signal; the long
+sound of a single particle has no sure end in the first version. Still open:
+
+1. **Show sent Signals on the card in the editor** (section 4)? Not built until the user has decided.
