@@ -231,7 +231,10 @@ A Direct Draw's Ribbon card evaluates its Render Graph for each point of its
 point list or position history; the Ribbon renderer of a CPU Particle (and a
 ribbon of a Field or Point Set topology) evaluates it for each strip point,
 after Width multiplier and Tint. Render Particle's Position, Size and Color are
-the point's position, width and color.
+the point's position, width and color. Age, Life and Normalized Age are the place
+along the strip, not a time: Age is the distance from the newest point, Life the
+strip's length, so Normalized Age is 0 at the newest point and 1 at the oldest.
+Velocity is 0.
 
 | Output | Type | Space | Default |
 |---|---|---|---|
@@ -245,8 +248,7 @@ strip around its path there (a twist); zero keeps the ribbon's Facing setting.
 Width is the X lane of a Vector2 slot. A ribbon of GPU particles evaluates its
 graph on the GPU for each built strip point, after the topology is built: the
 point is a Render Particle with Position, Size (width, width), Color and
-Tangent in effect world (Age, Life and Velocity are 0, as on CPU ribbons); the
-nodes must be usable in GPU Render Graphs; Render Particle ID and Seed and Render
+Tangent in effect world; the nodes must be usable in GPU Render Graphs; Render Particle ID and Seed and Render
 Particle Custom are not available. The default graph is not evaluated at all.
 
 <a id="ribbon-orientation"></a>

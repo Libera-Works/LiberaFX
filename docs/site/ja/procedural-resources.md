@@ -312,7 +312,7 @@ Sprite レンダラーの Procedural Material は、レンダラーのフリッ�
 
 [描画先（Render Target）](render-targets.md) のスロットの下では、不透明はアルファ 1 を書き、マスクはしきい値未満のピクセルに触れません。残りのピクセルにはスロットのブレンドが働きます。
 
-どれも影を落としません。Unreal のリボンについては [エンジンごとの違い](engine-differences.md#opaque-masked) を参照してください。
+どれも影を落としません。エンジンによる違いは [エンジンごとの違い](engine-differences.md#opaque-masked) を参照してください。
 
 ## シーンと交わる所をぼかす {#soft-particles}
 

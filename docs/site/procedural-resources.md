@@ -364,7 +364,7 @@ What a fade does with them:
 Under a [render target](render-targets.md) slot, an Opaque material writes alpha 1 and a Masked one leaves the pixels below the
 Cutoff as they are; the slot's own blend applies to the rest.
 
-None of them casts shadows. [Engine differences](engine-differences.md#opaque-masked) tells about ribbons in Unreal.
+None of them casts shadows. What differs between the engines is in [Engine differences](engine-differences.md#opaque-masked).
 
 ## Soften where particles meet the scene {#soft-particles}
 

@@ -231,7 +231,8 @@ Model が[頂点アニメーション](vertex-animation.md)の間は、CPU Model
 Direct Draw の Ribbon カードは、点リストまたは位置履歴の点ごとに Render Graph を評価します。
 CPU パーティクルの Ribbon レンダラー（と Field・Point Set のトポロジーのリボン）は、
 幅の倍率と Tint を掛けたあとの帯の点ごとに評価します。Render Particle の Position・Size・Color は、
-点の位置・幅・色です。
+点の位置・幅・色です。Age・Life・Normalized Age は時間ではなく、帯の中の場所です。Age はいちばん新しい点からの距離、
+Life は帯の長さなので、Normalized Age はいちばん新しい点で 0、いちばん古い点で 1 です。Velocity は 0 です。
 
 | 出力 | 型 | 空間 | 既定値 |
 |---|---|---|---|
@@ -242,7 +243,7 @@ CPU パーティクルの Ribbon レンダラー（と Field・Point Set のト�
 
 法線はその点での帯の面の向きです。ゼロでない法線を出すと、帯がそこで進む向きを軸に回ります（ねじれ）。
 ゼロならリボンの Facing 設定のままです。幅は Vector2 スロットの X です。
-GPU パーティクルのリボンは、トポロジーを作ったあと、作った帯の点ごとに GPU でグラフを評価します。点は Position、Size（幅, 幅）、Color、Tangent をエフェクトのワールドで持つ Render Particle です（Age、Life、Velocity は CPU のリボンと同じく 0）。ノードは GPU の Render Graph で使えるものに限られ、Render Particle の ID と Seed、Render Particle Custom は使えません。既定のグラフは評価しません。
+GPU パーティクルのリボンは、トポロジーを作ったあと、作った帯の点ごとに GPU でグラフを評価します。点は Position、Size（幅, 幅）、Color、Tangent をエフェクトのワールドで持つ Render Particle です。ノードは GPU の Render Graph で使えるものに限られ、Render Particle の ID と Seed、Render Particle Custom は使えません。既定のグラフは評価しません。
 
 <a id="ribbon-orientation"></a>
 
@@ -258,7 +259,7 @@ Render Graph が点を動かす前の位置で測ります。
 
 * **方向が Tangent と平行**（帯の真正面にカメラがある、固定軸が上で帯が垂直など）：その点には自分の幅の方向がないので、
   前の点の幅の方向を引き継ぎ、リボンが急に回りません。帯の最初の点は Tangent に垂直な軸に戻ります。
-* **方向がゼロ**（目標が点と同じ位置、Axis がゼロ）：法線はゼロになり、その点はリボンレンダラー 自身の向き
+* **方向がゼロ**（目標が点と同じ位置、Axis がゼロ）：法線はゼロになり、その点はリボンレンダラー自身の向き
   （カメラ向き／固定上方向）を使います。
 * **隣り合う点での裏返り**：CPU リボンのすべての帯で、前の点の幅の方向から 90° より大きく回る幅の方向は反転します。
   法線とその逆向きは同じ面を表すので、法線がグラフから来てもリボンレンダラーの向きから来ても、リボンが蝶ネクタイ状に折れることはありません。

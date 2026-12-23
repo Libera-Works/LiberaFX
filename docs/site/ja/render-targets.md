@@ -90,7 +90,7 @@ AI クライアントにスタイル名を指定して `libera_create_particle_s
 | `DistortionTrailFade.lfxproj` | Direct Draw の四角形がオーナーのまわりを回り、毎フレームリングをスロットに描きます。もう 1 つの Direct Draw **Fade quad** はビューを覆い、**スロットのブレンド：Multiply** でスロットの最初に描きます。その Procedural Material は、Delta Time からマテリアルのピンに渡した `exp(−1.5 × Δt)` を R・G・B・A に出します。残像のリングの強度（Strength）ピンには `0.05 × (1 − 係数)` を渡します。 |
 
 残像を残すには、Distortion スロットの **クリア** を **InUse** にする必要があります。サンプルはプロジェクトの
-スロットを変えられないので、自分で設定してください。エディターでは **Settings** ▸ **Project** ▸ **Render Targets**、
+スロットを変えられないので、自分で設定してください。エディターでは **設定** ▸ **プロジェクト** ▸ **レンダーターゲット**、
 エンジンではそのエンジンが読むスロット一覧（Unreal の **Slot Definitions**、Unity の `SetSlotDefinitions`、
 Godot の `set_slot_definitions`）で、Distortion スロットに `"clearMode": "InUse"` を指定します。
 既定の **EveryFrame** のままだと毎フレームクリアされるので、四角形のあとには薄いゆらぎしか残りません。
