@@ -22,7 +22,7 @@ using liberafx::procedural_adapter::Definition;
 static_assert(static_cast<int>(PixelOperation::PixelSize) == 1024 && static_cast<int>(PixelOperation::MoveUv) == 1027 &&
     static_cast<int>(PixelOperation::Noise) == 1035 && static_cast<int>(PixelOperation::ColorRamp) == 1039 &&
     static_cast<int>(PixelOperation::Curve) == 1040 && static_cast<int>(PixelOperation::OutputChannels) == 1045 &&
-    static_cast<int>(PixelOperation::End) == 1057);
+    static_cast<int>(PixelOperation::ExposureCompensation) == 1057 && static_cast<int>(PixelOperation::End) == 1058);
 static_assert(static_cast<int>(FusedPixelOperation::MultiplyAdd) == 1000 && static_cast<int>(FusedPixelOperation::PowerPositive) == 1006 && kPixelSaturate == 256);
 
 auto fixtureBytes() -> std::vector<std::uint8_t>
@@ -118,7 +118,7 @@ void testBrokenPackets()
         {"output not written", [](auto& p) { p.header.output = 3; }},
         {"output row", [](auto& p) { p.header.output = -100; }},
         {"output nothing", [](auto& p) { p.header.output = kPixelNoInput; }},
-        {"unknown operation", [](auto& p) { p.steps[0][0] = 1057; }},
+        {"unknown operation", [](auto& p) { p.steps[0][0] = 1058; }},
         {"operation of the old noises", [](auto& p) { p.steps[0][0] = 2009; }},
         {"shared operation without a pixel form", [](auto& p) { p.steps[0][0] = 41; }},
         {"half an operation", [](auto& p) { p.steps[0][0] = 1030.5f; }},
