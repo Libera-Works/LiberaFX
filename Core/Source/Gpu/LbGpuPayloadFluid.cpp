@@ -187,6 +187,30 @@ auto settings2D(Reader& reader, const json::Value& values, const json::Value& in
     return true;
 }
 
+// The light on smoke and fire; without the entry it is not lit.
+auto light3D(Reader& reader, const json::Value& values, const std::string& where, gpu::Fluid3DLight& light) -> bool
+{
+    const auto invalid = [&](const char* key) { return reader.fail(where + "." + key, "invalid Fluid 3D light setting", Result::UnsupportedBinary); };
+    if (!values.isObject()) return reader.fail(where, "must be an object");
+    const auto source = values["source"].string();
+    if (source == "None") light.source = 0;
+    else if (source == "Scene") light.source = 1;
+    else if (source == "Own") light.source = 2;
+    else return invalid("source");
+    const auto detail = values["detail"].string();
+    if (detail != "Fine" && detail != "Coarse") return invalid("detail");
+    light.coarse = detail == "Coarse" ? 1u : 0u;
+    const std::pair<const char*, float*> numbers[] = {{"directionX", &light.directionX}, {"directionY", &light.directionY},
+        {"directionZ", &light.directionZ}, {"colorR", &light.colorR}, {"colorG", &light.colorG}, {"colorB", &light.colorB},
+        {"strength", &light.strength}, {"ambientR", &light.ambientR}, {"ambientG", &light.ambientG}, {"ambientB", &light.ambientB},
+        {"shadowStrength", &light.shadowStrength}, {"shadowR", &light.shadowR}, {"shadowG", &light.shadowG},
+        {"shadowB", &light.shadowB}, {"through", &light.through}, {"smokeR", &light.smokeR}, {"smokeG", &light.smokeG},
+        {"smokeB", &light.smokeB}, {"fireStrength", &light.fireStrength}, {"fireReach", &light.fireReach}};
+    for (const auto& [key, target] : numbers)
+        if (!floatSetting(values, key, *target)) return invalid(key);
+    return true;
+}
+
 auto settings3D(Reader& reader, const json::Value& values, const json::Value& indices, const std::string& where,
     gpu::Fluid3DSettings& settings) -> bool
 {
@@ -224,6 +248,8 @@ auto settings3D(Reader& reader, const json::Value& values, const json::Value& in
         if (!floatSetting(values, key, *target)) return invalid(key);
     if (values.has("exposureCompensation") && !floatSetting(values, "exposureCompensation", settings.exposureCompensation))
         return invalid("exposureCompensation");
+    if (values.has("sourceSeconds") && !floatSetting(values, "sourceSeconds", settings.sourceSeconds)) return invalid("sourceSeconds");
+    if (values.has("light") && !light3D(reader, values["light"], where + ".light", settings.light)) return false;
     if (!forces(reader, values, where + ".forces", settings.forces, settings.forceCount, true) ||
         !worldForces(reader, values, indices, where, settings.worldForces, settings.worldForceCount))
         return false;

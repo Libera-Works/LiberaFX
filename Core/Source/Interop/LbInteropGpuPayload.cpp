@@ -768,6 +768,9 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_fluid3d_settings(
     full.worldForceCount = s.worldForceCount;
     copyForces(s.forces.data(), s.forceCount, full.forces);
     copyWorldForces(s.worldForces.data(), s.worldForceCount, full.worldForces);
+    static_assert(sizeof(full.light) == sizeof(s.light)); // the same layout: LbInteropFluid.cpp
+    std::memcpy(&full.light, &s.light, sizeof(full.light));
+    full.sourceSeconds = s.sourceSeconds;
     return copyOut(full, settings);
 }
 

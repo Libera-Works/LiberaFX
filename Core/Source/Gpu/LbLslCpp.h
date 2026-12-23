@@ -17,6 +17,7 @@ using uint = std::uint32_t;
 struct float3;
 struct int2;
 struct int3;
+struct uint3;
 
 struct float2
 {
@@ -106,6 +107,7 @@ struct int3
     int3() = default;
     int3(int a, int b, int c) : x(a), y(b), z(c) {}
     explicit int3(const float3& v) : x(static_cast<int>(v.x)), y(static_cast<int>(v.y)), z(static_cast<int>(v.z)) {}
+    explicit int3(const uint3& v);
 };
 inline float3::float3(const int3& v) : x(static_cast<float>(v.x)), y(static_cast<float>(v.y)), z(static_cast<float>(v.z)) {}
 inline int3 operator+(const int3& a, const int3& b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
@@ -115,7 +117,9 @@ struct uint3
     uint x = 0, y = 0, z = 0;
     uint3() = default;
     uint3(uint a, uint b, uint c) : x(a), y(b), z(c) {}
+    explicit uint3(const float3& v) : x(static_cast<uint>(v.x)), y(static_cast<uint>(v.y)), z(static_cast<uint>(v.z)) {}
 };
+inline int3::int3(const uint3& v) : x(static_cast<int>(v.x)), y(static_cast<int>(v.y)), z(static_cast<int>(v.z)) {}
 
 struct uint4
 {

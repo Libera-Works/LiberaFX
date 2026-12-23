@@ -220,6 +220,9 @@ public:
     Ref<godot::Resource> get_package() const { return package_; }
     void set_autoplay(bool on) { autoplay_ = on; }
     bool get_autoplay() const { return autoplay_; }
+    // The DirectionalLight3D on this effect's lit fluids; empty: the brightest one of the scene.
+    void set_fluid_light(const godot::NodePath& path) { fluidLight_ = path; }
+    godot::NodePath get_fluid_light() const { return fluidLight_; }
     // Engine resources by the package's identity, applied at play(). They win over the package's own; a set_*_binding
     // call wins over both.
     void set_mesh_bindings(const Dictionary& bindings) { bindingMaps_[0] = bindings; }
@@ -726,6 +729,7 @@ private:
     host::PlaybackHost finishedHost_; // Finished: the last values, statistics and particle events stay readable
     Ref<godot::Resource> package_;
     bool autoplay_ = true;
+    godot::NodePath fluidLight_;
 
     // #370: the range of an animation that plays the effect.
     struct Clip final {

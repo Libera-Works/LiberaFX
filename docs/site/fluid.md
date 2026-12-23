@@ -116,7 +116,27 @@ These samples are not files in `Assets/Samples`: ask AI Chat or an [MCP client](
 | Fluid3DFire | Burning fuel with temperature emission |
 | Fluid3DWater | Grid water filling the box |
 | Fluid3DParticles | GPU particles carried by the volume velocity, glowing by density |
+| Fluid3DThickSmoke | A dense puff of smoke, lit by the scene's main light, that ends by itself |
+| Fluid3DExplosion | A burst of fire that lights its own smoke from inside, and ends by itself |
 | Fluid3DWorldField | A Field pulls the smoke in; the smoke is published as `Libera.Smoke` and seeker particles follow it |
+
+### Light and shadow {#light}
+
+Smoke and fire can take the light of the scene: the side towards the light is bright, the other side lies in the shadow that the smoke casts on itself, and fire lights the smoke around it. **Light on the smoke** switches it on:
+
+| Setting | What you see |
+| --- | --- |
+| Not lit | The smoke has the same light everywhere. It costs nothing extra |
+| The scene's main light | The smoke follows the scene's main directional light, also while the light turns |
+| Its own light | The smoke keeps the light that you set on the card, whatever the scene does |
+
+**Shadow colour** is what is left where no light arrives: black for the darkest shadow, a dark blue for a soft one. **Shadow strength** makes the smoke more or less transparent for light. The start values are meant to look right without changes; the rest is folded away under **More about the light**.
+
+The main light is the brightest directional light. To use another one, name it on the player in the engine: **Fluid Light** (Godot: LiberaFxEffect). Where the renderer does not tell its light, the smoke uses the values of its own light and the log says so once. Point lights do not light the smoke yet. Water keeps its own look.
+
+The light is drawn in Godot. Unreal and Unity still draw the smoke unlit.
+
+**Source stops after** gives a fluid an end: after that many seconds no more smoke or fuel comes in, and what is there thins out. Put the fluid into a [Spawnable Group](groups.md#spawnable-groups) with a **Life Time** and the effect ends by itself, like the samples Fluid3DThickSmoke and Fluid3DExplosion.
 
 ## Forces
 

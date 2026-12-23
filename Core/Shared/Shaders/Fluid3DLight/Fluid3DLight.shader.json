@@ -1,0 +1,44 @@
+{
+  // The light grid of a lit Fluid 3D (docs/design/fluid-3d-light.md, #349), filled once per frame after the volume textures:
+  // Embers (only for a fire whose light reaches the smoke), then Light. Core's makeFluid3DLight gives the constants and the
+  // number of cells, the same for every engine.
+  "schemaVersion": 1,
+  "id": "fluid-3d-light",
+  "version": 1,
+  "prefix": "LiberaFluid3DLight",
+  "source": "Fluid3DLight.lsl",
+  "imports": [ "../GpuShared/LiberaMath.lsl", "../Fluid3DVolume/Fluid3DFire.lsl" ],
+  "resources": [
+    // The volume textures (Fluid3DVolumeTexture.shader.json).
+    { "name": "Fields", "kind": "texture3D", "sampler": "Linear" },
+    { "name": "Heat", "kind": "texture3D", "sampler": "Linear" },
+    // What the Embers kernel wrote. While that kernel runs, bind a stand-in here.
+    { "name": "Embers", "kind": "texture3D", "sampler": "Linear" },
+    { "name": "Linear", "kind": "sampler" },
+    { "name": "EmbersOut", "kind": "rwTexture3D", "format": "rgba16f" },
+    { "name": "LightGrid", "kind": "rwTexture3D", "format": "rgba16f" }
+  ],
+  // 112 bytes: a push constant in Godot.
+  "constants": [
+    { "name": "Grid", "type": "float4" },
+    { "name": "Domain", "type": "float4" },
+    { "name": "LightCells", "type": "float4" },
+    { "name": "LightDirection", "type": "float4" },
+    { "name": "Look", "type": "float4" },
+    { "name": "FireColor", "type": "float4" },
+    { "name": "Glow", "type": "float4" }
+  ],
+  "kernels": [
+    { "name": "Embers", "threads": [4, 4, 4] },
+    { "name": "Light", "threads": [4, 4, 4] }
+  ],
+  "profiles": {
+    "compute": {
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LiberaFluid3DLight.usf" },
+        "unity": { "path": "Runtime/Resources/LiberaFluid3DLight.compute" },
+        "godot": { "path": "src/Fields/LiberaFluid3DLightShader.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "fluid3DLight" }
+      }
+    }
+  }
+}

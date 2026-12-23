@@ -9,6 +9,7 @@
 #include <godot_cpp/classes/render_data.hpp>
 #include <godot_cpp/variant/rid.hpp>
 #include <godot_cpp/variant/transform3d.hpp>
+#include <array>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -26,6 +27,7 @@ struct VolumeSource final {
     enum class Kind : std::uint8_t { Simulation, Asset };
     Kind kind = Kind::Simulation;
     godot::RID fields, heat;
+    godot::RID light; // The light grid (docs/design/fluid-3d-light.md); empty: not lit, drawn by fluid-3d-volume.
     // Texels along x, y, z (the simulation grid for Simulation).
     std::uint32_t width = 0, height = 0, depth = 0;
 };
@@ -34,15 +36,18 @@ struct VolumeSource final {
 struct VolumeDraw final {
     VolumeSource source;
     liberafx::gpu::Fluid3DSettings settings{};
-    void update(const godot::Transform3D& domainToWorld, bool visible)
+    using Lit = std::array<std::array<float, 4>, 5>; // Fluid3DLightPlan::draw
+    void update(const godot::Transform3D& domainToWorld, bool visible, const Lit& light = {})
     {
         std::lock_guard<std::mutex> lock(mutex);
+        lit = light;
         placement = domainToWorld;
         shown = visible;
     }
-    auto read(godot::Transform3D& domainToWorld) -> bool
+    auto read(godot::Transform3D& domainToWorld, Lit& light) -> bool
     {
         std::lock_guard<std::mutex> lock(mutex);
+        light = lit;
         domainToWorld = placement;
         return shown;
     }
@@ -50,6 +55,7 @@ struct VolumeDraw final {
 private:
     std::mutex mutex;
     godot::Transform3D placement;
+    Lit lit{};
     bool shown = false;
 };
 
@@ -63,8 +69,13 @@ void registerVolumeClasses();
 
 class LiberaFluid3DVolumeEffect final : public godot::CompositorEffect {
     GDCLASS(LiberaFluid3DVolumeEffect, godot::CompositorEffect)
-    godot::RID shader_, constants_, sampler_, blackVolume_;
-    std::map<std::int64_t, godot::RID> pipelines_; // by framebuffer format
+    // One draw program and its pipelines by framebuffer format: fluid-3d-volume, and fluid-3d-volume-lit once a lit fluid is seen.
+    struct Program final {
+        godot::RID shader;
+        std::map<std::int64_t, godot::RID> pipelines;
+    };
+    Program plain_, lit_;
+    godot::RID constants_, sampler_, blackVolume_;
     godot::RID framebuffer_, target_;
 
 protected:

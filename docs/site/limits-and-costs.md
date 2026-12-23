@@ -46,6 +46,7 @@ The editor's **Preview** pane lists every limit under **Statistics and limits â†
 | `fields-per-effect` | real constraint | 256 Fields |
 | `constraint-shapes` | real constraint | 8 [Constraint Shapes](constraints.md#constraint-shapes) per Constraint |
 | `fluid-memory-cap` | real constraint | `fluidMemoryMiB` of the platform profile ([Quality and platform limits](scalability.md)) |
+| `fluid-light-grid-cells` | real constraint | The [light on a Fluid 3D](fluid.md#light): 64 cells along an axis, 32768 in all, at most 512 KiB. A larger fluid gets softer shadows. Without light there is no grid and no cost |
 | `gpu-particle-capacity` | real constraint | Capacity of each GPU Particle system |
 | `gpu-registers` | real constraint | 512 register words per kernel (a Float takes 1, a Float3 3; words are reused once a value is no longer read, constants take none) |
 | `gpu-texture-slots` | real constraint | 4 textures per GPU Particle (flow maps, Fluid 2D and Fluid 3D fields, Scene Depth) |

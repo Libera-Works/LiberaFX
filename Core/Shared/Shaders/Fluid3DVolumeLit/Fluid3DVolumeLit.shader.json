@@ -1,0 +1,68 @@
+{
+  // The draw of a Fluid 3D that is lit (docs/design/fluid-3d-light.md, #349): the ray march of Fluid3DVolume.lsl, where the
+  // colour of each step comes from the light grid (fluid-3d-light). A module of its own, so that a fluid without light runs
+  // the program of fluid-3d-volume and binds nothing more.
+  "schemaVersion": 1,
+  "id": "fluid-3d-volume-lit",
+  "version": 1,
+  "prefix": "LiberaFluid3DLit",
+  "source": "Fluid3DVolumeLit.lsl",
+  // #144: deterministic shader math (sin, cos, exp, pow ... see docs/design/vm-typed-values.md).
+  "imports": [ "../GpuShared/LiberaMath.lsl", "../Fluid3DVolume/Fluid3DFire.lsl",
+    "../Fluid3DLight/Fluid3DLighting.lsl", "../Fluid3DVolume/Fluid3DVolume.lsl" ],
+  "resources": [
+    // Per texel rgb velocity (effect axes, m/s), a density.
+    { "name": "Fields", "kind": "texture3D", "sampler": "Linear" },
+    // Per texel r temperature, g smoke, b water fraction.
+    { "name": "Heat", "kind": "texture3D", "sampler": "Linear" },
+    // Per coarse cell rgb the light of the fire, a the smoke towards the light (optical depth).
+    { "name": "LightGrid", "kind": "texture3D", "sampler": "Linear" },
+    { "name": "Linear", "kind": "sampler" }
+  ],
+  "constants": [
+    // Domain metres to host world (column vectors), and host translated world to clip.
+    { "name": "DomainToHost", "type": "float4x4" },
+    { "name": "ViewProjection", "type": "float4x4" },
+    // xyz host world to translated world.
+    { "name": "PreViewTranslation", "type": "float4" },
+    // w 1: xyz the camera position in domain metres (perspective). w 0: xyz the direction toward the viewer along the
+    // domain axes, of any length (orthographic).
+    { "name": "Camera", "type": "float4" },
+    // xyz cells (the textures' size), w maximum march steps.
+    { "name": "Grid", "type": "float4" },
+    // xyz domain size (metres), w density to absorption (per metre).
+    { "name": "Domain", "type": "float4" },
+    { "name": "Color", "type": "float4" },
+    // x model (0 smoke, 1 combustion, 2 water), y temperature for full emission, z emission strength, w foam.
+    { "name": "Look", "type": "float4" },
+    // xyz light direction in domain axes (towards the light).
+    { "name": "Light", "type": "float4" },
+    // xyz towards the light in domain axes, w how much light goes through towards the viewer (0..1).
+    { "name": "SunDirection", "type": "float4" },
+    // rgb what a white matte surface facing the light shows, w strength of the shadow.
+    { "name": "Sun", "type": "float4" },
+    // rgb the same for the light from all around.
+    { "name": "Ambient", "type": "float4" },
+    // rgb the part of the light that every shadow keeps.
+    { "name": "ShadowColor", "type": "float4" },
+    // rgb the smoke of a fire.
+    { "name": "SmokeColor", "type": "float4" }
+  ],
+  "passes": [
+    {
+      "name": "Volume",
+      "varyings": [ { "name": "domain", "type": "float4" } ],
+      "state": { "blend": "premultiplied", "cull": "off", "depthWrite": false, "depthTest": "always" }
+    }
+  ],
+  "profiles": {
+    "raster": {
+      "inserts": { "stepLight": "lit.lsl" },
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LiberaFluid3DVolumeLit.usf" },
+        "unity": { "path": "Runtime/Resources/LiberaFluid3DVolumeLit.shader", "shaderName": "Hidden/LiberaFx/Fluid3DVolumeLit" },
+        "godot": { "path": "src/Fields/LiberaFluid3DVolumeLitShader.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "fluid3DVolumeLit" }
+      }
+    }
+  }
+}

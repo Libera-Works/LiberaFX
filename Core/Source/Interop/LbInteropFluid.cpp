@@ -3,6 +3,7 @@
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Fields/LbFluid2D.h"
 #include "liberafx/engine/Fields/LbFluid3D.h"
+#include "liberafx/engine/Fields/LbFluid3DLight.h"
 #include "liberafx/engine/Fields/LbFluidField.h"
 #include "liberafx/engine/Fields/LbFluidGridPool.h"
 
@@ -28,6 +29,12 @@ static_assert(offsetof(LiberaFluid3DSettings, sourceEnabled) - 4 == offsetof(gpu
 static_assert(offsetof(LiberaFluid3DSettings, exposureCompensation) - 4 == offsetof(gpu::Fluid3DSettings, exposureCompensation));
 static_assert(offsetof(LiberaFluid3DSettings, forces) - 4 == offsetof(gpu::Fluid3DSettings, forces));
 static_assert(offsetof(LiberaFluid3DSettings, worldForces) - 4 == offsetof(gpu::Fluid3DSettings, worldForces));
+static_assert(offsetof(LiberaFluid3DSettings, light) - 4 == offsetof(gpu::Fluid3DSettings, light));
+static_assert(sizeof(LiberaFluid3DLight) == sizeof(gpu::Fluid3DLight));
+static_assert(offsetof(LiberaFluid3DLight, through) == offsetof(gpu::Fluid3DLight, through));
+static_assert(sizeof(LiberaFluid3DSceneLight) == sizeof(gpu::Fluid3DSceneLight));
+static_assert(sizeof(LiberaFluid3DLightPlan) == sizeof(gpu::Fluid3DLightPlan));
+static_assert(offsetof(LiberaFluid3DLightPlan, draw) == offsetof(gpu::Fluid3DLightPlan, draw));
 static_assert(sizeof(LiberaFluid2DUniforms) == sizeof(gpu::Fluid2DUniforms));
 static_assert(offsetof(LiberaFluid2DUniforms, worldFieldWordCount) == offsetof(gpu::Fluid2DUniforms, worldFieldWordCount));
 static_assert(sizeof(LiberaFluid3DConstants) == sizeof(gpu::Fluid3DConstants));
@@ -231,6 +238,19 @@ LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_nodes(const LiberaFluid3DSetting
     if (!outNodes || !read(settings, s) || !gpu::validFluid3DSettings(s)) return LIBERA_INVALID_ARGUMENT;
     const auto nodes = gpu::makeFluid3DNodes(s);
     std::memcpy(outNodes, nodes.data(), sizeof(nodes));
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_light(const LiberaFluid3DSettings* settings,
+    const LiberaFluid3DSceneLight* scene, LiberaFluid3DLightPlan* outPlan)
+{
+    auto s = gpu::Fluid3DSettings{};
+    if (!scene || !outPlan || !read(settings, s) || !gpu::validFluid3DSettings(s)) return LIBERA_INVALID_ARGUMENT;
+    auto from = gpu::Fluid3DSceneLight{};
+    std::memcpy(&from, scene, sizeof(from));
+    auto plan = gpu::Fluid3DLightPlan{};
+    if (gpu::fluid3DLit(s) && !gpu::makeFluid3DLight(s, from, plan)) return LIBERA_INVALID_ARGUMENT;
+    std::memcpy(outPlan, &plan, sizeof(plan));
     return LIBERA_OK;
 }
 

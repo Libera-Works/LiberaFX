@@ -224,6 +224,12 @@ auto Bridge::allocateOnRenderThread(const liberafx::gpu::Fluid3DSettings& settin
             releaseOnRenderThread(resources);
             return fail(detail, "Could not allocate the Fluid 3D volume textures", Result::InsufficientWork);
         }
+        if (liberafx::gpu::fluid3DLit(settings) &&
+            !createLightGrid(*device_, settings, resources.volumeFields, resources.volumeHeat, resources.light, detail))
+        {
+            releaseOnRenderThread(resources);
+            return Result::InsufficientWork;
+        }
     }
     // Every set is made here: dispatches run on copies of Resources and only look sets up.
     const Fluid3DDispatch start = {Fluid3DPass::InitializeWater, Fluid3DField::None, Fluid3DField::None, Fluid3DField::State};
@@ -465,6 +471,14 @@ void Bridge::dispatchOnRenderThread(Resources resources, const liberafx::gpu::Fl
     }
 }
 
+void Bridge::dispatchLight(const Resources& resources, const liberafx::gpu::Fluid3DLightPlan& plan)
+{
+    auto self = shared_from_this();
+    enqueue([self, light = resources.light, plan]() {
+        if (self->device_ && !dispatchLightGrid(*self->device_, light, plan)) self->recordError("Godot could not fill the light grid of a Fluid 3D");
+    });
+}
+
 void Bridge::release(Resources resources)
 {
     auto self = shared_from_this();
@@ -485,6 +499,7 @@ void Bridge::releaseOnRenderThread(Resources& resources)
     gpu_detail::releaseFieldReadback(*device_, resources.readback);
     if (resources.copySet.is_valid() && device_->uniform_set_is_valid(resources.copySet)) device_->free_rid(resources.copySet);
     resources.copySet = RID{};
+    releaseLightGrid(*device_, resources.light);
     for (auto* rid : {&resources.nodes, &resources.uniforms, &resources.worldFields, &resources.volumeFields, &resources.volumeHeat})
         if (rid->is_valid()) { device_->free_rid(*rid); *rid = RID{}; }
     if (resources.pooled)

@@ -40,13 +40,6 @@ float2 LiberaFluid3DVolumeBox(float3 origin, float3 direction)
     return float2(max(max(near.x, near.y), near.z), min(min(far.x, far.y), far.z));
 }
 
-// A warm emission ramp: dark red, orange, yellow, white.
-float3 LiberaFluid3DVolumeFire(float t)
-{
-    t = saturate(t);
-    return float3(saturate(t * 3.0), saturate(t * 3.0 - 1.0), saturate(t * 3.0 - 2.0)) * (0.25 + 0.75 * t);
-}
-
 float3 LiberaFluid3DVolumeNormal(float3 position, float h)
 {
     float3 g = float3(
@@ -160,6 +153,7 @@ float4 VolumePixelMain(VolumeVaryings varyings)
             accumulated += (1.0 - alpha) * LiberaFluid3DVolumeFire(glow) * LIBERA_CONST(Color).rgb * 2.0 *
                 LIBERA_CONST(Look).z * glow * stepLength / max(cellMin, 0.000001) * 0.1;
         }
+        LIBERA_INSERT(stepLight)
         accumulated += (1.0 - alpha) * stepAlpha * colour;
         alpha += (1.0 - alpha) * stepAlpha;
     }

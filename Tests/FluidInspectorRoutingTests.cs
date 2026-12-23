@@ -20,6 +20,45 @@ internal static class FluidInspectorRoutingTests
     {
         Verify(GpuParticleEditorService.CreateFluid, "FluidSimulationModel", "FluidWidth", "FluidSourceEnabled");
         Verify(GpuParticleEditorService.CreateFluid3D, "Fluid3DSimulationModel", "Fluid3DWidth", "Fluid3DSourceEnabled");
+        VerifyLight();
+    }
+
+    // #349: one choice while the fluid is not lit; then the shadow's colour and strength, the rest folded away.
+    private static void VerifyLight()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var node = GpuParticleEditorService.CreateFluid3D(graph, 80, 80);
+        var view = new GpuWorkspaceView();
+        view.Open(graph, node.Id);
+        var window = WithInspector(view);
+        window.Show();
+        try
+        {
+            Pump(window);
+            HashSet<string?> Names() => Find<StackPanel>(view, "NodeInspector").GetLogicalDescendants().OfType<Control>().Select(control => control.Name)
+                .Where(name => name?.StartsWith("Fluid3DLight", StringComparison.Ordinal) == true).ToHashSet();
+            Require(Names().SetEquals(["Fluid3DLightSource"]), "A fluid that is not lit shows only the choice of the light.");
+            Find<ComboBox>(view, "Fluid3DLightSource").SelectedIndex = 1;
+            Pump(window);
+            Require(Names().IsSupersetOf(["Fluid3DLightSource", "Fluid3DLightShadowColor", "Fluid3DLightShadowStrength", "Fluid3DLightMore"]) &&
+                !Find<Expander>(view, "Fluid3DLightMore").IsExpanded, "A lit fluid shows the shadow; everything else is folded away. Shown: " +
+                string.Join(", ", Names()));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    // Hosts the workspace's Inspector beside it, as the editor's Inspector pane does.
+    private static Window WithInspector(GpuWorkspaceView view)
+    {
+        var inspectorPane = new ContentControl { Content = view.FindControl<ScrollViewer>("GpuInspectorHost") };
+        var layout = new Grid { ColumnDefinitions = new("*,360") };
+        Grid.SetColumn(inspectorPane, 1);
+        layout.Children.Add(view);
+        layout.Children.Add(inspectorPane);
+        return new Window { Width = 1440, Height = 840, Content = layout };
     }
 
     private static void Verify(Func<GraphWorkspaceViewModel, double, double, GraphNodeViewModel> create,
@@ -29,13 +68,7 @@ internal static class FluidInspectorRoutingTests
         var node = create(graph, 80, 80);
         var view = new GpuWorkspaceView();
         view.Open(graph, node.Id);
-        // Host the workspace's Inspector beside it, as the editor's Inspector pane does.
-        var inspectorPane = new ContentControl { Content = view.FindControl<ScrollViewer>("GpuInspectorHost") };
-        var layout = new Grid { ColumnDefinitions = new("*,360") };
-        Grid.SetColumn(inspectorPane, 1);
-        layout.Children.Add(view);
-        layout.Children.Add(inspectorPane);
-        var window = new Window { Width = 1440, Height = 840, Content = layout };
+        var window = WithInspector(view);
         window.Show();
         try
         {

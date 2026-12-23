@@ -182,6 +182,10 @@ void LiberaFxEffect::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("set_autoplay", "enabled"), &LiberaFxEffect::set_autoplay);
     godot::ClassDB::bind_method(godot::D_METHOD("get_autoplay"), &LiberaFxEffect::get_autoplay);
     ADD_PROPERTY(godot::PropertyInfo(godot::Variant::BOOL, "autoplay"), "set_autoplay", "get_autoplay");
+    godot::ClassDB::bind_method(godot::D_METHOD("set_fluid_light", "path"), &LiberaFxEffect::set_fluid_light);
+    godot::ClassDB::bind_method(godot::D_METHOD("get_fluid_light"), &LiberaFxEffect::get_fluid_light);
+    ADD_PROPERTY(godot::PropertyInfo(godot::Variant::NODE_PATH, "fluid_light", godot::PROPERTY_HINT_NODE_PATH_VALID_TYPES, "DirectionalLight3D"),
+        "set_fluid_light", "get_fluid_light");
     godot::ClassDB::bind_method(godot::D_METHOD("set_mesh_bindings", "bindings"), &LiberaFxEffect::set_mesh_bindings);
     godot::ClassDB::bind_method(godot::D_METHOD("get_mesh_bindings"), &LiberaFxEffect::get_mesh_bindings);
     ADD_PROPERTY(godot::PropertyInfo(godot::Variant::DICTIONARY, "mesh_bindings"), "set_mesh_bindings", "get_mesh_bindings");

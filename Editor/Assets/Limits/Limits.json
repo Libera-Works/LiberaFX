@@ -164,6 +164,15 @@
       "fix": "Raise fluidMemoryMiB, lower the grid resolution (Scalability) or play fewer fluids at once."
     },
     {
+      "id": "fluid-light-grid-cells",
+      "class": "constraint",
+      "title": "Fluid 3D light grid",
+      "value": "64 cells along an axis, 32768 cells in all (at most 512 KiB)",
+      "behavior": "truncate",
+      "description": "The light on Fluid 3D smoke and its shadow are computed on a grid that is at least two times coarser than the smoke. A larger fluid gets a coarser light grid, not a slower one.",
+      "fix": "Nothing to do; in a very large fluid the shadows are softer. Smaller boxes have finer shadows."
+    },
+    {
       "id": "gpu-particle-capacity",
       "class": "constraint",
       "title": "GPU particle capacity",

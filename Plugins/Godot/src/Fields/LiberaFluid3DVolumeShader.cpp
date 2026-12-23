@@ -395,6 +395,18 @@ vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y)
 vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 #endif
 
+#ifndef LIBERA_IMPORT_FLUID3DFIRE
+#define LIBERA_IMPORT_FLUID3DFIRE
+// The colour of fire by its heat, for the draw of a Fluid 3D and for its light grid (docs/design/fluid-3d.md, fluid-3d-light.md).
+
+// A warm emission ramp: dark red, orange, yellow, white.
+vec3 LiberaFluid3DVolumeFire(float t)
+{
+    t = saturate(t);
+    return vec3(saturate(t * 3.0), saturate(t * 3.0 - 1.0), saturate(t * 3.0 - 2.0)) * (0.25 + 0.75 * t);
+}
+#endif
+
 
 // The texture coordinate of a domain position (metres), clamped to the outer cell centres like the
 // simulation's own cell-centred trilinear reads (no wrap, no fade at the box faces).
@@ -430,13 +442,6 @@ vec2 LiberaFluid3DVolumeBox(vec3 origin, vec3 direction)
     vec3 near = min(a, b);
     vec3 far = max(a, b);
     return vec2(max(max(near.x, near.y), near.z), min(min(far.x, far.y), far.z));
-}
-
-// A warm emission ramp: dark red, orange, yellow, white.
-vec3 LiberaFluid3DVolumeFire(float t)
-{
-    t = saturate(t);
-    return vec3(saturate(t * 3.0), saturate(t * 3.0 - 1.0), saturate(t * 3.0 - 2.0)) * (0.25 + 0.75 * t);
 }
 
 vec3 LiberaFluid3DVolumeNormal(vec3 position, float h)
@@ -550,13 +555,14 @@ vec4 VolumePixelMain(VolumeVaryings varyings)
             colour = vec3(0.18, 0.17, 0.16);
             float glow = saturate(heat.x / max(pc.Look.y, 0.0001));
             accumulated += (1.0 - alpha) * LiberaFluid3DVolumeFire(glow) * pc.Color.rgb * 2.0 *
-                pc.Look.z * glow * stepLength / max(cellMin, 0.000001) * 0.1;
+)LFX"
+R"LFX(                pc.Look.z * glow * stepLength / max(cellMin, 0.000001) * 0.1;
         }
+        // Not lit: the colour above stays. The lit draw (Fluid3DVolumeLit) puts the light of its grid here.
         accumulated += (1.0 - alpha) * stepAlpha * colour;
         alpha += (1.0 - alpha) * stepAlpha;
     }
-)LFX"
-R"LFX(    if (alpha <= 0.0001 && max(max(accumulated.x, accumulated.y), accumulated.z) <= 0.0001) ;
+    if (alpha <= 0.0001 && max(max(accumulated.x, accumulated.y), accumulated.z) <= 0.0001) ;
     return vec4(accumulated, saturate(alpha * (model == 2u ? 1.0 : pc.Color.a)));
 }
 layout(location=0) out vec4 libera_domain;
@@ -962,6 +968,18 @@ vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y)
 vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 #endif
 
+#ifndef LIBERA_IMPORT_FLUID3DFIRE
+#define LIBERA_IMPORT_FLUID3DFIRE
+// The colour of fire by its heat, for the draw of a Fluid 3D and for its light grid (docs/design/fluid-3d.md, fluid-3d-light.md).
+
+// A warm emission ramp: dark red, orange, yellow, white.
+vec3 LiberaFluid3DVolumeFire(float t)
+{
+    t = saturate(t);
+    return vec3(saturate(t * 3.0), saturate(t * 3.0 - 1.0), saturate(t * 3.0 - 2.0)) * (0.25 + 0.75 * t);
+}
+#endif
+
 
 // The texture coordinate of a domain position (metres), clamped to the outer cell centres like the
 // simulation's own cell-centred trilinear reads (no wrap, no fade at the box faces).
@@ -997,13 +1015,6 @@ vec2 LiberaFluid3DVolumeBox(vec3 origin, vec3 direction)
     vec3 near = min(a, b);
     vec3 far = max(a, b);
     return vec2(max(max(near.x, near.y), near.z), min(min(far.x, far.y), far.z));
-}
-
-// A warm emission ramp: dark red, orange, yellow, white.
-vec3 LiberaFluid3DVolumeFire(float t)
-{
-    t = saturate(t);
-    return vec3(saturate(t * 3.0), saturate(t * 3.0 - 1.0), saturate(t * 3.0 - 2.0)) * (0.25 + 0.75 * t);
 }
 
 vec3 LiberaFluid3DVolumeNormal(vec3 position, float h)
@@ -1116,14 +1127,15 @@ vec4 VolumePixelMain(VolumeVaryings varyings)
             // Smoke from combustion is grey; temperature emits.
             colour = vec3(0.18, 0.17, 0.16);
             float glow = saturate(heat.x / max(pc.Look.y, 0.0001));
-            accumulated += (1.0 - alpha) * LiberaFluid3DVolumeFire(glow) * pc.Color.rgb * 2.0 *
+)LFX"
+R"LFX(            accumulated += (1.0 - alpha) * LiberaFluid3DVolumeFire(glow) * pc.Color.rgb * 2.0 *
                 pc.Look.z * glow * stepLength / max(cellMin, 0.000001) * 0.1;
         }
+        // Not lit: the colour above stays. The lit draw (Fluid3DVolumeLit) puts the light of its grid here.
         accumulated += (1.0 - alpha) * stepAlpha * colour;
         alpha += (1.0 - alpha) * stepAlpha;
     }
-)LFX"
-R"LFX(    if (alpha <= 0.0001 && max(max(accumulated.x, accumulated.y), accumulated.z) <= 0.0001) discard;
+    if (alpha <= 0.0001 && max(max(accumulated.x, accumulated.y), accumulated.z) <= 0.0001) discard;
     return vec4(accumulated, saturate(alpha * (model == 2u ? 1.0 : pc.Color.a)));
 }
 layout(location=0) in vec4 libera_domain;

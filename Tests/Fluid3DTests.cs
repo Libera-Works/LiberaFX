@@ -77,6 +77,12 @@ public static class Fluid3DTests
         Require(!Fluid3DCompiler.Serialize(settings).Contains("exposureCompensation", StringComparison.Ordinal) &&
                 Fluid3DCompiler.Parse(Fluid3DCompiler.Serialize(settings with { ExposureCompensation = .75f })).ExposureCompensation == .75f,
             "The exposure compensation round-trips.");
+        Light(settings);
+        var puff = settings with { SourceSeconds = .1f };
+        Require(!Fluid3DCompiler.Serialize(settings).Contains("sourceSeconds", StringComparison.Ordinal) &&
+            Fluid3DCompiler.Parse(Fluid3DCompiler.Serialize(puff)).SourceSeconds == .1f &&
+            Fluid3DCompiler.Constants(puff, .01f, 5.0 / 60)[11] == 1 && Fluid3DCompiler.Constants(puff, .01f, 6.0 / 60)[11] == 0 &&
+            Fluid3DCompiler.Constants(settings, .01f, 1000)[11] == 1, "The source stops after its seconds, and without them never.");
         Throws(() => Fluid3DCompiler.Parse("{\"model\":\"Smoke\",\"MODEL\":\"Water\"}"), "Duplicate property.");
         Throws(() => Fluid3DCompiler.Parse("{\"unknown\":1}"), "Unknown property.");
 
@@ -123,6 +129,31 @@ public static class Fluid3DTests
         Require(nodes[32] == 0 && nodes[33] == 1 && nodes[34] == -2 && nodes[35] == .5f && nodes[43] == 1, "Constant acceleration.");
         Require(nodes[128] == 6 && nodes[129] == 1 && nodes[130] == 4, "World force lowered to its Field index.");
         Console.WriteLine("Fluid 3D settings, plan, stepping and layouts passed.");
+    }
+
+    // The light on smoke and fire (#349, docs/design/fluid-3d-light.md): absent it is not written, so older files keep their bytes.
+    private static void Light(Fluid3DSettings settings)
+    {
+        Require(!Fluid3DCompiler.Serialize(settings).Contains("light", StringComparison.OrdinalIgnoreCase) && !Fluid3DCompiler.Lit(settings) &&
+            Fluid3DCompiler.LightResources(settings).Count == 0, "A fluid without a light has no light entry and no light grid.");
+        var light = new Fluid3DLight { Source = Fluid3DLightSource.Scene, ShadowB = .2f, Detail = Fluid3DLightDetail.Coarse };
+        Require(Fluid3DCompiler.Parse(Fluid3DCompiler.Serialize(settings with { Light = light })).Light == light, "The light round-trips.");
+        foreach (var (wrong, why) in new[]
+        {
+            (light with { ShadowStrength = 4.1f }, "Shadow strength above 4."), (light with { ShadowR = 1.1f }, "A shadow brighter than the light."),
+            (light with { DirectionX = 0, DirectionY = 0, DirectionZ = 0 }, "A light from nowhere."), (light with { Through = float.NaN }, "NaN."),
+            (light with { Source = (Fluid3DLightSource)3 }, "An unknown light.")
+        }) Throws(() => Fluid3DCompiler.Validate(settings with { Light = wrong }), why);
+        var smoke = Fluid3DPresets.Create(Fluid3DModel.Smoke) with { Light = new Fluid3DLight { Source = Fluid3DLightSource.Scene } };
+        Require(Fluid3DCompiler.LightResources(smoke).Single() is { Width: 32, Height: 32, Depth: 32, Bytes: 256 * 1024 }, "Smoke of 64 cells: 32 cells of light, 256 KiB.");
+        Require(Fluid3DCompiler.LightResources(smoke with { Model = Fluid3DModel.Combustion }).Sum(item => (long)item.Bytes) == 512 * 1024, "A fire adds the embers.");
+        Require(!Fluid3DCompiler.Lit(smoke with { Model = Fluid3DModel.Water }) &&
+            !Fluid3DCompiler.Lit(smoke with { Light = new Fluid3DLight() }), "Water and a light that is switched off are not lit.");
+        foreach (var size in new uint[] { 8, 9, 100, 122, 256 })
+        {
+            var (x, y, z) = Fluid3DCompiler.LightCells(smoke with { Width = size });
+            Require(Math.Max(x, Math.Max(y, z)) <= 64 && x * y * z <= 32768, "The light grid stays inside its limit.");
+        }
     }
 
     /// <summary>Writes fluid3d-contract.bin for liberafx_fluid3d_contract_tests.</summary>

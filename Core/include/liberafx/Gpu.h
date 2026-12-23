@@ -351,6 +351,20 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuFluid2DSettings {
     LiberaGpuFluidWorldForce worldForces[4];
 } LiberaGpuFluid2DSettings;
 
+/* The light on smoke and fire. Colours are linear, 0..1. */
+typedef struct LiberaFluid3DLight {
+    uint32_t source; /* 0 not lit, 1 the scene's light, 2 its own light */
+    uint32_t coarse; /* 1: half the cells per axis in the light grid */
+    float directionX, directionY, directionZ; /* its own light: towards it, along the axes of the box */
+    float colorR, colorG, colorB, strength;
+    float ambientR, ambientG, ambientB;
+    float shadowStrength;                     /* 0..4 */
+    float shadowR, shadowG, shadowB;          /* the part of the light that every shadow keeps */
+    float through;                            /* 0..1: brighter with the light behind it */
+    float smokeR, smokeG, smokeB;             /* the smoke of a fire */
+    float fireStrength, fireReach;            /* reach: part of the shortest side of the box */
+} LiberaFluid3DLight;
+
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuFluid3DSettings {
     uint32_t structSize;
     uint32_t version, model, width, height, depth, pressureIterations, maximumSubsteps, sourceEnabled, marchSteps;
@@ -363,6 +377,8 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuFluid3DSettings {
     uint32_t forceCount, worldForceCount;
     LiberaGpuFluidForce forces[8];
     LiberaGpuFluidWorldForce worldForces[4];
+    LiberaFluid3DLight light;
+    float sourceSeconds; /* the source stops after this time of the simulation; 0: never */
 } LiberaGpuFluid3DSettings;
 
 /* A Fluid 2D or Fluid 3D program (libera_gpu_payload_fluid). The coarse Fluid Field grid is set when its tag count

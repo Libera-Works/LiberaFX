@@ -190,6 +190,177 @@
       ]
     },
     {
+      "module": "fluid-3d-light",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LiberaFluid3DLight.usf",
+      "bindings": [
+        {
+          "name": "Fields",
+          "engineName": "LiberaFluid3DLightFields",
+          "slot": -1
+        },
+        {
+          "name": "Heat",
+          "engineName": "LiberaFluid3DLightHeat",
+          "slot": -1
+        },
+        {
+          "name": "Embers",
+          "engineName": "LiberaFluid3DLightEmbers",
+          "slot": -1
+        },
+        {
+          "name": "Linear",
+          "engineName": "LiberaFluid3DLightLinear",
+          "slot": -1
+        },
+        {
+          "name": "EmbersOut",
+          "engineName": "LiberaFluid3DLightEmbersOut",
+          "slot": -1
+        },
+        {
+          "name": "LightGrid",
+          "engineName": "LiberaFluid3DLightLightGrid",
+          "slot": -1
+        },
+        {
+          "name": "Grid",
+          "engineName": "LiberaFluid3DLightGrid",
+          "slot": -1
+        },
+        {
+          "name": "Domain",
+          "engineName": "LiberaFluid3DLightDomain",
+          "slot": -1
+        },
+        {
+          "name": "LightCells",
+          "engineName": "LiberaFluid3DLightLightCells",
+          "slot": -1
+        },
+        {
+          "name": "LightDirection",
+          "engineName": "LiberaFluid3DLightLightDirection",
+          "slot": -1
+        },
+        {
+          "name": "Look",
+          "engineName": "LiberaFluid3DLightLook",
+          "slot": -1
+        },
+        {
+          "name": "FireColor",
+          "engineName": "LiberaFluid3DLightFireColor",
+          "slot": -1
+        },
+        {
+          "name": "Glow",
+          "engineName": "LiberaFluid3DLightGlow",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "fluid-3d-volume-lit",
+      "moduleVersion": 1,
+      "profile": "raster",
+      "path": "Shaders/Private/LiberaFluid3DVolumeLit.usf",
+      "bindings": [
+        {
+          "name": "Fields",
+          "engineName": "LiberaFluid3DLitFields",
+          "slot": -1
+        },
+        {
+          "name": "Heat",
+          "engineName": "LiberaFluid3DLitHeat",
+          "slot": -1
+        },
+        {
+          "name": "LightGrid",
+          "engineName": "LiberaFluid3DLitLightGrid",
+          "slot": -1
+        },
+        {
+          "name": "Linear",
+          "engineName": "LiberaFluid3DLitLinear",
+          "slot": -1
+        },
+        {
+          "name": "DomainToHost",
+          "engineName": "LiberaFluid3DLitDomainToHost",
+          "slot": -1
+        },
+        {
+          "name": "ViewProjection",
+          "engineName": "LiberaFluid3DLitViewProjection",
+          "slot": -1
+        },
+        {
+          "name": "PreViewTranslation",
+          "engineName": "LiberaFluid3DLitPreViewTranslation",
+          "slot": -1
+        },
+        {
+          "name": "Camera",
+          "engineName": "LiberaFluid3DLitCamera",
+          "slot": -1
+        },
+        {
+          "name": "Grid",
+          "engineName": "LiberaFluid3DLitGrid",
+          "slot": -1
+        },
+        {
+          "name": "Domain",
+          "engineName": "LiberaFluid3DLitDomain",
+          "slot": -1
+        },
+        {
+          "name": "Color",
+          "engineName": "LiberaFluid3DLitColor",
+          "slot": -1
+        },
+        {
+          "name": "Look",
+          "engineName": "LiberaFluid3DLitLook",
+          "slot": -1
+        },
+        {
+          "name": "Light",
+          "engineName": "LiberaFluid3DLitLight",
+          "slot": -1
+        },
+        {
+          "name": "SunDirection",
+          "engineName": "LiberaFluid3DLitSunDirection",
+          "slot": -1
+        },
+        {
+          "name": "Sun",
+          "engineName": "LiberaFluid3DLitSun",
+          "slot": -1
+        },
+        {
+          "name": "Ambient",
+          "engineName": "LiberaFluid3DLitAmbient",
+          "slot": -1
+        },
+        {
+          "name": "ShadowColor",
+          "engineName": "LiberaFluid3DLitShadowColor",
+          "slot": -1
+        },
+        {
+          "name": "SmokeColor",
+          "engineName": "LiberaFluid3DLitSmokeColor",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "fluid-3d-volume-texture",
       "moduleVersion": 1,
       "profile": "compute",

@@ -139,7 +139,17 @@ internal static class ParticleSamplesTests
                     fluids[0].GetProperty("settings").GetProperty("worldForces")[0].GetProperty("output").GetString() != "Force")
                     throw new InvalidOperationException("FluidWind must lower its World force to the Air Field.");
             }
-            if (name.StartsWith("Fluid3D", StringComparison.Ordinal))
+            if (name is ParticleSamples.LitSmokeName or ParticleSamples.LitExplosionName)
+            {
+                // #349: lit by the scene, and it ends by itself: the source stops well before the group's Life Time does.
+                var group = graph.Nodes.Single(node => node.Kind == GraphNodeKind.SpawnableGroup).ChildGraph!;
+                var fluid = LiberaFx.Tests.LocalFieldTestGraphs.LocalGraph(group)!.Nodes.Single(node => node.Kind == GpuParticleEditorService.Fluid3DKind);
+                var life = group.Nodes.Single(node => node.Kind.Value == "LifeTime").Parameters!.Single(parameter => parameter.Id == "seconds").Value.GetDouble();
+                var settings = GpuParticleEditorService.ReadState(fluid).Fluid3D!;
+                if (settings.Light?.Source != Fluid3DLightSource.Scene || settings.SourceSeconds <= 0 || settings.SourceSeconds > life / 2)
+                    throw new InvalidOperationException(name + " must be lit by the scene and end by itself.");
+            }
+            else if (name.StartsWith("Fluid3D", StringComparison.Ordinal))
             {
                 // Fluid 3D (fluid-3d.md §10): one fixed-kernel program per Fluid3D node in the GPU payload.
                 using var gpu = JsonDocument.Parse(package.RootGpuPrograms);

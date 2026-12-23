@@ -20,6 +20,7 @@ namespace LiberaFx.Unity
         internal float velocityDissipation = .1f, densityDissipation = .2f, buoyancy = 1, vorticity;
         internal bool sourceEnabled = true;
         internal float sourceX = .5f, sourceY = .12f, sourceZ = .5f, sourceRadius = .08f, sourceAmount = 10;
+        internal float sourceSeconds; // 0: the source never stops
         internal float sourceVelocityX, sourceVelocityY = 2, sourceVelocityZ;
         internal float fuelBurnRate = 4, ignitionTemperature = .5f, heatYield = 2, coolingRate = 1, sourceTemperature = 1;
         internal float gravity = 9.81f, initialWaterLevel = .3f, maximumWaterSpeed = 4;
@@ -28,6 +29,7 @@ namespace LiberaFx.Unity
         // How much of the camera's exposure is taken out again (docs/design/fluid-3d.md §5.3). URP has no automatic exposure
         // and this is drawn unlit: read, but nothing to take out.
         internal float exposureCompensation;
+        internal NativeFluid3DLight light = new NativeFluid3DLight { directionY = 1 }; // docs/design/fluid-3d-light.md
         internal LiberaFluid3DForceNode[] forces = Array.Empty<LiberaFluid3DForceNode>();
         internal LiberaFluid2DWorldForce[] worldForces = Array.Empty<LiberaFluid2DWorldForce>();
 
@@ -50,6 +52,7 @@ namespace LiberaFx.Unity
                 initialWaterLevel = s.initialWaterLevel, maximumWaterSpeed = s.maximumWaterSpeed, colorR = s.colorR,
                 colorG = s.colorG, colorB = s.colorB, colorA = s.colorA, absorption = s.absorption, emission = s.emission,
                 foam = s.foam, publishThreshold = s.publishThreshold, exposureCompensation = s.exposureCompensation,
+                light = s.light, sourceSeconds = s.sourceSeconds,
                 forces = new LiberaFluid3DForceNode[s.forceCount],
                 worldForces = new LiberaFluid2DWorldForce[s.worldForceCount]
             };
@@ -99,7 +102,7 @@ namespace LiberaFx.Unity
                 sourceTemperature = sourceTemperature, gravity = gravity, initialWaterLevel = initialWaterLevel,
                 maximumWaterSpeed = maximumWaterSpeed, colorR = colorR, colorG = colorG, colorB = colorB, colorA = colorA,
                 absorption = absorption, marchSteps = (uint)marchSteps, emission = emission, foam = foam,
-                publishThreshold = publishThreshold, exposureCompensation = exposureCompensation, forceCount = (uint)forceNodes.Length, worldForceCount = (uint)world.Length
+                publishThreshold = publishThreshold, exposureCompensation = exposureCompensation, light = light, sourceSeconds = sourceSeconds, forceCount = (uint)forceNodes.Length, worldForceCount = (uint)world.Length
             };
             for (var index = 0; index < forceNodes.Length; ++index)
             {

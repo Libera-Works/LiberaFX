@@ -8,6 +8,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <initializer_list>
 
 namespace liberafx::gpu {
 
@@ -23,6 +24,21 @@ struct Fluid3DWorldForce {
     std::int32_t fieldIndex = -1; // Field table index (lowered from the name at compile time).
     std::uint32_t output = 0;     // 0 Force, 1 Pull (Direction × Influence).
     float strength = 1;
+};
+
+// The light on smoke and fire (docs/design/fluid-3d-light.md, LbFluid3DLight.h).
+struct Fluid3DLight {
+    std::uint32_t source = 0; // 0 not lit, 1 the scene's light, 2 its own light.
+    std::uint32_t coarse = 0; // 1: the light grid has half the cells per axis.
+    // Its own light, also used when the renderer gives no values: towards it, along the axes of the box.
+    float directionX = 0.5f, directionY = 1, directionZ = -0.3f;
+    float colorR = 1, colorG = 1, colorB = 1, strength = 1;
+    float ambientR = 0.2f, ambientG = 0.24f, ambientB = 0.3f;
+    float shadowStrength = 1;
+    float shadowR = 0, shadowG = 0, shadowB = 0; // the part of the light that every shadow keeps.
+    float through = 0.3f; // how much brighter smoke gets with the light behind it.
+    float smokeR = 0.18f, smokeG = 0.17f, smokeB = 0.16f; // the smoke of a fire.
+    float fireStrength = 3, fireReach = 0.4f; // reach: part of the shortest side of the box.
 };
 
 struct Fluid3DSettings {
@@ -49,6 +65,8 @@ struct Fluid3DSettings {
     std::array<Fluid3DForceNode, 8> forces{};
     std::uint32_t worldForceCount = 0;
     std::array<Fluid3DWorldForce, 4> worldForces{};
+    Fluid3DLight light{};
+    float sourceSeconds = 0; // the source stops after this time of the simulation; 0: never.
 };
 
 enum class Fluid3DField : std::int32_t {
@@ -100,6 +118,18 @@ inline auto fluid3DCellCount(const Fluid3DSettings& s) noexcept -> std::uint64_t
     return static_cast<std::uint64_t>(s.width) * s.height * s.depth;
 }
 
+inline auto validFluid3DLight(const Fluid3DLight& l) noexcept -> bool
+{
+    for (const auto part : {l.colorR, l.colorG, l.colorB, l.ambientR, l.ambientG, l.ambientB, l.shadowR, l.shadowG, l.shadowB, l.through,
+             l.smokeR, l.smokeG, l.smokeB, l.fireReach})
+        if (!(part >= 0 && part <= 1)) return false;
+    for (const auto axis : {l.directionX, l.directionY, l.directionZ})
+        if (!(axis >= -1000 && axis <= 1000)) return false;
+    const auto length = std::fabs(l.directionX) + std::fabs(l.directionY) + std::fabs(l.directionZ);
+    return l.source <= 2 && l.coarse <= 1 && length >= .001f && l.strength >= 0 && l.strength <= 100 && l.shadowStrength >= 0 &&
+        l.shadowStrength <= 4 && l.fireStrength >= 0 && l.fireStrength <= 100;
+}
+
 inline auto validFluid3DSettings(const Fluid3DSettings& s) noexcept -> bool
 {
     const auto range = [](float value, float minimum, float maximum) {
@@ -136,7 +166,8 @@ inline auto validFluid3DSettings(const Fluid3DSettings& s) noexcept -> bool
         range(s.colorR, 0, 1) && range(s.colorG, 0, 1) && range(s.colorB, 0, 1) && range(s.colorA, 0, 1) &&
         range(s.absorption, 0, 10000) && s.marchSteps >= 8 && s.marchSteps <= 512 && range(s.emission, 0, 100) &&
         range(s.foam, 0, 10) && range(s.publishThreshold, 0, 1000) &&
-        range(s.exposureCompensation, 0, 1);
+        range(s.exposureCompensation, 0, 1) && validFluid3DLight(s.light) &&
+        range(s.sourceSeconds, 0, 10000);
 }
 
 inline auto makeFluid3DPlan(const Fluid3DSettings& settings, Fluid3DPlan& out) noexcept -> bool
@@ -200,12 +231,18 @@ inline auto makeFluid3DFrame(const Fluid3DSettings& settings, double delta, Flui
     return true;
 }
 
+// Whether the source runs in the step that starts at `time`; the tolerance keeps a stop on a step's start from adding one.
+inline auto fluid3DSourceRuns(const Fluid3DSettings& s, double time) noexcept -> bool
+{
+    return s.sourceEnabled && (s.sourceSeconds <= 0 || time < s.sourceSeconds - 1e-5);
+}
+
 inline auto makeFluid3DConstants(const Fluid3DSettings& s, float delta, double time = 0) noexcept -> Fluid3DConstants
 {
     auto c = Fluid3DConstants{};
     c.grid = {static_cast<float>(s.width), static_cast<float>(s.height), static_cast<float>(s.depth), delta};
     c.domain = {s.domainWidth, s.domainHeight, s.domainDepth, s.vorticity};
-    c.motion = {s.velocityDissipation, s.densityDissipation, s.buoyancy, s.sourceEnabled ? 1.0f : 0.0f};
+    c.motion = {s.velocityDissipation, s.densityDissipation, s.buoyancy, fluid3DSourceRuns(s, time) ? 1.0f : 0.0f};
     c.source = {s.sourceX, s.sourceY, s.sourceZ, s.sourceRadius};
     c.sourceVelocity = {s.sourceVelocityX, s.sourceVelocityY, s.sourceVelocityZ, s.sourceAmount};
     c.model = {static_cast<float>(s.model), s.gravity, s.initialWaterLevel, s.sourceTemperature};

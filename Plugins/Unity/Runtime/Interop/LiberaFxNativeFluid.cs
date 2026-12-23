@@ -29,6 +29,29 @@ namespace LiberaFx.Unity
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    internal struct NativeFluid3DLight
+    {
+        public uint source, coarse;
+        public float directionX, directionY, directionZ, colorR, colorG, colorB, strength, ambientR, ambientG, ambientB;
+        public float shadowStrength, shadowR, shadowG, shadowB, through, smokeR, smokeG, smokeB, fireStrength, fireReach;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe struct NativeFluid3DSceneLight
+    {
+        public uint known;
+        public fixed float towards[3], sun[3], ambient[3];
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe struct NativeFluid3DLightPlan
+    {
+        public fixed uint cells[3];
+        public uint embers;
+        public fixed float grid[7 * 4], draw[5 * 4];
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     internal unsafe struct NativeFluid3DSettings
     {
         public uint structSize, version, model, width, height, depth;
@@ -50,6 +73,8 @@ namespace LiberaFx.Unity
         public fixed uint forces[8 * 12];
         public uint worldForceCount;
         public fixed uint worldForces[4 * 3];
+        public NativeFluid3DLight light;
+        public float sourceSeconds;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -155,6 +180,9 @@ namespace LiberaFx.Unity
             out NativeFluid3DConstants constants);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_fluid3d_nodes(ref NativeFluid3DSettings settings, out NativeFluid3DNodes nodes);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_fluid3d_light(ref NativeFluid3DSettings settings, ref NativeFluid3DSceneLight scene,
+            out NativeFluid3DLightPlan plan);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_fluid_grid_bytes(ref NativeFluidGridKey key, out ulong bytes);
@@ -206,8 +234,9 @@ namespace LiberaFx.Unity
 
         static NativeFluid()
         {
-            Check<NativeFluid2DSettings>(544); Check<NativeFluid3DSettings>(612); Check<NativeFluidDispatch>(20);
+            Check<NativeFluid2DSettings>(544); Check<NativeFluid3DSettings>(704); Check<NativeFluidDispatch>(20);
             Check<NativeFluidFrame>(24); Check<NativeFluid2DUniforms>(672); Check<NativeFluid3DConstants>(272);
+            Check<NativeFluid3DLight>(88); Check<NativeFluid3DSceneLight>(40); Check<NativeFluid3DLightPlan>(208);
             Check<NativeFluid3DNodes>(576); Check<NativeFluidGridKey>(16); Check<NativeFluidGridPoolStatistics>(64);
         }
 

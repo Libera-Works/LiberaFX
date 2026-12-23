@@ -4,6 +4,7 @@
 #pragma once
 #include "LiberaFxGodotFluidFieldReadback.h"
 #include "LiberaFxGodotGpuFieldReadback.h"
+#include "LiberaFxGodotFluid3DLight.h"
 #include "LiberaFxGodotFluidPool.h"
 #include "LiberaFxGodotRenderTaskQueue.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
@@ -53,6 +54,8 @@ struct Resources final {
     // fluid-3d.md §5.1: the two half4 3D textures the ray march samples (Fields: velocity, density; Heat:
     // temperature, smoke, water), refilled from Published by the Copy kernel after every dispatch.
     godot::RID volumeFields, volumeHeat, copySet;
+    // docs/design/fluid-3d-light.md: empty while the fluid is not lit.
+    LightGrid light;
 };
 
 class Bridge final : public std::enable_shared_from_this<Bridge> {
@@ -68,6 +71,8 @@ public:
     void dispatch(const Resources& resources, const liberafx::gpu::Fluid3DSettings& settings,
         const liberafx::gpu::Fluid3DPlan& plan, const liberafx::gpu::Fluid3DFrame& frame,
         godot::PackedByteArray worldFields, std::array<float, 16> domainToEffect);
+    // Fills the light grid of a lit fluid from its volume textures (after dispatch, when they or the light changed).
+    void dispatchLight(const Resources& resources, const liberafx::gpu::Fluid3DLightPlan& plan);
     void release(Resources resources);
     // #191: makes the World Field buffer hold `words` (main thread; waits only when it grows). Growing
     // replaces the buffer and every uniform set; work already queued keeps the old ones until it ran.

@@ -1334,16 +1334,16 @@ Fields made from one CPU or GPU particle system (density, velocity, custom attri
 
 - Depends on: `gpu-particles`, `shader-sdk`, `world-field`
 - Used by: `fluid-field`, `fluid-grid-pool`
-- Files: `Core/tests/cmake/fluid-3d.cmake`, `Core/Source/Interop/LbInteropFluid.cpp`, `Core/include/liberafx/Fields.h`, `Core/tests/Interop/InteropFluidTests.cpp`, `Plugins/Unity/Editor/Tests/Fields/LiberaFluidTestManifest.cs`, `Converter/Gpu/Fluid3D/**`, `Core/Shared/Shaders/Fluid3D/**`, `Core/Shared/Shaders/Fluid3DVolume/**`, `Core/Shared/Shaders/Fluid3DVolumeTexture/**`, `Core/include/liberafx/engine/Fields/LbFluid3D.h`, `Editor/Views/Gpu/GpuWorkspaceView.Fluid3D.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuFluid3D.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuSceneColour.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSceneColourTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaFluid3D*`, `Plugins/Godot/src/Fields/LiberaFluid3D*`, `Plugins/Godot/src/Fields/LiberaFxGodotFluid3D*`, `Core/Source/Gpu/LbGpuPayloadFluid.cpp`, `Plugins/Unity/Runtime/Fields/LiberaFluid3D*`, `Plugins/Unity/Runtime/Interop/LiberaFxNativeFluid.cs`, `Plugins/Unity/Runtime/Resources/LiberaFluid3D*`, `Plugins/Unity/Runtime/Renderer/LiberaFxRenderScope.Fluid3D.cs`, `Tests/Fluid3DTests.cs`, `Core/tests/Gpu/Fluid3DContractTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSpawnableFluid3DTests.cpp`, `Plugins/Godot/Tests/fluid_3d_camera_smoke.gd`, `Plugins/Godot/Tests/fluid_3d_samples_smoke.gd`, `Plugins/Godot/Tests/fluid_3d_world_field_smoke.gd`, `Tests/WorldFieldTests.LargeFrame.cs`, `Plugins/Unity/Editor/Tests/Fields/LiberaFluid3DVerification.cs`, `Editor/Assets/Nodes/Fluid3D.json`
+- Files: `Core/tests/cmake/fluid-3d.cmake`, `Core/Source/Interop/LbInteropFluid.cpp`, `Core/include/liberafx/Fields.h`, `Core/tests/Interop/InteropFluidTests.cpp`, `Plugins/Unity/Editor/Tests/Fields/LiberaFluidTestManifest.cs`, `Converter/Gpu/Fluid3D/**`, `Core/Shared/Shaders/Fluid3D/**`, `Core/Shared/Shaders/Fluid3DLight/**`, `Core/Shared/Shaders/Fluid3DVolume/**`, `Core/Shared/Shaders/Fluid3DVolumeLit/**`, `Core/Shared/Shaders/Fluid3DVolumeTexture/**`, `Core/include/liberafx/engine/Fields/LbFluid3D.h`, `Core/include/liberafx/engine/Fields/LbFluid3DLight.h`, `Core/Source/Gpu/Fluid3DReference.cmake`, `Core/Source/Gpu/LbFluid3DReference.h`, `Editor/Services/Samples/ParticleSamples.LitFluid.cs`, `Editor/Views/Gpu/GpuWorkspaceView.Fluid3D.cs`, `Editor/Views/Gpu/GpuWorkspaceView.Fluid3DLight.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuFluid3D.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuSceneColour.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSceneColourTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaFluid3D*`, `Plugins/Godot/src/Fields/LiberaFluid3D*`, `Plugins/Godot/src/Fields/LiberaFxGodotSceneLight.*`, `Plugins/Godot/src/Fields/LiberaFxGodotFluid3D*`, `Core/Source/Gpu/LbGpuPayloadFluid.cpp`, `Plugins/Unity/Runtime/Fields/LiberaFluid3D*`, `Plugins/Unity/Runtime/Interop/LiberaFxNativeFluid.cs`, `Plugins/Unity/Runtime/Resources/LiberaFluid3D*`, `Plugins/Unity/Runtime/Renderer/LiberaFxRenderScope.Fluid3D.cs`, `Tests/Fluid3DTests.cs`, `Core/tests/Gpu/Fluid3DContractTests.cpp`, `Core/tests/Gpu/Fluid3DLight*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSpawnableFluid3DTests.cpp`, `Plugins/Godot/Tests/fluid_3d_camera_smoke.gd`, `Plugins/Godot/Tests/fluid_3d_light_smoke.gd`, `Plugins/Godot/Tests/fluid_3d_samples_smoke.gd`, `Plugins/Godot/Tests/fluid_3d_world_field_smoke.gd`, `Tests/WorldFieldTests.LargeFrame.cs`, `Plugins/Unity/Editor/Tests/Fields/LiberaFluid3DVerification.cs`, `Editor/Assets/Nodes/Fluid3D.json`
 - Translations: `Fluid3D.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | UI | .NET | `--fluid-3d` (smoke) |
 | Logic | .NET | `--world-fields` |
-| Native | ctest | `liberafx_fluid3d_contract_tests` (smoke), `liberafx_fluid3d_contract_fixture_tests` |
+| Native | ctest | `liberafx_fluid3d_contract_tests` (smoke), `liberafx_fluid3d_light_tests`, `liberafx_fluid3d_contract_fixture_tests` |
 | Engine | Unreal | `Libera.Runtime.SceneColour`, `Libera.Runtime.Spawnable.Fluid3DSamples` (smoke), `Libera.Runtime.Spawnable.Fluid3DLargeWorldField` |
-| Engine | Godot | `fluid_3d_camera_smoke`, `fluid_3d_samples_smoke` (smoke), `fluid_3d_world_field_smoke` |
+| Engine | Godot | `fluid_3d_camera_smoke`, `fluid_3d_light_smoke`, `fluid_3d_samples_smoke` (smoke), `fluid_3d_world_field_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaFluid3DVerification.Run` (smoke) |
 
 #### Fluid grid pool and prewarm (`fluid-grid-pool`)
@@ -2161,7 +2161,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | `Editor/Views/Controls/ProfilerHistoryChart.cs`, `Editor/Views/Controls/ProfilerCostChart.cs`, `Editor/Views/Windows/PreviewProfilerWindow*`, `Editor/Assets/Translations/Profiler.*.json` | `--runtime-integration` | ProfilerCostChart has no test of its own |
 | `Editor/Views/Gpu/GpuWorkspaceView.Constraints.cs` | `--gpu-constraints` |  |
 | `Editor/Views/Gpu/GpuWorkspaceView.Fluid2D.cs`, `Editor/Views/Gpu/GpuWorkspaceView.FluidFlow.cs` | `--fluid-2d` |  |
-| `Editor/Views/Gpu/GpuWorkspaceView.Fluid3D.cs` | `--fluid-3d` |  |
+| `Editor/Views/Gpu/GpuWorkspaceView.Fluid3D.cs`, `Editor/Views/Gpu/GpuWorkspaceView.Fluid3DLight.cs` | `--fluid-3d` |  |
 | `Editor/Views/Gpu/GpuWorkspaceView.LocalField*.cs`, `Editor/Views/Graph/LocalFieldView.cs` | `--local-field`, `--local-topology` |  |
 | `Editor/Views/Gpu/GpuCurveCanvas.cs`, `Editor/Views/Gpu/GpuGraphViewport.cs` | `--gpu-editor` | *no UI test* |
 | `Editor/Views/Graph/DrawStackView.cs` | `--draw-order` |  |
@@ -2357,5 +2357,6 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | dotnet | `--matrix-ui-review` | run by a full .NET pass only (screenshot review capture) |
 | godot | `draw_batching_timing_smoke` | manual measurement, under the measure lock |
 | unity | `LiberaFx.Unity.Editor.LiberaDrawBatchingVerification.Timing` | manual measurement, under the measure lock |
+| godot | `fluid_3d_light_timing_smoke` | manual measurement, under the measure lock |
 | godot | `material_parameter_timing_smoke` | manual measurement, under the measure lock |
 | unity | `LiberaFx.Unity.Editor.LiberaMaterialParameterTiming.Run` | manual measurement, under the measure lock |

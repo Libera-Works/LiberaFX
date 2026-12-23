@@ -27,6 +27,46 @@ public sealed record Fluid3DForceNode
     public float AnimationSpeed { get; init; }
 }
 
+public enum Fluid3DLightSource { None, Scene, Own }
+public enum Fluid3DLightDetail { Fine, Coarse }
+
+/// <summary>
+/// The light on smoke and fire (docs/design/fluid-3d-light.md). Colours are linear, 0 to 1. Source None keeps the values and
+/// draws exactly like a fluid without this record.
+/// </summary>
+public sealed record Fluid3DLight
+{
+    public Fluid3DLightSource Source { get; init; }
+    /// <summary>The cells of the light grid: Coarse has half as many per axis.</summary>
+    public Fluid3DLightDetail Detail { get; init; }
+    // Its own light, also used when a renderer gives no values: towards it, along the axes of the box.
+    public float DirectionX { get; init; } = .5f;
+    public float DirectionY { get; init; } = 1;
+    public float DirectionZ { get; init; } = -.3f;
+    public float ColorR { get; init; } = 1;
+    public float ColorG { get; init; } = 1;
+    public float ColorB { get; init; } = 1;
+    public float Strength { get; init; } = 1;
+    public float AmbientR { get; init; } = .2f;
+    public float AmbientG { get; init; } = .24f;
+    public float AmbientB { get; init; } = .3f;
+    public float ShadowStrength { get; init; } = 1;
+    // The part of the light that every shadow keeps.
+    public float ShadowR { get; init; }
+    public float ShadowG { get; init; }
+    public float ShadowB { get; init; }
+    /// <summary>How much brighter smoke gets with the light behind it.</summary>
+    public float Through { get; init; } = .3f;
+    // The smoke of a fire (smoke has its own colour).
+    public float SmokeR { get; init; } = .18f;
+    public float SmokeG { get; init; } = .17f;
+    public float SmokeB { get; init; } = .16f;
+    /// <summary>The light of a fire on its smoke; 1 is as much as the fire shows.</summary>
+    public float FireStrength { get; init; } = 3;
+    /// <summary>How far it reaches: part of the shortest side of the box.</summary>
+    public float FireReach { get; init; } = .4f;
+}
+
 public sealed record Fluid3DSettings
 {
     public int Version { get; init; } = 1;
@@ -45,6 +85,9 @@ public sealed record Fluid3DSettings
     public float Buoyancy { get; init; } = 1;
     public float Vorticity { get; init; }
     public bool SourceEnabled { get; init; } = true;
+    /// <summary>The source stops after this time of the simulation; 0: never.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public float SourceSeconds { get; init; }
     // Normalized position in the domain; radius in metres.
     public float SourceX { get; init; } = .5f;
     public float SourceY { get; init; } = .12f;
@@ -86,6 +129,9 @@ public sealed record Fluid3DSettings
     public IReadOnlyList<Fluid3DForceNode>? Forces { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<FluidWorldForce>? WorldForces { get; init; }
+    /// <summary>The light on smoke and fire; none: not lit.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Fluid3DLight? Light { get; init; }
 }
 
 public enum Fluid3DField
@@ -159,8 +205,41 @@ public static class Fluid3DCompiler
             !Range(settings.ColorB, 0, 1) || !Range(settings.ColorA, 0, 1) ||
             !Range(settings.Absorption, 0, 10000) || settings.MarchSteps is < 8 or > 512 ||
             !Range(settings.Emission, 0, 100) || !Range(settings.Foam, 0, 10) || !Range(settings.PublishThreshold, 0, 1000) ||
-            !Range(settings.ExposureCompensation, 0, 1))
+            !Range(settings.ExposureCompensation, 0, 1) || settings.Light is { } light && !Valid(light) ||
+            !Range(settings.SourceSeconds, 0, 10000))
             throw new ArgumentException("Invalid or unsupported 3D fluid settings.", nameof(settings));
+    }
+
+    // validFluid3DLight (liberafx/engine/Fields/LbFluid3D.h).
+    private static bool Valid(Fluid3DLight l) =>
+        Enum.IsDefined(l.Source) && Enum.IsDefined(l.Detail) &&
+        new[] { l.ColorR, l.ColorG, l.ColorB, l.AmbientR, l.AmbientG, l.AmbientB, l.ShadowR, l.ShadowG, l.ShadowB, l.Through,
+            l.SmokeR, l.SmokeG, l.SmokeB, l.FireReach }.All(value => Range(value, 0, 1)) &&
+        Range(l.DirectionX, -1000, 1000) && Range(l.DirectionY, -1000, 1000) && Range(l.DirectionZ, -1000, 1000) &&
+        MathF.Abs(l.DirectionX) + MathF.Abs(l.DirectionY) + MathF.Abs(l.DirectionZ) >= .001f &&
+        Range(l.Strength, 0, 100) && Range(l.ShadowStrength, 0, 4) && Range(l.FireStrength, 0, 100);
+
+    /// <summary>Whether the light grid runs: water keeps its own look.</summary>
+    public static bool Lit(Fluid3DSettings settings) =>
+        settings.Light is { Source: not Fluid3DLightSource.None } && settings.Model != Fluid3DModel.Water;
+
+    /// <summary>The cells of the light grid (fluid3DLightCells, LbFluid3DLight.h): at most 64 an axis and 32,768 in all.</summary>
+    public static (uint X, uint Y, uint Z) LightCells(Fluid3DSettings settings)
+    {
+        (uint X, uint Y, uint Z) Cells(uint f) => ((settings.Width + f - 1) / f, (settings.Height + f - 1) / f, (settings.Depth + f - 1) / f);
+        var divisor = 2u;
+        while (Cells(divisor) is var c && (Math.Max(c.X, Math.Max(c.Y, c.Z)) > 64 || c.X * c.Y * c.Z > 32768)) divisor++;
+        return Cells(settings.Light?.Detail == Fluid3DLightDetail.Coarse ? divisor * 2 : divisor);
+    }
+
+    /// <summary>The textures of a lit fluid: the light grid, and the embers when a fire lights its smoke.</summary>
+    public static IReadOnlyList<Fluid3DResource> LightResources(Fluid3DSettings settings)
+    {
+        Validate(settings);
+        if (!Lit(settings)) return [];
+        var (x, y, z) = LightCells(settings);
+        var grid = new Fluid3DResource("LightGrid", "Half4", x, y, z, 8ul * x * y * z);
+        return settings.Model == Fluid3DModel.Combustion && settings.Light!.FireStrength > 0 ? [grid, grid with { Id = "Embers" }] : [grid];
     }
 
     public static void ValidateForces(IReadOnlyList<Fluid3DForceNode>? nodes)
@@ -285,7 +364,7 @@ public static class Fluid3DCompiler
         [
             settings.Width, settings.Height, settings.Depth, delta,
             settings.DomainWidth, settings.DomainHeight, settings.DomainDepth, settings.Vorticity,
-            settings.VelocityDissipation, settings.DensityDissipation, settings.Buoyancy, settings.SourceEnabled ? 1 : 0,
+            settings.VelocityDissipation, settings.DensityDissipation, settings.Buoyancy, settings.SourceEnabled && (settings.SourceSeconds <= 0 || time < settings.SourceSeconds - 1e-5) ? 1 : 0,
             settings.SourceX, settings.SourceY, settings.SourceZ, settings.SourceRadius,
             settings.SourceVelocityX, settings.SourceVelocityY, settings.SourceVelocityZ, settings.SourceAmount,
             (float)settings.Model, settings.Gravity, settings.InitialWaterLevel, settings.SourceTemperature,

@@ -46,6 +46,7 @@ LIBERA FX は、エフェクトにどれだけコストがかかっているか�
 | `fields-per-effect` | 本当の制約 | 256 Field |
 | `constraint-shapes` | 本当の制約 | Constraint 1 つにつき [Constraint Shape](constraints.md#constraint-shapes) 8 つ |
 | `fluid-memory-cap` | 本当の制約 | プラットフォームプロファイルの `fluidMemoryMiB`（[品質とプラットフォームの上限](scalability.md)） |
+| `fluid-light-grid-cells` | 本当の制約 | [Fluid 3D に当たる光](fluid.md#light)：1 軸 64 セル、全体で 32768 セル、最大 512 KiB。大きなフルイドでは影がやわらかくなります。光を当てなければ格子も負荷もありません |
 | `gpu-particle-capacity` | 本当の制約 | 各 GPU パーティクルシステムの容量 |
 | `gpu-registers` | 本当の制約 | カーネルあたり 512 ワードのレジスタ（Float は 1 ワード、Float3 は 3 ワード。読まれなくなった値のワードは再利用され、定数はレジスタを使わない） |
 | `gpu-texture-slots` | 本当の制約 | GPU パーティクルあたりテクスチャ 4 枚（フローマップ、Fluid 2D と Fluid 3D の Field、Scene Depth） |

@@ -1,6 +1,7 @@
 #include "LiberaFxGodotFluid3DVolume.h"
 #include "../Gpu/LiberaFxGodotColourTarget.h"
 #include "../Gpu/LiberaFxGodotShaderCache.h"
+#include "LiberaFluid3DVolumeLitShader.h"
 #include "LiberaFluid3DVolumeShader.h"
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/compositor.hpp>
@@ -31,8 +32,9 @@ namespace liberafx::godot_adapter::fluid3d {
 namespace {
 using namespace godot;
 
-// Module constants (std140): DomainToHost, ViewProjection, then seven vectors.
+// Module constants (std140): DomainToHost, ViewProjection, then seven vectors, and five more for the lit draw.
 constexpr auto constantBytes = 64u * 2 + 16u * 7;
+constexpr auto litConstantBytes = constantBytes + 16u * 5;
 
 std::mutex registryMutex;
 std::vector<std::weak_ptr<VolumeDraw>>& registry()
@@ -68,12 +70,13 @@ void transformColumns(const Transform3D& t, float* columns)
     columns[15] = 1;
 }
 
-auto compile(RenderingDevice& rd) -> RID
+auto compile(RenderingDevice& rd, bool lit) -> RID
 {
+    namespace shaders = liberafx::gpu::shaders;
     auto source = Ref<RDShaderSource>{};
     source.instantiate();
-    source->set_stage_source(RenderingDevice::SHADER_STAGE_VERTEX, String::utf8(liberafx::gpu::shaders::kLbFluid3DVolumeVolumeVertex));
-    source->set_stage_source(RenderingDevice::SHADER_STAGE_FRAGMENT, String::utf8(liberafx::gpu::shaders::kLbFluid3DVolumeVolumeFragment));
+    source->set_stage_source(RenderingDevice::SHADER_STAGE_VERTEX, String::utf8(lit ? shaders::kLbFluid3DVolumeLitVolumeVertex : shaders::kLbFluid3DVolumeVolumeVertex));
+    source->set_stage_source(RenderingDevice::SHADER_STAGE_FRAGMENT, String::utf8(lit ? shaders::kLbFluid3DVolumeLitVolumeFragment : shaders::kLbFluid3DVolumeVolumeFragment));
     const auto spirv = liberafx::godot_adapter::cachedSpirv(rd, source);
     if (spirv.is_null()) return RID{};
     for (const auto stage : {RenderingDevice::SHADER_STAGE_VERTEX, RenderingDevice::SHADER_STAGE_FRAGMENT})
@@ -177,8 +180,12 @@ LiberaFluid3DVolumeEffect::~LiberaFluid3DVolumeEffect()
 {
     if (auto* rd = device())
     {
-        for (auto& [format, rid] : pipelines_) if (rid.is_valid()) rd->free_rid(rid);
-        for (auto* rid : {&framebuffer_, &constants_, &sampler_, &blackVolume_, &shader_}) if (rid->is_valid()) rd->free_rid(*rid);
+        for (auto* program : {&plain_, &lit_})
+        {
+            for (auto& [format, rid] : program->pipelines) if (rid.is_valid()) rd->free_rid(rid);
+            if (program->shader.is_valid()) rd->free_rid(program->shader);
+        }
+        for (auto* rid : {&framebuffer_, &constants_, &sampler_, &blackVolume_}) if (rid->is_valid()) rd->free_rid(*rid);
     }
 }
 
@@ -195,11 +202,6 @@ void LiberaFluid3DVolumeEffect::_render_callback(int32_t type, RenderData* data)
         for (const auto& item : registry()) if (auto locked = item.lock()) volumes.push_back(locked);
     }
     if (volumes.empty()) return;
-    if (!shader_.is_valid())
-    {
-        shader_ = compile(*rd);
-        if (!shader_.is_valid()) return;
-    }
     const auto color = buffers->get_color_texture(false);
     if (!color.is_valid()) return;
     if (target_ != color || !framebuffer_.is_valid() || !rd->framebuffer_is_valid(framebuffer_))
@@ -212,12 +214,16 @@ void LiberaFluid3DVolumeEffect::_render_callback(int32_t type, RenderData* data)
         if (!framebuffer_.is_valid()) return;
     }
     const auto format = rd->framebuffer_get_format(framebuffer_);
-    auto& pipelineRid = pipelines_[format];
-    if (!pipelineRid.is_valid()) pipelineRid = pipeline(*rd, shader_, format, colourTargetLight(*rd, color));
-    if (!pipelineRid.is_valid()) return;
+    const auto pipelineOf = [&](Program& program, bool lit) -> RID {
+        if (!program.shader.is_valid()) program.shader = compile(*rd, lit);
+        if (!program.shader.is_valid()) return RID{};
+        auto& rid = program.pipelines[format];
+        if (!rid.is_valid()) rid = pipeline(*rd, program.shader, format, colourTargetLight(*rd, color));
+        return rid;
+    };
     if (!constants_.is_valid())
     {
-        constants_ = rd->uniform_buffer_create(constantBytes);
+        constants_ = rd->uniform_buffer_create(litConstantBytes);
         if (!constants_.is_valid()) return;
     }
     if (!sampler_.is_valid())
@@ -275,11 +281,17 @@ void LiberaFluid3DVolumeEffect::_render_callback(int32_t type, RenderData* data)
     {
         auto domainToWorld = Transform3D{};
         const auto& source = volume->source;
-        if (!volume->read(domainToWorld) || !source.fields.is_valid() || source.width == 0 || source.height == 0 || source.depth == 0) continue;
+        auto light = VolumeDraw::Lit{};
+        if (!volume->read(domainToWorld, light) || !source.fields.is_valid() || source.width == 0 || source.height == 0 || source.depth == 0) continue;
         if (std::abs(domainToWorld.basis.determinant()) < 1e-12) continue;
+        const auto lit = source.light.is_valid();
+        auto& program = lit ? lit_ : plain_;
+        const auto pipelineRid = pipelineOf(program, lit);
+        if (!pipelineRid.is_valid()) continue;
+        const auto byteCount = lit ? litConstantBytes : constantBytes;
         const auto& s = volume->settings;
         auto bytes = PackedByteArray{};
-        bytes.resize(constantBytes);
+        bytes.resize(byteCount);
         bytes.fill(0);
         float columns[16];
         transformColumns(domainToWorld, columns);
@@ -296,26 +308,28 @@ void LiberaFluid3DVolumeEffect::_render_callback(int32_t type, RenderData* data)
             {float(s.model), std::max(s.sourceTemperature, 1.e-3f), s.emission, s.foam},
             {0.35f, 1.0f, 0.25f, 0}};
         std::memcpy(bytes.ptrw() + 128, vectors, sizeof(vectors));
-        if (rd->buffer_update(constants_, 0, constantBytes, bytes) != OK) continue;
-        // fluid-3d-volume bindings: 0 Fields, 1 Heat (sampler3D), 2 the constants.
+        if (lit) std::memcpy(bytes.ptrw() + constantBytes, light.data(), sizeof(light));
+        if (rd->buffer_update(constants_, 0, byteCount, bytes) != OK) continue;
+        // Bindings: 0 Fields, 1 Heat, 2 LightGrid when lit (sampler3D), then the constants.
+        const auto textures = lit ? 3 : 2;
         auto bindings = TypedArray<RDUniform>{};
-        for (auto binding = 0; binding < 2; ++binding)
+        for (auto binding = 0; binding < textures; ++binding)
         {
             auto texture = Ref<RDUniform>{};
             texture.instantiate();
             texture->set_uniform_type(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE);
             texture->set_binding(binding);
             texture->add_id(sampler_);
-            texture->add_id(binding == 0 ? source.fields : source.heat.is_valid() ? source.heat : blackVolume_);
+            texture->add_id(binding == 0 ? source.fields : binding == 2 ? source.light : source.heat.is_valid() ? source.heat : blackVolume_);
             bindings.append(texture);
         }
         auto parameters = Ref<RDUniform>{};
         parameters.instantiate();
         parameters->set_uniform_type(RenderingDevice::UNIFORM_TYPE_UNIFORM_BUFFER);
-        parameters->set_binding(2);
+        parameters->set_binding(textures);
         parameters->add_id(constants_);
         bindings.append(parameters);
-        const auto set = rd->uniform_set_create(bindings, shader_, 0);
+        const auto set = rd->uniform_set_create(bindings, program.shader, 0);
         if (!set.is_valid()) continue;
         const auto list = rd->draw_list_begin(framebuffer_, 0, PackedColorArray(), 1.0, 0, Rect2(0, 0, size.x, size.y));
         rd->draw_list_bind_render_pipeline(list, pipelineRid);

@@ -2,6 +2,7 @@
 // (liberafx/Fields.h, liberafx/Gpu.h), checked against the Core headers they wrap.
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Fields/LbParticleField.h"
+#include "liberafx/engine/Fields/LbFluid3DLight.h"
 #include "liberafx/engine/Fields/LbFluidField.h"
 #include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 
@@ -107,6 +108,18 @@ void fluid3d()
     require(libera_fluid3d_nodes(&settings, &nodes) == LIBERA_OK);
     const auto coreNodes = gpu::makeFluid3DNodes(native);
     require(std::memcmp(&nodes, coreNodes.data(), sizeof(nodes)) == 0 && nodes.vectors[2][3] == 0); // node 1 feeds 2
+    // #349: a fluid that is not lit gives zeros, a lit one Core's plan.
+    auto light = LiberaFluid3DLightPlan{};
+    light.cells[0] = 7;
+    const auto sceneLight = LiberaFluid3DSceneLight{3, {0, 1, 0}, {1, 1, 1}, {0, 0, 0}};
+    require(libera_fluid3d_light(&settings, &sceneLight, &light) == LIBERA_OK && light.cells[0] == 0);
+    native.model = 0;
+    native.light.source = 1;
+    settings = mirror<LiberaFluid3DSettings>(native);
+    auto coreLight = gpu::Fluid3DLightPlan{};
+    require(gpu::makeFluid3DLight(native, {3, {0, 1, 0}, {1, 1, 1}, {0, 0, 0}}, coreLight));
+    require(libera_fluid3d_light(&settings, &sceneLight, &light) == LIBERA_OK && std::memcmp(&light, &coreLight, sizeof(light)) == 0);
+    require(libera_fluid3d_light(&settings, nullptr, &light) == LIBERA_INVALID_ARGUMENT);
     auto grid = LiberaFluidFieldGrid{};
     grid.structSize = sizeof(grid);
     require(libera_fluid3d_field_grid(&settings, &grid) == LIBERA_OK && grid.dims[0] * grid.dims[1] * grid.dims[2] <= 32768);

@@ -497,6 +497,9 @@
 		<member name="detect_reattach" type="bool" setter="set_detect_reattach" getter="get_detect_reattach" default="true">
 			A new parent counts as a jump of the owner. The effect goes on, see the description of this class.
 		</member>
+		<member name="fluid_light" type="NodePath" setter="set_fluid_light" getter="get_fluid_light" default="NodePath(&quot;&quot;)">
+			The DirectionalLight3D that lights the smoke of this effect's Fluid 3D volumes when they use the scene's light; empty for the brightest one of the scene.
+		</member>
 		<member name="game_tags" type="PackedStringArray" setter="set_game_tags" getter="get_game_tags" default="PackedStringArray()">
 			The tags that LiberaGameTags finds the effect by, added to those in the package.
 		</member>

@@ -86,6 +86,10 @@ auto verifyFluid3DContract(const char* fixture) -> void
     invalid = settings;
     invalid.exposureCompensation = 1.01f;
     requireFluid3D(!validFluid3DSettings(invalid), "More than all of the exposure taken out accepted.");
+    auto puff = settings;
+    puff.sourceSeconds = 0.1f;
+    requireFluid3D(makeFluid3DConstants(puff, 0.01f, 5.0 / 60).motion[3] == 1 && makeFluid3DConstants(puff, 0.01f, 6.0 / 60).motion[3] == 0 &&
+        makeFluid3DConstants(settings, 0.01f, 1000).motion[3] == 1, "The source stops after its seconds, and without them never.");
     auto frame = Fluid3DFrame{};
     requireFluid3D(makeFluid3DFrame(settings, 0, frame) && frame.substeps == 0, "Zero delta dispatches.");
     requireFluid3D(makeFluid3DFrame(settings, 2, frame) && frame.substeps == settings.maximumSubsteps &&

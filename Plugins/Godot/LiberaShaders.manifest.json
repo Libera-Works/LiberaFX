@@ -121,6 +121,178 @@
       ]
     },
     {
+      "module": "fluid-3d-light",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "src/Fields/LiberaFluid3DLightShader.h",
+      "sources": [
+        "src/Fields/LiberaFluid3DLightShader.cpp"
+      ],
+      "bindings": [
+        {
+          "name": "Fields",
+          "engineName": "_Fields",
+          "slot": 0
+        },
+        {
+          "name": "Heat",
+          "engineName": "_Heat",
+          "slot": 1
+        },
+        {
+          "name": "Embers",
+          "engineName": "_Embers",
+          "slot": 2
+        },
+        {
+          "name": "EmbersOut",
+          "engineName": "_EmbersOut",
+          "slot": 3
+        },
+        {
+          "name": "LightGrid",
+          "engineName": "_LightGrid",
+          "slot": 4
+        },
+        {
+          "name": "Grid",
+          "engineName": "pc.Grid",
+          "slot": -1
+        },
+        {
+          "name": "Domain",
+          "engineName": "pc.Domain",
+          "slot": -1
+        },
+        {
+          "name": "LightCells",
+          "engineName": "pc.LightCells",
+          "slot": -1
+        },
+        {
+          "name": "LightDirection",
+          "engineName": "pc.LightDirection",
+          "slot": -1
+        },
+        {
+          "name": "Look",
+          "engineName": "pc.Look",
+          "slot": -1
+        },
+        {
+          "name": "FireColor",
+          "engineName": "pc.FireColor",
+          "slot": -1
+        },
+        {
+          "name": "Glow",
+          "engineName": "pc.Glow",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "fluid-3d-volume-lit",
+      "moduleVersion": 1,
+      "profile": "raster",
+      "path": "src/Fields/LiberaFluid3DVolumeLitShader.h",
+      "sources": [
+        "src/Fields/LiberaFluid3DVolumeLitShader.cpp"
+      ],
+      "bindings": [
+        {
+          "name": "Fields",
+          "engineName": "_Fields",
+          "slot": 0
+        },
+        {
+          "name": "Heat",
+          "engineName": "_Heat",
+          "slot": 1
+        },
+        {
+          "name": "LightGrid",
+          "engineName": "_LightGrid",
+          "slot": 2
+        },
+        {
+          "name": "Parameters",
+          "engineName": "Parameters",
+          "slot": 3
+        },
+        {
+          "name": "DomainToHost",
+          "engineName": "pc.DomainToHost",
+          "slot": -1
+        },
+        {
+          "name": "ViewProjection",
+          "engineName": "pc.ViewProjection",
+          "slot": -1
+        },
+        {
+          "name": "PreViewTranslation",
+          "engineName": "pc.PreViewTranslation",
+          "slot": -1
+        },
+        {
+          "name": "Camera",
+          "engineName": "pc.Camera",
+          "slot": -1
+        },
+        {
+          "name": "Grid",
+          "engineName": "pc.Grid",
+          "slot": -1
+        },
+        {
+          "name": "Domain",
+          "engineName": "pc.Domain",
+          "slot": -1
+        },
+        {
+          "name": "Color",
+          "engineName": "pc.Color",
+          "slot": -1
+        },
+        {
+          "name": "Look",
+          "engineName": "pc.Look",
+          "slot": -1
+        },
+        {
+          "name": "Light",
+          "engineName": "pc.Light",
+          "slot": -1
+        },
+        {
+          "name": "SunDirection",
+          "engineName": "pc.SunDirection",
+          "slot": -1
+        },
+        {
+          "name": "Sun",
+          "engineName": "pc.Sun",
+          "slot": -1
+        },
+        {
+          "name": "Ambient",
+          "engineName": "pc.Ambient",
+          "slot": -1
+        },
+        {
+          "name": "ShadowColor",
+          "engineName": "pc.ShadowColor",
+          "slot": -1
+        },
+        {
+          "name": "SmokeColor",
+          "engineName": "pc.SmokeColor",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "fluid-3d-volume-texture",
       "moduleVersion": 1,
       "profile": "compute",

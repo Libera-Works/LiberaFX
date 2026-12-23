@@ -2,6 +2,7 @@
 #include "LiberaFxGodotFluidPool.h"
 #include "LiberaFxGodotFluid2DBridge.h"
 #include "LiberaFxGodotFluid3DBridge.h"
+#include "LiberaFxGodotSceneLight.h"
 #include "LiberaFxGodotGpuInternal.h"
 #include "LiberaFxGodotAssetOverride.h"
 #include "liberafx/engine/Package/LbJson.h"
@@ -180,6 +181,7 @@ void shutdown()
     if (RenderingServer::get_singleton()) trim();
     detail::releaseSharedFluid2DBridge();
     fluid3d::releaseSharedBridge();
+    fluid3d::releaseSceneLights();
 }
 
 void registerClasses()

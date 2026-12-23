@@ -19,7 +19,7 @@ public partial class GpuWorkspaceView
         var text = LocalizationService.Shared;
         var resources = new StackPanel { Spacing = 5, Name = "Fluid3DResources" };
         resources.Children.Add(new TextBlock { Text = text.Get("Fluid.Resources"), FontWeight = FontWeight.SemiBold });
-        foreach (var resource in Fluid3DCompiler.Resources(settings))
+        foreach (var resource in Fluid3DCompiler.Resources(settings).Concat(Fluid3DCompiler.LightResources(settings)))
             resources.Children.Add(new TextBlock
             {
                 Text = $"{resource.Id} · {resource.Format} · {resource.Width} × {resource.Height} × {resource.Depth} · " +
@@ -85,7 +85,7 @@ public partial class GpuWorkspaceView
                 Width = current.Width, Height = current.Height, Depth = current.Depth,
                 DomainWidth = current.DomainWidth, DomainHeight = current.DomainHeight, DomainDepth = current.DomainDepth,
                 Forces = current.Forces, WorldForces = current.WorldForces,
-                ExposureCompensation = current.ExposureCompensation
+                ExposureCompensation = current.ExposureCompensation, Light = current.Light
             }));
         };
         NodeInspector.Children.Add(model);
@@ -127,6 +127,7 @@ public partial class GpuWorkspaceView
         };
         source.Click += (_, _) => Run(() => Edit(vm.State.Fluid3D! with { SourceEnabled = source.IsChecked == true }));
         NodeInspector.Children.Add(source);
+        Add("SourceSeconds", settings.SourceSeconds, (s, v) => s with { SourceSeconds = (float)v });
         Add("SourceX", settings.SourceX, (s, v) => s with { SourceX = (float)v });
         Add("SourceY", settings.SourceY, (s, v) => s with { SourceY = (float)v });
         Add("SourceZ", settings.SourceZ, (s, v) => s with { SourceZ = (float)v });
@@ -143,6 +144,7 @@ public partial class GpuWorkspaceView
         Add("MarchSteps", settings.MarchSteps, (s, v) => s with { MarchSteps = Integer(v) });
         if (settings.Model == Fluid3DModel.Combustion) Add("Emission", settings.Emission, (s, v) => s with { Emission = (float)v });
         if (settings.Model == Fluid3DModel.Water) Add("Foam", settings.Foam, (s, v) => s with { Foam = (float)v });
+        if (settings.Model != Fluid3DModel.Water) BuildFluid3DLight(vm);
         Add("ExposureCompensation", settings.ExposureCompensation, (s, v) => s with { ExposureCompensation = (float)v });
         NodeInspector.Children.Add(new TextBlock { Text = text.Get("Fluid.ExposureCompensationHint"), TextWrapping = TextWrapping.Wrap });
         Add("PublishThreshold", settings.PublishThreshold, (s, v) => s with { PublishThreshold = (float)v });

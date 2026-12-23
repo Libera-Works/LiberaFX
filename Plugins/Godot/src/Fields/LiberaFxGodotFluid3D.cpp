@@ -3,6 +3,7 @@
 #include "LiberaFxGodotFluid3DBridge.h"
 #include "LiberaFxGodotFluid3DVolume.h"
 #include "LiberaFxGodotCoordinates.h"
+#include "LiberaFxGodotSceneLight.h"
 #include "../Gpu/LiberaFxGodotTestReadback.h"
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/thread.hpp>
@@ -34,8 +35,8 @@ auto fail(String& target, const String& message, Result result = Result::NotRead
 
 auto storageBytes(const liberafx::gpu::Fluid3DSettings& settings) -> std::uint64_t
 {
-    // Seven one-vector grids and the two-vector Published grid.
-    return liberafx::gpu::fluid3DCellCount(settings) * 16 * (liberafx::gpu::kLbFluid3DFieldCount + 1);
+    // Seven one-vector grids and the two-vector Published grid, and the light grid of a lit fluid.
+    return liberafx::gpu::fluid3DCellCount(settings) * 16 * (liberafx::gpu::kLbFluid3DFieldCount + 1) + liberafx::gpu::fluid3DLightBytes(settings);
 }
 
 struct VolumeState final {
@@ -47,6 +48,8 @@ struct VolumeState final {
     Transform3D domainRelative;
     bool started = false;
     std::shared_ptr<fluid3d::VolumeDraw> draw;
+    // The light the grid was made with: it is made again after a step or when this changes.
+    liberafx::gpu::Fluid3DLightPlan light{};
 };
 
 // Whether the owner shows the effect. Only visibility comes from the owner: its transform never places a volume.
@@ -114,6 +117,7 @@ struct PackageFluid3DRenderer::Impl {
         state->draw = std::make_shared<fluid3d::VolumeDraw>();
         state->draw->source.fields = state->resources.volumeFields;
         state->draw->source.heat = state->resources.volumeHeat;
+        state->draw->source.light = state->resources.light.grid;
         state->draw->source.width = program.settings.width;
         state->draw->source.height = program.settings.height;
         state->draw->source.depth = program.settings.depth;
@@ -131,6 +135,23 @@ struct PackageFluid3DRenderer::Impl {
         bridge->release(std::move(state->resources));
         reservedBytes -= storageBytes(state->program.settings);
         state.reset();
+    }
+
+    // The light on this fluid now; true when the grid must be made again. domainToWorld is invertible.
+    auto lightChanged(VolumeState& state, const Transform3D& domainToWorld) -> bool
+    {
+        if (!liberafx::gpu::fluid3DLit(state.program.settings)) return false;
+        auto scene = liberafx::gpu::Fluid3DSceneLight{};
+        auto* node = Object::cast_to<Node>(ObjectDB::get_instance(ObjectID(owner)));
+        auto* viewport = node && node->is_inside_tree() ? node->get_viewport() : nullptr;
+        if (state.program.settings.light.source == 1 && viewport) scene = fluid3d::sceneLight(*node, *viewport);
+        const auto towards = domainToWorld.basis.inverse().xform(Vector3(scene.towards[0], scene.towards[1], scene.towards[2]));
+        for (auto k = 0; k < 3; ++k) scene.towards[k] = static_cast<float>(towards[k]);
+        auto plan = liberafx::gpu::Fluid3DLightPlan{};
+        if (!liberafx::gpu::makeFluid3DLight(state.program.settings, scene, plan)) return false;
+        const auto changed = plan.grid != state.light.grid;
+        state.light = plan;
+        return changed;
     }
 
     // domain -> world: the Draw Matrix (identity when unconnected) under the effect basis. The owner's transform never applies.
@@ -280,12 +301,18 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
             return fail(detail, "Fluid 3D placement must be invertible", Result::InvalidArgument);
         state->domainToWorld = domainToWorld;
         state->domainRelative = domainRelative;
-        state->draw->update(domainToWorld, visible);
+        const auto relight = impl_->lightChanged(*state, domainToWorld);
+        state->draw->update(domainToWorld, visible, state->light.draw);
         const auto localTime = std::max(0.0, elapsed - state->program.startTime);
         auto frame = liberafx::gpu::Fluid3DFrame{};
         if (!liberafx::gpu::makeFluid3DFrame(state->program.settings, std::min(delta, localTime), frame))
             return fail(detail, "Godot rejected a Fluid 3D frame delta", Result::InvalidArgument);
-        if (state->started && frame.substeps == 0) continue;
+        const auto lit = state->light.cells[0] != 0;
+        if (state->started && frame.substeps == 0)
+        {
+            if (lit && relight) impl_->bridge->dispatchLight(state->resources, state->light);
+            continue;
+        }
         // World forces (world-layers.md §4.6): this scope's World Fields as of this advance.
         auto words = PackedByteArray{};
         if (state->program.settings.worldForceCount != 0)
@@ -332,6 +359,7 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
         }
         if (frame.substeps != 0)
             impl_->bridge->dispatch(state->resources, state->program.settings, state->plan, frame, words, columns);
+        if (lit) impl_->bridge->dispatchLight(state->resources, state->light);
     }
     return Result::Ok;
 }
