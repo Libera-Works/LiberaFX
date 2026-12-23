@@ -129,8 +129,6 @@ Emission グラフが連続放出 Emitter と Initial Burst だけなら、パ�
 * **パーティクルのステップ時間差**（Particle Step Delta）はシミュレーションのステップ時間（生まれた瞬間は 0）です。**Frame Delta** はゲームのフレーム時間です。
 * 年齢が寿命に達したパーティクルは消えます。
 
-<a id="emit-from-a-procedural-mesh-point-sets"></a>
-
 <a id="standard-modules"></a>
 
 ## 標準モジュール：よく使うモジュールの並び
@@ -157,6 +155,8 @@ Emission グラフが連続放出 Emitter と Initial Burst だけなら、パ�
 | どこでも | **One by One** | Number ごとに遅れて始まる 0〜1 の Amount。[1 つずつ順番に](one-by-one.md) を参照 |
 
 パーティクルの Seed・Age・Life を読むモジュール（Initialize Particle、Add Velocity、寿命で変えるモジュール）は、CPU パーティクルの Spawn か Update で使います。乱数は Sample Index 1000 以上を使うので、自分で置いた Random ノードと同じ値にはなりません。速いほど長く伸びる筋には、スプライトの Render Graph のプリセット **速さで伸ばす** を使います。`Reference*` のサンプルはこれらのモジュールで作っていて、1 層が 15 ノードほどです。同じモジュールを、GPU パーティクルのカーネルにも置けます。[GPU パーティクル](gpu-particles.md#gpu-standard-modules)を参照してください。
+
+<a id="emit-from-a-procedural-mesh-point-sets"></a>
 
 ## プロシージャルメッシュから放出する（Point Set）
 
@@ -205,8 +205,6 @@ CPU パーティクルは **プロシージャルモデル** の表面から出�
 生成・更新ステージに **World Field** ノードを置くと、ファイルの World Field グラフのフィールドを読めます。ほかのエフェクト（または自分）のパーティクルとの距離、引き寄せる力、集めたパーティクルでできたリボンなどです。たとえば、流れの近くを漂う間だけ火花を光らせられます。`CpuRibbonGlow` サンプルと [World Field](fields.md) を参照してください。
 
 ほかのエフェクトからこのパーティクルが見えるのは、CPU パーティクルのインスペクターで **World Field に書き込む** をオンにしたときだけです（既定はオフ）。オンにすると、エフェクトと自分のタグを付けて、Libera のパーティクルを集める World Field グラフに公開します。
-
-<a id="draw-particles-as-a-ribbon"></a>
 
 <a id="collide-with-planes-spheres-and-boxes"></a>
 ## 平面・球・箱との衝突
@@ -266,6 +264,8 @@ CPU Particle、またはそのステージの中の Particle Stage Input / Outpu
 ## Constraint
 
 更新と Topology の間にある **Constraint** カードは、小さな専用のグラフを開きます。そこに置く **Constraint Solver** は、◆ トポロジーがつないだ粒どうしの距離を保ちます。一列の粒はロープに、面の粒は布になります。**InvMass**（Particle Stage Output / Input の詳細ピン）で粒を固定できます。0 にした粒はその場にとどまります。Constraint Solver の上に **Constraint Shape** を並べると、床・球・箱が粒を押さえます。[Constraint](constraints.md) を参照してください。
+
+<a id="draw-particles-as-a-ribbon"></a>
 
 ## パーティクルをリボンで描く
 

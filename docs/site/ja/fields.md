@@ -210,8 +210,6 @@ CPU Particle の生成・更新ステージに **World Field** を置き、フ�
 
 **World Field (Scalar)** と **World Field (Vector3)** は、出力を 1 つだけ値として読みます。GPU パーティクルはカーネルの中で同じ出力を読めます。Fluid 2D と Fluid 3D では World の力として使えます。[GPU パーティクル](gpu-particles.md)・[Fluid](fluid.md#push-the-fluid-with-world-fields-wind) を参照してください。
 
-<span id="collide-with-the-scene-scene-depth"></span>
-
 ## 表面を使う：SDF Field
 
 **SDF Field** は表面までの符号付き距離です。パーティクルを表面に吸着させる、表面に沿って流す、跳ね返す、内側かどうかを調べる、といったことに使えます。World Field グラフに追加し、**Field 名** を付けます。
@@ -223,6 +221,8 @@ CPU Particle の生成・更新ステージに **World Field** を置き、フ�
 読む側はどこでも次の値を得られます：**距離**（内側は負）、**内側**、**方向**（外向きの法線）、**最近点**（表面上の最も近い点）。**影響度** は内側で 1、外では半径で 0 まで下がります。**オフセット**、Draw Matrix、Owner Matrix で表面はエフェクトと一緒に動きます。
 
 GPU Particle のカーネルでは、**Collide** も SDF Field に使えます。出力は **position**・**velocity**・**hit** で、下の Scene Depth と同じですが、画面外を含む表面全体に当たります。
+
+<span id="collide-with-the-scene-scene-depth"></span>
 
 ## シーンに当てる（Scene Depth）
 

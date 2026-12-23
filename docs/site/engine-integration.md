@@ -391,7 +391,7 @@ origin yourself, call `SetEffectOrigin` (Unreal, Unity) or `set_effect_origin`
 ### Fields, physics and engine meshes
 
 - **World Fields in the game:** the **Libera Field Source** and **Libera Field
-  Receiver** components (`LiberaFxFieldSource` / `LiberaFxFieldReceiver` in Unreal and Unity) and nodes (Godot) put game shapes into
+  Receiver** components (in Unity `LiberaFxFieldSource` and `LiberaFxFieldReceiver`) and nodes (Godot) put game shapes into
   World Fields and read Fields back, and Fields can push engine rigid bodies (`Rigidbody` / `RigidBody3D`).
   See [Fields from the game](fields.md#fields-from-the-game).
 - **Actor Field:** a Field Source can put one shape per bone (Unreal `Bones`: bones or sockets of its attach parent; Unity `bones`: Transforms;
@@ -653,8 +653,6 @@ Install matching editor/converter and
 native integration revisions; older Preview binaries do not acquire them when
 the documentation changes. The [release notes](release-notes.md) explains
 how to keep the tools and SDK in sync.
-
-<a id="engine-materials"></a>
 
 ## Effect statistics
 

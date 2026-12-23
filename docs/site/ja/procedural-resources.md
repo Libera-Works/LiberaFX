@@ -229,7 +229,6 @@ Procedural Model には、2 つ以上のジオメトリを読むノードが 2 �
 Point Set は順番に読んでいけますが、輪にはできません。エラーに両方の名前が出ます。
 Point Set のモデルが大きくなりすぎると、その Point Set は空になり、どの Point Set がなぜ空なのかがエンジンのログに 1 回出ます。
 
-<span id="play-a-sprites-flipbook-in-a-procedural-material"></span>
 ## 画像の色・カーブ・ずらし {#shape-a-picture}
 
 プロシージャルテクスチャやマテリアルの次の 3 つの処理で、ただのノイズを炎・煙・エネルギーに変えられます。
@@ -255,6 +254,8 @@ Point Set のモデルが大きくなりすぎると、その Point Set は空�
 * 除算、Clamp、ステップの入力は、線がなければカードの数値を使います。ほかの最初の入力は、線がなければ UV です。
 
 [ノードで炎を描く](flame-picture.md)で、サンプル `DarkFlame.lfxproj` と `ToonFlame.lfxproj` を使って 3 つの使い方を説明しています。
+
+<span id="play-a-sprites-flipbook-in-a-procedural-material"></span>
 
 ## Procedural Material でスプライトのフリップブックを再生する
 

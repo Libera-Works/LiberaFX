@@ -8,7 +8,7 @@ title: Decal
 
 > **対象:** エフェクトアーティスト・デザイナー — 焦げ跡・足跡・魔法陣・飛び散りを地面や壁に描きます。
 
-**デカールのレンダラー**（Decal renderer）は、箱の中にある面へマテリアルを投影します。地面・壁・小物など、形を問わず貼り付きます。Sprite や Model と同じレンダラーカードで、置ける場所は 2 つです。
+**デカールのレンダラー**（Decal renderer）は、箱の中にある面へマテリアルを投影します。地面・壁・小物など、形を問わず貼り付きます。Sprite や Model と同じレンダラーカードで、置ける場所は 3 つです。
 
 * CPU パーティクルの **CPU Decal Renderer**：生きているパーティクルごとに 1 枚のデカールを描きます。たとえば火花が落ちた場所ごとの焦げ跡です。[CPU パーティクル](cpu-particles.md)を見てください。
 * [Direct Draw](direct-draw.md) の **Direct Decal Renderer**：1 枚のデカールを描きます。たとえば爆発の下の焦げ跡や、魔法陣の下の光です。
@@ -16,7 +16,7 @@ title: Decal
 
 描くのはエンジン自身のデカールです。Unreal Engine は Deferred Decal、Unity は URP の Decal Projector、Godot は Decal を使います。
 
-今は各エンジン標準のデカールで描きます。LIBERA FX 自前のスクリーンスペースデカール（Unity のビルトインと GPU パーティクルでも描ける）とメッシュデカールは、今後方式として足します（#173）。
+今は各エンジン標準のデカールで描きます。LIBERA FX 自前のスクリーンスペースデカール（Unity のビルトインのレンダーパイプラインでも描ける）とメッシュデカールは、今後方式として足します（#173）。
 
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>

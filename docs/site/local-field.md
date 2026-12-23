@@ -62,7 +62,7 @@ Press **Edit Graph** on a column's **Local Field graph** card (with no Spawnable
 | **Fluid 2D**, **Fluid 3D** | A [fluid](fluid.md). Fluid 2D publishes Velocity, Density and Temperature; Fluid 3D publishes Volume velocity, Volume density and Volume temperature. Double-click it to open its Fluid Flow. |
 | **Flow Map Field** | A [Flow Map Field](#flow-map-field) from a texture. Publishes Flow velocity (m/s). |
 | Field nodes | The [Field kinds](#local-field-graph-force-fields) below. |
-| **Owner Matrix**, **Transform**, **Matrix Compose**, **Matrix Multiply** | Place a fluid: wire one into the fluid's **Draw Matrix**. Without one, the fluid sits at the world origin; Owner Matrix moves it with the object that plays the effect. |
+| **Owner Matrix**, **Transform**, **Compose Matrix**, **Matrix Multiply** | Place a fluid: wire one into the fluid's **Draw Matrix**. Without one, the fluid sits at the world origin; Owner Matrix moves it with the object that plays the effect. |
 
 Fluids and Flow Map Fields can be placed only in a Local Field graph, not in the Effect Graph or a Spawnable Group's graph. A document that still has one there does not build, and the error names the node. When the effect is built, they run as GPU work of their scope.
 

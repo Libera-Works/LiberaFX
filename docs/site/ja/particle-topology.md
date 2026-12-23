@@ -15,7 +15,7 @@ title: Topology
 * [Derived Field](fields.md) がその線を Field として読みます。
 * **Topology Points** が [Point Set](point-sets.md) に戻します。
 
-つなぎ方を見比べるには、同梱サンプル `CpuTopologyRibbons.lfxproj` を開きます。Chain・Trail・Spatial・Shortest Path・Propagation の 5 つの CPU パーティクルが横に並び、それぞれ World Topology グラフを通して自分の リボンレンダラー で描かれます。
+つなぎ方を見比べるには、同梱サンプル `CpuTopologyRibbons.lfxproj` を開きます。Chain・Trail・Spatial・Shortest Path・Propagation の 5 つの CPU パーティクルが横に並び、それぞれ World Topology グラフを通して自分のリボンレンダラーで描かれます。
 
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
@@ -100,7 +100,7 @@ title: Topology
 CPU パーティクルのトポロジーは、ふだんは CPU で作られます。ゲーム側は、ランタイムの **Topology Backend** 設定で、これを GPU の compute shader に作らせることもできます（エフェクトには含まれない、実行時の設定です）。
 
 * **Parent**（既定）：パーティクルの種類に従います。CPU パーティクルは CPU で、GPU パーティクルは GPU でトポロジーを作ります。
-* **ComputeOnly**：CPU パーティクルのトポロジーも、GPU パーティクルと同じ compute カーネルで作ります。粒は CPU のままで、更新のたびに GPU へ送り、できた線を同じフレームのうちに読み戻します。リボンレンダラー には Parent のときと同じ線が、1 フレームの遅れもなく描かれます。
+* **ComputeOnly**：CPU パーティクルのトポロジーも、GPU パーティクルと同じ compute カーネルで作ります。粒は CPU のままで、更新のたびに GPU へ送り、できた線を同じフレームのうちに読み戻します。リボンレンダラーには Parent のときと同じ線が、1 フレームの遅れもなく描かれます。
 
 GPU パーティクルは、どちらの値でも GPU でトポロジーを作ります。各エンジンでの設定場所は [トポロジーのバックエンド](engine-integration.md#topology-backend) を見てください。
 

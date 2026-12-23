@@ -8,7 +8,7 @@ title: Decal
 
 > **Audience:** Effect Artists & Designers — put scorch marks, footprints, magic circles and splats on the ground and walls.
 
-A **Decal renderer** projects a material onto the surfaces inside a box: the ground, walls and props, whatever their shape. It is a renderer card, like Sprite and Model, in two places:
+A **Decal renderer** projects a material onto the surfaces inside a box: the ground, walls and props, whatever their shape. It is a renderer card, like Sprite and Model, in three places:
 
 * **CPU Decal Renderer** in a CPU particle: one decal for each live particle, for example a scorch mark where each spark lands. See [CPU particles](cpu-particles.md).
 * **Direct Decal Renderer** in a [Direct Draw](direct-draw.md): one decal, for example the scorch mark under an explosion or the glow under a magic circle.
@@ -16,7 +16,7 @@ A **Decal renderer** projects a material onto the surfaces inside a box: the gro
 
 The engine draws the decal with its own decals: a deferred decal in Unreal Engine, a URP Decal Projector in Unity and a Decal in Godot.
 
-Today the renderer uses each engine's own decal. More methods — a LIBERA FX screen-space decal (also for Unity's built-in pipeline and GPU particles) and mesh decals — are planned (#173).
+Today the renderer uses each engine's own decal. More methods — a LIBERA FX screen-space decal (also for Unity's built-in pipeline) and mesh decals — are planned (#173).
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>

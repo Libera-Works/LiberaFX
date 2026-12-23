@@ -64,7 +64,7 @@ title: Local Field
 | **Fluid 2D**・**Fluid 3D** | [フルイド](fluid.md)。Fluid 2D は速度・密度・温度を、Fluid 3D はボリュームの速度・密度・温度を出します。ダブルクリックで Fluid Flow が開きます。 |
 | **Flow Map Field** | テクスチャから作る [Flow Map Field](#flow-map-field)。流れの速度（m/s）を出します。 |
 | Field のノード | 下の [Field の種類](#local-field-graph-force-fields)。 |
-| **親の行列**（Owner Matrix）・**Transform**・**Matrix Compose**・**Matrix Multiply** | フルイドの置き場所を決めます。フルイドの **描画行列**（Draw Matrix）につなぎます。つながないとフルイドはワールド原点に置かれます。Owner Matrix をつなぐと、エフェクトを再生するオブジェクトと一緒に動きます。 |
+| **親の行列**（Owner Matrix）・**Transform (位置・回転・スケール)**・**行列を作成 (Compose Matrix)**・**行列の積 (Matrix Multiply)** | フルイドの置き場所を決めます。フルイドの **描画行列**（Draw Matrix）につなぎます。つながないとフルイドはワールド原点に置かれます。Owner Matrix をつなぐと、エフェクトを再生するオブジェクトと一緒に動きます。 |
 
 フルイドと Flow Map Field は Local Field グラフにだけ置けます。Effect Graph や Spawnable Group のグラフには置けません。そこに残っている文書はビルドできず、エラーにノードの名前が出ます。エフェクトをビルドすると、そのスコープの GPU の処理として動きます。
 
@@ -111,8 +111,6 @@ World Field のグラフとの違い:
 4. カーネルでは `sampleField("velocity", @Position)` または **Sample Field** ノードで読みます。**Field Inside** は、点がフルイドの格子の中にあるかを返します。
 
 Field の名前は、その GPU パーティクル自身のリソース名と重ならないようにします。Slot を **(None)** に戻すと Field は消えます。例は [別の GPU パーティクルを動かす](fluid.md#drive-another-gpu-particle-system) を参照してください。
-
-<a id="flow-map-field"></a>
 
 <a id="local-collect"></a>
 
