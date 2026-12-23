@@ -477,6 +477,13 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     // advance), and mix them with the last step by alpha for drawing (alpha < 0: draw the particles as they are).
     void CaptureRenderPrevious(FRHICommandListImmediate& commandList);
     void BlendRender(FRHICommandListImmediate& commandList, float alpha);
+    void MixParticles(FRHICommandListImmediate& commandList, float alpha);
+    // #277: a fixed-step effect: BlendRender follows its steps every frame and builds its drawn ribbons. Set by the first
+    // one (render thread); the steps before it built their ribbons themselves.
+    bool bBlendsRender = false;
+    float TopologyTime = 0; // the time of the last step that built or advanced the topologies
+    // Every topology's passes of one stage, at the Draw Matrices of now (LiberaGpuParticleBlend.cpp).
+    void AddTopologyPasses(FRDGBuilder& graph, FRDGBufferRef particles, FRDGBufferRef drawn, float time, ELiberaGpuTopologyStage stage);
 
     // Private command-recording boundary, not a selectable playback mode.
     // Records a ParticleState receipt, NOT active-owner replacement, draw or CPU commit.

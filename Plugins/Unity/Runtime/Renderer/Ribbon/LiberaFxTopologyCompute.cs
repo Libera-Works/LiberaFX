@@ -96,7 +96,7 @@ namespace LiberaFx.Unity
     {
         static readonly int ParticlesId = Shader.PropertyToID("_Particles"), HistoryId = Shader.PropertyToID("_History"),
             MetaId = Shader.PropertyToID("_Meta"), PointsId = Shader.PropertyToID("_Points"), SegmentsId = Shader.PropertyToID("_Segments"),
-            CountersId = Shader.PropertyToID("_Counters"), PointRowsId = Shader.PropertyToID("_PointRows");
+            CountersId = Shader.PropertyToID("_Counters"), PointRowsId = Shader.PropertyToID("_PointRows"), DrawnId = Shader.PropertyToID("_Drawn");
         static readonly int[] ConstantIds = Array.ConvertAll(new[] { "_Capacity", "_Rule", "_TrailPoints", "_PointCapacity",
             "_SegmentCapacity", "_Subdivisions", "_Planes", "_UvMode", "_Reset", "_Time", "_MaxAge", "_MinDistance", "_MaxSegment",
             "_TailWidth", "_TailAlpha", "_WidthScale" }, Shader.PropertyToID);
@@ -200,6 +200,7 @@ namespace LiberaFx.Unity
                     shader.SetBuffer(kernel, SegmentsId, segments);
                     shader.SetBuffer(kernel, CountersId, counters);
                     shader.SetBuffer(kernel, PointRowsId, pointRows);
+                    shader.SetBuffer(kernel, DrawnId, particles); // #277: the points show the same particles
                 }
                 var groups = (int)Math.Max(1u, (frame->constants[0] + 63u) / 64u);
                 var dispatches = (NativeTopologyComputeDispatch*)frame->dispatches;

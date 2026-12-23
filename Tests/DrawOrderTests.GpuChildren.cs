@@ -43,7 +43,7 @@ public static partial class DrawOrderTests
     /// <summary>The timing cases of Tools/Benchmarks/measure-gpu-live.py: gpu-live-&lt;slots&gt;-&lt;alive percent&gt;.lfxp; the same with
     /// "-curl": the Curl Turbulence sample's Update, the live ones spread over the whole ring (GpuLiveCurl), or with "-curlarc" side by
     /// side; "-math": an Update of operations that run lane by lane (GpuLiveMath); and gpu-live-named.lfxp: the GPU logo morph
-    /// (many named attributes) with every slot alive for the whole run.</summary>
+    /// (many named attributes) with every slot alive for the whole run; "gpu-live-ribbon-...": FixedStepRibbonTimings (#277).</summary>
     public static void WriteGpuLiveTimingFixtures(string directory)
     {
         Directory.CreateDirectory(directory);
@@ -59,6 +59,7 @@ public static partial class DrawOrderTests
         WriteGpuChildrenFixture(directory, "gpu-live-16384-2-curlarc.lfxp", 16384, 16384 * 0.02 / 2, program: program => GpuLiveCurl(program, 100));
         File.WriteAllBytes(Path.Combine(directory, "gpu-live-named.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
             MorphFixtures.GpuLogoMorph(burst: 16384, capacity: 16384, lifetime: 1000))));
+        TopologyLayerTests.WriteFixedStepRibbonTimings(directory);
     }
 
     /// <summary>A heavy Update for few particles in every thread group: the ring goes round in 2 s, and only this share of the

@@ -7,7 +7,8 @@ namespace LiberaFx.Unity
     // particles are drawn between their last two steps: the particles copied just before the last step of an advance
     // (CaptureRenderPrevious) mixed with the last step by the clock's alpha (BlendRender, shader SDK gpu-particle-blend)
     // into their own buffer, which every draw-side kernel and material reads (DrawParticles). Off (a blend of 1), the
-    // drawn buffer is a copy of the last step. The simulation, topologies, Fields and Point Sets read the particles.
+    // drawn buffer is a copy of the last step. The simulation, Fields and Point Sets read the particles;
+    // ribbons take what joins what from the particles and show the drawn ones (#277, LiberaGpuTopologyStage).
     // Effects without a fixed step never allocate it and draw the particles.
     public sealed partial class LiberaGpuParticleRuntime
     {
@@ -39,6 +40,9 @@ namespace LiberaFx.Unity
             if (slot != null && slot.queued) LiberaGpuPool.Flush(slot.chunk);
         }
 
+        /// <summary>#277: a fixed-step effect, whose BlendRender follows its steps each frame: its ribbons are built there.</summary>
+        internal bool BlendsRender { get; set; }
+
         // Before the advance's last step: the particles become the previous step.
         public void CaptureRenderPrevious()
         {
@@ -58,6 +62,7 @@ namespace LiberaFx.Unity
             if (!(blend >= 0 && blend < 1) || !blendPreviousValid) Copy(resources.particles, blendDrawn, resources.ParticleBase);
             else Dispatch(resources.particles, blendPrevious, blendDrawn, (float)blend, resources.ParticleBase);
             CopyCustom(resources);
+            if (!QualityStopped) BuildTopologies(resources, elapsed, null, LiberaGpuTopologyStage.Frame);
         }
 
         void Dispatch(ComputeBuffer particles, ComputeBuffer previous, ComputeBuffer drawn, float alpha, int particleBase)

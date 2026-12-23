@@ -25,7 +25,7 @@ auto PackageGpuRenderer::testReadTopology(std::size_t emitterIndex, std::size_t 
         if (counters.size() != 32 || image.size() < 32) return Result::NotReady;
         auto built = std::uint32_t{};
         std::memcpy(&built, counters.ptr(), 4);
-        const auto shown = std::min({built, 64u, topology.pointCapacity});
+        const auto shown = std::min({built, 256u, topology.pointCapacity});
         if (shown > 0) points = impl_->device->buffer_get_data(topology.points, 0, shown * 48u);
         return points.size() == static_cast<std::int64_t>(shown) * 48 ? Result::Ok : Result::NotReady;
     }, error);

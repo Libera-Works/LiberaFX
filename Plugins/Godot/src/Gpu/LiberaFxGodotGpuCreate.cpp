@@ -266,7 +266,7 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
                         impl->fieldSampler, impl->emptyField, impl->renderShader, impl->standIns, emitter, error);
                 }
                 if (result == Result::Ok) {
-                    result = setupTopologies(*impl->device, impl->topologyPipelines, emitter.particles, emitter.capacity,
+                    result = setupTopologies(*impl->device, impl->topologyPipelines, emitter.particles, emitter.drawParticles(), emitter.capacity,
                         emitter.topologyDraws, emitter.topologies, error);
                 }
                 if (result == Result::Ok && emitter.metaball) {

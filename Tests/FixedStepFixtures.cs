@@ -42,6 +42,7 @@ internal static class FixedStepFixtures
             new[] { "cpu", "gpu" }.Select(role => $"{role} {graph.Nodes.Single(node => node.Name == role).Id:D}")
                 .Append($"counter {counter:D}"));
         WriteOwnerFollow(directory);
+        TopologyLayerTests.WriteFixedStepRibbons(directory); // #277
         Console.WriteLine($"Fixed step fixtures written to {directory}.");
     }
 
@@ -78,6 +79,7 @@ internal static class FixedStepFixtures
         var owned = OwnerFollowGraph();
         GraphValidator.ValidateDocument(owned);
         OwnerFollowGroups(owned, SpawnableGroupPackage.Compile(owned));
+        TopologyLayerTests.FixedStepRibbonDraws(SpawnableGroupPackage.Compile(TopologyLayerTests.FixedStepRibbons())); // #277
         Console.WriteLine("PASS owner-attached Draw Matrices are listed in ownerDrawRows (#283)");
     }
 

@@ -2,7 +2,8 @@
 // last step of a frame the particle buffer is copied (PreviousParticles); after the frame's steps
 // LiberaGpuParticleBlend.usf (shader SDK gpu-particle-blend) mixes that copy with the last step by the clock's alpha into
 // BlendedParticles, which every draw-side pass of the frame reads (FLiberaGpuParticleResources::DrawnParticles). The
-// simulation, topologies, Fields and Point Sets keep reading Particles.
+// simulation, Fields and Point Sets keep reading Particles; ribbons take what joins what from Particles and show the drawn
+// ones (#277, ELiberaGpuTopologyStage).
 #include "LiberaGpuState.h"
 
 using liberafx::gpu::kLbGpuParticleStrideBytes;
@@ -41,7 +42,35 @@ void FLiberaGpuState::CaptureRenderPrevious(FRHICommandListImmediate& commandLis
     graph.Execute();
 }
 
+void FLiberaGpuState::AddTopologyPasses(FRDGBuilder& graph, FRDGBufferRef particles, FRDGBufferRef drawn, float time,
+    ELiberaGpuTopologyStage stage)
+{
+    if (Topologies.IsEmpty()) return;
+    // #92: topologies are built in effect world. #286: one Draw Matrix per point, the drawer's: a Direct Draw's card
+    // builds with its own Draw Matrix alone, any other card with this system's.
+    const auto systemDraw = EffectToHost.Inverse() * DrawTransform;
+    for (auto& topology : Topologies)
+    {
+        if (topology.Draw.bPublishOnly && stage == ELiberaGpuTopologyStage::Frame) continue; // whole after its step
+        topology.PointsToEffect = topology.Draw.bDirect ? topology.OwnDraw : topology.OwnDraw * systemDraw;
+        AddLiberaGpuTopologyBuildPasses(graph, topology, particles, drawn, Capacity, time, stage, *ProfileName);
+    }
+}
+
 void FLiberaGpuState::BlendRender(FRHICommandListImmediate& commandList, float alpha)
+{
+    bBlendsRender = true;
+    MixParticles(commandList, alpha);
+    const auto& resources = ParticleResources;
+    if (Topologies.IsEmpty() || bFluid2D || Volume || Capacity <= 0 || !resources->Particles) return;
+    // A system with topologies is never pooled (CanJoin), so both buffers start at its particle 0.
+    FRDGBuilder graph(commandList);
+    AddTopologyPasses(graph, graph.RegisterExternalBuffer(resources->Particles), graph.RegisterExternalBuffer(resources->DrawnParticles()),
+        TopologyTime, ELiberaGpuTopologyStage::Frame);
+    graph.Execute();
+}
+
+void FLiberaGpuState::MixParticles(FRHICommandListImmediate& commandList, float alpha)
 {
     const auto& resources = ParticleResources;
     resources->bBlended = false;

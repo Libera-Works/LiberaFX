@@ -390,7 +390,7 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
                     const auto setup = setupEmitter(*impl_->device, impl_->shader, impl_->publishShader,
                         impl_->publishPipeline, impl_->fieldSampler, impl_->emptyField, impl_->renderShader, impl_->standIns, emitter, error);
                     auto topologies = setup != Result::Ok ? setup : setupTopologies(*impl_->device, impl_->topologyPipelines,
-                        emitter.particles, emitter.capacity, emitter.topologyDraws, emitter.topologies, error);
+                        emitter.particles, emitter.drawParticles(), emitter.capacity, emitter.topologyDraws, emitter.topologies, error);
                     if (topologies == Result::Ok && emitter.metaball)
                         topologies = setupMetaball(*impl_->device, impl_->metaballPipelines, emitter.drawParticles(), emitter.renderOutputs,
                             emitter.metaballMaxGridResolution, emitter.metaballSurface, error);
@@ -686,12 +686,17 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
     // buffers (sprite-materials.md), then the published particle texture.
     // #250: the draws of the advance's last step are the ones shown; earlier steps' are overwritten, so they skip the mix.
     const auto drawnStep = fixedStep < 0 || static_cast<std::uint32_t>(fixedStep) + 1 == fixedInfo.stepsLastAdvance;
-    const auto present = [this, drawnStep, renderBlend](RenderingDevice& device, String& error) -> Result {
+    const auto present = [this, drawnStep, renderBlend, elapsed](RenderingDevice& device, String& error) -> Result {
         for (auto& emitter : impl_->emitters)
         {
             // #250: what the draw-side kernels read: the last two steps mixed, or the last step.
             if (drawnStep && !recordRenderBlend(device, impl_->blendPipeline, emitter, renderBlend))
                 return fail(error, "Could not mix the GPU particles between their last two steps", Result::NotReady);
+            // #277: a fixed-step effect's ribbons are built for this frame from the particles it draws.
+            if (drawnStep && emitter.renderBlend && !emitter.qualityStopped &&
+                !recordTopologies(device, impl_->topologyPipelines, emitter.capacity, static_cast<float>(elapsed),
+                    topologyRenderFrame(emitter), emitter.topologyDraws, emitter.particleResources().topologies, TopologyStage::Frame))
+                return fail(error, "Could not build the GPU ribbons between two steps", Result::NotReady);
             // #135: not in view: the simulation ran; skip the Render Graph and instance writes (the last instances
             // stay), but keep publishing the particle state for a material that reads it.
             if (!emitter.buildRender)
@@ -904,7 +909,8 @@ auto PackageGpuRenderer::finishAdvanceOnRenderThread(double elapsed,
     {
         if (emitter.qualityStopped) continue; // #231
         if (!recordTopologies(device, impl_->topologyPipelines, emitter.capacity, static_cast<float>(elapsed),
-                topologyRenderFrame(emitter), emitter.topologyDraws, emitter.particleResources().topologies))
+                topologyRenderFrame(emitter), emitter.topologyDraws, emitter.particleResources().topologies,
+                emitter.renderBlend ? TopologyStage::Step : TopologyStage::All)) // #277
         {
             return fail(error, "Could not build GPU topologies", Result::NotReady);
         }

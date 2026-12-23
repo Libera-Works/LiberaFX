@@ -120,11 +120,11 @@ auto GpuTopologyPipelines::create(RenderingDevice& device, String& error) -> Res
 }
 
 auto setupTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipelines, const RID& particles,
-    std::uint32_t capacity, const std::vector<GpuTopologyDraw>& draws, std::vector<GpuTopologyResources>& out,
+    const RID& drawn, std::uint32_t capacity, const std::vector<GpuTopologyDraw>& draws, std::vector<GpuTopologyResources>& out,
     String& error) -> Result
 {
     if (draws.empty()) return Result::Ok;
-    if (!pipelines.ready() || !particles.is_valid()) return fail(error, "GPU topology pipelines are not ready", Result::NotReady);
+    if (!pipelines.ready() || !particles.is_valid() || !drawn.is_valid()) return fail(error, "GPU topology pipelines are not ready", Result::NotReady);
     // Copy-from lets verification read the published image back; playback never does.
     const auto usage = RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_STORAGE_BIT |
         RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT;
@@ -138,6 +138,7 @@ auto setupTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipeli
         auto& topology = out[index];
         const auto trail = draw.rule == 1;
         const auto neighbours = draw.neighbours();
+        const auto& shown = draw.publishOnly ? particles : drawn; // #277: published points are the last step's
         topology.pointCapacity = draw.pointCapacity(capacity);
         topology.pointTriples = topology.pointCapacity + (topology.pointCapacity * draw.valueRows + 2u) / 3u;
         topology.texels = 2u + topology.pointTriples * 3u + (topology.pointCapacity + 3u) / 4u;
@@ -176,7 +177,7 @@ auto setupTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipeli
             auto bindings = TypedArray<RDUniform>{};
             for (const auto& [binding, resource] : std::initializer_list<std::pair<std::int32_t, RID>>{{0, particles},
                      {1, topology.history}, {2, topology.meta}, {3, topology.points}, {4, topology.segments}, {5, topology.counters},
-                     {6, topology.pointRows}})
+                     {6, topology.pointRows}, {7, shown}})
                 bindings.append(gpu_runtime_detail::storageUniform(binding, resource));
             topology.uniforms[kernel] = device.uniform_set_create(bindings, pipelines.shaders[kernel], 0);
         }
@@ -190,7 +191,7 @@ auto setupTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipeli
             if (!uniforms.is_valid()) return fail(error, "Could not bind GPU topology buffers", Result::NotReady);
         if (draw.custom())
         {
-            const auto result = setupCustom(device, pipelines, particles, capacity, draw, topology, error);
+            const auto result = setupCustom(device, pipelines, particles, shown, capacity, draw, topology, error);
             if (result != Result::Ok) return result;
         }
         if (draw.rendered())
@@ -210,7 +211,7 @@ auto setupTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipeli
 
 auto recordTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipelines, std::uint32_t capacity,
     float time, const GpuTopologyRenderFrame& frame, const std::vector<GpuTopologyDraw>& draws,
-    std::vector<GpuTopologyResources>& resources) -> bool
+    std::vector<GpuTopologyResources>& resources, TopologyStage requested) -> bool
 {
     if (resources.empty()) return true;
     if (resources.size() != draws.size() || !pipelines.ready()) return false;
@@ -221,15 +222,22 @@ auto recordTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipel
     {
         const auto& draw = draws[index];
         auto& topology = resources[index];
+        // #277: a publish-only topology is whole after its step; nothing of it is drawn.
+        if (draw.publishOnly && requested == TopologyStage::Frame) continue;
+        const auto stage = draw.publishOnly ? TopologyStage::All : requested;
+        const auto step = stage != TopologyStage::Frame, build = stage != TopologyStage::Step;
+        const auto skipped = topology.drawSkipped && !draw.publishOnly; // #254
+        if (stage == TopologyStage::Frame && (skipped || topology.reset)) continue; // reset: no step has run yet
         // #285: a ribbon split per camera evaluates its own node's points with its first camera.
         auto own = frame;
         if (!topology.viewGroupRows.empty()) useTopologyView(own, topology.viewGroupRows.front());
-        if (device.buffer_clear(topology.counters, 0, topology.counterWords * 4u) != OK) return false;
+        // #277: a frame's build starts from no points and segments; the step's reached distances stay.
+        if (device.buffer_clear(topology.counters, 0, step ? topology.counterWords * 4u : 8u) != OK) return false;
         auto rows = PackedByteArray{};
         if (rows.resize(48) != OK) return false;
         for (auto lane = 0u; lane < 12u; ++lane) putFloat(rows.ptrw() + lane * 4u, topology.pointsToEffect[lane]);
         if (device.buffer_update(topology.pointRows, 0, 48, rows) != OK) return false;
-        if (draw.custom() && !updateCustom(device, capacity, time, draw, topology)) return false;
+        if (draw.custom() && !updateCustom(device, capacity, time, draw, topology, step)) return false;
         push.fill(0);
         auto* bytes = push.ptrw();
         const auto trail = draw.rule == 1;
@@ -244,9 +252,8 @@ auto recordTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipel
             draw.radius, draw.maxDistance, draw.blendWeight, draw.filterLength});
         publishPush.fill(0);
         putWords(publishPush.ptrw(), {topology.width, topology.texels, topology.pointTriples, topology.pointCapacity});
-        if (!prepareTopologyViewVariants(device, pipelines, draw, topology)) return false;
-        const auto skipped = topology.drawSkipped && !draw.publishOnly; // #254
-        const auto views = !skipped && draw.rendered() && !topology.viewVariants.empty();
+        if (build && !prepareTopologyViewVariants(device, pipelines, draw, topology)) return false;
+        const auto views = build && !skipped && draw.rendered() && !topology.viewVariants.empty();
         auto list = device.compute_list_begin();
         if (list < 0) return false;
         const auto groups = (capacity + 63u) / 64u;
@@ -259,13 +266,22 @@ auto recordTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipel
             device.compute_list_dispatch(list, kernel == Args ? 1u : groups, 1, 1);
             device.compute_list_add_barrier(list);
         };
-        if (trail) dispatch(Trail, 0);
-        if (neighbours) dispatch(Neighbors, 0);
-        if (draw.rule == 4) dispatch(Seed, 0);
-        if (draw.rule == 4 || draw.rule == 5)
-            for (auto relax = 0u; relax < draw.passes; ++relax) dispatch(Relax, relax);
-        if (draw.custom()) recordCustom(device, list, pipelines, capacity, topology);
-        else dispatch(Build, 0);
+        if (step)
+        {
+            if (trail) dispatch(Trail, 0);
+            if (neighbours) dispatch(Neighbors, 0);
+            if (draw.rule == 4) dispatch(Seed, 0);
+            if (draw.rule == 4 || draw.rule == 5)
+                for (auto relax = 0u; relax < draw.passes; ++relax) dispatch(Relax, relax);
+            topology.reset = false;
+        }
+        if (draw.custom()) recordCustom(device, list, pipelines, capacity, topology, stage);
+        if (!build)
+        {
+            device.compute_list_end();
+            continue;
+        }
+        if (!draw.custom()) dispatch(Build, 0);
         if (views) // #285: each further camera's copy starts from the built points and is evaluated and published
                    // (each in a list of its own) before the ribbon's own Render Graph rewrites them
         {
@@ -288,7 +304,6 @@ auto recordTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipel
             device.compute_list_dispatch(list, (topology.texels + 63u) / 64u, 1, 1);
         }
         device.compute_list_end();
-        topology.reset = false;
     }
     return true;
 }

@@ -1720,7 +1720,7 @@
     },
     {
       "module": "gpu-topology-custom",
-      "moduleVersion": 2,
+      "moduleVersion": 3,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuTopologyCustom.compute",
       "bindings": [
@@ -1762,6 +1762,11 @@
         {
           "name": "Counters",
           "engineName": "_Counters",
+          "slot": -1
+        },
+        {
+          "name": "Drawn",
+          "engineName": "_Drawn",
           "slot": -1
         },
         {
@@ -2077,7 +2082,7 @@
     },
     {
       "module": "gpu-topology",
-      "moduleVersion": 2,
+      "moduleVersion": 3,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuTopology.compute",
       "bindings": [
@@ -2114,6 +2119,11 @@
         {
           "name": "PointRows",
           "engineName": "_PointRows",
+          "slot": -1
+        },
+        {
+          "name": "Drawn",
+          "engineName": "_Drawn",
           "slot": -1
         },
         {

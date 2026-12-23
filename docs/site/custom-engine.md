@@ -273,6 +273,7 @@ particles (`GpuTopology` module), if you give each ribbon adapter an executor:
 `libera_ribbon_adapter_set_topology_compute` with a `LiberaTopologyComputeExecutor` (`Renderer.h`). Core
 calls it inside the adapter's update with a `LiberaTopologyComputeFrame`: the particles to upload, the buffer sizes,
 the 128-byte constant block and the dispatch list (kernel, rule word, repeat; `ceil(capacity / 64)` groups each).
+Bind the particle buffer as `Particles` and as `Drawn`.
 Keep History and Meta between calls when `keepState` is 1, zero Counters first, run the list, then return Counters
 and the used Points in the `LiberaTopologyComputeReadback` before you return. Core builds the strips from them, the
 same as the CPU would. Without an executor, or when it fails, the CPU builds them;

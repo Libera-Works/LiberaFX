@@ -390,6 +390,7 @@ void gpuBuildParity()
             c.Points.assign(c.PointCapacity * 3, float4{});
             c.Segments.assign(c.SegmentCapacity, 0);
             c.Counters.assign(16, 0);
+            c.Drawn = c.Particles; // #277: no step between
             g = &c;
             for (auto thread = 0u; thread < c.Capacity; ++thread) BuildMain(uint3{thread, 0, 0});
             g = nullptr;
@@ -423,6 +424,7 @@ void gpuParticleValues()
     using namespace lfx_topology_lsl;
     const auto run = [](Context& c, auto kernel)
     {
+        c.Drawn = c.Particles; // #277: no step between
         g = &c;
         for (auto thread = 0u; thread < c.Capacity; ++thread) kernel(uint3{thread, 0, 0});
         g = nullptr;

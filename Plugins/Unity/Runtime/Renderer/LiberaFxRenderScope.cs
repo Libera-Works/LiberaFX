@@ -314,6 +314,8 @@ namespace LiberaFx.Unity
             var oldLocalTime = previousLocalTime;
             // #147: a fixed-step effect runs its GPU programs once per step of the advance, with that step's inputs.
             fixedSteps = FixedSteps(host, out var stepSeconds);
+            foreach (var gpu in gpuPrograms)
+                if (gpu) gpu.BlendsRender = stepSeconds > 0; // #277: BlendFixed builds the ribbons
             Apply(host, effectTime);
             var localTime = LocalTime(effectTime);
             if (fixedSteps > 0)

@@ -9,9 +9,8 @@ LIBERA_DECLARATIONS
 LIBERA_KERNELS
 
 // #92: a particle as the rule sees it: position (and velocity) in effect world through PointRows.
-LiberaParticle LiberaCustomLoad(uint slot)
+LiberaParticle LiberaCustomPlace(LiberaParticle p)
 {
-    LiberaParticle p = LIBERA_LOAD(Particles, slot);
     float4 position = float4(LiberaParticleGetPosition(p), 1.0);
     float4 velocity = float4(LiberaParticleGetVelocity(p), 0.0);
     LiberaParticleSetPosition(p, float3(dot(LIBERA_CONST(PointRows)[0], position), dot(LIBERA_CONST(PointRows)[1], position),
@@ -19,6 +18,17 @@ LiberaParticle LiberaCustomLoad(uint slot)
     LiberaParticleSetVelocity(p, float3(dot(LIBERA_CONST(PointRows)[0], velocity), dot(LIBERA_CONST(PointRows)[1], velocity),
         dot(LIBERA_CONST(PointRows)[2], velocity)));
     return p;
+}
+
+LiberaParticle LiberaCustomLoad(uint slot)
+{
+    return LiberaCustomPlace(LIBERA_LOAD(Particles, slot));
+}
+
+// #277: the particle as a built point shows it (gpu-topology's Drawn); ranks, rule outputs and links use the last step.
+LiberaParticle LiberaCustomDrawn(uint slot)
+{
+    return LiberaCustomPlace(LIBERA_LOAD(Drawn, slot));
 }
 
 bool LiberaCustomAlive(uint slot)
@@ -156,7 +166,7 @@ int LiberaCustomLink(uint slot)
 
 void LiberaCustomStore(uint index, uint slot, float u, float along, uint first)
 {
-    LiberaParticle p = LiberaCustomLoad(slot);
+    LiberaParticle p = LiberaCustomDrawn(slot);
     uint row = slot * LIBERA_CONST(OutputStride);
     uint4 rowLayout = LIBERA_CONST(Layout);
     float scale = LIBERA_LOAD(Outputs, row + rowLayout.y);
@@ -190,7 +200,7 @@ void BuildMain(uint3 id)
     // The older particle is the tail (along 1), the younger the head (along 0).
     uint tail = rank < uint(target) ? i : other;
     uint head = rank < uint(target) ? other : i;
-    float span = distance(LiberaParticleGetPosition(LiberaCustomLoad(tail)), LiberaParticleGetPosition(LiberaCustomLoad(head)));
+    float span = distance(LiberaParticleGetPosition(LiberaCustomDrawn(tail)), LiberaParticleGetPosition(LiberaCustomDrawn(head)));
     float cut = LIBERA_CONST(FilterLength);
     if (cut > 0.0 && span > cut) return;
     uint first = LIBERA_ATOMIC_ADD(Counters, 0u, 2u);

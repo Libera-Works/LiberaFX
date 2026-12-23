@@ -1803,7 +1803,7 @@
     },
     {
       "module": "gpu-topology-custom",
-      "moduleVersion": 2,
+      "moduleVersion": 3,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuTopologyCustom.usf",
       "bindings": [
@@ -1845,6 +1845,11 @@
         {
           "name": "Counters",
           "engineName": "LiberaGpuTopologyCustomCounters",
+          "slot": -1
+        },
+        {
+          "name": "Drawn",
+          "engineName": "LiberaGpuTopologyCustomDrawn",
           "slot": -1
         },
         {
@@ -2160,7 +2165,7 @@
     },
     {
       "module": "gpu-topology",
-      "moduleVersion": 2,
+      "moduleVersion": 3,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuTopologyBuild.usf",
       "bindings": [
@@ -2197,6 +2202,11 @@
         {
           "name": "PointRows",
           "engineName": "LiberaGpuTopologyPointRows",
+          "slot": -1
+        },
+        {
+          "name": "Drawn",
+          "engineName": "LiberaGpuTopologyDrawn",
           "slot": -1
         },
         {

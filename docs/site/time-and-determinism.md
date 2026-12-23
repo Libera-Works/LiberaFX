@@ -74,9 +74,16 @@ with the MCP tool `libera_fixed_step`.
   120 Hz). Without interpolation the delay jumps between 0 and one step and
   motion stutters. Positions, age, colour, size and rotation are mixed; a
   particle born or reused in the last step is drawn as it is. Ribbons on CPU
-  particles follow the mixed positions; GPU ribbons and ribbons on a Field or a
-  Point Set still draw the last step. Only drawing
+  and GPU particles follow the mixed positions; ribbons on a Field or a
+  Point Set draw the last step. Only drawing
   changes: the simulation is the same either way.
+* **Trails between steps**: the newest point of a Trail follows its particle
+  every frame; **Length (seconds)** shortens the tail once per step. A GPU
+  ribbon keeps the links of the last step (**Break longer than**, neighbours,
+  Custom Topology) until the next one, and its trail holds the position of
+  every step. A CPU ribbon finds its links again every frame, and its trail
+  holds the positions that were drawn, so the two can differ a little in sharp
+  turns and where a link is about to break.
 * An effect **attached to a moving owner** stays on it while interpolating:
   a renderer whose Draw Matrix is the Owner Matrix, or the Owner Matrix times a
   matrix that does not read the owner (Matrix Multiply or Transform with the

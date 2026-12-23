@@ -107,6 +107,7 @@ LiberaResult FLiberaGpuTopologyCompute::Run(const LiberaTopologyComputeFrame& Fr
             {
                 auto* parameters = graph.AllocParameters<FLiberaGpuTopologyBuildParameters>();
                 parameters->LiberaGpuTopologyParticles = graph.CreateSRV(particles);
+                parameters->LiberaGpuTopologyDrawn = graph.CreateSRV(particles); // #277: the points show the same particles
                 parameters->LiberaGpuTopologyPointRows = graph.CreateSRV(pointRows);
                 parameters->LiberaGpuTopologyHistory = graph.CreateUAV(history);
                 parameters->LiberaGpuTopologyMeta = graph.CreateUAV(meta);

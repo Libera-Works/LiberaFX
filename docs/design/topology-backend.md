@@ -106,7 +106,7 @@ The adapter keeps the last reason and counts updates per backend (`libera_ribbon
   created. Changing it applies to hosts created afterwards.
 - **The executor.** Each Ribbon renderer of a CPU particle (or Field) topology gets an executor from its engine when the
   host's option is ComputeOnly and the engine can run compute. The executor owns the GPU buffers of that draw
-  (Particles, History, Meta, Points, Segments, Counters, PointRows), keeps History and Meta between updates when the
+  (Particles, History, Meta, Points, Segments, Counters, PointRows, and Drawn = Particles again, #277), keeps History and Meta between updates when the
   frame asks (`keepState`), zeroes Counters before the first dispatch, runs the dispatch list
   (`ceil(capacity / 64)` groups each, rule word per dispatch) and reads Counters and the used Points back.
 - **Timing: the same frame, no latency.** The executor waits for its readback inside the update, so the strips of

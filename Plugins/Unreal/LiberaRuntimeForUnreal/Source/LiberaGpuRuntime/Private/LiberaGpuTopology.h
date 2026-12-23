@@ -19,6 +19,7 @@
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuTopologySegments) \
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuTopologyCounters) \
     SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaGpuTopologyPointRows) \
+    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaParticle>, LiberaGpuTopologyDrawn) \
     SHADER_PARAMETER(uint32, LiberaGpuTopologyCapacity) \
     SHADER_PARAMETER(uint32, LiberaGpuTopologyRule) \
     SHADER_PARAMETER(uint32, LiberaGpuTopologyTrailPoints) \
@@ -74,6 +75,7 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuTopologyCustomParameters, )
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, LiberaGpuTopologyCustomPoints)
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuTopologyCustomSegments)
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuTopologyCustomCounters)
+    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaParticle>, LiberaGpuTopologyCustomDrawn)
     SHADER_PARAMETER(uint32, LiberaGpuTopologyCustomCapacity)
     SHADER_PARAMETER(uint32, LiberaGpuTopologyCustomPointCapacity)
     SHADER_PARAMETER(uint32, LiberaGpuTopologyCustomSegmentCapacity)
@@ -202,6 +204,8 @@ struct FLiberaGpuTopology
     // The Ribbon renderer's own Draw Matrix (effect space), set from the game thread.
     FMatrix44f OwnDraw = FMatrix44f::Identity;
     TRefCountPtr<FRDGPooledBuffer> History, Meta, Points, Segments, Counters, Args;
+    // #277: a Custom Topology's ranks and rule outputs of the last step, kept for the frames that build between two steps.
+    TRefCountPtr<FRDGPooledBuffer> CustomRanks, CustomOutputs;
     bool bBuilt = false; // a step has built points (the draw waits for the first one)
     float Time = 0; // the effect time of the last build (#128: the ribbon Render Graph's Time)
     // The built points' capacity: a point is 3 float4, the value rows of all points come behind them. Never derived from an
@@ -209,9 +213,16 @@ struct FLiberaGpuTopology
     uint32 PointCapacity() const { return Points ? Points->Desc.NumElements / (3u + Draw.ValueRows) : 0u; }
 };
 
+// #277 (time-determinism.md, "GPU ribbons between two steps"): what AddLiberaGpuTopologyBuildPasses records. Without a fixed
+// step All, once per step. A fixed-step effect's drawn ribbons run Step after each step (Trail history, neighbours, ranks:
+// what joins what) and Frame once per drawn frame (Build from the drawn particles, arguments); its publish-only topologies
+// are simulation data and run All after each step.
+enum class ELiberaGpuTopologyStage : uint8 { All, Step, Frame };
+
 // Records Trail / Neighbors / Seed / Relax (by rule), Build and Args after the interpreter wrote `particles` this step.
+// drawn: the particles the points show (Frame only; else `particles`).
 void AddLiberaGpuTopologyBuildPasses(FRDGBuilder& graph, FLiberaGpuTopology& topology,
-    FRDGBufferRef particles, int32 capacity, float time, const TCHAR* profileName);
+    FRDGBufferRef particles, FRDGBufferRef drawn, int32 capacity, float time, ELiberaGpuTopologyStage stage, const TCHAR* profileName);
 
 // Topology space to host world: the points are already in effect world (#92), so only the basis applies.
 inline FMatrix44f LiberaGpuTopologySimToHost(const FLiberaGpuRenderView& render)

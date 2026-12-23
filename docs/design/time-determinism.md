@@ -68,14 +68,16 @@ Built 2026-12-14.
   - *CPU ribbons and topologies.* A Ribbon renderer on CPU particles builds its topology (every rule: Chain, Trail,
     Spatial, Custom, ...) from `cpuParticleRead` (`ribbon_adapter::Geometry::updateParticles`), so its strip points
     are the interpolated particle positions. Ribbons on a Field or a Point Set draw that data as the last step left it
-    (they are simulation data). GPU topologies draw the last step (#277).
+    (they are simulation data).
+  - *GPU ribbons.* Built once per drawn frame from the drawn particles, with the links of the last step (#277): see
+    "GPU ribbons between two steps" below.
   - *GPU particles.* A fixed-step effect's emitters get two more particle buffers: *previous* (copied just before the
     last step's dispatch) and *drawn*, which every draw-side kernel and material reads (Render Graph, sprite and
     model instances, metaball, sort, decal rows). After the steps the shader SDK kernel `gpu-particle-blend` writes
     drawn: a slot alive both times with the same seed and not younger mixes position, age, colour, size and rotation
     (velocity, lifetime, Custom0 and the seed / alive words are the last step's); otherwise, or with a blend of 1, it
-    is the last step (Godot copies). Simulation-side readers (the simulation, constraints, topologies, Field
-    gather/reduce, Point Sets) read the particles. Unreal: `LiberaGpuParticleBlend.cpp`
+    is the last step (Godot copies). Simulation-side readers (the simulation, constraints, published and link topologies,
+    Field gather/reduce, Point Sets) read the particles. Unreal: `LiberaGpuParticleBlend.cpp`
     (`FLiberaGpuParticleResources::DrawnParticles`), driven by `IssueGpuFrame`; Godot: `LiberaFxGodotGpuBlend.cpp`
     (`EmitterResources::drawParticles`), in `PackageGpuRenderer::advance`; Unity: `LiberaGpuParticleRuntime.Blend.cs`
     (`DrawParticles`), driven by `LiberaFxRenderScope.BlendFixed`. Effects without a fixed step allocate nothing.
@@ -109,6 +111,63 @@ Built 2026-12-14.
     static owner gets no correction, and the particles are the same with it on or off; the engine checks
     (`Libera.Runtime.OwnerFollow`, `owner_follow_smoke`, `LiberaOwnerFollowVerification`) read the rows the renderers
     read while moving the engine's owner object.
+- **GPU ribbons between two steps (#277, 2026-12-23).** The strips join what they joined in the last step; their points show
+  the drawn particles. One Build kernel does it, with one more input:
+  - *Kernel.* `gpu-topology` and `gpu-topology-custom` read a second particle buffer, `Drawn`. Which particle is alive,
+    their order, max segment, neighbours, Shortest Path, ranks, Custom Topology's outputs and the Trail history come from
+    `Particles`, the last step. Position, width, colour, age and the material's values of a point come from `Drawn`. A live
+    particle's newest trail point is the drawn particle; the other trail points are the committed ones. Bound to one buffer
+    twice, the result is the same bit for bit as before (`liberafx_topology_compute_parity_tests`).
+  - *When.* A drawn ribbon of a fixed-step effect runs Trail / Neighbors / Seed / Relax (Custom Topology: Rank, Evaluate)
+    after each step, and Build, its Render Graph and the draw arguments once per drawn frame, after the particles were
+    mixed. The frame's build clears only the point and segment counts: the reached distances of the step stay. Without
+    a fixed step everything runs once after the step, as before: no pass, no buffer and no copy more. Interpolation off:
+    the same frame build, with the last step's particles.
+  - *Published ribbons.* Topology Points and the solver's links always have a topology draw of their own that is never drawn
+    (`publishOnly`; Core refuses a Point Set of a drawn one). It is simulation data: built whole after each step from the
+    last step's particles. So a ribbon that is drawn and published is built twice, with and without a fixed step, and the
+    drawn one cannot change what the simulation reads.
+  - *Born, dead, other order.* A particle born in the last step has no step before: it is drawn where the last step left
+    it, and is in its strip already. A particle that died in the last step has left its strip already. No strip changes its
+    order between steps, because the order is not worked out again.
+  - *Split screen.* One build per frame serves all cameras. Only a Render Graph that reads the camera runs per camera, on a
+    copy of the build, as before (#285).
+  - *Not chosen.* Building the topology again from the mixed particles: a particle born in the last step keeps its whole
+    age while the ages of the others are moved back, so it can seem older than the one before it and cut the chain; links near a
+    limit would differ from those the step found; trails would need a second history. Mixing the built points in the draw: U,
+    taper and strip length need a walk along the strip, so the draw would hold a second copy of the build.
+  - *Against CPU ribbons.* The same in both: a point is the drawn particle, a trail's newest point follows it every frame,
+    Max Age drops the tail once per step (both take the time of the last step). What stays different:
+    1. Links. A CPU ribbon finds max segment, neighbours, Shortest Path, propagated colours and Custom Topology again every
+       frame, from the mixed particles; a GPU ribbon once per step, from the step. A link that appears or breaks shows up
+       to one step earlier on the GPU, and propagated colours and a Custom Topology's own width and colour change once
+       per step there.
+    2. Committed trail points. The GPU commits each step's exact position. The CPU keeps its trail on the drawing side: it
+       commits the position it drew last before the next step, and one point for a frame that ran several steps, so its
+       older points depend a little on the frame rate. On a smooth path the points lie on the same line; in a sharp turn
+       they differ by at most one step of the movement (more when a frame runs several steps).
+    3. Max Length. The CPU cuts the tail every frame, measured from the drawn particle; the GPU once per step, measured from
+       the last step. Between steps a GPU trail is up to one step of the movement shorter than Max Length.
+  - *Storage buffers of the Build kernels.* `gpu-topology`: 8 (7 before): 3 read, 5 written. `gpu-topology-custom`: 9
+    declared (8 before): 3 read, 6 written; its Build uses 7. Unity and Unreal bind them as 3 SRVs and 5 or 6 UAVs, within
+    the limits we keep (8 UAVs in Unity on Direct3D 11, 64 SRVs in Unreal SM5); Godot as 8 and 9 storage buffers in one
+    set. We keep no limit of our own for storage buffers per stage. `gpu-particle` already declares more than either, so a
+    device that runs GPU particles runs these.
+  - *Cost.* From the code, not measured yet: with a fixed step, one build per drawn frame instead of one per step, so what
+    the same ribbon costs without a fixed step; at more steps than frames it is less than before. Without a fixed step:
+    one more binding, and one particle read instead of three history reads for each trail's newest point. To measure
+    on a quiet PC (about a minute per engine; build both sides first):
+    `python Tools/Benchmarks/measure-gpu-live.py --engines godot --runs 2 --warmup 150 --packages
+    trail=gpu-live-ribbon-trail-30.lfxp,trail-free=gpu-live-ribbon-trail-free.lfxp,...` with `--base` and `--base-packages`
+    for the build before; `--gpu-live-timing-fixtures` writes the packages (trail, chain and path, each `-30` and `-free`).
+  - *Code.* Godot `TopologyStage` (`LiberaFxGodotGpuTopology.h`), Unity `LiberaGpuTopologyStage` (`LiberaGpuTopology.cs`),
+    Unreal `ELiberaGpuTopologyStage` (`LiberaGpuTopology.h`); the frame's build follows the particle mix (`present` in
+    `PackageGpuRenderer::advance`, `LiberaGpuParticleRuntime.BlendRender`, `FLiberaGpuState::BlendRender`).
+  - *Tests.* `fixed-step-ribbon.lfxp` (60 Hz; a particle is born in the last step) draws a Chain, a Trail, a Shortest Path and
+    a Custom Topology of GPU particles and publishes the Chain, which a second GPU system reads every step. At 144 fps with
+    interpolation on, every point is a drawn particle and the strips have as many points and segments as with it off; both
+    systems' particles and the published ribbon are the same bit for bit (`fixed_step_ribbon_smoke`,
+    `LiberaFixedStepRibbonVerification`, `Libera.Runtime.FixedStepRibbon`).
 - **Events, Signals, spawns.** They happen inside steps, at step times, exactly as in a step-per-frame effect with
   that delta. Signals sent by the engine between steps are handled at the next step (as between frames today).
 - **Parent / child.** The root's setting covers the whole host (root, Spawnable Groups, nested instances). A child
@@ -142,7 +201,6 @@ Built 2026-12-14.
   editor's own ticks, else 1-240): the editor plays real time in whole frames of 1/rate, one preview state per
   frame (at most 8 per editor tick; the rest of a hitch is dropped). The engines already follow the state's
   `ForwardSeconds`, so no preview-protocol field is needed (`--signal-timeline`, PlaybackLoopTests). Godot's package preview (`liberafx_package_preview.gd`) queues each state's time and ends an advance at each one (#250), so two states that arrive in one engine frame (Game FPS above the editor's rate) are two advances, not one merged advance (`package_preview_smoke`).
-- **Not yet.** Render interpolation (`fixedStepInfo().alpha`; follow-up issue).
 
 ## Start step (#224)
 

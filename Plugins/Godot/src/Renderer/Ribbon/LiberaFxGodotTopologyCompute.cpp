@@ -159,8 +159,8 @@ auto TopologyCompute::run(const LiberaTopologyComputeFrame& frame, LiberaTopolog
         for (auto kernel = 0; kernel < 5; ++kernel)
         {
             auto bindings = TypedArray<RDUniform>{};
-            const RID resources[7] = {particles, history, meta, points, segments, counters, rows};
-            for (auto binding = 0; binding < 7; ++binding) bindings.append(storage(binding, resources[binding]));
+            const RID resources[8] = {particles, history, meta, points, segments, counters, rows, particles}; // #277 Drawn
+            for (auto binding = 0; binding < 8; ++binding) bindings.append(storage(binding, resources[binding]));
             sets[kernel] = device.uniform_set_create(bindings, device_->shaders[kernel], 0);
             valid = valid && sets[kernel].is_valid();
         }

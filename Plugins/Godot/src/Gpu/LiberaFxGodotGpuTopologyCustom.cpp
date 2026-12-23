@@ -41,8 +41,8 @@ auto createCustomPipelines(RenderingDevice& device, GpuTopologyPipelines& pipeli
     return Result::Ok;
 }
 
-auto setupCustom(RenderingDevice& device, const GpuTopologyPipelines& pipelines, const RID& particles, std::uint32_t capacity,
-    const GpuTopologyDraw& draw, GpuTopologyResources& topology, String& error) -> Result
+auto setupCustom(RenderingDevice& device, const GpuTopologyPipelines& pipelines, const RID& particles, const RID& drawn,
+    std::uint32_t capacity, const GpuTopologyDraw& draw, GpuTopologyResources& topology, String& error) -> Result
 {
     const auto registerBytes = std::uint64_t{capacity} * draw.customRegisters * 4u; // #225: register words
     if (draw.customRegisters == 0 || registerBytes > 512ull * 1024 * 1024)
@@ -60,12 +60,12 @@ auto setupCustom(RenderingDevice& device, const GpuTopologyPipelines& pipelines,
         auto bindings = TypedArray<RDUniform>{};
         for (const auto& [binding, resource] : std::initializer_list<std::pair<std::int32_t, RID>>{{0, particles},
                  {1, topology.customProgram}, {2, topology.customRegisters}, {3, topology.customRanks}, {4, topology.customOutputs},
-                 {5, topology.points}, {6, topology.segments}, {7, topology.counters}})
+                 {5, topology.points}, {6, topology.segments}, {7, topology.counters}, {8, drawn}})
             bindings.append(gpu_runtime_detail::storageUniform(binding, resource));
         auto parameters = Ref<RDUniform>{};
         parameters.instantiate();
         parameters->set_uniform_type(RenderingDevice::UNIFORM_TYPE_UNIFORM_BUFFER);
-        parameters->set_binding(8);
+        parameters->set_binding(9);
         parameters->add_id(topology.customParameters);
         bindings.append(parameters);
         topology.customUniforms[kernel] = device.uniform_set_create(bindings, pipelines.customShaders[kernel], 0);
@@ -75,7 +75,7 @@ auto setupCustom(RenderingDevice& device, const GpuTopologyPipelines& pipelines,
 }
 
 auto updateCustom(RenderingDevice& device, std::uint32_t capacity, float time, const GpuTopologyDraw& draw,
-    GpuTopologyResources& topology) -> bool
+    GpuTopologyResources& topology, bool step) -> bool
 {
     auto parameters = PackedByteArray{};
     if (parameters.resize(parameterBytes) != OK) return false;
@@ -92,14 +92,16 @@ auto updateCustom(RenderingDevice& device, std::uint32_t capacity, float time, c
     for (auto input = std::size_t{}; input < draw.customInputs.size() && input < maxInputs; ++input)
         for (auto lane = 0u; lane < 4u; ++lane) putFloat(bytes + 96u + input * 16u + lane * 4u, draw.customInputs[input][lane]);
     for (auto lane = 0u; lane < 12u; ++lane) putFloat(bytes + 96u + maxInputs * 16u + lane * 4u, topology.pointsToEffect[lane]);
-    return device.buffer_clear(topology.customRanks, 0, (2u * capacity + 1u) * 4u) == OK &&
+    // The ranks stay for the frames that build again between two steps (#277).
+    return (!step || device.buffer_clear(topology.customRanks, 0, (2u * capacity + 1u) * 4u) == OK) &&
         device.buffer_update(topology.customParameters, 0, parameterBytes, parameters) == OK;
 }
 
 void recordCustom(RenderingDevice& device, std::int64_t list, const GpuTopologyPipelines& pipelines, std::uint32_t capacity,
-    const GpuTopologyResources& topology)
+    const GpuTopologyResources& topology, TopologyStage stage)
 {
-    for (auto kernel = 0u; kernel < 3u; ++kernel)
+    const auto first = stage == TopologyStage::Frame ? 2u : 0u, end = stage == TopologyStage::Step ? 2u : 3u;
+    for (auto kernel = first; kernel < end; ++kernel) // Rank, Evaluate | Build
     {
         device.compute_list_bind_compute_pipeline(list, pipelines.customPipelines[kernel]);
         device.compute_list_bind_uniform_set(list, topology.customUniforms[kernel], 0);

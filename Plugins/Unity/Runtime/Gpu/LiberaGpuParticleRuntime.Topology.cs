@@ -5,7 +5,7 @@ using UnityEngine.Rendering;
 
 namespace LiberaFx.Unity
 {
-    // W6-2 / W8-4: Ribbon renderers of this program's particles, built on the GPU after each step.
+    // W6-2 / W8-4: Ribbon renderers of this program's particles, built on the GPU after each step (a fixed-step effect: LiberaGpuTopologyStage).
     public sealed partial class LiberaGpuParticleRuntime
     {
         readonly List<LiberaGpuTopology> topologies = new List<LiberaGpuTopology>();
@@ -76,15 +76,22 @@ namespace LiberaFx.Unity
 
         readonly List<Camera> cameraScratch = new List<Camera>(); // #285
 
-        void BuildTopologies(LiberaGpuParticleResources state, float time, Camera camera)
+        void BuildTopologies(LiberaGpuParticleResources state, float time, Camera camera, LiberaGpuTopologyStage stage)
         {
             if (topologies.Count == 0) return;
+            if (stage == LiberaGpuTopologyStage.Step) // #277: what joins what; the frame decides the views and draws
+            {
+                foreach (var topology in topologies)
+                    topology.Build(state.particles, program.capacity, time, drawRows, null, effectToWorld, qualityTier, finish, stage);
+                return;
+            }
             // #128: a Ribbon renderer's Render Graph runs once per build, for the step's camera (else Camera.main), with the
             // sprite Render Graph's view in effect world and quality tier.
             var view = LiberaFxRenderViewFilter.CameraFor(drawSort.renderView, camera ? camera : Camera.main);
             // #92: topologies are built in effect world: each Ribbon renderer's Draw Matrix x this system's.
             foreach (var topology in topologies)
             {
+                if (topology.PublishOnly && stage == LiberaGpuTopologyStage.Frame) continue; // whole after its step
                 var ownView = view;
                 // #285: a ribbon whose Render Graph reads the camera gets a copy of its built points per further camera
                 // that draws it, evaluated with that camera's view (its own points: the first camera's).
@@ -109,7 +116,8 @@ namespace LiberaFx.Unity
                     if (topology.DrawSkipped) drawVisibility.MarkOff(key, "gpuRibbon", label);
                     else drawVisibility.Build(key, true, SkipUnseenDraws, "gpuRibbon", label);
                 }
-                topology.Build(state.particles, program.capacity, time, drawRows, ownView, effectToWorld, qualityTier, finish);
+                topology.Build(state.particles, program.capacity, time, drawRows, ownView, effectToWorld, qualityTier, finish,
+                    stage, stage == LiberaGpuTopologyStage.Frame ? DrawParticles(state) : null);
             }
         }
 

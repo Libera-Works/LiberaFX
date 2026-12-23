@@ -80,6 +80,14 @@ namespace LiberaFx.Unity
     }
 
     /// <summary>
+    /// #277 (time-determinism.md, "GPU ribbons between two steps"): what LiberaGpuTopology.Build runs. Without a fixed step
+    /// All, once per step. A fixed-step effect's drawn ribbons run Step after each step (Trail history, neighbours, ranks:
+    /// what joins what) and Frame once per drawn frame (Build from the drawn particles, Render Graph, arguments); its
+    /// publish-only topologies are simulation data and run All after each step.
+    /// </summary>
+    internal enum LiberaGpuTopologyStage { All, Step, Frame }
+
+    /// <summary>
     /// Per simulation step (after the interpreter) Trail updates the per-slot history, Build packs the strips'
     /// points and segments with atomics and Args writes the draw arguments, copied into an indirect-arguments
     /// buffer. Per camera: one indirect draw after the billboards. The CPU reads nothing back (except tests).
@@ -106,7 +114,7 @@ namespace LiberaFx.Unity
             RanksId = Shader.PropertyToID("_Ranks"), OutputsId = Shader.PropertyToID("_Outputs"), OutputStrideId = Shader.PropertyToID("_OutputStride"),
             LayoutId = Shader.PropertyToID("_Layout"), InputCountId = Shader.PropertyToID("_InputCount"),
             FilterLengthId = Shader.PropertyToID("_FilterLength"), InputsId = Shader.PropertyToID("_Inputs"),
-            PointRowsId = Shader.PropertyToID("_PointRows");
+            PointRowsId = Shader.PropertyToID("_PointRows"), DrawnId = Shader.PropertyToID("_Drawn");
 
         readonly LiberaGpuTopologyDrawPayload draw;
         internal bool Direct => draw.direct; // #286
@@ -131,7 +139,8 @@ namespace LiberaFx.Unity
         // simulation space -> effect world (OwnDraw x the system's Draw Matrix). Topologies live in effect world.
         internal Matrix4x4 OwnDraw = Matrix4x4.identity;
         internal Matrix4x4 PointsToEffect { get; private set; } = Matrix4x4.identity;
-        bool built;
+        bool built, stepped; // stepped: the buffers hold a step (its Trail history, neighbours, ranks)
+        ComputeBuffer drawnParticles; // #277: what this build's points show (_Drawn)
 
         // Draw order and bounds of this Ribbon renderer (#130, #133) and the material it draws with.
         internal LiberaFxDrawSort Sort => draw.sort ?? LiberaFxDrawSort.None;
@@ -186,12 +195,24 @@ namespace LiberaFx.Unity
         /// <summary>
         /// Records Trail / Neighbors / Seed / Relax (by rule), Build, the Ribbon renderer's Render Graph (#128) and Args after
         /// the interpreter wrote particles this step. camera, effectToWorld and qualityTier (tier + 1) are the Render
-        /// Graph's view and tier, as the sprite Render Graph takes them.
+        /// Graph's view and tier, as the sprite Render Graph takes them. stage: the part of it; drawn: the particles the
+        /// points show (null: particles).
         /// </summary>
         internal void Build(ComputeBuffer particles, int particleCapacity, float time, Matrix4x4 systemDraw,
-            Camera camera = null, Matrix4x4? effectToWorld = null, int qualityTier = 0, Vector2 finish = default)
+            Camera camera = null, Matrix4x4? effectToWorld = null, int qualityTier = 0, Vector2 finish = default,
+            LiberaGpuTopologyStage stage = LiberaGpuTopologyStage.All, ComputeBuffer drawn = null)
         {
             if (particles == null || particleCapacity <= 0) return;
+            if (PublishOnly)
+            {
+                if (stage == LiberaGpuTopologyStage.Frame) return; // whole after its step
+                stage = LiberaGpuTopologyStage.All;
+                drawn = null;
+            }
+            var step = stage != LiberaGpuTopologyStage.Frame;
+            var emit = stage != LiberaGpuTopologyStage.Step;
+            if (!step && (!stepped || capacity != particleCapacity || DrawSkipped)) return;
+            drawnParticles = drawn ?? particles;
             // #286: one Draw Matrix per point, the drawer's: a Direct Draw's card builds with its own alone.
             PointsToEffect = draw.direct ? OwnDraw : OwnDraw * systemDraw;
             for (var row = 0; row < 3; ++row) pointRowValues[row] = PointsToEffect.GetRow(row);
@@ -233,7 +254,9 @@ namespace LiberaFx.Unity
                 }
                 reset = 1;
             }
-            counters.SetData(zeroCounters);
+            // #277: a frame's build starts from no points and segments; the step's reached distances stay.
+            if (step) counters.SetData(zeroCounters);
+            else counters.SetData(zeroCounters, 0, 0, 2);
             build.SetInt(CapacityId, particleCapacity);
             build.SetInt(TrailPointsId, (int)trailPoints);
             build.SetInt(PointCapacityId, (int)pointCapacity);
@@ -254,17 +277,19 @@ namespace LiberaFx.Unity
             build.SetVector(CenterId, new Vector4((float)draw.center[0], (float)draw.center[1], (float)draw.center[2], draw.maxLength));
             build.SetVector(NeighborsId, new Vector4((float)draw.radius, (float)draw.maxDistance, (float)draw.blendWeight, (float)draw.filterLength));
             var groups = (particleCapacity + 63) / 64;
-            if (draw.Custom) BuildCustom(particles, particleCapacity, pointCapacity, time, groups);
+            if (draw.Custom) BuildCustom(particles, particleCapacity, pointCapacity, time, groups, step, emit);
             build.SetInt(RuleId, (int)draw.PackedRule(0));
-            if (trail) Dispatch(trailKernel, particles, groups);
-            if (neighbours) Dispatch(neighborsKernel, particles, groups);
-            if (draw.Rule == 4) Dispatch(seedKernel, particles, groups);
-            if (draw.Rule == 4 || draw.Rule == 5)
+            if (step && trail) Dispatch(trailKernel, particles, groups);
+            if (step && neighbours) Dispatch(neighborsKernel, particles, groups);
+            if (step && draw.Rule == 4) Dispatch(seedKernel, particles, groups);
+            if (step && (draw.Rule == 4 || draw.Rule == 5))
                 for (var relax = 0u; relax < (uint)draw.passes; ++relax)
                 {
                     build.SetInt(RuleId, (int)draw.PackedRule(relax));
                     Dispatch(relaxKernel, particles, groups);
                 }
+            stepped = true;
+            if (!emit) return;
             build.SetInt(RuleId, (int)draw.PackedRule(0));
             if (!draw.Custom) Dispatch(buildKernel, particles, groups);
             built = true;
@@ -281,7 +306,8 @@ namespace LiberaFx.Unity
         }
 
         // Custom Topology: rank by birth, run the rule graph per particle, then emit one strip per link.
-        void BuildCustom(ComputeBuffer particles, int particleCapacity, uint pointCapacity, float time, int groups)
+        void BuildCustom(ComputeBuffer particles, int particleCapacity, uint pointCapacity, float time, int groups,
+            bool step, bool emit)
         {
             var custom = draw.custom;
             customShader.SetInt(CapacityId, particleCapacity);
@@ -302,6 +328,7 @@ namespace LiberaFx.Unity
             customShader.SetVectorArray(PointRowsId, pointRowValues);
             foreach (var kernel in new[] { rankKernel, evaluateKernel, customBuildKernel })
             {
+                if (kernel == customBuildKernel ? !emit : !step) continue; // #277
                 customShader.SetBuffer(kernel, ParticlesId, particles);
                 customShader.SetBuffer(kernel, InstructionsId, instructions);
                 customShader.SetBuffer(kernel, RegistersId, registers);
@@ -310,6 +337,7 @@ namespace LiberaFx.Unity
                 customShader.SetBuffer(kernel, PointsId, points);
                 customShader.SetBuffer(kernel, SegmentsId, segments);
                 customShader.SetBuffer(kernel, CountersId, counters);
+                customShader.SetBuffer(kernel, DrawnId, drawnParticles);
                 customShader.Dispatch(kernel, groups, 1, 1);
             }
         }
@@ -323,6 +351,7 @@ namespace LiberaFx.Unity
             build.SetBuffer(kernel, SegmentsId, segments);
             build.SetBuffer(kernel, CountersId, counters);
             build.SetBuffer(kernel, PointRowsId, pointRows);
+            build.SetBuffer(kernel, DrawnId, drawnParticles);
             build.Dispatch(kernel, groups, 1, 1);
         }
 
@@ -436,7 +465,7 @@ namespace LiberaFx.Unity
             instructions?.Release(); registers?.Release(); ranks?.Release(); outputs?.Release();
             history = meta = points = segments = counters = args = null;
             instructions = registers = ranks = outputs = null;
-            built = false;
+            built = stepped = false;
         }
 
         public void Dispose()

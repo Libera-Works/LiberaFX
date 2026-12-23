@@ -46,6 +46,7 @@
 
 - Fixed-step simulation with **render interpolation on by default** (2026-12-17).
 - **Draws attached to the owner are drawn at the owner's present pose** between steps (#283): Core corrects the owner-derived Draw Matrix rows at draw-time reads; the simulation is untouched.
+- **GPU ribbons between two steps**: links and trail history from the last step, values from the drawn particles, one Build kernel, built once per drawn frame (#277, 2026-12-23). Published ribbons stay simulation data, built after each step. Differences from CPU ribbons that stay are listed in `docs/design/time-determinism.md`.
 - Camera cuts and owner switches (teleport, bone change) are a **generic owner-discontinuity signal** from Game I/O, handled by ordinary graph nodes (kill, offset by delta, prefill), not a per-effect policy enum (#128, 2026-12-11).
 
 ## Instance game tags and time source (#289, user 2026-12-17)

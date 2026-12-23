@@ -188,6 +188,12 @@ struct GpuTopologyResources {
     bool drawSkipped = false, renderSkipped = false;
 };
 
+// #277 (time-determinism.md, "GPU ribbons between two steps"): what recordTopologies records. Without a fixed step All, once
+// per simulation step. A fixed-step effect's drawn ribbons run Step after each step (Trail history, neighbours, ranks: what
+// joins what) and Frame once per drawn frame (Build from the drawn particles, Render Graph, arguments, image); its
+// publish-only topologies are simulation data and run All after each step.
+enum class TopologyStage { All, Step, Frame };
+
 // The shared compute pipelines: Trail, Neighbors, Seed, Relax, Build, Args (GpuTopology) and Publish (GpuTopologyPublish).
 struct GpuTopologyPipelines {
     static constexpr auto count = 7u, publish = 6u;
@@ -207,11 +213,11 @@ struct GpuTopologyPipelines {
 // of Build), and frees them (LiberaFxGodotGpuTopologyCustom.cpp).
 auto createCustomPipelines(godot::RenderingDevice& device, GpuTopologyPipelines& pipelines, godot::String& error) -> Result;
 auto setupCustom(godot::RenderingDevice& device, const GpuTopologyPipelines& pipelines, const godot::RID& particles,
-    std::uint32_t capacity, const GpuTopologyDraw& draw, GpuTopologyResources& topology, godot::String& error) -> Result;
+    const godot::RID& drawn, std::uint32_t capacity, const GpuTopologyDraw& draw, GpuTopologyResources& topology, godot::String& error) -> Result;
 auto updateCustom(godot::RenderingDevice& device, std::uint32_t capacity, float time, const GpuTopologyDraw& draw,
-    GpuTopologyResources& topology) -> bool;
+    GpuTopologyResources& topology, bool step) -> bool;
 void recordCustom(godot::RenderingDevice& device, std::int64_t list, const GpuTopologyPipelines& pipelines,
-    std::uint32_t capacity, const GpuTopologyResources& topology);
+    std::uint32_t capacity, const GpuTopologyResources& topology, TopologyStage stage);
 void releaseCustom(godot::RenderingDevice& device, GpuTopologyResources& topology);
 
 // The frame a ribbon Render Graph sees (#128), as the GPU sprite Render Graph's: the effect time, the quality tier
@@ -254,16 +260,17 @@ void releaseTopologySurface(godot::RenderingDevice& device, GpuTopologyResources
 void setTopologySurfaceView(std::vector<GpuTopologyResources>& resources, const std::array<float, 12>& hostRows,
     const float* viewRows, bool orthographic);
 
-// Allocates every draw's buffers, image and uniform sets against the emitter's particle buffer.
+// Allocates every draw's buffers, image and uniform sets against the emitter's particle buffer. drawn: the particles its
+// drawn ribbons show (Emitter::drawParticles; the particles themselves without a fixed step).
 auto setupTopologies(godot::RenderingDevice& device, const GpuTopologyPipelines& pipelines, const godot::RID& particles,
-    std::uint32_t capacity, const std::vector<GpuTopologyDraw>& draws, std::vector<GpuTopologyResources>& out,
+    const godot::RID& drawn, std::uint32_t capacity, const std::vector<GpuTopologyDraw>& draws, std::vector<GpuTopologyResources>& out,
     godot::String& error) -> Result;
 
 // Records Trail / Neighbors / Seed / Relax (by rule), Build, the ribbon Render Graph (#128), Args and Publish after the
-// simulation wrote this step's particles.
+// simulation wrote this step's particles; stage: the part of it (TopologyStage).
 auto recordTopologies(godot::RenderingDevice& device, const GpuTopologyPipelines& pipelines, std::uint32_t capacity,
     float time, const GpuTopologyRenderFrame& frame, const std::vector<GpuTopologyDraw>& draws,
-    std::vector<GpuTopologyResources>& resources) -> bool;
+    std::vector<GpuTopologyResources>& resources, TopologyStage stage) -> bool;
 
 // Adds one MultiMeshInstance3D per draw (main thread). topLevel matches the billboards' node.
 void attachTopologies(godot::Node3D& root, bool topLevel, const std::vector<GpuTopologyDraw>& draws,

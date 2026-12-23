@@ -1957,7 +1957,7 @@
       "id": "fixed-step-engines",
       "title": "Fixed step in the engines (GPU per step)",
       "group": "particles",
-      "summary": "#147: Core records the GPU inputs after every fixed step (watchFixedStepValue / fixedStepValue / fixedStepTime, C ABI); the engines run each GPU program once per step with that step's inputs, so CPU and GPU results are bit-identical at 30, 60 and 144 fps. Also the editor preview's Game FPS. #250: render interpolation between the last two steps (CPU render readers, GPU draw-side copy mixed by the shader SDK gpu-particle-blend kernel, C ABI switch). #283: owner-attached Draw Matrices (compiler ownerDrawRows) are drawn at the owner's present pose between steps (Core owner correction in the value reads).",
+      "summary": "#147: Core records the GPU inputs after every fixed step (watchFixedStepValue / fixedStepValue / fixedStepTime, C ABI); the engines run each GPU program once per step with that step's inputs, so CPU and GPU results are bit-identical at 30, 60 and 144 fps. Also the editor preview's Game FPS. #250: render interpolation between the last two steps (CPU render readers, GPU draw-side copy mixed by the shader SDK gpu-particle-blend kernel, C ABI switch). #283: owner-attached Draw Matrices (compiler ownerDrawRows) are drawn at the owner's present pose between steps (Core owner correction in the value reads). #277: GPU ribbons are built once per drawn frame from the drawn particles, with the links of the last step.",
       "paths": [
         "Core/Source/Host/LbSpawnableHostFixedStep.cpp",
         "Converter/Cpu/OwnerDrawRows.cs",
@@ -1975,6 +1975,10 @@
         "Plugins/Unity/Runtime/Resources/LiberaGpuParticleBlend.compute",
         "Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Blend.cs",
         "Tests/FixedStepFixtures.cs",
+        "Tests/FixedStepRibbonFixtures.cs",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaFixedStepRibbonTests.cpp",
+        "Plugins/Godot/Tests/fixed_step_ribbon_smoke.gd",
+        "Plugins/Unity/Editor/Tests/Host/LiberaFixedStepRibbonVerification.cs",
         "Core/tests/Host/FixedStepTests.cpp",
         "Core/tests/cmake/fixed-step-engines.cmake",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderFixedStep.cpp",
@@ -1987,9 +1991,9 @@
       "tests": {
         "dotnet": ["--fixed-step", "--fixed-step-gpu", "--signal-timeline"],
         "ctest": ["liberafx_fixed_step_tests"],
-        "unreal": ["Libera.Runtime.FixedStep", "Libera.Runtime.OwnerFollow"],
-        "godot": ["fixed_step_smoke", "owner_follow_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFixedStepVerification.Run", "LiberaFx.Unity.Editor.LiberaOwnerFollowVerification.Run"]
+        "unreal": ["Libera.Runtime.FixedStep", "Libera.Runtime.FixedStepRibbon", "Libera.Runtime.OwnerFollow"],
+        "godot": ["fixed_step_smoke", "fixed_step_ribbon_smoke", "owner_follow_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaFixedStepVerification.Run", "LiberaFx.Unity.Editor.LiberaFixedStepRibbonVerification.Run", "LiberaFx.Unity.Editor.LiberaOwnerFollowVerification.Run"]
       },
       "smoke": {
         "dotnet": ["--fixed-step-gpu"],

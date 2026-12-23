@@ -94,7 +94,7 @@ inline uint asuint(double v) { return asuint(float(v)); }
 #include "../Gpu/GpuLayoutShader.generated.h"
 #define LIBERA_DECLARATIONS                                                                                 \
     struct Context {                                                                                        \
-        std::vector<LiberaParticle> Particles;                                                              \
+        std::vector<LiberaParticle> Particles, Drawn;                                                       \
         std::vector<float4> History, Points, PointRows;                                                     \
         std::vector<uint4> Meta;                                                                            \
         std::vector<uint> Segments, Counters;                                                               \
@@ -175,6 +175,17 @@ struct TopologyComputeEmulator final {
         return e;
     }
 
+    // #277: the build of a drawn frame after the last step: context.Drawn holds the particles to show.
+    void rebuild(std::uint32_t buildRule)
+    {
+        using namespace lfx_topology_lsl;
+        g = &context;
+        context.Rule = buildRule;
+        context.Counters[0] = context.Counters[1] = 0;
+        const auto threads = std::max<uint>(1, (context.Capacity + 63) / 64) * 64;
+        for (auto t = 0u; t < threads; ++t) BuildMain(uint3{t, 0, 0});
+    }
+
     LiberaResult execute(const LiberaTopologyComputeFrame& frame, LiberaTopologyComputeReadback& readback)
     {
         using namespace lfx_topology_lsl;
@@ -193,6 +204,7 @@ struct TopologyComputeEmulator final {
         c.Particles.resize(frame.particleCount);
         static_assert(sizeof(LiberaParticle) == sizeof(LiberaTopologyComputeParticle));
         if (frame.particleCount) std::memcpy(c.Particles.data(), frame.particles, frame.particleCount * sizeof(LiberaParticle));
+        c.Drawn = c.Particles; // #277: a CPU topology's particles are the drawn ones already
         const auto unwritten = poison ? std::numeric_limits<float>::quiet_NaN() : 0.0f;
         const auto fresh = float4(unwritten, unwritten, unwritten, unwritten);
         if (!frame.keepState || c.History.size() != frame.historyCount) c.History.assign(frame.historyCount, fresh);

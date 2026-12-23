@@ -347,7 +347,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaTopologyComputeFrame {
     uint32_t structSize, version;            /* version: LIBERA_TOPOLOGY_COMPUTE_VERSION */
     LiberaTopologyComputeConstants constants;
     float pointRows[12];                     /* the PointRows buffer: 3 float4 */
-    const LiberaTopologyComputeParticle* particles; /* particleCount records: upload to Particles */
+    const LiberaTopologyComputeParticle* particles; /* particleCount records: upload to Particles, and bind that buffer as Drawn too */
     uint32_t particleCount;                  /* constants.capacity (0: nothing to dispatch) */
     uint32_t historyCount;                   /* History float4s */
     uint32_t metaCount;                      /* Meta uint4s */

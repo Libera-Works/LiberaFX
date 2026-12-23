@@ -570,6 +570,74 @@ void fallbacks()
 
 } // namespace
 
+// #277: a fixed-step effect builds its GPU ribbons once more per drawn frame. The strips join what they joined in the last
+// step, whatever the drawn particles say (here: every age but the newborn's is moved back, which would cut a chain), and
+// their points show the drawn particles; a trail's committed points stay, its newest point is the drawn particle.
+void betweenSteps()
+{
+    for (const auto rule : {LIBERA_RIBBON_TOPOLOGY_CHAIN, LIBERA_RIBBON_TOPOLOGY_TRAIL, LIBERA_RIBBON_TOPOLOGY_SPATIAL,
+             LIBERA_RIBBON_TOPOLOGY_SHORTEST_PATH})
+    {
+        const auto name = "between steps, rule " + std::to_string(rule);
+        auto desc = baseDesc(rule);
+        if (rule == LIBERA_RIBBON_TOPOLOGY_TRAIL)
+        {
+            desc.trailPoints = 4;
+            desc.maxAge = 10;
+        }
+        else if (rule != LIBERA_RIBBON_TOPOLOGY_CHAIN)
+        {
+            desc.radius = 2;
+            desc.maxNeighbors = 4;
+        }
+        auto* topology = static_cast<LiberaRibbonTopologyHandle>(nullptr);
+        if (libera_ribbon_topology_create(&desc, &topology) != LIBERA_OK) { check(false, name + ": create"); continue; }
+        auto emulator = TopologyComputeEmulator{};
+        auto system = System{0x277};
+        for (auto i = 0; i < 20; ++i) system.spawn(0);
+        for (auto step = 0; step < 5; ++step)
+        {
+            system.step(step, 1.0 / 60, 1);
+            auto fallback = std::uint32_t{};
+            check(computeUpdate(topology, emulator, (step + 1) / 60.0, system.snapshots(), fallback) == LIBERA_OK && !fallback, name + ": update");
+        }
+        auto& c = emulator.context;
+        const auto points = c.Points;
+        const auto segments = c.Segments;
+        const auto counters = c.Counters;
+        const auto history = c.History;
+        const auto equal = [](const lfx_topology_lsl::float4& a, const lfx_topology_lsl::float4& b) { return std::memcmp(&a, &b, sizeof a) == 0; };
+        // Drawn = the last step: the same words.
+        emulator.rebuild(c.Rule);
+        check(c.Counters == counters && c.Segments == segments, name + ": the same strips from the last step");
+        for (auto i = 0u; i < counters[0] * 3; ++i)
+            if (!equal(c.Points[i], points[i])) { check(false, name + ": vector " + std::to_string(i) + " differs without a blend"); break; }
+        // Drawn = every particle 0.5 lower in x (as if it came from there), its age moved back unless it was born last.
+        const auto moved = 0.5f;
+        for (auto& p : c.Drawn)
+        {
+            p.positionAge.x -= moved;
+            if (p.positionAge.w > 0.0f) p.positionAge.w = std::max(0.0f, p.positionAge.w - 1.0f);
+        }
+        emulator.rebuild(c.Rule);
+        check(c.Counters == counters && c.Segments == segments, name + ": the strips join what they joined in the last step");
+        auto shifted = 0u, kept = 0u;
+        for (auto i = 0u; i < counters[0]; ++i)
+        {
+            const auto before = points[i * 3], after = c.Points[i * 3];
+            const auto shift = std::fabs(after.x - (before.x - moved)) < 1e-5f;
+            const auto same = after.x == before.x && after.y == before.y && after.z == before.z;
+            shifted += shift;
+            kept += same;
+            check(shift || same, name + ": point " + std::to_string(i) + " shows a drawn particle or a committed trail point");
+        }
+        check(rule == LIBERA_RIBBON_TOPOLOGY_TRAIL ? shifted > 5 && kept > shifted : counters[0] > 5 && shifted == counters[0],
+            name + ": " + std::to_string(shifted) + " points moved, " + std::to_string(kept) + " kept");
+        check(std::memcmp(history.data(), c.History.data(), history.size() * sizeof history[0]) == 0, name + ": the history is not written");
+        libera_ribbon_topology_destroy(topology);
+    }
+}
+
 int main()
 {
     for (const auto& c : cases())
@@ -581,6 +649,7 @@ int main()
     hardTrails();
     tailOnEveryGpu();
     fallbacks();
+    betweenSteps();
     if (failures)
     {
         std::fprintf(stderr, "%d failure(s)\n", failures);

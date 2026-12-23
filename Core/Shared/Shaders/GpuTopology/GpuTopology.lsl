@@ -31,10 +31,12 @@
 // (~bits, 0 unreached).
 LIBERA_DECLARATIONS
 
+// #277: which points a strip joins, and in which order, always comes from Particles (the last step), Meta, History and
+// Counters. What a point shows (position, width, colour, values) comes from Drawn: a fixed-step effect's particles between
+// its last two steps, else the same buffer as Particles.
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
-LiberaParticle LiberaTopologyLoad(uint slot)
+LiberaParticle LiberaTopologyPlace(LiberaParticle p)
 {
-    LiberaParticle p = LIBERA_LOAD(Particles, slot);
     float4 position = float4(LiberaParticleGetPosition(p), 1.0);
     float4 velocity = float4(LiberaParticleGetVelocity(p), 0.0);
     LiberaParticleSetPosition(p, float3(dot(LIBERA_LOAD(PointRows, 0u), position), dot(LIBERA_LOAD(PointRows, 1u), position),
@@ -42,6 +44,11 @@ LiberaParticle LiberaTopologyLoad(uint slot)
     LiberaParticleSetVelocity(p, float3(dot(LIBERA_LOAD(PointRows, 0u), velocity), dot(LIBERA_LOAD(PointRows, 1u), velocity),
         dot(LIBERA_LOAD(PointRows, 2u), velocity)));
     return p;
+}
+
+LiberaParticle LiberaTopologyLoad(uint slot)
+{
+    return LiberaTopologyPlace(LIBERA_LOAD(Particles, slot));
 }
 
 uint LiberaTopologyRuleId()
@@ -157,14 +164,14 @@ void LiberaTopologyStoreValues(uint index, uint source, uint recorded)
     {
         float4 value = float4(0.0, 0.0, 0.0, 0.0);
         if (recorded != 0u) value = LIBERA_LOAD(History, LiberaTopologyRecordedIndex(recorded - 1u, row));
-        else value = LiberaTopologyParticleValue(LIBERA_LOAD(Particles, source), row);
+        else value = LiberaTopologyParticleValue(LIBERA_LOAD(Drawn, source), row);
         LIBERA_STORE(Points, LIBERA_CONST(PointCapacity) * 3u + index * rows + row, value);
     }
 }
 
 LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
 {
-    LiberaParticle p = LiberaTopologyLoad(slot);
+    LiberaParticle p = LiberaTopologyPlace(LIBERA_LOAD(Drawn, slot));
     LiberaTopologyPoint result;
     result.position = LiberaParticleGetPosition(p);
     result.width = LiberaParticleGetSize(p).x;
@@ -243,14 +250,17 @@ uint4 LiberaTopologyCutToLength(uint slot, uint4 meta, LiberaParticle p)
     return meta;
 }
 
-// Trail: committed points oldest first, then the head (the particle now) when flagged.
+// Trail: committed points oldest first, then the head (the particle now) when flagged. #277: the newest point of a live
+// particle's trail is always the particle: without a head Trail committed it in the last step, so it is drawn from Drawn too.
 // Radial: the center, then the particle. Chain: walks `j` links from `slot`.
 LiberaTopologyPoint LiberaTopologyStripPoint(uint slot, uint4 meta, uint j)
 {
     uint rule = LiberaTopologyRuleId();
     if (rule == 1u)
     {
-        if (j < meta.y)
+        bool newest = false;
+        if (j + 1u == meta.y && (meta.w & 1u) == 0u) newest = LiberaTopologyAlive(slot);
+        if (j < meta.y && !newest)
         {
             uint index = LiberaTopologyHistoryIndex(slot, meta, j);
             LiberaTopologyPoint result;

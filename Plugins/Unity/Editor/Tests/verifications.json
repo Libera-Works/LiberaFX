@@ -322,6 +322,15 @@
       "draws": true,
       "timeoutSeconds": 600
     },
+    "LiberaFx.Unity.Editor.LiberaFixedStepRibbonVerification.Run": {
+      "group": true,
+      "env": {
+        "LIBERAFX_UNITY_FIXED_STEP_FIXTURES": "{fixtures}/fixed-step"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "$comment": "#277: GPU ribbons of a fixed-step effect are drawn between its last two steps; simulation and published ribbon stay the same."
+    },
     "LiberaFx.Unity.Editor.LiberaFixedStepVerification.Run": {
       "group": true,
       "env": {

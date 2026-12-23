@@ -5,7 +5,7 @@
   // Points / Segments / Counters buffers, which GpuTopology's Args and GpuTopologyDraw then use.
   "schemaVersion": 1,
   "id": "gpu-topology-custom",
-  "version": 2,
+  "version": 3,
   "prefix": "LiberaGpuTopologyCustom",
   "source": "GpuTopologyCustom.lsl",
   "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/RibbonMaterialValues.lsl", "../GpuShared/RibbonParticleRows.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../GpuShared/GpuRibbonUv.lsl" ],
@@ -20,7 +20,10 @@
     // The gpu-topology buffers: 3 float4 per point, the first point of each segment, counters.
     { "name": "Points", "kind": "rwBuffer", "type": "float4" },
     { "name": "Segments", "kind": "rwBuffer", "type": "uint" },
-    { "name": "Counters", "kind": "rwBuffer", "type": "uint" }
+    { "name": "Counters", "kind": "rwBuffer", "type": "uint" },
+    // #277: as gpu-topology's Drawn: the particles the built points show. Only Build reads it; Rank, Evaluate and the link
+    // come from Particles. Declared: 9 storage buffers (Unreal and Unity: 3 SRVs and 6 UAVs, of 64 and 8); Build uses 7.
+    { "name": "Drawn", "kind": "buffer", "type": "LiberaParticle" }
   ],
   "constants": [
     { "name": "Capacity", "type": "uint" },

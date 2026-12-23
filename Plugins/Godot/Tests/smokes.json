@@ -1144,6 +1144,31 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
+    "fixed_step_ribbon_smoke": {
+      "files": [
+        {
+          "from": "fixed-step/fixed-step-ribbon.lfxp",
+          "to": "fixed-step-ribbon.lfxp"
+        },
+        {
+          "from": "fixed-step/fixed-step-ribbon.txt",
+          "to": "fixed-step-ribbon.txt"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus",
+        "mobile"
+      ],
+      "d3d12": [
+        "mobile"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
     "owner_follow_smoke": {
       "files": [
         {
