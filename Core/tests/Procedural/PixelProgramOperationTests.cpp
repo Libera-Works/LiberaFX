@@ -191,9 +191,19 @@ void testNoises()
         return result;
     };
     const Row scale{4, 4, 7, 3}, shape{3, 0.5f, 0, 0};
+    // Recorded once: what the sampler must give for each kind (0 White to 11 Ridged). PixelNoiseTests.cpp has the noises' own bits.
+    constexpr Row wanted[12] = {
+        Row{0.378073f, 0.378073f, 0.713639f, 0.190725f}, Row{0.397509f, 0.708834f, 0.393916f, 0.173115f},
+        Row{0.597917f, 0.442768f, 0.513210f, 0.586487f}, Row{0.281478f, 0.705873f, 0.517348f, 0.111248f},
+        Row{0.392603f, 0.609794f, 0.477258f, 0.219579f}, Row{0.321327f, 0.545870f, 0.608658f, 0.373344f},
+        Row{0.035833f, 0.118032f, 0.334287f, 0.278214f}, Row{0.036273f, 0.223544f, 0.419857f, 0.349235f},
+        Row{0.552074f, 0.612777f, 0.442673f, 0.129562f}, Row{0.537105f, 0.431201f, 0.401610f, 0.813276f},
+        Row{0.288870f, 0.103182f, 0.186680f, 0.447536f}, Row{0.632954f, 0.869467f, 0.739862f, 0.405551f},
+    };
     for (auto variant = 0u; variant < 12; ++variant)
     {
         const auto value = noise(variant, scale, shape);
+        LIBERAFX_CHECK(near(value, wanted[variant], 1e-5f));
         for (const auto one : value) LIBERAFX_CHECK(one >= 0 && one <= 1);
         LIBERAFX_CHECK(noise(variant, {5, 4, 7, 3}, shape) != value && noise(variant, {4, 4, 8, 3}, shape) != value);
         LIBERAFX_CHECK(noise(variant, {4, 4, 7, 4}, shape) != value && noise(variant, scale, {3, 0.5f, 0, 0.25f}) != value);

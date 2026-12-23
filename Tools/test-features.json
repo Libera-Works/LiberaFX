@@ -4359,14 +4359,15 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaTextureAssetTests.cpp",
         "Plugins/Godot/liberafx_texture_assets.gd",
         "Plugins/Godot/src/Procedural/LiberaFxGodotTextureAssets.*",
-        "Plugins/Godot/Tests/texture_assets_smoke.gd"
+        "Plugins/Godot/Tests/texture_assets_smoke.gd",
+        "Plugins/Godot/Tests/texture_cpu_picture_smoke.gd"
       ],
       "dependsOn": ["procedural-resources", "engine-resources", "spawnable-package"],
       "tests": {
         "dotnet": ["--procedural-resources"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFxTextureAssetVerification.Run"],
         "unreal": ["Libera.Editor.Spawnable.TextureAssets"],
-        "godot": ["texture_assets_smoke"]
+        "godot": ["texture_assets_smoke", "texture_cpu_picture_smoke"]
       },
       "smoke": {
         "unity": ["LiberaFx.Unity.Editor.LiberaFxTextureAssetVerification.Run"],

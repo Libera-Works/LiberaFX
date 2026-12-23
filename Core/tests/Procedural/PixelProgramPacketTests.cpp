@@ -41,6 +41,26 @@ auto pixel(const Definition& program, float u, float v) -> Row
     return result;
 }
 
+// The lines of a picture are the samples at the texel centres, whichever lines are asked for.
+void testLines()
+{
+    auto program = Definition{};
+    LIBERAFX_CHECK(decode(fixtureBytes(), program) == LIBERA_OK);
+    const auto size = program.pixel.resolution, rowCount = liberafx::procedural_adapter::rowCount(program);
+    const auto draw = [&](std::uint32_t first, std::uint32_t count, float* out) {
+        return libera_procedural_pixel_draw_lines(&program.pixel, program.rows.data(), rowCount, 0, first, count, nullptr, nullptr, out);
+    };
+    auto lines = std::vector<float>(std::size_t{size} * 3 * 4);
+    LIBERAFX_CHECK(draw(size - 3, 3, lines.data()) == LIBERA_OK);
+    for (auto x = 0u; x < size; ++x)
+    {
+        const auto wanted = pixel(program, (static_cast<float>(x) + .5f) / static_cast<float>(size), (static_cast<float>(size) - .5f) / static_cast<float>(size));
+        LIBERAFX_CHECK(std::memcmp(wanted.data(), lines.data() + (std::size_t{size} * 2 + x) * 4, sizeof(float) * 4) == 0);
+    }
+    LIBERAFX_CHECK(draw(size - 2, 3, lines.data()) == LIBERA_INVALID_ARGUMENT && draw(size + 1, 0, lines.data()) == LIBERA_INVALID_ARGUMENT);
+    LIBERAFX_CHECK(draw(0, 1, nullptr) == LIBERA_INVALID_ARGUMENT);
+}
+
 void testFixture()
 {
     auto program = Definition{};
@@ -191,6 +211,7 @@ int main(int count, char** arguments)
     if (count > 2 && std::string_view{arguments[1]} == "--picture")
         return writePicture(arguments[2], count > 3 ? std::max(16, std::atoi(arguments[3])) : 512);
     testFixture();
+    testLines();
     testBrokenPackets();
     std::puts("Pixel program packet tests passed.");
     return 0;

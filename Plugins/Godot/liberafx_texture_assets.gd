@@ -167,8 +167,6 @@ static func _obstacle(source_file: String, all: Array) -> String:
 		return "its folder is not in the project"
 	if DisplayServer.get_name() == "headless":
 		return "this import runs without a window, and nobody would commit the files"
-	if RenderingServer.get_rendering_device() == null:
-		return "there is no RenderingDevice to draw them (Forward+ or Mobile)"
 	return ""
 
 

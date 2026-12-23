@@ -393,3 +393,21 @@ extern "C" LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedu
     return liberafx::procedural_pixel_detail::interpret(*program, rows, rowCount, u, v, static_cast<float>(time), sampler, user, particle,
         extraCustom, extraCount, rgba);
 }
+
+extern "C" LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_draw_lines(
+    const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount, double time, uint32_t firstLine,
+    uint32_t lineCount, LiberaProceduralPixelSampleTexture sampler, void* user, float* rgba)
+{
+    const auto validation = libera_procedural_pixel_validate(program, rows, rowCount, nullptr);
+    if (validation != LIBERA_OK) return validation;
+    const auto size = program->resolution;
+    if (!rgba || firstLine > size || lineCount > size - firstLine || !std::isfinite(time) || std::abs(time) > 1e9) return LIBERA_INVALID_ARGUMENT;
+    for (auto y = firstLine; y < firstLine + lineCount; ++y)
+        for (auto x = 0u; x < size; ++x, rgba += 4)
+        {
+            const auto result = liberafx::procedural_pixel_detail::interpret(*program, rows, rowCount, (static_cast<float>(x) + .5f) / static_cast<float>(size),
+                (static_cast<float>(y) + .5f) / static_cast<float>(size), static_cast<float>(time), sampler, user, nullptr, nullptr, 0, rgba);
+            if (result != LIBERA_OK) return result;
+        }
+    return LIBERA_OK;
+}

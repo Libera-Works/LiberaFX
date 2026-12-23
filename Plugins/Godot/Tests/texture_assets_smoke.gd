@@ -29,6 +29,7 @@ func run() -> void:
 	two = FileAccess.get_file_as_bytes("res://TextureImportTwo.lfxp")
 	work = OS.get_cmdline_user_args()[0]
 	first_import_and_move()
+	compatibility()
 	new_folder()
 	edited_and_deleted()
 	older_project_and_names()
@@ -66,6 +67,30 @@ func first_import_and_move() -> void:
 	expect("moved, then the effect changed", project, ["mine/Flame.exr"], EFFECT, "mine/Flame.exr", true)
 	check(FileAccess.get_file_as_bytes(project.path_join("mine/Flame.exr")) != written, "The new picture is in the same file")
 	check(FileAccess.get_file_as_string(project.path_join("mine/Flame.exr.import")).contains("mipmaps/generate=true"), "The user's import settings stay")
+
+
+# Without a RenderingDevice the CPU draws the file, and the effect plays from it. Another renderer finds the same file: the
+# picture that the GPU draws there is the one in it, and nothing is written.
+func compatibility() -> void:
+	var project := make("compatibility")
+	replace(project, "project.godot", "\"forward_plus\"", "\"gl_compatibility\"")
+	put(project, EFFECT, original)
+	var said := import_project(project)
+	check(not said.contains("cannot play"), "Compatibility: the import has nothing to warn of")
+	expect("Compatibility", project, [FIRST], EFFECT, FIRST, true)
+	write(project, "play.gd", PLAY)
+	var output := []
+	OS.execute(OS.get_executable_path(), ["--path", project, "-s", "res://play.gd", "--", "res://" + EFFECT], output, true)
+	if not check("\n".join(output).contains("PLAYS gl_compatibility 2"), "Compatibility: the effect plays from the file"):
+		print("\n".join(output))
+	var written := FileAccess.get_file_as_bytes(project.path_join(FIRST))
+	replace(project, "project.godot", "\"gl_compatibility\"", "\"forward_plus\"")
+	import_project(project)
+	expect("then Forward+", project, [FIRST], EFFECT, FIRST, true)
+	remove_tree(project.path_join(".godot"))
+	import_project(project)
+	expect("then Forward+, all imported again", project, [FIRST], EFFECT, FIRST, true)
+	check(FileAccess.get_file_as_bytes(project.path_join(FIRST)) == written, "Another renderer writes nothing")
 
 
 # The editor knows the project. While it is closed, an effect is copied into a folder that it has never seen.
@@ -350,13 +375,30 @@ func look() -> void:
 """
 
 
-func import_project(project: String, headless := false) -> void:
+# As a game plays it: the resource with the textures of its import.
+const PLAY := """extends SceneTree
+func _initialize() -> void:
+	play.call_deferred()
+func play() -> void:
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
+	root.add_child(player)
+	player.set_package(load(OS.get_cmdline_user_args()[0]))
+	player.play()
+	for frame in 6:
+		await process_frame
+	print("PLAYS %s %d" % [RenderingServer.get_current_rendering_method(), player.get_state()])
+	quit()
+"""
+
+
+func import_project(project: String, headless := false) -> String:
 	var output := []
 	var arguments := ["--path", project, "--import"]
 	if headless:
 		arguments.push_front("--headless")
 	var code := OS.execute(OS.get_executable_path(), arguments, output, true)
 	print("--- import %s (%d)\n%s" % [project.get_file(), code, "\n".join(output)])
+	return "\n".join(output)
 
 
 func pictures_of(project: String, folder := "") -> Array:

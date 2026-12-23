@@ -207,6 +207,13 @@ LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_s
     float u, float v, double time, LiberaProceduralPixelSampleTexture sampleTexture,
     void* context, const LiberaParticleMaterialValues* particle, const float* extraCustom, uint32_t extraCount, float rgba[4]);
 
+/* Lines of a texture's picture, for a host without compute shaders: the texel centres that the engines' bake draws, first
+   line first. rgba has 4 * resolution * lineCount floats. One validation for all of them; threads may draw other lines of
+   the same program. A program that samples a texture is LIBERA_INVALID_ARGUMENT without a sampler. */
+LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_draw_lines(
+    const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount, double time,
+    uint32_t firstLine, uint32_t lineCount, LiberaProceduralPixelSampleTexture sampleTexture, void* context, float* rgba);
+
 /* ---- Procedural resources (Procedural Model, Texture and Material nodes) ---- */
 
 typedef struct LiberaProceduralAdapter* LiberaProceduralAdapterHandle;

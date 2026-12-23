@@ -23,8 +23,10 @@ public:
     // The effect's textures that do not change, once each, in the order of the package:
     // {effect, node (32 hex digits each; effect "" when the project was never saved), name, content, size}.
     static godot::Array constant_textures(const godot::PackedByteArray& packageBytes);
-    // The picture of one of them as the effect draws it, linear half floats; null without a RenderingDevice.
+    // The picture of one of them as the effect draws it, linear half floats. The GPU draws it; without a RenderingDevice
+    // (the Compatibility renderer) the CPU does, with the same shader text (libera_procedural_pixel_draw_lines).
     static godot::Ref<godot::Image> bake(const godot::PackedByteArray& packageBytes, const godot::String& node);
+    static godot::Ref<godot::Image> bake_on_cpu(const godot::PackedByteArray& packageBytes, const godot::String& node); // tests compare the two
 
 protected:
     static void _bind_methods();

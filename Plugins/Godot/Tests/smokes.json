@@ -4389,7 +4389,31 @@
         "{artifacts}"
       ],
       "timeoutSeconds": 900,
-      "$comment": "#357 the textures of an imported effect as .exr files beside it, imported by real editor passes in projects of their own: first import, reimport, clone, move, change, edit, deletion, two effects, settings, replacement; and an asset is what the player draws."
+      "$comment": "#357 the textures of an imported effect as .exr files beside it, imported by real editor passes in projects of their own: first import, reimport, a project with the Compatibility renderer, clone, move, change, edit, deletion, two effects, settings, replacement; and an asset is what the player draws."
+    },
+    "texture_cpu_picture_smoke": {
+      "files": [
+        {
+          "from": "samples/CpuFountain.lfxp",
+          "to": "CpuFountain.lfxp"
+        },
+        {
+          "from": "procedural/TextureImport.lfxp",
+          "to": "TextureImport.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [
+        "{fixtures}/samples",
+        "{fixtures}/procedural"
+      ],
+      "timeoutSeconds": 300,
+      "$comment": "The CPU way of the texture import, for the Compatibility renderer: every still texture of the bundled samples, drawn by the CPU and by the GPU, texel by texel."
     },
     "library_bundle_smoke": {
       "files": [
