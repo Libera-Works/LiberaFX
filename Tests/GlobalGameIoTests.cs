@@ -30,6 +30,7 @@ internal static class GlobalGameIoTests
         try
         {
             Checks();
+            ToolSaysWhatIsTrue();
             SettingsFile(root);
             Cards();
             Folding();
@@ -46,6 +47,14 @@ internal static class GlobalGameIoTests
             Directory.Delete(root, true);
         }
         Console.WriteLine("PASS Global Game I/O (list, cards, folding, Effect nodes, package, generated files)");
+    }
+
+    // An export with globals works (Package below), so the tool that assistants read must not say that it is refused.
+    private static void ToolSaysWhatIsTrue()
+    {
+        var text = typeof(LiberaFx.Services.Mcp.GlobalGameIoMcpTools).GetMethod("Globals")!.GetCustomAttributes(typeof(System.ComponentModel.DescriptionAttribute), false)
+            .Cast<System.ComponentModel.DescriptionAttribute>().Single().Description;
+        Require(!text.Contains("refused", StringComparison.Ordinal) && text.Contains("LiberaFxConverter globals", StringComparison.Ordinal), "the tool does not call an export refused: " + text);
     }
 
     internal static void Require(bool condition, string message)
