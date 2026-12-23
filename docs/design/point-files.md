@@ -166,6 +166,10 @@ A reader never crashes, hangs or takes memory because a file says so.
 - glTF: numbers are read only from the file itself, or from a file next to it. Web addresses and paths that leave the folder are refused.
 - **Tests:** good files made by a script, then the same files cut at every length and with changed bytes. Each run must end in a
   result or in our own message, in time and with limited memory.
+- **Whole values are broken, too** (`--damaged-model-files`, 2026-12-24): counts, indices, links between the parts of a file, and numbers that
+  are none or huge, for the points of all formats and for the frames of a Vertex Animation. What a number changes is fixed by its seed.
+- **A glTF can ask for memory without having the bytes**: a list without data is zeros, and many lists can show the same bytes. So a list without
+  data has at most 16 million numbers, and a vertex at most 32 joints (8 sets). Joint places are worked out once for each node and frame.
 
 ## 7. Animation
 

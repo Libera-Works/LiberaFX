@@ -7,6 +7,8 @@ public sealed partial class GltfFile
 {
     /// <summary>The most values of one accessor (256 MB of numbers). A list without data in the file is as small as its count is big.</summary>
     public const int MaxValues = 64 << 20;
+    // Without data it takes nothing in the file, so a small file could ask for any amount of zeros, again and again.
+    private const int MaxEmptyValues = 16 << 20;
 
     private const int Int8 = 5120, UInt8 = 5121, Int16 = 5122, UInt16 = 5123, UInt32 = 5125, Float32 = 5126;
 
@@ -81,6 +83,7 @@ public sealed partial class GltfFile
     private Accessor Checked(int accessor, int width)
     {
         var from = At(accessor);
+        if (from.View is null && (long)from.Count * from.Width > MaxEmptyValues) throw GltfJson.Fault(from.Where, $"it has {from.Count} items and no data for them.");
         return from.Width == width ? from : throw GltfJson.Fault(from.Where, $"an item needs {width} numbers and has {from.Width}.");
     }
 

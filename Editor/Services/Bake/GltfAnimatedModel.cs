@@ -16,7 +16,7 @@ public static class GltfAnimatedModel
 
     public static AnimatedModel Read(GltfFile file)
     {
-        var numbers = 0L;
+        var (numbers, corners, flat) = (0L, 0L, 0L);
         var shown = file.SceneNodes.ToHashSet();
         VertexAnimationSampler.CheckVertices(file.SceneNodes.Select(index => file.Nodes[index].Mesh).OfType<int>()
             .Sum(mesh => file.Meshes[mesh].Primitives.Sum(primitive => (long)file.VertexCount(primitive))));
@@ -75,9 +75,12 @@ public static class GltfAnimatedModel
             foreach (var primitive in mesh.Primitives)
             {
                 var count = file.VertexCount(primitive);
-                Count(primitive.Indices is { } corners ? file.Count(corners) : count);
+                Count(primitive.Indices is { } list ? file.Count(list) : count);
                 var triangles = file.Triangles(primitive);
                 if (triangles.Length == 0) continue;
+                // Before the vertices are made: few bytes can name one vertex any number of times.
+                VertexAnimationSampler.CheckTriangles((corners += triangles.Length) / 3);
+                if (!primitive.Attributes.ContainsKey("NORMAL")) VertexAnimationSampler.CheckVertices(flat += triangles.Length);
                 for (var at = 0; at < triangles.Length; at += 3) (triangles[at + 1], triangles[at + 2]) = (triangles[at + 2], triangles[at + 1]);
                 int? Attribute(string name) => primitive.Attributes.TryGetValue(name, out var accessor) ? accessor : null;
                 var own = Vectors(primitive.Attributes["POSITION"]);
@@ -133,6 +136,7 @@ public static class GltfAnimatedModel
         {
             var samplers = GltfJson.Items(animation, "samplers", where).ToArray();
             var tracks = new List<AnimatedTrack>();
+            var moving = new HashSet<(int, AnimatedValue)>();
             foreach (var (channel, place) in GltfJson.Items(animation, "channels", where))
             {
                 var target = GltfJson.Object(channel, "target", place) ?? throw GltfJson.Fault(place, "'target' is missing.");
@@ -146,7 +150,7 @@ public static class GltfAnimatedModel
                 if (moved is not { } value || !shown.Contains(index)) continue;
                 if (node.Matrix is not null && value != AnimatedValue.Weights) throw GltfJson.Fault(place, "it moves a node that has a matrix.");
                 if (value == AnimatedValue.Weights && node.Weights.Length == 0) throw GltfJson.Fault(place, "it blends the shapes of a node that has none.");
-                if (tracks.Any(track => track.Node == index && track.Target == value)) throw GltfJson.Fault(place, "a second channel moves the same value.");
+                if (!moving.Add((index, value))) throw GltfJson.Fault(place, "a second channel moves the same value.");
                 var (sampler, from) = samplers[GltfJson.Index(channel, "sampler", place, samplers.Length)];
                 var steps = GltfJson.Text(sampler, "interpolation", from) switch
                 {

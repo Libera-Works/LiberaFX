@@ -754,6 +754,11 @@ internal static class Program
             LiberaFx.Tests.VertexAnimationTests.Run(GodotPackagePreviewTests.FindRepositoryRoot());
             return;
         }
+        if (args is ["--damaged-model-files"])
+        {
+            LiberaFx.Tests.DamagedModelFileTests.Run();
+            return;
+        }
         if (args is ["--gltf-file"])
         {
             LiberaFx.Tests.GltfFileTests.Run();

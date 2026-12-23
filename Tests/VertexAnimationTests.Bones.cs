@@ -10,7 +10,7 @@ internal static partial class VertexAnimationTests
 {
     // The hip stands at (0, 1, 0), the knee 1 m above it, and the knee turns by 90 degrees. The mesh hangs on a node that is moved
     // far away: with bones that counts for nothing.
-    private static GltfFileTests.Maker Leg(Vector3 axis, bool shape = false, int joint = 1)
+    internal static GltfFileTests.Maker Leg(Vector3 axis, bool shape = false, int joint = 1)
     {
         var turn = Turn(axis, 90);
         var make = Plate(path: "rotation", shape: shape, values: [0, 0, 0, 1, .. turn]);

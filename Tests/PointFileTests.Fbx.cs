@@ -98,7 +98,7 @@ internal static partial class PointFileTests
     private static readonly double[] SquarePoints = [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0];
 
     // A square with everything that a mesh can have, in a file with settings, usual values, bones and a camera.
-    private static byte[] RichFbx(bool wide, bool packed) => Fbx(wide, packed,
+    internal static byte[] RichFbx(bool wide, bool packed) => Fbx(wide, packed,
         new("FBXHeaderExtension", [], R("FBXHeaderVersion", 1003), R("Thumbnail", new byte[40])), Space(3, -2, 1, 2.54),
         new("Definitions", [], new Row("ObjectType", ["Model"], new Row("PropertyTemplate", ["FbxNode"], new Row("Properties70", [], P("Lcl Scaling", 1.0, 1.0, 1.0), P("RotationActive", 0))))),
         new("Objects", [],

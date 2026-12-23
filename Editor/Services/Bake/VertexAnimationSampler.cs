@@ -37,10 +37,11 @@ public static class VertexAnimationSampler
         long vertices = parts.Sum(node => (long)model.Meshes[model.Nodes[node].Mesh].Positions.Length);
         long triangles = parts.Sum(node => (long)model.Meshes[model.Nodes[node].Mesh].Indices.Length / 3);
         CheckVertices(vertices);
-        if (triangles > MaximumTriangles) throw TooLarge($"The model has {Number(triangles)} triangles; a Vertex Animation has at most {Number(MaximumTriangles)}.");
+        CheckTriangles(triangles);
 
         // The time between two frames is the length by a whole number, so that the last frame is the end of the clip.
         var steps = (int)Math.Clamp(Math.Round(seconds * (double)frameRate), 1, int.MaxValue / 2);
+        if (!float.IsFinite(steps / seconds)) throw new InvalidDataException($"'{clip.Name}' has no movement: it is too short.");
         var scene = new Scene(model, clip, parts);
         var first = scene.Shape(start);
         var size = Extent(first);
@@ -56,7 +57,7 @@ public static class VertexAnimationSampler
         for (var frame = 0; frame < frames; frame++) moments[frame] = model.At(clip, start + seconds * frame / steps);
         cancellation.ThrowIfCancellationRequested();
         if (pieces && Pieces(model, parts, moments) is { } rigid)
-            return Moves(rigid.Poses, rigid.Pivots.Length / 3 * 8) ? rigid with { Frames = frames, FrameRate = steps / seconds, Loop = loop == true } : throw Still(clip);
+            return Moves(rigid.Poses, rigid.Pivots.Length / 3 * 8) ? Finite(clip, rigid with { Frames = frames, FrameRate = steps / seconds, Loop = loop == true }) : throw Still(clip);
 
         CheckRows(vertices, frames, $"{Number(vertices)} vertices");
         var positions = new float[checked(vertices * frames * 3)];
@@ -77,7 +78,7 @@ public static class VertexAnimationSampler
         var largest = new Matrix4x4[model.Nodes.Count];
         foreach (var part in parts) largest[part] = model.Nodes[part].Bones?.Invoke(moments[0])[model.Meshes[model.Nodes[part].Mesh].Indices[0]] ?? Largest(moments, part);
         var (rest, indices) = Mesh(model, parts, largest, scene.Vertices, moments[0]);
-        return new(false, frames, steps / seconds, loop == true, rest, indices) { Positions = positions, Normals = normals };
+        return Finite(clip, new(false, frames, steps / seconds, loop == true, rest, indices) { Positions = positions, Normals = normals });
 
         void CheckRows(long columns, long blocks, string what)
         {
@@ -101,6 +102,21 @@ public static class VertexAnimationSampler
     internal static void CheckVertices(long vertices)
     {
         if (vertices > MaximumVertices) throw TooLarge($"The model has {Number(vertices)} vertices; a Vertex Animation has at most {Number(MaximumVertices)}.");
+    }
+
+    /// <summary>The same for triangles.</summary>
+    internal static void CheckTriangles(long triangles)
+    {
+        if (triangles > MaximumTriangles) throw TooLarge($"The model has {Number(triangles)} triangles; a Vertex Animation has at most {Number(MaximumTriangles)}.");
+    }
+
+    // Numbers of a file can be so large that a place in the scene is none any more.
+    private static VertexAnimationFrames Finite(AnimatedClip clip, VertexAnimationFrames made)
+    {
+        foreach (var values in new[] { made.Vertices, made.Pivots, made.Poses, made.Positions, made.Normals })
+            foreach (var value in values)
+                if (!float.IsFinite(value)) throw new InvalidDataException($"'{clip.Name}' has places that are too far away or too large to be numbers.");
+        return made;
     }
 
     private static InvalidDataException Still(AnimatedClip clip) => new($"Nothing moves in '{clip.Name}'.");

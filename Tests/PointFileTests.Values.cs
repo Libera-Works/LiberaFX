@@ -21,9 +21,9 @@ internal static partial class PointFileTests
     // ---- faces ----
 
     // A square with a square hole: the outline goes in to the hole and out again through the same two points.
-    private static readonly (double X, double Y)[] Ring = [(0, 0), (4, 0), (4, 4), (0, 4), (0, 0), (1, 1), (1, 3), (3, 3), (3, 1), (1, 1)];
+    internal static readonly (double X, double Y)[] Ring = [(0, 0), (4, 0), (4, 4), (0, 4), (0, 0), (1, 1), (1, 3), (3, 3), (3, 1), (1, 1)];
 
-    private static string FaceObj((double X, double Y)[] corners, Func<double, double, string>? place = null)
+    internal static string FaceObj((double X, double Y)[] corners, Func<double, double, string>? place = null)
     {
         place ??= (x, y) => string.Create(CultureInfo.InvariantCulture, $"{x:R} {y:R} 0");
         return string.Concat(corners.Select(corner => $"v {place(corner.X, corner.Y)}\n")) + "f " + string.Join(' ', Enumerable.Range(1, corners.Length)) + "\n";
@@ -97,12 +97,12 @@ internal static partial class PointFileTests
     // ---- values ----
 
     // Three points with a value of each kind: one number, three, four, a list between them, and names that cannot stay as they are.
-    private static byte[] ValuesPly() => Encoding.ASCII.GetBytes("ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\n" +
+    internal static byte[] ValuesPly() => Encoding.ASCII.GetBytes("ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\n" +
         "property ushort intensity\nproperty list uchar int seen_by\nproperty float vx\nproperty float vy\nproperty float vz\nproperty float turn_x\nproperty float turn_y\nproperty float turn_z\nproperty float turn_w\n" +
         "property float size\nproperty uchar 2nd-class\nproperty uchar Color\nproperty float lone_x\nend_header\n" +
         "0 0 0 7 2 1 2 1 2 3 .1 .2 .3 .9 10 1 4 .5\n1 0 0 8 0 4 5 6 .4 .5 .6 .7 20 2 5 .25\n0 0 1 nan 1 9 7 8 9 0 0 0 1 30 3 6 .125\n");
 
-    private static readonly PointFileSettings ValueSettings = PointFileSettings.Usual("v.ply") with
+    internal static readonly PointFileSettings ValueSettings = PointFileSettings.Usual("v.ply") with
         { MetresPerUnit = .1, Values = "intensity=intensity\nVelocity=v\nRotation=turn\nRadius=size\nplain=lone_x" };
 
     private static void Values()

@@ -73,7 +73,8 @@ public sealed partial class GltfFile
         if (json.Span.StartsWith("\uFEFF"u8)) json = json[3..];
         JsonDocument document;
         try { document = JsonDocument.Parse(json); }
-        catch (JsonException exception) { throw new InvalidDataException("glTF: the JSON of the file is damaged: " + exception.Message, exception); }
+        // The message of the exception can quote the whole rest of the file.
+        catch (JsonException exception) { throw new InvalidDataException($"glTF: the JSON of the file is damaged in line {exception.LineNumber + 1}, at byte {exception.BytePositionInLine}.", exception); }
         // Text that is no Unicode shows itself only when it is read.
         try { return new(document, binary, sideFile); }
         catch (InvalidOperationException exception) { throw new InvalidDataException("glTF: the JSON of the file holds damaged text.", exception); }

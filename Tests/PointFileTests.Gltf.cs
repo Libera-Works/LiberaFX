@@ -55,7 +55,7 @@ internal static partial class PointFileTests
     }
 
     // A square that a morph target lifts, with colours, UV, own values and bones, and beside it lines and points.
-    private static GltfFileTests.Maker Scene()
+    internal static GltfFileTests.Maker Scene()
     {
         var make = new GltfFileTests.Maker();
         var position = make.Floats("VEC3", 3, 9, 9, 9, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0); // nobody uses the first one

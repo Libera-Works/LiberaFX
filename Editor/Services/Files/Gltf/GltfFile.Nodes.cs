@@ -40,12 +40,13 @@ public sealed partial class GltfFile
     /// <summary>The matrix from a node to the scene, by columns; <paramref name="poses"/> replaces the poses of single nodes.</summary>
     public double[] World(int node, IReadOnlyDictionary<int, GltfPose>? poses = null)
     {
-        var world = Local(node);
-        for (var parent = Nodes[node].Parent; parent >= 0; parent = Nodes[parent].Parent) world = Multiply(Local(parent), world);
+        var world = Local(node, poses);
+        for (var parent = Nodes[node].Parent; parent >= 0; parent = Nodes[parent].Parent) world = Multiply(Local(parent, poses), world);
         return world;
-
-        double[] Local(int index) => poses is not null && poses.TryGetValue(index, out var pose) ? pose.Matrix() : Nodes[index].Matrix ?? Nodes[index].Pose.Matrix();
     }
+
+    private double[] Local(int node, IReadOnlyDictionary<int, GltfPose>? poses) =>
+        poses is not null && poses.TryGetValue(node, out var pose) ? pose.Matrix() : Nodes[node].Matrix ?? Nodes[node].Pose.Matrix();
 
     /// <summary>first × second, both by columns: second is applied first.</summary>
     public static double[] Multiply(double[] first, double[] second)

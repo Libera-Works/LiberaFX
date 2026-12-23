@@ -81,7 +81,7 @@ internal static partial class PointFileTests
     private static byte[] PlyText() => Encoding.ASCII.GetBytes("ply\nformat ascii 1.0\n" + PlyHeader +
         "0 0 0 0 0 1 255 0 128 255 0 0 -7\n1 0 0 0 0 1 255 0 128 0 1 0 300\n1 1 0 0 0 1 0 0 0 255 1 1 1\n0 1 0 0 0 1 255 255 255 255 0 1 2\n2 5 6\n1 4 0 1 2 3\n0 3 0 1 2\n");
 
-    private static byte[] PlyBinary(bool little)
+    internal static byte[] PlyBinary(bool little)
     {
         using var stream = new MemoryStream();
         stream.Write(Encoding.ASCII.GetBytes($"ply\r\nformat binary_{(little ? "little" : "big")}_endian 1.0\r\n" + PlyHeader.Replace("\n", "\r\n")));

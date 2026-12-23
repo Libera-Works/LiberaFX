@@ -3358,6 +3358,7 @@
         "Editor/Views/Graph/LayerFlowView.PointFiles.cs",
         "Editor/Views/PointSets/PointFileImport*.cs",
         "Editor/ViewModels/Panels/NodePropertiesPaneViewModel.PointFiles.cs",
+        "Tests/DamagedModelFileTests.cs",
         "Tests/GltfFileTests.cs",
         "Tests/PointFileTests*.cs",
         "Tools/Write-ShellPointFile.py",
@@ -3376,7 +3377,7 @@
       "dependsOn": ["runtime-host", "procedural-resources", "shader-sdk"],
       "ui": ["--point-set-viewer", "--shape-cards", "--emit-shapes"],
       "tests": {
-        "dotnet": ["--point-set-gpu", "--point-set-viewer", "--shape-cards", "--emit-shapes", "--point-files", "--gltf-file", "--point-set-morph", "--gpu-point-set-sources"],
+        "dotnet": ["--point-set-gpu", "--point-set-viewer", "--shape-cards", "--emit-shapes", "--point-files", "--gltf-file", "--damaged-model-files", "--point-set-morph", "--gpu-point-set-sources"],
         "ctest": ["liberafx_point_set_tests", "liberafx_point_set_basis_tests", "liberafx_gpu_point_set_tests", "liberafx_point_set_reuse_tests"],
         "unreal": ["Libera.Runtime.PointSetGpu", "Libera.Runtime.EmitFromShape", "Libera.Runtime.GpuPointSetSource", "Libera.Runtime.PointSetEngineMesh", "Libera.Runtime.PointSetSkeletalMesh", "Libera.Editor.EngineMeshPreview"],
         "godot": ["point_set_gpu_smoke", "emit_from_shape_smoke", "gpu_point_set_source_smoke", "point_set_engine_mesh_smoke", "point_set_skeletal_mesh_smoke", "engine_mesh_preview_smoke"],
@@ -3965,6 +3966,7 @@
         "dotnet": [
           "--vertex-animation",
           "--vertex-animation-card",
+          "--damaged-model-files",
           "--shader-sdk"
         ],
         "godot": [

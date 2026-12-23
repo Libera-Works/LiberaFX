@@ -248,7 +248,7 @@ internal static partial class VertexAnimationTests
     // ---- glTF ----
 
     // A plate of two triangles below a node that moves; glTF axes: X to the left, Z to the front.
-    private static GltfFileTests.Maker Plate(bool normals = true, bool shape = false, string path = "translation", string? steps = null, float[]? values = null)
+    internal static GltfFileTests.Maker Plate(bool normals = true, bool shape = false, string path = "translation", string? steps = null, float[]? values = null)
     {
         var make = new GltfFileTests.Maker();
         var attributes = new JsonObject { ["POSITION"] = make.Floats("VEC3", 3, 0, 0, 0, 1, 0, 0, 1, 2, 0, 0, 2, 0) };

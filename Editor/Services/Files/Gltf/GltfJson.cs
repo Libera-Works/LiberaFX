@@ -12,7 +12,11 @@ public static class GltfJson
 
     public static JsonElement? Object(JsonElement parent, string name, string where) => Of(parent, name, where, JsonValueKind.Object, "an object");
 
-    public static string? Text(JsonElement parent, string name, string where) => Of(parent, name, where, JsonValueKind.String, "text")?.GetString();
+    public static string? Text(JsonElement parent, string name, string where)
+    {
+        try { return Of(parent, name, where, JsonValueKind.String, "text")?.GetString(); }
+        catch (InvalidOperationException) { throw Fault(where, $"'{name}' is damaged text."); } // no Unicode; it shows itself only now
+    }
 
     /// <summary>The items of a list with their places, such as "meshes[2]"; none when the list is missing.</summary>
     public static IEnumerable<(JsonElement Value, string Where)> Items(JsonElement parent, string name, string where)
