@@ -179,9 +179,17 @@ When a formula is not enough, a node can call a function that you write in shade
 1. In the pack's file, write `"lsl": "StudioWobble"` instead of `"graph"`. `typePolicy` is `FloatUnary` or `FloatBroadcast`, with 1 to 4 `Float` inputs.
 2. Put the function into a `.lsl` file in the pack's `shaders` folder: `float StudioWobble(float time, float speed) { ... }`. Its name starts with the project's owner name (`studio` gives `Studio`). It gets numbers and gives a number; it cannot read particles or textures.
 3. Write the shaders of the project: `LiberaFxConverter shaders --project project.lfxsettings --nodes <folder> --engine godot --outdir <folder in the Godot project>`, or `--engine unity --outdir <folder>`, where the folder is named `Resources` and is under the Unity project's `Assets`.
-4. Godot: set the project setting `libera_fx/shaders/project_interpreter` to the `libera-interpreter.json` it wrote. Unity finds its two files (`LiberaProjectGpuParticle.compute` and `LiberaProjectInterpreter.json`) by name. An exported game gets the files too.
+4. Godot: set the project setting `libera_fx/shaders/project_interpreter` to the `libera-interpreter.json` it wrote. Unity finds its three files by name: `LiberaProjectGpuParticle.compute`, `LiberaProjectGpuParticleD3D12.compute` (the same shader for Direct3D 12) and `LiberaProjectInterpreter.json`. Keep all three. An exported game gets what it needs of them.
 
-**Unity needs minutes for this shader** when a function changed (3 to 5 minutes on our computer). The wait comes when the first GPU effect plays after the change. A file that did not change is not written again, so nothing compiles then. **Godot needs about 5 seconds** when the first GPU effect plays, the same as without functions of your own. Trying out a curve is quicker as a formula: a changed formula compiles no shader.
+**How long Unity compiles this shader** when a function changed depends on the project's graphics API. The wait comes when the first GPU effect plays after the change. On our computer:
+
+| Graphics API | Time |
+|---|---|
+| Direct3D 12 | about 3 seconds |
+| Direct3D 11 | 3 to 4 minutes |
+| Vulkan | 9 to 11 minutes |
+
+On Direct3D 12 Unity uses its newer compiler (DXC) for this shader. The particles are the same, up to rounding. The graphics API is set in **Project Settings > Player > Other Settings > Graphics APIs for Windows**. A game that is built for several of them waits for each. A file that did not change is not written again, so nothing compiles then. **Godot needs about 5 seconds** when the first GPU effect plays, the same as without functions of your own. Trying out a curve is quicker as a formula: a changed formula compiles no shader.
 
 **A mistake in a function** can be found before the engine sees it, on Windows (x64). This needs Microsoft's shader compiler (DXC), which is not part of LIBERA FX. In **Settings > Project > Node Packs**, choose **Get the compiler…**: a window shows where it comes from, its size, its licence files and the folder in your user data where it is kept, and downloads it when you choose **Download** (32.5 MB). On a computer without internet, choose a file that you downloaded elsewhere. **Remove the compiler** on the same page deletes it.
 

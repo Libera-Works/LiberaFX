@@ -2,13 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace LiberaFx.Unity
 {
     /// <summary>
     /// #327 (docs/design/shared-contracts.md 8.7): the project's own GPU particle interpreter, which is the shipped one and the shader
-    /// functions of the project's node packs. LiberaFxConverter writes it into a Resources folder of the project: a compute shader and the
-    /// list of the operators. One for the project: every effect uses it. When it cannot be used, that is reported once, the shipped one
+    /// functions of the project's node packs. LiberaFxConverter writes it into a Resources folder of the project: a compute shader, the same
+    /// shader for Direct3D 12 and the list of the operators. One for the project: every effect uses it. When it cannot be used, that is reported once, the shipped one
     /// runs, and effects with the project's functions are refused by pack name. Main thread only.
     /// </summary>
     internal static class LiberaFxProjectShaders
@@ -17,7 +18,7 @@ namespace LiberaFx.Unity
         [Serializable] sealed class Manifest { public Entry[] shaders = Array.Empty<Entry>(); }
         [Serializable] sealed class Entry { public string module = "", textHash = ""; }
 
-        const string ListName = "LiberaProjectInterpreter", ShaderName = "LiberaProjectGpuParticle", Again = " Run LiberaFxConverter shaders --project again.";
+        const string ListName = "LiberaProjectInterpreter", Again = " Run LiberaFxConverter shaders --project again.";
         static readonly HashSet<string> noted = new HashSet<string>(StringComparer.Ordinal); // packs
         static bool read;
         static string current;
@@ -68,17 +69,32 @@ namespace LiberaFx.Unity
             return Array.Find(manifest.shaders, entry => entry.module == "gpu-particle")?.textHash;
         }
 
+        internal const string ShaderName = "LiberaProjectGpuParticle", Direct3D12Name = ShaderName + "D3D12";
+
+        /// <summary>
+        /// The file for a graphics API. The one for Direct3D 12 is compiled with DXC, in seconds instead of minutes. Decided by the API: on Direct3D 11 that
+        /// shader says that it is supported, and does nothing.
+        /// </summary>
+        internal static string NameFor(GraphicsDeviceType api) => api == GraphicsDeviceType.Direct3D12 ? Direct3D12Name : ShaderName;
+
         /// <summary>The particle simulation: the project's, or the shipped one. Null: missing from Resources.</summary>
         internal static ComputeShader Simulation()
         {
             if (simulation) return simulation;
             if (Current != null)
             {
-                var own = Resources.Load<ComputeShader>(ShaderName);
+                var name = NameFor(SystemInfo.graphicsDeviceType);
+                var own = Resources.Load<ComputeShader>(name);
+                if (!own && name == Direct3D12Name && (own = Resources.Load<ComputeShader>(ShaderName)))
+                {
+                    // Written before Direct3D 12 had a file of its own. The first file works there as well; only its compiler is slow.
+                    Debug.LogWarning("LIBERA FX: " + name + " is missing, so Direct3D 12 uses " + ShaderName + ", which Unity compiles for minutes." + Again);
+                    name = ShaderName;
+                }
                 // A kernel that does not compile is missing, or not supported once it was asked for.
-                var found = !own ? ShaderName + " is missing." + Again
-                    : !own.HasKernel("Simulate") || !own.IsSupported(own.FindKernel("Simulate")) ? CompilerMessage(own) ?? ShaderName + " does not compile, or not for this GPU."
-                    : !own.HasKernel("LiberaTable_" + current) ? ShaderName + " and " + ListName + " are of different runs of the converter." + Again : null;
+                var found = !own ? name + " is missing." + Again
+                    : !own.HasKernel("Simulate") || !own.IsSupported(own.FindKernel("Simulate")) ? CompilerMessage(own) ?? name + " does not compile, or not for this GPU."
+                    : !own.HasKernel("LiberaTable_" + current) ? name + " and " + ListName + " are of different runs of the converter." + Again : null;
                 if (found == null) return simulation = own;
                 current = null;
                 NativeGpuPayload.SetProjectOperators(null);

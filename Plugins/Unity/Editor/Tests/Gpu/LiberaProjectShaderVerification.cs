@@ -6,7 +6,9 @@ using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 using UnityEditor;
+using UnityEditor.Rendering;
 using UnityEngine;
+using UnityEngine.Rendering;
 using Object = UnityEngine.Object;
 
 namespace LiberaFx.Unity.Editor
@@ -19,7 +21,9 @@ namespace LiberaFx.Unity.Editor
     /// - With the interpreter the function gives the values of the built-in Smoothstep, which computes the same curve, and an effect
     ///   without the operator gives the same particles as on the shipped one, bit for bit.
     /// - A later version of the pack: one log line and the statistics say so. Files of another version of the package are not used.
-    /// Unity compiles the project's particle shader once, which takes minutes. Set LIBERAFX_UNITY_PROJECT_SHADER_FIXTURES to
+    /// - Direct3D 12 has a file of its own, compiled with DXC. RunDirect3D12 does all of the above on it, so the comparison with the shipped shader is one
+    ///   between the two compilers. Direct3D 11 and Vulkan keep the other file, and a player gets only what its graphics APIs load.
+    /// On Direct3D 11 Unity compiles the project's particle shader once, which takes minutes. Set LIBERAFX_UNITY_PROJECT_SHADER_FIXTURES to
     /// the folder of LiberaFx.Tests --project-shader-fixtures after regen-fixtures.py. Exits the Editor (0 = pass).
     /// </summary>
     public static class LiberaProjectShaderVerification
@@ -30,12 +34,17 @@ namespace LiberaFx.Unity.Editor
         static string directory;
         static readonly List<string> log = new List<string>();
 
-        public static void Run()
+        public static void Run() => Run(GraphicsDeviceType.Direct3D11);
+
+        /// <summary>Needs an editor with -force-d3d12.</summary>
+        public static void RunDirect3D12() => Run(GraphicsDeviceType.Direct3D12);
+
+        static void Run(GraphicsDeviceType api)
         {
             Exception failure = null;
             var report = "";
             Application.logMessageReceived += OnLog;
-            try { report = Verify(); }
+            try { report = Verify(api); }
             catch (Exception error) { failure = error; }
             finally
             {
@@ -44,14 +53,18 @@ namespace LiberaFx.Unity.Editor
                 LiberaFxProjectShaders.Reset();
             }
             if (failure != null) Debug.LogError("Project shader FAILED: " + failure);
-            else Debug.Log(report + "PASS: a shader function of the project gives the built-in values in Unity; what cannot run is refused by name");
+            else Debug.Log(report + "PASS on " + api + ": a shader function of the project gives the built-in values in Unity; what cannot run is refused by name");
             LiberaVerification.End(failure == null ? 0 : 1);
         }
 
         static void OnLog(string message, string stack, LogType type) => log.Add(message);
 
-        static string Verify()
+        static string Verify(GraphicsDeviceType api)
         {
+            // Elsewhere than on Windows, Run is for the API that the editor has.
+            Require(SystemInfo.graphicsDeviceType == api || api == GraphicsDeviceType.Direct3D11 && Application.platform != RuntimePlatform.WindowsEditor,
+                $"The editor runs on {SystemInfo.graphicsDeviceType}, not on {api}.");
+            Files();
             directory = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_PROJECT_SHADER_FIXTURES");
             Require(Path.IsPathRooted(directory ?? "") && Directory.Exists(directory), "Set LIBERAFX_UNITY_PROJECT_SHADER_FIXTURES.");
             Require(!Directory.Exists(AssetFolder), AssetFolder + " already exists; it is not overwritten.");
@@ -72,6 +85,8 @@ namespace LiberaFx.Unity.Editor
             Require(packs.Count == 1 && packs[0].Id == Pack && packs[0].ExportedVersion == "1.0.0" && packs[0].Version == "1.0.0" && !packs[0].Changed,
                 "The statistics name the pack.");
             Same(shipped, Particles("plain.lfxp", out _), "An effect without the operator is the same on both interpreters");
+            Require(LiberaFxProjectShaders.Simulation().name == (api == GraphicsDeviceType.Direct3D12 ? "LiberaProjectGpuParticleD3D12" : "LiberaProjectGpuParticle"),
+                "The file of this graphics API runs, not " + LiberaFxProjectShaders.Simulation().name);
             int alive = 0, changing = 0;
             var worst = 0f;
             for (var index = 0; index < shipped.Length; ++index)
@@ -95,6 +110,23 @@ namespace LiberaFx.Unity.Editor
                 Require(program.interpreter != null && LiberaFxProjectShaders.Simulation() == LiberaFxProjectShaders.Simulation(), "The project's shader is kept.");
             });
 
+            // An export from before Direct3D 12 had a file of its own: the first file runs there, and one message says so.
+            if (api == GraphicsDeviceType.Direct3D12)
+            {
+                var faster = Shaders + "/LiberaProjectGpuParticleD3D12.compute";
+                var kept = File.ReadAllText(faster);
+                log.Clear();
+                AssetDatabase.DeleteAsset(faster);
+                var slower = Particles("own.lfxp", out _);
+                Require(LiberaFxProjectShaders.Simulation().name == "LiberaProjectGpuParticle" && Told("D3D12 is missing") == 1 && Told("shaders --project again") == 1,
+                    "One message for an older export: " + string.Join("\n", log));
+                for (var index = 0; index < own.Length; ++index)
+                    Require(own[index].Alive == slower[index].Alive && (!own[index].Alive || (own[index].Color - slower[index].Color).magnitude < 1e-5f), "Both files give the same particles.");
+                File.WriteAllText(faster, kept);
+                AssetDatabase.ImportAsset(faster, ImportAssetOptions.ForceSynchronousImport);
+                Require(LiberaFxProjectShaders.Simulation().name == "LiberaProjectGpuParticleD3D12", "The new file is used as soon as it is there.");
+            }
+
             // A later version of the pack: only the list differs here, so that no shader compiles again.
             var text = File.ReadAllText(List);
             var source = JsonUtility.FromJson<Edited>(text).packs[0].source;
@@ -112,7 +144,23 @@ namespace LiberaFx.Unity.Editor
             log.Clear();
             Refused("own.lfxp", Pack, "not in this game's shaders");
             Require(Told("made for another version of this package") == 1, "One error for files of another version: " + string.Join("\n", log));
-            return $"PROJECT_SHADER particles={alive} inside_the_curve={changing} worst_difference={worst}\n";
+            return $"PROJECT_SHADER api={api} particles={alive} inside_the_curve={changing} worst_difference={worst}\n";
+        }
+
+        // Which file each graphics API loads, and that a player has it and no other.
+        static void Files()
+        {
+            const string Slow = "LiberaProjectGpuParticle", Fast = "LiberaProjectGpuParticleD3D12";
+            GraphicsDeviceType[] eleven = { GraphicsDeviceType.Direct3D11 }, twelve = { GraphicsDeviceType.Direct3D12, GraphicsDeviceType.Vulkan }, both = { eleven[0], twelve[0] };
+            foreach (var api in new[] { GraphicsDeviceType.Direct3D11, GraphicsDeviceType.Vulkan, GraphicsDeviceType.Metal })
+                Require(LiberaFxProjectShaders.NameFor(api) == Slow, api + " keeps its shader.");
+            Require(LiberaFxProjectShaders.NameFor(GraphicsDeviceType.Direct3D12) == Fast, "Direct3D 12 has its own.");
+            foreach (var (apis, slow, fast) in new[] { (eleven, true, false), (twelve, false, true), (both, true, true) })
+                Require(LiberaFxProjectShaderBuild.Needed(Slow, ShaderCompilerPlatform.D3D, apis, true) == slow && LiberaFxProjectShaderBuild.Needed(Fast, ShaderCompilerPlatform.D3D, apis, true) == fast,
+                    "The files of a player for " + string.Join(", ", apis));
+            Require(LiberaFxProjectShaderBuild.Needed(Slow, ShaderCompilerPlatform.Vulkan, twelve, true) && !LiberaFxProjectShaderBuild.Needed(Fast, ShaderCompilerPlatform.Vulkan, twelve, true),
+                "Vulkan's part of a player has the shader that Vulkan loads.");
+            Require(LiberaFxProjectShaderBuild.Needed(Slow, ShaderCompilerPlatform.D3D, twelve, false), "An export without the file for Direct3D 12 keeps its shader in a player.");
         }
 
         [Serializable] sealed class Edited { public string shipped = ""; public EditedPack[] packs = Array.Empty<EditedPack>(); }
@@ -128,7 +176,7 @@ namespace LiberaFx.Unity.Editor
                 File.Copy(file, Path.Combine(Shaders, Path.GetFileName(file)), true);
             // With a GUID of its own in each run Unity would compile the same text again, for minutes; it still compiles a changed one.
             foreach (var file in Directory.GetFiles(Shaders, "*.compute"))
-                File.WriteAllText(file + ".meta", "fileFormatVersion: 2\nguid: 5d1c2a4093b74c0e8f11327000000001\n");
+                File.WriteAllText(file + ".meta", "fileFormatVersion: 2\nguid: 5d1c2a4093b74c0e8f1132700000000" + (file.EndsWith("D3D12.compute", StringComparison.Ordinal) ? "2" : "1") + "\n");
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
         }
 

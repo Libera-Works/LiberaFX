@@ -18,6 +18,8 @@ internal static partial class ProjectShaderCommand
     /// <summary>What Unity loads by name (LiberaFxProjectShaders.cs): the list of operators, and the shipped shader with "Project" in its name.</summary>
     public const string UnityList = "LiberaProjectInterpreter.json";
     public static string UnityName(string shipped) => "LiberaProject" + Path.GetFileName(shipped)["Libera".Length..];
+    /// <summary>The same shader for Direct3D 12, where Unity can use its fast compiler.</summary>
+    public static string UnityDirect3D12Name(string shipped) => Path.GetFileNameWithoutExtension(UnityName(shipped)) + "D3D12.compute";
     // The simulation is the only place where an author can put such an operator. Four more modules have a copy of the interpreter
     // (GpuRenderGraph, GpuRenderGraphBatch, GpuTopologyCustom, GpuTopologyRender): they join when a Render Graph can have one, not
     // before, because Unity's compiler needs minutes for each.
@@ -135,10 +137,13 @@ internal static partial class ProjectShaderCommand
         // Without the packs' versions: a new number alone must not start the shader compiler.
         var table = ShaderGenerator.TextHash(fingerprint + string.Concat(packs.Select(pack => $"{pack.Pack.Id} {pack.Pack.ShaderSource}\n" +
             string.Concat(pack.Operators.Select(item => $"{item.Number} {NodePackShader.Call(item.Operator)}\n")))))[..8];
-        var name = UnityName(backend.OutputPath(shipped, ShaderProfiles.Compute));
+        var output = backend.OutputPath(shipped, ShaderProfiles.Compute);
         var text = $"#pragma kernel LiberaTable_{table}\n" + Emit(Compose(shipped, functions)).Replace("\r\n", "\n") +
             $"\n[numthreads(1, 1, 1)] void LiberaTable_{table}() {{}}\n";
-        Write(outdir, name, Lines(text, index => $"\"{files[index - 1]}\"", $"\"{name}\""));
+        // The second file is the same text for the DXC compiler: seconds instead of minutes (user, 2026-12-23). It is a file of its own because Unity
+        // cannot limit the pragma to Direct3D 12, and on Direct3D 11 such a shader does nothing without an error.
+        foreach (var (file, compiler) in new[] { (UnityName(output), ""), (UnityDirect3D12Name(output), "#pragma use_dxc\n") })
+            Write(outdir, file, Lines(compiler + text, index => $"\"{files[index - 1]}\"", $"\"{file}\""));
         Write(outdir, UnityList, JsonSerializer.Serialize(new { schemaVersion = 1, shipped = fingerprint, table, packs = list }, Indented) + "\n");
     }
 

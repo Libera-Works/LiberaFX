@@ -92,14 +92,15 @@ def shader_compiler_time() -> dict[str, str]:
     return {name: os.environ.get(name) or '45'}
 
 
-def batch_arguments(project: Path, method: str, major: int, draws: bool = False, graphics: bool = True) -> list[str]:
+def batch_arguments(project: Path, method: str, major: int, draws: bool = False, graphics: bool | str = True) -> list[str]:
     """The arguments of a Unity process that runs one method on a project. A method that draws gets the built-in pipeline
-    back on Unity 7000+, where it is off by default. Without graphics it runs as a server does, with no graphics device."""
+    back on Unity 7000+, where it is off by default. Without graphics it runs as a server does, with no graphics device.
+    graphics is a name such as d3d12 for a method that needs another graphics API than Direct3D 11."""
     arguments = ['-batchmode', '-projectPath', str(project)]
     if not graphics:
         arguments.append('-nographics')
     elif processes.WINDOWS:
-        arguments.append('-force-d3d11')
+        arguments.append(f"-force-{graphics if isinstance(graphics, str) else 'd3d11'}")
     arguments += ['-executeMethod', method]
     return arguments + (['-enable-builtin-rp-fallback'] if draws and major >= 7000 else [])
 

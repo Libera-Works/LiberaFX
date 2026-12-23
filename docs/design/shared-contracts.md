@@ -706,16 +706,17 @@ can be a pack's operator, so an author can put one into a Render Graph of GPU pa
 
 Unity goes first: its risk can be measured in one step, and nothing in it can stop the editor.
 
-**Unity, as built (#327).** `shaders --project --engine unity --outdir <a folder named Resources>` writes two files, found by name, without a setting:
+**Unity, as built (#327).** `shaders --project --engine unity --outdir <a folder named Resources>` writes three files, found by name, without a setting:
 
 - `LiberaProjectGpuParticle.compute`: the shipped simulation with the project's functions. `#line` names the pack's file. `LiberaProjectInterpreter.json`: the list for `setProjectOperators`.
+- `LiberaProjectGpuParticleD3D12.compute`: the same text with `#pragma use_dxc`, for Direct3D 12 only (decided by the user, 2026-12-23; see point 2 below).
 - `shipped` in the list is the hash of the shipped shader's text. The package has the same hash in `LiberaShaders.manifest.json` (`textHash`, for a module with `"fingerprint": true`), so a built
   player can compare too. Another one: an error that names the command.
 - `table` in the list is a hash of the shipped text, the functions and the numbers; the shader has an empty kernel `LiberaTable_<table>`. Two files of different runs (a half copied
   folder, a merge) are found that way. A new pack version alone changes the list only, and a file with the same text is not written again, so the shader compiler does not start.
 - `LiberaFxProjectShaders` (runtime) falls back as Godot does: one error, the shipped shader, and only effects with the project's operators are refused, by pack name. In the editor the files are read again
   after an import; an effect that was prepared with the old numbers must be played again, and says so.
-- One interpreter for the project; pools keep merging. No `use_dxc`: points 2 and 3 of the proposal below are not built.
+- One interpreter for the project; pools keep merging. Point 3 of the proposal below is not built.
 
 **Unreal: the include must exist in every project.** `/LiberaProject` is mapped only when the project has the folder `LiberaFx/Shaders`
 (`LiberaMapProjectShaders`), and an include that is not found stops the global shaders. So the operators need a second virtual folder that is always
@@ -726,9 +727,26 @@ The first time a project writes its shaders, the editor must be restarted; later
 
 1. **Write only what changed.** The converter leaves a file alone when its text is the same, so Unity imports nothing. The text depends on the
    project's `lsl` operators only: work on effects, on `graph` formulas and on other packs' data never starts a compiler.
-2. **dxc where the graphics API allows it.** `#pragma use_dxc` for D3D12 and Vulkan: seconds instead of minutes. Only D3D11 needs fxc. The converter writes
-   two files that hold the same text, one with `only_renderers d3d11` and one with dxc for the rest; a project without D3D11 in its list
-   never compiles the first.
+2. **DXC on Direct3D 12 (built; decided by the user, 2026-12-23: Direct3D 12 only).** Seconds instead of minutes. One source: the converter writes the
+   text twice, and `LiberaFxProjectShaders.NameFor` takes the file by the graphics API. Measured in Unity 6.3 on a Radeon RX 6700 XT, one run each, until the shader is ready:
+
+   | | FXC | DXC |
+   |---|---|---|
+   | Direct3D 12 | 151 to 206 s | 2.8 s |
+   | Direct3D 11 | 196 to 233 s | does not run |
+   | Vulkan | 548 and 677 s | 3.4 s (not used) |
+
+   - The particles of nine packages: bit-identical in eight; in the ninth 11 of 320 numbers differ, by at most 2.4e-7.
+   - On Direct3D 11 the DXC shader says `IsSupported` and does nothing, without an error. So the API decides, never `IsSupported`.
+   - `only_renderers d3d11` and `use_dxc d3d12` do not help in Unity 6.3: it has one compiler platform for Direct3D 11 and 12, and does not know the name `d3d12`.
+     Hence two files, written in one step from one string; `--project-shader` compares them without the pragma. (The manual of Unity 6.6 does list
+     `d3d12` for `use_dxc`: one file is possible once that is the oldest supported version.)
+   - The editor compiles a file at its first use, so the one that the API does not load costs only its import: 0.08 s for the DXC file on Direct3D 11, 0.09 s for the
+     FXC file on Direct3D 12. After a change of the graphics API the other file is loaded, without a new export. In a build `LiberaFxProjectShaderBuild` leaves out what the player's APIs do not load;
+     a build for both keeps both. Measured with a tiny player: Direct3D 12 alone 11 s, both 355 s, an export without the second file 278 s.
+   - An export without the second file still works: Direct3D 12 loads the first one, slowly, and one warning asks to write the shaders again.
+   - Vulkan stays on FXC, because Unity calls DXC there not ready for production.
+   - Only the project's interpreter has it. The shipped shaders keep FXC (`shader-sdk.md` §6.1 has the reasons).
 3. **Check before the import.** The converter compiles the text with dxc and reports a mistake with file and line in seconds, before any
    engine sees it. A mistake then never costs an fxc run.
    Found with #327: a mistake costs little in Unity either way. fxc stops at it after 0.1 s, with the pack's file and line. Only a function that compiles

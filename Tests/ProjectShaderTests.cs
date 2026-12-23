@@ -178,15 +178,19 @@ internal static class ProjectShaderTests
         // Without what was added it is the shipped shader.
         var rest = Regex.Replace(text, @"^#pragma kernel LiberaTable_\w+\n|\n\[numthreads\(1, 1, 1\)\] void LiberaTable_\w+\(\) \{\}\n$|\n// The project's node packs.*?return 0\.0;\n\}\n\n|    else if \(op >= 1024u\)\n    \{.*?\n    \}\n", "", RegexOptions.Singleline);
         Require(rest == File.ReadAllText(Path.Combine(package, "LiberaGpuParticle.compute")).Replace("\r\n", "\n"), "It is the shipped shader and the project's functions");
+        // Direct3D 12 gets the same text for the other compiler.
+        var other = File.ReadAllText(Path.Combine(output, "LiberaProjectGpuParticleD3D12.compute"));
+        Require(!text.Contains("use_dxc", StringComparison.Ordinal) && other.StartsWith("#pragma use_dxc\n", StringComparison.Ordinal)
+            && Regex.Replace(other["#pragma use_dxc\n".Length..], "#line [0-9]+ \"LiberaProject.*", "") == Regex.Replace(text, "#line [0-9]+ \"LiberaProject.*", ""), "Direct3D 12 has the same shader for DXC");
         var time = File.GetLastWriteTimeUtc(path);
-        Require(Write("first").Split("unchanged:").Length == 3 && File.GetLastWriteTimeUtc(path) == time, "A second run writes nothing");
+        Require(Write("first").Split("unchanged:").Length == 4 && File.GetLastWriteTimeUtc(path) == time, "A second run writes nothing");
         Pack(Path.Combine(root, "newer"), Curve, Operators("1.0.1"));
         var printed = Write("newer");
-        Require(printed.Split("unchanged:").Length == 2 && printed.Contains("wrote:", StringComparison.Ordinal), "A new version number alone writes the list only: " + printed);
+        Require(printed.Split("unchanged:").Length == 3 && printed.Contains("wrote:", StringComparison.Ordinal), "A new version number alone writes the list only: " + printed);
         Write("changed");
         Require(Read(Path.Combine(output, "LiberaProjectInterpreter.json")).GetProperty("table").GetString() != table, "Another function gives the kernel another name");
         var none = Directory.CreateDirectory(Path.Combine(root, "none")).Name;
-        Require(Write(none).Split("no longer needed").Length == 3 && Directory.GetFiles(output).Length == 2, "Files that nobody needs are named, not deleted");
+        Require(Write(none).Split("no longer needed").Length == 4 && Directory.GetFiles(output).Length == 3, "Files that nobody needs are named, not deleted");
     }
 
     // #327: with the compiler that the user can get, a mistake in a function is told before anything is written, with its place in the author's file.

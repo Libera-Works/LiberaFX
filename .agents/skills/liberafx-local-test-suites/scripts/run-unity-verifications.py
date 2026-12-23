@@ -144,7 +144,7 @@ class Runner:
 
     # --- Unity -------------------------------------------------------------------------------------------------------
     def run_unity(self, project: Path, log: Path, method: str, seconds: int, draws: bool, leave: bool, variables: dict,
-                  watch: Callable[[], str] | None = None, graphics: bool = True) -> Exit:
+                  watch: Callable[[], str] | None = None, graphics: bool | str = True) -> Exit:
         command = [str(self.options.unity_exe), *unity_project.batch_arguments(project, method, self.major, draws, graphics), '-logFile', str(log)]
         if leave:   # the method returns without exiting on success; the others exit the Editor themselves
             command.append('-quit')

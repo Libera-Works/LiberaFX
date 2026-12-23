@@ -179,9 +179,17 @@ LiberaFxConverter batch effects out --nodes nodes --project project.lfxsettings 
 1. パックのファイルで、`"graph"` の代わりに `"lsl": "StudioWobble"` と書きます。`typePolicy` は `FloatUnary` か `FloatBroadcast`、入力は `Float` を 1〜4 個です。
 2. パックの `shaders` フォルダーの `.lsl` ファイルに関数を書きます：`float StudioWobble(float time, float speed) { ... }`。名前は、プロジェクトの owner から始めます（`studio` なら `Studio`）。関数は数値を受け取って数値を返すだけで、パーティクルやテクスチャは読めません。
 3. プロジェクトのシェーダーを書き出します：`LiberaFxConverter shaders --project project.lfxsettings --nodes <フォルダー> --engine godot --outdir <Godot プロジェクトの中のフォルダー>`。Unity では `--engine unity --outdir <フォルダー>` とし、Unity プロジェクトの `Assets` の下の、`Resources` という名前のフォルダーを指定します。
-4. Godot では、プロジェクト設定 `libera_fx/shaders/project_interpreter` に、できた `libera-interpreter.json` を指定します。Unity は、できた 2 つのファイル（`LiberaProjectGpuParticle.compute` と `LiberaProjectInterpreter.json`）を名前で見つけます。書き出したゲームにも、これらのファイルが入ります。
+4. Godot では、プロジェクト設定 `libera_fx/shaders/project_interpreter` に、できた `libera-interpreter.json` を指定します。Unity は、できた 3 つのファイルを名前で見つけます：`LiberaProjectGpuParticle.compute`、`LiberaProjectGpuParticleD3D12.compute`（同じシェーダーの Direct3D 12 用）、`LiberaProjectInterpreter.json`。3 つとも残してください。書き出したゲームには、必要なものだけが入ります。
 
-**Unity では、関数を変えるたびに、このシェーダーのコンパイルに数分かかります**（手元の PC で 3〜5 分）。待つのは、変えたあと最初に GPU のエフェクトを再生するときです。変わっていないファイルは書き直さないので、そのときはコンパイルも起きません。**Godot では、最初の GPU エフェクトを再生するときの約 5 秒です。** 自分の関数がないときと同じです。カーブなどをいろいろ試すあいだは、数式のほうが早く済みます。数式を変えても、シェーダーのコンパイルは起きません。
+**Unity で、関数を変えたあとのコンパイルにかかる時間**は、プロジェクトのグラフィックス API で変わります。待つのは、変えたあと最初に GPU のエフェクトを再生するときです。手元の PC では次のとおりです。
+
+| グラフィックス API | 時間 |
+|---|---|
+| Direct3D 12 | 約 3 秒 |
+| Direct3D 11 | 3〜4 分 |
+| Vulkan | 9〜11 分 |
+
+Direct3D 12 では、このシェーダーに Unity の新しいコンパイラー（DXC）を使います。パーティクルの結果は、丸め誤差を除いて同じです。グラフィックス API は **Project Settings > Player > Other Settings > Graphics APIs for Windows** で決まります。複数の API 向けにゲームをビルドすると、それぞれの時間がかかります。変わっていないファイルは書き直さないので、そのときはコンパイルも起きません。**Godot では、最初の GPU エフェクトを再生するときの約 5 秒です。** 自分の関数がないときと同じです。カーブなどをいろいろ試すあいだは、数式のほうが早く済みます。数式を変えても、シェーダーのコンパイルは起きません。
 
 **関数の間違い**は、Windows（x64）では、エンジンに渡す前に見つけられます。それには Microsoft のシェーダーコンパイラー（DXC）が必要です。LIBERA FX には入っていません。**設定 > プロジェクト > ノードパック**の**コンパイラーを入手…**を選ぶと、ダウンロード元、サイズ、ライセンスのファイル、保存先（ユーザーデータのフォルダー）が表示されます。**ダウンロード**を選ぶとダウンロードします（32.5 MB）。インターネットにつながらないコンピューターでは、別のコンピューターでダウンロードしたファイルを選べます。同じページの**コンパイラーを削除**で削除できます。
 

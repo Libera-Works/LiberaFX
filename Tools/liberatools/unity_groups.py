@@ -53,7 +53,7 @@ def make_groups(methods: list[str], entries: dict[str, dict], seed: int) -> list
 
 
 def can_share(entry: dict) -> bool:
-    return bool(entry.get('group')) and not any(entry.get(key) for key in ('skip', 'driver', 'freshProject', 'after', 'timed', 'manual'))
+    return bool(entry.get('group')) and entry.get('graphics', True) is True and not any(entry.get(key) for key in ('skip', 'driver', 'freshProject', 'after', 'timed', 'manual'))
 
 
 def leave_out_covered(methods: list[str], entries: dict[str, dict]) -> tuple[list[str], list[str]]:
