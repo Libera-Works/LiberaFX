@@ -179,6 +179,14 @@ def godot_silence(root: Path, arguments: list) -> None:
     check(time.monotonic() - begin < 50, 'Godot: the silent smokes were not waited for')
 
 
+def godot_script_error(root: Path, arguments: list) -> None:
+    """A script error ends a smoke's checks, and the smoke may still end with 0 at once, before the watch looks."""
+    bench = Bench(root / 'bench', 'run-godot-smokes', [{'when': 'good.gd', 'err': 'SCRIPT ERROR: Invalid call.'}, {'when': '.'}])
+    code, _ = bench.run(*arguments, '--output', root / 'out', '--smokes', 'good', '--renderers', 'mobile')
+    check(code == 1, 'Godot: a smoke with a script error is no pass')
+    expect('Godot, script error', results(root / 'out', 'Smoke'), {'good mobile': ('FAIL', '^(script error|exit 0, but a script error)')})
+
+
 def godot(root: Path) -> None:
     repo, output, fixtures = godot_repository(root), root / 'out', root / 'fixtures'
     extension = 'liberafx_godot.dll' if processes.WINDOWS else 'libliberafx_godot.dylib' if processes.MAC else 'libliberafx_godot.so'
@@ -211,6 +219,7 @@ def godot(root: Path) -> None:
     ended = {name: row['Seconds'] for name, row in results(output, 'Smoke').items() if name in ('wrong mobile', 'slow mobile')}
     check(all(seconds < 30 for seconds in ended.values()), f'Godot: a script error and the time limit end the process: {ended}')
     godot_silence(root / 'silence', arguments)
+    godot_script_error(root / 'script-error', arguments)
     check('     the reason' in text and re.search(r'Godot smokes: 5 passed, 7 failed, 1 skipped', text) is not None,
           f'Godot: the output shows the end of a failed log and the counts: {text[-300:]}')
     good = bench.call('--rendering-method forward_plus --fixed-fps 60 --script res://good.gd')

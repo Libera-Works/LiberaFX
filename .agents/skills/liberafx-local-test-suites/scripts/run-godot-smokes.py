@@ -52,6 +52,11 @@ def said_fail(*files: Path) -> bool:
     return any(re.search(rb'^(ERROR: )?FAIL\b', file.read_bytes(), re.MULTILINE) for file in files)
 
 
+def script_error(errors: Path) -> bool:
+    """Godot goes on after a GDScript error, but the function that had it ends there, with the checks that it still had."""
+    return b'SCRIPT ERROR' in errors.read_bytes()
+
+
 class Watch:
     """Says when a smoke that has failed already need not go on. The result is FAIL either way, so only the time limit is saved."""
 
@@ -60,7 +65,7 @@ class Watch:
         self.sizes, self.since = (0, 0), time.monotonic()
 
     def __call__(self) -> str:
-        if b'SCRIPT ERROR' in self.errors.read_bytes():   # Godot keeps running after a GDScript error
+        if script_error(self.errors):
             return 'script error'
         sizes = tuple(file.stat().st_size for file in self.files)
         if sizes != self.sizes:   # it goes on with its other checks, and what they say helps
@@ -189,6 +194,8 @@ class Runner:
         if not ended.passed:
             result.detail = {'timeout': f'timeout after {seconds}s; {log}', 'script error': f'script error; {log}.err',
                              'silent': f'ended {SILENCE:g}s after its last output, as it had printed FAIL; {log}', '': f'{ended.text()}; {log}'}[ended.why]
+        elif script_error(Path(f'{log}.err')):   # it ended by itself before the watch looked
+            result.result, result.detail = 'FAIL', f'exit 0, but a script error ended some of its checks; {log}.err'
         elif said_fail(log, Path(f'{log}.err')):   # a check failed, and the smoke forgot to end with another code
             result.result, result.detail = 'FAIL', f'exit 0, but it printed FAIL; {log}'
         test_captures.complete_capture(folder, result.result == 'FAIL')

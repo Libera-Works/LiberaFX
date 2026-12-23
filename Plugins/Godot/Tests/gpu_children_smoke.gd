@@ -146,6 +146,9 @@ func stepped_state(batching: bool, file := "gpu-children.lfxp", frames := 90, li
 # spawn = the shipped way (Spawn over its range), full = every slot. The line: ms per frame (median), thread groups of the
 # simulation, the players' ms on the main thread.
 func live_timings(cases: String) -> void:
+	if not check(ClassDB.class_has_method("LiberaFxEffect", "_test_set_gpu_live_only"),
+			"no timings: this GDExtension is built without LIBERAFX_GODOT_TEST_HOOKS"):
+		return
 	var modes := OS.get_environment("LIBERAFX_GPU_LIVE_MODES").split(",", false)
 	if modes.is_empty():
 		modes = PackedStringArray(["full", "spawn"])
