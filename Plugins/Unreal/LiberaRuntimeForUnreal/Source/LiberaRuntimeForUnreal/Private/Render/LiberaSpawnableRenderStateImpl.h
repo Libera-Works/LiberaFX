@@ -487,6 +487,27 @@ struct FDefinition
     uint64 GpuBytes = 0;
 };
 
+// #256 (LiberaSpawnableRenderCpuSprites.cpp): a CPU sprite draw's particles read from the host and packed for the GPU
+// sprite chain, on any thread (PackCpuSprite touches no engine object).
+struct FPreparedCpuSprite
+{
+    uint64 Preparation = 0; // #394: the render state's when these are complete, else 0
+    int32 Count = 0;
+    float LocalTime = 0; // of the effect, in every particle's material values (#300)
+    TArray<uint32> Particles;
+    TArray<float> Custom;
+    TArray<LiberaParticleMaterialValues> Materials;
+    TArray<float> Extras;
+    TArray<float> Randoms;
+    // Procedural materials without extra custom data: the particle values texture's bytes (MaterialRows rows).
+    TUniquePtr<uint8[]> MaterialBytes;
+    int32 MaterialRows = 0;
+    bool bBounds = false; // Positions and Reach are this frame's (else the game thread computes them)
+    liberafx::CpuSpriteGpuBox Positions;
+    double Reach = -1;
+    FPreparedCpuSprite Copy() const; // the arrays too (MaterialBytes makes the struct move-only)
+};
+
 struct FInstance
 {
     TUniquePtr<FLiberaProceduralScope> Procedural;
@@ -506,6 +527,7 @@ struct FInstance
     TSharedPtr<LiberaLodViews::FScope> Lod;
     TSharedPtr<FLiberaInstanceAnchor> Anchor;
     TArray<LiberaCpuParticleRendering::FBatch> CpuDraws;
+    TArray<FPreparedCpuSprite> Prepared; // #394: of the draws in CpuDraws, by their index
     TArray<TUniquePtr<FLiberaRibbonRenderer>> Ribbons;
     FLiberaRibbonHistoryScope RibbonHistory;
     TArray<TStrongObjectPtr<ULiberaGpuEffectRuntime>> Gpu;
@@ -742,29 +764,8 @@ struct FLiberaSpawnableRenderState::FImpl
         int32 count, const double context[16], const double view[16], const double projection[4], bool visible);
     // Whether a model draw takes the GPU chain (a GPU form, not a Procedural Model, Libera.CpuModels.Gpu on).
     bool CpuModelOnGpu(const FCpuParticleDraw& system);
-    // #256 (LiberaSpawnableRenderCpuSprites.cpp): a CPU sprite draw's particles read from the host and packed for the GPU
-    // sprite chain, on any thread (PackCpuSprite touches no engine object).
-    struct FPreparedCpuSprite
-    {
-        const FInstance* Instance = nullptr;
-        int32 System = -1;
-        int32 Count = 0;
-        float LocalTime = 0; // of the effect, in every particle's material values (#300)
-        bool bOk = false;
-        TArray<uint32> Particles;
-        TArray<float> Custom;
-        TArray<LiberaParticleMaterialValues> Materials;
-        TArray<float> Extras;
-        TArray<float> Randoms;
-        // Procedural materials without extra custom data: the particle values texture's bytes (MaterialRows rows).
-        TUniquePtr<uint8[]> MaterialBytes;
-        int32 MaterialRows = 0;
-        bool bBounds = false; // Positions and Reach are this frame's (else the game thread computes them)
-        liberafx::CpuSpriteGpuBox Positions;
-        double Reach = -1;
-        FPreparedCpuSprite Copy() const; // the arrays too (MaterialBytes makes the struct move-only)
-    };
-    TArray<FPreparedCpuSprite> PreparedCpuSprites;
+    // #394: the preparation that FInstance::Prepared must be of; 0 is none. A new number drops what was prepared before.
+    uint64 Preparation = 1;
     // #285: the packed particles of the CPU draw being built per view: read once, used by each of its views.
     TOptional<FPreparedCpuSprite> PerViewPacked;
     bool PackCpuSprite(liberafx::SpawnableHost& host, const FInstance& instance, const FCpuParticleDraw& system,
@@ -865,7 +866,7 @@ struct FLiberaSpawnableRenderState::FImpl
     {
         {
             const LiberaHandoffTimings::FScope timing(LiberaHandoffTimings::EStage::Stage);
-            ON_SCOPE_EXIT { PreparedCpuSprites.Reset(); }; // #256: what the update did not take is stale
+            ON_SCOPE_EXIT { ++Preparation; }; // #256: what the update did not take is stale
             if (!StageUpdate(time)) return false;
         }
         const LiberaHandoffTimings::FScope timing(LiberaHandoffTimings::EStage::Issue);

@@ -632,14 +632,12 @@ bool FLiberaSpawnableRenderState::FImpl::PackCpuSprite(liberafx::SpawnableHost& 
     return true;
 }
 
-FLiberaSpawnableRenderState::FImpl::FPreparedCpuSprite FLiberaSpawnableRenderState::FImpl::FPreparedCpuSprite::Copy() const
+FPreparedCpuSprite FPreparedCpuSprite::Copy() const
 {
     auto copy = FPreparedCpuSprite{};
-    copy.Instance = Instance;
-    copy.System = System;
+    copy.Preparation = Preparation;
     copy.Count = Count;
     copy.LocalTime = LocalTime;
-    copy.bOk = bOk;
     copy.Particles = Particles;
     copy.Custom = Custom;
     copy.Materials = Materials;
@@ -663,7 +661,7 @@ FLiberaSpawnableRenderState::FImpl::FPreparedCpuSprite FLiberaSpawnableRenderSta
 // result for the first (or only) LOD Fade variant; anything it does not take is dropped when the update ends.
 void FLiberaSpawnableRenderState::FImpl::PrepareCpuSprites(liberafx::SpawnableHost& host)
 {
-    PreparedCpuSprites.Reset();
+    ++Preparation;
     if (bGpuAdmissionClosed || CVarLiberaCpuSpritesGpu.GetValueOnAnyThread() == 0) return;
     for (const auto& instance : Instances)
     {
@@ -688,16 +686,16 @@ void FLiberaSpawnableRenderState::FImpl::PrepareCpuSprites(liberafx::SpawnableHo
             }
             auto count = std::size_t{};
             if (host.cpuParticleCount(scope, id, count) != liberafx::Result::Ok || count > 1000000) continue;
-            auto& prepared = PreparedCpuSprites.AddDefaulted_GetRef();
-            prepared.Instance = instance.Get();
-            prepared.System = index;
+            if (instance->Prepared.Num() != systems.Num()) instance->Prepared.SetNum(systems.Num());
+            auto& prepared = instance->Prepared[index];
             // Unconnected Draw Matrix: the effect's own placement (UpdateCpuSprite's drawWorld).
             const auto effectToWorld = Owner.EffectToWorldMatrix();
             double context[16];
             DrawContext(effectToWorld, effectToWorld, context);
             auto error = FString{};
-            prepared.bOk = PackCpuSprite(host, *instance, system, batch, static_cast<int32>(count), context,
+            const auto packed = PackCpuSprite(host, *instance, system, batch, static_cast<int32>(count), context,
                 static_cast<float>(host.timeSnapshot().effectTime - instance->Started), prepared, error);
+            prepared.Preparation = packed ? Preparation : 0;
         }
     }
 }
@@ -720,11 +718,11 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
     if (LiberaLodViews::CurrentVariant() == 0)
     {
         const auto systemIndex = static_cast<int32>(&system - instance.Definition->CpuParticles.GetData());
-        packed = PreparedCpuSprites.FindByPredicate([&](const FPreparedCpuSprite& item)
+        if (instance.Prepared.IsValidIndex(systemIndex))
         {
-            return item.Instance == &instance && item.System == systemIndex && item.bOk && item.Count == count &&
-                (!procedural || item.LocalTime == localTime);
-        });
+            auto& item = instance.Prepared[systemIndex];
+            if (item.Preparation == Preparation && item.Count == count && (!procedural || item.LocalTime == localTime)) packed = &item;
+        }
     }
     const auto perView = placementViews.IsSplit();
     if (perView && placementViews.Index > 0 && PerViewPacked && PerViewPacked->Count == count)

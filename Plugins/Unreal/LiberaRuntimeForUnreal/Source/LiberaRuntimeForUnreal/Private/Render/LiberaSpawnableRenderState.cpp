@@ -264,7 +264,7 @@ ELiberaRuntimeResult FLiberaSpawnableRenderState::FailureResult() const { return
 
 void FLiberaSpawnableRenderState::PrepareShared(liberafx::SpawnableHost& host) { Impl->PrepareCpuSprites(host); }
 
-void FLiberaSpawnableRenderState::DiscardPrepared() { Impl->PreparedCpuSprites.Reset(); }
+void FLiberaSpawnableRenderState::DiscardPrepared() { ++Impl->Preparation; }
 
 void FLiberaSpawnableRenderState::UpdateOwnerPresentation()
 {

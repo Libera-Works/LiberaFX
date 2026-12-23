@@ -153,6 +153,28 @@ struct ProceduralPackageRenderer::Impl
     procedural_godot::Definition rootDefinition;
     std::map<procedural_godot::Id, procedural_godot::Definition> templates;
     std::vector<std::unique_ptr<procedural_godot::Scope>> scopes;
+    // #394: every draw asks for its scope in every frame, so an effect with many instances must not look through all of them.
+    struct ScopeKey
+    {
+        procedural_godot::Id container{};
+        std::uint64_t instance = 0;
+        auto operator==(const ScopeKey& other) const -> bool { return instance == other.instance && container == other.container; }
+    };
+    struct ScopeHash
+    {
+        auto operator()(const ScopeKey& key) const noexcept -> std::size_t
+        {
+            auto hash = std::uint64_t{};
+            std::memcpy(&hash, key.container.data(), sizeof(hash));
+            return static_cast<std::size_t>((hash ^ key.instance) * 11400714819323198485ull >> 16);
+        }
+    };
+    std::unordered_map<ScopeKey, procedural_godot::Scope*, ScopeHash> index; // the live scopes
+    auto find(const procedural_godot::Id& container, std::uint64_t instance) const -> const procedural_godot::Scope*
+    {
+        const auto found = index.find({container, instance});
+        return found == index.end() ? nullptr : found->second;
+    }
     godot::Node3D* owner = nullptr;
     CoordinateBasis basis = CoordinateBasis::godot();
     godot::Ref<godot::ImageTexture> white;
@@ -253,6 +275,7 @@ auto ProceduralPackageRenderer::Impl::create(const Definition& definition, const
         release(*scope);
         return Result::InsufficientWork;
     }
+    index[{container, instance}] = scope.get();
     scopes.push_back(std::move(scope));
     return Result::Ok;
 }
@@ -315,6 +338,7 @@ auto ProceduralPackageRenderer::handleEvent(const SpawnableHostEvent& event) -> 
                 event.kind == SpawnableHostEventKind::ForceTerminated && event.instanceId == 0)
             {
                 impl_->release(**scope);
+                impl_->index.erase({(*scope)->container, (*scope)->instance});
                 scope = impl_->scopes.erase(scope);
             }
             else
@@ -424,12 +448,8 @@ auto ProceduralPackageRenderer::bindMaterial(const std::uint8_t* container, std:
     {
         std::memcpy(target.data(), container, target.size());
     }
-    for (const auto& scope : impl_->scopes)
+    if (const auto* scope = impl_->find(target, instance))
     {
-        if (scope->container != target || scope->instance != instance)
-        {
-            continue;
-        }
         const auto found = scope->resources.find(resourceId);
         if (found == scope->resources.end() || !found->second || !found->second->programTexture)
         {
@@ -472,12 +492,8 @@ auto ProceduralPackageRenderer::resolveResourceTexture(const std::uint8_t* conta
     {
         std::memcpy(targetContainer.data(), container, targetContainer.size());
     }
-    for (const auto& scope : impl_->scopes)
+    if (const auto* scope = impl_->find(targetContainer, instance))
     {
-        if (scope->container != targetContainer || scope->instance != instance)
-        {
-            continue;
-        }
         const auto found = scope->resources.find(resourceId);
         if (found == scope->resources.end() || !found->second || found->second->mesh || !ensureTexture(*found->second))
         {
@@ -496,9 +512,8 @@ auto ProceduralPackageRenderer::resolveModelMesh(const std::uint8_t* container, 
     if (!impl_) return false;
     auto target = procedural_godot::Id{};
     if (container) std::memcpy(target.data(), container, target.size());
-    for (const auto& scope : impl_->scopes)
+    if (const auto* scope = impl_->find(target, instance))
     {
-        if (scope->container != target || scope->instance != instance) continue;
         const auto found = scope->resources.find(resourceId);
         if (found == scope->resources.end() || !found->second || !found->second->mesh) return false;
         mesh = found->second->mesh->mesh();
@@ -530,9 +545,8 @@ auto ProceduralPackageRenderer::resolveMaterialFormat(const std::uint8_t* contai
     if (!impl_) return false;
     auto target = procedural_godot::Id{};
     if (container) std::memcpy(target.data(), container, target.size());
-    for (const auto& scope : impl_->scopes)
+    if (const auto* scope = impl_->find(target, instance))
     {
-        if (scope->container != target || scope->instance != instance) continue;
         const auto found = scope->resources.find(resourceId);
         if (found == scope->resources.end() || !found->second || !found->second->native) return false;
         if (readsLodFade) *readsLodFade |= procedural_adapter::readsLodFade(found->second->native->definition()); // #285

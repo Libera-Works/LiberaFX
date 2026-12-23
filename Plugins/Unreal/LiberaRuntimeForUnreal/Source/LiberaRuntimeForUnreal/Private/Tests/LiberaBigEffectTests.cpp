@@ -65,26 +65,32 @@ static void Mix(uint64& hash, const void* data, SIZE_T size)
     for (SIZE_T index = 0; index < size; ++index) hash = (hash ^ bytes[index]) * 1099511628211ull;
 }
 
-static ULiberaSpawnableAsset* Load(FAutomationTestBase& test, const FString& path, FGuid& system)
+// The effect's own CPU system, or without one (every system is in a Spawnable Group) an invalid id.
+static ULiberaSpawnableAsset* Load(FAutomationTestBase& test, const FString& path, FGuid& system, bool grouped = false)
 {
     TArray<uint8> bytes;
     if (!test.TestTrue(TEXT("Read fixture ") + path, FFileHelper::LoadFileToArray(bytes, *path))) return nullptr;
     auto native = liberafx::SpawnablePackage{};
     if (!test.TestTrue(TEXT("Load fixture"), liberafx::loadSpawnablePackage(bytes.GetData(), bytes.Num(), native) ==
-                                                 liberafx::Result::Ok && native.cpuPrograms.size() > 24))
+                                                 liberafx::Result::Ok && (grouped || native.cpuPrograms.size() > 24)))
         return nullptr;
-    const auto* id = native.cpuPrograms.data() + 8;
-    const auto word = [id](int32 at) { return (uint32(id[at]) << 24) | (uint32(id[at + 1]) << 16) | (uint32(id[at + 2]) << 8) | uint32(id[at + 3]); };
-    system = FGuid(word(0), word(4), word(8), word(12));
+    system = FGuid{};
+    if (!grouped)
+    {
+        const auto* id = native.cpuPrograms.data() + 8;
+        const auto word = [id](int32 at) { return (uint32(id[at]) << 24) | (uint32(id[at + 1]) << 16) | (uint32(id[at + 2]) << 8) | uint32(id[at + 3]); };
+        system = FGuid(word(0), word(4), word(8), word(12));
+    }
     auto* package = NewObject<ULiberaSpawnableAsset>();
     if (!test.TestEqual(TEXT("Accept fixture"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return nullptr;
     return package;
 }
 
-// One game world with the effect and (points > 0) a Point Source publishing that many points; `frames` frames, then
+// One game world with the effect and (points > 0) a Point Source publishing that many points, or (signals > 0) that many
+// instances of its Spawnable Group; `frames` frames, then
 // `timed` timed frames, then three whose render data is digested (the digest is slow, so those frames are not timed).
 static FRun Run(FAutomationTestBase& test, ULiberaSpawnableAsset* package, const FGuid& system, int32 points, int32 frames,
-                int32 timed, UMaterial* additive, UMaterial* alpha)
+                int32 timed, UMaterial* additive, UMaterial* alpha, int32 signals = 0)
 {
     auto run = FRun{};
     auto init = UWorld::InitializationValues().AllowAudioPlayback(false).CreatePhysicsScene(false)
@@ -127,6 +133,9 @@ static FRun Run(FAutomationTestBase& test, ULiberaSpawnableAsset* package, const
         source->SetWorldPoints(grid);
         run.Ok &= test.TestTrue(TEXT("Publish the points"), source->Publish());
     }
+    for (auto index = 0; index < signals; ++index)
+        run.Ok &= test.TestEqual(TEXT("Start an instance"), effect->SendSignalLocation(TEXT("Fountain"),
+            FVector(1500.0, (index % 10 - 4.5) * 150.0, (index / 10 - 4.5) * 150.0)), ELiberaRuntimeResult::Ok);
     auto render = uint64{1469598103934665603ull};
     constexpr auto Digested = 3;
     for (auto frame = 0; frame < frames + timed + Digested; ++frame)
@@ -159,6 +168,7 @@ static FRun Run(FAutomationTestBase& test, ULiberaSpawnableAsset* package, const
     }
     run.Render = render;
     run.Ok &= effect->LastResult == ELiberaRuntimeResult::Ok;
+    if (!system.IsValid()) return run; // the digest of the render data has every instance's particles
     run.Ok &= effect->ReadCpuParticleCount(system, run.Live) == ELiberaRuntimeResult::Ok;
     auto hash = uint64{1469598103934665603ull};
     TArray<liberafx::CpuParticleSnapshot> snapshots;
@@ -238,6 +248,29 @@ bool FLiberaBigEffectTest::RunTest(const FString&)
         TestTrue(FString::Printf(TEXT("Run %d took prepared render data"), index), runs[index].Taken > 0);
         TestEqual(FString::Printf(TEXT("Run %d: the particles equal one thread's"), index), runs[index].Particles, runs[0].Particles);
         TestEqual(FString::Printf(TEXT("Run %d: the render data equals the game thread's"), index), runs[index].Render, runs[0].Render);
+    }
+
+    // #394: 40 instances of one effect, each with its own CPU system: every draw takes what was prepared for it.
+    package = Load(*this, FPaths::Combine(folder, TEXT("comparison/engine-fountain-signals-1k.lfxp")), system, true);
+    if (!package) return false;
+    constexpr auto kInstances = 40;
+    constexpr auto kFrames = 60;
+    runs.Reset();
+    for (const auto count : {0, 1, 2, 8})
+    {
+        lanes->Set(FMath::Max(count, 1), ECVF_SetByCode);
+        prepare->Set(count == 0 ? 0 : 1, ECVF_SetByCode);
+        LiberaHandoffTimings::GPreparedTaken = 0;
+        runs.Add(Run(*this, package, system, 0, kFrames, 0, additive, alpha, kInstances));
+        runs.Last().Taken = LiberaHandoffTimings::GPreparedTaken.load();
+        if (!TestTrue(FString::Printf(TEXT("%d thread(s) ran the instances"), count), runs.Last().Ok)) return false;
+    }
+    TestEqual(TEXT("No instance prepared with libera.Threads.PrepareRender 0"), runs[0].Taken, uint64{0});
+    for (auto index = 1; index < runs.Num(); ++index)
+    {
+        TestTrue(FString::Printf(TEXT("Instances, run %d: every draw took prepared render data (%llu)"), index, runs[index].Taken),
+            runs[index].Taken >= uint64{kInstances} * (kFrames - 5));
+        TestEqual(FString::Printf(TEXT("Instances, run %d: the render data equals the game thread's"), index), runs[index].Render, runs[0].Render);
     }
     return !HasAnyErrors();
 }
