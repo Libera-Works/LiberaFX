@@ -111,9 +111,14 @@ checked in all three engines.
   again; it changes the picture in Unreal only. The 2D surface is not hidden behind scene objects and is
   not sorted with other transparent objects; Unity and Godot draw it as a
   scene mesh. The 3D volume is not hidden behind objects in any engine.
-* **Compatibility renderer, Godot:** use Forward+ or Mobile. Compatibility and
-  headless runs reject GPU particles and fluids, and cannot capture Scene
-  Depth. A ComputeOnly [topology backend](engine-integration.md#topology-backend)
+* **Compatibility renderer, Godot:** use Forward+ or Mobile. In Compatibility GPU
+  particles, fluids and what shows a fluid's texture are left out, Scene Depth
+  cannot be captured, and the other parts of the effect play. A headless run
+  refuses an effect with GPU particles or fluids.
+  The import of an effect with such parts warns when the project uses
+  Compatibility and names them, and the game warns when it plays one. An effect with
+  a Procedural Texture that no file shows does not start there.
+  [What plays in Compatibility](godot-compatibility.md) lists it all. A ComputeOnly [topology backend](engine-integration.md#topology-backend)
   builds CPU particle topologies on the CPU there (the lines are the same).
 * **Reloading the extension, Godot:** not supported (`reloadable = false`): unloading it with `GDExtensionManager` in a
   running game after effects have played crashes Godot, so restart Godot instead.

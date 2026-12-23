@@ -247,6 +247,8 @@ void LiberaFxEffect::_bind_methods()
         &LiberaFxEffect::math_determinism_check);
     godot::ClassDB::bind_static_method("LiberaFxEffect", godot::D_METHOD("check_package_dependencies", "package_bytes"),
         &LiberaFxEffect::check_package_dependencies);
+    godot::ClassDB::bind_static_method("LiberaFxEffect", godot::D_METHOD("_parts_for_rendering_device", "package_bytes", "textures"),
+        &LiberaFxEffect::parts_for_rendering_device);
     godot::ClassDB::bind_method(godot::D_METHOD("set_preview_transform", "values"), &LiberaFxEffect::set_preview_transform);
     godot::ClassDB::bind_method(godot::D_METHOD("get_preview_transform"), &LiberaFxEffect::get_preview_transform);
     godot::ClassDB::bind_method(godot::D_METHOD("copy_bindings_from", "source"), &LiberaFxEffect::copy_bindings_from);

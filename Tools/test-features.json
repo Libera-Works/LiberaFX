@@ -1305,6 +1305,10 @@
         "Converter/Gpu/GpuLayout.generated.cs",
         "Plugins/Godot/src/Gpu/Shaders/LgpkLayout.generated.glsl.inc",
         "Plugins/Godot/Tests/gpu_particles.generated.gd",
+        "Plugins/Godot/Tests/compatibility_smoke.gd",
+        "Plugins/Godot/liberafx_renderer_check.gd",
+        "docs/site/godot-compatibility.md",
+        "docs/site/ja/godot-compatibility.md",
         "Plugins/Unity/Runtime/Gpu/LiberaGpuLayout.generated.cs",
         "Plugins/Unity/Runtime/Resources/LiberaGpuLayout.generated.hlsl",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuLayout.generated.ush",
@@ -1526,7 +1530,7 @@
           "Libera.Runtime.Spawnable.GpuFixture",
           "Libera.Runtime.Spawnable.RootGpuFixture"
         ],
-        "godot": ["gpu_canonical", "gpu_scope_smoke", "shader_cache_smoke", "gpu_start_programs_smoke", "compute_files_smoke", "shared_programs_smoke", "leftovers_smoke", "pack_operator_node_smoke", "project_shader_smoke", "project_shader_export_smoke", "project_shader_game_smoke"],
+        "godot": ["gpu_canonical", "gpu_scope_smoke", "compatibility_smoke", "shader_cache_smoke", "gpu_start_programs_smoke", "compute_files_smoke", "shared_programs_smoke", "leftovers_smoke", "pack_operator_node_smoke", "project_shader_smoke", "project_shader_export_smoke", "project_shader_game_smoke"],
         "unity": [
           "LiberaFx.Unity.Editor.LiberaGpuVerification.Run",
           "LiberaFx.Unity.Editor.LiberaGpuPlayModeVerification.Run",

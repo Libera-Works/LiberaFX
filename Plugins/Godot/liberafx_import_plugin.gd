@@ -6,6 +6,7 @@ const PackageScript := preload("liberafx_package.gd")
 const ResourceAdapter := preload("liberafx_resource_adapter.gd")
 const Libraries := preload("liberafx_library_import.gd")
 const TextureAssets := preload("liberafx_texture_assets.gd")
+const RendererCheck := preload("liberafx_renderer_check.gd")
 
 
 func _get_importer_name() -> String:
@@ -79,6 +80,7 @@ func _import(source_file: String, save_path: String, options: Dictionary,
 	pkg.set("source_file", source_file)
 	pkg.set("auto_resolved_resources", ResourceAdapter.resolve_package_resources(bytes))
 	pkg.set("soft_libraries", Libraries.bind(source_file, bytes, options, {}))
+	RendererCheck.warn(source_file, bytes, textures)
 	return ResourceSaver.save(pkg, "%s.%s" % [save_path, _get_save_extension()])
 
 

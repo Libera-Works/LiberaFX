@@ -6,6 +6,7 @@
 #include "liberafx/engine/Fields/LbWorldFieldPack.h"
 #include "LiberaFxGodotCameraProjection.h"
 #include "LiberaFxGodotGpuWorldBatch.h"
+#include "../Host/LiberaFxGodotGraphics.h"
 #include <algorithm>
 #include <array>
 
@@ -38,6 +39,14 @@ PackageGpuRenderer::~PackageGpuRenderer()
     impl_->stop();
 }
 
+
+auto PackageGpuRenderer::drawsWithoutRenderingDevice() -> bool
+{
+    auto* server = godot::RenderingServer::get_singleton();
+    return server && !server->get_rendering_device() && !withoutPicture();
+}
+
+auto PackageGpuRenderer::leftOut() const noexcept -> bool { return impl_->leftOut; }
 
 auto PackageGpuRenderer::unreadParameters() const -> const godot::PackedStringArray&
 {

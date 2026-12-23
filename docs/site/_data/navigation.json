@@ -251,6 +251,11 @@
           "ja": "エンジンごとの違い"
         },
         {
+          "path": "godot-compatibility.html",
+          "en": "Godot's Compatibility renderer",
+          "ja": "Godot の Compatibility レンダラー"
+        },
+        {
           "path": "time-and-determinism.html",
           "en": "Time and determinism",
           "ja": "時間と決定性"

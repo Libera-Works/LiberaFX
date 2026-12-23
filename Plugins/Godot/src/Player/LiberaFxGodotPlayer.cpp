@@ -203,6 +203,7 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
         result = candidate->gpu->attach(*this, gpuError_);
     }
     if (result == Result::Ok) {
+        if (candidate->gpu && candidate->gpu->leftOut()) warnLeftOut(packageBytes);
         ++playbackGeneration_;
         deliveringHost_ = nullptr; // an event of the play before has nothing to read any more
         heldHost_.reset();

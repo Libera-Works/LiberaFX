@@ -183,6 +183,40 @@
       "args": [],
       "timeoutSeconds": 180
     },
+    "compatibility_smoke": {
+      "$comment": "GPU particles and fluids are left out in the Compatibility renderer: the CPU parts of the effect play, and the import says so.",
+      "files": [
+        {
+          "from": "emitter-delta/emitter-delta.lfxp",
+          "to": "emitter-delta.lfxp"
+        },
+        {
+          "from": "f2d/generated-ribbon.lfxp",
+          "to": "generated-ribbon.lfxp"
+        },
+        {
+          "from": "samples/CpuFountain.lfxp",
+          "to": "CpuFountain.lfxp"
+        },
+        {
+          "from": "samples/ToonFlame.lfxp",
+          "to": "ToonFlame.lfxp"
+        }
+      ],
+      "repoFiles": [
+        {
+          "from": "Plugins/Godot/liberafx_renderer_check.gd",
+          "to": "liberafx_renderer_check.gd"
+        }
+      ],
+      "renderers": [
+        "gl_compatibility"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 120
+    },
     "direct_shrink_smoke": {
       "files": [
         {

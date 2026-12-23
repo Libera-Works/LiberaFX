@@ -141,6 +141,23 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
             impl->templates.push_back(std::move(definition));
         }
     }
+    if (drawsWithoutRenderingDevice() && (!impl->emitters.empty() || !rootFluids.empty() || !rootVolumes.empty() || !impl->templates.empty()))
+    {
+        // Compatibility: nothing of the GPU half exists, and the CPU parts of the effect play on. What
+        // stays are the textures that draws would have taken from a fluid, so that those draws are left out too.
+        impl->emitters.clear();
+        impl->templates.erase(std::remove_if(impl->templates.begin(), impl->templates.end(),
+            [](const auto& definition) { return definition.drawBindings.empty(); }), impl->templates.end());
+        for (auto& definition : impl->templates)
+        {
+            definition.emitters.clear();
+            definition.fluids.clear();
+            definition.volumes.clear();
+        }
+        impl->leftOut = true;
+        out.reset(new PackageGpuRenderer(std::move(impl)));
+        return Result::Ok;
+    }
     auto fluidTemplates = std::vector<Fluid2DTemplate>{};
     for (const auto& definition : impl->templates) {
         if (!definition.fluids.empty()) {

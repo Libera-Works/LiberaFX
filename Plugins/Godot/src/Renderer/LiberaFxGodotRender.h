@@ -309,6 +309,8 @@ private:
     PackageRenderRenderer(const MeshBindings& meshBindings,
                           const TextureBindings& textureBindings);
 
+    static auto showsFluid(const Draw& draw) -> bool; // a texture that a fluid of the effect makes
+    static auto showsFluid(const CpuParticleDraw& draw) -> bool;
     // #139: a scope's render configuration through Core's draw::describeRender (LiberaFxGodotRenderConfig.cpp): its
     // Ribbon renderers, CPU particle renderers and Render View, with Godot's resources resolved.
     static auto readDraws(const std::vector<std::uint8_t>& bytes,

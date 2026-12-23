@@ -44,6 +44,13 @@ PackageRenderRenderer::PackageRenderRenderer(const MeshBindings& meshBindings,
 {
 }
 
+auto PackageRenderRenderer::showsFluid(const Draw& draw) -> bool { return !draw.generatedTextures.empty(); }
+
+auto PackageRenderRenderer::showsFluid(const CpuParticleDraw& draw) -> bool
+{
+    return !draw.generatedTextures.empty() || !draw.modelDraw.generatedTextures.empty();
+}
+
 auto PackageRenderRenderer::create(const SpawnablePackage& package,
     const MeshBindings& meshBindings, const TextureBindings& textureBindings,
     const MaterialBindings& materialBindings,
@@ -52,6 +59,11 @@ auto PackageRenderRenderer::create(const SpawnablePackage& package,
     if (out) {
         return Result::Busy;
     }
+    // Without a RenderingDevice no fluid runs, so what shows a fluid's texture is not drawn.
+    const auto leaveOut = [gpu](auto& draws) {
+        if (!gpu || !gpu->leftOut()) return;
+        draws.erase(std::remove_if(draws.begin(), draws.end(), [](const auto& item) { return showsFluid(item); }), draws.end());
+    };
     auto candidate = std::unique_ptr<PackageRenderRenderer>(
         new PackageRenderRenderer(meshBindings, textureBindings));
     candidate->gpu_ = gpu;
@@ -73,6 +85,8 @@ auto PackageRenderRenderer::create(const SpawnablePackage& package,
     if (result != Result::Ok) {
         return result;
     }
+    leaveOut(candidate->rootDraws_);
+    leaveOut(candidate->rootCpuParticles_);
     candidate->templates_.reserve(package.templates.size());
     for (const auto& item : package.templates) {
         auto definition = TemplateDraws{};
@@ -84,6 +98,8 @@ auto PackageRenderRenderer::create(const SpawnablePackage& package,
         if (result != Result::Ok) {
             return result;
         }
+        leaveOut(definition.draws);
+        leaveOut(definition.cpuParticles);
         candidate->templates_.push_back(std::move(definition));
     }
     out = std::move(candidate);

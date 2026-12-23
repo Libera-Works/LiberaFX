@@ -68,6 +68,12 @@ public:
     PackageGpuRenderer(const PackageGpuRenderer&) = delete;
     auto operator=(const PackageGpuRenderer&) -> PackageGpuRenderer& = delete;
 
+    // The Compatibility renderer: GPU particles and fluids cannot run, and the effect plays without them. A run without a
+    // picture (#390) refuses them instead: a server must not lose a fluid that decides something without a word.
+    static auto drawsWithoutRenderingDevice() -> bool;
+    // create() found the Compatibility renderer: this renderer is empty, and the CPU draws that show a fluid are left out.
+    auto leftOut() const noexcept -> bool;
+
     // create() succeeds without a renderer when the package has no GPU payload.
     auto attach(godot::Node& owner, godot::String& error) -> Result;
     auto handleEvent(const SpawnableHostEvent& event, godot::String& error) -> Result;

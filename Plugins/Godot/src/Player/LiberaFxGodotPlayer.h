@@ -458,6 +458,9 @@ public:
     static Dictionary math_determinism_check();
     // #217: the unresolved hard dependencies of a package's dependency table (nothing is loaded).
     static godot::PackedStringArray check_package_dependencies(const godot::PackedByteArray& bytes);
+    // For the importers: what of the effect the Compatibility renderer cannot play: {particles, fluids: bool, textures:
+    // PackedStringArray, the names of the Procedural Textures that no file shows}. textures: the import's texture_assets.
+    static godot::Dictionary parts_for_rendering_device(const godot::PackedByteArray& bytes, const godot::Dictionary& textures);
 
     int set_preview_transform(const PackedFloat64Array& values);
     godot::Transform3D get_preview_transform() const { return previewTransform_; }
@@ -592,6 +595,7 @@ public:
 private:
     // LiberaFxGodotPlayerState.cpp
     int startPlayback(const PackedByteArray& packageBytes);
+    void warnLeftOut(const godot::PackedByteArray& bytes) const; // once a package: the Compatibility renderer
     int startPackage();
     // The package's bytes with its libraries bound. NotReady: a library is not bound yet; InvalidArgument: it can never
     // play. gpuError_ says why.
