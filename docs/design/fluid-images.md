@@ -1,0 +1,156 @@
+# A fluid as pictures (#400)
+
+Status: design (2026-12-23), section 9 waits for the user. Built: the writer of the files (section 6), without anything that
+calls it yet. The rest follows the lit smoke (#349).
+
+A fluid that looks right can be written out as pictures that follow each other: one PNG for each frame, or one sheet with all
+frames as tiles. The sheet plays on an ordinary sprite, so a heavy fluid becomes a light effect.
+
+## 1. What the user does
+
+1. Right-click the fluid's card (on the Local Field screen, in the Local Field graph) and choose **Write pictures...**
+2. Look at the small preview, change what is needed, press **Write**. A bar shows the progress; **Cancel** leaves no file.
+3. Press **Make a sprite of it**: a CPU Particle with one sprite, the sheet, its frames and Frame blending, ready to play.
+
+| Setting | At first | Range |
+|---|---|---|
+| Output | One sheet | One sheet / One file for each frame |
+| Picture size | 256 x 256 | 16 to 2,048 a side; the sheet at most 8,192 a side |
+| Frames | 64 | 1 to 512 on a sheet, 1 to 4,096 as files |
+| Length | 2 s | more than 0, up to 30 s |
+| Start | 0 s | 0 to 30 s: skips the time in which the fluid fills |
+| Loop | Off | Off / Soft |
+| Look from | Front | Front, side, top, or as the preview looks now |
+| Alpha (folded) | Straight | Straight / Premultiplied |
+
+The frame rate is frames divided by length and is only shown (64 in 2 s = 32 a second). Two settings that give a third would
+otherwise contradict each other. The number of tiles in a row is chosen by itself and shown ("8 x 8, 2048 x 2048").
+
+## 2. What is there already
+
+| Part | Use |
+|---|---|
+| Preview pictures (`preview-pictures.md`) | An engine draws the open effect at given times in a world of its own, with exact steps of 1/60 s, without touching the preview. Godot only; JPEG of 8 bits, no alpha, at most 16 pictures in one message of 1 MiB |
+| Sprite animation (`SpriteAnimationData`, `sprite-materials.md`) | Plays cells of a sheet, loops, blends two frames. At most 512 cells and 8,192 pixels a side |
+| `PngWriter` | 8-bit RGBA, used by the Flow Map bake |
+| The Fluid 3D shaders as C++ (#349, `fluid-3d-light.md` section 6) | A tool for tests: simulates and draws one Fluid 3D on the CPU |
+
+## 3. Who draws
+
+**The connected engine, through the preview pictures.** The editor has no renderer of its own and gets none.
+
+| | Connected engine (recommended) | Without an engine, on the CPU |
+|---|---|---|
+| Fluid 3D | yes | yes, from the shader's own text (#349) |
+| Fluid 2D | yes | no: its shaders have no CPU form yet |
+| World Field forces (wind) | yes | no: the CPU form answers 0 |
+| Same picture as the preview | yes, it is the same program | up to rounding |
+| Same picture on every PC | nearly: GPUs round differently | yes |
+| Time, 64 frames of 64³ in 2 s | not measured; the simulation plays about as fast as in the preview | about 40 s (0.2 s a step x 120, about 0.2 s a picture) |
+| Needs | an engine that is connected | the simulation inside the editor's native library, one fluid at a time |
+
+The issue recommended the CPU. That is turned round here: only the engine draws both fluids with everything that acts on them,
+and there is then one way to maintain. The CPU way stays possible later for work without a screen; it would feed the same
+writer (section 6), which does not know who drew.
+
+### The request
+
+`preview_pictures` grows; no second request type:
+
+- `format: "rgba16f"`: linear light, premultiplied, not cut at 1, zlib over half floats. Needed for bright fire and for alpha.
+- `transparent: true`: two draws of the same step, one before black and one before white. Colour = the black picture. Alpha =
+  1 - (white - black). This is right for every blend mode, and no engine has to say what it leaves in the alpha of its target.
+- `view`: an orthographic box in place of `camera`. *Front* is exactly the front of the fluid's box, so a sprite as wide and high
+  as the box lies exactly where the fluid was. The volume shader draws orthographic views already (`fluid-3d.md` section 5).
+- The reply comes in one message for each picture, in order. The limit of 16 times belongs to one contact sheet, not to this.
+  That gives the progress, keeps each message under 1 MiB (256 x 256 is 512 KiB before zlib; a larger picture is cut into
+  strips) and makes Cancel simple: a cancel message, or the end of the connection, stops the engine before the next picture.
+- The fluid runs once from time 0 to the end; pictures are taken on the way. Times are rounded to 1/60 s as before.
+
+**Only the fluid is in the picture.** The editor sends a copy of the effect in which nothing but this fluid is drawn. Everything
+still runs, so wind from other cards still pushes it. The user's effect is not changed.
+
+**Light.** With the light of #349 the direction of the light is fixed in the pictures. The pictures use the fluid's *own light* if
+the card has one, and otherwise the light of the preview pictures' world. The dialog says so in one line.
+
+The exposure of the camera is not in the pictures (no tone curve, exposure 1).
+
+## 4. Colour and alpha
+
+The engine gives, for each pixel, light `C` (premultiplied, linear) and cover `a`. Fire has much light and little cover, so
+`C` is often larger than `a`. Smoke with an opacity below 1 has this too: `Fluid3DVolume.lsl` scales only the alpha by the
+colour's opacity, not the light. An ordinary PNG with straight alpha can not say that: its colour would have to be above 1.
+
+The writer keeps the light right, always:
+
+- **Brightness** `s`: one number for all frames, at least 1: the brightest value of the whole sequence. One number, because one for
+  each frame would flicker. It is written into the description, and *Make a sprite of it* puts it into the particle's colour.
+- **Straight**: alpha' = max(a, brightest channel of C / s), colour = C / (s x alpha'). Drawn with the ordinary alpha material and the
+  colour times `s`, the light is exactly `C`. The only thing that changes: behind bright fire the background is covered a little
+  more than it was, by at most C / s. With an additive material the picture is exact.
+- **Premultiplied**: colour = C / s, alpha = a, both unchanged. For materials that say they want it. LIBERA's own Sprite material
+  uses straight alpha, so *Make a sprite of it* is offered for straight pictures only.
+- Colours are stored as sRGB, alpha linear. For *Premultiplied* the multiplication happens in linear light, before sRGB.
+- Pixels without cover take the colour of the nearest covered pixel. Otherwise filtering mixes in black and gives a dark rim.
+
+`s` costs precision: at s = 8 the steps of dark colours are larger, but sRGB keeps them small where the eye sees them. EXR
+would keep everything; it is left out at first (section 9, question 2).
+
+## 5. Loop
+
+**Soft** draws a quarter more frames and blends them over the start: with N frames and K extra,
+frame i (i < K) = mix(source N + i, source i, i / K). Frame 0 is then the picture that follows the last one, and frame K is
+untouched, so nothing jumps, neither at the seam nor at the end of the blend. The mix is made on premultiplied light.
+
+It works for smoke, fire and water that keep going. For a single explosion it is wrong: the dialog says "for a fluid that keeps
+going". Start should then skip the time in which the fluid fills.
+
+## 6. The files (built)
+
+`Editor/Services/Bake/PictureSequence*.cs`, no user interface, no engine, no graph:
+
+- **Names.** Files: `Smoke_0000.png`, `Smoke_0001.png`, ... Sheet: `Smoke_8x8.png` (columns x rows). Beside them `Smoke.pictures.json`: size,
+  frames, columns, rows, frames a second, loop, alpha, brightness and the list of files. Characters that a file name can not
+  have become `_`.
+- **Place.** The user picks a folder; at first `<project>/Baked`, as the Flow Map bake does.
+- **Writing again.** Without *replace* nothing is overwritten. With it, exactly the files named by the old description are replaced
+  or removed, so a shorter sequence leaves no old frames behind, and no other file is ever touched.
+- **Cancel or an error** leaves the folder as it was: everything is written under temporary names first.
+- **Sheet.** The number of columns gives the smallest larger side; then the fewest empty tiles. Frames go left to right, top to
+  bottom. Empty tiles are transparent.
+- **Border.** On a sheet the outermost pixel of each tile is transparent, because filtering reads half a pixel into the neighbour.
+  The result says when the fluid reached that border, so the dialog can say "the fluid is cut off at the edge".
+- **The sprite.** The description gives the `SpriteAnimationData` for the sheet: cells, frames, rate, loop.
+
+All frames are kept as half floats until the brightness is known: 64 frames of 256 x 256 take 32 MiB, 512 frames of 362 x 362 on
+the largest sheet 512 MiB.
+
+## 7. From the file to the sprite
+
+Sprites take their texture from the engine's assets, never from a file of the editor (`sprite-animation.md`).
+
+- Unity and Godot import a PNG by themselves when it lies in the project's folder. Unreal needs an import.
+- So the sheet is sent to the connected engine, whose plugin puts it into the project and answers with the asset's path. The
+  import settings go with it: sRGB, straight alpha, clamp. This path does not exist yet; it is step 3.
+- Until then the user imports the PNG, and *Make a sprite of it* asks for the texture.
+- The sprite: one particle, life = the length, size = the size of the box, Frame blending on, the brightness in its colour.
+
+## 8. Steps
+
+1. **The writer** and its tests: built.
+2. **The engine's pictures**: the larger request, Godot first, then Unity and Unreal; the dialog, the progress, MCP
+   (`libera_fluid_pictures`). The command line has no engine, so it can not draw; it follows only if the CPU way is built.
+3. **To the sprite**: sending the sheet to the engine, *Make a sprite of it*.
+4. **Later, each an issue of its own**: a whole effect with particles (the request can do it, the box and the light need thought);
+   movement between frames (motion vectors) for fewer frames; EXR.
+
+Checks for step 2: smoke, fire and water from Godot; the fluid drawn live over a coloured background and the sheet drawn on a
+sprite over the same background, compared; a loop played over its seam.
+
+## 9. Questions for the user
+
+| # | Question | Recommendation |
+|---|---|---|
+| 1 | Should the connected engine draw the pictures, or the editor by itself without an engine? | The engine: it can do both fluids and shows the same as the preview. An engine must then be connected |
+| 2 | Fire is brighter than a PNG can hold. Is a PNG plus one brightness number enough, or is EXR needed from the start? | PNG plus the number. LIBERA's sprite sets it by itself. EXR later, if another program needs it |
+| 3 | Are 64 frames of 256 x 256 in 2 seconds, on one sheet of 2048 x 2048, a good start? | Yes. It takes 16 MiB in the engine, or 4 MiB compressed |

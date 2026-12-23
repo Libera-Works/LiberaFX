@@ -1,0 +1,135 @@
+# Spray and foam on fluid water (#399)
+
+Status: design (2026-12-23), section 8 waits for the user. Nothing is built. It follows the lit smoke (#349).
+
+The water of a Fluid 3D lives in a grid, so nothing smaller than a cell leaves the surface. Spray and foam are ordinary GPU
+particles that are born where the surface moves strongly. The water itself does not change.
+
+## 1. What the user does
+
+1. Right-click the water's card and choose **Add spray** (or **Add foam**).
+2. That makes two things, wired: an **Event Points** card that reads the water, and a **GPU Particle** that is born on its points.
+3. Change **Amount** and **From speed** on the card, and the look on the particle's sprite as always.
+
+By hand it is the same two things. No new node is needed.
+
+## 2. What the nodes of today can do
+
+A GPU particle can read the water at its own place, so it can be born at a random place in the box and die at once if there is no
+moving surface (`fluid.md`, "To spawn particles only where there is smoke"). For smoke that fills a box this is good. For a
+surface it is not:
+
+- A level surface in a 64³ box is 4,096 of 262,144 cells: 1.6 %. Only a part of it moves strongly.
+- 100 drops in a frame would need more than 6,000 tries in a frame, and every try takes a place in the particle buffer.
+- Searching up and down a column finds the surface more often, but each try reads the grid many times, it misses waves that
+  turn over, and the graph is one that nobody wants to read.
+
+So one thing is missing: a list of the places. What comes after it exists.
+
+## 3. The idea: the water makes Event Points
+
+**Event Points** (`event-points.md`) are the points where something happened in the last frame. GPU systems already make them on the
+GPU, and GPU particles already make K children for each, without the CPU (`gpu-event-spawn.md`). The water becomes one more source:
+
+- The card's *Particle system* list also shows the scope's Fluid 3D cards with water.
+- With a fluid chosen, *Events* offers **Spray** and **Foam**, and the card shows **Amount** and **From speed**.
+- Everything behind it stays: Point Set Count x K in Emission, Point Set Sample in Spawn, Field and Topology readers.
+
+Why the card has the settings and not the fluid: two cards can read one water, one for spray and one for foam; and a water that
+nobody reads has nothing to switch off.
+
+### A point
+
+| Value | Content |
+|---|---|
+| Position | On the surface, at a random place within the cell |
+| Normal | The direction in which the water moves there |
+| UV1 | (speed in m/s, how far above the threshold, 0 to 1) |
+| Color | The water's colour |
+
+The start velocity is Normal x UV1.x. Nothing new for a reader: it is the same record a particle leaves.
+
+## 4. On the GPU
+
+One new kernel in a shader module of its own (`Fluid3DSurfaceEvents`), so that the programs of the fluid stay as they are:
+
+1. After the fluid's last step of the frame, one thread takes a block of 4 x 4 x 4 cells and reads `Published` (velocity and water
+   fraction).
+2. A cell is **surface** when its fraction is 0.5 or more and one of its six neighbours is below 0.5. The normal is the falling
+   direction of the fraction.
+3. Its strength:
+   - **Spray**: speed above *From speed*, times how much the velocity points out of the water, times a little more on crests (where
+     the normals spread). Water that runs along a calm surface gives nothing.
+   - **Foam**: how much the water turns and how much the velocity differs from cell to cell just below the surface: there air is
+     pulled in.
+4. The block keeps its strongest cell and writes at most **one** point: with the chance Amount x strength x surface x time of the step. So
+   the number does not depend on the frame rate, and the points spread evenly instead of piling up in one place. The random
+   number comes from the block, the step and the effect's seed (`shared-random.md`): the same run gives the same points.
+5. The blocks are written as particle records with the mark *Emit Event*, and the publisher of today (`GpuPointSetParticles`: Count,
+   Scan, Write) makes the Point Set. Its order is fixed, without atomics.
+
+Readers see the points one frame later, like all Event Points.
+
+### Limits
+
+- Points in a frame: one for each block: 4,096 at 64³, 32,768 at 128³. This stays below the cap of a GPU Point Set (65,536) for every
+  grid that fits into the memory limit (1,864,135 cells, about 29,000 blocks).
+- More drops: K particles for each point, or a larger Amount until every block fires in every frame.
+- Particles: the particle's own capacity. What does not fit is counted by the event spawn already (`gpu-event-spawn.md`, word 5) but
+  only tests read it. The rule "never drop in silence" needs it in the statistics: part of step 2.
+
+### Cost (from the number of reads, not measured)
+
+| 64³ water | Reads of the grid | Memory |
+|---|---|---|
+| One frame of the fluid (pressure alone, 30 rounds) | about 60 million | 36 MiB |
+| Spray or foam, one card | 0.3 million, and about 10 more for each surface cell | 0.6 MiB for the records and the points, 0.3 MiB more for each reader |
+
+That is below 1 % of the fluid's reads. Without a card that reads the water nothing is created and nothing runs, and the
+package is the same as today.
+
+## 5. After birth
+
+Both are texts for the GPU kernels, as the standard modules are (`gpu-standard-modules.md`): no new operation.
+
+- **Spray** starts with the water's velocity and a small spread, falls, and dies when it is back in the water: it reads the
+  fluid's *Volume density* (for water this is the fraction) and ends above 0.5. It is not tested in its first two steps, because
+  it starts on the surface.
+- **Foam** takes the water's velocity, and a small correction holds it on the surface: up while the fraction is above 0.5, down while it
+  is below, by at most one cell in a step. It fades with its age. The points near the surface are half in the water; flat
+  sprites that look at the camera hide that.
+
+A particle outside the box reads density 0: spray that flies out keeps falling and lives until its Life ends. Foam that leaves
+the box dies.
+
+One limit of today stays: a GPU particle reads the fields of one Fluid 3D.
+
+## 6. Not in this issue
+
+- **Fluid 2D.** Its side-view water has a surface too and can become a source in the same way later.
+- **CPU particles.** They would need the points read back, 2 to 3 frames late.
+- **Drops that give water back** to the grid. The amount of water in the grid does not change.
+- **Mist** is spray with a large, soft sprite.
+
+## 7. Steps
+
+1. **Spray in Core and Godot.** The kernel, a CPU reference beside it, the source in the package (`pointSetPublishes` of a fluid), the card.
+   Check: still water gives no point; a falling column gives points only on its surface; the same run gives the same points.
+2. **Unity and Unreal**, the dropped children in the statistics, *Add spray*, the module *End in water*, the sample.
+3. **Foam**: the second strength, the module *Stay on water*, *Add foam*, the sample with both.
+4. The times on the GPU, the limits page, docs EN and JA.
+
+To look at first in step 1, because the design only supposes it:
+
+- the first frame: the water stands still, so there must be no burst;
+- a fluid with several steps in a frame: only the last step is looked at, with the time of all of them;
+- the space of the points when the particle has a Draw Matrix of its own;
+- a fluid inside a Spawnable Group: each instance has its own points, so its particles can not share one dispatch.
+
+## 8. Questions for the user
+
+| # | Question | Recommendation |
+|---|---|---|
+| 4 | Is a right click on the water, **Add spray**, that makes the card and the particle in one go, the right way in? | Yes. The two cards stay visible and can be changed |
+| 5 | Spray first and foam as the next step, or both at once? | Spray first. Foam uses the same path, but how it looks has to be tried |
+| 6 | GPU particles only, and Fluid 3D only, at first? | Yes. There are many drops, and the CPU would see them late |
