@@ -1924,14 +1924,14 @@ Per-renderer bounds (#133): boundsMode / boundsPadding / boundsCenter / boundsEx
 
 - Depends on: `render-targets`, `draw-order`
 - Used by: `camera-weather`, `past-assets`
-- Files: `Editor/Models/Graph/RendererBounds.cs`, `Editor/Models/Graph/RendererParameters.cs`, `Tests/BoundsTests.cs`, `Plugins/Godot/src/Renderer/LiberaFxGodotBounds.*`, `Plugins/Godot/Tests/bounds_smoke.gd`, `Plugins/Unity/Runtime/Renderer/LiberaFxDrawOrder.cs`, `Plugins/Unity/Editor/Tests/Renderer/LiberaDrawOrderVerification.cs`
+- Files: `Editor/Models/Graph/RendererBounds.cs`, `Editor/Models/Graph/RendererParameters.cs`, `Editor/Models/Graph/RendererBoxCheck.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.DrawnBoxes.cs`, `Editor/ViewModels/Panels/NodePropertiesPaneViewModel.Bounds.cs`, `Editor/Views/Gpu/RendererBoxNote.cs`, `Core/include/liberafx/engine/Renderer/LbDrawnBox.h`, `Core/Shared/Shaders/GpuDrawBox/**`, `Core/Shared/Shaders/GpuStripBox/**`, `Tests/BoundsTests.cs`, `Tests/RendererBoxTests.cs`, `Plugins/Godot/src/Renderer/LiberaFxGodotBounds.*`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuDrawBox.*`, `Plugins/Godot/Tests/bounds_smoke.gd`, `Plugins/Godot/Tests/draw_box_smoke.gd`, `Plugins/Unity/Runtime/Renderer/LiberaFxDrawOrder.cs`, `Plugins/Unity/Editor/Tests/Renderer/LiberaDrawOrderVerification.cs`
 - Translations: `Bounds.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--bounds` (smoke) |
 | Engine | Unreal | `Libera.Runtime.DrawOrder` |
-| Engine | Godot | `bounds_smoke` |
+| Engine | Godot | `bounds_smoke`, `draw_box_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaDrawOrderVerification.Run` |
 
 #### Sort particles (`particle-sort`)
@@ -2227,6 +2227,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | Files | UI tests | Note |
 | --- | --- | --- |
 | `Editor/Views/EditorChrome.axaml`, `Editor/App.axaml` | `--window-layout`, `--settings-fonts`, `--gpu-editor`, `--graph-ux` | shared styles: a few representative suites |
+| `Editor/Views/Gpu/RendererBoxNote.cs` | `--bounds` |  |
 | `Editor/Views/Windows/DependenciesWindow.cs` | `--dependency-graph` | *no UI test*: #203: minimal window; the test drives its data (queries, Problems, MCP), not the window. |
 | `Editor/Views/Assets/AssetReferencesView*` | `--asset-references` |  |
 | `Editor/Views/Assets/EngineAssetsWindow*`, `Editor/Views/Assets/ProjectResourcesView*`, `Editor/Views/Assets/ResourceThumbnail.cs` | `--resource-workspace`, `--resource-lists` |  |

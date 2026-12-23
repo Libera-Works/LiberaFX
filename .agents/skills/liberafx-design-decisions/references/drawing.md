@@ -83,6 +83,7 @@
 ## Sort order and render targets
 
 - **Draw Stack per scope** (#130, 2026-12-11): an ordered list of cards under Sort Group and slot headers, dragged to reorder. Global order maps to the engine's priority; local order shares the anchor's sort distance with a tiny offset per member. Only the sort key is faked; geometry and bounds stay true. Culling stays in the engine.
+- **The preview measures where GPU renderers draw, and warns when they leave their Bounds** (#413, 2026-12-24, decided while the user slept; to confirm). The text names the distance and the side, on the renderer's card, in the Inspector and in Problems. A button sets centre and half size to everything seen plus 10 % room, in one undo step; no box changes by itself. Only the editor's preview measures; a game has no cost. The numbers stay until the next program comes. Metaballs, decals and World Offset are not measured (`docs/design/bounds.md` §5).
 - **Render targets** (#112, 2026-12-10): a Target card above the renderer cards; Framebuffer is the default but removable; Render Texture targets pick a named slot. Slots are defined in project settings (max 8); the runtime owns and registers the textures at init (no first-play allocation hitch); an unbound slot skips its renderers. Written value = the material's RGBA. Slot clear: Every Frame (default) or In Use only; fading is a view-covering Multiply quad sorted first. There is no dedicated Distortion renderer card.
 
 ## Effects in UI and 2D games

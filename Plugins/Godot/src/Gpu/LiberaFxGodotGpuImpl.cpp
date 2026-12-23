@@ -104,6 +104,7 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
         emitter.modelUniforms = RID{};
         releaseParameterPass(*device, emitter.parameterPass); // #300
         releaseLive(*device, emitter.live); // #295
+        releaseDrawBoxes(*device, emitter.drawBoxes); // #413
         releaseParticleSort(*device, emitter.particleSort); // after the instance sets that bind its buffers
         for (auto* set : {&emitter.spriteChannelUniforms})
         {

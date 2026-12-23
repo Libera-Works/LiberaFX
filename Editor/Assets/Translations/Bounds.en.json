@@ -5,5 +5,19 @@
   "Bounds.Parameter.Extent": "Bounds half size (m)",
   "Bounds.Mode.Auto": "Auto (measured)",
   "Bounds.Mode.Fixed": "Fixed box",
-  "Bounds.Mode.Camera": "Box at the camera"
+  "Bounds.Mode.Camera": "Box at the camera",
+  "Bounds.Outside": "In the preview it drew outside its Bounds: {0}. The game does not draw it while its Bounds are out of view, so this part can vanish.",
+  "Bounds.SideSeparator": ", ",
+  "Bounds.Side.Left": "{0} m past the side −X",
+  "Bounds.Side.Right": "{0} m past the side +X",
+  "Bounds.Side.Down": "{0} m below (−Y)",
+  "Bounds.Side.Up": "{0} m above (+Y)",
+  "Bounds.Side.Back": "{0} m past the side −Z",
+  "Bounds.Side.Front": "{0} m past the side +Z",
+  "Bounds.FollowsCamera": "It draws around the moving camera: set Bounds to Box at the camera.",
+  "Bounds.Fit": "Fit the box to the preview",
+  "Bounds.FitHelp": "Sets Bounds center and Bounds half size so that everything drawn since this preview began is inside, plus 10 % room. Let the effect play to its end first. What only the game does (its inputs, an owner that moves fast) was not seen.",
+  "Bounds.FitHistory": "fit the box to the preview",
+  "Bounds.FitLocked": "The renderer or its Bounds are locked.",
+  "Bounds.NothingMeasured": "The preview has not drawn this renderer yet."
 }

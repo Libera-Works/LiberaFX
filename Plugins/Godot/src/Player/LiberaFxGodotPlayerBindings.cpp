@@ -384,6 +384,8 @@ void LiberaFxEffect::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("get_topology_ribbons"), &LiberaFxEffect::get_topology_ribbons);
     godot::ClassDB::bind_method(godot::D_METHOD("set_skip_unseen_draws", "skip"), &LiberaFxEffect::set_skip_unseen_draws);
     godot::ClassDB::bind_method(godot::D_METHOD("get_skip_unseen_draws"), &LiberaFxEffect::get_skip_unseen_draws);
+    godot::ClassDB::bind_method(godot::D_METHOD("_set_measure_draw_boxes", "measure"), &LiberaFxEffect::set_measure_draw_boxes);
+    godot::ClassDB::bind_method(godot::D_METHOD("_get_draw_boxes"), &LiberaFxEffect::get_draw_boxes);
     ADD_PROPERTY(godot::PropertyInfo(godot::Variant::BOOL, "skip_unseen_draws"), "set_skip_unseen_draws", "get_skip_unseen_draws");
     godot::ClassDB::bind_method(godot::D_METHOD("get_draw_visibility"), &LiberaFxEffect::get_draw_visibility);
     godot::ClassDB::bind_method(godot::D_METHOD("set_runtime_profile", "path"), &LiberaFxEffect::set_runtime_profile);

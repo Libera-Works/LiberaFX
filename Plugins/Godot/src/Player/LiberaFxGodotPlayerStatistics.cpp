@@ -4,6 +4,7 @@
 // get_statistics() returns the host's statistics with every counter and the limit behind it. Godot reports
 // no GPU time per effect: RenderingDevice timestamps cover whole frames (limit gpu-time-per-effect).
 #include "LiberaFxGodotPlayer.h"
+#include "../Gpu/LiberaFxGodotGpuDrawBox.h"
 #include "../Renderer/LiberaFxGodotLodViews.h"
 #include "../Renderer/LiberaFxGodotSharedMaterials.h"
 
@@ -129,6 +130,16 @@ bool LiberaFxEffect::trim_prepared_pools(int64_t keep)
     auto* world = shared_world();
     if (!world) return false;
     return world->prepared.trim(static_cast<std::size_t>(std::max<int64_t>(keep, 0))) == Result::Ok;
+}
+
+void LiberaFxEffect::set_measure_draw_boxes(bool measure)
+{
+    drawBoxLog_ = measure ? std::make_shared<gpu_detail::GpuDrawBoxLog>() : nullptr;
+}
+
+godot::Array LiberaFxEffect::get_draw_boxes() const
+{
+    return drawBoxLog_ ? gpu_detail::drawBoxes(*drawBoxLog_) : godot::Array{};
 }
 
 godot::Dictionary LiberaFxEffect::get_statistics() const

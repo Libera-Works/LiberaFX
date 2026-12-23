@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:viewsGpu="using:LiberaFx.Views.Gpu"
              xmlns:viewsControls="using:LiberaFx.Views.Controls"
              xmlns:vmGraph="using:LiberaFx.ViewModels.Graph"
              xmlns:vmPanels="using:LiberaFx.ViewModels.Panels"
@@ -472,6 +473,8 @@
                     </Thumb.Template>
                 </Thumb>
             </Grid>
+            <!-- #413: how far the preview drew outside the Bounds of a GPU renderer -->
+            <viewsGpu:RendererBoxNote Place="{Binding RendererBoxPlace}" />
             <WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="4">
                 <Button Classes="editor-action" Content="{DynamicResource Text.Panels.BakeField}"
                         IsVisible="{Binding CanBakeField}"

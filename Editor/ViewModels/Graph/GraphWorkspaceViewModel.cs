@@ -609,6 +609,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
             RefreshInlineReadOnlyState();
             FollowCardDisplay();
             QueuePictureProblems();
+            if (_drawnBoxes.Count > 0) RefreshTypeDiagnostics(); // the box may be edited in a graph below this one
         };
         }
 
@@ -781,6 +782,8 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
             problems.Add(new GraphProblemViewModel(byId[nodeId], message));
         // #357: pictures that are too large for a material. They are checked in the background, which calls this again.
         problems.AddRange(PictureProblems(byId));
+        // #413: GPU renderers that the preview saw drawing outside their Bounds.
+        problems.AddRange(DrawnBoxProblems(snapshot, byId));
         QueuePictureProblems();
 
         var byTarget = problems.ToLookup(problem => problem.Node);

@@ -7,6 +7,7 @@
   "version": 1,
   "prefix": "LiberaGpuReach",
   "source": "GpuInstanceReach.lsl",
+  "imports": [ "../GpuShared/InstanceSpan.lsl" ],
   "resources": [
     // 4 per instance, as gpu-sprite-instances and gpu-model-instances write them: rows 0-2 (affine, translation in w), colour.
     // Only read, but declared writable: Godot runs this in the compute list that writes them, where a buffer has one usage.

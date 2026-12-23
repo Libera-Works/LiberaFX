@@ -21,7 +21,7 @@ public sealed record PreviewProfileControl(bool Enabled, bool Nodes, bool Access
 // #263: the engine's statistics of the previewed effect (cumulative counters of LbStatistics.h and the limits behind
 // them), sent when they change. Only the keys in PreviewTelemetryStore.StatisticsCounters / StatisticsLimits are kept.
 public sealed record PreviewStatistics(long ProgramSequence, IReadOnlyDictionary<string, ulong> Counters,
-    IReadOnlyDictionary<string, ulong> Limits, IReadOnlyList<PreviewGroupLimit> Groups);
+    IReadOnlyDictionary<string, ulong> Limits, IReadOnlyList<PreviewGroupLimit> Groups, IReadOnlyList<PreviewDrawnBox> Boxes);
 /// <summary>#376: a Spawnable Group that left new instances out: how many, and the limit it reached (live instances, or
 /// bytes when <paramref name="Memory"/>). Name is empty when the engine does not know it.</summary>
 public sealed record PreviewGroupLimit(Guid Id, string Name, ulong Rejected, ulong Limit, bool Memory);
@@ -280,14 +280,15 @@ public sealed class PreviewTelemetryStore
     // #376: "groups" is optional, at most 32 of {"id":uuid,"name":text,"rejected":u64,"limit":u64,"memory":bool}.
     private static bool ReceiveStatistics(PeerState peer, JsonElement root)
     {
-        if (root.EnumerateObject().Any(p => p.Name is not ("type" or "programSequence" or "counters" or "limits" or "groups"))) return false;
+        if (root.EnumerateObject().Any(p => p.Name is not ("type" or "programSequence" or "counters" or "limits" or "groups" or "boxes"))) return false;
         var sequence = Sequence(root);
         var counters = Numbers(root.GetProperty("counters"), StatisticsCounters);
         var limits = Numbers(root.GetProperty("limits"), StatisticsLimits);
         var groups = root.TryGetProperty("groups", out var list) ? GroupLimits(list) : [];
-        if (counters is null || limits is null || groups is null) return false;
+        var boxes = root.TryGetProperty("boxes", out var drawn) ? DrawnBoxes(drawn) : [];
+        if (counters is null || limits is null || groups is null || boxes is null) return false;
         if (peer.Statistics is { } previous && sequence < previous.ProgramSequence) return false;
-        peer.Statistics = new(sequence, counters, limits, groups);
+        peer.Statistics = new(sequence, counters, limits, groups, boxes);
         return true;
     }
 
@@ -307,6 +308,35 @@ public sealed class PreviewTelemetryStore
             groups.Add(new(group, name.GetString()!, count, most, memory.GetBoolean()));
         }
         return groups.AsReadOnly();
+    }
+
+    // #413: where the GPU renderers have drawn since the program came.
+    private static IReadOnlyList<PreviewDrawnBox>? DrawnBoxes(JsonElement value)
+    {
+        if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() > 64) return null;
+        var boxes = new List<PreviewDrawnBox>();
+        foreach (var item in value.EnumerateArray())
+        {
+            ValidateObject(item);
+            if (item.EnumerateObject().Count() != 7 ||
+                !item.TryGetProperty("node", out var id) || id.ValueKind != JsonValueKind.String || !id.TryGetGuid(out var node) ||
+                !item.TryGetProperty("renderer", out var name) || name.ValueKind != JsonValueKind.String || name.GetString()!.Length is 0 or > 256 ||
+                !item.TryGetProperty("camera", out var camera) || camera.ValueKind is not (JsonValueKind.True or JsonValueKind.False) ||
+                Box(item, "min", "max") is not { } box || Box(item, "nearMin", "nearMax") is not { } near) return null;
+            boxes.Add(new(node, name.GetString()!, camera.GetBoolean(), box, near));
+        }
+        return boxes.AsReadOnly();
+
+        static DrawnBox? Box(JsonElement item, string min, string max) =>
+            Place(item, min) is { } low && Place(item, max) is { } high && low.Zip(high).All(pair => pair.First <= pair.Second) ? new(low, high) : null;
+        static double[]? Place(JsonElement item, string name)
+        {
+            if (!item.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.Array || value.GetArrayLength() != 3) return null;
+            var place = new double[3];
+            for (var i = 0; i < 3; i++)
+                if (value[i].ValueKind != JsonValueKind.Number || !value[i].TryGetDouble(out place[i]) || !double.IsFinite(place[i])) return null;
+            return place;
+        }
     }
 
     private static IReadOnlyDictionary<string, ulong>? Numbers(JsonElement value, IReadOnlySet<string> known)

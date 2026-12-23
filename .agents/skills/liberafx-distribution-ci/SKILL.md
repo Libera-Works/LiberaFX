@@ -42,6 +42,7 @@ Notes the next release must carry (#357, one Noise card; remove this list once r
 - **Emitter Burst and the four Emitter Delta Row nodes are gone** (#361). Use Emission Burst, and Emitter Input → Delta Matrix with Break Matrix for single rows. A project that still has one opens and shows it as an unknown node; it converts once that node is replaced. Exported packages play as before. No bundled sample or module used them.
 - A noise now always tiles, so a small Scale repeats. For a coarse noise use Scale 16 behind a Transform UV of 0.1 to 0.2.
 - The bundled samples with a noise look a little different.
+- **The Godot preview says when a GPU sprite, model or ribbon is drawn outside its Bounds** (#413): how far and on which side. "Fit the box to the preview" sets the box. Before, such an effect vanished without a word when only that part was in view.
 
 Notes the next release must carry (#348, tiles and shapes; remove this list once released):
 - New image nodes: Tiles (hexagons, bricks, triangles, rhombuses, hexagons on a sphere), Shape (polygon, star) and Polar UV. Their outputs give the line, the distance to the edge, a random value for each tile, its center and a UV inside it. The cellular kinds of Noise have the last three too. Polar UV also measures along the surface of a ball.

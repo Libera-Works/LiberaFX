@@ -69,6 +69,8 @@ public partial class MainViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(PreviewConnectionSummary));
         OnPropertyChanged(nameof(PreviewWarning));
+        // #413: only the shown document is previewed; what was drawn of another one names nodes that it does not have.
+        ActiveDocument?.Workspace.SetDrawnBoxes([.. PreviewTelemetry.Clients().SelectMany(peer => peer.Statistics?.Boxes ?? [])]);
     }
     public string McpEndpoint { get; }
     /// <summary>Where engines connect; it follows the setting "Allow preview from other computers" (#339).</summary>

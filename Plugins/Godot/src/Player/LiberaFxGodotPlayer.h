@@ -528,6 +528,13 @@ public:
     // #135: skip render data of draws outside the camera's view (false = always build, debugging).
     void set_skip_unseen_draws(bool skip) { skipUnseenDraws_ = skip; }
     bool get_skip_unseen_draws() const { return skipUnseenDraws_; }
+    // #413 (docs/design/bounds.md, "What the preview measures"): for the editor's preview, not for games: true forgets what was
+    // seen and measures from the next advance on where the GPU sprites, models and ribbons are drawn; false stops.
+    void set_measure_draw_boxes(bool measure);
+    // One Dictionary per renderer that drew: node (the GPU Particle), renderer (its flow id, or the Ribbon Renderer's node id), camera
+    // (its Bounds are a Camera box), min and max (three numbers each: metres in the space of its Bounds), near_min and near_max
+    // (the same around the place of the camera at each time).
+    godot::Array get_draw_boxes() const;
     // #135: one entry per renderer card: kind, node_id, state ("drawn", "unseen", "skipped (not visible)"), built, skipped.
     godot::Array get_draw_visibility() const;
     // #109 platform profile (.lfxprofile path, e.g. res://LiberaFx.lfxprofile); limits apply to the next play.
@@ -794,6 +801,7 @@ private:
     int topologyBackend_ = -1;
     liberafx::TopologyBackend hostTopologyBackend() const; // the player's choice, else the project setting
     bool skipUnseenDraws_ = true;
+    std::shared_ptr<gpu_detail::GpuDrawBoxLog> drawBoxLog_;
     uint16_t reportedDrops_ = 0; // #109/#128: counters (LbStatistics.h) already warned about
     // #128 (LiberaFxGodotPlayerStatistics.cpp): report the engine's costs and counts to the host, warn once per counter.
     void report_statistics(liberafx::SpawnableHost& host);

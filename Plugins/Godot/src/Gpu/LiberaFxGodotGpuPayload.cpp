@@ -77,6 +77,7 @@ auto topologyDraw(const payload::TopologyDraw& in, std::uint32_t capacity, const
     String& error) -> Result
 {
     out = GpuTopologyDraw{};
+    out.nodeId = in.nodeId;
     out.rule = static_cast<std::uint32_t>(in.rule);
     out.trailPoints = in.trailPoints;
     out.radius = in.radius;
@@ -150,6 +151,7 @@ auto emitter(const payload::Program& program, const Textures& textures, const St
         return fail(error, "Godot GPU requires one Spawn, Update and RenderSprite per GPU program", Result::UnsupportedBinary);
     const auto& renderer = program.renderers[0];
     out.nodeId = program.nodeId;
+    out.rendererId = renderer.flowId;
     out.batchFallback = static_cast<std::uint8_t>(liberafx::gpu_batch::programFallback(program)); // #274
     out.capacity = program.capacity;
     out.customFloatStride = program.customFloatStride;

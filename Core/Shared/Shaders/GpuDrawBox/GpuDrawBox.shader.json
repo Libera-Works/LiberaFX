@@ -1,0 +1,35 @@
+{
+  // #413 (docs/design/bounds.md, "What the preview measures"): the box of a GPU sprite or model draw, for the warning that a draw
+  // leaves its Bounds. The preview reads the six words back late, never the instances. A game never runs this.
+  "schemaVersion": 1,
+  "id": "gpu-draw-box",
+  "version": 1,
+  "prefix": "LiberaGpuDrawBox",
+  "source": "GpuDrawBox.lsl",
+  "imports": [ "../GpuShared/InstanceSpan.lsl", "../GpuShared/DrawnBox.lsl" ],
+  "resources": [
+    // 4 per instance, as gpu-sprite-instances and gpu-model-instances write them: rows 0-2 (affine, translation in w), colour.
+    // Only read, but declared writable, as in gpu-instance-reach.
+    { "name": "Instances", "kind": "rwBuffer", "type": "float4" },
+    // Six words, 0 before the dispatch (DrawnBox.lsl).
+    { "name": "Box", "kind": "rwBuffer", "type": "uint" }
+  ],
+  "constants": [
+    { "name": "InstanceCount", "type": "uint" },
+    // The drawn mesh's box (w unused).
+    { "name": "MeshCentre", "type": "float4" },
+    { "name": "MeshExtent", "type": "float4" },
+    // The instances' space to the box's (affine rows).
+    { "name": "ToBox", "type": "float4", "arrayLength": 3 }
+  ],
+  "kernels": [
+    { "name": "Measure", "threads": [64, 1, 1] }
+  ],
+  "profiles": {
+    "compute": {
+      "outputs": {
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuDrawBox.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuDrawBox" }
+      }
+    }
+  }
+}

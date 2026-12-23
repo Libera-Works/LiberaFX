@@ -1,0 +1,36 @@
+{
+  // #413 (docs/design/bounds.md, "What the preview measures"): the box of a GPU ribbon's strips, for the warning that a draw leaves
+  // its Bounds. The preview reads the six words back late, never the points. A game never runs this.
+  "schemaVersion": 1,
+  "id": "gpu-strip-box",
+  "version": 1,
+  "prefix": "LiberaGpuStripBox",
+  "source": "GpuStripBox.lsl",
+  "imports": [ "../GpuShared/InstanceSpan.lsl", "../GpuShared/DrawnBox.lsl" ],
+  "resources": [
+    // GpuTopology's points (3 per point: position and width, colour, strip), segments (a point; its strip goes to the next one) and
+    // counters (1: the segments), as gpu-topology-draw reads them.
+    { "name": "Points", "kind": "buffer", "type": "float4" },
+    { "name": "Segments", "kind": "buffer", "type": "uint" },
+    { "name": "Counters", "kind": "buffer", "type": "uint" },
+    // Six words, 0 before the dispatch (DrawnBox.lsl).
+    { "name": "Box", "kind": "rwBuffer", "type": "uint" }
+  ],
+  "constants": [
+    { "name": "SegmentCapacity", "type": "uint" },
+    // Half a point's width in the box's space.
+    { "name": "HalfWidth", "type": "float" },
+    // The points' space to the box's (affine rows).
+    { "name": "ToBox", "type": "float4", "arrayLength": 3 }
+  ],
+  "kernels": [
+    { "name": "Measure", "threads": [64, 1, 1] }
+  ],
+  "profiles": {
+    "compute": {
+      "outputs": {
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuStripBox.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuStripBox" }
+      }
+    }
+  }
+}

@@ -3,12 +3,6 @@
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 LIBERA_DECLARATIONS
 
-// By the bits, so that a compiler that assumes finite numbers cannot drop the test.
-bool LiberaReachFinite(float value)
-{
-    return (asuint(value) & 0x7F800000u) != 0x7F800000u;
-}
-
 LIBERA_KERNELS
 
 void MeasureMain(uint3 id)
@@ -32,12 +26,11 @@ void MeasureMain(uint3 id)
     {
         float4 row = rows[r];
         drawn = drawn || row.x != 0.0 || row.y != 0.0 || row.z != 0.0 || row.w != 0.0;
-        float centre = row.w + dot(row.xyz, meshCentre.xyz);
-        float extent = dot(abs(row.xyz), meshExtent.xyz);
-        finite = finite && LiberaReachFinite(centre) && LiberaReachFinite(extent);
+        float2 span = LiberaInstanceSpan(row, meshCentre.xyz, meshExtent.xyz);
+        finite = finite && LiberaSpanFinite(span.x) && LiberaSpanFinite(span.y);
         float lowest = r == 0u ? boxMin.x : (r == 1u ? boxMin.y : boxMin.z);
         float highest = r == 0u ? boxMax.x : (r == 1u ? boxMax.y : boxMax.z);
-        reach = max(reach, max(lowest - (centre - extent), (centre + extent) - highest));
+        reach = max(reach, max(lowest - span.x, span.y - highest));
     }
     // Hidden instances (all-zero rows) reach nothing. A reach is never negative, so its bits sort as it does.
     if (!drawn || !finite) return;
@@ -51,6 +44,6 @@ void MeasureWorldMain(uint3 id)
     uint at = id.x * LIBERA_CONST(OutputStride) + LIBERA_CONST(OffsetSlot);
     float3 offset = float3(LIBERA_LOAD(Outputs, at), LIBERA_LOAD(Outputs, at + 1u), LIBERA_LOAD(Outputs, at + 2u));
     float reach = length(offset) * LIBERA_CONST(Units);
-    if (!LiberaReachFinite(reach)) return;
+    if (!LiberaSpanFinite(reach)) return;
     LIBERA_ATOMIC_MAX(Reach, 1u, asuint(reach) & 0x7FFFFFFFu);
 }

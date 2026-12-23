@@ -765,6 +765,47 @@
       ]
     },
     {
+      "module": "gpu-draw-box",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "src/Gpu/Shaders/LiberaGpuDrawBox.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaGpuDrawBox.cpp"
+      ],
+      "bindings": [
+        {
+          "name": "Instances",
+          "engineName": "_Instances",
+          "slot": 0
+        },
+        {
+          "name": "Box",
+          "engineName": "_Box",
+          "slot": 1
+        },
+        {
+          "name": "InstanceCount",
+          "engineName": "pc.InstanceCount",
+          "slot": -1
+        },
+        {
+          "name": "MeshCentre",
+          "engineName": "pc.MeshCentre",
+          "slot": -1
+        },
+        {
+          "name": "MeshExtent",
+          "engineName": "pc.MeshExtent",
+          "slot": -1
+        },
+        {
+          "name": "ToBox",
+          "engineName": "pc.ToBox",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-field-gather",
       "moduleVersion": 1,
       "profile": "compute",
@@ -1913,6 +1954,52 @@
         {
           "name": "Rows",
           "engineName": "pc.Rows",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "gpu-strip-box",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "src/Gpu/Shaders/LiberaGpuStripBox.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaGpuStripBox.cpp"
+      ],
+      "bindings": [
+        {
+          "name": "Points",
+          "engineName": "_Points",
+          "slot": 0
+        },
+        {
+          "name": "Segments",
+          "engineName": "_Segments",
+          "slot": 1
+        },
+        {
+          "name": "Counters",
+          "engineName": "_Counters",
+          "slot": 2
+        },
+        {
+          "name": "Box",
+          "engineName": "_Box",
+          "slot": 3
+        },
+        {
+          "name": "SegmentCapacity",
+          "engineName": "pc.SegmentCapacity",
+          "slot": -1
+        },
+        {
+          "name": "HalfWidth",
+          "engineName": "pc.HalfWidth",
+          "slot": -1
+        },
+        {
+          "name": "ToBox",
+          "engineName": "pc.ToBox",
           "slot": -1
         }
       ]

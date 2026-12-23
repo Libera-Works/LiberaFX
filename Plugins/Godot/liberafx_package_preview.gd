@@ -49,6 +49,7 @@ func initialize(player: Node) -> void:
 func close() -> void:
 	_free_copies()
 	_matrices = [IDENTITY]
+	_measure(_player, false)
 	if _owns_player() and _player.call("is_playing"):
 		_player.call("stop")
 	# The preview's tier leaves with it: the player gets its own quality_tier_override back.
@@ -120,6 +121,9 @@ func _parse_nonnegative_i64(text: String) -> int:
 ## {"type":"statistics","programSequence":N,"counters":{id:u64},"limits":{"signalValuesPerFrame":u32}}
 ## #376: with "groups":[{"id":uuid,"name":text,"rejected":u64,"limit":u64,"memory":bool}] while a Spawnable Group has
 ## left new instances out.
+## #413: with "boxes":[{"node":uuid,"renderer":text,"camera":bool,"min":[x,y,z],"max":[x,y,z],"nearMin":[x,y,z],"nearMax":[x,y,z]}],
+## at most 64, once GPU sprites, models or ribbons were drawn: where, in metres in the space of the renderer's Bounds, since this
+## program came (LiberaFxEffect._get_draw_boxes). A copy of the player has entries of its own.
 func statistics_message(program_sequence: int) -> String:
 	var counters := {}
 	var limit := 0
@@ -144,7 +148,8 @@ func statistics_message(program_sequence: int) -> String:
 				groups[key]["rejected"] += group["rejected"]
 			elif groups.size() < 32:
 				groups[key] = group
-	if not read:
+	var boxes := _boxes(players)
+	if not read and boxes.is_empty():
 		return ""
 	var ids := counters.keys()
 	ids.sort()
@@ -158,7 +163,30 @@ func statistics_message(program_sequence: int) -> String:
 				group["id"], JSON.stringify(group["name"]), group["rejected"], group["limit"], str(group["memory"])])
 	return "{\"type\":\"statistics\",\"programSequence\":%d,\"counters\":{%s},\"limits\":{\"signalValuesPerFrame\":%d}%s}" % [
 			program_sequence, ",".join(parts), limit,
-			"" if group_parts.is_empty() else ",\"groups\":[%s]" % ",".join(group_parts)]
+			("" if group_parts.is_empty() else ",\"groups\":[%s]" % ",".join(group_parts)) +
+			("" if boxes.is_empty() else ",\"boxes\":%s" % JSON.stringify(boxes))]
+
+
+# Measuring starts from nothing with every program, and goes on over its replays.
+func _measure(player: Node, measure: bool) -> void:
+	if is_instance_valid(player) and player.has_method("_set_measure_draw_boxes"):
+		player.call("_set_measure_draw_boxes", measure)
+
+
+func _boxes(players: Array[Node]) -> Array:
+	var out := []
+	for player in players:
+		if not is_instance_valid(player) or not player.has_method("_get_draw_boxes"):
+			continue
+		for box: Dictionary in player.call("_get_draw_boxes"):
+			if out.size() == 64:
+				return out
+			var item := {"node": box["node"], "renderer": box["renderer"], "camera": box["camera"]}
+			for corner: Array in [["min", "min"], ["max", "max"], ["nearMin", "near_min"], ["nearMax", "near_max"]]:
+				# Tenths of a millimetre: a message is sent when something changed.
+				item[corner[0]] = Array(box[corner[1]]).map(func(value: float) -> float: return snappedf(value, 0.0001))
+			out.append(item)
+	return out
 
 
 ## The preview copies (Random scatter), in instance order 1..N-1.
@@ -208,6 +236,7 @@ func _build_copies(resources: Dictionary) -> int:
 			ResourceAdapter.bind_resources(copy, resources)
 		if _quality_tier >= 0:
 			copy.set("quality_tier_override", _quality_tier)
+		_measure(copy, true)
 		var result: int = copy.call("_play_package", _package)
 		if result != 0:
 			return result
@@ -349,6 +378,8 @@ func consume(bytes: PackedByteArray) -> Dictionary:
 		for copy in _copies:
 			if int(copy.call("_apply_parameter_delta", bytes.slice(HEADER_BYTES))) != 0:
 				return {"result": 0, "resync": true}
+		for player: Node in [_player] + _copies:
+			_measure(player, true) # another value: what was drawn before no longer counts
 		# The dedicated preview player is paused between explicit editor ticks.
 		# Re-evaluate the current time and refresh render adapters without advancing.
 		if _advance(0.0) != 0:
@@ -378,6 +409,7 @@ func consume(bytes: PackedByteArray) -> Dictionary:
 				_player.call("stop")
 			ResourceAdapter.bind_resources(_player, resources)
 		_apply_quality()
+		_measure(_player, true)
 		var result: int = _player.call("_play_package", package)
 		if result != 0:
 			return _fail("Godot rejected the preview package (result %d): %s" % [

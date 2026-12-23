@@ -263,7 +263,7 @@ func _send_statistics() -> void:
 	var message := str(_package_preview.call("statistics_message", _program_sequence))
 	if message.is_empty() or message == _last_statistics:
 		return
-	if _last_statistics.is_empty() and message.contains("\"counters\":{}"):
+	if _last_statistics.is_empty() and message.contains("\"counters\":{}") and not message.contains("\"boxes\":"):
 		return
 	if _peer.send_text(message) == OK:
 		_last_statistics = message

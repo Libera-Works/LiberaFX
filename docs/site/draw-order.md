@@ -160,6 +160,31 @@ whose Draw Matrix moves it far from that point needs a larger box, or Auto. A ne
 fails to compile and names the renderer. The package gives each renderer its
 `bounds` next to its `target`.
 
+### When a GPU effect vanishes {#outside-the-box}
+
+An engine does not draw a renderer while its box is out of view. When GPU
+particles fly out of their box, they vanish as soon as only that part is on the
+screen. So the preview in Godot measures where GPU sprites, models and ribbons
+are drawn, from the moment the preview of your last edit began:
+
+- When something was drawn outside, the renderer's card in the GPU Particle, its
+  Inspector and **Problems** say how far, and on which side: "2.5 m past the side
+  +X, 1 m below (−Y)". A distance under 1 cm is left out.
+- **Fit the box to the preview**, on the card and in the Inspector, sets Bounds
+  center and Bounds half size so that everything seen is inside, with 10 % room.
+  Bounds padding stays. It is one undo step, and nothing changes a box unless you
+  press it. Let the effect play to its end first: only what was drawn counts.
+- When the particles stay around a camera that moves, the text advises the mode
+  **Box at the camera**. No fixed box holds those for long.
+
+What only happens in the game was not seen: other values from the game, an owner
+that moves fast, a longer life. Give such an effect more room by hand. The
+preview does not measure metaballs, decals, a material that moves the vertices
+(World Offset), or renderers inside a linked effect. A box that is much too large
+costs time, because the effect is then drawn when nobody sees it.
+
+A game does not measure anything.
+
 ## Next steps
 
 - [Render Target](render-targets.md): Targets, slots and their blends.

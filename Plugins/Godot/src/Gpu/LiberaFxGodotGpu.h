@@ -24,6 +24,7 @@ namespace godot { class RenderingDevice; }
 
 namespace liberafx::godot_adapter {
 class ProceduralPackageRenderer;
+namespace gpu_detail { struct GpuDrawBoxLog; }
 
 struct GeneratedGpuDrawTexture final {
     std::array<std::uint8_t, 16> nodeId{}, producerNodeId{};
@@ -111,6 +112,9 @@ public:
     // #128 (LiberaFxGodotGpuStatistics.cpp): GPU particle slots and buffer bytes of the live emitters and fluids
     // (added to capacity and bytes) and every fluid the pool cap dropped (added to fluidDrops).
     void costs(std::uint64_t& capacity, std::uint64_t& bytes, std::uint64_t& fluidDrops) const noexcept;
+    // #413 (LiberaFxGodotGpuDrawBox.h): for an editor's preview only: measures from the next advance on where the sprites,
+    // models and ribbons are drawn, into log; null: no longer.
+    void measureDrawBoxes(const std::shared_ptr<gpu_detail::GpuDrawBoxLog>& log);
     auto bindProceduralMaterials(ProceduralPackageRenderer& procedural) -> Result;
     // #131, main thread after advance: every GPU sprite renderer under a Render Texture target submits its instance
     // buffers and material to its slot (LiberaFxGodotGpuRenderTargets.cpp); hidden or stopped ones draw nothing.

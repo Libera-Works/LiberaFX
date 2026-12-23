@@ -81,7 +81,31 @@ GPU included): the box is centred at the drawing camera's position + `center`, w
 re-placed every frame; for renderers whose Render Graph draws around the camera (Camera Wrap). Fixed together with a
 Camera Wrap is a compile error (camera-views.md "Rain and snow").
 
-## 5. Later (#85, after RC)
+## 5. What the preview measures (#413)
 
-Chunking a draw into several boxes, culling checks per engine, occlusion, visibility feedback (#135), a "fit box to the
-preview" button.
+A GPU draw that leaves its box vanishes without a word when only the outside part is in view. Decided 2026-12-24:
+
+- **Who measures.** Only the editor's preview, and only when it asks (`LiberaFxEffect._set_measure_draw_boxes`); a game runs no kernel,
+  makes no buffer and reads nothing back. The kernels `gpu-draw-box` (sprites, models: the rows that the draw reads) and `gpu-strip-box`
+  (ribbons: the strips that the draw reads) reduce to six words, read back late, with one read-back per draw at a time.
+- **One formula for the size.** `GpuShared/InstanceSpan.lsl` gives the box of one instance, for these kernels and for `gpu-instance-reach`
+  (the Auto bounds of CPU sprites drawn by the GPU).
+- **Which space.** That of the Bounds: metres on effect axes around the owner (Fixed) or the camera (Camera). `drawnBoxRows`
+  (`LbDrawnBox.h`) is the inverse of what `resolveBounds` does with the box; both use one frame.
+- **What is kept.** The union since the program came, over its replays, in the player; also the same union around the place of the camera at
+  each time, which stays small when the draw follows the camera (the text then names the mode Camera). A new program starts from nothing.
+- **How the editor hears it.** `"boxes"` in the preview's `statistics` message, at most 64. The editor joins the engines' boxes, compares
+  them with the Bounds of the graph as it is now (`RendererBoxCheck`), and tells a distance above 1 cm on the renderer's card, in the
+  Inspector and in Problems.
+- **The button** sets centre and half size to everything seen plus 10 %, in one undo step; the padding stays. Nothing changes a box by
+  itself.
+- **Not measured:** metaballs, decals, World Offset, renderers in a linked Effect (their nodes have other ids). A draw whose box is out of
+  view is not written, so it is not measured then either; what was seen before stays.
+- Tests: `RendererBoxTests` (`--bounds`), `drawnBox` in `UnitsBasisParityTests`, Godot `draw_box_smoke`.
+
+Godot has it. Unreal and Unity do not measure yet: the kernels are neutral and need an output for them, a pass after the instances are written,
+and `boxes` in their `statistics` message; the editor takes the boxes of every engine.
+
+## 6. Later (#85, after RC)
+
+Chunking a draw into several boxes, culling checks per engine, occlusion, visibility feedback (#135).

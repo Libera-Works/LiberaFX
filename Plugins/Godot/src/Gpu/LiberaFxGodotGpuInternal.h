@@ -7,6 +7,7 @@
 #include "LiberaFxGodotGpuConstraints.h"
 #include "LiberaFxGodotGpuSort.h"
 #include "LiberaFxGodotGpuLive.h"
+#include "LiberaFxGodotGpuDrawBox.h"
 #include "LiberaFxGodotGpuMaterialParameters.h"
 #include "LiberaFxGodotMaterialParameters.h"
 #include "LiberaFxGodotGpuFieldReadback.h"
@@ -144,6 +145,7 @@ struct EmitterConfig {
     // Ribbon renderers of these particles built on the GPU (#82 W8-4); at most 8.
     std::vector<GpuTopologyDraw> topologyDraws;
     NodeId nodeId{}; // The GPU program's node.
+    std::string rendererId; // Its one renderer (the flow id in the package).
     // #274: why this program's instances cannot share one dispatch per step (Core gpu_batch; 0 = they can).
     std::uint8_t batchFallback = 2; // Disabled until the payload says
     // World Field source through GPU readback (#82 W8-5); no tags: not a source.
@@ -276,6 +278,7 @@ struct EmitterResources {
         swap(materialShared, other.materialShared);
         swap(particleSort, other.particleSort);
         swap(live, other.live);
+        swap(drawBoxes, other.drawBoxes);
         swap(fieldMappingStorage, other.fieldMappingStorage);
         swap(worldFields, other.worldFields);
         swap(worldFieldBytes, other.worldFieldBytes);
@@ -363,6 +366,7 @@ struct EmitterResources {
     bool materialShared = false; // the sprite's material is every effect's: nothing is set on it
     // #168 the draw order (LiberaFxGodotGpuSort.cpp): the sorted table, the slot each sprite instance draws and its copy.
     GpuParticleSortResources particleSort;
+    std::vector<GpuDrawBoxPass> drawBoxes; // #413 measured for an editor's preview: the particles' draw, then each topology's
     GpuLiveResources live; // #295 only the live instances are drawn (LiberaFxGodotGpuLive.cpp)
     godot::RID fieldMappingStorage;
     godot::PackedByteArray fieldMappingData;
@@ -503,6 +507,9 @@ struct EmitterFrame {
     godot::Vector3 sortAnchor;
     // #146/#185: this frame's tier and units per metre for the LOD view layers (placeSortedDraws).
     int lodTier = 2;
+    // #413 while an editor's preview measures: the particles' draw and each topology draw, seen from their Bounds.
+    GpuDrawBoxPlace drawBoxPlace;
+    std::vector<GpuDrawBoxPlace> stripBoxPlaces;
     double lodUnitsPerMetre = 1.0;
     // With graph-driven Material pin inputs: this scope's copy of the model mesh and its driven
     // materials (one per modelInputs entry), updated every frame.

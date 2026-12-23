@@ -1,6 +1,7 @@
 #pragma once
 
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
+#include "liberafx/engine/Host/LbFrameInputs.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 
 #include <godot_cpp/variant/aabb.hpp>
@@ -43,6 +44,10 @@ struct Owner final {
 // A renderer's bounds as Core describes them (draw::Bounds), in the scope's Render View. A Fixed or Camera box with a
 // flat axis draws with the engine's own bounds.
 auto fromCore(const draw::Bounds& in, const godot::String& view) -> Box;
+// A Node3D's transform as Core takes it (row-major, column vectors).
+auto hostMatrix(const godot::Transform3D& transform) -> host::HostTransform;
+// The place of the camera that a Camera box goes with.
+auto cameraOf(const Box& box, const Owner& owner) -> godot::Vector3;
 auto ownerOf(const godot::Node* start, const CoordinateBasis& coordinates) -> Owner;
 
 // The box to give an instance whose transform is `instance`: Fixed = centre +- half size in the owner's space,

@@ -190,6 +190,7 @@ public partial class GpuWorkspaceView : UserControl
                     noteText.Bind(TextBlock.ForegroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectMutedForegroundBrush"));
                     panel.Children.Add(noteText);
                 }
+                if (rendererCard is not null) panel.Children.Add(new RendererBoxNote { Place = BoxPlace(vm, rendererCard.Id) }); // #413
                 if (flow.Kernel is not null)
                 {
                     var unexpected = new TextBlock
@@ -349,6 +350,9 @@ public partial class GpuWorkspaceView : UserControl
     private static LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel ParticleGraph(GpuWorkspaceViewModel vm) =>
         vm.Graph.Document.WorkspaceAtPath([.. vm.Graph.GraphPath, vm.ContainerId]);
 
+    private static RendererBoxPlace BoxPlace(GpuWorkspaceViewModel vm, Guid renderer) =>
+        new(vm.Graph.Document, [.. vm.Graph.GraphPath, vm.ContainerId], renderer);
+
     private void AddRibbon(GpuWorkspaceViewModel vm, string? slot = null)
     {
         var graph = ParticleGraph(vm);
@@ -399,6 +403,7 @@ public partial class GpuWorkspaceView : UserControl
                 TextWrapping = TextWrapping.Wrap, MaxWidth = 640
             });
             var id = ribbon.Id;
+            panel.Children.Add(new RendererBoxNote { Place = BoxPlace(vm, id) }); // #413
             var border = new Border
             {
                 Child = panel,

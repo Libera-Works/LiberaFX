@@ -1316,6 +1316,40 @@
       "testHooks": true,
       "$comment": "#133 bounds per renderer (docs/design/bounds.md): Fixed boxes (CPU, Direct Draw, GPU) as instance AABBs in the owner's space, Auto padding around the CPU particles."
     },
+    "draw_box_smoke": {
+      "files": [
+        {
+          "from": "bounds/bounds-draw.json",
+          "to": "bounds-draw.json"
+        },
+        {
+          "from": "bounds/bounds-draw-sprite.lfxp",
+          "to": "bounds-draw-sprite.lfxp"
+        },
+        {
+          "from": "bounds/bounds-draw-model.lfxp",
+          "to": "bounds-draw-model.lfxp"
+        },
+        {
+          "from": "bounds/bounds-draw-inside.lfxp",
+          "to": "bounds-draw-inside.lfxp"
+        },
+        {
+          "from": "bounds/bounds-draw-ribbon.lfxp",
+          "to": "bounds-draw-ribbon.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus",
+        "mobile"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "$comment": "#413 what the preview measures (docs/design/bounds.md): where GPU sprites, models and ribbons draw, in the space of their Bounds; a game measures nothing."
+    },
     "draw_order_smoke": {
       "files": [
         {

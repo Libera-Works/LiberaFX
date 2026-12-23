@@ -681,6 +681,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             resourceOwner.worldFieldWords = static_cast<std::uint32_t>(wordCount);
         }
     }
+    if (impl_->drawBoxes) placeDrawBoxes(impl_->emitters, root, host); // #413
     const auto fieldSources = impl_->handOffFieldSources(host, error);
     if (fieldSources != Result::Ok) return fieldSources;
     // Presentation: the Render Graph, then the model / sprite instance kernels that write the MultiMesh
@@ -698,6 +699,8 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
                 !recordTopologies(device, impl_->topologyPipelines, emitter.capacity, static_cast<float>(elapsed),
                     topologyRenderFrame(emitter), emitter.topologyDraws, emitter.particleResources().topologies, TopologyStage::Frame))
                 return fail(error, "Could not build the GPU ribbons between two steps", Result::NotReady);
+            if (impl_->drawBoxes && drawnStep && !recordStripBoxes(device, *impl_->drawBoxes, emitter, error)) // #413
+                return fail(error, "Could not measure the GPU ribbons", Result::NotReady);
             // #135: not in view: the simulation ran; skip the Render Graph and instance writes (the last instances
             // stay), but keep publishing the particle state for a material that reads it.
             if (!emitter.buildRender)
@@ -749,6 +752,8 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             {
                 return fail(error, "Could not write the GPU sprite instances", Result::NotReady);
             }
+            if (impl_->drawBoxes && drawnStep && !recordDrawBox(device, *impl_->drawBoxes, emitter, error)) // #413
+                return fail(error, "Could not measure the GPU instances", Result::NotReady);
             // #285 the further cameras of a draw that reads the camera, or whose material sees other LOD Fades.
             if (!impl_->recordViewVariants(device, emitter))
                 return fail(error, "Could not write the GPU instances of a further camera", Result::NotReady);

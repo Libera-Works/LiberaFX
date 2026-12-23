@@ -25,6 +25,7 @@ public static class BoundsTests
         RibbonPackage();
         Validation();
         Inspector();
+        RendererBoxTests.Run();
         Console.WriteLine("Bounds: parameters per CPU/GPU renderer, package bounds per renderer kind, validation and Inspector enablement passed.");
     }
 
@@ -67,6 +68,7 @@ public static class BoundsTests
         File.WriteAllText(Path.Combine(directory, "bounds-cpu-system.txt"), system.Id.ToString("D"));
         Write("bounds-direct-fixed.lfxp", WithBounds(Bare(RenderTargetTests.DirectSample(out _, null), ring), FixedBox), FixedBoxJson);
         Write("bounds-gpu-fixed.lfxp", WithBounds(Bare(RenderTargetTests.GpuSample(out _, null), ring), FixedBox), FixedBoxJson);
+        RendererBoxTests.WriteFixtures(directory); // #413
     }
 
     private static void Require(bool condition, string message)

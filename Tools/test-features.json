@@ -198,6 +198,7 @@
     "Vectors": "builtin-nodes"
   },
   "views": [
+    {"paths": ["Editor/Views/Gpu/RendererBoxNote.cs"], "tests": ["--bounds"]},
     {"paths": ["Editor/Views/Windows/DependenciesWindow.cs"], "tests": ["--dependency-graph"], "driven": false, "note": "#203: minimal window; the test drives its data (queries, Problems, MCP), not the window."},
     {"paths": ["Editor/Views/Assets/AssetReferencesView*"], "tests": ["--asset-references"]},
     {"paths": ["Editor/Views/Assets/EngineAssetsWindow*", "Editor/Views/Assets/ProjectResourcesView*", "Editor/Views/Assets/ResourceThumbnail.cs"], "tests": ["--resource-workspace", "--resource-lists"]},
@@ -5234,16 +5235,26 @@
       "paths": [
         "Editor/Models/Graph/RendererBounds.cs",
         "Editor/Models/Graph/RendererParameters.cs",
+        "Editor/Models/Graph/RendererBoxCheck.cs",
+        "Editor/ViewModels/Graph/GraphWorkspaceViewModel.DrawnBoxes.cs",
+        "Editor/ViewModels/Panels/NodePropertiesPaneViewModel.Bounds.cs",
+        "Editor/Views/Gpu/RendererBoxNote.cs",
+        "Core/include/liberafx/engine/Renderer/LbDrawnBox.h",
+        "Core/Shared/Shaders/GpuDrawBox/**",
+        "Core/Shared/Shaders/GpuStripBox/**",
         "Tests/BoundsTests.cs",
+        "Tests/RendererBoxTests.cs",
         "Plugins/Godot/src/Renderer/LiberaFxGodotBounds.*",
+        "Plugins/Godot/src/Gpu/LiberaFxGodotGpuDrawBox.*",
         "Plugins/Godot/Tests/bounds_smoke.gd",
+        "Plugins/Godot/Tests/draw_box_smoke.gd",
         "Plugins/Unity/Runtime/Renderer/LiberaFxDrawOrder.cs",
         "Plugins/Unity/Editor/Tests/Renderer/LiberaDrawOrderVerification.cs"
       ],
       "dependsOn": ["render-targets", "draw-order"],
       "tests": {
         "dotnet": ["--bounds"],
-        "godot": ["bounds_smoke"],
+        "godot": ["bounds_smoke", "draw_box_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaDrawOrderVerification.Run"],
         "unreal": ["Libera.Runtime.DrawOrder"]
       },

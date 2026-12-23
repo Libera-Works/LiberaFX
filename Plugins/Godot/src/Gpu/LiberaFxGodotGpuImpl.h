@@ -60,6 +60,7 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     std::vector<Emitter> emitters;
     // #274: the template pools (render thread) and this frame's rounds.
     std::vector<GpuBatchRound> batchRounds;
+    std::unique_ptr<GpuDrawBoxes> drawBoxes; // #413 only while an editor's preview measures
     std::vector<bool> batchedEmitters;
     GpuRenderTargetHandles renderTargetHandles; // #131: sprites under Render Texture targets (submitRenderTargets)
     // #109: the live quality tier + 1 for every emitter's simulation (0 = not provided).

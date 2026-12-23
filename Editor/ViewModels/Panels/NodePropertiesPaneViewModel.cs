@@ -484,6 +484,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         OnPropertyChanged(nameof(InspectorPinHint));
         RefreshNodeLockState();
         RefreshGroupState();
+        OnPropertyChanged(nameof(RendererBoxPlace));
         RaiseRendererPlacementChanged();
     }
 

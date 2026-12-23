@@ -1,8 +1,11 @@
-// #139 draw placement rules shared by every adapter (liberafx/engine/Renderer/LbDrawPlacement.h).
+// #139 draw placement rules shared by every adapter (liberafx/engine/Renderer/LbDrawPlacement.h), and the way back from a
+// draw to its Bounds (#413, LbDrawnBox.h).
 #include "liberafx/engine/Renderer/LbDrawPlacement.h"
+#include "liberafx/engine/Renderer/LbDrawnBox.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <limits>
 
 namespace liberafx::host {
@@ -50,6 +53,13 @@ auto multiply(const HostTransform& l, const HostTransform& r) -> HostTransform
             for (auto k = 0; k < 4; ++k) out[row * 4 + col] += l[row * 4 + k] * r[k * 4 + col];
     return out;
 }
+
+// Camera: a frame at the camera with the world's axes. Otherwise the owner's.
+auto boxFrame(draw::BoundsMode mode, const HostTransform& owner, const Vector& camera) -> HostTransform
+{
+    if (mode != draw::BoundsMode::Camera) return owner;
+    return {1, 0, 0, camera[0], 0, 1, 0, camera[1], 0, 0, 1, camera[2], 0, 0, 0, 1};
+}
 } // namespace draw_placement_detail
 using namespace draw_placement_detail;
 
@@ -70,10 +80,7 @@ auto resolveBounds(const draw::Bounds& bounds, const CoordinateBasis& basis, con
                 Result::Ok)
             return false;
         for (auto& value : extent) value = std::abs(value);
-        auto frame = owner;
-        if (bounds.mode == draw::BoundsMode::Camera)
-            frame = {1, 0, 0, cameraPosition[0], 0, 1, 0, cameraPosition[1], 0, 0, 1, cameraPosition[2], 0, 0, 0, 1};
-        const auto local = multiply(toInstance, frame);
+        const auto local = multiply(toInstance, boxFrame(bounds.mode, owner, cameraPosition));
         for (auto corner = 0; corner < 8; ++corner)
         {
             const auto point = apply(local, {center[0] + ((corner & 1) ? extent[0] : -extent[0]),
@@ -101,6 +108,52 @@ auto resolveBounds(const draw::Bounds& bounds, const CoordinateBasis& basis, con
             std::abs(result.max[axis]) > limit || result.max[axis] < result.min[axis])
             return false;
     out = result;
+    return true;
+}
+
+auto drawnBoxRows(draw::BoundsMode mode, const CoordinateBasis& basis, const HostTransform& owner,
+    const std::array<double, 3>& cameraPosition, const std::array<double, 3>& origin, std::array<double, 12>& out) noexcept
+    -> bool
+{
+    // Box space to the host's world: the basis, then the frame; and back.
+    auto axes = HostTransform{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
+    for (auto axis = 0; axis < 3; ++axis)
+    {
+        auto unit = Vector{}, column = Vector{};
+        unit[axis] = 1;
+        if (convertCoordinates(basis, SpatialValueKind::Vector, true, unit.data(), 3, column.data()) != Result::Ok) return false;
+        for (auto row = 0; row < 3; ++row) axes[row * 4 + axis] = column[row];
+    }
+    auto back = HostTransform{};
+    if (!inverse(multiply(boxFrame(mode, owner, cameraPosition), axes), back)) return false;
+    const auto place = host::apply(back, origin); // not std::apply
+    for (auto row = 0; row < 3; ++row)
+    {
+        for (auto column = 0; column < 3; ++column) out[row * 4 + column] = back[row * 4 + column];
+        out[row * 4 + 3] = place[row];
+    }
+    return true;
+}
+
+auto decodeDrawnBox(const std::uint32_t* words, Box& out) noexcept -> bool
+{
+    if (!words) return false;
+    double values[kLbDrawnBoxWords]{};
+    for (auto index = 0u; index < kLbDrawnBoxWords; ++index)
+    {
+        if (words[index] == 0) return false;
+        // DrawnBox.lsl LiberaDrawnKey: a negative number's bits are turned round, the others have the highest bit set.
+        const auto bits = (words[index] & 0x80000000u) != 0 ? words[index] & 0x7FFFFFFFu : ~words[index];
+        auto value = 0.0f;
+        std::memcpy(&value, &bits, sizeof(value));
+        if (!std::isfinite(value)) return false;
+        values[index] = value;
+    }
+    for (auto axis = std::size_t{}; axis < 3; ++axis)
+    {
+        out.max[axis] = values[axis];
+        out.min[axis] = -values[axis + 3];
+    }
     return true;
 }
 

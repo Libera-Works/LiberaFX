@@ -472,6 +472,7 @@ int LiberaFxEffect::complete_shared(uint64_t generation, double elapsed, Result 
                         ? static_cast<int>(hostQuality.tier) : -1);
                     playback_->gpu->setFinish(hostQuality.finish);
                     playback_->gpu->setSkipUnseenDraws(skipUnseenDraws_);
+                    playback_->gpu->measureDrawBoxes(drawBoxLog_); // #413
                     result = playback_->gpu->advanceFrame(*playback_->packageHost, clock.effectTime, clock.effectDelta, gpuError_,
                         gpuSpawnPerSecond_);
                     if (result != Result::Ok) {

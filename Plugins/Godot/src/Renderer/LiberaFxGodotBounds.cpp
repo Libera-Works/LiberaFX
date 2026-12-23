@@ -15,8 +15,6 @@
 
 namespace liberafx::godot_adapter::bounds {
 
-namespace {
-
 auto hostMatrix(const godot::Transform3D& transform) -> host::HostTransform
 {
     auto lanes = host::HostTransform{};
@@ -29,7 +27,10 @@ auto hostMatrix(const godot::Transform3D& transform) -> host::HostTransform
     return lanes;
 }
 
-} // namespace
+auto cameraOf(const Box& box, const Owner& owner) -> godot::Vector3
+{
+    return box.view == "Game" || owner.inPlace ? owner.camera : render_views::viewPosition(box.view, nullptr, owner.camera);
+}
 
 auto fromCore(const draw::Bounds& in, const godot::String& view) -> Box
 {
@@ -79,7 +80,7 @@ auto resolve(const Box& box, const Owner& owner, const godot::Transform3D& insta
     bounds.padding = box.padding;
     bounds.center = box.center;
     bounds.extent = box.extent;
-    const auto camera = box.view == "Game" || owner.inPlace ? owner.camera : render_views::viewPosition(box.view, nullptr, owner.camera);
+    const auto camera = cameraOf(box, owner);
     const auto end = measured.position + measured.size;
     auto result = host::Box{};
     if (!host::resolveBounds(bounds, owner.coordinates, hostMatrix(owner.transform), {camera.x, camera.y, camera.z},

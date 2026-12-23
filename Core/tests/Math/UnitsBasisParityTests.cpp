@@ -16,9 +16,12 @@
 #include "liberafx/engine/Renderer/LbRenderGraph.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Renderer/LbDrawPlacement.h"
+#include "liberafx/engine/Renderer/LbDrawnBox.h"
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <fstream>
 #include <iterator>
 #include <memory>
@@ -236,6 +239,58 @@ void placement()
     }
 }
 
+// #413: a place in a Bounds box and back. resolveBounds places the box in the host; drawnBoxRows takes a draw back into its space.
+void drawnBox()
+{
+    const auto camera = std::array<double, 3>{40, -30, 20};
+    // Turned a quarter around the host's Z and moved.
+    const auto owner = host::HostTransform{0, -2, 0, 100, 2, 0, 0, 50, 0, 0, 2, -10, 0, 0, 0, 1};
+    const auto identity = host::HostTransform{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    const auto origin = std::array<double, 3>{7, 8, 9};
+    for (const auto& basis : {kLbUnreal, kLbUnity})
+        for (const auto mode : {draw::BoundsMode::Fixed, draw::BoundsMode::Camera})
+        {
+            auto bounds = draw::Bounds{};
+            bounds.mode = mode;
+            bounds.padding = 0;
+            bounds.center = {1, 2, 3};
+            bounds.extent = {0.5, 0.25, 0.125};
+            auto placed = host::Box{};
+            LIBERAFX_CHECK(host::resolveBounds(bounds, basis, owner, camera, identity, {}, placed));
+            auto rows = std::array<double, 12>{};
+            LIBERAFX_CHECK(host::drawnBoxRows(mode, basis, owner, camera, origin, rows));
+            const auto a = host::applyRows(rows, {placed.min[0] - origin[0], placed.min[1] - origin[1], placed.min[2] - origin[2]});
+            const auto b = host::applyRows(rows, {placed.max[0] - origin[0], placed.max[1] - origin[1], placed.max[2] - origin[2]});
+            for (auto axis = std::size_t{}; axis < 3; ++axis)
+            {
+                LIBERAFX_CHECK(std::fabs(std::min(a[axis], b[axis]) - (bounds.center[axis] - bounds.extent[axis])) < 1e-9);
+                LIBERAFX_CHECK(std::fabs(std::max(a[axis], b[axis]) - (bounds.center[axis] + bounds.extent[axis])) < 1e-9);
+            }
+        }
+    auto rows = std::array<double, 12>{};
+    LIBERAFX_CHECK(!host::drawnBoxRows(draw::BoundsMode::Fixed, kLbUnity, host::HostTransform{}, camera, origin, rows));
+
+    // The kernels' words (DrawnBox.lsl): keys that sort as the numbers do.
+    const auto key = [](float value) {
+        auto bits = std::uint32_t{};
+        std::memcpy(&bits, &value, sizeof(bits));
+        return (bits & 0x80000000u) != 0 ? ~bits : bits | 0x80000000u;
+    };
+    LIBERAFX_CHECK(key(-3) < key(-0.5f) && key(-0.5f) < key(0) && key(0) < key(0.5f) && key(0.5f) < key(3) && key(-1e30f) > 0);
+    const std::uint32_t words[]{key(4), key(-1), key(0), key(2), key(3), key(-0.0f)}; // high X, Y, Z, then low X, Y, Z times -1
+    auto box = host::Box{};
+    LIBERAFX_CHECK(host::decodeDrawnBox(words, box));
+    LIBERAFX_CHECK(box.max[0] == 4 && box.max[1] == -1 && box.max[2] == 0 && box.min[0] == -2 && box.min[1] == -3 && box.min[2] == 0);
+    const std::uint32_t none[host::kLbDrawnBoxWords]{};
+    LIBERAFX_CHECK(!host::decodeDrawnBox(none, box) && box.max[0] == 4);
+
+    auto seen = host::DrawnBoxSeen{};
+    seen.add({{0, 0, 0}, {1, 1, 1}}, {0, 0, 0});
+    seen.add({{10, 0, 0}, {11, 2, 1}}, {10, 0, 0});
+    LIBERAFX_CHECK(seen.any && seen.box.min[0] == 0 && seen.box.max[0] == 11 && seen.box.max[1] == 2);
+    LIBERAFX_CHECK(seen.nearCamera.min[0] == 0 && seen.nearCamera.max[0] == 1 && seen.nearCamera.max[1] == 2);
+}
+
 // The same sprite seen by the same camera, given to each engine in its own units: the Render Graph sees one effect view,
 // and its host outputs differ only by the basis (positions and sizes x unitsPerMetre, directions turned only).
 void hostFrame(const std::string &root)
@@ -325,6 +380,7 @@ int main(int argc, char **argv)
 {
     liberafx::units_basis_parity_tests::spatialGameIo();
     liberafx::units_basis_parity_tests::placement();
+    liberafx::units_basis_parity_tests::drawnBox();
     if (argc < 2)
     {
         std::puts("units basis parity: no fixture root given; fixture checks skipped");

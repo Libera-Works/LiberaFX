@@ -5,5 +5,19 @@
   "Bounds.Parameter.Extent": "バウンズの半サイズ (m)",
   "Bounds.Mode.Auto": "自動（計測）",
   "Bounds.Mode.Fixed": "固定ボックス",
-  "Bounds.Mode.Camera": "カメラの位置のボックス"
+  "Bounds.Mode.Camera": "カメラの位置のボックス",
+  "Bounds.Outside": "プレビューで、バウンズの外に描かれました: {0}。ゲームではバウンズが画面に入っていない間は描かれないので、この部分が消えることがあります。",
+  "Bounds.SideSeparator": "、",
+  "Bounds.Side.Left": "−X 側に {0} m",
+  "Bounds.Side.Right": "+X 側に {0} m",
+  "Bounds.Side.Down": "下（−Y）に {0} m",
+  "Bounds.Side.Up": "上（+Y）に {0} m",
+  "Bounds.Side.Back": "−Z 側に {0} m",
+  "Bounds.Side.Front": "+Z 側に {0} m",
+  "Bounds.FollowsCamera": "動くカメラのまわりに描いています。バウンズを「カメラの位置のボックス」にしてください。",
+  "Bounds.Fit": "プレビューに合わせてボックスを決める",
+  "Bounds.FitHelp": "このプレビューの開始から描かれたものがすべて入るように、バウンズの中心と半サイズを決めます（10 % の余裕つき）。先にエフェクトを最後まで再生してください。ゲームでだけ起きること（ゲームからの入力、速く動くオーナー）は含まれません。",
+  "Bounds.FitHistory": "プレビューに合わせてボックスを決める",
+  "Bounds.FitLocked": "レンダラーかバウンズがロックされています。",
+  "Bounds.NothingMeasured": "このレンダラーは、まだプレビューで描かれていません。"
 }

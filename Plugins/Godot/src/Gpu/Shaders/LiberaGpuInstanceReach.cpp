@@ -73,12 +73,27 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_INSTANCESPAN
+#define LIBERA_IMPORT_INSTANCESPAN
+// The size of a drawn instance, once for every kernel that measures drawn instances (gpu-instance-reach, gpu-draw-box); Core's
+// cpuSpriteGpuReach (Core/Source/Renderer/Sprite/LbCpuSpriteGpu.cpp) has the same formula. Portable Libera shader source.
 
 // By the bits, so that a compiler that assumes finite numbers cannot drop the test.
-bool LiberaReachFinite(float value)
+bool LiberaSpanFinite(float value)
 {
     return (asuint(value) & 0x7F800000u) != 0x7F800000u;
 }
+
+// The lowest and the highest place, on one axis, of the mesh box meshCentre +- meshExtent that an instance places. row: that
+// axis' row of the instance's matrix (translation in w).
+vec2 LiberaInstanceSpan(vec4 row, vec3 meshCentre, vec3 meshExtent)
+{
+    float centre = row.w + dot(row.xyz, meshCentre);
+    float extent = dot(abs(row.xyz), meshExtent);
+    return vec2(centre - extent, centre + extent);
+}
+#endif
+
 
 
 void MeasureMain(uvec3 id)
@@ -102,12 +117,11 @@ void MeasureMain(uvec3 id)
     {
         vec4 row = rows[r];
         drawn = drawn || row.x != 0.0 || row.y != 0.0 || row.z != 0.0 || row.w != 0.0;
-        float centre = row.w + dot(row.xyz, meshCentre.xyz);
-        float extent = dot(abs(row.xyz), meshExtent.xyz);
-        finite = finite && LiberaReachFinite(centre) && LiberaReachFinite(extent);
+        vec2 span = LiberaInstanceSpan(row, meshCentre.xyz, meshExtent.xyz);
+        finite = finite && LiberaSpanFinite(span.x) && LiberaSpanFinite(span.y);
         float lowest = r == 0u ? boxMin.x : (r == 1u ? boxMin.y : boxMin.z);
         float highest = r == 0u ? boxMax.x : (r == 1u ? boxMax.y : boxMax.z);
-        reach = max(reach, max(lowest - (centre - extent), (centre + extent) - highest));
+        reach = max(reach, max(lowest - span.x, span.y - highest));
     }
     // Hidden instances (all-zero rows) reach nothing. A reach is never negative, so its bits sort as it does.
     if (!drawn || !finite) return;
@@ -121,7 +135,7 @@ void MeasureWorldMain(uvec3 id)
     uint at = id.x * pc.OutputStride + pc.OffsetSlot;
     vec3 offset = vec3(_Outputs[at], _Outputs[at + 1u], _Outputs[at + 2u]);
     float reach = length(offset) * pc.Units;
-    if (!LiberaReachFinite(reach)) return;
+    if (!LiberaSpanFinite(reach)) return;
     atomicMax(_Reach[1u],asuint(reach) & 0x7FFFFFFFu);
 }
 void main()
@@ -202,12 +216,27 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_INSTANCESPAN
+#define LIBERA_IMPORT_INSTANCESPAN
+// The size of a drawn instance, once for every kernel that measures drawn instances (gpu-instance-reach, gpu-draw-box); Core's
+// cpuSpriteGpuReach (Core/Source/Renderer/Sprite/LbCpuSpriteGpu.cpp) has the same formula. Portable Libera shader source.
 
 // By the bits, so that a compiler that assumes finite numbers cannot drop the test.
-bool LiberaReachFinite(float value)
+bool LiberaSpanFinite(float value)
 {
     return (asuint(value) & 0x7F800000u) != 0x7F800000u;
 }
+
+// The lowest and the highest place, on one axis, of the mesh box meshCentre +- meshExtent that an instance places. row: that
+// axis' row of the instance's matrix (translation in w).
+vec2 LiberaInstanceSpan(vec4 row, vec3 meshCentre, vec3 meshExtent)
+{
+    float centre = row.w + dot(row.xyz, meshCentre);
+    float extent = dot(abs(row.xyz), meshExtent);
+    return vec2(centre - extent, centre + extent);
+}
+#endif
+
 
 
 void MeasureMain(uvec3 id)
@@ -231,12 +260,11 @@ void MeasureMain(uvec3 id)
     {
         vec4 row = rows[r];
         drawn = drawn || row.x != 0.0 || row.y != 0.0 || row.z != 0.0 || row.w != 0.0;
-        float centre = row.w + dot(row.xyz, meshCentre.xyz);
-        float extent = dot(abs(row.xyz), meshExtent.xyz);
-        finite = finite && LiberaReachFinite(centre) && LiberaReachFinite(extent);
+        vec2 span = LiberaInstanceSpan(row, meshCentre.xyz, meshExtent.xyz);
+        finite = finite && LiberaSpanFinite(span.x) && LiberaSpanFinite(span.y);
         float lowest = r == 0u ? boxMin.x : (r == 1u ? boxMin.y : boxMin.z);
         float highest = r == 0u ? boxMax.x : (r == 1u ? boxMax.y : boxMax.z);
-        reach = max(reach, max(lowest - (centre - extent), (centre + extent) - highest));
+        reach = max(reach, max(lowest - span.x, span.y - highest));
     }
     // Hidden instances (all-zero rows) reach nothing. A reach is never negative, so its bits sort as it does.
     if (!drawn || !finite) return;
@@ -250,7 +278,7 @@ void MeasureWorldMain(uvec3 id)
     uint at = id.x * pc.OutputStride + pc.OffsetSlot;
     vec3 offset = vec3(_Outputs[at], _Outputs[at + 1u], _Outputs[at + 2u]);
     float reach = length(offset) * pc.Units;
-    if (!LiberaReachFinite(reach)) return;
+    if (!LiberaSpanFinite(reach)) return;
     atomicMax(_Reach[1u],asuint(reach) & 0x7FFFFFFFu);
 }
 void main()
