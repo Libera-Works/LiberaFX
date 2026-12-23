@@ -1505,7 +1505,7 @@
       },
       "draws": true,
       "timeoutSeconds": 600,
-      "$comment": "#284 split screen in URP with a Post Exposure of -1 and +1: a Procedural Material with Exposure Compensation 0 follows it; one with 1 and an engine material with LiberaParams/Exposure.hlsl have the same colour in both cameras. No exposure without post-processing or in the built-in pipeline. Needs URP."
+      "$comment": "#284 split screen in URP with a Post Exposure of -1 and +1: a Procedural Material with Exposure Compensation 0 follows it; one with 1 and an engine material with LiberaParams/Exposure.hlsl have the same colour in both cameras. No exposure without post-processing or in the built-in pipeline. The effects play on while the project changes to the built-in pipeline and back. Needs URP."
     },
     "LiberaFx.Unity.Editor.LiberaDecalCameraVerification.Run": {
       "group": true,

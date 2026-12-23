@@ -4,6 +4,7 @@ using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
 using Object = UnityEngine.Object;
 
 namespace LiberaFx.Unity.Editor
@@ -13,8 +14,8 @@ namespace LiberaFx.Unity.Editor
     /// frame, one with a Post Exposure of -1 and one with +1 (Color Adjustments in a Volume of its own). The Procedural
     /// Material that ends in Exposure Compensation 0 (exposure-follows.lfxp) follows it; the one with 1 (exposure-free.lfxp)
     /// and an engine material with LiberaParams/Exposure.hlsl have the same colour in both. With post-processing off on one
-    /// camera, and in the built-in pipeline, there is no exposure and all of them show their own colour. Fixtures:
-    /// LIBERAFX_DRAW_ORDER_FIXTURES. Run without -quit; it exits the Editor.
+    /// camera, and in the built-in pipeline, there is no exposure and all of them show their own colour. The effects play on
+    /// while the project changes to the built-in pipeline and back. Fixtures: LIBERAFX_DRAW_ORDER_FIXTURES. Run without -quit; it exits the Editor.
     /// </summary>
     [InitializeOnLoad]
     public static class LiberaExposureVerification
@@ -28,7 +29,7 @@ namespace LiberaFx.Unity.Editor
         static readonly List<string> failures = new List<string>();
         static readonly Camera[] cameras = new Camera[2];
         static readonly Component[] settings = new Component[2];
-        static readonly List<GameObject> effects = new List<GameObject>();
+        static RenderPipelineAsset urp;
         static RenderTexture target;
         static int frame;
 
@@ -49,12 +50,13 @@ namespace LiberaFx.Unity.Editor
             try
             {
                 CheckSubGraph();
-                var pipeline = LiberaVisualScene.SavedUrp();
-                pipeline.GetType().GetProperty("supportsHDR").SetValue(pipeline, true);
-                LiberaVisualScene.UsePipeline(pipeline);
+                urp = LiberaVisualScene.SavedUrp();
+                urp.GetType().GetProperty("supportsHDR").SetValue(urp, true);
+                LiberaVisualScene.UsePipeline(urp);
                 target = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear);
                 for (var index = 0; index < 2; ++index) cameras[index] = Look(index);
-                PlayBoth();
+                Add("exposure-follows.lfxp", -1.5f);
+                Add("exposure-free.lfxp", 0);
                 var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
                 quad.transform.position = new Vector3(1.5f, 0, 0);
                 var shader = Shader.Find("Hidden/LiberaFx/Verification/Exposure");
@@ -98,14 +100,6 @@ namespace LiberaFx.Unity.Editor
         static Type Find(string where, string name) =>
             Type.GetType(string.Format(where, name)) ?? throw new InvalidOperationException(name + " was not found.");
 
-        static void PlayBoth()
-        {
-            foreach (var effect in effects) Object.Destroy(effect);
-            effects.Clear();
-            Add("exposure-follows.lfxp", -1.5f);
-            Add("exposure-free.lfxp", 0);
-        }
-
         static void Add(string file, float x)
         {
             var directory = Environment.GetEnvironmentVariable("LIBERAFX_DRAW_ORDER_FIXTURES");
@@ -113,7 +107,6 @@ namespace LiberaFx.Unity.Editor
             var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(directory, file)));
             var owner = new GameObject(file);
-            effects.Add(owner);
             owner.transform.position = new Vector3(x, 0, 0);
             owner.SetActive(false);
             var effect = owner.AddComponent<LiberaFxEffect>();
@@ -144,14 +137,20 @@ namespace LiberaFx.Unity.Editor
                         Near(red[0, 1], Red, "free: the other camera keeps its own exposure");
                         LiberaVisualScene.UsePipeline(null);
                         break;
-                    case 52: // effects that play while a project changes its pipeline are not what this checks
-                        PlayBoth();
-                        break;
-                    case 80:
+                    case 80: // the effects go on playing while the project changes its pipeline: nobody starts them again
                         red = Capture("built-in");
                         for (var draw = 0; draw < 3; ++draw)
                             for (var view = 0; view < 2; ++view)
                                 Near(red[view, draw], Red, Names[draw] + ": its own colour in the built-in pipeline, camera " + view);
+                        LiberaVisualScene.UsePipeline(urp);
+                        break;
+                    case 110:
+                        red = Capture("back-in-urp");
+                        Near(red[0, 0], Red / 2, "Compensation 0 follows the exposure again, back in URP");
+                        for (var draw = 1; draw < 3; ++draw)
+                            Near(red[0, draw], Red, Names[draw] + ": the same colour again, back in URP");
+                        for (var draw = 0; draw < 3; ++draw)
+                            Near(red[1, draw], Red, Names[draw] + ": its own colour back in URP, camera 1");
                         Finish(null);
                         break;
                 }

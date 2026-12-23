@@ -230,8 +230,7 @@ namespace LiberaFx.Unity
         private static bool[] visited = Array.Empty<bool>();
         private static readonly Plane[] frustum = new Plane[6];
         private static bool callbacksRegistered;
-        private static bool scriptableRenderPipeline;
-        private static RenderPipelineAsset activePipeline;
+        private static bool scriptableRenderPipeline; // of the camera that is being drawn
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticState()
@@ -388,32 +387,17 @@ namespace LiberaFx.Unity
                 SystemInfo.supportsInstancing;
         }
 
+        // Both pipelines, each callback asks which one renders: a project can change its pipeline while effects play, and
+        // activeRenderPipelineTypeChanged does not tell every change (none from URP to the built-in pipeline).
         private static void EnsureCallbacks()
         {
-            var pipeline = GraphicsSettings.currentRenderPipeline;
-            var usesScriptablePipeline = pipeline != null;
-            if (callbacksRegistered &&
-                (scriptableRenderPipeline != usesScriptablePipeline ||
-                    !ReferenceEquals(activePipeline, pipeline)))
-            {
-                RemoveCallbacks();
-            }
             if (callbacksRegistered || submissions.Count == 0)
             {
                 return;
             }
-            scriptableRenderPipeline = usesScriptablePipeline;
-            activePipeline = pipeline;
-            if (scriptableRenderPipeline)
-            {
-                RenderPipelineManager.beginCameraRendering += OnBeginCameraRendering;
-            }
-            else
-            {
-                Camera.onPreCull += OnCameraPreCull;
-            }
+            RenderPipelineManager.beginCameraRendering += OnBeginCameraRendering;
+            Camera.onPreCull += OnCameraPreCull;
             callbacksRegistered = true;
-            RenderPipelineManager.activeRenderPipelineTypeChanged += EnsureCallbacks;
         }
 
         private static void RemoveCallbacks()
@@ -422,23 +406,16 @@ namespace LiberaFx.Unity
             {
                 return;
             }
-            if (scriptableRenderPipeline)
-            {
-                RenderPipelineManager.beginCameraRendering -= OnBeginCameraRendering;
-            }
-            else
-            {
-                Camera.onPreCull -= OnCameraPreCull;
-            }
+            RenderPipelineManager.beginCameraRendering -= OnBeginCameraRendering;
+            Camera.onPreCull -= OnCameraPreCull;
             callbacksRegistered = false;
-            activePipeline = null;
-            RenderPipelineManager.activeRenderPipelineTypeChanged -= EnsureCallbacks;
         }
 
         private static void OnBeginCameraRendering(ScriptableRenderContext context, Camera camera)
         {
             if (GraphicsSettings.currentRenderPipeline != null)
             {
+                scriptableRenderPipeline = true;
                 DrawForCamera(camera);
             }
         }
@@ -447,6 +424,7 @@ namespace LiberaFx.Unity
         {
             if (GraphicsSettings.currentRenderPipeline == null)
             {
+                scriptableRenderPipeline = false;
                 DrawForCamera(camera);
             }
         }
@@ -457,7 +435,6 @@ namespace LiberaFx.Unity
             {
                 return;
             }
-            EnsureCallbacks();
             LiberaFxLodViews.NoteRendering(camera); // #285 the cameras per-camera cards build for
             GeometryUtility.CalculateFrustumPlanes(camera, frustum);
             foreach (var submission in submissions)
