@@ -69,7 +69,7 @@ internal static class PointPicture
         var (left, right) = (points.Min(point => point.X), points.Max(point => point.X));
         var (bottom, top) = (points.Min(point => point.Y), points.Max(point => point.Y));
         var scale = Math.Min((width - 2 * Margin) / Math.Max(right - left, 1e-6), (height - 2 * Margin) / Math.Max(top - bottom, 1e-6));
-        Point Seen(double x, double y, double z) 
+        Point Seen(double x, double y, double z)
         {
             var (right, up, _) = orbit.Project(x, y, z);
             return new(right, up);

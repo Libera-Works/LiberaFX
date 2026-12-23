@@ -235,6 +235,8 @@
     <Compile Include="..\..\Editor\Services\Project\GraphColumns.cs" Link="Services\GraphColumns.cs" />
     <Compile Include="..\..\Editor\Services\Project\GraphBlocks.cs" Link="Services\GraphBlocks.cs" />
     <Compile Include="..\..\Editor\Services\Project\SnapshotLayout.cs" Link="Services\SnapshotLayout.cs" />
+    <Compile Include="..\..\Editor\Services\CardPictures\PictureRow.cs" Link="Services\CardPictures\PictureRow.cs" />
+    <Compile Include="..\..\Editor\Services\CardPictures\ReferencedResource.cs" Link="Services\CardPictures\ReferencedResource.cs" />
     <Compile Include="..\..\Editor\Services\Assets\GroupAssetLibrary.cs" Link="Services\GroupAssetLibrary.cs" />
     <Compile Include="..\..\Editor\Services\Assets\StandardGroupAssetLibrary.cs" Link="Services\StandardGroupAssetLibrary.cs" />
     <Compile Include="..\..\Editor\Services\Assets\LibraryAssetStore.cs" Link="Services\LibraryAssetStore.cs" />
