@@ -118,7 +118,7 @@ graph or assuming hidden behavior.
     the engine (linear) and sets `assetPath`.
     On an SDF Field node (`WorldFieldSdf`, shapes = a chain of `WorldFieldSdfShape`
     through `previous` into `shapes`) it bakes the shapes or `bakeMesh` (OBJ, PLY,
-    glTF; placed by `bakeMeshUp`, `bakeMeshFront`, `bakeMeshUnit`, `bakeMeshMirror`)
+    glTF, FBX; placed by `bakeMeshUp`, `bakeMeshFront`, `bakeMeshUnit`, `bakeMeshMirror`)
     into a distance grid and sets `source` = 1; GPU `collide("<sdf>:position", …)`
     also works on SDF Fields.
     On a Point Set Output (Attribute graph) it freezes the set as built at 0 s
@@ -787,7 +787,7 @@ For groups and runtime mapping use `libera_graph_describe_group`,
 - To emit from a model or a scan in a file (#115): add a **Point File** node
   (`PointSetFile`) to the Attribute Graph, wire it to a Point Set Output and
   call `libera_point_file` (nodeId, file, up, front, metresPerUnit). OBJ and PLY
-  do not say their axes or unit: ask the user. glTF (.glb, .gltf) does: leave them out. Check `sizeInMetres` in the
+  do not say their axes or unit: ask the user. glTF (.glb, .gltf) and binary FBX do: leave them out. Check `sizeInMetres` in the
   answer (a person of 180 m means centimetres). The points stay in the project;
   after the file changed call the tool with the nodeId only. Change its settings
   with the tool too. Sample CpuPointFile: one particle for each point.

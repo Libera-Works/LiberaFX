@@ -187,11 +187,11 @@ public static class GltfPoints
         };
     }
 
-    private static double Determinant(double[] m) =>
+    internal static double Determinant(double[] m) =>
         m[0] * (m[5] * m[10] - m[6] * m[9]) - m[4] * (m[1] * m[10] - m[2] * m[9]) + m[8] * (m[1] * m[6] - m[2] * m[5]);
 
     // A normal stays square to its face also under a scale that is not even: it turns with the cofactors of the matrix.
-    private static float[] Turned(double[] m, double x, double y, double z)
+    internal static float[] Turned(double[] m, double x, double y, double z)
     {
         var side = Determinant(m) < 0 ? -1 : 1;
         double[] turned =

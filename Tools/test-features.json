@@ -3340,6 +3340,7 @@
         "Editor/Assets/Samples/CpuPointFile.lfxproj",
         "Editor/Assets/Samples/Shell.ply",
         "Editor/Services/Mcp/LiberaFxMcpTools.PointFiles.cs",
+        "Editor/Services/Files/Fbx/**",
         "Editor/Services/Files/Gltf/**",
         "Editor/Services/PointSets/Files/**",
         "Editor/Services/Samples/ParticleSamples.PointFile.cs",

@@ -113,11 +113,26 @@ public sealed class PointFileCard : IBakedPointSource
         (OriginParameter, "string", settings.Origin.ToString().ToLowerInvariant()), (MostPointsParameter, "int", settings.MostPoints), (ValuesParameter, "string", PointFilePick.Text(settings.Picks)),
         (PointsFromParameter, "string", settings.Surface ? "surface" : "vertices"), (CountParameter, "int", settings.Count), (SeedParameter, "int", settings.Seed));
 
-    /// <summary>The card with the up and the front that the format of <paramref name="file"/> usually has.</summary>
-    public static GraphNodeSnapshot WithUsualAxes(GraphNodeSnapshot node, string file)
+    /// <summary>
+    /// The card with the axes and the unit that <paramref name="file"/> starts with, when it is of another format than the one <paramref name="before"/>
+    /// it, or an FBX that says others. Else what the author answered stays.
+    /// </summary>
+    public static GraphNodeSnapshot WithStart(GraphNodeSnapshot node, string before, string file, string? folder)
     {
-        var usual = PointFileSettings.Usual(file);
-        return With(node, (UpParameter, "string", PointFileSettings.AxisName(usual.Up)), (FrontParameter, "string", PointFileSettings.AxisName(usual.Front)));
+        if (before == file || file.Length == 0) return node;
+        var same = before.Length > 0 && Path.GetExtension(before).Equals(Path.GetExtension(file), StringComparison.OrdinalIgnoreCase);
+        if (same && !PointFiles.IsFbx(file)) return node;
+        var start = PointFileSettings.Start(Where(file), file);
+        if (same && System.IO.File.Exists(Where(before)) && PointFileSettings.Start(Where(before), before) == start) return node;
+        node = With(node, (UpParameter, "string", PointFileSettings.AxisName(start.Up)), (FrontParameter, "string", PointFileSettings.AxisName(start.Front)));
+        // Only a file that says its unit changes it, and the one after such a file.
+        return PointFiles.SaysAxes(file) || PointFiles.SaysAxes(before) ? With(node, (UnitParameter, "float", start.MetresPerUnit), (MirrorParameter, "bool", start.Mirror)) : node;
+
+        string? Where(string path)
+        {
+            try { return FullPath(path, folder); }
+            catch (InvalidDataException) { return null; }
+        }
     }
 
     /// <summary>

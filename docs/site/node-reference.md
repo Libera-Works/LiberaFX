@@ -4718,7 +4718,7 @@ This reference covers 491 built-in authoring definitions. Some typed variants ar
 <span id="node-pointsetfile"></span>
 #### Point File
 
-`PointSetFile` — The points of an OBJ or PLY file: a model, or a cloud from a scanner. The editor reads the file once and keeps the points in the project, so neither the game nor another PC needs the file. A model keeps its faces, so Surface spreads particles over them by area; a cloud has points only. Position, Normal, UV0 and Color come from the file. Neither format says which way is up or how long one unit is: check Up, Front and Metres for one unit. A change of a setting reads the file again. Example: Point File "statue.ply" → Point Set Output "Statue", then emit dust from Statue.
+`PointSetFile` — The points of an OBJ, PLY, glTF or FBX file: a model, or a cloud from a scanner. The editor reads the file once and keeps the points in the project, so neither the game nor another PC needs the file. A model keeps its faces, so Surface spreads particles over them by area; a cloud has points only. Position, Normal, UV0 and Color come from the file. OBJ and PLY do not say which way is up or how long one unit is: check Up, Front and Metres for one unit. A change of a setting reads the file again. Example: Point File "statue.ply" → Point Set Output "Statue", then emit dust from Statue.
 
 - **Inputs:** Implicit definition port: `Model`
 - **Outputs:** Points `points`: `Model`

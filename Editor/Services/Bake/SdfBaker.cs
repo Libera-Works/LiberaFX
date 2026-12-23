@@ -241,6 +241,31 @@ public static class SdfBaker
         return new Mesh(vertices, triangles);
     }
 
+    /// <summary>
+    /// The parameters of the node after another mesh file was named: an FBX says its axes and its unit, and the node starts with them. After an
+    /// FBX, another format starts with its usual ones. Else they stay.
+    /// </summary>
+    public static List<NodeParameterSnapshot> WithMeshStart(IReadOnlyList<NodeParameterSnapshot>? before, List<NodeParameterSnapshot> parameters, string? folder)
+    {
+        static string Mesh(IEnumerable<NodeParameterSnapshot>? list) => list?.FirstOrDefault(item => item.Id == "bakeMesh")?.Value is { ValueKind: JsonValueKind.String } value ? value.GetString()!.Trim() : "";
+        var (old, path) = (Mesh(before), Mesh(parameters));
+        if (path.Length == 0 || path == old || !PointFiles.IsFbx(path) && !PointFiles.IsFbx(old)) return parameters;
+        string? full = null;
+        try { full = PointFileCard.FullPath(path, folder); }
+        catch (InvalidDataException) { } // the bake says what is wrong with the path
+        var start = PointFileSettings.Start(full, path);
+        void Set(string id, string type, object value)
+        {
+            parameters.RemoveAll(item => item.Id == id);
+            parameters.Add(new(id, type, JsonSerializer.SerializeToElement(value)));
+        }
+        Set("bakeMeshUp", "string", PointFileSettings.AxisName(start.Up));
+        Set("bakeMeshFront", "string", PointFileSettings.AxisName(start.Front));
+        Set("bakeMeshUnit", "float", start.MetresPerUnit);
+        Set("bakeMeshMirror", "bool", start.Mirror);
+        return parameters;
+    }
+
     /// <summary>The axes and the unit of the node's mesh file.</summary>
     public static PointFileSettings MeshSettings(GraphNodeSnapshot node)
     {

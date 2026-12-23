@@ -55,6 +55,9 @@ public sealed partial class GraphWorkspaceViewModel
     public bool CanBakeField(GraphNodeViewModel? node) =>
         node is not null && Nodes.Contains(node) && !IsReadOnly && node.Definition.Kind.Value is WorldFieldTable.SimulationKind or WorldFieldTable.SdfKind or PointSetTable.OutputKind;
 
+    // SetParameter: an FBX named as the mesh of an SDF Field brings its axes and its unit along (#115).
+    private List<NodeParameterSnapshot> WithSdfMesh(GraphNodeViewModel node, List<NodeParameterSnapshot> parameters, string changed) =>
+        changed == "bakeMesh" && IsSdf(node) ? SdfBaker.WithMeshStart(node.Parameters, parameters, ProjectFolder()) : parameters;
     private static bool IsSdf(GraphNodeViewModel node) => node.Definition.Kind.Value == WorldFieldTable.SdfKind;
     private static bool IsPointSet(GraphNodeViewModel node) => node.Definition.Kind.Value == PointSetTable.OutputKind;
 

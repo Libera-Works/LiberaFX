@@ -6,11 +6,12 @@ namespace LiberaFx.ViewModels.Graph;
 
 /// <summary>
 /// The questions about files before they are read into an effect (#115): which way is up and front, how long is one unit. The same ones for
-/// a chosen and for a dropped file. Files of one format share one answer; each can be looked at.
+/// a chosen and for a dropped file. Files of one format share one answer, FBX files when they say the same; each can be looked at.
 /// </summary>
 public sealed partial class PointFileImportViewModel : ObservableObject
 {
     private readonly Dictionary<string, PointFileSettings> _answers = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _formats = new(StringComparer.Ordinal);
     private readonly string? _folder;
     private int _index, _reads;
 
@@ -21,8 +22,11 @@ public sealed partial class PointFileImportViewModel : ObservableObject
         _folder = folder;
         Files = [.. paths.Where(PointFiles.Supports).Distinct(StringComparer.Ordinal)];
         if (Files.Count == 0) throw new InvalidDataException(LocalizationService.Shared.Get("PointSet.File.Choose"));
-        foreach (var file in Files) _answers.TryAdd(Format(file), PointFileSettings.Usual(file));
-        if (start is not null && startFile is { Length: > 0 } && _answers.ContainsKey(Format(startFile))) _answers[Format(startFile)] = start;
+        foreach (var file in Files) _answers.TryAdd(Format(file), PointFileSettings.Start(file, file));
+        if (start is null || startFile is not { Length: > 0 }) return;
+        try { startFile = PointFileCard.FullPath(startFile, folder); }
+        catch (InvalidDataException) { } // its ending still tells the format
+        if (_answers.ContainsKey(Format(startFile))) _answers[Format(startFile)] = start;
     }
 
     public IReadOnlyList<string> Files { get; }
@@ -41,8 +45,13 @@ public sealed partial class PointFileImportViewModel : ObservableObject
         }
     }
 
-    // glTF has two endings and one answer.
-    private static string Format(string path) => PointFiles.SaysAxes(path) ? "gltf" : Path.GetExtension(path).ToLowerInvariant();
+    // glTF has two endings and one answer. FBX files that say different axes or units are asked about apart.
+    private string Format(string path)
+    {
+        if (_formats.TryGetValue(path, out var format)) return format;
+        format = Path.GetExtension(path).ToLowerInvariant() is var ending && ending is ".glb" ? ".gltf" : ending;
+        return _formats[path] = PointFiles.IsFbx(path) ? ending + " " + PointFileSettings.Start(path, path).Describe() : format;
+    }
 
     public PointFileSettings Settings
     {

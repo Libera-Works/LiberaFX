@@ -108,7 +108,7 @@ internal static partial class PointFileTests
             model.Index = 4;
             await model.RefreshAsync();
             Require(model.Result is null && model.Summary.Contains("line 1", StringComparison.Ordinal), "A broken file says why.");
-            Expect(() => new PointFileImportViewModel([paths[^1]], folder), "OBJ, PLY or glTF");
+            Expect(() => new PointFileImportViewModel([paths[^1]], folder), "OBJ, PLY, glTF or FBX");
 
             // All of them at once, as one step; a broken one is named and stops nobody.
             model.CopyIntoProject = true;

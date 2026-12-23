@@ -18,7 +18,7 @@ public sealed partial class GraphWorkspaceViewModel
 
     /// <summary>
     /// Reads the file of a Point File card. A file with another ending than the one before starts with the axes that its format
-    /// usually has.
+    /// usually has, or that the file says.
     /// </summary>
     public async Task ReadPointFileAsync(GraphNodeViewModel node, PointFileChoice? choice = null)
     {
@@ -29,7 +29,7 @@ public sealed partial class GraphWorkspaceViewModel
             var file = PointFileCard.File(card);
             var next = choice.Path is { } path ? PointFileCard.StoredPath(PointFileCard.FullPath(path, folder), folder) : file;
             if (next.Length == 0) throw new InvalidOperationException(LocalizationService.Shared.Get("PointSet.File.Choose"));
-            var settings = PointFileCard.ReadSettings(SameEnding(file, next) ? card : PointFileCard.WithUsualAxes(card, next));
+            var settings = PointFileCard.ReadSettings(PointFileCard.WithStart(card, file, next, folder));
             settings = new(choice.Up ?? settings.Up, choice.Front ?? settings.Front, choice.MetresPerUnit ?? settings.MetresPerUnit, choice.Mirror ?? settings.Mirror,
                 choice.Origin ?? settings.Origin, choice.MostPoints ?? settings.MostPoints, choice.Values ?? settings.Values,
                 choice.Surface ?? settings.Surface, choice.Count ?? settings.Count, choice.Seed ?? settings.Seed);
@@ -80,7 +80,7 @@ public sealed partial class GraphWorkspaceViewModel
     private List<NodeParameterSnapshot> WithPointFile(GraphNodeViewModel node, List<NodeParameterSnapshot> parameters, string changed)
     {
         if (!PointFileCard.Is(node.Definition.Kind) || !PointFileCard.IsSetting(changed)) return parameters;
-        var card = PointFileChanged(node, parameters, changed);
+        var card = PointFileChanged(node, parameters, changed, ProjectFolder());
         try { return [.. PointFileCard.Read(card, ProjectFolder(), other: changed == PointFileCard.FileParameter).Parameters!]; }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -89,19 +89,14 @@ public sealed partial class GraphWorkspaceViewModel
     }
 
     // The card after one of its parameters became another one, before its file is read.
-    private static GraphNodeSnapshot PointFileChanged(GraphNodeViewModel node, IReadOnlyList<NodeParameterSnapshot> parameters, string changed)
+    private static GraphNodeSnapshot PointFileChanged(GraphNodeViewModel node, IReadOnlyList<NodeParameterSnapshot> parameters, string changed, string? folder)
     {
         var card = PointFileSnapshot(node, parameters);
         var before = PointFileSnapshot(node, node.Parameters);
-        var file = PointFileCard.File(card);
-        if (changed == PointFileCard.FileParameter && file.Length > 0 && !SameEnding(PointFileCard.File(before), file))
-            card = PointFileCard.WithUsualAxes(card, file);
+        if (changed == PointFileCard.FileParameter) card = PointFileCard.WithStart(card, PointFileCard.File(before), PointFileCard.File(card), folder);
         return changed is PointFileCard.UpParameter or PointFileCard.FrontParameter ? PointFileCard.WithTurnedAxis(card, before, changed) : card;
     }
 
     private static GraphNodeSnapshot PointFileSnapshot(GraphNodeViewModel node, IReadOnlyList<NodeParameterSnapshot>? parameters) =>
         new(node.Id, node.Definition.Kind, node.Name, 0, 0, node.Definition.PortType, node.Definition.PortCategory, Parameters: parameters);
-
-    private static bool SameEnding(string before, string after) =>
-        before.Length > 0 && Path.GetExtension(before).Equals(Path.GetExtension(after), StringComparison.OrdinalIgnoreCase);
 }

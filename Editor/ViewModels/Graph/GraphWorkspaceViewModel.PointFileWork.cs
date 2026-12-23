@@ -27,13 +27,13 @@ public sealed partial class GraphWorkspaceViewModel
     {
         if (!CanReadPointFile(node) || node.IsParameterLocked(parameter)) throw new InvalidOperationException(LocalizationService.Shared.Get("PointSet.File.SelectCard"));
         var type = node.Definition.Parameters.Single(item => item.Id == parameter).Type;
-        return ReadIntoCardAsync(node, (card, _) =>
+        return ReadIntoCardAsync(node, (card, folder) =>
         {
             var parameters = card.Parameters?.ToList() ?? [];
             var index = parameters.FindIndex(item => item.Id == parameter);
             if (index < 0) parameters.Add(new(parameter, type, value.Clone()));
             else parameters[index] = parameters[index] with { Value = value.Clone() };
-            card = PointFileChanged(node, parameters, parameter);
+            card = PointFileChanged(node, parameters, parameter, folder);
             PointFileCard.ReadSettings(card);
             return (card, parameter == PointFileCard.FileParameter);
         });

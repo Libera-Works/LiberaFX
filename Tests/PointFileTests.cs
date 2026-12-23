@@ -26,12 +26,12 @@ internal static partial class PointFileTests
     {
         // Every part runs, so that one run shows all that is wrong.
         var faults = new List<Exception>();
-        foreach (var part in (Action[])[Obj, Ply, Faces, Values, Gltf, Limits, Damaged, Axes, Clouds, Spread, () => Wait(Card()), () => Wait(Tool()), () => Wait(ChooseValues()), () => Wait(SideFiles()), () => Wait(Background()), () => Wait(Import()), Picture, Viewer, Library, Native])
+        foreach (var part in (Action[])[Obj, Ply, Faces, Values, Gltf, FbxFiles, Limits, Damaged, Axes, Clouds, Spread, () => Wait(Card()), () => Wait(Tool()), () => Wait(ChooseValues()), () => Wait(SideFiles()), () => Wait(Background()), () => Wait(Import()), () => Wait(FbxStart()), Picture, Viewer, Library, Native])
             try { part(); }
             catch (Exception exception) { faults.Add(exception); }
         if (faults.Count > 0) throw new AggregateException(faults);
         if (pictures is not null) Capture(pictures);
-        Console.WriteLine("Point files: OBJ, PLY and glTF, damaged files, axes, clouds, spread points, the card, MCP, the import dialog, the viewer, libraries and native particles passed.");
+        Console.WriteLine("Point files: OBJ, PLY, glTF and FBX, damaged files, axes, clouds, spread points, the card, MCP, the import dialog, the viewer, libraries and native particles passed.");
     }
 
     // ---- readers ----
@@ -151,7 +151,7 @@ internal static partial class PointFileTests
             Expect(() => PlyFile.Read(bytes), message);
             Require(GC.GetAllocatedBytesForCurrentThread() - before < 4 << 20, $"'{message}' takes no memory for what the header announces.");
         }
-        Expect(() => PointFiles.Read("model.fbx", []), "'.fbx' files are not read");
+        Expect(() => PointFiles.Read("model.abc", []), "'.abc' files are not read");
         // A file beyond the limit is refused by its length alone. It holds no data on the disk.
         var folder = Folder();
         try
@@ -167,7 +167,7 @@ internal static partial class PointFileTests
     {
         var files = new (string Name, byte[] Bytes)[]
         {
-            ("a.obj", "v 0 0 0 1 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nvt 0 0\nvt 1 .5\nvn 0 0 1\nf 1/1/1 2/2/1 3//1 \\\n 4\nf -1 -2 -3\nl 1 2 3\n"u8.ToArray()), ("hollow.obj", Encoding.ASCII.GetBytes(FaceObj(Ring))), ("values.ply", ValuesPly()), ("a.glb", Scene().Glb()),
+            ("a.obj", "v 0 0 0 1 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nvt 0 0\nvt 1 .5\nvn 0 0 1\nf 1/1/1 2/2/1 3//1 \\\n 4\nf -1 -2 -3\nl 1 2 3\n"u8.ToArray()), ("hollow.obj", Encoding.ASCII.GetBytes(FaceObj(Ring))), ("values.ply", ValuesPly()), ("a.glb", Scene().Glb()), ("a.fbx", RichFbx(false, false)), ("b.fbx", RichFbx(true, true)),
             ("a.ply", PlyText()), ("b.ply", PlyBinary(true)), ("c.ply", PlyBinary(false))
         };
         var watch = Stopwatch.StartNew();

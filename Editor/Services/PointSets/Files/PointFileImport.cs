@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Bake;
+using LiberaFx.Services.Files;
 
 namespace LiberaFx.Services.PointSets.Files;
 
@@ -24,8 +25,26 @@ public sealed record PointFileSettings(int Up, int Front, double MetresPerUnit =
     public static readonly IReadOnlyList<string> AxisNames = ["+x", "-x", "+y", "-y", "+z", "-z"];
 
     /// <summary>What tools usually write, and what glTF always means. Neither OBJ nor PLY says its axes, so the author has to check them.</summary>
-    public static PointFileSettings Usual(string path) =>
-        Path.GetExtension(path).Equals(".ply", StringComparison.OrdinalIgnoreCase) ? new(3, -2) : new(2, 3);
+    public static PointFileSettings Usual(string path) => Path.GetExtension(path).ToLowerInvariant() switch
+    {
+        ".ply" => new(3, -2), ".fbx" => new(2, 3, .01), _ => new(2, 3)
+    };
+
+    /// <summary>What a file starts with: the axes and the unit that an FBX says, else the usual ones. A file that cannot be read says why when its points are read.</summary>
+    /// <param name="path">The full path; null when nobody knows where the file is.</param>
+    public static PointFileSettings Start(string? path, string name)
+    {
+        if (path is null || !PointFiles.IsFbx(path)) return Usual(name);
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            // They stand near the beginning, before the meshes.
+            var bytes = new byte[Math.Min(stream.Length, 4 << 20)];
+            var read = stream.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false);
+            return FbxPoints.Settings(FbxFile.Open(bytes[..read], stream.Length));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException) { return Usual(name); }
+    }
 
     public static int Axis(string name) => AxisNames.Contains(name)
         ? (name[1] - 'x' + 1) * (name[0] == '-' ? -1 : 1)

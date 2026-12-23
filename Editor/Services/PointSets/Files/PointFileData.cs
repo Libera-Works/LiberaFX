@@ -53,12 +53,13 @@ public static class PointFiles
     /// <summary>What a Point Set of the runtime holds (Core LbPointSet.cpp).</summary>
     public const int MaxPoints = 1_000_000;
     public const int MaxTriangles = 2_000_000;
-    public static readonly IReadOnlyList<string> Extensions = [".obj", ".ply", ".glb", ".gltf"];
+    public static readonly IReadOnlyList<string> Extensions = [".obj", ".ply", ".glb", ".gltf", ".fbx"];
 
     public static bool Supports(string path) => Extensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Whether files with this ending fix their axes and their unit: glTF does.</summary>
-    public static bool SaysAxes(string path) => IsGltf(path);
+    /// <summary>Whether files with this ending say their axes and their unit: glTF fixes them, and each FBX has its own.</summary>
+    public static bool SaysAxes(string path) => IsGltf(path) || IsFbx(path);
+    public static bool IsFbx(string path) => Path.GetExtension(path).Equals(".fbx", StringComparison.OrdinalIgnoreCase);
     private static bool IsGltf(string path) => Path.GetExtension(path).ToLowerInvariant() is ".glb" or ".gltf";
 
     /// <summary>The bytes of a file and, for a .gltf, of the files next to it that hold its numbers.</summary>
@@ -100,6 +101,7 @@ public static class PointFiles
         ".obj" => ObjFile.Read(bytes),
         ".ply" => PlyFile.Read(bytes, wanted),
         ".glb" or ".gltf" => GltfPoints.Read(GltfFile.Read(bytes), wanted),
+        ".fbx" => FbxPoints.Read(bytes),
         var other => throw new InvalidDataException($"'{other}' files are not read. Use {string.Join(", ", Extensions)}.")
     };
 

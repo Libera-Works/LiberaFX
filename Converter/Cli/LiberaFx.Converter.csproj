@@ -288,6 +288,7 @@
     <Compile Include="..\..\Editor\Services\PointSets\PointSetLibrary.cs" Link="Services\PointSetLibrary.cs" />
     <Compile Include="..\..\Editor\Services\PointSets\Files\*.cs" LinkBase="Services\PointSets\Files" />
     <Compile Include="..\..\Editor\Services\Files\Gltf\*.cs" LinkBase="Services\Files\Gltf" />
+    <Compile Include="..\..\Editor\Services\Files\Fbx\*.cs" LinkBase="Services\Files\Fbx" />
     <Compile Include="..\..\Editor\Services\PointSets\PointSetLibraryColumns.cs" Link="Services\PointSetLibraryColumns.cs" />
     <Compile Include="..\..\Editor\Models\Resources\ResourceIdentity.cs" Link="Models\Resources\ResourceIdentity.cs" />
     <Compile Include="..\..\Editor\Models\Graph\GraphValueType.cs" Link="Models\Graph\GraphValueType.cs" />

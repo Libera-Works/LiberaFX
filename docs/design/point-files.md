@@ -9,8 +9,8 @@ Builds on [Point Sets](point-sets-attributes.md), [baked data](bake.md), [units]
   Field, Topology and the cards after it do not know that it came from a file.
 - **The editor reads the file once and keeps the points in the project.** The exported effect holds points. No engine, no
   plugin and no game ever opens the file.
-- **First OBJ and PLY, then glTF.** All three are read by small readers of our own, without a library.
-- **FBX is possible with one more dependency** whose licence fits. **Alembic and USD are not worth their size.**
+- **First OBJ and PLY, then glTF, last FBX.** All four are read by small readers of our own, without a library.
+- **Alembic and USD are not worth their size.**
 - Named values of a file (a PLY can carry any) use the named columns that text (#116) adds to baked points.
 
 ## 1. The contract
@@ -40,7 +40,7 @@ the game has anyway stays an Engine Mesh: that one follows the engine's asset, t
 | **OBJ** | every modelling tool writes it; faces, normals, UV, lines | ours, text | the SDF bake has a small one already; the new one replaces it | **stage 1** |
 | **PLY** | scans and point clouds; colours and any named value | ours, text and binary | a few hundred lines | **stage 1** |
 | **glTF / GLB** | the one format whose axes and unit are fixed by its standard; exact normals, UV, colours, parts placed in a scene | ours: JSON (part of .NET) and plain number blocks | a few hundred lines. Compressed files (Draco, meshopt) are refused by name | **stage 3** |
-| FBX | what many game teams have on disk | [ufbx](https://github.com/ufbx/ufbx), MIT or public domain | one C file of 1.2 MB and a header of 0.2 MB, compiled into the native library that the editor ships. No other parts | **last stage**, decision 1 |
+| FBX | what many game teams have on disk | ours: binary version 7, meshes and the scene they stand in | a few hundred lines. The text form and versions before 7 are refused with a message | **stage 5**, decision 1 |
 | Alembic | caches of moving points | the Alembic library (BSD) with Imath (BSD) | two C++ libraries on three systems, for a use that we leave out (section 7) | no |
 | USD | scenes of film pipelines | OpenUSD (a licence made from Apache 2.0, with a changed trademark section) with oneTBB | by far the largest: its repository is over 300 MB, and it brings plugins and data files that must ship along | no |
 
@@ -49,7 +49,7 @@ the game has anyway stays an Engine Mesh: that one follows the engine's asset, t
   measured**; the dependencies alone decide it.
 - **Is going through glTF enough?** For models, yes: tools that open FBX, Alembic or USD also write glTF, and glTF loses nothing that a
   Point Set holds. For clouds PLY is the common exchange. It costs the author one export, and that is the honest price of
-  leaving the others out. It is not enough for a team whose files are all FBX: that is why FBX stays the last stage.
+  leaving the others out. It is not enough for a team whose files are all FBX: that is why FBX is the last stage.
 
 ## 3. What becomes a point
 
@@ -194,6 +194,20 @@ A reader never crashes, hangs or takes memory because a file says so.
 - **The SDF bake** had a reader of its own. That reader is deleted: it takes every format of the card, with the same settings
   and the same conversion, so the surface lies on the points.
 
+### What the FBX reader does
+
+- **The container** (`Files/Fbx`) knows records, properties and packed lists, and nothing of effects. A record is looked for when somebody asks,
+  so records inside each other take neither memory nor stack. Before room is made for a list, its length is checked against the limits of a
+  model and against what its bytes can unpack to; all lists of a file together may unpack to 512 MB.
+- **Places:** move, turn (with its order and the turns before and after), scale, pivots and offsets, the three ways of taking the scale of the
+  parent along, and the offset of the mesh itself. The parts are solved in a loop, not by recursion.
+- **Settings:** up, front, side and unit stand near the beginning of the file, so the card, the dialog and the SDF Field read at most 4 MB for
+  them. The side only says whether the file is mirrored. A new file starts with them; what the author changes afterwards stays, also for
+  another file that says the same.
+- **Colours** are taken as a screen shows them and made linear, as for OBJ. The format does not say which they are.
+- **Test files are built in the test**, record by record, because no tool that writes FBX was at hand. The reader was also tried by hand on files
+  of real tools (versions 7.3 to 7.5); they are not ours, so they are not part of the repository.
+
 ## 9. Stages
 
 | | Content | Tests | Lands alone |
@@ -202,15 +216,15 @@ A reader never crashes, hangs or takes memory because a file says so.
 | **2** | **Named values** as columns; hollow faces are cut right, with the choice of the author | types and names; unread columns are not in the package | yes, after the named columns of #116 |
 | **3** | **glTF / GLB, the dialog** with its preview, dropping files, several files, reading on save; the SDF bake with the same settings | files by hand; the same figure as OBJ, PLY and GLB gives the same points | yes |
 | **4** | **Spread over the surface** with a count | even by area, however the model is cut; no clumps; the same for the same seed; many points on stacked faces in a short time | yes |
-| 5 | FBX with ufbx, if wanted | the same figure again; damaged files | yes |
+| **5** | **FBX**: meshes, places, the axes and the unit of the file as the first settings | the same figure again, standing in all 48 ways; places worked out by hand; damaged and hostile files | yes |
 
 ## 10. Decisions
 
 Made by the coordinator on 2026-12-23 while the user was away, by the proposals of this memo. Decisions 1, 2
 and 4 were shown to the user on 2026-12-23, no objection. Decisions 3 and 5, and those of stage 4 (section 3), are still to be listed for the user.
 
-1. **FBX is the last stage.** The licence fits and the code is one file, but it is 1.4 MB of foreign C that reads untrusted files inside the
-   editor, and glTF covers the same models with one export more.
+1. **FBX is the last stage, with a reader of our own** (2026-12-24; before, the plan was a library, 1.4 MB of foreign C that reads untrusted
+   files inside the editor). It reads what points need and no more: no bones, no animation, no materials, no curves.
 2. **No Alembic and no USD.** Their real use is moving caches, which section 7 leaves out.
 3. **The points stay in the project.** The price is a larger project (6.4 MB for 100,000 points). The other way is a project that opens
    only where the file is.

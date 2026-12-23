@@ -4718,7 +4718,7 @@ title: 標準ノード図鑑
 <span id="node-pointsetfile"></span>
 #### Point File
 
-`PointSetFile` — OBJ または PLY ファイルの点です。モデルにも、スキャンした点群にも使えます。エディタがファイルを一度読み、点をプロジェクトの中に保存します。ゲームにも別の PC にも元のファイルは要りません。モデルは面も持つので、Surface を使うと粒が面積に応じて広がります。点群は点だけです。Position、Normal、UV0、Color をファイルから読みます。どちらの形式も、上の向きと 1 単位の長さを書いていません。ファイルの上、ファイルの正面、1 単位のメートルを確かめてください。設定を変えるとファイルを読み直します。例: Point File「statue.ply」→ Point Set Output「Statue」として、Statue からほこりを出します。
+`PointSetFile` — OBJ・PLY・glTF・FBX ファイルの点です。モデルにも、スキャンした点群にも使えます。エディタがファイルを一度読み、点をプロジェクトの中に保存します。ゲームにも別の PC にも元のファイルは要りません。モデルは面も持つので、Surface を使うと粒が面積に応じて広がります。点群は点だけです。Position、Normal、UV0、Color をファイルから読みます。OBJ と PLY には、上の向きと 1 単位の長さが書かれていません。ファイルの上、ファイルの正面、1 単位のメートルを確かめてください。設定を変えるとファイルを読み直します。例: Point File「statue.ply」→ Point Set Output「Statue」として、Statue からほこりを出します。
 
 - **入力:** 定義上の既定ピン: `Model`
 - **出力:** 点 `points`: `Model`
