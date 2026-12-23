@@ -179,7 +179,7 @@ internal static class WaitForSignalTests
     }
 
     // A CPU particle container with a life of 1.5 s: `burst` at its start, or 3 with a Signal.
-    private static GraphNodeSnapshot System(int burst, bool withSignal, double rate = 0)
+    internal static GraphNodeSnapshot System(int burst, bool withSignal, double rate = 0)
     {
         var system = FinishFixtures.Node("CpuParticle");
         system = system with { ChildGraph = CpuParticleSchema.CreateChild(system.Kind) };
@@ -214,7 +214,7 @@ internal static class WaitForSignalTests
         return new([start, go, effect], [new(start.Id, effect.Id, "spawn", "then"), new(go.Id, effect.Id, pin, "then")]) { AutoDestroyWhenIdle = false, FixedSeed = 1 };
     }
 
-    private static void Write(string path, GraphSnapshot graph)
+    internal static void Write(string path, GraphSnapshot graph)
     {
         var state = Guid.NewGuid();
         var document = new LiberaFxProjectDocument

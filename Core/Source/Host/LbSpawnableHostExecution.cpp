@@ -98,6 +98,7 @@ auto SpawnableHost::Impl::startRoot(double initialFrameDelta) -> Result {
   time = 0;
   rootScope.ending = sample.expired;
   rootScope.emissionEnd = rootScope.deadline = rootScope.idleSince = std::numeric_limits<double>::infinity();
+  rootScope.signalDue = 0;
   rootScope.closeEmission(0);
   rootScope.life = std::numeric_limits<double>::infinity();
   if (packageData.rootLifeNodeId) { // #369

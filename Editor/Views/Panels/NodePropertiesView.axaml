@@ -85,6 +85,16 @@
                           IsChecked="{Binding RootAutoDestroyWhenIdle, Mode=TwoWay}" IsEnabled="{Binding CanEditRootWarmup}" />
                 <TextBlock Text="{DynamicResource Text.Editor.AutoDestroyWhenIdleHelp}" TextWrapping="Wrap"
                            Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                <TextBlock x:Name="RootEndHint" Text="{Binding RootEndHint}" TextWrapping="Wrap" IsVisible="{Binding ShowRootEndHint}" />
+                <ItemsControl x:Name="RootGoesOnList" ItemsSource="{Binding RootGoesOn}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vmPanels:RootGoesOnItem">
+                            <Button Margin="0,0,0,4" Click="OnRootGoesOnClick" HorizontalAlignment="Stretch">
+                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
                 <TextBlock x:Name="RootLifecycleStaysHint" Text="{DynamicResource Text.Editor.EffectStaysUntilStopped}" TextWrapping="Wrap"
                            IsVisible="{Binding ShowRootLifecycleStaysHint}" />
                 <TextBlock x:Name="RootUnboundedGpuHint" Text="{Binding RootUnboundedGpuHint}" TextWrapping="Wrap"

@@ -82,43 +82,6 @@ public static class ParticleEmission
         return true;
     }
 
-    /// <summary>
-    /// #290: the emission is over once no event comes any more: the Requested total adds and multiplies only the burst of
-    /// Emission Start, a rate of 0, constants and Point Set Count (Events so far). False: it may go on (a rate, a Signal,
-    /// a wired value), so an effect with End automatically when idle stays.
-    /// </summary>
-    public static bool EndsWithItsEvents(GraphSnapshot? child)
-    {
-        if (TryStaticDefaults(child, out var rate, out _)) return rate == 0;
-        if (Stage(child)?.ChildGraph is not { } graph) return false;
-        var nodes = graph.Nodes.ToDictionary(n => n.Id);
-        var inputs = graph.Connections.ToLookup(e => e.TargetNodeId);
-        if (graph.Nodes.Where(n => CpuParticleSchema.Name(n.Kind) == "GroupOutputFloat").ToArray() is not [var output]) return false;
-        var path = new HashSet<Guid>();
-        return inputs[output.Id].Any() && Bounded(output);
-
-        bool Bounded(GraphNodeSnapshot node)
-        {
-            double? Number(string id) => node.Parameters?.FirstOrDefault(p => p.Id == id)?.Value is { ValueKind: JsonValueKind.Number } value ? value.GetDouble() : null;
-            string? Text(string id) => node.Parameters?.FirstOrDefault(p => p.Id == id)?.Value is { ValueKind: JsonValueKind.String } value ? value.GetString() : null;
-            var edges = inputs[node.Id].ToArray();
-            switch (CpuParticleSchema.Name(node.Kind))
-            {
-                case "Float": return edges.Length == 0;
-                case "EmitterRate": return edges.Length == 0 && Number("rate") is 0;
-                case "EmissionBurst":
-                    return edges is [{ TargetPortId: "signal" } edge] && CpuParticleSchema.Name(nodes[edge.SourceNodeId].Kind) == "EmissionStart";
-                case "PointSetCount": return edges.Length == 0 && Text("domain") == "events";
-                case "GroupOutputFloat" or "Add" or "Multiply":
-                    if (!path.Add(node.Id)) return false;
-                    var bounded = edges.All(e => nodes.TryGetValue(e.SourceNodeId, out var source) && Bounded(source));
-                    path.Remove(node.Id);
-                    return bounded;
-                default: return false;
-            }
-        }
-    }
-
     // Restricted standalone Ribbon profiles accept only a fixed rate and initial burst.
     // Preserve that contract when the editable graph is exactly the default static graph.
     public static GraphSnapshot StaticCpuExport(GraphSnapshot graph) => graph with

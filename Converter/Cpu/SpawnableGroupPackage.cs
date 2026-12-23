@@ -375,10 +375,11 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             source = FlowMapFieldLowering.Lower(source, ancestors.FlowMaps);
             var emissionScope = GroupBoundaryLowering.Lower(source);
             // #290: in a scope that ends when idle (the root, #369 an Effect node) an emission that only counts events
-            // ends with them. In a Spawnable Group it counts as one that may go on: it does not wait for its GPU particles.
+            // or bursts from its start (EmissionEnds) ends with them. In a Spawnable Group it counts as one that may go on: it does not wait for its GPU particles.
             var endsWhenIdle = ownerContainerId is not { } owner || endWhenIdle.Contains(owner);
+            var continuing = EmissionEnds.Of(emissionScope).Select(item => item.ParticleId).ToHashSet();
             bool Ends(GraphNodeSnapshot node) => ParticleEmission.TryStaticDefaults(node.ChildGraph, out var rate, out _) ? rate == 0
-                : endsWhenIdle && ParticleEmission.EndsWithItsEvents(node.ChildGraph);
+                : endsWhenIdle && !continuing.Contains(node.Id);
             var emitters = emissionScope.Nodes.Where(node => ParticleNode(node) && ParticleEmission.Stage(node.ChildGraph) is not null).ToArray();
             var countsOnGpu = emitters.Any(node => GpuParticleEditorService.IsGpu(node.Kind) && !ParticleEmission.TryStaticDefaults(node.ChildGraph, out _, out _));
             var emissionKeepAlive = emitters.Any(node => !Ends(node)) ||

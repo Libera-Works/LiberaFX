@@ -10,13 +10,87 @@ namespace LiberaFx.Models.Graph;
 /// </summary>
 internal static class IdleEndHints
 {
+    /// <summary>#393: why something at the effect's root may go on for ever.</summary>
+    public enum Cause { Rate, Game, Loop, Signal, Group, Gpu, Draw }
+
+    /// <summary>A node that keeps the effect from ending by itself, and the Graph Groups it is in.</summary>
+    public sealed record GoingOn(IReadOnlyList<Guid> ParentPath, GraphNodeSnapshot Node, Cause Cause);
+
+    /// <summary>
+    /// What may go on in an effect without a Life Time: with "End automatically when idle" on it ends by itself when this is
+    /// empty. That an effect waits for the game is a design of its own, so the inspector says this beside the switch, and the
+    /// Problems list only has an effect that nothing but a loop of its own keeps (<see cref="Of"/>).
+    /// </summary>
+    public static IReadOnlyList<GoingOn> GoesOn(GraphSnapshot root)
+    {
+        var places = new Dictionary<Guid, (Guid[] Path, GraphNodeSnapshot Node)>();
+        void Place(GraphSnapshot graph, Guid[] path)
+        {
+            foreach (var node in graph.Nodes)
+            {
+                places[node.Id] = (path, node);
+                if (node.Kind == GraphNodeKind.GraphGroup && node.ChildGraph is { } child) Place(child, [.. path, node.Id]);
+                if (ParticleEmission.Stage(node.ChildGraph) is { ChildGraph: { } emission } stage) Place(emission, [.. path, node.Id, stage.Id]);
+            }
+        }
+        Place(root, []);
+        var found = new List<GoingOn>();
+        void Add(Guid id, Cause cause)
+        {
+            if (places.TryGetValue(id, out var place) && found.All(item => item.Node.Id != id)) found.Add(new(place.Path, place.Node, cause));
+        }
+
+        foreach (var item in EmissionEnds.Of(root))
+            Add(item.Reason.Id, item.Reason.Id == item.ParticleId ? Cause.Rate : item.Reason.Kind.Value switch
+            {
+                "InputSignal" => Cause.Game,
+                "LoopClock" => Cause.Loop,
+                _ => Cause.Signal
+            });
+        var nodes = Scope(root).ToArray();
+        foreach (var edge in root.Connections.Where(edge => edge.TargetPortId is "rate" or "spawnRate")) Add(edge.TargetNodeId, Cause.Rate);
+        if (nodes.Any(node => GpuParticleEditorService.IsGpu(node.Kind)) && GpuRootLifetime.Of(root) is { } life)
+            foreach (var program in life.Unbounded) Add(program.NodeId, Cause.Gpu);
+        foreach (var group in nodes.Where(node => node.Kind == GraphNodeKind.SpawnableGroup))
+        {
+            if (LeadsOn(root, group) && Leads(root, group.Id, group.Id)) Add(group.Id, Cause.Loop);
+            else if (NeverEnds(group) || EffectNodeSchema.Read(group) is not null && group.ChildGraph is { } effect &&
+                     effect.Nodes.All(node => node.Kind.Value != "LifeTime") && (!effect.EndWhenIdle || GoesOn(effect).Count != 0)) Add(group.Id, Cause.Group);
+        }
+        if (found.Count == 0 && !nodes.Any(node => node.Kind == GraphNodeKind.SpawnableGroup || ParticleEmission.IsContainer(node.Kind)))
+            foreach (var node in nodes.Where(IsDrawn)) Add(node.Id, Cause.Draw);
+        return found;
+    }
+
+    private static bool IsDrawn(GraphNodeSnapshot node) => DirectDrawSchema.IsNode(node.Kind) || node.Kind.Value == "PostProcessScreen";
+
+    // Whether a wire leads from one node to the other, through any number of nodes.
+    private static bool Leads(GraphSnapshot graph, Guid from, Guid to)
+    {
+        var (seen, open) = (new HashSet<Guid>(), new Stack<Guid>([from]));
+        while (open.TryPop(out var id))
+            foreach (var edge in graph.Connections.Where(edge => edge.SourceNodeId == id))
+                if (edge.TargetNodeId == to) return true;
+                else if (seen.Add(edge.TargetNodeId)) open.Push(edge.TargetNodeId);
+        return false;
+    }
+
     public static IEnumerable<(Guid NodeId, string TextKey)> Of(GraphSnapshot root)
     {
         if (!root.AutoDestroyWhenIdle || root.Nodes.Any(node => node.Kind.Value == "LifeTime")) yield break;
+        // #393: nothing from the game can come, and only a loop inside keeps the effect: its author expects an end.
+        var goesOn = GoesOn(root);
+        if (goesOn.Count != 0 && goesOn.All(item => item.Cause == Cause.Loop) &&
+            !Scope(root).Any(node => node.Kind.Value is "InputSignal" or "OwnerDiscontinuity"))
+        {
+            var loop = goesOn[0];
+            yield return (loop.ParentPath.Count == 0 ? loop.Node.Id : loop.ParentPath[0], "Root.LoopNeverEnds");
+            yield break;
+        }
         var nodes = Scope(root).ToArray();
         var groups = nodes.Where(node => node.Kind == GraphNodeKind.SpawnableGroup).ToArray();
         var started = StartedAtOnce(root);
-        if (nodes.Any(KeepsEmitting) || HasRateWire(root) ||
+        if (EmissionEnds.Of(root).Count != 0 || HasRateWire(root) ||
             nodes.Any(node => GpuParticleEditorService.IsGpu(node.Kind)) && GpuRootLifetime.Of(root) is { Unbounded.Count: > 0 } ||
             groups.Any(group => started.Contains(group.Id) && NeverEnds(group) && (EmitsInside(group) || LeadsOn(root, group)))) yield break;
 
@@ -26,7 +100,7 @@ internal static class IdleEndHints
 
         var works = groups.Length != 0 || nodes.Any(node => ParticleEmission.IsContainer(node.Kind));
         // A drawn thing without anything that ends (Direct Draw, Post Process Screen) stays until it is stopped.
-        if (!works && nodes.Any(node => DirectDrawSchema.IsNode(node.Kind) || node.Kind.Value == "PostProcessScreen")) yield break;
+        if (!works && nodes.Any(IsDrawn)) yield break;
         var signals = root.Nodes.Where(node => node.Kind.Value == "InputSignal" && root.Connections.Any(edge => edge.SourceNodeId == node.Id)).ToArray();
         foreach (var signal in signals) yield return (signal.Id, "Root.EndsBeforeSignal");
         if (!works && signals.Length == 0 && root.Nodes.FirstOrDefault(node => node.Kind.Value is "OutputProperty" or "OutputSignal") is { } output)
@@ -37,7 +111,6 @@ internal static class IdleEndHints
     private static IEnumerable<GraphNodeSnapshot> Scope(GraphSnapshot graph) => graph.Nodes.SelectMany(node =>
         node.Kind == GraphNodeKind.GraphGroup && node.ChildGraph is { } child ? Scope(child).Prepend(node) : [node]);
 
-    private static bool KeepsEmitting(GraphNodeSnapshot node) => ParticleEmission.IsContainer(node.Kind) && !ParticleEmission.EndsWithItsEvents(node.ChildGraph);
     private static bool HasRateWire(GraphSnapshot graph) => graph.Connections.Any(edge => edge.TargetPortId is "rate" or "spawnRate");
 
     // An ordinary Spawnable Group (an Effect node ends by the rules of its effect) that has no Life Time and no Force.
@@ -49,7 +122,7 @@ internal static class IdleEndHints
 
     // Its Destroy or an output Signal starts something, and it does not listen to its owner's end: it is waited for.
     private static bool LeadsOn(GraphSnapshot root, GraphNodeSnapshot group) =>
-        group.ChildGraph!.Nodes.All(node => node.Kind.Value != "OwnerDestroy") && root.Connections.Any(edge => edge.SourceNodeId == group.Id);
+        group.ChildGraph?.Nodes.All(node => node.Kind.Value != "OwnerDestroy") == true && root.Connections.Any(edge => edge.SourceNodeId == group.Id);
 
     private static IEnumerable<GraphNodeSnapshot> Everything(GraphSnapshot graph) =>
         graph.Nodes.SelectMany(node => node.ChildGraph is { } child ? Everything(child).Prepend(node) : [node]);

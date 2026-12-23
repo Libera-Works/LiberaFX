@@ -1406,6 +1406,12 @@ internal static class Program
             LiberaFx.Tests.ScopeFixtureTests.Run(LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath());
             return;
         }
+        if (args is ["--root-delay"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.RootDelayTests.Run(LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath());
+            return;
+        }
         if (args is ["--wait-for-signal"])
         {
             InitializeIsolatedUi();

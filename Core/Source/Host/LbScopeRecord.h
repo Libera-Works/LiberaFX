@@ -20,6 +20,7 @@ struct ScopeRecord {
   bool forced = false;
   // #290: from when on it had nothing left to emit while it waited to end by itself; +infinity before.
   double idleSince = std::numeric_limits<double>::infinity();
+  double signalDue = 0; // #393: when the last Signal that waited on a Delay of its own graph came (effect time)
 
   auto lifeEnd() const noexcept -> double {
     return life == std::numeric_limits<double>::infinity() ? life : ticks::add(start, life);

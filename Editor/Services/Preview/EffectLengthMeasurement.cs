@@ -65,10 +65,12 @@ public static class EffectLengthMeasurement
         bool hasGpuParticles, CancellationToken cancellation)
     {
         // Without RootGpuLifetime: the CPU's own end. The GPU part is added by Measure.
-        package = package with { RootGpuLifetime = null };
+        // #393: with GPU particles only, a Delay of the root still says when the last of them is born.
+        var delayed = hasGpuParticles && package.HasDeferredSignals && package.CpuPrograms.Length == 0 && package.Templates.Count == 0;
+        package = package with { RootGpuLifetime = delayed ? new(0, true, 0, true) : null };
         // Core never auto-ends a root without CPU programs or Spawnable Groups: it has nothing on the CPU to wait for.
         // With GPU particles only, the CPU part has no length and the GPU part decides.
-        if (hasGpuParticles && package.CpuPrograms.Length == 0 && package.Templates.Count == 0 && !package.DynamicEmissionKeepAlive)
+        if (hasGpuParticles && package.CpuPrograms.Length == 0 && package.Templates.Count == 0 && !package.DynamicEmissionKeepAlive && !delayed)
             return 0;
         using var host = new EditorNativeHostSession(package, nativeLibrary);
         if (!host.RootVisible) return 0;
@@ -91,6 +93,7 @@ public static class EffectLengthMeasurement
     {
         double? longest = null;
         var late = false;
+        var continuing = Scopes(root).SelectMany(EmissionEnds.Of).DistinctBy(item => item.ParticleId).ToDictionary(item => item.ParticleId, item => item.Reason);
         foreach (var (node, scope, nested) in GpuContainers(root, nested: false))
         {
             var name = string.IsNullOrWhiteSpace(node.Name) ? node.Kind.Value : node.Name;
@@ -101,10 +104,11 @@ public static class EffectLengthMeasurement
             if (hosted)
             {
                 // Hosted by an Emission card: Core runs the emission; a rate (or a wired one) never stops. One that only
-                // counts events ends with them (#290).
-                if (!ParticleEmission.EndsWithItsEvents(node.ChildGraph))
+                // counts events ends with them (#290), and so does one whose bursts come from On Start (#393).
+                if (continuing.TryGetValue(node.Id, out var reason))
                     return new(null, false, ParticleEmission.TryStaticDefaults(node.ChildGraph, out _, out _)
-                        ? $"GPU particles {name} spawn at a rate forever" : $"GPU particles {name}: the emission is wired");
+                        ? $"GPU particles {name} spawn at a rate forever" : reason.Id == node.Id
+                        ? $"GPU particles {name}: the emission is wired" : $"GPU particles {name}: {reason.Name} may start them again");
             }
             else
             {
@@ -119,6 +123,15 @@ public static class EffectLengthMeasurement
             late |= hosted || nested;
         }
         return new(longest, late, null);
+    }
+
+    // The effect and every Spawnable Group in it.
+    private static IEnumerable<GraphSnapshot> Scopes(GraphSnapshot graph, bool inside = false)
+    {
+        if (!inside) yield return graph;
+        foreach (var node in graph.Nodes)
+            if (node.ChildGraph is { } child && (node.Kind == GraphNodeKind.SpawnableGroup || node.Kind == GraphNodeKind.GraphGroup))
+                foreach (var scope in Scopes(child, node.Kind == GraphNodeKind.GraphGroup)) yield return scope;
     }
 
     private static IEnumerable<(GraphNodeSnapshot Node, GraphSnapshot Scope, bool Nested)> GpuContainers(GraphSnapshot graph, bool nested)

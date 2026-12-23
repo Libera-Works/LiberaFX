@@ -47,6 +47,11 @@ public partial class NodePropertiesView : UserControl
         DataContextChanged += (_, _) => { RefreshLocalizedText(); ObserveInspector(); };
     }
 
+    private void OnRootGoesOnClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: RootGoesOnItem item } && DataContext is NodePropertiesPaneViewModel pane) pane.ShowGoesOn(item);
+    }
+
     private void OnEditEffectTagsClick(object? sender, RoutedEventArgs e)
     {
         if (sender is not Control control || DataContext is not NodePropertiesPaneViewModel pane) return;

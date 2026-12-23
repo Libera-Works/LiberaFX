@@ -219,7 +219,6 @@ auto SpawnableHost::Impl::endScopeIfDone(const ScopeRef &scope, double at, bool 
   if (!state && !packageData.autoDestroyWhenIdle) {
     return Result::Ok;
   }
-  // #290: the engine births a GPU burst in the first frame that has a length.
   const auto gpu = state ? state->data->gpuLifetime : rootGpuLifetime();
   // An effect lasts at least a step, so two Effect nodes that start each other do not go round for ever in one. With GPU
   // particles only and no known lifetime nothing says when they are over: it stays. Signals and values keep nothing (#369).
@@ -230,9 +229,6 @@ auto SpawnableHost::Impl::endScopeIfDone(const ScopeRef &scope, double at, bool 
     if (!(at > record.start) || unknownGpu) {
       return Result::Ok;
     }
-  }
-  if (gpu && gpu->known && !(at > record.start)) {
-    return Result::Ok;
   }
   // A connected rate may become positive later: the scope runs on until its Life Time or an explicit end, even while
   // the rate is 0.
@@ -249,15 +245,26 @@ auto SpawnableHost::Impl::endScopeIfDone(const ScopeRef &scope, double at, bool 
                        scope.world->publishesFields(state ? ticks::elapsedSeconds(at, record.start) : at)))) {
     return Result::Ok;
   }
+  // #393: a Signal that waits on a Delay may still start a burst, so until it has come the scope is not idle.
+  auto due = std::numeric_limits<double>::infinity();
+  auto waiting = false;
+  const auto result = state ? state->pool->nextDeferredSignal(scope.instance->id, due, waiting) : nextDeferredTime(due);
+  if (result != Result::Ok) {
+    return result;
+  }
+  if (waiting || std::isfinite(due)) {
+    scope.record.signalDue = due; // effect time, for an instance too
+    return Result::Ok;
+  }
+  // #290: the engine births a GPU burst in the first frame that has a length, and so does a CPU system the burst of a
+  // Signal that waited: at the time it came, its particles are still to be born (#393).
+  if ((gpu && gpu->known && !(at > record.start)) ||
+      (((gpu && gpu->known) || scope.world) && record.signalDue > 0 && !(at > record.signalDue))) {
+    return Result::Ok;
+  }
   scope.record.idleSince = std::min(record.idleSince, at); // #290
   if (childrenKeep(record)) {
     return Result::Ok;
-  }
-  auto due = std::numeric_limits<double>::infinity();
-  auto waiting = false;
-  auto result = state ? state->pool->nextDeferredSignal(scope.instance->id, due, waiting) : nextDeferredTime(due);
-  if (result != Result::Ok || waiting || std::isfinite(due)) {
-    return result;
   }
   return endScope(scope, at, began);
 }

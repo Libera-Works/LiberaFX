@@ -740,6 +740,7 @@
       "summary": "#180: another .lfxproj played inside this effect as a linked Spawnable Group copy (Game I/O pins, Matrix, end when idle, update/lock, cycle refusal).",
       "paths": [
         "Editor/Models/Graph/EffectNodeSchema.cs",
+        "Editor/Models/Graph/EmissionEnds.cs",
         "Editor/Models/Graph/IdleEndHints.cs",
         "Editor/Services/Assets/EffectNodeAssets.cs",
         "Editor/Services/Assets/EffectNodeAssets.Expand.cs",
@@ -747,7 +748,7 @@
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Effects.cs",
         "Editor/ViewModels/Panels/NodePropertiesPaneViewModel.Effect.cs",
         "Tests/EffectNodeTests.cs",
-        "Tests/EffectNodeEndTests.cs", "Tests/EffectNodePlayTests.cs", "Tests/InnerOnDestroyTests.cs", "Tests/InnerParticleSignalTests.cs",
+        "Tests/EffectNodeEndTests.cs", "Tests/EffectNodePlayTests.cs", "Tests/InnerOnDestroyTests.cs", "Tests/InnerParticleSignalTests.cs", "Tests/RootDelayTests.cs",
         "Tests/ScopeDrawsFixture.cs", "Tests/ScopeLifeFixture.cs", "Tests/ScopeFixtureTests.cs",
         "Core/tests/Package/ScopeDrawsTests.cpp", "Core/tests/Package/ScopeLifeTests.cpp", "Core/tests/cmake/effect-node.cmake",
         "docs/design/effect-node.md",
@@ -760,7 +761,7 @@
       ],
       "dependsOn": ["spawnable-package", "graph-groups"],
       "tests": {
-        "dotnet": ["--effect-node", "--effect-node-plays", "--inner-on-destroy", "--inner-particle-signal", "--wait-for-signal"],
+        "dotnet": ["--effect-node", "--effect-node-plays", "--inner-on-destroy", "--inner-particle-signal", "--root-delay", "--wait-for-signal"],
         "ctest": ["liberafx_scope_draws_tests", "liberafx_scope_life_tests"],
         "unreal": ["Libera.Runtime.EffectNode", "Libera.Runtime.ScopeDraws", "Libera.Runtime.ScopeLife"],
         "godot": ["effect_node_smoke", "scope_draws_smoke"],

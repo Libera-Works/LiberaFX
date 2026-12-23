@@ -7,11 +7,14 @@ namespace LiberaFx.Converter.Cpu;
 public static class ParticleEmissionLowering
 {
     // Keep GPU authoring scopes intact until the final host program is compiled.
-    public static GraphSnapshot Lower(GraphSnapshot graph, bool gpu) => Lower(graph, gpu, false);
+    public static GraphSnapshot Lower(GraphSnapshot graph, bool gpu) => Lower(graph, gpu, null);
 
     // A Graph Group's content keeps its boundary nodes: they are resolved when the parent expands the group.
-    private static GraphSnapshot Lower(GraphSnapshot graph, bool gpu, bool groupContents)
+    // continuing: null for a scope; for the content of its Graph Groups the particles of the scope whose emission may go on.
+    private static GraphSnapshot Lower(GraphSnapshot graph, bool gpu, IReadOnlySet<Guid>? continuing)
     {
+        var groupContents = continuing is not null;
+        continuing ??= EmissionEnds.Of(graph).Select(item => item.ParticleId).ToHashSet();
         var nodes = new List<GraphNodeSnapshot>();
         var contexts = new Dictionary<Guid, Guid[]>();
         var edges = graph.Connections.ToList();
@@ -37,7 +40,7 @@ public static class ParticleEmissionLowering
                         edges[i] = e with { TargetNodeId = stage.Id, TargetPortId = GroupBoundarySchema.InputPortId(input.Id) };
                 }
                 node = node with { ChildGraph = node.ChildGraph! with { Nodes = node.ChildGraph.Nodes.Where(n => n.Id != stage.Id).ToArray() } };
-                var canContinue = !ParticleEmission.EndsWithItsEvents(original.ChildGraph);
+                var canContinue = continuing.Contains(original.Id);
                 node = node with { Parameters = [.. node.Parameters ?? [],
                     new("liberafxEmissionCanContinue", "bool", JsonSerializer.SerializeToElement(canContinue))] };
                 if (gpu)
@@ -60,7 +63,7 @@ public static class ParticleEmissionLowering
             // that scope compiles, so the CPU pass must not leave their internal emission wires in it.
             else if (!ParticleEmission.IsContainer(node.Kind) && node.ChildGraph is { } nested &&
                      (gpu || node.Kind != GraphNodeKind.SpawnableGroup))
-                node = node with { ChildGraph = Lower(nested, gpu, node.Kind == GraphNodeKind.GraphGroup) };
+                node = node with { ChildGraph = Lower(nested, gpu, node.Kind == GraphNodeKind.GraphGroup ? continuing : null) };
             nodes.Add(node);
         }
         // Group contents stay unexpanded: the parent's GroupBoundaryLowering expands the group (and the

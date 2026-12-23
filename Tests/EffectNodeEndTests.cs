@@ -53,11 +53,14 @@ internal static class EffectNodeEndTests
         Play("alone", graph, library, session => !session.RootVisible);
 
     /// <summary>The step of the Effect node's Destroy (natural).</summary>
-    internal static int? Inside(EffectNodeAssets.LoadedEffect effect, string library)
+    internal static int? Inside(EffectNodeAssets.LoadedEffect effect, string library, double after = 0)
     {
         var start = FinishFixtures.Node("OnStart");
         var node = EffectNodeAssets.CreateNode(effect, null, null, 0, 0);
-        return Play(Path.GetFileNameWithoutExtension(effect.FullPath), new GraphSnapshot([start, node], [new(start.Id, node.Id, "spawn", "then")]) { AutoDestroyWhenIdle = false, FixedSeed = 1 }, library,
+        var delay = FinishFixtures.Node("Delay", FinishFixtures.Parameter("seconds", "float", after));
+        var graph = after > 0 ? new GraphSnapshot([start, delay, node], [new(start.Id, delay.Id, "signal", "then"), new(delay.Id, node.Id, "spawn", "then")])
+            : new GraphSnapshot([start, node], [new(start.Id, node.Id, "spawn", "then")]);
+        return Play(Path.GetFileNameWithoutExtension(effect.FullPath), graph with { AutoDestroyWhenIdle = false, FixedSeed = 1 }, library,
             session => session.Events.Any(item => item.ContainerId == node.Id && item.Kind == 3));
     }
 

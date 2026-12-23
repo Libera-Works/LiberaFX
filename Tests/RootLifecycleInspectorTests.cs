@@ -45,6 +45,8 @@ internal static class RootLifecycleInspectorTests
         RenderViewNames();
         Mcp(LiberaFx.Tests.FinishFixtures.GpuRockets(), null);
         Mcp(LiberaFx.Tests.FinishFixtures.GpuEndlessSparks(), "Sparks");
+        EndsByItself(LiberaFx.Tests.FinishFixtures.Automatic(), null);
+        EndsByItself(new([WaitForSignalTests.System(0, false, rate: 30)], []) { AutoDestroyWhenIdle = true }, "CPU Particle");
         UnboundedGpu(LiberaFx.Tests.FinishFixtures.Automatic(), null);
         UnboundedGpu(LiberaFx.Tests.FinishFixtures.Forever(), "gpu");
         UnboundedGpu(LiberaFx.Tests.FinishFixtures.GpuRockets(), null);
@@ -113,6 +115,30 @@ internal static class RootLifecycleInspectorTests
             var hint = inspector.FindControl<TextBlock>("RootUnboundedGpuHint")!;
             if (hint.IsVisible != (name is not null) || name is not null && hint.Text?.Contains(name, StringComparison.Ordinal) != true)
                 throw new InvalidOperationException($"The inspector must {(name is null ? "not name" : "name")} the GPU particles: {hint.Text}");
+        }
+        finally { window.Close(); }
+    }
+
+    // #393: beside the switch stands whether the effect ends by itself, and what may go on; a click goes there.
+    private static void EndsByItself(LiberaFx.Models.Graph.GraphSnapshot content, string? goesOn)
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        graph.InitializeFromSnapshot(content);
+        var inspector = new NodePropertiesView { DataContext = new NodePropertiesPaneViewModel(new ActiveGraphProvider(graph)) };
+        var window = new Window { Width = 400, Height = 750, Content = inspector };
+        window.Show();
+        try
+        {
+            Pump(window);
+            var hint = inspector.FindControl<TextBlock>("RootEndHint")!;
+            var expected = LiberaFx.Services.Settings.LocalizationService.Shared.Get(goesOn is null ? "Editor.EffectEndsByItself" : "Editor.EffectGoesOn");
+            var items = ((NodePropertiesPaneViewModel)inspector.DataContext!).RootGoesOn;
+            if (!hint.IsVisible || hint.Text != expected || items.Count != (goesOn is null ? 0 : 1))
+                throw new InvalidOperationException($"The inspector must say whether the effect ends by itself: {hint.Text} ({items.Count})");
+            if (goesOn is null) return;
+            ((NodePropertiesPaneViewModel)inspector.DataContext!).ShowGoesOn(items[0]);
+            Pump(window);
+            if (graph.InspectorNode?.Id != content.Nodes[0].Id) throw new InvalidOperationException("A click on what goes on selects it.");
         }
         finally { window.Close(); }
     }

@@ -389,6 +389,7 @@
   "Root.Waits": "Signal を待ち続ける（自動で終わらない）",
   "Root.EndsBeforeSignal": "{0}：この Signal が来る前にエフェクトが終わることがあります。「アイドル時に自動終了」がオンなので、ゲームを待っている間でも、処理がなくなるとすぐに終わります。Signal を待つには、このスイッチをオフにする（ルートの Effect Graph の何もないところをクリックし、エフェクトの寿命カードを使う）か、エフェクトに寿命を置いてください。",
   "Root.OnlyValues": "{0}：このエフェクトには Signal と値しかありません。「アイドル時に自動終了」がオンなので、最初のステップで終わります。残すには、このスイッチをオフにする（ルートの Effect Graph の何もないところをクリックし、エフェクトの寿命カードを使う）か、エフェクトに寿命を置いてください。",
+  "Root.LoopNeverEnds": "{0}：このループがずっと続き、ゲームのSignalも来ないので、このエフェクトは自分では終わりません。終わらせるには、エフェクトのルートに寿命を置いてください。",
   "Root.GroupNeverEnds": "{0} には寿命がなく、終わらせるものも中にありません。「アイドル時に自動終了」がオンなので、エフェクトは終わり始めて Signal を受け取らなくなり、そのままこの Group をずっと待ちます。Group に寿命を置くか、このスイッチをオフにしてください（ルートの Effect Graph の何もないところをクリックし、エフェクトの寿命カードを使います）。",
   "Root.WaitsHelp": "「End automatically when idle」がオフです。何も生きていなくてもエフェクトは残り、ゲームが止めるまで（Finish か Stop）Signal を受け取り続けます。変えるには、ルートの Effect Graph の何もないところをクリックし、インスペクターの Effect lifetime カードを使います。",
   "Root.AttributeToWorld": "World Field と World Topology が Point Set を読みます（タグ付きの Point Set Output、名前を指定したソースや Derived Field）。",

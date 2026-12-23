@@ -824,17 +824,28 @@ An effect played by an Effect node follows the same rule and ends at the same st
 | --- | --- |
 | that the root can emit | the package's keep-alive flag and the CPU systems' "emission can continue" byte |
 | of the root's CPU particles and the events their readers have not seen | `CpuParticleWorld::holdsIdle`: the events of one advance are read in the next, so the effect stays for that one |
-| waiting in the root | Delays, delayed routes, CPU signals, Fields that are still published |
+| waiting in the root | Delays, delayed routes, CPU signals, Fields that are still published. After a Delay came, one step more, so that the burst it starts is born (`ScopeRecord::signalDue`, #393) |
 | to come from a running instance that emits without an end | its template's keep-alive flag |
 | to come from a running instance whose Destroy or Signal is wired | `childrenKeep` |
 
 Then Finish State starts, live instances hear Owner Destroy, and the effect waits for what §6.2 lists. From the moment it
 begins to end it refuses the game's Signals.
 
-**Event children.** An Emission that only adds and multiplies the burst of Emission Start, a rate of 0, constants and
-Point Set Count (Events so far) is over with its events (`ParticleEmission.EndsWithItsEvents`), so it no longer sets the
+**A burst after a Delay (#393).** What feeds a burst decides whether it may come again; the converter follows the wires
+(`EmissionEnds`), through Graph Groups too. On Start and Emission Start fire once. Delay, Sequence, Signal Or, Signal And,
+Quality Branch and Signal Capture only pass on, so what they pass from On Start is finite, whatever a wired time or count
+says. All else may go on and keeps the effect: a Signal of the game, a Loop Clock (also with a limited count), a Signal of a
+group or of particles, and a burst fed by On Start and one of these at once. It is the rule by which a group behind a Delay
+always ended: its own burst was finite, and the waiting Signal held the effect.
+
+**Where the author reads it (coordinator, 2026-12-23).** Waiting for the game is a design of its own, so the Problems list
+does not name it. The inspector says beside the switch whether the effect ends by itself and lists what may go on, with a jump
+(`IdleEndHints.GoesOn`). The Problems list has only an effect that nothing but a loop of its own keeps.
+
+**Event children.** An Emission that only adds and multiplies bursts of Emission Start, a rate of 0, constants and
+Point Set Count (Events so far) is over with its events (`EmissionEnds`), so it no longer sets the
 keep-alive flag. The CPU sees the last event and the child's own life. On the GPU the bound of §6.2 covers them: parent +
-0.1 s + child. Everything else as before: a rate, a Signal, a wired value or a count of Points may go on. Two limits:
+0.1 s + child. Everything else as before: a rate, a wired value or a count of Points may go on. Two limits:
 
 - GPU children without a known longest lifetime (a system that spawns itself, for example) still set the flag. The effect
   plays until it is stopped, as before, instead of being refused.
