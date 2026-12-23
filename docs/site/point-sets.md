@@ -525,6 +525,8 @@ The **Normal** looks at the reader and the **Binormal** lies in the plane of the
 
 **Neon letters:** in a Procedural Model, add a **Sweep**, set **Path** to a Point Set, choose the text's Point Set, and give it a small **Radius**. Every outline becomes a tube, or a ribbon that lies along it when **Section** is **Strip (flat)**. **Segments** counts for each outline; start with 48, and use more when round letters look cut. Corners always have their place. Connect a value from 0 to 1 to **End** and all letters are drawn at the same time.
 
+![The word LIBERA as pink neon: one glowing tube along every outline, with sharp corners](images/neon-letters.png)
+
 The text is fixed in the effect: a game cannot change it while it plays.
 
 Not possible yet: scripts whose letters join (such as Arabic), and vertical writing.
