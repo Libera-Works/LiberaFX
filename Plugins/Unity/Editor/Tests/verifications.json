@@ -261,7 +261,9 @@
       "group": true,
       "loop": true,
       "env": {
-        "LIBERAFX_UNITY_FINISH_FIXTURES": "{fixtures}/finish"
+        "LIBERAFX_UNITY_FINISH_FIXTURES": "{fixtures}/finish",
+        "LIBERAFX_UNITY_CLIP_SKELETAL_FIXTURE": "{fixtures}/skeletal/AnimatedSkeletalSpaces.lfxp",
+        "LIBERAFX_UNITY_POINT_SET_FIXTURES": "{fixtures}/point-set"
       },
       "timeoutSeconds": 600
     },

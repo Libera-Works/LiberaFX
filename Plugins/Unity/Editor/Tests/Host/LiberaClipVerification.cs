@@ -51,7 +51,7 @@ namespace LiberaFx.Unity.Editor
     {
         const string Key = "LiberaClipVerification.Active";
         const double From = 0.2, To = 0.8, All = 1.2;
-        static byte[] rockets;
+        static byte[] rockets, skeletal, library;
         static LiberaFxEffectAsset asset;
         static LiberaFxEffect effect;
         static PlayableDirector director;
@@ -82,6 +82,8 @@ namespace LiberaFx.Unity.Editor
             var directory = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_FINISH_FIXTURES");
             Require(!string.IsNullOrEmpty(directory) && Directory.Exists(directory), "Set LIBERAFX_UNITY_FINISH_FIXTURES.");
             rockets = File.ReadAllBytes(Path.Combine(directory, "finish-cpu-rockets.lfxp"));
+            skeletal = File.ReadAllBytes(Environment.GetEnvironmentVariable("LIBERAFX_UNITY_CLIP_SKELETAL_FIXTURE"));
+            library = File.ReadAllBytes(Path.Combine(Environment.GetEnvironmentVariable("LIBERAFX_UNITY_POINT_SET_FIXTURES"), "gpu-point-set-library-soft.lfxp"));
         }
 
         static void Changed(PlayModeStateChange state)
@@ -228,6 +230,23 @@ namespace LiberaFx.Unity.Editor
             Clear();
             yield return null;
 
+            // Also when the clip's effect does not start at once: it waits for the poses of the frame, or for a library that is not
+            // bound. In the second case the component needs it until the clip is over.
+            foreach (var waits in new[] { false, true })
+            {
+                Build(From, To, All);
+                clip.Package = Package(waits ? library : skeletal);
+                var own = effect.Package;
+                director.Play();
+                for (var frame = 0; frame < 60 && LiberaClipTestClip.Starts == 0; ++frame) yield return null;
+                Require(LiberaClipTestClip.Starts == 1 && effect.WaitsForLibraries == waits && effect.Package == (waits ? clip.Package : own),
+                    $"library {waits}: the component's effect in the clip: {effect.State}, {(effect.Package == own ? "own" : "the clip's")} {effect.LastError}");
+                for (var frame = 0; frame < 90 && LiberaClipTestClip.Ends.Count == 0; ++frame) yield return null;
+                Require(LiberaClipTestClip.Ends.Count == 1 && effect.Package == own, $"library {waits}: the component has its own effect after the clip.");
+                Clear();
+                yield return null;
+            }
+
             // Animation Events call the component: no class of ours is needed.
             Build(From, To, All);
             var animated = effect.gameObject.AddComponent<Animation>();
@@ -285,6 +304,43 @@ namespace LiberaFx.Unity.Editor
             Require(effect.State == LiberaFxEffectState.Idle && LiberaClipTestClip.Starts == 0 && LiberaClipTestClip.Ends.Count == 0,
                 "The preview leaves nothing behind and calls none of the project's functions: " + effect.State + ", " + Told());
             report += "Outside Play Mode: the picture follows the time\n";
+            Clear();
+
+            // The times of the clip are the director's. The effect shows the time it has then in the game.
+            foreach (var scale in new[] { 0.5, 3 })
+            {
+                Build(From, To, All);
+                effect.TimeScale = scale;
+                director.RebuildGraph();
+                foreach (var time in new[] { 0.3, 0.32, 0.6, 0.4 })
+                {
+                    Shown(time);
+                    Require(Math.Abs(effect.EffectTime - (time - From) * scale) < 1e-3, $"Time Scale {scale}: at {time} the effect shows {effect.EffectTime}");
+                }
+                Clear();
+            }
+
+            // An effect with skeletal pose inputs is shown too. The clip's own effect never stays on the component, which would be
+            // saved with the scene; one that waits for a library needs it until the preview is over.
+            foreach (var waits in new[] { false, true })
+            {
+                Build(From, To, All);
+                clip.Package = Package(waits ? library : skeletal);
+                var own = effect.Package;
+                director.RebuildGraph();
+                Shown(0.5);
+                Require(effect.WaitsForLibraries == waits && effect.Package == (waits ? clip.Package : own),
+                    $"library {waits}: the component's effect in the preview: {effect.State}, {(effect.Package == own ? "own" : "the clip's")} {effect.LastError}");
+                Require(waits || effect.State == LiberaFxEffectState.Playing && Math.Abs(effect.EffectTime - 0.3) < 1e-3,
+                    $"An effect with skeletal pose inputs shows its time: {effect.State} at {effect.EffectTime} {effect.LastError}");
+                Shown(1);
+                Require(effect.Package == own, $"library {waits}: the component has its own effect after the preview.");
+                Shown(0.5);
+                UnityEngine.Object.DestroyImmediate(director.gameObject);
+                Require(effect.Package == own, $"library {waits}: also when the director goes.");
+                Clear();
+            }
+            report += "Outside Play Mode: Time Scale, poses and the component's own effect\n";
             SessionState.SetString(Key + ".Report", report);
             Clear();
         }
@@ -310,8 +366,7 @@ namespace LiberaFx.Unity.Editor
         static void Build(double from, double to, double all)
         {
             LiberaClipTestClip.Clear();
-            asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
-            asset.SetPackageBytes(rockets);
+            asset = Package(rockets);
             var owner = new GameObject("Clip effect");
             owner.SetActive(false);
             effect = owner.AddComponent<LiberaFxEffect>();
@@ -329,6 +384,13 @@ namespace LiberaFx.Unity.Editor
             director.playOnAwake = false;
             director.playableAsset = timeline;
             director.SetGenericBinding(track, effect);
+        }
+
+        static LiberaFxEffectAsset Package(byte[] bytes)
+        {
+            var package = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
+            package.SetPackageBytes(bytes);
+            return package;
         }
 
         static void Clear()

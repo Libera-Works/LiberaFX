@@ -107,6 +107,7 @@ namespace LiberaFx.Unity
         private bool rootFinished;
         private bool effectForced;
         private bool sourceInitialAdvancePending;
+        private LiberaFxEffectAsset playedPackage; // of the host; Package can be another one already
         private readonly List<LiberaFxSkeletalPoseSourcePorts> skeletalPoseSources =
             new List<LiberaFxSkeletalPoseSourcePorts>();
         private int ownerThreadId;
@@ -414,37 +415,7 @@ namespace LiberaFx.Unity
             if (current == null || rootFinished || manualPreviewTime || paused) return;
             if (sourceInitialAdvancePending)
             {
-                if (!PublishFrameInputs(current)) return;
-                var quality = current.SetHostQuality(
-                    ReadHostQuality());
-                if (quality != NativeResult.Ok)
-                {
-                    FailPlayback(quality, "Publishing host quality failed: " + quality + ".", current);
-                    return;
-                }
-                var startResult = NativeResult.QueueRejected;
-                for (var attempt = 0; attempt < 16; ++attempt)
-                {
-                    startResult = current.Advance(0, 0);
-                    if (startResult == NativeResult.Ok)
-                    {
-                        // No longer Loading when the handlers run: they may send Signals, finish or stop.
-                        sourceInitialAdvancePending = false;
-                        rootRenderScope.QualityTier = GpuQualityTier();
-                        WatchFixedStepInputs(current);
-                        rootRenderScope.Initialize(current, 0);
-                    }
-                    DrainEvents(current, startResult == NativeResult.Ok); // also when rejected: a full queue is emptied for the next try
-                    if (host != current || effectForced) return;
-                    if (startResult != NativeResult.QueueRejected) break;
-                }
-                if (startResult != NativeResult.Ok)
-                {
-                    FailPlayback(startResult,
-                        "Native Spawnable initialization failed: " + startResult + ".", current);
-                    return;
-                }
-                FinishFrame(current);
+                StartWithPoses(current);
                 return;
             }
             if (debugging) { UpdateDebugger(current); return; }
@@ -467,6 +438,40 @@ namespace LiberaFx.Unity
                 if (LiberaFxSharedSimulation.Queue(this, current, realElapsed + frameDelta, frameDelta)) return;
             }
             AdvanceFrame(current, realElapsed + frameDelta, frameDelta);
+        }
+
+        // The first step of an effect with skeletal pose inputs, once the poses of the frame are there.
+        private void StartWithPoses(NativeSpawnableHost current)
+        {
+            if (!PublishFrameInputs(current)) return;
+            var quality = current.SetHostQuality(ReadHostQuality());
+            if (quality != NativeResult.Ok)
+            {
+                FailPlayback(quality, "Publishing host quality failed: " + quality + ".", current);
+                return;
+            }
+            var startResult = NativeResult.QueueRejected;
+            for (var attempt = 0; attempt < 16; ++attempt)
+            {
+                startResult = current.Advance(0, 0);
+                if (startResult == NativeResult.Ok)
+                {
+                    // No longer Loading when the handlers run: they may send Signals, finish or stop.
+                    sourceInitialAdvancePending = false;
+                    rootRenderScope.QualityTier = GpuQualityTier();
+                    WatchFixedStepInputs(current);
+                    rootRenderScope.Initialize(current, 0);
+                }
+                DrainEvents(current, startResult == NativeResult.Ok); // also when rejected: a full queue is emptied for the next try
+                if (host != current || effectForced) return;
+                if (startResult != NativeResult.QueueRejected) break;
+            }
+            if (startResult != NativeResult.Ok)
+            {
+                FailPlayback(startResult, "Native Spawnable initialization failed: " + startResult + ".", current);
+                return;
+            }
+            FinishFrame(current);
         }
 
         internal bool SharedFrameIsCurrent(NativeSpawnableHost current) =>
@@ -723,6 +728,7 @@ namespace LiberaFx.Unity
 
                 DropHeldHost();
                 host = candidate;
+                playedPackage = package;
                 CheckSignalBindings(candidate);
                 if (Application.isPlaying && !manualPreviewTime) LiberaFxGlobals.Join(this, candidate);
                 LiberaFxGameTags.Register(this); // #289

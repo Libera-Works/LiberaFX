@@ -38,7 +38,8 @@ namespace LiberaFx.Unity
             reportedVisibilitySkips = skipped;
             // #192: why a Point Set is empty, once for each effect asset until it is imported again.
             while (current.NextPointSetMessage(out var text))
-                if (package == null || package.TellOnce(text)) Debug.LogWarning($"LIBERA FX {(package == null ? name : package.name)}: {text}", this);
+                if (playedPackage == null || playedPackage.TellOnce(text))
+                    Debug.LogWarning($"LIBERA FX {(playedPackage == null ? name : playedPackage.name)}: {text}", this);
             // #257: the counters only, every frame (the full statistics merge every system and allocate).
             const int capacity = 16;
             var counters = stackalloc ulong[capacity];

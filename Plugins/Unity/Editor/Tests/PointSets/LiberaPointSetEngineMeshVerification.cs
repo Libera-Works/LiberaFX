@@ -166,6 +166,7 @@ namespace LiberaFx.Unity.Editor
                 .SetValue(bindings, new[] { new LiberaFxUnityRenderAssetBinding { assetIdentity = "/Engine/BasicShapes/Cube.Cube", mesh = cube } });
             var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(directory, "engine-mesh-full.lfxp")));
+            asset.name = "Too many cubes effect";
             var told = new System.Collections.Generic.List<string>();
             void OnLog(string text, string stack, LogType type)
             {
@@ -182,6 +183,7 @@ namespace LiberaFx.Unity.Editor
                     Require(full.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, "Configure the effect with too many copies: " + full.LastError);
                     owner.SetActive(true);
                     Require(full.Play() == NativeResult.Ok, "Play the effect with too many copies: " + full.LastError);
+                    full.Package = ScriptableObject.CreateInstance<LiberaFxEffectAsset>(); // as after a clip: the log names the one that plays
                     for (var step = 0; step < 3; ++step)
                         Require(full.AdvancePreview(1 / 60d) == NativeResult.Ok, "Advance the effect with too many copies: " + full.LastError);
                     UnityEngine.Object.DestroyImmediate(owner);
@@ -189,6 +191,7 @@ namespace LiberaFx.Unity.Editor
             }
             finally { Application.logMessageReceived -= OnLog; }
             Require(told.Count == 1, $"One warning says which Point Set is empty and why, not {told.Count}: {string.Join("; ", told)}");
+            Require(told[0].StartsWith("LIBERA FX Too many cubes effect: "), "It names the effect that plays: " + told[0]);
         }
 
         // A 1 m cone standing on Unity's Y: apex (0, 0.5, 0), base ring of radius 0.5 at y = -0.5.

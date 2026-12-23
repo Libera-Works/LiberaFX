@@ -156,7 +156,10 @@ A state entered in the middle (a jump into the range) plays from its start. A su
   elsewhere → `Jumped`; the component or the director destroyed → `OwnerGone`. Timeline has no blend-out of its own.
 - In a looped Timeline the time after the clip can already be that of the next round. The last frame before then decides.
 - Scrubbing outside Play Mode: replay from the clip's start when time goes back, step by the difference when it goes on,
-  as Timeline's particle clip does, through the existing `AdvancePreview`.
+  as Timeline's particle clip does, through the existing `AdvancePreview`. The effect shows the time that it has then in the
+  game, with its Time Scale. One with skeletal pose inputs begins with the poses as they are.
+- The clip's own package is on the component only until the effect has started, so it is never saved with the scene. One that
+  waits for a library needs it longer: until it starts, or until the clip or the preview is over.
 
 `StateMachineBehaviour` is left out: `OnStateExit` cannot see an interruption, and a project writes those five lines.
 
@@ -179,6 +182,8 @@ on a `ULiberaEffectComponent` or an actor that has one. The track editor is in `
 - A pause pauses the effect. A section shorter than a frame begins and ends in one evaluation. A section that covers the
   whole loop goes on through it, as in the other engines.
 - In the editor the effect follows the time: from the start again when it goes back, on by the difference when it goes on.
+  The track remembers the seconds of the section that it has shown: with a Time Scale the effect's own time is another one.
+  Use Real Time has no meaning there: a world that is no game steps an effect with the time it is given.
   The project's functions do not run there.
 - Not built: keys for the effect's own values. They need the initial values as properties of the component (`game-api.md`).
 

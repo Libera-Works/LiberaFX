@@ -481,6 +481,7 @@ namespace LiberaFx.Unity
 
         private static void RequireMainThread()
         {
+            if (mainThreadId == 0 && UnityInstanceSession.OnMainThread) InitializeMainThread(); // outside Play Mode nobody has
             if (mainThreadId == 0 || Thread.CurrentThread.ManagedThreadId != mainThreadId)
                 throw new InvalidOperationException("Skeletal pose registration and capture must run on Unity's main thread.");
         }
