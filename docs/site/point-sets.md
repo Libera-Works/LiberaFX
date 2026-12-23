@@ -267,6 +267,8 @@ A link breaks once, so it is one event. The events of a frame are in the order o
 
 With Events **Spray of water**, the points are the places where the surface of a [Fluid 3D](fluid.md) with water is fast and moves out of the water: where a jet hits a pool, or where a wave breaks. As **Particle system**, pick the Fluid 3D. Calm water gives no points.
 
+This is **experimental, a first stage**: for now many of the drops start at the source and at the free tip of a falling jet, and few where the jet hits a pool. This will change.
+
 | Parameter | Meaning |
 | --- | --- |
 | **Amount** | How many drops one square metre of wild surface throws in a second (5000). A finer grid does not change it much. |
@@ -282,7 +284,7 @@ With Events **Spray of water**, the points are the places where the surface of a
 
 * **Only GPU particles can read it.** Spawn them as [above](#event-points): **Events so far** × K into the Emission's Requested total, and Point Set Sample with Index = Floor(**Spawn Index** ÷ K). Start them with Velocity = Normal × UV1.x. The drops are born in the same frame.
 * Each block of 4 × 4 × 4 cells of the fluid's grid gives at most one point a frame, so a grid of 64 × 64 × 64 gives at most 4096.
-* It runs in Godot for now. Unity and Unreal follow.
+* It runs in Godot for now (Forward+ and Mobile). In Unity and Unreal the water plays without spray, and the log names it once. They follow.
 
 ### GPU particles as the source {#gpu-event-points}
 

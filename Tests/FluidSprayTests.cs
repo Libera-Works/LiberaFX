@@ -29,11 +29,13 @@ internal static class FluidSprayTests
         Require((int)events["set"]! == index && (int)events["points"]! == 8 * 8 * 8 && (double)events["amount"]! == 5000 && (double)events["fromSpeed"]! == 1,
             "The water publishes one point for each block: " + events);
         Require(programs.ToJsonString().Contains($"\"eventSpawn\":{{\"set\":{index},\"perEvent\":2}}", StringComparison.Ordinal), "Two drops for each point.");
-        Load(SpawnableGroupPackageBinary.Serialize(package));
+        // An engine that makes no spray says so, with the name of the water.
+        Require(Load(SpawnableGroupPackageBinary.Serialize(package)).Contains("water of 'Water' throws no spray", StringComparison.Ordinal), "Core names the water that throws no spray.");
 
         Require(GpuPointSetSources.ScopeWaters(graph).Single().Name == ParticleSamples.FluidSprayWater, "The card finds the water in the Local Field graph.");
         // A water that nothing reads costs nothing and gives the package of before.
         var alone = graph with { Nodes = [GraphLayers.LocalField(graph)!] };
+        Require(Load(SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(alone))).Length == 0, "Without a reader there is nothing to say.");
         Require(JsonNode.Parse(SpawnableGroupPackage.Compile(alone).RootGpuPrograms)!["fluid3DPrograms"]![0]!["surfaceEvents"] is null, "No reader, no surface events.");
 
         // Core refuses numbers that do not belong to this water.
@@ -96,11 +98,16 @@ internal static class FluidSprayTests
     private static T Export<T>(string name) where T : Delegate =>
         Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath()), name));
 
-    private static void Load(byte[] bytes)
+    // What the host tells the engine's log after the load.
+    private static string Load(byte[] bytes)
     {
         var result = Export<Create>("libera_spawnable_host_create")(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host);
         Require(result == 0, $"Core loads the effect: {result}.");
+        var text = new byte[4096];
+        result = Export<Message>("libera_spawnable_host_point_set_message")(host, text, (uint)text.Length, out var written);
+        Require(result == 0, $"The host gives its message: {result}.");
         Export<Release>("libera_spawnable_host_release")(host);
+        return System.Text.Encoding.UTF8.GetString(text, 0, (int)written);
     }
 
     private static void Refuse(SpawnableGroupPackage package, Action<JsonNode> change, string reason)
@@ -131,6 +138,7 @@ internal static class FluidSprayTests
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Message(ulong host, byte[] text, uint capacity, out uint written);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Read(byte[]? containers, ulong containerBytes, byte[] programs, ulong programBytes,
         byte[] render, ulong renderBytes, out nint payload, byte[] message, ulong messageCapacity);
 }

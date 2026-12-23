@@ -2977,7 +2977,7 @@
       "id": "fluid-spray",
       "title": "Spray of water",
       "group": "fields",
-      "summary": "Event Points from the surface of a Fluid 3D's water: GPU particles start where it splashes (#399, Godot first).",
+      "summary": "Event Points from the surface of a Fluid 3D's water: GPU particles start where it moves fast (#399, experimental, first stage, Godot only).",
       "paths": [
         "Core/Shared/Shaders/Fluid3DSurfaceEvents/**",
         "Core/Source/Fields/LbFluid3DEvents.cpp",

@@ -1368,7 +1368,7 @@ Writes a Fluid 3D, drawn alone by the connected engine, as PNG files or one shee
 
 #### Spray of water (`fluid-spray`)
 
-Event Points from the surface of a Fluid 3D's water: GPU particles start where it splashes (#399, Godot first).
+Event Points from the surface of a Fluid 3D's water: GPU particles start where it moves fast (#399, experimental, first stage, Godot only).
 
 - Depends on: `fluid-3d`, `gpu-event-spawn`
 - Used by: nothing

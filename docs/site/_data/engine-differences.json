@@ -79,6 +79,13 @@
       "Godot": {"is": "yes", "check": "godot:fluid_pictures_smoke"}
     },
     {
+      "en": "[Spray of water](point-sets.md#spray-of-water): Event Points from the surface of a Fluid 3D (experimental, first stage)",
+      "ja": "[水のしぶき](point-sets.md#spray-of-water)：Fluid 3D の水面から作るイベントの点（実験的、第 1 段階）",
+      "Unreal": {"is": "no", "from": "code"},
+      "Unity": {"is": "no", "from": "code"},
+      "Godot": {"is": "yes", "check": "godot:fluid_spray_smoke"}
+    },
+    {
       "en": "[Quality and LOD](quality-lod.md): each camera draws its own LOD band",
       "ja": "[品質とLOD](quality-lod.md)：カメラごとに自分のLOD帯で描画",
       "Unreal": {"is": "limited", "check": "unreal:Libera.Runtime.LodViews"},

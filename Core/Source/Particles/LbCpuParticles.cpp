@@ -331,6 +331,9 @@ void CpuParticleWorld::usePointSetMeshes(const std::shared_ptr<const PointSetMes
     if (!impl_->ownPointSets) return;
     impl_->ownPointSets->meshes = slot;
     impl_->ownPointSets->messages = messages;
+    if (!messages) return;
+    for (const auto& source : impl_->ownPointSets->sources)
+        if (!source->sprayOf.empty()) messages->addSpray(source->sprayOf);
 }
 
 std::vector<std::string> CpuParticleWorld::pointSetMeshIdentities() const

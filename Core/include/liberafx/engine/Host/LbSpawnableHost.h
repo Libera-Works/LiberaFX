@@ -502,6 +502,9 @@ public:
     // of the engine: the next text, or false. One is given once, but it stays when it is longer than `most`. Read it after
     // each advance: without a text it costs one atomic load.
     bool nextPointSetMessage(std::string& text, std::size_t most = static_cast<std::size_t>(-1));
+    // #399 (docs/design/fluid-spray.md): the engine makes the spray of a Fluid 3D's water. Without this call the messages above say
+    // that the water throws none.
+    void makesFluidSpray() noexcept;
     // #102 Engine Textures read by Point Texture (docs/design/morph-colors.md). pointSetTextureIdentities lists the
     // asset identities this package's Point Attributes read (every scope, first use order, no duplicates). The
     // engine sends each once with setPointSetTexture: width x height RGBA8 texels, row 0 at UV v = 0 of its own

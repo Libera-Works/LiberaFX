@@ -542,6 +542,7 @@ struct PointSetSource final {
     bool gpuReadBack = false;
     bool gpuLinks = false; // #193 the broken links of a GPU Constraint: endColumns name their user columns
     std::uint32_t gpuPoints = 0, gpuPrimitives = 0;
+    std::string sprayOf; // #399: the Fluid 3D whose water fills it
     // Engine Mesh (#103): the asset identity the host supplies a mesh for (empty until it does).
     bool engineMesh = false;
     bool skinned = false; // a Skeletal Mesh (table kind 4)

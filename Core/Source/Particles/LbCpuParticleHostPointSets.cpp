@@ -27,6 +27,11 @@ bool SpawnableHost::nextPointSetMessage(std::string& text, std::size_t most)
     return impl_->pointSetMessages.next(text, most);
 }
 
+void SpawnableHost::makesFluidSpray() noexcept
+{
+    impl_->pointSetMessages.makesSpray();
+}
+
 std::vector<std::string> SpawnableHost::pointSetTextureIdentities() const
 {
     auto identities = std::vector<std::string>{};

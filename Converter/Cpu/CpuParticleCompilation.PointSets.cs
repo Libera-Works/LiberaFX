@@ -367,7 +367,10 @@ public static partial class CpuParticleCompilation
                         var water = Services.Gpu.GpuPointSetSources.SpraySource(scope, set);
                         source_.Write((byte)9);
                         source_.Write((uint)Services.Gpu.GpuPointSetSources.SprayPoints(Services.Gpu.GpuParticleEditorService.ReadState(water).Fluid3D!));
-                        source_.Write((byte)0);
+                        source_.Write((byte)4); // its name, for the message of an engine that makes no spray
+                        var waterName = System.Text.Encoding.UTF8.GetBytes(water.Name.Length > 200 ? water.Name[..200] : water.Name);
+                        source_.Write((uint)waterName.Length);
+                        source_.Write(waterName);
                     }
                     else if (set.ParticleSystem is { } name)
                     {

@@ -239,19 +239,29 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
                          std::size_t& suffixLeft) -> Result {
         if (kind == 9 || kind == 10) {
             // #140 GPU Particle Points (9): u32 points; GPU Topology Points (10): u32 points, u32 segments; then u8 flags
-            // (1: CPU readers, read back; 2, only on 9: broken links, #193, then u8 the user columns of PointA and PointB).
+            // (1: CPU readers, read back; 2, only on 9: broken links, #193, then u8 the user columns of PointA and PointB;
+            // 4, alone and only on 9: spray of water, #399, then the Fluid 3D's name: a u32 length and UTF-8, for a message).
             // The GPU fills a reserved region; `set` is the CPU copy the engine hands back.
             auto source = std::make_unique<PointSetSource>();
             source->gpuSource = kind == 9 ? 1 : 2;
             if (!readU32(at, rest, source->gpuPoints) || (kind == 10 && !readU32(at, rest, source->gpuPrimitives)) ||
                 source->gpuPoints == 0 || source->gpuPoints > gpu_point_set::kLbMaxPoints ||
                 source->gpuPrimitives > gpu_point_set::kLbMaxPrimitives || (kind == 10 && source->gpuPrimitives == 0) ||
-                rest < 1 || *at > (kind == 9 ? 3 : 1))
+                rest < 1 || *at > (kind == 9 ? 4 : 1))
                 return Result::InvalidBinary;
+            const auto spray = *at == 4;
             source->gpuReadBack = (*at & 1) != 0;
             source->gpuLinks = (*at & 2) != 0;
             ++at;
             --rest;
+            if (spray)
+            {
+                auto length = std::uint32_t{};
+                if (!readU32(at, rest, length) || length == 0 || length > 1024 || length > rest) return Result::InvalidBinary;
+                source->sprayOf.assign(reinterpret_cast<const char*>(at), length);
+                at += length;
+                rest -= length;
+            }
             if (source->gpuLinks && (source->gpuPoints > gpu_point_set::kLbMaxBrokenLinks || !readEnds(at, rest, *source))) return Result::InvalidBinary;
             auto empty = std::make_shared<point_set::PointSet>();
             if (const auto status = empty->configure(LiberaProceduralModelView{}, kind == 10); status != Result::Ok) return status;

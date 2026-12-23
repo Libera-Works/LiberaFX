@@ -70,6 +70,10 @@ One new kernel in a shader module of its own (`Fluid3DSurfaceEvents`), so that t
 5. The blocks are written as particle records, and the publisher of today (`GpuPointSetParticles`: Count, Scan, Write) makes the
    Point Set from the live ones, as from the particles of a system. Its order is fixed, without atomics. It needed no change.
 
+**An engine that makes no spray says so.** The table row of the Point Set (kind 9, flag 4) carries the Fluid 3D's name. Core puts "The
+water of '...' throws no spray here" into the messages about empty Point Sets (`SpawnableHost::nextPointSetMessage`), which every
+engine logs once for each effect asset. Godot calls `SpawnableHost::makesFluidSpray` and gets no such message.
+
 The fluid steps before the particles of the same frame, so drops are born in the frame in which the water throws them, one
 frame earlier than the children of other Event Points. A frame without a step of the fluid clears the records.
 

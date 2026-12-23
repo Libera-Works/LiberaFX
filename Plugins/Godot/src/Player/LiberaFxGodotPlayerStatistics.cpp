@@ -47,6 +47,7 @@ void LiberaFxEffect::report_statistics(liberafx::SpawnableHost& host)
     reportedVisibilitySkips_ = visibilitySkips;
     reportedFluidDrops_ = fluidDrops;
 
+    if (playback_ && playback_->gpu) host.makesFluidSpray(); // #399
     // #192: why a Point Set is empty, once for each effect: a player that plays the same package does not tell it again.
     for (auto text = std::string{}; host.nextPointSetMessage(text);)
     {
