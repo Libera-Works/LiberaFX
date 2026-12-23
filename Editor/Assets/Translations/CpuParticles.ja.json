@@ -209,6 +209,7 @@
   "Cpu.LegacyDeltaRow1": "Emitter 差分行 1（旧）",
   "Cpu.LegacyDeltaRow2": "Emitter 差分行 2（旧）",
   "Cpu.LegacyDeltaRow3": "Emitter 差分行 3（旧）",
+  "Cpu.EmitterMatrixUnread": "{0}：Emitter Matrix（Emitter 行列）がつながっていますが、どのステージでも読まれていません。粒はエフェクトの原点に出たままで、オーナーの移動・回転・拡大縮小に付いていきません。Spawn ステージで、「Emitter 入力」の Emitter 行列と Transform Point を使って出す位置を変換するか、「形状から放出」の「エミッターに従う」をオンにしてください。",
   "Cpu.EmitterInput.Matrix": "Emitter 行列",
   "Cpu.EmitterInput.DeltaMatrix": "差分行列",
   "Cpu.EmitterInput.Time": "エフェクト時間",

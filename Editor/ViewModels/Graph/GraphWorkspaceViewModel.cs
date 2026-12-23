@@ -756,6 +756,9 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         if (_graphPath.Count == 0)
             foreach (var (nodeId, key) in IdleEndHints.Of(snapshot with { AutoDestroyWhenIdle = AutoDestroyWhenIdle }))
                 if (byId.TryGetValue(nodeId, out var target)) problems.Add(new GraphProblemViewModel(target, LocalizationService.Shared.Get(key, target.Name)));
+        // #396: a connected Emitter Matrix that no stage reads leaves the particles at the effect's origin.
+        foreach (var (nodeId, system) in EmitterMatrixHints.Of(snapshot, _document.CreateSnapshot))
+            if (byId.TryGetValue(nodeId, out var target)) problems.Add(new GraphProblemViewModel(target, LocalizationService.Shared.Get(EmitterMatrixHints.TextKey, system.Name)));
         // #184: Effect nodes whose file could not be found (only their pins are known; the effect cannot be built).
         foreach (var node in snapshot.Nodes)
         {

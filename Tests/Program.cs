@@ -1505,6 +1505,12 @@ internal static class Program
             LiberaFx.Tests.ScopeFixtureTests.Run(LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath());
             return;
         }
+        if (args is ["--emitter-matrix-hints"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.EmitterMatrixHintTests.Run(LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath());
+            return;
+        }
         if (args is ["--root-delay"])
         {
             InitializeIsolatedUi();

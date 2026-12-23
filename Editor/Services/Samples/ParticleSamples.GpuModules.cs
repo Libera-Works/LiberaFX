@@ -163,7 +163,8 @@ public static partial class ParticleSamples
             spawn.Wire(location.Node.Id, sum, "b", location.Out("Position"));
             place = sum;
         }
-        spawn.Wire(place, output, "position", port);
+        // As the GPU row, whose Spawn position goes through the Emitter Matrix.
+        spawn.Wire(spawn.AtEmitter(place, port), output, "position", "value");
         var centred = spawn.Add("Subtract", "Index − 7.5", ("b", "float", 7.5));
         spawn.Wire(index, centred, "a", "value");
         var vx = spawn.Add("Multiply", "× 0.1", ("b", "float", .1));

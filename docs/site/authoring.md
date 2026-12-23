@@ -80,9 +80,12 @@ To follow the actor, node or GameObject that plays the effect, wire
 
 - CPU and GPU particles: **Owner Matrix → Emitter Matrix**. Particles are then
   simulated in world space, so World Fields and topologies see world positions.
+  On a CPU Particle the matrix is a value for its stages: use it in Spawn, with
+  **Emitter Input** or with **Follow emitter** in Emit from Shape. If no stage reads
+  it, the particles stay at the effect's origin, and the Problems list says so.
 - Fluid 2D, Fluid 3D and Direct Draw: **Owner Matrix → Draw Matrix**. A Direct Draw
-  that only draws a ◆ topology of such particles leaves its Draw Matrix unconnected:
-  their points are already in the world, and every point takes one Draw Matrix, its
+  that only draws a ◆ topology of such particles or of shared points leaves its Draw
+  Matrix unconnected: these points are already in the world, and every point takes one Draw Matrix, its
   drawer's ([Ribbon](ribbon-renderer.md)).
 
 You can place Owner Matrix anywhere (the effect graph, Graph Groups, Spawnable

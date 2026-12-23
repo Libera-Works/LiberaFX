@@ -165,7 +165,8 @@ public static partial class ParticleSamples
             graph.Wire(graph.Add("RandomVector3", "Own place in the bundle", ("sampleIndex", "float", 31d),
                 ("min", "vector3", new[] { -2.2, -1d, 0 }), ("max", "vector3", new[] { 2.2, 1d, 0 })), place, "point", "value");
             graph.Wire(curve, place, "matrix", "matrix");
-            return place;
+            // The dust lies along the path where the owner stands, so the ribbons do too.
+            return graph.AtEmitter(place, "value");
         }
     }
 

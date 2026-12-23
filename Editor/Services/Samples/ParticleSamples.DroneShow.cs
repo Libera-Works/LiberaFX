@@ -287,7 +287,8 @@ public static partial class ParticleSamples
     {
         double[] warm = [8, 7, 5, 1];
         var spawn = new FireStage(false);
-        spawn.Set("position", spawn.G.Add("FloatX3", "Start", ("value", "vector3", new double[] { 0, 8.2, 14 })), null);
+        // It flies where the drones are, whose Goals the emitter places.
+        spawn.Set("position", spawn.G.AtEmitter(spawn.G.Add("FloatX3", "Start", ("value", "vector3", new double[] { 0, 8.2, 14 }))), "value");
         spawn.Set("life", spawn.G.Add("Float", "Never dies", ("value", "float", 1e9)), null);
         spawn.Set("size", spawn.G.Add("FloatX2", "Size", ("value", "vector2", new[] { 2.4, 2.4 })), null);
         spawn.Set("color", spawn.G.Add("Color", "Warm white", ("value", "color", warm)), null);
@@ -304,7 +305,7 @@ public static partial class ParticleSamples
             g.Wire(wave, place, "a", "value");
             g.Wire(place, at, axis, "value");
         }
-        update.Set("position", at, "value");
+        update.Set("position", g.AtEmitter(at, "value"), "value");
         FireSystem(root, "Visitor", 4, ParticleEmission.Create(Guid.NewGuid(), 0, 1).ChildGraph!, spawn, update,
             FireMaterial(root, "Visitor material", GlintMaterial));
         root.Comment("CpuDroneShowBreak · the drones of CpuDroneShow make way, and break when they are hit\n" +

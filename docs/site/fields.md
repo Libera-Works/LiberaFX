@@ -42,6 +42,10 @@ Every effect reads the world as it was at the start of the frame, so the order i
 
 **Match** chooses whether any of the tags, all of them, or none of them must match. **Exclude this effect** is on by default. An effect played on its own, such as in the preview, sees only itself, so turn it off to test with your own particles.
 
+### Fields and the owner {#fields-and-owner}
+
+A Field that you place with **Offset** counts from the [effect's origin](large-worlds.md#the-effect-origin), and so do the shapes of the Collide nodes: they do not turn or scale with the owner, nor move with it after the start. In the bundled Field samples the particles therefore do not either, because particles that turned with the owner would leave their Field.
+
 ### Fields and Effect nodes {#effect-nodes}
 
 An effect placed with an [Effect node](groups.md#effect-nodes) is an effect of its own for Fields, as if the game played it. The effect around it, two copies of one file and an effect inside a placed effect can all have a Field with the same name, and each reads its own.

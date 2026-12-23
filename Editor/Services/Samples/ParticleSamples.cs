@@ -658,6 +658,14 @@ public static partial class ParticleSamples
         // A random place in the ball of radius 1, as a direction; output "value". The Sample Index is typed so that the samples,
         // whose node ids are new each time, compile the same.
         public Guid RandomInBall(string name) => Add("RandomInSphere", name, ("sampleIndex", "float", 21d));
+        // In a stage: the point where the emitter places it, turned and scaled with the owner; output "value".
+        public Guid AtEmitter(Guid point, string? port = null)
+        {
+            var placed = Add("TransformPoint", "Place with the emitter");
+            Wire(point, placed, "point", port);
+            Wire(Add("CpuParticleEmitterInput", "Emitter input"), placed, "matrix", "matrix");
+            return placed;
+        }
         // A Procedural Texture, Material or Model with the graph of a recipe.
         public Guid AddProcedural(string kind, string name, ProceduralRecipe recipe)
         {
