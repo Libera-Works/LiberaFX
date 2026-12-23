@@ -15394,7 +15394,7 @@
   "SortGroups": null,
   "LodLevels": null,
   "RenderView": null,
-  "AssetId": "749b8f7b-de70-4fdf-bd64-3a67c8fbaf5f",
+  "AssetId": null,
   "Dependencies": {
     "ToolVersion": "0.0.0-dev",
     "ProjectFormatVersion": 1,
