@@ -170,6 +170,7 @@
     <Compile Include="..\Cpu\ValueLogicLowering.cs" Link="Services\ValueLogicLowering.cs" />
     <Compile Include="..\Cpu\SelectLowering.cs" Link="Services\SelectLowering.cs" />
     <Compile Include="..\Cpu\VariableLowering.cs" Link="Services\VariableLowering.cs" />
+    <Compile Include="..\Cpu\FixedChoiceLowering.cs" Link="Services\FixedChoiceLowering.cs" />
     <Compile Include="..\Cpu\ParticleAttributeLowering.cs" Link="Services\ParticleAttributeLowering.cs" />
     <Compile Include="..\Cpu\ParticleChannels.cs" Link="Services\ParticleChannels.cs" />
     <Compile Include="..\..\Editor\Models\Graph\SelectSchema.cs" Link="Models\SelectSchema.cs" />

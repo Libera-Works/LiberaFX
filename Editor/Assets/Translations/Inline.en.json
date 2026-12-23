@@ -10,5 +10,6 @@
   "Inline.Locked": "Read-only: a containing group is locked or its library is unavailable.",
   "Inline.MissingGraph": "The child graph no longer exists or cannot be opened here.",
   "Inline.ExternalEditorUnavailable": "No host is connected for this node's dedicated editor.",
-  "Inline.History.Presentation": "Resize / expand child graph"
+  "Inline.History.Presentation": "Resize / expand child graph",
+  "Inline.PinDefault": "{0}: without a wire it is {1}, the default inside the group."
 }

@@ -71,6 +71,7 @@ public static class GroupBoundaryLowering
         }
 
         var expandedNodes = nodes.ToDictionary(node => node.Id);
+        var inputs = graph.Nodes.Where(node => GroupBoundarySchema.IsInput(node.Kind)).Select(node => node.Id).ToHashSet();
         foreach (var edge in graph.Connections)
         {
             var sourceId = edge.SourceNodeId;
@@ -94,7 +95,9 @@ public static class GroupBoundaryLowering
                     ?? throw new InvalidDataException("Invalid group input boundary.");
                 targetId = input.Id;
                 targetPort = null;
+                connections.RemoveAll(inner => inner.TargetNodeId == targetId); // #360: the wire outside replaces the default inside
             }
+            if (inputs.Contains(targetId)) targetPort = null;
             if (expandedNodes[sourceId].Kind.Value == "MatrixRuntimeBoundary") sourcePort = "value";
             if (expandedNodes[targetId].Kind.Value == "MatrixRuntimeBoundary") targetPort = "matrix";
             if (GraphEnumBranchSchema.TryGetValueDefinition(expandedNodes[targetId].Kind, out _))

@@ -40,6 +40,20 @@ public sealed partial class GraphNodeViewModel
                     return port with { Name = $"{CpuRendererLabel(child, draw)}: {pin}" };
                 }).ToArray();
             }
+            if (BaseDefinition.Kind == GraphNodeKind.GraphGroup && ChildGraph is { } group && group.Connections.Count > 0)
+            {
+                // #360: a pin without a wire says which card inside gives its value.
+                ports = ports.Select(port =>
+                {
+                    var input = group.Nodes.FirstOrDefault(node => GroupBoundarySchema.IsInput(node.Kind) && GroupBoundarySchema.InputPortId(node.Id) == port.Id);
+                    var source = input is null || IsWired(port.Id) || HasOwnValue(group, input.Id) ? null
+                        : group.Connections.FirstOrDefault(edge => edge.TargetNodeId == input.Id) is { } edge ? group.Nodes.FirstOrDefault(node => node.Id == edge.SourceNodeId) : null;
+                    if (source is null) return port;
+                    var definition = GraphNodeDefinition.Find(source.Kind);
+                    var name = definition is not null && source.Name == definition.Name ? LocalizationService.Shared.GetNodeLabel(definition.DisplayNameKey, definition.Name) : source.Name;
+                    return port with { Name = $"{port.Name} = {name}", ToolTip = LocalizationService.Shared.Get("Inline.PinDefault", port.Name, name) };
+                }).ToArray();
+            }
             if (Definition.Kind.Value == "Transform")
             {
                 return ports.Select(port => port.Id == "parent" ? port with
@@ -71,6 +85,8 @@ public sealed partial class GraphNodeViewModel
             }).ToArray();
         }
     }
+    private bool HasOwnValue(GraphSnapshot group, Guid input) => GroupOverrides?.Any(value =>
+        group.ExposedItems?.FirstOrDefault(item => item.Id == value.ItemId)?.Targets.Any(target => target.NodeId == input) == true) == true;
     public bool HasLegacyOutput => HasPorts && Definition.OutputPorts is null;
     public bool HasCustomOutputs => HasPorts && Definition.OutputPorts is not null && OutputPorts.Count > 0;
     public int OutputColumn => HasVisibleLegacyInput || VisibleInputPorts.Count > 0 ? 2 : 0;

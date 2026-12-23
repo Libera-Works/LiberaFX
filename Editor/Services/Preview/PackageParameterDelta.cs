@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 
 namespace LiberaFx.Services.Preview;
@@ -28,8 +29,8 @@ internal static class PackageParameterDelta
         payload = null;
         try
         {
-            previous = GroupExposedItems.Materialize(previous);
-            current = GroupExposedItems.Materialize(current);
+            previous = GroupExposedItems.Materialize(FixedChoiceLowering.Lower(previous)); // #360: another choice is another program
+            current = GroupExposedItems.Materialize(FixedChoiceLowering.Lower(current));
         }
         catch (InvalidDataException)
         {

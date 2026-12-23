@@ -457,7 +457,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         OutputPorts.Any(port => port.Advanced);
 
     /// <summary>Its inputs follow its wires: a wire can show the next one.</summary>
-    internal bool HasGrowingInputs => BaseDefinition.InputPorts?.Any(port => port.After is not null || port.EnabledWhen is not null) == true;
+    internal bool HasGrowingInputs => BaseDefinition.Kind == GraphNodeKind.GraphGroup || BaseDefinition.InputPorts?.Any(port => port.After is not null || port.EnabledWhen is not null) == true;
 
     private bool IsWired(string port) => _workspace.Connections.Any(connection => connection.Target == this && connection.TargetPortId == port);
 
@@ -514,7 +514,8 @@ public sealed partial class GraphNodeViewModel : ObservableObject
                     index = end;
                     continue;
                 }
-                items[index] = new GraphInputPortItem(port, parameter);
+                // The number of a Group Input stays under "▸", so that its card has the size it had without the pin Default (CardSize).
+                items[index] = new GraphInputPortItem(port, GroupBoundarySchema.IsInput(Definition.Kind) ? null : parameter);
                 index++;
             }
             return WithAutomaticSeed(items);

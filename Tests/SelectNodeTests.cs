@@ -383,7 +383,8 @@ internal static class SelectNodeTests
     private static void VerifyWaitingInstructions()
     {
         var (a, divide, shared, select, add) = (Node("Float"), Node("Divide"), Node("Divide"), Node("Select"), Node("Add"));
-        var bytes = VfxProgram.Compile(new([a, divide, shared, select, add], [new(a.Id, divide.Id, "a"), new(a.Id, shared.Id, "a"), new(divide.Id, select.Id, "in0"),
+        // Without the step that settles a choice made by a number (FixedChoiceLowering, #360).
+        var bytes = VfxProgram.CompileForPackage(new([a, divide, shared, select, add], [new(a.Id, divide.Id, "a"), new(a.Id, shared.Id, "a"), new(divide.Id, select.Id, "in0"),
             new(shared.Id, select.Id, "in1"), new(shared.Id, add.Id, "a"), new(select.Id, add.Id, "b", "value")])).ToBinary();
         var code = System.Text.Encoding.ASCII.GetString(bytes).IndexOf("CODE", StringComparison.Ordinal);
         var length = BitConverter.ToInt32(bytes, code + 4);

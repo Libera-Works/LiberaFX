@@ -1888,6 +1888,11 @@ internal static class Program
             if (args.Length == 2) SelectNodeTests.Capture(args[1]); else SelectNodeTests.Run();
             return;
         }
+        if (args.Length is 1 or 2 && args[0] == "--group-inputs")
+        {
+            if (args.Length == 2) GroupInputDefaultTests.Capture(args[1]); else GroupInputDefaultTests.Run();
+            return;
+        }
         if (args.Length is 1 or 2 && args[0] == "--variables")
         {
             if (args.Length == 2) VariableTests.Capture(args[1]); else VariableTests.Run();

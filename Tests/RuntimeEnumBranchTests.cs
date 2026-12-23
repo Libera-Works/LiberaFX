@@ -53,7 +53,8 @@ internal static class RuntimeEnumBranchTests
             ]);
 
         GraphValidator.Validate(graph);
-        var program = VfxProgram.Compile(graph);
+        // The branches at runtime: a document whose Enum is a fixed value has none left (FixedChoiceLowering, #360).
+        var program = VfxProgram.CompileForPackage(graph);
         var binary = program.ToBinary();
         if (binary.Length < 16 || binary[4] != LiberaFx.Models.FormatVersions.VfxProgram || !FindBytes(binary, "LFEB"u8))
             throw new InvalidOperationException("Enum branches must produce LFXB with LFEB metadata.");

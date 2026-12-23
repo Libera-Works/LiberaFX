@@ -162,6 +162,9 @@ public static class GroupExposedItems
                     else throw new InvalidDataException($"Group exposed item '{item.Name}' has an incompatible target.");
                 }
                 child = child with { Nodes = children };
+                // #360: a value set on this use counts more than the default wire inside the group.
+                child = child with { Connections = child.Connections.Where(edge => !item.Targets.Any(target => target.NodeId == edge.TargetNodeId &&
+                    target.ParameterId == edge.TargetPortId && GroupBoundarySchema.IsInput(children.Single(node => node.Id == target.NodeId).Kind))).ToArray() };
             }
             return node with { ChildGraph = Materialize(child), GroupOverrides = null };
         }).ToArray();

@@ -10,5 +10,6 @@
   "Inline.Locked": "読み取り専用：親 Group がロックされているか、ライブラリを利用できません。",
   "Inline.MissingGraph": "子グラフが存在しないか、この場所では開けません。",
   "Inline.ExternalEditorUnavailable": "このノードの専用エディターを開くホストが接続されていません。",
-  "Inline.History.Presentation": "子グラフのサイズ変更／展開"
+  "Inline.History.Presentation": "子グラフのサイズ変更／展開",
+  "Inline.PinDefault": "{0}：つながなければ、グループの中の既定値「{1}」になります。"
 }

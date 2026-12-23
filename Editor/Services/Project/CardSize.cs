@@ -40,7 +40,7 @@ internal static class CardSize
             if (port.HasGroupHeader) y += Row;
             inputPins[port.Id] = y;
             y += Row;
-            if (parameters.FirstOrDefault(parameter => parameter.Id == port.Id) is not { } parameter) continue;
+            if (GroupBoundarySchema.IsInput(node.Kind) || parameters.FirstOrDefault(parameter => parameter.Id == port.Id) is not { } parameter) continue;
             fields = true;
             if (wiredInputs.Contains(port.Id)) continue;
             y += Field;
