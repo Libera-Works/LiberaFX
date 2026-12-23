@@ -1,7 +1,8 @@
 # Shared random rule (#213)
 
 Status: decided 2026-12-15 (user: CPU and GPU match value for value). Public pages: `docs/site/gpu-particles.md#random`,
-`docs/site/cpu-particles.md`.
+`docs/site/cpu-particles.md`. Where the seed of a play should come from (a seed for the whole game, not built yet):
+[game-seed.md](game-seed.md).
 
 ## The rule
 
