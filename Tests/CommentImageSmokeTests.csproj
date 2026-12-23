@@ -15,6 +15,7 @@
     <!-- #300: the converter's "parameters" command, run in the test process (exit codes). -->
     <Compile Include="..\Converter\Cli\ParametersCommand.cs" Link="Contracts\ParametersCommand.cs" />
     <None Update="Fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Fixtures\Translations\*.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- #117 past assets: read from the repository when run there, else from this copy (docs/design/past-assets.md). -->
     <None Update="PastAssets\**\*" CopyToOutputDirectory="PreserveNewest" />
     <None Include="PastAssets\**\*.lfxproj" Link="PastAssets\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

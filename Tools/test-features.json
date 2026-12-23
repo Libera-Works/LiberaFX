@@ -6488,10 +6488,10 @@
       "id": "translation-words",
       "title": "One Japanese word per English name",
       "group": "tooling",
-      "summary": "The Japanese texts of the editor: one English text has one Japanese text, a label is Japanese only, and English finds it in every search (#426). Words with several meanings: Tests/Fixtures/translation-words.json.",
+      "summary": "The Japanese texts of the editor: one English text has one Japanese text, a label is Japanese only, and English finds it in every search (#426). Words with several meanings: Tests/Fixtures/Translations/translation-words.json.",
       "paths": [
         "Editor/Assets/Translations/*.json",
-        "Tests/Fixtures/translation-words.json",
+        "Tests/Fixtures/Translations/translation-words.json",
         "Tests/TranslationWordTests.cs"
       ],
       "dependsOn": [],

@@ -6,7 +6,7 @@ using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 
 /// <summary>
-/// #426: one English text has one Japanese text. A word whose meaning depends on the place is in Fixtures/translation-words.json,
+/// #426: one English text has one Japanese text. A word whose meaning depends on the place is in Fixtures/Translations/translation-words.json,
 /// with its Japanese texts and the reason. Labels are Japanese only, so a search has to find them by their English name too.
 /// </summary>
 internal static class TranslationWordTests
@@ -18,7 +18,7 @@ internal static class TranslationWordTests
         var english = Catalog("en");
         var japanese = Catalog("ja");
         var allowed = JsonSerializer.Deserialize<Dictionary<string, Allowed>>(
-            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "translation-words.json")),
+            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Translations", "translation-words.json")),
             new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
         VerifyRules();
         var problems = Problems(english, japanese, allowed);
@@ -44,7 +44,7 @@ internal static class TranslationWordTests
             if (fresh.Length > 0)
                 problems.Add($"'{word}' has several Japanese texts: " + string.Join("; ", texts.Select(text =>
                         $"'{text.Key}' ({string.Join(", ", text.Select(entry => entry.Key))})")) +
-                    ". Use one of them, or, when the meaning differs, add it to Tests/Fixtures/translation-words.json with the reason.");
+                    ". Use one of them, or, when the meaning differs, add it to Tests/Fixtures/Translations/translation-words.json with the reason.");
         }
         foreach (var (word, entry) in allowed)
         {

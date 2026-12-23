@@ -82,7 +82,7 @@ Field と Topology は、それぞれ **World** と **Local** に分ける。単
 ## 7. 画面の名前は日本語だけ、1 つの英語に 1 つの日本語（2026-12-24、#426）
 
 - 日本語の画面の名前には、英語を並べない（「Damping（減衰）」ではなく「減衰」）。検索は英語の名前でも見つける。
-- 同じ英語の名前には、同じ日本語を付ける。意味が場所によって違うものだけ、`Tests/Fixtures/translation-words.json` に日本語と理由を書く。
+- 同じ英語の名前には、同じ日本語を付ける。意味が場所によって違うものだけ、`Tests/Fixtures/Translations/translation-words.json` に日本語と理由を書く。
   `--translation-words` のテストが調べる。
 - 型の名前（Float、Vector 3、Color、Matrix）は英語のまま。
 

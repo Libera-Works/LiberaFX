@@ -2225,11 +2225,11 @@ Model Context Protocol tools for graph editing, catalog, layout, docs, assets an
 
 #### One Japanese word per English name (`translation-words`)
 
-The Japanese texts of the editor: one English text has one Japanese text, a label is Japanese only, and English finds it in every search (#426). Words with several meanings: Tests/Fixtures/translation-words.json.
+The Japanese texts of the editor: one English text has one Japanese text, a label is Japanese only, and English finds it in every search (#426). Words with several meanings: Tests/Fixtures/Translations/translation-words.json.
 
 - Depends on: nothing
 - Used by: nothing
-- Files: `Editor/Assets/Translations/*.json`, `Tests/Fixtures/translation-words.json`, `Tests/TranslationWordTests.cs`
+- Files: `Editor/Assets/Translations/*.json`, `Tests/Fixtures/Translations/translation-words.json`, `Tests/TranslationWordTests.cs`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
