@@ -5,6 +5,8 @@ its text decides what the test does:
   everything.txt selects every godot test at once (godot:*), and a file under files/ that no rule knows, both kinds.
   LINGER <s> the run goes on that long after the last suite has ended
   CLASH fails when another feature says CLASH too    NORESULT ends without a result file    LOCK the engine lock was busy
+  skips.txt selects the suite unity-compile, which then skips something. As in the real one that fails where no skip is allowed:
+  with LIBERAFX_REQUIRE_NO_SKIPS=1, which --include-engines sets.
   MEMORY the editor was stopped because the memory of the machine was used up; OWNMEMORY: by itself
 --check: every file under files/ must be named in owned.txt, and none may be a .ps1; CRASH in owned.txt breaks the check itself and CRASHONCE does so once.
 The suite native-fixture-ctest is left out beside single ctests, as by the real one until batch 15, and docs-links once when stub-state/drop is there.
@@ -54,8 +56,10 @@ def check() -> int:
 
 
 def select(base: str, head: str, answer: Path) -> int:
-    tests, why = {}, []
+    tests, why, suites = {}, [], []
     for path in git('diff', '--name-only', f'{base}...{head}'):
+        if path == 'skips.txt':
+            suites.append('unity-compile')
         if path == 'everything.txt' or path.startswith('files/'):
             for kind in ('godot', 'dotnet') if path.startswith('files/') else ('godot',):
                 tests.setdefault(kind, []).append('*')
@@ -64,7 +68,7 @@ def select(base: str, head: str, answer: Path) -> int:
         kind, name = ('dotnet', f'--{feature[1]}') if feature[1].startswith('net') else ('godot', feature[1])
         tests.setdefault(kind, []).append(name)
         why.append({'reason': f'[runtime] {feature[1]} (all tests)', 'files': [path], 'tests': {kind: [name]}})
-    answer.write_text(json.dumps({'suites': [], 'tests': tests, 'why': why}), encoding='utf-8')
+    answer.write_text(json.dumps({'suites': suites, 'tests': tests, 'why': why}), encoding='utf-8')
     return 0
 
 
@@ -127,9 +131,9 @@ class Suites:
             self.failed[suite] = failed
         return not failed and not whole
 
-    def whole(self, suite: str, skipped: bool) -> None:
+    def whole(self, suite: str, skipped: bool, fails: bool = False) -> None:
         """A suite without test names, with the files the real ones leave."""
-        self.add(suite, False)
+        self.add(suite, fails)
         if skipped:
             self.rows[-1]['Status'] = 'SKIP'
             return
@@ -169,7 +173,9 @@ def run(options: argparse.Namespace) -> int:
             if suite == 'docs-links' and (state / 'drop').exists():
                 (state / 'drop').unlink()
                 continue
-            suites.whole(suite, skipped=bool(known[suite].get('engine')) and not options.include_engines)
+            strict = options.include_engines or os.environ.get('LIBERAFX_REQUIRE_NO_SKIPS') == '1'
+            suites.whole(suite, skipped=bool(known[suite].get('engine')) and not options.include_engines,
+                         fails=suite == 'unity-compile' and strict and (REPOSITORY / 'skips.txt').is_file())
     if naps := [int(nap[1]) for file in (REPOSITORY / 'features').glob('*.txt') if (nap := re.search(r'LINGER (\d+)', text_of(file)))]:
         time.sleep(max(naps))
     (work / 'test-timing.json').write_text(json.dumps({'commit': commit, 'suites': suites.rows, 'failedTests': suites.failed}), encoding='utf-8')

@@ -238,7 +238,9 @@ def _run_tests(ci: Ci, commit: str, tests: list[str], step: Path, what: str, bui
     started, log = time.time(), step / 'select.log'
     progress = Progress(ci, step, started)
     try:
-        code = run_program(ci, command, log, {'LIBERAFX_KEEP_ENGINES': '1'}, progress.look)
+        # Every run judges by the same rules. Select-Tests refuses a skip only in a run with engine tests; a suite that failed for a
+        # skip would pass when it runs again alone (run 20261223-151705).
+        code = run_program(ci, command, log, {'LIBERAFX_KEEP_ENGINES': '1', 'LIBERAFX_REQUIRE_NO_SKIPS': '1'}, progress.look)
     except CannotRun:
         progress.look()
         _copy_logs(ci, step, started)

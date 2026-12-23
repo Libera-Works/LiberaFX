@@ -553,6 +553,18 @@ def logs_of_the_compile_suites(world: World) -> None:
     check(kept == {'unreal-ship/build.log', 'unity-compile/6000.3/player/A.rsp'}, f'the logs are with the run, the assemblies are not: {kept}')
 
 
+def a_skip_fails_alone_too(world: World) -> None:
+    # Run 20261223-151705: red beside engine tests, and green for the same four skips when only this suite ran again.
+    world.change('one', {'skips.txt': 'a package that no project has compiled', 'features/a.txt': BETTER})
+    a = world.submit('one')
+    world.run_once()
+    world.is_state(failed=a)
+    world.change('two', {'skips.txt': 'without any engine test'})
+    b = world.submit('two')
+    world.run_once()
+    world.is_state(failed=b)
+
+
 def unreal_run_to_its_end(world: World) -> None:
     folder = world.folder / 'unreal'
     one = ['Test Started. Name={A} Path={Libera.A}', 'Test Completed. Result={Fail} Name={A} Path={Libera.A}']
@@ -1299,7 +1311,7 @@ SCENARIOS = {function.__name__.replace('_', ' '): function for function in (
     conflict_at_submit, conflict_of_stacked_work, green_lands_after_review, change_that_needs_no_test, one_of_three_is_bad, rejected_during_the_search, two_rejected_and_a_restart, a_failure_shows_while_the_run_goes_on, a_file_in_no_feature, the_check_breaks,
     a_gap_that_shows_late, retest_affected_only, a_repair_after_a_stop, a_suite_beside_a_single_test, a_held_run, the_same_requests_again, a_chain_of_repairs, a_stopped_run, nothing_is_kept_in_doubt, another_batch_head, two_bad_ones_two_suites, clash_and_new_test, older_failure, broken_before_every_test,
     a_fixture_step_that_fails_once,
-    an_engine_suite_without_tests, pre_release_suites_are_refused, logs_of_the_compile_suites, unreal_run_to_its_end, intermittent_failure, intermittent_beside_a_bad_one, crash_in_the_middle, half_done_run_starts_again,
+    an_engine_suite_without_tests, pre_release_suites_are_refused, logs_of_the_compile_suites, a_skip_fails_alone_too, unreal_run_to_its_end, intermittent_failure, intermittent_beside_a_bad_one, crash_in_the_middle, half_done_run_starts_again,
     batch_moved_meanwhile, taken_back_after_green, handed_in_again_after_green, stacked_work, collecting_and_try_runs, no_runner_held_timing, withdrawn_while_it_waits_for_a_lock, a_timing_waits_for_landings,
     a_replay_is_remembered, generated_page, generated_page_beside_a_conflict, generator_that_fails,
     two_pages_of_one_script, real_generators, the_queue_is_free_during_a_replay,
@@ -1374,6 +1386,7 @@ MUTATIONS = [
     ('tests', "folder.rglob('*') if source == 'unity-compile' else ", "", logs_of_the_compile_suites, 'the command lines of the Unity compile are lost'),
     ('tests', "                _copy_logs(self.ci, self.step, self.since)\n", "", a_failure_shows_while_the_run_goes_on, 'the logs of a red suite wait for the end of the run'),
     ('tests', "            if watch:\n", "            if False:\n", a_failure_shows_while_the_run_goes_on, 'a failure is told only at the end'),
+    ('tests', "'LIBERAFX_REQUIRE_NO_SKIPS': '1'", "'LIBERAFX_REQUIRE_NO_SKIPS': None", a_skip_fails_alone_too, 'a rerun without engine tests accepts what the run refused'),
     ('tests', "if stale:", "if False:", stale_build, 'a stale build passes'),
     ('tests', "an engine lock was not free in time', later=True)", "an engine lock was not free in time')", no_runner_held_timing, 'a busy lock is not tried again'),
 ]
