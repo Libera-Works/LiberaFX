@@ -28,7 +28,7 @@ func run() -> void:
 		return
 	if not await exercise_models():
 		return
-	if not await exercise_failure():
+	if not await exercise_no_camera():
 		return
 	print("PASS: real rendered CPU Sprite, fixed-point Ribbon and Direct Draw model lifecycle")
 	quit(0)
@@ -255,7 +255,7 @@ func exercise_models() -> bool:
 	return true
 
 
-func exercise_failure() -> bool:
+func exercise_no_camera() -> bool:
 	var viewport := SubViewport.new()
 	viewport.size = SIZE
 	viewport.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -287,38 +287,37 @@ func exercise_failure() -> bool:
 	if not check(player.set_texture_binding(TEXTURE_IDENTITY, ImageTexture.create_from_image(texture_image)) == 0 and
 			player.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", mesh) == 0 and
 			player._play_package(FileAccess.get_file_as_bytes("res://camera-failure-plane.lfxp")) == 0,
-			"failure: Direct Draw models and a camera-facing plane load"):
+			"no camera: Direct Draw models and a camera-facing plane load"):
 		return false
 	player.set_process(false)
 	var ids: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://adapter.ids.json"))
 	var advanced: bool = player._advance(0.0) == 0 and 			player._dispatch_signal(str(ids["rootSignalNodeId"])) == 0 and player._advance(0.1) == 0
-	print("OBS failure stats: ", player.get_render_stats())
+	print("OBS stats before no camera: ", player.get_render_stats())
 	if not check(advanced and player.get_render_stats().get("render_server_instances") == 3,
-			"failure: root plane, root Direct Draw and child Direct Draw were submitted"):
+			"no camera: root plane, root Direct Draw and child Direct Draw were submitted"):
 		return false
 	var scope: Node3D = player.get_child(0)
 	var child_scope: Node3D = scope.get_child(0)
 	child_scope.position.x = 2.5
 	paused = true
-	var before := await capture(viewport, "failure-before")
-	if not check(before.count > 10, "failure: scope renders before the induced error"):
+	var before := await capture(viewport, "no-camera-before")
+	if not check(before.count > 10, "no camera: the scope renders before"):
 		return false
-	# The owner's transform no longer reaches the scopes (#92), so the failure is induced by
-	# removing the camera the camera-facing plane needs.
+	# #422: without a camera the camera-facing plane builds no strip; the effect plays on, and the plane is back with the camera.
 	camera.clear_current(false)
 	await process_frame
 	await process_frame
-	print("OBS failure: the following missing-camera error is intentionally induced")
-	if not check(player._advance(0.1) != 0, "failure: a camera-facing plane without a camera is rejected"):
+	if not check(player._advance(0.1) == 0 and player.is_playing(), "no camera: the effect plays on"):
 		return false
+	print("OBS no camera stats: ", player.get_render_stats())
 	camera.make_current()
-	var failed := await capture(viewport, "failure-hidden")
-	if not check(failed.count == 0, "failure: all submitted scope RIDs stay hidden"):
+	var models := await capture(viewport, "no-camera-models")
+	if not check(models.count > 10 and models.count < before.count, "no camera: the models stay, the plane has no strip"):
 		return false
-	if not check(player._advance(0.1) == 0, "failure: scope can recover on a valid update"):
+	if not check(player._advance(0.1) == 0, "no camera: the effect goes on when the camera is back"):
 		return false
-	var recovered := await capture(viewport, "failure-recovered")
-	if not check(recovered.count > 10, "failure: valid update restores scope pixels"):
+	var recovered := await capture(viewport, "no-camera-recovered")
+	if not check(recovered.count > models.count, "no camera: the plane is back"):
 		return false
 	player.stop()
 	paused = false
