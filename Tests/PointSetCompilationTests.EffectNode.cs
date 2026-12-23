@@ -2,11 +2,11 @@ using System.Runtime.InteropServices;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Preview;
 using LiberaFx.Tests;
 
 // #377 What an engine hands to an effect by name (a mesh, a spline, points) reaches a placed effect too: the host asks for
-// the same names, and the particles start where they start alone, moved by the node's Matrix.
+// the same names, and the particles start where they start alone, moved by the node's Matrix (their Emitter Matrix).
 internal static partial class PointSetCompilationTests
 {
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ScopedCount(ulong host, byte[] container, ulong instance, byte[] id, out uint count);
@@ -31,7 +31,7 @@ internal static partial class PointSetCompilationTests
             (ulong host, byte[] id, uint index, nint output) => particle(host, container, 1, id, index, output));
     }
 
-    private static void HandedToPlacedEffect(GraphSnapshot graph, Guid model, Guid system, nint library)
+    private static void HandedToPlacedEffect(GraphSnapshot graph, Guid model, nint library)
     {
         T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
         var setMesh = Export<SetMesh>("libera_spawnable_host_set_point_set_mesh");
@@ -65,28 +65,18 @@ internal static partial class PointSetCompilationTests
         void Same(string what, string kind, (string, string, object)[] values, string pick, Func<ulong, bool> asks, Action<ulong> send)
         {
             var effect = Spawn(Source(graph, model, kind, values), stage => Pick(stage, pick, 1)) with { FixedSeed = 1 };
-            var alone = Start(effect, system, Export<Count>("libera_spawnable_host_cpu_particle_count"), Export<Particle>("libera_spawnable_host_cpu_particle_at"));
-            var parent = Placed(effect, [10, 0, -2], out var node, out var inner);
-            var (count, particle) = Inside(node, library);
-            var placed = Start(parent, inner, count, particle);
-            Require(alone.Length == 256 && alone.All(p => Math.Abs(p.Y - 5) < 1e-5), $"{what}: the particles start on what the engine sent.");
-            Require(placed.Length == alone.Length && alone.Zip(placed).All(pair => Math.Abs(pair.First.X + 10 - pair.Second.X) < 1e-4 &&
-                Math.Abs(pair.First.Y - pair.Second.Y) < 1e-4 && Math.Abs(pair.First.Z - 2 - pair.Second.Z) < 1e-4), $"{what}: in an Effect node they start there too, moved by the node's Matrix.");
+            var alone = Start(effect);
+            var placed = Start(EffectNodePlayTests.Parent(new EffectNodeAssets.LoadedEffect(Path.GetFullPath("handed.lfxproj"), effect, "1", []), [[10, 0, -2]]));
+            Require(alone.Count == 256 && alone.All(p => Math.Abs(p[1] - 5) < 1e-5), $"{what}: the particles start on what the engine sent.");
+            Require(placed.Count == alone.Count && alone.Zip(placed).All(pair => Math.Abs(pair.First[0] + 10 - pair.Second[0]) < 1e-4 &&
+                Math.Abs(pair.First[1] - pair.Second[1]) < 1e-4 && Math.Abs(pair.First[2] - 2 - pair.Second[2]) < 1e-4), $"{what}: in an Effect node they start there too, moved by the node's Matrix.");
 
-            Point3[] Start(GraphSnapshot source, Guid particles, Count count, Particle particle)
+            // Where they are drawn after the first step.
+            List<double[]> Start(GraphSnapshot source) => EffectNodePlayTests.Points(source, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], PreviewNativeLibrary.ResolveLibraryPath(), host =>
             {
-                var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(source));
-                Check(Export<Create>("libera_spawnable_host_create")(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
-                var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
-                try
-                {
-                    Require(asks(host), $"{what}: the host asks for it once.");
-                    send(host);
-                    Check(Export<Advance>("libera_spawnable_host_advance")(host, 0, 0));
-                    return Positions(host, particles, count, particle, memory);
-                }
-                finally { Marshal.FreeHGlobal(memory); Check(Export<Release>("libera_spawnable_host_release")(host)); }
-            }
+                Require(asks(host), $"{what}: the host asks for it once.");
+                send(host);
+            }, [0])[0];
         }
     }
 }

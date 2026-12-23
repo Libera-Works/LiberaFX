@@ -64,8 +64,37 @@ For Fields a placed effect is an effect of its own, "as if played alone":
   pass. GPU points and fluids are in effect space already.
 - **Exclude this effect** leaves out one effect, so a parent's Field collects what is placed in it.
 
-The same origin for everything else in a placed effect is decided and not built (#396): birth positions by a formula and
-Constraint Shapes still count from the parent's origin.
+### The place of a placed effect (#396)
+
+Alone, the positions in an effect count from its origin O, where its owner is at the start. A placed effect counts from its
+own place D in the same way: where the node's Matrix is at the start, or the world origin if the effect never reads its owner.
+So a birth position by a formula, a shape or a Constraint Shape is where it is when the effect is played alone. The converter
+does this (`EffectPlaceLowering`); the package's form and the engines are the same. In Core, the points that a Field remembers
+go to the effect's topologies counted from the place of the effect that owns the Field.
+
+- Each Effect node gets one more captured input (Vector3), `Effect Place`. A group inside gets it too if something in it needs D.
+  That is a fifth input beside the four rows of the Matrix. Measured in instructions for `CpuFountain` and `CpuRadial` with two particles, 100
+  instances: a step costs 0.8 % more, the start of an instance 4 to 6 %. A Matrix of three rows was tried: its start cost more.
+- **In:** the Matrix, the world identity, Current Camera, the matrices of Owner Discontinuity and World Positions lose D.
+- **Out:** Draw Matrices, the Matrix of an Effect node or an Instance Matrix inside, and World Positions (Output Properties, values
+  and positions of Signals) get D back. A system with only an Emitter Matrix gets D as its Draw Matrix. A value that goes straight
+  from an input to a placement is not changed.
+- So a wire between two graphs, a Draw Matrix and an Instance Matrix always count from O of the effect the game plays, and only
+  the inside of a placed effect counts from D.
+- A ribbon follows the particles it draws. One in a Direct Draw places the points itself, so it gets D.
+- A value that leaves a Spawnable Group can only be stored or handed to the next group. If it has to be moved, the group it comes
+  from gets a second output with the moved value, and the first one goes if nothing reads it any more.
+- LOD distance, culling budget and Owner Discontinuity stay those of the effect the game plays.
+- **Points of the game stay where the game has them.** External Points of a slot and Shared Points are places in the game's
+  world: a bullet is drawn where the bullet is, wherever the Effect node stands. They count from O, so an effect that reads
+  them has no place of its own and counts from O as a whole, also inside another placed effect. This is decided per effect,
+  not per source of points. In such an effect:
+  - What reads its Matrix (Owner Matrix, Emitter Matrix) still follows the node.
+  - What does not read it (a birth position by a formula or a shape, library points, Engine Meshes, Engine Splines, a
+    Constraint Shape) stays at O. Move it with the Matrix, or put it in an effect of its own.
+  - Do not wire the Matrix to what draws the game's points: it would move them.
+  - Its Fields still stand at the Matrix (or at the world origin if it never reads it), and a topology of what such a Field
+    remembers counts from there. Put that in an effect of its own too.
 
 ### Topology and Attribute graphs, Owner Discontinuity (#377)
 

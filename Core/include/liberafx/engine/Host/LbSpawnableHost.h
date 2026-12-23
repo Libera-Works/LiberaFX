@@ -69,12 +69,13 @@ struct SpawnableHostEvent final {
     GeneratorInstanceId parentInstanceId = 0;
 };
 
+// The lists of Field sources that an engine registers; each has its own source ids (LIBERA_FIELD_SOURCE_*).
+enum class FieldSourceKind : std::uint8_t { GpuPoints = 0, Fluid = 1, ParticleGrid = 2 };
+
 // #88 (docs/design/topology-backend.md): where CPU particle topologies are built. Parent follows the particle
 // type (CPU particles on the CPU, GPU particles on the GPU); ComputeOnly builds CPU particle topologies with the GPU
 // topology kernels too, through an engine's compute executor (ribbon_adapter::Geometry::setTopologyCompute). GPU
 // particles always build theirs on the GPU. Values match LIBERA_TOPOLOGY_BACKEND_*.
-// The lists of Field sources that an engine registers; each has its own source ids (LIBERA_FIELD_SOURCE_*).
-enum class FieldSourceKind : std::uint8_t { GpuPoints = 0, Fluid = 1, ParticleGrid = 2 };
 enum class TopologyBackend : std::uint8_t { Parent = 0, ComputeOnly = 1 };
 
 // #257: the default and largest per-frame number of valued signal firings (SpawnableHostOptions).
@@ -315,11 +316,10 @@ public:
     // Once, right after the source is registered (NotReady before that); kept until the source is removed. InvalidHandle:
     // the instance is not alive. Owner thread, between advances.
     Result setFieldSourceScope(FieldSourceKind kind, std::uint32_t source, const SpawnableScope& scope);
-    // #377: where the Fields that this scope reads stand, relative to the effect's origin as every value inside the effect (a
-    // Draw Matrix too): 0,0,0 for the root effect and its groups; for a placed effect with Fields of its own, the place where it
-    // started. The box of a Particle Field counts from here: subtract it from the Draw Matrix given to gridFromSimulation.
-    // This is the only shift of that box: when the graph of a placed effect gets its own origin (#396), the Draw Matrix will
-    // hold it, and the box in the program stays as the Field defines it.
+    // #377: where the Fields that this scope reads stand, relative to the effect's origin, as a Draw Matrix is: 0,0,0 for the
+    // root effect and its groups; for a placed effect with Fields of its own, the place where it started. The box of a Particle
+    // Field counts from here: subtract it from the Draw Matrix given to gridFromSimulation. This is the only shift of that box:
+    // the Draw Matrix holds the place of a placed effect (#396), and the box in the program stays as the Field defines it.
     Result fieldOrigin(const SpawnableScope& scope, double out[3]) const noexcept;
     Result setCoordinateBasis(const CoordinateBasis& basis);
     CoordinateBasis coordinateBasis() const noexcept;

@@ -104,7 +104,7 @@ internal static partial class PointSetCompilationTests
             EngineMesh(false, morph: true);
             WeightedSurface();
             ProceduralSpline();
-            HandedToPlacedEffect(graph, layer.ChildGraph!.Nodes.Single(node => ProceduralResourceSchema.Name(node.Kind) == "ProceduralModel").Id, system.Id, library);
+            HandedToPlacedEffect(graph, layer.ChildGraph!.Nodes.Single(node => ProceduralResourceSchema.Name(node.Kind) == "ProceduralModel").Id, library);
             PointAttributes();
             BakedColumns(library);
             TextSample(library);

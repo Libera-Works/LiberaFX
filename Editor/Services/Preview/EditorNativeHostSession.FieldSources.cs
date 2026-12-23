@@ -29,7 +29,7 @@ public sealed partial class EditorNativeHostSession
     internal int FieldOrigin(Guid container, ulong instance, double[] origin) =>
         Fn<ReadFieldOrigin>("libera_spawnable_host_field_origin")(Host, Id(container), instance, origin);
 
-    private ulong Host
+    internal ulong Host
     {
         get
         {

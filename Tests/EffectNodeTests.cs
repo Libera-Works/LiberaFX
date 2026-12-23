@@ -525,8 +525,8 @@ internal static class EffectNodeTests
         public sealed record ScopedRun(List<(Guid Container, ulong Instance)> Spawned,
             Dictionary<(Guid, ulong), double> MeanX, int Ended, bool Finished);
 
-        /// <summary>Plays the package at 60 fps; records spawns, the mean particle X of each instance a few frames in,
-        /// natural ends, and whether the root finished.</summary>
+        /// <summary>Plays the package at 60 fps; records spawns, the mean X where the particles of each instance are drawn
+        /// a few frames in (#396: they count from the effect's own place, which is in its Draw Matrix), natural ends, and whether the root finished.</summary>
         public ScopedRun RunScoped(byte[] package, Guid[] systems, double seconds)
         {
             var create = Export<Create>("libera_spawnable_host_create");
@@ -536,6 +536,7 @@ internal static class EffectNodeTests
             var next = Export<NextEvent>("libera_spawnable_host_next_event");
             var count = Export<ScopedCount>("libera_spawnable_host_scoped_cpu_particle_count");
             var particle = Export<ScopedParticle>("libera_spawnable_host_scoped_cpu_particle_at");
+            var value = Export<ChildValue>("libera_spawnable_host_child_value");
             Check(create(package, (ulong)package.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host), "create");
             var spawned = new List<(Guid Container, ulong Instance)>();
             var meanX = new Dictionary<(Guid, ulong), double>();
@@ -566,10 +567,12 @@ internal static class EffectNodeTests
                         {
                             var systemBytes = system.ToByteArray(true);
                             Check(count(host, container.ToByteArray(true), instance, systemBytes, out var alive), "scoped count");
+                            var draw = new double[5]; // four lanes, then width and padding
+                            Check(value(host, container.ToByteArray(true), instance, CpuEmitterMatrixLowering.RowIds(system, "draw").First().ToByteArray(true), draw), "draw matrix");
                             for (uint index = 0; index < alive; index++)
                             {
                                 Check(particle(host, container.ToByteArray(true), instance, systemBytes, index, memory), "scoped particle");
-                                sum += CpuParticleSnapshotLayout.Lane(memory, 0);
+                                sum += draw[3] + Enumerable.Range(0, 3).Sum(axis => draw[axis] * CpuParticleSnapshotLayout.Lane(memory, axis));
                             }
                             total += alive;
                         }
@@ -596,6 +599,7 @@ internal static class EffectNodeTests
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int NextEvent(ulong host, out HostEvent item, out uint has);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ScopedCount(ulong host, byte[] container, ulong instance, byte[] system, out uint count);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ScopedParticle(ulong host, byte[] container, ulong instance, byte[] system, uint index, nint output);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ChildValue(ulong host, byte[] container, ulong instance, byte[] node, [Out] double[] output);
 
         public void Dispose() => NativeLibrary.Free(_library);
         private static void Check(int status, string step) => Require(status == 0, $"Native operation {step} failed: {status}");

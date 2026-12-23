@@ -79,6 +79,22 @@ public static class WorldOriginLowering
     private static bool Needs(GraphSnapshot graph) => !Lowered(graph) && (Targets(graph).Any() ||
         graph.Nodes.Any(node => IsScope(node.Kind) && node.ChildGraph is { } child && Needs(child)));
 
+    /// <summary>The world identity at the root: the reserved 4x4 World property, made 3x4 like every placement pin.</summary>
+    internal static LiberaFx.Converter.Cpu.CameraLoweringBuilder.Source Provide(List<GraphNodeSnapshot> nodes, List<GraphConnectionSnapshot> edges)
+    {
+        var affine = Create("ToMatrix3x4", Derived(Guid.Empty, "affine"), ProviderName);
+        if (nodes.All(node => node.Id != affine.Id))
+        {
+            var property = Create("InputProperty", Derived(Guid.Empty, "property"), PortName,
+                new NodeParameterSnapshot("name", "string", JsonSerializer.SerializeToElement(PortName)),
+                new NodeParameterSnapshot("valueType", ValueTypeEnum, JsonSerializer.SerializeToElement(PropertyMatrix)));
+            nodes.Add(property);
+            nodes.Add(affine);
+            edges.Add(new(property.Id, affine.Id, "matrix", "value"));
+        }
+        return new(affine.Id, "value");
+    }
+
     // source: in a child scope, adds the node that provides the world identity there (called at most once).
     private static GraphSnapshot Scope(GraphSnapshot graph, Func<List<GraphNodeSnapshot>, (Guid Node, string? Port)>? source)
     {
@@ -90,15 +106,8 @@ public static class WorldOriginLowering
             if (provider is { } found) return found;
             if (source is null)
             {
-                // The root: the reserved 4x4 World property, made 3x4 like every placement pin.
-                var property = Create("InputProperty", Derived(Guid.Empty, "property"), PortName,
-                    new NodeParameterSnapshot("name", "string", JsonSerializer.SerializeToElement(PortName)),
-                    new NodeParameterSnapshot("valueType", ValueTypeEnum, JsonSerializer.SerializeToElement(PropertyMatrix)));
-                var affine = Create("ToMatrix3x4", Derived(Guid.Empty, "affine"), ProviderName);
-                nodes.Add(property);
-                nodes.Add(affine);
-                edges.Add(new(property.Id, affine.Id, "matrix", "value"));
-                provider = (affine.Id, "value");
+                var made = Provide(nodes, edges);
+                provider = (made.Node, made.Port);
             }
             else provider = source(nodes);
             return provider.Value;

@@ -59,6 +59,11 @@ void capture()
     auto s = wf::sample(*view, 0, at1);
     LIBERAFX_CHECK(s.captured == 1 && s.captureOrder == 0 && s.sinceCaptured == 0);
 
+    // #396: a placed effect's Fields stand at its own place, and its topologies count from there, wherever the host stands.
+    auto placed = std::vector<wf::Memory>(1);
+    f.bind(&placed, 1, definitions, wf::kLbIdentity, 0, &placed, &world);
+    LIBERAFX_CHECK(placed[0].capturedOrder.size() == 1 && std::abs(placed[0].capturedPoints[0] - 9) < 1e-12);
+
     // t=0.25: id 2 comes in; id 1 is still first.
     frame(f, {{1, 110}, {2, 111}});
     view = f.bind(&consumer, 1, definitions, world, 0.25, &memory);

@@ -166,8 +166,8 @@ namespace LiberaFx.Unity
                 var templateId = GuidFromBigEndian(item.ContainerId);
                 if (!templateDefinitions.TryGetValue(templateId, out var definition))
                     throw new InvalidOperationException("Spawn event references unknown template " + templateId + ".");
-                // A bounded event queue can split Spawn and Stop across batches.
-                // The native child can already be finalized before its Stop is read.
+                // The events are read after the advance: a native child that ended in it can be finalized before its
+                // Spawn is read here.
                 // InvalidHandle means the scope is gone; NodeNotFound and other
                 // errors remain visible when Initialize reads the actual binding.
                 foreach (var gpu in definition.gpuPrograms)

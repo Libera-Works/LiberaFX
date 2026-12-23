@@ -131,7 +131,7 @@ internal static partial class WorldFieldTests
 
         // How high the band is, half a second after the start.
         double Reach(GraphSnapshot graph, double x, bool atOwner = false) =>
-            EffectNodePlayTests.Points(graph, EffectNodePlayTests.Translation([x, 0, 0]), library, atOwner)[0].Select(point => point[1]).DefaultIfEmpty(double.NaN).Max();
+            EffectNodePlayTests.Points(graph, EffectNodePlayTests.Translation([x, 0, 0]), library, atOwner: atOwner)[0].Select(point => point[1]).DefaultIfEmpty(double.NaN).Max();
     }
 
     private static GraphSnapshot PulledBand(GraphSnapshot more, bool local = false)

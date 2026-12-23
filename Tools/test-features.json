@@ -755,6 +755,7 @@
       "summary": "#180: another .lfxproj played inside this effect as a linked Spawnable Group copy (Game I/O pins, Matrix, end when idle, update/lock, cycle refusal).",
       "paths": [
         "Editor/Models/Graph/EffectNodeSchema.cs",
+        "Editor/Models/Graph/EffectPlaceLowering.cs",
         "Editor/Models/Graph/EmissionEnds.cs",
         "Editor/Models/Graph/IdleEndHints.cs",
         "Editor/Services/Assets/EffectNodeAssets.cs",

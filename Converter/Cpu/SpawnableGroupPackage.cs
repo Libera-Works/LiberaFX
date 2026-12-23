@@ -250,7 +250,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         }
         EachPlaced(graph);
         // Owner Matrix nodes anywhere in the effect become one root port routed into each scope.
-        graph = DirectDrawSchema.Lower(OwnerMatrixLowering.Lower(graph));
+        graph = DirectDrawSchema.Lower(OwnerMatrixLowering.Lower(graph, ref valueRoutes));
         // #97: Engine Textures fill the texture parameters they are wired into; Point Set meshes take this engine's asset.
         graph = EngineTextureWiring.Apply(graph);
         // #215: library-reading External Points become the library's nodes (before their Engine Meshes are resolved).

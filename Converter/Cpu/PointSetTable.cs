@@ -698,6 +698,11 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
         }
     }
 
+    /// <summary>Whether an effect reads points that the game or other effects hand over (its own graph; not that of effects
+    /// placed in it). They are places in the game's world and count from the origin of the effect the game plays.</summary>
+    internal static bool ReadsGivenPoints(GraphSnapshot root) =>
+        GraphLayers.Find(root, GraphLayer.Attribute)?.ChildGraph is { } graph && graph.Nodes.Any(node => node.Kind.Value == ExternalPointsKind && EffectiveValue(node, "source").GetString() != "library");
+
     // #201: External Points set to read a shared name.
     public static bool IsShared(GraphNodeSnapshot node) => (EffectiveValue(node, "source").GetString() ?? "slot") == "shared";
 
@@ -794,11 +799,11 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
 
     /// <summary>Whether the runtime needs to know where this effect's Point Sets stand: a tagged one is a source of Fields,
     /// a Derived Field follows one, and a Constrain Points card reads a Field there (<see cref="PublishesToWorldField"/>,
-    /// <see cref="ReadsField"/>, before the table exists).</summary>
+    /// <see cref="ReadsField"/>, before the table exists). An effect placed in it has Point Sets of its own.</summary>
     internal static bool StandsInWorld(GraphSnapshot root) =>
         GraphLayers.Find(root, GraphLayer.Attribute)?.ChildGraph is { } graph &&
             (graph.Nodes.Any(node => GraphLayers.ReadTags(node).Count > 0) || PointSetConstraintCompilation.FieldReads(graph).Any()) ||
-        WorldFieldTable.DerivedNumbers(root).Count > 0;
+        WorldFieldTable.DerivedNumbers(EffectNodeSchema.WithoutCopies(root)).Count > 0;
 
     /// <summary>#398: whether a Spawnable Group's CPU world may need the effect's Point Sets, before any lowering: a node reads
     /// one, or draws a topology, which may stand on one. The groups in it are scopes of their own.</summary>

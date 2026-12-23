@@ -5,6 +5,7 @@
 //   count   run one instruction at a time (Windows x64): instructions a world and step, inside CpuParticleWorld::advance
 //           and in the rest of the host. SMALL_WORLD_HITS=<file> writes "<rva> <count> <inside>" lines for a symbol map.
 // Usage: small_world_benchmarks <package> <signal> <time|count> <worlds,...> <particles,...> [steps] [threads] [first step]
+// First step -1: count also what starts the worlds (their signals and the first steps); take steps 1.
 // Allocations are counted in both modes; a steady step has none.
 #include "../tests/TestThreads.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
@@ -157,14 +158,16 @@ auto measure(const std::vector<std::uint8_t>& bytes, const char* signal, bool co
     };
     advance();
     const double at[3] = {0, 0, 0};
-    for (auto world = 0u; world < worlds; ++world)
-    {
-        if (host->fireGameSignal(signal) != Result::Ok) check(host->fireGameSignal(signal, at, 3), "signal");
-        if (world % 64 == 63) drain(); // the Spawns of this frame wait as events
-    }
+    const auto start = [&] {
+        for (auto world = 0u; world < worlds; ++world)
+        {
+            if (host->fireGameSignal(signal) != Result::Ok) check(host->fireGameSignal(signal, at, 3), "signal");
+            if (world % 64 == 63) drain(); // the Spawns of this frame wait as events
+        }
+    };
+    if (first >= 0) start();
     for (auto step = 0; step < first; ++step) advance();
     auto out = Measured{};
-    out.worlds = host->activeCount();
     host->setCostTiming(!count); // allocates its totals, so before the allocations are counted
     const auto before = allocations;
 #if defined(LIBERAFX_COUNT_INSTRUCTIONS)
@@ -174,6 +177,7 @@ auto measure(const std::vector<std::uint8_t>& bytes, const char* signal, bool co
         returnAddress = 0;
         counting = true;
         __writeeflags(__readeflags() | 0x100);
+        if (first < 0) start();
         for (auto step = 0; step < steps; ++step) advance();
         counting = false;
     }
@@ -192,6 +196,7 @@ auto measure(const std::vector<std::uint8_t>& bytes, const char* signal, bool co
         }
     }
     out.allocations = allocations - before;
+    out.worlds = host->activeCount();
     auto statistics = EffectStatistics{};
     check(host->statistics(statistics), "statistics");
     out.live = statistics.cpuParticles;

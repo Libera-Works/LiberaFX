@@ -585,6 +585,14 @@ public static class GameIoSchema
         return ValueTypeValue(definition, nodeParameters) is { } value && value.TryGetInt32(out var selected) && selected == 7;
     }
 
+    /// <summary>Whether a Game I/O card's value is a World Position: that of a Property, or the value of a Signal.</summary>
+    internal static bool HoldsWorldPosition(GraphNodeSnapshot card)
+    {
+        var definition = GraphNodeDefinition.Find(card.Kind)!;
+        return SharedKind(card.Kind).Value is "InputSignal" or "OutputSignal"
+            ? SignalValuePropertyIndex(definition, card.Parameters) == GlobalGameIo.WorldPositionType : IsWorldPosition(definition, card.Parameters);
+    }
+
     private static void ValidateLocations(GraphSnapshot graph, bool isRoot)
     {
         foreach (var node in graph.Nodes)

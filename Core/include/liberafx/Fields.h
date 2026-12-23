@@ -126,11 +126,11 @@ enum { LIBERA_FIELD_SOURCE_GPU_POINTS = 0, LIBERA_FIELD_SOURCE_FLUID = 1, LIBERA
    not alive. Owner thread, between advances. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_field_source_scope(
     LiberaSpawnableHostHandle host, uint32_t kind, uint32_t source, const uint8_t containerId[16], uint64_t instanceId);
-/* #377: where the Fields that this scope reads stand (3 doubles), relative to the effect's origin as every value inside
-   the effect (a Draw Matrix too): 0,0,0 for the root effect and its groups, the place of the start for a placed effect
+/* #377: where the Fields that this scope reads stand (3 doubles), relative to the effect's origin, as a Draw Matrix
+   is: 0,0,0 for the root effect and its groups, the place of the start for a placed effect
    with Fields of its own. The box of a Particle Field counts from here: subtract it from the Draw Matrix that the gather
-   pass gets. This is the only shift of that box: when the graph of a placed effect gets its own origin (#396), the Draw
-   Matrix will hold it, and the box in the program stays as the Field defines it. */
+   pass gets. This is the only shift of that box: the Draw Matrix holds the place of a placed effect (#396), and the box in
+   the program stays as the Field defines it. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_field_origin(
     LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId, double outOrigin[3]);
 

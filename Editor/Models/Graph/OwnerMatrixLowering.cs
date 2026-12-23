@@ -22,26 +22,51 @@ public static class OwnerMatrixLowering
     /// Matrix nodes, then lowers every Spawn Input (Matrix), including the ones added here.</summary>
     public static GraphSnapshot Lower(GraphSnapshot graph)
     {
-        // #262: every Spawnable Group's Instance Matrix input first, so an unconnected one takes the world identity.
-        graph = WorldOriginLowering.Lower(InstanceMatrixLowering.Lower(graph));
-        return SpawnInputMatrixLowering.Lower(Needs(graph) || ReadsConstrained(graph) && ConstrainedGroups(graph) ? Scope(graph, null, ReadsConstrained(graph)) : graph);
+        IReadOnlyList<SpawnableValueRoute> routes = [];
+        return Lower(graph, ref routes);
     }
 
-    /// <summary>Whether the graph uses the owner's matrix: an Owner Matrix node, or a placed effect whose Point Sets the
-    /// runtime puts where the effect stands (#377).</summary>
+    /// <param name="routes">The values that leave Spawnable Groups; #396: a World Position out of a placed effect is written to
+    /// another node.</param>
+    public static GraphSnapshot Lower(GraphSnapshot graph, ref IReadOnlyList<SpawnableValueRoute> routes)
+    {
+        var effects = EffectPlaceLowering.ReadOwners(graph);
+        var constrained = ReadsConstrained(graph);
+        var needs = Needs(graph) || constrained && ConstrainedGroups(graph);
+        // #262: every Spawnable Group's Instance Matrix input first, so an unconnected one takes the world identity.
+        graph = WorldOriginLowering.Lower(InstanceMatrixLowering.Lower(graph));
+        if (needs) graph = Scope(graph, null, constrained);
+        // #396: a placed effect counts from where it stands.
+        if (effects is not null) graph = EffectPlaceLowering.Lower(graph, effects, needs, ref routes);
+        return SpawnInputMatrixLowering.Lower(graph);
+    }
+
+    /// <summary>The input this pass adds to a group that reads the owner's matrix.</summary>
+    internal static Guid InputId(Guid group) => Derived(group, "owner-input");
+
+    /// <summary>Whether something in the graph uses the matrix of its owner: an Owner Matrix node, or a placed effect whose
+    /// Point Sets the runtime puts where the effect stands (#377).</summary>
     internal static bool Needs(GraphSnapshot graph) =>
-        ReadsOwner(graph) ||
+        graph.Nodes.Any(node => IsNode(node.Kind) || node.ChildGraph is { } child && Needs(child)) || PlacesPointSets(graph);
+
+    private static bool PlacesPointSets(GraphSnapshot graph) =>
         EffectNodeSchema.MatrixInput(graph) is not null && LiberaFx.Converter.Cpu.PointSetTable.StandsInWorld(graph);
 
-    /// <summary>#377: whether an effect needs its owner's matrix when it is played alone; if not, it stands at the world origin.</summary>
-    internal static bool ReadsOwner(GraphSnapshot effect) =>
-        effect.Nodes.Any(node => IsNode(node.Kind) || node.ChildGraph is { } child && Needs(child));
+    /// <summary>#377: whether an effect needs its owner's matrix when it is played alone; if not, it stands at the world origin.
+    /// Point Sets that the runtime places are at the owner too. The owner of an effect placed in it is what is wired to that
+    /// one's Matrix (#396).</summary>
+    internal static bool ReadsOwner(GraphSnapshot effect) => LiberaFx.Converter.Cpu.PointSetTable.StandsInWorld(effect) ||
+        effect.Nodes.Any(node => IsNode(node.Kind) || node.ChildGraph is { } child && !HasMatrix(effect, node) && ReadsOwner(child));
+
+    private static bool HasMatrix(GraphSnapshot graph, GraphNodeSnapshot node) =>
+        EffectNodeSchema.IsEffect(node) && EffectNodeSchema.MatrixInput(node.ChildGraph!) is { } matrix &&
+        graph.Connections.Any(edge => edge.TargetNodeId == node.Id && edge.TargetPortId == SpawnableGroupSchema.PortId(matrix.Id));
 
     /// <summary>#398: the input through which this lowering gives a Spawnable Group its owner's matrix, when it does (before
     /// or after SpawnInputMatrixLowering).</summary>
     internal static Guid? InputOf(Guid group, GraphSnapshot body)
     {
-        var input = Derived(group, "owner-input");
+        var input = InputId(group);
         var row = SpawnInputMatrixLowering.RowId(input, 0);
         return body.Nodes.Any(node => node.Id == input || node.Id == row) ? input : null;
     }
@@ -115,7 +140,7 @@ public static class OwnerMatrixLowering
                 {
                     ChildGraph = Scope(child, (inner, _) =>
                     {
-                        var input = Create("GroupInputMatrix", Derived(group.Id, "owner-input"), "Owner Matrix", group.X, group.Y);
+                        var input = Create("GroupInputMatrix", InputId(group.Id), "Owner Matrix", group.X, group.Y);
                         inner.Insert(0, input);
                         var (from, port) = Provider();
                         edges.Add(new(from, group.Id, GroupBoundarySchema.InputPortId(input.Id), port));
@@ -132,7 +157,7 @@ public static class OwnerMatrixLowering
                     {
                         // A Live Spawn Input (Matrix): the instance reads the owner's matrix before each update,
                         // like the root. SpawnInputMatrixLowering splits it into Vector4 rows afterwards.
-                        var input = Create(SpawnInputMatrixLowering.KindName, Derived(group.Id, "owner-input"), "Owner Matrix",
+                        var input = Create(SpawnInputMatrixLowering.KindName, InputId(group.Id), "Owner Matrix",
                             group.X, group.Y,
                             new NodeParameterSnapshot("bindingMode", "enum:c06d13eb-4717-411e-ae92-92ea8ee57b65", JsonSerializer.SerializeToElement(LiveBinding)));
                         inner.Insert(0, input);

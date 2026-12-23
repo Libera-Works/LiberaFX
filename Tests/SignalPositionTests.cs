@@ -18,6 +18,7 @@ internal static class SignalPositionTests
         OwnPosition();
         OneNameInSeveralPlaces();
         EffectNodes();
+        CountedFromTheEffect();
         Globals();
         Refusals();
         Console.WriteLine("PASS where an Output Signal was sent (root, groups, Effect nodes, globals)");
@@ -129,6 +130,51 @@ internal static class SignalPositionTests
         });
     }
 
+    // #396: an effect that reads its owner counts from where it stands, in an Effect node as alone.
+    private static void CountedFromTheEffect()
+    {
+        InFolder(folder =>
+        {
+            var count = 0;
+            GraphNodeSnapshot Load(params (GraphNodeSnapshot[] Nodes, GraphConnectionSnapshot[] Edges)[] parts)
+            {
+                var path = Path.Combine(folder, "from-" + count++ + ".lfxproj");
+                GlobalGameIoTests.WriteProject(path, new([Node("OwnerMatrix"), .. parts.SelectMany(part => part.Nodes)], [.. parts.SelectMany(part => part.Edges)]));
+                return EffectNodeAssets.CreateNode(EffectNodeAssets.Load(path), null, null, 0, 0);
+            }
+            var (start, card, place) = (Node("OnStart"), Node("OutputSignal", ("name", "Sound")), At(3, 2, 1));
+            GraphNodeSnapshot Wired() => Load(([start, card, place], [Then(start, card), new(place.Id, card.Id, "position")])); // a new copy each time
+            var wired = Wired();
+            Plays("a position in a placed effect", Compile(Heard(PlacedAt(wired, 5, 6, 7))), "Heard 8 8 8");
+            Plays("one at its parent's owner", Compile(Heard(wired)), "Heard 13 22 31");
+            // Two of them, each in a group: a Signal of one name, the root has only one card for it.
+            Plays("two of them", Compile((Around(Sound(PlacedAt(wired, 5, 6, 7))), [], []), (Around(Sound(PlacedAt(Wired(), 50, 6, 7))), [], [])), "Sound 53 8 8; Sound 8 8 8");
+
+            // The place of a group in it, and the effect's own place, both as routes and wires.
+            var (inner, both) = (Placed(Sends("Sound"), 1, 2, 3), Node("Sequence"));
+            var mixed = Load(([start, card, both, inner.Group, .. inner.Others],
+                [Then(start, both), new(both.Id, inner.Group.Id, "spawn", SequenceSchema.OutputId(0)), new(both.Id, card.Id, "signal", SequenceSchema.OutputId(1)), .. inner.Edges]));
+            Plays("a placed effect and a group in it", Compile(Heard(PlacedAt(mixed, 5, 6, 7))), "Heard 5 6 7; Heard 6 8 10");
+
+            // A World Position from the game: as it is, and moved by the graph.
+            var (target, up, sum) = (Node("InputProperty", ("name", "Target"), ("valueType", GlobalGameIo.WorldPositionType)), At(0, 1, 0), Node("AddVector3"));
+            var reads = Load(([start, card, target], [Then(start, card), new(target.Id, card.Id, "position", "value")]));
+            var moves = Load(([start, card, target, up, sum], [Then(start, card), new(target.Id, sum.Id, "a", "value"), new(up.Id, sum.Id, "b"), new(sum.Id, card.Id, "position")]));
+            foreach (var (effect, expected) in new[] { (reads, "Heard 100 -4 9"), (moves, "Heard 100 -3 9") })
+            {
+                var world = At(100, -4, 9);
+                var pin = effect.ChildGraph!.Nodes.Single(node => node.Name == "Target");
+                var (group, others, edges) = Heard(PlacedAt(effect, 5, 6, 7));
+                Plays("a World Position through a placed effect", Compile((group, [.. others, world], [.. edges, new(world.Id, group.Id, SpawnableGroupSchema.PortId(pin.Id))])), expected);
+            }
+
+            // An effect in a placed effect: its place counts from the effect around it.
+            var nested = Sound(PlacedAt(Wired(), 1, 1, 1));
+            var around = Load(([start, nested.Group, .. nested.Others], [new(start.Id, nested.Group.Id, "spawn", "then"), .. nested.Edges]));
+            Plays("a placed effect in a placed effect", Compile(Heard(PlacedAt(around, 5, 6, 7))), "Heard 9 9 9");
+        });
+    }
+
     private static void Globals()
     {
         GlobalGameIo.Current = [new(Guid.NewGuid(), "PlaySound", GlobalGameIo.OutputSignal)];
@@ -222,6 +268,13 @@ internal static class SignalPositionTests
         var edges = pins.Where(pin => pin.Name is "Sound" or "Sound: position")
             .Select(pin => new GraphConnectionSnapshot(effect.Group.Id, card.Id, pin.Name == "Sound" ? "signal" : "position", pin.Id));
         return (effect.Group, [.. effect.Others, card], [.. effect.Edges, .. edges]);
+    }
+
+    // The same, sent on under its own name.
+    private static (GraphNodeSnapshot Group, GraphNodeSnapshot[] Others, GraphConnectionSnapshot[] Edges) Sound((GraphNodeSnapshot, GraphNodeSnapshot[], GraphConnectionSnapshot[]) effect)
+    {
+        var (group, others, edges) = Heard(effect);
+        return (group, [.. others.Select(node => node.Kind != GraphNodeKind.OutputSignal ? node : node with { Parameters = Node("OutputSignal", ("name", "Sound")).Parameters })], edges);
     }
 
     private static string[] Pins(GraphNodeSnapshot effect) =>

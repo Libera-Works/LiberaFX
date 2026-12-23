@@ -225,14 +225,14 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
         {
             auto values = std::array<double, 4>{};
             auto width = std::uint8_t{};
-            valid = root.valueComponents(tables->drawRowIds[row].data(), values.data(), width) == Result::Ok && width == 4;
+            valid = root.valueComponents(tables->drawRowIds[row].data(), 0, drawRows->sources[row], values.data(), width) == Result::Ok && width == 4;
             for (auto col = 0u; valid && col < 4; ++col)
             {
                 valid = std::isfinite(values[col]);
                 matrix[row * 4 + col] = values[col];
             }
         }
-        *drawRows = valid ? matrix : world_field::kLbIdentity;
+        drawRows->matrix = valid ? matrix : world_field::kLbIdentity;
     }
     if (emitterMotion)
     {

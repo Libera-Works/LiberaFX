@@ -113,6 +113,27 @@ internal static partial class WorldFieldTests
                 Expect(() => SpawnableGroupPackageBinary.Deserialize(wrong), "Invalid template life metadata.");
             }
         }
+        // #396: an effect with a Field, which only holds an effect that reads its owner. With a Matrix wired to that one, the
+        // effect around it stands at the world origin, as alone; without, its owner is the one that is read.
+        double[] outside = [4, 2, -3], inside = [40, 0, 0];
+        foreach (var wired in new[] { true, false })
+        {
+            var (field, holds) = (effect(false), EffectNodePlayTests.Parent(Asset(effect(true), "inner"), wired ? [inside] : null));
+            var around = field with { Nodes = [.. field.Nodes, .. holds.Nodes], Connections = [.. field.Connections, .. holds.Connections], AutoDestroyWhenIdle = false };
+            var model = EffectNodePlayTests.Parent(Asset(around), [outside]);
+            var container = model.Nodes.Single(EffectNodeSchema.IsEffect).Id;
+            var origins = new Dictionary<bool, double[]>();
+            using var session = new EditorNativeHostSession(SpawnableGroupPackage.Compile(model), PreviewNativeLibrary.ResolveLibraryPath());
+            for (var step = 0; step < 3; step++) session.Advance(step * .1, step == 0 ? 0 : .1);
+            foreach (var instance in session.ActiveInstances)
+            {
+                var origin = new double[3];
+                Require(session.FieldOrigin(instance.Container, instance.Instance, origin) == 0, "An instance's Fields have a place.");
+                origins[instance.Container == container] = origin;
+            }
+            Require(origins.Count == 2 && origins[true].SequenceEqual(wired ? [0, 0, 0] : outside) && origins[false].SequenceEqual(wired ? inside : outside),
+                $"An effect with a Field around an effect with a Matrix (wired: {wired}): the Fields stand at {string.Join(" / ", origins.Select(item => string.Join(", ", item.Value)))}.");
+        }
     }
 
     // A second system at the same place that reads what other effects publish with the tag.

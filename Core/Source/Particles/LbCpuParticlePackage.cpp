@@ -815,7 +815,8 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     else joinTables(std::move(shared));
     static_cast<ProgramTraits&>(*this) = tables->traits;
     boundInputs.resize(tables->inputCount);
-    if (tables->hasDrawRows) drawRows = std::make_unique<world_field::Matrix>(world_field::kLbIdentity);
+    // Only a Field uses them: one that gathers this system, or one that it reads (the scene depth too).
+    if (tables->hasDrawRows && (usesWorldField || !tables->tags.empty())) drawRows = std::make_unique<DrawRows>();
     if (usesEmitterMotion) emitterMotion = std::make_unique<EmitterMotion>();
     if (usesWorldField) fieldSpace = std::make_unique<FieldSpace>();
     // Nearby Particles snapshot: four position/id lanes plus up to four lazily

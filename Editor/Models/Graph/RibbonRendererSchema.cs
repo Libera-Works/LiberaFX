@@ -134,13 +134,18 @@ public static class RibbonRendererSchema
                     connections.AddRange(scope.Connections
                         .Where(edge => edge.TargetNodeId == node.Id && edge.TargetPortId?.StartsWith(prefix, StringComparison.Ordinal) == true)
                         .Select(edge => edge with { TargetNodeId = card.Id, TargetPortId = edge.TargetPortId![prefix.Length..] }));
-                    connections.AddRange(matrix
+                    // #396: in a placed effect those points count from the effect's place.
+                    var topology = !named || !direct ? null
+                        : scope.Connections.FirstOrDefault(edge => edge.TargetNodeId == node.Id && edge.TargetPortId == EffectPlaceLowering.TopologyMatrixPort);
+                    // The one wire of the card: beside it the Direct Draw has the world identity only, which may be split into rows here.
+                    if (topology is not null) connections.Add(topology with { TargetNodeId = card.Id, TargetPortId = "drawMatrix" });
+                    else connections.AddRange(matrix
                         .Where(edge => !named || !(byId.TryGetValue(edge.SourceNodeId, out var source) && WorldOriginLowering.IsProvider(source)))
                         .Select(edge => edge with { TargetNodeId = card.Id }));
                 }
                 var ports = inputs.Select(CpuParticleSchema.PortId).Concat(cards.Select(card => PointsPin(card.Id)))
                     .ToHashSet(StringComparer.Ordinal);
-                connections.RemoveAll(edge => edge.TargetNodeId == node.Id && (ports.Contains(edge.TargetPortId ?? "") ||
+                connections.RemoveAll(edge => edge.TargetNodeId == node.Id && (edge.TargetPortId == EffectPlaceLowering.TopologyMatrixPort || ports.Contains(edge.TargetPortId ?? "") ||
                     cards.Any(card => edge.TargetPortId?.StartsWith(PointsPin(card.Id) + ":", StringComparison.Ordinal) == true)));
                 var rest = child with
                 {

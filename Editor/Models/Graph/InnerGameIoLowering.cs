@@ -97,6 +97,7 @@ public static class InnerGameIoLowering
             if (spawnable && !output && type == "Matrix") parameters.Add(SpawnInputMatrixLowering.FullMark);
             if (spawnable && output && card.Kind.Value == "OutputSignal" && (IsPlaced(child, card) || GameIoSchema.SignalValueType(GraphNodeDefinition.Find(card.Kind)!, card.Parameters) is not null))
                 parameters.Add(PairMark(card.Id));
+            if (spawnable && EffectNodeSchema.IsEffect(group) && EffectPlaceLowering.MarkOf(card, port) is { } world) parameters.Add(world); // #396
             var signalValue = port == "value" && (card.Kind.Value is "InputSignal" or "OutputSignal");
             var label = Name(card) + (port is "then" or "signal" || port == "value" && !signalValue ? "" : ": " + port);
             var made = Create((spawnable ? "Spawn" : "Group") + (output ? "Output" : "Input") + Suffix(type), Derived(group.Id, card.Id, port), label, card, parameters);

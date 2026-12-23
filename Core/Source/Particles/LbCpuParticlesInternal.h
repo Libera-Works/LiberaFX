@@ -668,6 +668,10 @@ struct EmitterMotion final {
     std::array<double, 3> deltaPosition{};
     bool started = false;
 };
+struct DrawRows final {
+    world_field::Matrix matrix = world_field::kLbIdentity;
+    std::array<ValueSource, 4> sources{}; // where the scope's program has the rows, looked up once
+};
 // This frame's world for a system that samples World Fields or collides with the scene depth.
 struct FieldSpace final {
     const world_field::View* worldView = nullptr; // &ownView, or null: nothing collected
@@ -721,9 +725,9 @@ struct System final : ProgramTraits {
     // at frame start (before any system ticks) when any system samples one.
     std::unique_ptr<FieldSpace> fieldSpace; // usesWorldField
     // #92: the Draw Matrix (simulation space -> effect world), read from the scope's VM at each step when connected
-    // (SystemTables::hasDrawRows, else null); Field capture and sampling use it.
-    std::unique_ptr<world_field::Matrix> drawRows;
-    auto drawMatrix() const noexcept -> const world_field::Matrix& { return drawRows ? *drawRows : world_field::kLbIdentity; }
+    // (SystemTables::hasDrawRows) and a Field gathers the system or is read by it; else null.
+    std::unique_ptr<DrawRows> drawRows;
+    auto drawMatrix() const noexcept -> const world_field::Matrix& { return drawRows ? drawRows->matrix : world_field::kLbIdentity; }
     // #127: the custom channels holding Rotation (1) and Orientation (4: x, y, z, w; w starts at 1),
     // kNoRenderChannel when no stage reads or writes them. Render reads (copyRenderParticles) use them.
     static constexpr std::uint32_t kNoRenderChannel = 0xffffffffu;

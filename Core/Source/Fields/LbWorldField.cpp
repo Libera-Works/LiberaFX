@@ -364,19 +364,21 @@ struct Present final
 };
 
 // Updates one Field's memory from the frame's sources and returns, per key of
-// the particles inside it, the capture rank and time.
+// the particles inside it, the capture rank and time. The captured points count
+// from the Field's own place (#396: that of the placed effect it belongs to).
 std::unordered_map<MemoryKey, std::pair<std::uint32_t, double>, MemoryKeyHash>
-remember(Memory &memory, const Definition &definition, const std::vector<const SourceSet *> &sources, const Matrix &world,
-         const Matrix &inverse, const Matrix *place, double time, bool &truncated)
+remember(Memory &memory, const Definition &definition, const std::vector<const SourceSet *> &sources, const Matrix &place,
+         double time, bool &truncated)
 {
     // Going back in time (seek, restart) forgets everything.
     if (memory.started && time < memory.time) memory.clear();
     memory.started = true;
     memory.time = time;
     double center[3];
-    transformPoint(place ? *place : world, definition.offset.data(), center);
+    transformPoint(place, definition.offset.data(), center);
     memory.center = definition.offset;
-    if (place) transformPoint(inverse, center, memory.center.data());
+    auto inverse = kLbIdentity;
+    if (!invert(place, inverse)) inverse = kLbIdentity;
     auto present = std::vector<Present>{};
     const auto radius2 = definition.radius * definition.radius;
     for (const auto *source : sources)
@@ -463,7 +465,7 @@ const View *Frame::bind(const void *consumer, EffectId instance, const std::vect
             auto matched = std::vector<const SourceSet *>{};
             for (std::size_t source = 0; source < sourceCount_; ++source)
                 if (collects(definition, sources_[source], instance)) matched.push_back(&sources_[source]);
-            ranks = remember((*memory)[index], definition, matched, world, inverse, place, time, binding.truncated);
+            ranks = remember((*memory)[index], definition, matched, at, time, binding.truncated);
         }
         if (definition.kind == Kind::CollectParticles && definition.shape == Shape::Ribbon)
         {

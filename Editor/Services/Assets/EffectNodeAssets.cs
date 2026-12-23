@@ -121,15 +121,18 @@ public static partial class EffectNodeAssets
                 var pin = definitions.Values.Single(item => item.Namespace == "LiberaFx" && item.TypeName == SpawnKind(input ? "SpawnInput" : "SpawnOutput", type, effectName, name));
                 if (!input) parameters = [InnerGameIoLowering.PairMark(node.Id)];
                 values[node.Id] = new(GameIoSchema.SignalValueNodeId(node.Id), pin.Kind, name + ": value", node.X, node.Y + 80, pin.PortType, pin.PortCategory,
-                    Parameters: input ? [new("bindingMode", "enum:c06d13eb-4717-411e-ae92-92ea8ee57b65", JsonSerializer.SerializeToElement(1))] : parameters);
+                    Parameters: [input ? new("bindingMode", "enum:c06d13eb-4717-411e-ae92-92ea8ee57b65", JsonSerializer.SerializeToElement(1)) : InnerGameIoLowering.PairMark(node.Id),
+                        .. GameIoSchema.HoldsWorldPosition(node) ? [EffectPlaceLowering.WorldMark] : Array.Empty<NodeParameterSnapshot>()]);
             }
             if (node.Kind == GraphNodeKind.OutputSignal && InnerGameIoLowering.IsPlaced(root, node))
             {
                 var pin = definitions.Values.Single(item => item.Namespace == "LiberaFx" && item.TypeName == SpawnKind("SpawnOutput", "FloatX3", effectName, name));
                 parameters = [InnerGameIoLowering.PairMark(node.Id)];
                 positions[node.Id] = new(GameIoSchema.SignalPositionNodeId(node.Id), pin.Kind, name + ": position", node.X, node.Y + 160,
-                    pin.PortType, pin.PortCategory, Parameters: parameters);
+                    pin.PortType, pin.PortCategory, Parameters: [.. parameters, EffectPlaceLowering.WorldMark]);
             }
+            if (kind is not ("SpawnInputSignal" or "SpawnOutputSignal") && GameIoSchema.HoldsWorldPosition(node))
+                parameters = [.. parameters ?? [], EffectPlaceLowering.WorldMark]; // #396
             renamed[node.Id] = node with
             {
                 Kind = target.Kind, Name = name, PortType = target.PortType, PortCategory = target.PortCategory,

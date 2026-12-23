@@ -1,19 +1,23 @@
+using System.Runtime.InteropServices;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Preview;
+using LiberaFx.Services.Samples;
 
 using LiberaFx.Tests;
 
 // #377: a bundled effect looks the same in an Effect node as alone. For two seconds, the CPU particles of every scope of the
 // effect: as many, and in the same place in the world, with the owner turned and away from the origin, and twice in one parent.
-// GPU particles run in the engines only; an effect without CPU particles is counted apart. A system placed by its Draw Matrix
-// is compared in its own space.
+// #396: also when its formulas and shapes never read the Matrix. A place is where the engine draws: the Draw Matrix x the position,
+// counted from the effect's origin. GPU particles run in the engines only; an effect without CPU particles is counted apart.
 internal static class EffectNodePlayTests
 {
     private static readonly int[] Steps = [30, 60, 90, 120];
     // A quarter turn around Y, away from the origin.
     internal static readonly double[] Away = [0, 0, 1, 30, 0, 1, 0, 2, -1, 0, 0, -20];
+    // Far from the parent, turned around X and half as large again.
+    private static readonly double[] Far = [1.5, 0, 0, 100, 0, 0, -1.5, -30, 0, 1.5, 0, 60];
     internal static readonly double[][] Places = [[10, 0, 5], [-7, 3, 0]];
 
     // effect-node.md, Limits: a placed effect reads its Fields one step after its start, so particles born in the first step on a
@@ -48,39 +52,78 @@ internal static class EffectNodePlayTests
             if (Environment.GetEnvironmentVariable("LIBERAFX_EFFECT_NODE_ONLY") is { Length: > 0 } only && !name.Contains(only, StringComparison.Ordinal)) continue;
             var effect = EffectNodeAssets.Load(path);
             effect = effect with { Root = effect.Root with { WarmupTime = 0, FixedSeed = 1 } };
-            GraphSnapshot once, twice, nested;
+            GraphSnapshot once, twice, nested, far, farFromOwner, nestedFar;
             bool fields;
             try
             {
                 once = Parent(effect);
                 twice = Parent(effect, Places);
                 nested = Parent(new(Path.GetFullPath("nested.lfxproj"), once, "1", []));
+                far = At(effect, Far);
+                farFromOwner = At(effect, Far, fromOwner: true);
+                nestedFar = At(new(Path.GetFullPath("nested.lfxproj"), far, "2", []), Away);
                 fields = SpawnableGroupPackage.Compile(once).Templates.Any(template => template.OwnFields);
             }
-            catch (Exception exception) when (exception is InvalidDataException) { refused++; continue; } // EffectNodeEndTests knows the reasons
+            catch (InvalidDataException) { refused++; continue; } // EffectNodeEndTests knows the reasons
             try
             {
-                // #377: the Fields of an effect stand at its origin, so with Fields it starts as in an engine: the origin at the owner.
-                var alone = Play(effect.Root, Away, library, fields);
+                var alone = Play(effect.Root, Away, library);
                 if (alone.All(cloud => cloud.Count == 0)) unseen++;
                 else compared++;
-                if (LateTopology.Contains(name)) alone = Play(once, Away, library, fields);
-                Compare(name, "in an Effect node", alone, Play(once, Away, library, fields));
-                Compare(name, "in a node of a placed effect", alone, Play(nested, Away, library, fields));
-                // Both copies together: the sum of the effect alone at either place. With Fields: of one copy at either place, and so
-                // far apart that a Collect of one does not reach the other's Fields, as it does for any two effects.
-                double[][] places = fields ? [.. Places.Select(place => place.Select(value => value * 100).ToArray())] : Places;
+                var late = LateTopology.Contains(name);
+                if (late) alone = Play(once, Away, library);
+                Compare(name, "in an Effect node", alone, Play(once, Away, library));
+                Compare(name, "in a node of a placed effect", alone, Play(nested, Away, library));
+                // Points of the game do not move with the node (PointsOfTheGame).
+                if (PointSetTable.ReadsGivenPoints(effect.Root)) continue;
+                Cloud[] Alone(double[] place) => late ? Play(once, place, library) : Play(effect.Root, place, library);
+                Compare(name, "far from the parent, turned and scaled", Alone(Far), Play(far, Away, library));
+                Compare(name, "far from a parent that is turned", Alone(Product(Away, Far)), Play(farFromOwner, Away, library));
+                // The effect in between never reads its owner, so it stands at the world origin.
+                Compare(name, "far away in a placed effect", Alone(Far), Play(nestedFar, Away, library));
+                // Both copies together: the sum of the effect alone at either place. With Fields further
+                // apart, so that a Collect of one does not reach the other's Fields, as it does for any two effects; but not too far:
+                // two lingering winds more than about 50 m apart lose one of them (#406).
+                double[][] places = fields ? [.. Places.Select(place => place.Select(value => value * 2).ToArray())] : Places;
                 if (fields) twice = Parent(effect, places);
-                var points = places.Select(place => fields ? Points(Parent(effect, [place]), Translation([0, 0, 0]), library)
+                var points = places.Select(place => late ? Points(Parent(effect, [place]), Translation([0, 0, 0]), library)
                     : Points(effect.Root, Translation(place), library)).ToArray();
                 Compare(name, "twice in one parent", Steps.Select((_, step) => Cloud.Of([.. points.SelectMany(at => at[step])])).ToArray(),
                     Play(twice, Translation([0, 0, 0]), library));
             }
             catch (Exception exception) when (exception is NativeHostException or InvalidDataException) { different.Add($"{name}: {exception.Message}"); }
         }
+        PointsOfTheGame(library, different);
+        TaggedPointSet();
         if (different.Count != 0)
             throw new InvalidOperationException($"{different.Count} differences ({compared} effects compared, {unseen} without CPU particles, {refused} cannot be placed):\n" + string.Join("\n", different));
         Console.WriteLine($"Effect node plays passed ({compared} effects look the same alone, in an Effect node away from the origin, in a node of a placed effect and twice; {unseen} have no CPU particles, {refused} cannot be placed).");
+
+        // An unconnected Emitter Matrix is the world origin (WorldOriginLowering), also when the runtime puts the Point Set at the
+        // owner because it is tagged.
+        void TaggedPointSet()
+        {
+            var alone = Play(WithoutOwner(false), Far, library);
+            if (alone.All(cloud => cloud.Count == 0)) different.Add("CpuMeshSurface without Owner Matrix has no particles");
+            foreach (var tagged in new[] { false, true })
+                Compare("CpuMeshSurface without Owner Matrix" + (tagged ? ", its Point Set tagged" : ""), "in an Effect node", alone,
+                    Play(At(new(Path.GetFullPath("tagged.lfxproj"), WithoutOwner(tagged), "4", []), Far), Away, library));
+        }
+
+        static GraphSnapshot WithoutOwner(bool tagged)
+        {
+            var sample = ParticleSamples.Create("CpuMeshSurface");
+            var owners = sample.Nodes.Where(node => OwnerMatrixLowering.IsNode(node.Kind)).Select(node => node.Id).ToHashSet();
+            return sample with
+            {
+                WarmupTime = 0, FixedSeed = 1,
+                Connections = [.. sample.Connections.Where(edge => !owners.Contains(edge.SourceNodeId))],
+                Nodes = [.. sample.Nodes.Where(node => !owners.Contains(node.Id)).Select(node => !tagged || node.Kind != GraphLayers.AttributeKind ? node : node with
+                {
+                    ChildGraph = node.ChildGraph! with { Nodes = [.. node.ChildGraph.Nodes.Select(item => item.Kind.Value == PointSetTable.OutputKind ? item with { Parameters = GraphLayers.WithTags(item.Parameters, ["Ki"]) } : item)] }
+                })]
+            };
+        }
 
         void Compare(string name, string where, Cloud[] alone, Cloud[] inside)
         {
@@ -92,6 +135,60 @@ internal static class EffectNodePlayTests
                 }
         }
     }
+
+    // Points of the game are places in its world: BulletHell draws a bullet where the bullet is, wherever its node stands.
+    private static void PointsOfTheGame(string library, List<string> different)
+    {
+        const string name = ParticleSamples.BulletHellName;
+        double[][] bullets = [[1, 2, 3], [4, 5, 6], [-7, 8, 9]];
+        var vertices = new float[bullets.Length * 18]; // LiberaProceduralModelVertex
+        for (var bullet = 0; bullet < bullets.Length; bullet++)
+        {
+            for (var axis = 0; axis < 3; axis++) vertices[bullet * 18 + axis] = (float)bullets[bullet][axis];
+            for (var lane = 14; lane < 18; lane++) vertices[bullet * 18 + lane] = 1;
+        }
+        var module = NativeLibrary.Load(library);
+        try
+        {
+            var send = Marshal.GetDelegateForFunctionPointer<SetPoints>(NativeLibrary.GetExport(module, "libera_spawnable_host_set_point_set_points"));
+            var effect = EffectNodeAssets.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", name + ".lfxproj"));
+            var placed = At(effect, Far, fromOwner: true);
+            Check("alone", effect.Root);
+            Check("in an Effect node far away", At(effect, Far));
+            Check("in an Effect node far from its parent", placed);
+            // The effect in between has a place of its own.
+            Check("in a node of an effect that is placed far away", At(new(Path.GetFullPath("nested.lfxproj"), placed, "3", []), Far));
+
+            void Check(string where, GraphSnapshot graph)
+            {
+                var drawn = Points(graph, Translation([0, 0, 0]), library, host =>
+                {
+                    if (send(host, ParticleSamples.BulletHellSlot, vertices, (uint)bullets.Length) != 0) throw new InvalidOperationException($"{name}: the host takes no bullets {where}.");
+                }, [30])[0];
+                bool At(double[] point, double[] bullet) => point.Zip(bullet).All(pair => Math.Abs(pair.First - pair.Second) < 1e-3);
+                if (!bullets.All(bullet => drawn.Any(point => At(point, bullet))) || drawn.Any(point => !bullets.Any(bullet => At(point, bullet))))
+                    different.Add($"{name}: {where}, its particles are not at the bullets: {Cloud.Of(drawn)}");
+            }
+        }
+        finally { NativeLibrary.Free(module); }
+    }
+
+    private static void SetCamera(ulong host, string library)
+    {
+        var module = NativeLibrary.Load(library);
+        try
+        {
+            var set = Marshal.GetDelegateForFunctionPointer<SetProperty>(NativeLibrary.GetExport(module, "libera_spawnable_host_set_game_property"));
+            if (set(host, GameIoSchema.CurrentCameraProperty, [1, 0, 0, 3, 0, 1, 0, 2, 0, 0, 1, -5, 0, 0, 0, 1], 16) != 0) throw new InvalidOperationException("The camera is not taken.");
+        }
+        finally { NativeLibrary.Free(module); }
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int SetProperty(ulong host, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, double[] values, uint width);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int SetPoints(ulong host, [MarshalAs(UnmanagedType.LPUTF8Str)] string slot, float[] vertices, uint count);
 
     internal static double[] Translation(double[] at) => [1, 0, 0, at[0], 0, 1, 0, at[1], 0, 0, 1, at[2]];
 
@@ -115,26 +212,72 @@ internal static class EffectNodePlayTests
         return new GraphSnapshot(nodes, edges) { AutoDestroyWhenIdle = false, FixedSeed = 1 };
     }
 
-    private static Cloud[] Play(GraphSnapshot graph, double[] owner, string library, bool atOwner = false) => [.. Points(graph, owner, library, atOwner).Select(Cloud.Of)];
-
-    /// <summary>The particles of every scope at each of <see cref="Steps"/>.</summary>
-    internal static List<double[]>[] Points(GraphSnapshot graph, double[] owner, string library)
+    /// <summary>An effect that plays <paramref name="effect"/> at a place in the world, or counted from its own owner.</summary>
+    internal static GraphSnapshot At(EffectNodeAssets.LoadedEffect effect, double[] place, bool fromOwner = false)
     {
-        return Points(graph, owner, library, atOwner: false);
+        var parent = Parent(effect);
+        var node = parent.Nodes.Single(item => item.ChildGraph is not null);
+        var nodes = parent.Nodes.ToList();
+        var edges = parent.Connections.ToList();
+        var matrix = FinishFixtures.Node("MatrixCompose", [.. Enumerable.Range(0, 3).Select(row => FinishFixtures.Parameter("row" + row, "vector4", place[(row * 4)..(row * 4 + 4)]))]);
+        nodes.Add(matrix);
+        if (fromOwner)
+        {
+            var owner = FinishFixtures.Node("OwnerMatrix");
+            var product = FinishFixtures.Node("MatrixMultiply");
+            nodes.AddRange([owner, product]);
+            edges.AddRange([new(owner.Id, product.Id, "parent", "value"), new(matrix.Id, product.Id, "local", "value")]);
+            matrix = product;
+        }
+        edges.Add(new(matrix.Id, node.Id, SpawnableGroupSchema.PortId(EffectNodeSchema.MatrixInput(node.ChildGraph)!.Id), "value"));
+        return parent with { Nodes = nodes, Connections = edges };
     }
 
-    internal static List<double[]>[] Points(GraphSnapshot graph, double[] owner, string library, bool atOwner)
+    // Of two 3x4 matrices.
+    private static double[] Product(double[] a, double[] b) => [.. Enumerable.Range(0, 12).Select(at =>
+        Enumerable.Range(0, 3).Sum(k => a[at / 4 * 4 + k] * b[k * 4 + at % 4]) + (at % 4 == 3 ? a[at] : 0))];
+
+    private static Cloud[] Play(GraphSnapshot graph, double[] owner, string library) => [.. Points(graph, owner, library).Select(Cloud.Of)];
+
+    /// <summary>The particles of every scope at each of <see cref="Steps"/>.</summary>
+    /// <param name="prepare">What an engine does with the new host before its first step.</param>
+    /// <param name="atOwner">False: the effect started at the world origin, and its owner has gone to <paramref name="owner"/>.</param>
+    internal static List<double[]>[] Points(GraphSnapshot graph, double[] owner, string library, Action<ulong>? prepare = null, int[]? steps = null, bool atOwner = true)
     {
+        steps ??= Steps;
         var package = SpawnableGroupPackage.Compile(graph);
         using var session = new EditorNativeHostSession(package, library);
-        if (package.GameIoPorts.Any(port => port.Kind == GameIoPortKind.OwnerMatrix)) session.StartAt(owner, atOwner);
+        // As in an engine: the origin is where the owner is at the start.
+        double[] origin = [0, 0, 0];
+        if (package.GameIoPorts.Any(port => port.Kind == GameIoPortKind.OwnerMatrix))
+        {
+            session.StartAt(owner, atOwner);
+            if (atOwner) origin = [owner[3], owner[7], owner[11]];
+        }
+        prepare?.Invoke(session.Host);
+        // The camera is in the world, the same for every play.
+        if (package.GameIoPorts.Any(port => port.Name == GameIoSchema.CurrentCameraProperty)) SetCamera(session.Host, library);
+        IEnumerable<double[]> Drawn(Guid container, ulong instance, Guid system)
+        {
+            var points = session.CpuParticlePositions(container, instance, system);
+            if (points.Count == 0) return points;
+            var rows = CpuEmitterMatrixLowering.RowIds(system, "draw").Take(3).Select(row => Row(container, instance, row)).ToArray();
+            return points.Select(point => rows[0] is null ? point.Zip(origin, (at, from) => at + from).ToArray()
+                : rows.Select((row, axis) => row![0] * point[0] + row[1] * point[1] + row[2] * point[2] + row[3] + origin[axis]).ToArray());
+        }
+        // Null: the system has no Draw Matrix.
+        double[]? Row(Guid container, ulong instance, Guid row)
+        {
+            try { return [.. (container == Guid.Empty ? session.ReadRoot(row) : session.Read(container, instance, row)).Lanes]; }
+            catch (NativeHostException) { return null; }
+        }
         var result = new List<List<double[]>>();
-        for (var step = 0; step <= Steps[^1]; step++)
+        for (var step = 0; step <= steps[^1]; step++)
         {
             if (session.RootVisible) session.Advance(step / 60.0, step == 0 ? 0 : 1 / 60.0);
-            if (!Steps.Contains(step)) continue;
+            if (!steps.Contains(step)) continue;
             result.Add(!session.RootVisible ? [] : [.. session.ActiveInstances.Prepend((Guid.Empty, 0ul)).SelectMany(scope =>
-                session.ReadStatistics().SystemList.SelectMany(system => session.CpuParticlePositions(scope.Item1, scope.Item2, system.SystemId)))]);
+                session.ReadStatistics().SystemList.SelectMany(system => Drawn(scope.Item1, scope.Item2, system.SystemId)))]);
         }
         return [.. result];
     }
