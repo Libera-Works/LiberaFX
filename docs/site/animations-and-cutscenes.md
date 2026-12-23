@@ -78,6 +78,48 @@ To remove the effect at once, call `stop()` there and return true.
 
 A script elsewhere can connect to the signal `clip_ended(reason, progress)`, which comes after the end.
 
+## Unity
+
+### Timeline
+
+You need the package **Timeline** (`com.unity.timeline`) in the project.
+
+1. Add a **Libera Effect Track** to the Timeline and bind it to the `LiberaFxEffect` of the scene.
+2. Turn off `Play On Enable` of this effect. Otherwise it also plays when the scene starts.
+3. Add a clip to the track. Its start and end are the range.
+
+| Setting of the clip | Meaning |
+| --- | --- |
+| **Package** | The effect to play. Empty: the one of the bound component. |
+| **Remove At Once** | At the end of the clip nothing of the effect is left. Off: it finishes. |
+
+A paused Timeline pauses the effect. At speed 0 (a hit-stop) the clip does not end, and the effect plays on. Outside Play Mode the effect shows the time of the Timeline window, also when you move back.
+
+Timeline never gives the reason Blending Out: its clips of this track do not fade.
+
+For your own end, write a clip of your own and add it to the same track:
+
+```csharp
+using LiberaFx.Unity;
+using LiberaFx.Unity.Timeline;
+
+public sealed class CancelledClip : LiberaFxEffectClip
+{
+    protected override bool OnEffectEnding(LiberaFxEffect effect, LiberaFxClipEnd end)
+    {
+        if (end.Reason != LiberaFxClipEndReason.Interrupted) return false;
+        effect.SendSignal("Cancelled"); // an Input Signal of the effect: it shows its own ending
+        return true; // this function has ended the effect itself
+    }
+}
+```
+
+`OnEffectStarted` is called right after the effect has started.
+
+### Animation Events
+
+An Animation Event can call `Play` and `Finish` of a `LiberaFxEffect` on the animated object. An event at the end of the range does not come when the animation is cut off. Use a Timeline when that can happen, or call `Finish` from your own script.
+
 ## Next steps
 
 - [Game I/O](game-io.md): Signals and values between the game and the effect

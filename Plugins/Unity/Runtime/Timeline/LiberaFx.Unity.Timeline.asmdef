@@ -1,0 +1,16 @@
+{
+  "name": "LiberaFx.Unity.Timeline",
+  "rootNamespace": "LiberaFx.Unity.Timeline",
+  "references": [
+    "LiberaFx.Unity",
+    "Unity.Timeline"
+  ],
+  "defineConstraints": ["LIBERA_UNITY_TIMELINE"],
+  "versionDefines": [
+    {
+      "name": "com.unity.timeline",
+      "expression": "1.7.0",
+      "define": "LIBERA_UNITY_TIMELINE"
+    }
+  ]
+}

@@ -78,6 +78,48 @@ func _clip_ending(reason: int, progress: float) -> bool:
 
 別のスクリプトからは、終わった後に届くシグナル `clip_ended(reason, progress)` に接続できます。
 
+## Unity
+
+### Timeline
+
+プロジェクトに **Timeline** パッケージ（`com.unity.timeline`）が必要です。
+
+1. Timeline に **Libera Effect Track** を追加し、シーンの `LiberaFxEffect` を結び付けます。
+2. そのエフェクトの `Play On Enable` をオフにします。オンのままだと、シーンの開始時にも再生されます。
+3. トラックにクリップを追加します。クリップの始まりと終わりが範囲になります。
+
+| クリップの設定 | 意味 |
+| --- | --- |
+| **Package** | 再生するエフェクト。空のときは、結び付けたコンポーネントのもの。 |
+| **Remove At Once** | クリップの終わりでエフェクトをすぐに消します。オフのときは Finish します。 |
+
+Timeline を一時停止すると、エフェクトも一時停止します。速度を 0 にしたとき（ヒットストップ）は、クリップは終わらず、エフェクトは動き続けます。Play モードの外では、Timeline ウィンドウの時間の絵を表示します。時間を戻したときも同じです。
+
+このトラックのクリップはフェードしないため、Timeline では理由が Blending Out になることはありません。
+
+終わり方を自分で決めるときは、クリップのクラスを作り、同じトラックに追加します。
+
+```csharp
+using LiberaFx.Unity;
+using LiberaFx.Unity.Timeline;
+
+public sealed class CancelledClip : LiberaFxEffectClip
+{
+    protected override bool OnEffectEnding(LiberaFxEffect effect, LiberaFxClipEnd end)
+    {
+        if (end.Reason != LiberaFxClipEndReason.Interrupted) return false;
+        effect.SendSignal("Cancelled"); // エフェクトの入力 Signal。エフェクトが自分の終わり方を見せる
+        return true; // この関数がエフェクトを終わらせた
+    }
+}
+```
+
+`OnEffectStarted` は、エフェクトが始まった直後に呼ばれます。
+
+### アニメーションイベント
+
+アニメーションイベントからは、アニメーションするオブジェクトに付いた `LiberaFxEffect` の `Play` と `Finish` を呼べます。アニメーションが途中で切られると、範囲の終わりに置いたイベントは届きません。その可能性があるときは Timeline を使うか、自分のスクリプトから `Finish` を呼んでください。
+
 ## 次に読むページ
 
 - [ゲーム I/O](game-io.md): ゲームとエフェクトの間の Signal と値

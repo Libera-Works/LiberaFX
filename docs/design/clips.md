@@ -14,12 +14,13 @@ What a project wants beyond that, it writes in a subclass, which gets the compon
 | **Libera Effect (Timed)** (Notify State) | the same, and **Remove at once at the end** (off) | plays at the start; at the end `Finish()`, or `Stop()` when checked |
 
 - Every end goes the same way, a cancel too. No settings for cancels, Signals or rates.
-- The component is released when the effect has finished (`WhenFinished` = Destroy, `game-api.md` §2.3). Today's
-  `SpawnEffectAttached` never removes it, so clips need that stage first.
+- The component is released when the effect has finished. Stage A3 of `game-api.md` (`WhenFinished` = Destroy) is not built
+  yet, so Unreal's `ULiberaClipSubsystem` removes what the notifies spawned.
 - A dedicated server has no rule of our own (#397): the clip plays normally, without drawing, and its Signals arrive (#390).
   A project that wants nothing there turns off the engine's own switch on the notify (`bTriggerOnDedicatedServer`).
 - A socket that does not exist: nothing plays, one warning per animation and socket.
-- An effect that neither ends by itself nor has a known longest lifetime gets a warning in the notify's Details.
+- **Libera Effect** warns in the editor of an effect with *End automatically when idle* off: nothing would end it. The timed
+  one needs no warning, as the end of the range ends every effect.
 
 ## 2. For the project's subclass
 
@@ -27,7 +28,7 @@ What a project wants beyond that, it writes in a subclass, which gets the compon
 UCLASS(Blueprintable)
 class ULiberaTimedEffectNotifyState : public UAnimNotifyState
 {
-    // Before Play: set values here, and the burst at time 0 has them.
+    // Right after Play: values count from the next step on. With A3 it moves before Play, for the burst at time 0.
     UFUNCTION(BlueprintNativeEvent) void OnEffectSpawned(ULiberaEffectComponent* Effect, const FLiberaClipBegin& Begin) const;
     // At the end. The default calls Finish() or Stop(). Return true when the subclass has ended the effect itself.
     UFUNCTION(BlueprintNativeEvent) bool OnEffectEnding(ULiberaEffectComponent* Effect, const FLiberaClipEnd& End) const;
@@ -143,10 +144,10 @@ A state entered in the middle (a jump into the range) plays from its start. A su
 - Settings: package (empty: the component's own) and **Remove at once at the end**.
 - `OnBehaviourPlay` plays. `OnBehaviourPause` also comes when the whole graph pauses or stops. `info.effectivePlayState`
   tells the two apart: `Paused` means that the time left the clip, `Playing` that the whole graph stands. A paused director
-  pauses the effect.
-- Reasons: the clip's time at its duration → `ReachedEnd`; the director stopped or destroyed inside the clip →
-  `Interrupted`; time moved elsewhere → `Jumped`; the component gone → `OwnerGone`. Timeline has no blend-out of its own.
-  Whether a stopped director reaches `OnBehaviourPause` before `OnPlayableDestroy` is [test].
+  pauses the effect, and a disabled one too, because Unity pauses its graph.
+- Reasons: the clip's time at its duration → `ReachedEnd`; the director stopped inside the clip → `Interrupted`; time moved
+  elsewhere → `Jumped`; the component or the director destroyed → `OwnerGone`. Timeline has no blend-out of its own.
+- In a looped Timeline the time after the clip can already be that of the next round. The last frame before then decides.
 - Scrubbing outside Play Mode: replay from the clip's start when time goes back, step by the difference when it goes on,
   as Timeline's particle clip does, through the existing `AdvancePreview`.
 

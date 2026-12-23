@@ -257,6 +257,14 @@
       },
       "timeoutSeconds": 600
     },
+    "LiberaFx.Unity.Editor.LiberaClipVerification.Run": {
+      "group": true,
+      "loop": true,
+      "env": {
+        "LIBERAFX_UNITY_FINISH_FIXTURES": "{fixtures}/finish"
+      },
+      "timeoutSeconds": 600
+    },
     "LiberaFx.Unity.Editor.LiberaFinishVerification.Run": {
       "group": true,
       "loop": true,

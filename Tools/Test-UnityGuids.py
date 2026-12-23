@@ -20,7 +20,7 @@ from pathlib import Path
 PACKAGE = "Plugins/Unity/"
 NOT_SHIPPED = (PACKAGE + "Editor/Tests/", PACKAGE + "Tests/")
 SCRIPT = re.compile(r"^(?P<indent>[ \t]*)(?:\[[^\]\n]*\][ \t]*)*(?:(?:public|internal|sealed|abstract|unsafe|partial)[ \t]+)*class[ \t]+(?P<name>\w+)[ \t]*:"
-                    r"[ \t]*(?:\w+\.)*(?P<base>MonoBehaviour|ScriptableObject|ScriptedImporter|ScriptableRendererFeature|EditorWindow|ScriptableSingleton)\b", re.M)
+                    r"[ \t]*(?:\w+\.)*(?P<base>MonoBehaviour|ScriptableObject|PlayableAsset|TrackAsset|ScriptedImporter|ScriptableRendererFeature|EditorWindow|ScriptableSingleton)\b", re.M)
 GUID = re.compile(r"^guid: ([0-9a-f]{32})\s*$", re.M)
 NO_BUNDLE = "  userData: \n  assetBundleName: \n  assetBundleVariant: \n"
 IMPORTER = {

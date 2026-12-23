@@ -1,13 +1,18 @@
 {
   "name": "LiberaFx.Unity.Editor",
   "rootNamespace": "LiberaFx.Unity.Editor",
-  "references": ["LiberaFx.Unity", "Unity.Splines", "Unity.Mathematics"],
+  "references": ["LiberaFx.Unity", "LiberaFx.Unity.Timeline", "Unity.Timeline", "Unity.Splines", "Unity.Mathematics"],
   "includePlatforms": ["Editor"],
   "versionDefines": [
     {
       "name": "com.unity.splines",
       "expression": "2.0.0",
       "define": "LIBERA_UNITY_SPLINES"
+    },
+    {
+      "name": "com.unity.timeline",
+      "expression": "1.7.0",
+      "define": "LIBERA_UNITY_TIMELINE"
     }
   ]
 }

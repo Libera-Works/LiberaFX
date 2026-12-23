@@ -9,6 +9,7 @@ from pathlib import Path
 from . import files, processes
 
 URP = 'com.unity.render-pipelines.universal'
+TIMELINE = 'com.unity.timeline'
 _VERSION = r'\d{4}\.\d+\.\d+[abfpx]\d+'
 
 
@@ -63,6 +64,9 @@ def editor_data(editor: str) -> Path:
 def added_packages(editor: str) -> dict[str, str]:
     """The packages the verifications need beyond a new project's defaults (stage-unity says why)."""
     packages = {'com.unity.splines': '2.9.2'}
+    listed = editor_data(editor) / 'Resources/PackageManager/Editor/manifest.json'
+    if editor and listed.is_file() and (timeline := read_json(listed).get('packages', {}).get(TIMELINE)):
+        packages[TIMELINE] = timeline['version']
     urp = editor_data(editor) / 'Resources/PackageManager/BuiltInPackages' / URP / 'package.json'
     if editor and urp.is_file():
         packages[URP] = read_json(urp)['version']
@@ -148,7 +152,8 @@ def _add_packages(project: Path) -> None:
     Unity 6.3 and 7.0 editors, so it resolves offline. The decal and soft-particle visual check
     (LiberaVisualDecalSoftVerification, #175) builds a URP asset with a Decal feature (LiberaVisualScene.CreateUrp) and needs
     com.unity.render-pipelines.universal; installing it does not switch the project to URP. Its version is the one built into
-    the project's editor (6.3: 17.3.0, 7.0: 17.7.0), read from the Hub install, so it resolves offline. An entry the project
+    the project's editor (6.3: 17.3.0, 7.0: 17.7.0), read from the Hub install, so it resolves offline. The Timeline track
+    (#370, LiberaClipVerification) needs com.unity.timeline, in the version the editor brings along. An entry the project
     already has is left alone."""
     path = project / 'Packages/manifest.json'
     if not path.is_file():

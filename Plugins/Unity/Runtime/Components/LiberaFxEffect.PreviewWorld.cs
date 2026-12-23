@@ -50,6 +50,16 @@ namespace LiberaFx.Unity
             return PreviewStep.Shared;
         }
 
+        // #370: a Timeline outside Play Mode moves the effect with AdvancePreview, on the scene's own component.
+        internal void BeginClipPreview() => manualPreviewTime = true;
+
+        internal void EndClipPreview()
+        {
+            if (!manualPreviewTime) return;
+            Stop();
+            manualPreviewTime = false;
+        }
+
         internal NativeSpawnableHost PreviewHost => host;
         /// <summary>#261: the host the budget reads the hidden state of (null while none plays).</summary>
         internal NativeSpawnableHost BudgetHost => host;
