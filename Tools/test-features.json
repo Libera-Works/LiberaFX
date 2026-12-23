@@ -3616,6 +3616,7 @@
         "Core/Source/PointSets/LbBonePoints.cpp",
         "Core/tests/PointSets/BonePointsTests.cpp",
         "Tests/PointSetCompilationTests.BoneSlots.cs",
+        "Tests/PointSetCompilationTests.BoneTurns.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/PointSets/LbUnrealBonePoints.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaSpawnableComponentBoneSlots.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaBoneSlotTests.cpp",

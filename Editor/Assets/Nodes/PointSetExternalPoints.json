@@ -87,6 +87,14 @@
       "displayNameKey": "PointSet.BoneList",
       "type": "string",
       "defaultValue": ""
+    },
+    {
+      "id": "absoluteRotation",
+      "name": "Absolute rotation",
+      "displayNameKey": "PointSet.AbsoluteRotation",
+      "type": "bool",
+      "defaultValue": false,
+      "enabledWhen": { "parameter": "source", "equals": "bones" }
     }
   ]
 }

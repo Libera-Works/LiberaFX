@@ -574,10 +574,17 @@ public:
     // `bones` receives one entry a point: the index of its name, or bone_points::kLbMissingBone. `message` receives what the
     // user should know (a name that is missing, with similar ones), a line each, and each only once a slot; else it is empty.
     // setPointSetBonePose, before each step: one row-major 3x4 matrix a point, bone to owner, in host space (that of a
-    // missing bone is not read).
+    // missing bone is not read). `bones` and `rest` are read only when pointSetBoneTurns says so (it can change with
+    // setPointSetBones only): the same matrices of the bone that each point hangs on, for a bone its own, now and in the
+    // rest pose of the skeleton. A Point Set that reads the velocity takes the pose at the next advance.
+    // setBoneOwner, before each step: the owner's row-major 4x4 world matrix in host space, and whether it jumped there. The
+    // velocity of the points has its movement in it. FrameInputs::publish does it.
     Result setPointSetBones(const char* slot, const char* list, const char* names, std::uint32_t namesBytes,
         std::vector<std::uint32_t>& bones, std::string& message) noexcept;
-    Result setPointSetBonePose(const char* slot, const float* matrices, std::uint32_t count) noexcept;
+    bool pointSetBoneTurns(const char* slot) const noexcept;
+    Result setPointSetBonePose(const char* slot, const float* matrices, std::uint32_t count, const float* bones = nullptr,
+        const float* rest = nullptr) noexcept;
+    Result setBoneOwner(const double* matrix, bool jumped) noexcept;
     Result cpuFieldRead(const SpawnableScope& scope, std::size_t field, std::size_t first,
         CpuParticleSnapshot* snapshots, CpuParticleTiming* timings, std::size_t capacity, std::size_t& written) const noexcept;
     // #193: the scope's broken Constraint links (CpuParticleWorld::readBrokenLinks; the system and field of a Ribbon draw).
@@ -654,6 +661,8 @@ private:
     // #201: what the host holds under a shared read's key, and a new set for it (the shared effect world, before an advance).
     std::shared_ptr<const point_set::PointSet> sharedPointSet(const std::string& key) const;
     void publishSharedPointSet(const std::string& key, std::shared_ptr<const point_set::PointSet> set);
+    Result publishBonePose(bone_points::Slot& slot); // #165: the slot's pose and velocities as new sets
+    Result moveBonePoints(double seconds) noexcept; // #165: at the start of an advance, for the sets that read the velocity
     bool reserveEffectWorldExecution() noexcept;
     void releaseEffectWorldExecution() noexcept;
     // lanes: the world's threads for this host's systems (#251 phase 2 and 3), or one lane (phase 1).

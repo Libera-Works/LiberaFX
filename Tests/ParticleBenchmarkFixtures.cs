@@ -204,6 +204,9 @@ internal static class ParticleBenchmarkFixtures
         // #165: the same, whose slot is filled with bones by a list of its own.
         File.WriteAllBytes(Path.Combine(directory, "BulletHellBones.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(PointSetCompilationTests.WithBones(bullets, PointSetCompilationTests.BoneList))));
+        foreach (var (file, absolute) in new[] { ("BulletHellTurns.lfxp", false), ("BulletHellAxes.lfxp", true) })
+            File.WriteAllBytes(Path.Combine(directory, file),
+                SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(PointSetCompilationTests.WithBoneTurns(bullets, PointSetCompilationTests.BoneList, absolute))));
         File.WriteAllBytes(Path.Combine(directory, "BulletHell.id"),
             Id(bullets.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind)).Id));
     }

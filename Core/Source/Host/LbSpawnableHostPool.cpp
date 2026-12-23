@@ -130,6 +130,8 @@ Result SpawnableHost::Impl::resetUserInputsForPoolReuse() noexcept
     host.selfLinger.reset();
     host.warmWind = false;
     host.boneSlots.clear(); // #165
+    host.boneOwner = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    host.boneOwnerJumped = false;
     if (!host.pointSetMeshes->sets.empty())
     {
         try

@@ -415,7 +415,9 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_set_point_set_bones(ulong host, byte* slot, byte* list, byte* names, uint namesBytes, uint* bones, out uint count, byte* message, uint messageCapacity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_set_point_set_bone_pose(ulong host, byte* slot, float* matrices, uint count);
+        internal static extern NativeResult libera_spawnable_host_set_point_set_bone_pose(ulong host, byte* slot, float* matrices, uint count, float* bones, float* rest);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_spawnable_host_point_set_bone_turns(ulong host, byte* slot, out uint wanted);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_point_set_skinned_mesh_identities(ulong host, byte* buffer, uint capacity, out uint bytes, out uint count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]

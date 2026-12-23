@@ -228,7 +228,8 @@ void packageList(const Fixture& fixture, const CoordinateBasis& basis)
 {
     auto placed = Placed(fixture, basis);
     const auto reads = placed.host->pointSetBoneReads();
-    LIBERAFX_CHECK(reads.size() == 1 && reads[0].slot == "Bullets" && reads[0].alive != reads[0].group);
+    LIBERAFX_CHECK(reads.size() == 1 && reads[0].slot == "Bullets" && reads[0].columns.alive != reads[0].columns.group);
+    LIBERAFX_CHECK(reads[0].columns.rotation == bone_points::kLbNoColumn && reads[0].columns.velocity == bone_points::kLbNoColumn);
     LIBERAFX_CHECK(placed.host->pointSetPointSlots().empty());
     const auto lists = placed.host->pointSetBoneLists();
     LIBERAFX_CHECK(lists.size() == 1 && lists[0].first == "Bullets" && lists[0].second == "hand_l, hand_r; foot_l, foot_r");
@@ -264,16 +265,208 @@ void packageList(const Fixture& fixture, const CoordinateBasis& basis)
         placed.step();
         placed.particleAt(0, 1 + time, 2, 3);
         placed.particleAt(3, 4, 0, .25);
-        LIBERAFX_CHECK(column(reads[0].alive) == std::vector<double>{1, 0, 1, 1} && column(reads[0].group) == std::vector<double>{0, 0, 1, 1});
+        LIBERAFX_CHECK(column(reads[0].columns.alive) == std::vector<double>{1, 0, 1, 1} && column(reads[0].columns.group) == std::vector<double>{0, 0, 1, 1});
         LIBERAFX_CHECK(strips() == Bones{0, 1, 1} && placed.line() == std::vector<float>{1.0f + time, 3, 4});
     }
     // The same names in other groups are another set.
     placed.bones("hand_l; hand_r; foot_l; foot_r", {"foot_r", "foot_l", "hand_l"}, chosen);
     placed.step();
-    LIBERAFX_CHECK(strips() == Bones{0, 2, 3} && column(reads[0].group) == std::vector<double>{0, 1, 2, 3});
+    LIBERAFX_CHECK(strips() == Bones{0, 2, 3} && column(reads[0].columns.group) == std::vector<double>{0, 1, 2, 3});
     auto wrong = std::string{};
     LIBERAFX_CHECK(placed.host->setPointSetBones("Bones", "", nullptr, 0, chosen, wrong) == Result::Ok);
     LIBERAFX_CHECK(wrong.find("slot 'Bones'. It has: Bullets.") != std::string::npos);
+}
+
+using Matrix = std::array<double, 16>;
+auto times(const Matrix& a, const Matrix& b) -> Matrix
+{
+    auto out = Matrix{};
+    for (auto row = 0; row < 4; ++row)
+        for (auto column = 0; column < 4; ++column)
+            for (auto lane = 0; lane < 4; ++lane) out[row * 4 + column] += a[row * 4 + lane] * b[lane * 4 + column];
+    return out;
+}
+// A turn of `degrees` about an axis of the effect (0 right, 1 up, 2 forward), then a scale, at a place.
+auto turned(int axis, double degrees, std::array<double, 3> place = {}, double scale = 1) -> Matrix
+{
+    const auto angle = degrees * 3.14159265358979323846 / 180, c = std::cos(angle), s = std::sin(angle);
+    auto out = Matrix{1, 0, 0, place[0], 0, 1, 0, place[1], 0, 0, 1, place[2], 0, 0, 0, 1};
+    const auto j = (axis + 1) % 3, k = (axis + 2) % 3;
+    out[j * 5] = c;
+    out[k * 5] = c;
+    out[j * 4 + k] = -s;
+    out[k * 4 + j] = s;
+    for (auto row = 0; row < 3; ++row)
+        for (auto column = 0; column < 3; ++column) out[row * 4 + column] *= scale;
+    return out;
+}
+auto lanes(const CoordinateBasis& basis, const std::vector<Matrix>& matrices) -> std::vector<float>
+{
+    auto out = std::vector<float>{};
+    for (auto matrix : matrices)
+    {
+        // The matrix of a missing point is all zero: no transform, so nothing to convert.
+        LIBERAFX_CHECK(matrix == Matrix{} || convertCoordinates(basis, SpatialValueKind::Transform, true, matrix.data(), 16, matrix.data()) == Result::Ok);
+        for (auto lane = 0; lane < 12; ++lane) out.push_back(static_cast<float>(matrix[lane]));
+    }
+    return out;
+}
+void sameNumbers(const std::vector<double>& got, const std::vector<double>& expected)
+{
+    LIBERAFX_CHECK(got.size() == expected.size());
+    for (auto lane = std::size_t{}; lane < got.size(); ++lane)
+    {
+        if (std::abs(got[lane] - expected[lane]) >= 1e-4) std::fprintf(stderr, "lane %zu: %g, not %g\n", lane, got[lane], expected[lane]);
+        LIBERAFX_CHECK(std::abs(got[lane] - expected[lane]) < 1e-4);
+    }
+}
+auto columnOf(const Placed& placed, std::uint8_t index, int width) -> std::vector<double>
+{
+    const auto set = SpawnableHostTestAccess::set(*placed.host, bone_points::setKey(placed.host->pointSetBoneReads()[0]));
+    LIBERAFX_CHECK(set);
+    auto out = std::vector<double>{};
+    for (auto point = std::uint32_t{}; point < set->count(point_set::Domain::Point); ++point)
+    {
+        double value[4]{};
+        LIBERAFX_CHECK(set->read({0, point_set::Domain::Point, point, 0, 0}, point_set::kLbUserColumnBase + index, value) == Result::Ok);
+        out.insert(out.end(), value, value + width);
+    }
+    return out;
+}
+constexpr auto kHalf = .70710678118654752440;
+
+// Point 0 is a bone whose rest pose has a turn of its own, point 1 a socket that is turned on that bone, point 2 is missing.
+// The bone turns by 90 degrees about up. The numbers are the effect's, so they are the same in every engine.
+void rotations(const Fixture& relative, const Fixture& absolute, const CoordinateBasis& basis)
+{
+    auto chosen = Bones{};
+    const auto names = Names{"hand", "blade"};
+    const auto rest = times(turned(0, 35, {.5, 1, 0}), turned(2, -20));
+    const auto socket = times(turned(2, 90, {0, .3, 0}), turned(0, 10));
+    // The character is twice as large, and lies on its side in the owner's space: both turns are given in that space.
+    const auto character = turned(0, 90, {5, 0, 0}, 2);
+    const auto bone = times(turned(1, 90), rest);
+    const auto restOfBone = lanes(basis, {times(character, rest), times(character, rest), Matrix{}});
+    const auto boneNow = lanes(basis, {times(character, bone), times(character, bone), Matrix{}});
+    const auto points = lanes(basis, {times(character, bone), times(times(character, bone), socket), Matrix{}});
+
+    auto one = Placed(relative, basis);
+    LIBERAFX_CHECK(!one.host->pointSetBoneTurns("Bullets"));
+    one.bones("hand, blade, tail", names, chosen);
+    LIBERAFX_CHECK(one.host->pointSetBoneTurns("Bullets") && !one.host->pointSetBoneTurns("Other") && !one.host->pointSetBoneTurns(nullptr));
+    const auto column = one.host->pointSetBoneReads()[0].columns;
+    LIBERAFX_CHECK(!column.absolute && column.rotation != bone_points::kLbNoColumn && column.velocity != bone_points::kLbNoColumn);
+    LIBERAFX_CHECK(one.host->setPointSetBonePose("Bullets", points.data(), 3) == Result::InvalidArgument);
+    // In the rest pose nothing has turned, although the bone, the socket and the character have.
+    const auto atRest = lanes(basis, {times(character, rest), times(times(character, rest), socket), Matrix{}});
+    LIBERAFX_CHECK(one.host->setPointSetBonePose("Bullets", atRest.data(), 3, restOfBone.data(), restOfBone.data()) == Result::Ok);
+    one.step();
+    sameNumbers(columnOf(one, column.rotation, 4), {0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1});
+    LIBERAFX_CHECK(one.host->setPointSetBonePose("Bullets", points.data(), 3, boneNow.data(), restOfBone.data()) == Result::Ok);
+    one.step();
+    // Up of the character is forward in the owner's space: character * turn * inverse(character).
+    sameNumbers(columnOf(one, column.rotation, 4), {0, 0, kHalf, kHalf, 0, 0, kHalf, kHalf, 0, 0, 0, 1});
+
+    auto two = Placed(absolute, basis);
+    two.bones("hand, blade, tail", names, chosen);
+    LIBERAFX_CHECK(!two.host->pointSetBoneTurns("Bullets") && two.host->pointSetBoneReads()[0].columns.absolute);
+    const auto plain = lanes(basis, {turned(1, 90), turned(2, 180), Matrix{}});
+    LIBERAFX_CHECK(two.host->setPointSetBonePose("Bullets", plain.data(), 3) == Result::Ok);
+    two.step();
+    sameNumbers(columnOf(two, column.rotation, 4), {0, kHalf, 0, kHalf, 0, 0, 1, 0, 0, 0, 0, 1});
+    // The particle's offset (.25, .5, 1) turns with it: forward goes to the right.
+    two.particleAt(0, 1, .5, -.25);
+    two.particleAt(1, -.25, -.5, 1);
+    // Every axis and sign, with a scale: applied to the three axes, the quaternion gives those of the matrix.
+    for (auto axis = 0; axis < 3; ++axis)
+        for (auto degrees = -170.0; degrees <= 180; degrees += 25)
+        {
+            const auto matrix = times(turned(axis, degrees), turned((axis + 1) % 3, degrees * .7 + 10));
+            const auto pose = lanes(basis, {times(matrix, turned(0, 0, {}, .01)), matrix, matrix});
+            LIBERAFX_CHECK(two.host->setPointSetBonePose("Bullets", pose.data(), 3) == Result::Ok);
+            two.step();
+            const auto got = columnOf(two, column.rotation, 4);
+            for (auto point = 0; point < 2; ++point)
+            {
+                const auto x = got[point * 4], y = got[point * 4 + 1], z = got[point * 4 + 2], w = got[point * 4 + 3];
+                LIBERAFX_CHECK(w >= 0);
+                sameNumbers({1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w), 2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w),
+                         2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)},
+                    {matrix[0], matrix[1], matrix[2], matrix[4], matrix[5], matrix[6], matrix[8], matrix[9], matrix[10]});
+            }
+        }
+    // A bone that is hidden with a scale of 0 keeps its last rotation.
+    const auto before = columnOf(two, column.rotation, 4);
+    const auto none = lanes(basis, {turned(0, 0, {1, 0, 0}, 0), turned(0, 0, {1, 0, 0}, 0), Matrix{}});
+    LIBERAFX_CHECK(two.host->setPointSetBonePose("Bullets", none.data(), 3) == Result::Ok);
+    two.step();
+    sameNumbers(columnOf(two, column.rotation, 4), before);
+}
+
+// The velocity of a point in the world, in the owner's space: the bone's own way and the owner's, in metres a second.
+void velocities(const Fixture& fixture, const CoordinateBasis& basis)
+{
+    auto placed = Placed(fixture, basis);
+    auto chosen = Bones{};
+    placed.bones("hand, tail", {"hand"}, chosen);
+    const auto column = placed.host->pointSetBoneReads()[0].columns.velocity;
+    auto x = 0.0;
+    const auto owner = [&](const Matrix& matrix, bool jumped = false) {
+        auto host = Matrix{};
+        LIBERAFX_CHECK(convertCoordinates(basis, SpatialValueKind::Transform, true, matrix.data(), 16, host.data()) == Result::Ok);
+        LIBERAFX_CHECK(placed.host->setBoneOwner(host.data(), jumped) == Result::Ok);
+    };
+    const auto frame = [&](std::vector<double> expected) {
+        const auto pose = lanes(basis, {turned(0, 0, {x, 0, 0}), Matrix{}});
+        LIBERAFX_CHECK(placed.host->setPointSetBonePose("Bullets", pose.data(), 2) == Result::Ok);
+        placed.step();
+        expected.insert(expected.end(), {0, 0, 0}); // the missing one
+        const auto got = columnOf(placed, column, 3);
+        LIBERAFX_CHECK(got.size() == expected.size());
+        for (auto lane = std::size_t{}; lane < got.size(); ++lane) LIBERAFX_CHECK(std::abs(got[lane] - expected[lane]) < 2e-3);
+    };
+    owner(turned(1, 0, {100, 0, 0}));
+    frame({0, 0, 0}); // the first step does not know a way
+    x += .1;
+    frame({6, 0, 0});
+    // The hand has it at once, not a step later: it is the way to this step.
+    x += .2;
+    frame({12, 0, 0});
+    // A standing hand on a running character that looks to the right: forward of the owner is right of the world.
+    owner(turned(1, 90, {100, 0, 0}), true);
+    frame({0, 0, 0}); // it jumped there
+    owner(turned(1, 90, {100.05, 0, 0}));
+    frame({0, 0, 3});
+    // Nothing moves any more: no speed, and then no new set.
+    frame({0, 0, 0});
+    const auto key = bone_points::setKey(placed.host->pointSetBoneReads()[0]);
+    const auto still = SpawnableHostTestAccess::set(*placed.host, key);
+    frame({0, 0, 0});
+    LIBERAFX_CHECK(SpawnableHostTestAccess::set(*placed.host, key) == still);
+    // Twice as large: the velocity in the owner's space, times the Owner Matrix, is the world's.
+    owner(turned(1, 0, {0, 0, 0}, 2), true);
+    frame({0, 0, 0});
+    owner(turned(1, 0, {.1, 0, 0}, 2));
+    frame({3, 0, 0});
+    // Time stands still while the character walks: the way of the pause is no speed.
+    LIBERAFX_CHECK(placed.host->setTimeScale(0) == Result::Ok);
+    owner(turned(1, 0, {50, 0, 0}, 2));
+    frame({3, 0, 0});
+    LIBERAFX_CHECK(placed.host->setTimeScale(1) == Result::Ok);
+    owner(turned(1, 0, {50.2, 0, 0}, 2));
+    frame({6, 0, 0});
+    // The bone goes and comes back at another place.
+    placed.bones("hand, tail", {}, chosen);
+    frame({0, 0, 0});
+    x += 5;
+    placed.bones("hand, tail", {"hand"}, chosen);
+    frame({0, 0, 0});
+    x += .1;
+    frame({6, 0, 0});
+    // The same names are looked for again (every half second while one is missing): the velocity goes on.
+    placed.bones("hand, tail", {"root", "hand"}, chosen);
+    x += .1;
+    frame({6, 0, 0});
 }
 
 // A character that stands still makes no new set.
@@ -402,6 +595,18 @@ int main(int argc, char** argv)
     LIBERAFX_CHECK(loadSpawnablePackage(ownData.data(), ownData.size(), own.package) == Result::Ok);
     own.system = fixture.system;
     for (const auto& basis : {CoordinateBasis::unreal(), CoordinateBasis::unity(), CoordinateBasis::godot()}) packageList(own, basis);
+    auto turns = Fixture{}, axes = Fixture{};
+    for (auto [file, into] : {std::pair{"/BulletHellTurns.lfxp", &turns}, std::pair{"/BulletHellAxes.lfxp", &axes}})
+    {
+        const auto content = bytes(root + file);
+        LIBERAFX_CHECK(loadSpawnablePackage(content.data(), content.size(), into->package) == Result::Ok);
+        into->system = fixture.system;
+    }
+    for (const auto& basis : {CoordinateBasis::unreal(), CoordinateBasis::unity(), CoordinateBasis::godot()})
+    {
+        rotations(turns, axes, basis);
+        velocities(axes, basis);
+    }
     // A package cut anywhere is refused, never read past its end.
     for (auto size = std::size_t{}; size < ownData.size(); size += 7)
     {

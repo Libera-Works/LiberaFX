@@ -199,6 +199,9 @@ struct FLiberaBoneSlotState
     TWeakObjectPtr<const UObject> MeshAsset;
     TWeakObjectPtr<const class USceneComponent> Attached;
     TArray<FName> Points;
+    // Filled only when the effect reads how far the bones have turned: the bone of each point, and its rest pose in the mesh.
+    TArray<int32> RestBones;
+    TArray<FTransform> Rest;
     FString SaidNoSkeleton;
     int32 LookAgain = 0; // steps until something that is missing is looked for again
     bool bFound = false;

@@ -30,13 +30,20 @@ struct Choice final {
 // group may be empty and keeps its number. At most kLbMaxBonePoints points stay.
 LIBERA_RUNTIME_CORE_API Choice choose(const std::string& list, const std::vector<std::string>& names);
 
-// A Point Set of the package that reads a bone slot (table kind 16): the list the package brings, which counts while the
-// placed effect has none for the slot, and the user columns that Alive and Group fill. kLbNoColumn: External Points of a
-// slot (kind 7), which reads the places only.
+// The user columns that a reader of a bone slot wants filled. kLbNoColumn: nothing reads that value, so nobody makes it.
+// Rotation is a quaternion in the owner's space: absolute, the bone's or the socket's own axes, or how far the bone has
+// turned since its rest pose. Velocity is in metres a second, in the owner's space, with the movement of the owner in it.
 inline constexpr std::uint8_t kLbNoColumn = 0xff;
+struct Columns final {
+    std::uint8_t alive = kLbNoColumn, group = kLbNoColumn, rotation = kLbNoColumn, velocity = kLbNoColumn;
+    bool absolute = false;
+};
+
+// A Point Set of the package that reads a bone slot (table kind 16), and the list the package brings, which counts while
+// the placed effect has none for the slot. Without columns: External Points of a slot (kind 7), which reads the places only.
 struct Read final {
     std::string slot, list;
-    std::uint8_t alive = kLbNoColumn, group = kLbNoColumn;
+    Columns columns;
 };
 // The host's name of the set that such a read gets.
 LIBERA_RUNTIME_CORE_API std::string setKey(const Read& read);
@@ -45,8 +52,29 @@ LIBERA_RUNTIME_CORE_API std::string setKey(const Read& read);
 // when no reader holds it any more.
 struct SlotSet final {
     std::string key;
-    std::uint8_t alive = kLbNoColumn, group = kLbNoColumn;
+    Columns columns;
     std::shared_ptr<point_set::PointSet> live, before;
+};
+
+// Where the points of a slot are, in effect space. A point that never had a bone is at 0 and not turned.
+struct Pose final {
+    std::vector<float> positions; // xyz a point
+    std::vector<float> rotations; // xyzw a point, absolute; as it began while no set reads it
+    std::vector<float> turns;     // xyzw a point, since the rest pose; as it began while no set reads it
+    void resize(std::size_t points);
+    void copyPoint(const Pose& from, std::size_t point);
+    bool operator==(const Pose& other) const noexcept {
+        return positions == other.positions && rotations == other.rotations && turns == other.turns;
+    }
+};
+
+// The movement of the points of a slot. A point has a speed from its second step on: the first one says where it was.
+struct Motion final {
+    std::vector<float> velocities;  // xyz and 0 a point, effect space, metres a second
+    std::vector<double> places;     // xyz a point in the world, metres, at the last step
+    std::vector<std::uint8_t> known; // 1: places has the point
+    void resize(std::size_t points);
+    void copyPoint(const Motion& from, std::size_t point);
 };
 
 // One bone slot of a host: what its list chose, and where its points were last.
@@ -54,9 +82,13 @@ struct Slot final {
     std::string name;
     Choice choice;
     bool chosen = false, posed = false;
-    std::vector<float> positions;    // xyz a point, effect space (0 before its first pose)
+    bool fresh = false; // a pose came in that no set has yet; the next advance makes them, with the velocity
     std::vector<std::string> said;   // what a message was already given about
-    std::vector<float> next; // the positions of the pose that comes in
+    Pose pose, next; // next: the pose that comes in
+    Motion motion;
     std::vector<SlotSet> sets;
+    bool readsAbsolute() const noexcept;
+    bool readsTurns() const noexcept;
+    bool readsVelocity() const noexcept;
 };
 }

@@ -354,7 +354,20 @@ auto PointSet::setUserColumns(std::vector<std::vector<float>> columns) noexcept 
         if (!std::all_of(column.begin(), column.end(), [](float value) { return std::isfinite(value); })) return Result::NonFinite;
     }
     try {
-        user_ = std::make_shared<const std::vector<std::vector<float>>>(std::move(columns));
+        user_ = std::make_shared<std::vector<std::vector<float>>>(std::move(columns));
+        ++revision_;
+        return Result::Ok;
+    } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+}
+
+auto PointSet::writeUserColumn(std::uint32_t column, const float* values) noexcept -> Result {
+    if (!values || !hasUserColumn(column)) return Result::InvalidArgument;
+    const auto count = std::size_t{geometry_->points} * 4;
+    if (!std::all_of(values, values + count, [](float value) { return std::isfinite(value); })) return Result::NonFinite;
+    try {
+        if (user_.use_count() == 1) std::atomic_thread_fence(std::memory_order_acquire); // the last other owner may have read it on another thread
+        else user_ = std::make_shared<std::vector<std::vector<float>>>(*user_);
+        std::copy_n(values, count, (*std::const_pointer_cast<std::vector<std::vector<float>>>(user_))[column].begin());
         ++revision_;
         return Result::Ok;
     } catch (const std::bad_alloc&) { return Result::InsufficientWork; }

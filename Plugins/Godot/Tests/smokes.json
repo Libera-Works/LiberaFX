@@ -4360,6 +4360,18 @@
         {
           "from": "point-set/bone-list.lfxp",
           "to": "bone-list.lfxp"
+        },
+        {
+          "from": "point-set/bone-turn.lfxp",
+          "to": "bone-turn.lfxp"
+        },
+        {
+          "from": "point-set/bone-axes.lfxp",
+          "to": "bone-axes.lfxp"
+        },
+        {
+          "from": "point-set/bone-turn.system.txt",
+          "to": "bone-turn.system.txt"
         }
       ],
       "repoFiles": [],

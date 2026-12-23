@@ -89,6 +89,8 @@ bool FLiberaBoneSlotTest::RunTest(const FString &)
         socket->SocketName = name;
         socket->BoneName = root;
         socket->RelativeLocation = at;
+        // One of them is turned on its bone.
+        if (FCString::Strcmp(name, TEXT("Hand_L")) == 0) socket->RelativeRotation = FRotator(10, 20, 30);
         sockets.Add(socket);
     }
     ON_SCOPE_EXIT
@@ -130,7 +132,8 @@ bool FLiberaBoneSlotTest::RunTest(const FString &)
         }
     };
     // Particle point + 1 is at the socket, in the space of the effect: metres, (Y, Z, X) of Unreal. Hidden: past the points.
-    const auto follows = [&](const FBoneSlotCharacter &character, int32 point, const TCHAR *socket, const TCHAR *what)
+    const auto follows = [&](const FBoneSlotCharacter &character, int32 point, const TCHAR *socket, const TCHAR *what,
+                             const FVector &added = FVector::ZeroVector)
     {
         auto *playback = character.Actor->FindComponentByClass<ULiberaSpawnableComponent>();
         liberafx::CpuParticleSnapshot snapshots[16];
@@ -148,7 +151,7 @@ bool FLiberaBoneSlotTest::RunTest(const FString &)
                 TestTrue(FString::Printf(TEXT("%s: no particle for point %d"), what, point), particle.size[0] == 0);
                 return;
             }
-            const auto local = character.Effect->GetComponentTransform().InverseTransformPosition(character.Mesh->GetSocketLocation(socket)) / 100;
+            const auto local = character.Effect->GetComponentTransform().InverseTransformPosition(character.Mesh->GetSocketLocation(socket)) / 100 + added;
             const auto got = FVector(particle.position[2], particle.position[0], particle.position[1]);
             TestTrue(FString::Printf(TEXT("%s: point %d is at %s: %s, not %s"), what, point, socket, *local.ToString(), *got.ToString()),
                      particle.size[0] > 0 && got.Equals(local, 0.001));
@@ -208,6 +211,59 @@ bool FLiberaBoneSlotTest::RunTest(const FString &)
     ownStep();
     follows(own, 0, TEXT("Foot_R"), TEXT("List of the component"));
     follows(own, 1, nullptr, TEXT("List of the component"));
+
+    // Rotation and Velocity: here particle n is at point n, and then at the offset (forward 1, right 0.25, up 0.5) turned with
+    // the point, and a tenth of its velocity. Relative (bone-turn): the turn of the bone since its rest pose, for a socket too.
+    // Absolute (bone-axes): the axes of the bone or of the socket itself. The numbers of the relative one are the same in Unity
+    // and Godot.
+    if (!TestTrue(TEXT("Read the system id of the turns"), FFileHelper::LoadFileToString(systemText, *FPaths::Combine(directory, TEXT("bone-turn.system.txt")))) ||
+        !TestTrue(TEXT("Parse the system id of the turns"), FGuid::Parse(systemText.TrimStartAndEnd(), system)))
+        return false;
+    for (const auto absolute : {false, true})
+    {
+        TArray<uint8> turnBytes;
+        auto *turnPackage = NewObject<ULiberaSpawnableAsset>();
+        if (!TestTrue(TEXT("Read the package with turns"),
+                      FFileHelper::LoadFileToArray(turnBytes, *FPaths::Combine(directory, absolute ? TEXT("bone-axes.lfxp") : TEXT("bone-turn.lfxp")))) ||
+            !TestEqual(TEXT("Accept the package with turns"), turnPackage->SetPackageBytes(turnBytes), ELiberaRuntimeResult::Ok))
+            return false;
+        const auto rootText = root.ToString();
+        auto character = MakeBoneSlotCharacter(*world, *skeletal, *turnPackage, FTransform(FRotator(0, 60, 0), FVector(0, -300, 0)),
+                                               TEXT("Hand_L, Hand_R, ") + rootText);
+        if (!TestEqual(TEXT("Play the effect with turns"), character.Effect->Restart(), ELiberaRuntimeResult::Ok)) return false;
+        const auto advance = [&]
+        {
+            character.Effect->TickComponent(1.0f / 60, LEVELTICK_All, &character.Effect->PrimaryComponentTick);
+            FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
+        };
+        const auto turned = [&](const FVector &relative, const FVector &moved, const TCHAR *what)
+        {
+            const TCHAR *points[] = {TEXT("Hand_L"), TEXT("Hand_R"), *rootText};
+            for (auto point = 0; point < 3; ++point)
+            {
+                const auto axes = character.Mesh->GetSocketTransform(points[point]).TransformVectorNoScale(FVector(1, 0.25, 0.5));
+                follows(character, point, points[point], what,
+                        moved + (absolute ? character.Effect->GetComponentTransform().InverseTransformVectorNoScale(axes) : relative));
+            }
+        };
+        advance();
+        turned(FVector(1, 0.25, 0.5), FVector::ZeroVector, absolute ? TEXT("Absolute, rest pose") : TEXT("Relative, rest pose"));
+        const auto rest = character.Mesh->GetBoneTransformByName(root, EBoneSpaces::ComponentSpace);
+        character.Mesh->SetBoneTransformByName(
+            root, FTransform(FQuat(FVector::UpVector, UE_HALF_PI) * rest.GetRotation(), rest.GetLocation(), rest.GetScale3D()), EBoneSpaces::ComponentSpace);
+        character.Mesh->RefreshBoneTransforms();
+        // The second step has no velocity any more.
+        advance();
+        advance();
+        turned(FVector(-0.25, 1, 0.5), FVector::ZeroVector, absolute ? TEXT("Absolute, turned") : TEXT("Relative, turned"));
+        // The character moves 0.6 m in a sixtieth of a second: 36 metres a second, of which a tenth is seen.
+        character.Actor->AddActorWorldOffset(FVector(60, 0, 0));
+        advance();
+        turned(FVector(-0.25, 1, 0.5), character.Effect->GetComponentTransform().InverseTransformVectorNoScale(FVector(3.6, 0, 0)),
+               absolute ? TEXT("Absolute, moving") : TEXT("Relative, moving"));
+        TestTrue(FString::Printf(TEXT("No error (%s)"), *character.Effect->LastError), character.Effect->LastError.IsEmpty());
+        character.Effect->Stop();
+    }
     for (auto *effect : {one.Effect, two.Effect, own.Effect})
     {
         TestTrue(FString::Printf(TEXT("No error (%s)"), *effect->LastError), effect->LastError.IsEmpty());

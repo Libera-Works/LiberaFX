@@ -4,8 +4,9 @@ extends SceneTree
 # LiberaBoneSlotVerification: the BulletHell sample, whose particle n follows point n of the slot "Bullets", on two
 # characters. One has the hands, the other a foot, a name that is missing, and the other foot; only the list differs.
 # Then a bone moves, and the list changes while it plays.
-# Fixtures: CommentImageSmokeTests --point-set-fixtures <dir>; copy bone-slot.lfxp, bone-slot.system.txt and bone-list.lfxp next to this
-# script.
+# At the end the rotation and the velocity of a bone and of a node on it, with the numbers that Unreal and Unity have too.
+# Fixtures: CommentImageSmokeTests --point-set-fixtures <dir>; copy bone-slot.lfxp, bone-slot.system.txt, bone-list.lfxp,
+# bone-turn.lfxp, bone-axes.lfxp and bone-turn.system.txt next to this script.
 
 const SLOT := "Bullets"
 var system := ""
@@ -87,10 +88,65 @@ func run() -> void:
 	if not (follows(own, 0, bone(two, "foot_r"), "List of the node") and hidden(own, 1)):
 		return
 	await modifier(first, one)
+	system = FileAccess.get_file_as_string("res://bone-turn.system.txt").strip_edges()
+	if not turns("res://bone-turn.lfxp", false) or not turns("res://bone-axes.lfxp", true):
+		return
 	for player in [first, second, between, own]:
 		player.stop()
 	print("PASS: Godot bone slots match Unreal")
 	quit(0)
+
+
+# Particle n is at point n, and then at the offset (right 0.25, up 0.5, forward 1) turned with the point, and a tenth of its
+# velocity. Relative: the turn of the bone since its rest pose, for a node on it too. Absolute: the own axes of the bone or node.
+func turns(package: String, absolute: bool) -> bool:
+	var skeleton := character(Vector3(0, 1, -5), 60.0)
+	var hand := skeleton.find_bone("hand_l")
+	var rest := Basis.from_euler(Vector3(0.5, 0.7, 0.9))
+	skeleton.set_bone_rest(hand, Transform3D(rest, skeleton.get_bone_rest(hand).origin))
+	skeleton.set_bone_pose_rotation(hand, rest.get_rotation_quaternion())
+	var blade := BoneAttachment3D.new()
+	blade.name = "blade"
+	skeleton.add_child(blade)
+	blade.bone_name = "hand_l"
+	var edge := Node3D.new()
+	edge.name = "edge"
+	edge.rotation_degrees = Vector3(10, 20, 30)
+	blade.add_child(edge)
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
+	skeleton.add_child(player)
+	player.position = Vector3(0.1, 0.2, 0.3)
+	player.set_bone_slot(SLOT, "hand_l, edge")
+	if not check(player._play_package(FileAccess.get_file_as_bytes(package)) == 0 and player._advance(0.0) == 0, "Play " + package):
+		return false
+	var what := "Absolute" if absolute else "Relative"
+	var seen := func(relative: Vector3, moved: Vector3) -> bool:
+		var bones := [skeleton.global_transform * skeleton.get_bone_global_pose(hand), edge.global_transform]
+		for point in 2:
+			var added := relative
+			if absolute:
+				var axes: Vector3 = player.global_basis.inverse() * (bones[point].basis * Vector3(0.25, 0.5, -1))
+				added = Vector3(axes.x, axes.y, -axes.z)
+			if not follows(player, point, bones[point].origin, what, added + moved):
+				return false
+		return true
+	if not seen.call(Vector3(0.25, 0.5, 1), Vector3.ZERO):
+		return false
+	# Forward goes to the right. The second step has no velocity any more.
+	skeleton.set_bone_pose_rotation(hand, (Basis(Vector3.UP, -PI / 2) * rest).get_rotation_quaternion())
+	if not check(player._advance(1.0 / 60) == 0 and player._advance(2.0 / 60) == 0, "Advance the turned pose"):
+		return false
+	if not seen.call(Vector3(1, 0.5, -0.25), Vector3.ZERO):
+		return false
+	# The character moves 0.6 m in a sixtieth of a second: 36 metres a second, of which a tenth is seen.
+	skeleton.get_parent().position += Vector3(0.6, 0, 0)
+	if not check(player._advance(3.0 / 60) == 0, "Advance the moved character"):
+		return false
+	var way: Vector3 = player.global_basis.inverse() * Vector3(3.6, 0, 0)
+	if not seen.call(Vector3(1, 0.5, -0.25), Vector3(way.x, way.y, -way.z)):
+		return false
+	player.stop()
+	return true
 
 
 # What a SkeletonModifier3D (inverse kinematics) does to a bone, as the effect sees it in Godot's own frames: printed, not
@@ -157,11 +213,11 @@ func particle(player: Variant, point: int) -> Vector4:
 	return Vector4(0, 0, 0, -1)
 
 
-func follows(player: Variant, point: int, place: Vector3, what: String) -> bool:
+func follows(player: Variant, point: int, place: Vector3, what: String, added := Vector3.ZERO) -> bool:
 	var got := particle(player, point)
 	var local: Vector3 = player.global_transform.affine_inverse() * place
 	# Core gives the effect's axes: Z is forward there and back in Godot.
-	var expected := Vector3(local.x, local.y, -local.z)
+	var expected := Vector3(local.x, local.y, -local.z) + added
 	return check(got.w > 0.0 and Vector3(got.x, got.y, got.z).distance_to(expected) < 0.001,
 			"%s: point %d is at %s, not %s" % [what, point, expected, got])
 

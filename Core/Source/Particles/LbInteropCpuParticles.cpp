@@ -465,13 +465,24 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_bones(
         return LIBERA_OK;
     });
 }
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_bone_turns(
+    LiberaSpawnableHostHandle host, const char* slot, uint32_t* wanted)
+{
+    if (!slot || !wanted) return LIBERA_INVALID_ARGUMENT;
+    *wanted = 0;
+    return guardedSpawnable(host, [&]() -> LiberaResult
+    {
+        *wanted = findSpawnableHost(host)->pointSetBoneTurns(slot) ? 1u : 0u;
+        return LIBERA_OK;
+    });
+}
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_bone_pose(
-    LiberaSpawnableHostHandle host, const char* slot, const float* matrices, uint32_t count)
+    LiberaSpawnableHostHandle host, const char* slot, const float* matrices, uint32_t count, const float* bones, const float* rest)
 {
     if (!slot || (!matrices && count)) return LIBERA_INVALID_ARGUMENT;
     return guardedSpawnable(host, [&]() -> LiberaResult
     {
-        return toLiberaResult(findSpawnableHost(host)->setPointSetBonePose(slot, matrices, count));
+        return toLiberaResult(findSpawnableHost(host)->setPointSetBonePose(slot, matrices, count, bones, rest));
     });
 }
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_skinned_mesh_identities(

@@ -4,6 +4,7 @@
 #include "LiberaFxGodotPlayer.h"
 
 #include <algorithm>
+#include <godot_cpp/classes/bone_attachment3d.hpp>
 #include <godot_cpp/classes/skeleton3d.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <set>
@@ -48,6 +49,15 @@ void boneSlotNodes(const godot::Node& at, const godot::Node& effect, std::vector
         if (auto* placed = godot::Object::cast_to<godot::Node3D>(node)) out.push_back(placed);
         boneSlotNodes(*node, effect, out);
     }
+}
+
+// The bone that a node below the skeleton hangs on: that of the nearest attachment above it, or its own. -1: none.
+int boneSlotBone(const godot::Node& node, const godot::Skeleton3D& skeleton)
+{
+    for (const auto* at = &node; at && at != &skeleton; at = at->get_parent())
+        if (const auto* attachment = godot::Object::cast_to<godot::BoneAttachment3D>(at))
+            return attachment->get_bone_idx() >= 0 ? static_cast<int>(attachment->get_bone_idx()) : static_cast<int>(skeleton.find_bone(attachment->get_bone_name()));
+    return -1;
 }
 
 void putBoneSlotMatrix(const godot::Transform3D& value, float* out)
@@ -109,7 +119,7 @@ Result LiberaFxEffect::publishBoneSlots(SpawnableHost& host) const
     if (!is_inside_tree()) return Result::Ok;
     const auto toOwner = get_global_transform().affine_inverse();
     const auto parent = get_parent() ? godot::ObjectID(get_parent()->get_instance_id()) : godot::ObjectID();
-    auto matrices = std::vector<float>{};
+    auto matrices = std::vector<float>{}, turned = std::vector<float>{}, rests = std::vector<float>{};
     for (const auto& [slot, list, path] : entries) {
         const auto pathText = boneSlotText(godot::String(path));
         auto& state = boneSlotStates_[slot];
@@ -165,6 +175,15 @@ Result LiberaFxEffect::publishBoneSlots(SpawnableHost& host) const
                 if (bone == bone_points::kLbMissingBone) state.lookAgain = kBoneSlotLookAgain;
                 state.points.push_back(bone == bone_points::kLbMissingBone ? BoneSlotState::Point{} : points[bone]);
             }
+            state.rests.clear();
+            if (skeleton && host.pointSetBoneTurns(slot.c_str()))
+                for (const auto& point : state.points) {
+                    auto& rest = state.rests.emplace_back();
+                    const auto* node = godot::Object::cast_to<godot::Node3D>(godot::ObjectDB::get_instance(point.node));
+                    rest.bone = node ? boneSlotBone(*node, *skeleton) : point.bone;
+                    if (rest.bone >= 0) rest.pose = skeleton->get_bone_global_rest(rest.bone);
+                    else if (node) rest.pose = skeleton->get_global_transform().affine_inverse() * node->get_global_transform();
+                }
             const auto where = "LIBERA FX: " + boneSlotText(godot::String(get_path())) + ": bone slot '" + slot + "'";
             if (!message.empty())
                 godot::UtilityFunctions::push_warning(godot::String::utf8((where + (skeleton ? " on " + boneSlotText(godot::String(skeleton->get_path())) : "") + ": " + message).c_str()));
@@ -174,14 +193,23 @@ Result LiberaFxEffect::publishBoneSlots(SpawnableHost& host) const
         }
         if (!skeleton || state.points.empty()) continue;
         matrices.assign(state.points.size() * 12, 0.0f);
+        const auto turns = state.rests.size() == state.points.size();
+        turned.assign(turns ? matrices.size() : 0, 0.0f);
+        rests.assign(turns ? matrices.size() : 0, 0.0f);
         const auto fromSkeleton = toOwner * skeleton->get_global_transform();
         for (auto point = std::size_t{}; point < state.points.size(); ++point) {
             const auto& from = state.points[point];
             if (from.bone >= 0) putBoneSlotMatrix(fromSkeleton * skeleton->get_bone_global_pose(from.bone), &matrices[point * 12]);
             else if (const auto* node = godot::Object::cast_to<godot::Node3D>(godot::ObjectDB::get_instance(from.node)))
                 putBoneSlotMatrix(toOwner * node->get_global_transform(), &matrices[point * 12]);
+            if (!turns) continue;
+            const auto& rest = state.rests[point];
+            if (rest.bone >= 0) putBoneSlotMatrix(fromSkeleton * skeleton->get_bone_global_pose(rest.bone), &turned[point * 12]);
+            else std::copy_n(&matrices[point * 12], 12, &turned[point * 12]);
+            putBoneSlotMatrix(fromSkeleton * rest.pose, &rests[point * 12]);
         }
-        if (const auto result = host.setPointSetBonePose(slot.c_str(), matrices.data(), static_cast<std::uint32_t>(state.points.size()));
+        if (const auto result = host.setPointSetBonePose(slot.c_str(), matrices.data(), static_cast<std::uint32_t>(state.points.size()),
+                turns ? turned.data() : nullptr, turns ? rests.data() : nullptr);
             result != Result::Ok)
             return result;
     }

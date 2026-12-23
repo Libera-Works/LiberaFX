@@ -53,6 +53,25 @@ TArray<FName> BoneSlotNames(const USkinnedMeshComponent& mesh)
     for (const auto& name : mesh.GetAllSocketNames()) add(name);
     return names;
 }
+
+// The bone that a point hangs on (for a bone itself), and where the reference pose has it, in the space of the mesh.
+int32 BoneSlotRest(const USkinnedMeshComponent& mesh, FName point, FTransform& rest)
+{
+    rest = FTransform::Identity;
+    const auto* asset = mesh.GetSkinnedAsset();
+    if (!asset || point.IsNone()) return INDEX_NONE;
+    const auto& skeleton = asset->GetRefSkeleton();
+    const auto bone = skeleton.FindBoneIndex(mesh.GetSocketBoneName(point));
+    for (auto at = bone; at != INDEX_NONE; at = skeleton.GetParentIndex(at)) rest = rest * skeleton.GetRefBonePose()[at];
+    return bone;
+}
+
+// A row-vector UE matrix as a row-major column-vector 3x4.
+void PutBoneSlotMatrix(const FMatrix& matrix, float* out)
+{
+    for (auto row = 0; row < 3; ++row)
+        for (auto column = 0; column < 4; ++column) out[row * 4 + column] = static_cast<float>(matrix.M[column][row]);
+}
 }
 
 void ULiberaSpawnableComponent::SetBoneSlot(const FString& Slot, const FString& Bones, USkinnedMeshComponent* Skeleton)
@@ -143,7 +162,7 @@ liberafx::Result ULiberaSpawnableComponent::PublishBoneSlots(liberafx::Spawnable
     const auto owner = BoneSlotOwner(*this);
     const auto* placement = OwnerPlacement();
     const auto* attached = placement ? placement->GetAttachParent() : nullptr;
-    auto matrices = TArray<float>{};
+    auto matrices = TArray<float>{}, bones = TArray<float>{}, rest = TArray<float>{};
     for (const auto& entry : entries)
     {
         auto* state = BoneSlotStates.FindByPredicate([&](const FLiberaBoneSlotState& item) { return item.Slot == entry.Slot; });
@@ -187,6 +206,10 @@ liberafx::Result ULiberaSpawnableComponent::PublishBoneSlots(liberafx::Spawnable
             state->bFound = true;
             state->Points.Reset();
             for (const auto bone : bones) state->Points.Add(bone == liberafx::bone_points::kLbMissingBone ? FName() : names[bone]);
+            state->RestBones.Reset();
+            state->Rest.Reset();
+            if (mesh && host.pointSetBoneTurns(slot.c_str()))
+                for (const auto& point : state->Points) state->RestBones.Add(BoneSlotRest(*mesh, point, state->Rest.AddDefaulted_GetRef()));
             state->LookAgain = mesh && !state->Points.Contains(FName()) ? 0 : BoneSlotLookAgain;
             if (mesh) FollowBonePose(*mesh);
             if (!message.empty())
@@ -199,16 +222,23 @@ liberafx::Result ULiberaSpawnableComponent::PublishBoneSlots(liberafx::Spawnable
         const auto* mesh = state->Mesh.Get();
         if (!mesh || state->Points.IsEmpty()) continue;
         matrices.SetNumZeroed(state->Points.Num() * 12);
+        const auto toOwner = owner.ToInverseMatrixWithScale();
+        const auto turns = state->Rest.Num() == state->Points.Num();
+        if (turns)
+        {
+            bones.SetNumZeroed(matrices.Num());
+            rest.SetNumZeroed(matrices.Num());
+        }
         for (auto point = 0; point < state->Points.Num(); ++point)
         {
             if (state->Points[point].IsNone()) continue;
-            // Row-vector UE matrix to a row-major column-vector 3x4.
-            const auto matrix = mesh->GetSocketTransform(state->Points[point], RTS_World).ToMatrixWithScale() * owner.ToInverseMatrixWithScale();
-            for (auto row = 0; row < 3; ++row)
-                for (auto column = 0; column < 4; ++column)
-                    matrices[point * 12 + row * 4 + column] = static_cast<float>(matrix.M[column][row]);
+            PutBoneSlotMatrix(mesh->GetSocketTransform(state->Points[point], RTS_World).ToMatrixWithScale() * toOwner, &matrices[point * 12]);
+            if (!turns || state->RestBones[point] == INDEX_NONE) continue;
+            PutBoneSlotMatrix(mesh->GetBoneTransform(state->RestBones[point]).ToMatrixWithScale() * toOwner, &bones[point * 12]);
+            PutBoneSlotMatrix((state->Rest[point] * mesh->GetComponentTransform()).ToMatrixWithScale() * toOwner, &rest[point * 12]);
         }
-        if (const auto result = host.setPointSetBonePose(slot.c_str(), matrices.GetData(), static_cast<uint32>(state->Points.Num()));
+        if (const auto result = host.setPointSetBonePose(slot.c_str(), matrices.GetData(), static_cast<uint32>(state->Points.Num()),
+                turns ? bones.GetData() : nullptr, turns ? rest.GetData() : nullptr);
             result != liberafx::Result::Ok)
             return result;
     }

@@ -115,6 +115,7 @@ private:
     std::int32_t gameKind_ = 0;
     bool decided_ = false;
     bool frameDiscontinuity_ = false;
+    bool ownerJumped_ = false; // #165: the discontinuity of this frame is one of the owner
 };
 
 // QueueRejected (the event queue is full): drain() the events, then advance again at the same time, at most

@@ -628,6 +628,10 @@ private:
         int boneCount = 0, lookAgain = 0;
         struct Point { int bone = -1; godot::ObjectID node; }; // both empty: missing
         std::vector<Point> points;
+        // Filled only when the effect reads how far the bones have turned: the bone of each point, and its rest pose in the
+        // skeleton. A node without a bone above it (-1) has its place in the skeleton as it was found.
+        struct Rest { int bone = -1; godot::Transform3D pose; };
+        std::vector<Rest> rests;
         std::string saidNoSkeleton;
         bool found = false;
     };

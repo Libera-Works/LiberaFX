@@ -312,14 +312,16 @@ public static partial class CpuParticleCompilation
                     }
                     else if (set.Bones is { } bones)
                     {
-                        // 16 Bones and sockets (#165): u32 length + UTF-8 slot, the same for the list; u8 the columns of Alive and Group.
-                        if (Math.Max(bones.AliveColumn, bones.GroupColumn) >= PointAttributeColumns.MaximumColumns)
+                        // 16 Bones and sockets (#165): u32 length + UTF-8 slot, the same for the list; u8 the columns of Alive, Group, Rotation
+                        // and Velocity (255: nothing reads it); u8 1 for the absolute rotation.
+                        int?[] filled = [bones.AliveColumn, bones.GroupColumn, bones.RotationColumn, bones.VelocityColumn];
+                        if (filled.Max() >= PointAttributeColumns.MaximumColumns)
                             throw new InvalidDataException($"Point Set '{set.Name}': the Point Sets declare more than {PointAttributeColumns.MaximumColumns} attributes in all.");
                         source_.Write((byte)16);
                         WriteText(source_, set.PointSlot!);
                         WriteText(source_, bones.List);
-                        source_.Write((byte)bones.AliveColumn);
-                        source_.Write((byte)bones.GroupColumn);
+                        foreach (var column in filled) source_.Write((byte)(column ?? 255));
+                        source_.Write((byte)(bones.Absolute ? 1 : 0));
                     }
                     else if (set.PointSlot is { } pointSlot)
                     {

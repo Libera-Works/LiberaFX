@@ -559,8 +559,22 @@ hand_l, hand_r; foot_l, foot_r    two groups: a line joins the hands, another li
 * **A slot name that the effect does not have** gives one warning, with the slots it has.
 * The points are in the space of the effect, like an Engine Spline. To place particles in the world, use **Transform Point** with **Emitter Input**.
 * **To stay on a bone**, keep the **Location** of Point Set Sample and read the point again in Update. Emitting from it only at the start leaves the particle behind.
-* Besides the position, each point has two attributes, which **Read Point Attribute** reads by name, with the type Float: **Alive** (1, or 0 while the bone is missing) and **Group** (from 0). There is no turn and no speed yet.
-* A card with **From = This effect's slot** can be filled with bones too, by the placed effect only. Its points have no Alive and no Group.
+* A card with **From = This effect's slot** can be filled with bones too, by the placed effect only. Its points have the position only.
+
+Besides the position, each point has these attributes. Read them with **Read Point Attribute**, by name and type:
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| **Alive** | Float | 1, or 0 while the bone is missing |
+| **Group** | Float | The group in the list, from 0 |
+| **Rotation** | Float4 | A quaternion, in the space of the effect. What it means depends on **Absolute rotation** on the card |
+| **Velocity** | Float3 | Metres a second, in the space of the effect. The movement of the character is in it |
+
+* **Absolute rotation off** (the default): how far the bone has turned since the rest pose of its skeleton. In the rest pose it is no turn. A socket, or a Transform or node on the bone, gives the turn of its bone. Use it for an offset that works on every skeleton, because the axes are those of the effect: X right, Y up, Z forward.
+* **Absolute rotation on**: the own axes of the bone or socket as the engine has them now. Use it for a socket that somebody turned on purpose, for example along a blade. Two engines give the same numbers only when their importers give the bone the same axes.
+* **An offset that turns with the bone**: Position + **Quaternion Rotate Vector**(Rotation, offset).
+* **Velocity** is 0 in the first step, after a jump of the effect (a teleport that the game reports, or another parent), and when a missing bone comes back.
+* The engine works out Rotation and Velocity only when something in the effect reads them.
 
 How each engine finds the skeleton and the names: [SDK and runtime reference](engine-integration.md#bone-slots).
 

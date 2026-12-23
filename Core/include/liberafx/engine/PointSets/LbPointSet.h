@@ -264,6 +264,9 @@ public:
     // #107 Point Attributes user columns: entry k is empty (the set has no column k) or 4 floats a point. Kept until
     // the next configure; a new pose keeps them through shareUserColumns.
     Result setUserColumns(std::vector<std::vector<float>> columns) noexcept;
+    // #165: other values (4 floats a point) for a column that the set has. Columns that no other set shares are written
+    // where they are.
+    Result writeUserColumn(std::uint32_t column, const float* values) noexcept;
     bool shareUserColumns(const PointSet& other) noexcept;
     bool hasUserColumn(std::uint32_t column) const noexcept;
     // The user columns (entry k empty when the set has no column k); null when it has none.

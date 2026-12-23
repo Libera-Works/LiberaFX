@@ -386,7 +386,7 @@ Unreal では、利用者が触る Libera Effect そのものをシーンコン�
     - **Unity:** `LiberaFxEffect` の **Bone Slots**、または `SetBoneSlot(slot, bones, skeleton)`。名前はキャラクターの Transform です。`skeleton` は Skinned Mesh Renderer か、ボーンの上の Transform です。なければ、エフェクトを置いたキャラクターを使います。*Optimize Game Objects* では、公開した Transform だけが見つかります。
     - **Godot:** `bone_slots`（例: `{"Bones": "hand_l, hand_r"}`）、または `set_bone_slot(slot, bones, skeleton)`。名前は `Skeleton3D` のボーンと、その下の `Node3D` です。同じ名前なら、ボーンになります。スケルトンがなければ、エフェクトの上にあるもの、それもなければ親の下にただ 1 つあるものを使います。
     - スケルトンがいくつもあって名前がないときは、スロットは空のままで、警告に一覧が出ます。
-    - 独自のエンジンは、リストかスケルトンが変わったときに `libera_spawnable_host_set_point_set_bones` を、毎ステップの前に `libera_spawnable_host_set_point_set_bone_pose` を呼びます。エフェクトが持つスロットとリストは `libera_spawnable_host_point_set_bone_slots` で分かります。
+    - 独自のエンジンは、リストかスケルトンが変わったときに `libera_spawnable_host_set_point_set_bones` を、毎ステップの前に `libera_spawnable_host_set_point_set_bone_pose` を呼びます。エフェクトが持つスロットとリストは `libera_spawnable_host_point_set_bone_slots` で分かります。`libera_spawnable_host_point_set_bone_turns` が 1 を返すときは、エフェクトがボーンの回転量を読んでいます。そのときは、今のボーンの行列と基本ポーズの行列も、ポーズと一緒に渡します。点の速度のためにエンジンが渡すものは、フレーム入力に入れるオーナーの Transform だけです。
 - **名前付きカメラと Godot の Direct Draw バインド:** 名前付きカメラの行列は `SetCameraView`（Unreal / Unity）または `set_camera_view`（Godot）で渡します。割り当てたカメラは、その[描画ビュー](render-graph.md#render-view)も描きます。Godot で Direct Draw のメッシュ・テクスチャを手動バインドする場合は `set_mesh_binding` / `set_texture_binding` を使用します（Godot の `USAGE.txt` 参照）。
 
 <a id="shared-point-sources"></a>

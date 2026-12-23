@@ -137,12 +137,17 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_
    UTF-8, each ending in '\0', namesBytes in all. bones (256 entries) receives one entry a point: the index of its name, or
    0xffffffff when it is missing; *count the number of points. message (may be null) receives messageCapacity bytes at
    most, '\0' included, of what the user should know, a line each, and each only once a slot. set_point_set_bone_pose, before
-   each step: count row-major 3x4 matrices, one a point, bone to owner, in host space (a missing bone's is not read). */
+   each step: count row-major 3x4 matrices, one a point, bone to owner, in host space (a missing bone's is not read).
+   point_set_bone_turns, after set_point_set_bones: *wanted is 1 when a Point Set of the slot reads how far its bones have
+   turned since the rest pose. Then bones and rest are needed too, else they may be null: the matrices of the bone that each
+   point hangs on (for a bone its own), now and in the rest pose of the skeleton, count of each, also to the owner. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_bones(
     LiberaSpawnableHostHandle host, const char* slot, const char* list, const char* names, uint32_t namesBytes,
     uint32_t* bones, uint32_t* count, char* message, uint32_t messageCapacity);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_bone_turns(
+    LiberaSpawnableHostHandle host, const char* slot, uint32_t* wanted);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_bone_pose(
-    LiberaSpawnableHostHandle host, const char* slot, const float* matrices, uint32_t count);
+    LiberaSpawnableHostHandle host, const char* slot, const float* matrices, uint32_t count, const float* bones, const float* rest);
 /* #140 GPU particles and GPU topologies as Point Set sources (docs/design/gpu-point-set-sources.md). gpu_point_set_read_back
    sets *wanted to 1 when a CPU reader of the scope reads Point Set `set` (a GPU source): only then the engine reads its
    snapshot region back. set_gpu_point_set hands over one read-back region (count = gpu_point_set::regionWords words,

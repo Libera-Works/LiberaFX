@@ -109,11 +109,13 @@ internal static partial class PointSetCompilationTests
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(WithBones(graph, BoneList))));
         File.WriteAllText(Path.Combine(directory, "bone-slot.system.txt"),
             graph.Nodes.Single(node => node.Kind.Value == "CpuParticle").Id.ToString("D"));
+        WriteBoneTurnFixtures(directory);
     }
 
     private static void BoneSlots(nint library)
     {
         BoneListOfTheCard(library);
+        BoneTurnsOfTheCard(library);
         T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
         var create = Export<Create>("libera_spawnable_host_create");
         var advance = Export<Advance>("libera_spawnable_host_advance");
@@ -146,8 +148,8 @@ internal static partial class PointSetCompilationTests
                 matrices[point * 12 + 3] = point + 1;
                 matrices[point * 12 + 7] = 5;
             }
-            Require(setPose(host, "Bullets", matrices, 2) != 0, "A pose has one matrix a point.");
-            Check(setPose(host, "Bullets", matrices, 3));
+            Require(setPose(host, "Bullets", matrices, 2, null, null) != 0, "A pose has one matrix a point.");
+            Check(setPose(host, "Bullets", matrices, 3, null, null));
             Check(advance(host, 0, 0));
             var places = new[] { (1d, 5d), (0d, 0d), (3d, 5d) };
             for (uint index = 0; index < 3; ++index)
@@ -164,5 +166,6 @@ internal static partial class PointSetCompilationTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetBones(ulong host, [MarshalAs(UnmanagedType.LPUTF8Str)] string slot,
         [MarshalAs(UnmanagedType.LPUTF8Str)] string list, byte[] names, uint namesBytes, uint[] bones, out uint count, byte[] message, uint messageCapacity);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetBonePose(ulong host, [MarshalAs(UnmanagedType.LPUTF8Str)] string slot,
-        float[] matrices, uint count);
+        float[] matrices, uint count, float[]? bones, float[]? rest);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int BoneTurns(ulong host, [MarshalAs(UnmanagedType.LPUTF8Str)] string slot, out uint wanted);
 }

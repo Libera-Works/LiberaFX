@@ -48,6 +48,11 @@ namespace LiberaFx.Unity
             public Transform[] points = Array.Empty<Transform>(); // null where the bone is missing
             public bool[] present = Array.Empty<bool>();
             public float[] matrices = Array.Empty<float>();
+            // Null unless the effect reads how far the bones have turned: the bone each point hangs on, and its rest pose in
+            // the space of restIn (the renderer that has the bone).
+            public Transform[] restBones, restIn;
+            public Matrix4x4[] rest;
+            public float[] boneMatrices, restMatrices;
             public int lookAgain;
             public byte[] name; // the slot in UTF-8 with a zero at the end
         }
@@ -98,14 +103,21 @@ namespace LiberaFx.Unity
                 for (var point = 0; point < state.points.Length; ++point)
                 {
                     if (!state.present[point]) continue;
-                    var matrix = toLocal * state.points[point].localToWorldMatrix;
-                    for (var row = 0; row < 3; ++row)
-                        for (var column = 0; column < 4; ++column) state.matrices[point * 12 + row * 4 + column] = matrix[row, column];
+                    PutBoneSlotMatrix(toLocal * state.points[point].localToWorldMatrix, state.matrices, point);
+                    if (state.rest == null) continue;
+                    PutBoneSlotMatrix(toLocal * state.restBones[point].localToWorldMatrix, state.boneMatrices, point);
+                    PutBoneSlotMatrix(toLocal * state.restIn[point].localToWorldMatrix * state.rest[point], state.restMatrices, point);
                 }
-                var result = current.SetPointSetBonePose(state.name, state.matrices);
+                var result = current.SetPointSetBonePose(state.name, state.matrices, state.boneMatrices, state.restMatrices);
                 if (result != NativeResult.Ok) return result;
             }
             return NativeResult.Ok;
+        }
+
+        private static void PutBoneSlotMatrix(Matrix4x4 matrix, float[] into, int point)
+        {
+            for (var row = 0; row < 3; ++row)
+                for (var column = 0; column < 4; ++column) into[point * 12 + row * 4 + column] = matrix[row, column];
         }
 
         // Every step: no lambda, which would make garbage.
@@ -117,7 +129,8 @@ namespace LiberaFx.Unity
             if (state.bones != BonesOf(entry) || state.named != entry.skeleton || state.parent != transform.parent) return false;
             if (state.lookAgain > 0 && --state.lookAgain == 0) return false;
             for (var point = 0; point < state.points.Length; ++point)
-                if (state.present[point] && state.points[point] == null) return false; // destroyed
+                if (state.present[point] && (state.points[point] == null ||
+                    state.rest != null && (state.restBones[point] == null || state.restIn[point] == null))) return false; // destroyed
             return true;
         }
 
@@ -151,6 +164,9 @@ namespace LiberaFx.Unity
                 if (state.present[point]) state.points[point] = transforms[(int)bones[point]];
                 else state.lookAgain = BoneSlotLookAgain;
             }
+            result = current.PointSetBoneTurns(state.name, out var turns);
+            if (result != NativeResult.Ok) return result;
+            FindBoneSlotRest(state, turns);
             if (message.Length > 0)
             {
                 var animator = root != null ? root.GetComponentInChildren<Animator>(true) : null;
@@ -161,6 +177,41 @@ namespace LiberaFx.Unity
                 Debug.LogWarning($"LIBERA FX: {name}: bone slot '{entry.slot}' has no points: {why}", this);
             state.saidNoSkeleton = why;
             return NativeResult.Ok;
+        }
+
+        // The rest pose of a bone is the bind pose of a renderer that has it. A Transform that is no bone turns with the nearest
+        // bone above it; without one, its rest is where it was found.
+        private static void FindBoneSlotRest(BoneSlotState state, bool wanted)
+        {
+            state.restBones = state.restIn = null;
+            state.rest = null;
+            state.boneMatrices = state.restMatrices = null;
+            if (!wanted) return;
+            var count = state.points.Length;
+            state.restBones = new Transform[count];
+            state.restIn = new Transform[count];
+            state.rest = new Matrix4x4[count];
+            state.boneMatrices = new float[count * 12];
+            state.restMatrices = new float[count * 12];
+            if (state.root == null) return;
+            var known = new Dictionary<Transform, (Transform renderer, Matrix4x4 rest)>();
+            foreach (var renderer in state.root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (renderer.sharedMesh == null) continue;
+                var bones = renderer.bones;
+                var bindposes = renderer.sharedMesh.bindposes;
+                for (var bone = 0; bone < bones.Length && bone < bindposes.Length; ++bone)
+                    if (bones[bone] != null && !known.ContainsKey(bones[bone])) known.Add(bones[bone], (renderer.transform, bindposes[bone].inverse));
+            }
+            for (var point = 0; point < count; ++point)
+            {
+                if (!state.present[point]) continue;
+                var at = state.points[point];
+                while (at != null && !known.ContainsKey(at)) at = at == state.root ? null : at.parent;
+                state.restBones[point] = at != null ? at : state.points[point];
+                state.restIn[point] = at != null ? known[at].renderer : state.root;
+                state.rest[point] = at != null ? known[at].rest : state.root.worldToLocalMatrix * state.points[point].localToWorldMatrix;
+            }
         }
 
         // The Transform with all bones below it: for a Skinned Mesh Renderer the nearest one above both it and its bones.

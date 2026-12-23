@@ -4,6 +4,7 @@
     "AnimationMixer",
     "AnimationPlayer",
     "ArrayMesh",
+    "BoneAttachment3D",
     "Camera3D",
     "CameraAttributesPractical",
     "CanvasLayer",

@@ -419,7 +419,8 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
         }
         if (kind == 16) {
             // #165 Bones and sockets (docs/design/bones.md): u32-length UTF-8 slot; u32-length UTF-8 list, which may be empty; u8
-            // the user columns of Alive and Group. Empty until the engine gives the bones of its character.
+            // the user columns of Alive, Group, Rotation and Velocity (the last two 255 when nothing reads them); u8 1 for the
+            // absolute rotation, 0 for the turn since the rest pose. Empty until the engine gives the bones of its character.
             auto source = std::make_unique<PointSetSource>();
             source->engineMesh = true;
             source->external = 4;
@@ -432,13 +433,17 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
                 return true;
             };
             auto& bones = source->bones;
-            if (!readText(bones.slot, 1, 1024) || !readText(bones.list, 0, bone_points::kLbMaxListBytes) || rest < 2 ||
-                at[0] >= point_set::kLbMaxUserColumns || at[1] >= point_set::kLbMaxUserColumns || at[0] == at[1])
+            if (!readText(bones.slot, 1, 1024) || !readText(bones.list, 0, bone_points::kLbMaxListBytes) || rest < 5 ||
+                at[0] >= point_set::kLbMaxUserColumns || at[1] >= point_set::kLbMaxUserColumns || at[4] > 1)
                 return Result::InvalidBinary;
-            bones.alive = at[0];
-            bones.group = at[1];
-            at += 2;
-            rest -= 2;
+            for (auto column = 0; column < 4; ++column) {
+                if (at[column] != bone_points::kLbNoColumn && at[column] >= point_set::kLbMaxUserColumns) return Result::InvalidBinary;
+                for (auto other = 0; other < column; ++other)
+                    if (at[column] == at[other] && at[column] != bone_points::kLbNoColumn) return Result::InvalidBinary;
+            }
+            bones.columns = {at[0], at[1], at[2], at[3], at[4] == 1};
+            at += 5;
+            rest -= 5;
             source->slot = bones.slot;
             source->meshIdentity = bone_points::setKey(bones);
             auto empty = std::make_shared<point_set::PointSet>();

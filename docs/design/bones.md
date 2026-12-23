@@ -1,6 +1,6 @@
 # Bones and sockets as points (#165)
 
-Status: **stages 1 and 2 are built (2026-12-24). Stages 2b to 5 are design.** The user decided the four questions on 2026-12-23 (section 9).
+Status: **stages 1 to 3 are built (2026-12-24). Stages 2b, 4 and 5 are design.** The user decided the four questions on 2026-12-23 (section 9).
 
 Builds on [Point Sets](point-sets-attributes.md), [shared Point Sets](shared-point-sets.md), [splines by slot](spline-point-sets.md) and [units](units.md).
 
@@ -79,7 +79,7 @@ These rules are one function in Core. An engine hands over its names and gets ba
 
 - **Number:** the index of the point; every reader has it already.
 - **Name:** text is not a value that particles can read. Names are shown in the editor's table of the Point Set and in messages. To choose by name, write the name in the list.
-- **Velocity is made in Core** from two positions in the world, so it needs no code and no unit in an engine. It contains the movement of the character, and is given in the space of the owner, like Position and Rotation. It is 0 in the first frame, after a restart, after a reported jump of the owner, and when a bone returns.
+- **Velocity is made in Core** from two positions in the world, so it needs no code and no unit in an engine. It contains the movement of the character, and is given in the space of the owner, like Position and Rotation. It is 0 in the first frame, after a restart, after a reported jump of the owner, and when a bone returns. The time is that of the effect: a pause keeps the velocity, and the way made in it is no speed. Core makes it at the start of the advance, because only then the time of the step is known; a slot whose velocity is read gives its sets to the worlds there. The place of the owner comes with `FrameInputs::publish`.
 
 ### Rotation: relative or absolute
 
@@ -94,8 +94,10 @@ Decided by the user: the card has a check **Absolute rotation**, off by default.
 
 - **Space:** both are given in the space of the owner, in LIBERA's axes, like Position. With C the change of axes from the engine to LIBERA, *now* the rotation in the owner's space and *rest* the one in the rest pose: relative is `C * now * inverse(rest) * inverse(C)`, absolute is `C * now * inverse(C)`. Core does it in one place; an engine only hands over the two rotations.
 - **Rest pose:** Unreal the reference skeleton; Unity the bind poses of the renderer, and for a Transform that is no bone the nearest bone above it; Godot the bone's rest. A node that somebody moves relative to its bone while playing keeps the turn of the bone in the relative form. Without any bone above it, relative is the turn since the slot was filled.
-- **Cost:** the converter notes whether anything reads the Rotation. If nothing does, the package has no column for it and no engine asks for a rest pose or a rotation.
-- **To be checked in stage 3, in all three engines, before this counts as done:** a bone and a socket on it, turned by a known angle, give the same relative rotation in Unreal, Unity and Godot, and the absolute rotation of a socket is that of its own axes.
+- **How it is given:** each step the engine gives the matrix of the point. For the relative form it also gives the matrix of the bone that the point hangs on, now and in the rest pose, all three to the owner (`setPointSetBonePose`). `pointSetBoneTurns` says whether anybody wants them. Core takes the rotation out of the matrices, so a scale does no harm. A bone that is hidden with a scale of 0 keeps its last rotation. The rest pose stands in the skeleton as it is now, so an effect that is not on the character does not see the character's own turning.
+- **One of two quaternions:** w is never below 0, so that every engine gives the same numbers.
+- **Cost:** the converter notes whether anything reads the Rotation or the Velocity (`PointSetLibraryColumns.Reads`). If nothing does, the package has no column for it (255 in table kind 16) and no engine asks for a rest pose.
+- **Checked:** a bone and a socket on it, turned by 90 degrees about up, with a rest pose that has a turn of its own. The expected numbers of the relative form are the same constants in the tests of Unreal, Unity and Godot; the absolute form is compared with the axes that the engine itself gives.
 
 ### A missing bone
 
@@ -126,7 +128,7 @@ As #374 decided for sockets: **it keeps its place.** The other numbers do not mo
 1. Spawn: **Point Set Sample** (Points, Index = Particle ID or random), store its **Location**.
 2. Update: **Read Point Attributes** at the stored Location, then **Transform Point** with the Emitter Input matrix, then Position.
 
-This is how particles stay on a moving surface today (`GpuPointSetBand`). With an offset from the bone (stage 3): Position + **Quaternion Rotate Vector**(Rotation, offset). To be tried first on the GPU, where only the CPU form of that node was checked.
+This is how particles stay on a moving surface today (`GpuPointSetBand`). With an offset from the bone: Position + **Quaternion Rotate Vector**(Rotation, offset). This node is for CPU particles only. A GPU particle reads the same Rotation; its graph has no quaternion node, so the turn is written with cross products: `p + 2 * cross(q.xyz, cross(q.xyz, v) + q.w * v)`.
 
 To let go, stop writing the position and keep Velocity: the particle then flies on. For particles that lag behind, use the Point's position as the Target.
 
@@ -188,4 +190,4 @@ These follow from earlier decisions: a missing bone keeps its place (#374), the 
 - **Read in the code:** sections 1 and 5 for Core, converter, editor and the engines' files, without a run.
 - **Checked in stage 1:** Unreal registers the wait for the mesh on the component that ticks; a full game frame with an animated mesh was not run.
 - **Supposed, no test yet:** that `Chains` on a slot changes nothing for Constrain Points except leaving out missing points; a drawn line in an engine (the points that a line reads are checked in Core).
-- **Open:** whether reading a point in the root Effect Graph needs more than the nodes of today. It has to be answered in stage 3, before Source goes.
+- **Answered in stage 3: reading a point in the root Effect Graph does need more than the nodes of today.** Point Set Sample and the two Read nodes work in particle graphs only; the root graph has no value that comes from a point. So what only Source could do there, a Direct Draw or a group at a bone, is done in another way: place the effect on the bone, or draw the model with a system of one particle that follows the bone. If effects need the value in the root, the way is a named input that Core fills from a point of the slot. No engine would need code for it.

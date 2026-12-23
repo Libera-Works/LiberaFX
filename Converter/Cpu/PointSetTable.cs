@@ -110,8 +110,9 @@ public sealed record SharedPointRead(Guid Id, string Name, IReadOnlyList<string>
     IReadOnlyList<(string Attribute, int Column, int Conversion)> Columns);
 
 // #165 (bones.md): the card's own list of bones, which counts while the placed effect has none for the slot, and the user
-// columns (0-based) that Alive and Group fill.
-public sealed record BonePointRead(string List, int AliveColumn, int GroupColumn);
+// columns (0-based) that its values fill. Rotation and Velocity have one only when something in the effect reads them: the
+// engine then gives the rest pose too. Absolute: the bone's or the socket's own axes, else the turn since the rest pose.
+public sealed record BonePointRead(string List, int AliveColumn, int GroupColumn, int? RotationColumn = null, int? VelocityColumn = null, bool Absolute = false);
 
 // #183 Sort Points (Core point_set::SortOrder). Key: 0 keep, 1 along Axis, 2 angle around Axis through Center, 3
 // distance from Center, 4 attribute value. Strips: 0 one, 1 Parts equal runs, 2 by the strip attribute rounded to Step.
@@ -402,6 +403,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
         var ruleStarts = new List<(int Start, GraphNodeSnapshot? Rule, PointSetSortOrder? Sort)>();
         // #107: the user columns every Point Attributes card declares, numbered once for the scope.
         var columns = new List<PointAttributeColumns.Column>();
+        var reads = new Lazy<IReadOnlySet<string>>(() => Services.PointSets.PointSetLibraryColumns.Reads(root));
         foreach (var output in graph.Nodes.Where(node => node.Kind.Value == OutputKind))
         {
             var name = Text(output).Trim();
@@ -478,7 +480,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
                 {
                     if (IsBones(model))
                     {
-                        var bones = BoneRead(model, name, columns);
+                        var bones = BoneRead(model, name, columns, reads.Value);
                         // A placed effect fills a slot once, so two cards cannot want different bones in it.
                         if (bones.List.Length > 0 && sets.FirstOrDefault(set => set.PointSlot == slot && set.Bones is { List.Length: > 0 } other && other.List != bones.List) is { } clash)
                             throw new InvalidDataException($"The Point Sets '{clash.Name}' and '{name}' fill slot '{slot}' with different bones. Give one of them another slot.");
@@ -715,25 +717,28 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
 
     // #165: External Points set to read bones and sockets of the character the effect is placed on.
     public static bool IsBones(GraphNodeSnapshot node) => EffectiveValue(node, "source").GetString() == "bones";
-    public const string GroupAttribute = "Group";
+    public const string GroupAttribute = "Group", RotationAttribute = "Rotation", VelocityAttribute = "Velocity";
+    public const string AbsoluteRotationParameter = "absoluteRotation";
     public const int MaxBoneListBytes = 4096; // Core bone_points::kLbMaxListBytes
 
-    private static BonePointRead BoneRead(GraphNodeSnapshot model, string name, List<PointAttributeColumns.Column> columns)
+    private static BonePointRead BoneRead(GraphNodeSnapshot model, string name, List<PointAttributeColumns.Column> columns, IReadOnlySet<string> reads)
     {
         var list = Parameter(model, "bones").Trim();
         if (list.Contains('\0')) throw new InvalidDataException($"Point Set '{name}': the list of bones has a character that is no text.");
         if (System.Text.Encoding.UTF8.GetByteCount(list) > MaxBoneListBytes)
             throw new InvalidDataException($"Point Set '{name}': the list of bones is longer than {MaxBoneListBytes} bytes.");
-        int Column(string attribute)
+        int Column(string attribute, int width = 1)
         {
             var index = columns.FindIndex(item => item.Name == attribute);
-            if (index >= 0 && columns[index].Width != 1)
-                throw new InvalidDataException($"Point Set '{name}': bones give the attribute '{attribute}' as a Float, and another Point Set makes it a {columns[index].Type}. Rename that one.");
+            if (index >= 0 && columns[index].Width != width)
+                throw new InvalidDataException($"Point Set '{name}': bones give the attribute '{attribute}' as a {PointAttributeColumns.Types[width - 1]}, and another Point Set makes it a {columns[index].Type}. Rename that one.");
             if (index >= 0) return index;
-            columns.Add(new PointAttributeColumns.Column(attribute, 1));
+            columns.Add(new PointAttributeColumns.Column(attribute, width));
             return columns.Count - 1;
         }
-        return new BonePointRead(list, Column(SharedPointNames.AliveAttribute), Column(GroupAttribute));
+        int? Read(string attribute, int width) => reads.Contains(attribute) ? Column(attribute, width) : null;
+        return new BonePointRead(list, Column(SharedPointNames.AliveAttribute), Column(GroupAttribute), Read(RotationAttribute, 4), Read(VelocityAttribute, 3),
+            EffectiveValue(model, AbsoluteRotationParameter).ValueKind == System.Text.Json.JsonValueKind.True);
     }
 
     // The registry entry an External Points card means: its id, then the name it last saw (a recreated list).

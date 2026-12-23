@@ -3,6 +3,7 @@
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include "liberafx/engine/PointSets/LbPointSet.h"
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <cstring>
@@ -193,14 +194,67 @@ auto choose(const std::string& list, const std::vector<std::string>& names) -> C
 
 auto setKey(const Read& read) -> std::string
 {
-    if (read.alive == kLbNoColumn && read.group == kLbNoColumn) return pointSetPointsKey(read.slot);
-    return std::string("\x1f" "bones\x1f") + std::to_string(read.alive) + '\x1f' + std::to_string(read.group) + '\x1f' + read.slot;
+    const auto& columns = read.columns;
+    const auto none = [](std::uint8_t column) { return column == kLbNoColumn; };
+    if (none(columns.alive) && none(columns.group) && none(columns.rotation) && none(columns.velocity)) return pointSetPointsKey(read.slot);
+    auto key = std::string("\x1f" "bones\x1f");
+    for (const auto column : {columns.alive, columns.group, columns.rotation, columns.velocity}) key += std::to_string(column) + '\x1f';
+    // Which rotation it is makes no difference where nobody reads it.
+    return key + (columns.absolute && !none(columns.rotation) ? "a\x1f" : "r\x1f") + read.slot;
+}
+
+void Pose::resize(std::size_t points)
+{
+    positions.assign(points * 3, 0.0f);
+    for (auto* turned : {&rotations, &turns})
+    {
+        turned->assign(points * 4, 0.0f);
+        for (auto point = std::size_t{}; point < points; ++point) (*turned)[point * 4 + 3] = 1;
+    }
+}
+
+void Pose::copyPoint(const Pose& from, std::size_t point)
+{
+    std::copy_n(&from.positions[point * 3], 3, &positions[point * 3]);
+    std::copy_n(&from.rotations[point * 4], 4, &rotations[point * 4]);
+    std::copy_n(&from.turns[point * 4], 4, &turns[point * 4]);
+}
+
+void Motion::resize(std::size_t points)
+{
+    velocities.assign(points * 4, 0.0f);
+    places.assign(points * 3, 0.0);
+    known.assign(points, 0);
+}
+
+void Motion::copyPoint(const Motion& from, std::size_t point)
+{
+    std::copy_n(&from.velocities[point * 4], 4, &velocities[point * 4]);
+    std::copy_n(&from.places[point * 3], 3, &places[point * 3]);
+    known[point] = from.known[point];
+}
+
+auto Slot::readsAbsolute() const noexcept -> bool
+{
+    return std::any_of(sets.begin(), sets.end(), [](const auto& set) { return set.columns.rotation != kLbNoColumn && set.columns.absolute; });
+}
+
+auto Slot::readsTurns() const noexcept -> bool
+{
+    return std::any_of(sets.begin(), sets.end(), [](const auto& set) { return set.columns.rotation != kLbNoColumn && !set.columns.absolute; });
+}
+
+auto Slot::readsVelocity() const noexcept -> bool
+{
+    return std::any_of(sets.begin(), sets.end(), [](const auto& set) { return set.columns.velocity != kLbNoColumn; });
 }
 
 namespace bone_points_detail {
 // The points in effect space. Those of missing bones stay in the set and out of its chain; each group is a chain.
-auto build(const Choice& choice, const std::vector<float>& positions, SlotSet& out) -> Result
+auto build(const Slot& slot, SlotSet& out) -> Result
 {
+    const auto& choice = slot.choice;
+    const auto& columnsOf = out.columns;
     const auto count = choice.bones.size();
     auto vertices = std::vector<LiberaProceduralModelVertex>(count);
     auto chains = point_set::Chains{};
@@ -209,7 +263,7 @@ auto build(const Choice& choice, const std::vector<float>& positions, SlotSet& o
     for (auto point = std::size_t{}; point < count; ++point)
     {
         auto& vertex = vertices[point];
-        std::copy_n(&positions[point * 3], 3, vertex.position);
+        std::copy_n(&slot.pose.positions[point * 3], 3, vertex.position);
         vertex.normal[1] = 1;
         vertex.tangent[0] = vertex.tangent[3] = 1;
         for (auto& channel : vertex.color) channel = 1;
@@ -225,7 +279,7 @@ auto build(const Choice& choice, const std::vector<float>& positions, SlotSet& o
     if (const auto result = set->configure(view); result != Result::Ok) return result;
     if (count)
         if (const auto result = set->setChains(std::move(chains)); result != Result::Ok) return result;
-    if (count && (out.alive != kLbNoColumn || out.group != kLbNoColumn))
+    if (count && out.key != pointSetPointsKey(slot.name))
     {
         auto columns = std::vector<std::vector<float>>(point_set::kLbMaxUserColumns);
         const auto fill = [&](std::uint8_t column, auto value) {
@@ -233,13 +287,145 @@ auto build(const Choice& choice, const std::vector<float>& positions, SlotSet& o
             columns[column].assign(count * 4, 0.0f);
             for (auto point = std::size_t{}; point < count; ++point) columns[column][point * 4] = value(point);
         };
-        fill(out.alive, [&](std::size_t point) { return choice.bones[point] == kLbMissingBone ? 0.0f : 1.0f; });
-        fill(out.group, [&](std::size_t point) { return static_cast<float>(choice.groups[point]); });
+        fill(columnsOf.alive, [&](std::size_t point) { return choice.bones[point] == kLbMissingBone ? 0.0f : 1.0f; });
+        fill(columnsOf.group, [&](std::size_t point) { return static_cast<float>(choice.groups[point]); });
+        if (columnsOf.rotation != kLbNoColumn) columns[columnsOf.rotation] = columnsOf.absolute ? slot.pose.rotations : slot.pose.turns;
+        if (columnsOf.velocity != kLbNoColumn) columns[columnsOf.velocity] = slot.motion.velocities;
         if (const auto result = set->setUserColumns(std::move(columns)); result != Result::Ok) return result;
     }
     out.live = std::move(set);
     out.before.reset();
     return Result::Ok;
+}
+
+// The rotation in a 3x3 matrix (row-major, column vectors, host axes) that may have a scale, as a quaternion in the
+// effect's axes. False when a scale of 0 left no rotation. The axes stay as near to the matrix's as they can.
+auto rotationOf(const double matrix[9], const HostToEffect& map, float out[4]) noexcept -> bool
+{
+    double axis[3][3]; // the columns
+    for (auto column = 0; column < 3; ++column)
+        for (auto row = 0; row < 3; ++row) axis[column][row] = matrix[row * 3 + column];
+    const auto dot = [](const double* a, const double* b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; };
+    const auto unit = [&](double* value) {
+        const auto length = std::sqrt(dot(value, value));
+        if (!(length > 1e-12) || !std::isfinite(length)) return false;
+        for (auto lane = 0; lane < 3; ++lane) value[lane] /= length;
+        return true;
+    };
+    for (auto& value : axis)
+        if (!unit(value)) return false;
+    for (auto column = 1; column < 3; ++column)
+    {
+        for (auto before = 0; before < column; ++before)
+        {
+            const auto along = dot(axis[column], axis[before]);
+            for (auto lane = 0; lane < 3; ++lane) axis[column][lane] -= along * axis[before][lane];
+        }
+        if (!unit(axis[column])) return false;
+    }
+    const double cross[3] = {axis[0][1] * axis[1][2] - axis[0][2] * axis[1][1], axis[0][2] * axis[1][0] - axis[0][0] * axis[1][2],
+        axis[0][0] * axis[1][1] - axis[0][1] * axis[1][0]};
+    // A mirrored bone (a scale below 0) has no rotation of its own: all three axes are turned round.
+    const auto side = dot(cross, axis[2]) < 0 ? -1.0 : 1.0;
+    const auto at = [&](int row, int column) { return side * axis[column][row]; };
+    double turn[4];
+    const auto trace = at(0, 0) + at(1, 1) + at(2, 2);
+    if (trace > 0)
+    {
+        const auto s = 2 * std::sqrt(trace + 1);
+        turn[0] = (at(2, 1) - at(1, 2)) / s;
+        turn[1] = (at(0, 2) - at(2, 0)) / s;
+        turn[2] = (at(1, 0) - at(0, 1)) / s;
+        turn[3] = s / 4;
+    }
+    else
+    {
+        const auto i = at(0, 0) >= at(1, 1) && at(0, 0) >= at(2, 2) ? 0 : at(1, 1) >= at(2, 2) ? 1 : 2;
+        const auto j = (i + 1) % 3, k = (i + 2) % 3;
+        const auto s = 2 * std::sqrt(std::max(0.0, 1 + at(i, i) - at(j, j) - at(k, k)));
+        turn[i] = s / 4;
+        turn[j] = (at(j, i) + at(i, j)) / s;
+        turn[k] = (at(k, i) + at(i, k)) / s;
+        turn[3] = (at(k, j) - at(j, k)) / s;
+    }
+    double effect[3];
+    map.turn(turn, map.mirror, effect);
+    // One of the two quaternions of a rotation, so that every engine gives the same numbers: w is not below 0. At half a
+    // turn, where w is 0, the first axis that counts is above 0.
+    auto first = turn[3];
+    for (auto lane = 0; lane < 3 && std::abs(first) < 1e-6; ++lane) first = effect[lane];
+    const auto sign = first < 0 ? -1.0 : 1.0;
+    for (auto lane = 0; lane < 3; ++lane) out[lane] = static_cast<float>(effect[lane] * sign + 0.0);
+    out[3] = static_cast<float>(turn[3] * sign);
+    return true;
+}
+
+// now * inverse(rest) of the 3x3 parts of two 3x4 matrices. False when rest has no inverse.
+auto turnSince(const float* rest, const float* now, double out[9]) noexcept -> bool
+{
+    double r[9], n[9];
+    for (auto row = 0; row < 3; ++row)
+        for (auto column = 0; column < 3; ++column)
+        {
+            r[row * 3 + column] = rest[row * 4 + column];
+            n[row * 3 + column] = now[row * 4 + column];
+        }
+    const double inverse[9] = {r[4] * r[8] - r[5] * r[7], r[2] * r[7] - r[1] * r[8], r[1] * r[5] - r[2] * r[4],
+        r[5] * r[6] - r[3] * r[8], r[0] * r[8] - r[2] * r[6], r[2] * r[3] - r[0] * r[5],
+        r[3] * r[7] - r[4] * r[6], r[1] * r[6] - r[0] * r[7], r[0] * r[4] - r[1] * r[3]};
+    const auto determinant = r[0] * inverse[0] + r[1] * inverse[3] + r[2] * inverse[6];
+    if (determinant == 0 || !std::isfinite(determinant)) return false;
+    for (auto row = 0; row < 3; ++row)
+        for (auto column = 0; column < 3; ++column)
+        {
+            auto sum = 0.0;
+            for (auto lane = 0; lane < 3; ++lane) sum += n[row * 3 + lane] * inverse[lane * 3 + column];
+            out[row * 3 + column] = sum / determinant;
+        }
+    return true;
+}
+
+// The velocities of a slot after `seconds` of effect time, with its owner at `owner` (effect space to the world, metres).
+// True when one of them is another than before. A pause keeps them, and the way that was made in it is no speed.
+auto moveSlot(Slot& slot, const std::array<double, 16>& owner, double seconds, bool jumped) noexcept -> bool
+{
+    auto& motion = slot.motion;
+    // The world's velocity in the owner's space: the Owner Matrix gives the world's again, also with a scale.
+    const double linear[9] = {owner[0], owner[1], owner[2], owner[4], owner[5], owner[6], owner[8], owner[9], owner[10]};
+    const double inverse[9] = {linear[4] * linear[8] - linear[5] * linear[7], linear[2] * linear[7] - linear[1] * linear[8],
+        linear[1] * linear[5] - linear[2] * linear[4], linear[5] * linear[6] - linear[3] * linear[8],
+        linear[0] * linear[8] - linear[2] * linear[6], linear[2] * linear[3] - linear[0] * linear[5],
+        linear[3] * linear[7] - linear[4] * linear[6], linear[1] * linear[6] - linear[0] * linear[7],
+        linear[0] * linear[4] - linear[1] * linear[3]};
+    const auto determinant = linear[0] * inverse[0] + linear[1] * inverse[3] + linear[2] * inverse[6];
+    auto changed = false;
+    for (auto point = std::size_t{}; point < slot.choice.bones.size(); ++point)
+    {
+        const auto* position = &slot.pose.positions[point * 3];
+        auto* before = &motion.places[point * 3];
+        auto* velocity = &motion.velocities[point * 4];
+        const auto there = slot.posed && slot.choice.bones[point] != kLbMissingBone;
+        const auto begins = !there || !motion.known[point] || jumped || determinant == 0;
+        double way[3];
+        for (auto axis = 0; axis < 3; ++axis)
+        {
+            const auto* row = &owner[static_cast<std::size_t>(axis) * 4];
+            const auto place = row[0] * position[0] + row[1] * position[1] + row[2] * position[2] + row[3];
+            way[axis] = place - before[axis];
+            before[axis] = place;
+        }
+        motion.known[point] = there;
+        if (!begins && seconds <= 0) continue;
+        for (auto axis = 0; axis < 3; ++axis)
+        {
+            const auto value = begins ? 0.0
+                : (inverse[axis * 3] * way[0] + inverse[axis * 3 + 1] * way[1] + inverse[axis * 3 + 2] * way[2]) / determinant / seconds;
+            const auto stored = std::isfinite(static_cast<float>(value)) ? static_cast<float>(value + 0.0) : 0.0f;
+            changed |= stored != velocity[axis];
+            velocity[axis] = stored;
+        }
+    }
+    return changed;
 }
 
 auto unknownSlot(const std::string& slot, const std::vector<std::string>& slots) -> std::string
@@ -272,13 +458,19 @@ auto SpawnableHost::setPointSetBones(const char* slot, const char* list, const c
         auto next = found == slots.end() ? Slot{} : *found;
         next.name = slot;
         const auto before = std::move(next.choice);
-        const auto positions = std::move(next.positions);
+        const auto pose = std::move(next.pose);
+        const auto motion = std::move(next.motion);
         next.choice = choose(list, split);
         const auto count = next.choice.bones.size();
-        next.positions.assign(count * 3, 0.0f);
+        next.pose.resize(count);
+        next.motion.resize(count);
         // A point that keeps its name keeps its place until the next pose.
         for (auto point = std::size_t{}; point < count && point < before.names.size(); ++point)
-            if (next.choice.names[point] == before.names[point]) std::copy_n(&positions[point * 3], 3, &next.positions[point * 3]);
+            if (next.choice.names[point] == before.names[point])
+            {
+                next.pose.copyPoint(pose, point);
+                next.motion.copyPoint(motion, point);
+            }
         for (const auto& item : next.choice.messages)
         {
             if (std::find(next.said.begin(), next.said.end(), item.about) != next.said.end()) continue;
@@ -293,7 +485,7 @@ auto SpawnableHost::setPointSetBones(const char* slot, const char* list, const c
             for (const auto& read : pointSetBoneReads())
             {
                 if (std::find(known.begin(), known.end(), read.slot) == known.end()) known.push_back(read.slot);
-                if (read.slot == next.name) next.sets.push_back({setKey(read), read.alive, read.group});
+                if (read.slot == next.name) next.sets.push_back({setKey(read), read.columns});
             }
             if (next.sets.empty()) message += (message.empty() ? "" : "\n") + bone_points_detail::unknownSlot(next.name, known);
         }
@@ -306,7 +498,7 @@ auto SpawnableHost::setPointSetBones(const char* slot, const char* list, const c
         {
             next.posed = false;
             for (auto& set : next.sets)
-                if (const auto result = bone_points_detail::build(next.choice, next.positions, set); result != Result::Ok) return result;
+                if (const auto result = bone_points_detail::build(next, set); result != Result::Ok) return result;
             for (const auto& set : next.sets) publishSharedPointSet(set.key, set.live);
         }
         if (found == slots.end()) slots.push_back(std::move(next));
@@ -316,7 +508,15 @@ auto SpawnableHost::setPointSetBones(const char* slot, const char* list, const c
     catch (const std::bad_alloc&) { return Result::InsufficientWork; }
 }
 
-auto SpawnableHost::setPointSetBonePose(const char* slot, const float* matrices, std::uint32_t count) noexcept -> Result
+auto SpawnableHost::pointSetBoneTurns(const char* slot) const noexcept -> bool
+{
+    const auto& slots = impl_->boneSlots;
+    const auto found = std::find_if(slots.begin(), slots.end(), [&](const auto& item) { return slot && item.name == slot; });
+    return found != slots.end() && found->readsTurns();
+}
+
+auto SpawnableHost::setPointSetBonePose(const char* slot, const float* matrices, std::uint32_t count, const float* bones,
+    const float* rest) noexcept -> Result
 {
     using namespace bone_points;
     if (!slot || (!matrices && count)) return Result::InvalidArgument;
@@ -324,36 +524,94 @@ auto SpawnableHost::setPointSetBonePose(const char* slot, const float* matrices,
     auto& slots = impl_->boneSlots;
     const auto found = std::find_if(slots.begin(), slots.end(), [&](const auto& item) { return item.name == slot; });
     if (found == slots.end() || found->choice.bones.size() != count) return Result::InvalidArgument;
+    const auto absolute = found->readsAbsolute(), turns = found->readsTurns();
+    if (turns && count && (!bones || !rest)) return Result::InvalidArgument;
     try
     {
-        auto& positions = found->next;
-        positions = found->positions;
+        auto& next = found->next;
+        next = found->pose;
+        const auto map = HostToEffect(impl_->coordinateBasis);
+        const auto finite = [](const float* matrix) { return std::all_of(matrix, matrix + 12, [](float value) { return std::isfinite(value); }); };
         for (auto point = std::size_t{}; point < count; ++point)
         {
             if (found->choice.bones[point] == kLbMissingBone) continue;
             const auto* matrix = matrices + point * 12;
-            if (!std::all_of(matrix, matrix + 12, [](float value) { return std::isfinite(value); })) return Result::InvalidArgument;
+            if (!finite(matrix)) return Result::InvalidArgument;
             // The place in a transform converts as a place does.
             double place[3] = {matrix[3], matrix[7], matrix[11]};
             if (convertCoordinates(impl_->coordinateBasis, SpatialValueKind::Position, false, place, 3, place) != Result::Ok)
                 return Result::InvalidArgument;
-            for (auto axis = 0; axis < 3; ++axis) positions[point * 3 + axis] = static_cast<float>(place[axis] + 0.0); // never -0
+            for (auto axis = 0; axis < 3; ++axis) next.positions[point * 3 + axis] = static_cast<float>(place[axis] + 0.0); // never -0
+            // A bone that is scaled to nothing keeps the rotation it had.
+            if (absolute)
+            {
+                const double own[9] = {matrix[0], matrix[1], matrix[2], matrix[4], matrix[5], matrix[6], matrix[8], matrix[9], matrix[10]};
+                (void)bone_points_detail::rotationOf(own, map, &next.rotations[point * 4]);
+            }
+            if (turns)
+            {
+                const auto *now = bones + point * 12, *before = rest + point * 12;
+                if (!finite(now) || !finite(before)) return Result::InvalidArgument;
+                double since[9];
+                if (bone_points_detail::turnSince(before, now, since)) (void)bone_points_detail::rotationOf(since, map, &next.turns[point * 4]);
+            }
         }
         // A character that stands still costs no new set (and no new GPU block).
-        if (found->posed && positions == found->positions) return Result::Ok;
-        // The list is the same, so only the places change. The set before the live one is free when every world has taken
-        // the live one; a set that a reader still holds is never written.
-        for (auto& item : found->sets)
-        {
-            auto set = std::move(item.before);
-            if (set && set.use_count() == 1) std::atomic_thread_fence(std::memory_order_acquire);
-            else set = std::make_shared<point_set::PointSet>(*item.live);
-            if (const auto result = set->reposition(positions.data(), static_cast<std::uint32_t>(count)); result != Result::Ok) return result;
-            publishSharedPointSet(item.key, set);
-            item.before = std::exchange(item.live, std::move(set));
-        }
-        found->positions.swap(positions);
+        if (found->posed && next == found->pose) return Result::Ok;
+        std::swap(found->pose, next);
         found->posed = true;
+        // How fast the points move is known when the time of the step is.
+        found->fresh = true;
+        return found->readsVelocity() ? Result::Ok : publishBonePose(*found);
+    }
+    catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+}
+
+// The list is the same, so only the values change. The set before the live one is free when every world has taken the live
+// one; a set that a reader still holds is never written.
+auto SpawnableHost::publishBonePose(bone_points::Slot& slot) -> Result
+{
+    using bone_points::kLbNoColumn;
+    const auto count = static_cast<std::uint32_t>(slot.choice.bones.size());
+    for (auto& item : slot.sets)
+    {
+        auto set = std::move(item.before);
+        if (set && set.use_count() == 1) std::atomic_thread_fence(std::memory_order_acquire);
+        else set = std::make_shared<point_set::PointSet>(*item.live);
+        if (const auto result = set->reposition(slot.pose.positions.data(), count); result != Result::Ok) return result;
+        const auto& columns = item.columns;
+        if (count && columns.rotation != kLbNoColumn)
+            if (const auto result = set->writeUserColumn(columns.rotation, (columns.absolute ? slot.pose.rotations : slot.pose.turns).data()); result != Result::Ok)
+                return result;
+        if (count && columns.velocity != kLbNoColumn)
+            if (const auto result = set->writeUserColumn(columns.velocity, slot.motion.velocities.data()); result != Result::Ok) return result;
+        publishSharedPointSet(item.key, set);
+        item.before = std::exchange(item.live, std::move(set));
+    }
+    slot.fresh = false;
+    return Result::Ok;
+}
+
+auto SpawnableHost::setBoneOwner(const double* matrix, bool jumped) noexcept -> Result
+{
+    if (!matrix) return Result::InvalidArgument;
+    if (impl_->operationActive) return Result::Busy;
+    impl_->boneOwnerJumped = jumped;
+    return convertCoordinates(impl_->coordinateBasis, SpatialValueKind::Transform, false, matrix, 16, impl_->boneOwner.data());
+}
+
+auto SpawnableHost::moveBonePoints(double seconds) noexcept -> Result
+{
+    const auto jumped = std::exchange(impl_->boneOwnerJumped, false);
+    try
+    {
+        for (auto& slot : impl_->boneSlots)
+        {
+            if (!slot.readsVelocity()) continue;
+            const auto moved = bone_points::bone_points_detail::moveSlot(slot, impl_->boneOwner, seconds, jumped);
+            if (!moved && !slot.fresh) continue;
+            if (const auto result = publishBonePose(slot); result != Result::Ok) return result;
+        }
         return Result::Ok;
     }
     catch (const std::bad_alloc&) { return Result::InsufficientWork; }

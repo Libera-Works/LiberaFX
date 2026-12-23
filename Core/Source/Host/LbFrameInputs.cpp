@@ -97,6 +97,7 @@ void FrameInputs::beginFrame()
 {
     decided_ = false;
     frameDiscontinuity_ = false;
+    ownerJumped_ = false;
     for (auto& entry : views_)
     {
         entry.sampled = false;
@@ -173,6 +174,8 @@ void FrameInputs::decide(double unitsPerMetre)
         else if (settings.teleportDistance > 0 && distance(owner_, lastOwner_) / unitsPerMetre > settings.teleportDistance)
             queue(lastOwner_, owner_, static_cast<std::int32_t>(DiscontinuityKind::Teleport));
     }
+    // A cut of the camera is a discontinuity too, but the owner stays where it is.
+    ownerJumped_ = report_.pending;
     for (auto& entry : views_)
     {
         const auto valid = entry.sampled && entry.sample.valid;
@@ -250,6 +253,8 @@ auto FrameInputs::publish(SpawnableHost& host) -> Result
         if (result != Result::Ok) return result;
     }
 
+    // #165: for the bones that give their velocity. An owner that is no transform moves nobody.
+    if (hasOwner_) (void)host.setBoneOwner(owner_.data(), ownerJumped_);
     if (hasOwner_ && needsOwner(host))
     {
         const auto result = host.setOwnerMatrix(owner_.data(), owner_.size());

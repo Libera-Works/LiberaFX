@@ -257,6 +257,12 @@ auto SpawnableHost::advanceFrameImpl(double at, double delta, bool effectWorld, 
     }
     ~FreezeScale() { if (active) host.timeScale = saved; }
   } freezeScale{*impl_};
+  if (!impl_->boneSlots.empty() && impl_->failure == Result::Ok && !impl_->operationActive && std::isfinite(at) && at >= 0) { // #165
+    const auto before = impl_->packageData.fixedStepRate != 0 ? impl_->fixedInputTicks : impl_->realTicks;
+    const auto now = ticks::ticksFromSeconds(at);
+    const auto seconds = now > before ? ticks::secondsFromTicks(now - before) * impl_->timeScale : 0.0;
+    if (const auto moved = moveBonePoints(seconds); moved != Result::Ok) return moved;
+  }
   const auto result = impl_->packageData.fixedStepRate != 0 ? advanceFixedImpl(at, delta, effectWorld, allSteps)
                                                             : advanceStepImpl(at, delta, effectWorld);
   impl_->endCpuGroupFrame();
