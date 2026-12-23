@@ -71,6 +71,12 @@ writes out (the editor says so next to the write setting).
 - **Dependency graph (#203):** a soft `read` of channel `points:<name>`, carrying the registry id; the package's
   dependency table keeps the id (category 5) so engines can find publishers and library assets by id. Registered
   names never dangle (the game publishes them); an unregistered one is the `UnregisteredName` warning.
+- **Settings (#218):** Settings ▸ Project ▸ Shared Names edits the same list: add, rename, attributes, groups, delete. Each
+  change reads the file again first. A group and its names have the same attributes, so the group's row changes them all
+  together and the row of a name in a group shows them read-only. A name in a group cannot be deleted. The page counts the
+  effects that read a name, also through a group.
+- **On the card (#218):** the drop-down Shared name sets `shared`; `sharedName` follows by itself and has no field. A name
+  that is not in the list stays visible as such. A change of the list reaches the cards of open effects without an edit of them.
 - **MCP:** `libera_shared_point_names` lists names with their readers, sets entries, and removes a name only with
   `confirm` while it is read.
 

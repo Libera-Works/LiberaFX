@@ -1030,7 +1030,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
 
     private IReadOnlyList<NodeParameterDefinition> VisibleParameters(GraphNodeDefinition definition) =>
         definition.Parameters.Where(parameter =>
-            !parameter.Hidden &&
+            !parameter.Hidden && !SharedPointCard.HasNoField(definition.Kind, parameter.Id) &&
             (!IsGpuParticle || parameter.Type != "gpuState") &&
             (!IsSequence || parameter.Id != SequenceSchema.OutputCountParameter) &&
             (!IsComment || parameter.Id is not ("image" or "width" or "height")) &&

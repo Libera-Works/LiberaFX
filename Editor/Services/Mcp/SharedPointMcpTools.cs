@@ -49,9 +49,10 @@ public sealed class SharedPointMcpTools
                     var readers = Readers(entry, graph);
                     if (readers.Length > 0 && !confirm)
                         return JsonSerializer.Serialize(new { removed = false, readers, message = $"'{entry.Name}' is read by {readers.Length} node(s). Pass confirm=true to remove it anyway." });
-                    if (current.Any(item => item.Members?.Contains(entry.Id) == true))
-                        throw new McpException($"'{entry.Name}' is a member of a group. Remove it from the group first.");
-                    Save(profiles, current.Where(item => item.Id != entry.Id).ToArray());
+                    IReadOnlyList<SharedPointName> rest;
+                    try { rest = Models.Graph.SharedPointNames.Without(current, entry.Id); }
+                    catch (InvalidDataException ex) { throw new McpException(ex.Message); }
+                    Save(profiles, rest);
                     return JsonSerializer.Serialize(new { removed = true, readers });
                 }
                 default:
@@ -128,11 +129,7 @@ public sealed class SharedPointMcpTools
 
     // The nodes that read the entry: External Points cards whose points channel carries its id.
     public static object[] Readers(SharedPointName entry, DependencyGraph graph) =>
-        graph.Vertices.Where(vertex => vertex.Kind == DependencyVertexKind.Channel && vertex.Category == DependencyChannelCategory.Points &&
-                                       (vertex.Id == entry.Id || vertex.Id == Guid.Empty && vertex.Tag == entry.Name))
-            .SelectMany(vertex => graph.DependedBy(vertex.Key))
-            .Where(edge => edge.Kind == DependencyEdgeKind.Read)
-            .Select(edge => (object)new { effect = edge.From, name = graph.Find(edge.From)?.Name, nodeId = edge.NodeId, node = edge.NodeName })
+        SharedPointReaders.Of(entry, graph).Select(edge => (object)new { effect = edge.From, name = graph.Find(edge.From)?.Name, nodeId = edge.NodeId, node = edge.NodeName })
             .ToArray();
 
     private static object Row(SharedPointName entry, DependencyGraph graph) => new

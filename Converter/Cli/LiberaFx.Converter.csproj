@@ -60,6 +60,7 @@
     <Compile Include="..\..\Editor\Models\Graph\NoiseCard.cs" Link="Models\NoiseCard.cs" />
     <Compile Include="..\..\Editor\Models\Graph\PictureCards.cs" Link="Models\PictureCards.cs" />
     <Compile Include="..\..\Editor\Models\Graph\SharedPointNames.cs" Link="Models\SharedPointNames.cs" />
+    <Compile Include="..\..\Editor\Models\Graph\SharedPointCard.cs" Link="Models\SharedPointCard.cs" />
     <Compile Include="..\..\Editor\Models\Graph\ProjectOwner.cs" Link="Models\ProjectOwner.cs" />
     <Compile Include="..\..\Editor\Models\Graph\MaterialParameters.cs" Link="Models\MaterialParameters.cs" />
     <Compile Include="..\..\Editor\Models\Graph\ModelParticleValues.cs" Link="Models\ModelParticleValues.cs" />

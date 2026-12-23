@@ -528,7 +528,9 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   other name arrives as sent. Read Normal with Read Point Attributes, the rest
   with Read Point Attribute. Export the effects that read the name again after a
   change. The card stores the
-  registry id (`shared`) and the name it last saw (`sharedName`). Manage the
+  registry id (`shared`) and the name it last saw (`sharedName`, which follows
+  when `shared` is set by itself). The user manages the registry in Settings →
+  Project → Shared Names and picks the name on the card; you manage the same
   registry with `libera_shared_point_names` (`list` / `set` / `remove`; remove
   needs `confirm=true` while effects read the name). For the same effect at many
   places with few particles each (torches, candles, pickups), prefer ONE effect

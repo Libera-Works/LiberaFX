@@ -40,15 +40,17 @@
     },
     {
       "id": "shared",
-      "name": "Shared name id",
-      "displayNameKey": "PointSet.SharedId",
+      "name": "Shared name",
+      "displayNameKey": "PointSet.SharedName",
       "type": "string",
-      "defaultValue": ""
+      "defaultValue": "",
+      "enabledWhen": { "parameter": "source", "equals": "shared" },
+      "editor": { "kind": "choices", "choices": [ { "value": "", "name": "(none)", "displayNameKey": "PointSet.None" } ] }
     },
     {
       "id": "sharedName",
-      "name": "Shared name",
-      "displayNameKey": "PointSet.SharedName",
+      "name": "Shared name last seen",
+      "displayNameKey": "PointSet.SharedNameLastSeen",
       "type": "string",
       "defaultValue": ""
     },

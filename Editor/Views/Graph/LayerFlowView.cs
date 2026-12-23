@@ -184,7 +184,8 @@ public sealed partial class LayerFlowView : UserControl
     private void OnGraphChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(GraphWorkspaceViewModel.IsLayerFlow) or nameof(GraphWorkspaceViewModel.SelectedNode) or
-            nameof(GraphWorkspaceViewModel.SelectionCount) or nameof(GraphWorkspaceViewModel.IsReadOnly))
+            nameof(GraphWorkspaceViewModel.SelectionCount) or nameof(GraphWorkspaceViewModel.IsReadOnly) or
+            nameof(Models.Graph.SharedPointNames))
             QueueRefresh();
     }
 

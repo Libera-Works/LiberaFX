@@ -4706,8 +4706,8 @@ title: 標準ノード図鑑
 - **検索でも見つかる語:** `bone`, `socket`, `skeleton`, `joint`, `attach`, `hand`, `ボーン`, `骨`, `ソケット`, `スケルトン`
 - **設定と既定値:**
   - 受け取り元 `source` (`string`): `"slot"`
-  - 共有名の ID `shared` (`string`): `""`
-  - 共有名 `sharedName` (`string`): `""`
+  - 共有名 `shared` (`string`): `""`
+  - 最後に見た共有名 `sharedName` (`string`): `""`
   - ライブラリ ID `library` (`string`): `""`
   - ライブラリ `libraryName` (`string`): `""`
   - ライブラリの Point Set `libraryOutput` (`string`): `""`

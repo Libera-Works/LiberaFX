@@ -4706,8 +4706,8 @@ This reference covers 491 built-in authoring definitions. Some typed variants ar
 - **Also found by:** `bone`, `socket`, `skeleton`, `joint`, `attach`, `hand`, `ボーン`, `骨`, `ソケット`, `スケルトン`
 - **Settings and defaults:**
   - From `source` (`string`): `"slot"`
-  - Shared name id `shared` (`string`): `""`
-  - Shared name `sharedName` (`string`): `""`
+  - Shared name `shared` (`string`): `""`
+  - Shared name last seen `sharedName` (`string`): `""`
   - Library id `library` (`string`): `""`
   - Library `libraryName` (`string`): `""`
   - Library Point Set `libraryOutput` (`string`): `""`

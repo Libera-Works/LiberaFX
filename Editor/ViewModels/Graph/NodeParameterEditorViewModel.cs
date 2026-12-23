@@ -90,7 +90,7 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
     public string BrowseResourceHint => LocalizationService.Shared.Get("Resources.BrowseParameter");
     public string RevealResourceHint => LocalizationService.Shared.Get("Resources.RevealParameter");
     public NodeParameterEditorDefinition? Editor => _definition.Editor;
-    public IReadOnlyList<NodeParameterChoice> StringChoices => IsVariableChoice ? VariableChoices() : IsAttributeChoice ? AttributeChoices() : IsTopologyChoice ? TopologyChoices() : IsFieldChoice ? FieldChoices() : IsPointSetChoice ? PointSetChoices() : IsEventSourceChoice ? EventSourceChoices() : (_definition.Editor?.Choices ?? [])
+    public IReadOnlyList<NodeParameterChoice> StringChoices => IsVariableChoice ? VariableChoices() : IsAttributeChoice ? AttributeChoices() : IsTopologyChoice ? TopologyChoices() : IsFieldChoice ? FieldChoices() : IsPointSetChoice ? PointSetChoices() : IsEventSourceChoice ? EventSourceChoices() : IsSharedNameChoice ? SharedNameChoices() : (_definition.Editor?.Choices ?? [])
         .Select(choice => choice with { Name = LocalizationService.Shared.GetOrDefault(choice.DisplayNameKey, choice.Name) }).ToArray();
     /// <summary>The text of a Text card (#116) is edited in its dialog; null for every other parameter.</summary>
     internal LiberaFx.Views.PointSets.TextCardEditor? CreateTextCardEditor() => _exposed is null && GraphWorkspaceViewModel.IsText(_node.BaseDefinition.Kind) &&
@@ -110,10 +110,11 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
 
     public string StringChoice
     {
-        get => Value.GetString() ?? "";
+        get => IsSharedNameChoice ? SharedNameChoice : Value.GetString() ?? "";
         set
         {
-            if (StringChoices.Any(choice => choice.Value == value))
+            if (IsSharedNameChoice) ChooseSharedName(value);
+            else if (StringChoices.Any(choice => choice.Value == value))
                 SetValue(JsonSerializer.SerializeToElement(value));
         }
     }

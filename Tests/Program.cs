@@ -2144,6 +2144,11 @@ internal static class Program
             LiberaFx.Tests.GlobalGameIoUiTests.Run(args.Length > 1 ? args[1] : null);
             return;
         }
+        if (args is ["--shared-names-ui"] or ["--shared-names-ui", _])
+        {
+            LiberaFx.Tests.SharedPointNameUiTests.Run(args.Length > 1 ? args[1] : null);
+            return;
+        }
         if (args is ["--material-parameters-ui"] or ["--material-parameters-ui", _])
         {
             LiberaFx.Tests.MaterialParameterUiTests.Run(args.Length > 1 ? args[1] : null);

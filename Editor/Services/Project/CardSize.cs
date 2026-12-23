@@ -25,7 +25,7 @@ internal static class CardSize
         var inputs = (definition.InputPorts ?? []).Where(port => wiredInputs.Contains(port.Id) ||
             !port.Hidden && !port.Advanced && !definition.IsAdvancedInput(port.Id) && (port.After is not { } before || wiredInputs.Contains(before))).ToArray();
         var outputs = (definition.OutputPorts ?? []).Where(port => !port.Advanced || wiredOutputs.Contains(port.Id)).ToArray();
-        var parameters = definition.Parameters.Where(parameter => !parameter.Hidden).ToArray();
+        var parameters = definition.Parameters.Where(parameter => !parameter.Hidden && !SharedPointCard.HasNoField(definition.Kind, parameter.Id)).ToArray();
         var constant = node.Kind.Value is "Float" or "FloatX2" or "FloatX3" or "FloatX4" or "Int32" or "Bool";
         var advanced = parameters.Any(parameter => parameter.Advanced) || (definition.InputPorts ?? []).Any(port => definition.IsAdvancedInput(port.Id)) ||
             (definition.OutputPorts ?? []).Any(port => port.Advanced);

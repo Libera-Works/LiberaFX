@@ -491,6 +491,10 @@
                         <TextBlock Classes="editor-label" Width="280" VerticalAlignment="Center" Text="{DynamicResource Text.PointSet.SharedNames.Attributes}" />
                         <TextBox x:Name="SharedNameAttributes" Width="360" AutomationProperties.Name="{DynamicResource Text.PointSet.SharedNames.Attributes}" />
                     </StackPanel>
+                    <StackPanel x:Name="SharedNameMembers" Orientation="Horizontal" Spacing="8">
+                        <TextBlock Classes="editor-label" Width="280" VerticalAlignment="Center" Text="{DynamicResource Text.PointSet.SharedNames.Members}" />
+                        <Border x:Name="SharedNameMembersHost" />
+                    </StackPanel>
                     <TextBlock x:Name="SharedNamesFixed" Classes="editor-label" Text="{DynamicResource Text.PointSet.SharedNames.Fixed}" TextWrapping="Wrap" />
                     <Button x:Name="AddSharedNameButton" HorizontalAlignment="Left" Content="{DynamicResource Text.PointSet.SharedNames.Add}" Click="OnAddSharedNameClick" />
                     <TextBlock x:Name="SharedNameError" Foreground="{DynamicResource EffectErrorBrush}" TextWrapping="Wrap" />

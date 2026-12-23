@@ -112,7 +112,10 @@ public partial class SettingsWindow
     }
 
     // A text field that saves when it is left or with Enter.
-    private TextBox Field(string label, string value, double width, Func<ProjectSettings, string, ProjectSettings> save)
+    private TextBox Field(string label, string value, double width, Func<ProjectSettings, string, ProjectSettings> save) =>
+        CommitBox(label, value, width, text => SaveGlobals(settings => save(settings, text)));
+
+    private static TextBox CommitBox(string label, string value, double width, Func<string, bool> save)
     {
         var box = new TextBox { Text = value, Width = width, PlaceholderText = label };
         AutomationProperties.SetName(box, label);
@@ -123,7 +126,7 @@ public partial class SettingsWindow
             if (text == value) return;
             var previous = value;
             value = text; // the rows are built again on success; a refused text stays to be corrected
-            if (!SaveGlobals(settings => save(settings, text))) value = previous;
+            if (!save(text)) value = previous;
         }
         box.LostFocus += (_, _) => Commit();
         box.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; Commit(); } };

@@ -400,6 +400,7 @@ public sealed partial class GraphWorkspaceViewModel
         {
             return;
         }
+        if (SharedPointCard.Is(node.BaseDefinition.Kind)) parameters = [.. SharedPointCard.Edited(parameters, id)]; // #218
         if (id == "shape" && node.BaseDefinition.Kind.Value == ProceduralGeometryGraph.ShapeKind)
             parameters = ShapeCards.WithShape(node.BaseDefinition, node.Parameters, value.GetString()!);
         if (GlobalGameIoCard.KindOf(node.BaseDefinition.Kind) is not null) // #290

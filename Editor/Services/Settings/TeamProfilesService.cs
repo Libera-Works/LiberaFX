@@ -138,6 +138,10 @@ public sealed class TeamProfilesService : ObservableObject
         return SaveProjectSettings(id, settings => settings with { SharedPointNames = names.ToArray() }, "Messages.SharedPointNamesSaved");
     }
 
+    /// <summary>#218: changes a project's shared names. The file is read again first, so what another person added meanwhile stays.</summary>
+    public bool SaveSharedPointNames(Guid id, Func<IReadOnlyList<SharedPointName>, IReadOnlyList<SharedPointName>> change) =>
+        SaveProjectSettings(id, settings => settings with { SharedPointNames = change(settings.EffectiveSharedPointNames).ToArray() }, "Messages.SharedPointNamesSaved");
+
     /// <summary>
     /// #300: saves a project's material parameters. The file is read again first: entries another person appended since stay,
     /// and a list that would renumber, rename or delete one is refused (MaterialParameterList.RequireAppendOnly).

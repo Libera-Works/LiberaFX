@@ -673,8 +673,17 @@ to **Default** to work without those extra catalogs. Switching profiles doesn't
 rewrite nodes or Group revisions already saved in an open graph.
 
 **Shared Names** lists the [shared names](point-sets.md#shared-points) of the
-project with the attributes of each, and adds new ones. The list is in the Project
-settings file.
+project with the attributes of each. A field is saved when you leave it.
+
+- **Rename:** effects keep reading the name, because they store its id. Give the
+  Point Source in the game the new name, and export the effects again.
+- **Group:** tick names under **Names of a group** before you add it. A group
+  and its names have the same attributes, so you change them on the group.
+- **Read by** counts the effects that read a name, also through a group.
+- **Delete** asks once. A name that is in a group has to leave the group first.
+
+The list is in the Project settings file. On an External Points card with **From**
+set to **Shared name**, choose one of these names.
 
 **Node Packs** lists the [GPU node packs](node-packs.md#own-gpu-nodes) in the
 project's node definitions directory. The nodes of a pack are offered, and effects

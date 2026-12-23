@@ -22,6 +22,7 @@ public partial class SettingsWindow : Window
     {
         InitializeComponent();
         InitializeGlobalGameIo();
+        InitializeSharedNames();
         DataContextChanged += (_, _) =>
         {
             ObserveNodePacks((DataContext as MainViewModel)?.NodeDefinitions);

@@ -316,6 +316,7 @@ public partial class MainViewModel : ViewModelBase
         NodeDefinitions.PacksChanged += OnNodePacksChanged;
         Tags = new TagCatalog(TeamProfiles);
         TeamProfiles.Changed += OnGlobalGameIoListChanged;
+        TeamProfiles.Changed += OnSharedPointNamesChanged;
         Log.Add("Application", LocalizationService.Shared.Get("Messages.EditorStarted"));
         LiberaFx.Services.PointSets.EngineMeshPreviews.BasisWarning += OnEngineMeshBasisWarning;
         McpAccessToken = mcpAccessToken;
