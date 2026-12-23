@@ -8,7 +8,7 @@
       "ProceduralBeam": {}, "ReferenceBeam": { "yaw": 65 }, "DirectBeamBetweenPoints": {},
       "DirectSplineBeam": { "spline": { "slot": "Path", "knots": [[-2, 0, 0], [-0.7, 0.9, 0.4], [0.7, -0.3, -0.4], [2, 0.6, 0]] }, "note": "needs a spline of the game (made by the script)" },
       "ReferenceTrail": {}, "CpuGlowTrails": {}, "CpuRibbonGlow": {}, "CpuTopologyRibbons": {},
-      "CpuRibbonAlongGround": {}, "CpuRibbonFaceCamera": {}, "CpuRibbonFaceTarget": {}, "CpuCurveRibbon": {}, "ProceduralSlash": {} } },
+      "CpuRibbonFaceCamera": {}, "ProceduralSlash": {} } },
     { "name": "Hits", "samples": {
       "HitMarkBasic": {}, "HitMarkCritical": {}, "HitMarkFire": {}, "ReferenceHitImpact": {},
       "HitShield": { "signals": [["ShieldHit", 0.3, 1.1, 1.3, -1.05], ["ShieldHit", 0.9, -1.2, 0.9, -1.32], ["ShieldHit", 1.5, 0, 1.9, -0.62]], "times": [0.2, 0.5, 1.1, 1.8], "note": "waits for Signals: three hits sent" },
@@ -31,7 +31,7 @@
       "SolarSystem": { "meshes": 100, "from": 3000, "note": "needs engine meshes; made in centimetres, so they are 100 m wide here" }, "BulletHell": { "points": "Bullets", "yaw": 0, "pitch": 0, "note": "needs the game's bullets (rings by the script)" } } },
     { "name": "Point Set", "samples": {
       "CpuLogoMorph": {}, "CpuPointSetFireworks": {}, "CpuMeshSurface": {}, "CpuParticlePoints": {}, "CpuPointAttributes": {},
-      "CpuPointSetField": {}, "CpuPointSetFieldTopology": {}, "CpuPointSetTopology": {}, "CpuCurveSweep": {}, "CpuCurveOrbit": {},
+      "CpuPointSetField": {}, "CpuPointSetFieldTopology": {}, "CpuPointSetTopology": {}, "CpuCurveSweep": {},
       "DirectPointSetRings": { "pitch": 35 }, "DirectRubberBand": { "pitch": 35 }, "CpuConstraintRope": {}, "CpuConstraintCloth": {},
       "CpuConstraintClothOnBall": { "ground": true },
       "CpuSharedChandelier": { "shared": "SM_Chandelier/Candles", "chandeliers": [[-1.5, 0, 0], [0, 0.6, 0], [1.5, 0, 0]], "note": "needs a scene: chandeliers with candles (points by the script)" },

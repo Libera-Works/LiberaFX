@@ -28,7 +28,7 @@ public static partial class DrawOrderTests
 
     /// <summary>
     /// #285 per-view-ribbon.lfxp: the same camera colour on the Direct Draw's list ribbon (DirectDrawTests.Sample "ribbon"),
-    /// camera-facing: a CPU ribbon. per-view-chain-ribbon.lfxp: the same on the CpuRibbonFaceCamera sample (a CPU Particle
+    /// camera-facing: a CPU ribbon. per-view-chain-ribbon.lfxp: the same on CurveFixtures.FaceCamera (a CPU Particle
     /// drawn as a Chain ribbon: a particle topology).
     /// </summary>
     public const string PerViewRibbonFixture = "per-view-ribbon.lfxp";
@@ -307,7 +307,7 @@ public static partial class DrawOrderTests
             }
         }).ToArray() };
         foreach (var (source, file) in new[] { (list, PerViewRibbonFixture),
-                     (LiberaFx.Services.Samples.ParticleSamples.Create("CpuRibbonFaceCamera"), PerViewChainRibbonFixture) })
+                     (CurveFixtures.FaceCamera(), PerViewChainRibbonFixture) })
         {
             replaced = 0;
             var colored = CameraColorRibbons(source, ref replaced);

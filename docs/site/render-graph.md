@@ -299,11 +299,10 @@ still reaches the material, so its alpha can fade a distortion.
 * **Per-particle colour fade** — multiply Color by a curve of Normalized Age.
 * **Model pointing along its motion** — build the model's axes from the
   normalized Velocity (for example with Cross against a fixed up vector).
-* **Ribbons that face something** — the samples `CpuRibbonFaceCamera`
-  (Ribbon Facing toward the camera), `CpuRibbonFaceTarget` (toward a point at the
-  loop's centre, like a band around a crystal) and `CpuRibbonAlongGround` (flat
-  along the ground, Fixed axis up) draw the same curve loop with the three ribbon
-  presets.
+* **Ribbons that face something** — the sample `CpuRibbonFaceCamera`
+  draws one curve loop three times, next to each other, with the three ribbon presets:
+  toward a point at the loop's centre, like a band around a crystal (left),
+  toward the camera (above), and flat along the ground, Fixed axis up (right).
 
 ## GPU particles
 

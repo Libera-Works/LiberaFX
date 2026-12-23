@@ -190,21 +190,23 @@ internal static class RenderGraphOrientationTests
 
     private static void VerifySamples()
     {
-        foreach (var name in ParticleSamples.RibbonFacingNames)
-        {
-            var graph = ParticleSamples.Create(name);
-            var ribbon = graph.Nodes.SelectMany(node => node.ChildGraph?.Nodes ?? []).Single(node => node.Kind == RibbonRendererSchema.CpuKind);
-            var summary = RenderGraphOrientationSummary.Describe(ribbon)!;
-            Require(summary.Slots.Single().Sources.Any(source => source.StartsWith("Ribbon Facing", StringComparison.Ordinal)),
-                name + " wires Ribbon Facing to the ribbon's Normal.");
-            var package = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph));
-            using var render = JsonDocument.Parse(package.RootRenderConfiguration);
-            var sources = RenderGraphs(render.RootElement).SelectMany(InputSources).ToArray();
-            Require(sources.Contains(RenderGraphInputSource.Particle), name + " compiles its ribbon Render Graph.");
-            // The package keeps the view a host input (never constant identity rows): Face Camera reads it.
-            Require(name != "CpuRibbonFaceCamera" || sources.Contains(RenderGraphInputSource.ViewRow) &&
-                    sources.Contains(RenderGraphInputSource.ViewProjection), name + " samples the drawing view in its package.");
-        }
+        // Three ribbons on one topology, each with another preset.
+        var graph = ParticleSamples.Create(ParticleSamples.RibbonFacingName);
+        var ribbons = graph.Nodes.SelectMany(node => node.ChildGraph?.Nodes ?? []).Where(node => node.Kind == RibbonRendererSchema.CpuKind).ToArray();
+        Require(ribbons.Length == 3, "The sample draws three ribbons.");
+        foreach (var ribbon in ribbons)
+            Require(RenderGraphOrientationSummary.Describe(ribbon)!.Slots.Single().Sources.Any(source => source.StartsWith("Ribbon Facing", StringComparison.Ordinal)),
+                ribbon.Name + " wires Ribbon Facing to the ribbon's Normal.");
+        var modes = ribbons.Select(ribbon => ribbon.ChildGraph!.Nodes.Single(node => node.Kind.Value == RenderGraphOrientationLowering.RibbonFacingKind)
+            .Parameters?.FirstOrDefault(parameter => parameter.Id == "mode")?.Value.ToString()).ToArray();
+        Require(modes.Distinct().Count() == 3, "Each ribbon faces another way: " + string.Join(", ", modes));
+        var package = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph));
+        using var render = JsonDocument.Parse(package.RootRenderConfiguration);
+        var programs = RenderGraphs(render.RootElement).Select(program => InputSources(program).ToHashSet()).Where(sources => sources.Contains(RenderGraphInputSource.Particle)).ToArray();
+        Require(programs.Length == 3, $"The package has {programs.Length} ribbon Render Graphs, not 3.");
+        // The package keeps the view a host input (never constant identity rows), for the ribbon that reads it and no other.
+        Require(programs.Count(sources => sources.Contains(RenderGraphInputSource.ViewRow) && sources.Contains(RenderGraphInputSource.ViewProjection)) == 1,
+            "One ribbon, the one that faces the camera, samples the drawing view.");
     }
 
     private static IEnumerable<string> RenderGraphs(JsonElement element)

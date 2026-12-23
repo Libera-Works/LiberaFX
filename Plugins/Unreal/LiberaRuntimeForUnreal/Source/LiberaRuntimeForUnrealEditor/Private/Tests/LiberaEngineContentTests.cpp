@@ -161,7 +161,7 @@ bool FLiberaEngineContentSocketAttachTest::RunTest(const FString&)
     return !HasAnyErrors();
 }
 
-// Particles that ride an Engine Spline: spline-follow.lfxp is CpuCurveOrbit on the Engine Spline slot "Rail" with Follow
+// Particles that ride an Engine Spline: spline-follow.lfxp is CurveFixtures.Orbit on the Engine Spline slot "Rail" with Follow
 // Curve at 1/16 of the loop a second and no orbit radius. A Spline Component on the actor is a closed circle of radius
 // 300 cm; the 8 particles are born on the effect's 45 degree grid of that circle and after 60 frames of 1/60 s each has
 // ridden 22.5 degrees along it (the grid offset in spline-follow.txt), still on the circle.

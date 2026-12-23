@@ -307,10 +307,10 @@ Point Set が変わらない間、輪は一度だけ作られ、動くのは行�
 3. Point Set Output をダブルクリックします。3D ビューで knot をドラッグすると、火花が新しい形に沿って出ます。
 4. パーティクルの Spawn ステージに戻り、**Place on the surface**（Point Set Sample）を選びます。**選び方** は **曲線スイープ（時間で進む）**、**スイープの秒数** は 2 です。**曲線に等間隔（発生ごと）** や **表面（面積で選ぶ）** も試してください。
 
-同じループを使うサンプルがあと 2 つあります。
+このようなループを使うサンプルがあと 2 つあります。
 
-* `CpuCurveRibbon.lfxproj`：96 個のパーティクルをループに等間隔に置き（**曲線に等間隔**）、Chain トポロジーで生まれた順につないで、**ループ** をオンにした **CPU Ribbon Renderer** で描きます。曲線が閉じたリボンとして見えます（[輪にする](ribbon-renderer.md#loop)）。
-* `CpuCurveOrbit.lfxproj`：同じパーティクルが Location を覚え、Update の **Follow Curve** がループに沿って進めながら、そのまわりを回します。リボンはループのまわりを回るらせんになります。
+* `CpuRibbonFaceCamera.lfxproj`：96 個のパーティクルを小さめのループに等間隔に置き（**曲線に等間隔**）、Chain トポロジーで生まれた順につないで、**ループ** をオンにした **CPU Ribbon Renderer** で描きます。曲線が閉じたリボンとして見えます（[輪にする](ribbon-renderer.md#loop)）。
+* `CpuGlowTrails.lfxproj`：6 個のパーティクルが Location を覚え、Update の **Follow Curve** がループに沿って進めながら、そのまわりを回します。それぞれが、ループのまわりを巻く軌跡を残します。
 
 * **曲線**：**Catmull-Rom** はすべての knot を通ります。**Bezier** は、knot のハンドル（knot からのずれ `arrive` と `leave`）でセグメントの形を決めます。
 * **閉じる**：最後の knot から最初の knot へ戻るセグメントを足します。

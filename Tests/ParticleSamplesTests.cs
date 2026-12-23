@@ -45,9 +45,9 @@ internal static class ParticleSamplesTests
                 if (!config.Contains(length, StringComparison.Ordinal) || !config.Contains("\"uvMode\":\"tileWorld\"", StringComparison.Ordinal))
                     throw new InvalidOperationException(name + " must draw a Max Length trail with Tile (World) UVs.");
             }
-            if (name is "CpuCurveRibbon" or "CpuCurveOrbit" or "CpuRibbonFaceCamera" or "CpuRibbonFaceTarget" or "CpuRibbonAlongGround")
+            if (name == ParticleSamples.RibbonFacingName)
             {
-                // Ribbon-only samples (#105): the particles are drawn by a CPU Ribbon Renderer, not a glow sprite.
+                // A sample with ribbons only (#105): the particles are drawn by a CPU Ribbon Renderer, not a glow sprite.
                 if (!System.Text.Encoding.UTF8.GetString(package.RootRenderConfiguration).Contains("\"rule\":\"chain\"", StringComparison.Ordinal))
                     throw new InvalidOperationException(name + " must draw its particles as a Chain ribbon.");
             }

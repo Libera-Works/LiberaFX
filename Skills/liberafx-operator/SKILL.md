@@ -668,8 +668,8 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   segment, width/colour/facing continuous across the join, U over the whole
   loop (Stretch 0..1 once round, Tile per loop length). Strips of 2 points or
   fewer stay open; Filter / Break longer than cuts stay open. Use it for a
-  Chain round a circle or a Point List ring; not for trails. Samples
-  `CpuCurveRibbon`, `CpuCurveOrbit`, `CpuRibbonFace*`.
+  Chain round a circle or a Point List ring; not for trails. Sample
+  `CpuRibbonFaceCamera`.
   `libera_graph_particle_capabilities` lists the current node kinds.
 - Point Set outlines without particles (#183): in the Attribute graph put
   **Sort Points** (`PointSetSort`: `sortBy` keep|axis|angle|distance|attribute,
@@ -927,8 +927,8 @@ and refreshes the graph context before the next shared message.
   Facing** (ribbon graphs only) keeps the strip Tangent (Render Particle
   `tangent`, ribbon graphs only) and turns the Normal toward the camera, a target
   or a fixed axis, plus Twist; **Facing** has a Target mode. A connected Normal
-  always wins over the Ribbon renderer's Camera facing / Fixed up. Samples:
-  `CpuRibbonFaceCamera`, `CpuRibbonFaceTarget`, `CpuRibbonAlongGround`.
+  always wins over the Ribbon renderer's Camera facing / Fixed up. Sample:
+  `CpuRibbonFaceCamera` (three ribbons on one topology, one preset each).
 - **Render View**: each package scope (effect root, each Spawnable Group) names
   the view it draws into (default Game). Read/set it with `libera_render_view` /
   `libera_render_view_set`. A scope draws only into cameras that draw its view:

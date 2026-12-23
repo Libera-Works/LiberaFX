@@ -114,7 +114,7 @@ namespace LiberaFx.Unity.Editor
     }
 
     /// <summary>
-    /// #164 engine content, as Unreal's Libera.Runtime.EngineContent.SplineFollow: spline-follow.lfxp is CpuCurveOrbit on
+    /// #164 engine content, as Unreal's Libera.Runtime.EngineContent.SplineFollow: spline-follow.lfxp is CurveFixtures.Orbit on
     /// the Engine Spline slot "Rail" with Follow Curve at 1/16 of the loop a second and no orbit radius. A Spline
     /// Container on the effect's object is a closed circle of radius 3 m in the XZ plane; the 8 particles are born on the
     /// 45 degree grid of that circle and after 60 frames of 1/60 s each has ridden 22.5 degrees along it, still on the

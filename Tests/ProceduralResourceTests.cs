@@ -411,7 +411,7 @@ internal static class ProceduralResourceTests
         var gpu = GpuModelRendererTests.ProceduralSample(out _);
         model = gpu.Nodes.Single(n => ProceduralGraph.IsModel(n.Kind)) with { Name = "Sweeps", ChildGraph = geometry };
         var made = model;
-        return gpu with { Nodes = [.. gpu.Nodes.Select(n => n.Id == made.Id ? made : n), GraphLayers.Find(ParticleSamples.Create("CpuCurveRibbon"), GraphLayer.Attribute)!] };
+        return gpu with { Nodes = [.. gpu.Nodes.Select(n => n.Id == made.Id ? made : n), GraphLayers.Find(ParticleSamples.Create("CpuCurveSweep"), GraphLayer.Attribute)!] };
     }
 
     // #192: the spline that the engine tests give DirectSplineBeam, and move: position, arrive and leave of each knot in metres.

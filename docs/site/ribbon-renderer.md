@@ -75,7 +75,7 @@ Turn on **Loop** to join each strip's last point back to its first, for a ring, 
 
 It works the same on CPU Ribbon, GPU Ribbon and Direct Ribbon Renderers, and on Point Lists, histories and ◆ topologies. On a trail it joins the head to the tail end, which is rarely what you want. A Render Graph that thins the ribbon by Normalized Age makes the join visible, because Age runs from the last point (0) round to the first (1).
 
-The samples `CpuCurveRibbon`, `CpuCurveOrbit` and the `CpuRibbonFace*` samples draw a closed curve with Loop on.
+The sample `CpuRibbonFaceCamera` draws a closed curve with Loop on.
 
 ## Material {#material}
 
@@ -168,7 +168,7 @@ Only the settings of the chosen mode can be edited; the Inspector greys out the 
 
 * `CpuGlowTrails` and `GpuGlowTrails`: six glowing heads swirl and leave trails 2.5 m long, with Tile (World) UVs and a Render Graph that thins and dims each trail toward its tail; sparks fly from the heads' paths.
 * `ReferenceTrail`: the same kind of trail built in the Effect Graph only, from a Ribbon Point History and a Direct Ribbon Renderer.
-* `CpuCurveRibbon`: 96 particles on a closed curve, joined by a Chain and drawn with **Loop** on, so the ring has no gap.
+* `CpuRibbonFaceCamera`: 96 particles on a closed curve, joined by a Chain and drawn by three ribbon cards with **Loop** on, so the rings have no gap. Each ribbon faces another way: a point, the camera, or up.
 
 ## Lifetime
 

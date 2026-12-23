@@ -45,7 +45,7 @@ internal static partial class MaterialParameterFixtures
             using var stream = new MemoryStream(File.ReadAllBytes(file)); // in memory: a pending file read would wait for this thread for ever
             return HasGpuRibbon(ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph);
         }).Select(Path.GetFileNameWithoutExtension).Order(StringComparer.Ordinal).ToArray();
-        if (files.Length < 100 || !shipped.SequenceEqual(expected))
+        if (!shipped.SequenceEqual(expected))
             throw new InvalidOperationException($"Of {files.Length} shipped samples these have a GPU ribbon: " + string.Join(", ", shipped));
     }
 

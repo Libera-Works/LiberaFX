@@ -76,7 +76,7 @@ internal static class PointSetSortTests
             Require(!overview.GetVisualDescendants().OfType<TextBlock>().Any(item => item.Name == "TopologyOwnerList"),
                 "The root no longer lists particles with a Topology Graph.");
         });
-        var curve = ParticleSamples.Create("CpuCurveRibbon");
+        var curve = ParticleSamples.Create(ParticleSamples.RibbonFacingName);
         ShowOverview(curve, (Named, overview) =>
             Require(Named("AttributeToWorldArrow") is { IsVisible: true } arrow && !arrow.Classes.Contains("used") && arrow.Opacity < 1,
                 "The Attribute → World arrow stays faint when nothing in World reads a Point Set (#245)."));

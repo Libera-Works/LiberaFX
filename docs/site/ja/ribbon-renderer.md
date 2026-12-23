@@ -75,7 +75,7 @@ title: Ribbon
 
 CPU Ribbon・GPU Ribbon・Direct Ribbon Renderer のどれでも、点リスト・点履歴・◆ トポロジーのどれでも同じように動きます。軌跡にかけると頭と尾がつながるので、ふつうは使いません。Render Graph で正規化した年齢に合わせて細くしていると、年齢が最後の点（0）から一周して最初の点（1）まで進むため、つなぎ目が見えます。
 
-サンプル `CpuCurveRibbon`・`CpuCurveOrbit`・`CpuRibbonFace*` は、閉じた曲線をループをオンにして描いています。
+サンプル `CpuRibbonFaceCamera` は、閉じた曲線をループをオンにして描いています。
 
 ## マテリアル {#material}
 
@@ -170,7 +170,7 @@ U はリボンに沿って、始まり（いちばん古い点、またはトポ
 
 * `CpuGlowTrails` と `GpuGlowTrails`：6 つの光の頭が渦を巻き、長さ 2.5 m の軌跡を残します。UV はタイル (ワールド)、Render Graph で末尾へ向かって細く暗くします。頭の通り道から火花が飛びます。
 * `ReferenceTrail`：同じような軌跡を、リボン点履歴と Direct Ribbon Renderer で Effect Graph だけで作ったものです。
-* `CpuCurveRibbon`：閉じた曲線に並べた 96 個のパーティクルをチェーンでつなぎ、**ループ** をオンにして描きます。輪にすき間ができません。
+* `CpuRibbonFaceCamera`：閉じた曲線に並べた 96 個のパーティクルをチェーンでつなぎ、**ループ** をオンにした 3 つのリボンのカードで描きます。輪にすき間ができません。リボンの向きは 3 つとも違い、点の方、カメラの方、上を向きます。
 
 ## エフェクトの寿命
 

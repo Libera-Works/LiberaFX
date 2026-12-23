@@ -3,7 +3,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Samples;
 
-// #164 engine content: particles that ride an Engine Spline (Follow Curve), not only start on it. CpuCurveOrbit with
+// #164 engine content: particles that ride an Engine Spline (Follow Curve), not only start on it. CurveFixtures.Orbit with
 // its Procedural Spline replaced by the Engine Spline slot "Rail": 8 particles born evenly along the spline (curve
 // uniform, so a quarter-circle knot apart on a 4- or 8-knot circle) ride it at 1/16 of the loop a second with no orbit
 // radius. Each engine sends a closed circle of radius 3 m round the owner in the effect's XZ plane: after one second
@@ -17,7 +17,7 @@ internal static partial class PointSetCompilationTests
 
     public static GraphSnapshot EngineSplineFollowFixture()
     {
-        var graph = ParticleSamples.Create("CpuCurveOrbit");
+        var graph = LiberaFx.Tests.CurveFixtures.Orbit();
         var layer = graph.Nodes.Single(node => node.Kind == GraphLayers.AttributeKind);
         var spline = layer.ChildGraph!.Nodes.Single(node => node.Kind.Value == PointSetTable.ProceduralSplineKind);
         graph = Source(graph, spline.Id, PointSetTable.EngineSplineKind, ("slot", "string", "Rail"), ("count", "int", 1));

@@ -61,7 +61,7 @@ The drawing camera's projection reaches every camera entry point of the runtime,
 - **Presets are templates** (`RenderGraphPresets`): they only rewire Render Output's orientation slots (sprite Right/Up, model X/Y/Z axis, ribbon Normal) with ordinary nodes and remove orphaned upstream nodes; one undo step (`SetRenderGraphCommand`). Sprite: Camera Billboard, Particle Facing (velocity), Target LookAt. Model: Draw Matrix × Orientation, Target LookAt. Ribbon: Face Camera, Face Target, Along Ground, Ribbon renderer facing (Normal cleared). Target defaults to (0, 1, 0) in effect world.
 - **Connected wins.** Engines never replace a connected Normal / Right / Up / axis with their own facing. `RenderGraphOrientationSummary` lists per orientation slot the upstream nodes, the Render Particle / View / Context values read (including Facing's implicit reads) and the ribbon fallback; the Inspector's Orientation card shows it with the preset buttons, MCP `libera_render_graph_orientation` / `libera_render_graph_preset`.
 - **Matrix lowering skips Render Graphs.** `GraphMatrixLowering` leaves a renderer's child Render Graph alone; `RenderGraphCompilation` lowers it and binds Render View / Render Context rows to host inputs (before, package compilation turned them into constant identity rows inside nested renderers).
-- **Samples** `CpuRibbonFaceCamera`, `CpuRibbonFaceTarget`, `CpuRibbonAlongGround` (frozen past assets).
+- **Samples** `CpuRibbonFaceCamera`, `CpuRibbonFaceTarget`, `CpuRibbonAlongGround` (frozen past assets; #368 made one sample with three ribbons of them).
 
 ## Rain and snow (#128 / #94 §4, implemented 2026-12-11)
 

@@ -305,10 +305,10 @@ The source card says which case applies: **GPU · readers see the previous frame
 3. Double-click the Point Set Output. Drag a knot in the 3D view and watch the sparks follow the new shape.
 4. Back in the particle's Spawn stage, select **Place on the surface** (Point Set Sample). **Pick** is **Curve sweep (over time)** and **Sweep seconds** is 2. Try **Curve uniform (per spawn)** or **Surface (by area)**.
 
-Two more samples use the same loop:
+Two more samples use such a loop:
 
-* `CpuCurveRibbon.lfxproj`: 96 particles spread evenly along the loop (**Curve uniform**), joined in birth order by a Chain topology and drawn by a **CPU Ribbon Renderer** with **Loop** on: the curve drawn as a closed ribbon ([Close a ring](ribbon-renderer.md#loop)).
-* `CpuCurveOrbit.lfxproj`: the same particles keep their Location, and **Follow Curve** in Update moves them along the loop while they circle it. The ribbon becomes a spiral that turns round the loop.
+* `CpuRibbonFaceCamera.lfxproj`: 96 particles spread evenly along a smaller loop (**Curve uniform**), joined in birth order by a Chain topology and drawn by **CPU Ribbon Renderers** with **Loop** on: the curve drawn as a closed ribbon ([Close a ring](ribbon-renderer.md#loop)).
+* `CpuGlowTrails.lfxproj`: six particles keep their Location, and **Follow Curve** in Update moves them along the loop while they circle it. Each leaves a trail that winds round the loop.
 
 * **Curve:** **Catmull-Rom** passes through every knot. **Bezier** shapes each segment with the knots' handles: `arrive` and `leave`, offsets from the knot.
 * **Closed:** adds the segment from the last knot back to the first.
