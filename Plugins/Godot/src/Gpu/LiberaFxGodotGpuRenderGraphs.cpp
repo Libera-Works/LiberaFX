@@ -86,9 +86,9 @@ auto topologyRenderFrame(const Emitter& emitter) -> GpuTopologyRenderFrame
 auto createTopologyRenderPipelines(RenderingDevice& device, GpuTopologyPipelines& pipelines, String& error) -> Result
 {
     using namespace liberafx::gpu::shaders;
-    const char* sources[] = {kLbGpuTopologyRenderEvaluate, kLbGpuTopologyRenderFrame};
-    const char* names[] = {"LiberaFX GPU topology Render Evaluate", "LiberaFX GPU topology Render Frame"};
-    for (auto index = 0u; index < 2u; ++index)
+    const char* sources[] = {kLbGpuTopologyRenderMeasure, kLbGpuTopologyRenderEvaluate, kLbGpuTopologyRenderFrame};
+    const char* names[] = {"LiberaFX GPU topology Render Measure", "LiberaFX GPU topology Render Evaluate", "LiberaFX GPU topology Render Frame"};
+    for (auto index = 0u; index < pipelines.renderShaders.size(); ++index)
     {
         if (!liberafx::godot_adapter::sharedCompute(device, sources[index], names[index], pipelines.renderShaders[index], pipelines.renderPipelines[index], error))
             return Result::NotReady;
@@ -111,7 +111,7 @@ auto setupTopologyRender(RenderingDevice& device, const GpuTopologyPipelines& pi
     topology.renderOutputs = device.storage_buffer_create(static_cast<std::uint32_t>(outputBytes), zero);
     if (!topology.renderProgram.is_valid() || !topology.renderRegisters.is_valid() || !topology.renderOutputs.is_valid())
         return fail(error, "Could not allocate GPU ribbon Render Graph buffers", Result::InsufficientWork);
-    for (auto kernel = 0u; kernel < 2u; ++kernel)
+    for (auto kernel = 0u; kernel < pipelines.renderShaders.size(); ++kernel)
     {
         auto bindings = TypedArray<RDUniform>{};
         for (const auto& [binding, resource] : std::initializer_list<std::pair<std::int32_t, RID>>{{0, topology.points},
@@ -138,7 +138,7 @@ void recordTopologyRender(RenderingDevice& device, std::int64_t list, const GpuT
     for (auto lane = 0u; lane < 16u; ++lane) putFloat(bytes + 16 + lane * 4, frame.viewRows[lane]);
     for (auto lane = 0u; lane < 4u; ++lane) putFloat(bytes + 80 + lane * 4, frame.projection[lane]);
     for (auto lane = 0u; lane < 2u; ++lane) putFloat(bytes + 96 + lane * 4, frame.finish[lane]);
-    for (auto kernel = 0u; kernel < 2u; ++kernel)
+    for (auto kernel = 0u; kernel < pipelines.renderShaders.size(); ++kernel)
     {
         device.compute_list_bind_compute_pipeline(list, pipelines.renderPipelines[kernel]);
         device.compute_list_bind_uniform_set(list, topology.renderUniforms[kernel], 0);

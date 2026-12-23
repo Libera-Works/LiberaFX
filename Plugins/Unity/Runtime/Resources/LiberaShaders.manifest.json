@@ -1981,7 +1981,7 @@
     },
     {
       "module": "gpu-topology-render",
-      "moduleVersion": 5,
+      "moduleVersion": 6,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuTopologyRender.compute",
       "bindings": [

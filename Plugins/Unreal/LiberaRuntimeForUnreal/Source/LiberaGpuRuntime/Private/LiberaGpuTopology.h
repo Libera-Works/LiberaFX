@@ -139,6 +139,7 @@ public: \
         return IsFeatureLevelSupported(parameters.Platform, ERHIFeatureLevel::SM5); \
     } \
 };
+LIBERA_GPU_TOPOLOGY_RENDER_KERNEL(FLiberaGpuTopologyRenderMeasureCS)
 LIBERA_GPU_TOPOLOGY_RENDER_KERNEL(FLiberaGpuTopologyRenderEvaluateCS)
 LIBERA_GPU_TOPOLOGY_RENDER_KERNEL(FLiberaGpuTopologyRenderFrameCS)
 #undef LIBERA_GPU_TOPOLOGY_RENDER_KERNEL

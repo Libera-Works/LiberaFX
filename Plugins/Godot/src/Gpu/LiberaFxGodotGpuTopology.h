@@ -2,7 +2,7 @@
 // LiberaGpuTopology: the program's Ribbon renderers of its particles (GpuProgramDelivery.topologyDraws).
 // After each simulation step the generated GpuTopology kernels (Trail, Neighbors, Seed, Relax,
 // Build, Args) build the strips' points and segments on the GPU; a Ribbon renderer with its own Render
-// Graph (#128) then runs GpuTopologyRender (Evaluate, Frame) on the built points before Args;
+// Graph (#128) then runs GpuTopologyRender (Measure, Evaluate, Frame) on the built points before Args;
 // GpuTopologyPublish copies them into an RGBA32F image
 // that a spatial material (the shared GpuTopologyStrip math) draws. The CPU reads nothing back.
 #pragma once
@@ -132,7 +132,7 @@ struct GpuTopologyViewVariant {
     // #341: a copy for cameras that see another LOD Fade: it shows the ribbon's own image and has no device objects.
     bool shared = false;
     godot::RID points, output, publish, renderRegisters, renderOutputs;
-    std::array<godot::RID, 2> renderUniforms{};
+    std::array<godot::RID, 3> renderUniforms{};
     godot::Ref<godot::Texture2DRD> texture;
     godot::Ref<godot::ShaderMaterial> material;
     godot::Ref<godot::MultiMesh> multiMesh;
@@ -152,9 +152,9 @@ struct GpuTopologyResources {
     godot::RID customProgram, customRegisters, customRanks, customOutputs, customParameters;
     std::array<godot::RID, 3> customUniforms{};
     // #128 Render Graph: the packet, registers (#225: points x register words), output rows (points x 12 floats) and the
-    // Evaluate / Frame sets.
+    // Measure / Evaluate / Frame sets.
     godot::RID renderProgram, renderRegisters, renderOutputs;
-    std::array<godot::RID, 2> renderUniforms{};
+    std::array<godot::RID, 3> renderUniforms{};
     std::uint32_t pointCapacity = 0, width = 1, texels = 0;
     // Three float4 a point, then the value rows (#341), rounded up to whole points: what the points buffer holds.
     std::uint32_t pointTriples = 0;
@@ -201,8 +201,8 @@ struct GpuTopologyPipelines {
     std::array<godot::RID, count> shaders{}, pipelines{};
     // Custom Topology: Rank, Evaluate and Build (GpuTopologyCustom).
     std::array<godot::RID, 3> customShaders{}, customPipelines{};
-    // #128 ribbon Render Graphs: Evaluate and Frame (GpuTopologyRender).
-    std::array<godot::RID, 2> renderShaders{}, renderPipelines{};
+    // #128 ribbon Render Graphs: Measure, Evaluate and Frame (GpuTopologyRender).
+    std::array<godot::RID, 3> renderShaders{}, renderPipelines{};
     // #181 surfaces: Expand (GpuTopologySurface) and the surface publish glue.
     std::array<godot::RID, 2> surfaceShaders{}, surfacePipelines{};
 

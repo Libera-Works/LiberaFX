@@ -1,7 +1,8 @@
 // A GPU ribbon's Render Graph (#128): the GPU twin of LbRibbonAdapter::evaluateRenderGraph and the strip frame of
 // Core/include/liberafx/LbRibbonFrame.h. Each built point is a particle with the point's position (effect world),
 // size (width, width) and colour; Tangent is its unit strip direction (the CPU's libera_ribbon_tangents walk: the
-// next distinct point minus the previous one, one-sided at the strip ends, zero for a single point). Evaluate writes
+// next distinct point minus the previous one, one-sided at the strip ends, zero for a single point). Measure walks each
+// strip once and leaves Age and Life (RibbonStripLength.lsl) in the output rows. Evaluate writes
 // the outputs only (neighbours are read while other points evaluate); Frame then walks each strip on one thread, keeps
 // the sides of points with a Normal continuous (a side that would turn more than 90 degrees from the previous one is
 // reversed, a Normal parallel to the tangent takes the previous side) and writes the points back.
@@ -94,6 +95,18 @@ uint4 LiberaRenderUniform(uint aux, float3 tangent)
 
 LIBERA_KERNELS
 
+// One thread per strip (its first point's).
+void MeasureMain(uint3 id)
+{
+    uint i = id.x;
+    if (i >= LiberaRenderPointCount()) return;
+    uint first;
+    uint last;
+    bool closed;
+    if (!LiberaRenderStrip(i, first, last, closed) || first != i) return;
+    LiberaRibbonStoreLengths(first, last, closed, LIBERA_CONST(OutputStride));
+}
+
 void EvaluateMain(uint3 id)
 {
     uint i = id.x;
@@ -106,19 +119,9 @@ void EvaluateMain(uint3 id)
     uint self = closed && i == last ? first : i;
     float4 head = LIBERA_LOAD(Points, self * 3u);
     float3 tangent = LiberaRenderTangent(self, first, last, closed, false);
-    // #149: Age is the distance along the strip from its newest (last) point and Life the strip's length, so Normalized
-    // Age runs 0 (newest) .. 1 (oldest); a strip without length uses the point's place (life 1). The CPU twin is
-    // ribbon_adapter::Geometry::evaluateRenderGraph.
-    float total = 0.0;
-    float before = 0.0;
-    LIBERA_LOOP for (uint k = first + 1u; k <= last; ++k)
-    {
-        float step = distance(LIBERA_LOAD(Points, (k - 1u) * 3u).xyz, LIBERA_LOAD(Points, k * 3u).xyz);
-        total += step;
-        if (k <= self) before += step;
-    }
-    float age = total > 0.0 ? total - before : (last > first ? 1.0 - float(self - first) / float(last - first) : 0.0);
-    float life = total > 0.0 ? total : 1.0;
+    // #149: Measure left them in this point's own output row.
+    float age = LIBERA_LOAD(Outputs, i * LIBERA_CONST(OutputStride));
+    float life = LIBERA_LOAD(Outputs, i * LIBERA_CONST(OutputStride) + 1u);
     // The point as a particle (RenderParticle defaults otherwise: no velocity).
     LiberaParticle p = LiberaParticleEmpty();
     LiberaParticleSetAlive(p, true);

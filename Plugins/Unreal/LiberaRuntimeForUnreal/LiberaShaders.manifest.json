@@ -2064,7 +2064,7 @@
     },
     {
       "module": "gpu-topology-render",
-      "moduleVersion": 5,
+      "moduleVersion": 6,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuTopologyRender.usf",
       "bindings": [

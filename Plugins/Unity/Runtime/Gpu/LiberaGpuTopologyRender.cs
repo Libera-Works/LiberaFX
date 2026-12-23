@@ -5,7 +5,7 @@ namespace LiberaFx.Unity
 {
     /// <summary>
     /// #128: a GPU Ribbon Renderer's own Render Graph (Resources/LiberaGpuTopologyRender.compute, shader SDK module
-    /// GpuTopologyRender). After the topology build and before the draw arguments, Evaluate runs the Ribbon contract's
+    /// GpuTopologyRender). After the topology build and before the draw arguments, Measure walks each strip once (Age, Life), Evaluate runs the Ribbon contract's
     /// Render-stage packet once per built point (a point is a particle with Position, Size = (width, width) and Color
     /// in effect world; render uniform 24 is its strip tangent) and Frame writes Position, Width, Color and the packed
     /// Normal back into the topology points. The view is the sprite Render Graph's (RenderView / RenderProjection).
@@ -24,7 +24,7 @@ namespace LiberaFx.Unity
             ViewProjectionId = Shader.PropertyToID("_ViewProjection");
 
         readonly ComputeShader shader;
-        readonly int evaluateKernel, frameKernel;
+        readonly int measureKernel, evaluateKernel, frameKernel;
         readonly uint[] words;
         readonly uint registerCount;
         readonly Vector4[] viewRows = new Vector4[4];
@@ -37,9 +37,10 @@ namespace LiberaFx.Unity
             this.words = words ?? throw new ArgumentNullException(nameof(words));
             this.registerCount = registerCount;
             var source = Resources.Load<ComputeShader>("LiberaGpuTopologyRender");
-            if (!source || !source.HasKernel("Evaluate") || !source.HasKernel("Frame"))
+            if (!source || !source.HasKernel("Measure") || !source.HasKernel("Evaluate") || !source.HasKernel("Frame"))
                 throw new InvalidOperationException("The GPU ribbon Render Graph shader (LiberaGpuTopologyRender) is unavailable.");
             shader = LiberaComputeClone.Of(source);
+            measureKernel = shader.FindKernel("Measure");
             evaluateKernel = shader.FindKernel("Evaluate");
             frameKernel = shader.FindKernel("Frame");
         }
@@ -76,7 +77,7 @@ namespace LiberaFx.Unity
             shader.SetVectorArray(ViewRowsId, viewRows);
             shader.SetVector(ViewProjectionId, new Vector4((float)projection[0], (float)projection[1], (float)projection[2], (float)projection[3]));
             var groups = Mathf.CeilToInt(pointCapacity / 64f);
-            foreach (var kernel in new[] { evaluateKernel, frameKernel })
+            foreach (var kernel in new[] { measureKernel, evaluateKernel, frameKernel })
             {
                 shader.SetBuffer(kernel, PointsId, points);
                 shader.SetBuffer(kernel, CountersId, counters);

@@ -1,16 +1,16 @@
 {
   // A GPU ribbon's Render Graph (#128, docs/design/camera-views.md): after GpuTopology (or GpuTopologyCustom)
-  // built the points, Evaluate runs the Ribbon contract's Render-stage register packet once per built point and
-  // writes Position, Width (size X), Color and the packed Normal back into the gpu-topology Points buffer; Frame
+  // built the points, Measure walks each strip once for its points' Age and Life; Evaluate runs the
+  // Ribbon contract's Render-stage register packet once per built point and writes Position, Width (size X), Color and the packed Normal back into the gpu-topology Points buffer; Frame
   // then walks each strip and keeps the sides of Normal-twisted points continuous (LbRibbonFrame.h). The draw
-  // (GpuTopologyDraw, Godot's spatial topology material) reads the points as before. Engines dispatch both kernels
+  // (GpuTopologyDraw, Godot's spatial topology material) reads the points as before. Engines dispatch the kernels
   // only when the Ribbon Draw carries a renderGraph packet.
   "schemaVersion": 1,
   "id": "gpu-topology-render",
-  "version": 5,
+  "version": 6,
   "prefix": "LiberaGpuTopologyRender",
   "source": "GpuTopologyRender.lsl",
-  "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../GpuTopologyStrip/GpuTopologyStrip.lsl", "../GpuShared/GpuRibbonSpare.lsl" ],
+  "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../GpuTopologyStrip/GpuTopologyStrip.lsl", "../GpuShared/GpuRibbonSpare.lsl", "../GpuShared/RibbonStripLength.lsl" ],
   "resources": [
     // The gpu-topology buffers: 3 float4 per point (position + width, color, (u, packed Normal, first, last)),
     // counters (0 = points built).
@@ -21,6 +21,7 @@
     // PointCapacity x register count.
     { "name": "Registers", "kind": "rwBuffer", "type": "uint" },
     // OutputStride (12) floats per point: position 0-2, size 3-4, color 5-8, normal 9-11.
+    // Before Evaluate, floats 0 and 1 hold the point's Age and Life (Measure).
     { "name": "Outputs", "kind": "rwBuffer", "type": "float" }
   ],
   "constants": [
@@ -39,6 +40,7 @@
     { "name": "FinishProgress", "type": "float" }
   ],
   "kernels": [
+    { "name": "Measure", "threads": [64, 1, 1] },
     { "name": "Evaluate", "threads": [64, 1, 1] },
     { "name": "Frame", "threads": [64, 1, 1] }
   ],

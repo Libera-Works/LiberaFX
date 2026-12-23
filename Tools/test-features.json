@@ -4267,6 +4267,7 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/Ribbon/LbUnrealRibbonTopology.cpp",
         "Core/Shared/Shaders/GpuTopologyDraw/**",
         "Core/Shared/Shaders/GpuTopologyRender/**",
+        "Core/Shared/Shaders/GpuShared/RibbonStripLength.lsl",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuTopologyDraw.usf",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuTopologyRender.usf",
         "Plugins/Godot/src/Gpu/Shaders/LiberaGpuTopologyRender.*",
@@ -4292,6 +4293,7 @@
         "Core/tests/Renderer/Ribbon/RibbonDrawTests.cpp",
         "Core/tests/Renderer/Ribbon/RibbonLoopTests.cpp",
         "Core/tests/Renderer/Ribbon/RibbonDegenerateTests.cpp",
+        "Core/tests/Renderer/Ribbon/RibbonStripLengthTests.cpp",
         "docs/design/ribbon-loop.md",
         "Core/tests/Renderer/Ribbon/RibbonProfileTests.cpp",
         "Core/tests/Renderer/Ribbon/RibbonTopologyTests.cpp",
@@ -4315,7 +4317,8 @@
           "liberafx_ribbon_topology_tests",
           "liberafx_ribbon_adapter_tests",
           "liberafx_ribbon_topology_draw_matrix_tests",
-          "liberafx_ribbon_degenerate_tests"
+          "liberafx_ribbon_degenerate_tests",
+          "liberafx_ribbon_strip_length_tests"
         ],
         "unreal": ["Libera.Runtime.TopologyRibbon", "Libera.Runtime.ReferenceEffects", "Libera.Runtime.VisualDecalSoft"],
         "godot": ["topology_ribbon_smoke", "ribbon_growth_smoke", "ribbon_render_submission_smoke", "visual_decal_soft_smoke"],

@@ -173,7 +173,7 @@ auto prepareTopologyViewVariants(RenderingDevice& device, const GpuTopologyPipel
         publish.append(gpu_runtime_detail::storageUniform(2, topology.counters));
         publish.append(gpu_runtime_detail::imageUniform(3, variant.output));
         variant.publish = device.uniform_set_create(publish, pipelines.shaders[GpuTopologyPipelines::publish], 0);
-        for (auto kernel = 0u; kernel < 2u; ++kernel)
+        for (auto kernel = 0u; kernel < variant.renderUniforms.size(); ++kernel)
         {
             auto bindings = TypedArray<RDUniform>{};
             for (const auto& [binding, resource] : std::initializer_list<std::pair<std::int32_t, RID>>{{0, variant.points},
@@ -182,8 +182,9 @@ auto prepareTopologyViewVariants(RenderingDevice& device, const GpuTopologyPipel
                 bindings.append(gpu_runtime_detail::storageUniform(binding, resource));
             variant.renderUniforms[kernel] = device.uniform_set_create(bindings, pipelines.renderShaders[kernel], 0);
         }
-        if (!variant.publish.is_valid() || !variant.renderUniforms[0].is_valid() || !variant.renderUniforms[1].is_valid())
-            return false;
+        if (!variant.publish.is_valid()) return false;
+        for (const auto& uniforms : variant.renderUniforms)
+            if (!uniforms.is_valid()) return false;
         if (variant.texture.is_valid()) variant.texture->set_texture_rd_rid(variant.output);
     }
     return true;
@@ -220,11 +221,12 @@ static void freeVariant(RenderingDevice& device, GpuTopologyViewVariant& variant
 {
     if (variant.texture.is_valid()) variant.texture->set_texture_rd_rid(RID{});
     // Godot frees a uniform set with any resource it references: free only live sets.
-    for (auto* uniforms : {&variant.publish, &variant.renderUniforms[0], &variant.renderUniforms[1]})
-    {
-        if (uniforms->is_valid() && device.uniform_set_is_valid(*uniforms)) device.free_rid(*uniforms);
-        *uniforms = RID{};
-    }
+    const auto freeSet = [&device](RID& uniforms) {
+        if (uniforms.is_valid() && device.uniform_set_is_valid(uniforms)) device.free_rid(uniforms);
+        uniforms = RID{};
+    };
+    freeSet(variant.publish);
+    for (auto& uniforms : variant.renderUniforms) freeSet(uniforms);
     for (auto* resource : {&variant.output, &variant.points, &variant.renderRegisters, &variant.renderOutputs})
     {
         if (resource->is_valid()) device.free_rid(*resource);
