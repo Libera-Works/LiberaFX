@@ -90,6 +90,7 @@
 - **The game API** (user, 2026-12-19, #290; design in `docs/design/game-api.md`):
   - The soft end (stop emitting, let the rest end) is called **`Finish`** in every engine; it replaces `RequestNaturalEnd`.
   - **Hearing a Signal, for one effect and for the whole game** (user, 2026-12-23; `game-api.md` §9): one event type for both, so one set of getters; `SendSignal` and generated `SendLightning`, not `FireSignal` / `FireLightning` (the C ABI keeps `fire`), without shims for the old names; the global calls (set, clear, send, read) work from any thread, while the calls of an effect stay `Busy` outside the main thread. *Why:* two event types would double the Blueprint nodes, and one word for one act in every engine.
+  - **Drop-downs for the names of an effect's own ports come later** (user, 2026-12-23, #290): global ids have them. *Why not now:* a field with a name does not know which effect it belongs to, so it is a step of its own.
   - **No seek.** Forward only, plus "play as if started *t* seconds ago". Scrubbing inside the engines' editors is a separate issue with the cutscene tracks.
   - **Values set from code stay after Restart or Stop and Play** until they are cleared (`ClearProperty`).
   - **Finish with GPU particles at the effect root**: emission stops (the CPU decides it, also for GPU particles), the drawing stays for the longest lifetime the particles can have, then the effect ends. With no known upper bound (particles that live forever) the converter says so and the effect ends at once; a game is expected to call Stop for those.
