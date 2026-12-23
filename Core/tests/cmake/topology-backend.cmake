@@ -9,7 +9,7 @@ if(LIBERAFX_BUILD_INTEROP)
     target_compile_features(liberafx_interop_topology_backend_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
     if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
         add_test(NAME liberafx_interop_topology_backend_tests COMMAND liberafx_interop_topology_backend_tests
-            "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/samples/CpuTopologyRibbons.lfxp")
+            "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/topo/rules.lfxp")
         set_tests_properties(liberafx_interop_topology_backend_tests PROPERTIES SKIP_RETURN_CODE 77)
     endif()
 endif()

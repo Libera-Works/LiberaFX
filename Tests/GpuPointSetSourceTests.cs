@@ -220,6 +220,8 @@ internal static class GpuPointSetSourceTests
         var graph = ParticleSamples.GpuPointSetSources();
         File.WriteAllBytes(Path.Combine(directory, "gpu-point-set-source.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+        File.WriteAllBytes(Path.Combine(directory, "particle-points.lfxp"),
+            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(LiberaFx.Tests.RouteFixtures.ParticlePoints())));
         // "Swarm <id>", "Copy <id>", "Echo <id>": engines bind and find the systems by id.
         File.WriteAllLines(Path.Combine(directory, "gpu-point-set-source.nodes.txt"),
             graph.Nodes.Where(node => node.Name is ParticleSamples.GpuPointSetSwarm or ParticleSamples.GpuPointSetCopy or "Echo")

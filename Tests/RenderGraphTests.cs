@@ -250,7 +250,7 @@ internal static class RenderGraphTests
         var ribbon = Definition(RibbonRendererSchema.CpuKindName).RenderGraph!;
         Require(string.Join(",", ribbon.Outputs.Select(item => item.Id)) == "position,size,color,normal" &&
                 ribbon.Find("normal")!.Space == RenderGraphSpace.Direction, "The ribbon contract adds a Normal direction.");
-        var topology = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(LiberaFx.Services.Samples.ParticleSamples.Create("CpuTopologyRibbons")));
+        var topology = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(LiberaFx.Tests.RouteFixtures.TopologyRibbons()));
         var ribbons = JsonNode.Parse(Encoding.UTF8.GetString(topology.RootRenderConfiguration))!["cpuParticles"]!.AsArray()
             .Where(node => node?["kind"]?.GetValue<string>() == "ribbon" && node["ribbon"]?["topology"] is not null).ToArray();
         Require(ribbons.Length > 0 && ribbons.All(node => node!["renderGraph"]?.GetValue<string>() is { Length: > 0 }),

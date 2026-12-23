@@ -185,7 +185,7 @@ public static class BoundsTests
 
     private static void RibbonPackage()
     {
-        var cpu = LiberaFx.Services.Samples.ParticleSamples.Create("CpuTopologyRibbons");
+        var cpu = LiberaFx.Tests.RouteFixtures.TopologyRibbons();
         var ribbons = Render(cpu).GetProperty("cpuParticles").EnumerateArray()
             .Where(node => node.TryGetProperty("kind", out var kind) && kind.GetString() == "ribbon").ToArray();
         Require(ribbons.Length > 0, "The CPU topology sample draws ribbons.");

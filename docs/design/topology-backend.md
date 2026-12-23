@@ -139,7 +139,7 @@ The adapter keeps the last reason and counts updates per backend (`libera_ribbon
   with the CPU path for Chain (with Max Segment and long strips), Sequential, Radial, Trail (Min Distance, deaths,
   slot reuse, same time twice, time going back, Max Length with and without Min Distance, world U), Spatial, Shortest Path (both metrics, falloff, Max Distance),
   Propagation (every aggregate, Include Self) and the Filter, Subdivisions and taper; plus the fallbacks.
-- `liberafx_interop_topology_backend_tests` (ctest): three players of `CpuTopologyRibbons.lfxp` through the C ABI
+- `liberafx_interop_topology_backend_tests` (ctest): three players of `topo/rules.lfxp` through the C ABI
   (Parent, ComputeOnly with the emulated kernels, ComputeOnly without an executor) draw the same geometry for 120
   frames; the statuses and an invalid backend value are checked.
 - Engines run the same comparison on a real GPU: a CPU particle topology fixture drawn with Parent and with

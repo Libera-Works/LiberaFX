@@ -8,7 +8,7 @@
     { "name": "Beams and trails", "samples": {
       "ReferenceBeam": { "yaw": 65 },
       "CpuSplineBeam": { "spline": { "slot": "Path", "knots": [[-2, 0, 0], [-0.7, 0.9, 0.4], [0.7, -0.3, -0.4], [2, 0.6, 0]] }, "note": "needs a spline of the game (made by the script)" },
-      "ReferenceTrail": {}, "CpuGlowTrails": {}, "CpuTrailLights": { "ground": true }, "CpuRibbonGlow": {}, "CpuTopologyRibbons": {},
+      "ReferenceTrail": {}, "CpuGlowTrails": {}, "CpuTrailLights": { "ground": true }, "CpuRibbonGlow": {},
       "CpuRibbonFaceCamera": {}, "ProceduralSlash": {},
       "LightningStrike": { "ground": true, "times": [0.05, 0.2, 0.4, 1.0] }, "LightningStrikeToon": { "ground": true, "times": [0.05, 0.2, 0.4, 1.0] }, "LightningStrikeInk": { "ground": true, "times": [0.05, 0.2, 0.4, 1.0] } } },
     { "name": "Hits", "samples": {
@@ -32,8 +32,8 @@
       "DirectTornado": { "ground": true }, "DirectVine": {}, "DirectPetals": {},
       "SolarSystem": { "meshes": 100, "from": 3000, "note": "needs engine meshes; made in centimetres, so they are 100 m wide here" }, "BulletHell": { "points": "Bullets", "yaw": 0, "pitch": 0, "note": "needs the game's bullets (rings by the script)" } } },
     { "name": "Point Set", "samples": {
-      "CpuLogoMorph": {}, "CpuTextBurst": { "yaw": 0, "pitch": 0, "times": [0.6, 1.6, 3.2, 4.6] }, "CpuTextReveal": { "yaw": 0, "pitch": 0, "times": [0.2, 0.45, 1.2, 3.6] }, "CpuPointSetFireworks": {}, "CpuMeshSurface": {}, "CpuParticlePoints": {}, "CpuPointAttributes": {},
-      "CpuPointSetField": {}, "CpuPointSetFieldTopology": {}, "CpuPointSetTopology": {}, "CpuCurveSweep": {},
+      "CpuLogoMorph": {}, "CpuTextBurst": { "yaw": 0, "pitch": 0, "times": [0.6, 1.6, 3.2, 4.6] }, "CpuTextReveal": { "yaw": 0, "pitch": 0, "times": [0.2, 0.45, 1.2, 3.6] }, "CpuPointSetFireworks": {}, "CpuMeshSurface": {}, "CpuPointAttributes": {},
+      "CpuPointSetFieldTopology": {}, "CpuPointSetTopology": {}, "CpuCurveSweep": {},
       "DirectPointSetRings": { "pitch": 35 }, "DirectRubberBand": { "pitch": 35 }, "CpuConstraintRope": {}, "CpuConstraintCloth": {},
       "CpuConstraintClothOnBall": { "ground": true }, "CpuPointFile": {}, "CpuButterflies": { "ground": true },
       "CpuSharedChandelier": { "shared": "SM_Chandelier/Candles", "chandeliers": [[-1.5, 0, 0], [0, 0.6, 0], [1.5, 0, 0]], "note": "needs a scene: chandeliers with candles (points by the script)" },

@@ -15,7 +15,7 @@ A **topology** joins points into lines. Every CPU and GPU particle has its own *
 * a [Derived Field](fields.md) reads its lines as a Field;
 * **Topology Points** turn it back into a [Point Set](point-sets.md).
 
-To compare the rules, open the bundled `CpuTopologyRibbons.lfxproj` sample. It places five CPU particle systems side by side (Chain, Trail, Spatial, Shortest Path and Propagation), each drawn by its own Ribbon renderer through the World Topology graph.
+To see rules at work, open bundled samples: `CpuRibbonFaceCamera.lfxproj` joins its particles with a **Chain**, `CpuGlowTrails.lfxproj` draws a **Trail** behind each particle, and `CpuPointSetTopology.lfxproj` joins near points with **Spatial**. To compare the other rules, put them in place of the Chain in the first sample.
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
@@ -137,7 +137,7 @@ The **World Topology** graph (a card on the file's overview) builds topologies f
 | A [World Field](fields.md) with that name | The field must have **Remember what comes in** on, needs a rule in between, and the Ribbon renderer needs a CPU particle system beside it (Fields run with the CPU particles). |
 | A [Point Set](point-sets.md) with that name | Needs a rule in between. If a Field and a Point Set have the same name, rename one of them. No particle system is needed: a Direct Ribbon Renderer alone draws it. While the set does not change, the topology is built once; the rule runs in the set's own space and the Direct Draw's **Draw Matrix** moves, turns and scales the result every frame, so several Direct Ribbons can draw one ◆ name in different places. On the file's overview an arrow from the Attribute Graph card names the Point Sets a World Topology Source reads. |
 
-The bundled `CpuTopologyRibbons.lfxproj` (particles), `CpuPointSetFieldTopology.lfxproj` (a remembering Field), `CpuPointSetTopology.lfxproj` (a Point Set) and `DirectPointSetRings.lfxproj` (a Point Set with Point Order, no particles) samples show these Sources. The World Topology card on the overview also lists the particle systems that have a Topology Graph of their own. **Topology Points** in the Attribute Graph turn a ◆ topology back into a Point Set; see [Point Sets](point-sets.md).
+The bundled `CpuRibbonFaceCamera.lfxproj` (particles), `CpuPointSetFieldTopology.lfxproj` (a remembering Field), `CpuPointSetTopology.lfxproj` (a Point Set) and `DirectPointSetRings.lfxproj` (a Point Set with Point Order, no particles) samples show these Sources. The World Topology card on the overview also lists the particle systems that have a Topology Graph of their own. **Topology Points** in the Attribute Graph turn a ◆ topology back into a Point Set; see [Point Sets](point-sets.md).
 
 ## Older drafts
 

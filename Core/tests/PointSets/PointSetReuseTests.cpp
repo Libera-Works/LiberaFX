@@ -127,7 +127,7 @@ int main(int argc, char** argv)
     using namespace point_set_reuse_tests_detail;
     if (argc != 3) return 77;
     const auto samples = std::filesystem::path{argv[1]}, pointSets = std::filesystem::path{argv[2]};
-    runParticles(samples / "CpuParticlePoints.lfxp");
+    runParticles(pointSets / "particle-points.lfxp");
     runParticles(samples / "CpuPointSetFireworks.lfxp");
     runGpuReadBack(pointSets / "gpu-point-set-source.lfxp");
     std::cout << "Point Sets of a reused effect passed.\n";

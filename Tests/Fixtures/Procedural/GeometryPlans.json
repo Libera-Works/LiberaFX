@@ -120,12 +120,6 @@
       "program": "d4db7ab6fef51550"
     },
     {
-      "file": "Editor/Assets/Samples/CpuPointSetField.lfxproj",
-      "node": "59e76ac0-3403-4af9-b37c-6fcd46ab0d47",
-      "kind": "ProceduralModel",
-      "program": "b4f146d84a4a7eb2"
-    },
-    {
       "file": "Editor/Assets/Samples/CpuPointSetFieldTopology.lfxproj",
       "node": "e6c5c3f6-6cb6-4a46-903e-83c41a1c0297",
       "kind": "ProceduralModel",

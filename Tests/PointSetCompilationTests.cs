@@ -250,7 +250,7 @@ internal static partial class PointSetCompilationTests
             // shell (|r - 1| < 0.1) glow (alpha = fade × (0.12 + influence)) far more than the young ones deep inside.
             void FieldRoute()
             {
-                var graph = ParticleSamples.Create("CpuPointSetField");
+                var graph = LiberaFx.Tests.RouteFixtures.PointSetField();
                 var sparks = graph.Nodes.Single(node => node.Name == "Sparks").Id.ToByteArray(true);
                 var package = SpawnableGroupPackage.Compile(graph);
                 Require(BitConverter.ToUInt32(package.CpuPrograms.AsSpan(0, 4)) == LiberaFx.Models.FormatVersions.CpuParticlePackage, "A tagged Point Set is written in the scope table.");
@@ -524,7 +524,7 @@ internal static partial class PointSetCompilationTests
             // the origin, so Echo particles start above it; an empty or unread Trail would leave them at the origin.
             void ParticlePoints()
             {
-                var trail = ParticleSamples.Create("CpuParticlePoints");
+                var trail = LiberaFx.Tests.RouteFixtures.ParticlePoints();
                 Reject(trail with { Nodes = trail.Nodes.Select(node => node.Name == "Sparks" ? node with { Name = "Embers" } : node).ToArray() },
                     "not a particle system of this effect");
                 var echo = trail.Nodes.Single(node => node.Name == "Echo").Id.ToByteArray(true);

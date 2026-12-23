@@ -137,15 +137,15 @@ internal static class TopologyDrawMatrixTests
         // (their points are already in the world); one of a Point Set is placed by it.
         static IEnumerable<GraphSnapshot> Scopes(GraphSnapshot graph) =>
             graph.Nodes.Where(node => node.ChildGraph is not null).SelectMany(node => Scopes(node.ChildGraph!)).Prepend(graph);
-        static bool[] OwnerOnDirect(string sample) => Scopes(LiberaFx.Services.Samples.ParticleSamples.Create(sample))
+        static bool[] OwnerOnDirect(GraphSnapshot graph) => Scopes(graph)
             .SelectMany(scope => scope.Nodes.Where(node => DirectDrawSchema.IsNode(node.Kind) &&
                     node.ChildGraph?.Nodes.Any(card => RibbonRendererSchema.Is(card.Kind)) == true)
                 .Select(draw => scope.Connections.Any(edge => edge.TargetNodeId == draw.Id && edge.TargetPortId == "drawMatrix")))
             .ToArray();
-        Require(OwnerOnDirect("CpuTopologyRibbons") is { Length: > 0 } particles && particles.All(wired => !wired),
-            "CpuTopologyRibbons: Direct Draws of particle ◆ topologies keep their Draw Matrix unconnected.");
+        Require(OwnerOnDirect(LiberaFx.Tests.RouteFixtures.TopologyRibbons()) is { Length: > 0 } particles && particles.All(wired => !wired),
+            "Direct Draws of particle ◆ topologies keep their Draw Matrix unconnected.");
         InGroup();
-        Require(OwnerOnDirect(LiberaFx.Services.Samples.ParticleSamples.PointSetRingsName) is { Length: > 0 } rings && rings.All(wired => wired),
+        Require(OwnerOnDirect(LiberaFx.Services.Samples.ParticleSamples.Create(LiberaFx.Services.Samples.ParticleSamples.PointSetRingsName)) is { Length: > 0 } rings && rings.All(wired => wired),
             "DirectPointSetRings: Direct Draws of a Point Set ◆ keep their Draw Matrix.");
         Console.WriteLine("Topology Draw Matrix: one Draw Matrix per point (the Direct Draw's), CPU and GPU, passed.");
     }
@@ -154,7 +154,7 @@ internal static class TopologyDrawMatrixTests
     // origin as seen from the effect's own (T(-O)), as their points are already in effect world.
     private static void InGroup()
     {
-        var sample = LiberaFx.Services.Samples.ParticleSamples.Create("CpuTopologyRibbons");
+        var sample = LiberaFx.Tests.RouteFixtures.TopologyRibbons();
         var inside = sample.Nodes.Where(node => !GraphLayers.IsLayer(node.Kind) && node.Kind.Value != "Comment").ToArray();
         var ids = inside.Select(node => node.Id).ToHashSet();
         var start = Node("OnStart");
@@ -162,7 +162,7 @@ internal static class TopologyDrawMatrixTests
         var package = SpawnableGroupPackage.Compile(new([start, group, .. sample.Nodes.Where(node => GraphLayers.IsLayer(node.Kind))], [new(start.Id, group.Id, "spawn", "then")]));
         using var scene = JsonDocument.Parse(package.Templates.Single().RenderConfiguration);
         var ribbons = scene.RootElement.GetProperty("cpuParticles").EnumerateArray().Where(node => node.TryGetProperty("kind", out var kind) && kind.GetString() == "ribbon").ToArray();
-        Require(ribbons.Length >= 5, $"CpuTopologyRibbons in a Spawnable Group draws its ribbons ({ribbons.Length}).");
+        Require(ribbons.Length >= 5, $"The topology ribbons in a Spawnable Group draws its ribbons ({ribbons.Length}).");
         Require(ribbons.All(ribbon => ribbon.GetProperty("drawMatrixRowNodeIds").ValueKind == JsonValueKind.Null),
             "In a Spawnable Group too, a Direct Draw of a particle ◆ topology without a Draw Matrix has none (identity).");
     }

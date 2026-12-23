@@ -15,7 +15,7 @@ title: Topology
 * [Derived Field](fields.md) がその線を Field として読みます。
 * **Topology Points** が [Point Set](point-sets.md) に戻します。
 
-つなぎ方を見比べるには、同梱サンプル `CpuTopologyRibbons.lfxproj` を開きます。Chain・Trail・Spatial・Shortest Path・Propagation の 5 つの CPU パーティクルが横に並び、それぞれ World Topology グラフを通して自分のリボンレンダラーで描かれます。
+つなぎ方の実例は同梱サンプルで見られます。`CpuRibbonFaceCamera.lfxproj` はパーティクルを **Chain** でつなぎ、`CpuGlowTrails.lfxproj` は粒ごとに **Trail** を引き、`CpuPointSetTopology.lfxproj` は近い点を **Spatial** でつなぎます。ほかのつなぎ方は、最初のサンプルの Chain と置き換えると見比べられます。
 
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
@@ -130,7 +130,7 @@ ComputeOnly でも、GPU では同じ線にならない場合は CPU で作り�
 | その名前の [World Field](fields.md) | Field の **入ったものを覚える** をオンにし、間につなぎ方を入れます。リボンレンダラーの隣に CPU パーティクルシステムが必要です（Field は CPU パーティクルと一緒に動くため）。 |
 | その名前の [Point Set](point-sets.md) | 間につなぎ方が必要です。Field と Point Set が同じ名前のときは、どちらかの名前を変えます。パーティクルシステムは要りません。Direct Ribbon Renderer だけで描けます。セットが変わらない間、トポロジーは一度だけ作られます。つなぎ方はセット自身の空間で動き、Direct Draw の **描画行列**（Draw Matrix）が毎フレーム結果を動かし・回し・拡大縮小するので、複数の Direct Ribbon で同じ ◆ 名前を別の場所に描けます。ファイルの概要では、World Topology のソースが読む Point Set の名前が Attribute Graph カードからの矢印に出ます。 |
 
-同梱サンプルの `CpuTopologyRibbons.lfxproj`（パーティクル）、`CpuPointSetFieldTopology.lfxproj`（覚える Field）、`CpuPointSetTopology.lfxproj`（Point Set）、`DirectPointSetRings.lfxproj`（点の順の Point Set、パーティクルなし）で、それぞれのソースを確かめられます。概要の World Topology カードには、自分の Topology Graph を持つパーティクルシステムも並びます。Attribute Graph の **Topology Points** を使うと、◆ トポロジーを Point Set に戻せます。[Point Set](point-sets.md) を参照してください。
+同梱サンプルの `CpuRibbonFaceCamera.lfxproj`（パーティクル）、`CpuPointSetFieldTopology.lfxproj`（覚える Field）、`CpuPointSetTopology.lfxproj`（Point Set）、`DirectPointSetRings.lfxproj`（点の順の Point Set、パーティクルなし）で、それぞれのソースを確かめられます。概要の World Topology カードには、自分の Topology Graph を持つパーティクルシステムも並びます。Attribute Graph の **Topology Points** を使うと、◆ トポロジーを Point Set に戻せます。[Point Set](point-sets.md) を参照してください。
 
 ## 古い下書き
 

@@ -671,6 +671,8 @@ public static partial class TopologyLayerTests
             File.AppendAllText(Path.Combine(directory, "gpu-ribbon-width.txt"),
                 $"{name} {graph.Nodes.Single(node => GraphLayers.IsParticle(node.Kind)).Id:D}" + Environment.NewLine);
         }
+        // Each particle rule of its own system in one effect (the native test of the topology backends).
+        File.WriteAllBytes(Path.Combine(directory, "rules.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(LiberaFx.Tests.RouteFixtures.TopologyRibbons())));
         // W4 (Libera.Runtime.FieldTethers): the FieldTethers sample, and the same effect without its Ribbon renderer.
         var sample = LiberaFx.Services.Samples.ParticleSamples.Create("FieldTethers");
         var tethers = sample.Nodes.Single(RibbonDrawer);

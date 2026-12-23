@@ -13,9 +13,8 @@ namespace LiberaFx.Services.Samples;
 public static partial class ParticleSamples
 {
     public const string MeshSurfacePointSet = "Sphere";
-    public const string ParticlePointSet = "Trail";
     public static IReadOnlyList<string> Names { get; } =
-        ["CpuRadial", "CpuFountain", "CpuMeshSurface", "CpuParticlePoints", "CpuPointSetField", "CpuPointSetTopology", "CpuPointSetFieldTopology", PointSetRingsName, SharedChandelierName, SharedChainsName, "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "CpuRibbonGlow", "CpuTopologyRibbons", "FieldTethers", "FieldExplosion", "FieldImplodeExplode", "FieldPlasmaBall", "FieldActorSwarm", "FieldNoiseSphere", "FieldVortexPuff", "FieldSmokeSwirl", "FieldWebLines", "FieldSdfCrawl", "FieldFluidCarry", "FieldParticleVortex", "FieldParentExplosion", "FluidSmoke", "FluidInk", "FluidWater", "FluidShallowWater", "FluidFire", "FluidWind", "Fireworks",
+        ["CpuRadial", "CpuFountain", "CpuMeshSurface", "CpuPointSetTopology", "CpuPointSetFieldTopology", PointSetRingsName, SharedChandelierName, SharedChainsName, "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "CpuRibbonGlow", "FieldTethers", "FieldExplosion", "FieldImplodeExplode", "FieldPlasmaBall", "FieldActorSwarm", "FieldNoiseSphere", "FieldVortexPuff", "FieldSmokeSwirl", "FieldWebLines", "FieldSdfCrawl", "FieldFluidCarry", "FieldParticleVortex", "FieldParentExplosion", "FluidSmoke", "FluidInk", "FluidWater", "FluidShallowWater", "FluidFire", "FluidWind", "Fireworks",
             "Fluid3DSmoke", "Fluid3DFire", "Fluid3DWater", "Fluid3DParticles", "Fluid3DWorldField", LitSmokeName, LitExplosionName, "CpuCurveSweep", "CpuPointAttributes", FireBreathName, LightningStrikeName, LightningStrikeToonName, LightningStrikeInkName, "CpuLogoMorph",
             "CpuConstraintRope", "CpuConstraintCloth", ClothOnBallName, RubberBandName, "CpuMetaball", "GpuMetaball", "DirectMetaball", "HitFlash", PointFileName,
             "DistortionShockwave", "DistortionTrailFade", CpuTrailLights, RibbonFacingName,
@@ -56,7 +55,6 @@ public static partial class ParticleSamples
         if (name is GpuCameraSnowFollow or GpuCameraDustAhead) return WeatherGpu(name);
         if (name == "GpuFluidVelocity") return FluidVelocity();
         if (name == "CpuRibbonGlow") return RibbonGlow();
-        if (name == "CpuTopologyRibbons") return TopologyRibbons();
         if (name == "FieldTethers") return FieldTethers();
         if (name == "FieldExplosion") return FieldExplosion();
         if (name == "FieldImplodeExplode") return FieldImplodeExplode();
@@ -72,7 +70,6 @@ public static partial class ParticleSamples
         if (name == "FieldParticleVortex") return FieldParticleVortex();
         if (name == "FieldParentExplosion") return FieldParentExplosion();
         if (name == "FluidWind") return FluidWind();
-        if (name == "CpuPointSetField") return PointSetField();
         if (name == "CpuPointAttributes") return PointAttributes();
         if (name == PointFileName) return PointFile(); // #115
         if (name == ButterfliesName) return ButterflySwarm(); // #351
@@ -117,18 +114,6 @@ public static partial class ParticleSamples
                 attributes.Wire(mesh, output, "model", "value");
                 root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", attributes.Graph);
             }
-        }
-        else if (name == "CpuParticlePoints")
-        {
-            // Particle Points (#103): the Sparks fountain's live particles become the Point Set "Trail"; Echo
-            // emits from its points (one frame late), flying on along each spark's direction of travel.
-            root.System(true, 0, 120, 2, [1, .55, .15, 1], name: "Sparks");
-            root.System(false, 0, 240, .8, [.3, .7, 1, 1], pointSet: ParticlePointSet, pointSetDomain: "vertex", name: "Echo", size: .08);
-            var attributes = new Builder();
-            var points = attributes.Add(PointSetTable.ParticlesKind, "Spark points", ("system", "string", "Sparks"));
-            var output = attributes.Add(PointSetTable.OutputKind, "Point Set", ("name", "string", ParticlePointSet));
-            attributes.Wire(points, output, "model", "points");
-            root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", attributes.Graph);
         }
         else
         {
@@ -234,39 +219,6 @@ public static partial class ParticleSamples
     }
 
     private const string RibbonGlowField = "Stream";
-    public const string PointSetFieldName = "Body";
-
-    // Attribute → Field → particles (#103): the sphere's points, tagged Libera.Body on its Point Set Output, are
-    // collected by the Field "Body"; the fountain's sparks glow while they pass through the sphere's shell.
-    private static GraphSnapshot PointSetField()
-    {
-        var root = new Builder();
-        root.System(true, 0, 160, 1.6, [1, .6, .25, 1], name: "Sparks", worldFieldRead: PointSetFieldName);
-        root.Comment("CpuPointSetField · Attribute Graph → World Field → CPU particles\n" +
-            "The Attribute Graph names a procedural sphere as the Point Set Body and tags it Libera.Body (the Tags… button on its Point Set Output card). The World Field graph's Body collects Libera.Body points within 0.4. The sparks glow while they cross the sphere's shell.\n" +
-            "Attribute Graph の球を Point Set「Body」にして Libera.Body タグを付けます（Point Set Output カードの「タグ…」ボタン）。World Field グラフの Body がその点を 0.4 以内で集め、火花は球の殻を通る間だけ光ります。");
-        var attributes = new Builder();
-        var mesh = attributes.AddProcedural("ProceduralModel", "Body sphere", new ProceduralRecipe { Shape = 11, Size = [2, 2, 2], SegmentsU = 24, SegmentsV = 12 });
-        var output = attributes.Add(PointSetTable.OutputKind, "Point Set", ("name", "string", PointSetFieldName));
-        attributes.Wire(mesh, output, "model", "value");
-        var attributeGraph = attributes.Graph;
-        attributeGraph = attributeGraph with
-        {
-            Nodes = attributeGraph.Nodes.Select(node => node.Id == output ? node with { Parameters = GraphLayers.WithTags(node.Parameters, ["Libera.Body"]) } : node).ToArray()
-        };
-        root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", attributeGraph);
-        var graph = GraphLayers.Ensure(root.Graph, GraphLayer.Field, out var container);
-        var fields = new Builder();
-        fields.Add("WorldFieldCollectParticles", PointSetFieldName, ("fieldName", "string", PointSetFieldName), ("radius", "float", .4d),
-            ("excludeSelf", "bool", false), ("maxSources", "int", 4096));
-        var child = fields.Graph;
-        child = child with
-        {
-            Nodes = child.Nodes.Select(node => node with { Parameters = GraphLayers.WithTags(node.Parameters, ["Libera.Body"]) }).ToArray()
-        };
-        return graph with { Nodes = graph.Nodes.Select(node => node.Id == container.Id ? node with { ChildGraph = child } : node).ToArray() };
-    }
-
     public const string PointSetTopologyShell = "Shell";
     public const string PointSetTopologyName = "Web";
     public const string PointSetTopologyLines = "Web Lines";
@@ -352,50 +304,6 @@ public static partial class ParticleSamples
         topology.Wire(source, rule, TopologyLayer.DrawPort);
         topology.Wire(rule, output, TopologyLayer.DrawPort);
         graph = GraphLayers.Ensure(graph, GraphLayer.Topology, out var layer);
-        return graph with { Nodes = graph.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = topology.Graph } : node).ToArray() };
-    }
-
-    // #91: one CPU particle system per particle topology rule, side by side, each drawn by its own
-    // Direct Ribbon Renderer. Every system emits from the owner plus a sideways offset (Owner Matrix x Transform).
-    private static GraphSnapshot TopologyRibbons()
-    {
-        var root = new Builder();
-        var owner = root.Add(OwnerMatrixLowering.KindName, "Owner Matrix");
-        var topology = new Builder();
-        (string Name, string Rule, (string Id, string Type, object Value)[] Values, double[] Color, bool Fountain)[] rows =
-        [
-            ("Chain", "TopologyChain", [("maxSegment", "float", 1.5d)], [.35, .75, 1, 1], true),
-            ("Trail", "TopologyTrail", [("points", "int", 24), ("maxAge", "float", .6d)], [1, .6, .25, 1], true),
-            ("Spatial", "TopologySpatial", [("radius", "float", .9d), ("maxNeighbors", "int", 3)], [.55, 1, .45, 1], false),
-            ("Shortest Path", "TopologyShortestPath", [("radius", "float", 1.2d)], [1, .4, .85, 1], false),
-            ("Propagation", "TopologyPropagation", [("radius", "float", 1d)], [1, .9, .35, 1], false)
-        ];
-        for (var index = 0; index < rows.Length; index++)
-        {
-            var row = rows[index];
-            var system = root.System(row.Fountain, 0, row.Fountain ? 40 : 30, row.Fountain ? 1.6 : 2.5, row.Color, name: row.Name, size: .08).Node;
-            root.SetParameter(system, TopologyLayer.ProducerParameter, "string", row.Name);
-            var offset = root.Add("Transform", row.Name + " offset", ("position", "vector3", new double[] { (index - 2) * 4d, 0, 0 }));
-            var placed = root.Add("MatrixMultiply", row.Name + " emitter");
-            root.Wire(owner, placed, "parent", "value");
-            root.Wire(offset, placed, "local", "value");
-            root.Wire(placed, system, "emitterMatrix", "value");
-            var ribbon = row.Name + " ribbon";
-            root.DirectRibbon(ribbon, (TopologyLayer.DrawParameter, "string", ribbon),
-                ("width", "float", .05d),
-                ("tint", "vector4", new[] { row.Color[0], row.Color[1], row.Color[2], .9 }));
-            var source = topology.Add("TopologySource", row.Name, (TopologyLayer.SourceParameter, "string", row.Name));
-            var rule = topology.Add(row.Rule, row.Name + " rule", row.Values);
-            var output = topology.Add("TopologyOutput", ribbon, (TopologyLayer.OutputParameter, "string", ribbon));
-            topology.Wire(source, rule, TopologyLayer.DrawPort);
-            topology.Wire(rule, output, TopologyLayer.DrawPort);
-        }
-        root.Comment("CpuTopologyRibbons · one particle topology rule per system\n" +
-            "Left to right: Chain (birth order), Trail (each particle's past positions), Spatial (nearby particles), " +
-            "Shortest Path and Propagation. Open the World Topology graph to compare the rules; each Direct Ribbon Renderer names its topology.\n" +
-            "Preview: 60 FPS, frames 0–600.\n" +
-            "左から Chain・Trail・Spatial・Shortest Path・Propagation。World Topology グラフで規則を比べられます。");
-        var graph = GraphLayers.Ensure(root.Graph, GraphLayer.Topology, out var layer);
         return graph with { Nodes = graph.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = topology.Graph } : node).ToArray() };
     }
 

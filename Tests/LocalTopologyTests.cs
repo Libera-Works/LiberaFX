@@ -176,8 +176,8 @@ internal static class LocalTopologyTests
                 finally { Marshal.FreeHGlobal(memory); Check(release(host)); }
             }
             // Point Set → Local Field: a Local Collect Libera Particles collects the effect's own tagged Point Set.
-            var world = Glow(ParticleSamples.Create("CpuPointSetField"));
-            var local = Glow(ToLocal(ParticleSamples.Create("CpuPointSetField")));
+            var world = Glow(LiberaFx.Tests.RouteFixtures.PointSetField());
+            var local = Glow(ToLocal(LiberaFx.Tests.RouteFixtures.PointSetField()));
             Require(local.Shell > 2 * local.Inner && Math.Abs(local.Shell - world.Shell) < 1e-9 && Math.Abs(local.Inner - world.Inner) < 1e-9,
                 $"A Local Collect reads the tagged Point Set like the World one: shell {local.Shell:F4} / {world.Shell:F4}, inside {local.Inner:F4} / {world.Inner:F4}.");
 

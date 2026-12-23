@@ -188,13 +188,11 @@ Open `Assets/Samples/CpuPointSetFieldTopology.lfxproj`. It chains all four graph
 
 The shorter routes have their own samples:
 
-* `CpuPointSetField.lfxproj`: Attribute → Field. Sparks glow while they cross a sphere's shell.
 * `CpuPointSetTopology.lfxproj`: Attribute → Topology. A sphere's points joined to their neighbours; sparks born along the lines.
 * `GpuPointSetBand.lfxproj`: Attribute → GPU particles. The Point Set is a Procedural Model that moves (a Plane with Twist, Wave and Noise). Each particle takes a random place on the surface, keeps its Location and reads where that place is now in Update, so the dots ride the waving band.
 
   ![Coloured dots scattered over a twisted, waving band](images/point-set-band.png)
 
-* `CpuParticlePoints.lfxproj`: **Particle Points**. One system's live particles become a Point Set for another.
 * `DirectPointSetRings.lfxproj`: Attribute → Topology → Direct Ribbon, no particles ([Rings without particles](#rings-without-particles)).
 * `CpuPointSetFireworks.lfxproj`, `CpuEventRainSplash.lfxproj`: **Event Points**. Particles that die or emit an event start other particles ([Events as points](#event-points)).
 

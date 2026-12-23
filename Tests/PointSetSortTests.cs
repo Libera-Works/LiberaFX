@@ -46,7 +46,7 @@ internal static class PointSetSortTests
         Draw(package);
 
         // The rule and the card refuse what they cannot do.
-        Expect(() => SpawnableGroupPackage.Compile(WithTopologyRule(ParticleSamples.Create("CpuTopologyRibbons"), "Chain rule", TopologyLayer.PointOrderKind.Value)),
+        Expect(() => SpawnableGroupPackage.Compile(WithTopologyRule(LiberaFx.Tests.RouteFixtures.TopologyRibbons(), "Chain rule", TopologyLayer.PointOrderKind.Value)),
             "Point Order joins the points of a Point Set");
         Expect(() => PointSetTable.Extract(WithSecondSort(graph)), "one Sort Points card");
         Expect(() => PointSetTable.Extract(WithSortBefore(ParticleSamples.Create("CpuCurveSweep"))), "already in order along it");
