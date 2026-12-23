@@ -1347,7 +1347,7 @@ Fields made from one CPU or GPU particle system (density, velocity, custom attri
 | --- | --- | --- |
 | UI | .NET | `--fluid-3d` (smoke) |
 | Logic | .NET | `--world-fields` |
-| Native | ctest | `liberafx_fluid3d_contract_tests` (smoke), `liberafx_fluid3d_light_tests`, `liberafx_fluid3d_contract_fixture_tests` |
+| Native | ctest | `liberafx_fluid3d_contract_tests` (smoke), `liberafx_fluid3d_events_tests`, `liberafx_fluid3d_light_tests`, `liberafx_fluid3d_contract_fixture_tests` |
 | Engine | Unreal | `Libera.Runtime.SceneColour`, `Libera.Runtime.Spawnable.Fluid3DSamples` (smoke), `Libera.Runtime.Spawnable.Fluid3DLargeWorldField` |
 | Engine | Godot | `fluid_3d_camera_smoke`, `fluid_3d_light_smoke`, `fluid_3d_samples_smoke` (smoke), `fluid_3d_world_field_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaFluid3DVerification.Run` (smoke) |

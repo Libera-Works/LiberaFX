@@ -2932,7 +2932,7 @@
       "ui": ["--fluid-3d"],
       "tests": {
         "dotnet": ["--fluid-3d", "--world-fields"],
-        "ctest": ["liberafx_fluid3d_contract_tests", "liberafx_fluid3d_light_tests", "liberafx_fluid3d_contract_fixture_tests"],
+        "ctest": ["liberafx_fluid3d_contract_tests", "liberafx_fluid3d_events_tests", "liberafx_fluid3d_light_tests", "liberafx_fluid3d_contract_fixture_tests"],
         "unreal": ["Libera.Runtime.SceneColour", "Libera.Runtime.Spawnable.Fluid3DSamples", "Libera.Runtime.Spawnable.Fluid3DLargeWorldField"],
         "godot": ["fluid_3d_camera_smoke", "fluid_3d_light_smoke", "fluid_3d_samples_smoke", "fluid_3d_world_field_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFluid3DVerification.Run"]
