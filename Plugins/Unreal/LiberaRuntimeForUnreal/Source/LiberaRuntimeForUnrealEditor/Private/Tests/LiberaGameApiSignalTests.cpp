@@ -116,11 +116,12 @@ static void ReadsEveryType(FGameScene& scene, ULiberaSpawnableAsset* asset)
     scene.Step();
     auto number = 0.0;
     scene.Check(called && FRead::GetPropertyFloat(kept, TEXT("levelOut"), number) == kLbNotReady, TEXT("Nothing after the handler has returned"));
+    const auto old = kept; // the handler keeps the next event too
     effect->SendSignal(TEXT("Ping"));
     scene.Listener->OnAnySignal = [&](const FLiberaGameIoEvent& event)
     {
         auto value = 0.0;
-        scene.Check(FRead::GetPropertyFloat(kept, TEXT("levelOut"), value) == kLbNotReady, TEXT("An old event reads nothing in a later handler"));
+        scene.Check(FRead::GetPropertyFloat(old, TEXT("levelOut"), value) == kLbNotReady, TEXT("An old event reads nothing in a later handler"));
         scene.Check(Float(event, TEXT("levelOut")) == 2.5, TEXT("On Signal reads them too"));
     };
     scene.Step();
