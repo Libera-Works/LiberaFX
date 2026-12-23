@@ -24,6 +24,7 @@ A case starts small processes (holders) that take a lock, write a marker file on
 - together: An Unreal build that waits for a compile slot does not hold 'unreal-build', so that of the CI starts at once; one that
   waits for 'unreal-build' lets later compiles pass, and has its old place when it is free.
 - first: The local CI has a compile slot that agents cannot take, and its Unreal build is the next one.
+- extra: An agent that counts three compile slots leaves the third to a CI job that waits, also to one of an old copy without a ticket.
 - step: A step of a job that already holds a build lock takes its engine slot while a measurement waits for that job.
 
 Old checkouts still take the same locks with the PowerShell module this code replaced (#315). So every case runs
@@ -104,6 +105,11 @@ class Holder:
             os.environ['LIBERAFX_ENGINE_LOCK_TEST_RACE_SECONDS'] = '777'
         locks = engine_lock.EngineLocks()
         if self.spec['lock'].startswith('compiling'):
+            # Only the made-up waiters of this case, not the machine's.
+            real = engine_lock.without_ticket
+            engine_lock.without_ticket = lambda: [job for job in real() if str(self.marker.parent) in job[1]]
+            if self.spec['lock'].endswith('-extra'):
+                os.environ['LIBERAFX_ENGINE_SLOTS'] = 'compile=3'
             if self.spec['lock'].endswith('-first'):
                 os.environ |= engine_lock.compiles_first()
             self.compiling = locks.compiling(self.spec['purpose'], unreal='-unreal' in self.spec['lock'])
@@ -596,6 +602,39 @@ def first(case: Case) -> None:
     case.wait_holds('agentNext', 'the waiting Unreal build after that of the CI')
 
 
+def extra(case: Case) -> None:
+    # 2026-12-23: agents were allowed a third slot for short jobs, and passed the CI's build again and again.
+    for name in ('agent1', 'agent2'):
+        case.start(name, 'compiling', kind='new')
+        case.wait_holds(name, 'the first two compiles')
+    case.start('extra1', 'compiling-extra', kind='new')
+    case.wait_holds('extra1', 'a third compile while the CI does not wait')
+    # The CI of a checkout from before the tickets: only its command line tells of it.
+    waiter, runner = case.markers / 'Invoke-WithEngineLock.py', case.markers / 'LocalCi.py'
+    waiter.write_text('import time; time.sleep(3600)', encoding='utf-8')
+    runner.write_text(f'import subprocess, sys; subprocess.run([sys.executable, {str(waiter)!r}, "--engine", "compile", "--", "cmake"])', encoding='utf-8')
+    old_ci = subprocess.Popen([sys.executable, str(runner), 'run'], **processes.hidden_window())
+    try:
+        case.wait_for(lambda: len(processes.tree(old_ci.pid)) > 1, 'the CI job of an old copy')
+        case.start('extra2', 'compiling-extra', kind='new')
+        case.stays('extra2', 'A fourth compile ran.')
+        case.stop('extra1')
+        case.stays('extra2', 'An agent took the third slot while a CI job of an old copy waited.')
+    finally:
+        processes.stop_tree(old_ci.pid)
+        old_ci.wait()
+    case.wait_holds('extra2', 'the third slot for an agent when the CI waits no more')
+    case.start('extra3', 'compiling-extra', kind='new')
+    case.stays('extra3', 'A fourth compile ran.')
+    case.start('ci', 'compiling-first', kind='new')
+    case.stays('ci', 'The CI compiled in a slot that is taken.')
+    case.stop('extra2')
+    case.wait_holds('ci', 'the CI before the agent that waited longer for the third slot')
+    case.stays('extra3', 'An agent took a slot beside the CI.')
+    case.stop('ci')
+    case.wait_holds('extra3', 'the third slot after the CI')
+
+
 def order(case: Case) -> None:
     # Who waits longest is next. The waiters are new in every mix; in the mixed ones two older copies, which know no tickets, wait too.
     case.start('running', 'godot')
@@ -655,7 +694,7 @@ def tickets(case: Case) -> None:
     case.wait_lock('unity.wait', 'exclusive', 'the exclusive job to have its turn')
 
 
-CASES = {case.__name__: case for case in (order, tickets, compiling, together, first, slots, keep, measure, step, drain, race, stale, release)}
+CASES = {case.__name__: case for case in (order, tickets, compiling, together, first, extra, slots, keep, measure, step, drain, race, stale, release)}
 
 
 def main() -> int:

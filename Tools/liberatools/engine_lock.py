@@ -11,7 +11,8 @@ of 'compile' (2 by default, 'compile=2' in the same variable) and never one of a
 Use compiling(). An Unreal build needs 'unreal-build' (one at a time) as well and takes both at once: while it cannot have the one it does
 not hold the other, and keeps its place in both queues. The build tool of an engine works for one at a time anyway: Build.bat -WaitMutex
 waits for the other, with a slot in its hand, and the one that RunUAT starts fails. The local CI does not wait behind agents
-(compiles_first()): one compile slot more is for it alone, and it is the next in 'unreal-build'.
+(compiles_first()): one compile slot more is for it alone, and it is the next in 'unreal-build'. A job that counts more compile slots than
+the usual two, too, leaves those above them free while the CI waits to compile.
 
 Who waits longest is served first: a waiting job draws a numbered ticket (lock_queue.py) and takes a slot only when no living older
 ticket counts that slot too. So the slot that only the CI counts is free for it, whoever waits for the common ones. An exclusive job
@@ -194,9 +195,9 @@ def waiting(engine: str) -> list[dict]:
     return [{'pid': ticket.pid, **(read_lock(ticket.path) or {})} for ticket in lock_queue.waiting(lock_folder(), resolve_name(engine))]
 
 
-def without_ticket() -> list[str]:
-    """The command lines of Invoke-WithEngineLock.py that hold no lock and stand in no queue: they come from copies of before the tickets,
-    or have only just started. Other programs with such a copy cannot be told from those that do not wait."""
+def without_ticket() -> list[tuple[int, str]]:
+    """The processes of Invoke-WithEngineLock.py that hold no lock and stand in no queue, with their command lines: they come from
+    copies of before the tickets, or have only just started. Other programs with such a copy cannot be told from those that do not wait."""
     known = holder_ids() | {ticket.pid for ticket in lock_queue.waiting(lock_folder(), '*')} | {os.getpid()}
     parents, found = processes.parents(), []
     for pid, name in processes.names().items():
@@ -204,8 +205,27 @@ def without_ticket() -> list[str]:
             continue
         words = processes.command_line(pid).split(' -- ')[0]
         if 'Invoke-WithEngineLock.py' in words and '--status' not in words:
-            found.append(f'process {pid}: {words}')
+            found.append((pid, words))
     return found
+
+
+def _is_of_ci(pid: int, parents: dict[int, int]) -> bool:
+    """Is it below a runner of the local CI?"""
+    seen: set[int] = set()
+    while pid and pid not in seen:
+        if re.search(r'LocalCi\.py"? run\b', processes.command_line(pid)):
+            return True
+        seen.add(pid)
+        pid = parents.get(pid, 0)
+    return False
+
+
+def ci_waits_to_compile() -> bool:
+    """Also for one with a copy of before the tickets, when it waits in Invoke-WithEngineLock.py."""
+    if any(job.get('first') for job in waiting(COMPILE)) or holder_alive(read_lock(lock_path(f'{UNREAL_BUILD}.wait'))):
+        return True
+    parents = processes.parents()
+    return any(re.search(rf'--engine {COMPILE}\b', words) and _is_of_ci(pid, parents) for pid, words in without_ticket())
 
 
 def _user_name() -> str:
@@ -378,10 +398,14 @@ class EngineLocks:
               drain_minutes: float, retry_minutes: float, max_give_backs: int, also: str, also_taken: list[int]) -> int:
         slots = slot_count(name)
         variable = owner_variable(name)
+        first = name == COMPILE and os.environ.get(FIRST) == '1'
+        # The compile slots above the usual ones are the CI's, whatever LIBERAFX_ENGINE_SLOTS says.
+        common = min(slots, DEFAULT_SLOTS[COMPILE]) if name == COMPILE else slots
         started = processes.started_at(self.pid)
         asked = {
             'pid': self.pid, 'processStart': _iso(started) if started else '', 'purpose': purpose, 'user': _user_name(),
             'machine': socket.gethostname(), 'started': _iso(datetime.datetime.now().astimezone()), 'exclusive': exclusive, 'copy': str(paths.REPOSITORY),
+            **({'first': True} if first else {}),
         }
         record = _written(asked)
         wait_path = lock_path(f'{name}.wait')
@@ -411,7 +435,7 @@ class EngineLocks:
                         taken.append(slot)
                         return self.pid
             if name not in self._tickets:
-                self._tickets[name] = lock_queue.draw(wait_path.parent, name, slots, record)
+                self._tickets[name] = lock_queue.draw(wait_path.parent, name, slots if first else common, record)
             if also and (blocked := self._blocked(also, record)):
                 # Nobody waits for one with the other in the hand: the slots go to the next in the queue, this job keeps its place.
                 self._give_back(name, taken)
@@ -441,7 +465,7 @@ class EngineLocks:
             # Who comes this far passes the older tickets when it has the queue file, or when a measurement (or a job with the old lock)
             # is there: that one holds the others back and waits for this process, so each would wait for the next for ever.
             passes = (self._is_own(queued) or holder_alive(legacy) or name != 'measure' and holder_alive(read_lock(lock_path('measure'))))
-            first_slot = 1 if passes else max((ticket.slots for ticket in before), default=0) + 1
+            first_slot = 1 if passes else max((min(ticket.slots, common) if first else ticket.slots for ticket in before), default=0) + 1
             if exclusive and not self._is_own(queued):
                 if queued:
                     wait(f'another exclusive job, {_describe(queued)}, is queued')
@@ -458,7 +482,8 @@ class EngineLocks:
             # the window in which a measuring job can take its lock and find no engine job.
             if name != 'measure' and os.environ.get('LIBERAFX_ENGINE_LOCK_TEST_RACE_SECONDS'):
                 _sleep(float(os.environ['LIBERAFX_ENGINE_LOCK_TEST_RACE_SECONDS']))
-            busy = self._take_slots(name, range(first_slot, slots + 1), exclusive, queued, asked, taken, variable)
+            last_slot = common if slots > common and not first and ci_waits_to_compile() else slots
+            busy = self._take_slots(name, range(first_slot, last_slot + 1), exclusive, queued, asked, taken, variable)
             done = len(taken) == slots if exclusive else bool(taken)
             # Check the measuring lock again now that the slot is ours. A measuring job writes its lock first and then
             # looks for engine slots; an engine job writes its slot first and then looks for the measuring lock. So at

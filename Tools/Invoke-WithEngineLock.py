@@ -44,8 +44,8 @@ def show_status(engine: str) -> None:
             print(f"Engine lock '{name}' is free, {slots} slot(s) ({engine_lock.lock_folder()}).")
         for place, job in enumerate(engine_lock.waiting(name), 1):
             print(f"  waits for '{name}', place {place}: process {job['pid']}: {job.get('purpose')} (waiting since {job.get('started')}; {copy(job)})")
-    for line in engine_lock.without_ticket():
-        print(f'  in no queue, so probably waiting with a copy of before the tickets: {line}')
+    for pid, words in engine_lock.without_ticket():
+        print(f'  in no queue, so probably waiting with a copy of before the tickets: process {pid}: {words}')
 
 
 def split_commands(words: list[str]) -> list[list[str]]:
