@@ -38,7 +38,7 @@ These are editable starting points; none of them needs an imported image. Connec
 
 | Sample in `Assets/Samples` | What it demonstrates |
 | --- | --- |
-| `GpuCurlTurbulence.lfxproj` | A small blue particle cloud following Curl Noise, with Turbulence changing its speed. Start here. |
+| `GpuCurlTurbulence.lfxproj` | A blue particle cloud following Curl Noise, with Turbulence changing its speed. Start here. |
 | `GpuFluidVelocity.lfxproj` | Particles sampling a Fluid2D smoke solver's velocity output. |
 | `GpuCurl100k.lfxproj` | The larger Curl Noise example: capacity 100,000 and 12,500 particles per second. Increase load only after checking your target GPU. |
 | `GpuCollideDebris.lfxproj` | Embers bouncing on the ground and off a crate with **Collide Shape**, without a Field. A hard **Hit** fires **Emit Event**, and a CPU flash lights up there ([Events](#gpu-events)). |
@@ -54,7 +54,7 @@ time. It does not use a fluid simulation.
    then **Save As** to save a working copy. Double-click `GpuCurlTurbulence`.
 2. The Flow has **Spawn**, **Update** and a **GPU Sprite Renderer** for the initial
    settings, the motion while alive and the appearance. **Particle capacity** is `4096`
-   and `240` particles are born per second. Blue particles start inside a sphere
+   and `320` particles are born per second. Blue particles start inside a sphere
    of radius `1.5`.
 3. Connect the preview, set FPS to `60` and the range to `0–1200`, then play.
    You should see a drifting blue cloud that fills in gradually. Capacity is
@@ -64,8 +64,8 @@ time. It does not use a fluid simulation.
    `Constant : Float` connected to **Stage Output → Lifetime** and change its
    value from `12` to `6` (on the node or in the Inspector). Lifetime is set when a particle is born,
    so restart from the beginning to compare. Similarly, select the
-   `Constant : Float2` written to `Size` and change `0.025, 0.025` to
-   `0.05, 0.05` to make newly spawned particles larger.
+   `Constant : Float2` written to `Size` and change `0.08, 0.08` to
+   `0.16, 0.16` to make newly spawned particles larger.
 5. Return with **Flow**, then choose **Update → Edit Graph**. If the graph is
    crowded, use **Frame all** and pan or zoom. Follow the output of
    `Curl Noise : Float3` to input A of `Mul : Float3`. Select the

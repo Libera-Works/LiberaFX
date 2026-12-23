@@ -49,6 +49,8 @@ public static partial class ParticleSamples
         public (double Time, double Value)[] Alpha { get; init; } = [(0, 1), (1, 0)];
         public bool Additive { get; init; } = true;
         public bool AlongVelocity { get; init; }
+        public bool Upright { get; init; }                           // turns to the camera around the vertical axis only
+        public bool AnyAngle { get; init; }                          // each sprite is born turned by another angle
         // Collide Plane on the ground (y = 0 in the effect's space) after Integrate Motion; null = no collision.
         public double? GroundBounce { get; init; }
         public double GroundFriction { get; init; } = .4;
@@ -82,20 +84,35 @@ public static partial class ParticleSamples
         switch (name)
         {
             case "ReferenceFire":
-                AddLayer(root, FireFlames);
+                var body = root.AddProcedural("ProceduralTexture", "Flame body picture", FlamePicture.Fire(FireColours));
+                var bodyMaterial = root.AddProcedural("ProceduralMaterial", "Flame body material", SoftSmokeMaterial);
+                root.Wire(body, bodyMaterial, "texture0", "value");
+                AddLayer(root, new Layer("Flame body")
+                {
+                    Capacity = 1, Burst = 1, ShapeCenter = [0, 1, 0], Life = (1e6, 1e6), Size = [2.3, 2.3], Alpha = [(0, 1), (1, 1)], Upright = true, SharedMaterial = bodyMaterial
+                });
+                AddLayer(root, new Layer("Flames")
+                {
+                    Rate = 11, Shape = EmitShape.GroundCircle, ShapeSize = [.22], ShapeCenter = [0, .62, 0], Velocity = [0, .5, 0], VelocitySpread = [.05, .25, .05],
+                    Life = (.6, 1.1), Size = [.6, 1.1], SizeRandom = .25, SizeOverLife = (1, .3), Gravity = [0, 2.8, 0],
+                    NoiseStrength = 1.2, NoiseFrequency = 1.4, NoiseFlow = .8, ColorStart = [.6, .6, .6, 1], ColorEnd = [.8, .8, .8, 1], Alpha = [(0, 0), (.3, 1), (1, 1)], Upright = true, Material = FlameTongueMaterial()
+                });
                 AddLayer(root, FireEmbers);
                 AddLayer(root, new Layer("Smoke above the fire")
                 {
-                    Rate = 8, Shape = EmitShape.GroundCircle, ShapeSize = [.2], ShapeCenter = [0, .9, 0], Velocity = [0, .9, 0],
-                    VelocitySpread = [.2, .2, .2], Life = (2.5, 3.5), Size = [.7, .7], SizeRandom = .2, SizeOverLife = (1, 2.2),
-                    Drag = .2, NoiseStrength = .8, NoiseFrequency = .7, NoiseFlow = .3, ColorStart = [.18, .16, .15, 1], ColorEnd = [.3, .3, .3, 1],
-                    Alpha = [(0, 0), (.2, .45), (1, 0)], Additive = false, Texture = Look.Smoke
+                    Rate = 7, Shape = EmitShape.GroundCircle, ShapeSize = [.15], ShapeCenter = [0, 1.7, 0], Velocity = [0, 1, 0],
+                    VelocitySpread = [.15, .2, .15], Life = (2, 3), Size = [.9, .9], SizeRandom = .2, SizeOverLife = (.7, 1.9), AnyAngle = true,
+                    Drag = .2, NoiseStrength = .8, NoiseFrequency = .7, NoiseFlow = .3, ColorStart = [.45, .42, .4, 1], ColorEnd = [.8, .8, .8, 1],
+                    Alpha = [(0, 0), (.25, .5), (1, .3)], Additive = false, Material = TornSmokeMaterial
                 });
-                root.Comment("Reference · Fire (looping)\nFlames: circle emitter, upward speed, size shrinks and colour cools over life " +
-                    "(additive). Embers: small fast sparks. Smoke: alpha-blended puffs that grow as they rise. Each layer is pushed by " +
-                    "the Noise Force module (flowing curl noise) in Update, so flames flicker and embers swirl; Size over Life and Color over Life shape each layer.\n" +
-                    "炎・火の粉・上の煙の 3 層。サイズと色の寿命変化は Update の標準モジュール（Size over Life、Color over Life）です。" +
-                    "各層は Update の Noise Force（流れるカール ノイズ）で押されるので、炎は揺らぎ、火の粉は渦を巻きます。");
+                root.Comment("Reference · Fire (looping)\nFlame body: one standing sprite whose Procedural Texture draws a flame; it turns to the camera around the vertical axis only. Flames: tall sprites born on a small circle on the ground; they rise faster and shrink with age, so the fire is wide at its foot. " +
+                    "Their material is a pointed tongue torn by a noise. Particle Seed gives every flame a part of the noise of its own, and Life eats it away. " +
+                    "The Color Ramp is yellow where much is left and red at the edges. The body is alpha-blended, so it also shows on a bright background; the flames add their light to it. Embers: small fast sparks. Smoke: puffs that grow as they rise. " +
+                    "The Noise Force module (flowing curl noise) in Update pushes every layer; Size over Life and Color over Life shape it.\n" +
+                    "炎の本体・炎の舌・火の粉・上の煙の 4 層。本体は、Procedural Texture で描いた炎を見せる 1 枚のスプライトで、縦の軸のまわりだけでカメラを向きます。炎の舌は、地面の小さな円から生まれる縦長のスプライトです。年を取るほど速く上がって小さくなるので、根元が広い炎になります。" +
+                    "マテリアルは、先のとがった舌の形をノイズでちぎったものです。Particle Seed で 1 つずつノイズの違う場所を使い、寿命で欠けていきます。" +
+                    "色のグラデーションは、多く残る所が黄色、縁が赤です（本体はアルファなので明るい背景でも見え、炎の舌はその上に光を足します）。" +
+                    "各層は Update の Noise Force（流れるカール ノイズ）で押され、大きさと色は標準モジュール（Size over Life、Color over Life）で変わります。");
                 break;
             case "ReferenceMagicFire":
                 AddLayer(root, FireFlames with { Name = "Campfire flames", ShapeCenter = [-.9, .2, 0] });
@@ -133,13 +150,13 @@ public static partial class ParticleSamples
             case "ReferenceSmoke":
                 AddLayer(root, new Layer("Smoke")
                 {
-                    Rate = 14, Shape = EmitShape.Sphere, ShapeSize = [.3], Velocity = [0, .8, 0], VelocitySpread = [.25, .2, .25],
-                    Life = (3, 4.5), Size = [1, 1], SizeRandom = .25, SizeOverLife = (.6, 2.6), Gravity = [.15, .1, 0], Drag = .3,
-                    NoiseStrength = 1, NoiseFrequency = .6, NoiseFlow = .25, ColorStart = [.35, .34, .33, 1], ColorEnd = [.55, .55, .55, 1], Alpha = [(0, 0), (.15, .55), (.6, .35), (1, 0)],
-                    Additive = false, Texture = Look.Smoke
+                    Rate = 12, Shape = EmitShape.Sphere, ShapeSize = [.2], Velocity = [0, 1, 0], VelocitySpread = [.2, .2, .2],
+                    Life = (3, 4.5), Size = [1.1, 1.1], SizeRandom = .25, SizeOverLife = (.5, 2.3), AnyAngle = true, Gravity = [.15, .1, 0], Drag = .3,
+                    NoiseStrength = 1, NoiseFrequency = .6, NoiseFlow = .25, ColorStart = [.7, .68, .66, 1], ColorEnd = [1, 1, 1, 1], Alpha = [(0, 0), (.12, .9), (1, .7)],
+                    Additive = false, Material = TornSmokeMaterial
                 });
-                root.Comment("Reference · Smoke column (looping)\nAlpha-blended noisy puffs: slow rise, sideways wind, drag, curl noise that makes the column billow, grow over life.\n" +
-                    "煙の柱。アルファブレンドのノイズのパフが、カール ノイズで揺らぎながらゆっくり上がり、大きくなります。");
+                root.Comment("Reference · Smoke column (looping)\nAlpha-blended puffs: slow rise, sideways wind, drag, curl noise that makes the column billow, grow over life. The material is a noise that Life eats away: the puffs tear, they do not only fade. Its Color Ramp is dark where the smoke is thick and light at the edges.\n" +
+                    "煙の柱。アルファブレンドのノイズのパフが、カール ノイズで揺らぎながらゆっくり上がり、大きくなります。マテリアルは寿命に食われていくノイズなので、薄くなるだけでなく、ちぎれて消えます。色のグラデーションは、濃い所が暗く、縁が明るいです。");
                 break;
             case "ReferenceSparks":
                 AddLayer(root, new Layer("Sparks")
@@ -153,16 +170,24 @@ public static partial class ParticleSamples
                 break;
             case "ReferenceExplosion":
                 loop = false;
-                AddLayer(root, new Layer("Flash")
+                AddGroundDisk(root, "Scorch mark", radius: 2.3, color: [1, 1, 1], ScorchMaterial, fadeSeconds: 6);
+                AddLayer(root, new Layer("Smoke")
                 {
-                    Burst = 1, Life = (.12, .12), Size = [4, 4], SizeOverLife = (.6, 1.2),
-                    ColorStart = [6, 4, 2, 1], ColorEnd = [4, 1.5, .4, 1], Alpha = [(0, 1), (1, 0)]
+                    Burst = 26, Shape = EmitShape.Sphere, ShapeSize = [.7], RadialSpeed = (1.5, 4), Velocity = [0, 1.1, 0],
+                    Life = (2, 4), Size = [1.9, 1.9], SizeRandom = .3, SizeOverLife = (.6, 1.8), AnyAngle = true, Drag = 1.8,
+                    ColorStart = [.22, .2, .19, 1], ColorEnd = [.6, .58, .56, 1], Alpha = [(0, 0), (.06, 1), (1, .8)],
+                    Additive = false, Material = TornSmokeMaterial
                 });
                 AddLayer(root, new Layer("Fireball")
                 {
-                    Burst = 40, Shape = EmitShape.Sphere, ShapeSize = [.4], RadialSpeed = (1.5, 3.5), Life = (.5, .9),
-                    Size = [1.2, 1.2], SizeRandom = .3, SizeOverLife = (.5, 1.6), Drag = 3, Gravity = [0, 1.5, 0],
-                    ColorStart = [4, 1.8, .4, 1], ColorEnd = [1, .15, .02, 1], Alpha = [(0, 1), (.5, .8), (1, 0)], Texture = Look.Smoke
+                    Burst = 34, Shape = EmitShape.Sphere, ShapeSize = [.4], RadialSpeed = (2, 5.5), Velocity = [0, .6, 0], Life = (.45, .95),
+                    Size = [1.9, 1.9], SizeRandom = .3, SizeOverLife = (.6, 1.3), AnyAngle = true, Drag = 3, Gravity = [0, 1.5, 0],
+                    ColorStart = [1.6, 1.6, 1.6, 1], ColorEnd = [.8, .8, .8, 1], Alpha = [(0, 1), (1, 1)], Material = TornFlameMaterial
+                });
+                AddLayer(root, new Layer("Flash")
+                {
+                    Burst = 1, Life = (.12, .12), Size = [4, 4], SizeOverLife = (.6, 1.2),
+                    ColorStart = [6, 4, 2, 1], ColorEnd = [4, 1.5, .4, 1], Alpha = [(0, 1), (1, 0)], Material = SoftFlashMaterial
                 });
                 AddLayer(root, new Layer("Debris sparks")
                 {
@@ -170,19 +195,11 @@ public static partial class ParticleSamples
                     Size = [.03, .3], Gravity = [0, -9.81, 0], Drag = .8, ColorStart = [5, 2.8, 1, 1], ColorEnd = [2.5, .5, .1, 1],
                     Alpha = [(0, 1), (.8, 1), (1, 0)], AlongVelocity = true
                 });
-                AddLayer(root, new Layer("Smoke")
-                {
-                    Burst = 30, Shape = EmitShape.Sphere, ShapeSize = [.6], RadialSpeed = (.8, 2), Velocity = [0, .6, 0],
-                    Life = (2.5, 4), Size = [1.6, 1.6], SizeRandom = .3, SizeOverLife = (.7, 2.4), Drag = 1.2,
-                    ColorStart = [.12, .1, .09, 1], ColorEnd = [.35, .34, .33, 1], Alpha = [(0, 0), (.1, .7), (1, 0)],
-                    Additive = false, Texture = Look.Smoke
-                });
-                AddRing(root, "Shock ring", [3, .4, .9], growth: 9, startScale: .5, duration: .5, height: .05);
-                AddDecal(root, "Scorch mark", size: [4.5, 2, 4.5], color: [.04, .03, .025], fadeSeconds: 6);
+                AddRing(root, "Shock ring", [3, 1.5, .55], growth: 9, startScale: .5, duration: .5, height: .05);
                 root.Comment("Reference · Explosion (one shot)\nFlash, fireball, debris sparks (along velocity), smoke, a ground " +
-                    "shock ring (Direct Draw of a Procedural Ring scaled by Effect Age) and a scorch mark (Direct Decal Renderer) " +
-                    "fading over 6 s.\n" +
-                    "閃光・火の玉・破片の火花・煙・地面の衝撃波・焦げ跡（デカール、6 秒で消える）の 6 層。1 回だけ再生します。");
+                    "shock ring (Direct Draw of a Procedural Ring scaled by Effect Age) and a scorch mark fading over 6 s. " +
+                    "The scorch mark is a flat Procedural Model 1 cm above the ground; its material tears the edge of a dark disk with a noise.\n" +
+                    "閃光・火の玉・破片の火花・煙・地面の衝撃波・焦げ跡（6 秒で消える）の 6 層。焦げ跡は、地面の 1 cm 上に置いた平らな Procedural Model です。マテリアルが、暗い円の縁をノイズでちぎっています。1 回だけ再生します。");
                 break;
             case "ReferenceMuzzleFlash":
                 loop = false;
@@ -223,16 +240,18 @@ public static partial class ParticleSamples
                 break;
             case "ReferencePortal":
                 AddCircle(root, "Portal rim", shape: 20, radius: 1.4, color: [2.2, .6, 3.5], degreesPerSecond: 60, upright: true);
-                AddCircle(root, "Portal swirl", shape: 19, radius: 1.2, color: [.8, .3, 2.5], degreesPerSecond: -120, upright: true);
+                AddUprightGlow(root, "Portal depth", radius: 1.3, height: 1.6, color: [.22, .05, .6]);
+                AddCircle(root, "Portal swirl", shape: 19, radius: 1.25, color: [.8, .3, 2.5], degreesPerSecond: -120, upright: true);
+                AddCircle(root, "Slower swirl", shape: 19, radius: 1.25, color: [1.1, .25, 1.6], degreesPerSecond: -75, upright: true);
                 AddLayer(root, new Layer("Drawn-in motes")
                 {
                     Rate = 60, Shape = EmitShape.Circle, ShapeSize = [1.8], ShapeCenter = [0, 1.6, 0], RadialSpeed = (-1.6, -1.1),
                     Life = (.9, 1.2), Size = [.05, .05], SizeOverLife = (1, .2), ColorStart = [1.4, .8, 4, 1], ColorEnd = [3, 1.2, 4, 1],
                     Alpha = [(0, 0), (.3, 1), (1, 0)]
                 });
-                root.Comment("Reference · Portal (looping)\nAn upright rim and swirl (Direct Draw of procedural Flame Ring and " +
-                    "Swirl) turning against each other, with motes drawn into the centre.\n" +
-                    "ポータル。立てたリングと渦が逆向きに回り、光の粒が中心へ吸い込まれます。");
+                root.Comment("Reference · Portal (looping)\nAn upright rim and two swirls (Direct Draw of procedural Flame Ring and " +
+                    "Swirl) turning against each other in front of a soft glow, with motes drawn into the centre.\n" +
+                    "ポータル。立てたリングと 2 つの渦が、やわらかい光の前で逆向きに回り、光の粒が中心へ吸い込まれます。");
                 break;
             case "ReferenceTrail":
                 AddReferenceTrail(root);
@@ -360,8 +379,9 @@ public static partial class ParticleSamples
         spawn.Wire(turned, output, "velocity", "value");
         var init = spawn.Module(Assets.CpuParticleModuleLibrary.InitializeParticleId, null,
             ("Life Min", layer.Life.Min), ("Life Max", layer.Life.Max), ("Size", layer.Size), ("Size Random", layer.SizeRandom),
-            ("Color", layer.ColorStart));
+            ("Color", layer.ColorStart), ("Rotation Min (deg)", layer.AnyAngle ? -180d : 0), ("Rotation Max (deg)", layer.AnyAngle ? 180d : 0));
         spawn.Wire(init.Node.Id, output, "life", init.Out("Life"));
+        if (layer.AnyAngle) spawn.Wire(init.Node.Id, output, "rotation", init.Out("Rotation"));
         spawn.Wire(init.Node.Id, output, "size", init.Out("Size"));
         spawn.Wire(init.Node.Id, output, "color", init.Out("Color"));
 
@@ -416,7 +436,7 @@ public static partial class ParticleSamples
         var sprite = GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleSpriteDraw");
         var render = layer.AlongVelocity
             ? RenderGraphPresets.Apply(sprite.Kind, null, RenderGraphPresets.StretchBySpeed)
-            : RenderGraphSchema.CreateDefault(sprite.Kind);
+            : layer.Upright ? UprightRender(sprite.Kind) : RenderGraphSchema.CreateDefault(sprite.Kind);
         if (layer.Side is { } side) render = OnOneSide(render, side.Than, side.Nearer);
         var draw = particle.AddChild("CpuParticleSpriteDraw", "CPU Sprite Renderer", render);
         particle.Wire(material, draw, "material", "value");
@@ -507,6 +527,18 @@ public static partial class ParticleSamples
         }), "emitterMatrix", "value");
     }
 
+    private static GraphSnapshot UprightRender(GraphNodeKind sprite)
+    {
+        var render = RenderGraphSchema.CreateDefault(sprite);
+        return render with
+        {
+            Nodes = [.. render.Nodes.Select(node => node.Kind.Value != RenderGraphOrientationLowering.FacingKind ? node : node with
+            {
+                Parameters = [new("mode", "int", JsonSerializer.SerializeToElement(RenderGraphOrientationLowering.Axis)), new("axis", "vector3", JsonSerializer.SerializeToElement(new[] { 0, 1, 0d }))]
+            })]
+        };
+    }
+
     // A soft round mask times fractal noise: an alpha puff for smoke and fireballs.
     private static readonly ProceduralRecipe SmokeTexture = ProceduralResourceSchema.Default("ProceduralTexture") with
     {
@@ -535,6 +567,50 @@ public static partial class ParticleSamples
     {
         Operations = [Pixel(30, 0, 0, [0]), Pixel(ProceduralResourceSchema.ExposureCompensationKind, 1, 0, [1])], OutputRegister = 2
     };
+
+    // The torn puff of the hit marks (HitTorn), as a soft particle: Depth Fade and Camera Fade as in SoftSmokeMaterial.
+    private static ProceduralRecipe SoftTorn(float eatenFrom, float eatenTo, float[] thin, float[] thick, float thickAt)
+    {
+        var torn = HitTorn("alpha", eatenFrom, eatenTo, thin, thick, thickAt);
+        var last = torn.OutputRegister;
+        return torn with
+        {
+            Operations = [.. torn.Operations, Pixel(ProceduralResourceSchema.DepthFadeKind, 0, 0, [.6f]), Pixel(ProceduralResourceSchema.CameraFadeKind, 0, 0, [.3f, .7f]),
+                Pixel(18, last + 1, last + 2, []), Pixel(29, last, last + 3, [])],
+            OutputRegister = last + 4
+        };
+    }
+
+    // Computed, because HitTorn is in another part of this class.
+    private static ProceduralRecipe TornFlameMaterial => SoftTorn(.05f, .8f, [1.3f, .06f, .01f, 0], [2.4f, 1.1f, .16f, 1], .5f);
+    private static ProceduralRecipe TornSmokeMaterial => SoftTorn(.05f, .7f, [.95f, .95f, .95f, 0], [.3f, .3f, .3f, .95f], .6f);
+    private static ProceduralRecipe DiskGlowMaterial => Light([Pixel(5, 0, 0, [.5f, .5f, 2]), Pixel(25, 1, 0, []), Pixel(23, 2, 0, [1.8f])]);
+    private static (float At, float Red, float Green, float Blue, float Alpha)[] FireColours =>
+        [(0, 1, .05f, .01f, 0), (.2f, 1.3f, .16f, .01f, .5f), (.45f, 1.8f, .5f, .05f, .85f), (.85f, 2.3f, 1.15f, .22f, 1)];
+
+    // A tongue that is wide at its foot and pointed at its top. A noise of its own tears it, and Life leaves less and less of it.
+    private static ProceduralRecipe FlameTongueMaterial()
+    {
+        var steps = new PictureSteps(5);
+        var own = steps.Add(16, "Own place in the noise", [0, steps.Add(36, "Particle seed", [])], [9, .5f]);
+        var clouds = steps.Noise("Clouds", "fbm", steps.Add(3, "A part of a large noise", [own], [.17f, .1f]), 16, 16, 10, 2);
+        var across = steps.Curve("Side to side", steps.Add(4, "Across", [0], [1, 0, 0]), (0, -.7), (.3, .5), (.5, .9), (.7, .5), (1, -.7));
+        var up = steps.Curve("Thin upwards", steps.Add(4, "Up", [0], [0, -1, 1]), (0, 1.5), (.1, .55), (.25, .1), (.4, .15), (.7, .6), (1, 1.4));
+        var body = steps.Add(19, "Body", [across, up]);
+        var torn = steps.Add(17, "Torn body", [body, steps.Curve("How far it tears", clouds, (0, -1), (.5, 0), (1, 1))]);
+        var left = steps.Add(19, "What is left", [torn, steps.Curve("Eaten by Life", steps.Add(33, "Life", []), (0, .25), (.4, .35), (1, 1.1))]);
+        var colour = steps.Ramp("Colour by what is left", left, FireColours, "smooth");
+        return steps.Material(steps.Add(29, "Soft at the ground", [colour, steps.Add(ProceduralResourceSchema.DepthFadeKind, "Depth fade", [], [.12f])]), "additive");
+    }
+
+    // A round glow that ends softly 1 m before the ground.
+    private static ProceduralRecipe SoftFlashMaterial => Light([Pixel(5, 0, 0, [.5f, .5f, 2]), Pixel(25, 1, 0, []), Pixel(23, 2, 0, [1.8f]),
+        Pixel(ProceduralResourceSchema.DepthFadeKind, 0, 0, [1]), Pixel(18, 3, 4, [])]);
+
+    // A noise less the distance from the middle: burnt black inside, torn at the rim.
+    private static ProceduralRecipe ScorchMaterial => HitRecipe("alpha",
+        Larger(0, .2f), Clouds(1, 16, 16, 4, .55f, 0, 0, 10), Greys(2, .25f), FromMiddle(), HitRamp("Burnt less at the rim", 4, 0, 1, .15f, .95f),
+        Called("What is burnt", Pixel(19, 3, 5, [])), Called("Colour by what is burnt", Pixel(27, 6, 0, [.03f, .022f, .018f, 0, .012f, .01f, .009f, .85f, 0, .45f])));
 
     // #343: body (1 at the centre, 0 at the rim) x rising noise, different for each particle, - the normalized age. Masked
     // draws it from 0.5 up; the inner part is yellow, the rest orange, with a hard edge between them, times the particle's colour.
@@ -582,19 +658,36 @@ public static partial class ParticleSamples
 
     // A procedural model drawn by a Direct Draw, placed by a Transform: rotation / scale driven by Effect Age.
     private static void AddDirectModel(Builder root, string name, ProceduralRecipe model, double[] color, Guid placement,
-        double fadeSeconds = 1e6)
+        double fadeSeconds = 1e6, ProceduralRecipe? material = null)
     {
         var modelNode = ProceduralNode(root, "ProceduralModel", name + " model", model);
-        var texture = root.Add("ProceduralTexture", name + " texture");
-        var material = ProceduralNode(root, "ProceduralMaterial", name + " material",
-            ProceduralResourceSchema.Default("ProceduralMaterial") with { Blend = "additive", Emission = 1.5f });
-        root.Wire(texture, material, "texture0", "value");
+        var look = ProceduralNode(root, "ProceduralMaterial", name + " material",
+            material ?? ProceduralResourceSchema.Default("ProceduralMaterial") with { Blend = "additive", Emission = 1.5f });
+        if (material is null) root.Wire(root.Add("ProceduralTexture", name + " texture"), look, "texture0", "value");
         var child = DirectDrawSchema.CreateModelChild(out var modelPin, out var materialPin);
         var draw = root.AddChild(DirectDrawSchema.KindName, name, child);
         root.Replace(draw, DirectDrawAuthoring.WithFade(root.Node(draw), fadeSeconds, color));
         root.Wire(modelNode, draw, modelPin, "value");
-        root.Wire(material, draw, materialPin, "value");
+        root.Wire(look, draw, materialPin, "value");
         root.Wire(placement, draw, "drawMatrix", "value");
+    }
+
+    // A ground ring that grows from startScale by growth m/s and fades over duration.
+    private static void AddRing(Builder root, string name, double[] color, double growth, double startScale, double duration, double height)
+    {
+        var age = root.Add("EffectAge", name + " age");
+        var scale = root.Add("Mad", name + " scale", ("b", "float", growth), ("c", "float", startScale));
+        root.Wire(age, scale, "a", "value");
+        var scale3 = root.Add("MultiplyVector3", name + " scale (flat)", ("b", "vector3", new[] { 1, 1, 1d }));
+        var scalar = root.Add("ScalarToVector3", name + " uniform scale");
+        root.Wire(scale, scalar, "a", "value");
+        root.Wire(scalar, scale3, "a");
+        var placement = root.Add("Transform", name + " placement", ("position", "vector3", new[] { 0, height, 0 }));
+        root.Wire(scale3, placement, "scale");
+        AddDirectModel(root, name, new ProceduralRecipe
+        {
+            Shape = 4, SegmentsU = 64, SegmentsV = 1, Size = [1, 1, 1], InnerRadius = .85f, PivotMode = 3
+        }, color, placement, duration);
     }
 
     // #171 a decal projected down onto the ground at the effect origin: a Direct Decal Renderer whose box is size metres
@@ -619,22 +712,18 @@ public static partial class ParticleSamples
         root.Replace(draw, DirectDrawAuthoring.WithFade(root.Node(draw), fadeSeconds, color));
     }
 
-    // A ground ring that grows from startScale by growth m/s and fades over duration.
-    private static void AddRing(Builder root, string name, double[] color, double growth, double startScale, double duration, double height)
+    // A flat square 1 cm above the ground whose material draws something round: a glow, a scorch mark.
+    private static void AddGroundDisk(Builder root, string name, double radius, double[] color, ProceduralRecipe material, double fadeSeconds = 1e6)
     {
-        var age = root.Add("EffectAge", name + " age");
-        var scale = root.Add("Mad", name + " scale", ("b", "float", growth), ("c", "float", startScale));
-        root.Wire(age, scale, "a", "value");
-        var scale3 = root.Add("MultiplyVector3", name + " scale (flat)", ("b", "vector3", new[] { 1, 1, 1d }));
-        var scalar = root.Add("ScalarToVector3", name + " uniform scale");
-        root.Wire(scale, scalar, "a", "value");
-        root.Wire(scalar, scale3, "a");
-        var placement = root.Add("Transform", name + " placement", ("position", "vector3", new[] { 0, height, 0 }));
-        root.Wire(scale3, placement, "scale");
-        AddDirectModel(root, name, new ProceduralRecipe
-        {
-            Shape = 4, SegmentsU = 64, SegmentsV = 1, Size = [1, 1, 1], InnerRadius = .85f, PivotMode = 3
-        }, color, placement, duration);
+        var placement = root.Add("Transform", name + " placement", ("position", "vector3", new[] { 0, .01, 0 }), ("rotation", "vector3", new[] { 90d, 0, 0 }), ("scale", "vector3", new[] { radius, radius, 1 }));
+        AddDirectModel(root, name, new ProceduralRecipe { Shape = 14, SegmentsU = 1, SegmentsV = 1, Size = [2, 2, 1] }, color, placement, fadeSeconds, material);
+    }
+
+    // The same standing upright, 5 cm behind what turns in front of it.
+    private static void AddUprightGlow(Builder root, string name, double radius, double height, double[] color)
+    {
+        var placement = root.Add("Transform", name + " placement", ("position", "vector3", new[] { 0, height, .05 }), ("scale", "vector3", new[] { radius, radius, 1 }));
+        AddDirectModel(root, name, new ProceduralRecipe { Shape = 14, SegmentsU = 1, SegmentsV = 1, Size = [2, 2, 1] }, color, placement, material: DiskGlowMaterial);
     }
 
     // A ring-like model turning about its axis by degreesPerSecond; upright stands it on the XY plane.
@@ -646,16 +735,18 @@ public static partial class ParticleSamples
         root.Wire(age, degrees, "a", "value");
         var spin = root.Add("ScalarToVector3", name + " angle ×3");
         root.Wire(degrees, spin, "a");
-        var axis = root.Add("MultiplyVector3", name + " spin axis", ("b", "vector3", new[] { 0, 1, 0d }));
+        // A Swirl is made standing (XY); every other ring lies flat (XZ).
+        var stands = shape == 19;
+        var axis = root.Add("MultiplyVector3", name + " spin axis", ("b", "vector3", stands ? new[] { 0, 0, 1d } : new[] { 0, 1, 0d }));
         root.Wire(spin, axis, "a");
         var turn = root.Add("Transform", name + " turn");
         root.Wire(axis, turn, "rotation");
         var stand = root.Add("Transform", name + " placement", ("position", "vector3", upright ? new[] { 0, 1.6, 0 } : new[] { 0, .02, 0 }),
-            ("rotation", "vector3", upright ? new[] { 90d, 0, 0 } : new[] { 0d, 0, 0 }), ("scale", "vector3", new[] { radius, radius, radius }));
+            ("rotation", "vector3", upright && !stands ? new[] { 90d, 0, 0 } : new[] { 0d, 0, 0 }), ("scale", "vector3", new[] { radius, radius, radius }));
         root.Wire(stand, turn, "parent", "value");
         AddDirectModel(root, name, new ProceduralRecipe
         {
-            Shape = shape, SegmentsU = 96, SegmentsV = 2, Size = [2, 1, 2], InnerRadius = .82f, PivotMode = 3, Turns = 3
+            Shape = shape, SegmentsU = 96, SegmentsV = 2, Size = stands ? [2, 2, 1] : [2, 1, 2], InnerRadius = .82f, PivotMode = 3, Turns = 3
         }, color, turn);
     }
 }

@@ -119,11 +119,11 @@ internal static partial class WorldFieldTests
         };
         foreach (var reading in unity)
             lines.Add("probe " + string.Join(' ', reading.Select(value => value.ToString("R", c))));
-        // units-decal.lfxp: the Magic circle reference (its Ground glow is a Direct Decal Renderer whose Render Graph
-        // size is a constant box in metres) and "decal x y z", that box: an engine decal must be that many metres.
-        var circle = ParticleSamples.Create("ReferenceMagicCircle");
+        // units-decal.lfxp: a ground glow, a Direct Decal Renderer whose Render Graph
+        // size is a constant box in metres, and "decal x y z", that box: an engine decal must be that many metres.
+        var circle = DecalFixtures.GroundGlow();
         var decalSize = DecalSize(circle.Nodes, "Ground glow size");
-        Require(decalSize is { Length: 3 }, "The Magic circle's Ground glow has a constant decal size.");
+        Require(decalSize is { Length: 3 }, "The Ground glow has a constant decal size.");
         File.WriteAllBytes(Path.Combine(directory, "units-decal.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(circle)));
         lines.Add("decal " + string.Join(' ', decalSize!.Select(value => value.ToString("R", c))));

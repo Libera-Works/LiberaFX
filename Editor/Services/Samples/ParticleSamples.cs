@@ -158,7 +158,7 @@ public static partial class ParticleSamples
         root.Comment(name == "GpuCurlTurbulence"
             ? "GpuCurlTurbulence · X right / Y up / Z forward · metres\n" +
               "Curl Noise moves the particles; Turbulence varies its strength.\n" +
-              "Capacity 4,096; 240 particles per second. Preview: 60 FPS, frames 0–1200.\n" +
+              "Capacity 4,096; 320 particles per second. Preview: 60 FPS, frames 0–1200.\n" +
               "カールノイズで動かし、タービュランスで強さを変化。実 GPU の接続先で確認してください。"
             : name == "CpuFountain"
             ? "CpuFountain · continuous emission · X right / Y up / Z forward · metres\n" +

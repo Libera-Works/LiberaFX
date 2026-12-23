@@ -34,7 +34,7 @@ Today the renderer uses each engine's own decal. More methods — a LIBERA FX sc
 4. Connect an **Engine Material** to the Direct Draw's Material pin for the card, or leave it empty for the engine's default decal look (below).
 5. Fade it out with the Render Graph's **Color** alpha, for example by the particle's age.
 
-The reference samples **ReferenceExplosion** (a scorch mark that fades over 6 seconds) and **ReferenceMagicCircle** (a glow under the circle) use a Direct Decal Renderer.
+Without an Engine Material a decal is a plain square. For a mark with a soft or torn edge and no Engine Material, use a flat Procedural Model with a Procedural Material a little above flat ground instead: the scorch mark of the reference sample **ReferenceExplosion** is made this way. It does not follow bumps, as a decal does. **ReferenceMagicCircle** (a glow under the circle) uses a Direct Decal Renderer. **GpuDecalSplats** is a bundled sample with real decals.
 
 ## The box
 

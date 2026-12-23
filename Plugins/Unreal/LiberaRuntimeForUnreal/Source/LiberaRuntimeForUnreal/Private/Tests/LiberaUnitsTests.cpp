@@ -160,7 +160,7 @@ bool FLiberaUnitsTest::RunTest(const FString&)
     TestTrue(TEXT("The sprites are Size x camera distance x 0.05 in metres"), ratio > 0.45 && ratio < 0.75);
     return !HasAnyErrors();
 }
-// #162 decal size (docs/design/units.md): units-decal.lfxp is the Magic circle reference, whose Ground glow is a Direct
+// #162 decal size (docs/design/units.md): units-decal.lfxp is a ground glow (Tests/DecalFixtures.cs), a Direct
 // Decal Renderer with a constant Render Graph size in metres ("decal x y z" in units.txt). The decal box's columns are
 // lengths, so the basis multiplies them by 100 exactly once (CanonicalDrawTransform): the engine decal's half size is
 // (y, x, z) x 50 cm (Unreal projects along the box's -Y, local Y follows its X). A conjugation drew it 100x too small.

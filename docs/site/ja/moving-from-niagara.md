@@ -137,7 +137,7 @@ Effect Graph だけではまだ作れないものと、その課題です。近�
 | `ReferenceFire.lfxproj` | 炎：炎・火の粉・上の煙（ループ）。 |
 | `ReferenceSmoke.lfxproj` | 煙：上がりながら大きくなるアルファブレンドの煙。 |
 | `ReferenceSparks.lfxproj` | 火花：重力で落ちる、速度の向きに伸びた筋。 |
-| `ReferenceExplosion.lfxproj` | 爆発（1 回）：閃光・火球・破片の火花・煙・衝撃波のリング・焦げ跡のデカール。 |
+| `ReferenceExplosion.lfxproj` | 爆発（1 回）：閃光・火球・破片の火花・煙・衝撃波のリング・焦げ跡。 |
 | `HitMarkBasic.lfxproj` | ヒットマーク（1 回）：白い芯・長さのそろわないトゲ・火花。 |
 | `ReferenceMuzzleFlash.lfxproj` | マズルフラッシュ（1 回）：コア・+Z へのコーン・煙。 |
 | `ReferenceMagicCircle.lfxproj` | 魔法陣：回る 2 つの Direct Draw の円、地面の光のデカール、上がる光の粒。 |

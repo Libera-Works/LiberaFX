@@ -28,6 +28,13 @@ public static class GpuSamples
     public static GpuProgram CreateCurlTurbulence()
     {
         var program = CreateCurlCloud(4096);
+        var spawn = GpuDsl.Compile("""
+            @Position = emitterPosition;
+            @Velocity = float3(0, 0, 0);
+            @Lifetime = 12;
+            @Size = float2(0.08, 0.08);
+            @Color = float4(0.3, 1.1, 2.4, 0.9);
+            """, "spawn", KernelStage.Spawn);
         var update = GpuDsl.Compile("""
             let frequency = 0.65;
             let strength = 1.2;
@@ -36,10 +43,9 @@ public static class GpuSamples
             let variation = turbulence(animatedPosition, 31u, 3i, 0.5);
             @Velocity = curlnoise(animatedPosition, 17u, 3i, 0.5) * strength * (0.35 + 0.65 * variation) + drift;
             @Position += @Velocity * dt;
-            @Color.a = 0.4 * clamp(@Age, 0, 1) * clamp(@Lifetime - @Age, 0, 1);
+            @Color.a = 0.9 * clamp(@Age, 0, 1) * clamp(@Lifetime - @Age, 0, 1);
             """, "update", KernelStage.Update);
-        return program with { Id = "curlTurbulence", SpawnRate = 240,
-            Kernels = [program.Kernels.Single(kernel => kernel.Stage == KernelStage.Spawn), update] };
+        return program with { Id = "curlTurbulence", SpawnRate = 320, Kernels = [spawn, update] };
     }
     /// <summary>Particles that read a Fluid 2D producer's velocity and density fields (#82).</summary>
     public static GpuProgram CreateFluidVelocityParticles(Guid producer)

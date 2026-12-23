@@ -34,7 +34,7 @@ title: Decal
 4. Direct Draw のそのカードの Material ピンに **Engine Material** をつなぎます。つながないとエンジンの既定の見た目になります（下記）。
 5. 消していくには Render Graph の **Color** のアルファを下げます。たとえばパーティクルの年齢で下げます。
 
-参照サンプルの **ReferenceExplosion**（6 秒で消える焦げ跡）と **ReferenceMagicCircle**（魔法陣の下の光）が Direct Decal Renderer を使っています。
+Engine Material の無いデカールは、ただの四角です。Engine Material を使わずに、やわらかい縁やちぎれた縁の跡を付けるときは、デカールの代わりに、平らな Procedural Model と Procedural Material を平らな地面の少し上に置きます。参照サンプルの **ReferenceExplosion** の焦げ跡は、この作り方です。デカールと違って、地面のでこぼこには沿いません。本物のデカールを使う同梱サンプルは **ReferenceMagicCircle**（魔法陣の下の光）と **GpuDecalSplats** です。
 
 ## 箱
 

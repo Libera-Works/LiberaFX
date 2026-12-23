@@ -32,33 +32,34 @@ public static class DecalRendererTests
                 .SequenceEqual(["color", "position", "size", "xAxis", "yAxis", "zAxis"]),
             "The Decal Render Graph contract is position, xAxis, yAxis, zAxis, size and color.");
 
-        // 1. The reference effects draw a decal through a Direct Draw.
-        foreach (var (sample, name) in new[] { ("ReferenceExplosion", "Scorch mark"), ("ReferenceMagicCircle", "Ground glow") })
+        // 1. A Direct Draw draws a decal.
+        foreach (var (name, effect) in new[] { (DecalFixtures.ScorchName, DecalFixtures.Scorch()), (DecalFixtures.GlowName, DecalFixtures.GroundGlow()) })
         {
-            var decal = Decals(ParticleSamples.Create(sample)).SingleOrDefault();
-            Require(decal.ValueKind == JsonValueKind.Object, $"{sample} draws one decal ({name}).");
+            var decals = Decals(effect).ToArray();
+            Require(decals.Length == 1, $"{name} draws one decal: {decals.Length}.");
+            var decal = decals[0];
             Require(decal.GetProperty("maxAngle").GetDouble() == DecalRenderer.DefaultMaxAngle &&
                 decal.GetProperty("renderGraph").GetString() is { Length: > 0 },
-                $"{sample}'s decal packages its Max angle and Render Graph: {decal.GetRawText()}");
+                $"{name} packages its Max angle and Render Graph: {decal.GetRawText()}");
         }
 
         // 2. Max angle is packaged as authored and must lie in (0, 180].
-        var graph = ParticleSamples.Create("ReferenceExplosion");
-        Require(Decals(WithMaxAngle(graph, 60)).Single().GetProperty("maxAngle").GetDouble() == 60, "Max angle 60 is packaged.");
+        var graph = DecalFixtures.Scorch();
+        Require(Decals(WithMaxAngle(graph, 60)).All(decal => decal.GetProperty("maxAngle").GetDouble() == 60), "Max angle 60 is packaged.");
         foreach (var bad in new[] { 0d, 181 })
             RequireRejected(() => SpawnableGroupPackage.Compile(WithMaxAngle(graph, bad)), "Max angle in (0, 180]",
                 $"Max angle {bad}");
 
         // 3. A Procedural Material on the decal's Material pin is rejected: decals take an Engine Material.
         var direct = Scorch(graph);
-        var materialInput = direct.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleInputMaterial");
+        var materialInput = direct.ChildGraph!.Nodes.First(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleInputMaterial");
         var procedural = graph.Nodes.First(node => GraphNodeDefinition.Find(node.Kind)?.TypeName == "ProceduralMaterial");
         var wired = graph with
         {
             Connections = [.. graph.Connections, new(procedural.Id, direct.Id, CpuParticleSchema.PortId(materialInput.Id), "value")]
         };
         RequireRejected(() => SpawnableGroupPackage.Compile(wired), DecalRenderer.ProceduralMaterialUnsupported(
-            direct.ChildGraph.Nodes.Single(node => GraphNodeDefinition.Find(node.Kind)?.TypeName == DecalRenderer.TypeName).Name),
+            direct.ChildGraph.Nodes.First(node => GraphNodeDefinition.Find(node.Kind)?.TypeName == DecalRenderer.TypeName).Name),
             "A Procedural Material");
 
         Gpu();
@@ -92,10 +93,10 @@ public static class DecalRendererTests
         inside.InitializeFromSnapshot(cpu);
         Require(inside.EnterGraph(inside.Nodes.Single(item => item.Id == direct.Id)) &&
             inside.Nodes.Single(item => DrawOrder.IsRenderer(item.Definition.Kind)).HasCardNote, "The Direct Decal card shows the note.");
-        foreach (var name in new[] { "ReferenceExplosion", ParticleSamples.GpuDecalSplats })
+        foreach (var (name, effect) in new[] { (DecalFixtures.ScorchName, DecalFixtures.Scorch()), (ParticleSamples.GpuDecalSplats, ParticleSamples.Create(ParticleSamples.GpuDecalSplats)) })
         {
             var plain = new GraphWorkspaceViewModel(new UndoRedoManager());
-            plain.InitializeFromSnapshot(ParticleSamples.Create(name));
+            plain.InitializeFromSnapshot(effect);
             Require(plain.Nodes.All(item => !item.HasCardNote), $"{name}: a decal that does not read the camera has no note.");
         }
     }
@@ -201,7 +202,7 @@ public static class DecalRendererTests
     }
 
     private static GraphNodeSnapshot Scorch(GraphSnapshot graph) =>
-        graph.Nodes.Single(node => DirectDrawSchema.IsNode(node.Kind) && node.Name == "Scorch mark");
+        graph.Nodes.Single(node => DirectDrawSchema.IsNode(node.Kind) && node.Name == DecalFixtures.ScorchName);
 
     private static GraphSnapshot WithMaxAngle(GraphSnapshot graph, double maxAngle)
     {

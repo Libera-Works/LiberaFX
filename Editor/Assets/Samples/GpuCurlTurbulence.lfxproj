@@ -22,7 +22,7 @@
             "Kind": "ParticleEmission",
             "Name": "Emission",
             "X": 0,
-            "Y": 156,
+            "Y": -148,
             "PortType": "Float",
             "PortCategory": "Parameter",
             "Curve": null,
@@ -32,8 +32,8 @@
                   "Id": "fe13a0a8-edcc-40df-cf94-ad77e5a49896",
                   "Kind": "EmissionStart",
                   "Name": "Emission Start",
-                  "X": 0,
-                  "Y": 169,
+                  "X": 40,
+                  "Y": 320,
                   "PortType": "Signal",
                   "PortCategory": "Signal",
                   "Curve": null,
@@ -49,8 +49,8 @@
                   "Id": "2dd16504-389d-b09f-4e07-c4a237bfb32d",
                   "Kind": "EmissionBurst",
                   "Name": "Initial Burst",
-                  "X": 330,
-                  "Y": 169,
+                  "X": 520,
+                  "Y": 300,
                   "PortType": "Float",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -72,8 +72,8 @@
                   "Id": "de3ef0c7-8f70-a38d-0d83-486e33b50c1c",
                   "Kind": "EmitterRate",
                   "Name": "Emitter Rate",
-                  "X": 330,
-                  "Y": 0,
+                  "X": 520,
+                  "Y": 40,
                   "PortType": "Float",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -82,7 +82,7 @@
                     {
                       "Id": "rate",
                       "Type": "float",
-                      "Value": 240
+                      "Value": 320
                     }
                   ],
                   "GroupAsset": null,
@@ -95,8 +95,8 @@
                   "Id": "cb54cc41-4d39-5133-8ab5-5d97c7c54399",
                   "Kind": "Add",
                   "Name": "Add",
-                  "X": 782,
-                  "Y": 72,
+                  "X": 1100,
+                  "Y": 100,
                   "PortType": "Float",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -112,8 +112,8 @@
                   "Id": "a791160b-bb26-7c3d-2f54-9995d46dcd12",
                   "Kind": "GroupOutputFloat",
                   "Name": "Spawn requests",
-                  "X": 1152,
-                  "Y": 72,
+                  "X": 1600,
+                  "Y": 100,
                   "PortType": "Float",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -398,7 +398,7 @@
           "Value": {
             "program": {
               "version": 1,
-              "spawnRate": 240,
+              "spawnRate": 320,
               "id": "curlTurbulence",
               "capacity": 4096,
               "attributes": [
@@ -514,8 +514,8 @@
                       "type": "Float2",
                       "inputs": [],
                       "value": [
-                        0.05,
-                        0.05
+                        0.08,
+                        0.08
                       ],
                       "attribute": null,
                       "uniform": null,
@@ -532,10 +532,10 @@
                       "type": "Float4",
                       "inputs": [],
                       "value": [
-                        0.12,
-                        0.65,
-                        1,
-                        0.4
+                        0.3,
+                        1.1,
+                        2.4,
+                        0.9
                       ],
                       "attribute": null,
                       "uniform": null,
@@ -1129,7 +1129,7 @@
                       "type": "Float",
                       "inputs": [],
                       "value": [
-                        0.4
+                        0.9
                       ],
                       "attribute": null,
                       "uniform": null,
@@ -1734,7 +1734,7 @@
         {
           "Id": "text",
           "Type": "string",
-          "Value": "GpuCurlTurbulence \u00B7 X right / Y up / Z forward \u00B7 metres\nCurl Noise moves the particles; Turbulence varies its strength.\nCapacity 4,096; 240 particles per second. Preview: 60 FPS, frames 0\u20131200.\n\u30AB\u30FC\u30EB\u30CE\u30A4\u30BA\u3067\u52D5\u304B\u3057\u3001\u30BF\u30FC\u30D3\u30E5\u30E9\u30F3\u30B9\u3067\u5F37\u3055\u3092\u5909\u5316\u3002\u5B9F GPU \u306E\u63A5\u7D9A\u5148\u3067\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002"
+          "Value": "GpuCurlTurbulence \u00B7 X right / Y up / Z forward \u00B7 metres\nCurl Noise moves the particles; Turbulence varies its strength.\nCapacity 4,096; 320 particles per second. Preview: 60 FPS, frames 0\u20131200.\n\u30AB\u30FC\u30EB\u30CE\u30A4\u30BA\u3067\u52D5\u304B\u3057\u3001\u30BF\u30FC\u30D3\u30E5\u30E9\u30F3\u30B9\u3067\u5F37\u3055\u3092\u5909\u5316\u3002\u5B9F GPU \u306E\u63A5\u7D9A\u5148\u3067\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002"
         },
         {
           "Id": "width",
@@ -1979,13 +1979,13 @@
     }
   ],
   "History": {
-    "RootId": "ece35763-e5d2-4384-86f1-c3d2c6b91780",
-    "CurrentNodeId": "ece35763-e5d2-4384-86f1-c3d2c6b91780",
-    "TimelineRevisionId": "910fe418-a6f3-4450-b6b8-d34a60d0dbb2",
+    "RootId": "43898c24-9a17-4b78-b5f5-5c20a6b2ccec",
+    "CurrentNodeId": "43898c24-9a17-4b78-b5f5-5c20a6b2ccec",
+    "TimelineRevisionId": "dbd381f3-c9df-499a-a11a-1ceb02165a93",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "ece35763-e5d2-4384-86f1-c3d2c6b91780",
+        "Id": "43898c24-9a17-4b78-b5f5-5c20a6b2ccec",
         "ParentId": null,
         "PreferredChildId": null,
         "Description": "Start",
@@ -2009,7 +2009,7 @@
                     "Kind": "ParticleEmission",
                     "Name": "Emission",
                     "X": 0,
-                    "Y": 156,
+                    "Y": -148,
                     "PortType": "Float",
                     "PortCategory": "Parameter",
                     "Curve": null,
@@ -2019,8 +2019,8 @@
                           "Id": "fe13a0a8-edcc-40df-cf94-ad77e5a49896",
                           "Kind": "EmissionStart",
                           "Name": "Emission Start",
-                          "X": 0,
-                          "Y": 169,
+                          "X": 40,
+                          "Y": 320,
                           "PortType": "Signal",
                           "PortCategory": "Signal",
                           "Curve": null,
@@ -2036,8 +2036,8 @@
                           "Id": "2dd16504-389d-b09f-4e07-c4a237bfb32d",
                           "Kind": "EmissionBurst",
                           "Name": "Initial Burst",
-                          "X": 330,
-                          "Y": 169,
+                          "X": 520,
+                          "Y": 300,
                           "PortType": "Float",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -2059,8 +2059,8 @@
                           "Id": "de3ef0c7-8f70-a38d-0d83-486e33b50c1c",
                           "Kind": "EmitterRate",
                           "Name": "Emitter Rate",
-                          "X": 330,
-                          "Y": 0,
+                          "X": 520,
+                          "Y": 40,
                           "PortType": "Float",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -2069,7 +2069,7 @@
                             {
                               "Id": "rate",
                               "Type": "float",
-                              "Value": 240
+                              "Value": 320
                             }
                           ],
                           "GroupAsset": null,
@@ -2082,8 +2082,8 @@
                           "Id": "cb54cc41-4d39-5133-8ab5-5d97c7c54399",
                           "Kind": "Add",
                           "Name": "Add",
-                          "X": 782,
-                          "Y": 72,
+                          "X": 1100,
+                          "Y": 100,
                           "PortType": "Float",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -2099,8 +2099,8 @@
                           "Id": "a791160b-bb26-7c3d-2f54-9995d46dcd12",
                           "Kind": "GroupOutputFloat",
                           "Name": "Spawn requests",
-                          "X": 1152,
-                          "Y": 72,
+                          "X": 1600,
+                          "Y": 100,
                           "PortType": "Float",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -2385,7 +2385,7 @@
                   "Value": {
                     "program": {
                       "version": 1,
-                      "spawnRate": 240,
+                      "spawnRate": 320,
                       "id": "curlTurbulence",
                       "capacity": 4096,
                       "attributes": [
@@ -2501,8 +2501,8 @@
                               "type": "Float2",
                               "inputs": [],
                               "value": [
-                                0.05,
-                                0.05
+                                0.08,
+                                0.08
                               ],
                               "attribute": null,
                               "uniform": null,
@@ -2519,10 +2519,10 @@
                               "type": "Float4",
                               "inputs": [],
                               "value": [
-                                0.12,
-                                0.65,
-                                1,
-                                0.4
+                                0.3,
+                                1.1,
+                                2.4,
+                                0.9
                               ],
                               "attribute": null,
                               "uniform": null,
@@ -3116,7 +3116,7 @@
                               "type": "Float",
                               "inputs": [],
                               "value": [
-                                0.4
+                                0.9
                               ],
                               "attribute": null,
                               "uniform": null,
@@ -3730,7 +3730,7 @@
                 {
                   "Id": "text",
                   "Type": "string",
-                  "Value": "GpuCurlTurbulence \u00B7 X right / Y up / Z forward \u00B7 metres\nCurl Noise moves the particles; Turbulence varies its strength.\nCapacity 4,096; 240 particles per second. Preview: 60 FPS, frames 0\u20131200.\n\u30AB\u30FC\u30EB\u30CE\u30A4\u30BA\u3067\u52D5\u304B\u3057\u3001\u30BF\u30FC\u30D3\u30E5\u30E9\u30F3\u30B9\u3067\u5F37\u3055\u3092\u5909\u5316\u3002\u5B9F GPU \u306E\u63A5\u7D9A\u5148\u3067\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002"
+                  "Value": "GpuCurlTurbulence \u00B7 X right / Y up / Z forward \u00B7 metres\nCurl Noise moves the particles; Turbulence varies its strength.\nCapacity 4,096; 320 particles per second. Preview: 60 FPS, frames 0\u20131200.\n\u30AB\u30FC\u30EB\u30CE\u30A4\u30BA\u3067\u52D5\u304B\u3057\u3001\u30BF\u30FC\u30D3\u30E5\u30E9\u30F3\u30B9\u3067\u5F37\u3055\u3092\u5909\u5316\u3002\u5B9F GPU \u306E\u63A5\u7D9A\u5148\u3067\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002"
                 },
                 {
                   "Id": "width",

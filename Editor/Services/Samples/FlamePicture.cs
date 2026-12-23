@@ -88,6 +88,24 @@ public static class FlamePicture
         return (steps.Result(steps.Add(29, "Fade at the edges", [colour, edges]), 512), steps);
     }
 
+    /// <summary>One flame in the colours of a fire, for the sample ReferenceFire: a tongue that is thin at its top and torn by one noise.</summary>
+    internal static ProceduralRecipe Fire((float At, float Red, float Green, float Blue, float Alpha)[] colours)
+    {
+        var steps = new PictureSteps(6);
+        var fromBase = steps.Add(3, "UV from the base", [0], [1, -1, 0, 0]);
+        var across = steps.Add(4, "Across", [fromBase], [1, 0, 0]);
+        var up = steps.Add(4, "Up", [fromBase], [0, 1, 0]);
+        // A noise twice as high as the picture rises as fast and repeats half as often.
+        var place = steps.Add(3, "Half of the noise", [fromBase], [1, .5f]);
+        var wisps = steps.Noise("Wisps", "fbm", steps.Add(ProceduralResourceSchema.ScrollUvKind, "Rise", [place], [0, -1, 3]), 4, 4, 4, 3);
+        var body = steps.Add(19, "Body", [steps.Curve("Side to side", across, (0, -1.2), (.27, .1), (.5, 1), (.73, .1), (1, -1.2)), steps.Curve("Thin upwards", up, (0, 1.3), (.07, .55), (.18, .1), (.3, .2), (.6, .72), (1, 1.6))]);
+        var loose = steps.Curve("Loose at the top", up, (0, 0), (.35, .45), (1, 1));
+        var tongues = steps.Displace("Tongues", steps.Displace("Sway", body, wisps, loose, .5f, 0), wisps, loose, 1.1f, -90);
+        var colour = steps.Ramp("Colours", tongues, colours, "smooth");
+        var edges = steps.Curve("Edges", up, (0, 0), (.06, .3), (.2, 1), (.88, 1), (.98, 0), (1, 0));
+        return steps.Result(steps.Add(29, "Fade at the edges", [colour, edges]), 256);
+    }
+
     // Four different flames in one picture, two beside each other in two rows: small flames that all have the same shape look like stickers.
     private static ProceduralRecipe Small((float At, float Red, float Green, float Blue, float Alpha)[] ramp, string between, byte look)
     {

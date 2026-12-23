@@ -723,6 +723,7 @@
         "Core/tests/Math/SolarSystemMatrixTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaBillboardTests.cpp",
         "Plugins/Unity/Editor/Tests/Renderer/Sprite/LiberaFxBillboardVerification.cs",
+        "Tests/DecalFixtures.cs",
         "Tests/WorldFieldTests.Units.cs",
         "Plugins/Godot/Tests/units_smoke.gd",
         "Plugins/Unity/Editor/Tests/Host/LiberaUnitsVerification.cs",
@@ -4677,6 +4678,7 @@
         "Plugins/Godot/src/Renderer/Decal/LiberaFxGodotCpuDecals.cpp",
         "Plugins/Godot/src/Renderer/Decal/LiberaFxGodotDecalBox.*",
         "Plugins/Unity/Runtime/Renderer/Decal/LiberaFxCpuDecalRenderer.cs",
+        "Tests/DecalFixtures.cs",
         "Tests/DecalRendererTests.cs"
       ],
       "dependsOn": ["render-graph", "cpu-particles", "gpu-particles"],
