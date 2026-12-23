@@ -4398,6 +4398,8 @@
         "Editor/Models/Graph/CardGraph.cs", "Editor/Models/Graph/PictureTexture.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.CardGraphs.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.PictureProblems.cs",
+        "Editor/Models/Graph/SingleValueRule.cs",
+        "Editor/Services/Settings/NodePictureSettingsService.cs", "Editor/Views/Graph/GraphNodeView.Picture.cs", "Tests/SingleValuePictureTests.cs",
         "Editor/Views/Graph/CardGraphPictures.cs",
         "Editor/Models/Graph/ColorKeysParameter.cs",
         "Editor/ViewModels/Graph/NodeParameterEditorViewModel.Picture.cs",

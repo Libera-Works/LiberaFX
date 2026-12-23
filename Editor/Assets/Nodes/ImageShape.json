@@ -16,9 +16,9 @@
     {"id": "uv", "name": "UV", "displayNameKey": "Procedural.Pixel.UV", "portType": "FloatX4"}
   ],
   "outputPorts": [
-    {"id": "value", "name": "Shape", "displayNameKey": "PictureNodes.Output.Shape", "portType": "FloatX4"},
-    {"id": "outline", "name": "Outline", "displayNameKey": "PictureNodes.Output.Outline", "portType": "FloatX4"},
-    {"id": "distance", "name": "Distance", "displayNameKey": "PictureNodes.Output.Distance", "portType": "FloatX4"}
+    {"id": "value", "name": "Shape", "displayNameKey": "PictureNodes.Output.Shape", "portType": "FloatX4", "singleValue": "always"},
+    {"id": "outline", "name": "Outline", "displayNameKey": "PictureNodes.Output.Outline", "portType": "FloatX4", "singleValue": "always"},
+    {"id": "distance", "name": "Distance", "displayNameKey": "PictureNodes.Output.Distance", "portType": "FloatX4", "singleValue": "always"}
   ],
   "parameters": [
     {"id": "shape", "name": "Shape", "displayNameKey": "PictureNodes.ShapeKind", "type": "string", "defaultValue": "polygon", "editor": {"kind": "pictures", "choices": [{"value": "polygon", "name": "Polygon", "displayNameKey": "PictureNodes.Shape.Polygon"}, {"value": "star", "name": "Star", "displayNameKey": "PictureNodes.Shape.Star"}]}},

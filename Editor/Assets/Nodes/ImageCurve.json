@@ -16,7 +16,7 @@
     {"id": "a", "name": "Input A", "displayNameKey": "Procedural.InputA", "portType": "FloatX4"}
   ],
   "outputPorts": [
-    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4"}
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4", "singleValue": ["a"]}
   ],
   "parameters": [
     {"id": "curve", "name": "Curve", "displayNameKey": "Procedural.Pixel.Curve", "type": "curve", "defaultValue": [{"time": 0, "value": 0, "interpolation": "linear"}, {"time": 1, "value": 1, "interpolation": "linear"}]},

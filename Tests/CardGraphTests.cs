@@ -25,6 +25,7 @@ internal static class CardGraphTests
         Branches();
         Sweep();
         Copies();
+        SingleValuePictureTests.Run();
         Console.WriteLine("Card graphs passed: cards and chips, the Stack / Nodes switch with undo, pictures, edits in both, copies.");
     }
 
@@ -120,7 +121,7 @@ internal static class CardGraphTests
         Require(CardGraph.OpensAsNodes(graph.GetNode(id).Parameters), "An edit in the stack must keep the choice.");
     }
 
-    private static void Pump(Window window, Func<bool> done)
+    internal static void Pump(Window window, Func<bool> done)
     {
         var until = DateTime.UtcNow.AddSeconds(15);
         do { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); Thread.Sleep(5); } while (!done() && DateTime.UtcNow < until);

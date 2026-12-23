@@ -166,9 +166,32 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     /// <summary>The example that the picture uses, on a node that reads the particle, a texture slot or the scene; else null.</summary>
     public string? PictureExample => ProceduralPixelGraph.Operator(BaseDefinition.Kind) is { } operation && ProceduralResourceSchema.IsMaterialOnly(operation)
         ? LocalizationService.Shared.Get("Procedural.PictureExample") : null;
+    /// <summary>The tooltip of the picture: its example, and that a click switches the look of a single value.</summary>
+    public string? PictureTip => (PictureExample, _opaquePicture is null ? null : LocalizationService.Shared.Get("PictureNodes.SingleValues.Click")) switch
+    {
+        ({ } example, { } click) => example + "\n" + click,
+        var (example, click) => example ?? click
+    };
     private IImage? _picture;
+    private IImage? _opaquePicture;
+    private bool? _showsOpaque;
     private string _pictureProblem = "";
-    public IImage? Picture => _picture;
+    /// <summary>What the card shows. A single value has two looks; the setting chooses until a click on this picture does.</summary>
+    public IImage? Picture => _opaquePicture is { } opaque && (_showsOpaque ?? NodePictureSettingsService.Shared.OpaqueSingleValues) ? opaque : _picture;
+    /// <summary>Switches the look of this one picture while the graph is open. It is not saved and no step of the history.</summary>
+    internal bool SwitchPicture()
+    {
+        if (_opaquePicture is null) return false;
+        _showsOpaque = !(_showsOpaque ?? NodePictureSettingsService.Shared.OpaqueSingleValues);
+        OnPropertyChanged(nameof(Picture));
+        return true;
+    }
+    internal void PictureSettingChanged() => OnPropertyChanged(nameof(Picture));
+    internal void ForgetPicture()
+    {
+        _showsOpaque = null;
+        SetPicture(null);
+    }
     public string PictureProblem => _pictureProblem;
     public bool HasPictureProblem => _pictureProblem.Length > 0;
     private string _pictureNote = "";
@@ -182,11 +205,17 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         get => _pictureCosts;
         set => SetProperty(ref _pictureCosts, value);
     }
-    internal void SetPicture(IImage? picture, string problem = "", float? valueRange = null)
+    internal void SetPicture(IImage? picture, string problem = "", float? valueRange = null, IImage? opaque = null)
     {
         var note = valueRange is { } range ? LocalizationService.Shared.Get("Procedural.PictureValues", $"{range:0.###}") : "";
         if (SetProperty(ref _pictureNote, note, nameof(PictureNote))) OnPropertyChanged(nameof(HasPictureNote));
-        SetProperty(ref _picture, picture, nameof(Picture));
+        var tipChanged = opaque is null != _opaquePicture is null;
+        if (!ReferenceEquals(_picture, picture) || !ReferenceEquals(_opaquePicture, opaque))
+        {
+            (_picture, _opaquePicture) = (picture, opaque);
+            OnPropertyChanged(nameof(Picture));
+        }
+        if (tipChanged) OnPropertyChanged(nameof(PictureTip));
         if (SetProperty(ref _pictureProblem, problem, nameof(PictureProblem))) OnPropertyChanged(nameof(HasPictureProblem));
     }
     public bool IsProcedural => ProceduralResourceSchema.IsMetadata(Definition.Kind);

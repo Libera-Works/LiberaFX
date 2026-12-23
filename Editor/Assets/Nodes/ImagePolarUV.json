@@ -17,9 +17,9 @@
     {"id": "center", "name": "Center", "displayNameKey": "Procedural.CenterInput", "portType": "FloatX4"}
   ],
   "outputPorts": [
-    {"id": "value", "name": "Polar UV", "displayNameKey": "PictureNodes.Output.PolarUv", "portType": "FloatX4"},
-    {"id": "angle", "name": "Angle", "displayNameKey": "PictureNodes.Output.Angle", "portType": "FloatX4"},
-    {"id": "distance", "name": "Distance", "displayNameKey": "PictureNodes.Output.PolarDistance", "portType": "FloatX4"}
+    {"id": "value", "name": "Polar UV", "displayNameKey": "PictureNodes.Output.PolarUv", "portType": "FloatX4", "singleValue": "never"},
+    {"id": "angle", "name": "Angle", "displayNameKey": "PictureNodes.Output.Angle", "portType": "FloatX4", "singleValue": "always"},
+    {"id": "distance", "name": "Distance", "displayNameKey": "PictureNodes.Output.PolarDistance", "portType": "FloatX4", "singleValue": "always"}
   ],
   "parameters": [
     {"id": "surface", "name": "Surface", "displayNameKey": "PictureNodes.PolarSurface", "type": "string", "defaultValue": "flat", "editor": {"kind": "choices", "choices": [{"value": "flat", "name": "Flat", "displayNameKey": "PictureNodes.PolarSurface.Flat"}, {"value": "sphere", "name": "Sphere", "displayNameKey": "PictureNodes.PolarSurface.Sphere"}]}},

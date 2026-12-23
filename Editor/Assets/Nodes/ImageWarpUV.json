@@ -17,7 +17,7 @@
     {"id": "offset", "name": "Offset", "displayNameKey": "Procedural.Parameter.ImageOffset", "portType": "FloatX4"}
   ],
   "outputPorts": [
-    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4"}
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4", "singleValue": "never"}
   ],
   "parameters": [
     {"id": "amplitude", "name": "Amplitude", "displayNameKey": "Procedural.Parameter.Amplitude", "type": "float", "defaultValue": 0.1},

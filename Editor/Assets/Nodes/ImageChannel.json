@@ -17,7 +17,7 @@
     {"id": "a", "name": "Input A", "displayNameKey": "Procedural.InputA", "portType": "FloatX4"}
   ],
   "outputPorts": [
-    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4"}
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4", "singleValue": "always"}
   ],
   "parameters": [
     {"id": "channel", "name": "Channel", "displayNameKey": "Procedural.Parameter.Channel", "type": "int", "defaultValue": 0}

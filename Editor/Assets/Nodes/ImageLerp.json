@@ -18,7 +18,7 @@
     {"id": "b", "name": "Input B", "displayNameKey": "Procedural.InputB", "portType": "FloatX4"}
   ],
   "outputPorts": [
-    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4"}
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4", "singleValue": ["a", "b"]}
   ],
   "parameters": [
     {"id": "blend", "name": "Blend", "displayNameKey": "Procedural.Parameter.Blend", "type": "float", "defaultValue": 0.5}

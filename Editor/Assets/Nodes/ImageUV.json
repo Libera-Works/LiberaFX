@@ -14,7 +14,7 @@
   "pixelOperator": "libera.nodes.image/UV",
   "inputPorts": [],
   "outputPorts": [
-    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4"}
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4", "singleValue": "never"}
   ],
   "parameters": []
 }

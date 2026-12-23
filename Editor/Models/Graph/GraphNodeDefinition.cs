@@ -759,7 +759,7 @@ public sealed record GraphNodeDefinition(
                 if (node.Runtime is not null && portCategory == GraphPortCategory.Signal && portType != "Signal")
                     throw new InvalidDataException("Signal output ports must use the Signal type.");
                 outputs.Add(new GraphOutputPortDefinition(port.Id!, port.Name, port.PortType, portCategory)
-                    { DisplayNameKey = port.DisplayNameKey, Advanced = port.Advanced });
+                    { DisplayNameKey = port.DisplayNameKey, Advanced = port.Advanced, SingleValue = SingleValueRule.Parse(port.SingleValue, node.InputPorts?.Select(input => input?.Id)) });
             }
             // Topology: a Custom Topology, whose rule graph uses the Render Graph contract machinery.
             // Attribute: Point Attributes (#106), whose value graph runs once per point of a Point Set.
@@ -1039,6 +1039,7 @@ public sealed record GraphNodeDefinition(
         public bool Advanced { get; set; }
         public string? PortType { get; set; }
         public string? Category { get; set; }
+        public JsonElement SingleValue { get; set; }
     }
 
     private sealed class RuntimeFile
@@ -1110,4 +1111,6 @@ public sealed record GraphOutputPortDefinition(
 {
     public string? DisplayNameKey { get; init; }
     public bool Advanced { get; init; }
+    /// <summary>When this output of an image node is one number in all four channels (node JSON "singleValue"); null: never.</summary>
+    public SingleValueRule? SingleValue { get; init; }
 }

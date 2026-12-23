@@ -44,6 +44,7 @@ public partial class MainViewModel : ViewModelBase
 
     public EditorLog Log { get; } = new();
     public UndoHistorySettingsService HistorySettings { get; } = UndoHistorySettingsService.Shared;
+    public NodePictureSettingsService NodePictureSettings { get; } = NodePictureSettingsService.Shared;
     public PreviewTelemetryStore PreviewTelemetry { get; } = new();
     public PreviewAssetStore PreviewAssets { get; }
     public AssetMetadataStore AssetMetadata { get; } = new();

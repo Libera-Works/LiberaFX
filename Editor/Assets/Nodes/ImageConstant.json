@@ -15,7 +15,7 @@
   "calculation": true,
   "inputPorts": [],
   "outputPorts": [
-    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4"}
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4", "singleValue": "values"}
   ],
   "parameters": [
     {"id": "red", "name": "Red", "displayNameKey": "Procedural.Parameter.Red", "type": "float", "defaultValue": 1},

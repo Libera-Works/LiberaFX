@@ -178,5 +178,10 @@
   "PictureNodes.Output.CellUv": "Cell UV",
   "PictureNodes.Output.PolarUv": "Polar UV",
   "PictureNodes.Output.Angle": "Angle",
+  "PictureNodes.SingleValues": "Pictures of single values",
+  "PictureNodes.SingleValues.Help": "For nodes with one number, such as an age or a noise. A click on a picture switches only that one.",
+  "PictureNodes.SingleValues.Opaque": "Opaque grey (0 black, 1 white)",
+  "PictureNodes.SingleValues.Transparent": "Transparent (the smaller, the more)",
+  "PictureNodes.SingleValues.Click": "Click: opaque or transparent.",
   "PictureNodes.Output.PolarDistance": "Distance"
 }

@@ -178,5 +178,10 @@
   "PictureNodes.Output.CellUv": "セルの UV",
   "PictureNodes.Output.PolarUv": "極座標 UV",
   "PictureNodes.Output.Angle": "角度",
+  "PictureNodes.SingleValues": "数値1つの絵",
+  "PictureNodes.SingleValues.Help": "年齢やノイズなど、数値を 1 つだけ出すノードの絵です。絵をクリックすると、その絵だけを切り替えます。",
+  "PictureNodes.SingleValues.Opaque": "透けない灰色（0 が黒、1 が白）",
+  "PictureNodes.SingleValues.Transparent": "透ける（値が小さいほど透ける）",
+  "PictureNodes.SingleValues.Click": "クリックで、透けない絵と透ける絵を切り替えます。",
   "PictureNodes.Output.PolarDistance": "距離"
 }

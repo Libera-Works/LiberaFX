@@ -432,7 +432,9 @@
                     <StackPanel Margin="8,0,8,8" Spacing="3">
                         <Border HorizontalAlignment="Center" Width="96" Height="96" CornerRadius="3" ClipToBounds="True"
                                 BorderThickness="1" BorderBrush="{DynamicResource EffectBorderBrush}"
-                                ToolTip.Tip="{Binding PictureExample}"
+                                Background="Transparent" ToolTip.Tip="{Binding PictureTip}"
+                                PointerPressed="OnPicturePointerPressed" PointerMoved="OnPicturePointerMoved"
+                                PointerReleased="OnPicturePointerReleased" PointerCaptureLost="OnPicturePointerCaptureLost"
                                 AutomationProperties.Name="{DynamicResource Text.Procedural.NodePicture}">
                             <Grid>
                                 <viewsControls:ColorSwatch Color="Transparent" />

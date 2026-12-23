@@ -107,6 +107,12 @@ alpha at all is data and not a colour, such as the offset of a distortion ring. 
 picture shows the values: grey is 0, lighter is more, darker is less. The line under
 the picture says how much white and black stand for.
 
+A node whose result is one number, such as an age, a noise or a radial gradient, shows
+it as an opaque grey: 0 is black and 1 is white. Click the picture to see it with its
+transparency instead, and click again to go back. This lasts while the graph is open.
+Choose the look that all these pictures start with in **Settings → Appearance →
+Pictures of single values**. Colours always show their transparency on a checkerboard.
+
 ## Build a model from several shapes {#merge-and-copy-to-points}
 
 Two nodes of a Procedural Model read more than one geometry. Add them like a

@@ -17,7 +17,7 @@
     {"id": "extraSeed", "name": "Seed", "displayNameKey": "Procedural.Seed", "portType": "FloatX4"}
   ],
   "outputPorts": [
-    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4"}
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4", "singleValue": "never"}
   ],
   "parameters": [
     {"id": "scaleU", "name": "Scale", "displayNameKey": "PictureNodes.Scale", "type": "int", "defaultValue": 4},

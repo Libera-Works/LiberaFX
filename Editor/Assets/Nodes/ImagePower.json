@@ -17,7 +17,7 @@
     {"id": "a", "name": "Input A", "displayNameKey": "Procedural.InputA", "portType": "FloatX4"}
   ],
   "outputPorts": [
-    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4"}
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4", "singleValue": ["a"]}
   ],
   "parameters": [
     {"id": "power", "name": "Power", "displayNameKey": "Procedural.Parameter.Power", "type": "float", "defaultValue": 2}

@@ -570,7 +570,8 @@ later under **Edit → Settings**.
 Use **Language** for menus and dialogs and **Node names** for built-in
 node labels. If you follow an English tutorial in a localized editor, you can
 keep the node labels in English without changing the menus. The color scheme
-and accent affect the editor, not project output.
+and accent affect the editor, not project output. **Pictures of single values** chooses
+how nodes with one number show their [small picture](procedural-resources.md): as an opaque grey or transparent.
 
 Under **Fonts** on the same page, choose the editor font and size, and the default font and size
 for comment nodes; **(Same as editor)** follows the editor font. A comment node

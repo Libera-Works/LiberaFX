@@ -110,6 +110,7 @@
     <Compile Include="..\..\Editor\Models\Graph\DynamicPinSchema.cs" Link="Models\DynamicPinSchema.cs" />
     <Compile Include="..\..\Editor\Models\Graph\GroupExposedItem.cs" Link="Models\GroupExposedItem.cs" />
     <Compile Include="..\..\Editor\Models\Graph\GraphNodeDefinition.cs" Link="Models\GraphNodeDefinition.cs" />
+    <Compile Include="..\..\Editor\Models\Graph\SingleValueRule.cs" Link="Models\SingleValueRule.cs" />
     <Compile Include="..\..\Editor\Models\Graph\RendererCards.cs" Link="Models\RendererCards.cs" />
     <Compile Include="..\..\Editor\Models\Graph\RenderTargets.cs" Link="Models\RenderTargets.cs" />
     <Compile Include="..\..\Editor\Models\Graph\LimitRegistry.cs" Link="Models\LimitRegistry.cs" />

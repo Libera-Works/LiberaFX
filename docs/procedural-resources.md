@@ -42,6 +42,8 @@ Procedural producers use the bounded `proceduralState` parameter type for their 
 
 `"calculation": true` on an image node says that the stack shows it as a calculation (a chip together with the calculations wired to it) and not as a card of its own. It only changes the display.
 
+`"singleValue"` on an output of an image node says when that output is one number in all four channels: `"always"`, `"never"`, `"values"` (when every colour set in the node has four equal channels, and a particle parameter is one number wide), or a list of inputs that must all be single values, such as `["a", "b"]`. Without it the output counts as never. An input without a wire reads the UV, so it is not a single value. It only changes the small pictures.
+
 ## Validation status
 
 Local checks passed on Windows for portable geometry and cache identity/lifetime; managed authoring, history, persistence and Flow editing; Unity 7000.0.0a16 with D3D11; Godot 4.7.2 with Vulkan; and Unreal 5.7 with D3D11. Engine checks captured generated models, animated frames and disappearance after Stop. Unity also verified actual GPU output identity, static dispatch suppression, independent animation and dependency lifetime. Exported-player/cook acceptance is not established by these editor-host checks.

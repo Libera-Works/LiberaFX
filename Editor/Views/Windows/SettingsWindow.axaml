@@ -131,6 +131,17 @@
                        IsVisible="{Binding AppearanceWarnings, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <TextBlock Classes="editor-label" Text="{Binding AppearanceStatus}" TextWrapping="Wrap"
                        IsVisible="{Binding AppearanceStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <StackPanel Spacing="4">
+                <TextBlock Classes="editor-label" Text="{DynamicResource Text.PictureNodes.SingleValues}" />
+                <ComboBox x:Name="SingleValueLookList" SelectedIndex="{Binding NodePictureSettings.SingleValueLook, Mode=TwoWay}"
+                          ToolTip.Tip="{DynamicResource Text.PictureNodes.SingleValues.Help}"
+                          AutomationProperties.Name="{DynamicResource Text.PictureNodes.SingleValues}">
+                    <ComboBoxItem Content="{DynamicResource Text.PictureNodes.SingleValues.Opaque}" />
+                    <ComboBoxItem Content="{DynamicResource Text.PictureNodes.SingleValues.Transparent}" />
+                </ComboBox>
+                <TextBlock Classes="editor-label" Text="{Binding NodePictureSettings.Status}" TextWrapping="Wrap"
+                           IsVisible="{Binding NodePictureSettings.Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </StackPanel>
             <TextBlock x:Name="FontsSection" Classes="editor-title" Margin="0,8,0,0" Text="{DynamicResource Text.Editor.Fonts}" />
             <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Editor.UiFont}" />
             <Grid ColumnDefinitions="160,*" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="8">

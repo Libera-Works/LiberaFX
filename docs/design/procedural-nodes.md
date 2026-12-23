@@ -376,6 +376,9 @@ in `CardGraph.OpensAsNodes`.
 - **Layout.** A wire over several columns runs along the row of its source, and the nodes between leave that row free. It is
   used when a whole graph is laid out (a preset, the script); a single added node goes right of its source.
 - **Pictures** use a white particle at half of a life of one second with the seed 0.5 (a common "seed - 0.5" is then no offset), white in an empty slot and no depth fade. A result without any alpha shows its values around grey.
+- **Single values** (2026-12-23) are shown as an opaque grey; a click on the picture switches that one, and a setting of the user chooses the first look. All ports
+  are FloatX4, so each output of a node file says when it is one number (`"singleValue"`). Pixels that happen to be equal do not count. A Constant or a
+  Color Ramp with four equal channels counts as a number: that is how masks are made, and a click shows it as a transparent grey.
 - **Undo** of a switch also shows the display it brings back.
 - **Not in yet:** Graph Groups inside an image graph (the compiler cannot read them), and adding or dragging a card in the
   stack still works on rows and does not rewire as 2.1 says. Pictures on nodes are drawn at time 0. Chips have no colours

@@ -1,10 +1,12 @@
 using System.Collections.Specialized;
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Procedural;
+using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Procedural;
 using LiberaFx.Views.Procedural;
@@ -23,7 +25,7 @@ internal sealed class CardGraphPictures
     private bool _queued;
     private readonly CompiledPictureCosts _costs = new();
     private readonly PictureCostViewModel _marks;
-    private readonly Dictionary<GraphNodeViewModel, (string Key, Bitmap? Picture)> _drawn = [];
+    private readonly Dictionary<GraphNodeViewModel, (string Key, Bitmap? Picture, Bitmap? Opaque)> _drawn = [];
 
     public CardGraphPictures() => _marks = new(_costs);
 
@@ -35,6 +37,7 @@ internal sealed class CardGraphPictures
         {
             previous.History.StateChanged -= Changed;
             previous.Nodes.CollectionChanged -= NodesChanged;
+            NodePictureSettingsService.Shared.PropertyChanged -= SettingChanged;
         }
         _work?.Cancel();
         _work = null;
@@ -43,11 +46,18 @@ internal sealed class CardGraphPictures
         if (graph is null) return;
         graph.History.StateChanged += Changed;
         graph.Nodes.CollectionChanged += NodesChanged;
+        NodePictureSettingsService.Shared.PropertyChanged += SettingChanged;
         Queue();
     }
 
     private void Changed(object? sender, EventArgs e) => Queue();
     private void NodesChanged(object? sender, NotifyCollectionChangedEventArgs e) => Queue();
+
+    private void SettingChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(NodePictureSettingsService.OpaqueSingleValues))
+            foreach (var node in _drawn.Keys) node.PictureSettingChanged();
+    }
 
     private void Queue()
     {
@@ -60,9 +70,10 @@ internal sealed class CardGraphPictures
     {
         foreach (var node in _drawn.Keys.Where(which).ToArray())
         {
-            node.SetPicture(null);
+            node.ForgetPicture();
             node.PictureCosts = null;
             _drawn[node].Picture?.Dispose();
+            _drawn[node].Opaque?.Dispose();
             _drawn.Remove(node);
         }
     }
@@ -94,23 +105,26 @@ internal sealed class CardGraphPictures
             ProceduralTexturePreviewFrame? frame = null;
             ProceduralMeshPreviewFrame? mesh = null;
             var problem = "";
+            var single = false;
             try
             {
-                (key, frame, mesh) = await Task.Run<(string, ProceduralTexturePreviewFrame?, ProceduralMeshPreviewFrame?)>(() =>
+                (key, frame, mesh, single) = await Task.Run<(string, ProceduralTexturePreviewFrame?, ProceduralMeshPreviewFrame?, bool)>(() =>
                 {
                     var shown = ProceduralGraph.IsResult(node.BaseDefinition.Kind) ? source.Owner : ProceduralGraph.Showing(source.Owner, id);
                     if (ProceduralGraph.IsModel(shown.Kind))
                     {
                         var plan = ProceduralMeshPreview.Key(shown);
-                        return (plan, null, plan == known ? null : ProceduralMeshPreview.Render(shown, 0, token));
+                        return (plan, null, plan == known ? null : ProceduralMeshPreview.Render(shown, 0, token), false);
                     }
                     if (textures is null)
                     {
                         textures = source.Textures.Select(texture => texture is null ? null : ProceduralTexturePreview.Render(texture, 0, token, asInput: true)).ToArray();
                         textureKey = string.Join('|', source.Textures.Select(texture => texture is null ? "" : ProceduralTexturePreview.PictureKey(texture)));
                     }
-                    var program = ProceduralTexturePreview.PictureKey(shown) + '|' + textureKey;
-                    return (program, program == known ? null : ProceduralTexturePreview.Render(shown, 0, token, Size, textures, partial: true), null);
+                    // The Result is a colour, whatever is wired to it.
+                    var one = !ProceduralGraph.IsResult(node.BaseDefinition.Kind) && SingleValueRule.Shows(ProceduralResourceSchema.ReadEffective(shown));
+                    var program = ProceduralTexturePreview.PictureKey(shown) + (one ? "|1|" : "|4|") + textureKey;
+                    return (program, program == known ? null : ProceduralTexturePreview.Render(shown, 0, token, Size, textures, partial: true), null, one);
                 }, token);
             }
             catch (OperationCanceledException) { return; } // a newer edit draws
@@ -123,10 +137,25 @@ internal sealed class CardGraphPictures
             if (token.IsCancellationRequested) return;
             if (key == known) continue;
             var picture = frame is not null ? Bitmap(frame) : mesh is not null ? Bitmap(mesh) : null;
-            node.SetPicture(picture, problem, frame?.ValueRange);
+            // A picture of values around 0 is opaque already.
+            var opaque = single && frame is { ValueRange: null } ? Bitmap(OpaqueValue(frame)) : null;
+            node.SetPicture(picture, problem, frame?.ValueRange, opaque);
             drawn.Picture?.Dispose();
-            _drawn[node] = (key, picture);
+            drawn.Opaque?.Dispose();
+            _drawn[node] = (key, picture, opaque);
         }
+    }
+
+    /// <summary>A single value as an opaque grey. Its alpha is the value; its colours are the value times that alpha.</summary>
+    internal static ProceduralTexturePreviewFrame OpaqueValue(ProceduralTexturePreviewFrame frame)
+    {
+        var pixels = new byte[frame.Pixels.Length];
+        for (var at = 0; at < pixels.Length; at += 4)
+        {
+            pixels[at] = pixels[at + 1] = pixels[at + 2] = frame.Pixels[at + 3];
+            pixels[at + 3] = 255;
+        }
+        return frame with { Pixels = pixels };
     }
 
     private static Bitmap Bitmap(ProceduralMeshPreviewFrame mesh)

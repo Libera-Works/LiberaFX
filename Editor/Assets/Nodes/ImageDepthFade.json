@@ -17,7 +17,7 @@
     {"id": "uv", "name": "UV", "displayNameKey": "Procedural.Pixel.UV", "portType": "FloatX4"}
   ],
   "outputPorts": [
-    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4"}
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4", "singleValue": "always"}
   ],
   "parameters": [
     {"id": "fadeDistance", "name": "Fade Distance", "displayNameKey": "Procedural.Parameter.FadeDistance", "type": "float", "defaultValue": 0.5}
