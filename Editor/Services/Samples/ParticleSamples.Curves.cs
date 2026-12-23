@@ -92,7 +92,7 @@ public static partial class ParticleSamples
         rules.Wire(trail, output, TopologyLayer.DrawPort);
         var ruleGraph = rules.Graph;
         var topologyGraph = new GraphSnapshot([source, .. ruleGraph.Nodes.Select(node => node with { Y = node.Y + 200 })],
-            [new(source.Id, trail, TopologyLayer.DrawPort), .. ruleGraph.Connections]);
+            [.. ruleGraph.Nodes.Where(node => ruleGraph.Connections.All(edge => edge.TargetNodeId != node.Id)).Select(node => new GraphConnectionSnapshot(source.Id, node.Id, TopologyLayer.DrawPort)), .. ruleGraph.Connections]);
         var child = withTopology.ChildGraph!;
         var updated = withTopology with
         {

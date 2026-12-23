@@ -12,7 +12,7 @@ public static partial class ParticleSamples
     public const string ExplosionAir = "Air";
     public const string PlasmaHand = "Hand";
     public const string PlasmaFilaments = "Filaments";
-    public const double PlasmaRadius = 1;
+    public const double PlasmaRadius = 1, PlasmaInside = .94; // the sparks run along the inside of the glass
 
     private const string ShapeEnum = "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e12";
     private const string PushEnum = "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e13";
@@ -115,26 +115,92 @@ public static partial class ParticleSamples
     private static GraphSnapshot FieldPlasmaBall()
     {
         var root = new Builder();
-        var sparks = root.AddChild("CpuParticle", "Sparks", Drifting(PlasmaHand, "On the glass", [PlasmaRadius, PlasmaRadius, PlasmaRadius], [0, 0, 0],
-                [.75, .45, 1, 1], .9, .09, .99, glowFromCapture: true, onSphere: PlasmaRadius),
+        var sparks = root.AddChild("CpuParticle", "Sparks", Drifting(PlasmaHand, "On the glass", [PlasmaInside, PlasmaInside, PlasmaInside], [0, 0, 0],
+                [.75, .45, 1, 1], .9, .09, .99, glowFromCapture: true, onSphere: PlasmaInside),
             ("capacity", "int", 128), ("burst", "int", 12), ("rate", "float", 14d));
         // A spark is the round end of its filament: the same course, as wide as the ribbon, whose last 3 % fade under it.
         var end = root.AddProcedural("ProceduralMaterial", "Spark", GlowingLineMaterial.Create([.5f, .25f, 1], round: true));
         root.Wire(end, sparks, CpuParticleSchema.PortId(root.Graph.Nodes.Single(node => node.Id == sparks).ChildGraph!.Nodes.Single(node => node.Kind.Value == "CpuParticleInputMaterial").Id), "value");
         var line = root.AddProcedural("ProceduralMaterial", "Glowing line", GlowingLineMaterial.Create([.5f, .25f, 1], soft: GlowingLineMaterial.SoftEnds.UnderGlow));
+        // One picture that faces the camera: the glow of the hub that covers the ends of the filaments, and the rim of the glass.
+        var ball = root.AddChild("CpuParticle", "Hub and glass", Standing(PlasmaRadius * 2.12, [.75, .45, 1, 1]), ("capacity", "int", 1), ("burst", "int", 1), ("rate", "float", 0d));
+        var glass = root.AddProcedural("ProceduralMaterial", "Hub and glass", GlowingLineMaterial.Create([.5f, .25f, 1], round: true,
+            course: [.. PlasmaCourse(.24), (.7, 0), (.86, .1), (.93, .24), (.945, .3), (.955, .12), (.965, 0), (1, 0)]));
+        root.Wire(glass, ball, CpuParticleSchema.PortId(root.Graph.Nodes.Single(node => node.Id == ball).ChildGraph!.Nodes.Single(node => node.Kind.Value == "CpuParticleInputMaterial").Id), "value");
         root.Comment("FieldPlasmaBall · Collect External Shapes + Radial\n" +
-            "Sparks run over a glass ball of radius 1; the Topology Graph of the sparks draws a filament from the center to each (Radial). " +
+            "Sparks run over a glass ball of radius 1; the Topology Graph of the sparks draws a filament from the center to each (Radial). Interpolate adds points along the way, and the ribbon's Render Graph moves them with Curl Noise that is 0 at both ends. " +
             "Put a Libera Field Source tagged Libera.Hand on the player's hand (Unreal / Unity component, Godot node): Hand collects it with a negative Push strength, " +
             "so the sparks gather where the hand is and the filaments reach for it.\nPreview: 60 FPS, frames 0–600 (no hand in the preview).\n" +
-            "ガラス玉の表面を火花が走り、火花の Topology Graph が中心から火花へ放電の線を引きます（Radial）。プレイヤーの手に Libera.Hand タグの Libera Field Source を付けると、火花と線が手に引き寄せられます。");
+            "ガラス玉の表面を火花が走り、火花の Topology Graph が中心から火花へ放電の線を引きます（Radial）。「補間」が途中に点を足し、リボンの Render Graph がその点を、両端で 0 になる Curl Noise で動かします。プレイヤーの手に Libera.Hand タグの Libera Field Source を付けると、火花と線が手に引き寄せられます。");
         var card = new Builder();
         card.Add(RibbonRendererSchema.CpuKindName, PlasmaFilaments, (TopologyLayer.DrawParameter, "string", PlasmaFilaments), ("width", "float", 1d));
+        var ribbon = card.Graph.Nodes.Single();
         var graph = WithTrailMaterial(WithRuleRibbon(root.Graph, sparks, PlasmaFilaments,
-            rules => rules.Add(TopologyLayer.RadialKind.Value, "From the center", ("tailWidth", "float", 1d), ("tailAlpha", "float", 1d)), card.Graph.Nodes.Single()), sparks, line);
+            rules =>
+            {
+                var points = rules.Add(TopologyLayer.InterpolateKind.Value, "Points along the way", ("pieces", "int", 16));
+                rules.Wire(rules.Add(TopologyLayer.RadialKind.Value, "From the center", ("tailWidth", "float", 1d), ("tailAlpha", "float", 1d)), points, TopologyLayer.DrawPort);
+                return points;
+            },
+            ribbon with { ChildGraph = Wandering(ribbon.ChildGraph!) }), sparks, line);
         graph = GraphLayers.Ensure(graph, GraphLayer.Field, out var fieldLayer);
         var fields = new Builder();
         fields.Add("WorldFieldCollectExternal", PlasmaHand, ("fieldName", "string", PlasmaHand), ("radius", "float", 3d), ("strength", "float", -40d));
         return WithChild(graph, fieldLayer.Id, Tagged(fields.Graph, _ => ["Libera.Hand"]));
+    }
+
+    private static (double Away, double Bright)[] PlasmaCourse(double share) => [.. GlowingLineMaterial.Course.Select(key => (key.Away * share, key.Bright))];
+
+    // The points between center and spark (Interpolate) wander on noise that moves with the time. Normalized Age n is the place along
+    // the line, and n − n² is 0 at both ends, so the ends stay where they are.
+    private static GraphSnapshot Wandering(GraphSnapshot render)
+    {
+        var edit = new RenderEdit(render);
+        var scaled = edit.Add("MultiplyVector3", "Bends for each meter", ("b", "vector3", new[] { 1.2, 1.2, 1.2 }));
+        edit.Wire(edit.Particle, scaled, "a", "position");
+        var time = edit.Add("ScalarToVector3", "Moves on");
+        edit.Wire(edit.Add("Time", "Time"), time, "a");
+        var place = edit.Add("AddVector3", "Place in the noise");
+        edit.Wire(scaled, place, "a");
+        edit.Wire(time, place, "b");
+        var noise = edit.Add("CurlNoise", "Curl noise", ("seed", "float", 3d), ("octaves", "float", 1d), ("gain", "float", .5));
+        edit.Wire(place, noise, "position");
+        var square = edit.Add("Multiply", "n²");
+        edit.Wire(edit.Particle, square, "a", "normalizedAge");
+        edit.Wire(edit.Particle, square, "b", "normalizedAge");
+        var loose = edit.Add("Subtract", "n − n²: 0 at both ends");
+        edit.Wire(edit.Particle, loose, "a", "normalizedAge");
+        edit.Wire(square, loose, "b");
+        var share = edit.Add("ScalarToVector3", "Share");
+        edit.Wire(loose, share, "a");
+        var away = edit.Add("MultiplyVector3", "Away from the line");
+        edit.Wire(noise, away, "a", "value");
+        edit.Wire(share, away, "b");
+        var moved = edit.Add("AddVector3", "Wandering point");
+        edit.Wire(edit.Particle, moved, "a", "position");
+        edit.Wire(away, moved, "b");
+        edit.Feed(moved, "position");
+        return edit.Graph;
+    }
+
+    // One particle in the middle that stays.
+    private static GraphSnapshot Standing(double size, double[] color)
+    {
+        var spawn = new Builder();
+        var spawnOut = spawn.Add("CpuParticleAttributesOutput", "Spawn output");
+        spawn.Wire(spawn.Add("CpuParticleStageEvent", "Spawn"), spawnOut, "signal", "then");
+        spawn.Wire(spawn.Add("Float", "Lifetime", ("value", "float", 1000000d)), spawnOut, "life");
+        spawn.Wire(spawn.Add("FloatX2", "Size", ("value", "vector2", new[] { size, size })), spawnOut, "size");
+        spawn.Wire(spawn.Add("Color", "Tint", ("value", "color", color)), spawnOut, "color");
+        spawn.Wire(spawn.AtEmitter(spawn.Add("FloatX3", "Middle", ("value", "vector3", new double[] { 0, 0, 0 }))), spawnOut, "position", "value");
+        var update = new Builder();
+        update.Wire(update.Add("CpuParticleStageEvent", "Update"), update.Add("CpuParticleAttributesOutput", "Update output"), "signal", "then");
+        var particle = new Builder();
+        particle.AddChild("CpuParticleSpawn", "Spawn", spawn.Graph);
+        particle.AddChild("CpuParticleUpdate", "Update", update.Graph);
+        var draw = particle.Add("CpuParticleSpriteDraw", "Sprite", ("assetPath", "string", ""), ("textureSource", "enum:ab42721e-d2c3-43e9-a96d-c80000000001", 0));
+        particle.Wire(particle.Add("CpuParticleInputMaterial", "Material"), draw, "material", "value");
+        return particle.Graph;
     }
 
     // Particles placed on an ellipsoid shell (scale, offset) that add a World Field's Force to their

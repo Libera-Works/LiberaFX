@@ -51,8 +51,10 @@ public static class GlowingLineMaterial
     /// <param name="cooling">For a trail: the alpha is its heat (see Cooling), and red, green and blue of the particle or ribbon dim it.</param>
     /// <param name="round">The end of a line for a sprite: the same course around the middle. A sprite as large as the ribbon is wide, over a ribbon
     /// that fades in below it, makes the line end round without a seam.</param>
+    /// <param name="course">Another course than Course, for example a small light in the middle and a rim.</param>
     /// <param name="other">A second colour: each particle gets its own mixture of both (Particle Seed).</param>
-    public static ProceduralRecipe Create(float[] colour, bool sprite = false, SoftEnds soft = SoftEnds.Both, float[]? other = null, bool cooling = false, bool round = false)
+    public static ProceduralRecipe Create(float[] colour, bool sprite = false, SoftEnds soft = SoftEnds.Both, float[]? other = null, bool cooling = false, bool round = false,
+        (double Away, double Bright)[]? course = null)
     {
         var steps = new List<ProceduralPixelOperation>();
         uint Add(uint kind, string name, uint a = 0, uint b = 0, float[]? values = null, (double In, double Out)[]? curve = null)
@@ -65,9 +67,10 @@ public static class GlowingLineMaterial
         }
         uint Curve(string name, uint input, IEnumerable<(double, double)> keys) => Add(ProceduralResourceSchema.CurveKind, name, input, curve: [.. keys]);
 
+        course ??= Course;
         var light = round
-            ? Curve("Soft course", Add(5, "Distance from the middle", values: [.5f, .5f, 2]), [(0, 1), .. Course])
-            : Curve("Soft course", Add(4, "Across the line", values: sprite ? [1, 0] : [0, 1]), [.. Course.Reverse().Select(key => (.5 - key.Away * .5, key.Bright)), .. Course.Select(key => (.5 + key.Away * .5, key.Bright))]);
+            ? Curve("Soft course", Add(5, "Distance from the middle", values: [.5f, .5f, 2]), [(0, course[0].Bright), .. course])
+            : Curve("Soft course", Add(4, "Across the line", values: sprite ? [1, 0] : [0, 1]), [.. course.Reverse().Select(key => (.5 - key.Away * .5, key.Bright)), .. course.Select(key => (.5 + key.Away * .5, key.Bright))]);
         if (!round && soft is (SoftEnds.Tail or SoftEnds.Both))
             light = Add(18, "With soft ends", light, Curve("Soft ends", Add(4, "Along the line", values: sprite ? [0, 1] : [1, 0]), [.. soft == SoftEnds.Tail ? [(0d, 1d)] : new[] { (0d, 0d), (.01, .55), (.03, 1d) }, (.97, 1), (.99, .55), (1, 0)]));
         var particle = Add(37, "Particle Color");
