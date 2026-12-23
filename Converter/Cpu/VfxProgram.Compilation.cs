@@ -59,6 +59,7 @@ public sealed partial class VfxProgram
             SpawnableGroupSchema.IsSignalOutput(node.Kind) || node.Kind.Value is "LifeTime" or "OnStart" or
                 "InstanceRemaining" or "InstanceNormalizedAge" or "OwnerDestroy" or "OnDestroy" or "Delay"))
             throw new InvalidDataException("Lifecycle and Spawn boundary nodes require a Spawnable Group package.");
+        graph = ParticleAttributeLowering.Lower(graph); // a package does it once, for the whole effect: later its graphs have numbered cards of the converter
         return CompileForPackage(graph, out renderConfiguration, resourceContext: resourceContext, options: options, lowerGpuEmission: false);
     }
 
@@ -73,7 +74,7 @@ public sealed partial class VfxProgram
     {
         // #270: the effect's F-Curve table defaults while its programs compile (a child scope keeps its root's).
         using var curveLut = CurveLutSettings.Use(graph.CurveLut ?? CurveLutSettings.Current);
-        graph = ParticleAttributeLowering.Lower(VariableLowering.Lower(graph)); // done before for a package
+        graph = VariableLowering.Lower(graph); // done before for a package
         graph = CameraFollowLowering.Lower(EngineTextureWiring.Apply(InnerGameIoLowering.Lift(graph)));
         graph = RibbonRendererCompiler.BindDrawMatrices(DirectDrawSchema.Lower(OwnerMatrixLowering.Lower(graph)));
         ValidateForCompilation(graph);
