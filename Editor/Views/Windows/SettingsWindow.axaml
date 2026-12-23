@@ -521,6 +521,19 @@
                 </StackPanel>
                 </ScrollViewer>
             </TabItem>
+            <TabItem x:Name="TargetRenderersTab" Classes="settings-child" Header="{DynamicResource Text.TargetRenderers.Settings.Title}">
+                <ScrollViewer>
+                <StackPanel Margin="10" Spacing="10">
+                    <TextBlock Classes="editor-title" Text="{DynamicResource Text.TargetRenderers.Settings.Title}" />
+                    <TextBlock Text="{DynamicResource Text.TargetRenderers.Settings.Help}" TextWrapping="Wrap" />
+                    <TextBlock Text="{DynamicResource Text.TargetRenderers.Settings.FeatureLevelHelp}" TextWrapping="Wrap" />
+                    <TextBlock x:Name="TargetRenderersProject" Classes="editor-label" />
+                    <TextBlock x:Name="TargetRenderersNone" Text="{DynamicResource Text.TargetRenderers.Card.None}" TextWrapping="Wrap" />
+                    <StackPanel x:Name="TargetRendererRows" Spacing="8" />
+                    <TextBlock Classes="editor-label" Text="{Binding TeamProfiles.Status}" TextWrapping="Wrap" />
+                </StackPanel>
+                </ScrollViewer>
+            </TabItem>
             <TabItem x:Name="QualityLevelsTab" Classes="settings-child" Header="{DynamicResource Text.QualityLod.Settings.Title}">
                 <ScrollViewer>
                 <StackPanel Margin="10" Spacing="10">

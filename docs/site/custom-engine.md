@@ -91,10 +91,10 @@ The editor learns about engines from JSON files. The built-in ones are `Assets/E
   "bindingFormat": "myengine.path.v1", "binding": "path", "pathPrefix": "content/",
   "coordinates": { "axes": [1, 3, -2], "unitsPerMetre": 100 },
   "renderers": [
-    { "id": "deferred", "name": "Deferred", "engineName": "deferred", "features": {
+    { "id": "deferred", "name": "Deferred", "engineName": "deferred", "featureLevel": 3, "features": {
       "cpuSprites": { "is": "yes", "from": "run" },
       "decals": { "is": "yes", "from": "code" } } },
-    { "id": "forward", "name": "Forward", "engineName": "forward", "features": {
+    { "id": "forward", "name": "Forward", "engineName": "forward", "featureLevel": 3, "features": {
       "cpuSprites": { "is": "yes", "from": "run" },
       "decals": { "is": "no", "from": "code", "then": "leftOut" } } } ],
   "preview": { "capability": "myenginePackagePreview", "framing": "package", "signalControl": "myengine_preview_signals" } }
@@ -112,6 +112,8 @@ The editor learns about engines from JSON files. The built-in ones are `Assets/E
 Name the renderers that a game can use with your engine. For most engines Deferred and Forward are enough; Forward+ counts as Forward. If your engine has only one, or one of another name, list just that.
 
 - `id` is what projects and effects save, so keep it. `name` is shown behind the engine's name. `engineName` is your engine's own name of it.
+- `featureLevel` is required: 3 (full), 2 (reduced) or 1 (minimal). This Feature Level is LIBERA FX's own scale, not the feature level of your engine or of Direct3D. It groups renderers for the project, which can choose another one; it does not say what a renderer can draw.
+- `usual: true` on one renderer: a new project starts with it checked. `note`: a sentence shown beside it in the settings. Both are optional.
 - `features` says what the renderer does with each feature. A feature that you leave out is unknown, so a short file claims nothing. The features: `cpuSprites`, `cpuModels`, `cpuRibbons`, `cpuMetaballs`, `gpuParticles`, `gpuSurfaceMaterials`, `fluids`, `stillTextures`, `movingTextures`, `proceduralMaterials`, `depthFade`, `decals`, `sceneDepth`, `postProcess`, `renderTargets`, `renderTargetModels`, `distortion`. The table on the [engine differences](engine-differences.md#renderers) page shows what they mean.
 - `is`: `yes`, `limited`, `no` or `unknown`. `from`: `run` when you have seen it in the engine, `code` when you only know it from the code. `check` can name your test for a `run`.
 - `then` is required for `no`: `leftOut` when the rest of the effect plays, `effectDoesNotStart` when it does not.

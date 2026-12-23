@@ -36,9 +36,14 @@ title: エンジンごとの違い
 
 同じエンジンでも、レンダラーによって描けるものが違います。この表は、エディターが読むエンジンの定義ファイルから作っています。
 
+ゲームで使う可能性があるレンダラーは、**設定 ▸ プロジェクト ▸ 対象レンダラー** で選びます。どこかのプラットフォームや品質レベルで使うものは、すべてチェックしてください。このページには、まだ誰も確認していない機能の数（下の表の「?」）もレンダラーごとに出ます。
+
+最初の行は、レンダラーの **Feature Level** です。1（最小）、2（控えめ）、3（フル）の 3 段階があります。LIBERA FX 独自の段階で、エンジンや Direct3D の Feature Level とは別のものです。レンダラーを大まかに分けるだけのもので、プロジェクトごとに変えられます。何が描けるかは、その下の行を見てください。
+
 <!-- renderer-table:begin -->
 | 機能 | Unreal Engine Deferred | Unreal Engine Forward | Unreal Engine Mobile | Unity URP | Unity Built-in | Godot Forward+ | Godot Mobile | Godot Compatibility |
 | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| LIBERA FX の Feature Level（1 最小、2 控えめ、3 フル） | 3 | 3 | 1 | 3 | 2 | 3 | 2 | 1 |
 | [CPU のスプライト](cpu-particles.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |
 | [CPU のモデル](cpu-particles.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |
 | [頂点アニメーション](vertex-animation.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |

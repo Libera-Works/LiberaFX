@@ -225,6 +225,14 @@ public sealed class TeamProfilesService : ObservableObject
     public bool SaveUndoHistory(Guid id, SavedUndoHistory? choice) =>
         SaveProjectSettings(id, settings => settings with { UndoHistory = choice }, "Messages.ProjectHistorySaved");
 
+    /// <summary>#391: changes the renderers the project is made for. The file is read again first, so another person's choice of other renderers stays.</summary>
+    public bool SaveTargetRenderers(Guid id, Func<IReadOnlyList<TargetRenderer>, IReadOnlyList<TargetRenderer>> change) => SaveProjectSettings(id, settings =>
+    {
+        var renderers = change(settings.EffectiveTargetRenderers);
+        TargetRenderers.Validate(renderers);
+        return settings with { TargetRenderers = TargetRenderers.Sorted(renderers) };
+    }, "Messages.TargetRenderersSaved");
+
     /// <summary>The project settings file a profile reads (#216): its Project settings file, else the local default.</summary>
     public string ProjectSettingsPath(TeamProfile profile) => ProjectSettingsFile.PathOf(profile, _localRoot);
 
@@ -261,7 +269,7 @@ public sealed class TeamProfilesService : ObservableObject
     public bool ReloadProjectSettings()
     {
         ProjectSettings settings;
-        try { settings = ProjectSettingsFile.Load(ProjectSettingsPath(Active)); }
+        try { settings = Read(Active); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
         {
             SetStatus("Messages.LoadProjectSettingsFailed", ex.Message);
@@ -290,7 +298,7 @@ public sealed class TeamProfilesService : ObservableObject
         ProjectSettings settings;
         try
         {
-            var before = ProjectSettingsFile.Load(path);
+            var before = Read(existing);
             settings = change(before);
             ProjectOwner.RequireUnchanged(before.Owner, settings.Owner, OwnerUsers(existing, before));
             ProjectSettingsFile.Save(path, settings);
@@ -312,10 +320,18 @@ public sealed class TeamProfilesService : ObservableObject
             : Converter.Gpu.ProjectNodePacks.Read([profile.NodeDirectory], settings.Owner).Select(item => item.Pack?.Id).OfType<string>()
                 .Concat(ProjectRenderers.Names(profile.NodeDirectory, settings.Owner))];
 
+    // #391: a project that names a file which does not exist yet is a new one. The local default file is not: without a
+    // file it belongs to a user who never saved a project setting, and nothing may change for them.
+    private ProjectSettings Read(TeamProfile profile)
+    {
+        var path = ProjectSettingsPath(profile);
+        return profile.SettingsFile.Length > 0 && !File.Exists(path) ? ProjectSettings.NewProject : ProjectSettingsFile.Load(path);
+    }
+
     // A bad project file leaves the defaults and reports it; the profile itself still loads.
     private TeamProfile WithSettings(TeamProfile profile)
     {
-        try { return profile with { Settings = ProjectSettingsFile.Load(ProjectSettingsPath(profile)) }; }
+        try { return profile with { Settings = Read(profile) }; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
         {
             SetStatus("Messages.LoadProjectSettingsFailed", ex.Message);
@@ -390,6 +406,7 @@ public sealed class TeamProfilesService : ObservableObject
         QualityLevels.Presets = Active.Settings.EffectiveLodPresets;
         QualityLevels.BudgetGroups = Active.Settings.EffectiveBudgetGroups;
         Models.Commands.UndoHistoryPreferences.ProjectMaximumSavedEntries = Active.Settings.UndoHistory?.MaximumSavedEntries;
+        TargetRenderers.Current = Active.Settings.EffectiveTargetRenderers;
     }
 
     private void SetStatus(string key, params object?[] args)

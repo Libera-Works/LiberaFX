@@ -1717,6 +1717,12 @@ internal static class Program
             LiberaFx.Tests.RenderTargetTests.Run();
             return;
         }
+        if (args is ["--target-renderers"] or ["--target-renderers", _])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.TargetRendererTests.Run(args.Length == 2 ? args[1] : null);
+            return;
+        }
         if (args is ["--project-settings"])
         {
             InitializeIsolatedUi();

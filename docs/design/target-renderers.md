@@ -30,7 +30,7 @@ without a connected engine, and a studio's engine needs no code for it.
 
 ```json
 "renderers": [
-  { "id": "compatibility", "name": "Compatibility", "engineName": "gl_compatibility",
+  { "id": "compatibility", "name": "Compatibility", "engineName": "gl_compatibility", "featureLevel": 1,
     "features": {
       "cpuSprites":     { "is": "yes", "from": "run", "check": "godot:real_graphics_render_smoke" },
       "gpuParticles":   { "is": "no",  "from": "run", "check": "godot:compatibility_smoke", "then": "leftOut" },
@@ -46,6 +46,9 @@ without a connected engine, and a studio's engine needs no code for it.
 - `why` is a text key, or the sentence itself in an engine file of one's own. `yes` can have one too, for a setting that the game must
   switch on. Without it the general sentence is used: "Not drawn in Godot Compatibility."
 - `engineName` is the engine's own name of the renderer, for the plugins and the tests.
+- `featureLevel` is required: 1 minimal, 2 reduced, 3 full (§12). It groups renderers; it never says what one can draw.
+- `usual` (optional, at most one of an engine): a new project starts with this renderer checked. `note` (optional): a sentence or text key
+  that the settings show beside it, as Godot's fallback to Compatibility.
 - **`renderers` is required, with at least one entry.** Number and names come only from here: no code of the editor, converter or Core
   knows a renderer such as Deferred or Forward (§13).
 
@@ -57,7 +60,8 @@ on wiring or a setting is a rule in code (§4). A test fails for a renderer, flu
 
 ## 3. The project setting and the judgement
 
-- The checked renderers are saved in `project.lfxsettings` as `targetRenderers`: `["Godot/forwardPlus", "Unity/urp"]`. A game uses
+- The checked renderers are saved in `project.lfxsettings` as `targetRenderers`: `[{ "id": "Godot/mobile", "featureLevel": 1 }, { "id": "Unity/urp" }]`.
+  The level is there only when the project chose another one than the definition. A game uses
   the same renderers for all its effects, and the file already holds the owner name, the quality tiers and the globals.
 - An effect is judged by the checked renderers whose engine is among **its** target engines.
 - **A node is grey when at least one of those renderers says `no`.** There is no "lowest renderer": Unity Built-in lacks decals but
@@ -66,6 +70,9 @@ on wiring or a setting is a rule in code (§4). A test fails for a renderer, flu
   many features are not checked, before somebody relies on it.
 - `limited` is not grey. The Inspector shows the note.
 - An id that no definition knows (an engine file is missing on this PC) stays in the file and is shown as not installed.
+- **What counts as a new project:** a Project settings file that is named and does not exist yet. The local default file does not count: a
+  user without one simply never saved a project setting, and nothing may turn grey for them after an update.
+- No node definition, rule or shared sentence names an engine or a renderer; only the engine definitions do. `--engine-renderers` checks it.
 
 ## 4. Checks that need more than the node kind
 
@@ -269,15 +276,15 @@ generated files are up to date. (b) In the engine: one test per renderer plays o
 | | Content | Leaves behind |
 | --- | --- | --- |
 | **1** (built) | `renderers` in the three definitions, the feature list, `needs`, their readers and checks, the generated table on the page | The table as data; nothing changes in the editor |
-| **2** | The project setting, its place in the settings, MCP read and set | The choice is saved, with the number of features not checked |
+| **2** (built) | The project setting with the Feature Level, its place in the settings, MCP read and set | The choice is saved, with the number of features not checked |
 | **3** | The judgement (kinds first), grey card, mark, tooltip, Inspector, parents with number and jump, colour in every scheme, cost test | The main part |
 | **4** | The rules of §4, with Core's answer for textures | Moving and still textures are told apart |
 | **5** | Catalog, menus, Problems section, log, export, converter, MCP results | |
 | **6** | The plugins: shared sentences; Unity's look at all quality levels at import and build; Godot's overrides and real fallback; Unreal's project settings | The gaps that depend on a setting are named |
 | **7** | One engine test per renderer. First Godot (three renderers in one build), then Unity Built-in and URP, then Unreal Forward and Mobile | The question marks in §5 disappear |
 
-| **8** | §12: the renderer in Core and in the C ABI, the three plugins report it, conformance checks | A plugin says which renderer is in use; nothing changes in a picture |
-| **9** | §12: the columns in the table, compiler, package, Core; MCP | A row can be off for a renderer; fluids and Post Process Screens have a row |
+| **8** | §12: the renderer's Feature Level in Core and in the C ABI, the three plugins report it, conformance checks | A plugin says which renderer is in use; nothing changes in a picture |
+| **9** | §12: the columns in the table, compiler, package, Core; MCP | A row can be off for a Feature Level; fluids and Post Process Screens have a row |
 | **10** | §14: the import check of materials in Unreal | |
 
 3 touches the same card as other editor work and should be alone in the queue. 7 is where the engines are needed and takes most of the
@@ -291,7 +298,7 @@ one place, so that it can still be changed.
 1. **Which renderers are checked at first?** Recommendation, not confirmed: none in a project that exists. Then nothing is grey, and nothing looks different
    after the update. The settings and the Target engines card say "No renderers chosen: nothing is checked", with a button. A **new**
    project starts with the usual one of each engine: Unreal Deferred, Unity URP, Godot Forward+.
-2. **May an effect have an exception?** Answered (2026-12-23): yes, per row of the Quality and LOD table (§12).
+2. **May an effect have an exception?** Answered (2026-12-23): yes, per row of the Quality and LOD table and Feature Level (§12).
 3. **Is something that is not known shown on the card too?** Recommendation, not confirmed: no, only in the Inspector and as a number in the settings. With
    Unreal Mobile checked nearly every card would have a question mark today, and the grey would no longer stand out.
 4. **Unity HDRP in the list?** Recommendation, not confirmed: no. The docs say that it is not a target. Listed with question marks it would look
@@ -299,46 +306,78 @@ one place, so that it can still be changed.
 5. **Can a grey node still be added from the menu?** Recommendation, not confirmed: yes, with the mark and the reason. Blocking it would get in the way of
    effects that use it only on strong devices.
 6. **A draw that is off at a low quality tier: grey or not?** Recommendation, not confirmed: grey (§6). Since §12 the author switches the row off for the
-   renderer itself, so the tier need not say it.
+   Feature Level itself, so the tier need not say it.
 7. **Do fluids and Post Process Screens get a row in the table?** Answered: yes, one row each, with the quality tiers too (§12).
 8. **Is a changed engine described by a file that states only the differences?** Answered: no (§13).
 
-## 12. A row can be off for a renderer
+## 12. A row can be off for a Feature Level
 
-**Decided by the user (2026-12-23):** the Quality and LOD table gets one column per checked renderer next to the quality tiers. A row draws
-when both its tier and the renderer in use are on. Everything is on by default. A row that is off for a renderer counts as handled. And
-every plugin, also that of an engine of one's own, states which renderers it has and which one is in use.
+**Decided by the user (2026-12-23):** one column per renderer makes the Quality and LOD table far too wide. It gets at most three more
+columns, the **Feature Levels 1 to 3**, next to the quality tiers. A higher number means more, so the columns run in the same direction as
+Low to Cinematic. A row draws when both its tier and the Feature Level of the renderer in use are on. Everything is on by default. A row
+that is off at a level counts as handled for the renderers of that level. And every plugin, also that of an engine of one's own, states which
+renderers it has and which one is in use.
+
+### The Feature Level
+
+| Level | Meaning |
+| --- | --- |
+| 1 | Minimal, for example a browser game |
+| 2 | Reduced |
+| 3 | Full |
+
+It is LIBERA FX's own scale. Direct3D and Unreal use the same words for something else (ES3_1, SM5, SM6), so the settings and the docs say so
+at the first mention, and in code the name is `LiberaFeatureLevel`, never just `FeatureLevel`.
+
+**The level does not decide what is grey.** Renderers are not ordered: Unity Built-in has GPU particles and no decals, Godot Mobile decals
+and no post process. Grey goes by features (§3); the level only says in which column an author switches a row off.
+
+Each engine definition gives the default, and the project can move a renderer to another level next to its check. A level outside 1 to 3
+is refused in both files, with the three meanings in the message.
+
+**The default levels are a proposal** (each is one number in a definition):
+
+| Renderer | Level | Why |
+| --- | :-: | --- |
+| Unreal Deferred | 3 | Draws everything that we have |
+| Unreal Forward | 3 | The same shader model, compute included, and nothing of ours reads the GBuffer. Not run yet (request 7) |
+| Unreal Mobile | 1 | Our GPU particles, fluids and Render Targets are not drawn there today. It moves to 2 if that is closed |
+| Unity URP | 3 | Draws everything that was tried |
+| Unity Built-in | 2 | GPU particles and fluids, but no decals |
+| Godot Forward+ | 3 | Draws everything that we have |
+| Godot Mobile | 2 | GPU particles and fluids, but no post process and no distortion |
+| Godot Compatibility | 1 | No GPU particles, no fluids, no moving textures; it is also the renderer of the web |
 
 ### The table
 
-- One column per renderer that the project checks and that belongs to one of the effect's target engines. With one checked renderer
-  there are no columns, unless a row of this effect is already off for it: a setting that has an effect is never invisible.
+- One column per Feature Level that a checked renderer uses and whose engine is among the effect's target engines; the heading's tooltip
+  names those renderers. With one level there are no columns, unless a row of this effect is already off at it: a setting that has an
+  effect is never invisible.
 - **Fluids and Post Process Screens get a row each** (user, 2026-12-23), with the quality tiers too. They had none, so nothing could switch
   them off but a Spawnable Group around them.
 - The parent rule stays: a row above that is off greys out the checks below it.
-- **When off** (Hide or Stop) is one setting for the row and holds for tiers and renderers alike.
-- **The judgement of §3** leaves out a row for the renderers it is off for, and everything inside it. A shared node beside the rows, such as
-  a Procedural Texture, is judged by its users: it is handled for a renderer when every row that uses it is off there. The Inspector of
-  such a node says which row still uses it.
+- **When off** (Hide or Stop) is one setting for the row and holds for tiers and Feature Levels alike.
+- **The judgement of §3** leaves out a row for the renderers of the levels it is off at, and everything inside it. A shared node beside the
+  rows, such as a Procedural Texture, is judged by its users: it is handled for a renderer when every row that uses it is off there. The
+  Inspector of such a node says which row still uses it.
 
 ### What is saved
 
 | | Form |
 | --- | --- |
-| In the effect | On the row, next to `drawLevels`: the renderers it is **off** for, by id: `"drawRenderers": ["Godot/compatibility"]`. Nothing saved means on |
-| In the package | `drawLevels.renderers`: the list of ids that occur; each entry of `entries` also gets the places in that list where it is off. `simulationStops` gets the same list for rows with Stop. The root also gets `renderers`: the ids of the engine's definition and the ones the project checks. All of it only when the project checks renderers |
+| In the effect | On the row, next to `drawLevels`: the Feature Levels it is **off** at: `"offAtFeatureLevels": [1]`. Nothing saved means on. **Never a renderer id** |
+| In the package | Each entry of `drawLevels.entries` and `simulationStops` gets the same three bits. The root gets the level of each renderer of the package's engine, by id, with the project's changes applied. Both only when a row is off at a level |
 
-- **Ids, never positions**, in everything that people or projects keep. A place in a list occurs only inside one package, next to the list.
-- **The project checks another renderer later:** its column appears with every row on, and what it cannot draw becomes grey. The effect
-  need not be changed or exported again to keep working: it draws there as today.
-- **The project unchecks a renderer, or the definition no longer has it:** the value stays in the effect, no column and no error is shown,
-  and the compiler leaves it out of the package, because nobody could see why a row is missing. When the renderer comes back, so does the
-  setting. The converter without a project settings file writes every value and says so in one line.
+- **A new renderer or engine needs nothing in the effects:** its definition says its level, and the rows follow.
+- **The project moves a renderer to another level:** the effects stay as they are. The packages know the level from their export, so they
+  are exported again; the settings say so.
+- **A level that no checked renderer uses:** the value stays in the effect and works, because a level means the same everywhere.
 
 ### What the plugin says
 
 One call: `libera_spawnable_host_set_renderer(host, id)`, before the effect's first step and again when the renderer changes. The id is
-the `id` of the definition ("compatibility"), not the engine's own name. Each plugin has one function that finds it:
+the `id` of the definition ("compatibility"), not the engine's own name; Core turns it into the Feature Level with the package's list, so no plugin
+knows a level. Each plugin has one function that finds the id:
 
 | | Source | Can it change while playing? |
 | --- | --- | --- |
@@ -352,8 +391,8 @@ It costs nothing per frame either: the id is compared once, when it is set, and 
 that the tiers make already.
 
 **Conformance.** (a) Without an engine: the ids in the three plugins' functions are the ids of their definitions, read from the source as
-`EngineCoordinateTests` does with the axes. (b) In each engine: a package with one row that is off for the renderer in use, and one that is
-off for another one. (c) For an engine of one's own: the minimal adapter makes the call, its log has a line `renderer <id>`, and the
+`EngineCoordinateTests` does with the axes. (b) In each engine: a package with one row that is off at the Feature Level of the renderer in use,
+and one that is off at another level. (c) For an engine of one's own: the minimal adapter makes the call, its log has a line `renderer <id>`, and the
 page's list of required calls names it. (d) Live preview sends the id in its hello; the editor says when the definition does not list it.
 
 ### What "off" means when the effect starts
@@ -364,20 +403,20 @@ then never sees them, and materials, textures and meshes that only they use are 
 
 - **Hide:** the CPU simulation goes on, as at a tier, because Signals, Fields and events may depend on it.
 - **Stop:** the simulation stops too, and a Spawnable Group does not spawn.
-- **A GPU Particle or fluid** that the renderer cannot run at all is left out with either setting. The table then shows "Stop" for that
-  column, because Hide would promise something that does not happen.
+- **A GPU Particle or fluid** that the renderer cannot run at all is left out with either setting. The table then shows "Stop" for a
+  Feature Level where no checked renderer can run it, because Hide would promise something that does not happen.
 
 ### Groups, Effect nodes, a change while playing
 
-- **Spawnable Groups:** the compiler hands the row's renderers down to every draw inside, as it does with tiers. With Stop the group is a
+- **Spawnable Groups:** the compiler hands the row's Feature Levels down to every draw inside, as it does with tiers. With Stop the group is a
   `simulationStops` entry, and spawn requests are dropped.
 - **Effect nodes:** the settings inside the linked effect hold there and are shown read-only; the row of the copy adds its own. Both are
-  lists of ids, so they are simply joined. Bands had to be treated differently because they are counted per effect.
+  the same three levels, so they are simply joined. Bands had to be treated differently because they are counted per effect.
 - **Unity changes the pipeline while playing:** the plugin sets the renderer again. Core gives a new description, and the plugin prepares
   its drawing objects again at the next step. Particles, Signals and time go on. A stopped row that comes back starts empty, as after a
   change of tier. The plugin already listens for the change (`activeRenderPipelineTypeChanged`), but not every drawing object is made again
   today. That part is the largest risk of request 8 and gets a test with a change in both directions.
-- The same sequence of tiers and renderers gives the same particles, so nothing changes for determinism. Two players with different
+- The same sequence of tiers and Feature Levels gives the same particles, so nothing changes for determinism. Two players with different
   renderers and a Stop row do not have the same particles; a game that needs that uses Hide.
 
 ## 13. Engines of one's own, and changed engines

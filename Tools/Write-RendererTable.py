@@ -23,6 +23,7 @@ PAGES = {'en': ROOT / 'docs/site/engine-differences.md', 'ja': ROOT / 'docs/site
 ENGINES = ('unreal', 'unity', 'godot')
 MARKS = {'yes': '✓', 'limited': '△', 'no': '✗', 'unknown': '?'}
 HEAD = {'en': 'Feature', 'ja': '機能'}
+LEVEL = {'en': 'LIBERA FX Feature Level (1 minimal, 2 reduced, 3 full)', 'ja': 'LIBERA FX の Feature Level（1 最小、2 控えめ、3 フル）'}
 DIFFERENCES = ROOT / 'docs/site/_data/engine-differences.json'
 
 
@@ -33,7 +34,8 @@ def load(path):
 def table(language, engines, features, texts):
     columns = [(engine, renderer) for engine in engines for renderer in engine['renderers']]
     lines = ['| ' + ' | '.join([HEAD[language]] + [f"{engine['displayName']} {renderer['name']}" for engine, renderer in columns]) + ' |',
-             '| --- |' + ' :-: |' * len(columns)]
+             '| --- |' + ' :-: |' * len(columns),
+             '| ' + ' | '.join([LEVEL[language]] + [str(renderer['featureLevel']) for _, renderer in columns]) + ' |']
     notes = []
     for feature in features:
         cells = [f"[{texts[feature['nameKey']]}]({feature['page']})"]

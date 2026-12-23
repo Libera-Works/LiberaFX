@@ -91,10 +91,10 @@ ctest --test-dir build -C Release
   "bindingFormat": "myengine.path.v1", "binding": "path", "pathPrefix": "content/",
   "coordinates": { "axes": [1, 3, -2], "unitsPerMetre": 100 },
   "renderers": [
-    { "id": "deferred", "name": "Deferred", "engineName": "deferred", "features": {
+    { "id": "deferred", "name": "Deferred", "engineName": "deferred", "featureLevel": 3, "features": {
       "cpuSprites": { "is": "yes", "from": "run" },
       "decals": { "is": "yes", "from": "code" } } },
-    { "id": "forward", "name": "Forward", "engineName": "forward", "features": {
+    { "id": "forward", "name": "Forward", "engineName": "forward", "featureLevel": 3, "features": {
       "cpuSprites": { "is": "yes", "from": "run" },
       "decals": { "is": "no", "from": "code", "then": "leftOut" } } } ],
   "preview": { "capability": "myenginePackagePreview", "framing": "package", "signalControl": "myengine_preview_signals" } }
@@ -118,6 +118,8 @@ ctest --test-dir build -C Release
 ゲームで使えるレンダラーを書きます。たいていは Deferred と Forward の 2 つで足ります。Forward+ は Forward に含めます。レンダラーが 1 つだけのエンジンや、別の名前のエンジンでは、それだけを書いてください。
 
 - `id` はプロジェクトとエフェクトに保存されるので、後から変えないでください。`name` はエンジン名の後ろに表示します。`engineName` はエンジンでの名前です。
+- `featureLevel` は必須です。3（フル）、2（控えめ）、1（最小）のどれかを書きます。この Feature Level は LIBERA FX 独自の段階で、エンジンや Direct3D の Feature Level とは別のものです。プロジェクトがレンダラーをまとめて扱うための分け方で、プロジェクトごとに変えられます。何が描けるかは表しません。
+- 1 つのレンダラーに `usual: true` を付けると、新しいプロジェクトで最初からチェックが付きます。`note` は、設定画面でそのレンダラーの横に出す文です。どちらも省略できます。
 - `features` には、そのレンダラーで各機能がどうなるかを書きます。書かなかった機能は「不明」になるので、短いファイルでも間違ったことは言いません。機能は `cpuSprites`、`cpuModels`、`cpuRibbons`、`cpuMetaballs`、`gpuParticles`、`gpuSurfaceMaterials`、`fluids`、`stillTextures`、`movingTextures`、`proceduralMaterials`、`depthFade`、`decals`、`sceneDepth`、`postProcess`、`renderTargets`、`renderTargetModels`、`distortion` です。意味は[エンジンごとの違い](engine-differences.md#renderers)の表を見てください。
 - `is` は `yes`、`limited`（制限付き）、`no`、`unknown` のどれかです。`from` は、エンジンで見たなら `run`、コードで確認しただけなら `code` です。`run` には `check` でテストの名前を書けます。
 - `no` には `then` が必要です。エフェクトの残りが再生されるなら `leftOut`、全体が始まらないなら `effectDoesNotStart` です。

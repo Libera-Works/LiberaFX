@@ -357,6 +357,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         _graph.Connections.CollectionChanged += OnConnectionsChanged;
         if (_graph.GroupAssets is { } current) current.Changed += OnGroupAssetsChanged;
         OnPropertyChanged(nameof(Graph));
+        OnPropertyChanged(nameof(TargetRenderersSummary));
         RefreshNode();
     }
 
@@ -380,7 +381,10 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
     {
         if (e.PropertyName == nameof(GraphWorkspaceViewModel.InspectorNode) && !IsPinned) RefreshNode();
         if (e.PropertyName == nameof(GraphWorkspaceViewModel.TargetEngines))
+        {
             foreach (var option in TargetEngineOptions) option.Refresh();
+            OnPropertyChanged(nameof(TargetRenderersSummary));
+        }
         if (e.PropertyName == nameof(GraphWorkspaceViewModel.RenderView)) RaiseRenderViewChanged();
         if (e.PropertyName is nameof(GraphWorkspaceViewModel.FixedStepRate) or nameof(GraphWorkspaceViewModel.FixedStepMaxSteps))
             RaiseFixedStepChanged();
@@ -801,6 +805,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
     public void Dispose()
     {
         _activeGraph.PropertyChanged -= OnActiveGraphChanged;
+        if (_profiles is not null) _profiles.Changed -= OnProfilesChanged;
         InspectorPluginService.Shared.DefaultsChanged -= OnInspectorDefaultsChanged;
         InspectorPluginService.Shared.PropertyChanged -= OnInspectorPluginServiceChanged;
         _graph.PropertyChanged -= OnGraphChanged;

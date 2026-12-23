@@ -50,6 +50,7 @@ public partial class SettingsWindow : Window
         LoadSharedNames(project);
         QualityLevelsProject.Text = text.Get("QualityLod.Settings.Project", project.Name);
         ShowNodePacks(project);
+        LoadTargetRenderers(project);
     }
 
     private void OnCloseClick(object? sender, RoutedEventArgs e)
@@ -272,6 +273,7 @@ public partial class SettingsWindow : Window
             LoadGlobalGameIo(model.TeamProfiles.Active);
             LoadSharedNames(model.TeamProfiles.Active);
             LoadNodePacks(model.TeamProfiles.Active);
+            LoadTargetRenderers(model.TeamProfiles.Active);
             LoadQualityLevels(model.TeamProfiles.Active);
         }
     }

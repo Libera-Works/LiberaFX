@@ -1,0 +1,19 @@
+{
+  "TargetRenderers.Settings.Title": "Target Renderers",
+  "TargetRenderers.Settings.Help": "The renderers your game can run with. Check every renderer that may occur, on every platform and quality level: not every renderer can draw everything. The choice is in the project settings file, so the team shares it. An effect uses only the renderers of its own target engines.",
+  "TargetRenderers.Settings.Project": "Project: {0}",
+  "TargetRenderers.Settings.NotChecked": "For {0} of {1} features, nobody has tried yet whether this renderer draws them.",
+  "TargetRenderers.Settings.NotInstalled": "Not installed",
+  "TargetRenderers.Settings.NotInstalledHelp": "The project lists these renderers, but this computer has no engine definition with them. They stay in the project until you uncheck them.",
+  "TargetRenderers.Card.None": "No renderers chosen: nothing is checked.",
+  "TargetRenderers.Card.OtherEngines": "None of the project's renderers belongs to these engines: nothing is checked.",
+  "TargetRenderers.Card.CheckedFor": "Renderers: {0}",
+  "TargetRenderers.Card.Choose": "Choose Renderers...",
+  "TargetRenderers.Settings.DefaultLevel": "(default)",
+  "TargetRenderers.Settings.LevelOf": "Feature Level of {0}",
+  "TargetRenderers.Settings.LevelTip": "The default comes from the engine definition. What a renderer cannot draw is decided feature by feature, not by its Feature Level.",
+  "TargetRenderers.FeatureLevel1": "Feature Level 1: minimal",
+  "TargetRenderers.FeatureLevel2": "Feature Level 2: reduced",
+  "TargetRenderers.FeatureLevel3": "Feature Level 3: full",
+  "TargetRenderers.Settings.FeatureLevelHelp": "The Feature Level groups renderers by how much they can do, from 1 (minimal) to 3 (full). It is LIBERA FX's own scale, not the feature level of the engine or of Direct3D."
+}

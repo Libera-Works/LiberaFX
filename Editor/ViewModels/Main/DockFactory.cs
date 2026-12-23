@@ -46,6 +46,8 @@ public sealed partial class DockFactory : Factory
         };
         var properties = new NodePropertiesPaneViewModel(_activeGraph, _main.Playback, _main.AssetBrowser, _main.ExecutionDebugger)
         {
+            Profiles = _main.TeamProfiles,
+            OpenSettings = page => _main.OpenSettings?.Invoke(page),
             Id = "Properties",
             Title = LocalizationService.Shared.Get("Messages.Tool.Properties")
         };
@@ -84,6 +86,8 @@ public sealed partial class DockFactory : Factory
             var key = $"Messages.Tool.{id}";
             var inspector = new NodePropertiesPaneViewModel(_activeGraph, _main.Playback, _main.AssetBrowser, _main.ExecutionDebugger)
             {
+                Profiles = _main.TeamProfiles,
+                OpenSettings = page => _main.OpenSettings?.Invoke(page),
                 Id = id,
                 Title = LocalizationService.Shared.Get(key)
             };

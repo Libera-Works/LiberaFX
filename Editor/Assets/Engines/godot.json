@@ -20,6 +20,9 @@
       "id": "forwardPlus",
       "name": "Forward+",
       "engineName": "forward_plus",
+      "featureLevel": 3,
+      "usual": true,
+      "note": "EngineNote.compatibilityFallback",
       "features": {
         "cpuSprites": { "is": "yes", "from": "run", "check": "godot:real_graphics_render_smoke" },
         "cpuModels": { "is": "yes", "from": "run", "check": "godot:real_graphics_render_smoke" },
@@ -45,6 +48,8 @@
       "id": "mobile",
       "name": "Mobile",
       "engineName": "mobile",
+      "featureLevel": 2,
+      "note": "EngineNote.compatibilityFallback",
       "features": {
         "cpuSprites": { "is": "yes", "from": "run", "check": "godot:real_graphics_render_smoke" },
         "cpuModels": { "is": "yes", "from": "run", "check": "godot:real_graphics_render_smoke" },
@@ -70,6 +75,7 @@
       "id": "compatibility",
       "name": "Compatibility",
       "engineName": "gl_compatibility",
+      "featureLevel": 1,
       "features": {
         "cpuSprites": { "is": "yes", "from": "run", "check": "godot:real_graphics_render_smoke" },
         "cpuModels": { "is": "yes", "from": "run", "check": "godot:real_graphics_render_smoke" },

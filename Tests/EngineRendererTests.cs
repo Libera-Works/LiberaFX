@@ -18,6 +18,7 @@ internal static class EngineRendererTests
         BesideTheProgram();
         ChecksExist();
         NodesSayWhatTheyNeed();
+        OnlyDefinitionsNameRenderers();
         Texts();
         Refusals();
         EngineWithOneRendererOfItsOwn();
@@ -88,13 +89,36 @@ internal static class EngineRendererTests
         Require(asked.SetEquals(EngineFeatures.All.Select(feature => feature.Id)), "a feature is needed by no node and no rule.");
     }
 
+    // Nodes ask for features, and the code and the sentences around them take names from the definitions (user, 2026-12-23): a renderer
+    // or an engine that nobody here has heard of needs a definition file and nothing else.
+    private static void OnlyDefinitionsNameRenderers()
+    {
+        var root = RepositoryRoot();
+        var engines = EngineTargets.Definitions;
+        string[] names = [.. engines.SelectMany(engine => engine.Renderers!.SelectMany(renderer => new[] { $"{engine.Id}/{renderer.Id}", $"{engine.DisplayName} {renderer.Name}" })
+            .Append(engine.Id).Append(engine.DisplayName)).Distinct()];
+        void Clean(string where, string text)
+        {
+            foreach (var name in names)
+                Require(!System.Text.RegularExpressions.Regex.IsMatch(text, $@"\b{System.Text.RegularExpressions.Regex.Escape(name)}\b"), $"{where} names '{name}'. Only an engine definition may.");
+        }
+        foreach (var path in Directory.EnumerateFiles(Path.Combine(root, "Editor", "Assets", "Nodes"), "*.json", SearchOption.AllDirectories)) Clean(Path.GetFileName(path), File.ReadAllText(path));
+        Clean("EngineFeatures.json", File.ReadAllText(Path.Combine(root, "Editor", "Assets", "Engines", "EngineFeatures.json")));
+        Clean("TargetRenderers.cs", File.ReadAllText(Path.Combine(root, "Editor", "Models", "Graph", "TargetRenderers.cs")));
+        foreach (var language in new[] { "en", "ja" })
+            foreach (var file in new[] { "EngineFeature", "TargetRenderers" })
+                foreach (var (key, value) in JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Path.Combine(root, "Editor", "Assets", "Translations", $"{file}.{language}.json")))!)
+                    // The texts that a definition itself points to: its reasons (why) and its note.
+                    if (!key.StartsWith("EngineWhy.", StringComparison.Ordinal) && !key.StartsWith("EngineNote.", StringComparison.Ordinal)) Clean($"{key} ({language})", value);
+    }
+
     private static void Texts()
     {
         var root = RepositoryRoot();
         var pages = Path.Combine(root, "docs", "site");
         var keys = EngineFeatures.All.Select(feature => feature.NameKey)
             .Concat(new[] { "Unreal", "Unity", "Godot" }.SelectMany(id => EngineTargets.Require(id).Renderers!)
-                .SelectMany(renderer => renderer.Features?.Values ?? []).Select(support => support.Why).OfType<string>())
+                .SelectMany(renderer => (renderer.Features?.Values ?? []).Select(support => support.Why).Append(renderer.Note)).OfType<string>())
             .Concat(["EngineThen.leftOut", "EngineThen.effectDoesNotStart"]).ToHashSet(StringComparer.Ordinal);
         foreach (var language in new[] { "en", "ja" })
         {
@@ -123,13 +147,17 @@ internal static class EngineRendererTests
             }
             throw new InvalidOperationException($"Engine renderers: {renderers} was accepted.");
         }
-        static string One(string features) => $$""", "renderers": [ { "id": "a", "name": "A", "engineName": "a", "features": { {{features}} } } ]""";
+        static string One(string features) => $$""", "renderers": [ { "id": "a", "name": "A", "engineName": "a", "featureLevel": 3, "features": { {{features}} } } ]""";
 
         Refused("", "needs \"renderers\"");
         Refused(""", "renderers": []""", "needs \"renderers\"");
-        Refused(""", "renderers": [ { "id": "a b", "name": "A", "engineName": "a" } ]""", "id of its own");
-        Refused(""", "renderers": [ { "id": "a", "name": "A", "engineName": "a" }, { "id": "a", "name": "B", "engineName": "b" } ]""", "id of its own");
-        Refused(""", "renderers": [ { "id": "a", "engineName": "a" } ]""", "a name");
+        Refused(""", "renderers": [ { "id": "a b", "name": "A", "engineName": "a", "featureLevel": 3 } ]""", "id of its own");
+        Refused(""", "renderers": [ { "id": "a", "name": "A", "engineName": "a", "featureLevel": 3 }, { "id": "a", "name": "B", "engineName": "b", "featureLevel": 3, "featureLevel": 3 } ]""", "id of its own");
+        Refused(""", "renderers": [ { "id": "a", "engineName": "a", "featureLevel": 3 } ]""", "a name");
+        Refused(""", "renderers": [ { "id": "a", "name": "A", "engineName": "a", "featureLevel": 3, "usual": true }, { "id": "b", "name": "B", "engineName": "b", "featureLevel": 3, "usual": true } ]""", "only one renderer");
+        Refused(""", "renderers": [ { "id": "a", "name": "A", "engineName": "a", "featureLevel": 3, "note": " " } ]""", "\"note\"");
+        foreach (var level in new[] { "", """, "featureLevel": 0""", """, "featureLevel": 4""", """, "featureLevel": -1""" })
+            Refused($$""", "renderers": [ { "id": "a", "name": "A", "engineName": "a"{{level}} } ]""", "1 (minimal), 2 (reduced) or 3 (full)");
         Refused(One(""" "decal": { "is": "unknown" } """), "Known: cpuSprites");
         Refused(One(""" "decals": { "is": "maybe" } """), "yes, limited, no or unknown");
         Refused(One(""" "decals": { "is": "yes" } """), "run or code");
@@ -154,7 +182,7 @@ internal static class EngineRendererTests
             File.WriteAllText(Path.Combine(folder, "LiberaFx", "Engines", "atelier.json"), """
                 { "id": "Atelier", "displayName": "Atelier", "fileSuffix": "atelier", "bindingFormat": "atelier.v1",
                   "coordinates": { "axes": [1, 2, 3], "unitsPerMetre": 1 },
-                  "renderers": [ { "id": "tuna", "name": "Tuna 9", "engineName": "TUNA_9", "features": {
+                  "renderers": [ { "id": "tuna", "name": "Tuna 9", "engineName": "TUNA_9", "featureLevel": 1, "features": {
                     "cpuSprites": { "is": "yes", "from": "run" },
                     "decals": { "is": "no", "from": "code", "then": "leftOut", "why": "Our decals come next year." } } } ] }
                 """);

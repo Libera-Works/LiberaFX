@@ -34,5 +34,6 @@
   "EngineWhy.stillTextureFile": "インポートのときに作る画像ファイルを使って再生します。",
   "EngineWhy.movingTexture": "時間を使わず、入力もつながないテクスチャにしてください。",
   "EngineThen.leftOut": "エフェクトのほかの部分は再生します。",
-  "EngineThen.effectDoesNotStart": "エフェクト全体が再生を始めません。"
+  "EngineThen.effectDoesNotStart": "エフェクト全体が再生を始めません。",
+  "EngineNote.compatibilityFallback": "古いパソコンでは、Godot のプロジェクトで無効にしないかぎり、自動で Compatibility に切り替わります。無効にしていないなら、Compatibility にもチェックを入れてください。"
 }

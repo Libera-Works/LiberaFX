@@ -183,6 +183,7 @@
   "Messages.History.DrawOrderMove": "描画順を変更",
   "Messages.History.QualityLodEdit": "品質とLODを変更",
   "Messages.QualityLevelsInvalid": "品質ティアとLODプリセットを保存できませんでした: {0}",
+  "Messages.TargetRenderersSaved": "{0} の対象レンダラーを保存しました。",
   "Messages.QualityLevelsSaved": "{0} の品質ティアとLODプリセットを保存しました。",
   "Messages.History.SortGroupAdd": "Sort Group を追加",
   "Messages.History.SortGroupRename": "Sort Group の名前を変更",

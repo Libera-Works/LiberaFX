@@ -34,9 +34,13 @@ public sealed record ProjectSettings(IReadOnlyList<RenderTargetSlot>? RenderTarg
     // #290: the inputs and outputs all effects share, and the folders their generated files go to.
     IReadOnlyList<GlobalGameIoEntry>? GlobalGameIo = null, IReadOnlyList<GlobalGameIoOutput>? GlobalGameIoFiles = null,
     // #417: what a saved effect keeps of its undo history, for everyone in the project (null = each person decides).
-    SavedUndoHistory? UndoHistory = null)
+    SavedUndoHistory? UndoHistory = null,
+    // #391: the renderers the game can run with (null or empty = nothing is checked). See TargetRenderers.
+    IReadOnlyList<TargetRenderer>? TargetRenderers = null)
 {
     public static readonly ProjectSettings Empty = new();
+    /// <summary>What a Project settings file that does not exist yet starts with.</summary>
+    public static ProjectSettings NewProject => new(TargetRenderers: Models.Graph.TargetRenderers.NewProject);
     /// <summary>null means the shipped default list (Distortion).</summary>
     public IReadOnlyList<RenderTargetSlot> EffectiveRenderTargetSlots => RenderTargetSlots ?? RenderTargets.DefaultSlots;
     public IReadOnlyList<SharedPointName> EffectiveSharedPointNames => SharedPointNames ?? [];
@@ -45,6 +49,7 @@ public sealed record ProjectSettings(IReadOnlyList<RenderTargetSlot>? RenderTarg
     public IReadOnlyList<LodPreset> EffectiveLodPresets => LodPresets ?? [];
     public double EffectiveLodTransition => LodTransition ?? DrawLevels.DefaultTransition;
     public IReadOnlyList<string> EffectiveBudgetGroups => BudgetGroups ?? [];
+    public IReadOnlyList<TargetRenderer> EffectiveTargetRenderers => TargetRenderers ?? [];
     public IReadOnlyList<GlobalGameIoEntry> EffectiveGlobalGameIo => GlobalGameIo ?? [];
     /// <summary>The material parameters with the owner their full names start with.</summary>
     public MaterialParameterList EffectiveMaterialParameters => new(Owner ?? "", MaterialParameters ?? []);
@@ -126,11 +131,12 @@ public static class ProjectSettingsFile
         QualityLevels.ValidatePresets(stored.LodPresets);
         DrawLevels.ValidateTransition(stored.LodTransition);
         QualityLevels.ValidateBudgetGroups(stored.BudgetGroups);
+        TargetRenderers.Validate(stored.TargetRenderers);
         SavedUndoHistory.Validate(stored.UndoHistory);
         var settings = new ProjectSettings(stored.RenderTargetSlots?.AsReadOnly(), stored.SharedPointNames?.AsReadOnly(),
             stored.QualityTiers?.AsReadOnly(), stored.DefaultQualityTier, stored.LodPresets?.AsReadOnly(), stored.LodTransition,
             stored.BudgetGroups?.AsReadOnly(), stored.MaterialParameters?.AsReadOnly(), stored.Owner, stored.NodePacksOff?.AsReadOnly(),
-            stored.GlobalGameIo?.AsReadOnly(), stored.GlobalGameIoFiles?.AsReadOnly(), stored.UndoHistory);
+            stored.GlobalGameIo?.AsReadOnly(), stored.GlobalGameIoFiles?.AsReadOnly(), stored.UndoHistory, stored.TargetRenderers?.AsReadOnly());
         try { settings.ValidateOwner(); }
         catch (InvalidDataException ex) { throw new InvalidDataException($"{path}: {ex.Message}", ex); }
         return settings;
@@ -146,6 +152,7 @@ public static class ProjectSettingsFile
         DrawLevels.ValidateTransition(settings.LodTransition);
         QualityLevels.ValidateBudgetGroups(settings.BudgetGroups);
         SavedUndoHistory.Validate(settings.UndoHistory);
+        TargetRenderers.Validate(settings.TargetRenderers);
         settings.ValidateOwner();
         if (settings.GlobalGameIo is not null) settings = settings with { GlobalGameIo = Models.Graph.GlobalGameIo.WithIds(settings.GlobalGameIo) };
         var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
@@ -158,7 +165,8 @@ public static class ProjectSettingsFile
                 settings.LodPresets?.ToList(), settings.LodTransition, settings.BudgetGroups?.ToList(),
                 settings.MaterialParameters?.ToList(), settings.Owner, settings.NodePacksOff is { Count: > 0 } off ? off.ToList() : null,
                 settings.GlobalGameIo is { Count: > 0 } globals ? globals.ToList() : null,
-                settings.GlobalGameIoFiles is { Count: > 0 } outputs ? outputs.ToList() : null, settings.UndoHistory), Options) + "\n");
+                settings.GlobalGameIoFiles is { Count: > 0 } outputs ? outputs.ToList() : null, settings.UndoHistory,
+                settings.TargetRenderers is { Count: > 0 } renderers ? renderers.ToList() : null), Options) + "\n");
             File.Move(temporary, path, true);
             temporary = null;
         }
@@ -177,5 +185,5 @@ public static class ProjectSettingsFile
         double? LodTransition = null,
         List<string>? BudgetGroups = null, List<MaterialParameter>? MaterialParameters = null, string? Owner = null,
         List<string>? NodePacksOff = null, List<GlobalGameIoEntry>? GlobalGameIo = null, List<GlobalGameIoOutput>? GlobalGameIoFiles = null,
-        SavedUndoHistory? UndoHistory = null, JsonElement? NodePacks = null); // only to refuse it: never written
+        SavedUndoHistory? UndoHistory = null, List<TargetRenderer>? TargetRenderers = null, JsonElement? NodePacks = null); // only to refuse it: never written
 }

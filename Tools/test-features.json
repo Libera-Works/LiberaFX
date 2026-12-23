@@ -138,6 +138,7 @@
     "DirectDraw": "direct-draw",
     "DrawOrder": "draw-order",
     "EngineFeature": "target-renderers",
+    "TargetRenderers": "target-renderers",
     "Editor": "editor-shell",
     "Emission": "cpu-particles",
     "EnumBranches": "lifecycle-signals", "FixedStep": "lifecycle-signals", "Seed": "lifecycle-signals", "Effect": "effect-node",
@@ -6153,7 +6154,7 @@
       "id": "target-renderers",
       "title": "Renderers of the engines (target renderers)",
       "group": "tooling",
-      "summary": "What each renderer of an engine can draw: the renderers in the engine definitions, the feature list, the needs of nodes, a test for every checked cell and the generated table on the engine differences page (#391).",
+      "summary": "What each renderer of an engine can draw: the renderers in the engine definitions, the feature list, the needs of nodes, a test for every checked cell and the generated table on the engine differences page; the project's choice of renderers with its settings page, card and MCP tool (#391).",
       "paths": [
         "Editor/Models/Graph/EngineRenderers.cs",
         "Editor/Models/Graph/EngineTargets.cs",
@@ -6163,11 +6164,17 @@
         "Plugins/Godot/Tests/smokes.json",
         "Plugins/Unity/Editor/Tests/verifications.json",
         "docs/design/target-renderers.md",
-        "Tests/EngineRendererTests.cs"
+        "Tests/EngineRendererTests.cs",
+        "Editor/Models/Graph/TargetRenderers.cs",
+        "Editor/Services/Mcp/TargetRendererMcpTools.cs",
+        "Editor/ViewModels/Panels/NodePropertiesPaneViewModel.TargetRenderers.cs",
+        "Editor/Views/Windows/SettingsWindow.TargetRenderers.cs",
+        "Tests/TargetRendererTests.cs"
       ],
       "dependsOn": ["graph-model", "builtin-nodes"],
+      "ui": ["--target-renderers"],
       "tests": {
-        "dotnet": ["--engine-renderers"]
+        "dotnet": ["--engine-renderers", "--target-renderers", "--project-settings"]
       },
       "smoke": {
         "dotnet": ["--engine-renderers"]

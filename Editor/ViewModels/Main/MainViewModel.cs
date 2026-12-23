@@ -122,6 +122,8 @@ public partial class MainViewModel : ViewModelBase
     public ShortcutService Shortcuts => ShortcutService.Shared;
     public ServerSettingsService ServerSettings { get; }
     public TeamProfilesService TeamProfiles { get; } = new();
+    /// <summary>Shows the settings at a page (the name of its tab); set by the main window.</summary>
+    public Action<string?>? OpenSettings { get; set; }
     public GroupAssetCatalog GroupAssets { get; }
     public NodeDefinitionCatalog NodeDefinitions { get; }
     public TagCatalog Tags { get; }

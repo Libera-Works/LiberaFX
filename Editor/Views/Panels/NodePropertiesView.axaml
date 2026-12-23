@@ -227,6 +227,9 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+                <TextBlock x:Name="TargetRenderersSummary" Text="{Binding TargetRenderersSummary}" TextWrapping="Wrap" />
+                <Button x:Name="ChooseRenderersButton" Content="{DynamicResource Text.TargetRenderers.Card.Choose}" HorizontalAlignment="Left"
+                        Command="{Binding ChooseRenderersCommand}" IsVisible="{Binding CanChooseRenderers}" />
             </StackPanel>
         </Border>
         <StackPanel IsVisible="{Binding HasInspectorTarget}" Spacing="6">

@@ -213,6 +213,7 @@
     <Compile Include="..\..\Editor\Models\Graph\PreviewMotionGraph.cs" Link="Models\PreviewMotionGraph.cs" />
     <Compile Include="..\..\Editor\Models\Graph\EngineTargets.cs" Link="Models\EngineTargets.cs" />
     <Compile Include="..\..\Editor\Models\Graph\EngineRenderers.cs" Link="Models\EngineRenderers.cs" />
+    <Compile Include="..\..\Editor\Models\Graph\TargetRenderers.cs" Link="Models\TargetRenderers.cs" />
     <Compile Include="..\..\Editor\Models\Graph\GraphValidator.cs" Link="Models\GraphValidator.cs" />
     <Compile Include="..\..\Editor\Models\Graph\NodeParameter.cs" Link="Models\NodeParameter.cs" />
     <Compile Include="..\..\Editor\Models\Graph\ParticleTopology.cs" Link="Models\ParticleTopology.cs" />

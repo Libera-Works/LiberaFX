@@ -44,9 +44,20 @@ see [Verification boundaries](engine-integration.md#verification-boundaries).
 The renderers of an engine differ too. This table is made from the engine
 definitions that the editor reads.
 
+Choose the renderers that your game can run with under **Settings ▸ Project ▸
+Target Renderers**. Check every one that may occur, on every platform and
+quality level. The page also shows how many features nobody has checked yet for
+a renderer (the question marks below).
+
+The first row is the renderer's **Feature Level**: 1 (minimal), 2 (reduced) or
+3 (full). It is LIBERA FX's own scale, not the feature level of the engine or of
+Direct3D. It only groups renderers, and your project can choose another level
+for each; what a renderer draws is in the rows below.
+
 <!-- renderer-table:begin -->
 | Feature | Unreal Engine Deferred | Unreal Engine Forward | Unreal Engine Mobile | Unity URP | Unity Built-in | Godot Forward+ | Godot Mobile | Godot Compatibility |
 | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| LIBERA FX Feature Level (1 minimal, 2 reduced, 3 full) | 3 | 3 | 1 | 3 | 2 | 3 | 2 | 1 |
 | [CPU sprites](cpu-particles.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |
 | [CPU models](cpu-particles.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |
 | [Vertex Animation](vertex-animation.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |

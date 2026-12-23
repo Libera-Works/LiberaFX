@@ -34,5 +34,6 @@
   "EngineWhy.stillTextureFile": "Plays from the picture file that the import makes.",
   "EngineWhy.movingTexture": "Use a texture without time and without connected inputs.",
   "EngineThen.leftOut": "The other parts of the effect play.",
-  "EngineThen.effectDoesNotStart": "The whole effect does not start."
+  "EngineThen.effectDoesNotStart": "The whole effect does not start.",
+  "EngineNote.compatibilityFallback": "Old computers fall back to Compatibility unless the Godot project switches that off. If yours does not, check Compatibility too."
 }

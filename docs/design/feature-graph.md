@@ -2123,16 +2123,17 @@ Frozen sample and feature projects opened, compiled and played with fixed 1/60 s
 
 #### Renderers of the engines (target renderers) (`target-renderers`)
 
-What each renderer of an engine can draw: the renderers in the engine definitions, the feature list, the needs of nodes, a test for every checked cell and the generated table on the engine differences page (#391).
+What each renderer of an engine can draw: the renderers in the engine definitions, the feature list, the needs of nodes, a test for every checked cell and the generated table on the engine differences page; the project's choice of renderers with its settings page, card and MCP tool (#391).
 
 - Depends on: `graph-model`, `builtin-nodes`
 - Used by: nothing
-- Files: `Editor/Models/Graph/EngineRenderers.cs`, `Editor/Models/Graph/EngineTargets.cs`, `Editor/Assets/Engines/**`, `Tools/Write-RendererTable.py`, `docs/site/_data/engine-differences.json`, `Plugins/Godot/Tests/smokes.json`, `Plugins/Unity/Editor/Tests/verifications.json`, `docs/design/target-renderers.md`, `Tests/EngineRendererTests.cs`
-- Translations: `EngineFeature.*`
+- Files: `Editor/Models/Graph/EngineRenderers.cs`, `Editor/Models/Graph/EngineTargets.cs`, `Editor/Assets/Engines/**`, `Tools/Write-RendererTable.py`, `docs/site/_data/engine-differences.json`, `Plugins/Godot/Tests/smokes.json`, `Plugins/Unity/Editor/Tests/verifications.json`, `docs/design/target-renderers.md`, `Tests/EngineRendererTests.cs`, `Editor/Models/Graph/TargetRenderers.cs`, `Editor/Services/Mcp/TargetRendererMcpTools.cs`, `Editor/ViewModels/Panels/NodePropertiesPaneViewModel.TargetRenderers.cs`, `Editor/Views/Windows/SettingsWindow.TargetRenderers.cs`, `Tests/TargetRendererTests.cs`
+- Translations: `EngineFeature.*`, `TargetRenderers.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--engine-renderers` (smoke) |
+| UI | .NET | `--target-renderers` |
+| Logic | .NET | `--engine-renderers` (smoke), `--project-settings` |
 
 #### Engine Resources and Resource Identity (`engine-resources`)
 
@@ -2361,6 +2362,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | `SharedRibbon` | `ribbon` |
 | `SpawnableRibbon` | `ribbon` |
 | `Sprite` | `sprite-material` |
+| `TargetRenderers` | `target-renderers` |
 | `Timeline` | `signal-timeline` |
 | `TransformOrder` | `matrix-transforms` |
 | `ValueLogic` | `lifecycle-signals` |

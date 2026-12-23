@@ -73,6 +73,7 @@ public partial class MainWindow : Window
         model.EnableDockWindows();
         RememberNormalWindowBounds();
         model.WindowLayouts.CaptureMainWindow = CaptureWindowBounds;
+        model.OpenSettings = OpenSettings;
         model.WindowLayouts.ClampFloatingWindow = ClampLayoutBounds;
         model.WindowLayouts.RestoreMainWindow = bounds =>
         {
@@ -174,13 +175,16 @@ public partial class MainWindow : Window
         return additional;
     }
 
-    private async void OnSettingsClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
+    private void OnSettingsClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => OpenSettings(null);
+
+    private async void OpenSettings(string? page) =>
         await RunWindowActionAsync(async () =>
         {
             var settings = new SettingsWindow
             {
                 DataContext = DataContext
             };
+            settings.SelectPage(page);
             await settings.ShowDialog(this);
             QueueGroupUpdateCheck();
         });

@@ -20,6 +20,8 @@
       "id": "deferred",
       "name": "Deferred",
       "engineName": "deferred",
+      "featureLevel": 3,
+      "usual": true,
       "features": {
         "cpuSprites": { "is": "yes", "from": "run", "check": "unreal:Libera.Runtime.ScopeDraws" },
         "cpuModels": { "is": "yes", "from": "run", "check": "unreal:Libera.Runtime.ScopeDraws" },
@@ -44,12 +46,14 @@
     {
       "id": "forward",
       "name": "Forward",
-      "engineName": "forward"
+      "engineName": "forward",
+      "featureLevel": 3
     },
     {
       "id": "mobile",
       "name": "Mobile",
       "engineName": "mobile",
+      "featureLevel": 1,
       "features": {
         "gpuParticles": { "is": "no", "from": "code", "then": "effectDoesNotStart", "why": "EngineWhy.needsShaderModel5" },
         "gpuSurfaceMaterials": { "is": "no", "from": "code", "then": "effectDoesNotStart", "why": "EngineWhy.needsShaderModel5" },

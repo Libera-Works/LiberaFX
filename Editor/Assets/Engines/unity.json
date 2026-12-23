@@ -18,6 +18,8 @@
       "id": "urp",
       "name": "URP",
       "engineName": "urp",
+      "featureLevel": 3,
+      "usual": true,
       "features": {
         "cpuSprites": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaScopeDrawsVerification.Run" },
         "cpuModels": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaScopeDrawsVerification.Run" },
@@ -39,6 +41,7 @@
       "id": "builtin",
       "name": "Built-in",
       "engineName": "builtin",
+      "featureLevel": 2,
       "features": {
         "cpuSprites": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaMaterialParameterVerification.Run" },
         "cpuModels": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaMaterialParameterVerification.Run" },

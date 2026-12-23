@@ -1,0 +1,19 @@
+{
+  "TargetRenderers.Settings.Title": "対象レンダラー",
+  "TargetRenderers.Settings.Help": "ゲームで使う可能性があるレンダラーです。レンダラーによって描けるものが違うので、どこかのプラットフォームや品質レベルで使うものは、すべてチェックしてください。この選択はプロジェクト設定ファイルに入るので、チームで共有できます。エフェクトごとに使うのは、そのエフェクトの対象エンジンのレンダラーだけです。",
+  "TargetRenderers.Settings.Project": "プロジェクト: {0}",
+  "TargetRenderers.Settings.NotChecked": "{1} 個の機能のうち {0} 個は、このレンダラーで描けるかどうかをまだ確認していません。",
+  "TargetRenderers.Settings.NotInstalled": "インストールされていないもの",
+  "TargetRenderers.Settings.NotInstalledHelp": "プロジェクトの一覧にありますが、このパソコンのエンジン定義にはありません。チェックを外すまで、プロジェクトに残ります。",
+  "TargetRenderers.Card.None": "レンダラーが選ばれていないので、何も確認しません。",
+  "TargetRenderers.Card.OtherEngines": "プロジェクトで選んだレンダラーに、この対象エンジンのものがないので、何も確認しません。",
+  "TargetRenderers.Card.CheckedFor": "レンダラー: {0}",
+  "TargetRenderers.Card.Choose": "レンダラーを選ぶ...",
+  "TargetRenderers.Settings.DefaultLevel": "（既定）",
+  "TargetRenderers.Settings.LevelOf": "{0} の Feature Level",
+  "TargetRenderers.Settings.LevelTip": "既定値はエンジン定義で決まっています。描けないものは、Feature Level ではなく機能ごとに判断します。",
+  "TargetRenderers.FeatureLevel1": "Feature Level 1：最小",
+  "TargetRenderers.FeatureLevel2": "Feature Level 2：控えめ",
+  "TargetRenderers.FeatureLevel3": "Feature Level 3：フル",
+  "TargetRenderers.Settings.FeatureLevelHelp": "Feature Level は、できることの多さでレンダラーを分ける段階です。1（最小）から 3（フル）まであります。LIBERA FX 独自の段階で、エンジンや Direct3D の Feature Level とは別のものです。"
+}
