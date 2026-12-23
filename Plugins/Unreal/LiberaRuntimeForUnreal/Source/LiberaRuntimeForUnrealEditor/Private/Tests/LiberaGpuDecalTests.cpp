@@ -22,7 +22,7 @@
 // at 0.1 m/s; the GPU Decal Renderer's Render Graph rows are read back and placed as UDecalComponents. Checks over 120
 // frames of 1/60 s: rows are read back; once they arrive exactly 16 decals are visible (dead slots' zero rows place
 // nothing); sorted along the row they are 0.5 m apart on one line, each box 1 x 0.5 x 1 m (DecalSize = half extents
-// (depth, width, length) = (0.25, 0.5, 0.5)); and the row moves along Z by about 0.1 m/s (the readback lag varies by a
+// (depth, length, width) = (0.25, 0.5, 0.5)); and the row moves along Z by about 0.1 m/s (the readback lag varies by a
 // few frames). Fixture: `CommentImageSmokeTests --point-set-fixtures <new dir>` (gpu-decal.lfxp).
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuDecalTest, "Libera.Runtime.GpuDecal",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

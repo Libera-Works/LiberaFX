@@ -48,6 +48,7 @@ void place(godot::RenderingServer& server, const godot::RID& decal, const godot:
         server.decal_set_size(decal, size);
     }
     for (auto axis = 0; axis < 3; ++axis) basis.set_column(axis, basis.get_column(axis) / size[axis]);
+    basis.set_column(2, -basis.get_column(2)); // the picture's top at the box's +Z
     server.instance_set_transform(instance, godot::Transform3D(basis, box.origin));
 }
 

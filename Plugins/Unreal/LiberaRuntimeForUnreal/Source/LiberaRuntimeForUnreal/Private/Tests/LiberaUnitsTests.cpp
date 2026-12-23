@@ -224,7 +224,7 @@ bool FLiberaUnitsDecalTest::RunTest(const FString&)
     actor->GetComponents<UDecalComponent>(decals);
     decals.RemoveAll([](const UDecalComponent* decal) { return !decal || !decal->IsVisible(); });
     if (!TestEqual(TEXT("One visible engine decal"), decals.Num(), 1)) return false;
-    const auto expected = FVector(size[1], size[0], size[2]) * 50;
+    const auto expected = FVector(size[1], size[2], size[0]) * 50; // depth, length, width
     const auto actual = decals[0]->DecalSize;
     AddInfo(FString::Printf(TEXT("Decal half size %s cm, expected %s cm"), *actual.ToString(), *expected.ToString()));
     TestTrue(TEXT("The decal is its Render Graph size in metres (x 100 cm, once)"), actual.Equals(expected, 0.01));

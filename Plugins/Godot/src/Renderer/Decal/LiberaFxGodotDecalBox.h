@@ -19,7 +19,8 @@ void release();
 // box: from the unit box of the decal to the world (its columns are the axes times the size; mirrored and sheared ones too).
 // The lengths go into the decal's size and the rest into the instance: Forward+ finds the screen tiles of a decal by its
 // size without the instance's scale, so a scaled decal of size 1 lacks tiles. size is what the decal has now: a decal that
-// only moves or turns sets no size.
+// only moves or turns sets no size. #438: a Godot decal shows the top of its picture at its local -Z, and in every engine the
+// top belongs to the box's +Z, so the decal's Z is the box's -Z.
 void place(godot::RenderingServer& server, const godot::RID& decal, const godot::RID& instance, godot::Vector3& size,
     const godot::Transform3D& box);
 

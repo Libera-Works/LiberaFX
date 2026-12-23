@@ -47,6 +47,8 @@ The Render Graph ([Decal contract](render-graph.md#decal-contract)) places one b
 | Size | Vector3 | `[1, 0.5, 1]` | Width (X), projection depth (Y) and length (Z) in metres. |
 | Color | Color | the particle's color | Tints the decal. Its alpha fades it out. In Unity an Engine Material receives the tint only through a Color property named `_LiberaDecalColor` ([Engine differences](engine-differences.md#notes)). |
 
+The material's picture lies the same way in every engine: its **right side points along X Axis** and its **top along Z Axis**. With the default axes, seen from above, right is +X and top is +Z. To turn a mark, turn X Axis and Z Axis together; a Direct Draw can also turn it with its Draw Matrix. A footprint whose toes are at the top of the picture walks along Z Axis. On a box that is not square, the picture's width follows Size X and its height Size Z.
+
 <a id="one-camera"></a>
 
 A decal is one object in the scene, and every camera shows the same one. If its Render Graph reads the camera (**Render View**, **Facing** a camera), the decal follows **one camera**: the one that [Render View](render-graph.md#engine-support) uses for decals. With one camera on screen nothing is special. In split screen, or with a second camera that draws the effect, every camera shows the decal as placed for that one camera. The card shows a note about it, and the game logs a warning once when more than one camera draws such a decal.

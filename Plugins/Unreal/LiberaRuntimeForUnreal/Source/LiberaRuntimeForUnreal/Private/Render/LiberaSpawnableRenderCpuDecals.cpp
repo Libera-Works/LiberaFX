@@ -1,9 +1,11 @@
 // #171 CPU Decal Renderer (docs/site/decal-renderer.md): evaluates the decal Render Graph (position, xAxis, yAxis,
 // zAxis, size, color) per particle and places one UDecalComponent per particle. #175 the GPU Decal Renderer places its
 // read-back rows the same way (UpdateGpuDecals). The Libera box projects along its
-// -Y axis; an Unreal decal projects along its local +X, so its X is the box's -Y and DecalSize is the half extents
-// (depth, width, length). Color goes to the decal's Decal Color (alpha fades it in a material that reads it); Max
-// angle has no Unreal decal setting and is ignored (docs/site/engine-differences.md).
+// -Y axis; an Unreal decal projects along its local +X and shows its picture with U along its local Z and V, which runs
+// down the picture, along its local Y. #438: in every engine a picture's right side is the box's +X and its top the box's
+// +Z, so the decal's Y is the box's -Z, its Z the box's X, and DecalSize is the half extents (depth, length, width).
+// Color goes to the decal's Decal Color (alpha fades it in a material that reads it); Max angle has no Unreal decal
+// setting and is ignored (docs/site/engine-differences.md).
 #include "LiberaSpawnableRenderStateImpl.h"
 #include "LiberaSharedMaterials.h"
 #include "LiberaSpriteMaterials.h"
@@ -78,15 +80,14 @@ bool FLiberaSpawnableRenderState::FImpl::PlaceDecal(FLiberaDecalPool& pool, int3
     const auto center = column(3) + Owner.EffectOriginHost(); // #144 stage 5: relative to O -> host world, in double
     auto* decal = pool.At(index, material);
     if (!decal) return false;
-    if (depth.IsNearlyZero() || width.IsNearlyZero())
+    if (depth.IsNearlyZero() || length.IsNearlyZero())
     {
         decal->SetVisibility(false);
         return true;
     }
-    // Unreal projects along local +X: the box's -Y. Local Y follows the box's width (X).
-    const auto rotation = FRotationMatrix::MakeFromXY(-depth, width).ToQuat();
+    const auto rotation = FRotationMatrix::MakeFromXY(-depth, -length).ToQuat();
     decal->SetWorldLocationAndRotation(center, rotation);
-    decal->DecalSize = FVector(depth.Size() * 0.5, width.Size() * 0.5, length.Size() * 0.5);
+    decal->DecalSize = FVector(depth.Size() * 0.5, length.Size() * 0.5, width.Size() * 0.5);
     decal->MarkRenderStateDirty();
 #if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 3)
     decal->SetDecalColor(color);

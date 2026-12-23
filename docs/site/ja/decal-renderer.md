@@ -47,6 +47,8 @@ Render Graph（[Decal の契約](render-graph.md#decal-contract)）が、パー�
 | Size | Vector3 | `[1, 0.5, 1]` | 幅（X）・投影の深さ（Y）・長さ（Z）。単位はメートル。 |
 | Color | 色 | パーティクルの色 | デカールの色を掛けます。アルファで薄くなります。Unity の Engine Material に色が届くのは、`_LiberaDecalColor` という名前の Color のプロパティを持つときだけです（[エンジンの違い](engine-differences.md#notes)）。 |
 
+マテリアルの絵の向きは、どのエンジンでも同じです。絵の**右は X Axis の向き**、**上は Z Axis の向き**です。軸が既定のままなら、真上から見て右が +X、上が +Z になります。向きを変えるには、X Axis と Z Axis をいっしょに回します。Direct Draw なら Draw Matrix でも回せます。つま先が絵の上にある足あとは、Z Axis の向きに歩きます。正方形でない箱では、絵の幅が Size の X に、高さが Size の Z に合います。
+
 <span id="one-camera"></span>
 
 デカールはシーンの中の 1 つのオブジェクトで、どのカメラにも同じものが映ります。Render Graph がカメラを読む場合（**Render View** や、カメラを向く **Facing**）、デカールは **1 つのカメラ**に従います。どのカメラかは [Render View](render-graph.md#engine-support) のデカールの欄のとおりです。画面のカメラが 1 つなら、気にすることはありません。画面分割や、エフェクトを描く 2 つ目のカメラがあるときは、どのカメラにも、その 1 つのカメラに合わせて置いたデカールが映ります。カードにはその注意書きが出ます。2 つ以上のカメラがそのようなデカールを描くと、ゲームは警告を 1 回だけ出します。
