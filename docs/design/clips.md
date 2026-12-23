@@ -122,13 +122,39 @@ that no component is left. Sequences without a montage are looped and stopped.
 - When the mesh or the actor is destroyed, the event has no time any more. The progress is that of the last tick.
 - A stopped sequence without a montage gives `Unknown`.
 
-Still open [test]:
+`Libera.Runtime.ClipCases` adds what a game does around a range, and `Libera.Runtime.ClipPlayInEditor` ends a real session
+of the editor inside one:
 
-1. A second interruption during a normal blend-out. It stays `Unknown`.
-2. State machine transitions, blend spaces and sync groups (row 6).
-3. A level unload, the end of Play In Editor, and a change of the animation class (which must not be `OwnerGone`).
-4. Skipped updates (URO), animation budgeting and a mesh that is not drawn: does the end come late?
-5. Networked characters with root motion montages, where notifies may run several times a frame.
+| Case | Reason |
+| --- | --- |
+| A state machine leaves the state | `BlendingOut`, when the engine stops sending notifies of the old state |
+| The same with both states in one sync group | The first range ends with `BlendingOut` at half of the cross-fade: only the heavier animation sends its notifies. The second range plays on its own |
+| A blend space plays the range | `ReachedEnd` |
+| A blend space goes over to an animation without the range | `Unknown` |
+| Another animation class | `Unknown` for a queued notify, which the engine ends before it stops the montage; `Interrupted` for a branching point. Never `OwnerGone` |
+| A second stop, or another montage, during a normal blend-out | `BlendingOut`: the animation had ended by itself |
+| Updates are left out (URO), or only montages are updated | `ReachedEnd`, late by the updates that are missing |
+| The animation does not run while nobody sees it | The range waits, and the effect plays on. Then `ReachedEnd` |
+| Several updates in one frame, as a server makes for a remote player | One begin and one end |
+| The level is unloaded, Play In Editor ends | `OwnerGone` |
+
+What these cases showed:
+
+- **A blend space gives the time as a share of its length** (0 to 1), and the reference does not say so. With a single asset
+  on the mesh the asset tells. In an animation blueprint the subsystem finds out: the unit that puts a time of a running
+  range outside of it is the wrong one. Until then both are kept.
+- **A player without an id ends the range in every frame**, also in the last frame inside it. So each of its ends waits for
+  the begin of the same frame.
+- **An update that stops exactly at the start of a branching point** lets the engine end the range once more. That end is held.
+- **A level that is unloaded** stops the montages while the mesh still counts as registered. `bIsBeingRemoved` of the level
+  is asked too.
+- **When the world goes**, the subsystem ends what is left before the actors go (`OnWorldBeginTearDown`), because a branching
+  point hears nothing and no tick comes any more.
+- **An effect that cannot start** is removed again in the same frame, so nobody saw why. The subsystem writes one warning
+  with the reason for each animation and effect, for example that a ribbon needs a player's camera.
+
+Not tested: a real network. It needs a second process, and the test runner starts one editor. The several updates in one
+frame are what the clips see of it. Animation budgeting, which is a plugin of the engine, is not tested either.
 
 ### Preview in the animation editor
 
