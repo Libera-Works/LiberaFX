@@ -1,0 +1,6 @@
+{
+  "source": "hand-built (Tests/PastAssetFreeze.cs)",
+  "frozen": "2026-12-24",
+  "commit": "28b0161ae",
+  "covers": "everything a Spawnable Group can draw, CPU and GPU, in one instance: sprite, model, ribbon, decal, metaball and an Effect node"
+}

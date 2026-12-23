@@ -1,0 +1,6 @@
+{
+  "source": "hand-built (Tests/PastAssetFreeze.cs)",
+  "frozen": "2026-12-24",
+  "commit": "28b0161ae",
+  "covers": "how groups in groups begin and end: Life Time, On Destroy, Owner Destroy, Destroy routes, Game I/O through groups, an Effect node"
+}

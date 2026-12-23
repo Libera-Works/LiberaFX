@@ -28,12 +28,13 @@ internal static class ScopeDrawsFixture
 
     public static double RowZ(int row) => (Rows.Length - 1) - row * CellSize;
 
-    public static GraphSnapshot Graph()
+    /// <param name="asset">Makes the file of the played effect; without it the effect is only in memory.</param>
+    public static GraphSnapshot Graph(Func<string, GraphSnapshot, EffectNodeAssets.LoadedEffect>? asset = null)
     {
         var place = FinishFixtures.Node("InputSignal", FinishFixtures.Parameter("name", "string", Signal),
             FinishFixtures.Parameter("valueType", "enum:1e309707-1fa0-4d38-aed9-42d000000002", 7));
         var at = FinishFixtures.Node("Transform");
-        var cells = Cells();
+        var cells = Cells(asset ?? ((file, graph) => new EffectNodeAssets.LoadedEffect(file, graph, "1", [])));
         return new GraphSnapshot([place, at, cells],
         [
             new(place.Id, cells.Id, "spawn", "then"), new(place.Id, at.Id, "position", "value"),
@@ -45,12 +46,12 @@ internal static class ScopeDrawsFixture
     public static IEnumerable<Guid> GpuIds(GraphSnapshot graph) => graph.Nodes.SelectMany(node =>
         node.Kind.Value == "GpuParticle" ? [node.Id] : node.Kind == GraphNodeKind.SpawnableGroup ? GpuIds(node.ChildGraph!) : Enumerable.Empty<Guid>());
 
-    private static GraphNodeSnapshot Cells()
+    private static GraphNodeSnapshot Cells(Func<string, GraphSnapshot, EffectNodeAssets.LoadedEffect> asset)
     {
         var scope = new Scope("Cells", gpu: false);
         var (start, both) = (FinishFixtures.Node("OnStart"), FinishFixtures.Node("Sequence"));
         var gpu = new Scope("GPU cells", gpu: true).Group();
-        var effect = EffectNode();
+        var effect = EffectNode(asset);
         // The Effect node's cell: its place in this instance.
         var row = FinishFixtures.Node("Transform", FinishFixtures.Parameter("position", "vector3", new[] { 0, 0, RowZ(5) }));
         scope.Nodes.AddRange([start, both, gpu, effect, row]);
@@ -65,7 +66,7 @@ internal static class ScopeDrawsFixture
     }
 
     // An effect with GPU particles and a group of CPU particles.
-    private static GraphNodeSnapshot EffectNode()
+    private static GraphNodeSnapshot EffectNode(Func<string, GraphSnapshot, EffectNodeAssets.LoadedEffect> asset)
     {
         var owner = FinishFixtures.Node("OwnerMatrix");
         var gpu = Gpu("effect gpu", GpuSpriteRenderer.Sprite, 0, 1);
@@ -81,7 +82,7 @@ internal static class ScopeDrawsFixture
             new(owner.Id, gpu.Id, "emitterMatrix", "value"), new(start.Id, group.Id, "spawn", "then"),
             new(owner.Id, group.Id, InstanceMatrixLowering.PortId, "value")
         ]) { AutoDestroyWhenIdle = false }.Alike();
-        return EffectNodeAssets.CreateNode(new EffectNodeAssets.LoadedEffect("cells.lfxproj", graph, "1", []), null, null, 0, 0);
+        return EffectNodeAssets.CreateNode(asset("cells.lfxproj", graph), null, null, 0, 0);
     }
 
     // One group of the five renderers, all placed by its Instance Matrix.

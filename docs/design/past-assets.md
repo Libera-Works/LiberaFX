@@ -15,6 +15,7 @@ Tests/PastAssets/<Name>/
   <Name>.lfxproj   the project exactly as it was saved; never edited or re-saved (the exceptions are below)
   asset.json       where it came from (source, frozen date, commit) and what it covers; never rewritten
   expected.json    the recorded summary; rewritten only by --past-assets-update
+  Effects/         only for a project with Effect nodes: the effects that it plays, frozen with it
 ```
 
 Frozen on 2026-12-11 (commit ff5d1dae):
@@ -56,6 +57,11 @@ Added later (each frozen at the commit that added the sample):
 - 2026-12-20: `DirectVine` (#192; a Sweep and a Copy to Points that read one spline Point Set) and `DirectSplineBeam` (#192; a Sweep along
   an Engine Spline, with a texture that tiles).
 - 2026-12-23: `CpuTextBurst` (#116; the points of a Text card with named attributes, one particle each, frozen at 1c044210d).
+- 2026-12-24: three hand-built documents for the packages with a table per scope (#377, frozen at 28b0161ae; builders in
+  `Tests/PastAssetFreeze.cs`): `FeatureScopeDraws` (every renderer inside a Spawnable group), `FeatureScopeLife` (how groups
+  begin and end) and `FeatureEffectNodes` (`CpuPointSetFieldTopology` placed twice: Fields, topology and Point Sets of a placed
+  effect). A saved Effect node holds only a relative link and its pins, so the played files lie in `Effects/` and the suite
+  loads them from there, never from the samples.
 
 ### The exceptions
 

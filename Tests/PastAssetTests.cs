@@ -119,12 +119,15 @@ internal static class PastAssetTests
         load["connections"] = edges;
         load["historyEntries"] = project.History?.Entries.Count ?? 0;
 
+        // An Effect node saves only the link to its effect's file (the folder "Effects" of the asset).
+        var graph = EffectNodeAssets.Expand(project.Graph, projectPath, project.Graph.AssetId, new EffectNodeAssets.EffectFiles(), out var notes);
+        foreach (var note in notes) problems.Add(note);
         SpawnableGroupPackage package;
         byte[] bytes;
         try
         {
             RenderTargets.ResetCurrent();
-            package = SpawnableGroupPackage.Compile(project.Graph);
+            package = SpawnableGroupPackage.Compile(graph);
             bytes = SpawnableGroupPackageBinary.Serialize(package);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -136,7 +139,7 @@ internal static class PastAssetTests
         {
             ["ok"] = true,
             ["templates"] = package.Templates.Count,
-            ["cpuSystems"] = Systems(project.Graph).Sum(scope => scope.Value.Count),
+            ["cpuSystems"] = Systems(graph).Sum(scope => scope.Value.Count),
             ["gpuContainers"] = package.RootGpuContainers.Count + package.Templates.Sum(template => template.GpuContainers.Count),
             ["gameIoPorts"] = package.GameIoPorts.Count,
             ["warmupTime"] = package.WarmupTime,
@@ -147,7 +150,7 @@ internal static class PastAssetTests
             ["packageBytes"] = bytes.Length,
             ["packageSha256"] = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant()
         };
-        summary["play"] = native.Play(project.Graph, package, bytes);
+        summary["play"] = native.Play(graph, package, bytes);
         return summary;
     }
 
@@ -302,6 +305,7 @@ internal static class PastAssetTests
         public JsonObject Play(GraphSnapshot graph, SpawnableGroupPackage package, byte[] bytes)
         {
             var systems = Systems(graph);
+            _twins = Twins(graph);
             var names = new Dictionary<Guid, string>();
             void Name(GraphSnapshot scope)
             {
@@ -384,12 +388,38 @@ internal static class PastAssetTests
             return checkpoint;
         }
 
+        private const int InvalidHandle = 13;
+        private ILookup<Guid, Guid> _twins = Array.Empty<Guid>().ToLookup(id => id);
+
+        // Effect nodes that play the same file share one body in the package, and its systems have the ids of the first
+        // node's copy. For each CPU system of a placed effect: the same system in the other copies.
+        private static ILookup<Guid, Guid> Twins(GraphSnapshot graph)
+        {
+            var copies = new List<(string Effect, Guid[] Systems)>();
+            void Visit(GraphSnapshot scope)
+            {
+                foreach (var node in scope.Nodes)
+                {
+                    if (node.ChildGraph is not { } child) continue;
+                    if (EffectNodeSchema.Read(node) is { } link)
+                        copies.Add((link.Path, [.. Systems(child).Values.SelectMany(list => list).Select(system => system.Id)]));
+                    Visit(child);
+                }
+            }
+            Visit(graph);
+            return copies.GroupBy(copy => copy.Effect).SelectMany(same => same.SelectMany(copy => same.Where(other => other.Systems != copy.Systems)
+                .SelectMany(other => copy.Systems.Zip(other.Systems)))).ToLookup(pair => pair.First, pair => pair.Second);
+        }
+
         private JsonObject Particles(ulong host, string label, Guid container, ulong instance, GraphNodeSnapshot system)
         {
             var entry = new JsonObject { ["scope"] = label, ["system"] = system.Name };
             var containerId = Id(container);
             var systemId = Id(system.Id);
-            var status = Fn<ScopedCount>("libera_spawnable_host_scoped_cpu_particle_count")(host, containerId, instance, systemId, out var count);
+            var counts = Fn<ScopedCount>("libera_spawnable_host_scoped_cpu_particle_count");
+            var status = counts(host, containerId, instance, systemId, out var count);
+            foreach (var twin in _twins[system.Id].TakeWhile(_ => status == InvalidHandle))
+                status = counts(host, containerId, instance, systemId = Id(twin), out count);
             if (status != 0) { entry["status"] = status; return entry; }
             entry["count"] = count;
             if (count == 0) return entry;

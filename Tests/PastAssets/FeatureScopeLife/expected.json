@@ -1,0 +1,63 @@
+{
+  "asset": "FeatureScopeLife",
+  "load": {
+    "problems": [],
+    "nodes": 45,
+    "connections": 28,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 6,
+    "cpuSystems": 1,
+    "gpuContainers": 0,
+    "gameIoPorts": 12,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 1,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 24093,
+    "packageSha256": "4cf4e1b649f795e2c67159f5f1d40b3ba2399cac4bfe9a04f9efd88e1a2ae64c"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [
+          {
+            "container": "Held",
+            "count": 1
+          },
+          {
+            "container": "Outer",
+            "count": 1
+          }
+        ],
+        "particles": []
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      }
+    ]
+  }
+}

@@ -37,13 +37,14 @@ internal static class ScopeLifeFixture
         hear 65 lateGone
         """;
 
-    public static GraphSnapshot Graph()
+    /// <param name="asset">Makes the file of the played effect; without it the effect is only in memory.</param>
+    public static GraphSnapshot Graph(Func<string, GraphSnapshot, EffectNodeAssets.LoadedEffect>? asset = null)
     {
         var start = FinishFixtures.Node("OnStart");
         var both = FinishFixtures.Node("Sequence");
         var (ask, again) = (Input("ask"), Input("again"));
         var outer = Outer();
-        var played = Played();
+        var played = Played(asset ?? ((file, graph) => new EffectNodeAssets.LoadedEffect(file, graph, "1", [])));
         var (after, late) = (Short("After", "afterGone"), Short("Late", "lateGone"));
         string[] heard = ["answered", "innerGone", "heldEnded", "outerGone"];
         var outputs = heard.Select(FinishFixtures.Signal).ToArray();
@@ -83,12 +84,12 @@ internal static class ScopeLifeFixture
         ]);
     }
 
-    private static GraphNodeSnapshot Played()
+    private static GraphNodeSnapshot Played(Func<string, GraphSnapshot, EffectNodeAssets.LoadedEffect> asset)
     {
         var (destroy, finished) = (FinishFixtures.Node("OnDestroy"), FinishFixtures.Signal("finished"));
         var effect = new GraphSnapshot([FinishFixtures.Cpu(0.26, 0), destroy, finished], [new(destroy.Id, finished.Id, "signal", "then")])
             { AutoDestroyWhenIdle = true }.Alike();
-        return EffectNodeAssets.CreateNode(new EffectNodeAssets.LoadedEffect("burst.lfxproj", effect, "1", []), null, null, 0, 0);
+        return EffectNodeAssets.CreateNode(asset("burst.lfxproj", effect), null, null, 0, 0);
     }
 
     // A group of 0.09 s whose On Destroy sends a Signal.

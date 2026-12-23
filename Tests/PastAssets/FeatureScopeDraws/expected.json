@@ -1,0 +1,610 @@
+{
+  "asset": "FeatureScopeDraws",
+  "load": {
+    "problems": [],
+    "nodes": 244,
+    "connections": 209,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 4,
+    "cpuSystems": 6,
+    "gpuContainers": 6,
+    "gameIoPorts": 0,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 7,
+      "gpuBurstTriggers": 6,
+      "gpuDrawTransforms": 1,
+      "gpuEmitterTransforms": 6,
+      "proceduralResources": 2,
+      "sortGroups": 4
+    }
+  },
+  "info": {
+    "packageBytes": 307058,
+    "packageSha256": "f786ef3afcf23ea9e1040acc14be82ce516a28201ff6f2ae4ea78dddb889ec51"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [
+          {
+            "container": "Cells",
+            "count": 1
+          },
+          {
+            "container": "GPU cells",
+            "count": 1
+          },
+          {
+            "container": "cells",
+            "count": 1
+          },
+          {
+            "container": "effect group",
+            "count": 1
+          }
+        ],
+        "particles": [
+          {
+            "scope": "Cells#0",
+            "system": "cpu decal",
+            "count": 1,
+            "min": [
+              -1,
+              0,
+              -1
+            ],
+            "max": [
+              -1,
+              0,
+              -1
+            ],
+            "mean": [
+              -1,
+              0,
+              -1
+            ]
+          },
+          {
+            "scope": "Cells#0",
+            "system": "cpu metaball",
+            "count": 2,
+            "min": [
+              -1.15,
+              0,
+              -3
+            ],
+            "max": [
+              -0.85,
+              0,
+              -3
+            ],
+            "mean": [
+              -1,
+              0,
+              -3
+            ]
+          },
+          {
+            "scope": "Cells#0",
+            "system": "cpu model",
+            "count": 1,
+            "min": [
+              -1,
+              0,
+              3
+            ],
+            "max": [
+              -1,
+              0,
+              3
+            ],
+            "mean": [
+              -1,
+              0,
+              3
+            ]
+          },
+          {
+            "scope": "Cells#0",
+            "system": "cpu ribbon",
+            "count": 4,
+            "min": [
+              -1.6,
+              0,
+              1
+            ],
+            "max": [
+              -0.4,
+              0,
+              1
+            ],
+            "mean": [
+              -1,
+              0,
+              1
+            ]
+          },
+          {
+            "scope": "Cells#0",
+            "system": "cpu sprite",
+            "count": 1,
+            "min": [
+              -1,
+              0,
+              5
+            ],
+            "max": [
+              -1,
+              0,
+              5
+            ],
+            "mean": [
+              -1,
+              0,
+              5
+            ]
+          },
+          {
+            "scope": "effect group#0",
+            "system": "effect cpu",
+            "count": 1,
+            "min": [
+              -1,
+              0,
+              0
+            ],
+            "max": [
+              -1,
+              0,
+              0
+            ],
+            "mean": [
+              -1,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [
+          {
+            "container": "Cells",
+            "count": 1
+          },
+          {
+            "container": "GPU cells",
+            "count": 1
+          },
+          {
+            "container": "cells",
+            "count": 1
+          },
+          {
+            "container": "effect group",
+            "count": 1
+          }
+        ],
+        "particles": [
+          {
+            "scope": "Cells#0",
+            "system": "cpu decal",
+            "count": 1,
+            "min": [
+              -1,
+              0,
+              -1
+            ],
+            "max": [
+              -1,
+              0,
+              -1
+            ],
+            "mean": [
+              -1,
+              0,
+              -1
+            ]
+          },
+          {
+            "scope": "Cells#0",
+            "system": "cpu metaball",
+            "count": 2,
+            "min": [
+              -1.15,
+              0,
+              -3
+            ],
+            "max": [
+              -0.85,
+              0,
+              -3
+            ],
+            "mean": [
+              -1,
+              0,
+              -3
+            ]
+          },
+          {
+            "scope": "Cells#0",
+            "system": "cpu model",
+            "count": 1,
+            "min": [
+              -1,
+              0,
+              3
+            ],
+            "max": [
+              -1,
+              0,
+              3
+            ],
+            "mean": [
+              -1,
+              0,
+              3
+            ]
+          },
+          {
+            "scope": "Cells#0",
+            "system": "cpu ribbon",
+            "count": 4,
+            "min": [
+              -1.6,
+              0,
+              1
+            ],
+            "max": [
+              -0.4,
+              0,
+              1
+            ],
+            "mean": [
+              -1,
+              0,
+              1
+            ]
+          },
+          {
+            "scope": "Cells#0",
+            "system": "cpu sprite",
+            "count": 1,
+            "min": [
+              -1,
+              0,
+              5
+            ],
+            "max": [
+              -1,
+              0,
+              5
+            ],
+            "mean": [
+              -1,
+              0,
+              5
+            ]
+          },
+          {
+            "scope": "effect group#0",
+            "system": "effect cpu",
+            "count": 1,
+            "min": [
+              -1,
+              0,
+              0
+            ],
+            "max": [
+              -1,
+              0,
+              0
+            ],
+            "mean": [
+              -1,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [
+          {
+            "container": "Cells",
+            "count": 1
+          },
+          {
+            "container": "GPU cells",
+            "count": 1
+          },
+          {
+            "container": "cells",
+            "count": 1
+          },
+          {
+            "container": "effect group",
+            "count": 1
+          }
+        ],
+        "particles": [
+          {
+            "scope": "Cells#0",
+            "system": "cpu decal",
+            "count": 1,
+            "min": [
+              -1,
+              0,
+              -1
+            ],
+            "max": [
+              -1,
+              0,
+              -1
+            ],
+            "mean": [
+              -1,
+              0,
+              -1
+            ]
+          },
+          {
+            "scope": "Cells#0",
+            "system": "cpu metaball",
+            "count": 2,
+            "min": [
+              -1.15,
+              0,
+              -3
+            ],
+            "max": [
+              -0.85,
+              0,
+              -3
+            ],
+            "mean": [
+              -1,
+              0,
+              -3
+            ]
+          },
+          {
+            "scope": "Cells#0",
+            "system": "cpu model",
+            "count": 1,
+            "min": [
+              -1,
+              0,
+              3
+            ],
+            "max": [
+              -1,
+              0,
+              3
+            ],
+            "mean": [
+              -1,
+              0,
+              3
+            ]
+          },
+          {
+            "scope": "Cells#0",
+            "system": "cpu ribbon",
+            "count": 4,
+            "min": [
+              -1.6,
+              0,
+              1
+            ],
+            "max": [
+              -0.4,
+              0,
+              1
+            ],
+            "mean": [
+              -1,
+              0,
+              1
+            ]
+          },
+          {
+            "scope": "Cells#0",
+            "system": "cpu sprite",
+            "count": 1,
+            "min": [
+              -1,
+              0,
+              5
+            ],
+            "max": [
+              -1,
+              0,
+              5
+            ],
+            "mean": [
+              -1,
+              0,
+              5
+            ]
+          },
+          {
+            "scope": "effect group#0",
+            "system": "effect cpu",
+            "count": 1,
+            "min": [
+              -1,
+              0,
+              0
+            ],
+            "max": [
+              -1,
+              0,
+              0
+            ],
+            "mean": [
+              -1,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [
+          {
+            "container": "Cells",
+            "count": 1
+          },
+          {
+            "container": "GPU cells",
+            "count": 1
+          },
+          {
+            "container": "cells",
+            "count": 1
+          },
+          {
+            "container": "effect group",
+            "count": 1
+          }
+        ],
+        "particles": [
+          {
+            "scope": "Cells#0",
+            "system": "cpu decal",
+            "count": 1,
+            "min": [
+              -1,
+              0,
+              -1
+            ],
+            "max": [
+              -1,
+              0,
+              -1
+            ],
+            "mean": [
+              -1,
+              0,
+              -1
+            ]
+          },
+          {
+            "scope": "Cells#0",
+            "system": "cpu metaball",
+            "count": 2,
+            "min": [
+              -1.15,
+              0,
+              -3
+            ],
+            "max": [
+              -0.85,
+              0,
+              -3
+            ],
+            "mean": [
+              -1,
+              0,
+              -3
+            ]
+          },
+          {
+            "scope": "Cells#0",
+            "system": "cpu model",
+            "count": 1,
+            "min": [
+              -1,
+              0,
+              3
+            ],
+            "max": [
+              -1,
+              0,
+              3
+            ],
+            "mean": [
+              -1,
+              0,
+              3
+            ]
+          },
+          {
+            "scope": "Cells#0",
+            "system": "cpu ribbon",
+            "count": 4,
+            "min": [
+              -1.6,
+              0,
+              1
+            ],
+            "max": [
+              -0.4,
+              0,
+              1
+            ],
+            "mean": [
+              -1,
+              0,
+              1
+            ]
+          },
+          {
+            "scope": "Cells#0",
+            "system": "cpu sprite",
+            "count": 1,
+            "min": [
+              -1,
+              0,
+              5
+            ],
+            "max": [
+              -1,
+              0,
+              5
+            ],
+            "mean": [
+              -1,
+              0,
+              5
+            ]
+          },
+          {
+            "scope": "effect group#0",
+            "system": "effect cpu",
+            "count": 1,
+            "min": [
+              -1,
+              0,
+              0
+            ],
+            "max": [
+              -1,
+              0,
+              0
+            ],
+            "mean": [
+              -1,
+              0,
+              0
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

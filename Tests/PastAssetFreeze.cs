@@ -2,13 +2,14 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Project;
 using LiberaFx.Tests;
 using LiberaFx.ViewModels.Graph;
 
 /// <summary>
 /// Freezes past assets (#117 stage 4, docs/design/past-assets.md): copies every bundled sample project and saves the
-/// hand-built feature documents (render targets, draw order with a Spawnable scope, bounds) into Tests/PastAssets,
+/// hand-built feature documents (render targets, draw order with a Spawnable scope, bounds, groups and Effect nodes) into Tests/PastAssets,
 /// one folder each with asset.json (source, date, commit). An existing folder is never overwritten: a frozen asset
 /// stays as it was saved. Run --past-assets-update afterwards to record expected.json for the new folders.
 /// </summary>
@@ -31,6 +32,27 @@ internal static class PastAssetFreeze
             "root Sort Groups and renderer order / group, plus a Spawnable (started by On Start) with its own Sort Groups");
         Save(pastAssets, "FeatureBounds", BoundsDocument(), today, commit,
             "renderer bounds: CPU Fixed box, CPU Auto with padding, GPU Fixed box");
+        Save(pastAssets, "FeatureScopeDraws", ScopeDrawsDocument, today, commit,
+            "everything a Spawnable Group can draw, CPU and GPU, in one instance: sprite, model, ribbon, decal, metaball and an Effect node");
+        Save(pastAssets, "FeatureScopeLife", asset => ScopeLifeFixture.Graph(asset), today, commit,
+            "how groups in groups begin and end: Life Time, On Destroy, Owner Destroy, Destroy routes, Game I/O through groups, an Effect node");
+        Save(pastAssets, "FeatureEffectNodes", asset => EffectNodePlayTests.Parent(asset("CpuPointSetFieldTopology.lfxproj",
+                EffectNodeAssets.Load(Path.Combine(samples, "CpuPointSetFieldTopology.lfxproj")).Root), EffectNodePlayTests.Places), today, commit,
+            "an effect with Attribute, Topology and Field graphs of its own, placed twice by Effect nodes");
+    }
+
+    // The scope-draws fixture without its Signal, which a past asset does not get: On Start spawns the instance.
+    private static GraphSnapshot ScopeDrawsDocument(Func<string, GraphSnapshot, EffectNodeAssets.LoadedEffect> asset)
+    {
+        var graph = ScopeDrawsFixture.Graph(asset);
+        var signal = graph.Nodes.Single(node => node.Kind.Value == "InputSignal");
+        var start = Node(GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == "OnStart"), 0, 0);
+        return graph with
+        {
+            Nodes = [.. graph.Nodes.Select(node => node.Id == signal.Id ? start : node)],
+            Connections = [.. graph.Connections.Where(edge => edge.SourceNodeId != signal.Id || edge.SourcePortId == "then")
+                .Select(edge => edge.SourceNodeId == signal.Id ? edge with { SourceNodeId = start.Id } : edge)]
+        };
     }
 
     private static string? Folder(string root, string name)
@@ -53,6 +75,31 @@ internal static class PastAssetFreeze
             ["commit"] = commit,
             ["covers"] = covers
         }.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
+
+    // An Effect node saves only the link to its effect's file: the files go into the folder "Effects" beside the project.
+    private static void Save(string root, string name, Func<Func<string, GraphSnapshot, EffectNodeAssets.LoadedEffect>, GraphSnapshot> build,
+        string date, string commit, string covers)
+    {
+        if (Folder(root, name) is not { } folder) return;
+        var project = Path.Combine(folder, name + ProjectFileService.FileExtension);
+        Write(project, build((file, effect) =>
+        {
+            var path = Path.Combine(Directory.CreateDirectory(Path.Combine(folder, "Effects")).FullName, file);
+            Write(path, effect);
+            return EffectNodeAssets.Load(path);
+        }));
+        Describe(folder, "hand-built (Tests/PastAssetFreeze.cs)", date, commit, covers);
+    }
+
+    private static void Write(string path, GraphSnapshot graph)
+    {
+        GraphValidator.Validate(EffectNodeAssets.StripCopies(graph));
+        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        workspace.InitializeFromSnapshot(graph);
+        using var stream = new MemoryStream();
+        new ProjectFileService().SaveAsync(stream, workspace, path).GetAwaiter().GetResult();
+        File.WriteAllBytes(path, stream.ToArray());
+    }
 
     private static void Save(string root, string name, GraphSnapshot graph, string date, string commit, string covers)
     {

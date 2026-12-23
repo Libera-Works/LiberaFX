@@ -1,0 +1,255 @@
+{
+  "asset": "FeatureEffectNodes",
+  "load": {
+    "problems": [],
+    "nodes": 8,
+    "connections": 5,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 2,
+    "cpuSystems": 2,
+    "gpuContainers": 0,
+    "gameIoPorts": 0,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 4,
+      "proceduralResources": 4,
+      "sortGroups": 2
+    }
+  },
+  "info": {
+    "packageBytes": 29661,
+    "packageSha256": "9363161910b6c1b4a732f225e827c3cdb87f3e96b0a9a81c71c99f8a3bb5cb91"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [
+          {
+            "container": "CpuPointSetFieldTopology",
+            "count": 1
+          },
+          {
+            "container": "CpuPointSetFieldTopology",
+            "count": 1
+          }
+        ],
+        "particles": [
+          {
+            "scope": "CpuPointSetFieldTopology#0",
+            "system": "Sparks",
+            "count": 70,
+            "min": [
+              -0.9471,
+              -0.1813,
+              -0.9911
+            ],
+            "max": [
+              0.9621,
+              1.2726,
+              0.9755
+            ],
+            "mean": [
+              -0.0268,
+              0.6184,
+              -0.0381
+            ]
+          },
+          {
+            "scope": "CpuPointSetFieldTopology#0",
+            "system": "Sparks",
+            "count": 70,
+            "min": [
+              -0.8633,
+              -0.1813,
+              -0.9477
+            ],
+            "max": [
+              0.9618,
+              1.2393,
+              0.9546
+            ],
+            "mean": [
+              0.0929,
+              0.6083,
+              0.1311
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [
+          {
+            "container": "CpuPointSetFieldTopology",
+            "count": 1
+          },
+          {
+            "container": "CpuPointSetFieldTopology",
+            "count": 1
+          }
+        ],
+        "particles": [
+          {
+            "scope": "CpuPointSetFieldTopology#0",
+            "system": "Sparks",
+            "count": 140,
+            "min": [
+              -0.978,
+              -0.7375,
+              -0.9911
+            ],
+            "max": [
+              0.9918,
+              2.2289,
+              0.9755
+            ],
+            "mean": [
+              0.0338,
+              1.1777,
+              0.0163
+            ]
+          },
+          {
+            "scope": "CpuPointSetFieldTopology#0",
+            "system": "Sparks",
+            "count": 140,
+            "min": [
+              -0.8929,
+              -0.7375,
+              -0.9647
+            ],
+            "max": [
+              0.9618,
+              2.1956,
+              0.9546
+            ],
+            "mean": [
+              0.0601,
+              1.1693,
+              -0.0166
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [
+          {
+            "container": "CpuPointSetFieldTopology",
+            "count": 1
+          },
+          {
+            "container": "CpuPointSetFieldTopology",
+            "count": 1
+          }
+        ],
+        "particles": [
+          {
+            "scope": "CpuPointSetFieldTopology#0",
+            "system": "Sparks",
+            "count": 170,
+            "min": [
+              -0.9942,
+              0.0031,
+              -0.9618
+            ],
+            "max": [
+              0.9918,
+              2.5308,
+              0.9773
+            ],
+            "mean": [
+              0.0293,
+              1.4356,
+              0.058
+            ]
+          },
+          {
+            "scope": "CpuPointSetFieldTopology#0",
+            "system": "Sparks",
+            "count": 170,
+            "min": [
+              -0.9863,
+              -0.0103,
+              -0.9982
+            ],
+            "max": [
+              0.9888,
+              2.5354,
+              0.992
+            ],
+            "mean": [
+              0.076,
+              1.4287,
+              -0.0308
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [
+          {
+            "container": "CpuPointSetFieldTopology",
+            "count": 1
+          },
+          {
+            "container": "CpuPointSetFieldTopology",
+            "count": 1
+          }
+        ],
+        "particles": [
+          {
+            "scope": "CpuPointSetFieldTopology#0",
+            "system": "Sparks",
+            "count": 170,
+            "min": [
+              -0.9453,
+              0.0181,
+              -0.9894
+            ],
+            "max": [
+              0.9854,
+              2.5446,
+              0.9895
+            ],
+            "mean": [
+              0.1149,
+              1.4355,
+              -0.0323
+            ]
+          },
+          {
+            "scope": "CpuPointSetFieldTopology#0",
+            "system": "Sparks",
+            "count": 170,
+            "min": [
+              -0.9819,
+              0.0003,
+              -0.9819
+            ],
+            "max": [
+              0.9945,
+              2.5222,
+              0.9561
+            ],
+            "mean": [
+              0.0159,
+              1.4317,
+              0.0798
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
