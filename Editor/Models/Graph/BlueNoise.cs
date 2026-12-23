@@ -16,9 +16,10 @@ public static class BlueNoise
     /// <summary>Whole pictures only tile: the next multiple of 64.</summary>
     public static int Grains(int scale) => Math.Max(1, (scale + Side - 1) / Side) * Side;
 
-    private static ushort[] Load()
+    private static ushort[] Load() => BuiltInAssets.Read("Textures", "BlueNoise", Read, ".pgm");
+
+    private static ushort[] Read(Stream stream)
     {
-        using var stream = BuiltInAssets.Open("Textures", "BlueNoise", ".pgm");
         using var memory = new MemoryStream();
         stream.CopyTo(memory);
         var bytes = memory.ToArray();

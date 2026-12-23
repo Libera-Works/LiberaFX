@@ -509,6 +509,8 @@ public sealed record GraphNodeDefinition(
     public bool IsCalculation { get; init; }
     /// <summary>#121: where the node is usable (node JSON "places", node-availability.md). Default: the default places.</summary>
     public NodePlaces Places { get; init; } = NodePlaces.Default;
+    /// <summary>#391: the features a renderer must have to draw this node (node JSON "needs", EngineFeatures). What depends on wiring is not here.</summary>
+    public IReadOnlyList<string> Needs { get; init; } = [];
     /// <summary>Graph layers some place of this node belongs to (world-layers.md §6.2): effect, field, topology, attribute.</summary>
     public IReadOnlyList<string> Layers => Places.Layers;
     public bool IsCpuRenderer => RendererTarget is "Cpu" or "Both";
@@ -930,6 +932,7 @@ public sealed record GraphNodeDefinition(
             GeometryOperator = node.GeometryOperator,
             IsCalculation = node.Calculation,
             Places = NodePlaces.Parse(node.Places, renderer: !string.IsNullOrEmpty(node.RendererTarget)),
+            Needs = EngineFeatures.ParseNeeds(node.Needs),
             RenderGraph = renderGraph,
             RendererCards = cards,
             Parameters = parameters.AsReadOnly(),
@@ -981,6 +984,7 @@ public sealed record GraphNodeDefinition(
         public string? GeometryOperator { get; set; }
         public bool Calculation { get; set; }
         public JsonElement Places { get; set; }
+        public List<string>? Needs { get; set; }
         public string? PortType { get; set; }
         public string? PortCategory { get; set; }
         public List<NodeParameterFile>? Parameters { get; set; }

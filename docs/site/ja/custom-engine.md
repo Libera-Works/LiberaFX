@@ -88,6 +88,13 @@ ctest --test-dir build -C Release
 { "id": "MyEngine", "displayName": "My Engine", "fileSuffix": "myengine",
   "bindingFormat": "myengine.path.v1", "binding": "path", "pathPrefix": "content/",
   "coordinates": { "axes": [1, 3, -2], "unitsPerMetre": 100 },
+  "renderers": [
+    { "id": "deferred", "name": "Deferred", "engineName": "deferred", "features": {
+      "cpuSprites": { "is": "yes", "from": "run" },
+      "decals": { "is": "yes", "from": "code" } } },
+    { "id": "forward", "name": "Forward", "engineName": "forward", "features": {
+      "cpuSprites": { "is": "yes", "from": "run" },
+      "decals": { "is": "no", "from": "code", "then": "leftOut" } } } ],
   "preview": { "capability": "myenginePackagePreview", "framing": "package", "signalControl": "myengine_preview_signals" } }
 ```
 
@@ -95,6 +102,7 @@ ctest --test-dir build -C Release
 - `fileSuffix` は書き出すパッケージの名前になります：`Fire.myengine.lfxp`。パッケージは対象エンジンを記録しているので、インポーターはほかのエンジン向けのパッケージを拒否してください。組み込みの 3 つのインポーターもそうしています。対象エンジンは `libera_package_read_info`（`Package.h`：対象エンジン、パッケージの版、テンプレートと Game I/O のポートの数、フラグ。フラグには `LIBERA_PACKAGE_AUTO_DESTROY_WHEN_IDLE` や、放出が続けられる間ルートが生き続けることを示す `LIBERA_PACKAGE_ROOT_EMISSION_KEEP_ALIVE` があります）か、C++ なら `loadSpawnablePackage` の `targetEngine` で読みます。ヘッダーを自分で読まないでください。
 - `binding` は `path`（アセットをパス文字列で参照し、`pathPrefix` を付ける）か `engine`（エンジンが不透明な識別子を解決する）です。
 - `coordinates`（必須）は、あなたのエンジンの空間です。ここが唯一の置き場所です。`axes` は、エフェクトの X（右）、Y（上）、Z（前）がエンジンのどの軸になるかです。1、2、3 があなたの X、Y、Z で、マイナスで向きが逆になり、どれも 1 回ずつ使います。`unitsPerMetre` は 1 m があなたの単位でいくつかです（1e-9〜1e9）。例は Z アップ・左手系・センチメートルのエンジンで、エフェクトの上は +Z、前は −Y になります。エディターは壊れた基準を受け付けず、右手系か左手系かを割り出して表示し（`libera_target_engines`）、アダプターが送るエンジンのメッシュをこの基準で変換します。そのため `asset_mesh` の返事では `axes` と `unitsPerMetre` を省けます。返事にそれらがあって定義と違うときは、そのメッシュには返事の値を使い、エディターのログに警告を出します。実行時は同じ値を `setCoordinateBasis`（ステップ 3）で Core に渡します。独自の空間を持つゲームは、そこで別の値を設定できます（[単位](engine-differences.md#units)）。
+- `renderers`（必須、1 つ以上）は、エンジンのレンダラーと、それぞれが描けるものです。[下の説明](#renderers)を見てください。
 - `preview`（任意）は、[ライブプレビュー](#live-preview) があなたのエンジンへどう届くかを決めます。
   - `capability`：パッケージプレビューを求める hello の機能名。
   - `framing`：`package` なら Program フレームの中身はパッケージ。`packageWithBindings` なら `LFXU`、リソースのバインディング JSON、パッケージの順。
@@ -102,6 +110,18 @@ ctest --test-dir build -C Release
   - `projectResources: false`：プロジェクト単位のリソースを解決できないエンジン。
   - `parameterDeltaCapability`：パラメーターの差分を、この機能も名乗ったクライアントにだけ送る。
   - これがなければ、エディターはパッケージを送りません。
+
+### レンダラー {#renderers}
+
+ゲームで使えるレンダラーを書きます。たいていは Deferred と Forward の 2 つで足ります。Forward+ は Forward に含めます。レンダラーが 1 つだけのエンジンや、別の名前のエンジンでは、それだけを書いてください。
+
+- `id` はプロジェクトとエフェクトに保存されるので、後から変えないでください。`name` はエンジン名の後ろに表示します。`engineName` はエンジンでの名前です。
+- `features` には、そのレンダラーで各機能がどうなるかを書きます。書かなかった機能は「不明」になるので、短いファイルでも間違ったことは言いません。機能は `cpuSprites`、`cpuModels`、`cpuRibbons`、`cpuMetaballs`、`gpuParticles`、`gpuSurfaceMaterials`、`fluids`、`stillTextures`、`movingTextures`、`proceduralMaterials`、`depthFade`、`decals`、`sceneDepth`、`postProcess`、`renderTargets`、`renderTargetModels`、`distortion` です。意味は[エンジンごとの違い](engine-differences.md#renderers)の表を見てください。
+- `is` は `yes`、`limited`（制限付き）、`no`、`unknown` のどれかです。`from` は、エンジンで見たなら `run`、コードで確認しただけなら `code` です。`run` には `check` でテストの名前を書けます。
+- `no` には `then` が必要です。エフェクトの残りが再生されるなら `leftOut`、全体が始まらないなら `effectDoesNotStart` です。
+- `why` は、エフェクトを作る人に見せる文です。制限、理由、必要な設定を書きます。
+
+知らない機能や項目があるファイルは、その名前を示して読み込みを断ります。
 
 パッケージはエディターの書き出しかコンバーターで作ります（[一括変換](batch-conversion.md)）。エフェクトはエンジンのアセット（マテリアル、メッシュ、テクスチャ）を **識別子の文字列** で参照し、パッケージはその中身を解釈しません。解決するのはアダプターです。リポジトリの `docs/design/engine-resources.md` と `docs/asset-references.md` を参照してください。
 

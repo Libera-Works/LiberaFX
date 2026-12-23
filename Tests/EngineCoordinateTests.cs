@@ -122,7 +122,7 @@ internal static class EngineCoordinateTests
             try
             {
                 using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(
-                    $$"""{ "id": "Odd", "displayName": "Odd", "fileSuffix": "odd", "bindingFormat": "odd.v1"{{coordinates}} }"""));
+                    $$"""{ "id": "Odd", "displayName": "Odd", "fileSuffix": "odd", "bindingFormat": "odd.v1", "renderers": [ { "id": "main", "name": "Main", "engineName": "main" } ]{{coordinates}} }"""));
                 _ = EngineTargets.Read(stream);
                 return false;
             }
@@ -183,7 +183,7 @@ internal static class EngineCoordinateTests
     private static void EngineOfItsOwn()
     {
         using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(
-            """{ "id": "ZUp", "displayName": "Z Up", "fileSuffix": "zup", "bindingFormat": "zup.v1", "coordinates": { "axes": [1, 3, -2], "unitsPerMetre": 100 } }"""));
+            """{ "id": "ZUp", "displayName": "Z Up", "fileSuffix": "zup", "bindingFormat": "zup.v1", "coordinates": { "axes": [1, 3, -2], "unitsPerMetre": 100 }, "renderers": [ { "id": "main", "name": "Main", "engineName": "main" } ] }"""));
         var basis = EngineTargets.Read(stream).Coordinates!;
         Require(basis is { Up: "+Z", RightHanded: false }, $"Z up left-handed was described as {basis.Describe()}.");
 

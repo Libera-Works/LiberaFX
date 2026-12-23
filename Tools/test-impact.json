@@ -111,6 +111,7 @@
         { "run": ["{python}", "Tools/Test-DocumentationLinks.py"] },
         { "run": ["{python}", "Tools/Write-FeatureGraph.py", "--check"] },
         { "run": ["{python}", "Tools/Write-NodeAvailability.py", "--check"] },
+        { "run": ["{python}", "Tools/Write-RendererTable.py", "--check"] },
         { "run": ["{python}", "Tools/Test-TestSelection.py"] },
         { "run": ["{python}", "Tools/Test-FixtureCache.py"] },
         { "run": ["{python}", "Tools/Test-EngineLock.py"] },
@@ -525,7 +526,7 @@
     {
       "name": "Documentation site",
       "globs": [
-        "docs/site/**", "Tools/Stage-Documentation.py", "Tools/Generate-NodeReference.py", "Tools/Write-NodeAvailability.py",
+        "docs/site/**", "Tools/Stage-Documentation.py", "Tools/Generate-NodeReference.py", "Tools/Write-NodeAvailability.py", "Tools/Write-RendererTable.py",
         "Tools/Stage-ReleaseNotes.py", "Tools/Stage-DocumentationVersion.py",
         "Tools/Test-RenderedDocumentation.py", ".github/workflows/pages.yml"
       ],

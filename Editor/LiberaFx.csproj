@@ -46,6 +46,9 @@
     <None Update="Assets\Nodes\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\Polymorphism\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\Enums\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Assets\Engines\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Assets\Textures\*.pgm" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Core\Shared\MaterialParameters\*.json" Link="Assets\MaterialParameters\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\Tags\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\RenderTargets\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\Limits\*.json" CopyToOutputDirectory="PreserveNewest" />

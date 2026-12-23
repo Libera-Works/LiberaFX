@@ -638,6 +638,12 @@ internal static class Program
             finally { if (!keep) try { Directory.Delete(assetPickDirectory, true); } catch (IOException) { } }
             return;
         }
+        if (args is ["--engine-renderers"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.EngineRendererTests.Run();
+            return;
+        }
         if (args is ["--engine-resources"])
         {
             InitializeIsolatedUi();

@@ -6,6 +6,7 @@
     "Every entry also needs the extension staged at res://liberafx.gdextension (with its bin folder) unless its $comment says otherwise; the addon sources live in Plugins/Godot.",
     "Placeholders: {fixtures}, {artifacts} (an existing per-entry output folder), {repo}, {project}, {godot} (the Godot executable), {dll} (the staged GDExtension).",
     "d3d12: renderers the smoke also runs with on Direct3D 12 (--rendering-driver d3d12, the default of new Windows projects since Godot 4.6; every other run uses the test project's driver, Vulkan). SKIP {gpu:d3d12} where Godot cannot use it.",
+    "projectRenderers: renderers of projects that the smoke makes and starts by itself, beside renderers. A cell of the renderer table (Editor/Assets/Engines/godot.json) names a smoke that runs with its renderer.",
     "manual: a measurement; -Smokes all leaves it out, run it by name under the measure lock (liberafx-local-test-suites skill, Manual timings). Tools/test-features.json lists it under unassigned.",
     "driver: the smoke is started by the editor test binary (CommentImageSmokeTests.exe <driver...>), which plays the editor's side and launches Godot itself; renderers, window and args do not apply."
   ],
@@ -4465,6 +4466,7 @@
       "$comment": "#381/#357 the record of the assets an import made (<source>.assets.tres): sections of several writers, no write without a change, a broken record is not written over, moved assets and a moved source."
     },
     "texture_assets_smoke": {
+      "projectRenderers": ["gl_compatibility"],
       "files": [
         {
           "from": "procedural/TextureImport.lfxp",

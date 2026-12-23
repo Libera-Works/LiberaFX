@@ -18,7 +18,7 @@ title: エンジンごとの違い
 | [Fluid](fluid.md) の 2D の面と 3D のボリューム：並べ替え | △ | ✓ | ✓ |
 | Godot の Compatibility レンダラーでの GPU パーティクル・流体・Scene Depth・ComputeOnly のトポロジーバックエンド | — | — | ✗ |
 | Metaball Renderer の組み込みの面：ライティングと影 | △ | △ | ✓ |
-| Engine Material を付けた GPU Metaball Renderer | ? | ? | △ |
+| Engine Material を付けた GPU Metaball Renderer | ✓ | ✓ | △ |
 | Engine Material を付けた [GPU パーティクルのリボン](ribbon-renderer.md#ribbons-of-gpu-particles) | ✓ | ✓ | △ |
 | [GPU パーティクルの Constraint](gpu-particles.md#gpu-constraints) | ✓ | △ | △ |
 | プロジェクトの[シェーダー関数を使うノード](gpu-particles.md#own-shader-nodes) | ✗ | ✓ | ✓ |
@@ -39,6 +39,53 @@ title: エンジンごとの違い
 | [品質とLOD](quality-lod.md)：カメラごとに自分のLOD帯で描画 | △ | △ | △ |
 
 ✓ 対応 · ✗ 未対応 · ? 実装済み・未検証 · △ 制限付きで動作
+
+## レンダラーごとに描けるもの {#renderers}
+
+同じエンジンでも、レンダラーによって描けるものが違います。この表は、エディターが読むエンジンの定義ファイルから作っています。
+
+<!-- renderer-table:begin -->
+| 機能 | Unreal Engine Deferred | Unreal Engine Forward | Unreal Engine Mobile | Unity URP | Unity Built-in | Godot Forward+ | Godot Mobile | Godot Compatibility |
+| --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| [CPU のスプライト](cpu-particles.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |
+| [CPU のモデル](cpu-particles.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |
+| [CPU のリボン](ribbon-renderer.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |
+| [CPU のメタボール](render-graph.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |
+| [GPU パーティクル](gpu-particles.md) | ✓ | ? | ✗\* (1) | ✓ | ✓ | ✓ | ✓ | ✗ |
+| [GPU のメタボールやリボンに付けた Engine Material](engine-integration.md#engine-materials) | ✓ | ? | ✗\* (1) | ? | ✓ | △ (2) | △ (2) | ✗\* |
+| [流体](fluid.md) | △ (3) | ? | ✗\* (1) | ? | ✓ | ✓ | ✓ | ✗ |
+| [変化しない Procedural Texture](procedural-resources.md) | ✓ | ? | ? | ✓\* | ✓ | ✓ | ✓ | ✓ (4) |
+| [動く Procedural Texture](procedural-resources.md) | ✓ | ? | ? | ✓\* | ✓ | ✓ | ✓ | ✗\* (5) |
+| [Procedural Material](procedural-resources.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓\* |
+| [ソフトパーティクル（Depth Fade）](procedural-resources.md#soft-particles) | ✓ | ? | ? | ✓ (6) | ? | ✓ | ✓ | ? |
+| [デカール](decal-renderer.md) | △ (7) | ? | ? | △ (8) | ✗\* (9) | △ (10) | △ (10) | ? |
+| [Scene Depth との衝突](fields.md#collide-with-the-scene-scene-depth) | ✓ | ? | ✗\* | ? | ✓ | ✓ | ✓ | ✗\* |
+| [ポストプロセス（画面）](engine-integration.md#post-process) | △ (11) | ? | ? | ? | △ (12) | △ (12) | ✗\* (13) | ✗\* |
+| [Render Target：スプライト](render-targets.md) | ✓ | ? | ✗\* | ✓ | ✓ | ✓ | ✓ | ? |
+| [Render Target：モデル・リボン・メタボール](render-targets.md) | △ (14) | ? | ✗\* | ✓ | ✓ | ✓ | △ (15) | ? |
+| [ディストーション](render-targets.md) | ✓ | ? | ✗\* | ✓ (16) | ✓ | ✓ | ✗ (13) | ✗\* |
+
+1. Shader Model 5 が必要です。エフェクト全体が再生を始めません。
+2. libera_metaball.gdshaderinc を読み込むシェーダーのマテリアルが必要です。ほかのマテリアルでは組み込みの見た目になります。
+3. トーンマッピングの後に描きます。2D の面は物の後ろに隠れません。
+4. インポートのときに作る画像ファイルを使って再生します。
+5. 時間を使わず、入力もつながないテクスチャにしてください。エフェクト全体が再生を始めません。
+6. URP アセットの Depth Texture をオンにする必要があります。
+7. Max angle がありません。デカールは箱の中のすべての面に映ります。
+8. URP のレンダラーに Decal の機能が必要です。Engine Material は、_LiberaDecalColor という名前のプロパティーがあるときだけデカールの色を受け取ります。
+9. Unity のデカールには URP が必要です。
+10. Max angle が 90 以上だと、箱の中のすべての面に映ります。Engine Material から使うのはテクスチャと色だけで、シェーダーは使いません。
+11. 放射状のぼかしは、まだ画像で確認していません。
+12. ブルームの変更は効きません。
+13. エフェクトからシーンの画像に書き込めません。
+14. ターゲットに描けるのは、アンリットか半透明のマテリアルだけです。
+15. 負の値と深度テストには Forward+ が必要です。
+16. URP のレンダラーに LIBERA FX のポストプロセスの機能が必要です。
+<!-- renderer-table:end -->
+
+✓ 描ける · △ 制限付き · ✗ 描けない（補足がなければ、エフェクトのほかの部分は再生します） · ? 未確認 · \* プラグインのコードで確認しただけで、エンジンではまだ動かしていない
+
+自分のエンジンも、[同じ形式](custom-engine.md#renderers)でレンダラーを書きます。
 
 ## 補足 {#notes}
 

@@ -88,6 +88,13 @@ The editor learns about engines from JSON files. The built-in ones are `Assets/E
 { "id": "MyEngine", "displayName": "My Engine", "fileSuffix": "myengine",
   "bindingFormat": "myengine.path.v1", "binding": "path", "pathPrefix": "content/",
   "coordinates": { "axes": [1, 3, -2], "unitsPerMetre": 100 },
+  "renderers": [
+    { "id": "deferred", "name": "Deferred", "engineName": "deferred", "features": {
+      "cpuSprites": { "is": "yes", "from": "run" },
+      "decals": { "is": "yes", "from": "code" } } },
+    { "id": "forward", "name": "Forward", "engineName": "forward", "features": {
+      "cpuSprites": { "is": "yes", "from": "run" },
+      "decals": { "is": "no", "from": "code", "then": "leftOut" } } } ],
   "preview": { "capability": "myenginePackagePreview", "framing": "package", "signalControl": "myengine_preview_signals" } }
 ```
 
@@ -95,7 +102,20 @@ The editor learns about engines from JSON files. The built-in ones are `Assets/E
 - `fileSuffix` names exported packages: `Fire.myengine.lfxp`. A package records its target engine; your importer should refuse packages made for another engine, as the three built-in importers do. Read it with `libera_package_read_info` (`Package.h`: target engine, package version, template and Game I/O port counts, flags such as `LIBERA_PACKAGE_AUTO_DESTROY_WHEN_IDLE` and `LIBERA_PACKAGE_ROOT_EMISSION_KEEP_ALIVE`, which says the root stays alive while its emission can continue) or, in C++, from `loadSpawnablePackage`'s `targetEngine`; do not parse the header yourself.
 - `binding` is `path` (assets are referenced by a path string, with `pathPrefix`) or `engine` (the engine resolves an opaque identity).
 - `coordinates` (required) is your engine's space, the one place it is written. `axes` names the engine axis that the effect's X (right), Y (up) and Z (forward) become: 1, 2 or 3 for your X, Y, Z, negative to flip, each once. `unitsPerMetre` is how many of your units one metre is (1e-9 to 1e9). The example is a Z-up, left-handed engine in centimetres: effect up is your +Z and effect forward your −Y. The editor refuses a broken basis, works out the handedness and shows it (`libera_target_engines`), and converts the Engine Meshes your adapter sends with it; your `asset_mesh` replies may then leave out `axes` and `unitsPerMetre`. If a reply does name them and they differ, the editor uses the reply's values for that mesh and writes a warning to its log. At run time, give Core the same values with `setCoordinateBasis` (Step 3); a game with its own space may set others there ([Units](engine-differences.md#units)).
+- `renderers` (required, at least one) names the renderers of your engine and what each can draw. See [below](#renderers).
 - `preview` (optional) is how [live preview](#live-preview) reaches your engine: `capability` is the hello capability that asks for package preview; `framing` is `package` (each Program frame is the package) or `packageWithBindings` (`LFXU`, then the resource bindings JSON, then the package); `signalControl` names the Editor Send control message; `projectResources: false` says your engine cannot resolve project-scoped resources; `parameterDeltaCapability` limits parameter deltas to clients that also announce it. Without it, the editor sends your engine no packages.
+
+### Renderers {#renderers}
+
+Name the renderers that a game can use with your engine. For most engines Deferred and Forward are enough; Forward+ counts as Forward. If your engine has only one, or one of another name, list just that.
+
+- `id` is what projects and effects save, so keep it. `name` is shown behind the engine's name. `engineName` is your engine's own name of it.
+- `features` says what the renderer does with each feature. A feature that you leave out is unknown, so a short file claims nothing. The features: `cpuSprites`, `cpuModels`, `cpuRibbons`, `cpuMetaballs`, `gpuParticles`, `gpuSurfaceMaterials`, `fluids`, `stillTextures`, `movingTextures`, `proceduralMaterials`, `depthFade`, `decals`, `sceneDepth`, `postProcess`, `renderTargets`, `renderTargetModels`, `distortion`. The table on the [engine differences](engine-differences.md#renderers) page shows what they mean.
+- `is`: `yes`, `limited`, `no` or `unknown`. `from`: `run` when you have seen it in the engine, `code` when you only know it from the code. `check` can name your test for a `run`.
+- `then` is required for `no`: `leftOut` when the rest of the effect plays, `effectDoesNotStart` when it does not.
+- `why` is a sentence for the author: the limit, the reason or the setting that is needed.
+
+The editor refuses a file with an unknown feature or field and names it.
 
 Packages are made with the editor's export or the converter ([Batch conversion](batch-conversion.md)). Effects reference engine assets (materials, meshes, textures) by **identity strings** the package keeps opaque; your adapter resolves them. See `docs/design/engine-resources.md` and `docs/asset-references.md` in the repository.
 

@@ -14,5 +14,75 @@
     "framing": "package",
     "signalControl": "godot_preview_signals",
     "projectResources": false
-  }
+  },
+  "renderers": [
+    {
+      "id": "forwardPlus",
+      "name": "Forward+",
+      "engineName": "forward_plus",
+      "features": {
+        "cpuSprites": { "is": "yes", "from": "run", "check": "godot:real_graphics_render_smoke" },
+        "cpuModels": { "is": "yes", "from": "run", "check": "godot:real_graphics_render_smoke" },
+        "cpuRibbons": { "is": "yes", "from": "run", "check": "godot:real_graphics_render_smoke" },
+        "cpuMetaballs": { "is": "yes", "from": "run", "check": "godot:scope_draws_smoke" },
+        "gpuParticles": { "is": "yes", "from": "run", "check": "godot:scope_draws_smoke" },
+        "gpuSurfaceMaterials": { "is": "limited", "from": "run", "check": "godot:gpu_ribbon_material_smoke", "why": "EngineWhy.gpuSurfaceShader" },
+        "fluids": { "is": "yes", "from": "run", "check": "godot:fluid_2d_models_smoke" },
+        "stillTextures": { "is": "yes", "from": "run", "check": "godot:procedural_resources_smoke" },
+        "movingTextures": { "is": "yes", "from": "run", "check": "godot:procedural_resources_smoke" },
+        "proceduralMaterials": { "is": "yes", "from": "run", "check": "godot:procedural_resources_smoke" },
+        "depthFade": { "is": "yes", "from": "run", "check": "godot:visual_decal_soft_smoke" },
+        "decals": { "is": "limited", "from": "run", "check": "godot:visual_decal_soft_smoke", "why": "EngineWhy.decalGodot" },
+        "sceneDepth": { "is": "yes", "from": "run", "check": "godot:scene_depth_smoke" },
+        "postProcess": { "is": "limited", "from": "run", "check": "godot:post_process_smoke", "why": "EngineWhy.noBloom" },
+        "renderTargets": { "is": "yes", "from": "run", "check": "godot:render_target_smoke" },
+        "renderTargetModels": { "is": "yes", "from": "run", "check": "godot:render_target_smoke" },
+        "distortion": { "is": "yes", "from": "run", "check": "godot:render_target_smoke" }
+      }
+    },
+    {
+      "id": "mobile",
+      "name": "Mobile",
+      "engineName": "mobile",
+      "features": {
+        "cpuSprites": { "is": "yes", "from": "run", "check": "godot:real_graphics_render_smoke" },
+        "cpuModels": { "is": "yes", "from": "run", "check": "godot:real_graphics_render_smoke" },
+        "cpuRibbons": { "is": "yes", "from": "run", "check": "godot:real_graphics_render_smoke" },
+        "cpuMetaballs": { "is": "yes", "from": "run", "check": "godot:scope_draws_smoke" },
+        "gpuParticles": { "is": "yes", "from": "run", "check": "godot:scope_draws_smoke" },
+        "gpuSurfaceMaterials": { "is": "limited", "from": "run", "check": "godot:gpu_ribbon_material_smoke", "why": "EngineWhy.gpuSurfaceShader" },
+        "fluids": { "is": "yes", "from": "run", "check": "godot:fluid_2d_models_smoke" },
+        "stillTextures": { "is": "yes", "from": "run", "check": "godot:procedural_resources_smoke" },
+        "movingTextures": { "is": "yes", "from": "run", "check": "godot:procedural_resources_smoke" },
+        "proceduralMaterials": { "is": "yes", "from": "run", "check": "godot:procedural_resources_smoke" },
+        "depthFade": { "is": "yes", "from": "run", "check": "godot:visual_decal_soft_smoke" },
+        "decals": { "is": "limited", "from": "run", "check": "godot:visual_decal_soft_smoke", "why": "EngineWhy.decalGodot" },
+        "sceneDepth": { "is": "yes", "from": "run", "check": "godot:scene_depth_smoke" },
+        "postProcess": { "is": "no", "from": "code", "then": "leftOut", "why": "EngineWhy.sceneColorNotWritable" },
+        "renderTargets": { "is": "yes", "from": "run", "check": "godot:render_target_smoke" },
+        "renderTargetModels": { "is": "limited", "from": "run", "check": "godot:render_target_smoke", "why": "EngineWhy.targetNeedsForwardPlus" },
+        "distortion": { "is": "no", "from": "run", "check": "godot:render_target_smoke", "then": "leftOut", "why": "EngineWhy.sceneColorNotWritable" }
+      }
+    },
+    {
+      "id": "compatibility",
+      "name": "Compatibility",
+      "engineName": "gl_compatibility",
+      "features": {
+        "cpuSprites": { "is": "yes", "from": "run", "check": "godot:real_graphics_render_smoke" },
+        "cpuModels": { "is": "yes", "from": "run", "check": "godot:real_graphics_render_smoke" },
+        "cpuRibbons": { "is": "yes", "from": "run", "check": "godot:real_graphics_render_smoke" },
+        "cpuMetaballs": { "is": "yes", "from": "run", "check": "godot:material_parameter_smoke" },
+        "gpuParticles": { "is": "no", "from": "run", "check": "godot:compatibility_smoke", "then": "leftOut" },
+        "gpuSurfaceMaterials": { "is": "no", "from": "code", "then": "leftOut" },
+        "fluids": { "is": "no", "from": "run", "check": "godot:compatibility_smoke", "then": "leftOut" },
+        "stillTextures": { "is": "yes", "from": "run", "check": "godot:texture_assets_smoke", "why": "EngineWhy.stillTextureFile" },
+        "movingTextures": { "is": "no", "from": "code", "then": "effectDoesNotStart", "why": "EngineWhy.movingTexture" },
+        "proceduralMaterials": { "is": "yes", "from": "code" },
+        "sceneDepth": { "is": "no", "from": "code", "then": "leftOut" },
+        "postProcess": { "is": "no", "from": "code", "then": "leftOut" },
+        "distortion": { "is": "no", "from": "code", "then": "leftOut" }
+      }
+    }
+  ]
 }

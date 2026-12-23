@@ -9,6 +9,7 @@
   "group": "GPU",
   "portType": "Float",
   "portCategory": "Parameter",
+  "needs": ["gpuParticles"],
   "places": { "effect": "usable", "spawnable": "usable" },
   "inputPorts": [
     {

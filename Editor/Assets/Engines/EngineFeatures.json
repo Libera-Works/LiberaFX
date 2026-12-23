@@ -1,0 +1,22 @@
+{
+  "$comment": "#391 (docs/design/target-renderers.md): everything a renderer of an engine can lack. An engine definition says for each renderer what it does with these (EngineRenderers.cs), a node definition names the ones it needs (\"needs\"). page: in docs/site.",
+  "features": [
+    { "id": "cpuSprites", "nameKey": "EngineFeature.cpuSprites", "page": "cpu-particles.md" },
+    { "id": "cpuModels", "nameKey": "EngineFeature.cpuModels", "page": "cpu-particles.md" },
+    { "id": "cpuRibbons", "nameKey": "EngineFeature.cpuRibbons", "page": "ribbon-renderer.md" },
+    { "id": "cpuMetaballs", "nameKey": "EngineFeature.cpuMetaballs", "page": "render-graph.md" },
+    { "id": "gpuParticles", "nameKey": "EngineFeature.gpuParticles", "page": "gpu-particles.md" },
+    { "id": "gpuSurfaceMaterials", "nameKey": "EngineFeature.gpuSurfaceMaterials", "page": "engine-integration.md#engine-materials" },
+    { "id": "fluids", "nameKey": "EngineFeature.fluids", "page": "fluid.md" },
+    { "id": "stillTextures", "nameKey": "EngineFeature.stillTextures", "page": "procedural-resources.md" },
+    { "id": "movingTextures", "nameKey": "EngineFeature.movingTextures", "page": "procedural-resources.md" },
+    { "id": "proceduralMaterials", "nameKey": "EngineFeature.proceduralMaterials", "page": "procedural-resources.md" },
+    { "id": "depthFade", "nameKey": "EngineFeature.depthFade", "page": "procedural-resources.md#soft-particles" },
+    { "id": "decals", "nameKey": "EngineFeature.decals", "page": "decal-renderer.md" },
+    { "id": "sceneDepth", "nameKey": "EngineFeature.sceneDepth", "page": "fields.md#collide-with-the-scene-scene-depth" },
+    { "id": "postProcess", "nameKey": "EngineFeature.postProcess", "page": "engine-integration.md#post-process" },
+    { "id": "renderTargets", "nameKey": "EngineFeature.renderTargets", "page": "render-targets.md" },
+    { "id": "renderTargetModels", "nameKey": "EngineFeature.renderTargetModels", "page": "render-targets.md" },
+    { "id": "distortion", "nameKey": "EngineFeature.distortion", "page": "render-targets.md" }
+  ]
+}

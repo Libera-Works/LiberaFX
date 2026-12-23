@@ -19,9 +19,10 @@ public static class LiberaMaterialParameters
     public static LiberaMaterialParameter? Find(string fullName) =>
         Items.FirstOrDefault(item => List.FullName(item.Parameter) == fullName);
 
-    private static (MaterialParameterList, IReadOnlyList<LiberaMaterialParameter>) Load()
+    private static (MaterialParameterList, IReadOnlyList<LiberaMaterialParameter>) Load() => BuiltInAssets.Read("MaterialParameters", "libera.params", Read);
+
+    private static (MaterialParameterList, IReadOnlyList<LiberaMaterialParameter>) Read(Stream stream)
     {
-        using var stream = BuiltInAssets.Open("MaterialParameters", "libera.params");
         var file = JsonSerializer.Deserialize<ListFile>(stream, new JsonSerializerOptions(JsonSerializerDefaults.Web)
         { ReadCommentHandling = JsonCommentHandling.Skip }) ?? throw new InvalidDataException("libera.params.json is empty.");
         if (file.SchemaVersion != 1 || file.Owner != Owner || file.Parameters is not { Count: > 0 and <= MaterialParameterList.FirstChannel / MaterialParameterList.Lanes })

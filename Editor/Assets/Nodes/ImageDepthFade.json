@@ -10,6 +10,7 @@
   "groupNameKey": "Procedural.Group",
   "portType": "FloatX4",
   "portCategory": "Parameter",
+  "needs": ["depthFade"],
   "places": { "proceduralMaterial": "usable" },
   "pixelOperator": "libera.nodes.image/DepthFade",
   "inputPorts": [

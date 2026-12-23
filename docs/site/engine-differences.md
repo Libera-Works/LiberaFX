@@ -19,7 +19,7 @@ checked in all three engines.
 | [Fluid](fluid.md) 2D surface and 3D volume: sorting | △ | ✓ | ✓ |
 | GPU particles, fluids, Scene Depth and the ComputeOnly topology backend on Godot's Compatibility renderer | — | — | ✗ |
 | Metaball Renderer built-in surface: lighting and shadows | △ | △ | ✓ |
-| GPU Metaball Renderer with an Engine Material | ? | ? | △ |
+| GPU Metaball Renderer with an Engine Material | ✓ | ✓ | △ |
 | [GPU particle ribbon](ribbon-renderer.md#ribbons-of-gpu-particles) with an Engine Material | ✓ | ✓ | △ |
 | [GPU particle Constraints](gpu-particles.md#gpu-constraints) | ✓ | △ | △ |
 | [A node with a shader function](gpu-particles.md#own-shader-nodes) of the project | ✗ | ✓ | ✓ |
@@ -40,6 +40,57 @@ checked in all three engines.
 | [Quality and LOD](quality-lod.md): each camera draws its own LOD band | △ | △ | △ |
 
 ✓ supported · ✗ not supported · ? implemented, not verified · △ works with a limit
+
+## What each renderer can draw {#renderers}
+
+The renderers of an engine differ too. This table is made from the engine
+definitions that the editor reads.
+
+<!-- renderer-table:begin -->
+| Feature | Unreal Engine Deferred | Unreal Engine Forward | Unreal Engine Mobile | Unity URP | Unity Built-in | Godot Forward+ | Godot Mobile | Godot Compatibility |
+| --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| [CPU sprites](cpu-particles.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |
+| [CPU models](cpu-particles.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |
+| [CPU ribbons](ribbon-renderer.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |
+| [CPU metaballs](render-graph.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |
+| [GPU particles](gpu-particles.md) | ✓ | ? | ✗\* (1) | ✓ | ✓ | ✓ | ✓ | ✗ |
+| [Engine Material on a GPU metaball or GPU ribbon](engine-integration.md#engine-materials) | ✓ | ? | ✗\* (1) | ? | ✓ | △ (2) | △ (2) | ✗\* |
+| [Fluids](fluid.md) | △ (3) | ? | ✗\* (1) | ? | ✓ | ✓ | ✓ | ✗ |
+| [Procedural Texture that stays the same](procedural-resources.md) | ✓ | ? | ? | ✓\* | ✓ | ✓ | ✓ | ✓ (4) |
+| [Procedural Texture that moves](procedural-resources.md) | ✓ | ? | ? | ✓\* | ✓ | ✓ | ✓ | ✗\* (5) |
+| [Procedural Material](procedural-resources.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓\* |
+| [Soft particles (Depth Fade)](procedural-resources.md#soft-particles) | ✓ | ? | ? | ✓ (6) | ? | ✓ | ✓ | ? |
+| [Decals](decal-renderer.md) | △ (7) | ? | ? | △ (8) | ✗\* (9) | △ (10) | △ (10) | ? |
+| [Scene Depth collision](fields.md#collide-with-the-scene-scene-depth) | ✓ | ? | ✗\* | ? | ✓ | ✓ | ✓ | ✗\* |
+| [Post Process Screen](engine-integration.md#post-process) | △ (11) | ? | ? | ? | △ (12) | △ (12) | ✗\* (13) | ✗\* |
+| [Render Target: sprites](render-targets.md) | ✓ | ? | ✗\* | ✓ | ✓ | ✓ | ✓ | ? |
+| [Render Target: models, ribbons and metaballs](render-targets.md) | △ (14) | ? | ✗\* | ✓ | ✓ | ✓ | △ (15) | ? |
+| [Distortion](render-targets.md) | ✓ | ? | ✗\* | ✓ (16) | ✓ | ✓ | ✗ (13) | ✗\* |
+
+1. Needs Shader Model 5. The whole effect does not start.
+2. The material must be a shader that includes libera_metaball.gdshaderinc. Any other material gets the built-in look.
+3. Drawn after tone mapping, and the 2D surface is not hidden behind objects.
+4. Plays from the picture file that the import makes.
+5. Use a texture without time and without connected inputs. The whole effect does not start.
+6. Needs Depth Texture in the URP asset.
+7. There is no Max angle: a decal shows on every surface in its box.
+8. The URP renderer needs the Decal feature. An Engine Material takes the decal's color only through a property named _LiberaDecalColor.
+9. Unity's decals need URP.
+10. With a Max angle of 90 or more a decal shows on every surface in its box. An Engine Material gives its textures and its color, not its shader.
+11. Radial blur has not been checked in a picture yet.
+12. The bloom change has no effect.
+13. An effect cannot write the picture of the scene there.
+14. Only unlit or translucent materials draw into the target.
+15. Negative values and the depth test need Forward+.
+16. The URP renderer needs the LIBERA FX Post Process feature.
+<!-- renderer-table:end -->
+
+✓ yes · △ with a limit · ✗ not drawn; the other parts of the effect play, unless
+a note says otherwise · ? not checked yet · \* read in the plugin's code, not
+yet run in the engine
+
+An engine of your own states its renderers in the
+[same form](custom-engine.md#renderers).
 
 ## Notes {#notes}
 

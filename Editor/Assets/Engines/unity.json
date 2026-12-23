@@ -12,5 +12,50 @@
     "capability": "unityPackagePreview",
     "framing": "packageWithBindings",
     "signalControl": "unity_preview_signals"
-  }
+  },
+  "renderers": [
+    {
+      "id": "urp",
+      "name": "URP",
+      "engineName": "urp",
+      "features": {
+        "cpuSprites": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaScopeDrawsVerification.Run" },
+        "cpuModels": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaScopeDrawsVerification.Run" },
+        "cpuRibbons": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaScopeDrawsVerification.Run" },
+        "cpuMetaballs": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaScopeDrawsVerification.Run" },
+        "gpuParticles": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaScopeDrawsVerification.Run" },
+        "stillTextures": { "is": "yes", "from": "code" },
+        "movingTextures": { "is": "yes", "from": "code" },
+        "proceduralMaterials": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaRenderTargetVerification.Run" },
+        "depthFade": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run", "why": "EngineWhy.needsUrpDepthTexture" },
+        "decals": { "is": "limited", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run", "why": "EngineWhy.decalUrp" },
+        "renderTargets": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaRenderTargetVerification.Run" },
+        "renderTargetModels": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaRenderTargetVerification.Run" },
+        "distortion": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaRenderTargetVerification.Run", "why": "EngineWhy.needsUrpFeature" }
+      }
+    },
+    {
+      "id": "builtin",
+      "name": "Built-in",
+      "engineName": "builtin",
+      "features": {
+        "cpuSprites": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaMaterialParameterVerification.Run" },
+        "cpuModels": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaMaterialParameterVerification.Run" },
+        "cpuRibbons": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunRibbonPackage" },
+        "cpuMetaballs": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaMetaballVerification.Run" },
+        "gpuParticles": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaMaterialParameterVerification.Run" },
+        "gpuSurfaceMaterials": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaGpuRibbonMaterialVerification.Run" },
+        "fluids": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaFluid2DModelsVerification.Run" },
+        "stillTextures": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaProceduralVerification.Run" },
+        "movingTextures": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaProceduralVerification.Run" },
+        "proceduralMaterials": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaProceduralVerification.Run" },
+        "decals": { "is": "no", "from": "code", "then": "leftOut", "why": "EngineWhy.decalNeedsUrp" },
+        "sceneDepth": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaSceneDepthVerification.Run" },
+        "postProcess": { "is": "limited", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaPostProcessVerification.Run", "why": "EngineWhy.noBloom" },
+        "renderTargets": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaRenderTargetVerification.Run" },
+        "renderTargetModels": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaRenderTargetVerification.Run" },
+        "distortion": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaRenderTargetVerification.Run" }
+      }
+    }
+  ]
 }

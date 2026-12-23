@@ -1,6 +1,6 @@
 # Target renderers: what cannot be drawn is grey (#391)
 
-Status: design, 2026-12-23. Nothing is built. The questions for the user are in §11.
+Status: design, 2026-12-23. Request 1 of §10 is built. The questions for the user are in §11.
 
 A project checks the renderers its game uses: Unreal Deferred, Forward or Mobile, Unity URP or Built-in, Godot Forward+, Mobile or
 Compatibility. A node that one of them cannot draw is grey in the graph, and so is every node that contains it. The reason is on the
@@ -43,10 +43,13 @@ without a connected engine, and a studio's engine needs no code for it.
   with a short file, never claims something that nobody looked at.
 - `from`: `run` (seen in the engine) or `code` (read in the plugin). `check` names the test, when there is one.
 - `then`, for `no`: `leftOut` (the rest plays) or `effectDoesNotStart`. The second is far worse, and the text says so.
-- `limited` and `no` can carry `why`, a text key; without it the general sentence is used: "Not drawn in Godot Compatibility."
+- `why` is a text key, or the sentence itself in an engine file of one's own. `yes` can have one too, for a setting that the game must
+  switch on. Without it the general sentence is used: "Not drawn in Godot Compatibility."
 - `engineName` is the engine's own name of the renderer, for the plugins and the tests.
+- **`renderers` is required, with at least one entry.** Number and names come only from here: no code of the editor, converter or Core
+  knows a renderer such as Deferred or Forward (§13).
 
-**The features** are a closed list in one file (`Editor/Assets/EngineFeatures.json`): id, name key, link to the page. An engine file
+**The features** are a closed list in one file (`Editor/Assets/Engines/EngineFeatures.json`): id, name key, link to the page. An engine file
 with an unknown feature id is refused, and the error names the ids there are.
 
 **Which node needs which feature** is stored in the node definition (`"needs": ["decals"]`), next to `places` (#121). What depends
@@ -95,41 +98,57 @@ GPU particles whose operations live only inside a program, not as graph nodes, a
 
 | Feature | Unreal Deferred | Unreal Forward | Unreal Mobile | Unity URP | Unity Built-in | Godot Forward+ | Godot Mobile | Godot Compatibility |
 | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| `cpuSprites` | ✓ r | ? | ? | ✓ r | ✓ r | ✓ r | ✓ r | ✓ r |
-| `cpuModels`, `cpuRibbons`, `cpuMetaballs` | ✓ r | ? | ? | ✓ r | ✓ r | ✓ r | ✓ r | ✓ r (1) |
+| `cpuSprites`, `cpuModels`, `cpuRibbons` | ✓ r | ? | ? | ✓ r | ✓ r | ✓ r | ✓ r | ✓ r (1) |
+| `cpuMetaballs` | ✓ r | ? | ? | ✓ r | ✓ r | ✓ r | ✓ r | ✓ r |
 | `gpuParticles` | ✓ r | ? | ✗ c (2) | ✓ r | ✓ r | ✓ r | ✓ r | ✗ r (3) |
+| `gpuSurfaceMaterials` | ✓ r | ? | ✗ c (2) | ? | ✓ r | △ r | △ r | ✗ c (3) |
 | `fluids` | △ r (4) | ? | ✗ c (2) | ? | ✓ r | ✓ r | ✓ r | ✗ r (3) |
 | `stillTextures` | ✓ r | ? | ? | ✓ c | ✓ r | ✓ r | ✓ r | ✓ r (5) |
-| `movingTextures` | ✓ r | ? | ? | ✓ c | ✓ r | ✓ r | ✓ r | ✗ r (6) |
+| `movingTextures` | ✓ r | ? | ? | ✓ c | ✓ r | ✓ r | ✓ r | ✗ c (6) |
 | `proceduralMaterials` | ✓ r | ? | ? | ✓ r | ✓ r | ✓ r | ✓ r | ✓ c (7) |
 | `depthFade` | ✓ r | ? | ? | ✓ r (8) | ? | ✓ r | ✓ r | ? |
-| `decals` | △ r (9) | ? | ? | △ r (8, 9) | ✗ c | △ r (9) | △ r (9) | ? (10) |
-| `sceneDepth` | ✓ r | ? | ? | ? | ✓ r | ✓ r | ✓ r | ✗ c |
-| `postProcess` | △ r (11) | ? | ? | ? | △ r | △ r | ✗ c | ✗ c |
-| `renderTargets` | ✓ r | ? | ? | ✓ r | ✓ r | ✓ r | ✓ r | ? |
-| `renderTargetModels` | △ r | ? | ? | ✓ r | ✓ r | ✓ r | △ r (12) | ? |
-| `distortion` | ✓ r | ? | ? | ✓ r | ✓ r | ✓ r | ✗ c | ✗ c |
-| `gpuSurfaceMaterials` | ? | ? | ✗ c (2) | ? | ? | △ r | △ r | ✗ r (3) |
+| `decals` | △ r (9) | ? (13) | ? (13) | △ r (8, 9) | ✗ c | △ r (9) | △ r (9) | ? (10) |
+| `sceneDepth` | ✓ r | ? | ✗ c (14) | ? | ✓ r | ✓ r | ✓ r | ✗ c |
+| `postProcess` | △ r (11) | ? | ? | ? | △ r (11) | △ r (11) | ✗ c | ✗ c |
+| `renderTargets` | ✓ r | ? | ✗ c (14) | ✓ r | ✓ r | ✓ r | ✓ r | ? |
+| `renderTargetModels` | △ r | ? | ✗ c (14) | ✓ r | ✓ r | ✓ r | △ r (12) | ? |
+| `distortion` | ✓ r | ? | ✗ c (14) | ✓ r (8) | ✓ r | ✓ r | ✗ r | ✗ c |
 
-1. The 113 samples were started there, and `real_graphics_render_smoke` runs there. That is not a comparison of every picture.
-2. The runtime refuses below Shader Model 5 (`LiberaGpuEffectRuntime.cpp`). A phone that offers SM5 is not covered by this cell.
-3. Today the whole effect does not start. With `fix/godot-decal-and-compatibility` (f7a87be57, not landed) the part is left out and the
-   rest plays. The cell is `no` in both cases; `then` changes with that branch.
+1. `real_graphics_render_smoke` draws a CPU sprite, a ribbon and models there. That is not a comparison of every picture.
+2. The runtime refuses below Shader Model 5 (`LiberaGpuEffectRuntime.cpp`), and the effect fails. A phone that offers SM5 is not covered
+   by this cell.
+3. The part is left out and the rest plays (`compatibility_smoke`). For a material on a GPU surface this follows from the missing particles.
 4. Drawn after tone mapping; the 2D surface is not hidden behind objects.
-5. With `feat/godot-cpu-pictures`, not landed. Before it a still texture has no file in Compatibility, and the cell is `no`. 55 of the 65
-   samples that did not start do start with a placeholder file for each still texture.
-6. The whole effect does not start. 10 of the 65 samples have a moving texture.
+5. From the file that the import makes (`texture_assets_smoke` plays an effect in a Compatibility project).
+6. The whole effect does not start. The test checks the import's sentence about it, not the start itself, so the cell is `code`.
 7. Materials with time or wired values were not run there.
-8. Needs a setting of the URP asset or its renderer (§6): Depth Texture for soft particles, the Decal feature for decals.
+8. Needs a setting of the URP asset or its renderer (§6): Depth Texture for soft particles, the Decal feature for decals, our Post
+   Process feature for distortion.
 9. Differences in Max angle, colour and material are on the engine differences page.
 10. Our plugin creates Godot's own Decal node and has no check for the renderer. No test ran in Compatibility. Godot 4.8's documentation
     contradicts itself: the Decal class says "not Compatibility", the page about renderers says supported, 8 per surface. To be run.
-11. Radial blur has not been looked at in a picture.
+11. Unreal: radial blur has not been looked at in a picture. Unity Built-in and Godot: the bloom change has no effect.
 12. Signed values and the depth test need Forward+.
+13. Our decals are the engine's decal component with a material that sets Base Color and Opacity. What Forward and Mobile do with it is
+    the engine's matter and depends on the project's DBuffer setting. To be run.
+14. Our plugin takes the scene depth in `PostRenderBasePassDeferred_RenderThread` and draws the slots and the distortion in
+    `PrePostProcessPass_RenderThread`. Unreal's mobile renderer calls neither; it has hooks of its own (`…Mobile_RenderThread`), which we
+    do not implement. Both are called by the desktop renderer with Forward Shading too, so Forward stays `?`, not `✗`. Most Post Process
+    values go through the view's own settings, so that cell stays `?`.
 
 **What the table shows:** Unreal Forward and Mobile are almost entirely unknown: no test was found that runs with them. Checking them says
-little until the tests have run there once. The cells were filled from the page, the test lists and the code. Request 1 goes through
-each `r` again and names its test; a cell for which no test can be named becomes `c` or `?`.
+little until the tests have run there once. Each `r` names its test in the definition file.
+
+**What our own code reads of the scene** (searched in the code, the shaders and the expressions inside the shipped Unreal materials,
+2026-12-23): scene depth and scene colour, in all three engines. Nothing reads the GBuffer: no normals, base colour, roughness or custom
+depth. Of our materials only the Alpha and Additive ones read the scene, and only its depth. So no feature of the table is missing in
+Forward because of a GBuffer. A user's own material can need it (§14).
+
+**What a run in Unreal Forward or Mobile needs** (for request 7): `r.ForwardShading` and `r.Mobile.ShadingPath` are read when the engine
+starts, so each needs a test project of its own whose `DefaultEngine.ini` sets it, a first start that compiles the shaders for it (long,
+once per engine version), and an own entry in the Unreal runner with a list of tests. Mobile also needs the mobile renderer on the desktop
+(a mobile feature level preview or `-featureleveles31`). The existing tests can be used as they are; those that compare colours may need
+other limits.
 
 ## 6. Quality levels, fallbacks and settings the editor cannot see
 
@@ -249,7 +268,7 @@ generated files are up to date. (b) In the engine: one test per renderer plays o
 
 | | Content | Leaves behind |
 | --- | --- | --- |
-| **1** | `renderers` in the three definitions, the feature list, `needs`, their readers and checks, the generated table on the page | The table as data; nothing changes in the editor |
+| **1** (built) | `renderers` in the three definitions, the feature list, `needs`, their readers and checks, the generated table on the page | The table as data; nothing changes in the editor |
 | **2** | The project setting, its place in the settings, MCP read and set | The choice is saved, with the number of features not checked |
 | **3** | The judgement (kinds first), grey card, mark, tooltip, Inspector, parents with number and jump, colour in every scheme, cost test | The main part |
 | **4** | The rules of §4, with Core's answer for textures | Moving and still textures are told apart |
@@ -257,21 +276,138 @@ generated files are up to date. (b) In the engine: one test per renderer plays o
 | **6** | The plugins: shared sentences; Unity's look at all quality levels at import and build; Godot's overrides and real fallback; Unreal's project settings | The gaps that depend on a setting are named |
 | **7** | One engine test per renderer. First Godot (three renderers in one build), then Unity Built-in and URP, then Unreal Forward and Mobile | The question marks in §5 disappear |
 
-1 waits for the two Godot branches (notes 3 and 5), or its cells are changed when they land. 3 touches the same card as other editor
-work and should be alone in the queue. 7 is where the engines are needed and takes most of the machine time.
+| **8** | §12: the renderer in Core and in the C ABI, the three plugins report it, conformance checks | A plugin says which renderer is in use; nothing changes in a picture |
+| **9** | §12: the columns in the table, compiler, package, Core; MCP | A row can be off for a renderer; fluids and Post Process Screens have a row |
+| **10** | §14: the import check of materials in Unreal | |
+
+3 touches the same card as other editor work and should be alone in the queue. 7 is where the engines are needed and takes most of the
+machine time. 8 and 9 come after 3, as the user decided; 8 can run beside 4 to 6.
 
 ## 11. Questions for the user
 
-1. **Which renderers are checked at first?** Recommended: none in a project that exists. Then nothing is grey, and nothing looks different
+Answered on 2026-12-23: 2, 7 and 8. **1, 3, 4, 5 and 6 are recommendations that are not confirmed.** They get built as recommended, each at
+one place, so that it can still be changed.
+
+1. **Which renderers are checked at first?** Recommendation, not confirmed: none in a project that exists. Then nothing is grey, and nothing looks different
    after the update. The settings and the Target engines card say "No renderers chosen: nothing is checked", with a button. A **new**
    project starts with the usual one of each engine: Unreal Deferred, Unity URP, Godot Forward+.
-2. **May an effect have an exception?** The setting is for the whole project, as decided, and the effect's target engines narrow it. An
-   effect made only for PC is still grey when Mobile is checked. Recommended: no exception at first; add one when it disturbs.
-3. **Is something that is not known shown on the card too?** Recommended: no, only in the Inspector and as a number in the settings. With
+2. **May an effect have an exception?** Answered (2026-12-23): yes, per row of the Quality and LOD table (§12).
+3. **Is something that is not known shown on the card too?** Recommendation, not confirmed: no, only in the Inspector and as a number in the settings. With
    Unreal Mobile checked nearly every card would have a question mark today, and the grey would no longer stand out.
-4. **Unity HDRP in the list?** Recommended: no. The docs say that it is not a target. Listed with question marks it would look
+4. **Unity HDRP in the list?** Recommendation, not confirmed: no. The docs say that it is not a target. Listed with question marks it would look
    like a promise.
-5. **Can a grey node still be added from the menu?** Recommended: yes, with the mark and the reason. Blocking it would get in the way of
+5. **Can a grey node still be added from the menu?** Recommendation, not confirmed: yes, with the mark and the reason. Blocking it would get in the way of
    effects that use it only on strong devices.
-6. **A draw that is off at a low quality tier: grey or not?** Recommended: grey in the first version (§6). Later the project can
-   say which tiers a renderer is used at.
+6. **A draw that is off at a low quality tier: grey or not?** Recommendation, not confirmed: grey (§6). Since §12 the author switches the row off for the
+   renderer itself, so the tier need not say it.
+7. **Do fluids and Post Process Screens get a row in the table?** Answered: yes, one row each, with the quality tiers too (§12).
+8. **Is a changed engine described by a file that states only the differences?** Answered: no (§13).
+
+## 12. A row can be off for a renderer
+
+**Decided by the user (2026-12-23):** the Quality and LOD table gets one column per checked renderer next to the quality tiers. A row draws
+when both its tier and the renderer in use are on. Everything is on by default. A row that is off for a renderer counts as handled. And
+every plugin, also that of an engine of one's own, states which renderers it has and which one is in use.
+
+### The table
+
+- One column per renderer that the project checks and that belongs to one of the effect's target engines. With one checked renderer
+  there are no columns, unless a row of this effect is already off for it: a setting that has an effect is never invisible.
+- **Fluids and Post Process Screens get a row each** (user, 2026-12-23), with the quality tiers too. They had none, so nothing could switch
+  them off but a Spawnable Group around them.
+- The parent rule stays: a row above that is off greys out the checks below it.
+- **When off** (Hide or Stop) is one setting for the row and holds for tiers and renderers alike.
+- **The judgement of §3** leaves out a row for the renderers it is off for, and everything inside it. A shared node beside the rows, such as
+  a Procedural Texture, is judged by its users: it is handled for a renderer when every row that uses it is off there. The Inspector of
+  such a node says which row still uses it.
+
+### What is saved
+
+| | Form |
+| --- | --- |
+| In the effect | On the row, next to `drawLevels`: the renderers it is **off** for, by id: `"drawRenderers": ["Godot/compatibility"]`. Nothing saved means on |
+| In the package | `drawLevels.renderers`: the list of ids that occur; each entry of `entries` also gets the places in that list where it is off. `simulationStops` gets the same list for rows with Stop. The root also gets `renderers`: the ids of the engine's definition and the ones the project checks. All of it only when the project checks renderers |
+
+- **Ids, never positions**, in everything that people or projects keep. A place in a list occurs only inside one package, next to the list.
+- **The project checks another renderer later:** its column appears with every row on, and what it cannot draw becomes grey. The effect
+  need not be changed or exported again to keep working: it draws there as today.
+- **The project unchecks a renderer, or the definition no longer has it:** the value stays in the effect, no column and no error is shown,
+  and the compiler leaves it out of the package, because nobody could see why a row is missing. When the renderer comes back, so does the
+  setting. The converter without a project settings file writes every value and says so in one line.
+
+### What the plugin says
+
+One call: `libera_spawnable_host_set_renderer(host, id)`, before the effect's first step and again when the renderer changes. The id is
+the `id` of the definition ("compatibility"), not the engine's own name. Each plugin has one function that finds it:
+
+| | Source | Can it change while playing? |
+| --- | --- | --- |
+| Unreal | Feature level and shading path of the world's scene, `r.ForwardShading` | No |
+| Unity | `GraphicsSettings.currentRenderPipeline`: none is `builtin`, the URP asset `urp`; any other pipeline reports its type name, which no definition knows | Yes: a quality level or a script |
+| Godot | `RenderingServer.get_current_rendering_method()`, which also shows a fallback | No |
+
+**Nothing reported, or an id that is not in the package's list of the definition's renderers:** every row draws as today, and one warning
+per effect names the reported id and the ids there are. Never a silent hide. A package without renderer data does not ask and does not warn.
+It costs nothing per frame either: the id is compared once, when it is set, and gives one bit per entry; the test at each draw is the one
+that the tiers make already.
+
+**Conformance.** (a) Without an engine: the ids in the three plugins' functions are the ids of their definitions, read from the source as
+`EngineCoordinateTests` does with the axes. (b) In each engine: a package with one row that is off for the renderer in use, and one that is
+off for another one. (c) For an engine of one's own: the minimal adapter makes the call, its log has a line `renderer <id>`, and the
+page's list of required calls names it. (d) Live preview sends the id in its hello; the editor says when the definition does not list it.
+
+### What "off" means when the effect starts
+
+A moving texture in Compatibility stops the whole effect today, before anything is drawn. So it is not enough to hide the row. **Core
+leaves the draws of such rows out of the description** that the engines prepare from (`libera_render_describe` gets the renderer). An engine
+then never sees them, and materials, textures and meshes that only they use are not made. No engine needs a rule of its own.
+
+- **Hide:** the CPU simulation goes on, as at a tier, because Signals, Fields and events may depend on it.
+- **Stop:** the simulation stops too, and a Spawnable Group does not spawn.
+- **A GPU Particle or fluid** that the renderer cannot run at all is left out with either setting. The table then shows "Stop" for that
+  column, because Hide would promise something that does not happen.
+
+### Groups, Effect nodes, a change while playing
+
+- **Spawnable Groups:** the compiler hands the row's renderers down to every draw inside, as it does with tiers. With Stop the group is a
+  `simulationStops` entry, and spawn requests are dropped.
+- **Effect nodes:** the settings inside the linked effect hold there and are shown read-only; the row of the copy adds its own. Both are
+  lists of ids, so they are simply joined. Bands had to be treated differently because they are counted per effect.
+- **Unity changes the pipeline while playing:** the plugin sets the renderer again. Core gives a new description, and the plugin prepares
+  its drawing objects again at the next step. Particles, Signals and time go on. A stopped row that comes back starts empty, as after a
+  change of tier. The plugin already listens for the change (`activeRenderPipelineTypeChanged`), but not every drawing object is made again
+  today. That part is the largest risk of request 8 and gets a test with a change in both directions.
+- The same sequence of tiers and renderers gives the same particles, so nothing changes for determinism. Two players with different
+  renderers and a Stop row do not have the same particles; a game that needs that uses Hide.
+
+## 13. Engines of one's own, and changed engines
+
+Names and number of the renderers come only from the definition. The example on the page about an engine of one's own shows two, Deferred
+and Forward, and says that Forward+ counts as Forward (user, 2026-12-23). A file may name others or only one: the readers take any list, and
+the test `--engine-renderers` reads a made engine with one renderer of its own name. The bundled engines keep their own entries, because
+Godot's Mobile and Compatibility differ too much from Forward to be put together, and Unity's URP stays one entry (§6).
+
+**A changed Unreal, Unity or Godot uses the bundled definition** (user, 2026-12-23). A studio that took a renderer out leaves it unchecked
+in the project settings. A file that repeats an engine's id is refused, as before. A file that states only the differences to a bundled
+engine was considered and dropped: changed engines are nearly always Unreal, and hardly anybody adds a renderer to it.
+
+**An effect that has a value for a renderer that is gone** (the engine file was changed or is missing on this PC) keeps it. No column, no
+message, nothing in the package (§12). The same goes for the project's list of checked renderers, except that the settings show the id as
+not installed (§3), so that it can be removed.
+
+## 14. A user's own material that reads the GBuffer (Unreal)
+
+A material with a **Scene Texture** node for Base Color, World Normal, Roughness and the like does not compile with Forward Shading: Unreal
+reports "GBuffer scene textures not available with forward shading" and draws its default material instead. Mobile does the same unless the
+project uses the mobile deferred path. With Deferred on the author's PC nobody notices.
+
+- **When:** at import and when an Engine Material is assigned, if the project checks a renderer that has no GBuffer. The package's list of
+  checked renderers (§12) tells the plugin.
+- **How:** the plugin goes through the material's expressions, those of its functions included, and looks for Scene Texture nodes with a
+  GBuffer id. It asks no compiler, because the shaders for the other renderer do not exist on that PC.
+- **What it says:** "Fire: the material M_Shield reads the scene's World Normal (Scene Texture). Unreal Forward has none; Unreal draws its
+  default material there."
+- A definition says it with one more feature, `gbuffer`, that no node needs. Custom expressions with
+  shader code cannot be looked into; the page says so.
+- Unity and Godot are not checked: materials there are shader files, and their use of normals or the GBuffer depends on passes that a
+  search in the text cannot judge.

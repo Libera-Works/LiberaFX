@@ -9,6 +9,7 @@
   "group": "GPU",
   "portType": "Float",
   "portCategory": "Parameter",
+  "needs": ["fluids"],
   "places": { "localField": "usable" },
   "inputPorts": [
     {

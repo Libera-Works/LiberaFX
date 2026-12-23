@@ -8,6 +8,7 @@
     "Placeholders: {fixtures} (root written by .agents/skills/liberafx-local-test-suites/scripts/regen-fixtures.py), {artifacts} (an existing per-entry output folder), {repo}, {project} (absolute project path), {json:<fixture-relative file>:<dotted path>} (a value read from a JSON fixture; numeric segments index arrays).",
     "manual=true: a measurement; -Methods all leaves it out, run it by name under the measure lock (liberafx-local-test-suites skill, Manual timings). Tools/test-features.json lists it under unassigned.",
     "group=true: it may share an editor with others. It works in Edit mode inside its method and ends with LiberaVerification.End (docs/design/unity-shared-editor.md); Tools/Test-UnityGroups.py checks the sources.",
+    "pipelines: the render pipelines it draws with, builtin and urp; absent = builtin only. A cell of the renderer table (Editor/Assets/Engines/unity.json) names a verification that draws with its pipeline.",
     "loop=true, only with group=true: it goes on after its method has returned, in Play mode or in EditorApplication.update or delayCall, until LiberaVerification.End. Such entries share an editor with each other only.",
     "coveredByGroups=[entries]: it runs these one after another. When groups are on and all of them run, it is left out; with each one alone (the full run before main) it runs.",
     "Several entries refuse to run twice in one project (they create fixed Assets folders or result files); such entries carry freshProject=true and run in a fresh copy of the staged project."
@@ -31,6 +32,7 @@
       "timeoutSeconds": 600
     },
     "LiberaFx.Unity.Editor.LiberaDrawOrderVerification.Run": {
+      "pipelines": ["builtin", "urp"],
       "group": true,
       "env": {
         "LIBERAFX_DRAW_ORDER_FIXTURES": "{fixtures}/draw-order",
@@ -79,6 +81,7 @@
       "$comment": "#265 timing: 1, 100 and 500 fountains (about 1 and 1,000 live particles each), batching off vs on alternating, ms per frame in draw-batching-timing.txt (timings only under the measure lock); checks that every case batches."
     },
     "LiberaFx.Unity.Editor.LiberaMaterialParameterVerification.Run": {
+      "pipelines": ["builtin", "urp"],
       "group": true,
       "loop": true,
       "env": {
@@ -159,6 +162,7 @@
       "$comment": "#180 Effect node: two Effect nodes sharing one template body spawn, draw on their own sides and end by themselves (Stop notices, root finished)."
     },
     "LiberaFx.Unity.Editor.LiberaScopeDrawsVerification.Run": {
+      "pipelines": ["urp"],
       "env": {
         "LIBERAFX_EFFECT_NODE_FIXTURES": "{fixtures}/effect-node"
       },
@@ -556,6 +560,7 @@
       "quit": true
     },
     "LiberaFx.Unity.Editor.LiberaFxScenePreviewVerification.Run": {
+      "pipelines": ["builtin", "urp"],
       "group": true,
       "env": {
         "LIBERAFX_DRAW_ORDER_FIXTURES": "{fixtures}/draw-order",
@@ -1059,6 +1064,7 @@
       "timeoutSeconds": 900
     },
     "LiberaFx.Unity.Editor.LiberaGpuDecalVerification.Run": {
+      "pipelines": ["urp"],
       "env": {
         "LIBERAFX_UNITY_POINT_SET_FIXTURES": "{fixtures}/point-set"
       },
@@ -1066,6 +1072,7 @@
       "timeoutSeconds": 900
     },
     "LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run": {
+      "pipelines": ["urp"],
       "env": {
         "LIBERAFX_UNITY_VISUAL_CHECK_FIXTURES": "{fixtures}/visual-check"
       },
@@ -1278,6 +1285,7 @@
       "timeoutSeconds": 900
     },
     "LiberaFx.Unity.Editor.LiberaRenderTargetVerification.Run": {
+      "pipelines": ["builtin", "urp"],
       "env": {
         "LIBERAFX_RENDER_TARGET_FIXTURE_DIR": "{fixtures}/rt",
         "LIBERAFX_RENDER_TARGET_ARTIFACTS": "{artifacts}"
@@ -1355,6 +1363,7 @@
       "timeoutSeconds": 900
     },
     "LiberaFx.Unity.Editor.LiberaSortOrderVerification.RunSpike": {
+      "pipelines": ["builtin", "urp"],
       "env": {
         "LIBERAFX_SORT_ORDER_ARTIFACTS": "{artifacts}"
       },

@@ -134,6 +134,7 @@
     "DebugDraw": "debug-draw",
     "DirectDraw": "direct-draw",
     "DrawOrder": "draw-order",
+    "EngineFeature": "target-renderers",
     "Editor": "editor-shell",
     "Emission": "cpu-particles",
     "EnumBranches": "lifecycle-signals", "FixedStep": "lifecycle-signals", "FixedSeed": "lifecycle-signals", "Effect": "effect-node",
@@ -5691,6 +5692,29 @@
       },
       "smoke": {
         "dotnet": ["--past-assets"]
+      }
+    },
+    {
+      "id": "target-renderers",
+      "title": "Renderers of the engines (target renderers)",
+      "group": "tooling",
+      "summary": "What each renderer of an engine can draw: the renderers in the engine definitions, the feature list, the needs of nodes, a test for every checked cell and the generated table on the engine differences page (#391).",
+      "paths": [
+        "Editor/Models/Graph/EngineRenderers.cs",
+        "Editor/Models/Graph/EngineTargets.cs",
+        "Editor/Assets/Engines/**",
+        "Tools/Write-RendererTable.py",
+        "Plugins/Godot/Tests/smokes.json",
+        "Plugins/Unity/Editor/Tests/verifications.json",
+        "docs/design/target-renderers.md",
+        "Tests/EngineRendererTests.cs"
+      ],
+      "dependsOn": ["graph-model", "builtin-nodes"],
+      "tests": {
+        "dotnet": ["--engine-renderers"]
+      },
+      "smoke": {
+        "dotnet": ["--engine-renderers"]
       }
     },
     {

@@ -14,8 +14,10 @@ namespace LiberaFx.Models.Graph;
 //   pathPrefix    optional: a path reference must start with it ("/", "res://")
 //   preview       optional: how live package preview reaches this engine (EnginePreview; none = no package preview)
 //   coordinates   #204: the engine's space (EngineCoordinates): the one place the editor learns it; required
+//   renderers     #391: its renderers and what each can draw (EngineRenderers.cs); required, at least one
 public sealed record EngineDefinition(string Id, string DisplayName, string FileSuffix, string BindingFormat,
-    string Binding = "path", string? PathPrefix = null, EnginePreview? Preview = null, EngineCoordinates? Coordinates = null)
+    string Binding = "path", string? PathPrefix = null, EnginePreview? Preview = null, EngineCoordinates? Coordinates = null,
+    IReadOnlyList<EngineRenderer>? Renderers = null)
 {
     public bool EngineSuppliesBinding => Binding == "engine";
 }
@@ -120,31 +122,30 @@ public static class EngineTargets
         return engine;
     }
 
+    internal static bool IsName(string? value) => value is { Length: > 0 and <= 64 } && Regex.IsMatch(value, "^[A-Za-z][A-Za-z0-9_.-]*$");
+
     public static void Validate(EngineDefinition engine)
     {
-        static bool Name(string? value) => value is { Length: > 0 and <= 64 } && Regex.IsMatch(value, "^[A-Za-z][A-Za-z0-9_.-]*$");
-        if (!Name(engine.Id) || !Name(engine.FileSuffix) || !Name(engine.BindingFormat) ||
+        if (!IsName(engine.Id) || !IsName(engine.FileSuffix) || !IsName(engine.BindingFormat) ||
             string.IsNullOrWhiteSpace(engine.DisplayName) || engine.Binding is not ("path" or "engine"))
             throw new InvalidDataException($"Engine definition '{engine.Id}' needs id, displayName, fileSuffix and bindingFormat " +
                 "(letters, digits, '_', '.', '-') and binding \"path\" or \"engine\".");
-        if (engine.Preview is { } preview && (!Name(preview.Capability) || !Name(preview.SignalControl) ||
+        if (engine.Preview is { } preview && (!IsName(preview.Capability) || !IsName(preview.SignalControl) ||
                 preview.Framing is not (EnginePreview.Package or EnginePreview.PackageWithBindings) ||
-                preview.ParameterDeltaCapability is not null && !Name(preview.ParameterDeltaCapability)))
+                preview.ParameterDeltaCapability is not null && !IsName(preview.ParameterDeltaCapability)))
             throw new InvalidDataException($"Engine definition '{engine.Id}' has an invalid preview: capability and " +
                 "signalControl are names, framing is \"package\" or \"packageWithBindings\".");
         if (engine.Coordinates is not { IsValid: true })
             throw new InvalidDataException($"Engine definition '{engine.Id}' needs coordinates: \"axes\" names the engine axis " +
                 "of effect X, Y and Z (1, 2 or 3, signed, each once) and \"unitsPerMetre\" is between 1e-9 and 1e9.");
+        EngineFeatures.Validate(engine);
     }
 
     private static IReadOnlyList<EngineDefinition> Load()
     {
         var engines = new List<EngineDefinition>();
         foreach (var name in BuiltIn)
-        {
-            using var stream = BuiltInAssets.Open("Engines", name);
-            engines.Add(Read(stream));
-        }
+            engines.Add(BuiltInAssets.Read("Engines", name, Read));
         var folder = ExtraFolder();
         if (folder is not null && Directory.Exists(folder))
             foreach (var path in Directory.EnumerateFiles(folder, "*.json").Order(StringComparer.Ordinal))

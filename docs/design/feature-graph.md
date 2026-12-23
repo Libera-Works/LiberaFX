@@ -139,6 +139,7 @@ flowchart LR
     limits_and_costs["Limits and Costs"]
     third_party_notices["Third-party notices (licenses)"]
     past_assets["Past Assets"]
+    target_renderers["Renderers of the engines (target renderers)"]
     engine_resources["Engine Resources and Resource Identity"]
     mcp["MCP Server and Operator Skill"]
     extensions["Extensions and Inspector Plugins"]
@@ -408,6 +409,8 @@ flowchart LR
   past_assets --> render_targets
   past_assets --> draw_order
   past_assets --> bounds
+  target_renderers --> graph_model
+  target_renderers --> builtin_nodes
   engine_resources --> graph_model
   engine_resources --> spawnable_package
   mcp --> graph_editor
@@ -442,7 +445,7 @@ Version constants and compatibility contract shared by the editor, the package w
 Node definitions, value types, polymorphism, conversions, validation, tags and the graph snapshot every editor and compiler feature reads.
 
 - Depends on: nothing
-- Used by: `engine-resources`, `graph-editor`, `graph-groups`, `node-availability`, `project-files`, `vfx-program`
+- Used by: `engine-resources`, `graph-editor`, `graph-groups`, `node-availability`, `project-files`, `target-renderers`, `vfx-program`
 - Files: `Editor/Models/Graph/BuiltInAssets.cs`, `Editor/Models/Graph/CommentImage.cs`, `Editor/Models/Graph/CommentMarkup.cs`, `Editor/Models/Graph/DynamicPinSchema.cs`, `Editor/Models/Graph/GraphConversionRegistry.cs`, `Editor/Models/Graph/GraphDefaults.cs`, `Editor/Models/Graph/GraphEnumDefinition.cs`, `Editor/Models/Graph/GraphLayers.cs`, `Editor/Models/Graph/GraphNodeDefinition.cs`, `Editor/Models/Graph/GraphPolymorphism.cs`, `Editor/Models/Graph/GraphSnapshot.cs`, `Editor/Models/Graph/GraphTypeDiagnostics.cs`, `Editor/Models/Graph/GraphValidator.cs`, `Editor/Models/Graph/GraphValueType.cs`, `Editor/Models/Graph/LiberaGraphEditPlan.cs`, `Editor/Models/Graph/LiberaTags.cs`, `Editor/Models/Graph/NodeParameter.cs`, `Editor/Models/Graph/RgbaColor.cs`, `Editor/Models/Graph/PackNodes.cs`, `Editor/Models/Graph/UnknownNodes.cs`, `Editor/Models/Graph/ParticleAuthoringCapabilities.cs`, `Editor/Models/Commands/**`, `Editor/Assets/Polymorphism/**`, `Editor/Assets/Enums/**`, `Editor/Assets/Tags/**`, `Editor/Services/Assets/NodeDefinitionCatalog.cs`, `Editor/Services/Assets/TagCatalog.cs`, `Tests/GraphTypeDiagnosticsTests.cs`, `Tests/GraphConversionRegistryTests.cs`, `Tests/PolymorphicMathTests.cs`, `Tests/UnknownNodeTests.cs`, `Tests/NodePackTests.cs`, `Tests/NodePackCpuTests.cs`, `Converter/Cpu/PackNodeLowering.cs`, `Editor/Views/Windows/SettingsWindow.NodePacks.cs`, `Editor/Services/Extensions/NodePackTrustStore.cs`, `Tests/LiberaTagTests.cs`, `Tests/Fixtures/PolymorphicQuaternion.json`, `Tests/UndoHistoryArchiveTests.cs`, `Tests/GraphLayerTests.cs`, `Tests/EnumCatalogTests.cs`, `Tests/CommentMarkupTests.cs`
 - Translations: `Conversions.*`, `Layers.*`, `NodePacks.*`
 
@@ -482,7 +485,7 @@ Lowers a graph to the bytecode VfxProgram (custom nodes, time outputs, reroutes,
 Scalar, vector, integer, quaternion and random nodes with their native implementations.
 
 - Depends on: `vfx-program`
-- Used by: `cpu-particles`, `matrix-transforms`, `node-availability`
+- Used by: `cpu-particles`, `matrix-transforms`, `node-availability`, `target-renderers`
 - Files: `Core/tests/cmake/builtin-nodes.cmake`, `docs/design/builtin-math.md`, `Core/Source/Vm/LbBuiltinNodes.cpp`, `Core/Source/Vm/LbBuiltinNodesInternal.h`, `Core/Source/Vm/LbBuiltinMathNodes.cpp`, `Core/Source/Math/ScalarNodes/**`, `Core/Source/Math/QuaternionRandom/**`, `Core/Source/Math/LbNoiseNodes.cpp`, `Core/Source/Math/LbNoiseNodes.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Math/LbUnrealNoiseNodes.cpp`, `Core/tests/Math/NoiseNodeTests.cpp`, `Tests/NoiseNodeTests.cs`, `Editor/Assets/Nodes/CurlNoise.json`, `Editor/Assets/Nodes/Fbm.json`, `Editor/Assets/Nodes/GradientNoise.json`, `Editor/Assets/Nodes/Turbulence.json`, `Editor/Models/Graph/QuaternionRandomNodeCatalog.cs`, `Editor/Models/Graph/QuaternionConstantLowering.cs`, `Core/Source/Math/LbVectorMath.h`, `Core/Source/Math/LbQuaternionMath.h`, `Core/Source/Math/LbRandomMath.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Vm/LbUnrealBuiltinMathNodes.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Vm/LiberaBuiltinNodesNative.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Math/QuaternionRandom/LbUnrealQuaternion*.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Math/QuaternionRandom/LbUnrealRandom*.cpp`, `Tests/BuiltinMathCompilationTests.cs`, `Tests/QuaternionRandomCompilationTests.cs`, `Tests/QuaternionMatrixNodeTests.cs`, `Core/tests/Vm/BuiltinMathTests.cpp`, `Core/tests/Math/VectorMathTests.cpp`, `Core/tests/Math/QuaternionRandomTests.cpp`, `Editor/Assets/Nodes/Abs*.json`, `Editor/Assets/Nodes/Add*.json`, `Editor/Assets/Nodes/Break*.json`, `Editor/Assets/Nodes/Divide*.json`, `Editor/Assets/Nodes/Dot*.json`, `Editor/Assets/Nodes/Int32*.json`, `Editor/Assets/Nodes/Length*.json`, `Editor/Assets/Nodes/Lerp*.json`, `Editor/Assets/Nodes/Mask*.json`, `Editor/Assets/Nodes/Max*.json`, `Editor/Assets/Nodes/Min*.json`, `Editor/Assets/Nodes/Multiply*.json`, `Editor/Assets/Nodes/Normalize*.json`, `Editor/Assets/Nodes/Quaternion*.json`, `Editor/Assets/Nodes/Random*.json`, `Editor/Assets/Nodes/Scalar*.json`, `Editor/Assets/Nodes/Subtract*.json`, `Editor/Assets/Nodes/Vector4*.json`, `Editor/Assets/Nodes/ATan.json`, `Editor/Assets/Nodes/ATan2.json`, `Editor/Assets/Nodes/Bool.json`, `Editor/Assets/Nodes/BoolToFloat.json`, `Editor/Assets/Nodes/Ceil.json`, `Editor/Assets/Nodes/Clamp.json`, `Editor/Assets/Nodes/Color.json`, `Editor/Assets/Nodes/ColorToVector4.json`, `Editor/Assets/Nodes/Compare.json`, `Editor/Assets/Nodes/ComposeVector2.json`, `Editor/Assets/Nodes/ComposeVector3.json`, `Editor/Assets/Nodes/ComposeVector4.json`, `Editor/Assets/Nodes/Cos.json`, `Editor/Assets/Nodes/CrossVector3.json`, `Editor/Assets/Nodes/DegToRad.json`, `Editor/Assets/Nodes/Ease.json`, `Editor/Assets/Nodes/FSin.json`, `Editor/Assets/Nodes/FCos.json`, `Editor/Assets/Nodes/FTan.json`, `Editor/Assets/Nodes/FExp.json`, `Editor/Assets/Nodes/FLog.json`, `Editor/Assets/Nodes/FAtan2.json`, `Editor/Assets/Nodes/FPow.json`, `Editor/Assets/Nodes/Exp.json`, `Editor/Assets/Nodes/Exp2.json`, `Editor/Assets/Nodes/Float.json`, `Editor/Assets/Nodes/FloatToInt32.json`, `Editor/Assets/Nodes/FloatX2.json`, `Editor/Assets/Nodes/FloatX3.json`, `Editor/Assets/Nodes/FloatX4.json`, `Editor/Assets/Nodes/Floor.json`, `Editor/Assets/Nodes/Fraction.json`, `Editor/Assets/Nodes/InverseLerp.json`, `Editor/Assets/Nodes/Log.json`, `Editor/Assets/Nodes/Log10.json`, `Editor/Assets/Nodes/Mad.json`, `Editor/Assets/Nodes/Modulo.json`, `Editor/Assets/Nodes/PI.json`, `Editor/Assets/Nodes/Pow.json`, `Editor/Assets/Nodes/RadToDeg.json`, `Editor/Assets/Nodes/Round.json`, `Editor/Assets/Nodes/Saturate.json`, `Editor/Assets/Nodes/Sign.json`, `Editor/Assets/Nodes/Sin.json`, `Editor/Assets/Nodes/Smoothstep.json`, `Editor/Assets/Nodes/Sqrt.json`, `Editor/Assets/Nodes/Step.json`, `Editor/Assets/Nodes/Tan.json`, `Editor/Assets/Nodes/Truncate.json`, `Editor/Assets/Nodes/TwoPI.json`, `Editor/Assets/Nodes/Vector2ToVector3.json`, `Editor/Assets/Nodes/Vector2ToVector4.json`, `Editor/Assets/Nodes/Vector3ToVector2.json`, `Editor/Assets/Nodes/Vector3ToVector4.json`, `Editor/Models/Graph/ParticleRandomLowering.cs`
 - Translations: `Noise.*`, `QuaternionRandom.*`, `ScalarMath.*`, `Vectors.*`
 
@@ -1972,6 +1975,19 @@ Frozen sample and feature projects opened, compiled and played with fixed 1/60 s
 | --- | --- | --- |
 | Logic | .NET | `--past-assets` (smoke) |
 
+#### Renderers of the engines (target renderers) (`target-renderers`)
+
+What each renderer of an engine can draw: the renderers in the engine definitions, the feature list, the needs of nodes, a test for every checked cell and the generated table on the engine differences page (#391).
+
+- Depends on: `graph-model`, `builtin-nodes`
+- Used by: nothing
+- Files: `Editor/Models/Graph/EngineRenderers.cs`, `Editor/Models/Graph/EngineTargets.cs`, `Editor/Assets/Engines/**`, `Tools/Write-RendererTable.py`, `Plugins/Godot/Tests/smokes.json`, `Plugins/Unity/Editor/Tests/verifications.json`, `docs/design/target-renderers.md`, `Tests/EngineRendererTests.cs`
+- Translations: `EngineFeature.*`
+
+| Layer | Kind | Tests |
+| --- | --- | --- |
+| Logic | .NET | `--engine-renderers` (smoke) |
+
 #### Engine Resources and Resource Identity (`engine-resources`)
 
 Per-connected-engine assets (models, textures, materials), resource identity across engines and the asset browser/reference views.
@@ -2138,6 +2154,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | `Editor` | `editor-shell` |
 | `Effect` | `effect-node` |
 | `Emission` | `cpu-particles` |
+| `EngineFeature` | `target-renderers` |
 | `EnumBranches` | `lifecycle-signals` |
 | `ExecutionDebug` | `execution-debugger` |
 | `Extensions` | `extensions` |

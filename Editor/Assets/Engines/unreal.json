@@ -14,5 +14,50 @@
     "framing": "package",
     "signalControl": "godot_preview_signals",
     "parameterDeltaCapability": "parameterDeltaV1"
-  }
+  },
+  "renderers": [
+    {
+      "id": "deferred",
+      "name": "Deferred",
+      "engineName": "deferred",
+      "features": {
+        "cpuSprites": { "is": "yes", "from": "run", "check": "unreal:Libera.Runtime.ScopeDraws" },
+        "cpuModels": { "is": "yes", "from": "run", "check": "unreal:Libera.Runtime.ScopeDraws" },
+        "cpuRibbons": { "is": "yes", "from": "run", "check": "unreal:Libera.Runtime.ScopeDraws" },
+        "cpuMetaballs": { "is": "yes", "from": "run", "check": "unreal:Libera.Runtime.ScopeDraws" },
+        "gpuParticles": { "is": "yes", "from": "run", "check": "unreal:Libera.Runtime.ScopeDraws" },
+        "gpuSurfaceMaterials": { "is": "yes", "from": "run", "check": "unreal:Libera.Render.MaterialParameters.Surfaces" },
+        "fluids": { "is": "limited", "from": "run", "check": "unreal:Libera.GPU.Fluid2D.ModelsAndSceneFramebuffer", "why": "EngineWhy.fluidAfterToneMapping" },
+        "stillTextures": { "is": "yes", "from": "run", "check": "unreal:Libera.Runtime.Procedural.RealRhi" },
+        "movingTextures": { "is": "yes", "from": "run", "check": "unreal:Libera.Runtime.Procedural.RealRhi" },
+        "proceduralMaterials": { "is": "yes", "from": "run", "check": "unreal:Libera.Runtime.Procedural.RealRhi" },
+        "depthFade": { "is": "yes", "from": "run", "check": "unreal:Libera.Runtime.VisualDecalSoft" },
+        "decals": { "is": "limited", "from": "run", "check": "unreal:Libera.Runtime.VisualDecalSoft", "why": "EngineWhy.decalNoMaxAngle" },
+        "sceneDepth": { "is": "yes", "from": "run", "check": "unreal:Libera.Runtime.SceneDepth" },
+        "postProcess": { "is": "limited", "from": "run", "check": "unreal:Libera.Runtime.PostProcess", "why": "EngineWhy.radialBlurNotSeen" },
+        "renderTargets": { "is": "yes", "from": "run", "check": "unreal:Libera.Runtime.RenderTargets" },
+        "renderTargetModels": { "is": "limited", "from": "run", "check": "unreal:Libera.Runtime.RenderTargets", "why": "EngineWhy.targetUnlitOrTranslucent" },
+        "distortion": { "is": "yes", "from": "run", "check": "unreal:Libera.Runtime.RenderTargets" }
+      }
+    },
+    {
+      "id": "forward",
+      "name": "Forward",
+      "engineName": "forward"
+    },
+    {
+      "id": "mobile",
+      "name": "Mobile",
+      "engineName": "mobile",
+      "features": {
+        "gpuParticles": { "is": "no", "from": "code", "then": "effectDoesNotStart", "why": "EngineWhy.needsShaderModel5" },
+        "gpuSurfaceMaterials": { "is": "no", "from": "code", "then": "effectDoesNotStart", "why": "EngineWhy.needsShaderModel5" },
+        "fluids": { "is": "no", "from": "code", "then": "effectDoesNotStart", "why": "EngineWhy.needsShaderModel5" },
+        "sceneDepth": { "is": "no", "from": "code", "then": "leftOut" },
+        "renderTargets": { "is": "no", "from": "code", "then": "leftOut" },
+        "renderTargetModels": { "is": "no", "from": "code", "then": "leftOut" },
+        "distortion": { "is": "no", "from": "code", "then": "leftOut" }
+      }
+    }
+  ]
 }

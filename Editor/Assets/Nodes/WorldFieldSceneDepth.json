@@ -10,6 +10,7 @@
   "groupNameKey": "Field.Group",
   "portType": "Float",
   "portCategory": "Parameter",
+  "needs": ["sceneDepth"],
   "places": { "field": "usable" },
   "parameters": [
     {
