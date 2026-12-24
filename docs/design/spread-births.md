@@ -61,6 +61,9 @@ before. An advance of one part changes nothing.
 While an effect stands still (frozen, a time scale of 0, held by its budget) its owner may go elsewhere: the first step after it
 spreads nothing.
 
+A birth that is not spread is born where the emitter is at the end of the step. So the Emitter Delta of its first Update is
+none, on the CPU and on the GPU, also for births of GPU events (#502). Its Spawn still reads the whole step's (Inherit Velocity).
+
 When the capacity is full, the first births of the step are kept and the ones at the end of the way are dropped (the rule of every
 spawn), so a full trail ends behind the emitter.
 

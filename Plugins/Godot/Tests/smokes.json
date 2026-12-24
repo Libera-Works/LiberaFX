@@ -1249,6 +1249,10 @@
           "to": "spread-births.lfxp"
         },
         {
+          "from": "spread-births/spread-births-off.lfxp",
+          "to": "spread-births-off.lfxp"
+        },
+        {
           "from": "spread-births/spread-births.txt",
           "to": "spread-births.txt"
         }

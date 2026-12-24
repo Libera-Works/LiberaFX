@@ -3334,10 +3334,13 @@ R"LFX(        if (part >= 0.0) LiberaGpuPlaceBirth(sim, part);
             if (LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(capacity + i, p);
             return;
         }
-        // #437: a spread birth has lived only from its place on the way. Its Seed tells it from a particle that kept the slot.
-        if (part >= 0.0 && LiberaParticleGetSeed(p) != LiberaParticleSeed(
+        // Its Seed tells a birth from a particle that kept the slot. #437: a spread one has lived only from its place on the way.
+        if (bornNow && LiberaParticleGetSeed(p) != LiberaParticleSeed(
                 LiberaInstanceSystemSeed(_Instructions[3u].w, sim.seed), LiberaGpuRangeBornBefore(sim) + birth + 1u))
+        {
+            bornNow = false;
             part = -1.0;
+        }
         if (part >= 0.0) deltaTime = deltaTime * (1.0 - part);
         // Header word 12: Update ages particles by DeltaTime before the packet runs.
         if (_Instructions[3u].x != 0u)
@@ -3375,6 +3378,9 @@ R"LFX(        if (part >= 0.0) LiberaGpuPlaceBirth(sim, part);
             // #182 Emitter Delta Matrix rows (7-10, Float4) and Delta Position (11, Float3), FieldMappings rows 22-26.
             else if (aux >= 7u && aux <= 11u && part >= 0.0 && _Instructions[1u].y != 0u)
                 result = asuint(LiberaGpuBirthDelta(sim, part, aux - 7u)); // #437
+            // #502: a birth that is not spread is where the emitter is now, which has not moved since.
+            else if (aux >= 7u && aux <= 11u && bornNow && _Instructions[1u].y != 0u)
+                result = asuint(vec4(aux == 7u ? 1.0 : 0.0, aux == 8u ? 1.0 : 0.0, aux == 9u ? 1.0 : 0.0, aux == 10u ? 1.0 : 0.0));
             else if (aux >= 7u && aux <= 11u) result = asuint(_FieldMappings[sim.mapBase + LiberaGpuEmitterDeltaRow() + aux - 7u]);
             // #128 Owner Discontinuity (FieldMappings rows LiberaGpuDiscontinuityRow() + 0..5): 24 Happened, 25 Kind,
             // 26 Distance (row 0 lanes), 27 Offset (row 1), 28-31 the Delta Matrix rows (rows 2-5).
@@ -6828,10 +6834,13 @@ R"LFX(        if (part >= 0.0) LiberaGpuPlaceBirth(sim, part);
             if (LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(capacity + i, p);
             return;
         }
-        // #437: a spread birth has lived only from its place on the way. Its Seed tells it from a particle that kept the slot.
-        if (part >= 0.0 && LiberaParticleGetSeed(p) != LiberaParticleSeed(
+        // Its Seed tells a birth from a particle that kept the slot. #437: a spread one has lived only from its place on the way.
+        if (bornNow && LiberaParticleGetSeed(p) != LiberaParticleSeed(
                 LiberaInstanceSystemSeed(_Instructions[3u].w, sim.seed), LiberaGpuRangeBornBefore(sim) + birth + 1u))
+        {
+            bornNow = false;
             part = -1.0;
+        }
         if (part >= 0.0) deltaTime = deltaTime * (1.0 - part);
         // Header word 12: Update ages particles by DeltaTime before the packet runs.
         if (_Instructions[3u].x != 0u)
@@ -6869,6 +6878,9 @@ R"LFX(        if (part >= 0.0) LiberaGpuPlaceBirth(sim, part);
             // #182 Emitter Delta Matrix rows (7-10, Float4) and Delta Position (11, Float3), FieldMappings rows 22-26.
             else if (aux >= 7u && aux <= 11u && part >= 0.0 && _Instructions[1u].y != 0u)
                 result = asuint(LiberaGpuBirthDelta(sim, part, aux - 7u)); // #437
+            // #502: a birth that is not spread is where the emitter is now, which has not moved since.
+            else if (aux >= 7u && aux <= 11u && bornNow && _Instructions[1u].y != 0u)
+                result = asuint(vec4(aux == 7u ? 1.0 : 0.0, aux == 8u ? 1.0 : 0.0, aux == 9u ? 1.0 : 0.0, aux == 10u ? 1.0 : 0.0));
             else if (aux >= 7u && aux <= 11u) result = asuint(_FieldMappings[sim.mapBase + LiberaGpuEmitterDeltaRow() + aux - 7u]);
             // #128 Owner Discontinuity (FieldMappings rows LiberaGpuDiscontinuityRow() + 0..5): 24 Happened, 25 Kind,
             // 26 Distance (row 0 lanes), 27 Offset (row 1), 28-31 the Delta Matrix rows (rows 2-5).
@@ -10322,10 +10334,13 @@ R"LFX(        if (part >= 0.0) LiberaGpuPlaceBirth(sim, part);
             if (LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(capacity + i, p);
             return;
         }
-        // #437: a spread birth has lived only from its place on the way. Its Seed tells it from a particle that kept the slot.
-        if (part >= 0.0 && LiberaParticleGetSeed(p) != LiberaParticleSeed(
+        // Its Seed tells a birth from a particle that kept the slot. #437: a spread one has lived only from its place on the way.
+        if (bornNow && LiberaParticleGetSeed(p) != LiberaParticleSeed(
                 LiberaInstanceSystemSeed(_Instructions[3u].w, sim.seed), LiberaGpuRangeBornBefore(sim) + birth + 1u))
+        {
+            bornNow = false;
             part = -1.0;
+        }
         if (part >= 0.0) deltaTime = deltaTime * (1.0 - part);
         // Header word 12: Update ages particles by DeltaTime before the packet runs.
         if (_Instructions[3u].x != 0u)
@@ -10363,6 +10378,9 @@ R"LFX(        if (part >= 0.0) LiberaGpuPlaceBirth(sim, part);
             // #182 Emitter Delta Matrix rows (7-10, Float4) and Delta Position (11, Float3), FieldMappings rows 22-26.
             else if (aux >= 7u && aux <= 11u && part >= 0.0 && _Instructions[1u].y != 0u)
                 result = asuint(LiberaGpuBirthDelta(sim, part, aux - 7u)); // #437
+            // #502: a birth that is not spread is where the emitter is now, which has not moved since.
+            else if (aux >= 7u && aux <= 11u && bornNow && _Instructions[1u].y != 0u)
+                result = asuint(vec4(aux == 7u ? 1.0 : 0.0, aux == 8u ? 1.0 : 0.0, aux == 9u ? 1.0 : 0.0, aux == 10u ? 1.0 : 0.0));
             else if (aux >= 7u && aux <= 11u) result = asuint(_FieldMappings[sim.mapBase + LiberaGpuEmitterDeltaRow() + aux - 7u]);
             // #128 Owner Discontinuity (FieldMappings rows LiberaGpuDiscontinuityRow() + 0..5): 24 Happened, 25 Kind,
             // 26 Distance (row 0 lanes), 27 Offset (row 1), 28-31 the Delta Matrix rows (rows 2-5).

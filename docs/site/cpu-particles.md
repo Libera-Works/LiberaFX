@@ -142,7 +142,7 @@ Use these nodes in Spawn and Update:
 
 Each particle has its own **Seed**, made from the CPU Particle's **Seed** and the particle's ID, so the same graph and seed give the same result each time it plays. A Random node placed in Spawn or Update needs no wiring: an unconnected Seed is the particle's Seed, and each node gets its own Sample Index (see [seeded random nodes](quaternion-random.md#unconnected-seed)). Connect a constant to Seed when every particle should get the same value. A GPU particle born in the same order with the same Seed draws the same random numbers (see [GPU random numbers](gpu-particles.md#random)). Each instance of the effect also mixes its own instance seed into the Seed, so placed and spawned copies vary; the same instance seed repeats ([looks that repeat, looks that vary](time-and-determinism.md#seeds)). A Random node's **Node Seed** gives it its own sequence (see [Node Seed](quaternion-random.md#node-seed)).
 
-To make particles follow a moving emitter, connect a transform to **CPU Particle → Emitter Matrix** and use the **Follow Emitter** module in Update (or connect **Emitter Input → Delta Matrix** yourself). On the first step, or with no Emitter Matrix, nothing moves.
+To make particles follow a moving emitter, connect a transform to **CPU Particle → Emitter Matrix** and use the **Follow Emitter** module in Update (or connect **Emitter Input → Delta Matrix** yourself). On the first step, or with no Emitter Matrix, nothing moves. In its first Update a new particle gets only what the emitter moved since that particle was born, which is nothing for a Burst.
 
 Inside Spawn and Update:
 

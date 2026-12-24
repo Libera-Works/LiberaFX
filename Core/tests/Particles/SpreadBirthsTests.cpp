@@ -130,7 +130,7 @@ private:
 };
 
 struct Fixture final {
-    std::vector<std::uint8_t> free, fixed;
+    std::vector<std::uint8_t> free, fixed, together;
     Id cpu{}, gpu{}, mixed{}, brief{}, off{}, follow{};
 };
 
@@ -246,6 +246,14 @@ void moments(const Fixture& fixture)
     // A particle that follows the emitter by its Delta Matrix gets only the way since its birth, so it is at the owner.
     {
         auto player = Player(fixture.free);
+        player.fly(30, 6);
+        const auto particles = player.read(fixture.follow);
+        LIBERAFX_CHECK(particles.size() > 100);
+        for (const auto& particle : particles) LIBERAFX_CHECK(near(particle.position, placed(ownerAt(0.2), 0), 1e-3));
+    }
+    // #502: so is one that is not spread. It is born at the owner's new place, and the emitter has not moved since.
+    {
+        auto player = Player(fixture.together);
         player.fly(30, 6);
         const auto particles = player.read(fixture.follow);
         LIBERAFX_CHECK(particles.size() > 100);
@@ -370,6 +378,7 @@ int main(int argc, char** argv)
     }
     const auto ids = directory / "spread-births.txt";
     const auto fixture = Fixture{readFile(directory / "spread-births.lfxp"), readFile(directory / "spread-births-fixed.lfxp"),
+        readFile(directory / "spread-births-off.lfxp"),
         readId(ids, "cpu"), readId(ids, "gpu"), readId(ids, "mixed"), readId(ids, "short"), readId(ids, "off"), readId(ids, "follow")};
     even(fixture);
     teleport(fixture);

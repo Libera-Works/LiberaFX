@@ -69,7 +69,7 @@ auto System::spawnBatches(std::uint32_t count, double time, const HostQualitySna
             auto updateCount = std::size_t{};
             for (auto p = 0u; p < size; ++p)
                 if (born(particles[p])) updating[updateCount++] = particles[p];
-            const auto spreading = SpreadUpdate{*this};
+            const auto first = FirstUpdate{*this};
             if (updateCount != 0) status = evaluateBatch(*updateWork, updating.data(), updateCount, time, quality,
                 nullptr, nullptr, nullptr, &spawnEvents);
             if (status == Result::Ok)

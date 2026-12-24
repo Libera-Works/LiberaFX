@@ -512,7 +512,6 @@ struct BirthSpread final {
     std::uint64_t firstId = 1; // of the step
     double step = 0;           // its seconds
     bool active = false;       // this step's births are spread
-    bool updating = false;     // their first Update runs now
     auto part(std::uint64_t id) const noexcept -> double { return births.part(id - firstId); }
     auto lived(std::uint64_t id) const noexcept -> double { return (1 - part(id)) * step; }
 };
@@ -556,8 +555,9 @@ struct System final : ProgramTraits {
     std::uint32_t initialBurst = 0;
     std::unique_ptr<EmitterMotion> emitterMotion; // usesEmitterMotion
     std::unique_ptr<BirthSpread> birthSpread;     // #437: SystemTables::spreadBirths and a Spawn that reads the matrix
-    // Whether the particles whose Update runs now are births of a spread step: each has its own delta (deltaOf).
-    auto updatesSpreadBirths() const noexcept -> bool { return birthSpread && birthSpread->updating; }
+    bool updatesBirths = false; // the Update that runs now is the first one of this step's births (FirstUpdate)
+    // Whether those are births of a spread step: each has its own delta (deltaOf).
+    auto updatesSpreadBirths() const noexcept -> bool { return updatesBirths && birthSpread && birthSpread->active; }
     auto deltaOf(std::uint32_t slot) const noexcept -> double
     {
         return updatesSpreadBirths() ? birthSpread->lived(particleData.id[slot]) : stepDelta;
@@ -812,16 +812,13 @@ struct System final : ProgramTraits {
     static ParticleOperation particleOperation(std::uint32_t operation) noexcept;
     static Result observe(void* context, const std::uint8_t nodeId[16]) noexcept;
 };
-// #437: while it lives, the Update that runs is the first one of this step's births.
-struct SpreadUpdate final {
-    BirthSpread* spread;
-    explicit SpreadUpdate(System& system) noexcept : spread(system.birthSpread && system.birthSpread->active ? system.birthSpread.get() : nullptr)
-    {
-        if (spread) spread->updating = true;
-    }
-    ~SpreadUpdate() { if (spread) spread->updating = false; }
-    SpreadUpdate(const SpreadUpdate&) = delete;
-    SpreadUpdate& operator=(const SpreadUpdate&) = delete;
+// #437, #502: while it lives, the Update that runs is the first one of this step's births.
+struct FirstUpdate final {
+    System& owner;
+    explicit FirstUpdate(System& system) noexcept : owner(system) { owner.updatesBirths = true; }
+    ~FirstUpdate() { owner.updatesBirths = false; }
+    FirstUpdate(const FirstUpdate&) = delete;
+    FirstUpdate& operator=(const FirstUpdate&) = delete;
 };
 // Particle Field (LbCpuParticleGather.cpp): the values this system's captured points give the Particle Fields it feeds.
 void captureGatherValues(const System& system, const std::vector<liberafx::world_field::Definition>& fields,

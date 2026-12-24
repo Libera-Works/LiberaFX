@@ -21,36 +21,18 @@
 // spread_births_smoke and Unity's LiberaSpreadBirthsVerification: the actor flies and turns every tick. The births of a tick
 // lie apart from each other, and the GPU Particle has each of them where the CPU system has it (GPU slot n - 1 is CPU
 // particle n). Fixtures: `LiberaFx.Tests --spread-births-fixtures <dir>`.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaSpreadBirthsTest, "Libera.Runtime.SpreadBirths",
-                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FLiberaSpreadBirthsTest::RunTest(const FString &)
+namespace
 {
-    FString directory;
-    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaSpreadBirthsFixtures="), directory))
-    {
-        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaSpreadBirthsFixtures"));
-    }
-    if (GUsingNullRHI)
-    {
-        AddError(TEXT("A real GPU is required for the spread births check."));
-        return false;
-    }
-    TArray<FString> lines;
-    FGuid cpuSystem;
+// #502: with the switch off the births of a tick are together at the owner's new place, and the Emitter Delta of their first
+// Update is none.
+bool FlySpreadBirths(FAutomationTestBase &test, const FString &file, const FGuid &cpuSystem, bool spread)
+{
     TArray<uint8> bytes;
-    if (!TestTrue(TEXT("Read spread-births.txt"),
-                  FFileHelper::LoadFileToStringArray(lines, *FPaths::Combine(directory, TEXT("spread-births.txt")))) ||
-        !TestTrue(TEXT("spread-births.txt names the CPU system"),
-                  lines.Num() >= 1 && lines[0].StartsWith(TEXT("cpu ")) && FGuid::Parse(lines[0].RightChop(4).TrimStartAndEnd(), cpuSystem)) ||
-        !TestTrue(TEXT("Read spread-births.lfxp"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("spread-births.lfxp")))))
-    {
-        return false;
-    }
+    if (!test.TestTrue(TEXT("Read ") + file, FFileHelper::LoadFileToArray(bytes, *file))) return false;
     // Root GPU particles need a manually ended root, as in the other package checks.
     bytes[28] = 0;
     auto *package = NewObject<ULiberaSpawnableAsset>();
-    if (!TestEqual(TEXT("Accept package"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
+    if (!test.TestEqual(TEXT("Accept package"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
     auto init = UWorld::InitializationValues()
                     .AllowAudioPlayback(false)
                     .CreatePhysicsScene(false)
@@ -59,7 +41,7 @@ bool FLiberaSpreadBirthsTest::RunTest(const FString &)
                     .CreateAISystem(false)
                     .ShouldSimulatePhysics(false);
     auto *world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
-    if (!TestNotNull(TEXT("Isolated game world"), world)) return false;
+    if (!test.TestNotNull(TEXT("Isolated game world"), world)) return false;
     ON_SCOPE_EXIT
     {
         world->DestroyWorld(false);
@@ -85,7 +67,7 @@ bool FLiberaSpreadBirthsTest::RunTest(const FString &)
     const auto played = prepared == ELiberaRuntimeResult::Ok ? effect->Play() : prepared;
     if (played != ELiberaRuntimeResult::Ok)
     {
-        AddError(FString::Printf(TEXT("Effect prepare=%d play=%d: %s"), static_cast<int32>(prepared), static_cast<int32>(played),
+        test.AddError(FString::Printf(TEXT("Effect prepare=%d play=%d: %s"), static_cast<int32>(prepared), static_cast<int32>(played),
                                  *effect->LastError));
         return false;
     }
@@ -97,10 +79,10 @@ bool FLiberaSpreadBirthsTest::RunTest(const FString &)
         effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
     }
-    TestEqual(TEXT("Advance succeeded"), effect->LastResult, ELiberaRuntimeResult::Ok);
+    test.TestEqual(TEXT("Advance succeeded"), effect->LastResult, ELiberaRuntimeResult::Ok);
     uint32 count = 0;
-    if (!TestEqual(TEXT("Count the CPU particles"), effect->ReadCpuParticleCount(cpuSystem, count), ELiberaRuntimeResult::Ok) ||
-        !TestTrue(TEXT("Ten births a tick"), count >= 118 && count <= 120)) return false;
+    if (!test.TestEqual(TEXT("Count the CPU particles"), effect->ReadCpuParticleCount(cpuSystem, count), ELiberaRuntimeResult::Ok) ||
+        !test.TestTrue(TEXT("Ten births a tick"), count >= 118 && count <= 120)) return false;
 
     TArray<UObject *> objects;
     GetObjectsWithOuter(actor, objects, EGetObjectsFlags::None);
@@ -109,33 +91,85 @@ bool FLiberaSpreadBirthsTest::RunTest(const FString &)
         if (auto *runtime = Cast<ULiberaGpuEffectRuntime>(object); runtime && runtime->HasRuntimeState()) gpu = runtime;
     TArray<uint8> state;
     FString report;
-    if (!TestNotNull(TEXT("The effect runs its GPU particle"), gpu) ||
-        !TestTrue(TEXT("GPU particle readback"), gpu->ReadParticlesForTest(1024, state, report)))
+    if (!test.TestNotNull(TEXT("The effect runs its GPU particle"), gpu) ||
+        !test.TestTrue(TEXT("GPU particle readback"), gpu->ReadParticlesForTest(1024, state, report)))
     {
-        AddInfo(report);
+        test.AddInfo(report);
         return false;
     }
     auto largest = 0.0;
-    auto together = 0;
+    auto together = 0, newborn = 0;
+    auto newest = FVector::ZeroVector;
+    {
+        uint64 id = 0;
+        double r, g, b, a, sx, sy;
+        if (!test.TestEqual(TEXT("Read the newest CPU particle"), effect->ReadCpuParticleAt(cpuSystem, count - 1, id, newest.X, newest.Y, newest.Z, r, g, b, a, sx, sy),
+                            ELiberaRuntimeResult::Ok))
+            return false;
+    }
     auto previous = FVector(1e9);
     for (uint32 index = 0; index < count; ++index)
     {
         uint64 id = 0;
         double x, y, z, r, g, b, a, sx, sy;
-        if (!TestEqual(TEXT("Read a CPU particle"), effect->ReadCpuParticleAt(cpuSystem, index, id, x, y, z, r, g, b, a, sx, sy), ELiberaRuntimeResult::Ok))
+        if (!test.TestEqual(TEXT("Read a CPU particle"), effect->ReadCpuParticleAt(cpuSystem, index, id, x, y, z, r, g, b, a, sx, sy), ELiberaRuntimeResult::Ok))
             return false;
         const auto at = FVector(x, y, z);
         const auto particle = liberafx::gpu::readGpuParticle(state.GetData(), static_cast<int32>(id) - 1);
-        if (!TestTrue(TEXT("The GPU particle is alive"), particle.alive)) return false;
-        largest = FMath::Max(largest, FVector::Dist(at, FVector(particle.position[0], particle.position[1], particle.position[2])));
+        if (!test.TestTrue(TEXT("The GPU particle is alive"), particle.alive)) return false;
         // The Color holds what the Emitter Delta of the last Update made of the position.
-        largest = FMath::Max(largest, FVector::Dist(FVector(r, g, b), FVector(particle.color[0], particle.color[1], particle.color[2])));
+        const auto moved = FVector(particle.color[0], particle.color[1], particle.color[2]), cpuMoved = FVector(r, g, b);
+        if (spread)
+        {
+            largest = FMath::Max(largest, FVector::Dist(at, FVector(particle.position[0], particle.position[1], particle.position[2])));
+            largest = FMath::Max(largest, FVector::Dist(cpuMoved, moved));
+        }
+        else if (FVector::Dist(at, newest) < 1e-4)
+        {
+            ++newborn;
+            largest = FMath::Max3(largest, FVector::Dist(moved, at), FVector::Dist(cpuMoved, at));
+        }
         together += FVector::Dist(at, previous) < 1e-4 ? 1 : 0;
         previous = at;
     }
-    AddInfo(FString::Printf(TEXT("%u births, %d on the place of another, largest GPU to CPU distance %f"), count, together, largest));
-    TestEqual(TEXT("No two births share a place"), together, 0);
-    TestTrue(TEXT("The GPU has every birth where the CPU has it"), largest < 2e-3);
+    test.AddInfo(FString::Printf(TEXT("%u births, %d on the place of another, %d just born together, largest distance %f"), count, together, newborn, largest));
+    if (spread)
+    {
+        test.TestEqual(TEXT("No two births share a place"), together, 0);
+        test.TestTrue(TEXT("The GPU has every birth where the CPU has it"), largest < 2e-3);
+        return true;
+    }
+    test.TestTrue(TEXT("The births of the last tick are together"), newborn > 1);
+    test.TestTrue(TEXT("The emitter has not moved since a birth that is not spread"), largest < 2e-3);
     return true;
+}
+} // namespace
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaSpreadBirthsTest, "Libera.Runtime.SpreadBirths",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaSpreadBirthsTest::RunTest(const FString &)
+{
+    FString directory;
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaSpreadBirthsFixtures="), directory))
+    {
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaSpreadBirthsFixtures"));
+    }
+    if (GUsingNullRHI)
+    {
+        AddError(TEXT("A real GPU is required for the spread births check."));
+        return false;
+    }
+    TArray<FString> lines;
+    FGuid cpuSystem;
+    if (!TestTrue(TEXT("Read spread-births.txt"),
+                  FFileHelper::LoadFileToStringArray(lines, *FPaths::Combine(directory, TEXT("spread-births.txt")))) ||
+        !TestTrue(TEXT("spread-births.txt names the CPU system"),
+                  lines.Num() >= 1 && lines[0].StartsWith(TEXT("cpu ")) && FGuid::Parse(lines[0].RightChop(4).TrimStartAndEnd(), cpuSystem)))
+    {
+        return false;
+    }
+    return FlySpreadBirths(*this, FPaths::Combine(directory, TEXT("spread-births.lfxp")), cpuSystem, true) &&
+           FlySpreadBirths(*this, FPaths::Combine(directory, TEXT("spread-births-off.lfxp")), cpuSystem, false);
 }
 #endif

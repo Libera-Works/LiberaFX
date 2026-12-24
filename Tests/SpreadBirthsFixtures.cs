@@ -16,8 +16,8 @@ namespace LiberaFx.Tests;
 //   follow  CPU, moves with the Delta Matrix alone: every particle stays at the owner's point.
 // Engine checks: Unreal Libera.Runtime.SpreadBirths, Unity LiberaSpreadBirthsVerification, Godot spread_births_smoke.
 // Native: liberafx_spread_births_tests.
-// --spread-births-fixtures DIR writes spread-births.lfxp, spread-births-fixed.lfxp (the same with a 60 Hz fixed step) and
-// spread-births.txt ("<role> <node id>").
+// --spread-births-fixtures DIR writes spread-births.lfxp, spread-births-fixed.lfxp (the same with a 60 Hz fixed step),
+// spread-births-off.lfxp (the same with the switch off in every system, #502) and spread-births.txt ("<role> <node id>").
 internal static class SpreadBirthsFixtures
 {
     internal const double Rate = 600, BurstDelay = 0.5 + 1.0 / 240, ShortLife = 0.01;
@@ -32,6 +32,8 @@ internal static class SpreadBirthsFixtures
         File.WriteAllBytes(Path.Combine(directory, "spread-births.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
         File.WriteAllBytes(Path.Combine(directory, "spread-births-fixed.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph with { FixedStepRate = FixedRate })));
+        File.WriteAllBytes(Path.Combine(directory, "spread-births-off.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
+            graph with { Nodes = graph.Nodes.Select(node => Roles.Contains(node.Name) ? Off(node) : node).ToArray() })));
         File.WriteAllLines(Path.Combine(directory, "spread-births.txt"),
             Roles.Select(role => $"{role} {graph.Nodes.Single(node => node.Name == role).Id:D}"));
         Console.WriteLine($"Spread births fixtures written to {directory}.");

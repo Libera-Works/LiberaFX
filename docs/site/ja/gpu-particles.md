@@ -313,7 +313,7 @@ GPU と CPU のパーティクルは、同じ乱数を引きます。パーテ�
 
 **動く Emitter での発生:** **Emitter Rate** が 1 フレームに出す粒は、CPU Particle と同じように、Emitter 行列の道に沿って並びます。Inspector の **動いた道に沿って発生させる** を外すと止まります。Burst やイベントで出る粒は 1 か所にまとまったままです。[動く Emitter の道に沿った発生](cpu-particles.md#births-along-the-way) を見てください。
 
-**Emitter State Input** は **Emitter 行列**（Emitter Matrix）と **Delta Matrix** を行列のピンで出します。名前も値も CPU の Emitter Input と同じです。Delta Matrix は前のステップからの Emitter Matrix の変化（最初のステップは単位行列）で、**Emitter Delta Position** はその移動量です。不連続のピンには Owner Discontinuity の **Delta Matrix** もあります。行列のピンをつなげるのは次の演算だけです。
+**Emitter State Input** は **Emitter 行列**（Emitter Matrix）と **Delta Matrix** を行列のピンで出します。名前も値も CPU の Emitter Input と同じです。Delta Matrix は前のステップからの Emitter Matrix の変化（最初のステップは単位行列）で、**Emitter Delta Position** はその移動量です。新しい粒の最初の Update では、どちらも生まれてから Emitter が動いた分だけになります。バーストの粒では 0 です。不連続のピンには Owner Discontinuity の **Delta Matrix** もあります。行列のピンをつなげるのは次の演算だけです。
 
 * **Transform を分解**（Decompose Transform）: 出力をインスペクターで選びます。**位置**・**回転（度）**（X ロール、Y ピッチ、Z ヨー）・**拡大縮小**（鏡像は X が負）・**有効**・**Rotation（Quaternion XYZW）**。CPU のノードと同じ値になります。移動・回転・拡大縮小で表せない行列（せん断や透視）では 0、単位 Quaternion、「有効」は 0 になります。
 * **座標を変換**（Transform Point）（行列全体で点を動かす）と **方向を変換**（Transform Direction）（回転と拡大縮小だけ）。

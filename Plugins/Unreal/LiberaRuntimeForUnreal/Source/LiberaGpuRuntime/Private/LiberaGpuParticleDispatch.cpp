@@ -443,8 +443,8 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
         }
         else
         {
-            // #437: Update knows this step's births by the same range as Spawn; a range that the GPU decided spreads none.
-            const auto count = eventSpawn ? 0u : FMath::Min(frame.SpawnCount, uint32(Capacity));
+            // #437: Update knows this step's births by the same range as Spawn, also by one that the GPU decided (#502).
+            const auto count = eventSpawn ? liberafx::gpu::event_spawn::kLbEventSpawnFromState : FMath::Min(frame.SpawnCount, uint32(Capacity));
             dispatch(count ? frame.SpawnStart % uint32(Capacity) : 0u, count, frame.SpawnTotal);
             AddLiberaGpuConstraintSolvePasses(graph, Constraints, particles, customData, constraintBuffers, uint32(Capacity),
                 CustomFloatStride, spawnTotal, frame.Delta, *ProfileName);

@@ -609,6 +609,11 @@ auto System::ParticleOps::deltaEmitterMatrixRow(System& system, const Callback& 
         for (auto lane = 0u; lane < 4; ++lane) call.outputs[lane] = static_cast<float>(rest[row * 4 + lane]);
         return Result::Ok;
     }
+    if (system.updatesBirths) // #502: born where the emitter is now, which has not moved since
+    {
+        for (auto lane = 0u; lane < 4; ++lane) call.outputs[lane] = lane == row ? 1.0f : 0.0f;
+        return Result::Ok;
+    }
     for (auto lane = 0u; lane < 4; ++lane) call.outputs[lane] = static_cast<float>(system.emitterMotion->delta[row * 4 + lane]);
     return Result::Ok;
 }
@@ -623,6 +628,11 @@ auto System::ParticleOps::deltaEmitterPosition(System& system, const Callback& c
         const auto& way = system.birthSpread->way;
         const auto start = way.at(system.birthSpread->part(particleData.id[particle]));
         for (auto lane = 0u; lane < 3; ++lane) call.outputs[lane] = static_cast<float>(way.end[lane * 4 + 3] - start[lane * 4 + 3]);
+        return Result::Ok;
+    }
+    if (system.updatesBirths)
+    {
+        std::fill_n(call.outputs, 3, 0.0f);
         return Result::Ok;
     }
     std::transform(system.emitterMotion->deltaPosition.begin(), system.emitterMotion->deltaPosition.end(), call.outputs, [](double v) { return static_cast<float>(v); });

@@ -69,7 +69,7 @@ auto System::bear(std::uint32_t slot, double time, const HostQualitySnapshot& qu
     }
     const auto result = run(slot, 0, time, quality);
     if (result != Result::Ok || !born(slot)) return result;
-    const auto spreading = SpreadUpdate{*this};
+    const auto first = FirstUpdate{*this};
     return run(slot, 1, time, quality);
 }
 
