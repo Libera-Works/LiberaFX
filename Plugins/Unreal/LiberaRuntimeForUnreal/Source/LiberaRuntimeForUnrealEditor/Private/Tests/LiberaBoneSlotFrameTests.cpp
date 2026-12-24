@@ -25,9 +25,9 @@
 
 // #165 a character that walks, in real frames of a game world: after each frame the particles are compared with the bones
 // themselves, in the pose of that very frame. Position alone, then Rotation (relative and absolute) and Velocity; the mesh
-// ticks before, during and after physics. Libera.Runtime.BoneSlot has the rules of the list, with a pose set by hand.
-// Printed and not checked (OBS lines): a ragdoll, whose bones physics moves after the animation, and points on the skin of the
-// mesh (Skeletal Mesh Point Set). Fixtures: `CommentImageSmokeTests --point-set-fixtures <new dir>`.
+// ticks before, during and after physics, or physics moves the bones after the animation (a ragdoll). The same for points on the
+// skin of the mesh (Skeletal Mesh Point Set). Libera.Runtime.BoneSlot has the rules of the list, with a pose set by hand.
+// Fixtures: `CommentImageSmokeTests --point-set-fixtures <new dir>`.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaBoneSlotFrameTest, "Libera.Runtime.BoneSlotFrames",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -245,39 +245,14 @@ bool FLiberaBoneSlotFrameTest::RunTest(const FString &)
             moved > 0.02 && turned > 1 && fastest > 1);
         AddInfo(FString::Printf(TEXT("%s: 40 frames, at most %.6f m from the bone; it moves %.4f m and turns %.2f degrees a frame, %.2f m/s"), *name, largest, moved, turned, fastest));
     };
-    for (const auto order : {EBoneWalkMesh::PrePhysics, EBoneWalkMesh::DuringPhysics, EBoneWalkMesh::PostPhysics})
+    for (const auto order : {EBoneWalkMesh::PrePhysics, EBoneWalkMesh::DuringPhysics, EBoneWalkMesh::PostPhysics, EBoneWalkMesh::Ragdoll})
     {
         walks(TEXT("Position"), *slot, slotSystem, false, false, order);
         walks(TEXT("Relative"), *relative, turnSystem, true, false, order);
         walks(TEXT("Absolute"), *absolute, turnSystem, true, true, order);
     }
 
-    // Printed: whose pose is it when physics moves the bones after the animation?
-    {
-        FBoneWalkStage stage;
-        if (TestEqual(TEXT("Ragdoll: play"), stage.Play(*character, *walk, *slot, true, EBoneWalkMesh::Ragdoll), ELiberaRuntimeResult::Ok))
-        {
-            auto before = FVector::ZeroVector;
-            auto same = 0.0, late = 0.0, moved = 0.0;
-            for (auto frame = 0; frame < 25; ++frame)
-            {
-                stage.Frame();
-                const auto now = stage.Mesh->GetBoneTransform(kLbWalkBones[0], RTS_World).GetLocation();
-                auto got = FVector::ZeroVector;
-                if (stage.Particle(slotSystem, 0, got) && frame >= 5)
-                {
-                    got = stage.Effect->GetComponentTransform().TransformPosition(got * 100);
-                    same = FMath::Max(same, FVector::Distance(got, now));
-                    late = FMath::Max(late, FVector::Distance(got, before));
-                    moved = FMath::Max(moved, FVector::Distance(now, before));
-                }
-                before = now;
-            }
-            AddInfo(TEXT("OBS: bone slot, ragdoll: ") + PoseVerdict(moved, same, late));
-        }
-    }
-
-    // Printed: the vertex that hangs on the foot the most, in the space of the mesh, as the effect got it.
+    // The vertex that hangs on the foot the most, in the space of the mesh, as the effect got it.
     for (const auto order : {EBoneWalkMesh::PrePhysics, EBoneWalkMesh::DuringPhysics, EBoneWalkMesh::PostPhysics, EBoneWalkMesh::Ragdoll})
     {
         const auto name = FString::Printf(TEXT("points on the skin, %s"), kLbWalkMeshes[static_cast<int32>(order)]);
@@ -335,7 +310,7 @@ bool FLiberaBoneSlotFrameTest::RunTest(const FString &)
             }
             before = now;
         }
-        AddInfo(TEXT("OBS: ") + name + TEXT(": ") + PoseVerdict(moved, same, late));
+        TestTrue(name + TEXT(": ") + PoseVerdict(moved, same, late), moved > 1 && same < 0.02);
     }
     return !HasAnyErrors();
 }

@@ -30,6 +30,7 @@ Other branches: none has bones as points. The branch `feat/367-375-380-land` (#3
 
 Found on the way:
 
+- **Unreal, a ragdoll (#443):** physics writes the bones after the mesh's own tick, so the points were one frame late. Repaired: the effect waits for that step too. While a ragdoll moves, the shared step of its world therefore starts after the physics.
 - **Unreal, Skeletal Mesh Point Set, on a placed `ULiberaEffectComponent`:** the component that ticks is the placed one, but the wait for the mesh was set on its playback component, whose tick is off. The points were one frame late. Repaired: the component that ticks waits, as with bone slots. `Libera.Runtime.BoneSlotFrames` checks both.
 - **Topology over points with `Alive` 0:** `CpuParticleWorld::readField` leaves absent points out only when a Constraint owns the set. A plain line through a Point Source with a missing socket still goes to its place.
 

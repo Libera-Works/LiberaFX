@@ -1,6 +1,6 @@
 #include "Components/LiberaSpawnableComponent.h"
 #include "Transport/LiberaSharedEffectWorld.h"
-#include "Components/SkinnedMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkinnedAsset.h"
 #include "GameFramework/Actor.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
@@ -19,6 +19,18 @@ FTransform BoneSlotOwner(const ULiberaSpawnableComponent& component)
     const auto* placement = component.OwnerPlacement();
     return placement ? placement->GetComponentTransform() : owner ? owner->GetActorTransform() : FTransform::Identity;
 }
+
+// #443: the tick that writes the bones which physics moves (a ragdoll), after the mesh's own tick. The engine registers it only
+// while physics moves the mesh, so waiting for it costs other effects nothing. It is protected, and this is its only way out.
+struct FPhysicsPoseTick : USkeletalMeshComponent
+{
+    using USkeletalMeshComponent::EndPhysicsTickFunction;
+    static FTickFunction* Of(UActorComponent* component)
+    {
+        auto* mesh = Cast<USkeletalMeshComponent>(component);
+        return mesh ? &(mesh->*(&FPhysicsPoseTick::EndPhysicsTickFunction)) : nullptr;
+    }
+};
 
 // The mesh of a slot that names none. Null with `why` when there is none, or no way to tell which one.
 USkinnedMeshComponent* FindBoneSlotMesh(const ULiberaSpawnableComponent& component, FString& why)
@@ -98,6 +110,7 @@ void ULiberaSpawnableComponent::FollowBonePose(USkinnedMeshComponent& mesh) cons
     {
         if (!pose || pose->GetWorld() != GetWorld() || BonePrerequisites.Contains(pose)) continue;
         ticking->AddTickPrerequisiteComponent(pose);
+        if (auto* physics = FPhysicsPoseTick::Of(pose)) ticking->PrimaryComponentTick.AddPrerequisite(pose, *physics);
         BonePrerequisites.Add(pose);
     }
 }
@@ -106,7 +119,11 @@ void ULiberaSpawnableComponent::ReleaseBoneSlots() const
 {
     if (auto* ticking = BoneTickOwner.Get())
         for (const auto& pose : BonePrerequisites)
-            if (auto* component = pose.Get()) ticking->RemoveTickPrerequisiteComponent(component);
+            if (auto* component = pose.Get())
+            {
+                ticking->RemoveTickPrerequisiteComponent(component);
+                if (auto* physics = FPhysicsPoseTick::Of(component)) ticking->PrimaryComponentTick.RemovePrerequisite(component, *physics);
+            }
     BonePrerequisites.Reset();
     BoneTickOwner.Reset();
     BoneSlotStates.Reset();
