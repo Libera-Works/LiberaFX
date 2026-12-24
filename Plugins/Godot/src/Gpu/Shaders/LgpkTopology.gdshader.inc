@@ -136,6 +136,11 @@ void vertex() {
     }
 }
 
+#if defined(LIBERA_RIBBON_PROGRAM) && defined(LIBERA_WATER)
+// #470: this shader writes POSITION, so VERTEX is not the place of the pixel.
+#undef LIBERA_WATER
+#define LIBERA_WATER LiberaWaterRead(FRAGCOORD.xy, topology_view, libera_metres_per_unit, PROJECTION_MATRIX[3][3] > 0.5)
+#endif
 void fragment() {
     if (topology_valid < 0.5) discard;
 #if defined(LIBERA_RIBBON_PROGRAM)

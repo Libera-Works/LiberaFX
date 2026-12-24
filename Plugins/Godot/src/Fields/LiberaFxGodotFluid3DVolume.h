@@ -1,5 +1,5 @@
 // Fluid 3D volume drawing in Godot (docs/design/fluid-3d.md §5): LiberaFluid3DVolumeEffect, a
-// CompositorEffect on the viewport camera, draws every visible volume after the transparent pass
+// CompositorEffect on the viewport camera, draws every visible volume: water before the transparent things (#470), smoke and fire after them,
 // with the shader SDK module fluid-3d-volume (LiberaFluid3DVolumeShader.h): the domain box, each
 // pixel of its far side marching the camera ray, premultiplied over the scene colour. The ray march
 // samples two half4 3D textures (§5.1), named by the volume's VolumeSource.
@@ -74,15 +74,17 @@ class LiberaFluid3DVolumeEffect final : public godot::CompositorEffect {
         godot::RID shader;
         std::map<std::int64_t, godot::RID> pipelines;
     };
-    Program plain_, lit_;
-    godot::RID constants_, sampler_, blackVolume_;
-    godot::RID framebuffer_, target_;
+    Program plain_[2], lit_[2], extent_; // [1] reads a multisampled depth
+    godot::RID constants_, extentConstants_, sampler_, nearest_, blackVolume_;
+    godot::RID framebuffer_, target_, extentFramebuffer_, extentTarget_;
 
 protected:
     static void _bind_methods() {}
 
 public:
     LiberaFluid3DVolumeEffect();
+    // The effect that draws the water, before the transparent things; the other one draws smoke and fire after them.
+    void drawWater();
     ~LiberaFluid3DVolumeEffect() override;
     void _render_callback(int32_t type, godot::RenderData* data) override;
 };

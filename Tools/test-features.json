@@ -3069,6 +3069,11 @@
         "Plugins/Unity/Editor/Tests/Fields/LiberaFluidTestManifest.cs",
         "Converter/Gpu/Fluid3D/**",
         "Core/Shared/Shaders/Fluid3D/**",
+        "Core/Shared/Shaders/Fluid3DExtent/**",
+        "Core/Shared/Shaders/WaterFade/**",
+        "Plugins/*/**/*WaterExtent.*",
+        "Plugins/*/**/*WaterFade.*",
+        "Plugins/Unity/Runtime/Universal/LiberaFxFluidDepthPass.cs",
         "Core/Shared/Shaders/Fluid3DLight/**",
         "Core/Shared/Shaders/Fluid3DVolume/**",
         "Core/Shared/Shaders/Fluid3DVolumeLit/**",
@@ -3109,9 +3114,9 @@
       "tests": {
         "dotnet": ["--fluid-3d", "--world-fields"],
         "ctest": ["liberafx_fluid3d_contract_tests", "liberafx_fluid3d_events_tests", "liberafx_fluid3d_light_tests", "liberafx_fluid3d_water_tests", "liberafx_fluid3d_contract_fixture_tests"],
-        "unreal": ["Libera.Runtime.SceneColour", "Libera.Runtime.Spawnable.Fluid3DSamples", "Libera.Runtime.Spawnable.Fluid3DLargeWorldField"],
-        "godot": ["fluid_3d_camera_smoke", "fluid_3d_light_smoke", "fluid_3d_samples_smoke", "fluid_3d_world_field_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFluid3DVerification.Run"]
+        "unreal": ["Libera.Runtime.SceneColour", "Libera.Runtime.Spawnable.Fluid3DSamples", "Libera.Runtime.Spawnable.Fluid3DLargeWorldField", "Libera.Runtime.VisualDecalSoft"],
+        "godot": ["fluid_3d_camera_smoke", "fluid_3d_light_smoke", "fluid_3d_samples_smoke", "fluid_3d_world_field_smoke", "visual_decal_soft_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaFluid3DVerification.Run", "LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run"]
       },
       "smoke": {
         "dotnet": ["--fluid-3d"],

@@ -1,4 +1,5 @@
 #include "LiberaProceduralMaterial.h"
+#include "LiberaSpriteMaterials.h"
 #include "Render/LiberaMaterialLodFade.h"
 #include "liberafx/engine/Procedural/LbProceduralAdapter.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
@@ -351,6 +352,12 @@ UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool dou
         tintRgb->R = tintRgb->G = tintRgb->B = true; tintRgb->A = false; expressions.AddExpression(tintRgb);
         auto* rgb = multiply(multiply(multiply(rgbMask, 0, tintRgb, 0), 0, tint, 0), 0, emission, 0);
         auto* alpha = multiply(multiply(alphaMask, 0, tintAlpha, 0), 0, tint, 4);
+        if (!solid)
+        {
+            auto* water = LiberaSpriteMaterials::WaterFade(material, metresPerUnit, error); // #470
+            if (!water) return nullptr;
+            alpha = multiply(alpha, 0, water, 0);
+        }
         material->GetEditorOnlyData()->EmissiveColor.Connect(0, rgb);
         if (masked)
         {

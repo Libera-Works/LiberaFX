@@ -21,7 +21,9 @@
         "visual-side": "Empty black world (#282); the sprites are the effect",
         "visual-side-builtin": "Empty black world (#282); the sprites are the effect",
         "visual-ribbon-hdr": "HDR preview in every engine: linear / 4 written as sRGB (#282)",
-        "visual-sort": ""
+        "visual-sort": "",
+        "visual-water": "#470: still water, white sprites before it, in it and behind it, and a black box before it",
+        "visual-water-none": "#470: the camera sees no water"
       }
     },
     {

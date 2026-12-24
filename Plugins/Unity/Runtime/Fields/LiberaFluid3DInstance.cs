@@ -19,6 +19,7 @@ namespace LiberaFx.Unity
             ViewProjectionId = Shader.PropertyToID("_ViewProjection"), PreViewTranslationId = Shader.PropertyToID("_PreViewTranslation"),
             CameraId = Shader.PropertyToID("_Camera"), GridId = Shader.PropertyToID("_Grid"), DomainId = Shader.PropertyToID("_Domain"),
             ColorId = Shader.PropertyToID("_Color"), LookId = Shader.PropertyToID("_Look"), LightId = Shader.PropertyToID("_Light"),
+            SceneId = Shader.PropertyToID("_Scene"), SceneMapId = Shader.PropertyToID("_SceneMap"), ForwardId = Shader.PropertyToID("_Forward"),
             ExposureCompensationId = Shader.PropertyToID("_ExposureCompensation");
         static readonly int Read0Id = Shader.PropertyToID("_Read0"), Read1Id = Shader.PropertyToID("_Read1"),
             Write0Id = Shader.PropertyToID("_Write0"), Write1Id = Shader.PropertyToID("_Write1"), NodesId = Shader.PropertyToID("_Nodes"),
@@ -30,6 +31,9 @@ namespace LiberaFx.Unity
             Shader.PropertyToID("_SourceVelocity"), Shader.PropertyToID("_Model"), Shader.PropertyToID("_Reaction"),
             Shader.PropertyToID("_Color"), Shader.PropertyToID("_Time")
         };
+
+        // #470: with the transparent things (above 2500), and before all of them that have the usual queue.
+        const int WaterQueue = 2990;
 
         readonly LiberaFluid3DSettings settings;
         readonly Transform owner;
@@ -52,7 +56,7 @@ namespace LiberaFx.Unity
         LiberaGpuBillboardSubmission submission;
         Matrix4x4 domainToWorld = Matrix4x4.identity, domainToEffect = Matrix4x4.identity;
         double simulationTime;
-        bool started, visible, disposed;
+        bool started, visible, disposed, extent;
 
         internal string NodeId { get; }
         internal byte[][] DrawRows { get; }
@@ -120,8 +124,10 @@ namespace LiberaFx.Unity
                 if (FieldSource != null) FieldReadback = new LiberaGpuFieldReadback(FieldSource, reduction: false);
                 if (prepared.fluidField != null) FluidField = new LiberaFluidFieldReadback(prepared.fluidField);
                 light = LiberaFluid3DLight.Create(settings, owner);
-                material = new Material(Resources.Load<Shader>(light == null ? "LiberaFluid3DVolume" : "LiberaFluid3DVolumeLit")) { hideFlags = HideFlags.DontSave, renderQueue = 3000 };
+                material = new Material(Resources.Load<Shader>(light == null ? "LiberaFluid3DVolume" : "LiberaFluid3DVolumeLit")) { hideFlags = HideFlags.DontSave, renderQueue = settings.model == 2 ? WaterQueue : 3000 };
                 volumeSource = LiberaFluid3DVolumeSource.ForSimulation(settings.width, settings.height, settings.depth);
+                extent = settings.model == 2;
+                if (extent) LiberaFxWaterExtent.Add();
                 submission = new LiberaGpuBillboardSubmission(owner, (camera, _) => Draw(camera));
             }
             catch { Dispose(); throw; }
@@ -274,6 +280,13 @@ namespace LiberaFx.Unity
             properties.SetVector(LookId, new Vector4(settings.model, Math.Max(settings.sourceTemperature, 1e-3f), settings.emission, settings.foam));
             properties.SetVector(LightId, new Vector4(.35f, 1, .25f, 0));
             properties.SetFloat(ExposureCompensationId, settings.exposureCompensation);
+            var forward = camera.transform.forward;
+            Vector4 along = domainToWorld.transpose.MultiplyVector(forward);
+            along.w = Vector3.Dot(forward, (Vector3)domainToWorld.GetColumn(3) - camera.transform.position);
+            properties.SetVector(SceneId, LiberaFxWaterExtent.DepthRead(camera, extent ? LiberaFxWaterExtent.AskForDepth(camera) : LiberaFxSoftParticles.HasDepth(camera)));
+            properties.SetVector(SceneMapId, new Vector4(1, 1, 0, 0));
+            properties.SetVector(ForwardId, along);
+            if (settings.model == 2) LiberaFxWaterExtent.Draw(camera, properties);
             var bounds = new Bounds(domainToWorld.MultiplyPoint3x4(new Vector3(settings.domainWidth, settings.domainHeight, settings.domainDepth) * .5f), Vector3.zero);
             for (var corner = 0; corner < 8; corner++)
                 bounds.Encapsulate(domainToWorld.MultiplyPoint3x4(new Vector3((corner & 1) * settings.domainWidth,
@@ -301,6 +314,8 @@ namespace LiberaFx.Unity
             disposed = true;
             submission?.Dispose();
             submission = null;
+            if (extent) LiberaFxWaterExtent.Remove();
+            extent = false;
             FieldReadback?.Dispose();
             FieldReadback = null;
             FluidField?.Dispose();

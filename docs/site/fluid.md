@@ -143,6 +143,22 @@ What the engines tell about their light differs:
 
 **Source stops after** gives a fluid an end: after that many seconds no more smoke or fuel comes in, and what is there thins out. Put the fluid into a [Spawnable Group](groups.md#spawnable-groups) with a **Life Time** and the effect ends by itself, like the samples Fluid3DThickSmoke and Fluid3DExplosion.
 
+### Things in the fluid {#things-in-the-fluid}
+
+A solid object hides the part of a Fluid 3D behind it. An object that stands in the water shows through the water in front of it.
+
+Water is drawn before everything transparent, and smoke and fire after it. So spray and foam lie on the water, not under it:
+
+* A LIBERA particle, ribbon or model that is transparent fades by the depth of the water in front of it. This is true for every effect in the view, not only for the one that has the water. The first 3 cm of water do not count, so foam on the surface stays bright.
+* An **Engine Material** from your own project does not fade. It is drawn over the water.
+* A **GPU ribbon without a material** does not fade. Give it a Procedural Material.
+* The [Draw Order](draw-order.md) card does not list the water, because it always comes first.
+* When two waters lie one behind the other, particles fade by only one of them.
+* **Godot**, Mobile renderer with MSAA: water is drawn last there, and nothing fades. Turn MSAA off, or use Forward+.
+* **Unity**: works with the built-in pipeline and URP. With HDRP, nothing fades. Water asks the camera for its depth texture. Smoke and fire do not ask, and use it only when it is there. Turn on **Depth Texture** in the URP asset to let solid objects stop them inside the box.
+
+A scene without water does no extra work for this.
+
 ## Forces
 
 ### Cell forces
@@ -225,7 +241,7 @@ Each playing fluid owns its grids, about 144 bytes per cell: 9 MiB for a 256 × 
 ## Limits
 
 * The domain has closed walls. There are no authored solid obstacles or terrain bathymetry yet.
-* A Fluid 3D volume does not read scene depth yet: it is drawn over the scene after opaque objects and is not hidden behind them.
+* Solid objects hide a Fluid 3D, but the flow does not go around them.
 * Lighting and refraction for production water are not available yet.
 * Up to 16 GPU programs per scope, fluids included.
 

@@ -114,6 +114,59 @@
       ]
     },
     {
+      "module": "fluid-3d-extent",
+      "moduleVersion": 1,
+      "profile": "raster",
+      "path": "Runtime/Resources/LiberaFluid3DExtent.shader",
+      "bindings": [
+        {
+          "name": "Heat",
+          "engineName": "_Heat",
+          "slot": -1
+        },
+        {
+          "name": "Linear",
+          "engineName": "_Linear_linear_clamp",
+          "slot": -1
+        },
+        {
+          "name": "DomainToHost",
+          "engineName": "_DomainToHost",
+          "slot": -1
+        },
+        {
+          "name": "ViewProjection",
+          "engineName": "_ViewProjection",
+          "slot": -1
+        },
+        {
+          "name": "PreViewTranslation",
+          "engineName": "_PreViewTranslation",
+          "slot": -1
+        },
+        {
+          "name": "Camera",
+          "engineName": "_Camera",
+          "slot": -1
+        },
+        {
+          "name": "Grid",
+          "engineName": "_Grid",
+          "slot": -1
+        },
+        {
+          "name": "Domain",
+          "engineName": "_Domain",
+          "slot": -1
+        },
+        {
+          "name": "Forward",
+          "engineName": "_Forward",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "fluid-3d-light",
       "moduleVersion": 1,
       "profile": "compute",
@@ -251,6 +304,11 @@
           "slot": -1
         },
         {
+          "name": "SceneDepth",
+          "engineName": "_SceneDepth",
+          "slot": -1
+        },
+        {
           "name": "Linear",
           "engineName": "_Linear_linear_clamp",
           "slot": -1
@@ -324,6 +382,21 @@
           "name": "SmokeColor",
           "engineName": "_SmokeColor",
           "slot": -1
+        },
+        {
+          "name": "Scene",
+          "engineName": "_Scene",
+          "slot": -1
+        },
+        {
+          "name": "SceneMap",
+          "engineName": "_SceneMap",
+          "slot": -1
+        },
+        {
+          "name": "Forward",
+          "engineName": "_Forward",
+          "slot": -1
         }
       ]
     },
@@ -369,6 +442,11 @@
         {
           "name": "Heat",
           "engineName": "_Heat",
+          "slot": -1
+        },
+        {
+          "name": "SceneDepth",
+          "engineName": "_SceneDepth",
           "slot": -1
         },
         {
@@ -419,6 +497,21 @@
         {
           "name": "Light",
           "engineName": "_Light",
+          "slot": -1
+        },
+        {
+          "name": "Scene",
+          "engineName": "_Scene",
+          "slot": -1
+        },
+        {
+          "name": "SceneMap",
+          "engineName": "_SceneMap",
+          "slot": -1
+        },
+        {
+          "name": "Forward",
+          "engineName": "_Forward",
           "slot": -1
         }
       ]
@@ -2725,6 +2818,13 @@
       "moduleVersion": 1,
       "profile": "material",
       "path": "Runtime/LiberaVertexAnimation.hlsl",
+      "bindings": []
+    },
+    {
+      "module": "water-fade",
+      "moduleVersion": 1,
+      "profile": "material",
+      "path": "Runtime/Resources/LiberaWaterFade.hlsl",
       "bindings": []
     }
   ]

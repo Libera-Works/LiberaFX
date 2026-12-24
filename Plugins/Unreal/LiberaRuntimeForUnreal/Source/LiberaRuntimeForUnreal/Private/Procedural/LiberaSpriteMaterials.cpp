@@ -1,7 +1,9 @@
 #include "LiberaSpriteMaterials.h"
 #include "Render/LiberaMaterialLodFade.h"
+#include "Render/LiberaWaterExtent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
+#include "Engine/TextureRenderTarget2D.h"
 #include "MaterialDomain.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialFunction.h"
@@ -203,6 +205,53 @@ UMaterialFunction* Finish(UMaterialFunction* function, UPackage* package, FStrin
 }
 #endif
 }
+
+#if WITH_EDITOR
+UMaterialExpression* WaterFade(UMaterial* material, UMaterialExpression* metresPerUnit, FString& error)
+{
+    auto* extent = LiberaWaterExtent::Texture();
+    if (!extent)
+    {
+        // One texel without water; the runtime makes it larger while a water is drawn.
+        const auto name = FString(TEXT("RT_LiberaWaterExtent"));
+        auto* package = CreatePackage(*(Folder + name));
+        extent = NewObject<UTextureRenderTarget2D>(package, *name, RF_Public | RF_Standalone);
+        extent->RenderTargetFormat = RTF_RG32f;
+        extent->ClearColor = FLinearColor(LiberaWaterExtent::kLbNoWater, LiberaWaterExtent::kLbNoWater, 0, 0);
+        extent->Filter = TF_Nearest;
+        extent->AddressX = extent->AddressY = TA_Clamp;
+        extent->bAutoGenerateMips = false;
+        extent->InitAutoFormat(1, 1);
+        extent->UpdateResourceImmediate(true);
+        if (!Save(package, extent, error)) return nullptr;
+    }
+    auto graph = FGraph{material, material, nullptr};
+    auto* texture = graph.Add<UMaterialExpressionTextureObject>();
+    texture->Texture = extent;
+    texture->AutoSetSampleType();
+    auto* fade = graph.Add<UMaterialExpressionCustom>();
+    fade->Inputs.Reset();
+    fade->OutputType = CMOT_Float1;
+    fade->Description = TEXT("LiberaWaterFade");
+    fade->IncludeFilePaths.Add(TEXT("/LiberaGpu/Private/LiberaWaterFade.ush"));
+    for (const auto& [name, value] : {std::pair<const TCHAR*, UMaterialExpression*>{TEXT("Extent"), texture},
+        {TEXT("PixelDepth"), graph.Add<UMaterialExpressionPixelDepth>()}, {TEXT("MetresPerUnit"), metresPerUnit}})
+    {
+        auto entry = FCustomInput{};
+        entry.InputName = FName(name);
+        entry.Input.Connect(0, value);
+        fade->Inputs.Add(entry);
+    }
+    // The picture covers the scene textures at half their size, and is one texel while no effect has water: nothing is read then. An
+    // orthographic view has parallel rays.
+    fade->Code = TEXT("uint2 size;Extent.GetDimensions(size.x,size.y);"
+        "BRANCH if(size.x<=1u)return 1.0;"
+        "int2 at=int2(ScreenPositionToBufferUV(Parameters.ScreenPosition)*View.BufferSizeAndInvSize.xy*0.5);"
+        "float slant=IsOrthoProjection()?1.0:length(GetTranslatedWorldPosition(Parameters)-ResolvedView.TranslatedWorldCameraOrigin)/max(PixelDepth,0.000001);"
+        "return LiberaWaterFade(Extent.Load(int3(min(at,int2(size)-1),0)).xy,PixelDepth,slant,MetresPerUnit);");
+    return fade;
+}
+#endif
 
 UStaticMesh* Quad(FString& error)
 {
@@ -484,7 +533,9 @@ UMaterialInterface* Default(bool additive, FString& error)
         texel->A.Connect(0, play);
         texel->B.Connect(0, tint);
         auto* rgb = graph.Mask(texel, true, true, true, false);
-        auto* alpha = graph.Multiply(graph.Mask(texel, false, false, false, true), graph.SoftFade());
+        auto* water = WaterFade(material, graph.Scalar(TEXT("MetresPerUnit"), 0.01f), error); // #470
+        if (!water) return nullptr;
+        auto* alpha = graph.Multiply(graph.Mask(texel, false, false, false, true), graph.Multiply(graph.SoftFade(), water));
         material->GetEditorOnlyData()->EmissiveColor.Connect(0, additive ? graph.Multiply(rgb, alpha) : rgb);
         material->GetEditorOnlyData()->Opacity.Connect(0, alpha);
         material->SetMaterialUsage(MATUSAGE_InstancedStaticMeshes);

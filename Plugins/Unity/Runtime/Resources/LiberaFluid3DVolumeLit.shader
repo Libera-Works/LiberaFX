@@ -11,18 +11,17 @@ Shader "Hidden/LiberaFx/Fluid3DVolumeLit"
             #pragma target 5.0
             #pragma vertex VolumeVS
             #pragma fragment VolumePS
-#ifndef LIBERA_IMPORT_FLUID3DVOLUME_TYPES
-#define LIBERA_IMPORT_FLUID3DVOLUME_TYPES
-// Draws a Fluid 3D domain (docs/design/fluid-3d.md §5). The vertex stage emits the 36
-// vertices of the domain box; the pixel stage keeps only the box's far side (the ray's exit),
-// so each covered pixel marches the camera ray through the box exactly once, also with the
-// camera inside it. Output is premultiplied. The fields come from two 3D textures (§5.1). Portable Libera shader source: see docs/design/shader-sdk.md.
+#ifndef LIBERA_IMPORT_FLUID3DRAY_TYPES
+#define LIBERA_IMPORT_FLUID3DRAY_TYPES
+// What every ray through the box of a Fluid 3D needs (docs/design/fluid-3d.md section 5): the box, its vertices and the read of a cell.
+// Imported first by the draws of the volume and by the pass that finds where the water begins and ends (#470).
 #endif
 // The lit draw of a Fluid 3D (docs/design/fluid-3d-light.md, #349). The ray march is Fluid3DVolume.lsl, imported whole;
 // lit.lsl is the one place where it differs.
 Texture3D<float4> _Fields;
 Texture3D<float4> _Heat;
 Texture3D<float4> _LightGrid;
+Texture2D<float4> _SceneDepth;
 SamplerState _Linear_linear_clamp;
 float4x4 _DomainToHost;
 float4x4 _ViewProjection;
@@ -38,6 +37,9 @@ float4 _Sun;
 float4 _Ambient;
 float4 _ShadowColor;
 float4 _SmokeColor;
+float4 _Scene;
+float4 _SceneMap;
+float4 _Forward;
 struct VolumeVaryings
 {
     float4 position : SV_POSITION;
@@ -67,6 +69,12 @@ float3 LiberaDrawExposure(float3 light)
 {
     return LiberaExposureCompensation(light, _LiberaExposure, _ExposureCompensation);
 }
+#endif
+
+#ifndef LIBERA_IMPORT_UNITY_DEPTH
+#define LIBERA_IMPORT_UNITY_DEPTH
+// Unity only: the camera's depth picture is a global of the pipeline, which exists when the volume is drawn but not when the draw is set up.
+Texture2D<float4> _CameraDepthTexture;
 #endif
 
 #ifndef LIBERA_IMPORT_LIBERAMATH
@@ -384,6 +392,60 @@ float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : L
 float3 LiberaMathPow3(float3 x, float3 y) { return float3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
 #endif
 
+#ifndef LIBERA_IMPORT_FLUID3DRAY
+#define LIBERA_IMPORT_FLUID3DRAY
+
+// The texture coordinate of a domain position (metres), clamped to the outer cell centres like the
+// simulation's own cell-centred trilinear reads (no wrap, no fade at the box faces).
+float3 LiberaFluid3DVolumeUvw(float3 position)
+{
+    float3 grid = max(_Grid.xyz, float3(1.0, 1.0, 1.0));
+    float3 p = clamp(position / _Domain.xyz * grid - float3(0.5, 0.5, 0.5), float3(0.0, 0.0, 0.0), grid - float3(1.0, 1.0, 1.0));
+    return (p + float3(0.5, 0.5, 0.5)) / grid;
+}
+
+// Temperature x, smoke y, water fraction z.
+float4 LiberaFluid3DVolumeSampleHeat(float3 position)
+{
+    return _Heat.SampleLevel(_Linear_linear_clamp,LiberaFluid3DVolumeUvw(position),0.0);
+}
+
+// Ray against the box [0, Domain]: x entry, y exit (distances along the ray).
+float2 LiberaFluid3DVolumeBox(float3 origin, float3 direction)
+{
+    // Scalar conditions only: HLSL 2021 rejects a vector condition in ?:.
+    float3 safe = float3(abs(direction.x) > 0.0000001 ? direction.x : 0.0000001,
+        abs(direction.y) > 0.0000001 ? direction.y : 0.0000001,
+        abs(direction.z) > 0.0000001 ? direction.z : 0.0000001);
+    float3 inverse = float3(1.0, 1.0, 1.0) / safe;
+    float3 a = (float3(0.0, 0.0, 0.0) - origin) * inverse;
+    float3 b = (_Domain.xyz - origin) * inverse;
+    float3 near = min(a, b);
+    float3 far = max(a, b);
+    return float2(max(max(near.x, near.y), near.z), min(min(far.x, far.y), far.z));
+}
+
+// The 36 vertices of the box, in domain metres.
+float3 LiberaFluid3DVolumeCorner(uint vertexId)
+{
+    uint face = (vertexId / 6u) % 6u;
+    uint corner = vertexId % 6u;
+    // Two triangles per face: (0,0) (1,0) (0,1) / (0,1) (1,0) (1,1).
+    float u = (corner == 1u || corner == 4u || corner == 5u) ? 1.0 : 0.0;
+    float v = (corner == 2u || corner == 3u || corner == 5u) ? 1.0 : 0.0;
+    float side = float(face % 2u);
+    uint axis = face / 2u;
+    float3 unit = axis == 0u ? float3(side, u, v) : (axis == 1u ? float3(u, side, v) : float3(u, v, side));
+    return unit * _Domain.xyz;
+}
+
+float4 LiberaFluid3DVolumeClip(float3 domainPosition)
+{
+    float3 host = mul(_DomainToHost,float4(domainPosition, 1.0)).xyz;
+    return mul(_ViewProjection,float4(host + _PreViewTranslation.xyz, 1.0));
+}
+#endif
+
 #ifndef LIBERA_IMPORT_FLUID3DFIRE
 #define LIBERA_IMPORT_FLUID3DFIRE
 // The colour of fire by its heat, for the draw of a Fluid 3D and for its light grid (docs/design/fluid-3d.md, fluid-3d-light.md).
@@ -430,41 +492,15 @@ float3 LiberaFluid3DLightingAt(float4 grid, float phase, float4 sun, float3 ambi
 
 #ifndef LIBERA_IMPORT_FLUID3DVOLUME
 #define LIBERA_IMPORT_FLUID3DVOLUME
-
-// The texture coordinate of a domain position (metres), clamped to the outer cell centres like the
-// simulation's own cell-centred trilinear reads (no wrap, no fade at the box faces).
-float3 LiberaFluid3DVolumeUvw(float3 position)
-{
-    float3 grid = max(_Grid.xyz, float3(1.0, 1.0, 1.0));
-    float3 p = clamp(position / _Domain.xyz * grid - float3(0.5, 0.5, 0.5), float3(0.0, 0.0, 0.0), grid - float3(1.0, 1.0, 1.0));
-    return (p + float3(0.5, 0.5, 0.5)) / grid;
-}
+// Draws a Fluid 3D domain (docs/design/fluid-3d.md §5). The vertex stage emits the 36
+// vertices of the domain box; the pixel stage keeps only the box's far side (the ray's exit),
+// so each covered pixel marches the camera ray through the box exactly once, also with the
+// camera inside it. Output is premultiplied. The fields come from two 3D textures (§5.1). Portable Libera shader source: see docs/design/shader-sdk.md.
 
 // Hardware trilinear samples at a domain position (metres): velocity xyz, density w.
 float4 LiberaFluid3DVolumeSampleFields(float3 position)
 {
     return _Fields.SampleLevel(_Linear_linear_clamp,LiberaFluid3DVolumeUvw(position),0.0);
-}
-
-// Temperature x, smoke y, water fraction z.
-float4 LiberaFluid3DVolumeSampleHeat(float3 position)
-{
-    return _Heat.SampleLevel(_Linear_linear_clamp,LiberaFluid3DVolumeUvw(position),0.0);
-}
-
-// Ray against the box [0, Domain]: x entry, y exit (distances along the ray).
-float2 LiberaFluid3DVolumeBox(float3 origin, float3 direction)
-{
-    // Scalar conditions only: HLSL 2021 rejects a vector condition in ?:.
-    float3 safe = float3(abs(direction.x) > 0.0000001 ? direction.x : 0.0000001,
-        abs(direction.y) > 0.0000001 ? direction.y : 0.0000001,
-        abs(direction.z) > 0.0000001 ? direction.z : 0.0000001);
-    float3 inverse = float3(1.0, 1.0, 1.0) / safe;
-    float3 a = (float3(0.0, 0.0, 0.0) - origin) * inverse;
-    float3 b = (_Domain.xyz - origin) * inverse;
-    float3 near = min(a, b);
-    float3 far = max(a, b);
-    return float2(max(max(near.x, near.y), near.z), min(min(far.x, far.y), far.z));
 }
 
 float3 LiberaFluid3DVolumeNormal(float3 position, float h)
@@ -625,20 +661,23 @@ float4 LiberaFluid3DVolumeWater(float3 origin, float3 direction, float2 span, fl
     return float4(colour, 1.0 - kept);
 }
 
+// The distance along the ray at which the scene's solid things hide what is behind (#470). Without a depth picture: far away.
+float LiberaFluid3DVolumeSolid(float2 pixel, float3 origin, float3 direction)
+{
+    if (_Scene.w < 0.5) return 1000000.0;
+    float raw = _CameraDepthTexture[uint2(pixel * _SceneMap.xy + _SceneMap.zw)].x + _Scene.y;
+    // The distance along the view axis: x / (d + y), orthographic (d + y) * x.
+    float depth = _Scene.z > 0.5 ? raw * _Scene.x : (abs(raw) > 0.000000001 ? _Scene.x / raw : 1000000.0);
+    if (depth < 0.0) return 1000000.0; // the sky, where the depth of a far plane without end is 0
+    float along = dot(_Forward.xyz, direction);
+    return (depth - dot(_Forward.xyz, origin) - _Forward.w) / max(along, 0.000001);
+}
+
 VolumeVaryings VolumeVertexMain(uint vertexId)
 {
     VolumeVaryings o;
-    uint face = (vertexId / 6u) % 6u;
-    uint corner = vertexId % 6u;
-    // Two triangles per face: (0,0) (1,0) (0,1) / (0,1) (1,0) (1,1).
-    float u = (corner == 1u || corner == 4u || corner == 5u) ? 1.0 : 0.0;
-    float v = (corner == 2u || corner == 3u || corner == 5u) ? 1.0 : 0.0;
-    float side = float(face % 2u);
-    uint axis = face / 2u;
-    float3 unit = axis == 0u ? float3(side, u, v) : (axis == 1u ? float3(u, side, v) : float3(u, v, side));
-    float3 domainPosition = unit * _Domain.xyz;
-    float3 host = mul(_DomainToHost,float4(domainPosition, 1.0)).xyz;
-    o.position = mul(_ViewProjection,float4(host + _PreViewTranslation.xyz, 1.0));
+    float3 domainPosition = LiberaFluid3DVolumeCorner(vertexId);
+    o.position = LiberaFluid3DVolumeClip(domainPosition);
     o.domain = float4(domainPosition, 1.0);
     return o;
 }
@@ -659,7 +698,7 @@ float4 VolumePixelMain(VolumeVaryings varyings)
     // Only the far side shades: the near side of the box would march the same ray twice.
     if (abs(distanceToPixel - span.y) > cellMin * 0.5) discard;
     float start = max(span.x, 0.0);
-    float finish = span.y;
+    float finish = min(span.y, LiberaFluid3DVolumeSolid(varyings.position.xy, origin, direction));
     if (finish <= start) discard;
     float maximumSteps = max(_Grid.w, 8.0);
     float stepLength = max(cellMin * 0.75, (finish - start) / maximumSteps);

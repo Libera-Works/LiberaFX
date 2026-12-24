@@ -51,6 +51,7 @@
 //  - #226 the sort row at effect y = 20, seen from +z: each sorted particle pair (Exact, Cells, Buckets; CPU and GPU)
 //    shows its near blue sprite over the far red one, the unsorted pairs the other way round.
 //  - #240 the same row: CPU and GPU sprites of Size 1.5 both draw 1.5 m wide.
+//  - #470 the water: hidden by a post before it, not over a sprite before it, a sprite in it fades, one behind it is hidden.
 // Fixtures: `CommentImageSmokeTests --visual-check-fixtures <dir>` (run-ue-tests.py: -LiberaVisualCheckFixtures);
 // -LiberaVisualCheckOutput=<dir> saves the captures as PNG files.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaVisualDecalSoftTest, "Libera.Runtime.VisualDecalSoft",
@@ -455,6 +456,41 @@ bool FLiberaVisualDecalSoftTest::RunTest(const FString&)
     }
     TestTrue(FString::Printf(TEXT("CPU and GPU sprites of the same Size are equally wide (CPU %d px, GPU %d px)"), cpuWidth, gpuWidth),
         FMath::Abs(cpuWidth - gpuWidth) <= 2);
+
+    // #470 still water in a box, a white sprite before it, one 15 cm deep in it, one behind it, and a black post before it.
+    // Then a camera that sees no water, at a sprite as far away as the water's end was.
+    auto* cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+    if (!TestNotNull(TEXT("Engine cube"), cube)) return false;
+    auto* block = world->SpawnActor<AStaticMeshActor>(world3(-40.4, .25, -.1), FRotator::ZeroRotator);
+    block->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+    block->GetStaticMeshComponent()->SetStaticMesh(cube);
+    block->SetActorScale3D(FVector(.1 * unitsPerMetre / 100));
+    block->GetStaticMeshComponent()->SetMaterial(0, groundMaterial);
+    view->ProjectionType = ECameraProjectionMode::Perspective;
+    TArray<FFloat16Color> image;
+    // The picture of the water's extent grows with the first view that wants it, and is there for the next one.
+    for (auto pass = 0; pass < 2; ++pass)
+    {
+        look(world3(-40, .25, -2), (world3(-40, .25, 0) - world3(-40, .25, -2)).Rotation(), 5);
+        if (!TestTrue(TEXT("Capture the water"), shoot(image))) return false;
+    }
+    Save(image, TEXT("visual-water"));
+    const auto light = [&](double x, double z) { return Luminance(image, Project(*view, world3(x, .25, z))); };
+    const auto water = light(-40.125, 0), solid = light(-40.4, -.15);
+    const auto part = [&](double x, double z) { return (light(x, z) - water) / (1 - water); };
+    const auto before = part(-40.25, -.1), inside = part(-40, .15), behind = part(-39.75, 1.2);
+    look(world3(-30, .25, -2), (world3(-30, .25, 0) - world3(-30, .25, -2)).Rotation(), 5);
+    if (!TestTrue(TEXT("Capture without water"), shoot(image))) return false;
+    Save(image, TEXT("visual-water-none"));
+    const auto distant = light(-30, 1);
+    AddInfo(FString::Printf(TEXT("water %.3f, post before it %.3f; sprite before it %.3f, in it %.3f, behind it %.3f; without water %.3f"),
+        water, solid, before, inside, behind, distant));
+    TestTrue(TEXT("The water shows"), water > .02f);
+    TestTrue(TEXT("A solid thing hides the water behind it"), solid < .2f * water);
+    TestTrue(TEXT("The water does not cover a sprite before it"), before > .9f);
+    TestTrue(TEXT("A sprite in the water fades by the water before it"), inside > .2f && inside < .55f);
+    TestTrue(TEXT("Half a metre of water and more hide a sprite"), behind < .05f);
+    TestTrue(TEXT("A camera without water fades nothing"), distant > .9f);
     return true;
 }
 #endif

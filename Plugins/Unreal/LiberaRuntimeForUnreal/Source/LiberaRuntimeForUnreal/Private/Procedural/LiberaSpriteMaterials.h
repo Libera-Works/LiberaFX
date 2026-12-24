@@ -1,6 +1,8 @@
 #pragma once
 #include "CoreMinimal.h"
 
+class UMaterial;
+class UMaterialExpression;
 class UMaterialFunction;
 class UMaterialInterface;
 class UStaticMesh;
@@ -26,6 +28,11 @@ UMaterialFunction* ExposureFunction(FString& error);
 // builtin:default-sprite-alpha / builtin:default-sprite-additive: Texture through the flipbook, times
 // the colour. Without a texture binding the runtime sets the soft white dot.
 UMaterialInterface* Default(bool additive, FString& error);
+#if WITH_EDITOR
+// Adds what the water of a Fluid 3D in front of the pixel leaves of it (#470, LiberaWaterFade.ush) to a translucent master that is being
+// made: one float. It reads RT_LiberaWaterExtent, which is made when it is missing. metresPerUnit: the master's parameter of that name.
+UMaterialExpression* WaterFade(UMaterial* material, UMaterialExpression* metresPerUnit, FString& error);
+#endif
 // builtin:ribbon when the project binds nothing (#211): M_LiberaRibbon, unlit, translucent, two-sided; its global
 // Texture parameter times the ribbon colour, read unclamped from UV2 (r, g) and UV3 (b, a) (#223).
 UMaterialInterface* DefaultRibbon(FString& error);

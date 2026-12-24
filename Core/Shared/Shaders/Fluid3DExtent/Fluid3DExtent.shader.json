@@ -1,0 +1,48 @@
+{
+  // Where the first body of water on the ray of each pixel begins (x) and ends (y), as distances along the view axis in host units (#470,
+  // docs/design/fluid-3d.md). The target is half as wide and high as the picture; clear it to 65504: no water there.
+  // The second output of the volume's own draw would be the obvious place, but the legacy compiler of Direct3D 11 cannot build that.
+  "schemaVersion": 1,
+  "id": "fluid-3d-extent",
+  "version": 1,
+  "prefix": "LiberaFluid3DExtent",
+  "source": "Fluid3DExtent.lsl",
+  "imports": [ "../GpuShared/LiberaMath.lsl", "../Fluid3DVolume/Fluid3DRay.lsl" ],
+  "resources": [
+    // Per texel r temperature, g smoke, b water fraction.
+    { "name": "Heat", "kind": "texture3D", "sampler": "Linear" },
+    { "name": "Linear", "kind": "sampler" }
+  ],
+  "constants": [
+    // Domain metres to host world (column vectors), and host translated world to clip.
+    { "name": "DomainToHost", "type": "float4x4" },
+    { "name": "ViewProjection", "type": "float4x4" },
+    // xyz host world to translated world.
+    { "name": "PreViewTranslation", "type": "float4" },
+    // w 1: xyz the camera position in domain metres (perspective). w 0: xyz the direction toward the viewer along the
+    // domain axes, of any length (orthographic).
+    { "name": "Camera", "type": "float4" },
+    // xyz cells (the textures' size), w maximum march steps.
+    { "name": "Grid", "type": "float4" },
+    // xyz domain size (metres), w density to absorption (per metre).
+    { "name": "Domain", "type": "float4" },
+    // A domain position p lies dot(xyz, p) + w along the view axis, in host units.
+    { "name": "Forward", "type": "float4" }
+  ],
+  "passes": [
+    {
+      "name": "Extent",
+      "varyings": [ { "name": "domain", "type": "float4" } ],
+      "state": { "blend": "opaque", "cull": "off", "depthWrite": false, "depthTest": "always" }
+    }
+  ],
+  "profiles": {
+    "raster": {
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LiberaFluid3DExtent.usf" },
+        "unity": { "path": "Runtime/Resources/LiberaFluid3DExtent.shader", "shaderName": "Hidden/LiberaFx/Fluid3DExtent" },
+        "godot": { "path": "src/Fields/LiberaFluid3DExtentShader.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "fluid3DExtent" }
+      }
+    }
+  }
+}

@@ -197,6 +197,59 @@
       ]
     },
     {
+      "module": "fluid-3d-extent",
+      "moduleVersion": 1,
+      "profile": "raster",
+      "path": "Shaders/Private/LiberaFluid3DExtent.usf",
+      "bindings": [
+        {
+          "name": "Heat",
+          "engineName": "LiberaFluid3DExtentHeat",
+          "slot": -1
+        },
+        {
+          "name": "Linear",
+          "engineName": "LiberaFluid3DExtentLinear",
+          "slot": -1
+        },
+        {
+          "name": "DomainToHost",
+          "engineName": "LiberaFluid3DExtentDomainToHost",
+          "slot": -1
+        },
+        {
+          "name": "ViewProjection",
+          "engineName": "LiberaFluid3DExtentViewProjection",
+          "slot": -1
+        },
+        {
+          "name": "PreViewTranslation",
+          "engineName": "LiberaFluid3DExtentPreViewTranslation",
+          "slot": -1
+        },
+        {
+          "name": "Camera",
+          "engineName": "LiberaFluid3DExtentCamera",
+          "slot": -1
+        },
+        {
+          "name": "Grid",
+          "engineName": "LiberaFluid3DExtentGrid",
+          "slot": -1
+        },
+        {
+          "name": "Domain",
+          "engineName": "LiberaFluid3DExtentDomain",
+          "slot": -1
+        },
+        {
+          "name": "Forward",
+          "engineName": "LiberaFluid3DExtentForward",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "fluid-3d-light",
       "moduleVersion": 1,
       "profile": "compute",
@@ -334,6 +387,11 @@
           "slot": -1
         },
         {
+          "name": "SceneDepth",
+          "engineName": "LiberaFluid3DLitSceneDepth",
+          "slot": -1
+        },
+        {
           "name": "Linear",
           "engineName": "LiberaFluid3DLitLinear",
           "slot": -1
@@ -407,6 +465,21 @@
           "name": "SmokeColor",
           "engineName": "LiberaFluid3DLitSmokeColor",
           "slot": -1
+        },
+        {
+          "name": "Scene",
+          "engineName": "LiberaFluid3DLitScene",
+          "slot": -1
+        },
+        {
+          "name": "SceneMap",
+          "engineName": "LiberaFluid3DLitSceneMap",
+          "slot": -1
+        },
+        {
+          "name": "Forward",
+          "engineName": "LiberaFluid3DLitForward",
+          "slot": -1
         }
       ]
     },
@@ -452,6 +525,11 @@
         {
           "name": "Heat",
           "engineName": "LiberaFluid3DVolumeHeat",
+          "slot": -1
+        },
+        {
+          "name": "SceneDepth",
+          "engineName": "LiberaFluid3DVolumeSceneDepth",
           "slot": -1
         },
         {
@@ -502,6 +580,21 @@
         {
           "name": "Light",
           "engineName": "LiberaFluid3DVolumeLight",
+          "slot": -1
+        },
+        {
+          "name": "Scene",
+          "engineName": "LiberaFluid3DVolumeScene",
+          "slot": -1
+        },
+        {
+          "name": "SceneMap",
+          "engineName": "LiberaFluid3DVolumeSceneMap",
+          "slot": -1
+        },
+        {
+          "name": "Forward",
+          "engineName": "LiberaFluid3DVolumeForward",
           "slot": -1
         }
       ]
@@ -2808,6 +2901,13 @@
       "moduleVersion": 1,
       "profile": "material",
       "path": "Shaders/Private/LiberaVertexAnimation.ush",
+      "bindings": []
+    },
+    {
+      "module": "water-fade",
+      "moduleVersion": 1,
+      "profile": "material",
+      "path": "Shaders/Private/LiberaWaterFade.ush",
       "bindings": []
     },
     {

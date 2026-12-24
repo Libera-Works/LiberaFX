@@ -88,6 +88,16 @@ and 0.365 = 0.365 at 0.8 m; the points moved, the pass/fail rules did not.
   1.5 m wide (the projected width of x ± 0.75, within 3 px or 10 %), and the widest CPU pair and the widest GPU pair
   differ by at most 2 px.
 
+## Water and what stands in it (#470, front capture)
+
+- A box of still water (1 m, half full, 32³ cells) at effect x = −40.5 … −39.5, z = 0 … 1. White sprites of 0.16 m at height
+  0.25: before the water (x = −40.25, z = −0.1), 15 cm deep in it (x = −40, z = 0.15), behind it (x = −39.75, z = 1.2). The test
+  adds a black box of 0.1 m before it (x = −40.4, z = −0.1). One more white sprite stands at x = −30, z = 1.
+- Camera: perspective, 60° vertical, at (−40, 0.25, −2) looking along +z; then the same at x = −30, where no water is seen.
+- Read: linear luminance; a sprite's part is (sprite − water) / (1 − water), with the water read at x = −40.125.
+- Requirements: the water shows; the black box is darker than 0.2 of the water; the part is above 0.9 before the water, 0.2 to
+  0.55 in it (0.38 by the rule) and below 0.05 behind it; without water the sprite is above 0.9.
+
 ## Results (2026-12-15)
 
 | Engine | Decal | Soft particles |

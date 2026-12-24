@@ -1,0 +1,22 @@
+{
+  // The fade of particles by the water in front of them (#470). Every translucent LIBERA material calls it with the picture that
+  // fluid-3d-extent draws for the view.
+  "schemaVersion": 1,
+  "id": "water-fade",
+  "version": 1,
+  "prefix": "LiberaWaterFade",
+  "source": "WaterFade.lsl",
+  "profiles": {
+    "material": {
+      "backends": {
+        "godot": { "after": "snippets/godot-read.gdshader" },
+        "unity": { "after": "snippets/unity-read.hlsl" }
+      },
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LiberaWaterFade.ush", "guard": "LIBERA_WATER_FADE_INCLUDED" },
+        "unity": { "path": "Runtime/Resources/LiberaWaterFade.hlsl", "guard": "LIBERA_WATER_FADE_INCLUDED" },
+        "godot": { "path": "src/Fields/LiberaWaterFade.h", "cppNamespace": "liberafx::godot_adapter::water_fade", "cppSymbol": "include" }
+      }
+    }
+  }
+}

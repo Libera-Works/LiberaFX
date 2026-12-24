@@ -14,6 +14,7 @@ Texture2D<float4> _CameraDepthTexture;
 SamplerState libera_point_clamp_sampler;
 #endif
 #include "LiberaSurface.hlsl"
+#include "LiberaWaterFade.hlsl"
 float _LiberaSceneDepthReady;
 // 1 / the effect's units per metre (#162), set with the procedural material binding; 0 (unset) counts as 1.
 float _LiberaMetresPerUnit;
@@ -35,6 +36,17 @@ float4 LiberaSceneView(float4 svPosition, float3 viewPosition)
     }
     float metres = _LiberaMetresPerUnit > 0.0 ? _LiberaMetresPerUnit : 1.0;
     return float4(behind < 65504.0 ? behind * metres : behind, length(viewPosition) * metres, 0.0, 0.0);
+}
+// #470: what the water of a Fluid 3D in front of the pixel leaves of a translucent one.
+float LiberaWater(float4 svPosition, float3 viewPosition)
+{
+    if (LiberaSurfaceSolid()) return 1.0;
+#if defined(UNIVERSAL_PIPELINE_CORE_INCLUDED)
+    float2 size = GetScaledScreenParams().xy;
+#else
+    float2 size = _ScreenParams.xy;
+#endif
+    return LiberaWaterRead(svPosition.xy / size, viewPosition, _LiberaMetresPerUnit > 0.0 ? _LiberaMetresPerUnit : 1.0);
 }
 // The last two members of ParticleMaterialValues, in view space (#410): the mesh's normal, and the way to the camera.
 float3 LiberaViewNormal(float3 normal) { return mul((float3x3)UNITY_MATRIX_V, mul(normal, (float3x3)unity_WorldToObject)); }

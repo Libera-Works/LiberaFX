@@ -11,12 +11,14 @@
   "prefix": "LiberaFluid3DVolume",
   "source": "Fluid3DVolume.lsl",
   // #144: deterministic shader math (sin, cos, exp, pow ... see docs/design/vm-typed-values.md).
-  "imports": [ "../GpuShared/LiberaMath.lsl", "Fluid3DFire.lsl" ],
+  "imports": [ "../GpuShared/LiberaMath.lsl", "Fluid3DRay.lsl", "Fluid3DFire.lsl" ],
   "resources": [
     // Per texel rgb velocity (effect axes, m/s), a density.
     { "name": "Fields", "kind": "texture3D", "sampler": "Linear" },
     // Per texel r temperature, g smoke, b water fraction.
     { "name": "Heat", "kind": "texture3D", "sampler": "Linear" },
+    // The depth of the scene (SceneMap).
+    { "name": "SceneDepth", "kind": "texture2D", "sampler": "Linear" },
     { "name": "Linear", "kind": "sampler" }
   ],
   "constants": [
@@ -36,7 +38,13 @@
     // x model (0 smoke, 1 combustion, 2 water), y temperature for full emission, z emission strength, w foam.
     { "name": "Look", "type": "float4" },
     // xyz light direction in domain axes (towards the light).
-    { "name": "Light", "type": "float4" }
+    { "name": "Light", "type": "float4" },
+    // The scene's depth d as a distance along the view axis: x / (d + y), orthographic (z 1): (d + y) * x. w 1: SceneDepth is there.
+    { "name": "Scene", "type": "float4" },
+    // The pixel of SceneDepth for a pixel of the picture: * xy + zw. Unreal draws smoke after it has made the picture larger.
+    { "name": "SceneMap", "type": "float4" },
+    // A domain position p lies dot(xyz, p) + w along the view axis, in host units.
+    { "name": "Forward", "type": "float4" }
   ],
   "passes": [
     {
@@ -50,7 +58,8 @@
       "inserts": { "stepLight": "unlit.lsl", "result": "result.lsl" },
       "backends": {
         "unity": {
-          "imports": [ "../Exposure/Exposure.lsl", "../Exposure/UnityDrawExposure.lsl" ],
+          "imports": [ "../Exposure/Exposure.lsl", "../Exposure/UnityDrawExposure.lsl", "snippets/unity-depth.lsl" ],
+          "loads": { "SceneDepth": "_CameraDepthTexture[{0}]" },
           "inserts": { "result": "snippets/unity-result.lsl" }
         }
       },

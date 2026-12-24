@@ -4,13 +4,15 @@ namespace liberafx::gpu::shaders {
 const char* const kLbFluid3DVolumeVolumeVertex =
 R"LFX(
 #version 450
-// Draws a Fluid 3D domain (docs/design/fluid-3d.md §5). The vertex stage emits the 36
-// vertices of the domain box; the pixel stage keeps only the box's far side (the ray's exit),
-// so each covered pixel marches the camera ray through the box exactly once, also with the
-// camera inside it. Output is premultiplied. The fields come from two 3D textures (§5.1). Portable Libera shader source: see docs/design/shader-sdk.md.
+#ifndef LIBERA_IMPORT_FLUID3DRAY_TYPES
+#define LIBERA_IMPORT_FLUID3DRAY_TYPES
+// What every ray through the box of a Fluid 3D needs (docs/design/fluid-3d.md section 5): the box, its vertices and the read of a cell.
+// Imported first by the draws of the volume and by the pass that finds where the water begins and ends (#470).
+#endif
 layout(set=0,binding=0) uniform sampler3D _Fields;
 layout(set=0,binding=1) uniform sampler3D _Heat;
-layout(set=0,binding=2,std140) uniform Parameters
+layout(set=0,binding=2) uniform sampler2D _SceneDepth;
+layout(set=0,binding=3,std140) uniform Parameters
 {
     mat4 DomainToHost;
     mat4 ViewProjection;
@@ -21,6 +23,9 @@ layout(set=0,binding=2,std140) uniform Parameters
     vec4 Color;
     vec4 Look;
     vec4 Light;
+    vec4 Scene;
+    vec4 SceneMap;
+    vec4 Forward;
 } pc;
 struct VolumeVaryings
 {
@@ -394,18 +399,8 @@ float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : L
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
 #endif
 
-#ifndef LIBERA_IMPORT_FLUID3DFIRE
-#define LIBERA_IMPORT_FLUID3DFIRE
-// The colour of fire by its heat, for the draw of a Fluid 3D and for its light grid (docs/design/fluid-3d.md, fluid-3d-light.md).
-
-// A warm emission ramp: dark red, orange, yellow, white.
-vec3 LiberaFluid3DVolumeFire(float t)
-{
-    t = saturate(t);
-    return vec3(saturate(t * 3.0), saturate(t * 3.0 - 1.0), saturate(t * 3.0 - 2.0)) * (0.25 + 0.75 * t);
-}
-#endif
-
+#ifndef LIBERA_IMPORT_FLUID3DRAY
+#define LIBERA_IMPORT_FLUID3DRAY
 
 // The texture coordinate of a domain position (metres), clamped to the outer cell centres like the
 // simulation's own cell-centred trilinear reads (no wrap, no fade at the box faces).
@@ -414,12 +409,6 @@ vec3 LiberaFluid3DVolumeUvw(vec3 position)
     vec3 grid = max(pc.Grid.xyz, vec3(1.0, 1.0, 1.0));
     vec3 p = clamp(position / pc.Domain.xyz * grid - vec3(0.5, 0.5, 0.5), vec3(0.0, 0.0, 0.0), grid - vec3(1.0, 1.0, 1.0));
     return (p + vec3(0.5, 0.5, 0.5)) / grid;
-}
-
-// Hardware trilinear samples at a domain position (metres): velocity xyz, density w.
-vec4 LiberaFluid3DVolumeSampleFields(vec3 position)
-{
-    return textureLod(_Fields,LiberaFluid3DVolumeUvw(position),float(0.0));
 }
 
 // Temperature x, smoke y, water fraction z.
@@ -441,6 +430,50 @@ vec2 LiberaFluid3DVolumeBox(vec3 origin, vec3 direction)
     vec3 near = min(a, b);
     vec3 far = max(a, b);
     return vec2(max(max(near.x, near.y), near.z), min(min(far.x, far.y), far.z));
+}
+
+// The 36 vertices of the box, in domain metres.
+vec3 LiberaFluid3DVolumeCorner(uint vertexId)
+{
+    uint face = (vertexId / 6u) % 6u;
+    uint corner = vertexId % 6u;
+    // Two triangles per face: (0,0) (1,0) (0,1) / (0,1) (1,0) (1,1).
+    float u = (corner == 1u || corner == 4u || corner == 5u) ? 1.0 : 0.0;
+    float v = (corner == 2u || corner == 3u || corner == 5u) ? 1.0 : 0.0;
+    float side = float(face % 2u);
+    uint axis = face / 2u;
+    vec3 unit = axis == 0u ? vec3(side, u, v) : (axis == 1u ? vec3(u, side, v) : vec3(u, v, side));
+    return unit * pc.Domain.xyz;
+}
+
+vec4 LiberaFluid3DVolumeClip(vec3 domainPosition)
+{
+    vec3 host = (pc.DomainToHost*vec4(domainPosition, 1.0)).xyz;
+    return (pc.ViewProjection*vec4(host + pc.PreViewTranslation.xyz, 1.0));
+}
+#endif
+
+#ifndef LIBERA_IMPORT_FLUID3DFIRE
+#define LIBERA_IMPORT_FLUID3DFIRE
+// The colour of fire by its heat, for the draw of a Fluid 3D and for its light grid (docs/design/fluid-3d.md, fluid-3d-light.md).
+
+// A warm emission ramp: dark red, orange, yellow, white.
+vec3 LiberaFluid3DVolumeFire(float t)
+{
+    t = saturate(t);
+    return vec3(saturate(t * 3.0), saturate(t * 3.0 - 1.0), saturate(t * 3.0 - 2.0)) * (0.25 + 0.75 * t);
+}
+#endif
+
+// Draws a Fluid 3D domain (docs/design/fluid-3d.md §5). The vertex stage emits the 36
+// vertices of the domain box; the pixel stage keeps only the box's far side (the ray's exit),
+// so each covered pixel marches the camera ray through the box exactly once, also with the
+// camera inside it. Output is premultiplied. The fields come from two 3D textures (§5.1). Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// Hardware trilinear samples at a domain position (metres): velocity xyz, density w.
+vec4 LiberaFluid3DVolumeSampleFields(vec3 position)
+{
+    return textureLod(_Fields,LiberaFluid3DVolumeUvw(position),float(0.0));
 }
 
 vec3 LiberaFluid3DVolumeNormal(vec3 position, float h)
@@ -526,7 +559,8 @@ vec4 LiberaFluid3DVolumeWater(vec3 origin, vec3 direction, vec2 span, float step
                 // The ground behind is lit through the water above it.
                 vec3 ground = origin + direction * t;
                 if (under)
-                {
+)LFX"
+R"LFX(                {
                     float rise = 0.25 * (pc.Domain.y - ground.y);
                     thickness += 0.5 * rise * (saturate(LiberaFluid3DVolumeSampleHeat(ground + vec3(0.0, 0.5 * rise, 0.0)).z) +
                         saturate(LiberaFluid3DVolumeSampleHeat(ground + vec3(0.0, 1.5 * rise, 0.0)).z));
@@ -543,8 +577,7 @@ vec4 LiberaFluid3DVolumeWater(vec3 origin, vec3 direction, vec2 span, float step
             if (crossed)
             {
                 // The rim of a thin stream or a drop bends the light far to the side: it shows its darker surroundings, not what is behind.
-)LFX"
-R"LFX(                // Level water seen from the side has a long way through it there, a rim a short one.
+                // Level water seen from the side has a long way through it there, a rim a short one.
                 float rim = 0.95 * saturate(2.2 * slant - 0.1) * saturate(1.5 - thickness / (6.0 * cell));
                 colour += left * rim * 0.12 * LiberaFluid3DVolumeSky(direction);
                 left *= 1.0 - rim;
@@ -602,20 +635,23 @@ R"LFX(                // Level water seen from the side has a long way through i
     return vec4(colour, 1.0 - kept);
 }
 
+// The distance along the ray at which the scene's solid things hide what is behind (#470). Without a depth picture: far away.
+float LiberaFluid3DVolumeSolid(vec2 pixel, vec3 origin, vec3 direction)
+{
+    if (pc.Scene.w < 0.5) return 1000000.0;
+    float raw = texelFetch(_SceneDepth,ivec2(uvec2(pixel * pc.SceneMap.xy + pc.SceneMap.zw)),0).x + pc.Scene.y;
+    // The distance along the view axis: x / (d + y), orthographic (d + y) * x.
+    float depth = pc.Scene.z > 0.5 ? raw * pc.Scene.x : (abs(raw) > 0.000000001 ? pc.Scene.x / raw : 1000000.0);
+    if (depth < 0.0) return 1000000.0; // the sky, where the depth of a far plane without end is 0
+    float along = dot(pc.Forward.xyz, direction);
+    return (depth - dot(pc.Forward.xyz, origin) - pc.Forward.w) / max(along, 0.000001);
+}
+
 VolumeVaryings VolumeVertexMain(uint vertexId)
 {
     VolumeVaryings o;
-    uint face = (vertexId / 6u) % 6u;
-    uint corner = vertexId % 6u;
-    // Two triangles per face: (0,0) (1,0) (0,1) / (0,1) (1,0) (1,1).
-    float u = (corner == 1u || corner == 4u || corner == 5u) ? 1.0 : 0.0;
-    float v = (corner == 2u || corner == 3u || corner == 5u) ? 1.0 : 0.0;
-    float side = float(face % 2u);
-    uint axis = face / 2u;
-    vec3 unit = axis == 0u ? vec3(side, u, v) : (axis == 1u ? vec3(u, side, v) : vec3(u, v, side));
-    vec3 domainPosition = unit * pc.Domain.xyz;
-    vec3 host = (pc.DomainToHost*vec4(domainPosition, 1.0)).xyz;
-    o.position = (pc.ViewProjection*vec4(host + pc.PreViewTranslation.xyz, 1.0));
+    vec3 domainPosition = LiberaFluid3DVolumeCorner(vertexId);
+    o.position = LiberaFluid3DVolumeClip(domainPosition);
     o.domain = vec4(domainPosition, 1.0);
     return o;
 }
@@ -636,7 +672,7 @@ vec4 VolumePixelMain(VolumeVaryings varyings)
     // Only the far side shades: the near side of the box would march the same ray twice.
     if (abs(distanceToPixel - span.y) > cellMin * 0.5) ;
     float start = max(span.x, 0.0);
-    float finish = span.y;
+    float finish = min(span.y, LiberaFluid3DVolumeSolid(varyings.position.xy, origin, direction));
     if (finish <= start) ;
     float maximumSteps = max(pc.Grid.w, 8.0);
     float stepLength = max(cellMin * 0.75, (finish - start) / maximumSteps);
@@ -689,13 +725,15 @@ void main()
 const char* const kLbFluid3DVolumeVolumeFragment =
 R"LFX(
 #version 450
-// Draws a Fluid 3D domain (docs/design/fluid-3d.md §5). The vertex stage emits the 36
-// vertices of the domain box; the pixel stage keeps only the box's far side (the ray's exit),
-// so each covered pixel marches the camera ray through the box exactly once, also with the
-// camera inside it. Output is premultiplied. The fields come from two 3D textures (§5.1). Portable Libera shader source: see docs/design/shader-sdk.md.
+#ifndef LIBERA_IMPORT_FLUID3DRAY_TYPES
+#define LIBERA_IMPORT_FLUID3DRAY_TYPES
+// What every ray through the box of a Fluid 3D needs (docs/design/fluid-3d.md section 5): the box, its vertices and the read of a cell.
+// Imported first by the draws of the volume and by the pass that finds where the water begins and ends (#470).
+#endif
 layout(set=0,binding=0) uniform sampler3D _Fields;
 layout(set=0,binding=1) uniform sampler3D _Heat;
-layout(set=0,binding=2,std140) uniform Parameters
+layout(set=0,binding=2) uniform sampler2D _SceneDepth;
+layout(set=0,binding=3,std140) uniform Parameters
 {
     mat4 DomainToHost;
     mat4 ViewProjection;
@@ -706,6 +744,9 @@ layout(set=0,binding=2,std140) uniform Parameters
     vec4 Color;
     vec4 Look;
     vec4 Light;
+    vec4 Scene;
+    vec4 SceneMap;
+    vec4 Forward;
 } pc;
 struct VolumeVaryings
 {
@@ -1079,18 +1120,8 @@ float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : L
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
 #endif
 
-#ifndef LIBERA_IMPORT_FLUID3DFIRE
-#define LIBERA_IMPORT_FLUID3DFIRE
-// The colour of fire by its heat, for the draw of a Fluid 3D and for its light grid (docs/design/fluid-3d.md, fluid-3d-light.md).
-
-// A warm emission ramp: dark red, orange, yellow, white.
-vec3 LiberaFluid3DVolumeFire(float t)
-{
-    t = saturate(t);
-    return vec3(saturate(t * 3.0), saturate(t * 3.0 - 1.0), saturate(t * 3.0 - 2.0)) * (0.25 + 0.75 * t);
-}
-#endif
-
+#ifndef LIBERA_IMPORT_FLUID3DRAY
+#define LIBERA_IMPORT_FLUID3DRAY
 
 // The texture coordinate of a domain position (metres), clamped to the outer cell centres like the
 // simulation's own cell-centred trilinear reads (no wrap, no fade at the box faces).
@@ -1099,12 +1130,6 @@ vec3 LiberaFluid3DVolumeUvw(vec3 position)
     vec3 grid = max(pc.Grid.xyz, vec3(1.0, 1.0, 1.0));
     vec3 p = clamp(position / pc.Domain.xyz * grid - vec3(0.5, 0.5, 0.5), vec3(0.0, 0.0, 0.0), grid - vec3(1.0, 1.0, 1.0));
     return (p + vec3(0.5, 0.5, 0.5)) / grid;
-}
-
-// Hardware trilinear samples at a domain position (metres): velocity xyz, density w.
-vec4 LiberaFluid3DVolumeSampleFields(vec3 position)
-{
-    return textureLod(_Fields,LiberaFluid3DVolumeUvw(position),float(0.0));
 }
 
 // Temperature x, smoke y, water fraction z.
@@ -1126,6 +1151,50 @@ vec2 LiberaFluid3DVolumeBox(vec3 origin, vec3 direction)
     vec3 near = min(a, b);
     vec3 far = max(a, b);
     return vec2(max(max(near.x, near.y), near.z), min(min(far.x, far.y), far.z));
+}
+
+// The 36 vertices of the box, in domain metres.
+vec3 LiberaFluid3DVolumeCorner(uint vertexId)
+{
+    uint face = (vertexId / 6u) % 6u;
+    uint corner = vertexId % 6u;
+    // Two triangles per face: (0,0) (1,0) (0,1) / (0,1) (1,0) (1,1).
+    float u = (corner == 1u || corner == 4u || corner == 5u) ? 1.0 : 0.0;
+    float v = (corner == 2u || corner == 3u || corner == 5u) ? 1.0 : 0.0;
+    float side = float(face % 2u);
+    uint axis = face / 2u;
+    vec3 unit = axis == 0u ? vec3(side, u, v) : (axis == 1u ? vec3(u, side, v) : vec3(u, v, side));
+    return unit * pc.Domain.xyz;
+}
+
+vec4 LiberaFluid3DVolumeClip(vec3 domainPosition)
+{
+    vec3 host = (pc.DomainToHost*vec4(domainPosition, 1.0)).xyz;
+    return (pc.ViewProjection*vec4(host + pc.PreViewTranslation.xyz, 1.0));
+}
+#endif
+
+#ifndef LIBERA_IMPORT_FLUID3DFIRE
+#define LIBERA_IMPORT_FLUID3DFIRE
+// The colour of fire by its heat, for the draw of a Fluid 3D and for its light grid (docs/design/fluid-3d.md, fluid-3d-light.md).
+
+// A warm emission ramp: dark red, orange, yellow, white.
+vec3 LiberaFluid3DVolumeFire(float t)
+{
+    t = saturate(t);
+    return vec3(saturate(t * 3.0), saturate(t * 3.0 - 1.0), saturate(t * 3.0 - 2.0)) * (0.25 + 0.75 * t);
+}
+#endif
+
+// Draws a Fluid 3D domain (docs/design/fluid-3d.md §5). The vertex stage emits the 36
+// vertices of the domain box; the pixel stage keeps only the box's far side (the ray's exit),
+// so each covered pixel marches the camera ray through the box exactly once, also with the
+// camera inside it. Output is premultiplied. The fields come from two 3D textures (§5.1). Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// Hardware trilinear samples at a domain position (metres): velocity xyz, density w.
+vec4 LiberaFluid3DVolumeSampleFields(vec3 position)
+{
+    return textureLod(_Fields,LiberaFluid3DVolumeUvw(position),float(0.0));
 }
 
 vec3 LiberaFluid3DVolumeNormal(vec3 position, float h)
@@ -1211,7 +1280,8 @@ vec4 LiberaFluid3DVolumeWater(vec3 origin, vec3 direction, vec2 span, float step
                 // The ground behind is lit through the water above it.
                 vec3 ground = origin + direction * t;
                 if (under)
-                {
+)LFX"
+R"LFX(                {
                     float rise = 0.25 * (pc.Domain.y - ground.y);
                     thickness += 0.5 * rise * (saturate(LiberaFluid3DVolumeSampleHeat(ground + vec3(0.0, 0.5 * rise, 0.0)).z) +
                         saturate(LiberaFluid3DVolumeSampleHeat(ground + vec3(0.0, 1.5 * rise, 0.0)).z));
@@ -1228,8 +1298,7 @@ vec4 LiberaFluid3DVolumeWater(vec3 origin, vec3 direction, vec2 span, float step
             if (crossed)
             {
                 // The rim of a thin stream or a drop bends the light far to the side: it shows its darker surroundings, not what is behind.
-)LFX"
-R"LFX(                // Level water seen from the side has a long way through it there, a rim a short one.
+                // Level water seen from the side has a long way through it there, a rim a short one.
                 float rim = 0.95 * saturate(2.2 * slant - 0.1) * saturate(1.5 - thickness / (6.0 * cell));
                 colour += left * rim * 0.12 * LiberaFluid3DVolumeSky(direction);
                 left *= 1.0 - rim;
@@ -1287,20 +1356,23 @@ R"LFX(                // Level water seen from the side has a long way through i
     return vec4(colour, 1.0 - kept);
 }
 
+// The distance along the ray at which the scene's solid things hide what is behind (#470). Without a depth picture: far away.
+float LiberaFluid3DVolumeSolid(vec2 pixel, vec3 origin, vec3 direction)
+{
+    if (pc.Scene.w < 0.5) return 1000000.0;
+    float raw = texelFetch(_SceneDepth,ivec2(uvec2(pixel * pc.SceneMap.xy + pc.SceneMap.zw)),0).x + pc.Scene.y;
+    // The distance along the view axis: x / (d + y), orthographic (d + y) * x.
+    float depth = pc.Scene.z > 0.5 ? raw * pc.Scene.x : (abs(raw) > 0.000000001 ? pc.Scene.x / raw : 1000000.0);
+    if (depth < 0.0) return 1000000.0; // the sky, where the depth of a far plane without end is 0
+    float along = dot(pc.Forward.xyz, direction);
+    return (depth - dot(pc.Forward.xyz, origin) - pc.Forward.w) / max(along, 0.000001);
+}
+
 VolumeVaryings VolumeVertexMain(uint vertexId)
 {
     VolumeVaryings o;
-    uint face = (vertexId / 6u) % 6u;
-    uint corner = vertexId % 6u;
-    // Two triangles per face: (0,0) (1,0) (0,1) / (0,1) (1,0) (1,1).
-    float u = (corner == 1u || corner == 4u || corner == 5u) ? 1.0 : 0.0;
-    float v = (corner == 2u || corner == 3u || corner == 5u) ? 1.0 : 0.0;
-    float side = float(face % 2u);
-    uint axis = face / 2u;
-    vec3 unit = axis == 0u ? vec3(side, u, v) : (axis == 1u ? vec3(u, side, v) : vec3(u, v, side));
-    vec3 domainPosition = unit * pc.Domain.xyz;
-    vec3 host = (pc.DomainToHost*vec4(domainPosition, 1.0)).xyz;
-    o.position = (pc.ViewProjection*vec4(host + pc.PreViewTranslation.xyz, 1.0));
+    vec3 domainPosition = LiberaFluid3DVolumeCorner(vertexId);
+    o.position = LiberaFluid3DVolumeClip(domainPosition);
     o.domain = vec4(domainPosition, 1.0);
     return o;
 }
@@ -1321,7 +1393,7 @@ vec4 VolumePixelMain(VolumeVaryings varyings)
     // Only the far side shades: the near side of the box would march the same ray twice.
     if (abs(distanceToPixel - span.y) > cellMin * 0.5) discard;
     float start = max(span.x, 0.0);
-    float finish = span.y;
+    float finish = min(span.y, LiberaFluid3DVolumeSolid(varyings.position.xy, origin, direction));
     if (finish <= start) discard;
     float maximumSteps = max(pc.Grid.w, 8.0);
     float stepLength = max(cellMin * 0.75, (finish - start) / maximumSteps);

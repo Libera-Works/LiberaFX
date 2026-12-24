@@ -8,7 +8,7 @@
   "prefix": "LiberaFluid3DLit",
   "source": "Fluid3DVolumeLit.lsl",
   // #144: deterministic shader math (sin, cos, exp, pow ... see docs/design/vm-typed-values.md).
-  "imports": [ "../GpuShared/LiberaMath.lsl", "../Fluid3DVolume/Fluid3DFire.lsl",
+  "imports": [ "../GpuShared/LiberaMath.lsl", "../Fluid3DVolume/Fluid3DRay.lsl", "../Fluid3DVolume/Fluid3DFire.lsl",
     "../Fluid3DLight/Fluid3DLighting.lsl", "../Fluid3DVolume/Fluid3DVolume.lsl" ],
   "resources": [
     // Per texel rgb velocity (effect axes, m/s), a density.
@@ -17,6 +17,8 @@
     { "name": "Heat", "kind": "texture3D", "sampler": "Linear" },
     // Per coarse cell rgb the light of the fire, a the smoke towards the light (optical depth).
     { "name": "LightGrid", "kind": "texture3D", "sampler": "Linear" },
+    // The depth of the scene (SceneMap).
+    { "name": "SceneDepth", "kind": "texture2D", "sampler": "Linear" },
     { "name": "Linear", "kind": "sampler" }
   ],
   "constants": [
@@ -46,7 +48,13 @@
     // rgb the part of the light that every shadow keeps.
     { "name": "ShadowColor", "type": "float4" },
     // rgb the smoke of a fire.
-    { "name": "SmokeColor", "type": "float4" }
+    { "name": "SmokeColor", "type": "float4" },
+    // The scene's depth d as a distance along the view axis: x / (d + y), orthographic (z 1): (d + y) * x. w 1: SceneDepth is there.
+    { "name": "Scene", "type": "float4" },
+    // The pixel of SceneDepth for a pixel of the picture: * xy + zw. Unreal draws smoke after it has made the picture larger.
+    { "name": "SceneMap", "type": "float4" },
+    // A domain position p lies dot(xyz, p) + w along the view axis, in host units.
+    { "name": "Forward", "type": "float4" }
   ],
   "passes": [
     {
@@ -60,7 +68,8 @@
       "inserts": { "stepLight": "lit.lsl", "result": "result.lsl" },
       "backends": {
         "unity": {
-          "imports": [ "../Exposure/Exposure.lsl", "../Exposure/UnityDrawExposure.lsl" ],
+          "imports": [ "../Exposure/Exposure.lsl", "../Exposure/UnityDrawExposure.lsl", "../Fluid3DVolume/snippets/unity-depth.lsl" ],
+          "loads": { "SceneDepth": "_CameraDepthTexture[{0}]" },
           "inserts": { "result": "snippets/unity-result.lsl" }
         }
       },

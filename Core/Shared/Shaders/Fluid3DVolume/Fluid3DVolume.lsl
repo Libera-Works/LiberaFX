@@ -2,42 +2,11 @@
 // vertices of the domain box; the pixel stage keeps only the box's far side (the ray's exit),
 // so each covered pixel marches the camera ray through the box exactly once, also with the
 // camera inside it. Output is premultiplied. The fields come from two 3D textures (§5.1). Portable Libera shader source: see docs/design/shader-sdk.md.
-LIBERA_DECLARATIONS
-
-// The texture coordinate of a domain position (metres), clamped to the outer cell centres like the
-// simulation's own cell-centred trilinear reads (no wrap, no fade at the box faces).
-float3 LiberaFluid3DVolumeUvw(float3 position)
-{
-    float3 grid = max(LIBERA_CONST(Grid).xyz, float3(1.0, 1.0, 1.0));
-    float3 p = clamp(position / LIBERA_CONST(Domain).xyz * grid - float3(0.5, 0.5, 0.5), float3(0.0, 0.0, 0.0), grid - float3(1.0, 1.0, 1.0));
-    return (p + float3(0.5, 0.5, 0.5)) / grid;
-}
 
 // Hardware trilinear samples at a domain position (metres): velocity xyz, density w.
 float4 LiberaFluid3DVolumeSampleFields(float3 position)
 {
     return LIBERA_SAMPLE_LEVEL(Fields, LiberaFluid3DVolumeUvw(position), 0.0);
-}
-
-// Temperature x, smoke y, water fraction z.
-float4 LiberaFluid3DVolumeSampleHeat(float3 position)
-{
-    return LIBERA_SAMPLE_LEVEL(Heat, LiberaFluid3DVolumeUvw(position), 0.0);
-}
-
-// Ray against the box [0, Domain]: x entry, y exit (distances along the ray).
-float2 LiberaFluid3DVolumeBox(float3 origin, float3 direction)
-{
-    // Scalar conditions only: HLSL 2021 rejects a vector condition in ?:.
-    float3 safe = float3(abs(direction.x) > 0.0000001 ? direction.x : 0.0000001,
-        abs(direction.y) > 0.0000001 ? direction.y : 0.0000001,
-        abs(direction.z) > 0.0000001 ? direction.z : 0.0000001);
-    float3 inverse = float3(1.0, 1.0, 1.0) / safe;
-    float3 a = (float3(0.0, 0.0, 0.0) - origin) * inverse;
-    float3 b = (LIBERA_CONST(Domain).xyz - origin) * inverse;
-    float3 near = min(a, b);
-    float3 far = max(a, b);
-    return float2(max(max(near.x, near.y), near.z), min(min(far.x, far.y), far.z));
 }
 
 float3 LiberaFluid3DVolumeNormal(float3 position, float h)
@@ -198,20 +167,23 @@ float4 LiberaFluid3DVolumeWater(float3 origin, float3 direction, float2 span, fl
     return float4(colour, 1.0 - kept);
 }
 
+// The distance along the ray at which the scene's solid things hide what is behind (#470). Without a depth picture: far away.
+float LiberaFluid3DVolumeSolid(float2 pixel, float3 origin, float3 direction)
+{
+    if (LIBERA_CONST(Scene).w < 0.5) return 1000000.0;
+    float raw = LIBERA_LOAD(SceneDepth, uint2(pixel * LIBERA_CONST(SceneMap).xy + LIBERA_CONST(SceneMap).zw)).x + LIBERA_CONST(Scene).y;
+    // The distance along the view axis: x / (d + y), orthographic (d + y) * x.
+    float depth = LIBERA_CONST(Scene).z > 0.5 ? raw * LIBERA_CONST(Scene).x : (abs(raw) > 0.000000001 ? LIBERA_CONST(Scene).x / raw : 1000000.0);
+    if (depth < 0.0) return 1000000.0; // the sky, where the depth of a far plane without end is 0
+    float along = dot(LIBERA_CONST(Forward).xyz, direction);
+    return (depth - dot(LIBERA_CONST(Forward).xyz, origin) - LIBERA_CONST(Forward).w) / max(along, 0.000001);
+}
+
 VolumeVaryings VolumeVertexMain(uint vertexId)
 {
     VolumeVaryings o;
-    uint face = (vertexId / 6u) % 6u;
-    uint corner = vertexId % 6u;
-    // Two triangles per face: (0,0) (1,0) (0,1) / (0,1) (1,0) (1,1).
-    float u = (corner == 1u || corner == 4u || corner == 5u) ? 1.0 : 0.0;
-    float v = (corner == 2u || corner == 3u || corner == 5u) ? 1.0 : 0.0;
-    float side = float(face % 2u);
-    uint axis = face / 2u;
-    float3 unit = axis == 0u ? float3(side, u, v) : (axis == 1u ? float3(u, side, v) : float3(u, v, side));
-    float3 domainPosition = unit * LIBERA_CONST(Domain).xyz;
-    float3 host = LIBERA_TRANSFORM(DomainToHost, float4(domainPosition, 1.0)).xyz;
-    o.position = LIBERA_TRANSFORM(ViewProjection, float4(host + LIBERA_CONST(PreViewTranslation).xyz, 1.0));
+    float3 domainPosition = LiberaFluid3DVolumeCorner(vertexId);
+    o.position = LiberaFluid3DVolumeClip(domainPosition);
     o.domain = float4(domainPosition, 1.0);
     return o;
 }
@@ -232,7 +204,7 @@ float4 VolumePixelMain(VolumeVaryings varyings)
     // Only the far side shades: the near side of the box would march the same ray twice.
     if (abs(distanceToPixel - span.y) > cellMin * 0.5) LIBERA_DISCARD;
     float start = max(span.x, 0.0);
-    float finish = span.y;
+    float finish = min(span.y, LiberaFluid3DVolumeSolid(varyings.position.xy, origin, direction));
     if (finish <= start) LIBERA_DISCARD;
     float maximumSteps = max(LIBERA_CONST(Grid).w, 8.0);
     float stepLength = max(cellMin * 0.75, (finish - start) / maximumSteps);

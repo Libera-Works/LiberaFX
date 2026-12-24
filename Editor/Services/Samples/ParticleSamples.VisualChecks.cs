@@ -1,5 +1,8 @@
+using System.Text.Json;
+using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Sprite;
 
 namespace LiberaFx.Services.Samples;
@@ -39,6 +42,8 @@ public static partial class ParticleSamples
     /// built-in ribbon material. The first is 8, 4 and 2 times the second: HDR ribbon colours are not clamped.</item>
     /// <item>#226 the sort row (<see cref="VisualCheckSortRow"/>) at y = 20, seen from +z: sorted pairs show blue over
     /// red, unsorted ones red over blue, with every sort method on the CPU and the GPU.</item>
+    /// <item>#470 still water at x = −40 with a white sprite before it, 15 cm deep in it and behind it, seen level from −z; and
+    /// one more white sprite at x = −30, for a camera that sees no water.</item>
     /// </list>
     /// </summary>
     public static GraphSnapshot DecalSoftVisualCheck()
@@ -69,20 +74,21 @@ public static partial class ParticleSamples
             root.Add("Transform", "Marker placement", ("position", "vector3", new[] { 2.5, .03, 0 }), ("rotation", "vector3", turn)));
         // The twin sprites.
         var texture = root.Add("ProceduralTexture", "Sprite texture");
-        AddStillSprite(root, VisualCheckSoftName, -1.5, -6, texture, SoftSmokeMaterial);
-        AddStillSprite(root, VisualCheckHardName, 1.5, -6, texture, SoftSmokeMaterial with
+        AddStillSprite(root, VisualCheckSoftName, [-1.5, .4, -6], 2, texture, SoftSmokeMaterial);
+        AddStillSprite(root, VisualCheckHardName, [1.5, .4, -6], 2, texture, SoftSmokeMaterial with
         {
             Operations = SoftSmokeMaterial.Operations.Select(operation => operation.Kind == ProceduralResourceSchema.DepthFadeKind
                 ? operation with { Values = [.0001f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] } : operation).ToArray()
         });
         // #219 the built-in sprite material's settings.
-        AddStillSprite(root, VisualCheckBuiltInSoftName, -1.5, 6, null, null, (SpriteSoftParticles.DistanceId, .6));
-        AddStillSprite(root, VisualCheckBuiltInHardName, 1.5, 6, null, null);
-        AddStillSprite(root, VisualCheckBuiltInFadeName, 4.5, 6, null, null,
+        AddStillSprite(root, VisualCheckBuiltInSoftName, [-1.5, .4, 6], 2, null, null, (SpriteSoftParticles.DistanceId, .6));
+        AddStillSprite(root, VisualCheckBuiltInHardName, [1.5, .4, 6], 2, null, null);
+        AddStillSprite(root, VisualCheckBuiltInFadeName, [4.5, .4, 6], 2, null, null,
             (SpriteSoftParticles.FadeStartId, 0), (SpriteSoftParticles.FadeLengthId, VisualCheckCameraFadeLength));
         AddSortRow(root);
+        AddWaterSprites(root);
         // Root GPU particles (the #226 sort row) play only in a package that is not destroyed when idle.
-        return AddHdrRibbonRings(root) with { AutoDestroyWhenIdle = false };
+        return AddStillWater(AddHdrRibbonRings(root)) with { AutoDestroyWhenIdle = false };
     }
 
     // #223 two rings (radius 1 m, 0.3 m wide, lying flat: fixed up = Y, so no camera dependence; no material) at
@@ -120,18 +126,39 @@ public static partial class ParticleSamples
         return graph with { Nodes = graph.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = topology.Graph } : node).ToArray() };
     }
 
+    // #470 (docs/design/visual-checks.md): a box of one metre, x from -40.5 to -39.5 and z from 0 to 1, half full; nothing pours in.
+    private static GraphSnapshot AddStillWater(GraphSnapshot graph)
+    {
+        var settings = Fluid3DPresets.Create(Fluid3DModel.Water, 32) with { InitialWaterLevel = .5f, SourceEnabled = false };
+        var fields = new Builder();
+        var water = fields.Add("Fluid3D", "Still water", (GpuParticleEditorService.ParameterId, "gpuState",
+            JsonSerializer.SerializeToElement(new GpuEditorState { Fluid3D = settings }, GpuParticleEditorService.Json)));
+        fields.Wire(fields.Add("Transform", "Water placement", ("position", "vector3", new[] { -40.5, 0, 0 })), water, "drawMatrix", "value");
+        graph = GraphLayers.EnsureLocalField(graph, out var layer);
+        return graph with { Nodes = graph.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = fields.Graph } : node).ToArray() };
+    }
+
+    // White sprites before the water, 15 cm deep in it, behind it and far from it.
+    private static void AddWaterSprites(Builder root)
+    {
+        AddStillSprite(root, "Before the water", [-40.25, .25, -.1], .16, null, null);
+        AddStillSprite(root, "In the water", [-40, .25, .15], .16, null, null);
+        AddStillSprite(root, "Behind the water", [-39.75, .25, 1.2], .16, null, null);
+        AddStillSprite(root, "Far from the water", [-30, .25, 1], .16, null, null);
+    }
+
     // One CPU particle that stays at (x, 0.4, z): size 2 m, white, alpha blended, with the given material recipe (null:
     // the built-in sprite material, with the given renderer settings).
-    private static void AddStillSprite(Builder root, string name, double x, double z, Guid? texture, ProceduralRecipe? recipe,
+    private static void AddStillSprite(Builder root, string name, double[] at, double size, Guid? texture, ProceduralRecipe? recipe,
         params (string Id, double Value)[] settings)
     {
         var spawn = new Builder();
         var entry = spawn.Add("CpuParticleStageEvent", "Spawn");
         var output = spawn.Add("CpuParticleAttributesOutput", "Spawn output");
         spawn.Wire(entry, output, "signal", "then");
-        spawn.Wire(spawn.Add("FloatX3", "Position", ("value", "vector3", new[] { x, .4, z })), output, "position");
+        spawn.Wire(spawn.Add("FloatX3", "Position", ("value", "vector3", at)), output, "position");
         spawn.Wire(spawn.Add("Float", "Life", ("value", "float", 1000d)), output, "life");
-        spawn.Wire(spawn.Add("FloatX2", "Size", ("value", "vector2", new[] { 2d, 2d })), output, "size");
+        spawn.Wire(spawn.Add("FloatX2", "Size", ("value", "vector2", new[] { size, size })), output, "size");
         spawn.Wire(spawn.Add("Color", "Colour", ("value", "color", new[] { 1d, 1, 1, 1 })), output, "color");
         var update = new Builder();
         var tick = update.Add("CpuParticleStageEvent", "Update");

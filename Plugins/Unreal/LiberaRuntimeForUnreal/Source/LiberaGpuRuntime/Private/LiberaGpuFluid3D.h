@@ -122,6 +122,19 @@ struct FLiberaFluid3DVolumeSource
     }
 };
 
+// The scene that a volume is drawn into (#470). Depth null: nothing hides the volume.
+struct FLiberaFluid3DScene
+{
+    FRDGTextureRef Depth = nullptr;
+    FVector4f Read = FVector4f(0, 0, 0, 0); // xyz: the module's constant Scene
+    FVector4f Map = FVector4f(1, 1, 0, 0);
+    FVector Forward = FVector::ForwardVector; // host axes
+    FVector Eye = FVector::ZeroVector;        // relative to the instance origin
+
+    // depthRect: the part of Depth that shows the pixels of rect.
+    static FLiberaFluid3DScene Of(const FSceneView& view, const FVector& hostOrigin, FRDGTextureRef depth, FIntRect depthRect, FIntRect rect);
+};
+
 BEGIN_SHADER_PARAMETER_STRUCT(FLiberaFluid3DVolumeParameters, )
     SHADER_PARAMETER_RDG_TEXTURE(Texture3D, LiberaFluid3DVolumeFields)
     SHADER_PARAMETER_RDG_TEXTURE(Texture3D, LiberaFluid3DVolumeHeat)
@@ -135,23 +148,43 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaFluid3DVolumeParameters, )
     SHADER_PARAMETER(FVector4f, LiberaFluid3DVolumeColor)
     SHADER_PARAMETER(FVector4f, LiberaFluid3DVolumeLook)
     SHADER_PARAMETER(FVector4f, LiberaFluid3DVolumeLight)
+    SHADER_PARAMETER_RDG_TEXTURE(Texture2D, LiberaFluid3DVolumeSceneDepth)
+    SHADER_PARAMETER(FVector4f, LiberaFluid3DVolumeScene)
+    SHADER_PARAMETER(FVector4f, LiberaFluid3DVolumeSceneMap)
+    SHADER_PARAMETER(FVector4f, LiberaFluid3DVolumeForward)
     RENDER_TARGET_BINDING_SLOTS()
 END_SHADER_PARAMETER_STRUCT()
 
-#define LIBERA_FLUID3D_VOLUME_SHADER(ClassName) \
+// Where the water begins and ends (generated from Core/Shared/Shaders/Fluid3DExtent).
+BEGIN_SHADER_PARAMETER_STRUCT(FLiberaFluid3DExtentParameters, )
+    SHADER_PARAMETER_RDG_TEXTURE(Texture3D, LiberaFluid3DExtentHeat)
+    SHADER_PARAMETER_SAMPLER(SamplerState, LiberaFluid3DExtentLinear)
+    SHADER_PARAMETER(FMatrix44f, LiberaFluid3DExtentDomainToHost)
+    SHADER_PARAMETER(FMatrix44f, LiberaFluid3DExtentViewProjection)
+    SHADER_PARAMETER(FVector4f, LiberaFluid3DExtentPreViewTranslation)
+    SHADER_PARAMETER(FVector4f, LiberaFluid3DExtentCamera)
+    SHADER_PARAMETER(FVector4f, LiberaFluid3DExtentGrid)
+    SHADER_PARAMETER(FVector4f, LiberaFluid3DExtentDomain)
+    SHADER_PARAMETER(FVector4f, LiberaFluid3DExtentForward)
+    RENDER_TARGET_BINDING_SLOTS()
+END_SHADER_PARAMETER_STRUCT()
+
+#define LIBERA_FLUID3D_VOLUME_SHADER(ClassName, Parameters) \
 class ClassName final : public FGlobalShader \
 { \
 public: \
     DECLARE_GLOBAL_SHADER(ClassName); \
     SHADER_USE_PARAMETER_STRUCT(ClassName, FGlobalShader); \
-    using FParameters = FLiberaFluid3DVolumeParameters; \
+    using FParameters = Parameters; \
     static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters) \
     { \
         return IsFeatureLevelSupported(parameters.Platform, ERHIFeatureLevel::SM5); \
     } \
 };
-LIBERA_FLUID3D_VOLUME_SHADER(FLiberaFluid3DVolumeVS)
-LIBERA_FLUID3D_VOLUME_SHADER(FLiberaFluid3DVolumePS)
+LIBERA_FLUID3D_VOLUME_SHADER(FLiberaFluid3DVolumeVS, FLiberaFluid3DVolumeParameters)
+LIBERA_FLUID3D_VOLUME_SHADER(FLiberaFluid3DVolumePS, FLiberaFluid3DVolumeParameters)
+LIBERA_FLUID3D_VOLUME_SHADER(FLiberaFluid3DExtentVS, FLiberaFluid3DExtentParameters)
+LIBERA_FLUID3D_VOLUME_SHADER(FLiberaFluid3DExtentPS, FLiberaFluid3DExtentParameters)
 #undef LIBERA_FLUID3D_VOLUME_SHADER
 
 template<typename Shader>
@@ -213,21 +246,23 @@ public:
     // The domain box, ray marched by its far side (premultiplied over the scene colour).
     // #144 stage 5: DomainToHost is relative to the instance origin hostOrigin (host world, double).
     void AddVolumePass(FRDGBuilder& graph, const FSceneView& view, const FVector& hostOrigin, FRDGTextureRef target,
-        FIntRect rect, const TCHAR* profileName, float light)
+        FIntRect rect, const TCHAR* profileName, float light, const FLiberaFluid3DScene& scene = {},
+        FRDGTextureRef extent = nullptr, FIntRect extentRect = {})
     {
         AddVolumePass(graph, FMatrix44f(view.ViewMatrices.GetTranslatedWorldToClip()),
             hostOrigin + view.ViewMatrices.GetPreViewTranslation(),
             view.IsPerspectiveProjection() ? FVector4d(view.ViewMatrices.GetViewOrigin() - hostOrigin, 1)
                 : FVector4d(-view.ViewMatrices.GetViewToWorld().GetUnitAxis(EAxis::Z), 0),
-            view.GetFeatureLevel(), target, rect, profileName, light);
+            view.GetFeatureLevel(), target, rect, profileName, light, scene, extent, extentRect);
     }
 
     // translatedViewProjection takes host positions plus preViewTranslation (UE row-vector form).
     // camera: the position relative to the instance origin (w 1, perspective) or the direction toward the viewer (w 0, orthographic).
-    // light: what the target stores for 1.0 of light.
+    // light: what the target stores for 1.0 of light. extent: also draws where the water begins and ends into it (#470).
     void AddVolumePass(FRDGBuilder& graph, const FMatrix44f& translatedViewProjection, const FVector& preViewTranslation,
         const FVector4d& camera, ERHIFeatureLevel::Type featureLevel, FRDGTextureRef target, FIntRect rect,
-        const TCHAR* profileName, float light = 1.0f);
+        const TCHAR* profileName, float light = 1.0f, const FLiberaFluid3DScene& scene = {},
+        FRDGTextureRef extent = nullptr, FIntRect extentRect = {});
 };
 
 // Game thread: what Play turns into an FLiberaGpuFluid3D.

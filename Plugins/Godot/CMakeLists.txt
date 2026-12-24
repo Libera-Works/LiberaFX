@@ -164,6 +164,7 @@ add_library(liberafx_godot SHARED
     src/Fields/LiberaFxGodotFluid3DLight.cpp
     src/Fields/LiberaFxGodotFluid3DVolume.cpp
     src/Fields/LiberaFxGodotSceneLight.cpp
+    src/Fields/LiberaFxGodotWaterExtent.cpp
     src/Procedural/LiberaFxGodotProcedural.cpp
     src/Procedural/LiberaFxGodotProceduralMesh.cpp
     src/Procedural/LiberaFxGodotTextureAssets.cpp

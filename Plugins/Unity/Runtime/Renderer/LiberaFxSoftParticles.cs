@@ -41,6 +41,11 @@ namespace LiberaFx.Unity
             Shader.SetGlobalFloat(ReadyId, ready ? 1 : 0);
         }
 
+        /// <summary>Whether this camera's depth texture is there without asking for it (the smoke and fire of a Fluid 3D, #470).</summary>
+        internal static bool HasDepth(Camera camera) => GraphicsSettings.currentRenderPipeline == null
+            ? (camera.depthTextureMode & DepthTextureMode.Depth) != 0
+            : ScriptableDepthTexture(camera) ?? Shader.GetGlobalTexture(DepthId) != null;
+
         // URP: the camera's Depth Texture setting (its UniversalAdditionalCameraData, which falls back to the URP
         // asset's), read through reflection (this assembly does not reference URP). At beginCameraRendering the
         // render graph has not published _CameraDepthTexture yet, so the global texture alone said "not ready" and

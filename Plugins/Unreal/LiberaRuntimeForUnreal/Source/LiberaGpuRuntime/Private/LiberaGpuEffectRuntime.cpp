@@ -6,6 +6,12 @@
 #include "LiberaGpuSceneColour.h"
 #include "LiberaGpuSceneDepth.h"
 #include "Render/LiberaRenderViewTokens.h"
+#include "Render/LiberaWaterExtent.h"
+#include "RendererInterface.h"
+#include "EngineModule.h"
+#include "PostProcess/PostProcessInputs.h"
+#include "PostProcess/PostProcessMaterialInputs.h"
+#include "FXRenderingUtils.h"
 #include "SceneTexturesConfig.h"
 #include "liberafx/engine/Gpu/LbGpuEmitterDelta.h"
 
@@ -93,6 +99,32 @@ public:
         LiberaCaptureSceneDepth(graph, view, sceneTextures->GetParameters()->SceneDepthTexture, State->SceneDepth);
     }
 
+    // #470: the translucent things of all views are drawn; the next family of views may have no water.
+    void PrePostProcessPass_RenderThread(FRDGBuilder& graph, const FSceneView&, const FPostProcessingInputs&) override { LiberaWaterExtent::Clear(graph); }
+    void PostRenderView_RenderThread(FRDGBuilder& graph, FSceneView&) override { LiberaWaterExtent::Clear(graph); }
+
+    // #470: water comes after the opaque things and before the translucent ones, into the scene's light and depth as they are then.
+    void RenderWater(const FPostOpaqueRenderParameters& scene)
+    {
+        // FViewInfo is the renderer's own class; FSceneView is its first base.
+        const auto& view = *reinterpret_cast<const FSceneView*>(scene.View);
+        if (!scene.View || !scene.GraphBuilder || !scene.ColorTexture || !view.Family || view.Family->Scene != Scene || !State->Volume) return;
+        auto token = FPrimitiveComponentId{};
+        token.PrimIDValue = State->ViewToken.load(std::memory_order_relaxed);
+        if (!LiberaRenderViews::Draws(view, token)) return;
+        auto& graph = *scene.GraphBuilder;
+        auto* depth = scene.SceneTexturesUniformParams ? scene.SceneTexturesUniformParams->GetParameters()->SceneDepthTexture
+            : scene.MobileSceneTexturesUniformParams ? scene.MobileSceneTexturesUniformParams->GetParameters()->SceneDepthTexture : nullptr;
+        const auto& rect = scene.ViewportRect;
+        const auto size = FIntPoint(FMath::DivideAndRoundUp(scene.ColorTexture->Desc.Extent.X, 2), FMath::DivideAndRoundUp(scene.ColorTexture->Desc.Extent.Y, 2));
+        auto* extent = LiberaWaterExtent::Begin(graph, size);
+        State->Volume->AddVolumePass(graph, view, State->HostOrigin, scene.ColorTexture, rect, *State->ProfileName,
+            LiberaCompensatedLight(LiberaSceneColourLight(view), State->Volume->Settings.exposureCompensation),
+            FLiberaFluid3DScene::Of(view, State->HostOrigin, depth, rect, rect), extent, FIntRect(rect.Min / 2, FIntPoint::DivideAndRoundUp(rect.Max, 2)));
+        if (extent) LiberaWaterExtent::End(graph, extent);
+        WaterView = {&view, view.Family->FrameNumber};
+    }
+
     void SubscribeToPostProcessingPass(EPostProcessingPass pass, const FSceneView& view,
         FPostProcessingPassDelegateArray& callbacks, bool enabled) override
     {
@@ -121,6 +153,7 @@ public:
     // light: what the scene colour stores for 1.0 of light at this point.
     FScreenPassTexture Render(FRDGBuilder& graph, const FSceneView& view, const FPostProcessMaterialInputs& inputs, float light)
     {
+        if (view.Family && WaterView == std::pair{&view, view.Family->FrameNumber}) return inputs.ReturnUntouchedSceneColorForPostProcessing(graph);
         auto sceneColor = FScreenPassTexture::CopyFromSlice(graph, inputs.GetInput(EPostProcessMaterialInput::SceneColor));
         auto output = inputs.OverrideOutput;
         if (!output.IsValid())
@@ -133,8 +166,13 @@ public:
         if (!LiberaRenderViews::Draws(view, token)) return output;
         if (State->Volume)
         {
+            // The depth has the size of the scene textures; the picture may have been made larger since.
+            const auto& textures = inputs.SceneTextures;
+            auto* depth = textures.SceneTextures ? textures.SceneTextures->GetParameters()->SceneDepthTexture
+                : textures.MobileSceneTextures ? textures.MobileSceneTextures->GetParameters()->SceneDepthTexture : nullptr;
             State->Volume->AddVolumePass(graph, view, State->HostOrigin, output.Texture, output.ViewRect, *State->ProfileName,
-                LiberaCompensatedLight(light, State->Volume->Settings.exposureCompensation));
+                LiberaCompensatedLight(light, State->Volume->Settings.exposureCompensation),
+                FLiberaFluid3DScene::Of(view, State->HostOrigin, depth, UE::FXRenderingUtils::GetRawViewRectUnsafe(view), output.ViewRect));
             return output;
         }
         auto consumer = TSharedPtr<const FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe>{};
@@ -211,7 +249,45 @@ private:
     FSceneInterface* Scene;
     // Render thread: the view RenderLight has drawn into, until its RenderDisplay.
     const FSceneView* DrawnView = nullptr;
+    // Render thread: the view and the frame that RenderWater has drawn into.
+    std::pair<const FSceneView*, uint32> WaterView{nullptr, 0};
 };
+
+namespace
+{
+// Render thread: the effects whose water is drawn before the translucent things. One callback serves all, while there is one.
+TArray<TWeakPtr<FLiberaGpuViewExtension, ESPMode::ThreadSafe>> GLiberaWaters;
+FDelegateHandle GLiberaWaterCallback;
+int32 GLiberaWaterCount = 0; // game thread
+
+void AddWater(const TSharedRef<FLiberaGpuViewExtension, ESPMode::ThreadSafe>& extension)
+{
+    ++GLiberaWaterCount;
+    ENQUEUE_RENDER_COMMAND(LiberaGpuAddWater)([water = TWeakPtr<FLiberaGpuViewExtension, ESPMode::ThreadSafe>(extension)](FRHICommandListImmediate&)
+    {
+        if (!GLiberaWaterCallback.IsValid())
+            GLiberaWaterCallback = GetRendererModule().RegisterPostOpaqueRenderDelegate(FPostOpaqueRenderDelegate::CreateLambda([](FPostOpaqueRenderParameters& scene)
+            {
+                GLiberaWaters.RemoveAll([](const auto& item) { return !item.IsValid(); });
+                for (const auto& item : GLiberaWaters)
+                    if (const auto extension = item.Pin()) extension->RenderWater(scene);
+            }));
+        GLiberaWaters.Add(water);
+    });
+}
+
+void RemoveWater()
+{
+    if (--GLiberaWaterCount > 0) return;
+    LiberaWaterExtent::None();
+    ENQUEUE_RENDER_COMMAND(LiberaGpuNoWater)([](FRHICommandListImmediate&)
+    {
+        GetRendererModule().RemovePostOpaqueRenderDelegate(GLiberaWaterCallback);
+        GLiberaWaterCallback.Reset();
+        GLiberaWaters.Reset();
+    });
+}
+}
 
 ULiberaGpuEffectRuntime::ULiberaGpuEffectRuntime() = default;
 
@@ -363,6 +439,7 @@ bool ULiberaGpuEffectRuntime::SetFluid3DPresentation(const FMatrix44f& domainToH
     Fluid3DConfiguration->SceneLight = light ? *light : liberafx::gpu::Fluid3DSceneLight{};
     if (State && State->Volume)
     {
+        if (Fluid3DConfiguration->Settings.model == 2) LiberaWaterExtent::Update();
         auto state = State;
         const auto domainToEffect = Fluid3DConfiguration->DomainToEffect();
         ENQUEUE_RENDER_COMMAND(LiberaGpuFluid3DPresentation)(
@@ -897,7 +974,13 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
     State = MoveTemp(state);
     ViewExtension.Reset();
     if (owner->GetWorld()->Scene)
-        ViewExtension = FSceneViewExtensions::NewExtension<FLiberaGpuViewExtension>(State.ToSharedRef(), owner->GetWorld()->Scene);
+    {
+        const auto extension = FSceneViewExtensions::NewExtension<FLiberaGpuViewExtension>(State.ToSharedRef(), owner->GetWorld()->Scene);
+        ViewExtension = extension;
+        if (bDrawsWater) RemoveWater();
+        bDrawsWater = State->Volume && Fluid3DConfiguration->Settings.model == 2;
+        if (bDrawsWater) AddWater(extension);
+    }
     SpawnCursor = FrameIndex = SpawnTotal = 0;
     Elapsed = SpawnRemainder = 0;
     PendingBurst = 0;
@@ -940,6 +1023,8 @@ bool ULiberaGpuEffectRuntime::GetPreviewBounds(FBox& outBounds) const
 
 void ULiberaGpuEffectRuntime::Stop()
 {
+    if (bDrawsWater) RemoveWater();
+    bDrawsWater = false;
     if (State)
     {
         if (State->PrivateSelection.load()) check(IsInGameThread());

@@ -44,6 +44,7 @@ uniform float pixel_emission=1.0;
 // LIBERA_MASKED before this text and never write ALPHA or read the scene's depth (both make Godot draw them with the
 // transparent one).
 uniform float pixel_surface=-2.0;
+// LIBERA_WATER (#470, LiberaWaterFade.h) is what the water of a Fluid 3D in front of the pixel leaves of it.
 // LIBERA_SURFACE(light, opacity) writes the pixel; LiberaOutput is in libera_color.gdshaderinc.
 #if defined(LIBERA_MASKED)
 #define LIBERA_SURFACE(light, opacity) if (LiberaSurfaceCut(opacity,pixel_surface)) discard; ALBEDO=LiberaOutput(light);
@@ -51,9 +52,9 @@ uniform float pixel_surface=-2.0;
 #define LIBERA_SURFACE(light, opacity) ALBEDO=LiberaOutput(light);
 #elif defined(LIBERA_LIGHT_SHADER)
 // #125: light without coverage (LiberaFxGodotSurface.h).
-#define LIBERA_SURFACE(light, opacity) LIBERA_LIGHT(light, opacity)
+#define LIBERA_SURFACE(light, opacity) LIBERA_LIGHT(light, (opacity)*LIBERA_WATER)
 #else
-#define LIBERA_SURFACE(light, opacity) ALBEDO=LiberaOutput(light); ALPHA=opacity;
+#define LIBERA_SURFACE(light, opacity) ALBEDO=LiberaOutput(light); ALPHA=(opacity)*LIBERA_WATER;
 #endif
 uniform sampler2D _Texture0 : filter_linear, repeat_enable;
 uniform sampler2D _Texture1 : filter_linear, repeat_enable;
@@ -212,13 +213,13 @@ float LiberaMathFKernelCos(float r)
 float LiberaMathFSin(float x)
 {
     if (!(x - x == 0.0)) return LiberaMathNaN();
-    vec2 reduced = LiberaMathFReduce(x);
+)LFX"
+R"LFX(    vec2 reduced = LiberaMathFReduce(x);
     return LiberaMathFKernelSin(reduced.x) * reduced.y;
 }
 float LiberaMathFCos(float x)
 {
-)LFX"
-R"LFX(    if (!(x - x == 0.0)) return LiberaMathNaN();
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
     return LiberaMathFKernelCos(reduced.x) * reduced.y;
 }
@@ -502,13 +503,13 @@ bool LiberaFinite(vec3 v) { return LiberaFinite(v.x) && LiberaFinite(v.y) && Lib
 bool LiberaFinite(vec4 v) { return LiberaFinite(v.x) && LiberaFinite(v.y) && LiberaFinite(v.z) && LiberaFinite(v.w); }
 
 float LiberaFormulaAbs(float x) { return abs(x); }
-float LiberaGpuAbs(float x)
+)LFX"
+R"LFX(float LiberaGpuAbs(float x)
 {
     return LiberaFinite(x) ? LiberaFormulaAbs(x) : 0.0;
 }
 
-)LFX"
-R"LFX(float LiberaFormulaSign(float x) { return (x > 0.0 ? 1.0 : 0.0) - (x < 0.0 ? 1.0 : 0.0); }
+float LiberaFormulaSign(float x) { return (x > 0.0 ? 1.0 : 0.0) - (x < 0.0 ? 1.0 : 0.0); }
 float LiberaGpuSign(float x)
 {
     return LiberaFinite(x) ? LiberaFormulaSign(x) : 0.0;
@@ -810,10 +811,10 @@ vec2 LiberaDistortionRing(vec2 quadUv, float ringRadius, float ringWidth)
 //                usually has a negative y here).
 //   normalRG     the RG of the material's Normal texture as stored (0..1; 0.5, 0.5 is flat). Engines whose
 //                normal-map sampling already returns -1..1 pass rg * 0.5 + 0.5.
-//   hasNormal    true when the card's Engine Material has a Normal texture; false draws the built-in
-//                shock-wave ring.
 )LFX"
-R"LFX(//   strength     the card's Strength (UV units) and alpha the Render Graph colour's alpha.
+R"LFX(//   hasNormal    true when the card's Engine Material has a Normal texture; false draws the built-in
+//                shock-wave ring.
+//   strength     the card's Strength (UV units) and alpha the Render Graph colour's alpha.
 //   ringRadius   the ring's radius as a fraction of the quad's half size (0..1) and ringWidth its half
 //                width in the same units (> 0).
 // The ring pushes outwards from the quad centre with a smooth bump at ringRadius; the composite samples
@@ -1074,9 +1075,9 @@ vec4 LiberaNoise(vec2 uv, uint kind, vec2 scale, uint seed, uint metric, uint oc
     {
         result = LiberaNoiseCells(p, period, seed, kind == 7u ? 0u : metric, kind - 4u);
         float size = kind == 7u ? 2.0 : kind == 5u ? 0.75 : 1.0;
-        if (metric == 1u && kind != 7u) size = size * 0.75;
 )LFX"
-R"LFX(        result = vec4(saturate(result.x * size), result.y, result.z / period.x, result.w / period.y);
+R"LFX(        if (metric == 1u && kind != 7u) size = size * 0.75;
+        result = vec4(saturate(result.x * size), result.y, result.z / period.x, result.w / period.y);
     }
     else
     {
@@ -1302,10 +1303,10 @@ vec4 LiberaSphereTiles(vec2 uv, float parts, uint seed)
     // Arcs instead of straight lengths: the cells are nearly of one size.
     weights = vec3(LiberaSphereArc(weights.x), LiberaSphereArc(weights.y), LiberaSphereArc(weights.z));
     weights = weights * (parts / (weights.x + weights.y + weights.z));
-    // The nearest point of the grid: whole numbers whose sum is parts. The one that was rounded most makes up the sum.
-    vec3 whole = floor(weights + 0.5);
 )LFX"
-R"LFX(    vec3 rounded = abs(whole - weights);
+R"LFX(    // The nearest point of the grid: whole numbers whose sum is parts. The one that was rounded most makes up the sum.
+    vec3 whole = floor(weights + 0.5);
+    vec3 rounded = abs(whole - weights);
     float left = parts - whole.x - whole.y - whole.z;
     if (rounded.x >= rounded.y && rounded.x >= rounded.z) whole.x = whole.x + left;
     else if (rounded.y >= rounded.z) whole.y = whole.y + left;
@@ -1546,10 +1547,10 @@ vec4 PixelMaths(uint op, vec4 a, vec4 b, vec4 c, vec4 d)
     if (op == 11u) return max(a, b);
     if (op == 19u) return abs(a);
     if (op == 20u) return floor(a);
-    if (op == 21u) return ceil(a);
-    if (op == 23u) return a - floor(a);
 )LFX"
-R"LFX(    if (op == 30u) return vec4(LiberaFormulaLerp(a.x, b.x, c.x), LiberaFormulaLerp(a.y, b.y, c.y), LiberaFormulaLerp(a.z, b.z, c.z), LiberaFormulaLerp(a.w, b.w, c.w));
+R"LFX(    if (op == 21u) return ceil(a);
+    if (op == 23u) return a - floor(a);
+    if (op == 30u) return vec4(LiberaFormulaLerp(a.x, b.x, c.x), LiberaFormulaLerp(a.y, b.y, c.y), LiberaFormulaLerp(a.z, b.z, c.z), LiberaFormulaLerp(a.w, b.w, c.w));
     if (op == 36u) return saturate(a);
     // Several steps in one (#357): the compiler makes them, no card has them. The inner limits are those of the separate steps,
     // so the result has the same bits.
@@ -1821,9 +1822,9 @@ vec4 PixelLines(vec2 uv, uint table, bool isRound)
         }
         if (ready)
         {
-            uint set = uint(how.w);
 )LFX"
-R"LFX(            result = PixelWithLane(result, set, max(PixelLane(result, set), value));
+R"LFX(            uint set = uint(how.w);
+            result = PixelWithLane(result, set, max(PixelLane(result, set), value));
         }
     }
     return clamp(result - beside, vec4(-reach), vec4(reach));

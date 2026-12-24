@@ -149,7 +149,7 @@ float4 LiberaSpriteFragment(LiberaSpriteVaryings i) : SV_Target
     if (_UsePixelProgram != 0)
     {
         float4 pixel = LiberaSpritePixel(i, float2(i.uv.x, 1.0 - i.uv.y)) * i.color;
-        pixel.a = LiberaSurfaceAlpha(pixel.a);
+        pixel.a = LiberaSurfaceAlpha(pixel.a) * LiberaWater(i.position, i.viewPosition);
         return pixel;
     }
     float2 uvA, uvB;
@@ -163,7 +163,7 @@ float4 LiberaSpriteFragment(LiberaSpriteVaryings i) : SV_Target
     float4 value = _MainTex.Sample(sampler_MainTex, uvA);
     if (blend > 0.0) value = LiberaFlipbookMix(value, _MainTex.Sample(sampler_MainTex, uvB), blend);
     value *= i.color;
-    value.a *= LiberaBuiltInFade(i);
+    value.a *= LiberaBuiltInFade(i) * LiberaWater(i.position, i.viewPosition);
     return value;
 }
 #if defined(UNIVERSAL_PIPELINE_CORE_INCLUDED)

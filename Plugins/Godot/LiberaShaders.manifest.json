@@ -194,6 +194,62 @@
       ]
     },
     {
+      "module": "fluid-3d-extent",
+      "moduleVersion": 1,
+      "profile": "raster",
+      "path": "src/Fields/LiberaFluid3DExtentShader.h",
+      "sources": [
+        "src/Fields/LiberaFluid3DExtentShader.cpp"
+      ],
+      "bindings": [
+        {
+          "name": "Heat",
+          "engineName": "_Heat",
+          "slot": 0
+        },
+        {
+          "name": "Parameters",
+          "engineName": "Parameters",
+          "slot": 1
+        },
+        {
+          "name": "DomainToHost",
+          "engineName": "pc.DomainToHost",
+          "slot": -1
+        },
+        {
+          "name": "ViewProjection",
+          "engineName": "pc.ViewProjection",
+          "slot": -1
+        },
+        {
+          "name": "PreViewTranslation",
+          "engineName": "pc.PreViewTranslation",
+          "slot": -1
+        },
+        {
+          "name": "Camera",
+          "engineName": "pc.Camera",
+          "slot": -1
+        },
+        {
+          "name": "Grid",
+          "engineName": "pc.Grid",
+          "slot": -1
+        },
+        {
+          "name": "Domain",
+          "engineName": "pc.Domain",
+          "slot": -1
+        },
+        {
+          "name": "Forward",
+          "engineName": "pc.Forward",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "fluid-3d-light",
       "moduleVersion": 1,
       "profile": "compute",
@@ -335,9 +391,14 @@
           "slot": 2
         },
         {
+          "name": "SceneDepth",
+          "engineName": "_SceneDepth",
+          "slot": 3
+        },
+        {
           "name": "Parameters",
           "engineName": "Parameters",
-          "slot": 3
+          "slot": 4
         },
         {
           "name": "DomainToHost",
@@ -408,6 +469,21 @@
           "name": "SmokeColor",
           "engineName": "pc.SmokeColor",
           "slot": -1
+        },
+        {
+          "name": "Scene",
+          "engineName": "pc.Scene",
+          "slot": -1
+        },
+        {
+          "name": "SceneMap",
+          "engineName": "pc.SceneMap",
+          "slot": -1
+        },
+        {
+          "name": "Forward",
+          "engineName": "pc.Forward",
+          "slot": -1
         }
       ]
     },
@@ -462,9 +538,14 @@
           "slot": 1
         },
         {
+          "name": "SceneDepth",
+          "engineName": "_SceneDepth",
+          "slot": 2
+        },
+        {
           "name": "Parameters",
           "engineName": "Parameters",
-          "slot": 2
+          "slot": 3
         },
         {
           "name": "DomainToHost",
@@ -509,6 +590,21 @@
         {
           "name": "Light",
           "engineName": "pc.Light",
+          "slot": -1
+        },
+        {
+          "name": "Scene",
+          "engineName": "pc.Scene",
+          "slot": -1
+        },
+        {
+          "name": "SceneMap",
+          "engineName": "pc.SceneMap",
+          "slot": -1
+        },
+        {
+          "name": "Forward",
+          "engineName": "pc.Forward",
           "slot": -1
         }
       ]
@@ -3094,6 +3190,16 @@
       "path": "src/Gpu/Shaders/LiberaVertexAnimation.h",
       "sources": [
         "src/Gpu/Shaders/LiberaVertexAnimation.cpp"
+      ],
+      "bindings": []
+    },
+    {
+      "module": "water-fade",
+      "moduleVersion": 1,
+      "profile": "material",
+      "path": "src/Fields/LiberaWaterFade.h",
+      "sources": [
+        "src/Fields/LiberaWaterFade.cpp"
       ],
       "bindings": []
     }

@@ -446,6 +446,7 @@ private:
     TArray<int32> PointSetHandOffs;
     FMatrix44f AuthoredDrawTransform = FMatrix44f::Identity;
     bool bHasDrawTransform = false;
+    bool bDrawsWater = false; // #470: counted in RemoveWater
     bool bCanonicalSimulation = false;
     bool bHasRenderBasis = false;
     liberafx::CoordinateBasis RenderBasis{};

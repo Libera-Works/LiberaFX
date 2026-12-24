@@ -289,10 +289,58 @@ namespace LiberaFx.Unity.Editor
                 }
                 Require(Math.Abs(widths[false] - widths[true]) <= 2,
                     $"CPU and GPU sprites of the same Size are equally wide (CPU {widths[false]} px, GPU {widths[true]} px): " + report);
+                post = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                post.transform.SetPositionAndRotation(World(-40.4, .25, -.1), Quaternion.identity);
+                post.transform.localScale = Vector3.one * .1f;
+                post.GetComponent<Renderer>().sharedMaterial = GameObject.Find("Plane").GetComponent<Renderer>().sharedMaterial;
+                camera.orthographic = false;
+                camera.fieldOfView = 60;
+                camera.transform.SetPositionAndRotation(World(-40, .25, -2), Quaternion.LookRotation(World(-40, .25, 0) - World(-40, .25, -2), Vector3.up));
+                startFrame = Time.frameCount;
+                EditorApplication.update += CheckWater;
+            }
+            catch (Exception error) { EditorApplication.update -= CheckSort; Finish(error); }
+        }
+
+        static GameObject post;
+
+        // #470 still water in a box, a white sprite before it, one 15 cm deep in it, one behind it, and a black post before it. Then a
+        // camera that sees no water, at a sprite as far away as the water's end was.
+        static void CheckWater()
+        {
+            try
+            {
+                if (Time.frameCount < startFrame + 5) return;
+                EditorApplication.update -= CheckWater;
+                var camera = sortCamera;
+                Func<double, double, float> Shoot(string label)
+                {
+                    var image = LiberaVisualScene.Capture(camera, Width, Height, label);
+                    return (x, z) =>
+                    {
+                        var screen = camera.WorldToScreenPoint(World(x, .25, z));
+                        var colour = image.GetPixel((int)(screen.x * Width / camera.pixelWidth), (int)(screen.y * Height / camera.pixelHeight)).linear;
+                        return .2126f * colour.r + .7152f * colour.g + .0722f * colour.b;
+                    };
+                }
+                var light = Shoot("visual-water");
+                var water = light(-40.125, 0);
+                var solid = light(-40.4, -.15);
+                float Part(double x, double z) => (light(x, z) - water) / (1 - water);
+                var (before, inside, behind) = (Part(-40.25, -.1), Part(-40, .15), Part(-39.75, 1.2));
+                camera.transform.position = World(-30, .25, -2);
+                var without = Shoot("visual-water-none")(-30, 1);
+                report += $"water {water:F3}, post before it {solid:F3}; sprite before it {before:F3}, in it {inside:F3}, behind it {behind:F3}; without water {without:F3}\n";
+                Require(water > .02f, "The water shows: " + report);
+                Require(solid < .2f * water, "A solid thing hides the water behind it: " + report);
+                Require(before > .9f, "The water does not cover a sprite before it: " + report);
+                Require(inside > .2f && inside < .55f, "A sprite in the water fades by the water before it: " + report);
+                Require(behind < .05f, "Half a metre of water and more hide a sprite: " + report);
+                Require(without > .9f, "A camera without water fades nothing: " + report);
                 File.WriteAllText(ResultPath, report + "PASS: Unity decal lies along its marker, soft sprites (procedural and built-in) fade at the ground, HDR ribbon colours reach the screen, every sort method draws back to front and CPU and GPU sprites of the same Size are equally wide\n");
                 Finish(null);
             }
-            catch (Exception error) { EditorApplication.update -= CheckSort; Finish(error); }
+            catch (Exception error) { EditorApplication.update -= CheckWater; Finish(error); }
         }
 
         // #240 the width in pixels of the sprite covering row at.Y around at.X: the run of pixels that differ from the

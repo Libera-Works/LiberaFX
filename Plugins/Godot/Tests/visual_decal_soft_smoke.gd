@@ -198,9 +198,48 @@ func run() -> void:
 	if not check(absi(widths["CPU"] - widths["GPU"]) <= 2,
 			"CPU and GPU sprites of the same Size are equally wide (CPU %d px, GPU %d px)" % [widths["CPU"], widths["GPU"]]):
 		return
+	if not await water_order(camera, gray):
+		return
 	player.stop()
 	print("VISUAL_DECAL_SOFT_SMOKE_PASS")
 	quit(0)
+
+
+# #470 still water in a box, a white sprite before it, one 15 cm deep in it, one behind it, and a black post before it.
+# Then a camera that sees no water, at a sprite as far away as the water's end was.
+func water_order(camera: Camera3D, black: Material) -> bool:
+	var post := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.1, 0.1, 0.1)
+	post.mesh = box
+	post.material_override = black
+	post.position = Vector3(-40.4, 0.25, 0.1)
+	root.add_child(post)
+	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	camera.fov = 60.0
+	camera.look_at_from_position(Vector3(-40, 0.25, 2), Vector3(-40, 0.25, 0), Vector3.UP)
+	var image := await picture("visual-water")
+	var light := func(point: Vector3) -> float:
+		return image.get_pixelv(Vector2i(camera.unproject_position(point))).srgb_to_linear().get_luminance()
+	var water: float = light.call(Vector3(-40.125, 0.25, 0))
+	var part := func(point: Vector3) -> float: return (light.call(point) - water) / (1.0 - water)
+	var before: float = part.call(Vector3(-40.25, 0.25, 0.1))
+	var inside: float = part.call(Vector3(-40, 0.25, -0.15))
+	var behind: float = part.call(Vector3(-39.75, 0.25, -1.2))
+	var solid: float = light.call(Vector3(-40.4, 0.25, 0.15))
+	camera.look_at_from_position(Vector3(-30, 0.25, 2), Vector3(-30, 0.25, 0), Vector3.UP)
+	image = await picture("visual-water-none")
+	# not `light`, which has kept the first picture
+	var far := image.get_pixelv(Vector2i(camera.unproject_position(Vector3(-30, 0.25, -1)))).srgb_to_linear().get_luminance()
+	print("OBS: water %.3f, post before it %.3f; sprite before it %.3f, in it %.3f, behind it %.3f; without water %.3f" % [
+		water, solid, before, inside, behind, far])
+	post.queue_free()
+	return check(water > 0.02, "The water shows") \
+		and check(solid < 0.2 * water, "A solid thing hides the water behind it") \
+		and check(before > 0.9, "The water does not cover a sprite before it") \
+		and check(inside > 0.2 and inside < 0.55, "A sprite in the water fades by the water before it") \
+		and check(behind < 0.05, "Half a metre of water and more hide a sprite") \
+		and check(far > 0.9, "A camera without water fades nothing")
 
 
 # #240 the width in pixels of the sprite covering row at.y around at.x: the run of pixels that differ from the

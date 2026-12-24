@@ -195,7 +195,7 @@ void vertex() { LIBERA_SPRITE_VERTEX }
 void fragment() {
     vec4 value = LiberaFlipbookSample(Texture, UV);
     value = vec4(LiberaLinear(value.rgb), value.a) * LiberaColor();
-    float opacity = clamp(value.a, 0.0, 1.0) * LiberaSoftFade(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX);
+    float opacity = clamp(value.a, 0.0, 1.0) * LiberaSoftFade(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX) * LIBERA_WATER;
 #ifdef LIBERA_LIGHT_SHADER
     LIBERA_LIGHT(value.rgb, opacity)
 #else

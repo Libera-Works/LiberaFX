@@ -34,6 +34,7 @@
 #include "LiberaFxGodotRibbonMaterial.h"
 #include "LiberaFxGodotRenderTargetLayers.h"
 #include "LiberaFxGodotQuality.h"
+#include "LiberaFxGodotWaterExtent.h"
 #include "LiberaFxGodotThreads.h"
 
 namespace liberafx::godot_adapter {
@@ -340,6 +341,7 @@ void initialize(godot::ModuleInitializationLevel level)
         registerThreadSettings(); // #251
         compute_files::registerSetting(); // #311
         material_parameters::initialize(); // #300
+        water_extent::initialize(); // #470
     }
 }
 
@@ -349,6 +351,7 @@ void uninitialize(godot::ModuleInitializationLevel level)
     if (level == godot::MODULE_INITIALIZATION_LEVEL_SCENE) {
         LiberaFxViewPlace::shutdown();
         material_parameters::release();
+        water_extent::release();
         decal_box::release();
         sprites::releaseShaders();
         lod_fade_material::releaseShaders();
@@ -379,7 +382,10 @@ extern "C" GDExtensionBool GDE_EXPORT liberafx_godot_init(
     auto init = godot::GDExtensionBinding::InitObject(getProcAddress, library, initialization);
     init.register_initializer(liberafx::godot_adapter::initialize);
     init.register_terminator(liberafx::godot_adapter::uninitialize);
-    init.register_startup_callback([]() { liberafx::godot_adapter::material_parameters::initialize(); }); // #300: the server is there now
+    init.register_startup_callback([]() {
+        liberafx::godot_adapter::material_parameters::initialize();
+        liberafx::godot_adapter::water_extent::initialize(); // #470
+    }); // #300: the server is there now
     init.set_minimum_library_initialization_level(godot::MODULE_INITIALIZATION_LEVEL_SCENE);
     return init.init();
 }
