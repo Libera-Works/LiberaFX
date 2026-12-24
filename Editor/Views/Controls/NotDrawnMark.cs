@@ -20,6 +20,19 @@ public sealed class NotDrawnMark : ContentControl
 
     public NotDrawnState? State { get => GetValue(StateProperty); set => SetValue(StateProperty, value); }
 
+    /// <summary>False in a list of nodes to add: only the mark, there is nothing to go to.</summary>
+    public static readonly StyledProperty<bool> JumpsProperty = AvaloniaProperty.Register<NotDrawnMark, bool>(nameof(Jumps), true);
+
+    public bool Jumps { get => GetValue(JumpsProperty); set => SetValue(JumpsProperty, value); }
+
+    /// <summary>The mark before a menu item, with the reason in its tooltip.</summary>
+    public static void Put(MenuItem item, NotDrawnState? state)
+    {
+        if (state is not { IsNotDrawn: true }) return;
+        item.Icon = new NotDrawnMark { Jumps = false, State = state };
+        ToolTip.SetTip(item, ToolTip.GetTip(item) is string { Length: > 0 } tip ? tip + Environment.NewLine + state.Text : state.Text);
+    }
+
     public event EventHandler<RoutedEventArgs>? Open;
 
     static NotDrawnMark() => IsVisibleProperty.OverrideDefaultValue<NotDrawnMark>(false);
@@ -50,7 +63,7 @@ public sealed class NotDrawnMark : ContentControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == StateProperty) Build();
+        if (change.Property == StateProperty || change.Property == JumpsProperty) Build();
     }
 
     private void Build()
@@ -58,7 +71,7 @@ public sealed class NotDrawnMark : ContentControl
         IsVisible = State is { IsNotDrawn: true };
         if (!IsVisible) { Content = null; return; }
         var icon = new EditorIconView { Icon = EditorIcon.NotDrawn, Width = 16, Height = 16, Stretch = Stretch.Uniform, VerticalAlignment = VerticalAlignment.Center };
-        if (State!.Inside.Count == 0) Content = new Border { Background = Brushes.Transparent, Margin = new Thickness(0, 0, 6, 0), Child = icon };
+        if (State!.Inside.Count == 0 || !Jumps) Content = new Border { Background = Brushes.Transparent, Margin = new Thickness(0, 0, 6, 0), Child = icon };
         else
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
@@ -75,7 +88,8 @@ public sealed class NotDrawnMark : ContentControl
     private void SetTexts()
     {
         if (State is not { IsNotDrawn: true } state || Content is not Control shown) return;
-        ToolTip.SetTip(shown, state.MarkTip);
-        AutomationProperties.SetName(shown, state.MarkTip);
+        var tip = Jumps ? state.MarkTip : state.Text;
+        ToolTip.SetTip(shown, tip);
+        AutomationProperties.SetName(shown, tip);
     }
 }

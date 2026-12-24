@@ -159,8 +159,8 @@ public sealed class AnythingSearchWindow : Window
         foreach (var definition in GraphConversionRegistry.Offered(editing.AvailableNodeDefinitions).Where(definition =>
                      editing.CanCreateNode(definition.Kind, out _)))
         {
-            var entry = new NodeCatalogEntryViewModel(definition);
-            yield return Item("create/" + entry.DragIdentifier, "Search.CreateNode", entry.Name, entry.Group,
+            var entry = new NodeCatalogEntryViewModel(definition) { NotDrawn = editing.NotDrawnKind(definition) };
+            yield return Item("create/" + entry.DragIdentifier, "Search.CreateNode", entry.Name, entry.NotDrawn is { } missing ? $"{entry.Group} — {missing.Summary}" : entry.Group,
                 () =>
                 {
                     if (GraphWorkspaceViewModel.IsText(definition.Kind)) PointSets.TextEditorWindow.Add(null, editing, 100, 100); // #116

@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Text.Json;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Settings;
+using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Main;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
@@ -23,22 +25,9 @@ public sealed class TargetRendererMcpTools
             var profiles = documents.TeamProfiles;
             if (renderers is not null)
             {
-                var list = new List<string>();
-                var levels = new Dictionary<string, int>(StringComparer.Ordinal);
-                foreach (var part in renderers.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                {
-                    var pair = part.Split('=', 2, StringSplitOptions.TrimEntries);
-                    list.Add(pair[0]);
-                    if (pair.Length == 1) continue;
-                    if (!int.TryParse(pair[1], out var level) || !LiberaFeatureLevels.IsValid(level)) throw new McpException($"'{part}': a Feature Level is 1 (minimal), 2 (reduced) or 3 (full).");
-                    levels[pair[0]] = level;
-                }
-                // An id that is not installed is refused as a slip of the pen, unless the project has it already.
-                var known = TargetRenderers.Choices(profiles.Active.Settings.EffectiveTargetRenderers).Select(choice => choice.Id).ToArray();
-                if (list.Except(known).ToArray() is { Length: > 0 } wrong)
-                    throw new McpException($"Not a renderer: {string.Join(", ", wrong)}. Known: {string.Join(", ", known)}.");
-                if (!profiles.SaveTargetRenderers(profiles.Active.Id, before =>
-                        levels.Aggregate(TargetRenderers.With(before, list), (now, item) => TargetRenderers.WithFeatureLevel(now, item.Key, item.Value)))) throw new McpException(profiles.Status);
+                try { TargetRenderers.Read(renderers, profiles.Active.Settings.EffectiveTargetRenderers); }
+                catch (InvalidDataException wrong) { throw new McpException(wrong.Message); }
+                if (!profiles.SaveTargetRenderers(profiles.Active.Id, before => TargetRenderers.Read(renderers, before))) throw new McpException(profiles.Status);
             }
             return JsonSerializer.Serialize(new
             {
@@ -57,4 +46,25 @@ public sealed class TargetRendererMcpTools
                 })
             }, JsonOptions);
         });
+
+    [McpServerTool(Name = "libera_graph_not_drawn", ReadOnly = true, OpenWorld = false)]
+    [Description("List what the project's target renderers do not draw in the active effect: one entry per renderer with the number of nodes and whether the effect starts, and every such node with its path, the reason and what happens. Choose the renderers with libera_target_renderers. checkedRenderers is empty when none of the effect's engines is checked.")]
+    public static async Task<string> NotDrawn(ActiveGraphProvider activeGraph)
+    {
+        var root = await ChatMcpExecution.InvokeAsync(() => activeGraph.Graph.DocumentSnapshot());
+        var found = RendererReport.Found(root);
+        return JsonSerializer.Serialize(new
+        {
+            checkedRenderers = found?.Judge.Renderers.Select(renderer => renderer.Id) ?? [],
+            renderers = RendererReport.Of(root).Select(line => new { id = line.Renderer.Id, notDrawn = line.Count, effectStarts = !line.Stops, text = line.English }),
+            nodes = found?.Nodes.Select(item => new { id = item.Node.Id, path = item.Path.SkipLast(1), name = item.Node.Name, kind = item.Node.Kind.Value, notDrawnIn = Answers(item.Verdict) })
+        }, JsonOptions);
+    }
+
+    /// <summary>Who does not draw it, what happens there and why.</summary>
+    internal static object[] Answers(RendererVerdict verdict) => [.. verdict.NotDrawn.Select(answer => new
+    {
+        renderers = answer.Renderers.Select(renderer => renderer.Id), feature = answer.Feature.Id, then = answer.Support.Then,
+        why = answer.Support.Why is { } why ? LocalizationService.Shared.GetEnglishOrDefault(why, why) : null
+    })];
 }

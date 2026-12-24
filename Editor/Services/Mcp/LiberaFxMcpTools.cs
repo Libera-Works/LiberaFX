@@ -175,7 +175,7 @@ public sealed partial class LiberaFxMcpTools
     }
 
     [McpServerTool(Name = "libera_graph_compile", ReadOnly = true, OpenWorld = false)]
-    [Description("Compile the current graph to an LFXP effect package. gameIoPorts lists the named Game I/O ports the game can use; a signal with a Value Type is followed by its value port with the same name. In the help: ports inside Spawnable Groups, signalPosition, the limit of valued firings a frame, and effects that many game objects share.")]
+    [Description("Compile the current graph to an LFXP effect package. notDrawn has one line per target renderer of the project that leaves something out. gameIoPorts lists the named Game I/O ports the game can use; a signal with a Value Type is followed by its value port with the same name. In the help: ports inside Spawnable Groups, signalPosition, the limit of valued firings a frame, and effects that many game objects share.")]
     [McpToolHelp("Compile the current graph to an LFXP effect package. gameIoPorts lists the named Game I/O ports (nodes in the root, a Graph Group or a Spawnable Group; one name is one port. In a Spawnable Group inputs reach every running instance, an Output Signal sends one event per instance that fires, and an Output Property has the value of the youngest running instance); a signal with a Value Type (valueType on Input/Output Signal and Instance Input/Output Signal: Float, Vector2-4, Color, Matrix, World Position) is followed by its value port with the same name and isSignalValue true. An Output Signal with a place of its own (its Position input is wired, or it is in a Spawnable Group with a wired Instance Matrix) is followed by one more port of that name, signalPosition Always or Travelling; every other event has the effect's place. The game fires such a signal with exactly that many values; each firing keeps its own value. An effect accepts 256 valued firings a frame unless the platform profile's signalValuesPerFrame (1-65536) sets another limit; one more returns QueueRejected and is counted (counter signalValueRejects). Launchers (#257: place once, emit through valued signals into Spawnable Groups) need autoDestroyWhenIdle false, else the effect ends when nothing is alive; for hundreds of game objects a frame send points (External Points) instead; see docs emit-without-new-effects.")]
     public static async Task<string> CompileGraph(ActiveGraphProvider activeGraph)
     {
@@ -188,6 +188,7 @@ public sealed partial class LiberaFxMcpTools
             {
                 format = "LFXP", version = package.Version, byteOrder = "little-endian",
                 gameIoPorts = package.GameIoPorts, globalGameIo = package.GlobalGameIo,
+                notDrawn = RendererReport.Of(snapshot).Select(line => line.English),
                 packageBase64 = Convert.ToBase64String(bytes)
             }, JsonOptions);
         }

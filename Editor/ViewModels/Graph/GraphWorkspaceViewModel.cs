@@ -826,7 +826,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         {
             TypeProblems.Add(problem);
         }
-        RefreshNotDrawn();
+        RefreshNotDrawn(snapshot);
         ScheduleQualityFade();
     }
 

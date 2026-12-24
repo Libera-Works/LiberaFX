@@ -128,6 +128,7 @@ public partial class MainViewModel
         if (operators.Length > 0)
             Log.Add("Project", LocalizationService.Shared.Get("Messages.ProjectMissingOperators", name, operators.Length, string.Join(", ", operators.Distinct())));
         LogMissingAssets(project.Graph, name);
+        _ = LogNotDrawn(graph, name);
         var document = new GraphDocumentViewModel(workspace)
         {
             Id = Guid.NewGuid().ToString("N"),

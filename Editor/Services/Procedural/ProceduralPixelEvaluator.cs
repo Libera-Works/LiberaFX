@@ -4,7 +4,7 @@ using LiberaFx.Services.Preview;
 namespace LiberaFx.Services.Procedural;
 
 /// <summary>
-/// A compiled pixel program (<see cref="ProceduralTexturePreview.Key(LiberaFx.Models.Graph.GraphNodeSnapshot)"/>) in the portable
+/// A compiled pixel program (<see cref="ProceduralPixelProgram.Encode(LiberaFx.Models.Graph.GraphNodeSnapshot)"/>) in the portable
 /// runtime's own evaluator, the reference of what the engines draw. Values are linear and not cut. Several threads may sample.
 /// </summary>
 internal sealed class ProceduralPixelEvaluator : IDisposable

@@ -81,6 +81,7 @@ public partial class GraphEditorView : UserControl
                 {
                     ToolTip.SetTip(nodeItem, entry.ToolTipText);
                 }
+                Controls.NotDrawnMark.Put(nodeItem, entry.NotDrawn);
                 var captured = entry;
                 nodeItem.Click += (_, _) => AddCatalogEntryAt(graph, captured, _pastePosition);
                 parent!.Items.Add(nodeItem);

@@ -15,12 +15,13 @@
                 <viewsControls:EditorIconView Icon="Info" />
             </Border>
         </Grid>
-        <TextBlock Grid.Row="1" Classes="editor-label"
-                   Text="{DynamicResource Text.Messages.GraphProblemsEmpty}"
-                   IsVisible="{Binding !HasTypeProblems}"
-                   Foreground="{DynamicResource EffectMutedForegroundBrush}"
-                   TextWrapping="Wrap" Margin="2,4" />
-        <ScrollViewer Grid.Row="1" IsVisible="{Binding HasTypeProblems}">
+        <ScrollViewer Grid.Row="1">
+            <StackPanel>
+            <TextBlock Classes="editor-label"
+                       Text="{DynamicResource Text.Messages.GraphProblemsEmpty}"
+                       IsVisible="{Binding !HasTypeProblems}"
+                       Foreground="{DynamicResource EffectMutedForegroundBrush}"
+                       TextWrapping="Wrap" Margin="2,4" />
             <ItemsControl ItemsSource="{Binding TypeProblems}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="vmGraph:GraphProblemViewModel">
@@ -32,6 +33,25 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <!-- #391: no problems of the graph. Filled by ProblemsWindow while it is on the screen. -->
+            <StackPanel Name="NotDrawnSection" IsVisible="False" Margin="0,10,0,0">
+                <TextBlock Name="NotDrawnHeading" Classes="editor-heading" ToolTip.Tip="{DynamicResource Text.NotDrawn.SectionHelp}" />
+                <ItemsControl Name="NotDrawnList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="vmGraph:GraphNotDrawnViewModel">
+                            <Button Classes="editor-action" Command="{Binding SelectCommand}" HorizontalAlignment="Stretch"
+                                    AutomationProperties.Name="{Binding Name}" ToolTip.Tip="{Binding Text}" Margin="0,2">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Name="NotDrawnMore" Classes="editor-label" Foreground="{DynamicResource EffectMutedForegroundBrush}" Margin="2,4" />
+            </StackPanel>
+            </StackPanel>
         </ScrollViewer>
     </Grid>
 </UserControl>

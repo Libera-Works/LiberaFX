@@ -616,6 +616,7 @@ public sealed partial class LayerFlowView : UserControl
         {
             var label = string.IsNullOrEmpty(definition.DisplayNameKey) ? definition.Name : text.Get(definition.DisplayNameKey);
             var item = new MenuItem { Header = label };
+            Controls.NotDrawnMark.Put(item, graph.NotDrawnKind(definition));
             var captured = definition;
             item.Click += (_, _) => graph.RunAuthoringAction(() =>
             {

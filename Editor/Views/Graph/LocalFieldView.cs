@@ -206,7 +206,7 @@ public sealed class LocalFieldView : UserControl
             var volume = GpuParticleEditorService.IsFluid3D(field.Node.Kind);
             var flowMap = FlowMapFieldSchema.Is(field.Node.Kind);
             var body = new StackPanel { Spacing = 3 };
-            var state = graph.RendererJudge is { } judge ? NotDrawnState.Of(judge, field.Node.Kind, null) : null;
+            var state = graph.RendererJudge is { } judge ? NotDrawnState.Create(judge, judge.Of(field.Node.Kind), NotDrawnInside.None) : null;
             var mark = new Controls.NotDrawnMark { State = state };
             DockPanel.SetDock(mark, Avalonia.Controls.Dock.Left);
             body.Children.Add(new DockPanel { Children = { mark, new TextBlock { Text = field.Node.Name, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis } } });

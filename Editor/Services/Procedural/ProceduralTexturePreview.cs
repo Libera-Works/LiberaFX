@@ -89,7 +89,7 @@ internal static class ProceduralTexturePreview
         }
     }
     /// <summary>The program a picture is drawn from: two nodes with the same key have the same picture.</summary>
-    public static string Key(GraphNodeSnapshot node) => Key(node, Recipe(node), ProceduralResourceSchema.Name(node.Kind)!);
+    public static string Key(GraphNodeSnapshot node) => ProceduralPixelProgram.Encode(node);
     /// <summary>
     /// The same for the small picture of one node. It runs only here, so it has the registers of a texture: the compiler
     /// need not look for a good order, which it would do for every node after every edit. With a node that only a material
@@ -97,12 +97,9 @@ internal static class ProceduralTexturePreview
     /// </summary>
     public static string PictureKey(GraphNodeSnapshot node)
     {
-        var recipe = Recipe(node);
-        return Key(node, recipe, recipe.Operations.Any(op => ProceduralResourceSchema.IsMaterialOnly(op.Kind)) ? ProceduralResourceSchema.Name(node.Kind)! : "ProceduralTexture");
+        var recipe = ProceduralPixelProgram.Recipe(node);
+        return ProceduralPixelProgram.Encode(node, recipe, recipe.Operations.Any(op => ProceduralResourceSchema.IsMaterialOnly(op.Kind)) ? ProceduralResourceSchema.Name(node.Kind)! : "ProceduralTexture");
     }
-    private static ProceduralRecipe Recipe(GraphNodeSnapshot node) => ProceduralPixelCompilation.Compile(ProceduralResourceSchema.ReadEffective(node));
-    private static string Key(GraphNodeSnapshot node, ProceduralRecipe recipe, string kind) => ProceduralDefinitionWriter.Encode(kind, recipe, node,
-        Array.Empty<GraphConnectionSnapshot>().ToLookup(edge => edge.TargetNodeId));
 
     /// <summary>
     /// The material's raw RGBA at one UV for one particle colour, through the native reference evaluator (signed

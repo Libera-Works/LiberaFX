@@ -474,6 +474,7 @@ public partial class CpuParticleFlowView : UserControl
         {
             var card = def.Card(context)!;
             var item = new MenuItem { Header = Label(card), Tag = def };
+            Controls.NotDrawnMark.Put(item, graph.NotDrawnKind(def, slot));
             item.Click += (_, _) => AddRenderer(graph, def, card.Name, slot);
             menu.Items.Add(item);
         }
@@ -492,7 +493,7 @@ public partial class CpuParticleFlowView : UserControl
         var menu = BuildAddTargetMenu(graph.Nodes.Where(node => CpuParticleSchema.IsRenderer(node.Definition.Kind) ||
                 RibbonRendererSchema.Is(node.Definition.Kind)).Select(node => RenderTargets.Slot(node.Parameters)),
             kind => RendererCardContext.Offered(graph.AvailableNodeDefinitions, context, Label, kind),
-            def => Label(def.Card(context)!), (def, slot) => AddRenderer(graph, def, def.Card(context)!.Name, slot));
+            def => Label(def.Card(context)!), (def, slot) => AddRenderer(graph, def, def.Card(context)!.Name, slot), graph.NotDrawnKind);
         anchor.Flyout = menu;
         menu.ShowAt(anchor);
     }
@@ -503,7 +504,7 @@ public partial class CpuParticleFlowView : UserControl
     /// </summary>
     internal static MenuFlyout BuildAddTargetMenu(IEnumerable<string?> slotsInUse,
         Func<string, IReadOnlyList<GraphNodeDefinition>> renderers, Func<GraphNodeDefinition, string> label,
-        Action<GraphNodeDefinition, string?> add)
+        Action<GraphNodeDefinition, string?> add, Func<GraphNodeDefinition, string?, NotDrawnState?>? notDrawn = null)
     {
         var text = LocalizationService.Shared;
         var used = slotsInUse.ToArray();
@@ -520,6 +521,7 @@ public partial class CpuParticleFlowView : UserControl
             foreach (var def in offered)
             {
                 var item = new MenuItem { Header = label(def), Tag = def };
+                Controls.NotDrawnMark.Put(item, notDrawn?.Invoke(def, slot));
                 item.Click += (_, _) => add(def, slot);
                 targetItem.Items.Add(item);
             }

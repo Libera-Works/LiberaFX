@@ -19,6 +19,7 @@ public sealed class NodeCatalogViewModel : Tool
     private GroupAssetCatalog? _groups;
     private NodeDefinitionCatalog? _definitions;
     private bool _lastIsReadOnly;
+    private RendererJudge? _lastJudge;
     private string _searchText = string.Empty;
 
     private IReadOnlyList<NodeCatalogGroupViewModel> _groupsList = [];
@@ -76,7 +77,7 @@ public sealed class NodeCatalogViewModel : Tool
         var graph = _activeGraph.Graph;
         ObserveGraph(graph);
         if (_entries.Count > 0 && ReferenceEquals(previousDefinitions, graph.NodeDefinitions) &&
-            _lastIsReadOnly == graph.IsReadOnly && !CreatabilityChanged(graph))
+            _lastIsReadOnly == graph.IsReadOnly && ReferenceEquals(_lastJudge, graph.RendererJudge) && !CreatabilityChanged(graph))
             return;
         RefreshEntries();
     }
@@ -98,7 +99,7 @@ public sealed class NodeCatalogViewModel : Tool
 
     private void OnObservedGraphPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(GraphWorkspaceViewModel.IsReadOnly))
+        if (e.PropertyName is nameof(GraphWorkspaceViewModel.IsReadOnly) or nameof(GraphWorkspaceViewModel.RendererJudge))
             RefreshEntries();
     }
 
@@ -128,6 +129,7 @@ public sealed class NodeCatalogViewModel : Tool
     {
         var graph = _activeGraph.Graph;
         _lastIsReadOnly = graph.IsReadOnly;
+        _lastJudge = graph.RendererJudge;
         _entries = BuildEntries(graph, _groups, _definitions);
         OnPropertyChanged(nameof(LoadWarnings));
         OnPropertyChanged(nameof(ProjectName));
@@ -145,12 +147,12 @@ public sealed class NodeCatalogViewModel : Tool
             .Select(definition =>
             {
                 var canCreate = graph.CanCreateNode(definition.Kind, out var reason);
-                return new NodeCatalogEntryViewModel(definition, projectName, canCreate, reason);
+                return new NodeCatalogEntryViewModel(definition, projectName, canCreate, reason) { NotDrawn = graph.NotDrawnKind(definition) };
             })
             .Concat((groups?.CreatableAssets ?? []).Select(asset =>
             {
                 var canCreate = graph.CanCreateGroup(asset.Graph, LocalizationService.Shared.GetNodeLabel(groups!.Metadata(asset.Id)?.NameKey, asset.Name), out var reason);
-                return new NodeCatalogEntryViewModel(asset, groups, canCreate, reason);
+                return new NodeCatalogEntryViewModel(asset, groups, canCreate, reason) { NotDrawn = graph.NotDrawnGroup(asset.Graph) };
             }))
             // #180: the effects next to this project (Add Node ▸ Effects) become Effect nodes.
             .Concat(graph.EffectCatalogFiles().Select(path =>
@@ -161,7 +163,7 @@ public sealed class NodeCatalogViewModel : Tool
             .Concat(graph.NamedNodePresets().Select(preset =>
             {
                 var canCreate = graph.CanCreateNode(preset.NodeKind, out var reason);
-                return new NodeCatalogEntryViewModel(preset, canCreate, reason);
+                return new NodeCatalogEntryViewModel(preset, canCreate, reason) { NotDrawn = GraphNodeDefinition.Find(preset.NodeKind) is { } definition ? graph.NotDrawnKind(definition) : null };
             }))
             .ToArray();
     }
@@ -246,6 +248,8 @@ public sealed class NodeCatalogEntryViewModel : ObservableObject
     public bool CanCreate { get; }
     public double DisplayOpacity => CanCreate ? 1.0 : 0.4;
     public string ToolTipText { get; }
+    /// <summary>#391: set when a checked renderer of the project does not draw it. It can be added all the same.</summary>
+    public NotDrawnState? NotDrawn { get; init; }
     public string ConversionDescription { get; } = string.Empty;
     public bool HasConversions => ConversionDescription.Length != 0;
 

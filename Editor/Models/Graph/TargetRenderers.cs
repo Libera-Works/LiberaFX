@@ -73,6 +73,27 @@ public static class TargetRenderers
     public static IReadOnlyList<TargetRenderer> With(IReadOnlyList<TargetRenderer> list, IEnumerable<string> ids) =>
         [.. ids.Distinct(StringComparer.Ordinal).Select(id => list.FirstOrDefault(entry => entry.Id == id) ?? new TargetRenderer(id))];
 
+    /// <summary>
+    /// The list that a text names: ids with commas between them, id=1, id=2 or id=3 with a Feature Level. A renderer of <paramref name="before"/>
+    /// keeps its level; an id that is neither installed nor in <paramref name="before"/> is refused as a slip of the pen.
+    /// </summary>
+    public static IReadOnlyList<TargetRenderer> Read(string text, IReadOnlyList<TargetRenderer> before)
+    {
+        var ids = new List<string>();
+        var levels = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var part in text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var pair = part.Split('=', 2, StringSplitOptions.TrimEntries);
+            ids.Add(pair[0]);
+            if (pair.Length == 1) continue;
+            if (!int.TryParse(pair[1], out var level) || !LiberaFeatureLevels.IsValid(level)) throw new InvalidDataException($"'{part}': a Feature Level is 1 (minimal), 2 (reduced) or 3 (full).");
+            levels[pair[0]] = level;
+        }
+        var known = Choices(before).Select(choice => choice.Id).ToArray();
+        if (ids.Except(known).ToArray() is { Length: > 0 } wrong) throw new InvalidDataException($"Not a renderer: {string.Join(", ", wrong)}. Known: {string.Join(", ", known)}.");
+        return levels.Aggregate(With(before, ids), (list, item) => WithFeatureLevel(list, item.Key, item.Value));
+    }
+
     /// <summary>By id, so that the same choice gives the same file on every PC, whichever engines it knows.</summary>
     public static IReadOnlyList<TargetRenderer> Sorted(IReadOnlyList<TargetRenderer> list) => [.. list.OrderBy(entry => entry.Id, StringComparer.Ordinal)];
 

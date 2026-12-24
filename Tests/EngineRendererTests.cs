@@ -104,7 +104,8 @@ internal static class EngineRendererTests
         }
         foreach (var path in Directory.EnumerateFiles(Path.Combine(root, "Editor", "Assets", "Nodes"), "*.json", SearchOption.AllDirectories)) Clean(Path.GetFileName(path), File.ReadAllText(path));
         Clean("EngineFeatures.json", File.ReadAllText(Path.Combine(root, "Editor", "Assets", "Engines", "EngineFeatures.json")));
-        Clean("TargetRenderers.cs", File.ReadAllText(Path.Combine(root, "Editor", "Models", "Graph", "TargetRenderers.cs")));
+        foreach (var file in new[] { "TargetRenderers.cs", "RendererJudge.cs", "RendererNeeds.cs", "RendererReport.cs" })
+            Clean(file, File.ReadAllText(Path.Combine(root, "Editor", "Models", "Graph", file)));
         foreach (var language in new[] { "en", "ja" })
             foreach (var file in new[] { "EngineFeature", "TargetRenderers" })
                 foreach (var (key, value) in JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Path.Combine(root, "Editor", "Assets", "Translations", $"{file}.{language}.json")))!)

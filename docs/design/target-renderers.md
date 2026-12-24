@@ -1,6 +1,6 @@
 # Target renderers: what cannot be drawn is grey (#391)
 
-Status: design, 2026-12-23. Requests 1, 2, 3 and 11 of §10 are built. The questions for the user are in §11.
+Status: design, 2026-12-23. Requests 1 to 5 and 11 of §10 are built. The questions for the user are in §11.
 
 A project checks the renderers its game uses: Unreal Deferred, Forward or Mobile, Unity URP or Built-in, Godot Forward+, Mobile or
 Compatibility. A node that one of them cannot draw is grey in the graph, and so is every node that contains it. The reason is on the
@@ -97,6 +97,11 @@ must not be used for this without looking at the kind: models and materials have
 A still texture has a file only when the import could make one: the project was saved, the import ran with a window, and **Inside the
 effect** is off. The graph cannot know this; the import says it. The node is not grey, and its text for Compatibility says "plays from
 the file that the import makes".
+
+**Built (request 4):** `RendererNeeds` holds the rules, `TextureMotion` Core's answers, `RendererNeedsScope` what a node needs from outside its
+graph (the material on a pin of the particle, the fluids of the effect). What is inside a graph is kept for its object *and* that scope,
+because one graph object can stand in two owners. A texture that was edited keeps its last answer until Core has given the new one, so a
+card does not flicker. Without the native library a texture without wires counts as still.
 
 GPU particles whose operations live only inside a program, not as graph nodes, are judged as a whole: the GPU Particle node.
 
@@ -283,6 +288,10 @@ not drawn at the checked quality levels. The new look:
 - **Format:** optional fields only: `renderers` in the engine definition, `targetRenderers` in the project settings, `needs` in node
   definitions. The package does not change.
 
+**Built (request 5):** the command line prints its lines as warnings on the error stream and still ends with 0. The list in the Problems panel
+needs the whole effect, so it is made only while the panel is on the screen. The files under Add Node ▸ Effects have no mark: the menu would
+have to read each of them.
+
 **The check against drift.** (a) Without an engine: each `check` names a test that exists and that runs with this renderer
 (`smokes.json` lists the renderers already; `verifications.json` mentions the pipeline only in comments and gets a field), and the
 generated files are up to date. (b) In the engine: one test per renderer plays one small effect per feature and compares: `yes` and
@@ -295,8 +304,8 @@ generated files are up to date. (b) In the engine: one test per renderer plays o
 | **1** (built) | `renderers` in the three definitions, the feature list, `needs`, their readers and checks, the generated table on the page | The table as data; nothing changes in the editor |
 | **2** (built) | The project setting with the Feature Level, its place in the settings, MCP read and set | The choice is saved, with the number of features not checked |
 | **3** (built) | The judgement (kinds first), grey card, mark, tooltip, Inspector, parents with number and jump, colour in every scheme, cost test | The main part |
-| **4** | The rules of §4, with Core's answer for textures | Moving and still textures are told apart |
-| **5** | Catalog, menus, Problems section, log, export, converter, MCP results | |
+| **4** (built) | The rules of §4, with Core's answer for textures | Moving and still textures are told apart |
+| **5** (built) | Catalog, menus, Problems section, log, export, converter, MCP results | |
 | **6** | The plugins: shared sentences; Unity's look at all quality levels at import and build; Godot's overrides and real fallback; Unreal's project settings | The gaps that depend on a setting are named |
 | **7** | One engine test per renderer. First Godot (three renderers in one build), then Unity Built-in and URP, then Unreal Forward and Mobile | The question marks in §5 disappear |
 

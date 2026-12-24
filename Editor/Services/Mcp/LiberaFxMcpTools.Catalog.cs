@@ -346,6 +346,9 @@ public sealed partial class LiberaFxMcpTools
                 {
                     var encoded = EncodeDefinition(row.Definition, row.Entry.Name, summaryOnly);
                     encoded["usableHere"] = creatable.Contains(row.Definition.Kind);
+                    // #391: by the kind alone; libera_graph_not_drawn judges the nodes of the effect.
+                    if (graph.RendererJudge?.Of(row.Definition.Kind) is { IsNotDrawn: true } verdict)
+                        encoded["notDrawnIn"] = JsonSerializer.SerializeToNode(TargetRendererMcpTools.Answers(verdict), JsonOptions);
                     return encoded;
                 });
             return JsonSerializer.Serialize(rows, JsonOptions);

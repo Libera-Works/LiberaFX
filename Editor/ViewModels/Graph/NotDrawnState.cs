@@ -10,8 +10,8 @@ namespace LiberaFx.ViewModels.Graph;
 public sealed record NotDrawnState(RendererJudge Judge, RendererVerdict? Own, NotDrawnInside Inside, bool OpensFile = false)
 {
     /// <summary>Null when there is nothing to say.</summary>
-    internal static NotDrawnState? Of(RendererJudge judge, GraphNodeKind kind, GraphSnapshot? child, bool opensFile = false) =>
-        Create(judge, judge.Of(kind), judge.Inside(kind, child), opensFile);
+    internal static NotDrawnState? Of(RendererJudge judge, GraphNodeSnapshot node, GraphSnapshot level, RendererNeedsScope scope, bool opensFile = false) =>
+        Create(judge, judge.Of(node, level, scope), judge.Inside(node, level, scope), opensFile);
 
     internal static NotDrawnState? Create(RendererJudge judge, RendererVerdict? own, NotDrawnInside inside, bool opensFile = false) =>
         inside.Count == 0 && own is not { IsNotDrawn: true } and not { Notes.Count: > 0 } ? null : new(judge, own, inside, opensFile);
@@ -20,6 +20,9 @@ public sealed record NotDrawnState(RendererJudge Judge, RendererVerdict? Own, No
 
     /// <summary>Where it is not drawn and what happens there; empty when every checked renderer draws it.</summary>
     public string Text => string.Join(Environment.NewLine, Lines());
+
+    /// <summary>Only where.</summary>
+    internal string Summary => Lines().FirstOrDefault() ?? "";
 
     /// <summary>The tooltip of the mark: also what a click on the number does.</summary>
     public string MarkTip => Inside.Count == 0 ? Text : Text + Environment.NewLine + Get(OpensFile ? "NotDrawn.OpenFile" : "NotDrawn.Next");
@@ -42,6 +45,11 @@ public sealed record NotDrawnState(RendererJudge Judge, RendererVerdict? Own, No
         yield return Inside.Count == 1 ? Get("NotDrawn.InsideOne", Names(Judge.In(Inside.Missing))) : Get("NotDrawn.Inside", Inside.Count, Names(Judge.In(Inside.Missing)));
         if (!Inside.Stops.IsZero) yield return Get("NotDrawn.InsideStops", Names(Judge.In(Inside.Stops)));
     }
+
+    /// <summary>A line of the export and of the log.</summary>
+    internal static string Report(RendererReportLine line) =>
+        (line.Count == 1 ? Get("NotDrawn.ReportOne", line.Renderer.Name, line.NameList) : Get("NotDrawn.Report", line.Renderer.Name, line.Count, line.NameList)) +
+        (line.Stops ? " " + Get("EngineThen.effectDoesNotStart") : "");
 
     private static string Get(string key, params object[] values) => LocalizationService.Shared.Get(key, values);
     // "why" is a text key, or in an engine definition of one's own the sentence itself.

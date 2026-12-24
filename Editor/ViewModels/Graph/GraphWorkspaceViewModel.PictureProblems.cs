@@ -1,6 +1,7 @@
 using Avalonia.Threading;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Procedural;
 using LiberaFx.ViewModels.Procedural;
 
 namespace LiberaFx.ViewModels.Graph;
@@ -19,8 +20,9 @@ public sealed partial class GraphWorkspaceViewModel
         public override int GetHashCode() => HashCode.Combine(Picture, Node, Message);
     }
 
-    private LatestWork<PictureAt[], PictureProblem[]>? _pictureWork;
+    private LatestWork<PictureAt[], (PictureProblem[] Problems, int Motion)>? _pictureWork;
     private PictureProblem[] _pictureProblems = [];
+    private int _shownMotion;
     private bool _pictureProblemsQueued;
     // Used by one background run at a time.
     private Dictionary<Guid, (PictureAt At, PictureProblem? Problem)> _checkedPictures = [];
@@ -47,8 +49,8 @@ public sealed partial class GraphWorkspaceViewModel
             if (pictures.Count == 0 && _pictureProblems.Length == 0) return;
             _pictureWork ??= new(CheckPictures, (_, found) =>
             {
-                if (found.SequenceEqual(_pictureProblems)) return;
-                _pictureProblems = found;
+                if (found.Problems.SequenceEqual(_pictureProblems) && (RendererJudge is null || found.Motion == _shownMotion)) return;
+                (_pictureProblems, _shownMotion) = found;
                 RefreshTypeDiagnostics();
             });
             PictureProblemsChecked = _pictureWork.Ask([.. pictures]);
@@ -66,8 +68,12 @@ public sealed partial class GraphWorkspaceViewModel
         }
     }
 
-    private PictureProblem[] CheckPictures(PictureAt[] pictures)
+    private (PictureProblem[] Problems, int Motion) CheckPictures(PictureAt[] pictures)
     {
+        // #391: whether a texture moves matters only while the project checks a renderer.
+        if (TargetRenderers.Current.Count > 0)
+            foreach (var picture in pictures)
+                if (ProceduralResourceSchema.Name(picture.Picture.Kind) == "ProceduralTexture") TextureMotion.Check(picture.Picture);
         var known = _checkedPictures;
         var now = new Dictionary<Guid, (PictureAt, PictureProblem?)>();
         var problems = new List<PictureProblem>();
@@ -81,7 +87,7 @@ public sealed partial class GraphWorkspaceViewModel
             if (problem is not null) problems.Add(problem);
         }
         _checkedPictures = now;
-        return [.. problems];
+        return ([.. problems], TextureMotion.Version);
     }
 
     private static PictureProblem? Check(PictureAt at)

@@ -2,6 +2,7 @@ using Avalonia.Threading;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Settings;
+using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.ViewModels.Main;
 
@@ -73,8 +74,16 @@ public partial class MainViewModel
         else SetFileStatus("Messages.BinaryExportedMissingAssets", string.Join(", ", written), missing.Count,
             string.Join("; ", MissingAssets.Describe(missing)));
         // #203: the effect's dependency warnings (reads nothing publishes, …) do not stop the export either.
-        FileStatus += DependencyExportWarnings(snapshot, ActiveDocument?.Workspace.ProjectFilePath);
+        FileStatus += DependencyExportWarnings(snapshot, ActiveDocument?.Workspace.ProjectFilePath) +
+            string.Concat(RendererReport.Of(snapshot).Select(line => Environment.NewLine + NotDrawnState.Report(line))); // #391
     }
+
+    // #391: one line when an effect is opened, not one per edit. In the background: Core compiles every texture for it.
+    internal Task LogNotDrawn(GraphSnapshot graph, string name) => TargetRenderers.Current.Count == 0 ? Task.CompletedTask : Task.Run(() =>
+    {
+        var lines = RendererReport.Of(graph);
+        if (lines.Count > 0) Avalonia.Threading.Dispatcher.UIThread.Post(() => Log.Add("Project", $"{name}: {string.Join(" ", lines.Select(NotDrawnState.Report))}"));
+    });
 
     // A failed export says which assets are missing too: often the reason (a reference no package can hold).
     private void SetExportFailedStatus(GraphSnapshot? snapshot, string error)

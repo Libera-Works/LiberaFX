@@ -130,6 +130,31 @@ parts of the effect play, unless a note says otherwise.
 An engine of your own states its renderers in the
 [same form](custom-engine.md#renderers).
 
+### Check your renderers {#check-renderers}
+
+Choose the renderers that your game can run with in **Settings → Project → Target
+Renderers**. Choose every one that a player can get, also the one for old devices.
+The editor then shows what is not drawn everywhere:
+
+* A node that one of them does not draw is **grey**, with a crossed-out screen
+  before its title. The tooltip says where, what happens there and what you can do.
+  A group or particle that holds such nodes is grey too, with their number; a click
+  goes to the next one.
+* The node list and the menus show the same mark. You can add the node all the same.
+* **Window → Graph problems** has a list **Not drawn everywhere** with all of them.
+  They are not problems of the graph.
+* The log has one line when you open an effect. The export adds one line for each
+  renderer that leaves something out: how many nodes, and whether the effect starts.
+  The export is never refused.
+* The [command line](batch-conversion.md) prints the same lines (`--target-renderers`).
+
+Some answers depend on more than the kind of node. A Procedural Texture counts as
+one that moves when its picture changes with time or an input is connected. A soft
+sprite, a Render Target, the Distortion slot, an Engine Material on a GPU metaball or
+GPU ribbon, and a fluid's texture in a material each need a feature of their own.
+The editor does not know the settings of your engine project: for the notes under the
+table, look there.
+
 ## Notes {#notes}
 
 * **Quality Branch, Godot:** the branch compares the tier the game passes

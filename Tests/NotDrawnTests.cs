@@ -43,6 +43,8 @@ internal static class NotDrawnTests
         try
         {
             Judgement();
+            NotDrawnRuleTests.Run();
+            NotDrawnEverywhereTests.Run();
             var world = World.Create();
             SameObjects(world);
             Large();
@@ -89,13 +91,15 @@ internal static class NotDrawnTests
         var decal = judge.Of(Kind("GpuParticleDecalRenderer"))!;
         Require(decal.Missing == 3 && decal.Stops == 1 && decal.NotDrawn.Count == 2 && decal.NotDrawn[0].Support.Why == "Decals are not built.", "the reason that stops the effect must win.");
         GraphNodeSnapshot Node(string kind, params GraphNodeSnapshot[] inside) => Snapshot(kind, inside.Length == 0 ? null : new GraphSnapshot(inside, []));
-        Require(judge.Inside(Node("GpuParticle", Node("GpuParticleSpriteRenderer"))).Count == 0, "a GPU particle's own reason must cover its sprites.");
-        Require(judge.Inside(Node("GpuParticle", Node("GpuParticleDecalRenderer"))) is { Count: 1 } stop && stop.Stops == 1, "a decal that stops the effect must show through the particle.");
-        var state = NotDrawnState.Of(judge, Kind("GpuParticle"), new GraphSnapshot([Node("GpuParticleDecalRenderer")], []))!;
+        NotDrawnInside InsideOf(GraphNodeSnapshot node) => judge.Inside(node, new GraphSnapshot([node], []), RendererNeedsScope.Empty);
+        Require(InsideOf(Node("GpuParticle", Node("GpuParticleSpriteRenderer"))).Count == 0, "a GPU particle's own reason must cover its sprites.");
+        Require(InsideOf(Node("GpuParticle", Node("GpuParticleDecalRenderer"))) is { Count: 1 } stop && stop.Stops == 1, "a decal that stops the effect must show through the particle.");
+        NotDrawnState State(GraphNodeSnapshot node) => NotDrawnState.Of(judge, node, new GraphSnapshot([node], []), RendererNeedsScope.Empty)!;
+        var state = State(Node("GpuParticle", Node("GpuParticleDecalRenderer")));
         var text = LocalizationService.Shared;
         Require(state.Text.StartsWith(text.Get("NotDrawn.Own", "Atelier a" + text.Get("NotDrawn.Separator") + "Atelier b"), StringComparison.Ordinal) &&
             state.Text.Contains(text.Get("NotDrawn.InsideStops", "Atelier a"), StringComparison.Ordinal), "the owner's own reason must come first: " + state.Text);
-        Require(NotDrawnState.Of(judge, Kind("GpuParticleDecalRenderer"), null)!.Text.Contains("Decals are not built.", StringComparison.Ordinal), "a sentence of an engine definition is lost.");
+        Require(State(Node("GpuParticleDecalRenderer")).Text.Contains("Decals are not built.", StringComparison.Ordinal), "a sentence of an engine definition is lost.");
     }
 
     private static GraphNodeSnapshot Snapshot(string kind, GraphSnapshot? child = null, string? name = null)
@@ -221,10 +225,10 @@ internal static class NotDrawnTests
         var root = LargeGraph();
         Check(Compatibility);
         var judge = new RendererJudge(RendererJudge.For(EngineTargets.All)!.Renderers);
-        Require(judge.Inside(root).Count == 200 && judge.Walked == 6, $"the large graph gives {judge.Inside(root).Count} nodes in {judge.Walked} walks.");
-        judge.Inside(root with { Nodes = [.. root.Nodes] });
+        Require(judge.Inside(root, RendererNeedsScope.Empty).Count == 200 && judge.Walked == 6, $"the large graph gives {judge.Inside(root, RendererNeedsScope.Empty).Count} nodes in {judge.Walked} walks.");
+        judge.Inside(root with { Nodes = [.. root.Nodes] }, RendererNeedsScope.Empty);
         Require(judge.Walked == 7, "an edit of the root must walk the root alone.");
-        Require(judge.Paths(root, []).Count() == 200, "the way to a node is missing.");
+        Require(judge.Paths(root, [], RendererNeedsScope.Empty).Count() == 200, "the way to a node is missing.");
     }
 
     /// <summary>--not-drawn-cost: the time of a refresh with and without checked renderers (docs/design/target-renderers.md §8). Only on a quiet machine.</summary>

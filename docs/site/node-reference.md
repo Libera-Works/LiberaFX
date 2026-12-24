@@ -2778,6 +2778,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Material `material`: `Material`
 - **Outputs:** None
 - **Usable in:** particle level
+- **Needs from the engine:** Decals ([what each renderer can draw](engine-differences.md#renderers))
 - **Settings and defaults:**
   - Max angle `maxAngle` (`float`): `180`
 
@@ -2789,6 +2790,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 - **Inputs:** None
 - **Outputs:** None
 - **Usable in:** particle level
+- **Needs from the engine:** Lights ([what each renderer can draw](engine-differences.md#renderers))
 - **Settings and defaults:**
   - Light type `lightType` (`string`): `"fake"`
   - Engine lights at once `maxLights` (`int`): `8`
@@ -2801,6 +2803,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Material `material`: `Material`
 - **Outputs:** None
 - **Usable in:** particle level
+- **Needs from the engine:** CPU metaballs ([what each renderer can draw](engine-differences.md#renderers))
 - **Settings and defaults:**
   - Iso Level `isoLevel` (`float`): `0.5`
   - Voxel Size `voxelSize` (`float`): `0.1`
@@ -2814,6 +2817,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Model `model`: `Model`, Material `material`: `Material`
 - **Outputs:** None
 - **Usable in:** particle level
+- **Needs from the engine:** CPU models ([what each renderer can draw](engine-differences.md#renderers))
 - **Settings and defaults:**
   - Sort particles `sortMode` (`string`): `"None"`
   - Sort method `sortMethod` (`string`): `"Exact"`
@@ -2828,6 +2832,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Points `points`: `RibbonPoints`, Material `material`: `Material`, Width multiplier `width`: `Float`, Tint `tint`: `FloatX4`, Draw Matrix `drawMatrix`: `Matrix`
 - **Outputs:** Implicit definition port: `RenderInstance`
 - **Usable in:** particle level
+- **Needs from the engine:** CPU ribbons ([what each renderer can draw](engine-differences.md#renderers))
 - **Settings and defaults:**
   - Topology `topology` (`string`): `""`
   - Width multiplier `width` (`float`): `1`
@@ -2853,6 +2858,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Material `material`: `Material`
 - **Outputs:** None
 - **Usable in:** particle level
+- **Needs from the engine:** CPU sprites ([what each renderer can draw](engine-differences.md#renderers))
 - **Settings and defaults:**
   - Sort particles `sortMode` (`string`): `"None"`
   - Sort method `sortMethod` (`string`): `"Exact"`
@@ -2917,6 +2923,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Points `points`: `RibbonPoints`, Material `material`: `Material`, Width multiplier `width`: `Float`, Tint `tint`: `FloatX4`, Draw Matrix `drawMatrix`: `Matrix`
 - **Outputs:** Implicit definition port: `RenderInstance`
 - **Usable in:** particle level
+- **Needs from the engine:** GPU particles ([what each renderer can draw](engine-differences.md#renderers))
 - **Settings and defaults:**
   - Topology `topology` (`string`): `""`
   - Width multiplier `width` (`float`): `1`
@@ -2943,6 +2950,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 - **Inputs:** None
 - **Outputs:** Model `value`: `Model`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, Motion graph of the preview
+- **Needs from the engine:** Vertex Animation ([what each renderer can draw](engine-differences.md#renderers))
 - **Settings and defaults:**
   - File `file` (`string`): `""`
   - Loop `loop` (`string`): `"auto"`
@@ -3823,6 +3831,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Draw Matrix `drawMatrix`: `Matrix`
 - **Outputs:** Field `field`: `Field`
 - **Usable in:** Local Field
+- **Needs from the engine:** Fluids ([what each renderer can draw](engine-differences.md#renderers))
 - **Settings and defaults:**
   - Write to World Field `fieldWrite` (`bool`): `false`
   - Strength of the Field `fieldStrength` (`float`): `1`
@@ -3836,6 +3845,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Draw Matrix `drawMatrix`: `Matrix`
 - **Outputs:** Field `field`: `Field`
 - **Usable in:** Local Field
+- **Needs from the engine:** Fluids ([what each renderer can draw](engine-differences.md#renderers))
 - **Settings and defaults:**
   - Write to World Field `fieldWrite` (`bool`): `false`
   - Strength of the Field `fieldStrength` (`float`): `1`
@@ -3850,6 +3860,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Emitter Position (default) `emitterPosition`: `FloatX3`, Emitter Matrix `emitterMatrix`: `Matrix`, Draw Matrix `drawMatrix`: `Matrix`, Discontinuity: Happened `discontinuityHappened`: `Float`, Discontinuity: Kind `discontinuityKind`: `Float`, Discontinuity: Distance `discontinuityDistance`: `Float`, Discontinuity: Offset `discontinuityOffset`: `FloatX3`, Discontinuity: Delta Matrix `discontinuityDelta`: `Matrix`
 - **Outputs:** None
 - **Usable in:** Effect Graph, Spawnable Group
+- **Needs from the engine:** GPU particles ([what each renderer can draw](engine-differences.md#renderers))
 - **Settings and defaults:**
   - Random from `seedFrom` (`SystemSeedSource`): Effect (0) — Options: Effect / Always the same (its Seed) / Truly Random
   - Spread births when moving `spreadBirths` (`bool`): `true`
@@ -3866,6 +3877,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Material `material`: `Material`
 - **Outputs:** None
 - **Usable in:** particle level
+- **Needs from the engine:** GPU particles, Decals ([what each renderer can draw](engine-differences.md#renderers))
 - **Settings and defaults:**
   - Max angle `maxAngle` (`float`): `180`
 
@@ -3877,6 +3889,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Material `material`: `Material`
 - **Outputs:** None
 - **Usable in:** particle level
+- **Needs from the engine:** GPU particles ([what each renderer can draw](engine-differences.md#renderers))
 - **Settings and defaults:**
   - Iso Level `isoLevel` (`float`): `0.5`
   - Voxel Size `voxelSize` (`float`): `0.1`
@@ -3890,6 +3903,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Model `model`: `Model`, Material `material`: `Material`
 - **Outputs:** None
 - **Usable in:** particle level
+- **Needs from the engine:** GPU particles ([what each renderer can draw](engine-differences.md#renderers))
 - **Settings and defaults:**
   - Sort particles `sortMode` (`string`): `"None"`
   - Sort method `sortMethod` (`string`): `"Exact"`
@@ -3904,6 +3918,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Material `material`: `Material`
 - **Outputs:** None
 - **Usable in:** particle level
+- **Needs from the engine:** GPU particles ([what each renderer can draw](engine-differences.md#renderers))
 - **Settings and defaults:**
   - Sort particles `sortMode` (`string`): `"None"`
   - Sort method `sortMethod` (`string`): `"Exact"`
@@ -4023,6 +4038,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Radius (m) `radius`: `Float`, Bounce (0-1) `bounce`: `Float`, Friction (0-1) `friction`: `Float`, Thickness (m) `thickness`: `Float`
 - **Outputs:** Position `value`: `FloatX3`, Velocity `velocity`: `FloatX3`, Hit `hit`: `Float`
 - **Usable in:** CPU stage
+- **Needs from the engine:** Scene Depth collision ([what each renderer can draw](engine-differences.md#renderers))
 - **Settings and defaults:**
   - Position `position` (`vector3`): `[0, 0, 0]`
   - Velocity `velocity` (`vector3`): `[0, 0, 0]`
@@ -4143,6 +4159,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Implicit definition port: `Float`
 - **Outputs:** Field `field`: `Field`
 - **Usable in:** World Field
+- **Needs from the engine:** Fluids ([what each renderer can draw](engine-differences.md#renderers))
 - **Settings and defaults:**
   - Field name `fieldName` (`string`): `"Fluid"`
   - Match `queryMode` (`WorldFieldMatch`): Any tag (0) — Options: Any tag / All tags / No tag
@@ -4289,6 +4306,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Implicit definition port: `Float`
 - **Outputs:** Implicit definition port: `Float`
 - **Usable in:** World Field
+- **Needs from the engine:** Scene Depth collision ([what each renderer can draw](engine-differences.md#renderers))
 - **Settings and defaults:**
   - Field name `fieldName` (`string`): `"Scene"`
   - Thickness `thickness` (`float`): `0.5`
@@ -4738,6 +4756,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Exposure `exposure`: `Float`, Saturation `saturation`: `Float`, Contrast `contrast`: `Float`, Tint R `tintR`: `Float`, Tint G `tintG`: `Float`, Tint B `tintB`: `Float`, Vignette `vignette`: `Float`, Chromatic Aberration `aberration`: `Float`, Flash R `flashR`: `Float`, Flash G `flashG`: `Float`, Flash B `flashB`: `Float`, Radial Blur `radialBlur`: `Float`, Blur Centre U `blurCenterU`: `Float`, Blur Centre V `blurCenterV`: `Float`, Bloom `bloom`: `Float`, Distortion Scale `distortion`: `Float`, Weight `weight`: `Float`
 - **Outputs:** None
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
+- **Needs from the engine:** Post Process Screen ([what each renderer can draw](engine-differences.md#renderers))
 - **Settings and defaults:**
   - Exposure (EV) `exposure` (`float`): `0`
   - Saturation `saturation` (`float`): `0`
@@ -5341,6 +5360,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 - **Inputs:** UV `uv`: `FloatX4`
 - **Outputs:** Value `value`: `FloatX4`
 - **Usable in:** Procedural Material
+- **Needs from the engine:** Soft particles (Depth Fade) ([what each renderer can draw](engine-differences.md#renderers))
 - **Settings and defaults:**
   - Fade distance (m) `fadeDistance` (`float`): `0.5`
 
@@ -5979,6 +5999,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Texture 0 `texture0`: `ProceduralTexture`, Texture 1 `texture1`: `ProceduralTexture`, Texture 2 `texture2`: `ProceduralTexture`, Texture 3 `texture3`: `ProceduralTexture`
 - **Outputs:** Output `value`: `Material`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
+- **Needs from the engine:** Procedural Material ([what each renderer can draw](engine-differences.md#renderers))
 
 <span id="node-proceduralmodel"></span>
 #### Procedural Model
@@ -5997,6 +6018,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 - **Inputs:** None
 - **Outputs:** Output `value`: `ProceduralTexture`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, Point Attributes
+- **Needs from the engine:** Procedural Texture that stays the same ([what each renderer can draw](engine-differences.md#renderers))
 
 <span id="family-group-render-graph"></span>
 ### Render Graph

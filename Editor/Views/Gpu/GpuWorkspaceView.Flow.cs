@@ -315,7 +315,7 @@ public partial class GpuWorkspaceView : UserControl
             addTarget.Click += (_, _) =>
             {
                 var menu = LiberaFx.Views.Graph.CpuParticleFlowView.BuildAddTargetMenu(rendererCards.Select(item => item.Slot),
-                    OfferedRenderers, RendererLabel, (def, slot) => Run(() => AddRenderer(vm, def, slot)));
+                    OfferedRenderers, RendererLabel, (def, slot) => Run(() => AddRenderer(vm, def, slot)), vm.Graph.NotDrawnKind);
                 addTarget.Flyout = menu;
                 menu.ShowAt(addTarget);
             };
@@ -436,8 +436,7 @@ public partial class GpuWorkspaceView : UserControl
     {
         if (renderer is null) return;
         LiberaFx.Views.Controls.NotDrawnSurface.SetIsFaded(card, vm.Graph.FadedNodes.Contains(renderer.Id));
-        if (vm.Graph.RendererJudge is not { } judge ||
-            LiberaFx.ViewModels.Graph.NotDrawnState.Of(judge, renderer.Kind, null) is not { IsNotDrawn: true } state) return;
+        if (vm.Graph.Nodes.FirstOrDefault(node => node.Id == vm.ContainerId) is not { } owner || vm.Graph.NotDrawnRenderer(owner, renderer) is not { IsNotDrawn: true } state) return;
         LiberaFx.Views.Controls.NotDrawnSurface.SetIsGrey(card, true);
         var title = panel.Children[0];
         panel.Children.RemoveAt(0);
@@ -504,6 +503,7 @@ public partial class GpuWorkspaceView : UserControl
                 foreach (var def in OfferedRenderers(RenderTargets.Kind(slot)))
                 {
                     var item = new MenuItem { Header = RendererLabel(def), Tag = def };
+                    LiberaFx.Views.Controls.NotDrawnMark.Put(item, vm.Graph.NotDrawnKind(def, slot));
                     item.Click += (_, _) => Run(() => AddRenderer(vm, def, slot));
                     menu.Items.Add(item);
                 }

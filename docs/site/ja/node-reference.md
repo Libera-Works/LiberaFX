@@ -2778,6 +2778,7 @@ title: 標準ノード図鑑
 - **入力:** Material `material`: `Material`
 - **出力:** なし
 - **使える場所:** パーティクル直下
+- **エンジンに必要な機能:** デカール（[レンダラーごとの表](engine-differences.md#renderers)）
 - **設定と既定値:**
   - 最大の角度 `maxAngle` (`float`): `180`
 
@@ -2789,6 +2790,7 @@ title: 標準ノード図鑑
 - **入力:** なし
 - **出力:** なし
 - **使える場所:** パーティクル直下
+- **エンジンに必要な機能:** ライト（[レンダラーごとの表](engine-differences.md#renderers)）
 - **設定と既定値:**
   - ライトの種類 `lightType` (`string`): `"fake"`
   - エンジンのライトが同時に光る数 `maxLights` (`int`): `8`
@@ -2801,6 +2803,7 @@ title: 標準ノード図鑑
 - **入力:** Material `material`: `Material`
 - **出力:** なし
 - **使える場所:** パーティクル直下
+- **エンジンに必要な機能:** CPU のメタボール（[レンダラーごとの表](engine-differences.md#renderers)）
 - **設定と既定値:**
   - Iso Level `isoLevel` (`float`): `0.5`
   - Voxel Size `voxelSize` (`float`): `0.1`
@@ -2814,6 +2817,7 @@ title: 標準ノード図鑑
 - **入力:** Model `model`: `Model`, Material `material`: `Material`
 - **出力:** なし
 - **使える場所:** パーティクル直下
+- **エンジンに必要な機能:** CPU のモデル（[レンダラーごとの表](engine-differences.md#renderers)）
 - **設定と既定値:**
   - パーティクルの並べ替え `sortMode` (`string`): `"None"`
   - 並べ替えの方法 `sortMethod` (`string`): `"Exact"`
@@ -2828,6 +2832,7 @@ title: 標準ノード図鑑
 - **入力:** 点 `points`: `RibbonPoints`, Material `material`: `Material`, 幅の倍率 `width`: `Float`, 乗算色 `tint`: `FloatX4`, 描画行列 `drawMatrix`: `Matrix`
 - **出力:** 定義上の既定ピン: `RenderInstance`
 - **使える場所:** パーティクル直下
+- **エンジンに必要な機能:** CPU のリボン（[レンダラーごとの表](engine-differences.md#renderers)）
 - **設定と既定値:**
   - トポロジー `topology` (`string`): `""`
   - 幅の倍率 `width` (`float`): `1`
@@ -2853,6 +2858,7 @@ title: 標準ノード図鑑
 - **入力:** Material `material`: `Material`
 - **出力:** なし
 - **使える場所:** パーティクル直下
+- **エンジンに必要な機能:** CPU のスプライト（[レンダラーごとの表](engine-differences.md#renderers)）
 - **設定と既定値:**
   - パーティクルの並べ替え `sortMode` (`string`): `"None"`
   - 並べ替えの方法 `sortMethod` (`string`): `"Exact"`
@@ -2917,6 +2923,7 @@ title: 標準ノード図鑑
 - **入力:** 点 `points`: `RibbonPoints`, Material `material`: `Material`, 幅の倍率 `width`: `Float`, 乗算色 `tint`: `FloatX4`, 描画行列 `drawMatrix`: `Matrix`
 - **出力:** 定義上の既定ピン: `RenderInstance`
 - **使える場所:** パーティクル直下
+- **エンジンに必要な機能:** GPU パーティクル（[レンダラーごとの表](engine-differences.md#renderers)）
 - **設定と既定値:**
   - トポロジー `topology` (`string`): `""`
   - 幅の倍率 `width` (`float`): `1`
@@ -2943,6 +2950,7 @@ title: 標準ノード図鑑
 - **入力:** なし
 - **出力:** Model `value`: `Model`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、プレビューの動きのグラフ
+- **エンジンに必要な機能:** 頂点アニメーション（[レンダラーごとの表](engine-differences.md#renderers)）
 - **設定と既定値:**
   - ファイル `file` (`string`): `""`
   - ループ `loop` (`string`): `"auto"`
@@ -3823,6 +3831,7 @@ title: 標準ノード図鑑
 - **入力:** 描画行列 `drawMatrix`: `Matrix`
 - **出力:** Field `field`: `Field`
 - **使える場所:** Local Field
+- **エンジンに必要な機能:** 流体（[レンダラーごとの表](engine-differences.md#renderers)）
 - **設定と既定値:**
   - World Field に書き込む `fieldWrite` (`bool`): `false`
   - Field の強さ `fieldStrength` (`float`): `1`
@@ -3836,6 +3845,7 @@ title: 標準ノード図鑑
 - **入力:** 描画行列 `drawMatrix`: `Matrix`
 - **出力:** Field `field`: `Field`
 - **使える場所:** Local Field
+- **エンジンに必要な機能:** 流体（[レンダラーごとの表](engine-differences.md#renderers)）
 - **設定と既定値:**
   - World Field に書き込む `fieldWrite` (`bool`): `false`
   - Field の強さ `fieldStrength` (`float`): `1`
@@ -3850,6 +3860,7 @@ title: 標準ノード図鑑
 - **入力:** 発生位置（既定値） `emitterPosition`: `FloatX3`, Emitter 行列 `emitterMatrix`: `Matrix`, 描画行列 `drawMatrix`: `Matrix`, 不連続: 起きた `discontinuityHappened`: `Float`, 不連続: 種類 `discontinuityKind`: `Float`, 不連続: 距離 `discontinuityDistance`: `Float`, 不連続: 移動量 `discontinuityOffset`: `FloatX3`, 不連続: 差分行列 `discontinuityDelta`: `Matrix`
 - **出力:** なし
 - **使える場所:** Effect Graph、Spawnable Group
+- **エンジンに必要な機能:** GPU パーティクル（[レンダラーごとの表](engine-differences.md#renderers)）
 - **設定と既定値:**
   - 乱数の元 `seedFrom` (`SystemSeedSource`): エフェクト (0) — 選択肢: エフェクト / いつも同じ（自分のシード） / 完全にランダム
   - 動いた道に沿って発生させる `spreadBirths` (`bool`): `true`
@@ -3866,6 +3877,7 @@ title: 標準ノード図鑑
 - **入力:** Material `material`: `Material`
 - **出力:** なし
 - **使える場所:** パーティクル直下
+- **エンジンに必要な機能:** GPU パーティクル、デカール（[レンダラーごとの表](engine-differences.md#renderers)）
 - **設定と既定値:**
   - 最大の角度 `maxAngle` (`float`): `180`
 
@@ -3877,6 +3889,7 @@ title: 標準ノード図鑑
 - **入力:** Material `material`: `Material`
 - **出力:** なし
 - **使える場所:** パーティクル直下
+- **エンジンに必要な機能:** GPU パーティクル（[レンダラーごとの表](engine-differences.md#renderers)）
 - **設定と既定値:**
   - Iso Level `isoLevel` (`float`): `0.5`
   - Voxel Size `voxelSize` (`float`): `0.1`
@@ -3890,6 +3903,7 @@ title: 標準ノード図鑑
 - **入力:** Model `model`: `Model`, Material `material`: `Material`
 - **出力:** なし
 - **使える場所:** パーティクル直下
+- **エンジンに必要な機能:** GPU パーティクル（[レンダラーごとの表](engine-differences.md#renderers)）
 - **設定と既定値:**
   - パーティクルの並べ替え `sortMode` (`string`): `"None"`
   - 並べ替えの方法 `sortMethod` (`string`): `"Exact"`
@@ -3904,6 +3918,7 @@ title: 標準ノード図鑑
 - **入力:** Material `material`: `Material`
 - **出力:** なし
 - **使える場所:** パーティクル直下
+- **エンジンに必要な機能:** GPU パーティクル（[レンダラーごとの表](engine-differences.md#renderers)）
 - **設定と既定値:**
   - パーティクルの並べ替え `sortMode` (`string`): `"None"`
   - 並べ替えの方法 `sortMethod` (`string`): `"Exact"`
@@ -4023,6 +4038,7 @@ title: 標準ノード図鑑
 - **入力:** 位置 `position`: `FloatX3`, 速度 `velocity`: `FloatX3`, Radius（m） `radius`: `Float`, Bounce（0〜1） `bounce`: `Float`, Friction（0〜1） `friction`: `Float`, 厚さ（m） `thickness`: `Float`
 - **出力:** 位置 `value`: `FloatX3`, 速度 `velocity`: `FloatX3`, Hit `hit`: `Float`
 - **使える場所:** CPU ステージ
+- **エンジンに必要な機能:** Scene Depth との衝突（[レンダラーごとの表](engine-differences.md#renderers)）
 - **設定と既定値:**
   - 位置 `position` (`vector3`): `[0, 0, 0]`
   - 速度 `velocity` (`vector3`): `[0, 0, 0]`
@@ -4143,6 +4159,7 @@ title: 標準ノード図鑑
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** Field `field`: `Field`
 - **使える場所:** World Field
+- **エンジンに必要な機能:** 流体（[レンダラーごとの表](engine-differences.md#renderers)）
 - **設定と既定値:**
   - Field 名 `fieldName` (`string`): `"Fluid"`
   - タグの合わせ方 `queryMode` (`WorldFieldMatch`): どれか (0) — 選択肢: どれか / すべて / どれも無し
@@ -4289,6 +4306,7 @@ title: 標準ノード図鑑
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** 定義上の既定ピン: `Float`
 - **使える場所:** World Field
+- **エンジンに必要な機能:** Scene Depth との衝突（[レンダラーごとの表](engine-differences.md#renderers)）
 - **設定と既定値:**
   - Field 名 `fieldName` (`string`): `"Scene"`
   - 厚み `thickness` (`float`): `0.5`
@@ -4738,6 +4756,7 @@ title: 標準ノード図鑑
 - **入力:** Exposure `exposure`: `Float`, Saturation `saturation`: `Float`, Contrast `contrast`: `Float`, Tint R `tintR`: `Float`, Tint G `tintG`: `Float`, Tint B `tintB`: `Float`, Vignette `vignette`: `Float`, Chromatic Aberration `aberration`: `Float`, Flash R `flashR`: `Float`, Flash G `flashG`: `Float`, Flash B `flashB`: `Float`, Radial Blur `radialBlur`: `Float`, Blur Centre U `blurCenterU`: `Float`, Blur Centre V `blurCenterV`: `Float`, Bloom `bloom`: `Float`, Distortion Scale `distortion`: `Float`, Weight `weight`: `Float`
 - **出力:** なし
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
+- **エンジンに必要な機能:** ポストプロセス（画面）（[レンダラーごとの表](engine-differences.md#renderers)）
 - **設定と既定値:**
   - 露出（EV） `exposure` (`float`): `0`
   - 彩度 `saturation` (`float`): `0`
@@ -5341,6 +5360,7 @@ title: 標準ノード図鑑
 - **入力:** UV `uv`: `FloatX4`
 - **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Material
+- **エンジンに必要な機能:** ソフトパーティクル（Depth Fade）（[レンダラーごとの表](engine-differences.md#renderers)）
 - **設定と既定値:**
   - フェードの距離 (m) `fadeDistance` (`float`): `0.5`
 
@@ -5979,6 +5999,7 @@ title: 標準ノード図鑑
 - **入力:** テクスチャ 0 `texture0`: `ProceduralTexture`, テクスチャ 1 `texture1`: `ProceduralTexture`, テクスチャ 2 `texture2`: `ProceduralTexture`, テクスチャ 3 `texture3`: `ProceduralTexture`
 - **出力:** Output `value`: `Material`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
+- **エンジンに必要な機能:** プロシージャルマテリアル（[レンダラーごとの表](engine-differences.md#renderers)）
 
 <span id="node-proceduralmodel"></span>
 #### プロシージャルモデル
@@ -5997,6 +6018,7 @@ title: 標準ノード図鑑
 - **入力:** なし
 - **出力:** Output `value`: `ProceduralTexture`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、Point Attributes
+- **エンジンに必要な機能:** 変化しないプロシージャルテクスチャ（[レンダラーごとの表](engine-differences.md#renderers)）
 
 <span id="family-group-render-graph"></span>
 ### Render Graph

@@ -8,5 +8,10 @@
   "NotDrawn.InsideOne": "1 node inside is not drawn in {0}.",
   "NotDrawn.Next": "Click to go to the next one.",
   "NotDrawn.OpenFile": "Click to open the effect's file.",
-  "NotDrawn.OpenSettings": "Open Settings > Project > Target Renderers"
+  "NotDrawn.OpenSettings": "Open Settings > Project > Target Renderers",
+  "NotDrawn.Section": "Not drawn everywhere ({0})",
+  "NotDrawn.SectionHelp": "No problems of the graph: these nodes are not drawn in every renderer that the project is made for (Settings > Project > Target Renderers). The effect can be exported.",
+  "NotDrawn.SectionMore": "… and {0} more.",
+  "NotDrawn.ReportOne": "{0}: 1 node is not drawn ({1}).",
+  "NotDrawn.Report": "{0}: {1} nodes are not drawn ({2})."
 }

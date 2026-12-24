@@ -8,5 +8,10 @@
   "NotDrawn.InsideOne": "中に 1 つ、{0} で描かれないノードがあります。",
   "NotDrawn.Next": "クリックすると、次のノードへ移動します。",
   "NotDrawn.OpenFile": "クリックすると、エフェクトのファイルを開きます。",
-  "NotDrawn.OpenSettings": "設定 > プロジェクト > 対象レンダラー を開く"
+  "NotDrawn.OpenSettings": "設定 > プロジェクト > 対象レンダラー を開く",
+  "NotDrawn.Section": "描かれないレンダラーがあるノード（{0}）",
+  "NotDrawn.SectionHelp": "グラフの問題ではありません。プロジェクトの対象レンダラー（設定 > プロジェクト > 対象レンダラー）のどれかで描かれないノードです。エフェクトは書き出せます。",
+  "NotDrawn.SectionMore": "… ほか {0} つ。",
+  "NotDrawn.ReportOne": "{0}：1 つのノードが描かれません（{1}）。",
+  "NotDrawn.Report": "{0}：{1} つのノードが描かれません（{2}）。"
 }

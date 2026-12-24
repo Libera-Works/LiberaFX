@@ -56,7 +56,7 @@ internal static class Converter
             var force = false;
             var embedded = false;
             string? resourceMap = null, bindingSnapshot = null, targetEngine = null, targetProject = null;
-            string? projectSettings = null;
+            string? projectSettings = null, targetRenderers = null;
             var nodeFolders = new List<string>();
             var written = new List<GraphNodeDefinition>();
             var trusted = new HashSet<(string Pack, string Hash)>();
@@ -85,6 +85,8 @@ internal static class Converter
                         break;
                     case "--project" when index + 1 < args.Length && !args[index + 1].StartsWith("--", StringComparison.Ordinal) && projectSettings is null:
                         projectSettings = Path.GetFullPath(args[++index]); break;
+                    case "--target-renderers" when index + 1 < args.Length && !args[index + 1].StartsWith("--", StringComparison.Ordinal) && targetRenderers is null:
+                        targetRenderers = args[++index]; break;
                     case "--trust-pack" when index + 1 < args.Length:
                         // The content, not only the name: a script goes on with the DLL it was written for, and stops with any other.
                         if (args[++index].Split('=') is not [{ Length: > 0 } pack, var hash] || !NodePackAssembly.IsHash(hash.ToLowerInvariant()) || trusted.Any(item => item.Pack == pack) || !trusted.Add((pack, hash.ToLowerInvariant())))
@@ -98,6 +100,8 @@ internal static class Converter
             var settings = projectSettings is null ? null : ProjectSettingsFile.Load(projectSettings);
             if (settings is not null) GlobalGameIo.Current = GlobalGameIo.RequireIds(settings.EffectiveGlobalGameIo, projectSettings!);
             if (settings is not null) MathPrecision.Current = settings.EffectiveMathPrecision;
+            // #391: which nodes the project's renderers do not draw. The option is for a build machine without a project settings file, or for another choice.
+            TargetRenderers.Current = targetRenderers is null ? settings?.EffectiveTargetRenderers ?? [] : TargetRenderers.Read(targetRenderers, settings?.EffectiveTargetRenderers ?? []);
             ProjectNodePacks.Use(nodeFolders, settings?.Owner, settings?.NodePacksOff, trusted);
             PackNodes.Load(written, out var unmade);
             if (unmade.Count != 0) throw new InvalidDataException(string.Join(Environment.NewLine, unmade));
@@ -257,8 +261,9 @@ internal static class Converter
         writer.WriteLine("       LiberaFxConverter batch-list <effects.txt> <output-directory> [options]");
         writer.WriteLine("List: one input project per line, optionally TAB + relative output.lfxp. Input paths are relative to the list file. Blank lines and # comments are ignored.");
         writer.WriteLine("Every graph (Spawnable Groups, Direct Draws, CPU/GPU particles, Fluid 2D/3D, World Fields, Topologies, Point Sets) uses the same package compiler as the editor.");
-        writer.WriteLine("Options: --force  --groups <directory> (repeatable)  --nodes <directory> (repeatable)  --project <project.lfxsettings>  --trust-pack <pack id>=<sha256> (repeatable)  --embedded-groups");
+        writer.WriteLine("Options: --force  --groups <directory> (repeatable)  --nodes <directory> (repeatable)  --project <project.lfxsettings>  --target-renderers <id,id>  --trust-pack <pack id>=<sha256> (repeatable)  --embedded-groups");
         writer.WriteLine("--project names the project settings file: its owner, its Global Game I/O list, and the node packs in the --nodes folders that the project does not use (nodePacksOff).");
+        writer.WriteLine("--target-renderers <engine/renderer,...> names the renderers the game can run with, instead of the list in --project. For each one that does not draw the whole effect, one warning says which nodes; the effect is converted all the same.");
         writer.WriteLine("--trust-pack <pack id>=<sha256> (repeatable) allows the DLL of a node pack to run, when its content has this SHA-256. A DLL is a program; without this option none runs, whatever the project says.");
         writer.WriteLine("Linked groups use the latest library versions by default. --embedded-groups explicitly uses frozen embedded versions.");
         writer.WriteLine("The standard modules need no option. A --groups copy of one is accepted when equal and refused when different.");
@@ -346,6 +351,8 @@ internal static class Converter
             foreach (var note in DrawLevelsLowering.Notes(graph)) Console.Error.WriteLine(note);
             // #290: names the game cannot use, because they are not in the project's list.
             foreach (var note in GlobalGameIoLowering.Notes(graph)) Console.Error.WriteLine($"warning: {input}: {note}");
+            // #391: never a reason to refuse the effect.
+            foreach (var line in RendererReport.Of(graph)) Console.Error.WriteLine($"warning: {input}: {line.English}");
             // #97: one package per target engine, <name>.<engine>.lfxp next to the requested output.
             // #244: an output named *.lfxbundle writes <name>.<engine>.lfxbundle (the effect and its soft libraries).
             if (export is null)

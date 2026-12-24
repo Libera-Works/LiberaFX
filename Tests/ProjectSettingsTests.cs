@@ -32,6 +32,7 @@ internal static class ProjectSettingsTests
             MaterialParameterTests.Run(root);
             MaterialParameterTests.RunCommand(root);
             UnknownNodeTests.RunCommand(Path.Combine(root, "unknown"));
+            NotDrawnEverywhereTests.CommandLine(); // #391: --target-renderers
         }
         finally
         {

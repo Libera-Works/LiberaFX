@@ -416,6 +416,10 @@ def render(nodes, enums, modules, language):
                         f"- **{'出力' if japanese else 'Outputs'}:** {ports(node, 'outputPorts', strings, japanese)}",
                         f"- **{'使える場所' if japanese else 'Usable in'}:** {usable_in(node, japanese)}",
                     ]
+                    if node.get("needs"):
+                        text.append(f"- **{'エンジンに必要な機能' if japanese else 'Needs from the engine'}:** " + ("、" if japanese else ", ").join(
+                            strings[f"EngineFeature.{need}"] for need in node["needs"]) +
+                            ("（[レンダラーごとの表](engine-differences.md#renderers)）" if japanese else " ([what each renderer can draw](engine-differences.md#renderers))"))
                     if node.get("keywords"):
                         text.append(f"- **{'検索でも見つかる語' if japanese else 'Also found by'}:** " +
                                     ", ".join(code(keyword) for keyword in node["keywords"]))

@@ -234,10 +234,10 @@ public partial class GraphEditorView : UserControl
             var conversions = new GraphConversionRegistry(workspace.AvailableNodeDefinitions);
             definitions = definitions.Where(definition => CanConnectToDefinition(workspace, pending.Source, pending.SourcePortId, definition, conversions));
         }
-        var definitionEntries = definitions.Select(definition => new NodeCatalogEntryViewModel(definition, projectName));
+        var definitionEntries = definitions.Select(definition => new NodeCatalogEntryViewModel(definition, projectName) { NotDrawn = workspace?.NotDrawnKind(definition) });
         var groups = _pendingSearchConnection is null && (workspace is null || workspace.CanCreateNode(GraphNodeKind.GraphGroup, out _))
             ? workspace?.GroupAssets?.Assets
-                .Select(asset => new NodeCatalogEntryViewModel(asset, workspace?.GroupAssets))
+                .Select(asset => new NodeCatalogEntryViewModel(asset, workspace?.GroupAssets) { NotDrawn = workspace?.NotDrawnGroup(asset.Graph) })
             : null;
         return [.. definitionEntries, .. (groups ?? [])];
     }

@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using LiberaFx.Services.Procedural;
 
 namespace LiberaFx.Models.Graph;
 
@@ -30,8 +31,9 @@ public sealed record NotDrawnInside(int Count, BigInteger Missing, BigInteger St
 
 /// <summary>
 /// #391 (docs/design/target-renderers.md §§3, 7, 8): which nodes of an effect the project's checked renderers do not draw. It decides by the
-/// kind of node; the needs of a kind and the renderers' answers are combined once. What is inside a graph is remembered for that
-/// <see cref="GraphSnapshot"/> object: an edit makes new objects only on the way to the edited graph.
+/// kind of node and by the rules of <see cref="RendererNeeds"/>; the same needs are combined with the renderers' answers once. What is inside a
+/// graph is remembered for that <see cref="GraphSnapshot"/> object and what its rules read from outside: an edit makes new objects only on the
+/// way to the edited graph.
 /// </summary>
 public sealed class RendererJudge
 {
@@ -41,7 +43,8 @@ public sealed class RendererJudge
     private static readonly List<(string[] Engines, RendererJudge? Judge)> Judges = [];
 
     private readonly Dictionary<IReadOnlyList<string>, RendererVerdict> _verdicts = new(ReferenceEqualityComparer.Instance);
-    private readonly ConditionalWeakTable<GraphSnapshot, NotDrawnInside> _inside = [];
+    private readonly ConditionalWeakTable<GraphSnapshot, Dictionary<string, NotDrawnInside>> _inside = [];
+    private int _motion = TextureMotion.Version;
 
     internal RendererJudge(IReadOnlyList<TargetRendererChoice> renderers) => Renderers = renderers;
 
@@ -71,10 +74,15 @@ public sealed class RendererJudge
         }
     }
 
-    /// <summary>Null when a node of this kind needs nothing that a renderer can lack.</summary>
-    public RendererVerdict? Of(GraphNodeKind kind)
+    /// <summary>By the kind alone, for a list of nodes that can be added. Null when a node of this kind needs nothing that a renderer can lack.</summary>
+    public RendererVerdict? Of(GraphNodeKind kind) => GraphNodeDefinition.Find(kind) is { } definition ? Of(definition.Needs) : null;
+
+    /// <summary>For a node where it stands: <paramref name="level"/> is the graph that holds it. Null when it needs nothing that a renderer can lack.</summary>
+    public RendererVerdict? Of(GraphNodeSnapshot node, GraphSnapshot level, RendererNeedsScope scope) => Of(RendererNeeds.Of(node, level, scope));
+
+    private RendererVerdict? Of(IReadOnlyList<string> needs)
     {
-        if (GraphNodeDefinition.Find(kind)?.Needs is not { Count: > 0 } needs) return null;
+        if (needs.Count == 0) return null;
         lock (_verdicts)
         {
             if (!_verdicts.TryGetValue(needs, out var verdict)) _verdicts.Add(needs, verdict = Judge(needs));
@@ -113,48 +121,62 @@ public sealed class RendererJudge
     /// <summary>The renderers of a mask, in the order of the settings.</summary>
     public IReadOnlyList<TargetRendererChoice> In(BigInteger mask) => [.. Renderers.Where((_, index) => !(mask >> index).IsEven)];
 
-    /// <summary>What is not drawn inside a node. Nothing when the node itself says it already.</summary>
-    public NotDrawnInside Inside(GraphNodeSnapshot node) => Inside(node.Kind, node.ChildGraph);
-
-    public NotDrawnInside Inside(GraphNodeKind kind, GraphSnapshot? child)
+    /// <summary>What is not drawn inside a node of <paramref name="level"/>. Nothing when the node itself says it already.</summary>
+    public NotDrawnInside Inside(GraphNodeSnapshot node, GraphSnapshot level, RendererNeedsScope scope)
     {
-        if (child is null) return NotDrawnInside.None;
-        var inside = Inside(child);
-        return inside.Count != 0 && Of(kind)?.Covers(inside) == true ? NotDrawnInside.None : inside;
+        if (node.ChildGraph is not { } child) return NotDrawnInside.None;
+        var inside = Inside(child, scope.Enter(node, level));
+        return inside.Count != 0 && Of(node, level, scope)?.Covers(inside) == true ? NotDrawnInside.None : inside;
     }
 
     /// <summary>What is not drawn in a graph and below it.</summary>
-    public NotDrawnInside Inside(GraphSnapshot graph)
+    public NotDrawnInside Inside(GraphSnapshot graph, RendererNeedsScope scope)
     {
-        if (_inside.TryGetValue(graph, out var known)) return known;
-        Walked++;
-        var sum = NotDrawnInside.None;
-        foreach (var node in graph.Nodes) sum = sum.Plus(WithItself(node));
-        _inside.AddOrUpdate(graph, sum);
-        return sum;
+        lock (_inside)
+        {
+            // An answer about a texture came after the graphs around it were judged. That is rare: all are judged again.
+            if (_motion != TextureMotion.Version)
+            {
+                _motion = TextureMotion.Version;
+                _inside.Clear();
+            }
+            var known = _inside.GetOrCreateValue(graph);
+            if (known.TryGetValue(scope.Key, out var sum)) return sum;
+            Walked++;
+            sum = NotDrawnInside.None;
+            foreach (var node in graph.Nodes) sum = sum.Plus(WithItself(node, graph, scope));
+            return known[scope.Key] = sum;
+        }
     }
 
     /// <summary>A node and what is inside it.</summary>
-    public NotDrawnInside WithItself(GraphNodeSnapshot node)
+    public NotDrawnInside WithItself(GraphNodeSnapshot node, GraphSnapshot level, RendererNeedsScope scope)
     {
-        var inside = Inside(node);
-        return Of(node.Kind) is { IsNotDrawn: true } own ? new NotDrawnInside(1, own.Missing, own.Stops).Plus(inside) : inside;
+        var inside = Inside(node, level, scope);
+        return Of(node, level, scope) is { IsNotDrawn: true } own ? new NotDrawnInside(1, own.Missing, own.Stops).Plus(inside) : inside;
     }
 
-    /// <summary>The nodes that <see cref="Inside(GraphSnapshot)"/> counts, in the order of the graphs: the path of each, with the node at its end.</summary>
-    public IEnumerable<IReadOnlyList<Guid>> Paths(GraphSnapshot graph, IReadOnlyList<Guid> path)
+    /// <summary>The nodes that <see cref="Inside(GraphSnapshot, RendererNeedsScope)"/> counts, in the order of the graphs: the path of each, with the node at its end.</summary>
+    public IEnumerable<IReadOnlyList<Guid>> Paths(GraphSnapshot graph, IReadOnlyList<Guid> path, RendererNeedsScope scope) =>
+        Found(graph, path, scope).Select(found => found.Path);
+
+    /// <summary>The same nodes with their answers.</summary>
+    public IEnumerable<NotDrawnNode> Found(GraphSnapshot graph, IReadOnlyList<Guid> path, RendererNeedsScope scope)
     {
-        if (Inside(graph).Count == 0) yield break;
+        if (Inside(graph, scope).Count == 0) yield break;
         foreach (var node in graph.Nodes)
-            foreach (var found in Paths(node, path)) yield return found;
+            foreach (var found in Found(node, graph, path, scope)) yield return found;
     }
 
-    /// <summary>The node itself when it is not drawn, then the ones inside it. <paramref name="path"/>: the graph that holds the node.</summary>
-    public IEnumerable<IReadOnlyList<Guid>> Paths(GraphNodeSnapshot node, IReadOnlyList<Guid> path, bool itself = true)
+    /// <summary>The node itself when it is not drawn, then the ones inside it. <paramref name="path"/>: the way to <paramref name="level"/>, the graph that holds the node.</summary>
+    public IEnumerable<NotDrawnNode> Found(GraphNodeSnapshot node, GraphSnapshot level, IReadOnlyList<Guid> path, RendererNeedsScope scope, bool itself = true)
     {
         IReadOnlyList<Guid> own = [.. path, node.Id];
-        if (itself && Of(node.Kind) is { IsNotDrawn: true }) yield return own;
-        if (node.ChildGraph is not { } child || Inside(node).Count == 0) yield break;
-        foreach (var found in Paths(child, own)) yield return found;
+        if (itself && Of(node, level, scope) is { IsNotDrawn: true } verdict) yield return new(own, node, verdict);
+        if (node.ChildGraph is not { } child || Inside(node, level, scope).Count == 0) yield break;
+        foreach (var found in Found(child, own, scope.Enter(node, level))) yield return found;
     }
 }
+
+/// <summary>A node that a checked renderer does not draw. <paramref name="Path"/>: its owners from the root of the effect, and the node at the end.</summary>
+public sealed record NotDrawnNode(IReadOnlyList<Guid> Path, GraphNodeSnapshot Node, RendererVerdict Verdict);

@@ -51,15 +51,16 @@
                                                 PointerMoved="OnNodePointerMoved"
                                                 PointerReleased="OnNodePointerReleased"
                                                 PointerCaptureLost="OnNodePointerCaptureLost">
-                                            <Grid ColumnDefinitions="*,Auto">
-                                            <StackPanel>
+                                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                            <viewsControls:NotDrawnMark Jumps="False" State="{Binding NotDrawn}" />
+                                            <StackPanel Grid.Column="1">
                                                 <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                                                 <TextBlock Text="{Binding ConversionDescription}"
                                                            IsVisible="{Binding HasConversions}"
                                                            TextWrapping="Wrap"
                                                            Foreground="{DynamicResource EffectMutedForegroundBrush}" />
                                             </StackPanel>
-                                            <Button Grid.Column="1" Classes="editor-tool" Content="{Binding FavoriteGlyph}" Padding="5,2"
+                                            <Button Grid.Column="2" Classes="editor-tool" Content="{Binding FavoriteGlyph}" Padding="5,2"
                                                     Command="{Binding ToggleFavoriteCommand}"
                                                     ToolTip.Tip="{Binding FavoriteHelp}"
                                                     AutomationProperties.Name="{Binding FavoriteHelp}" />

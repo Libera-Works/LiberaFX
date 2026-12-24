@@ -226,6 +226,12 @@
     <Compile Include="..\..\Editor\Models\Graph\EngineTargets.cs" Link="Models\EngineTargets.cs" />
     <Compile Include="..\..\Editor\Models\Graph\EngineRenderers.cs" Link="Models\EngineRenderers.cs" />
     <Compile Include="..\..\Editor\Models\Graph\TargetRenderers.cs" Link="Models\TargetRenderers.cs" />
+    <Compile Include="..\..\Editor\Models\Graph\RendererJudge.cs" Link="Models\RendererJudge.cs" />
+    <Compile Include="..\..\Editor\Models\Graph\RendererNeeds.cs" Link="Models\RendererNeeds.cs" />
+    <Compile Include="..\..\Editor\Models\Graph\RendererReport.cs" Link="Models\RendererReport.cs" />
+    <Compile Include="..\..\Editor\Services\Procedural\TextureMotion.cs" Link="Services\TextureMotion.cs" />
+    <Compile Include="..\..\Editor\Services\Procedural\ProceduralPixelProgram.cs" Link="Services\ProceduralPixelProgram.cs" />
+    <Compile Include="..\..\Editor\Services\Procedural\ProceduralPixelEvaluator.cs" Link="Services\ProceduralPixelEvaluator.cs" />
     <Compile Include="..\..\Editor\Models\Graph\GraphValidator.cs" Link="Models\GraphValidator.cs" />
     <Compile Include="..\..\Editor\Models\Graph\NodeParameter.cs" Link="Models\NodeParameter.cs" />
     <Compile Include="..\..\Editor\Models\Graph\ParticleTopology.cs" Link="Models\ParticleTopology.cs" />
