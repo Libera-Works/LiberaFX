@@ -58,7 +58,7 @@ func has_core_vertices(viewport: SubViewport, output: String, sample: String) ->
 		return false
 	if not require(player._play_package(FileAccess.get_file_as_bytes("res://" + sample + ".lfxp")) == 0, "Cannot play " + sample + ": " + player.get_gpu_error()):
 		return false
-	player.set_process(false)
+	player.set_process_internal(false)
 	var knots := numbers("res://" + sample + ".knots.txt") if sample == "SplineBeam" else []
 	var path := Path3D.new()
 	path.curve = Curve3D.new()
@@ -111,7 +111,7 @@ func has_core_tile_cells(viewport: SubViewport, output: String, sample: String) 
 		return false
 	if not require(player._play_package(FileAccess.get_file_as_bytes("res://" + sample + ".lfxp")) == 0, "Cannot play " + sample + ": " + player.get_gpu_error()):
 		return false
-	player.set_process(false)
+	player.set_process_internal(false)
 	if not require(player._advance(0.1) == 0, "Cannot advance " + sample):
 		return false
 	var drawn: Image = await capture(viewport, sample)
@@ -142,7 +142,7 @@ func has_fresnel(viewport: SubViewport, camera: Camera3D, output: String) -> boo
 		return false
 	if not require(player._play_package(FileAccess.get_file_as_bytes("res://FresnelBall.lfxp")) == 0, "Cannot play FresnelBall: " + player.get_gpu_error()):
 		return false
-	player.set_process(false)
+	player.set_process_internal(false)
 	if not require(player._advance(0.1) == 0, "Cannot advance FresnelBall"):
 		return false
 	camera.rotation = Vector3.ZERO
@@ -199,7 +199,7 @@ func has_surface_normal(viewport: SubViewport, camera: Camera3D, output: String,
 		return false
 	if not require(player._play_package(FileAccess.get_file_as_bytes("res://" + sample + ".lfxp")) == 0, "Cannot play " + sample + ": " + player.get_gpu_error()):
 		return false
-	player.set_process(false)
+	player.set_process_internal(false)
 	camera.near = 0.01
 	var turned := Basis(Vector3(1, 2, 3).normalized(), 0.7)
 	var straight := Vector3(0, 0, 1)
@@ -291,7 +291,7 @@ func run() -> void:
 			return
 		if not require(player._play_package(FileAccess.get_file_as_bytes("res://" + sample + ".lfxp")) == 0, "Cannot play " + sample + ": " + player.get_gpu_error()):
 			return
-		player.set_process(false)
+		player.set_process_internal(false)
 		if not require(player._advance(0.1) == 0, "Cannot advance " + sample):
 			return
 		var first: Image = await capture(viewport, sample)
@@ -324,7 +324,7 @@ func run() -> void:
 			return
 		if not require(player._play_package(FileAccess.get_file_as_bytes("res://" + sample + ".lfxp")) == 0, "Cannot play " + sample + ": " + player.get_gpu_error()):
 			return
-		player.set_process(false)
+		player.set_process_internal(false)
 		for i in range(5):
 			if not require(player._advance(0.02) == 0, "Cannot advance " + sample + " without its spline"):
 				return

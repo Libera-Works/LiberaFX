@@ -129,7 +129,9 @@ protected:
     }
     void _notification(int what)
     {
-        if (what == NOTIFICATION_READY) set_process(true);
+        if (what == NOTIFICATION_READY) set_process_internal(true); // #508: a script may have a _process of its own
+        // Every frame, before the shared world (it processes last): the points follow the node.
+        if (what == NOTIFICATION_INTERNAL_PROCESS) (void)publish();
         if (what == NOTIFICATION_EXIT_TREE) unpublish();
     }
 
@@ -257,9 +259,6 @@ public:
             for (const auto& name : shared->dangling_shared_reads()) out.push_back(String::utf8(name.c_str()));
         return out;
     }
-
-    // Every frame, before the shared world (it processes last): the points follow the node.
-    void _process(double) override { (void)publish(); }
 };
 
 void registerPointSourceNodes()

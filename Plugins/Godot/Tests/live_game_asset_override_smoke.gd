@@ -75,7 +75,7 @@ func run() -> void:
 		var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 		player.name = name
 		root.add_child(player)
-		player.set_process(false)
+		player.set_process_internal(false)
 		player.set_mesh_binding(CUBE, BoxMesh.new())
 		if player._play_package(own) != 0 or player._advance(0.1) != 0:
 			return null

@@ -130,7 +130,7 @@ func play(bytes: PackedByteArray, draw_count: int, interpolate: bool) -> Variant
 		return null
 	if not check(player._play_package(bytes) == 0, "play fixed-step-ribbon: %s" % player.get_gpu_error()):
 		return null
-	player.set_process(false)
+	player.set_process_internal(false)
 	for frame in 145:
 		if not check(player._advance(1.0 / 144.0 if frame < 144 else 1.0 / 240.0) == 0, "frame %d: %s" % [frame, player.get_gpu_error()]):
 			return null

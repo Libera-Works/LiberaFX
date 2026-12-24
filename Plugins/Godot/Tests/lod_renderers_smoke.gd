@@ -83,7 +83,7 @@ func views() -> void:
 	if player._play_package(package) != 0 or not player.is_playing():
 		fail("quality-lod-views.lfxp does not play")
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	for i in range(6):
 		player._advance(1.0 / 60.0)
 		await process_frame
@@ -169,7 +169,7 @@ func slot(name: String) -> void:
 	if player._play_package(package) != 0 or not player.is_playing():
 		fail(name + ": does not play")
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	var texels := {}
 	for distance in [5.0, 40.0]:
 		camera.position = Vector3(0, 0, distance)

@@ -41,7 +41,7 @@ func run() -> void:
 		player.set_texture_binding("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture", white)
 		if not check(player._play_package(bytes) == 0, "Play " + name + ": " + player.get_gpu_error()):
 			return
-		player.set_process(false)
+		player.set_process_internal(false)
 		players.append(player)
 	for step in 120:
 		for player in players:

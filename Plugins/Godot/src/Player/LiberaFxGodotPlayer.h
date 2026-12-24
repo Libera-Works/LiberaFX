@@ -597,12 +597,15 @@ public:
     // capacity). Playing effects stay; the pools grow again when needed. For a loading screen or a scene change.
     bool trim_prepared_pools(int64_t keep = 0);
 
-    void _ready() override;
-    void _process(double delta) override;
+    // #508: the node's own work comes by notifications (_notification), never by _ready, _process and the like: a script on the
+    // node that has a function of that name takes its place. Each frame is Godot's internal processing, which the script's
+    // set_process does not switch.
+    void ready();
+    void process(double delta);
     // The effect survives when the node is in the tree again within the same frame (reparent, or remove_child and
     // add_child); otherwise it stops at the end of that frame (LiberaFxGodotPlayerState.cpp).
-    void _enter_tree() override;
-    void _exit_tree() override;
+    void entersTree();
+    void leavesTree();
 
 protected:
     static void _bind_methods();

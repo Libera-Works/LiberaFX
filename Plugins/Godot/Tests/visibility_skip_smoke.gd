@@ -49,7 +49,7 @@ func run() -> void:
 		push_error("FAIL: draw-order.lfxp does not play")
 		quit(1)
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 
 	# In view.
 	await frames(player, 6)
@@ -126,7 +126,7 @@ func metaball_views() -> void:
 	if player._play_package(FileAccess.get_file_as_bytes("res://per-view-metaball.lfxp")) != 0 or not player.is_playing():
 		check(false, "per-view-metaball.lfxp plays")
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	# [camera 0's X, camera 1's X, skipped when both look away]: X >= 0 sees a ball, X < 0 an empty surface.
 	for view in [[3.0, 3.0, true], [3.0, -3.0, false], [-3.0, 3.0, false], [3.0, 3.0, true]]:
 		for index in 2:
@@ -162,7 +162,7 @@ func ribbon() -> void:
 		if player._play_package(FileAccess.get_file_as_bytes("res://per-view-chain-ribbon.lfxp")) != 0 or not player.is_playing():
 			check(false, "per-view-chain-ribbon.lfxp plays")
 			return
-		player.set_process(false)
+		player.set_process_internal(false)
 		player.skip_unseen_draws = skip
 		players.append(player)
 	var step := func(count: int) -> void:

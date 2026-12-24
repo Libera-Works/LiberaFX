@@ -50,13 +50,12 @@ Effect->Play();
 ```
 
 ```gdscript
-# Godot. hit.tscn is a Node3D with a LiberaFxEffect named Effect under it, Autoplay off
-var hit := preload("res://fx/hit.tscn").instantiate() as Node3D
-var fx: LiberaFxEffect = hit.get_node("Effect")
+# Godot. hit.tscn is a LiberaFxEffect with Autoplay off
+var fx: LiberaFxEffect = preload("res://fx/hit.tscn").instantiate()
 fx.set_initial_property("Power", 2.0)
 fx.set_initial_property("Tint", Color.CYAN)
-add_child(hit)
-hit.global_position = point
+add_child(fx)
+fx.global_position = point
 fx.play()
 ```
 
@@ -158,15 +157,13 @@ if (State == ELiberaEffectState::Finished || State == ELiberaEffectState::Failed
 ```
 
 ```gdscript
-# Godot, in a script on the node above the effect
-@onready var fx: LiberaFxEffect = $Effect
+# Godot, in a script on the effect's node
+extends LiberaFxEffect
 
 func _process(_delta: float) -> void:
-    if fx.get_state() in [LiberaFxEffect.STATE_FINISHED, LiberaFxEffect.STATE_FAILED]:
+    if get_state() in [STATE_FINISHED, STATE_FAILED]:
         queue_free()
 ```
-
-In Godot, do not write `_ready`, `_process`, `_enter_tree` or `_exit_tree` in a script on the `LiberaFxEffect` node itself. They take the place of the effect's own: the effect does not start by itself, or stands still. Put the effect under a node of yours, as here.
 
 To be told instead of asking, listen to the [State Signal](game-io.md#state-signal). It reports the end of every effect in the game, with the reason.
 

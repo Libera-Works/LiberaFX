@@ -71,7 +71,7 @@ func play(name: String) -> Dictionary:
 	if bytes.is_empty() or player._play_package(bytes) != 0 or not player.is_playing():
 		check(false, name + " plays")
 		return {}
-	player.set_process(false)
+	player.set_process_internal(false)
 	return {"owner": owner, "player": player}
 
 

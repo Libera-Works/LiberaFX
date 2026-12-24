@@ -329,7 +329,7 @@ func play(scene: Dictionary, name: String) -> Variant:
 		return null
 	if not check(player._play_package(package) == 0 and player.is_playing(), name + ": package loads and plays"):
 		return null
-	player.set_process(false)
+	player.set_process_internal(false)
 	# GPU particles emit one per second: advance past the first births.
 	var steps := 120
 	for i in range(steps):

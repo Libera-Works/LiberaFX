@@ -59,7 +59,7 @@ func make_players(package: String, count: int) -> Array:
 		player.set_material_binding(MATERIAL, material)
 		if not check(player._play_package(bytes) == 0, "%s plays: %s" % [package, player.get_gpu_error()]):
 			return []
-		player.set_process(false) # only advance_together steps
+		player.set_process_internal(false) # only advance_together steps
 		players.append(player)
 	return players
 

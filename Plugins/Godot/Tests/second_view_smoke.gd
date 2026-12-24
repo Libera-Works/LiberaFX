@@ -139,7 +139,7 @@ func play(name: String) -> Variant:
 	cube.material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	player.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", cube)
 	check(player._play_package(FileAccess.get_file_as_bytes("res://%s.lfxp" % name)) == 0, "%s plays: %s" % [name, player.get_gpu_error()])
-	player.set_process(false)
+	player.set_process_internal(false)
 	return player
 
 

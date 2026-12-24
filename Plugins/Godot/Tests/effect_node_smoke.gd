@@ -40,7 +40,7 @@ func run() -> void:
 	owner.add_child(player)
 	if not check(player._play_package(bytes) == 0, "Effect node package starts"):
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	for tick in range(6):
 		if not check(player._advance(1.0 / 60.0 if tick > 0 else 0.0) == 0, "Effect node package advances"):
 			return
@@ -102,7 +102,7 @@ func plays_scope_life(player: Variant) -> bool:
 	player.signal_received.connect(listen)
 	if not check(player._play_package(FileAccess.get_file_as_bytes(folder.path_join("scope-life.lfxp"))) == 0, "scope-life.lfxp plays"):
 		return false
-	player.set_process(false)
+	player.set_process_internal(false)
 	for step in range(91):
 		for signal_name in fire.get(step, []):
 			if not check(player.send_signal(signal_name) == 0, "The game sends " + signal_name):
@@ -123,7 +123,7 @@ func particle_counts(player: Variant, package: String, steps: int) -> Array:
 	var folder := OS.get_environment("LIBERAFX_EFFECT_NODE_FIXTURE").get_base_dir()
 	if not check(player._play_package(FileAccess.get_file_as_bytes(folder.path_join(package + ".lfxp"))) == 0, package + ".lfxp plays"):
 		return []
-	player.set_process(false)
+	player.set_process_internal(false)
 	var counts := []
 	for step in range(steps):
 		if not check(player._advance(1.0 / 60.0 if step > 0 else 0.0) == 0, "Step %d of %s advances" % [step, package]):

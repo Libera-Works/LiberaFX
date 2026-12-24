@@ -49,7 +49,7 @@ func run() -> void:
 		return
 	var viewport := make_viewport()
 	var player: Variant = load_player(viewport)
-	player.set_process(false)
+	player.set_process_internal(false)
 	var volume := FileAccess.get_file_as_bytes("res://Fluid3DSmoke.lfxp")
 	var plane := FileAccess.get_file_as_bytes("res://fluid-only.lfxp")
 	pool("trim")

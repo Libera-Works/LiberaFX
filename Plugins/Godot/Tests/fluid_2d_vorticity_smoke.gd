@@ -17,8 +17,8 @@ func run() -> void:
 	var confined: Variant = ClassDB.instantiate("LiberaFxEffect")
 	owner.add_child(baseline)
 	owner.add_child(confined)
-	baseline.set_process(false)
-	confined.set_process(false)
+	baseline.set_process_internal(false)
+	confined.set_process_internal(false)
 	var base_package := FileAccess.get_file_as_bytes("res://fluid-only.lfxp")
 	var confined_package := FileAccess.get_file_as_bytes("res://vorticity.lfxp")
 	if not check(baseline._play_package(base_package) == 0, "Legacy fluid package loads: " + baseline.get_gpu_error()):

@@ -17,9 +17,9 @@
 
 namespace liberafx::godot_adapter {
 
-void LiberaFxEffect::_ready()
+void LiberaFxEffect::ready()
 {
-    set_process(clipPreview_ || (playback_ && !paused_) || state_ == STATE_LOADING);
+    set_process_internal(clipPreview_ || (playback_ && !paused_) || state_ == STATE_LOADING);
     if (godot::Engine::get_singleton()->is_editor_hint()) return;
     if (active_) return beginClip();
     if (!autoplay_ || package_.is_null()) return;
@@ -28,7 +28,7 @@ void LiberaFxEffect::_ready()
 
 // reparent(), and remove_child() then add_child(), take the node out of the tree and put it back. The effect goes on when
 // that happens within one frame (detect_reattach then reports the jump); the render nodes are children and follow.
-void LiberaFxEffect::_exit_tree()
+void LiberaFxEffect::leavesTree()
 {
     clipOwnerLeaves(false);
     clipShown_ = {};
@@ -49,7 +49,7 @@ void LiberaFxEffect::_exit_tree()
     else callable_mp(this, &LiberaFxEffect::stopUnlessBack).call_deferred(false); // Loading or Failed before any play
 }
 
-void LiberaFxEffect::_enter_tree()
+void LiberaFxEffect::entersTree()
 {
     findBoneAttachments();
     if (!outOfTree_) return;
@@ -79,6 +79,13 @@ void LiberaFxEffect::stopUnlessBack(bool last)
 
 void LiberaFxEffect::_notification(int what)
 {
+    switch (what) {
+    case NOTIFICATION_ENTER_TREE: entersTree(); return;
+    case NOTIFICATION_READY: ready(); return;
+    case NOTIFICATION_INTERNAL_PROCESS: process(get_process_delta_time()); return;
+    case NOTIFICATION_EXIT_TREE: leavesTree(); return;
+    default: break;
+    }
     if (what == NOTIFICATION_POST_ENTER_TREE && std::exchange(clipWaits_, false) && active_) beginClip();
     // Freed: everything goes while this node and its render nodes still exist.
     if (what != NOTIFICATION_PREDELETE) return;
@@ -164,7 +171,7 @@ void LiberaFxEffect::set_paused(bool on)
     paused_ = on;
     // #290: the global Signals of the pause pass by unheard, also for an effect that advances on its own.
     if (!on && playback_ && playback_->packageHost) playback_->packageHost->skipGlobalSignals();
-    if (playback_) set_process(!on); // Loading goes on; the effect then starts paused
+    if (playback_) set_process_internal(!on); // Loading goes on; the effect then starts paused
 }
 
 void LiberaFxEffect::release(State state)
@@ -184,7 +191,7 @@ void LiberaFxEffect::release(State state)
     withdrawPostProcessEntries(static_cast<std::uint64_t>(get_instance_id()));
     if (drawsViews_) render_views::setPlaying(static_cast<std::uint64_t>(get_instance_id()), 0); // #125
     drawsViews_ = false;
-    set_process(false);
+    set_process_internal(false);
     sharedFrameEffects_ = sharedFrameWorkers_ = 0;
 }
 
@@ -276,7 +283,7 @@ void LiberaFxEffect::waitForLibraries()
     packageChanged_ = false;
     waitedPackage_ = package_->get_instance_id();
     waitedLibraries_ = static_cast<Array>(package_->get("soft_libraries")).duplicate();
-    set_process(true);
+    set_process_internal(true);
 }
 
 void LiberaFxEffect::pollLibraries()

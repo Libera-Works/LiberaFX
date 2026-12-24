@@ -248,7 +248,7 @@ func _play(view: SubViewport, preview: RefCounted, package: PackedByteArray, ins
 		answer: Dictionary, take := Callable()) -> Variant:
 	var player: Node = ClassDB.instantiate(&"LiberaFxEffect")
 	view.add_child(player)
-	player.set_process(false)
+	player.set_process_internal(false)
 	preview.call("prepare_player", player)
 	var resources := ResourceAdapter.resolve_package_resources(package)
 	if not resources.is_empty():
@@ -256,7 +256,7 @@ func _play(view: SubViewport, preview: RefCounted, package: PackedByteArray, ins
 	player.set("seed", instance_seed)
 	var error: Variant = null
 	var result := int(player.call("_play_package", package))
-	player.set_process(false)
+	player.set_process_internal(false)
 	if result == 0:
 		result = int(player.call("_advance", 0.0))
 	var frame := 0

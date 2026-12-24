@@ -65,10 +65,10 @@ func play_and_pause() -> void:
 	check(effect.play() == 0 and effect.get_playback_generation() == generation and effect.get_effect_time() == time,
 		"play on a playing effect does nothing")
 	effect.paused = true
-	check(effect.paused and effect.is_playing() and effect.get_state() == PLAYING and not effect.is_processing(), "paused is not a state")
-	check(effect.play() == 0 and not effect.paused and effect.is_processing() and effect.get_playback_generation() == generation
+	check(effect.paused and effect.is_playing() and effect.get_state() == PLAYING and not effect.is_processing_internal(), "paused is not a state")
+	check(effect.play() == 0 and not effect.paused and effect.is_processing_internal() and effect.get_playback_generation() == generation
 		and effect.get_effect_time() == time, "play goes on when paused")
-	effect.set_process(false)
+	effect.set_process_internal(false)
 	effect.visible = false
 	step(effect, 1)
 	check(effect.get_effect_time() > time and effect.is_playing(), "the simulation of a hidden node goes on")
@@ -242,7 +242,7 @@ func finishes() -> void:
 	while effect.is_playing() and frames < 600:
 		step(effect, 1)
 		frames += 1
-	check(frames > 1 and effect.get_state() == FINISHED and not effect.is_processing(), "Finished after %d frames" % frames)
+	check(frames > 1 and effect.get_state() == FINISHED and not effect.is_processing_internal(), "Finished after %d frames" % frames)
 	check(effect.get_effect_time() > 6 * STEP and not effect.get_statistics().is_empty(), "the last time and statistics can be read")
 	check(effect.finish() == 0 and effect.get_state() == FINISHED, "finish again does nothing")
 	check(play(effect) and effect.get_effect_time() == 0.0, "a finished effect plays from 0")
@@ -353,7 +353,7 @@ func package_of(bytes: PackedByteArray) -> Resource:
 # The test gives the time.
 func play(effect: Variant) -> bool:
 	var result: int = effect.play()
-	effect.set_process(false)
+	effect.set_process_internal(false)
 	return check(result == 0 and effect.is_playing(), "play: %d %s" % [result, effect.get_gpu_error()])
 
 

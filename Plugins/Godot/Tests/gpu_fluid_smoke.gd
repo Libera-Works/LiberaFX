@@ -61,7 +61,7 @@ func play(parts: PackedStringArray, basis: Basis) -> Dictionary:
 	holder.add_child(player)
 	if not check(player._play_package(FileAccess.get_file_as_bytes("res://" + parts[1])) == 0, "Play %s: %s" % [parts[0], player.get_gpu_error()]):
 		return {}
-	player.set_process(false)
+	player.set_process_internal(false)
 	for frame in FRAMES:
 		player._advance(1.0 / 60.0)
 		await process_frame

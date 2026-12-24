@@ -268,7 +268,7 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
         if (viewLayers != 0 || drawsViews_) render_views::setPlaying(static_cast<std::uint64_t>(get_instance_id()), viewLayers); // #125
         drawsViews_ = viewLayers != 0;
         registerGameTagPlayer(static_cast<uint64_t>(get_instance_id())); // #289
-        set_process(true);
+        set_process_internal(true);
         // #224 (docs/design/time-determinism.md, "Start step"): Play runs Core's start step, a zero-delta advance at
         // effect time 0, as Unreal and Unity do. The t = 0 burst is born now (CPU and GPU) and no time passes; the
         // first frame then advances by its delta. Inside a script action the player is mid-advance and cannot step
@@ -725,7 +725,7 @@ godot::Array LiberaFxEffect::get_draw_visibility() const
     return out;
 }
 
-void LiberaFxEffect::_process(double delta)
+void LiberaFxEffect::process(double delta)
 {
     if (clipPreview_) {
         previewClip();
@@ -757,7 +757,7 @@ void LiberaFxEffect::_process(double delta)
         godot::UtilityFunctions::push_error(
             String("Libera FX CPU package advance failed: ") + String::num_int64(result));
         if (playback_) release(STATE_FAILED);
-        else set_process(false);
+        else set_process_internal(false);
     }
 }
 

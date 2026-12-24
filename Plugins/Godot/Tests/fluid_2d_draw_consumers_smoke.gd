@@ -9,8 +9,8 @@ func run() -> void:
 	var viewport := make_viewport()
 	var first: Variant = load_player(viewport)
 	var second: Variant = load_player(viewport)
-	first.set_process(false)
-	second.set_process(false)
+	first.set_process_internal(false)
+	second.set_process_internal(false)
 	for mode: String in ["generated-ribbon", "generated-material", "generated-material-dye", "generated-material-fields", "generated-material-metaball"]:
 		if mode.begins_with("generated-material"):
 			var shader := Shader.new()
@@ -33,7 +33,7 @@ func run() -> void:
 		var package := FileAccess.get_file_as_bytes("res://" + mode + ".lfxp")
 		if not check(first._play_package(package) == 0, mode + " compiled package loads: " + first.get_gpu_error()):
 			return
-		first.set_process(false)
+		first.set_process_internal(false)
 		for frame in range(30):
 			if not check(first._advance(1.0 / 60.0) == 0, mode + " advances"):
 				return
@@ -43,7 +43,7 @@ func run() -> void:
 		save_capture(viewport, "fluid-" + mode + ".png")
 		if not check(second._play_package(package) == 0, "Independent draw consumer scope loads"):
 			return
-		second.set_process(false)
+		second.set_process_internal(false)
 		first.stop()
 		var blank: Dictionary = await capture(viewport, true)
 		if not check(blank.colored == 0, "Producer retirement invalidates the ordinary consumer; new sibling is still clear"):
@@ -81,7 +81,7 @@ func decal_without_fluid(viewport: SubViewport, player: Variant) -> bool:
 	var package := FileAccess.get_file_as_bytes("res://generated-material-decal.lfxp")
 	if not check(player._play_package(package) == 0, "The decal's package loads: " + player.get_gpu_error()):
 		return false
-	player.set_process(false)
+	player.set_process_internal(false)
 	for frame in range(30):
 		if not check(player._advance(1.0 / 60.0) == 0, "The decal's effect advances"):
 			return false

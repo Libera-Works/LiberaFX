@@ -86,7 +86,7 @@ func play(bytes: PackedByteArray, cpu_id: String, fps: int, interpolate: bool) -
 		return null
 	if not check(player._play_package(bytes) == 0, "%d fps: play fixed-step: %s" % [fps, player.get_gpu_error()]):
 		return null
-	player.set_process(false)
+	player.set_process_internal(false)
 	for frame in fps:
 		if not check(player._advance(1.0 / fps) == 0, "%d fps frame %d: %s" % [fps, frame, player.get_gpu_error()]):
 			return null

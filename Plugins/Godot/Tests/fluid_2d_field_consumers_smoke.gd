@@ -9,7 +9,7 @@ func run() -> void:
 	var owner := Node3D.new()
 	root.add_child(owner)
 	var player: Variant = load_player(owner)
-	player.set_process(false)
+	player.set_process_internal(false)
 	for mode: String in ["generated-fields", "generated-mask"]:
 		if not check(player._play_package(FileAccess.get_file_as_bytes("res://" + mode + ".lfxp")) == 0, mode + " package loads: " + player.get_gpu_error()):
 			return

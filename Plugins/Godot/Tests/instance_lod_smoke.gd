@@ -57,7 +57,7 @@ func run() -> void:
 	owner.add_child(player)
 	if player._play_package(package) != 0 or not player.is_playing():
 		fail("instance-lod.lfxp does not play")
-	player.set_process(false)
+	player.set_process_internal(false)
 	for i in range(6):
 		player._advance(1.0 / 60.0)
 		await process_frame

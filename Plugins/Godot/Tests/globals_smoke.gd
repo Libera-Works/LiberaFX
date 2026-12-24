@@ -176,7 +176,7 @@ func handlers() -> void:
 	check(late[0] == null, "nothing after an await: %s" % [late])
 	order = ""
 	check(effect.restart() == 0, "restart")
-	effect.set_process(false)
+	effect.set_process_internal(false)
 	globals.send_signal(HIT, 1.0)
 	step([effect])
 	check(order == "bc.", "bindings stay over a restart, and change from the next event: " + order)
@@ -242,7 +242,7 @@ func frames_without_effects() -> void:
 	await process_frame
 	await process_frame
 	effect.paused = false
-	effect.set_process(false) # the test gives the time
+	effect.set_process_internal(false) # the test gives the time
 	globals.send_signal(HIT, 4.0)
 	step([effect])
 	step([effect])
@@ -290,17 +290,17 @@ func state_signals() -> void:
 	effect.set_paused(true)
 	expect.call("paused", "paused; ", [])
 	effect.set_paused(false)
-	effect.set_process(false)
+	effect.set_process_internal(false)
 	expect.call("resumed", "resumed; ", [effect])
 	effect.set_paused(true)
 	effect.set_paused(false)
-	effect.set_process(false)
+	effect.set_process_internal(false)
 	expect.call("there and back in one frame", "", [effect])
 	effect.stop()
 	check(effect.get_effect_id() == 0 and globals.find_effect(play) == null, "no ID and no effect after stop")
 	expect.call("stopped", "gone stopped; ", [])
 	check(effect.play() == 0 and effect.get_effect_id() > play, "a new ID")
-	effect.set_process(false)
+	effect.set_process_internal(false)
 	ids[0] = effect.get_effect_id()
 	expect.call("a new play says nothing", "", [effect])
 	effect.finish()
@@ -311,7 +311,7 @@ func state_signals() -> void:
 	step([other])
 	check(heard[0] == "gone ended; ", "ended by itself: " + heard[0])
 	check(effect.play() == 0, "again")
-	effect.set_process(false)
+	effect.set_process_internal(false)
 	ids[0] = effect.get_effect_id()
 	expect.call("plays", "", [effect])
 	above.free()
@@ -415,7 +415,7 @@ func effect_of(package_name := "GlobalSignals", header_flags := 0) -> Variant:
 	effect.package = package
 	root.add_child(effect)
 	var result: int = effect.play()
-	effect.set_process(false)
+	effect.set_process_internal(false)
 	check(result == 0 and effect.is_playing(), "play: %d %s" % [result, effect.get_gpu_error()])
 	return effect
 

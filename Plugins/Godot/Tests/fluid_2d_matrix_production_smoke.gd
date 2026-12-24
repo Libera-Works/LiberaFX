@@ -29,7 +29,7 @@ func run() -> void:
 			"res://draw-matrix.lfxp")) == 0,
 			"Compiler Draw Matrix package admitted: " + drawPlayer.get_gpu_error()):
 		return
-	drawPlayer.set_process(false)
+	drawPlayer.set_process_internal(false)
 	if not check(drawPlayer._advance(0.0) == 0 and
 			drawPlayer._advance(1.0 / 60.0) == 0,
 			"Compiler Draw Matrix rows resolve in production playback: " +
@@ -65,7 +65,7 @@ func run() -> void:
 			"res://owner-matrix.lfxp")) == 0,
 			"Compiler OwnerMatrix package admitted: " + ownerMatrixPlayer.get_gpu_error()):
 		return
-	ownerMatrixPlayer.set_process(false)
+	ownerMatrixPlayer.set_process_internal(false)
 	var hasOwnerMatrix := false
 	for port in ownerMatrixPlayer.get_game_io_ports():
 		if port.get("kind_name", "") == "owner_matrix" and int(port.get("width", 0)) == 16:

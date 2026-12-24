@@ -67,7 +67,7 @@ func run() -> void:
 		owner.add_child(player)
 		var package := FileAccess.get_file_as_bytes("res://" + file)
 		check(not package.is_empty() and player._play_package(package) == 0, file + " plays")
-		player.set_process(false)
+		player.set_process_internal(false)
 		players.append(player)
 	var shader := Shader.new()
 	shader.code = SHADER

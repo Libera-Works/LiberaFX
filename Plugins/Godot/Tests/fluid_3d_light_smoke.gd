@@ -61,7 +61,7 @@ func start(sample: String, frames: int, lit: bool = true) -> bool:
 			at = bytes.find(on[0], at + 1)
 	if not check(player._play_package(bytes) == 0, sample + " loads: " + player.get_gpu_error()):
 		return false
-	player.set_process(false)
+	player.set_process_internal(false)
 	return advance(frames)
 
 

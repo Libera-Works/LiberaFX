@@ -78,7 +78,7 @@ func run() -> void:
 			player.set_material_binding(MATERIAL, materials[sides])
 			var bytes := FileAccess.get_file_as_bytes("res://plain-%s-sprite.lfxp" % renderer)
 			if check(player._play_package(bytes) == 0, "%s plays: %s" % [renderer, player.get_gpu_error()]):
-				player.set_process(false)
+				player.set_process_internal(false)
 				players.append(player)
 	for frame in 150: # two particles in each column
 		for player in players:

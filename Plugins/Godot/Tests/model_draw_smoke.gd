@@ -33,7 +33,7 @@ func run() -> void:
 		return
 	if not check(player._play_package(package) == 0, "Spawnable ModelDraw package loads"):
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	if not check(player._advance(0.01) == 0, "Root package starts"):
 		return
 	if not check(player._dispatch_signal(str(identities["rootSignalNodeId"])) == 0,

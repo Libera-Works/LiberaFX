@@ -53,7 +53,7 @@ func start(file: String) -> Variant:
 	var bytes := FileAccess.get_file_as_bytes("res://" + file)
 	bytes[28] = 0 # a root with GPU particles only is ended by hand, as in the other package smokes
 	player.set_meta("result", player._play_package(bytes))
-	player.set_process(false) # playing turns it on: the steps are made by hand
+	player.set_process_internal(false) # playing turns it on: the steps are made by hand
 	return player
 
 

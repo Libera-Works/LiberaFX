@@ -24,7 +24,7 @@ func run() -> void:
 	var player: Variant = load_player(viewport)
 	if not check(player._play_package(FileAccess.get_file_as_bytes("res://shallow-water-source.lfxp")) == 0, "The water loads: " + player.get_gpu_error()):
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	for frame in range(60):
 		if not check(player._advance(1.0 / 60.0) == 0, "The water advances: " + player.get_gpu_error()):
 			return

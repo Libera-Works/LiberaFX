@@ -110,7 +110,7 @@ func add_effect(place: Variant, name: String, frames := 1) -> Variant:
 	if effect == null or not effect.is_playing():
 		fail(name + " does not play in a place")
 		return null
-	effect.set_process(false)
+	effect.set_process_internal(false)
 	for frame in frames:
 		effect._advance(DT)
 	return effect
@@ -256,7 +256,7 @@ func additive_keeps_its_pixels() -> void:
 				eye.make_current()
 				effect.seed = 7 # the same particles both times
 				check(effect._play_package(bytes[entry[0]]) == 0, entry[0] + " plays")
-				effect.set_process(false)
+				effect.set_process_internal(false)
 				for frame in entry[1]:
 					effect._advance(DT)
 				var at := Transform3D(Basis(), effect.global_position + Vector3(0, entry[3], 10))
@@ -553,7 +553,7 @@ func handlers() -> void:
 			var effects := [add_effect(place, "render-view-game"), add_effect(next, "render-view-game"), add_effect(next, "render-view-game")]
 			await settle()
 			for effect in effects:
-				effect.set_process(step == "_process")
+				effect.set_process_internal(step == "_process")
 			var heard := [0]
 			place.resized.connect(func() -> void:
 				heard[0] += 1
@@ -618,7 +618,7 @@ func effects_of_the_game() -> void:
 	root.add_child(effect)
 	effect.global_position = right.place_to_world(Vector2(150, 150))
 	check(effect._play_package(bytes["render-view-minimap"]) == 0, "an effect with the tag plays")
-	effect.set_process(false)
+	effect.set_process_internal(false)
 	effect._advance(DT)
 	await settle()
 	check(right._test_state().awake and not left._test_state().awake, "an effect with the tag wakes the place on whose stage it stands, alone")
@@ -629,7 +629,7 @@ func effects_of_the_game() -> void:
 	root.add_child(other)
 	other.global_position = left.place_to_world(Vector2(150, 150))
 	check(other._play_package(bytes["render-view-game"]) == 0, "an effect of the view Game plays")
-	other.set_process(false)
+	other.set_process_internal(false)
 	other._advance(DT)
 	await settle()
 	check(not left._test_state().awake, "an effect of the view Game on a stage is not of the place")
@@ -773,7 +773,7 @@ func paused_game() -> void:
 		place.height_in_metres = 3.0
 		var effect: Variant = add_effect(place, "HitMarkCritical", 3)
 		effect.process_mode = Node.PROCESS_MODE_ALWAYS if index == 0 else Node.PROCESS_MODE_PAUSABLE
-		effect.set_process(true)
+		effect.set_process_internal(true)
 		places.append(place)
 	await settle()
 	paused = true
@@ -812,7 +812,7 @@ func many_places() -> void:
 		var effect: Variant = place.add_effect(package("HitMarkCritical"))
 		effect.seed = 7
 		check(effect._play_package(bytes["HitMarkCritical"]) == 0, "plays")
-		effect.set_process(false)
+		effect.set_process_internal(false)
 		for frame in 9:
 			effect._advance(DT)
 		places.append(place)
@@ -912,7 +912,7 @@ func fluid() -> void:
 	place.height_in_metres = HEIGHT
 	var effect: Variant = place.add_effect(package("Fluid3DSmoke"))
 	effect.position = Vector3(-0.5, -0.5, -0.5)
-	effect.set_process(false)
+	effect.set_process_internal(false)
 	for frame in 66:
 		effect._advance(1.0 / 30.0)
 	await settle()

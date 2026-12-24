@@ -18,7 +18,7 @@ func run() -> void:
 	var package := FileAccess.get_file_as_bytes("res://spawnable.godot-gpu-matrix.lfxp")
 	if not check(player._play_package(package) == 0, "GPU package admitted: " + player.get_gpu_error()):
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	if not check(player._advance(0.0) == 0 and player._advance(0.1) == 0,
 			"Child GPU advance: " + player.get_gpu_error()):
 		return
@@ -326,7 +326,7 @@ func run() -> void:
 	for replay in 3:
 		if not check(player._play_package(package) == 0, "Replay package admitted"):
 			return
-		player.set_process(false)
+		player.set_process_internal(false)
 		if not check(player._advance(0.0) == 0 and player._advance(0.1) == 0, "Replay child setup/dispatch"):
 			return
 		gpu_root = player.get_node_or_null("LiberaFxGpuRoot") as Node3D
@@ -374,7 +374,7 @@ func run() -> void:
 	await process_frame
 	if not check(player._play_package(flow_package) == 0, "FlowMap package admitted: " + player.get_gpu_error()):
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	if not check(player._advance(0.1) == 0, "FlowMap dispatch: " + player.get_gpu_error()):
 		return
 	gpu_root = player.get_node_or_null("LiberaFxGpuRoot") as Node3D

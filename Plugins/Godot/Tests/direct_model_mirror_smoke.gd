@@ -70,7 +70,7 @@ void fragment() {
 				player._play_package(FileAccess.get_file_as_bytes("res://%s.lfxp" % fixture)) == 0,
 				"%s loads with a bound one-sided-culled cube" % fixture):
 			return
-		player.set_process(false)
+		player.set_process_internal(false)
 		if not check(player._advance(0.01) == 0, "%s advances" % fixture):
 			return
 		var stats: Dictionary = player.get_render_stats()

@@ -33,7 +33,7 @@ func run() -> void:
 	viewport.add_child(player)
 	if not check(player._play_package(bytes) == 0, "many-renderers.lfxp plays: " + str(player.get_gpu_error())):
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	for frame in range(10):
 		if not check(player._advance(1.0 / 60.0) == 0, "Frame %d advances" % frame):
 			return
@@ -61,7 +61,7 @@ func sample(viewport: SubViewport, player: Variant) -> bool:
 	var bytes := FileAccess.get_file_as_bytes(OS.get_environment("LIBERAFX_MANY_RENDERERS_SAMPLE"))
 	if not check(player._play_package(bytes) == 0, "CpuTrailLights plays: " + str(player.get_gpu_error())):
 		return false
-	player.set_process(false)
+	player.set_process_internal(false)
 	for frame in range(60):
 		if not check(player._advance(1.0 / 60.0) == 0, "CpuTrailLights: frame %d advances" % frame):
 			return false

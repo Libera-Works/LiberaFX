@@ -8,7 +8,7 @@ func run() -> void:
 			return
 	var viewport := make_viewport()
 	var player: Variant = load_player(viewport)
-	player.set_process(false)
+	player.set_process_internal(false)
 	var results := {}
 	for mode: String in ["free-surface", "free-surface-source", "shallow-water", "shallow-water-source", "combustion", "cold-fuel", "force-acceleration", "force-noise", "force-curl", "force-masked", "force-masked-empty"]:
 		if not check(player._play_package(FileAccess.get_file_as_bytes("res://" + mode + ".lfxp")) == 0, mode + " loads: " + player.get_gpu_error()):

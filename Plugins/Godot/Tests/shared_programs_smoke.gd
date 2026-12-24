@@ -99,9 +99,9 @@ func begin(kind: String) -> Dictionary:
 	var user := {"kind": kind, "viewport": viewport, "players": []}
 	match kind:
 		"fluid_2d":
-			add(user, "fluid-only").set_process(false)
+			add(user, "fluid-only").set_process_internal(false)
 		"fluid_3d":
-			add(user, "Fluid3DSmoke").set_process(false)
+			add(user, "Fluid3DSmoke").set_process_internal(false)
 		"scene_depth":
 			# A quad at z = 0 seen from z = -5: the particles fall onto the depth this camera draws.
 			camera.position = Vector3(0, 0, -5)
@@ -122,13 +122,13 @@ func begin(kind: String) -> Dictionary:
 			camera.far = 100.0
 			register_slot()
 			var player: Variant = add(user, "slot-direct-model")
-			player.set_process(false)
+			player.set_process_internal(false)
 			for step in 60:
 				check(player._advance(1.0 / 60.0) == 0, "layer: advance")
 			await frames(4)
 		"topology":
 			for backend in [0, 1]: # the CPU as the measure, then the kernels
-				add(user, "trail", backend).set_process(false)
+				add(user, "trail", backend).set_process_internal(false)
 		"post_process":
 			var holder := Node3D.new()
 			holder.position = Vector3(0, 0, -10) # as in post_process_smoke: 10 m in front of the camera

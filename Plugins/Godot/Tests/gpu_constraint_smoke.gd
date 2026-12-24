@@ -70,7 +70,7 @@ func play(file: String, steps: int, count: int) -> PackedFloat32Array:
 	holder.add_child(player)
 	if not check(player._play_package(bytes) == 0, "Play " + file + ": " + player.get_gpu_error()):
 		return PackedFloat32Array()
-	player.set_process(false)
+	player.set_process_internal(false)
 	for step in steps:
 		if not check(player._advance(STEP) == 0, "Step %d of %s: %s" % [step, file, player.get_gpu_error()]):
 			return PackedFloat32Array()

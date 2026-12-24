@@ -31,7 +31,7 @@ func run() -> void:
 		return
 	if not check(player._play_package(package) == 0, "Ribbon package loads"):
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	if not check(player._advance(0.0) == 0 and player._advance(0.1) == 0,
 			"Ribbon creates and then updates its dynamic mesh surface"):
 		return

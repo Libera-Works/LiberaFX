@@ -42,7 +42,7 @@ func run() -> void:
 	player.set_texture_binding("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture", ImageTexture.create_from_image(image))
 	if not check(player._play_package(package) == 0, "The effect loads"):
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	var vertices := 0
 	for frame in 60:
 		if not check(player._advance(1.0 / 60.0) == 0, "Advance %d" % frame):

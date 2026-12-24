@@ -58,7 +58,7 @@ func start(viewport: SubViewport, name: String) -> Variant:
 	viewport.add_child(player)
 	if not check(player._play_package(FileAccess.get_file_as_bytes("res://" + name + ".lfxp")) == 0, "%s plays: %s" % [name, player.get_gpu_error()]):
 		return null
-	player.set_process(false)
+	player.set_process_internal(false)
 	return player
 
 

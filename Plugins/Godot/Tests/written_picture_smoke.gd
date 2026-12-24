@@ -50,7 +50,7 @@ func run() -> void:
 	viewport.add_child(effect)
 	if not check(effect.play() == 0, "The effect plays"):
 		return
-	effect.set_process(false)
+	effect.set_process_internal(false)
 	# Picture k shows green k / 4 (linear) and blue 0.5; the pictures change four times a second.
 	var greens := []
 	for picture in 4:

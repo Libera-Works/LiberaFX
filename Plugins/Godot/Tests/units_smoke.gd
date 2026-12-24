@@ -63,7 +63,7 @@ func run() -> void:
 		push_error("FAIL: units.lfxp does not play")
 		quit(1)
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	await process_frame
 	for frame in range(1, frames + 1):
 		owner.position = Vector3(start + speed * frame / 60.0, 0, 0)

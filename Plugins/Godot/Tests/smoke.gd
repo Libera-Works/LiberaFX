@@ -21,7 +21,7 @@ func run() -> void:
 	var program := FileAccess.get_file_as_bytes("res://clock.lfxp")
 	if not check(player._play_package(program) == 0, "Converter output starts"):
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	if not check(player._advance(0.25) == 0, "Playback steps"):
 		return
 	if not check(player._read_value(CLOCK) == PackedFloat64Array([0.25]), "Scalar time output"):

@@ -183,7 +183,8 @@ protected:
     }
     void _notification(int what)
     {
-        if (what == NOTIFICATION_READY) set_process(true);
+        if (what == NOTIFICATION_READY) set_process_internal(true); // #508: a script may have a _process of its own
+        if (what == NOTIFICATION_INTERNAL_PROCESS) process(get_process_delta_time());
         if (what == NOTIFICATION_EXIT_TREE) removeShapes(LiberaSharedEffectWorld::of(*this), 0);
     }
 
@@ -211,7 +212,7 @@ public:
     void set_ignored_effects(const godot::TypedArray<godot::NodePath>& value) { ignored_ = value; }
     godot::TypedArray<godot::NodePath> get_ignored_effects() const { return ignored_; }
 
-    void _process(double delta) override
+    void process(double delta)
     {
         auto* shared = LiberaSharedEffectWorld::of(*this);
         if (!shared) return;
@@ -314,7 +315,8 @@ protected:
     }
     void _notification(int what)
     {
-        if (what == NOTIFICATION_READY) set_physics_process(true);
+        if (what == NOTIFICATION_READY) set_physics_process_internal(true); // #508
+        if (what == NOTIFICATION_INTERNAL_PHYSICS_PROCESS) physicsProcess();
     }
 
 public:
@@ -350,7 +352,7 @@ public:
         return shared ? static_cast<int64_t>(shared->last_physics_events().size()) : 0;
     }
 
-    void _physics_process(double) override
+    void physicsProcess()
     {
         last_ = query_at(get_global_position());
         auto* body = godot::Object::cast_to<godot::RigidBody3D>(get_parent());

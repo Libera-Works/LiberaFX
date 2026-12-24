@@ -79,9 +79,9 @@ func run() -> void:
 	var reported := log.count("advance failed")
 	if reported != 1:
 		fail("a failed shared advance is reported %d times, not once" % reported)
-	if broken.is_processing():
+	if broken.is_processing_internal():
 		fail("a player whose advance failed goes on processing")
-	if not healthy.is_processing() or time_of(healthy) <= before:
+	if not healthy.is_processing_internal() or time_of(healthy) <= before:
 		fail("the neighbour of a failed player stops")
 	OS.remove_logger(log)
 	for player in players:

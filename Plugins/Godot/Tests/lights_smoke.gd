@@ -106,7 +106,7 @@ func scene() -> void:
 func play(file: String) -> Variant:
 	var effect: Variant = ClassDB.instantiate("LiberaFxEffect")
 	viewport.add_child(effect)
-	effect.set_process(false)
+	effect.set_process_internal(false)
 	check(effect._play_package(FileAccess.get_file_as_bytes("res://" + file)) == 0, "%s plays: %s" % [file, effect.get_gpu_error()])
 	return effect
 

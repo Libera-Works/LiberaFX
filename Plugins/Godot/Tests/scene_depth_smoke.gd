@@ -105,7 +105,7 @@ func long_steps(holder: Node3D, depth: PackedFloat32Array) -> bool:
 	bytes[28] = 0
 	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	holder.add_child(player)
-	player.set_process(false)
+	player.set_process_internal(false)
 	if not check(player.call("_test_set_scene_depth", depth, 64, 64,
 			PackedFloat64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 5]), 1.0, 1.0), "Inject the scene depth for long steps"):
 		return false

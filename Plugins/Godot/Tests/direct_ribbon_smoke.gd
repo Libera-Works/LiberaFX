@@ -27,7 +27,7 @@ func run() -> void:
 		return
 	if not check(player._play_package(package) == 0, "Direct Draw ribbon package loads"):
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	for seconds in [0.0, 0.5, 10.0]:
 		if not check(player._advance(seconds) == 0, "Direct Draw ribbon advances"):
 			return

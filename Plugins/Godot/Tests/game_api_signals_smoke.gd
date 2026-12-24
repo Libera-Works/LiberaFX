@@ -76,7 +76,7 @@ func calls_in_order() -> void:
 	check(effect.unbind_signal("Pong", first) == NODE_NOT_FOUND and effect.unbind_signal("Pong", late) == 0, "unbind")
 	order = ""
 	check(effect.restart() == 0 and effect.send_signal("Ping") == 0, "restart")
-	effect.set_process(false)
+	effect.set_process_internal(false)
 	step(effect)
 	check(order == "b.", "a binding stays over restart: " + order)
 	effect.free()
@@ -152,7 +152,7 @@ func stops_and_restarts() -> void:
 		return
 	effect.send_signal("Ping")
 	effect._advance(STEP)
-	effect.set_process(false)
+	effect.set_process_internal(false)
 	check(seen == [0, null] and effect.is_playing(), "after restart the event has nothing to read: %s" % [seen])
 	step(effect)
 	effect.free()
@@ -221,7 +221,7 @@ func effect_of(parent: Node = root, file := "SignalBindings") -> Variant:
 # The test gives the time.
 func play(effect: Variant) -> bool:
 	var result: int = effect.play()
-	effect.set_process(false)
+	effect.set_process_internal(false)
 	return check(result == 0 and effect.is_playing(), "play: %d %s" % [result, effect.get_gpu_error()])
 
 

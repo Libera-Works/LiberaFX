@@ -37,7 +37,7 @@ func run() -> void:
 		push_error("FAIL: SignalValueGameIo.lfxp does not play")
 		quit(1)
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	var container := uuid(FileAccess.get_file_as_bytes("res://SignalValueGameIo.container"))
 	check(player._advance(1.0 / 60.0) == 0, "first advance")
 

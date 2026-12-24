@@ -56,7 +56,7 @@ func picture(name: String) -> bool:
 	viewport.add_child(player)
 	if not check(player._play_package(FileAccess.get_file_as_bytes("res://" + name + ".lfxp")) == 0, "%s plays: %s" % [name, player.get_gpu_error()]):
 		return false
-	player.set_process(false)
+	player.set_process_internal(false)
 	var pixels: Variant = load("res://liberafx_test_pixels.gd")
 	var lit := 0
 	var between := 0

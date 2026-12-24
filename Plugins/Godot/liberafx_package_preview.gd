@@ -228,7 +228,7 @@ func _build_copies(resources: Dictionary) -> int:
 		if restarted != 0:
 			return restarted
 		_generation = int(_player.call("get_playback_generation"))
-		_player.set_process(false)
+		_player.set_process_internal(false)
 		_time = 0.0
 		_finished = false
 	# Every way to start over comes through here. The tree's shared world stays, so the wind that the last run left in
@@ -246,7 +246,7 @@ func _build_copies(resources: Dictionary) -> int:
 		copy.call("copy_bindings_from", _player)
 		copy.name = "%s_preview_%d" % [_player.name, index]
 		parent.add_child(copy)
-		copy.set_process(false)
+		copy.set_process_internal(false)
 		if not resources.is_empty():
 			ResourceAdapter.bind_resources(copy, resources)
 		if _quality_tier >= 0:
@@ -430,7 +430,7 @@ func consume(bytes: PackedByteArray) -> Dictionary:
 			return _fail("Godot rejected the preview package (result %d): %s" % [
 					result, str(_player.call("get_gpu_error"))], result)
 		_generation = int(_player.call("get_playback_generation"))
-		_player.set_process(false)
+		_player.set_process_internal(false)
 		_package = package
 		_time = 0.0
 		_frame_targets.clear()
@@ -509,7 +509,7 @@ func tick() -> int:
 			error = "Could not restart preview package (result %d)." % result
 			return result
 		_generation = int(_player.call("get_playback_generation"))
-		_player.set_process(false)
+		_player.set_process_internal(false)
 		_time = 0.0
 		_finished = false
 		result = _build_copies(ResourceAdapter.resolve_package_resources(_package))

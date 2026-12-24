@@ -23,7 +23,7 @@ func run() -> void:
 		return
 	if not check(player._play_package(package) == 0, "Direct Draw model package loads"):
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	for seconds in [0.0, 0.5, 10.0, 60.0]:
 		if not check(player._advance(seconds) == 0, "Direct Draw model advances"):
 			return

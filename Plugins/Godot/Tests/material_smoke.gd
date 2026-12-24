@@ -54,7 +54,7 @@ void fragment() {
 	if not check(player.set_material_binding("/Game/FX/ModelMaterial", material) == 0 and
 			player._play_package(package) == 0, "Complete material bindings play"):
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	if not check(player._advance(0.0) == 0 and
 			player._dispatch_signal(str(ids["rootSignalNodeId"])) == 0 and
 			player._advance(0.125) == 0, "Root and child advance"):

@@ -102,7 +102,7 @@ func scene(viewport: SubViewport) -> Camera3D:
 func play(player: Variant, bytes: PackedByteArray, viewport: SubViewport) -> Image:
 	if not check(player._play_package(bytes) == 0, "scope-draws.lfxp plays: " + str(player.get_gpu_error())):
 		return null
-	player.set_process(false)
+	player.set_process_internal(false)
 	if not check(player._advance(0.0) == 0, "The effect starts"):
 		return null
 	for x in [-3.0, 3.0]:

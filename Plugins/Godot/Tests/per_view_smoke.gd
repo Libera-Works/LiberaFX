@@ -147,7 +147,7 @@ func check_decals(left: SubViewport, right: SubViewport, world: World3D) -> void
 			fail("%s is missing or does not play" % file)
 			holder.queue_free()
 			continue
-		player.set_process(false)
+		player.set_process_internal(false)
 		var before := log.decals
 		# One camera takes over from the other from one frame to the next, and back: never two in one frame.
 		for turn in 3:
@@ -216,7 +216,7 @@ func check(left: SubViewport, right: SubViewport, file: String) -> void:
 		fail("%s does not play" % file)
 		holder.queue_free()
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	for step in ["both", "one"]:
 		right.render_target_update_mode = SubViewport.UPDATE_ALWAYS if step == "both" else SubViewport.UPDATE_DISABLED
 		# Every frame is checked: a copy shown to the wrong camera shows up as a few pixels at the growing edge.
@@ -269,7 +269,7 @@ func check_batched(left: SubViewport, right: SubViewport, file: String) -> void:
 		holder.add_child(player)
 		if player._play_package(package) != 0 or not player.is_playing():
 			fail("%s does not play in a batch" % file)
-		player.set_process(false)
+		player.set_process_internal(false)
 		holders.append(holder)
 		players.append(player)
 	players[0]._test_set_draw_batching(true)
@@ -336,7 +336,7 @@ func check_model(left: SubViewport, right: SubViewport, file: String) -> void:
 		fail("%s does not play" % file)
 		holder.queue_free()
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	var left_camera := left.get_camera_3d()
 	var right_camera := right.get_camera_3d()
 	var seen := []

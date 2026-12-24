@@ -95,7 +95,7 @@ func exercise(name: String) -> bool:
 	if not check(player.set_texture_binding(ATLAS, ImageTexture.create_from_image(atlas)) == 0 and
 			player._play_package(package) == 0, name + ": package plays with its atlas bound"):
 		return false
-	player.set_process(false)
+	player.set_process_internal(false)
 	# GPU fixtures emit one particle per second: the first one appears after 1 s (as the Unity test).
 	var first := await advance_and_capture(player, viewport, (61.0 if name.begins_with("gpu") else 1.0) / 60.0, name + "-a")
 	var second := await advance_and_capture(player, viewport, 0.55, name + "-b")

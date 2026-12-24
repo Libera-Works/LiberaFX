@@ -41,11 +41,11 @@ func run() -> void:
 	owner.transform = Transform3D(Basis(Vector3.UP, 1.04).scaled(Vector3.ONE * 1.3), Vector3(5, 1, 0))
 	player = ClassDB.instantiate(&"LiberaFxEffect")
 	owner.add_child(player)
-	player.set_process(false)
+	player.set_process_internal(false)
 	player.set("seed", 1)
 	if not check(int(player.call("_play_package", FileAccess.get_file_as_bytes("res://HitShield.lfxp"))) == 0, "HitShield plays"):
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	var quiet := await picture_after(3, "quiet")
 	var front := light(quiet, around(hit_place(Vector3(0, 0.3, 1))))
 	print("OBS: the quiet shield %.3f on %.3f" % [front, light(quiet, Rect2i(0, 0, 40, 40))])

@@ -43,7 +43,7 @@ func run() -> void:
 	if not check(fluid_root != null and fluid_root.get_child_count() == 0,
 			"Fluid output uses a 3D scope and RenderingServer RIDs, not per-fluid scene nodes"):
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	if not check(player._advance(0.0) == 0, "Zero delta does not inject or advance"):
 		return
 	var blank: Dictionary = await capture(viewport)
@@ -146,7 +146,7 @@ func run() -> void:
 	if not check(even._play_package(FileAccess.get_file_as_bytes("res://fluid-only.lfxp")) == 0,
 			"Even-iteration comparison package admitted: " + even.get_gpu_error()):
 		return
-	even.set_process(false)
+	even.set_process_internal(false)
 	if not check(even._test_set_fluid_pressure_iterations(40) == 0,
 			"Even-40 uniform plan rebuilt: " + even.get_gpu_error()):
 		return
@@ -239,7 +239,7 @@ func run() -> void:
 	if not check(player._play_package(FileAccess.get_file_as_bytes("res://fluid-only.lfxp")) == 0,
 			"Root playback restarts after Stop: " + player.get_gpu_error()):
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	if not check(player._advance(0.0) == 0, "Restart begins with a zero-delta blank"):
 		return
 	var restartBlank: Dictionary = await capture(viewport)
@@ -266,8 +266,8 @@ func run() -> void:
 			second._play_package(FileAccess.get_file_as_bytes("res://fluid-only.lfxp")) == 0,
 			"Two independent fluid effects are admitted"):
 		return
-	first.set_process(false)
-	second.set_process(false)
+	first.set_process_internal(false)
+	second.set_process_internal(false)
 	if not check(first._advance(0.1) == 0 and second._advance(0.1) == 0,
 			"Independent fluid effects dispatch"):
 		return
@@ -288,7 +288,7 @@ func run() -> void:
 	if not check(mixed._play_package(FileAccess.get_file_as_bytes("res://mixed.lfxp")) == 0,
 			"Version 2 mixed particle and fluid package admitted: " + mixed.get_gpu_error()):
 		return
-	mixed.set_process(false)
+	mixed.set_process_internal(false)
 	if not check(mixed._advance(0.0) == 0 and mixed._advance(0.1) == 0,
 			"Mixed legacy particle and Fluid2D work advance"):
 		return
@@ -306,7 +306,7 @@ func run() -> void:
 	if not check(nested._play_package(FileAccess.get_file_as_bytes("res://nested.lfxp")) == 0,
 			"Nested Fluid2D package admitted: " + nested.get_gpu_error()):
 		return
-	nested.set_process(false)
+	nested.set_process_internal(false)
 	for _frame in 8:
 		if not check(nested._advance(0.05) == 0, "Nested Fluid2D Spawnable instance advances"):
 			return
@@ -340,7 +340,7 @@ func run() -> void:
 	if not check(oddGrid._play_package(FileAccess.get_file_as_bytes("res://odd-grid.lfxp")) == 0,
 			"Odd-grid Fluid2D package admitted: " + oddGrid.get_gpu_error()):
 		return
-	oddGrid.set_process(false)
+	oddGrid.set_process_internal(false)
 	if not check(oddGrid._advance(0.1) == 0,
 			"Odd-grid ceil dispatch stays in bounds: " + oddGrid.get_gpu_error()):
 		return
@@ -381,7 +381,7 @@ func verify_compiled_matrix_fixtures(viewport: SubViewport) -> bool:
 			"res://draw-matrix.lfxp")) == 0,
 			"Compiler-authored Draw Matrix fixture admitted: " + drawPlayer.get_gpu_error()):
 		return false
-	drawPlayer.set_process(false)
+	drawPlayer.set_process_internal(false)
 	drawOwner.position = Vector3.ZERO
 	if not check(drawPlayer._advance(0.0) == 0 and drawPlayer._advance(1.0 / 60.0) == 0,
 			"Authored Transform.position Draw Matrix resolves and advances: " +
@@ -416,7 +416,7 @@ func verify_compiled_matrix_fixtures(viewport: SubViewport) -> bool:
 			"res://owner-matrix.lfxp")) == 0,
 			"Compiler OwnerMatrix fixture admitted: " + ownerMatrixPlayer.get_gpu_error()):
 		return false
-	ownerMatrixPlayer.set_process(false)
+	ownerMatrixPlayer.set_process_internal(false)
 	var ports: Array = ownerMatrixPlayer.get_game_io_ports()
 	var hasOwnerMatrix := false
 	for port in ports:

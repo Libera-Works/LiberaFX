@@ -69,7 +69,7 @@ func run() -> void:
 		owner.add_child(player)
 		if player._play_package(packages[name]) != 0 or not player.is_playing():
 			fail("package %s does not play" % name)
-		player.set_process(false)
+		player.set_process_internal(false)
 		players.append(player)
 	players[0].set_camera_view("Minimap", players[0].get_path_to(mapped_camera))
 

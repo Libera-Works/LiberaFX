@@ -119,7 +119,7 @@ func stepped_state(batching: bool, file := "gpu-children.lfxp", frames := 90, li
 	var states := []
 	if player == null:
 		return states
-	player.set_process(false)
+	player.set_process_internal(false)
 	check(player._advance(1.0 / 60.0) == 0, "first frame")
 	for child in 16:
 		check(player.send_signal("Child", Vector3(child % 8 * 2.0, 0, -(child / 8) * 2.0)) == 0, "Child %d fires" % child)

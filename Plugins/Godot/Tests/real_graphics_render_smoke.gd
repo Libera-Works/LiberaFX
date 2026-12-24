@@ -87,7 +87,7 @@ func exercise(label: String, path: String, plane: bool) -> bool:
 	var package := FileAccess.get_file_as_bytes(path)
 	if not check(player._play_package(package) == 0, label + ": package loads"):
 		return false
-	player.set_process(false)
+	player.set_process_internal(false)
 	# play_package ran the start step (#224); one frame then moves the effect.
 	if not check(player._advance(0.1 if plane else 1.0) == 0,
 			label + ": effect advances"):
@@ -212,7 +212,7 @@ func exercise_models() -> bool:
 			player._play_package(FileAccess.get_file_as_bytes("res://opaque-batch.lfxp")) == 0,
 			"model: Direct Draw model fixture loads"):
 		return false
-	player.set_process(false)
+	player.set_process_internal(false)
 	if not check(player._advance(0.01) == 0 and
 			player._dispatch_signal(str(ids["rootSignalNodeId"])) == 0 and
 			player._advance(0.25) == 0, "model: root and child advance"):
@@ -289,7 +289,7 @@ func exercise_no_camera() -> bool:
 			player._play_package(FileAccess.get_file_as_bytes("res://camera-failure-plane.lfxp")) == 0,
 			"no camera: Direct Draw models and a camera-facing plane load"):
 		return false
-	player.set_process(false)
+	player.set_process_internal(false)
 	var ids: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://adapter.ids.json"))
 	var advanced: bool = player._advance(0.0) == 0 and 			player._dispatch_signal(str(ids["rootSignalNodeId"])) == 0 and player._advance(0.1) == 0
 	print("OBS stats before no camera: ", player.get_render_stats())

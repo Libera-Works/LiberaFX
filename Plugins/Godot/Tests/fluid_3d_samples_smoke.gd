@@ -63,7 +63,7 @@ func run() -> void:
 			return
 		# Play turns the player's own processing on; this test steps it by hand (like Unreal's ticks), so the
 		# rendered frames awaited below must not also advance it by their real, load-dependent frame time (#188).
-		player.set_process(false)
+		player.set_process_internal(false)
 		if not check(player._advance(0.0) == 0, sample + " starts: " + player.get_gpu_error()):
 			return
 		var first: Dictionary = player._test_read_fluid_3d()

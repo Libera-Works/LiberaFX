@@ -53,7 +53,7 @@ func run() -> void:
 		push_error("FAIL: InstanceLimit.lfxp does not play")
 		quit(1)
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 
 	frame(LIMIT)
 	check(alive() == LIMIT and log.warnings.is_empty() and groups().is_empty(), "as many shots as the limit fit without a warning")

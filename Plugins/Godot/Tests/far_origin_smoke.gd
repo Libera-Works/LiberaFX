@@ -94,7 +94,7 @@ func coverage(bytes: PackedByteArray, base: Vector3, label: String) -> Dictionar
 	owner.add_child(player)
 	if player._play_package(bytes) != 0 or not player.is_playing():
 		check(false, label + ": draw-order.lfxp plays")
-	player.set_process(false)
+	player.set_process_internal(false)
 	for i in range(4):
 		player._advance(1.0 / 60.0)
 		await process_frame
@@ -183,5 +183,5 @@ func play(bytes: PackedByteArray, position: Vector3) -> Dictionary:
 	if player._play_package(bytes) != 0 or not player.is_playing():
 		check(false, "bounds-cpu-owner.lfxp plays at " + str(position))
 		return {}
-	player.set_process(false)
+	player.set_process_internal(false)
 	return {"owner": owner, "player": player}

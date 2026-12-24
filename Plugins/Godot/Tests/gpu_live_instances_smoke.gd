@@ -72,7 +72,7 @@ func make_player(file: String, mesh: Mesh) -> Variant:
 	if mesh != null:
 		check(player.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", mesh) == 0, "the mesh binds")
 	check(player._play_package(FileAccess.get_file_as_bytes("res://" + file)) == 0, file + " plays: " + player.get_gpu_error())
-	player.set_process(false)
+	player.set_process_internal(false)
 	check(player._advance(1.0 / 60.0) == 0, "first frame")
 	if mesh == null:
 		for child in 3:

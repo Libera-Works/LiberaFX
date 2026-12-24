@@ -13,7 +13,7 @@ func run() -> void:
 			return
 	var viewport := make_viewport()
 	var player: Variant = load_player(viewport)
-	player.set_process(false)
+	player.set_process_internal(false)
 	var results := {}
 	for sample: String in ["StillSmoke", "FluidWind"]:
 		if not check(player._play_package(FileAccess.get_file_as_bytes("res://" + sample + ".lfxp")) == 0, sample + " loads: " + player.get_gpu_error()):

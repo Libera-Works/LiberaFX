@@ -34,7 +34,7 @@ func run() -> void:
 	for restart in range(2):
 		if not check(player._play_package(bytes) == 0, "Nested CPU package starts"):
 			return
-		player.set_process(false)
+		player.set_process_internal(false)
 		if not check(player._advance(0.0) == 0, "Nested start advances"):
 			return
 		for tick in range(30):

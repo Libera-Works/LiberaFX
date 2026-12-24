@@ -243,13 +243,13 @@ func play(sample: Dictionary, package: PackedByteArray, times: Array, reduce: bo
 		holder.queue_free()
 		return pictures
 	holder.add_child(player)
-	player.set_process(false)
+	player.set_process_internal(false)
 	player.set("seed", 1)
 	prepare(sample, holder)
 	var result := int(player.call("_play_package", package))
 	# What other nodes publish (Field Sources, Point Sources) comes in when the player runs with the scene.
 	var with_scene: bool = sample.has("source") or sample.has("chandeliers")
-	player.set_process(with_scene)
+	player.set_process_internal(with_scene)
 	if result == 0 and not with_scene:
 		result = int(player.call("_advance", 0.0))
 	var frame := 0

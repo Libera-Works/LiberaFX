@@ -130,7 +130,7 @@ func child(on: bool) -> void:
 	var effect: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(effect)
 	var played: int = effect._play_package(FileAccess.get_file_as_bytes("res://gpu-procedural-model.lfxp"))
-	effect.set_process(false)
+	effect.set_process_internal(false)
 	for frame in 60:
 		played = maxi(played, effect._advance(1.0 / 60.0))
 		await process_frame

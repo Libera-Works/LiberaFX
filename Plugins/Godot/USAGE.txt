@@ -3,7 +3,7 @@ LIBERA FX for Godot 4.8
 
 Prepared/shared simulation: assign the package to a LiberaFxEffect in the scene
 tree and call prewarm(capacity, workers) while the game loads. Every effect that
-plays the package takes a prepared instance. Normal _process gathers independent
+plays the package takes a prepared instance. Normal processing gathers independent
 effects into a shared bounded executor. See source SDK
 docs/runtime-shared-simulation.md for limits.
 prewarm() prepares 16 hosts with 4 preparation workers (#153); the

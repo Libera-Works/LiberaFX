@@ -11,6 +11,7 @@
 		$Torch.send_signal("Impact", hit_position)
 		$Torch.finish()
 		[/codeblock]
+		A script on the node may have [method Node._ready], [method Node._process] and the like of its own; the effect does its work beside them. To step the effect by hand, call [method Node.set_process_internal] with [code]false[/code].
 		Call it from the main thread. Methods that return an [int] return [code]0[/code] when they worked, otherwise a result code.
 	</description>
 	<tutorials>

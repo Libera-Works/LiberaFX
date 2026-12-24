@@ -22,7 +22,7 @@ func run() -> void:
 			"fluid-world-large loads: " + player.get_gpu_error()):
 		return
 	# Stepped by hand like Unreal's ticks (#188).
-	player.set_process(false)
+	player.set_process_internal(false)
 	if not check(player._advance(0.0) == 0, "Starts: " + player.get_gpu_error()):
 		return
 	for frame in range(66):

@@ -63,7 +63,7 @@ func run() -> void:
 		push_error("FAIL: attach.lfxp does not play")
 		quit(1)
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	for frame in range(1, frames + 1):
 		pose.call(frame)
 		await process_frame # the skeleton and the attachment take the new pose

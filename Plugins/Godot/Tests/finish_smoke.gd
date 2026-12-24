@@ -281,7 +281,7 @@ func play(package_name: String) -> Variant:
 			heard.append(event.name))
 	if not check(player._play_package(bytes) == 0, "Play %s: %s" % [package_name, player.get_gpu_error()]):
 		return null
-	player.set_process(false)
+	player.set_process_internal(false)
 	return player
 
 

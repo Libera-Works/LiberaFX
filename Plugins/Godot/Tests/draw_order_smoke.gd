@@ -131,7 +131,7 @@ func build(copies: Array, view: Dictionary) -> Dictionary:
 		if player._play_package(packages_cache[item.package]) != 0 or not player.is_playing():
 			push_error("FAIL %s: package %s does not play" % [item.name, item.package])
 			failures += 1
-		player.set_process(false)
+		player.set_process_internal(false)
 		players.append(player)
 	return {"viewport": viewport, "camera": camera, "players": players}
 

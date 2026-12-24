@@ -234,7 +234,7 @@ func start(package: String, material: Material, count := 4, cube_size := 0.4, te
 			player.set_texture_binding(TEXTURE, texture)
 		if not check(player._play_package(bytes) == 0, "%s plays: %s" % [package, player.get_gpu_error()]):
 			return []
-		player.set_process(false)
+		player.set_process_internal(false)
 		players.append(player)
 	return players
 

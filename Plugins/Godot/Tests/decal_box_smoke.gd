@@ -190,7 +190,7 @@ func gpu_row() -> void:
 		if int(rows.get("active", 0)) == 16:
 			break
 	if check(int(rows.get("active", 0)) == 16, "16 GPU decals: %s" % [rows.get("active")]):
-		effect.set_process(false)
+		effect.set_process_internal(false)
 		image = await shot("gpu-row-still")
 		rows = effect.call("_test_read_gpu_decals", 0)
 		var wrong := 0

@@ -20,7 +20,7 @@ func particles(file: String) -> PackedByteArray:
 	if player._play_package(bytes) != 0:
 		print("GAME_REFUSED: ", player.get_gpu_error())
 		return PackedByteArray()
-	player.set_process(false) # playing turns it on: the steps are made by hand
+	player.set_process_internal(false) # playing turns it on: the steps are made by hand
 	for frame in 40:
 		if player._advance(1.0 / 60.0) != 0:
 			print("GAME_FAILED: ", player.get_gpu_error())

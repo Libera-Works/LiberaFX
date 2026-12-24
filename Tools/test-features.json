@@ -2607,6 +2607,7 @@
         "Plugins/Unity/Editor/Inspectors/LiberaFxEffectEditor.cs",
         "Plugins/Godot/src/Player/LiberaFxGodotPlayerInitial.cpp",
         "Plugins/Godot/Tests/initial_values_smoke.gd",
+        "Plugins/Godot/Tests/node_script_smoke.gd",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Assets/LiberaEffectComponentDetails.*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaInitialValueTests.cpp"
       ],
@@ -2614,7 +2615,7 @@
       "tests": {
         "ctest": ["liberafx_interop_game_api_tests"],
         "unreal": ["Libera.Runtime.GameApi", "Libera.Runtime.InitialValues"],
-        "godot": ["game_api_smoke", "initial_values_smoke", "game_api_handlers_smoke", "reparent_smoke"],
+        "godot": ["game_api_smoke", "initial_values_smoke", "node_script_smoke", "game_api_handlers_smoke", "reparent_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaGameApiVerification.Run"]
       },
       "smoke": {

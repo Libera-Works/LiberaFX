@@ -33,7 +33,7 @@ func lit_pixels(image: Image) -> int:
 
 # 60 manual advances of 1/60 s (no wall-clock time), then the drawn frame.
 func picture(player: Variant) -> Image:
-	player.set_process(false)
+	player.set_process_internal(false)
 	for frame in 60:
 		check(player._advance(1.0 / 60.0) == 0, "advance: " + player.get_gpu_error())
 		await process_frame

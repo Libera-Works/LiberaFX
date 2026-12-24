@@ -51,7 +51,7 @@ func run() -> void:
 		push_error("FAIL: spline-follow.lfxp does not play")
 		quit(1)
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	player._advance(1.0 / 60.0)
 	var born := offsets(player, system, particles, radius)
 	for frame in range(frames):

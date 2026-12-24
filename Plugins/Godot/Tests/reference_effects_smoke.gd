@@ -41,7 +41,7 @@ func run() -> void:
 		root.add_child(player)
 		if not check(player._play_package(bytes) == 0, "Play " + name + ": " + player.get_gpu_error()):
 			return
-		player.set_process(false)
+		player.set_process_internal(false)
 		var peak := 0
 		for frame in 60:
 			# A short one-shot (Muzzle Flash) ends inside the second; it is not advanced after that.
@@ -70,7 +70,7 @@ func check_without_camera(camera: Camera3D) -> bool:
 	root.add_child(player)
 	if not check(player._play_package(bytes) == 0, "The Trail starts without a camera: " + player.get_gpu_error()):
 		return false
-	player.set_process(false)
+	player.set_process_internal(false)
 	for phase in ["no camera yet", "with a camera", "the camera is gone"]:
 		var has_camera: bool = phase == "with a camera"
 		if has_camera:

@@ -43,7 +43,7 @@ func run() -> void:
 	view.add_child(player)
 	if not check(player._play_package(package) == 0, "The effect loads"):
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	# Where the outer edge of each box is, by the effect's time: 0.49 + 0.75 * place.
 	var edge := func(place: float) -> float: return 0.49 + 0.75 * place
 	var expected := {6: [0.2, -1.0, 0.75, 0.2], 75: [0.5, 0.25, 0.75, 1.0]}

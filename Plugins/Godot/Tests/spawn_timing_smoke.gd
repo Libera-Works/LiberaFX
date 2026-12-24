@@ -47,7 +47,7 @@ func run() -> void:
 	holder.add_child(player)
 	if not check(player._play_package(bytes) == 0, "Play spawn-timing: " + player.get_gpu_error()):
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	for frame in FRAMES + 1:
 		if frame > 0 and not check(player._advance(STEP) == 0, "Frame %d: %s" % [frame, player.get_gpu_error()]):
 			return

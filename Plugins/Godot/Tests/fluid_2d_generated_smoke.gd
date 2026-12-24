@@ -13,7 +13,7 @@ func run() -> void:
 	var package := FileAccess.get_file_as_bytes("res://generated-output.lfxp")
 	if not check(player._play_package(package) == 0, "Generated resource package loads: " + player.get_gpu_error()):
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	for step in range(30):
 		if not check(player._advance(1.0 / 60.0) == 0, "Generated resource frame advances: " + player.get_gpu_error()):
 			return
@@ -28,7 +28,7 @@ func run() -> void:
 	var peer: Variant = load_player(viewport)
 	if not check(peer._play_package(package) == 0, "Independent generated resource scope loads"):
 		return
-	peer.set_process(false)
+	peer.set_process_internal(false)
 	player.stop()
 	var blank: Dictionary = await capture(viewport, true)
 	if not check(blank.colored == 0, "Retirement clears the consumer; sibling source remains initially blank"):
@@ -42,14 +42,14 @@ func run() -> void:
 	peer.stop()
 	if not check(player._play_package(package) == 0 and player._advance(0.0) == 0, "Generated resource scope restarts"):
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	var restarted: Dictionary = await capture(viewport, true)
 	if not check(restarted.colored == 0, "Restart clears generated storage"):
 		return
 	player.stop()
 	if not check(player._play_package(FileAccess.get_file_as_bytes("res://fluid-only.lfxp")) == 0, "Automatic plane control loads"):
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	for step in range(30):
 		if not check(player._advance(1.0 / 60.0) == 0, "Control advances"):
 			return

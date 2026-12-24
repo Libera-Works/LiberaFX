@@ -21,7 +21,7 @@ func run() -> void:
 	root.add_child(player)
 	if not check(player._play_package(package) == 0, "CPU particle package loads"):
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	if not check(player._advance(0.0) == 0 and player._advance(1.0) == 0,
 			"CPU particle simulation advances"):
 		return

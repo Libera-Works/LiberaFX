@@ -76,7 +76,7 @@ func run() -> void:
 	owner.add_child(player)
 	if player._play_package(package) != 0 or not player.is_playing():
 		fail("quality-lod.lfxp does not play")
-	player.set_process(false)
+	player.set_process_internal(false)
 
 	for tier in [2, 0]:
 		set_tier(tier)
@@ -204,7 +204,7 @@ func fade_per_view(near_view: SubViewport, far_view: SubViewport, far_camera: Ca
 	if player._play_package(package) != 0 or not player.is_playing():
 		fail("%s does not play" % file)
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	for i in range(grow_frames):
 		player._advance(1.0 / 60.0)
 		await process_frame
@@ -310,7 +310,7 @@ func skip_while_unseen(near_view: SubViewport, near_camera: Camera3D, far_camera
 	if player._play_package(package) != 0 or not player.is_playing():
 		fail("%s does not play" % file)
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	for i in range(40):
 		player._advance(1.0 / 60.0)
 		await process_frame
@@ -383,7 +383,7 @@ func gpu_stop(parent: Node) -> void:
 	if player._play_package(package) != 0 or not player.is_playing():
 		fail("quality-stop-gpu.lfxp does not play: " + player.get_gpu_error())
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	var counts := []
 	for tier in [2, 0, 2]:
 		set_tier(tier)

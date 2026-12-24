@@ -95,7 +95,7 @@ func dead_particles() -> void:
 		holder.add_child(player)
 		if not load_fixture(player, "DistortionShockwave"):
 			return
-		player.set_process(false)
+		player.set_process_internal(false)
 		players.append(player)
 	players[0]._test_set_draw_batching(true)
 	for step in range(120):
@@ -153,7 +153,7 @@ func run() -> void:
 		if not load_fixture(player, entry[0]):
 			quit(1)
 			return
-		player.set_process(false) # after play_package, which turns processing on: only advance_together steps
+		player.set_process_internal(false) # after play_package, which turns processing on: only advance_together steps
 		players.append(player)
 	var others: Array = players.slice(1)
 	players[0]._test_set_draw_batching(true)
@@ -171,7 +171,7 @@ func run() -> void:
 			if not load_fixture(player, "engine-fountain-time-1k"):
 				quit(1)
 				return
-			player.set_process(false)
+			player.set_process_internal(false)
 			if step == 25:
 				player.set_time_scale(0.5)
 			players.append(player)

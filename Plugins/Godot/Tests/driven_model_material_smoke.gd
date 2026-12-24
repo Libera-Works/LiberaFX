@@ -57,7 +57,7 @@ func gpu_case() -> bool:
 		return false
 	if not check(player._play_package(bytes) == 0, "Play the GPU model package: " + player.get_gpu_error()):
 		return false
-	player.set_process(false)
+	player.set_process_internal(false)
 	var samples: Array = []
 	for step in [0.3, 0.45]:
 		if not check(player._advance(step) == 0, "GPU advance: " + player.get_gpu_error()):
@@ -114,7 +114,7 @@ func cpu_case() -> bool:
 		return false
 	if not check(player._play_package(bytes) == 0, "Play the CPU phase render package"):
 		return false
-	player.set_process(false)
+	player.set_process_internal(false)
 	# Phase 0 (red) until 1 s, phase 1 (green) from 1.5 s, phase 2 (blue) from 4.5 s.
 	var elapsed := 0.0
 	for sample in [[0.5, 0], [2.0, 1], [5.0, 2]]:

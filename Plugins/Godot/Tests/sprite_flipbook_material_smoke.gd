@@ -39,7 +39,7 @@ func run() -> void:
 	viewport.add_child(player)
 	if not check(player._play_package(FileAccess.get_file_as_bytes("res://SpriteFlipbook.lfxp")) == 0, "Sprite flipbook package failed: " + player.get_gpu_error()):
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	if not check(player._advance(0.5) == 0, "Advance failed: " + player.get_gpu_error()):
 		return
 	await process_frame

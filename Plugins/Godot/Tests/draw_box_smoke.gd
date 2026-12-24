@@ -101,7 +101,7 @@ func play(name: String, measure: bool) -> void:
 	if player._play_package(FileAccess.get_file_as_bytes("res://bounds-draw-%s.lfxp" % name)) != 0:
 		check(false, name + " plays: " + str(player.get_gpu_error()))
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	for index in range(60):
 		player._advance(1.0 / 60.0)
 		await process_frame

@@ -61,7 +61,7 @@ func start_signals() -> void:
 	effect.signal_received.connect(func(event: RefCounted) -> void:
 		heard.append(event.name)
 		check(effect.restart() == 0, "a handler restarts on the Signal of time 0")
-		effect.set_process(false))
+		effect.set_process_internal(false))
 	check(play(effect), "play for the restarting handler")
 	for count in [1, 2, 3]:
 		step(effect)
@@ -108,7 +108,7 @@ func over_at_once() -> void:
 		check(play(effect) and (not finish or effect.finish(0.0) == 0), "play, and the end before the first frame: %s" % finish)
 		check(states.is_empty() and effect.get_state() == before, "before the first frame: %d" % effect.get_state())
 		check(effect.play() == 0 and effect.get_state() == before, "play again does nothing")
-		effect.set_process(false)
+		effect.set_process_internal(false)
 		if together:
 			check(effect._advance_together([], STEP) == 0, "a shared advance")
 		else:
@@ -119,7 +119,7 @@ func over_at_once() -> void:
 		effect.free()
 
 
-# Another node pauses the effect after its _process queued a frame for the shared world: that frame is dropped.
+# Another node pauses the effect after its own step queued a frame for the shared world: that frame is dropped.
 func pauses_queued() -> void:
 	for pause: bool in [false, true]:
 		var effect: Variant = effect_of("RootGameIo")
@@ -128,7 +128,7 @@ func pauses_queued() -> void:
 		step(effect)
 		var time: float = effect.get_effect_time()
 		await process_frame
-		effect.notification(Node.NOTIFICATION_PROCESS)
+		effect.notification(Node.NOTIFICATION_INTERNAL_PROCESS)
 		check(effect.get_effect_time() == time, "the frame waits in the queue")
 		effect.paused = pause
 		await process_frame
@@ -145,7 +145,7 @@ func restarts_while_the_queue_is_full() -> void:
 		heard.append(event.name)
 		if heard.size() == 1:
 			check(effect.restart() == 0, "a handler restarts a full effect")
-			effect.set_process(false))
+			effect.set_process_internal(false))
 	if not play(effect):
 		return
 	for index in 200:
@@ -172,7 +172,7 @@ func restarts_after_a_force() -> void:
 			return
 		inside[0] = true
 		check(effect.force_terminate_child(outer, 1) == 0 and effect.restart() == 0, "force an instance, then restart")
-		effect.set_process(false)
+		effect.set_process_internal(false)
 		reports(effect, 1))
 	if not play(effect):
 		return
@@ -202,13 +202,13 @@ func restarts_in_an_action() -> void:
 			return
 		check(effect.send_signal("trigger") == 0, "run the action")
 		step(effect)
-		effect.set_process(false)
+		effect.set_process_internal(false)
 		check(advances(effect) == 0 and effect.is_playing(), "the start step waits: %d" % advances(effect))
 		if engine:
 			await process_frame
-			effect.set_process(true)
+			effect.set_process_internal(true)
 			await process_frame
-			effect.set_process(false)
+			effect.set_process_internal(false)
 		else:
 			check(effect._advance_together([], STEP) == 0, "a shared advance")
 		check(advances(effect) == 2, "the start step, then the frame (engine: %s): %d" % [engine, advances(effect)])
@@ -284,7 +284,7 @@ func package_of(package_name: String) -> Resource:
 # The test gives the time.
 func play(effect: Variant) -> bool:
 	var result: int = effect.play()
-	effect.set_process(false)
+	effect.set_process_internal(false)
 	return check(result == 0 and effect.is_playing(), "play: %d %s" % [result, effect.get_gpu_error()])
 
 

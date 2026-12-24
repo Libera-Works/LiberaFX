@@ -50,13 +50,12 @@ Effect->Play();
 ```
 
 ```gdscript
-# Godot。hit.tscn は Node3D の下に Effect という名前の LiberaFxEffect を置いたシーン。Autoplay はオフ
-var hit := preload("res://fx/hit.tscn").instantiate() as Node3D
-var fx: LiberaFxEffect = hit.get_node("Effect")
+# Godot。hit.tscn は LiberaFxEffect のシーン。Autoplay はオフ
+var fx: LiberaFxEffect = preload("res://fx/hit.tscn").instantiate()
 fx.set_initial_property("Power", 2.0)
 fx.set_initial_property("Tint", Color.CYAN)
-add_child(hit)
-hit.global_position = point
+add_child(fx)
+fx.global_position = point
 fx.play()
 ```
 
@@ -158,15 +157,13 @@ if (State == ELiberaEffectState::Finished || State == ELiberaEffectState::Failed
 ```
 
 ```gdscript
-# Godot。エフェクトの上のノードに付けるスクリプト
-@onready var fx: LiberaFxEffect = $Effect
+# Godot。エフェクトのノードに付けるスクリプト
+extends LiberaFxEffect
 
 func _process(_delta: float) -> void:
-    if fx.get_state() in [LiberaFxEffect.STATE_FINISHED, LiberaFxEffect.STATE_FAILED]:
+    if get_state() in [STATE_FINISHED, STATE_FAILED]:
         queue_free()
 ```
-
-Godot では、`LiberaFxEffect` ノード自身に付けたスクリプトに `_ready`、`_process`、`_enter_tree`、`_exit_tree` を書かないでください。エフェクト自身の処理と置き換わり、自動で始まらなかったり、止まったままになったりします。ここのように、自分のノードの下にエフェクトを置きます。
 
 調べる代わりに知らせてほしいときは、[State Signal](game-io.md#state-signal) を受け取ります。ゲームの中のすべてのエフェクトについて、終わったことと、その理由が届きます。
 

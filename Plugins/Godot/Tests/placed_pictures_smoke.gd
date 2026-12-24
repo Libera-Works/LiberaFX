@@ -87,7 +87,7 @@ func draw(directory: String, setup: PackedStringArray, words: PackedStringArray,
 	player.position = place(words, 2)
 	if not check(player._play_package(bytes) == 0, words[1] + " plays: " + str(player.get_gpu_error())):
 		return nothing
-	player.set_process(false)
+	player.set_process_internal(false)
 	if not check(player._advance(0.0) == 0, "The effect starts"):
 		return nothing
 	for step in range(int(setup[2])):

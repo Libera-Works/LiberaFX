@@ -52,7 +52,7 @@ func run() -> void:
 		return
 	if not check(player._play_package(package) == 0, "The effect loads"):
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	var at := func(x: float, y: float) -> Vector2i: return Vector2i(camera.unproject_position(Vector3(x, y, 0)))
 	# The scale is 1 - t. Sprites at x = -4, models at -2, metaballs (radius 0.25) at 0; shrinking at y = 0, flat at 2.
 	# #368: the sprites at x = 2 grow with Time in their Render Graph: 1 m a second up to 1 m at y = 1, and at y = 3 in a

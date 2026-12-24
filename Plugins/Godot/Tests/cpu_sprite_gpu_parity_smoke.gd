@@ -66,7 +66,7 @@ func exercise(name: String, frames: int, model := false) -> Dictionary:
 	if not check(player._play_package(bytes) == 0, "%s: plays" % name):
 		player.queue_free()
 		return {}
-	player.set_process(false)
+	player.set_process_internal(false)
 	# Fill the effect for a while, one 1/60 s step per frame.
 	for step in range(frames):
 		if player._advance(1.0 / 60.0) != 0:

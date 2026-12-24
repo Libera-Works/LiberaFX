@@ -78,7 +78,7 @@ func play(bytes: PackedByteArray, groups: Array, world_id: String, interpolate: 
 		return null
 	if not check(player._play_package(bytes) == 0, "play owner-follow: %s" % player.get_gpu_error()):
 		return null
-	player.set_process(false)
+	player.set_process_internal(false)
 	var local := [Vector3(0, 2, 0), Vector3.ZERO]
 	var worst := 0.0
 	var lagging := 0

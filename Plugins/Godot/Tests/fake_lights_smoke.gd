@@ -137,7 +137,7 @@ func view(of: World3D, from_above: bool) -> void:
 func play() -> Variant:
 	var effect: Variant = ClassDB.instantiate("LiberaFxEffect")
 	views[0].add_child(effect)
-	effect.set_process(false)
+	effect.set_process_internal(false)
 	check(effect._play_package(FileAccess.get_file_as_bytes("res://lights-fake.lfxp")) == 0, "lights-fake.lfxp plays: %s" % effect.get_gpu_error())
 	return effect
 

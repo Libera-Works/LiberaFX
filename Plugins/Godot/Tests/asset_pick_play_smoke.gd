@@ -43,7 +43,7 @@ func run() -> void:
 	root.add_child(effect)
 	if not check(effect.play() == 0, "The effect plays the picked package"):
 		return
-	effect.set_process(false)
+	effect.set_process_internal(false)
 	for seconds in [0.0, 0.5]:
 		if not check(effect._advance(seconds) == 0, "The effect advances"):
 			return

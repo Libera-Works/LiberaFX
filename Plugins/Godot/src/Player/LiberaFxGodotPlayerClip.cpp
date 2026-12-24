@@ -282,7 +282,7 @@ void LiberaFxEffect::set_clip_player(const NodePath& path)
 void LiberaFxEffect::startClipPreview()
 {
     clipPreview_ = true;
-    set_process(true);
+    set_process_internal(true);
 }
 
 // In the editor the effect shows the picture of the time at which `clip_player` stands, also while that time is moved by hand:
@@ -296,7 +296,7 @@ void LiberaFxEffect::previewClip()
     const auto range = animation.is_valid() ? rangeAt(*player, animation, this, at) : Range{};
     if (range.from < 0 || package_.is_null()) {
         if (std::exchange(clipShown_, ClipShown{}).begun) stop();
-        set_process(true);
+        set_process_internal(true);
         return;
     }
     // The effect's own time: an animation that plays faster gives it less.
@@ -331,7 +331,7 @@ void LiberaFxEffect::previewClip()
     }
     if (state_ != STATE_LOADING) shown.at = until; // over, or failed: not again in each frame. Loading: made up for later
     if (posed) player->seek(at, true, true);
-    set_process(true); // the end of a play switches it off
+    set_process_internal(true); // the end of a play switches it off
 }
 
 void LiberaFxEffect::endClip(ClipEnd reason)

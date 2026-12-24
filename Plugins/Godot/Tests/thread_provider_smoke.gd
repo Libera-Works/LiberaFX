@@ -94,7 +94,7 @@ func play(kinds: Array, lanes: int, frames: int, digest: bool, warmup: int = 0) 
 		if not check(player._play_package(packages[kinds[i]]) == 0, "Play effect %d" % i):
 			return {}
 		# Stepped by this script with exact 1/60 s steps (the frame's own delta varies at the start of a run).
-		player.set_process(false)
+		player.set_process_internal(false)
 		players.append(player)
 	var advance := 0.0
 	var process := 0.0

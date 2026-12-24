@@ -48,7 +48,7 @@ func selected(path: String, tier: int, node: String) -> float:
 	if bytes.is_empty() or player._play_package(bytes) != 0 or not player.is_playing():
 		push_error("FAIL: %s does not play" % path)
 	else:
-		player.set_process(false)
+		player.set_process_internal(false)
 		check(player._advance(1.0 / 60.0) == 0, "advance " + path)
 		var values: PackedFloat64Array = player._read_value(node)
 		if values.size() == 1:

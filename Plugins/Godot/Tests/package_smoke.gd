@@ -44,7 +44,7 @@ func run() -> void:
 			and player.get_playback_generation() == generation and player.is_playing(),
 			"Truncated LFXP is rejected without replacing the active package"):
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 
 	var ports: Array = player.get_game_io_ports()
 	var property_name := ""
@@ -86,7 +86,7 @@ func run() -> void:
 	if not check(replacement_result == 0 and player.is_playing(),
 			"Game I/O callback can replace package playback"):
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	if not check(has_event("", "output_signal", []),
 			"Named output signal event is emitted"):
 		return
@@ -100,7 +100,7 @@ func run() -> void:
 	if not check(not camera_package.is_empty() and player._play_package(camera_package) == 0,
 			"Compiler-produced CurrentCamera package loads"):
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	if not check(player._advance(0.01) == 0, "Explicit Camera3D snapshot advances"):
 		return
 	if not check(has_event("cameraPosition", "output_property", [10.0, 20.0, -30.0]) and
@@ -154,7 +154,7 @@ func verify_script_action(player: Variant) -> bool:
 		return false
 	if not check(player._play_package(package) == 0, "Script action fixture loads"):
 		return false
-	player.set_process(false)
+	player.set_process_internal(false)
 	if not check(player._advance(0.01) == 0, "Script action fixture starts"):
 		return false
 	received_events.clear()
@@ -176,7 +176,7 @@ func verify_script_action(player: Variant) -> bool:
 			and player.send_signal("trigger") == 0 and player._advance(0.01) == 0
 			and calls == ["action.sample"], "Action can replace its playback"):
 		return false
-	player.set_process(false)
+	player.set_process_internal(false)
 	received_events.clear()
 	return check(player._advance(0.01) == 0 and has_event("observed", "output_property", [0.0])
 		and not has_event("observed", "output_property", [999.0]),

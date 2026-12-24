@@ -76,7 +76,7 @@ func make_players(file: String, count: int) -> Array:
 		player.runtime_profile = "user://gpu_pool_scope_smoke.lfxprofile"
 		if not check(player._play_package(bytes) == 0, "%s plays (player %d)" % [file, index]):
 			break
-		player.set_process(false)
+		player.set_process_internal(false)
 		players.append(player)
 	return players
 

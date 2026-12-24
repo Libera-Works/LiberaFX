@@ -77,7 +77,7 @@ func play(row: Array) -> void:
 	var step := [0]
 	effect.signal_received.connect(func(event: RefCounted) -> void: heard.append("%d:%s" % [step[0], event.name]))
 	check(effect._play_package(bytes) == 0, "%s plays: %s" % [row[0], effect.get_gpu_error()])
-	effect.set_process(false)
+	effect.set_process_internal(false)
 	var state: int = effect.get_state()
 	for index in int(row[4]):
 		step[0] = index + 1

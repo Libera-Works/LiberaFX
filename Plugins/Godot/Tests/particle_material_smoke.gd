@@ -41,7 +41,7 @@ func run() -> void:
 func verify(player: Variant, viewport: SubViewport, package: String) -> bool:
 	if not check(player._play_package(FileAccess.get_file_as_bytes("res://%s.lfxp" % package)) == 0, "%s failed: " % package + player.get_gpu_error()):
 		return false
-	player.set_process(false)
+	player.set_process_internal(false)
 	var advanced: int = player._advance(0.1)
 	if not check(advanced == 0, "%s: advance failed (%d): " % [package, advanced] + player.get_gpu_error()):
 		return false

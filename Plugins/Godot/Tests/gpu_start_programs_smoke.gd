@@ -37,7 +37,7 @@ func add_player() -> Variant:
 
 func play(player: Variant, bytes: PackedByteArray, label: String) -> void:
 	check(player._play_package(bytes) == 0, "%s plays: %s" % [label, player.get_gpu_error()])
-	player.set_process(false) # advanced by hand
+	player.set_process_internal(false) # advanced by hand
 
 
 # 60 manual advances of 1/60 s, then the drawn frame.

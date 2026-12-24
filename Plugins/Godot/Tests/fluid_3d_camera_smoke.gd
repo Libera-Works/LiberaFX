@@ -67,7 +67,7 @@ func run() -> void:
 	var player: Variant = load_player(viewport)
 	if not check(player._play_package(FileAccess.get_file_as_bytes("res://Fluid3DSmoke.lfxp")) == 0, "The sample loads: " + player.get_gpu_error()):
 		return
-	player.set_process(false)
+	player.set_process_internal(false)
 	for frame in range(66):
 		if not check(player._advance(1.0 / 30.0) == 0, "The sample advances: " + player.get_gpu_error()):
 			return

@@ -99,7 +99,7 @@ func run() -> void:
 		owner.add_child(player)
 		player.set_texture_binding(TEXTURE, texture)
 		check(player._play_package(package) == 0, names[column] + " plays")
-		player.set_process(false)
+		player.set_process_internal(false)
 		players.append(player)
 	for frame in 80: # a GPU particle is born every second
 		for player: Variant in players:

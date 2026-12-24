@@ -40,7 +40,7 @@ func make_players(file: String, count: int) -> Array:
 		holder.add_child(player)
 		if not check(player._play_package(bytes) == 0, "%s: plays" % file):
 			return []
-		player.set_process(false) # after play_package: only advance_together steps
+		player.set_process_internal(false) # after play_package: only advance_together steps
 		if file.contains("scroll"):
 			player.set_time_scale(0.75 + 0.5 * index / count)
 		players.append(player)
