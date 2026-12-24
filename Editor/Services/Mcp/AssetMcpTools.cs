@@ -230,13 +230,15 @@ public sealed class AssetMcpTools
         Json(assets.RenderStatus(Peer(clientId)));
 
     [McpServerTool(Name = "libera_create_game_effect", Destructive = false, OpenWorld = false)]
-    [Description("Append an editable game-effect prototype using ordinary CPU particle/procedural graphs. Archetypes: HitImpact (打撃), HitSlash (斬撃), FireMagic (炎), MagicCircle (魔法陣), DarkMagic (闇), LightMagic (光), HealingMagic (回復), DustPuff (土煙), Explosion (爆発), Rain (雨), Snow (雪), Lightning (雷). Rain/snow follow camera position; lightning stays world anchored. No imported images or dedicated effect nodes. Interpret FF/Dragon Quest references as timing, silhouette and palette briefs, then tune the source graph. Verify actual appearance with preview status and a captured frame.")]
+    [Description("Append an editable game-effect prototype using ordinary CPU particle/procedural graphs. Archetypes: HitImpact (打撃), HitSlash (斬撃), FireMagic (炎), MagicCircle (魔法陣), DarkMagic (闇), LightMagic (光), HealingMagic (回復), DustPuff (土煙), Explosion (爆発), Rain (雨), Snow (雪), Lightning (雷). Rain/snow follow camera position. Lightning is a painted strike from the sky, 9 m high, violet, over after 1 s: duration and theme do not change it. No imported images or dedicated effect nodes. Interpret FF/Dragon Quest references as timing, silhouette and palette briefs, then tune the source graph. Verify actual appearance with preview status and a captured frame.")]
     public static async Task<string> CreateGameEffect(ActiveGraphProvider graph,
         [Description("HitImpact, HitSlash, FireMagic, MagicCircle, DarkMagic, LightMagic, HealingMagic, DustPuff, Explosion, Rain, Snow or Lightning.")] string archetype,
         [Description("Particle lifetime or fade duration, 0.05–30 seconds. Omit for a suitable per-template default.")] double? duration = null,
         [Description("auto, fire, dark, light, heal, ice or earth.")] string theme = "auto") =>
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
+            if (GameEffectTemplates.HasItsOwnLook(archetype) && (duration is not null || theme != "auto"))
+                throw new McpException(archetype + " has a length (1 s) and colours of its own. Leave out duration and theme, and change the colours in its Bolt material, block Colours.");
             var seconds = duration ?? GameEffectTemplates.DefaultDuration(archetype);
             var sample = GameEffectTemplates.Create(archetype, seconds, theme);
             var before = graph.Graph.Nodes.Select(node => node.Id).ToHashSet();

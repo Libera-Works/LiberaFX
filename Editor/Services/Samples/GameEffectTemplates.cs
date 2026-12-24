@@ -11,7 +11,10 @@ public static class GameEffectTemplates
          "DustPuff", "Explosion", "Rain", "Snow", "Lightning"];
 
     public static double DefaultDuration(string archetype) => archetype switch
-    { "Rain" => 2, "Snow" => 12, "Lightning" => .2, "HitImpact" or "HitSlash" => .3, "Explosion" => .7, _ => 2 };
+    { "Rain" => 2, "Snow" => 12, "Lightning" => 1, "HitImpact" or "HitSlash" => .3, "Explosion" => .7, _ => 2 };
+
+    /// <summary>Lightning is the painted strike of the sample LightningStrikeToon: drawings with a rhythm and colours of their own, so duration and theme do not change it.</summary>
+    public static bool HasItsOwnLook(string archetype) => archetype == "Lightning";
 
     /// <summary>Built from the unwired samples; whatever the template leaves unplaced then follows the owner (#92).</summary>
     public static GraphSnapshot Create(string archetype, double duration = 1, string theme = "auto") =>
@@ -21,9 +24,10 @@ public static class GameEffectTemplates
     {
         if (!Names.Contains(archetype, StringComparer.Ordinal) || !double.IsFinite(duration) || duration is < .05 or > 30)
             throw new ArgumentException("Choose a supported effect template and a duration from 0.05 to 30 seconds.");
+        if (HasItsOwnLook(archetype)) return ParticleSamples.CreateAuthored(ParticleSamples.LightningStrikeToonName);
         var palette = theme == "auto" ? archetype switch
         { "FireMagic" or "Explosion" => "fire", "DarkMagic" => "dark", "HealingMagic" => "heal",
-          "DustPuff" => "earth", "Rain" or "Snow" or "Lightning" => "ice", _ => "light" } : theme;
+          "DustPuff" => "earth", "Rain" or "Snow" => "ice", _ => "light" } : theme;
         double[] rgb = palette switch
         {
             "fire" => [2, .35, .03], "dark" => [.65, .08, 1.4], "heal" => [.2, 1.8, .5],
@@ -32,7 +36,6 @@ public static class GameEffectTemplates
             _ => throw new ArgumentException("Theme must be auto, fire, dark, heal, light, ice or earth.")
         };
         if (archetype is "HitSlash" or "MagicCircle") return Procedural(archetype, duration, rgb);
-        if (archetype == "Lightning") return Lightning(duration, rgb);
         var weather = archetype is "Rain" or "Snow";
         var fountain = weather || archetype is "FireMagic" or "HealingMagic" or "LightMagic";
         var graph = ParticleSamples.CreateAuthored(fountain ? "CpuFountain" : "CpuRadial");
@@ -106,26 +109,6 @@ public static class GameEffectTemplates
                 .Append(new(shape.Id, spawnOut.Id, "position", "position"))
                 .Append(new(velocityConst.Id, spawnOut.Id, "velocity")).ToArray()
         };
-    }
-
-    private static GraphSnapshot Lightning(double duration, double[] rgb)
-    {
-        var graph = ProceduralSamples.CreateAuthored("Beam");
-        var bolt = graph with { Nodes = graph.Nodes.Select(node =>
-        {
-            if (ProceduralResourceSchema.Name(node.Kind) == "ProceduralModel")
-            {
-                var recipe = ProceduralResourceSchema.ReadEffective(node) with
-                {
-                    Shape = 0, Size = [.08f, 5, .08f], SegmentsU = 24, SegmentsV = 1,
-                    Modifiers = [new() { Kind = 5, Axis = 1, Seed = 31, Flags = 1,
-                        Values = [.18f, 9, 0, .8f, .5f, 0,0,0,0,0,0,0,0,0,0,0] }]
-                };
-                return ProceduralGraph.WithRecipe(node with { Name = "Lightning zigzag", ChildGraph = null }, recipe, ownStages: false);
-            }
-            return node;
-        }).ToArray() };
-        return Procedural("Lightning", duration, rgb, bolt);
     }
 
     private static GraphSnapshot FollowCamera(GraphSnapshot graph)
