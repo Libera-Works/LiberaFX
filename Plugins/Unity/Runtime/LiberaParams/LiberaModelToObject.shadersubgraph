@@ -226,7 +226,7 @@
     "m_DisplayName": "Model Position",
     "m_SlotType": 1,
     "m_Hidden": false,
-    "m_ShaderOutputName": "Model Position",
+    "m_ShaderOutputName": "ModelPosition",
     "m_StageCapability": 3,
     "m_Value": {
         "x": 0.0,
@@ -313,7 +313,7 @@
     "m_DisplayName": "Model Normal",
     "m_SlotType": 1,
     "m_Hidden": false,
-    "m_ShaderOutputName": "Model Normal",
+    "m_ShaderOutputName": "ModelNormal",
     "m_StageCapability": 3,
     "m_Value": {
         "x": 0.0,
