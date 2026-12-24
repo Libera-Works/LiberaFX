@@ -136,7 +136,7 @@ The bundled `CpuRibbonFaceCamera.lfxproj` (particles), `CpuPointSetTopology.lfxp
 
 ### A net that moves {#moving-net}
 
-Open `CpuScanDome.lfxproj`: about 1,000 points on a ball, joined by thin lines, open around the player and sway. Its lines never come or go while it moves:
+Open `CpuScanDome.lfxproj`: about 860 points on a ball, joined by thin lines, open around the player and sway. Its lines never come or go while it moves:
 
 1. The points rest. **Spatial** joins near points of the Point Set once, where they rest.
 2. The movement is in the Render Graphs. Each point is moved as it is drawn, by a function of its **Local Position** and the **Time**.

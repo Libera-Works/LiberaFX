@@ -490,13 +490,13 @@
     },
     {
       "file": "Editor/Assets/Samples/CpuScanDome.lfxproj",
-      "node": "5ceb5b02-bc53-468a-9d89-a28d8e1c658b",
+      "node": "a610c3b5-46fe-4a7e-aefb-1960a7b94ff3",
       "kind": "ProceduralMaterial",
       "program": "8862593ae426a75d"
     },
     {
       "file": "Editor/Assets/Samples/CpuScanDome.lfxproj",
-      "node": "990d6c57-f675-4b55-8b45-51d73be12163",
+      "node": "bf3cf0a7-31fd-4343-96fc-ec97bf5480de",
       "kind": "ProceduralMaterial",
       "program": "a48687ce53c768b7"
     },

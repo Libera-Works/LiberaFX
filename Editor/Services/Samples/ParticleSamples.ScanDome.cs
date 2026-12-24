@@ -19,6 +19,8 @@ public static partial class ParticleSamples
 {
     public const string ScanDomeName = "CpuScanDome", ScanDomeExtra = "Extra Seconds", ScanDomeStay = "Stay Until Finished";
     private const string DomePoints = "Dome", DomeLines = "Net";
+    private const uint DomeSidePoints = 12;
+    private const float DomeTurn = 120;
     private const double DomeRadius = 12, DomeOpenSeconds = 5, DomeGoesSeconds = 2, DomeLineWidth = .07, DomeRepeat = 1.6;
     // Only the links with running lights are drawn in the whole width; the line itself ends at .36 of it.
     private const float DomeNarrow = .4f;
@@ -71,14 +73,23 @@ public static partial class ParticleSamples
         root.Wire(matrix, joints, "drawMatrix", "value");
 
         var attributes = new Builder();
-        var size = (float)DomeRadius * 2;
+        // Six square nets that share no point: a side of a cube keeps its outer points half a step from the edge, and the ball under it
+        // gives each side its sixth. (The Box has every edge and corner two or three times, so its lines were drawn as often.)
+        const uint aroundOrigin = 3, inACircle = 7;
+        const float step = 2f / DomeSidePoints;
+        static float[] Moved(float z = 0, float x = 0, float y = 0, float turn = 0) => Sixteen(0, 0, z, x, y, turn, 1, 1, 1);
         var ball = attributes.AddProcedural("ProceduralModel", "Uneven ball", new ProceduralRecipe
         {
-            Shape = 15, Size = [size, size, size], SegmentsU = 12, Modifiers =
+            Shape = 14, Size = [2 - step, 2 - step, 2 - step], SegmentsU = DomeSidePoints - 1, SegmentsV = DomeSidePoints - 1, Modifiers =
             [
-                new() { Kind = 6, Name = "A ball", Values = Sixteen(1, (float)DomeRadius) },
-                new() { Kind = 5, Name = "Points out of their rows", Seed = 5, Count = 1, Values = Sixteen(1.25f, .8f, 0, 0, .5f) },
-                new() { Kind = 6, Name = "Back onto the ball", Values = Sixteen(1, (float)DomeRadius) }
+                new() { Kind = 8, Name = "A side of a cube", Flags = aroundOrigin, Values = Moved(z: 1, turn: 45) },
+                new() { Kind = 8, Name = "The corner up", Flags = aroundOrigin, Values = Moved(x: 35.264389f) },
+                new() { Kind = 10, Name = "Three sides", Axis = 1, Count = 3, Flags = inACircle, Values = Sixteen(0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 360) },
+                new() { Kind = 10, Name = "And the other three", Axis = 0, Count = 2, Flags = inACircle, Values = Sixteen(0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 360) },
+                new() { Kind = 6, Name = "A ball", Flags = aroundOrigin, Values = Sixteen(1, (float)DomeRadius) },
+                new() { Kind = 5, Name = "Points out of their rows", Flags = aroundOrigin, Seed = 5, Count = 1, Values = Sixteen(1.25f, .8f, 0, 0, .5f) },
+                new() { Kind = 6, Name = "Back onto the ball", Flags = aroundOrigin, Values = Sixteen(1, (float)DomeRadius) },
+                new() { Kind = 8, Name = "Turned to its best side", Flags = aroundOrigin, Values = Moved(y: DomeTurn) }
             ]
         });
         attributes.Wire(ball, attributes.Add(PointSetTable.OutputKind, "Point Set", ("name", "string", DomePoints)), "model", "value");
