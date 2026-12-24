@@ -8,11 +8,11 @@ const GpuParticles := preload("res://gpu_particles.generated.gd")
 # Stage Fluid3D*.lfxp (LiberaFx.Tests --particle-sample-fixtures <dir>) next to this script.
 
 # Unreal 5.7 D3D12 totals after 2.2 s (density, smoke, water).
-# The water runs at its real speed since #477 (78300.007 before); Unity and Godot give the same total to the last digit.
+# The water runs at its real speed since #477 and closes over thin air since #474 (74305.466 before); Unity and Godot give 77230.844.
 const UNREAL := {
 	"Fluid3DSmoke": {"density": 913.629, "smoke": 913.629, "water": 0.0},
 	"Fluid3DFire": {"density": 2999.060, "smoke": 2999.060, "water": 0.0},
-	"Fluid3DWater": {"density": 74305.466, "smoke": 0.0, "water": 74305.466},
+	"Fluid3DWater": {"density": 77204.418, "smoke": 0.0, "water": 77204.418},
 	"Fluid3DParticles": {"density": 913.629, "smoke": 913.629, "water": 0.0},
 	"Fluid3DWorldField": {"density": 586.421, "smoke": 586.421, "water": 0.0},
 }

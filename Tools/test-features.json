@@ -3056,6 +3056,7 @@
         "Tests/Fluid3DTests.cs",
         "Core/tests/Gpu/Fluid3DContractTests.cpp",
         "Core/tests/Gpu/Fluid3DLight*",
+        "Core/tests/Gpu/Fluid3DWaterTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSpawnableFluid3DTests.cpp",
         "Plugins/Godot/Tests/fluid_3d_camera_smoke.gd",
         "Plugins/Godot/Tests/fluid_3d_light_smoke.gd",
@@ -3069,7 +3070,7 @@
       "ui": ["--fluid-3d"],
       "tests": {
         "dotnet": ["--fluid-3d", "--world-fields"],
-        "ctest": ["liberafx_fluid3d_contract_tests", "liberafx_fluid3d_events_tests", "liberafx_fluid3d_light_tests", "liberafx_fluid3d_contract_fixture_tests"],
+        "ctest": ["liberafx_fluid3d_contract_tests", "liberafx_fluid3d_events_tests", "liberafx_fluid3d_light_tests", "liberafx_fluid3d_water_tests", "liberafx_fluid3d_contract_fixture_tests"],
         "unreal": ["Libera.Runtime.SceneColour", "Libera.Runtime.Spawnable.Fluid3DSamples", "Libera.Runtime.Spawnable.Fluid3DLargeWorldField"],
         "godot": ["fluid_3d_camera_smoke", "fluid_3d_light_smoke", "fluid_3d_samples_smoke", "fluid_3d_world_field_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFluid3DVerification.Run"]

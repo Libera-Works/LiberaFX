@@ -107,6 +107,15 @@ float LiberaFluid3DSourceWeight(int3 cell)
     return t * t * (3.0 - 2.0 * t);
 }
 
+// The same source for water, which it pours with an edge of little more than one cell. A wider edge would be spray, and air that falls with it, and both
+// would carry air into a pool below.
+float LiberaFluid3DPourWeight(float weight)
+{
+    float3 h = LiberaFluid3DCellSize();
+    float edge = max(LIBERA_CONST(Source).w / (2.0 * min(min(h.x, h.y), h.z)), 1.0);
+    return weight > 0.0 ? saturate(0.5 + (weight - 0.5) * edge) : 0.0;
+}
+
 uint LiberaFluid3DModelKind()
 {
     return uint(LIBERA_CONST(Model).x + 0.5);
@@ -347,6 +356,7 @@ void ApplyForcesMain(uint3 id)
     acceleration += LiberaFluid3DWorldForce(cell);
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
+    if (model == 2u) weight = LiberaFluid3DPourWeight(weight);
     if (weight > 0.0) v = lerp(v, LIBERA_CONST(SourceVelocity).xyz, weight);
     if (model == 2u)
     {
@@ -452,7 +462,18 @@ void AdvectStateMain(uint3 id)
         float fraction = saturate(state.w);
         // Sharpen the interface a little each step so the surface does not smear out.
         fraction = saturate(fraction + dt * 4.0 * fraction * (1.0 - fraction) * (fraction - 0.5));
-        if (weight > 0.0) fraction = max(fraction, saturate(amount) * weight);
+        // The surface closes over air that is thinner than the grid can hold, such as beside a jet where it goes into a pool: fast in a cell between
+        // two full ones, faster than the water may move, and slowly in a cell that is mostly enclosed. A level surface and gentle waves keep their place.
+        float3 h = LiberaFluid3DCellSize();
+        float3 lower = float3(LiberaFluid3DLoad0(cell - int3(1, 0, 0)).w, LiberaFluid3DLoad0(cell - int3(0, 1, 0)).w, LiberaFluid3DLoad0(cell - int3(0, 0, 1)).w);
+        float3 upper = float3(LiberaFluid3DLoad0(cell + int3(1, 0, 0)).w, LiberaFluid3DLoad0(cell + int3(0, 1, 0)).w, LiberaFluid3DLoad0(cell + int3(0, 0, 1)).w);
+        float3 between = min(lower, upper);
+        float gap = max(max(max(between.x, between.y), between.z) - fraction - 0.1, 0.0) * 16.0;
+        // At a level surface the six neighbours hold 4 x fraction + 1: only what they have more than that counts.
+        float around = dot(lower + upper, float3(1.0, 1.0, 1.0));
+        float hollow = min(max(around - 4.0 * fraction - 1.0, 0.0), max(around - 3.0, 0.0)) / 12.0;
+        fraction += (1.0 - fraction) * saturate(dt * LIBERA_CONST(Time).w / min(min(h.x, h.y), h.z) * (gap + hollow));
+        fraction = max(fraction, saturate(amount) * LiberaFluid3DPourWeight(weight));
         state = float4(0.0, 0.0, 0.0, fraction);
     }
     else

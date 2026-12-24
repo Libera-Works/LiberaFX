@@ -45,6 +45,9 @@ Notes the next release must carry (#357, one Noise card; remove this list once r
 - The bundled samples with a noise look a little different.
 - **The preview says when a GPU sprite, model or ribbon is drawn outside its Bounds** (#413): how far and on which side. "Fit the box to the preview" sets the box. Before, such an effect vanished without a word when only that part was in view.
 
+Notes the next release must carry (#474, 3D water; remove this list once released):
+- Water poured into water joins it: no slot of air stays open around the foot of the stream. The edge of a water source is about one cell wide now.
+
 Notes the next release must carry (#348, tiles and shapes; remove this list once released):
 - New image nodes: Tiles (hexagons, bricks, triangles, rhombuses, hexagons on a sphere), Shape (polygon, star) and Polar UV. Their outputs give the line, the distance to the edge, a random value for each tile, its center and a UV inside it. The cellular kinds of Noise have the last three too. Polar UV also measures along the surface of a ball.
 - New sample HitShield: a wave runs over a shield of hexagons from the place of a hit. The spikes of HitMarkBasic and HitMarkCritical are one sprite now instead of five or seven.
