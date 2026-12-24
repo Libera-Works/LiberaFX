@@ -118,7 +118,7 @@ namespace LiberaFx.Unity
                 shown.effectToWorld = effectToWorld;
                 shown.viewGroup = view;
                 shown.enabled = true;
-                statistics?.GeometryUpload(vertices.Count);
+                statistics?.GeometryUpload((int)counts.vertices);
             }
         }
 

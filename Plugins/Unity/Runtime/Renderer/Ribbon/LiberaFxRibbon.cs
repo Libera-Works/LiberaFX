@@ -146,10 +146,9 @@ namespace LiberaFx.Unity
         private readonly LiberaFxDrawPropertyState propertyState;
         private readonly LiberaFxRenderSubmission submission;
         private readonly LiberaFxRenderStatisticsCounter statistics;
-        private readonly List<Vector3> vertices = new List<Vector3>();
-        private readonly List<Vector2> uv = new List<Vector2>();
-        private readonly List<Color> colors = new List<Color>();
-        private readonly List<int> indices = new List<int>();
+        private StripVertex[] vertices = Array.Empty<StripVertex>(); // of the strip filled last; it only grows
+        private uint[] indices = Array.Empty<uint>();
+        private int shownVertices;
         private readonly int[] materialParameterPropertyIds;
         private readonly double[] projection = new double[4];
         private readonly int ownerThread;
@@ -163,7 +162,7 @@ namespace LiberaFx.Unity
         // #341: the Procedural Material the strip's pixels run, and the particle values when it reads them.
         private readonly LiberaFxProceduralResource look;
         private readonly LiberaFxRibbonValueTable values;
-        private readonly List<Vector2> segments = new List<Vector2>();
+        private Vector2[] segments = Array.Empty<Vector2>();
         private bool disposed;
 
         internal LiberaFxRibbonRenderer(Transform parent, LiberaFxPreparedRibbon definition,
@@ -364,9 +363,7 @@ namespace LiberaFx.Unity
             }
             if (counts.vertices == 0 || counts.indices == 0)
             {
-                vertices.Clear();
-                uv.Clear();
-                colors.Clear();
+                shownVertices = 0;
                 submission.enabled = false;
                 EndViews(1, effectToWorld);
                 return;
@@ -376,7 +373,7 @@ namespace LiberaFx.Unity
             submission.SetMatrix(effectToWorld);
             submission.effectToWorld = effectToWorld;
             submission.enabled = true;
-            statistics?.GeometryUpload(vertices.Count);
+            statistics?.GeometryUpload((int)counts.vertices);
             EndViews(views, effectToWorld);
             values?.Upload(propertyState);
         }
@@ -412,29 +409,51 @@ namespace LiberaFx.Unity
             return camera;
         }
 
+        // A strip's vertex as its mesh stores it, in the order Unity wants within a stream.
+        [StructLayout(LayoutKind.Sequential)]
+        private struct StripVertex
+        {
+            public Vector3 position;
+            public Color color;
+            public Vector2 uv;
+        }
+
+        private static readonly VertexAttributeDescriptor PositionPart = new VertexAttributeDescriptor(VertexAttribute.Position);
+        // A stream of its own: Unity computes the normals.
+        private static readonly VertexAttributeDescriptor NormalPart = new VertexAttributeDescriptor(VertexAttribute.Normal, stream: 1);
+        private static readonly VertexAttributeDescriptor ColorPart = new VertexAttributeDescriptor(VertexAttribute.Color, dimension: 4);
+        private static readonly VertexAttributeDescriptor UvPart = new VertexAttributeDescriptor(VertexAttribute.TexCoord0, dimension: 2);
+        private static readonly VertexAttributeDescriptor[] Layout = { PositionPart, NormalPart, ColorPart, UvPart };
+        private static readonly VertexAttributeDescriptor[] ValueLayout =
+            { PositionPart, NormalPart, ColorPart, UvPart, new VertexAttributeDescriptor(VertexAttribute.TexCoord1, dimension: 2, stream: 2) };
+        private const MeshUpdateFlags UploadFlags = MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontRecalculateBounds |
+            MeshUpdateFlags.DontNotifyMeshUsers;
+
+        // #487: each vertex is converted once and each array handed over once.
         private void Fill(Mesh target, SpriteVertex* nativeVertices, uint* nativeIndices, LiberaFxRibbonCounts counts, uint strip)
         {
-            vertices.Clear();
-            uv.Clear();
-            colors.Clear();
-            indices.Clear();
-            for (var index = 0; index < counts.vertices; index++)
-            {
-                var v = nativeVertices[index];
-                vertices.Add(new Vector3(v.X, v.Y, v.Z));
-                uv.Add(new Vector2(v.U, v.V));
-                colors.Add(new Color(v.R, v.G, v.B, v.A));
-            }
-            for (var index = 0; index < counts.indices; index++)
-            {
-                indices.Add((int)nativeIndices[index]);
-            }
+            var (vertexCount, indexCount) = ((int)counts.vertices, (int)counts.indices);
+            if (vertices.Length < vertexCount) Array.Resize(ref vertices, Math.Max(vertexCount, vertices.Length * 2));
+            if (indices.Length < indexCount) Array.Resize(ref indices, Math.Max(indexCount, indices.Length * 2));
+            fixed (StripVertex* to = vertices)
+                for (var index = 0; index < vertexCount; index++)
+                {
+                    ref readonly var v = ref nativeVertices[index];
+                    to[index].position = new Vector3(v.X, v.Y, v.Z);
+                    to[index].color = new Color(v.R, v.G, v.B, v.A);
+                    to[index].uv = new Vector2(v.U, v.V);
+                }
+            fixed (uint* to = indices) Buffer.MemoryCopy(nativeIndices, to, indices.LongLength * sizeof(uint), indexCount * (long)sizeof(uint));
+            shownVertices = vertexCount;
+            var valued = values != null && ReadSegments(strip, counts);
             target.Clear();
-            target.SetVertices(vertices);
-            target.SetUVs(0, uv);
-            target.SetColors(colors);
-            if (values != null && ReadSegments(strip, counts)) target.SetUVs(1, segments);
-            target.SetTriangles(indices, 0);
+            target.SetVertexBufferParams(vertexCount, valued ? ValueLayout : Layout);
+            target.SetVertexBufferData(vertices, 0, 0, vertexCount, 0, UploadFlags);
+            if (valued) target.SetVertexBufferData(segments, 0, 0, vertexCount, 2, UploadFlags);
+            target.SetIndexBufferParams(indexCount, IndexFormat.UInt32);
+            target.SetIndexBufferData(indices, 0, 0, indexCount, UploadFlags);
+            target.subMeshCount = 1;
+            target.SetSubMesh(0, new SubMeshDescriptor(0, indexCount) { vertexCount = vertexCount }, UploadFlags);
             target.RecalculateNormals();
             target.RecalculateBounds();
         }
@@ -447,9 +466,9 @@ namespace LiberaFx.Unity
             if (native.rowCount == 0) return false; // a ribbon of no particles: every value is 0
             if (native.vertexCount != counts.vertices) throw new InvalidOperationException("Ribbon particle values do not match the strip.");
             var first = values.Add(native);
-            segments.Clear();
+            if (segments.Length < native.vertexCount) Array.Resize(ref segments, Math.Max((int)native.vertexCount, segments.Length * 2));
             for (var index = 0; index < native.vertexCount; index++)
-                segments.Add(new Vector2(first + native.vertexRows[2 * index], native.vertexRows[2 * index + 1]));
+                segments[index] = new Vector2(first + native.vertexRows[2 * index], native.vertexRows[2 * index + 1]);
             return true;
         }
 
@@ -479,11 +498,12 @@ namespace LiberaFx.Unity
         /// <summary>#88 (tests): the last generated vertices as floats (position, UV, color).</summary>
         internal void AppendVertexFloats(List<float> output)
         {
-            for (var index = 0; index < vertices.Count; index++)
+            for (var index = 0; index < shownVertices; index++)
             {
-                output.Add(vertices[index].x); output.Add(vertices[index].y); output.Add(vertices[index].z);
-                output.Add(uv[index].x); output.Add(uv[index].y);
-                output.Add(colors[index].r); output.Add(colors[index].g); output.Add(colors[index].b); output.Add(colors[index].a);
+                var (position, uv, color) = (vertices[index].position, vertices[index].uv, vertices[index].color);
+                output.Add(position.x); output.Add(position.y); output.Add(position.z);
+                output.Add(uv.x); output.Add(uv.y);
+                output.Add(color.r); output.Add(color.g); output.Add(color.b); output.Add(color.a);
             }
         }
 
