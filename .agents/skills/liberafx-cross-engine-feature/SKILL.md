@@ -62,6 +62,9 @@ Every feature must work on each target below. Record new per-engine decisions in
 
 ## 4. Engine glue (Unreal first)
 
+- **Read what the game moves as late as possible**: bones, the owner and the cameras are read when the effects step together, not when the node or component of the effect gets
+  its own turn. Before that, an animation later in the order has not moved the character, and the effect is a frame late (#165). Test it with a real animation whose player comes after the effect.
+
 - **Order.** Unreal, then Godot, then Unity. Each engine needs a test that uses the shared fixtures:
   - Unreal: `Libera.*` automation.
   - Godot: `Plugins/Godot/Tests/*_smoke.gd`.

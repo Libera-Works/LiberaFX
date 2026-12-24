@@ -56,3 +56,9 @@ The general rules for domains (one job each, connected only through explicit dat
   - **RestScale** is a pin beside InvMass on CPU particles too; a negative value counts as 0 everywhere.
 - **Motion graphics** (#138): no rewrite — cloners = Point Sets + renderer cards, falloffs = Fields. **Decided by the coordinating agent by the recommendation while the user was away (2026-12-23), not the user's words; the user may change it:** "one after the other" is the standard module **One by One** (a group with a sample, not a node; shown to the user on 2026-12-23, no objection); an Input Property has a **Preview Value** that is never exported; one number from the game (`Progress`) replaces the earlier plan of play heads, clips, markers and a time-only evaluation mode, built last and in commits of its own. Only the user closes #138. Design: docs/design/motion-graphics.md.
 - **Motion graph of the preview** (#187; decided the same way on 2026-12-23): where each copy stands in the editor's preview is a pure value graph that Core's Render Graph evaluator runs; it lives in a hidden root container (`PreviewMotionLayer`, place `previewMotion`) and is never in a package. Circle, Sphere and Random scatter are ready-made graphs (shown to the user on 2026-12-23, no objection); C# has no formula of its own for them. Design: docs/design/motion-graph.md.
+
+## Pins of Field, Topology and Constraint cards (#455, 2026-12-24)
+
+- **One wire carries everything**: the card that receives it chooses what it uses (velocity, density, temperature of a fluid). So a card normally keeps one output pin.
+- **More outputs only where things really part** (points that meet a condition, points that do not), each with a name; no fixed number, and none added by the user.
+- **Inputs grow only on cards that gather** (Merge, Composite): a new input with each wire.

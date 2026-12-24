@@ -74,6 +74,13 @@ fought over the engines, and a one-minute test waited up to an hour for a lock.
 - **Agents** build and run only the tests of what they changed (user, 2026-12-22: the queue was full of single try runs), then hand in their commit
   with the list of engine tests they want. The CI runs the whole selection, with several requests in one run; a try is only for a crash hunt or a picture. They
   do not run engines themselves.
+- **Work that is green locally goes straight into the next landing** with its engine tests named (user, 2026-12-24). No trial first. The exception is a
+  test that has never run in its engine, see §5.
+- **The last landing of a batch is the full run.** Put everything that waits into one candidate and start its runner with `LIBERAFX_UNITY_GROUPS=off` and
+  `LIBERAFX_FIXTURE_CACHE=off` (shared starts and kept fixtures are for the runs before). When `settings.json` shows both and `tests.txt` names every suite, the green candidate is the
+  head that goes to `main`: no second full run.
+- **When a red's cause is known, stop the runner** (`stop --now`) instead of letting it search. Repair on the commit of the request that caused it, hand
+  the repair in as its own request, and run the red test by hand on the new combination while the fast suites of the next run already go.
 - **The runner is a script**, not an agent: queue, collecting, running and results are fixed steps. An agent is used only when a
   failure cannot be traced to one change.
 - **Collecting:** when idle, the runner waits at most 15 minutes for more requests; what arrives during a run goes into the next one.
@@ -224,6 +231,14 @@ Run every step joined with `&&`, never `;` — a rebase that stops on a conflict
 - A test that only checks positions or counts can pass while nothing is drawn: pixel/visual checks found real bugs (Unity decals, URP soft particles).
 - **Watch CI after every landing** (batch 5, 2026-12-16): Linux GCC builds and the ASan / fixture-driven native steps of `.github/workflows/build.yml` run only in CI, so a green local full run can still fail there (a GCC-only nested-initializer error, a 90 s ctest timeout, a first-frame allocation). `gh run watch <id> --exit-status` after the push; fix on `main` at once and rebase the running batch branch.
 - **Zero failing tests** (user, 2026-12-14). Never carry a "known failure" forward: fix the code, the test or its setup (missing arguments, stale fixtures) before the next batch lands.
+- **Every finding becomes an issue the same day**, small ones too (user, 2026-12-24): what only stands in a report or a hand-off is forgotten. More open
+  issues are fine.
+- **A new engine test runs once in its engine before the last landing** (batch 15). "Written, not run yet" hid a wrong step length in the test, and behind it a real
+  fault: effects on bones were a frame late in Godot.
+- **When a test is red, print both sides before changing either.** Compare the seen value with what each explanation predicts (this frame, the frame before, twice
+  the step). The one that fits to the last digit is the cause; a wider tolerance would have hidden it.
+- **A change of a bundled sample can break tests elsewhere** (batch 15, three reds): search `Tests/` for its name, also in fixture builders. See "Past assets" in `liberafx-local-test-suites`.
+- **The weekly limit** (user, 2026-12-24): at about 85 % start nothing new, put all that waits into one last landing, and say which work moves to the next batch.
 - **Waiting on the user:** #199 (docs review) and #200 (screenshots, after #199) start only when the user says so. #243 is closed: the user decided not to report the Godot bug upstream (2026-12-16); keep the workaround.
 - **Synthetic load only inside your own engine slot** (batch 10, 2026-12-18): an agent that loads the machine on purpose (to reproduce a failure under load) starts that load only while it holds an engine lock slot, which keeps measure-lock timings out. Load started outside a slot ran during another agent's timing and spoiled it; those timings were thrown away.
 - An agent run of the editor can write its app data into the repo root (`LiberaFx/`, now ignored): look at `git show --stat` of each agent commit for files that are not source.
