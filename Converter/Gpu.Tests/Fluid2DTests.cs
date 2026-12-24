@@ -164,7 +164,15 @@ internal static partial class Program
                 Check(Fluid2DCompiler.Uniforms(settings, 0)[20] == (float)model,
                     "The GPU model selector must be separate from vorticity.");
                 var frame = Fluid2DCompiler.Frame(settings, .5);
-                Check(frame.Substeps <= 16 && frame.StepDelta <= Fluid2DCompiler.MaximumStableStep(settings) * 1.000001,
+                // #477: a long frame takes longer steps than the wanted one, but no cell sends out more water than it has.
+                var (x, y) = (24 / 10d, 40 / 10d);
+                var sent = model switch
+                {
+                    Fluid2DModel.FreeSurface => 4 * Math.Sqrt(x * x + y * y),
+                    Fluid2DModel.ShallowWater => (4 + Math.Sqrt(9.81 * .25 * 16)) * (x + y),
+                    _ => 1 / settings.MaximumStep
+                };
+                Check(frame.Substeps <= 16 && frame.StepDelta * sent <= 1.000001,
                     "Water must obey its two-dimensional CFL bound and bounded catch-up work.");
                 if (model == Fluid2DModel.ShallowWater)
                     Check(metadata.Passes.Count == 5 && metadata.Passes[0].Pass == Fluid2DPass.ShallowWater &&
