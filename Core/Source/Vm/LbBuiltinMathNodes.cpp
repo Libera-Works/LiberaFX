@@ -14,11 +14,7 @@ constexpr auto pi = 3.14159265358979323846f;
 namespace det = liberafx::math::deterministic;
 enum class Op
 {
-    Pow,
-    Log,
     Log10,
-    Sin,
-    Cos,
     Tan,
     ATan,
     ATan2,
@@ -32,29 +28,13 @@ enum class Op
     Compose
 };
 
-// One element-wise lane (Pow ... Mad): the scalar call and the column loop share it, so both give the same bits.
+// One element-wise lane (Log10 ... Mad): the scalar call and the column loop share it, so both give the same bits.
 template <Op op> inline auto laneValue(float x, float y, float z) noexcept -> float
 {
     auto value = 0.0f;
-    if constexpr (op == Op::Pow)
-    {
-        value = det::pow(x, y);
-    }
-    if constexpr (op == Op::Log)
-    {
-        value = det::log(x);
-    }
     if constexpr (op == Op::Log10)
     {
         value = det::log10(x);
-    }
-    if constexpr (op == Op::Sin)
-    {
-        value = det::sin(x);
-    }
-    if constexpr (op == Op::Cos)
-    {
-        value = det::cos(x);
     }
     if constexpr (op == Op::Tan)
     {
@@ -164,9 +144,8 @@ auto evaluateParticles(CustomNodeInvocation& call, std::size_t count, const floa
     return Result::Ok;
 }
 
-template <Op op> constexpr auto columnFastPath = op == Op::Compose || op == Op::Pow || op == Op::Log || op == Op::Log10 || op == Op::Sin
-    || op == Op::Cos || op == Op::Tan || op == Op::ATan || op == Op::ATan2 || op == Op::DegToRad || op == Op::RadToDeg
-    || op == Op::NormalizeRad || op == Op::NormalizeDeg || op == Op::Mad;
+template <Op op> constexpr auto columnFastPath = op == Op::Compose || op == Op::Log10 || op == Op::Tan || op == Op::ATan
+    || op == Op::ATan2 || op == Op::DegToRad || op == Op::RadToDeg || op == Op::NormalizeRad || op == Op::NormalizeDeg || op == Op::Mad;
 
 // #151: the same per-element operations column by column, without copying each particle through an invocation.
 // Only the all-valid block runs here: any non-finite input or output reruns the block per particle
@@ -261,9 +240,9 @@ auto arithmeticNodeDescriptors() noexcept -> const builtin_node_detail::Arithmet
 
         vm_formula::descriptor<vm_formula::Abs, 1>(1),           vm_formula::descriptor<vm_formula::Floor, 1>(2),
         vm_formula::descriptor<vm_formula::Round, 1>(3),         vm_formula::descriptor<vm_formula::Sign, 1>(4),
-        vm_formula::descriptor<vm_formula::Sqrt, 1>(5),          makeDescriptor<Op::Pow, 1>(6, 2, 1),
-        makeDescriptor<Op::Log, 1>(7, 1, 1),           makeDescriptor<Op::Log10, 1>(8, 1, 1),
-        makeDescriptor<Op::Sin, 1>(9, 1, 1),           makeDescriptor<Op::Cos, 1>(10, 1, 1),
+        vm_formula::descriptor<vm_formula::Sqrt, 1>(5),          vm_formula::descriptor<vm_formula::Pow, 1>(6),
+        vm_formula::descriptor<vm_formula::Log, 1>(7),           makeDescriptor<Op::Log10, 1>(8, 1, 1),
+        vm_formula::descriptor<vm_formula::Sin, 1>(9),           vm_formula::descriptor<vm_formula::Cos, 1>(10),
         makeDescriptor<Op::Tan, 1>(11, 1, 1),          makeDescriptor<Op::ATan, 1>(12, 1, 1),
         makeDescriptor<Op::ATan2, 1>(13, 2, 1),        makeDescriptor<Op::DegToRad, 1>(14, 1, 1),
         makeDescriptor<Op::RadToDeg, 1>(15, 1, 1),     makeDescriptor<Op::NormalizeRad, 1>(16, 1, 1),

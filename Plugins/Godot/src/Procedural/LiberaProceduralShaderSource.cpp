@@ -412,12 +412,6 @@ float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
 float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
 float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
-vec4 LiberaMathPow4(vec4 x, vec4 y)
-{
-    return vec4(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z), LiberaMathPow(x.w, y.w));
-}
-vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
-vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 #endif
 
 #ifndef LIBERA_IMPORT_VMFORMULAS_GENERATED
@@ -562,6 +556,135 @@ vec4 LiberaGpuNormalize(vec4 v)
 {
     return LiberaFinite(v) ? LiberaFormulaNormalize(v) : vec4(0.0, 0.0, 0.0, 0.0);
 }
+
+float LiberaFormulaMod(float x, float y)
+{
+    uint size = asuint(x) & 0x7fffffffu;
+    uint by = asuint(y) & 0x7fffffffu;
+    if (size < by) return x;
+    int exponent = int(size >> 23u);
+    int last = int(by >> 23u);
+    uint rest = size & 0x007fffffu;
+    uint divisor = by & 0x007fffffu;
+    if (exponent > 0) rest = rest | 0x00800000u;
+    else exponent = 1;
+    if (last > 0) divisor = divisor | 0x00800000u;
+    else last = 1;
+    rest = rest % divisor;
+    for (int left = exponent - last; left > 0 && rest != 0u; left = left - 8)
+        rest = (rest << uint(left < 8 ? left : 8)) % divisor;
+    int power = last - 150;
+    int part = power / 2;
+    float value = float(rest) * asfloat(uint(part + 127) << 23u) * asfloat(uint(power - part + 127) << 23u);
+    return (asuint(x) & 0x80000000u) != 0u ? -value : value;
+}
+float LiberaGpuMod(float x, float y)
+{
+    return LiberaFinite(x) && LiberaFinite(y) && y != 0.0 ? LiberaFormulaMod(x, y) : 0.0;
+}
+
+float LiberaFormulaSin(float x) { return LiberaMathSin(x); }
+float LiberaGpuSin(float x)
+{
+)LFX"
+R"LFX(    return LiberaFinite(x) ? LiberaFormulaSin(x) : 0.0;
+}
+
+float LiberaFormulaCos(float x) { return LiberaMathCos(x); }
+float LiberaGpuCos(float x)
+{
+    return LiberaFinite(x) ? LiberaFormulaCos(x) : 0.0;
+}
+
+float LiberaFormulaExp(float x) { return LiberaMathExp(x); }
+float LiberaGpuExp(float x)
+{
+    float value = LiberaFinite(x) ? LiberaFormulaExp(x) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
+
+float LiberaFormulaLog(float x) { return LiberaMathLog(x); }
+float LiberaGpuLog(float x)
+{
+    return LiberaFinite(x) && x > 0.0 ? LiberaFormulaLog(x) : 0.0;
+}
+
+float LiberaFormulaPow(float x, float y) { return LiberaMathPow(x, y); }
+float LiberaGpuPow(float x, float y)
+{
+    float value = LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaPow(x, y) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
+
+float LiberaFormulaEase(float t, float type)
+{
+    float x = t;
+    x = clamp(x, 0.0, 1.0);
+    float kind = LiberaFormulaRound(type);
+    kind = clamp(kind, 0.0, 31.0);
+    int k = int(kind);
+    float pi = 3.14159265358979323846;
+    bool first = x < 0.5;
+    float back = -2.0 * x + 2.0;
+    if (k == 0 || k == 31) return x;
+    if (k == 2) return LiberaMathSin((x * pi) * 0.5);
+    if (k < 4)
+    {
+        float wave = LiberaMathCos(k == 1 ? (x * pi) * 0.5 : pi * x);
+        return k == 1 ? 1.0 - wave : -(wave - 1.0) * 0.5;
+    }
+    if (k < 16)
+    {
+        int power = k < 7 ? 2 : (k < 10 ? 3 : (k < 13 ? 4 : 5));
+        int side = k - (power * 3 - 2);
+        float base = side == 0 ? x : (side == 1 ? 1.0 - x : (first ? x : back));
+        float value = base * base;
+        float size = 2.0;
+        if (power > 2) { value = value * base; size = 4.0; }
+        if (power > 3) { value = value * base; size = 8.0; }
+        if (power > 4) { value = value * base; size = 16.0; }
+        return side == 0 ? value : (side == 1 ? 1.0 - value : (first ? size * value : 1.0 - value * 0.5));
+    }
+    if (k < 19 || (k > 24 && k < 28))
+    {
+        if (x == 0.0 || x == 1.0) return x;
+        int side = k < 19 ? k - 16 : k - 25;
+        float value = LiberaMathPow(2.0, side == 0 ? 10.0 * x - 10.0 : (side == 1 ? -10.0 * x : (first ? 20.0 * x - 10.0 : -20.0 * x + 10.0)));
+        if (k < 19) return side == 0 ? value : (side == 1 ? 1.0 - value : (first ? value * 0.5 : (2.0 - value) * 0.5));
+        float turn = (2.0 * pi) / 3.0;
+        float halfTurn = (2.0 * pi) / 4.5;
+        value = value * LiberaMathSin(side == 0 ? (x * 10.0 - 10.75) * turn : (side == 1 ? (x * 10.0 - 0.75) * turn : (20.0 * x - 11.125) * halfTurn));
+        return side == 0 ? -value : (side == 1 ? value + 1.0 : (first ? -value * 0.5 : value * 0.5 + 1.0));
+    }
+    if (k < 22)
+    {
+        // The square root of 1 - b * b, from the distance 1 - b: a float keeps all its digits near the end of the circle.
+        float rest = k == 19 ? 1.0 - x : (k == 20 ? x : (first ? 1.0 - 2.0 * x : 2.0 * x - 1.0));
+        float root = sqrt(rest * (2.0 - rest));
+        return k == 19 ? 1.0 - root : (k == 20 ? root : (first ? (1.0 - root) * 0.5 : (root + 1.0) * 0.5));
+    }
+    if (k < 25)
+    {
+        float over = 1.70158;
+        float more = over * 1.525;
+        float base = k == 23 ? x - 1.0 : (first ? 2.0 * x : 2.0 * x - 2.0);
+        if (k == 22) return (over + 1.0) * x * x * x - over * x * x;
+        if (k == 23) return 1.0 + (over + 1.0) * (base * base * base) + over * (base * base);
+        return first ? ((base * base) * ((more + 1.0) * 2.0 * x - more)) * 0.5
+            : ((base * base) * ((more + 1.0) * (x * 2.0 - 2.0) + more) + 2.0) * 0.5;
+    }
+    float place = k == 28 ? 1.0 - x : (k == 29 ? x : (first ? 1.0 - 2.0 * x : 2.0 * x - 1.0));
+    float rise = 0.0;
+    if (place >= 2.5 / 2.75) { place = place - 2.625 / 2.75; rise = 0.984375; }
+    else if (place >= 2.0 / 2.75) { place = place - 2.25 / 2.75; rise = 0.9375; }
+    else if (place >= 1.0 / 2.75) { place = place - 1.5 / 2.75; rise = 0.75; }
+    float value = 7.5625 * place * place + rise;
+    return k == 28 ? 1.0 - value : (k == 29 ? value : (first ? (1.0 - value) * 0.5 : (1.0 + value) * 0.5));
+}
+float LiberaGpuEase(float t, float type)
+{
+    return LiberaFinite(t) && LiberaFinite(type) ? LiberaFormulaEase(t, type) : 0.0;
+}
 #endif
 
 #ifndef LIBERA_IMPORT_DISTORTION
@@ -578,8 +701,7 @@ vec2 LiberaDistortionAxis(vec2 axis, vec2 fallback)
     return len > 0.000001 ? axis / len : fallback;
 }
 
-)LFX"
-R"LFX(// The shock-wave ring at one quad UV (0..1, top-left origin): the offset direction and amount in the quad's
+// The shock-wave ring at one quad UV (0..1, top-left origin): the offset direction and amount in the quad's
 // Right / Up basis (x along Right, y along Up), pushing outwards from the quad centre with a smooth bump at
 // ringRadius (a fraction of the quad's half size) of half width ringWidth, faded out at the quad's edge.
 vec2 LiberaDistortionRing(vec2 quadUv, float ringRadius, float ringWidth)
@@ -712,7 +834,8 @@ float LiberaNoiseSimplex(vec2 p, vec2 period, uint seed)
     float upper = f.x + f.y > 1.0 ? 1.0 : 0.0;
     return (LiberaNoiseSimplexCorner(cell + vec2(1.0, 0.0), p, period, seed) +
         LiberaNoiseSimplexCorner(cell + vec2(0.0, 1.0), p, period, seed) +
-        LiberaNoiseSimplexCorner(cell + vec2(upper, upper), p, period, seed)) * 15.0;
+)LFX"
+R"LFX(        LiberaNoiseSimplexCorner(cell + vec2(upper, upper), p, period, seed)) * 15.0;
 }
 
 float LiberaNoiseDistance(vec2 offset, uint metric)
@@ -823,8 +946,7 @@ float LiberaNoiseOctaves(vec2 p, vec2 period, uint seed, uint octaves, float gai
 {
     bool turned = period.x == period.y;
     vec2 at = p;
-)LFX"
-R"LFX(    vec2 size = period;
+    vec2 size = period;
     float sum = 0.0;
     float weight = 1.0;
     float squares = 0.0;
@@ -982,7 +1104,8 @@ vec4 LiberaTiles(vec2 uv, uint kind, vec2 repeat, uint seed, float shift, bool t
 // A polygon, or a star whose corners between the tips lie at `dent` of its size. (distance to the edge: 1 in the middle, 0 at the
 // edge, negative outside; how long 1 is, in UV; 0; 0). size: from the middle to a corner. A polygon stands on a flat side, whatever
 // the number of its corners; a star has a tip above. turn: in radians, clockwise. roundness 0 to 1: at 1 the shape is a circle.
-vec4 LiberaShape(vec2 uv, bool star, vec2 middle, float size, float turn, float corners, float dent, float roundness)
+)LFX"
+R"LFX(vec4 LiberaShape(vec2 uv, bool star, vec2 middle, float size, float turn, float corners, float dent, float roundness)
 {
     vec2 p = uv - middle;
     float halfSide = 3.14159265 / corners;
@@ -1069,8 +1192,7 @@ vec4 LiberaSphereTiles(vec2 uv, float parts, uint seed)
     float side = inside < 0.0 ? -1.0 : 1.0;
     float turn = abs(inside) * 1.25663706;
     vec3 place = vec3(reach * LiberaMathCos(turn), abs(height), reach * LiberaMathSin(turn));
-)LFX"
-R"LFX(    // The face, and the weights of its three corners: that at the pole, the two between the equator and the pole, two below the equator.
+    // The face, and the weights of its three corners: that at the pole, the two between the equator and the pole, two below the equator.
     vec3 weights = vec3(place.y - 0.618033989 * place.x, 0.690983006 * place.x - 0.951056516 * place.z, 0.690983006 * place.x + 0.951056516 * place.z);
     vec3 first = vec3(0.0, 1.0, 0.0);
     vec3 second = vec3(0.723606798, 0.447213595, -0.525731112);
@@ -1203,7 +1325,8 @@ float ParticleCustomDecode(float raw, uint kind) { return ParticleCustomDecodeBi
 float ParticleMaterialBuiltinCustom(ParticleMaterialValues particle, uint channel)
 {
     if(channel>=16u) return 0.0;
-    vec4 lanes=channel<4u?particle.custom0:channel<8u?particle.custom1:channel<12u?particle.custom2:particle.custom3;
+)LFX"
+R"LFX(    vec4 lanes=channel<4u?particle.custom0:channel<8u?particle.custom1:channel<12u?particle.custom2:particle.custom3;
     return lanes[channel%4u];
 }
 #ifndef LIBERA_PARTICLE_CUSTOM_READ
@@ -1279,21 +1402,15 @@ float PixelScalar(uint op, float a, float b, float c)
         op = 26u;
     }
     if (op == 6u) return b == 0.0 ? 0.0 : a / b;
-    if (op == 7u) return LiberaMathSin(a);
-    if (op == 8u) return LiberaMathCos(a);
+    if (op == 7u) return LiberaFormulaSin(a);
+    if (op == 8u) return LiberaFormulaCos(a);
     if (op == 22u) return LiberaFormulaRound(a);
-    if (op == 24u) return b == 0.0 ? 0.0 : fmod(a, b);
+    if (op == 24u) return b == 0.0 ? 0.0 : LiberaFormulaMod(a, b);
     if (op == 25u) return LiberaFormulaSign(a);
-    if (op == 26u)
-    {
-        if (a == 0.0) return b == 0.0 ? 1.0 : 0.0;
-        if (a < 0.0 && b != floor(b)) return 0.0;
-        float v = LiberaMathPow(abs(a), b);
-        return a < 0.0 && fmod(abs(b), 2.0) == 1.0 ? -v : v;
-    }
+    if (op == 26u) return LiberaFormulaPow(a, b);
     if (op == 27u) return a > 0.0 ? LiberaFormulaSqrt(a) : 0.0;
-    if (op == 28u) return LiberaMathExp(a);
-    if (op == 29u) return a > 0.0 ? LiberaMathLog(a) : 0.0;
+    if (op == 28u) return LiberaFormulaExp(a);
+    if (op == 29u) return LiberaFormulaLog(a);
     if (op == 31u) return a == b ? 0.0 : LiberaFormulaSmoothstep(c, a, b);
     if (op == 42u) return a > b ? 1.0 : 0.0;
     return a < b ? 1.0 : 0.0; // 43
@@ -1316,8 +1433,7 @@ vec4 PixelMaths(uint op, vec4 a, vec4 b, vec4 c, vec4 d)
     if (op == 36u) return saturate(a);
     // Several steps in one (#357): the compiler makes them, no card has them. The inner limits are those of the separate steps,
     // so the result has the same bits.
-)LFX"
-R"LFX(    if (op == 1000u) return PixelLimit(a * b) + c;
+    if (op == 1000u) return PixelLimit(a * b) + c;
     if (op == 1001u) return a * PixelLimit(b - c);
     if (op == 1002u) return PixelLimit(a * b) * c;
     if (op == 1003u) return PixelLimit(PixelLimit(a * b) * c) * d;
@@ -1489,7 +1605,8 @@ vec2 PixelLineNear(vec2 p, vec2 a, vec2 b)
     from = from - along * t;
     return vec2(dot(from, from), t);
 }
-// Whether a ray to the right crosses the line. The lower end comes first, so two pieces that share an end agree to the bit: no gap between them.
+)LFX"
+R"LFX(// Whether a ray to the right crosses the line. The lower end comes first, so two pieces that share an end agree to the bit: no gap between them.
 bool PixelLineCrosses(vec2 p, vec2 a, vec2 b)
 {
     if ((a.y > p.y) == (b.y > p.y)) return false;
@@ -1596,8 +1713,7 @@ vec4 PixelLines(vec2 uv, uint table, bool isRound)
 // ---- The program
 // Every operation with a number of its own; firstConstant + table is the first row of its table.
 vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, vec4 b, vec4 c, vec4 d,
-)LFX"
-R"LFX(    vec2 pixelSize, ParticleMaterialValues particle)
+    vec2 pixelSize, ParticleMaterialValues particle)
 {
     vec4 v = a;
     // The operations that sample an image share one sampling: where, and how much of the second place.
@@ -1740,7 +1856,8 @@ R"LFX(    vec2 pixelSize, ParticleMaterialValues particle)
 #else
 #define LIBERA_PIXEL_REGISTERS(uv) vec4 r0 = vec4(uv, 0.0, 1.0); vec4 r1 = zero; vec4 r2 = zero; vec4 r3 = zero; vec4 r4 = zero; vec4 r5 = zero; vec4 r6 = zero; vec4 r7 = zero;
 #define LIBERA_PIXEL_READ(to, at) if (at < 8) to = at < 4 ? (at < 2 ? (at == 0 ? r0 : r1) : (at == 2 ? r2 : r3)) : (at < 6 ? (at == 4 ? r4 : r5) : (at == 6 ? r6 : r7));
-#define LIBERA_PIXEL_WRITE(at, value) if (at == 0u) r0 = value; else if (at == 1u) r1 = value; else if (at == 2u) r2 = value; else if (at == 3u) r3 = value; else if (at == 4u) r4 = value; else if (at == 5u) r5 = value; else if (at == 6u) r6 = value; else if (at == 7u) r7 = value;
+)LFX"
+R"LFX(#define LIBERA_PIXEL_WRITE(at, value) if (at == 0u) r0 = value; else if (at == 1u) r1 = value; else if (at == 2u) r2 = value; else if (at == 3u) r3 = value; else if (at == 4u) r4 = value; else if (at == 5u) r5 = value; else if (at == 6u) r6 = value; else if (at == 7u) r7 = value;
 #endif
 // A register, a constant row (negative), or what it was for an input that is not there. Most steps have two inputs or fewer, and
 // the first question is what makes the others free: without it a step took up to 45 % longer (#357, measured with FXC on one GPU).
@@ -1822,8 +1939,7 @@ void GenerateMain(uvec3 id)
     particle.index=0.0;
     particle.standard=vec4(0,0,0,0); particle.color=particle.standard; particle.custom0=particle.standard;
     particle.custom1=particle.standard; particle.custom2=particle.standard; particle.custom3=particle.standard;
-)LFX"
-R"LFX(    particle.spriteCurrent=particle.standard; particle.spriteNext=particle.standard; particle.spriteTime=particle.standard;
+    particle.spriteCurrent=particle.standard; particle.spriteNext=particle.standard; particle.spriteTime=particle.standard;
     // A texture bake sees no scene: depth and camera are far, so Depth Fade and Camera Fade are 1.
     particle.view=vec4(65504.0,65504.0,0,0);
     particle.lodFade=vec4(0,0,0,0);

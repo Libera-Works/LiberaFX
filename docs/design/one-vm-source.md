@@ -147,14 +147,23 @@ allowed inputs and the tolerance. `Tools/Write-VmFormulas.py` writes `LbVmFormul
 | One number | Floor, Round, Sqrt, Min, Max, Clamp, Lerp | one source, all widths of their nodes |
 | Vectors | Dot, Cross, Length, Normalize, Distance | one source, for 2, 3 and 4 lanes |
 | Fast functions | FSin, FCos, FTan, FExp, FLog, FAtan2, FPow | one source: `LiberaMath.lsl`, which `LbFastMath.cpp` compiles as C++ (`FastMathCpp.cmake`); same bits |
-| Pixel program | Round, Sign, Sqrt, Lerp, Smoothstep | one source; Sin, Cos, Pow, Exp, Log and Mod wait for their pair |
-| Pairs with a tolerance | Sin, Cos, Exp, Log, Pow, Ease, Mod, the noises | open |
+| Pixel program | Round, Sign, Sqrt, Lerp, Smoothstep | one source |
+| Double on the CPU | Sin, Cos, Exp, Log, Pow, Ease | one source, two precisions; also in the pixel program |
+| Whole numbers | Mod | one source, exact; also in the pixel program |
+| Noises | Gradient Noise, FBM, Turbulence, Curl | open: two copies in the shaders and one in Core |
 | Table operations | Add, Subtract, Multiply, Divide | open |
 | Constraints | contacts, friction, the step of a link | open, after the extension below |
 
 What the second group added to a description: `packet: x, size = 1.0` (the CPU's Floor has a step, the GPU's has not), `shared` (Lerp has one factor for all
 lanes), `error` (which error the CPU gives) and `terms` (a sum of two large numbers can be small, and a card that fuses a multiplication with an addition rounds once less; so
 the tolerance is measured against the terms, and the record holds their size after `~`).
+
+What the pairs added: `precision: double`. The text is written once. The CPU's form calculates in double, with Core's own sine, power and so on, and rounds once at the end; the card's form
+is the text in float, with the functions of `LiberaMath.lsl`. So no formula is written twice, and only the functions below it are a pair, with their tolerance. The CPU keeps its bits. Ease was the large
+case: 31 curves on each side. Its powers are products now, and each kind of function stands in it once, because a shader compiler writes out every call.
+
+Mod needs no pair. A graphics card has only `x - y * trunc(x / y)`, which is wrong by a whole `y` where the division rounds up (0.7 and 0.1 gave 0, and 0.1 is right). The formula divides the whole numbers of the
+two floats, so it is exact on both sides.
 
 Clamp with swapped limits was an error on the CPU and gave the upper limit on the GPU. The formula gives the upper limit on both, as Smoothstep got its falling curve: no effect
 that works today changes, and the GPU needs no test for it.

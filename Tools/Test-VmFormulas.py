@@ -9,7 +9,7 @@ spec = importlib.util.spec_from_file_location("write_vm_formulas", TOOL)
 tool = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(tool)
 
-NUMBERS = {"Half": 7, "Step": 8, "Mix": 9, "Sum": 10, "Turn": 11}
+NUMBERS = {"Half": 7, "Step": 8, "Mix": 9, "Sum": 10, "Turn": 11, "Curve": 12}
 HALF = "// operation Half: node 1\n// tolerance: 0\nfloat LiberaFormulaHalf(float x) { return x * 0.5; }\n"
 STEP = ("// operation Step: node 2\n// packet: edge, x\n// allowed: edge != 1.0e-3\n// tolerance: 4\n"
         "float LiberaFormulaStep(float x, float edge)\n{\n    return x > edge ? 1.0 : 0.0;\n}\n")
@@ -18,6 +18,8 @@ MIX = ("// operation Mix: node 3\n// packet: x, y, t = 0.5\n// shared: t\n// all
 
 SUM = ("// operation Sum: nodes 4, 5, 6\n// terms: dot(abs(v), v)\n// tolerance: 1\nfloat LiberaFormulaSum(float4 v) { return v.x + v.w; }\n")
 TURN = "// operation Turn: node 7\n// result: finite\n// tolerance: 0\nfloat3 LiberaFormulaTurn(float3 a, float3 b) { return a; }\n"
+CURVE = ("// operation Curve: node 8\n// precision: double\n// tolerance: 3\nfloat LiberaFormulaCurve(float x)\n{\n    float a = max(0.0, 1.5 * x);\n"
+         "    return LiberaMathSin(x) + LiberaMathSin(a);\n}\n")
 
 
 class Formulas(unittest.TestCase):
@@ -44,6 +46,15 @@ class Formulas(unittest.TestCase):
         self.assertIn("static constexpr bool kShared = true;", cpu)
         self.assertIn("static float terms(float x, float y, float t) noexcept { return abs(x) + abs(y * t); }", cpu)
         self.assertIn("float LiberaGpuMix(float x, float y)\n{\n    float t = 0.5;\n", gpu)
+
+    def test_the_cpu_calculates_in_double(self):
+        operations = tool.parse(CURVE, NUMBERS)
+        cpu, gpu = tool.render_cpu(operations), tool.render_gpu(operations)
+        self.assertIn("inline auto LiberaFormulaCurve(float x)\n{\n    double a = std::max(0.0, 1.5 * x);\n", cpu)
+        self.assertIn("return math::deterministic::sin(x) + math::deterministic::sin(a);", cpu)
+        self.assertIn("return LiberaRounded(LiberaFormulaCurve(inputs...));", cpu)
+        self.assertIn("float LiberaFormulaCurve(float x)\n{\n    float a = max(0.0, 1.5 * x);\n    return LiberaMathSin(x) + LiberaMathSin(a);", gpu)
+        self.refuse(CURVE.replace("double", "half"), "Curve: precision can only be `double`")
 
     def test_vectors(self):
         operations = tool.parse(SUM + "\n" + TURN, NUMBERS)

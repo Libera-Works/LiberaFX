@@ -135,6 +135,8 @@ float4 LiberaGpuFloatInput(uint4 bits, uint operand, uint resultType)
 
 float LiberaGpuExtendedScalar(uint op, float a, float b, float c, float2 sourceRange, float2 targetRange)
 {
+    if (op == 7u) return LiberaGpuSin(a);
+    if (op == 8u) return LiberaGpuCos(a);
     if (op == 19u) return LiberaGpuAbs(a);
     if (op == 20u) return LiberaGpuFloor(a);
     if (op == 21u) return LiberaGpuCeil(a);
@@ -226,8 +228,6 @@ bool LiberaGpuPureOperation(uint op, uint type, uint4 first, uint4 second,
             result = asuint(r);
         }
     }
-    else if (op == 7u) result = asuint(LiberaMathSin4(asfloat(a)));
-    else if (op == 8u) result = asuint(LiberaMathCos4(asfloat(a)));
     else if (op == 12u || op == 13u)
     {
         // An operand's unused lanes are 0, as the formulas of vectors want them.
@@ -238,7 +238,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uint4 first, uint4 second,
     else if (op == 15u) result = a.x != 0u ? b : c;
     else if (op == 16u) result = uint4(asuint(LiberaRandomUnit(a.x, b.x, c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
     else if (op == 17u) result = uint4(a[aux], 0u, 0u, 0u);
-    else if ((op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u))
+    else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u))
     {
         if (type == 1u)
         {

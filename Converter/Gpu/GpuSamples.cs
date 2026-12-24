@@ -184,7 +184,8 @@ public static class GpuSamples
         }
         // #395: every input comes from the particle, for the recorded cases.
         foreach (var (name, arguments) in new[] { ("smoothstep", "@Position.y, @Position.z, @Position.x"), ("clamp", "@Position.x, @Position.y, @Position.z"),
-            ("lerp", "@Position.x, @Position.y, @Position.z"), ("min", "@Position.x, @Position.y"), ("max", "@Position.x, @Position.y") })
+            ("lerp", "@Position.x, @Position.y, @Position.z"), ("min", "@Position.x, @Position.y"), ("max", "@Position.x, @Position.y"),
+            ("mod", "@Position.x, @Position.y"), ("pow", "@Position.x, @Position.y"), ("ease", "@Position.x, @Position.y") })
             kernels.Add(GpuDsl.Compile($"@Rotation = {name}({arguments}); @Age = 0; @Lifetime = 100;", name + "Edges", KernelStage.Update));
         kernels.Add(GpuDsl.Compile("@Rotation = dot(@Color, float4(@Position.x, @Position.y, @Position.z, @Velocity.x)); @Age = 0; @Lifetime = 100;", "dotEdges", KernelStage.Update));
         kernels.Add(GpuDsl.Compile("@Position = cross(@Position, @Velocity); @Age = 0; @Lifetime = 100;", "crossEdges", KernelStage.Update));

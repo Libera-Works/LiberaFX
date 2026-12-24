@@ -122,21 +122,15 @@ float PixelScalar(uint op, float a, float b, float c)
         op = 26u;
     }
     if (op == 6u) return b == 0.0 ? 0.0 : a / b;
-    if (op == 7u) return LiberaMathSin(a);
-    if (op == 8u) return LiberaMathCos(a);
+    if (op == 7u) return LiberaFormulaSin(a);
+    if (op == 8u) return LiberaFormulaCos(a);
     if (op == 22u) return LiberaFormulaRound(a);
-    if (op == 24u) return b == 0.0 ? 0.0 : fmod(a, b);
+    if (op == 24u) return b == 0.0 ? 0.0 : LiberaFormulaMod(a, b);
     if (op == 25u) return LiberaFormulaSign(a);
-    if (op == 26u)
-    {
-        if (a == 0.0) return b == 0.0 ? 1.0 : 0.0;
-        if (a < 0.0 && b != floor(b)) return 0.0;
-        float v = LiberaMathPow(abs(a), b);
-        return a < 0.0 && fmod(abs(b), 2.0) == 1.0 ? -v : v;
-    }
+    if (op == 26u) return LiberaFormulaPow(a, b);
     if (op == 27u) return a > 0.0 ? LiberaFormulaSqrt(a) : 0.0;
-    if (op == 28u) return LiberaMathExp(a);
-    if (op == 29u) return a > 0.0 ? LiberaMathLog(a) : 0.0;
+    if (op == 28u) return LiberaFormulaExp(a);
+    if (op == 29u) return LiberaFormulaLog(a);
     if (op == 31u) return a == b ? 0.0 : LiberaFormulaSmoothstep(c, a, b);
     if (op == 42u) return a > b ? 1.0 : 0.0;
     return a < b ? 1.0 : 0.0; // 43

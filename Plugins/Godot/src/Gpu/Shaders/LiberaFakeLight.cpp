@@ -405,12 +405,6 @@ float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
 float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
 float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
-vec4 LiberaMathPow4(vec4 x, vec4 y)
-{
-    return vec4(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z), LiberaMathPow(x.w, y.w));
-}
-vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
-vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 #endif
 
 #ifndef LIBERA_IMPORT_FAKELIGHTMATH
@@ -581,8 +575,7 @@ vec4 ResolvePixelMain(ResolveVaryings varyings)
             ivec2 side = ivec2(index % 2, index / 2);
             ivec2 texel = ivec2(clamp(int(first.x) + side.x, 0, int(small.y) - 1), clamp(int(first.y) + side.y, 0, int(small.z) - 1));
             float there = LiberaFakeLightDistance(texelFetch(_SceneDepth,ivec2(LiberaFakeLightChosen(texel)),0).x);
-)LFX"
-R"LFX(            float weight = (side.x == 1 ? part.x : 1.0 - part.x) * (side.y == 1 ? part.y : 1.0 - part.y) + 0.001;
+            float weight = (side.x == 1 ? part.x : 1.0 - part.x) * (side.y == 1 ? part.y : 1.0 - part.y) + 0.001;
             weight = weight / (0.001 + abs(there - here) / max(abs(here), 0.0001));
             light += texelFetch(_Sum,ivec2(texel),0).xyz * weight;
             total += weight;
@@ -591,7 +584,8 @@ R"LFX(            float weight = (side.x == 1 ? part.x : 1.0 - part.x) * (side.y
     }
     if (max(light.x, max(light.y, light.z)) <= 0.0) ;
     float stored = pc.Options.y;
-    return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
+)LFX"
+R"LFX(    return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
 }
 layout(location=0) out vec2 libera_uv;
 void main()
@@ -1006,12 +1000,6 @@ float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
 float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
 float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
-vec4 LiberaMathPow4(vec4 x, vec4 y)
-{
-    return vec4(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z), LiberaMathPow(x.w, y.w));
-}
-vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
-vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 #endif
 
 #ifndef LIBERA_IMPORT_FAKELIGHTMATH
@@ -1182,8 +1170,7 @@ vec4 ResolvePixelMain(ResolveVaryings varyings)
             ivec2 side = ivec2(index % 2, index / 2);
             ivec2 texel = ivec2(clamp(int(first.x) + side.x, 0, int(small.y) - 1), clamp(int(first.y) + side.y, 0, int(small.z) - 1));
             float there = LiberaFakeLightDistance(texelFetch(_SceneDepth,ivec2(LiberaFakeLightChosen(texel)),0).x);
-)LFX"
-R"LFX(            float weight = (side.x == 1 ? part.x : 1.0 - part.x) * (side.y == 1 ? part.y : 1.0 - part.y) + 0.001;
+            float weight = (side.x == 1 ? part.x : 1.0 - part.x) * (side.y == 1 ? part.y : 1.0 - part.y) + 0.001;
             weight = weight / (0.001 + abs(there - here) / max(abs(here), 0.0001));
             light += texelFetch(_Sum,ivec2(texel),0).xyz * weight;
             total += weight;
@@ -1192,7 +1179,8 @@ R"LFX(            float weight = (side.x == 1 ? part.x : 1.0 - part.x) * (side.y
     }
     if (max(light.x, max(light.y, light.z)) <= 0.0) discard;
     float stored = pc.Options.y;
-    return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
+)LFX"
+R"LFX(    return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
 }
 layout(location=0) in vec2 libera_uv;
 layout(location=0) out vec4 libera_target;
@@ -1609,12 +1597,6 @@ float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
 float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
 float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
-vec4 LiberaMathPow4(vec4 x, vec4 y)
-{
-    return vec4(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z), LiberaMathPow(x.w, y.w));
-}
-vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
-vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 #endif
 
 #ifndef LIBERA_IMPORT_FAKELIGHTMATH
@@ -1785,8 +1767,7 @@ vec4 ResolvePixelMain(ResolveVaryings varyings)
             ivec2 side = ivec2(index % 2, index / 2);
             ivec2 texel = ivec2(clamp(int(first.x) + side.x, 0, int(small.y) - 1), clamp(int(first.y) + side.y, 0, int(small.z) - 1));
             float there = LiberaFakeLightDistance(texelFetch(_SceneDepth,ivec2(LiberaFakeLightChosen(texel)),0).x);
-)LFX"
-R"LFX(            float weight = (side.x == 1 ? part.x : 1.0 - part.x) * (side.y == 1 ? part.y : 1.0 - part.y) + 0.001;
+            float weight = (side.x == 1 ? part.x : 1.0 - part.x) * (side.y == 1 ? part.y : 1.0 - part.y) + 0.001;
             weight = weight / (0.001 + abs(there - here) / max(abs(here), 0.0001));
             light += texelFetch(_Sum,ivec2(texel),0).xyz * weight;
             total += weight;
@@ -1795,7 +1776,8 @@ R"LFX(            float weight = (side.x == 1 ? part.x : 1.0 - part.x) * (side.y
     }
     if (max(light.x, max(light.y, light.z)) <= 0.0) ;
     float stored = pc.Options.y;
-    return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
+)LFX"
+R"LFX(    return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
 }
 layout(location=0) out vec2 libera_uv;
 void main()
@@ -2210,12 +2192,6 @@ float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
 float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
 float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
-vec4 LiberaMathPow4(vec4 x, vec4 y)
-{
-    return vec4(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z), LiberaMathPow(x.w, y.w));
-}
-vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
-vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 #endif
 
 #ifndef LIBERA_IMPORT_FAKELIGHTMATH
@@ -2386,8 +2362,7 @@ vec4 ResolvePixelMain(ResolveVaryings varyings)
             ivec2 side = ivec2(index % 2, index / 2);
             ivec2 texel = ivec2(clamp(int(first.x) + side.x, 0, int(small.y) - 1), clamp(int(first.y) + side.y, 0, int(small.z) - 1));
             float there = LiberaFakeLightDistance(texelFetch(_SceneDepth,ivec2(LiberaFakeLightChosen(texel)),0).x);
-)LFX"
-R"LFX(            float weight = (side.x == 1 ? part.x : 1.0 - part.x) * (side.y == 1 ? part.y : 1.0 - part.y) + 0.001;
+            float weight = (side.x == 1 ? part.x : 1.0 - part.x) * (side.y == 1 ? part.y : 1.0 - part.y) + 0.001;
             weight = weight / (0.001 + abs(there - here) / max(abs(here), 0.0001));
             light += texelFetch(_Sum,ivec2(texel),0).xyz * weight;
             total += weight;
@@ -2396,7 +2371,8 @@ R"LFX(            float weight = (side.x == 1 ? part.x : 1.0 - part.x) * (side.y
     }
     if (max(light.x, max(light.y, light.z)) <= 0.0) discard;
     float stored = pc.Options.y;
-    return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
+)LFX"
+R"LFX(    return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
 }
 layout(location=0) in vec2 libera_uv;
 layout(location=0) out vec4 libera_target;
@@ -2813,12 +2789,6 @@ float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
 float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
 float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
-vec4 LiberaMathPow4(vec4 x, vec4 y)
-{
-    return vec4(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z), LiberaMathPow(x.w, y.w));
-}
-vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
-vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 #endif
 
 #ifndef LIBERA_IMPORT_FAKELIGHTMATH
@@ -2989,8 +2959,7 @@ vec4 ResolvePixelMain(ResolveVaryings varyings)
             ivec2 side = ivec2(index % 2, index / 2);
             ivec2 texel = ivec2(clamp(int(first.x) + side.x, 0, int(small.y) - 1), clamp(int(first.y) + side.y, 0, int(small.z) - 1));
             float there = LiberaFakeLightDistance(texelFetch(_SceneDepth,ivec2(LiberaFakeLightChosen(texel)),0).x);
-)LFX"
-R"LFX(            float weight = (side.x == 1 ? part.x : 1.0 - part.x) * (side.y == 1 ? part.y : 1.0 - part.y) + 0.001;
+            float weight = (side.x == 1 ? part.x : 1.0 - part.x) * (side.y == 1 ? part.y : 1.0 - part.y) + 0.001;
             weight = weight / (0.001 + abs(there - here) / max(abs(here), 0.0001));
             light += texelFetch(_Sum,ivec2(texel),0).xyz * weight;
             total += weight;
@@ -2999,7 +2968,8 @@ R"LFX(            float weight = (side.x == 1 ? part.x : 1.0 - part.x) * (side.y
     }
     if (max(light.x, max(light.y, light.z)) <= 0.0) ;
     float stored = pc.Options.y;
-    return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
+)LFX"
+R"LFX(    return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
 }
 layout(location=0) flat out uint libera_which;
 void main()
@@ -3414,12 +3384,6 @@ float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
 float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
 float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
-vec4 LiberaMathPow4(vec4 x, vec4 y)
-{
-    return vec4(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z), LiberaMathPow(x.w, y.w));
-}
-vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
-vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 #endif
 
 #ifndef LIBERA_IMPORT_FAKELIGHTMATH
@@ -3590,8 +3554,7 @@ vec4 ResolvePixelMain(ResolveVaryings varyings)
             ivec2 side = ivec2(index % 2, index / 2);
             ivec2 texel = ivec2(clamp(int(first.x) + side.x, 0, int(small.y) - 1), clamp(int(first.y) + side.y, 0, int(small.z) - 1));
             float there = LiberaFakeLightDistance(texelFetch(_SceneDepth,ivec2(LiberaFakeLightChosen(texel)),0).x);
-)LFX"
-R"LFX(            float weight = (side.x == 1 ? part.x : 1.0 - part.x) * (side.y == 1 ? part.y : 1.0 - part.y) + 0.001;
+            float weight = (side.x == 1 ? part.x : 1.0 - part.x) * (side.y == 1 ? part.y : 1.0 - part.y) + 0.001;
             weight = weight / (0.001 + abs(there - here) / max(abs(here), 0.0001));
             light += texelFetch(_Sum,ivec2(texel),0).xyz * weight;
             total += weight;
@@ -3600,7 +3563,8 @@ R"LFX(            float weight = (side.x == 1 ? part.x : 1.0 - part.x) * (side.y
     }
     if (max(light.x, max(light.y, light.z)) <= 0.0) discard;
     float stored = pc.Options.y;
-    return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
+)LFX"
+R"LFX(    return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
 }
 layout(location=0) flat in uint libera_which;
 layout(location=0) out vec4 libera_target;
@@ -4017,12 +3981,6 @@ float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
 float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
 float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
-vec4 LiberaMathPow4(vec4 x, vec4 y)
-{
-    return vec4(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z), LiberaMathPow(x.w, y.w));
-}
-vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
-vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 #endif
 
 #ifndef LIBERA_IMPORT_FAKELIGHTMATH
@@ -4193,8 +4151,7 @@ vec4 ResolvePixelMain(ResolveVaryings varyings)
             ivec2 side = ivec2(index % 2, index / 2);
             ivec2 texel = ivec2(clamp(int(first.x) + side.x, 0, int(small.y) - 1), clamp(int(first.y) + side.y, 0, int(small.z) - 1));
             float there = LiberaFakeLightDistance(texelFetch(_SceneDepth,ivec2(LiberaFakeLightChosen(texel)),0).x);
-)LFX"
-R"LFX(            float weight = (side.x == 1 ? part.x : 1.0 - part.x) * (side.y == 1 ? part.y : 1.0 - part.y) + 0.001;
+            float weight = (side.x == 1 ? part.x : 1.0 - part.x) * (side.y == 1 ? part.y : 1.0 - part.y) + 0.001;
             weight = weight / (0.001 + abs(there - here) / max(abs(here), 0.0001));
             light += texelFetch(_Sum,ivec2(texel),0).xyz * weight;
             total += weight;
@@ -4203,7 +4160,8 @@ R"LFX(            float weight = (side.x == 1 ? part.x : 1.0 - part.x) * (side.y
     }
     if (max(light.x, max(light.y, light.z)) <= 0.0) ;
     float stored = pc.Options.y;
-    return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
+)LFX"
+R"LFX(    return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
 }
 layout(location=0) out vec2 libera_uv;
 void main()
@@ -4618,12 +4576,6 @@ float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
 float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
 float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
-vec4 LiberaMathPow4(vec4 x, vec4 y)
-{
-    return vec4(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z), LiberaMathPow(x.w, y.w));
-}
-vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
-vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 #endif
 
 #ifndef LIBERA_IMPORT_FAKELIGHTMATH
@@ -4794,8 +4746,7 @@ vec4 ResolvePixelMain(ResolveVaryings varyings)
             ivec2 side = ivec2(index % 2, index / 2);
             ivec2 texel = ivec2(clamp(int(first.x) + side.x, 0, int(small.y) - 1), clamp(int(first.y) + side.y, 0, int(small.z) - 1));
             float there = LiberaFakeLightDistance(texelFetch(_SceneDepth,ivec2(LiberaFakeLightChosen(texel)),0).x);
-)LFX"
-R"LFX(            float weight = (side.x == 1 ? part.x : 1.0 - part.x) * (side.y == 1 ? part.y : 1.0 - part.y) + 0.001;
+            float weight = (side.x == 1 ? part.x : 1.0 - part.x) * (side.y == 1 ? part.y : 1.0 - part.y) + 0.001;
             weight = weight / (0.001 + abs(there - here) / max(abs(here), 0.0001));
             light += texelFetch(_Sum,ivec2(texel),0).xyz * weight;
             total += weight;
@@ -4804,7 +4755,8 @@ R"LFX(            float weight = (side.x == 1 ? part.x : 1.0 - part.x) * (side.y
     }
     if (max(light.x, max(light.y, light.z)) <= 0.0) discard;
     float stored = pc.Options.y;
-    return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
+)LFX"
+R"LFX(    return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
 }
 layout(location=0) in vec2 libera_uv;
 layout(location=0) out vec4 libera_target;

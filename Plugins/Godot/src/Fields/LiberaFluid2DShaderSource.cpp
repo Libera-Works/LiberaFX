@@ -402,12 +402,6 @@ float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
 float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
 float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
-vec4 LiberaMathPow4(vec4 x, vec4 y)
-{
-    return vec4(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z), LiberaMathPow(x.w, y.w));
-}
-vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
-vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 #endif
 
 #ifndef LIBERA_IMPORT_WORLDFIELD
@@ -579,8 +573,7 @@ void LiberaWorldFieldCurlCorner(uint h, vec3 f, ivec3 o, float weight, vec3 weig
 // #270: LiberaWorldFieldNoiseDerivative for three seeds in one lattice walk, each seed's sums in their own order.
 void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
 {
-)LFX"
-R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
+    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     n1 = n0;
     n2 = n0;
     if (!LiberaWorldFieldNoiseDomain(p)) return;
@@ -590,7 +583,8 @@ R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
-    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+)LFX"
+R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
     uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
     uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
@@ -826,8 +820,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
     uint cellItems = LiberaWorldFieldWord(d + 7u);
     vec3 origin = LiberaWorldFieldFloat3(d + 8u);
     float cell = LiberaWorldFieldFloat(d + 11u);
-)LFX"
-R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
+    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
         LiberaWorldFieldWord(d + 14u));
 
     float influence = 0.0;
@@ -839,7 +832,8 @@ R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord
     float along = 0.0;
     float captured = 0.0;
     float sinceCaptured = 0.0;
-    float captureOrder = 0.0;
+)LFX"
+R"LFX(    float captureOrder = 0.0;
     vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
     vec4 channels = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
@@ -1076,13 +1070,13 @@ R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord
                 {
                     // Nearest face, without dynamic vector indexing (D3D11 cannot keep the loop otherwise).
                     vec3 room = extent - abs(l);
-)LFX"
-R"LFX(                    vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
+                    vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
                         : (room.y <= room.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
                     vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
                     vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
                     normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
-                    surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
+)LFX"
+R"LFX(                    surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
                     gap = -dot(room, pick);
                 }
             }
@@ -1331,8 +1325,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.velocity = mix(a.velocity, b.velocity, t);
         result.influence = mix(a.influence, b.influence, t);
         result.density = mix(a.density, b.density, t);
-)LFX"
-R"LFX(        result.temperature = mix(a.temperature, b.temperature, t);
+        result.temperature = mix(a.temperature, b.temperature, t);
         result.inside = mix(a.inside, b.inside, t);
         result.count = mix(a.count, b.count, t);
         result.distance = mix(a.distance, b.distance, t);
@@ -1341,7 +1334,8 @@ R"LFX(        result.temperature = mix(a.temperature, b.temperature, t);
         result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
-    else if (op == 4u) { if (b.influence < a.influence) result = b; }
+)LFX"
+R"LFX(    else if (op == 4u) { if (b.influence < a.influence) result = b; }
     return result;
 }
 
@@ -1592,8 +1586,7 @@ float LiberaFluidWaterNetFlux(ivec2 cell)
     if (LiberaFluidInside(left)) net += LiberaFluidWaterOutflow(left).y * max(LiberaFluidLoad0(left).w, 0.0);
     if (LiberaFluidInside(right)) net += LiberaFluidWaterOutflow(right).x * max(LiberaFluidLoad0(right).w, 0.0);
     if (LiberaFluidInside(down)) net += LiberaFluidWaterOutflow(down).w * max(LiberaFluidLoad0(down).w, 0.0);
-)LFX"
-R"LFX(    if (LiberaFluidInside(up)) net += LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0);
+    if (LiberaFluidInside(up)) net += LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0);
     return net;
 }
 vec3 LiberaShallowLoad(ivec2 cell)
@@ -1609,7 +1602,8 @@ vec3 LiberaShallowFlux(vec3 q, int axis)
     vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
-    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
+)LFX"
+R"LFX(    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
     if (axis == 0) flux.y += hydrostatic;
     else flux.z += hydrostatic;
     return flux;
@@ -1843,8 +1837,7 @@ void ProjectVelocityMain(uvec3 id)
             LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell).x) * inverseCell;
         velocity = LiberaFluidLoad0(cell).xy - gradient;
     }
-)LFX"
-R"LFX(    _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
+    _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
 }
 
 void AdvectDyeMain(uvec3 id)
@@ -1857,7 +1850,8 @@ void AdvectDyeMain(uvec3 id)
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
-    float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
+)LFX"
+R"LFX(    float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
     if (LiberaFluidModelId() == 1)
     {
         float volume = max(LiberaFluidLoad0(cell).w, 0.0);
@@ -2489,12 +2483,6 @@ float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
 float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
 float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
-vec4 LiberaMathPow4(vec4 x, vec4 y)
-{
-    return vec4(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z), LiberaMathPow(x.w, y.w));
-}
-vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
-vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 #endif
 
 #ifndef LIBERA_IMPORT_WORLDFIELD
@@ -2666,8 +2654,7 @@ void LiberaWorldFieldCurlCorner(uint h, vec3 f, ivec3 o, float weight, vec3 weig
 // #270: LiberaWorldFieldNoiseDerivative for three seeds in one lattice walk, each seed's sums in their own order.
 void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
 {
-)LFX"
-R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
+    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     n1 = n0;
     n2 = n0;
     if (!LiberaWorldFieldNoiseDomain(p)) return;
@@ -2677,7 +2664,8 @@ R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
-    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+)LFX"
+R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
     uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
     uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
@@ -2913,8 +2901,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
     uint cellItems = LiberaWorldFieldWord(d + 7u);
     vec3 origin = LiberaWorldFieldFloat3(d + 8u);
     float cell = LiberaWorldFieldFloat(d + 11u);
-)LFX"
-R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
+    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
         LiberaWorldFieldWord(d + 14u));
 
     float influence = 0.0;
@@ -2926,7 +2913,8 @@ R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord
     float along = 0.0;
     float captured = 0.0;
     float sinceCaptured = 0.0;
-    float captureOrder = 0.0;
+)LFX"
+R"LFX(    float captureOrder = 0.0;
     vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
     vec4 channels = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
@@ -3163,13 +3151,13 @@ R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord
                 {
                     // Nearest face, without dynamic vector indexing (D3D11 cannot keep the loop otherwise).
                     vec3 room = extent - abs(l);
-)LFX"
-R"LFX(                    vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
+                    vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
                         : (room.y <= room.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
                     vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
                     vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
                     normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
-                    surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
+)LFX"
+R"LFX(                    surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
                     gap = -dot(room, pick);
                 }
             }
@@ -3418,8 +3406,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.velocity = mix(a.velocity, b.velocity, t);
         result.influence = mix(a.influence, b.influence, t);
         result.density = mix(a.density, b.density, t);
-)LFX"
-R"LFX(        result.temperature = mix(a.temperature, b.temperature, t);
+        result.temperature = mix(a.temperature, b.temperature, t);
         result.inside = mix(a.inside, b.inside, t);
         result.count = mix(a.count, b.count, t);
         result.distance = mix(a.distance, b.distance, t);
@@ -3428,7 +3415,8 @@ R"LFX(        result.temperature = mix(a.temperature, b.temperature, t);
         result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
-    else if (op == 4u) { if (b.influence < a.influence) result = b; }
+)LFX"
+R"LFX(    else if (op == 4u) { if (b.influence < a.influence) result = b; }
     return result;
 }
 
@@ -3679,8 +3667,7 @@ float LiberaFluidWaterNetFlux(ivec2 cell)
     if (LiberaFluidInside(left)) net += LiberaFluidWaterOutflow(left).y * max(LiberaFluidLoad0(left).w, 0.0);
     if (LiberaFluidInside(right)) net += LiberaFluidWaterOutflow(right).x * max(LiberaFluidLoad0(right).w, 0.0);
     if (LiberaFluidInside(down)) net += LiberaFluidWaterOutflow(down).w * max(LiberaFluidLoad0(down).w, 0.0);
-)LFX"
-R"LFX(    if (LiberaFluidInside(up)) net += LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0);
+    if (LiberaFluidInside(up)) net += LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0);
     return net;
 }
 vec3 LiberaShallowLoad(ivec2 cell)
@@ -3696,7 +3683,8 @@ vec3 LiberaShallowFlux(vec3 q, int axis)
     vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
-    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
+)LFX"
+R"LFX(    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
     if (axis == 0) flux.y += hydrostatic;
     else flux.z += hydrostatic;
     return flux;
@@ -3930,8 +3918,7 @@ void ProjectVelocityMain(uvec3 id)
             LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell).x) * inverseCell;
         velocity = LiberaFluidLoad0(cell).xy - gradient;
     }
-)LFX"
-R"LFX(    _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
+    _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
 }
 
 void AdvectDyeMain(uvec3 id)
@@ -3944,7 +3931,8 @@ void AdvectDyeMain(uvec3 id)
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
-    float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
+)LFX"
+R"LFX(    float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
     if (LiberaFluidModelId() == 1)
     {
         float volume = max(LiberaFluidLoad0(cell).w, 0.0);
@@ -4576,12 +4564,6 @@ float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
 float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
 float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
-vec4 LiberaMathPow4(vec4 x, vec4 y)
-{
-    return vec4(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z), LiberaMathPow(x.w, y.w));
-}
-vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
-vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 #endif
 
 #ifndef LIBERA_IMPORT_WORLDFIELD
@@ -4753,8 +4735,7 @@ void LiberaWorldFieldCurlCorner(uint h, vec3 f, ivec3 o, float weight, vec3 weig
 // #270: LiberaWorldFieldNoiseDerivative for three seeds in one lattice walk, each seed's sums in their own order.
 void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
 {
-)LFX"
-R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
+    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     n1 = n0;
     n2 = n0;
     if (!LiberaWorldFieldNoiseDomain(p)) return;
@@ -4764,7 +4745,8 @@ R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
-    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+)LFX"
+R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
     uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
     uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
@@ -5000,8 +4982,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
     uint cellItems = LiberaWorldFieldWord(d + 7u);
     vec3 origin = LiberaWorldFieldFloat3(d + 8u);
     float cell = LiberaWorldFieldFloat(d + 11u);
-)LFX"
-R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
+    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
         LiberaWorldFieldWord(d + 14u));
 
     float influence = 0.0;
@@ -5013,7 +4994,8 @@ R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord
     float along = 0.0;
     float captured = 0.0;
     float sinceCaptured = 0.0;
-    float captureOrder = 0.0;
+)LFX"
+R"LFX(    float captureOrder = 0.0;
     vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
     vec4 channels = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
@@ -5250,13 +5232,13 @@ R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord
                 {
                     // Nearest face, without dynamic vector indexing (D3D11 cannot keep the loop otherwise).
                     vec3 room = extent - abs(l);
-)LFX"
-R"LFX(                    vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
+                    vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
                         : (room.y <= room.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
                     vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
                     vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
                     normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
-                    surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
+)LFX"
+R"LFX(                    surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
                     gap = -dot(room, pick);
                 }
             }
@@ -5505,8 +5487,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.velocity = mix(a.velocity, b.velocity, t);
         result.influence = mix(a.influence, b.influence, t);
         result.density = mix(a.density, b.density, t);
-)LFX"
-R"LFX(        result.temperature = mix(a.temperature, b.temperature, t);
+        result.temperature = mix(a.temperature, b.temperature, t);
         result.inside = mix(a.inside, b.inside, t);
         result.count = mix(a.count, b.count, t);
         result.distance = mix(a.distance, b.distance, t);
@@ -5515,7 +5496,8 @@ R"LFX(        result.temperature = mix(a.temperature, b.temperature, t);
         result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
-    else if (op == 4u) { if (b.influence < a.influence) result = b; }
+)LFX"
+R"LFX(    else if (op == 4u) { if (b.influence < a.influence) result = b; }
     return result;
 }
 
@@ -5766,8 +5748,7 @@ float LiberaFluidWaterNetFlux(ivec2 cell)
     if (LiberaFluidInside(left)) net += LiberaFluidWaterOutflow(left).y * max(LiberaFluidLoad0(left).w, 0.0);
     if (LiberaFluidInside(right)) net += LiberaFluidWaterOutflow(right).x * max(LiberaFluidLoad0(right).w, 0.0);
     if (LiberaFluidInside(down)) net += LiberaFluidWaterOutflow(down).w * max(LiberaFluidLoad0(down).w, 0.0);
-)LFX"
-R"LFX(    if (LiberaFluidInside(up)) net += LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0);
+    if (LiberaFluidInside(up)) net += LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0);
     return net;
 }
 vec3 LiberaShallowLoad(ivec2 cell)
@@ -5783,7 +5764,8 @@ vec3 LiberaShallowFlux(vec3 q, int axis)
     vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
-    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
+)LFX"
+R"LFX(    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
     if (axis == 0) flux.y += hydrostatic;
     else flux.z += hydrostatic;
     return flux;
@@ -6017,8 +5999,7 @@ void ProjectVelocityMain(uvec3 id)
             LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell).x) * inverseCell;
         velocity = LiberaFluidLoad0(cell).xy - gradient;
     }
-)LFX"
-R"LFX(    _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
+    _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
 }
 
 void AdvectDyeMain(uvec3 id)
@@ -6031,7 +6012,8 @@ void AdvectDyeMain(uvec3 id)
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
-    float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
+)LFX"
+R"LFX(    float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
     if (LiberaFluidModelId() == 1)
     {
         float volume = max(LiberaFluidLoad0(cell).w, 0.0);
@@ -6663,12 +6645,6 @@ float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
 float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
 float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
-vec4 LiberaMathPow4(vec4 x, vec4 y)
-{
-    return vec4(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z), LiberaMathPow(x.w, y.w));
-}
-vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
-vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 #endif
 
 #ifndef LIBERA_IMPORT_WORLDFIELD
@@ -6840,8 +6816,7 @@ void LiberaWorldFieldCurlCorner(uint h, vec3 f, ivec3 o, float weight, vec3 weig
 // #270: LiberaWorldFieldNoiseDerivative for three seeds in one lattice walk, each seed's sums in their own order.
 void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
 {
-)LFX"
-R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
+    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     n1 = n0;
     n2 = n0;
     if (!LiberaWorldFieldNoiseDomain(p)) return;
@@ -6851,7 +6826,8 @@ R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
-    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+)LFX"
+R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
     uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
     uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
@@ -7087,8 +7063,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
     uint cellItems = LiberaWorldFieldWord(d + 7u);
     vec3 origin = LiberaWorldFieldFloat3(d + 8u);
     float cell = LiberaWorldFieldFloat(d + 11u);
-)LFX"
-R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
+    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
         LiberaWorldFieldWord(d + 14u));
 
     float influence = 0.0;
@@ -7100,7 +7075,8 @@ R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord
     float along = 0.0;
     float captured = 0.0;
     float sinceCaptured = 0.0;
-    float captureOrder = 0.0;
+)LFX"
+R"LFX(    float captureOrder = 0.0;
     vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
     vec4 channels = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
@@ -7337,13 +7313,13 @@ R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord
                 {
                     // Nearest face, without dynamic vector indexing (D3D11 cannot keep the loop otherwise).
                     vec3 room = extent - abs(l);
-)LFX"
-R"LFX(                    vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
+                    vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
                         : (room.y <= room.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
                     vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
                     vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
                     normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
-                    surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
+)LFX"
+R"LFX(                    surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
                     gap = -dot(room, pick);
                 }
             }
@@ -7592,8 +7568,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.velocity = mix(a.velocity, b.velocity, t);
         result.influence = mix(a.influence, b.influence, t);
         result.density = mix(a.density, b.density, t);
-)LFX"
-R"LFX(        result.temperature = mix(a.temperature, b.temperature, t);
+        result.temperature = mix(a.temperature, b.temperature, t);
         result.inside = mix(a.inside, b.inside, t);
         result.count = mix(a.count, b.count, t);
         result.distance = mix(a.distance, b.distance, t);
@@ -7602,7 +7577,8 @@ R"LFX(        result.temperature = mix(a.temperature, b.temperature, t);
         result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
-    else if (op == 4u) { if (b.influence < a.influence) result = b; }
+)LFX"
+R"LFX(    else if (op == 4u) { if (b.influence < a.influence) result = b; }
     return result;
 }
 
@@ -7853,8 +7829,7 @@ float LiberaFluidWaterNetFlux(ivec2 cell)
     if (LiberaFluidInside(left)) net += LiberaFluidWaterOutflow(left).y * max(LiberaFluidLoad0(left).w, 0.0);
     if (LiberaFluidInside(right)) net += LiberaFluidWaterOutflow(right).x * max(LiberaFluidLoad0(right).w, 0.0);
     if (LiberaFluidInside(down)) net += LiberaFluidWaterOutflow(down).w * max(LiberaFluidLoad0(down).w, 0.0);
-)LFX"
-R"LFX(    if (LiberaFluidInside(up)) net += LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0);
+    if (LiberaFluidInside(up)) net += LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0);
     return net;
 }
 vec3 LiberaShallowLoad(ivec2 cell)
@@ -7870,7 +7845,8 @@ vec3 LiberaShallowFlux(vec3 q, int axis)
     vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
-    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
+)LFX"
+R"LFX(    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
     if (axis == 0) flux.y += hydrostatic;
     else flux.z += hydrostatic;
     return flux;
@@ -8104,8 +8080,7 @@ void ProjectVelocityMain(uvec3 id)
             LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell).x) * inverseCell;
         velocity = LiberaFluidLoad0(cell).xy - gradient;
     }
-)LFX"
-R"LFX(    _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
+    _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
 }
 
 void AdvectDyeMain(uvec3 id)
@@ -8118,7 +8093,8 @@ void AdvectDyeMain(uvec3 id)
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
-    float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
+)LFX"
+R"LFX(    float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
     if (LiberaFluidModelId() == 1)
     {
         float volume = max(LiberaFluidLoad0(cell).w, 0.0);
@@ -8750,12 +8726,6 @@ float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
 float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
 float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
-vec4 LiberaMathPow4(vec4 x, vec4 y)
-{
-    return vec4(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z), LiberaMathPow(x.w, y.w));
-}
-vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
-vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 #endif
 
 #ifndef LIBERA_IMPORT_WORLDFIELD
@@ -8927,8 +8897,7 @@ void LiberaWorldFieldCurlCorner(uint h, vec3 f, ivec3 o, float weight, vec3 weig
 // #270: LiberaWorldFieldNoiseDerivative for three seeds in one lattice walk, each seed's sums in their own order.
 void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
 {
-)LFX"
-R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
+    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     n1 = n0;
     n2 = n0;
     if (!LiberaWorldFieldNoiseDomain(p)) return;
@@ -8938,7 +8907,8 @@ R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
-    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+)LFX"
+R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
     uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
     uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
@@ -9174,8 +9144,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
     uint cellItems = LiberaWorldFieldWord(d + 7u);
     vec3 origin = LiberaWorldFieldFloat3(d + 8u);
     float cell = LiberaWorldFieldFloat(d + 11u);
-)LFX"
-R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
+    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
         LiberaWorldFieldWord(d + 14u));
 
     float influence = 0.0;
@@ -9187,7 +9156,8 @@ R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord
     float along = 0.0;
     float captured = 0.0;
     float sinceCaptured = 0.0;
-    float captureOrder = 0.0;
+)LFX"
+R"LFX(    float captureOrder = 0.0;
     vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
     vec4 channels = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
@@ -9424,13 +9394,13 @@ R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord
                 {
                     // Nearest face, without dynamic vector indexing (D3D11 cannot keep the loop otherwise).
                     vec3 room = extent - abs(l);
-)LFX"
-R"LFX(                    vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
+                    vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
                         : (room.y <= room.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
                     vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
                     vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
                     normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
-                    surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
+)LFX"
+R"LFX(                    surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
                     gap = -dot(room, pick);
                 }
             }
@@ -9679,8 +9649,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.velocity = mix(a.velocity, b.velocity, t);
         result.influence = mix(a.influence, b.influence, t);
         result.density = mix(a.density, b.density, t);
-)LFX"
-R"LFX(        result.temperature = mix(a.temperature, b.temperature, t);
+        result.temperature = mix(a.temperature, b.temperature, t);
         result.inside = mix(a.inside, b.inside, t);
         result.count = mix(a.count, b.count, t);
         result.distance = mix(a.distance, b.distance, t);
@@ -9689,7 +9658,8 @@ R"LFX(        result.temperature = mix(a.temperature, b.temperature, t);
         result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
-    else if (op == 4u) { if (b.influence < a.influence) result = b; }
+)LFX"
+R"LFX(    else if (op == 4u) { if (b.influence < a.influence) result = b; }
     return result;
 }
 
@@ -9940,8 +9910,7 @@ float LiberaFluidWaterNetFlux(ivec2 cell)
     if (LiberaFluidInside(left)) net += LiberaFluidWaterOutflow(left).y * max(LiberaFluidLoad0(left).w, 0.0);
     if (LiberaFluidInside(right)) net += LiberaFluidWaterOutflow(right).x * max(LiberaFluidLoad0(right).w, 0.0);
     if (LiberaFluidInside(down)) net += LiberaFluidWaterOutflow(down).w * max(LiberaFluidLoad0(down).w, 0.0);
-)LFX"
-R"LFX(    if (LiberaFluidInside(up)) net += LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0);
+    if (LiberaFluidInside(up)) net += LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0);
     return net;
 }
 vec3 LiberaShallowLoad(ivec2 cell)
@@ -9957,7 +9926,8 @@ vec3 LiberaShallowFlux(vec3 q, int axis)
     vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
-    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
+)LFX"
+R"LFX(    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
     if (axis == 0) flux.y += hydrostatic;
     else flux.z += hydrostatic;
     return flux;
@@ -10191,8 +10161,7 @@ void ProjectVelocityMain(uvec3 id)
             LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell).x) * inverseCell;
         velocity = LiberaFluidLoad0(cell).xy - gradient;
     }
-)LFX"
-R"LFX(    _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
+    _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
 }
 
 void AdvectDyeMain(uvec3 id)
@@ -10205,7 +10174,8 @@ void AdvectDyeMain(uvec3 id)
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
-    float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
+)LFX"
+R"LFX(    float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
     if (LiberaFluidModelId() == 1)
     {
         float volume = max(LiberaFluidLoad0(cell).w, 0.0);
@@ -10837,12 +10807,6 @@ float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
 float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
 float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
-vec4 LiberaMathPow4(vec4 x, vec4 y)
-{
-    return vec4(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z), LiberaMathPow(x.w, y.w));
-}
-vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
-vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 #endif
 
 #ifndef LIBERA_IMPORT_WORLDFIELD
@@ -11014,8 +10978,7 @@ void LiberaWorldFieldCurlCorner(uint h, vec3 f, ivec3 o, float weight, vec3 weig
 // #270: LiberaWorldFieldNoiseDerivative for three seeds in one lattice walk, each seed's sums in their own order.
 void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
 {
-)LFX"
-R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
+    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     n1 = n0;
     n2 = n0;
     if (!LiberaWorldFieldNoiseDomain(p)) return;
@@ -11025,7 +10988,8 @@ R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
-    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+)LFX"
+R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
     uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
     uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
@@ -11261,8 +11225,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
     uint cellItems = LiberaWorldFieldWord(d + 7u);
     vec3 origin = LiberaWorldFieldFloat3(d + 8u);
     float cell = LiberaWorldFieldFloat(d + 11u);
-)LFX"
-R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
+    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
         LiberaWorldFieldWord(d + 14u));
 
     float influence = 0.0;
@@ -11274,7 +11237,8 @@ R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord
     float along = 0.0;
     float captured = 0.0;
     float sinceCaptured = 0.0;
-    float captureOrder = 0.0;
+)LFX"
+R"LFX(    float captureOrder = 0.0;
     vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
     vec4 channels = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
@@ -11511,13 +11475,13 @@ R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord
                 {
                     // Nearest face, without dynamic vector indexing (D3D11 cannot keep the loop otherwise).
                     vec3 room = extent - abs(l);
-)LFX"
-R"LFX(                    vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
+                    vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
                         : (room.y <= room.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
                     vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
                     vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
                     normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
-                    surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
+)LFX"
+R"LFX(                    surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
                     gap = -dot(room, pick);
                 }
             }
@@ -11766,8 +11730,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.velocity = mix(a.velocity, b.velocity, t);
         result.influence = mix(a.influence, b.influence, t);
         result.density = mix(a.density, b.density, t);
-)LFX"
-R"LFX(        result.temperature = mix(a.temperature, b.temperature, t);
+        result.temperature = mix(a.temperature, b.temperature, t);
         result.inside = mix(a.inside, b.inside, t);
         result.count = mix(a.count, b.count, t);
         result.distance = mix(a.distance, b.distance, t);
@@ -11776,7 +11739,8 @@ R"LFX(        result.temperature = mix(a.temperature, b.temperature, t);
         result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
-    else if (op == 4u) { if (b.influence < a.influence) result = b; }
+)LFX"
+R"LFX(    else if (op == 4u) { if (b.influence < a.influence) result = b; }
     return result;
 }
 
@@ -12027,8 +11991,7 @@ float LiberaFluidWaterNetFlux(ivec2 cell)
     if (LiberaFluidInside(left)) net += LiberaFluidWaterOutflow(left).y * max(LiberaFluidLoad0(left).w, 0.0);
     if (LiberaFluidInside(right)) net += LiberaFluidWaterOutflow(right).x * max(LiberaFluidLoad0(right).w, 0.0);
     if (LiberaFluidInside(down)) net += LiberaFluidWaterOutflow(down).w * max(LiberaFluidLoad0(down).w, 0.0);
-)LFX"
-R"LFX(    if (LiberaFluidInside(up)) net += LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0);
+    if (LiberaFluidInside(up)) net += LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0);
     return net;
 }
 vec3 LiberaShallowLoad(ivec2 cell)
@@ -12044,7 +12007,8 @@ vec3 LiberaShallowFlux(vec3 q, int axis)
     vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
-    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
+)LFX"
+R"LFX(    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
     if (axis == 0) flux.y += hydrostatic;
     else flux.z += hydrostatic;
     return flux;
@@ -12278,8 +12242,7 @@ void ProjectVelocityMain(uvec3 id)
             LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell).x) * inverseCell;
         velocity = LiberaFluidLoad0(cell).xy - gradient;
     }
-)LFX"
-R"LFX(    _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
+    _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
 }
 
 void AdvectDyeMain(uvec3 id)
@@ -12292,7 +12255,8 @@ void AdvectDyeMain(uvec3 id)
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
-    float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
+)LFX"
+R"LFX(    float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
     if (LiberaFluidModelId() == 1)
     {
         float volume = max(LiberaFluidLoad0(cell).w, 0.0);
@@ -12924,12 +12888,6 @@ float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
 float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
 float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
-vec4 LiberaMathPow4(vec4 x, vec4 y)
-{
-    return vec4(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z), LiberaMathPow(x.w, y.w));
-}
-vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
-vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 #endif
 
 #ifndef LIBERA_IMPORT_WORLDFIELD
@@ -13101,8 +13059,7 @@ void LiberaWorldFieldCurlCorner(uint h, vec3 f, ivec3 o, float weight, vec3 weig
 // #270: LiberaWorldFieldNoiseDerivative for three seeds in one lattice walk, each seed's sums in their own order.
 void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
 {
-)LFX"
-R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
+    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     n1 = n0;
     n2 = n0;
     if (!LiberaWorldFieldNoiseDomain(p)) return;
@@ -13112,7 +13069,8 @@ R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
-    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+)LFX"
+R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
     uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
     uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
@@ -13348,8 +13306,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
     uint cellItems = LiberaWorldFieldWord(d + 7u);
     vec3 origin = LiberaWorldFieldFloat3(d + 8u);
     float cell = LiberaWorldFieldFloat(d + 11u);
-)LFX"
-R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
+    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
         LiberaWorldFieldWord(d + 14u));
 
     float influence = 0.0;
@@ -13361,7 +13318,8 @@ R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord
     float along = 0.0;
     float captured = 0.0;
     float sinceCaptured = 0.0;
-    float captureOrder = 0.0;
+)LFX"
+R"LFX(    float captureOrder = 0.0;
     vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
     vec4 channels = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
@@ -13598,13 +13556,13 @@ R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord
                 {
                     // Nearest face, without dynamic vector indexing (D3D11 cannot keep the loop otherwise).
                     vec3 room = extent - abs(l);
-)LFX"
-R"LFX(                    vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
+                    vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
                         : (room.y <= room.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
                     vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
                     vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
                     normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
-                    surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
+)LFX"
+R"LFX(                    surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
                     gap = -dot(room, pick);
                 }
             }
@@ -13853,8 +13811,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.velocity = mix(a.velocity, b.velocity, t);
         result.influence = mix(a.influence, b.influence, t);
         result.density = mix(a.density, b.density, t);
-)LFX"
-R"LFX(        result.temperature = mix(a.temperature, b.temperature, t);
+        result.temperature = mix(a.temperature, b.temperature, t);
         result.inside = mix(a.inside, b.inside, t);
         result.count = mix(a.count, b.count, t);
         result.distance = mix(a.distance, b.distance, t);
@@ -13863,7 +13820,8 @@ R"LFX(        result.temperature = mix(a.temperature, b.temperature, t);
         result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
-    else if (op == 4u) { if (b.influence < a.influence) result = b; }
+)LFX"
+R"LFX(    else if (op == 4u) { if (b.influence < a.influence) result = b; }
     return result;
 }
 
@@ -14114,8 +14072,7 @@ float LiberaFluidWaterNetFlux(ivec2 cell)
     if (LiberaFluidInside(left)) net += LiberaFluidWaterOutflow(left).y * max(LiberaFluidLoad0(left).w, 0.0);
     if (LiberaFluidInside(right)) net += LiberaFluidWaterOutflow(right).x * max(LiberaFluidLoad0(right).w, 0.0);
     if (LiberaFluidInside(down)) net += LiberaFluidWaterOutflow(down).w * max(LiberaFluidLoad0(down).w, 0.0);
-)LFX"
-R"LFX(    if (LiberaFluidInside(up)) net += LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0);
+    if (LiberaFluidInside(up)) net += LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0);
     return net;
 }
 vec3 LiberaShallowLoad(ivec2 cell)
@@ -14131,7 +14088,8 @@ vec3 LiberaShallowFlux(vec3 q, int axis)
     vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
-    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
+)LFX"
+R"LFX(    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
     if (axis == 0) flux.y += hydrostatic;
     else flux.z += hydrostatic;
     return flux;
@@ -14365,8 +14323,7 @@ void ProjectVelocityMain(uvec3 id)
             LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell).x) * inverseCell;
         velocity = LiberaFluidLoad0(cell).xy - gradient;
     }
-)LFX"
-R"LFX(    _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
+    _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
 }
 
 void AdvectDyeMain(uvec3 id)
@@ -14379,7 +14336,8 @@ void AdvectDyeMain(uvec3 id)
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
-    float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
+)LFX"
+R"LFX(    float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
     if (LiberaFluidModelId() == 1)
     {
         float volume = max(LiberaFluidLoad0(cell).w, 0.0);
@@ -15011,12 +14969,6 @@ float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
 float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
 float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
-vec4 LiberaMathPow4(vec4 x, vec4 y)
-{
-    return vec4(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z), LiberaMathPow(x.w, y.w));
-}
-vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
-vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 #endif
 
 #ifndef LIBERA_IMPORT_WORLDFIELD
@@ -15188,8 +15140,7 @@ void LiberaWorldFieldCurlCorner(uint h, vec3 f, ivec3 o, float weight, vec3 weig
 // #270: LiberaWorldFieldNoiseDerivative for three seeds in one lattice walk, each seed's sums in their own order.
 void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
 {
-)LFX"
-R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
+    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     n1 = n0;
     n2 = n0;
     if (!LiberaWorldFieldNoiseDomain(p)) return;
@@ -15199,7 +15150,8 @@ R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
-    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+)LFX"
+R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
     uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
     uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
@@ -15435,8 +15387,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
     uint cellItems = LiberaWorldFieldWord(d + 7u);
     vec3 origin = LiberaWorldFieldFloat3(d + 8u);
     float cell = LiberaWorldFieldFloat(d + 11u);
-)LFX"
-R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
+    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
         LiberaWorldFieldWord(d + 14u));
 
     float influence = 0.0;
@@ -15448,7 +15399,8 @@ R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord
     float along = 0.0;
     float captured = 0.0;
     float sinceCaptured = 0.0;
-    float captureOrder = 0.0;
+)LFX"
+R"LFX(    float captureOrder = 0.0;
     vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
     vec4 channels = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
@@ -15685,13 +15637,13 @@ R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord
                 {
                     // Nearest face, without dynamic vector indexing (D3D11 cannot keep the loop otherwise).
                     vec3 room = extent - abs(l);
-)LFX"
-R"LFX(                    vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
+                    vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
                         : (room.y <= room.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
                     vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
                     vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
                     normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
-                    surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
+)LFX"
+R"LFX(                    surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
                     gap = -dot(room, pick);
                 }
             }
@@ -15940,8 +15892,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.velocity = mix(a.velocity, b.velocity, t);
         result.influence = mix(a.influence, b.influence, t);
         result.density = mix(a.density, b.density, t);
-)LFX"
-R"LFX(        result.temperature = mix(a.temperature, b.temperature, t);
+        result.temperature = mix(a.temperature, b.temperature, t);
         result.inside = mix(a.inside, b.inside, t);
         result.count = mix(a.count, b.count, t);
         result.distance = mix(a.distance, b.distance, t);
@@ -15950,7 +15901,8 @@ R"LFX(        result.temperature = mix(a.temperature, b.temperature, t);
         result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
-    else if (op == 4u) { if (b.influence < a.influence) result = b; }
+)LFX"
+R"LFX(    else if (op == 4u) { if (b.influence < a.influence) result = b; }
     return result;
 }
 
@@ -16201,8 +16153,7 @@ float LiberaFluidWaterNetFlux(ivec2 cell)
     if (LiberaFluidInside(left)) net += LiberaFluidWaterOutflow(left).y * max(LiberaFluidLoad0(left).w, 0.0);
     if (LiberaFluidInside(right)) net += LiberaFluidWaterOutflow(right).x * max(LiberaFluidLoad0(right).w, 0.0);
     if (LiberaFluidInside(down)) net += LiberaFluidWaterOutflow(down).w * max(LiberaFluidLoad0(down).w, 0.0);
-)LFX"
-R"LFX(    if (LiberaFluidInside(up)) net += LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0);
+    if (LiberaFluidInside(up)) net += LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0);
     return net;
 }
 vec3 LiberaShallowLoad(ivec2 cell)
@@ -16218,7 +16169,8 @@ vec3 LiberaShallowFlux(vec3 q, int axis)
     vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
-    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
+)LFX"
+R"LFX(    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
     if (axis == 0) flux.y += hydrostatic;
     else flux.z += hydrostatic;
     return flux;
@@ -16452,8 +16404,7 @@ void ProjectVelocityMain(uvec3 id)
             LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell).x) * inverseCell;
         velocity = LiberaFluidLoad0(cell).xy - gradient;
     }
-)LFX"
-R"LFX(    _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
+    _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
 }
 
 void AdvectDyeMain(uvec3 id)
@@ -16466,7 +16417,8 @@ void AdvectDyeMain(uvec3 id)
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
-    float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
+)LFX"
+R"LFX(    float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
     if (LiberaFluidModelId() == 1)
     {
         float volume = max(LiberaFluidLoad0(cell).w, 0.0);
@@ -17098,12 +17050,6 @@ float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
 float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
 float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
-vec4 LiberaMathPow4(vec4 x, vec4 y)
-{
-    return vec4(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z), LiberaMathPow(x.w, y.w));
-}
-vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
-vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 #endif
 
 #ifndef LIBERA_IMPORT_WORLDFIELD
@@ -17275,8 +17221,7 @@ void LiberaWorldFieldCurlCorner(uint h, vec3 f, ivec3 o, float weight, vec3 weig
 // #270: LiberaWorldFieldNoiseDerivative for three seeds in one lattice walk, each seed's sums in their own order.
 void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
 {
-)LFX"
-R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
+    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     n1 = n0;
     n2 = n0;
     if (!LiberaWorldFieldNoiseDomain(p)) return;
@@ -17286,7 +17231,8 @@ R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
-    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+)LFX"
+R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
     uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
     uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
@@ -17522,8 +17468,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
     uint cellItems = LiberaWorldFieldWord(d + 7u);
     vec3 origin = LiberaWorldFieldFloat3(d + 8u);
     float cell = LiberaWorldFieldFloat(d + 11u);
-)LFX"
-R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
+    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
         LiberaWorldFieldWord(d + 14u));
 
     float influence = 0.0;
@@ -17535,7 +17480,8 @@ R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord
     float along = 0.0;
     float captured = 0.0;
     float sinceCaptured = 0.0;
-    float captureOrder = 0.0;
+)LFX"
+R"LFX(    float captureOrder = 0.0;
     vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
     vec4 channels = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
@@ -17772,13 +17718,13 @@ R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord
                 {
                     // Nearest face, without dynamic vector indexing (D3D11 cannot keep the loop otherwise).
                     vec3 room = extent - abs(l);
-)LFX"
-R"LFX(                    vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
+                    vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
                         : (room.y <= room.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
                     vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
                     vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
                     normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
-                    surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
+)LFX"
+R"LFX(                    surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
                     gap = -dot(room, pick);
                 }
             }
@@ -18027,8 +17973,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.velocity = mix(a.velocity, b.velocity, t);
         result.influence = mix(a.influence, b.influence, t);
         result.density = mix(a.density, b.density, t);
-)LFX"
-R"LFX(        result.temperature = mix(a.temperature, b.temperature, t);
+        result.temperature = mix(a.temperature, b.temperature, t);
         result.inside = mix(a.inside, b.inside, t);
         result.count = mix(a.count, b.count, t);
         result.distance = mix(a.distance, b.distance, t);
@@ -18037,7 +17982,8 @@ R"LFX(        result.temperature = mix(a.temperature, b.temperature, t);
         result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
-    else if (op == 4u) { if (b.influence < a.influence) result = b; }
+)LFX"
+R"LFX(    else if (op == 4u) { if (b.influence < a.influence) result = b; }
     return result;
 }
 
@@ -18288,8 +18234,7 @@ float LiberaFluidWaterNetFlux(ivec2 cell)
     if (LiberaFluidInside(left)) net += LiberaFluidWaterOutflow(left).y * max(LiberaFluidLoad0(left).w, 0.0);
     if (LiberaFluidInside(right)) net += LiberaFluidWaterOutflow(right).x * max(LiberaFluidLoad0(right).w, 0.0);
     if (LiberaFluidInside(down)) net += LiberaFluidWaterOutflow(down).w * max(LiberaFluidLoad0(down).w, 0.0);
-)LFX"
-R"LFX(    if (LiberaFluidInside(up)) net += LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0);
+    if (LiberaFluidInside(up)) net += LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0);
     return net;
 }
 vec3 LiberaShallowLoad(ivec2 cell)
@@ -18305,7 +18250,8 @@ vec3 LiberaShallowFlux(vec3 q, int axis)
     vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
-    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
+)LFX"
+R"LFX(    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
     if (axis == 0) flux.y += hydrostatic;
     else flux.z += hydrostatic;
     return flux;
@@ -18539,8 +18485,7 @@ void ProjectVelocityMain(uvec3 id)
             LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell).x) * inverseCell;
         velocity = LiberaFluidLoad0(cell).xy - gradient;
     }
-)LFX"
-R"LFX(    _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
+    _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
 }
 
 void AdvectDyeMain(uvec3 id)
@@ -18553,7 +18498,8 @@ void AdvectDyeMain(uvec3 id)
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
-    float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
+)LFX"
+R"LFX(    float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
     if (LiberaFluidModelId() == 1)
     {
         float volume = max(LiberaFluidLoad0(cell).w, 0.0);
@@ -19185,12 +19131,6 @@ float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
 float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
 float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
-vec4 LiberaMathPow4(vec4 x, vec4 y)
-{
-    return vec4(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z), LiberaMathPow(x.w, y.w));
-}
-vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
-vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 #endif
 
 #ifndef LIBERA_IMPORT_WORLDFIELD
@@ -19362,8 +19302,7 @@ void LiberaWorldFieldCurlCorner(uint h, vec3 f, ivec3 o, float weight, vec3 weig
 // #270: LiberaWorldFieldNoiseDerivative for three seeds in one lattice walk, each seed's sums in their own order.
 void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
 {
-)LFX"
-R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
+    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     n1 = n0;
     n2 = n0;
     if (!LiberaWorldFieldNoiseDomain(p)) return;
@@ -19373,7 +19312,8 @@ R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
-    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+)LFX"
+R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
     uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
     uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
@@ -19609,8 +19549,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
     uint cellItems = LiberaWorldFieldWord(d + 7u);
     vec3 origin = LiberaWorldFieldFloat3(d + 8u);
     float cell = LiberaWorldFieldFloat(d + 11u);
-)LFX"
-R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
+    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
         LiberaWorldFieldWord(d + 14u));
 
     float influence = 0.0;
@@ -19622,7 +19561,8 @@ R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord
     float along = 0.0;
     float captured = 0.0;
     float sinceCaptured = 0.0;
-    float captureOrder = 0.0;
+)LFX"
+R"LFX(    float captureOrder = 0.0;
     vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
     vec4 channels = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
@@ -19859,13 +19799,13 @@ R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord
                 {
                     // Nearest face, without dynamic vector indexing (D3D11 cannot keep the loop otherwise).
                     vec3 room = extent - abs(l);
-)LFX"
-R"LFX(                    vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
+                    vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
                         : (room.y <= room.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
                     vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
                     vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
                     normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
-                    surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
+)LFX"
+R"LFX(                    surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
                     gap = -dot(room, pick);
                 }
             }
@@ -20114,8 +20054,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.velocity = mix(a.velocity, b.velocity, t);
         result.influence = mix(a.influence, b.influence, t);
         result.density = mix(a.density, b.density, t);
-)LFX"
-R"LFX(        result.temperature = mix(a.temperature, b.temperature, t);
+        result.temperature = mix(a.temperature, b.temperature, t);
         result.inside = mix(a.inside, b.inside, t);
         result.count = mix(a.count, b.count, t);
         result.distance = mix(a.distance, b.distance, t);
@@ -20124,7 +20063,8 @@ R"LFX(        result.temperature = mix(a.temperature, b.temperature, t);
         result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
-    else if (op == 4u) { if (b.influence < a.influence) result = b; }
+)LFX"
+R"LFX(    else if (op == 4u) { if (b.influence < a.influence) result = b; }
     return result;
 }
 
@@ -20375,8 +20315,7 @@ float LiberaFluidWaterNetFlux(ivec2 cell)
     if (LiberaFluidInside(left)) net += LiberaFluidWaterOutflow(left).y * max(LiberaFluidLoad0(left).w, 0.0);
     if (LiberaFluidInside(right)) net += LiberaFluidWaterOutflow(right).x * max(LiberaFluidLoad0(right).w, 0.0);
     if (LiberaFluidInside(down)) net += LiberaFluidWaterOutflow(down).w * max(LiberaFluidLoad0(down).w, 0.0);
-)LFX"
-R"LFX(    if (LiberaFluidInside(up)) net += LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0);
+    if (LiberaFluidInside(up)) net += LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0);
     return net;
 }
 vec3 LiberaShallowLoad(ivec2 cell)
@@ -20392,7 +20331,8 @@ vec3 LiberaShallowFlux(vec3 q, int axis)
     vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
-    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
+)LFX"
+R"LFX(    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
     if (axis == 0) flux.y += hydrostatic;
     else flux.z += hydrostatic;
     return flux;
@@ -20626,8 +20566,7 @@ void ProjectVelocityMain(uvec3 id)
             LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell).x) * inverseCell;
         velocity = LiberaFluidLoad0(cell).xy - gradient;
     }
-)LFX"
-R"LFX(    _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
+    _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
 }
 
 void AdvectDyeMain(uvec3 id)
@@ -20640,7 +20579,8 @@ void AdvectDyeMain(uvec3 id)
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
-    float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
+)LFX"
+R"LFX(    float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
     if (LiberaFluidModelId() == 1)
     {
         float volume = max(LiberaFluidLoad0(cell).w, 0.0);
@@ -21272,12 +21212,6 @@ float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
 float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
 float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
-vec4 LiberaMathPow4(vec4 x, vec4 y)
-{
-    return vec4(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z), LiberaMathPow(x.w, y.w));
-}
-vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
-vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 #endif
 
 #ifndef LIBERA_IMPORT_WORLDFIELD
@@ -21449,8 +21383,7 @@ void LiberaWorldFieldCurlCorner(uint h, vec3 f, ivec3 o, float weight, vec3 weig
 // #270: LiberaWorldFieldNoiseDerivative for three seeds in one lattice walk, each seed's sums in their own order.
 void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
 {
-)LFX"
-R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
+    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     n1 = n0;
     n2 = n0;
     if (!LiberaWorldFieldNoiseDomain(p)) return;
@@ -21460,7 +21393,8 @@ R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
-    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+)LFX"
+R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
     uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
     uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
@@ -21696,8 +21630,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
     uint cellItems = LiberaWorldFieldWord(d + 7u);
     vec3 origin = LiberaWorldFieldFloat3(d + 8u);
     float cell = LiberaWorldFieldFloat(d + 11u);
-)LFX"
-R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
+    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
         LiberaWorldFieldWord(d + 14u));
 
     float influence = 0.0;
@@ -21709,7 +21642,8 @@ R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord
     float along = 0.0;
     float captured = 0.0;
     float sinceCaptured = 0.0;
-    float captureOrder = 0.0;
+)LFX"
+R"LFX(    float captureOrder = 0.0;
     vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
     vec4 channels = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
@@ -21946,13 +21880,13 @@ R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord
                 {
                     // Nearest face, without dynamic vector indexing (D3D11 cannot keep the loop otherwise).
                     vec3 room = extent - abs(l);
-)LFX"
-R"LFX(                    vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
+                    vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
                         : (room.y <= room.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
                     vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
                     vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
                     normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
-                    surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
+)LFX"
+R"LFX(                    surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
                     gap = -dot(room, pick);
                 }
             }
@@ -22201,8 +22135,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.velocity = mix(a.velocity, b.velocity, t);
         result.influence = mix(a.influence, b.influence, t);
         result.density = mix(a.density, b.density, t);
-)LFX"
-R"LFX(        result.temperature = mix(a.temperature, b.temperature, t);
+        result.temperature = mix(a.temperature, b.temperature, t);
         result.inside = mix(a.inside, b.inside, t);
         result.count = mix(a.count, b.count, t);
         result.distance = mix(a.distance, b.distance, t);
@@ -22211,7 +22144,8 @@ R"LFX(        result.temperature = mix(a.temperature, b.temperature, t);
         result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
-    else if (op == 4u) { if (b.influence < a.influence) result = b; }
+)LFX"
+R"LFX(    else if (op == 4u) { if (b.influence < a.influence) result = b; }
     return result;
 }
 
@@ -22462,8 +22396,7 @@ float LiberaFluidWaterNetFlux(ivec2 cell)
     if (LiberaFluidInside(left)) net += LiberaFluidWaterOutflow(left).y * max(LiberaFluidLoad0(left).w, 0.0);
     if (LiberaFluidInside(right)) net += LiberaFluidWaterOutflow(right).x * max(LiberaFluidLoad0(right).w, 0.0);
     if (LiberaFluidInside(down)) net += LiberaFluidWaterOutflow(down).w * max(LiberaFluidLoad0(down).w, 0.0);
-)LFX"
-R"LFX(    if (LiberaFluidInside(up)) net += LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0);
+    if (LiberaFluidInside(up)) net += LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0);
     return net;
 }
 vec3 LiberaShallowLoad(ivec2 cell)
@@ -22479,7 +22412,8 @@ vec3 LiberaShallowFlux(vec3 q, int axis)
     vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
-    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
+)LFX"
+R"LFX(    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
     if (axis == 0) flux.y += hydrostatic;
     else flux.z += hydrostatic;
     return flux;
@@ -22713,8 +22647,7 @@ void ProjectVelocityMain(uvec3 id)
             LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell).x) * inverseCell;
         velocity = LiberaFluidLoad0(cell).xy - gradient;
     }
-)LFX"
-R"LFX(    _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
+    _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
 }
 
 void AdvectDyeMain(uvec3 id)
@@ -22727,7 +22660,8 @@ void AdvectDyeMain(uvec3 id)
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
-    float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
+)LFX"
+R"LFX(    float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
     if (LiberaFluidModelId() == 1)
     {
         float volume = max(LiberaFluidLoad0(cell).w, 0.0);
@@ -23359,12 +23293,6 @@ float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
 float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
 float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
-vec4 LiberaMathPow4(vec4 x, vec4 y)
-{
-    return vec4(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z), LiberaMathPow(x.w, y.w));
-}
-vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
-vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 #endif
 
 #ifndef LIBERA_IMPORT_WORLDFIELD
@@ -23536,8 +23464,7 @@ void LiberaWorldFieldCurlCorner(uint h, vec3 f, ivec3 o, float weight, vec3 weig
 // #270: LiberaWorldFieldNoiseDerivative for three seeds in one lattice walk, each seed's sums in their own order.
 void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
 {
-)LFX"
-R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
+    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     n1 = n0;
     n2 = n0;
     if (!LiberaWorldFieldNoiseDomain(p)) return;
@@ -23547,7 +23474,8 @@ R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
-    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+)LFX"
+R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
     uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
     uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
@@ -23783,8 +23711,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
     uint cellItems = LiberaWorldFieldWord(d + 7u);
     vec3 origin = LiberaWorldFieldFloat3(d + 8u);
     float cell = LiberaWorldFieldFloat(d + 11u);
-)LFX"
-R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
+    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
         LiberaWorldFieldWord(d + 14u));
 
     float influence = 0.0;
@@ -23796,7 +23723,8 @@ R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord
     float along = 0.0;
     float captured = 0.0;
     float sinceCaptured = 0.0;
-    float captureOrder = 0.0;
+)LFX"
+R"LFX(    float captureOrder = 0.0;
     vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
     vec4 channels = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
@@ -24033,13 +23961,13 @@ R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord
                 {
                     // Nearest face, without dynamic vector indexing (D3D11 cannot keep the loop otherwise).
                     vec3 room = extent - abs(l);
-)LFX"
-R"LFX(                    vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
+                    vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
                         : (room.y <= room.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
                     vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
                     vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
                     normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
-                    surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
+)LFX"
+R"LFX(                    surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
                     gap = -dot(room, pick);
                 }
             }
@@ -24288,8 +24216,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.velocity = mix(a.velocity, b.velocity, t);
         result.influence = mix(a.influence, b.influence, t);
         result.density = mix(a.density, b.density, t);
-)LFX"
-R"LFX(        result.temperature = mix(a.temperature, b.temperature, t);
+        result.temperature = mix(a.temperature, b.temperature, t);
         result.inside = mix(a.inside, b.inside, t);
         result.count = mix(a.count, b.count, t);
         result.distance = mix(a.distance, b.distance, t);
@@ -24298,7 +24225,8 @@ R"LFX(        result.temperature = mix(a.temperature, b.temperature, t);
         result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
-    else if (op == 4u) { if (b.influence < a.influence) result = b; }
+)LFX"
+R"LFX(    else if (op == 4u) { if (b.influence < a.influence) result = b; }
     return result;
 }
 
@@ -24549,8 +24477,7 @@ float LiberaFluidWaterNetFlux(ivec2 cell)
     if (LiberaFluidInside(left)) net += LiberaFluidWaterOutflow(left).y * max(LiberaFluidLoad0(left).w, 0.0);
     if (LiberaFluidInside(right)) net += LiberaFluidWaterOutflow(right).x * max(LiberaFluidLoad0(right).w, 0.0);
     if (LiberaFluidInside(down)) net += LiberaFluidWaterOutflow(down).w * max(LiberaFluidLoad0(down).w, 0.0);
-)LFX"
-R"LFX(    if (LiberaFluidInside(up)) net += LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0);
+    if (LiberaFluidInside(up)) net += LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0);
     return net;
 }
 vec3 LiberaShallowLoad(ivec2 cell)
@@ -24566,7 +24493,8 @@ vec3 LiberaShallowFlux(vec3 q, int axis)
     vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
-    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
+)LFX"
+R"LFX(    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
     if (axis == 0) flux.y += hydrostatic;
     else flux.z += hydrostatic;
     return flux;
@@ -24800,8 +24728,7 @@ void ProjectVelocityMain(uvec3 id)
             LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell).x) * inverseCell;
         velocity = LiberaFluidLoad0(cell).xy - gradient;
     }
-)LFX"
-R"LFX(    _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
+    _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
 }
 
 void AdvectDyeMain(uvec3 id)
@@ -24814,7 +24741,8 @@ void AdvectDyeMain(uvec3 id)
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
-    float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
+)LFX"
+R"LFX(    float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
     if (LiberaFluidModelId() == 1)
     {
         float volume = max(LiberaFluidLoad0(cell).w, 0.0);
@@ -25446,12 +25374,6 @@ float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
 float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
 float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
-vec4 LiberaMathPow4(vec4 x, vec4 y)
-{
-    return vec4(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z), LiberaMathPow(x.w, y.w));
-}
-vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
-vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 #endif
 
 #ifndef LIBERA_IMPORT_WORLDFIELD
@@ -25623,8 +25545,7 @@ void LiberaWorldFieldCurlCorner(uint h, vec3 f, ivec3 o, float weight, vec3 weig
 // #270: LiberaWorldFieldNoiseDerivative for three seeds in one lattice walk, each seed's sums in their own order.
 void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
 {
-)LFX"
-R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
+    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     n1 = n0;
     n2 = n0;
     if (!LiberaWorldFieldNoiseDomain(p)) return;
@@ -25634,7 +25555,8 @@ R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
-    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+)LFX"
+R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
     uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
     uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
@@ -25870,8 +25792,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
     uint cellItems = LiberaWorldFieldWord(d + 7u);
     vec3 origin = LiberaWorldFieldFloat3(d + 8u);
     float cell = LiberaWorldFieldFloat(d + 11u);
-)LFX"
-R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
+    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
         LiberaWorldFieldWord(d + 14u));
 
     float influence = 0.0;
@@ -25883,7 +25804,8 @@ R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord
     float along = 0.0;
     float captured = 0.0;
     float sinceCaptured = 0.0;
-    float captureOrder = 0.0;
+)LFX"
+R"LFX(    float captureOrder = 0.0;
     vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
     vec4 channels = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
@@ -26120,13 +26042,13 @@ R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord
                 {
                     // Nearest face, without dynamic vector indexing (D3D11 cannot keep the loop otherwise).
                     vec3 room = extent - abs(l);
-)LFX"
-R"LFX(                    vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
+                    vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
                         : (room.y <= room.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
                     vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
                     vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
                     normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
-                    surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
+)LFX"
+R"LFX(                    surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
                     gap = -dot(room, pick);
                 }
             }
@@ -26375,8 +26297,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.velocity = mix(a.velocity, b.velocity, t);
         result.influence = mix(a.influence, b.influence, t);
         result.density = mix(a.density, b.density, t);
-)LFX"
-R"LFX(        result.temperature = mix(a.temperature, b.temperature, t);
+        result.temperature = mix(a.temperature, b.temperature, t);
         result.inside = mix(a.inside, b.inside, t);
         result.count = mix(a.count, b.count, t);
         result.distance = mix(a.distance, b.distance, t);
@@ -26385,7 +26306,8 @@ R"LFX(        result.temperature = mix(a.temperature, b.temperature, t);
         result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
-    else if (op == 4u) { if (b.influence < a.influence) result = b; }
+)LFX"
+R"LFX(    else if (op == 4u) { if (b.influence < a.influence) result = b; }
     return result;
 }
 
@@ -26636,8 +26558,7 @@ float LiberaFluidWaterNetFlux(ivec2 cell)
     if (LiberaFluidInside(left)) net += LiberaFluidWaterOutflow(left).y * max(LiberaFluidLoad0(left).w, 0.0);
     if (LiberaFluidInside(right)) net += LiberaFluidWaterOutflow(right).x * max(LiberaFluidLoad0(right).w, 0.0);
     if (LiberaFluidInside(down)) net += LiberaFluidWaterOutflow(down).w * max(LiberaFluidLoad0(down).w, 0.0);
-)LFX"
-R"LFX(    if (LiberaFluidInside(up)) net += LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0);
+    if (LiberaFluidInside(up)) net += LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0);
     return net;
 }
 vec3 LiberaShallowLoad(ivec2 cell)
@@ -26653,7 +26574,8 @@ vec3 LiberaShallowFlux(vec3 q, int axis)
     vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
-    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
+)LFX"
+R"LFX(    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
     if (axis == 0) flux.y += hydrostatic;
     else flux.z += hydrostatic;
     return flux;
@@ -26887,8 +26809,7 @@ void ProjectVelocityMain(uvec3 id)
             LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell).x) * inverseCell;
         velocity = LiberaFluidLoad0(cell).xy - gradient;
     }
-)LFX"
-R"LFX(    _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
+    _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
 }
 
 void AdvectDyeMain(uvec3 id)
@@ -26901,7 +26822,8 @@ void AdvectDyeMain(uvec3 id)
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
-    float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
+)LFX"
+R"LFX(    float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
     if (LiberaFluidModelId() == 1)
     {
         float volume = max(LiberaFluidLoad0(cell).w, 0.0);
@@ -27533,12 +27455,6 @@ float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
 float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
 float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
-vec4 LiberaMathPow4(vec4 x, vec4 y)
-{
-    return vec4(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z), LiberaMathPow(x.w, y.w));
-}
-vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
-vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 #endif
 
 #ifndef LIBERA_IMPORT_WORLDFIELD
@@ -27710,8 +27626,7 @@ void LiberaWorldFieldCurlCorner(uint h, vec3 f, ivec3 o, float weight, vec3 weig
 // #270: LiberaWorldFieldNoiseDerivative for three seeds in one lattice walk, each seed's sums in their own order.
 void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
 {
-)LFX"
-R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
+    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     n1 = n0;
     n2 = n0;
     if (!LiberaWorldFieldNoiseDomain(p)) return;
@@ -27721,7 +27636,8 @@ R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
-    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+)LFX"
+R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
     uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
     uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
@@ -27957,8 +27873,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
     uint cellItems = LiberaWorldFieldWord(d + 7u);
     vec3 origin = LiberaWorldFieldFloat3(d + 8u);
     float cell = LiberaWorldFieldFloat(d + 11u);
-)LFX"
-R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
+    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
         LiberaWorldFieldWord(d + 14u));
 
     float influence = 0.0;
@@ -27970,7 +27885,8 @@ R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord
     float along = 0.0;
     float captured = 0.0;
     float sinceCaptured = 0.0;
-    float captureOrder = 0.0;
+)LFX"
+R"LFX(    float captureOrder = 0.0;
     vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
     vec4 channels = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
@@ -28207,13 +28123,13 @@ R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord
                 {
                     // Nearest face, without dynamic vector indexing (D3D11 cannot keep the loop otherwise).
                     vec3 room = extent - abs(l);
-)LFX"
-R"LFX(                    vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
+                    vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
                         : (room.y <= room.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
                     vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
                     vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
                     normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
-                    surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
+)LFX"
+R"LFX(                    surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
                     gap = -dot(room, pick);
                 }
             }
@@ -28462,8 +28378,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.velocity = mix(a.velocity, b.velocity, t);
         result.influence = mix(a.influence, b.influence, t);
         result.density = mix(a.density, b.density, t);
-)LFX"
-R"LFX(        result.temperature = mix(a.temperature, b.temperature, t);
+        result.temperature = mix(a.temperature, b.temperature, t);
         result.inside = mix(a.inside, b.inside, t);
         result.count = mix(a.count, b.count, t);
         result.distance = mix(a.distance, b.distance, t);
@@ -28472,7 +28387,8 @@ R"LFX(        result.temperature = mix(a.temperature, b.temperature, t);
         result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
-    else if (op == 4u) { if (b.influence < a.influence) result = b; }
+)LFX"
+R"LFX(    else if (op == 4u) { if (b.influence < a.influence) result = b; }
     return result;
 }
 
@@ -28723,8 +28639,7 @@ float LiberaFluidWaterNetFlux(ivec2 cell)
     if (LiberaFluidInside(left)) net += LiberaFluidWaterOutflow(left).y * max(LiberaFluidLoad0(left).w, 0.0);
     if (LiberaFluidInside(right)) net += LiberaFluidWaterOutflow(right).x * max(LiberaFluidLoad0(right).w, 0.0);
     if (LiberaFluidInside(down)) net += LiberaFluidWaterOutflow(down).w * max(LiberaFluidLoad0(down).w, 0.0);
-)LFX"
-R"LFX(    if (LiberaFluidInside(up)) net += LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0);
+    if (LiberaFluidInside(up)) net += LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0);
     return net;
 }
 vec3 LiberaShallowLoad(ivec2 cell)
@@ -28740,7 +28655,8 @@ vec3 LiberaShallowFlux(vec3 q, int axis)
     vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
-    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
+)LFX"
+R"LFX(    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
     if (axis == 0) flux.y += hydrostatic;
     else flux.z += hydrostatic;
     return flux;
@@ -28974,8 +28890,7 @@ void ProjectVelocityMain(uvec3 id)
             LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell).x) * inverseCell;
         velocity = LiberaFluidLoad0(cell).xy - gradient;
     }
-)LFX"
-R"LFX(    _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
+    _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
 }
 
 void AdvectDyeMain(uvec3 id)
@@ -28988,7 +28903,8 @@ void AdvectDyeMain(uvec3 id)
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
-    float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
+)LFX"
+R"LFX(    float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
     if (LiberaFluidModelId() == 1)
     {
         float volume = max(LiberaFluidLoad0(cell).w, 0.0);
@@ -29620,12 +29536,6 @@ float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
 float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
 float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
-vec4 LiberaMathPow4(vec4 x, vec4 y)
-{
-    return vec4(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z), LiberaMathPow(x.w, y.w));
-}
-vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
-vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 #endif
 
 #ifndef LIBERA_IMPORT_WORLDFIELD
@@ -29797,8 +29707,7 @@ void LiberaWorldFieldCurlCorner(uint h, vec3 f, ivec3 o, float weight, vec3 weig
 // #270: LiberaWorldFieldNoiseDerivative for three seeds in one lattice walk, each seed's sums in their own order.
 void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
 {
-)LFX"
-R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
+    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     n1 = n0;
     n2 = n0;
     if (!LiberaWorldFieldNoiseDomain(p)) return;
@@ -29808,7 +29717,8 @@ R"LFX(    n0 = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
-    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+)LFX"
+R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
     uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
     uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
@@ -30044,8 +29954,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
     uint cellItems = LiberaWorldFieldWord(d + 7u);
     vec3 origin = LiberaWorldFieldFloat3(d + 8u);
     float cell = LiberaWorldFieldFloat(d + 11u);
-)LFX"
-R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
+    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
         LiberaWorldFieldWord(d + 14u));
 
     float influence = 0.0;
@@ -30057,7 +29966,8 @@ R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord
     float along = 0.0;
     float captured = 0.0;
     float sinceCaptured = 0.0;
-    float captureOrder = 0.0;
+)LFX"
+R"LFX(    float captureOrder = 0.0;
     vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
     vec4 channels = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
@@ -30294,13 +30204,13 @@ R"LFX(    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord
                 {
                     // Nearest face, without dynamic vector indexing (D3D11 cannot keep the loop otherwise).
                     vec3 room = extent - abs(l);
-)LFX"
-R"LFX(                    vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
+                    vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
                         : (room.y <= room.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
                     vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
                     vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
                     normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
-                    surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
+)LFX"
+R"LFX(                    surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
                     gap = -dot(room, pick);
                 }
             }
@@ -30549,8 +30459,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.velocity = mix(a.velocity, b.velocity, t);
         result.influence = mix(a.influence, b.influence, t);
         result.density = mix(a.density, b.density, t);
-)LFX"
-R"LFX(        result.temperature = mix(a.temperature, b.temperature, t);
+        result.temperature = mix(a.temperature, b.temperature, t);
         result.inside = mix(a.inside, b.inside, t);
         result.count = mix(a.count, b.count, t);
         result.distance = mix(a.distance, b.distance, t);
@@ -30559,7 +30468,8 @@ R"LFX(        result.temperature = mix(a.temperature, b.temperature, t);
         result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
-    else if (op == 4u) { if (b.influence < a.influence) result = b; }
+)LFX"
+R"LFX(    else if (op == 4u) { if (b.influence < a.influence) result = b; }
     return result;
 }
 
@@ -30810,8 +30720,7 @@ float LiberaFluidWaterNetFlux(ivec2 cell)
     if (LiberaFluidInside(left)) net += LiberaFluidWaterOutflow(left).y * max(LiberaFluidLoad0(left).w, 0.0);
     if (LiberaFluidInside(right)) net += LiberaFluidWaterOutflow(right).x * max(LiberaFluidLoad0(right).w, 0.0);
     if (LiberaFluidInside(down)) net += LiberaFluidWaterOutflow(down).w * max(LiberaFluidLoad0(down).w, 0.0);
-)LFX"
-R"LFX(    if (LiberaFluidInside(up)) net += LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0);
+    if (LiberaFluidInside(up)) net += LiberaFluidWaterOutflow(up).z * max(LiberaFluidLoad0(up).w, 0.0);
     return net;
 }
 vec3 LiberaShallowLoad(ivec2 cell)
@@ -30827,7 +30736,8 @@ vec3 LiberaShallowFlux(vec3 q, int axis)
     vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
-    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
+)LFX"
+R"LFX(    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
     if (axis == 0) flux.y += hydrostatic;
     else flux.z += hydrostatic;
     return flux;
@@ -31061,8 +30971,7 @@ void ProjectVelocityMain(uvec3 id)
             LiberaFluidLoad1(cell + ivec2(0, 1)).x - LiberaFluidLoad1(cell).x) * inverseCell;
         velocity = LiberaFluidLoad0(cell).xy - gradient;
     }
-)LFX"
-R"LFX(    _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
+    _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
 }
 
 void AdvectDyeMain(uvec3 id)
@@ -31075,7 +30984,8 @@ void AdvectDyeMain(uvec3 id)
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
-    float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
+)LFX"
+R"LFX(    float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
     if (LiberaFluidModelId() == 1)
     {
         float volume = max(LiberaFluidLoad0(cell).w, 0.0);

@@ -20,7 +20,7 @@ MAX_INPUTS = 4
 ERRORS = ("InvalidArgument", "DivideByZero", "NonFinite")
 
 OPERATION = re.compile(r"^// operation (\w+): nodes? (\d+(?:, \d+)*)$")
-FIELD = re.compile(r"^// (packet|shared|allowed|error|result|terms|tolerance): (.+)$")
+FIELD = re.compile(r"^// (packet|shared|precision|allowed|error|result|terms|tolerance): (.+)$")
 FUNCTION = re.compile(r"^(float[34]?) LiberaFormula(\w+)\(([^)]*)\)")
 LANES = {"float": 1, "float3": 3, "float4": 4}
 FLOAT = re.compile(r"(?<![\w.])(\d+\.\d+(?:e[-+]?\d+)?)(?![\w.])")
@@ -106,6 +106,8 @@ def finish(operation: dict, result: str, parameters: str, gpu_numbers: dict[str,
         raise Problem(f"{name}: error must be one of {', '.join(ERRORS)}, for inputs that `allowed` leaves out")
     if operation.get("result", "finite") != "finite":
         raise Problem(f"{name}: result can only be `finite`")
+    if operation.get("precision", "double") != "double" or "precision" in operation and lanes > 1:
+        raise Problem(f"{name}: precision can only be `double`, for functions of float")
     if not operation.get("tolerance", "").isdigit():
         raise Problem(f"{name}: tolerance must be a whole number of float steps")
     if name not in gpu_numbers:
@@ -114,7 +116,20 @@ def finish(operation: dict, result: str, parameters: str, gpu_numbers: dict[str,
 
 
 def cpp(text: str) -> str:
-    return FLOAT.sub(r"\1f", text)
+    return FLOAT.sub(r"\1f", text).replace("LIBERA_LOOP ", "")
+
+
+def cpu_body(operation: dict) -> list[str]:
+    """The function in C++. With `precision: double` its numbers are double and its LiberaMath functions Core's own; the parameters stay float,
+    so that a function of a parameter is the one that Core has for float, which is rounded already."""
+    if "precision" not in operation:
+        return ["inline " + cpp(operation["body"][0]), *map(cpp, operation["body"][1:])]
+    head, brace, rest = operation["body"][0].partition(")")
+    text = "\n".join([rest, *operation["body"][1:]])
+    text = re.sub(r"\bfloat\b", "double", text)
+    text = re.sub(r"\b(max|sqrt|clamp)\(", r"std::\1(", text)
+    text = re.sub(r"\bLiberaMath(\w)(\w*)\(", lambda match: f"math::deterministic::{match[1].lower()}{match[2]}(", text)
+    return (head.replace("float", "inline auto", 1) + brace + text).split("\n")
 
 
 def signature(operation: dict, expression: str) -> str:
@@ -127,7 +142,10 @@ def cpu_value(operation: dict) -> list[str]:
     """How LbVmFormulaNode.h calls the function: with floats, or with float4 for every vector."""
     name, lanes = operation["name"], operation["lanes"]
     if lanes == 1:
-        return [f"    template <typename... Inputs> static float value(Inputs... inputs) noexcept {{ return LiberaFormula{name}(inputs...); }}"]
+        value = f"LiberaFormula{name}(inputs...)"
+        if "precision" in operation:
+            value = f"LiberaRounded({value})"
+        return [f"    template <typename... Inputs> static float value(Inputs... inputs) noexcept {{ return {value}; }}"]
     parameters = ", ".join(f"const float4& {item}" for item in operation["inputs"])
     arguments = ", ".join(item if lanes == 4 else f"float3({item}.x, {item}.y, {item}.z)" for item in operation["inputs"])
     result = f"LiberaFormula{name}({arguments})" + {1: ", 0.0f, 0.0f, 0.0f", 3: ", 0.0f", 4: ""}[operation["resultLanes"]]
@@ -137,19 +155,21 @@ def cpu_value(operation: dict) -> list[str]:
 
 def render_cpu(operations: list[dict]) -> str:
     lines = [NOTE, "// The CPU VM's nodes and batch loops call these; an input that is not allowed is their error.", "#pragma once", "",
-             '#include "../Math/LbFloatPolicy.h"', '#include "../Gpu/LbLslCpp.h"', '#include "liberafx/engine/Host/LbRuntimeResult.h"', "",
-             "#include <cstdint>", "",
-             "namespace liberafx::vm_formula", "{", "using gpu_reference::abs;", "using gpu_reference::ceil;", "using gpu_reference::floor;",
+             '#include "../Math/LbFloatPolicy.h"', '#include "../Math/LbDeterministicMath.h"', '#include "../Gpu/LbLslCpp.h"', '#include "liberafx/engine/Host/LbRuntimeResult.h"', "",
+             "#include <algorithm>", "#include <cmath>", "#include <cstdint>", "",
+             "namespace liberafx::vm_formula", "{", "using gpu_reference::abs;", "using gpu_reference::asfloat;", "using gpu_reference::asuint;", "using gpu_reference::ceil;", "using gpu_reference::floor;",
              "using gpu_reference::float3;", "using gpu_reference::float4;", "using gpu_reference::max;", "using gpu_reference::sqrt;",
-             "using gpu_reference::trunc;", "",
+             "using gpu_reference::trunc;", "using gpu_reference::uint;", "",
              "// Bits rather than std::isfinite: some MSVC toolsets call out for each element.",
-             "inline bool LiberaFinite(float x) noexcept { return (gpu_reference::asuint(x) & 0x7f800000u) != 0x7f800000u; }"]
+             "inline bool LiberaFinite(float x) noexcept { return (gpu_reference::asuint(x) & 0x7f800000u) != 0x7f800000u; }",
+             "inline float LiberaRounded(float x) noexcept { return x; }",
+             "inline float LiberaRounded(double x) noexcept { return math::deterministic::toFloat(x); }"]
     for operation in operations:
         allowed = cpp(operation.get("allowed", "true"))
         lanes = operation["lanes"]
         numbers = [", ".join(f"inputs[{index * lanes + lane}]" for lane in range(lanes)) for index in range(len(operation["inputs"]))]
         numbers = ", ".join(numbers if lanes == 1 else [f"{operation['type']}({item})" for item in numbers])
-        lines += ["", "inline " + cpp(operation["body"][0]), *map(cpp, operation["body"][1:]),
+        lines += ["", *cpu_body(operation),
                   f"struct {operation['name']} final", "{", f"    static constexpr unsigned kInputs = {len(operation['inputs'])};",
                   f"    static constexpr bool kLimited = {'true' if 'allowed' in operation else 'false'};",
                   f"    static constexpr bool kFinite = {'true' if 'result' in operation else 'false'};",

@@ -15,7 +15,11 @@
 //   error:     which error the CPU then gives: InvalidArgument (also when this line is missing), DivideByZero or NonFinite
 //   result:    `finite` when finite, allowed inputs can only give a finite number: the CPU's batch then does not look at it again
 //   tolerance: how many float steps a graphics card may differ from the recorded result (Core/tests/Vm/FormulaReference.txt).
-//              0 only where the graphics APIs promise the exact result. -0 and 0 are equal, and so are 0 and a denormal number
+//              0 only where the graphics APIs promise the exact result. -0 and 0 are equal, and so are 0 and a denormal number.
+//              A result so large that the tolerance reaches over the largest float may be 0, because the card's own may be infinite
+//   precision: `double`: the CPU calculates this text in double and rounds once at the end, and LiberaMathNAME is then Core's own function NAME
+//              (Core/Source/Math/LbDeterministicMath.h), the graphics card's is the one of LiberaMath.lsl. Two bodies of the same
+//              function, so the tolerance is what tells how far they may be apart
 //   terms:     for a sum: the size of its terms. The float steps are then those of this size, because two large terms can leave a
 //              small result, and a card may round them once less (a fused multiply-add)
 // The CPU gives the recorded bits exactly. A changed result is a changed operation: it needs a decision and a release note.
@@ -146,4 +150,141 @@ float4 LiberaFormulaNormalize(float4 v)
     float4 part = v / (size > 0.0 ? size : 1.0);
     float root = sqrt(dot(part, part));
     return part / (root > 0.0 ? root : 1.0);
+}
+
+// The exact remainder, with the sign of x. A graphics card has only x - y * trunc(x / y), which is wrong by a whole y where the division
+// rounds up. So this divides the whole numbers of the two floats: at most 8 bits of the quotient at a time, once for a quotient below 256.
+// operation Mod: node 48
+// allowed: y != 0.0
+// error: DivideByZero
+// result: finite
+// tolerance: 0
+float LiberaFormulaMod(float x, float y)
+{
+    uint size = asuint(x) & 0x7fffffffu;
+    uint by = asuint(y) & 0x7fffffffu;
+    if (size < by) return x;
+    int exponent = int(size >> 23u);
+    int last = int(by >> 23u);
+    uint rest = size & 0x007fffffu;
+    uint divisor = by & 0x007fffffu;
+    if (exponent > 0) rest = rest | 0x00800000u;
+    else exponent = 1;
+    if (last > 0) divisor = divisor | 0x00800000u;
+    else last = 1;
+    rest = rest % divisor;
+    LIBERA_LOOP for (int left = exponent - last; left > 0 && rest != 0u; left = left - 8)
+        rest = (rest << uint(left < 8 ? left : 8)) % divisor;
+    int power = last - 150;
+    int part = power / 2;
+    float value = float(rest) * asfloat(uint(part + 127) << 23u) * asfloat(uint(power - part + 127) << 23u);
+    return (asuint(x) & 0x80000000u) != 0u ? -value : value;
+}
+
+// Of angles beyond 65536 a card takes 2 pi away with fewer digits (LiberaMathWrapTwoPi), so there the two sides have nothing in common but the range.
+// operation Sin: node 9
+// precision: double
+// result: finite
+// terms: abs(x) > 65536.0 ? 3.0e38 : 1.0
+// tolerance: 4
+float LiberaFormulaSin(float x) { return LiberaMathSin(x); }
+
+// operation Cos: node 10
+// precision: double
+// result: finite
+// terms: abs(x) > 65536.0 ? 3.0e38 : 1.0
+// tolerance: 4
+float LiberaFormulaCos(float x) { return LiberaMathCos(x); }
+
+// operation Exp: node 51
+// precision: double
+// tolerance: 8
+float LiberaFormulaExp(float x) { return LiberaMathExp(x); }
+
+// operation Log: node 7
+// precision: double
+// allowed: x > 0.0
+// error: NonFinite
+// result: finite
+// terms: 1.0
+// tolerance: 8
+float LiberaFormulaLog(float x) { return LiberaMathLog(x); }
+
+// A negative x has a result when y is a whole number. The card's error grows with y * log(x).
+// operation Pow: node 6
+// precision: double
+// tolerance: 256
+float LiberaFormulaPow(float x, float y) { return LiberaMathPow(x, y); }
+
+// The curves of Editor/Assets/Enums (Ease): 0 linear, then In, Out and InOut of 1 sine, 4 to 13 the powers 2 to 5, 16 exponential,
+// 19 circle, 22 back, 25 elastic, 28 bounce. Each kind of function stands here once, because a card's compiler writes out every call.
+// operation Ease: node 58
+// precision: double
+// result: finite
+// terms: 1.0
+// tolerance: 32
+float LiberaFormulaEase(float t, float type)
+{
+    float x = t;
+    x = clamp(x, 0.0, 1.0);
+    float kind = LiberaFormulaRound(type);
+    kind = clamp(kind, 0.0, 31.0);
+    int k = int(kind);
+    float pi = 3.14159265358979323846;
+    bool first = x < 0.5;
+    float back = -2.0 * x + 2.0;
+    if (k == 0 || k == 31) return x;
+    if (k == 2) return LiberaMathSin((x * pi) * 0.5);
+    if (k < 4)
+    {
+        float wave = LiberaMathCos(k == 1 ? (x * pi) * 0.5 : pi * x);
+        return k == 1 ? 1.0 - wave : -(wave - 1.0) * 0.5;
+    }
+    if (k < 16)
+    {
+        int power = k < 7 ? 2 : (k < 10 ? 3 : (k < 13 ? 4 : 5));
+        int side = k - (power * 3 - 2);
+        float base = side == 0 ? x : (side == 1 ? 1.0 - x : (first ? x : back));
+        float value = base * base;
+        float size = 2.0;
+        if (power > 2) { value = value * base; size = 4.0; }
+        if (power > 3) { value = value * base; size = 8.0; }
+        if (power > 4) { value = value * base; size = 16.0; }
+        return side == 0 ? value : (side == 1 ? 1.0 - value : (first ? size * value : 1.0 - value * 0.5));
+    }
+    if (k < 19 || (k > 24 && k < 28))
+    {
+        if (x == 0.0 || x == 1.0) return x;
+        int side = k < 19 ? k - 16 : k - 25;
+        float value = LiberaMathPow(2.0, side == 0 ? 10.0 * x - 10.0 : (side == 1 ? -10.0 * x : (first ? 20.0 * x - 10.0 : -20.0 * x + 10.0)));
+        if (k < 19) return side == 0 ? value : (side == 1 ? 1.0 - value : (first ? value * 0.5 : (2.0 - value) * 0.5));
+        float turn = (2.0 * pi) / 3.0;
+        float halfTurn = (2.0 * pi) / 4.5;
+        value = value * LiberaMathSin(side == 0 ? (x * 10.0 - 10.75) * turn : (side == 1 ? (x * 10.0 - 0.75) * turn : (20.0 * x - 11.125) * halfTurn));
+        return side == 0 ? -value : (side == 1 ? value + 1.0 : (first ? -value * 0.5 : value * 0.5 + 1.0));
+    }
+    if (k < 22)
+    {
+        // The square root of 1 - b * b, from the distance 1 - b: a float keeps all its digits near the end of the circle.
+        float rest = k == 19 ? 1.0 - x : (k == 20 ? x : (first ? 1.0 - 2.0 * x : 2.0 * x - 1.0));
+        float root = sqrt(rest * (2.0 - rest));
+        return k == 19 ? 1.0 - root : (k == 20 ? root : (first ? (1.0 - root) * 0.5 : (root + 1.0) * 0.5));
+    }
+    if (k < 25)
+    {
+        float over = 1.70158;
+        float more = over * 1.525;
+        float base = k == 23 ? x - 1.0 : (first ? 2.0 * x : 2.0 * x - 2.0);
+        if (k == 22) return (over + 1.0) * x * x * x - over * x * x;
+        if (k == 23) return 1.0 + (over + 1.0) * (base * base * base) + over * (base * base);
+        return first ? ((base * base) * ((more + 1.0) * 2.0 * x - more)) * 0.5
+            : ((base * base) * ((more + 1.0) * (x * 2.0 - 2.0) + more) + 2.0) * 0.5;
+    }
+    float place = k == 28 ? 1.0 - x : (k == 29 ? x : (first ? 1.0 - 2.0 * x : 2.0 * x - 1.0));
+    float rise = 0.0;
+    if (place >= 2.5 / 2.75) { place = place - 2.625 / 2.75; rise = 0.984375; }
+    else if (place >= 2.0 / 2.75) { place = place - 2.25 / 2.75; rise = 0.9375; }
+    else if (place >= 1.0 / 2.75) { place = place - 1.5 / 2.75; rise = 0.75; }
+    float value = 7.5625 * place * place + rise;
+    return k == 28 ? 1.0 - value : (k == 29 ? value : (first ? (1.0 - value) * 0.5 : (1.0 + value) * 0.5));
 }

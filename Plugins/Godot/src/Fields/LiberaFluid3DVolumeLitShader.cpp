@@ -403,12 +403,6 @@ float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
 float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
 float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
-vec4 LiberaMathPow4(vec4 x, vec4 y)
-{
-    return vec4(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z), LiberaMathPow(x.w, y.w));
-}
-vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
-vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 #endif
 
 #ifndef LIBERA_IMPORT_FLUID3DFIRE
@@ -561,8 +555,7 @@ vec4 VolumePixelMain(VolumeVaryings varyings)
     for (int stepIndex = 0; stepIndex < 512; ++stepIndex)
     {
         float t = start + (float(stepIndex) + 0.5) * stepLength;
-)LFX"
-R"LFX(        if (t > finish || float(stepIndex) >= maximumSteps || alpha > 0.995) break;
+        if (t > finish || float(stepIndex) >= maximumSteps || alpha > 0.995) break;
         vec3 position = origin + direction * t;
         if (model == 2u)
         {
@@ -572,7 +565,8 @@ R"LFX(        if (t > finish || float(stepIndex) >= maximumSteps || alpha > 0.99
                 // Refine the crossing between the previous and this sample.
                 float lowT = stepIndex == 0 ? start : previousT;
                 float highT = t;
-                float lowFraction = stepIndex == 0 ? 0.0 : previousFraction;
+)LFX"
+R"LFX(                float lowFraction = stepIndex == 0 ? 0.0 : previousFraction;
                 for (int refine = 0; refine < 4; ++refine)
                 {
                     float midT = 0.5 * (lowT + highT);
@@ -1053,12 +1047,6 @@ float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
 float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
 float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
-vec4 LiberaMathPow4(vec4 x, vec4 y)
-{
-    return vec4(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z), LiberaMathPow(x.w, y.w));
-}
-vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
-vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 #endif
 
 #ifndef LIBERA_IMPORT_FLUID3DFIRE
@@ -1211,8 +1199,7 @@ vec4 VolumePixelMain(VolumeVaryings varyings)
     for (int stepIndex = 0; stepIndex < 512; ++stepIndex)
     {
         float t = start + (float(stepIndex) + 0.5) * stepLength;
-)LFX"
-R"LFX(        if (t > finish || float(stepIndex) >= maximumSteps || alpha > 0.995) break;
+        if (t > finish || float(stepIndex) >= maximumSteps || alpha > 0.995) break;
         vec3 position = origin + direction * t;
         if (model == 2u)
         {
@@ -1221,7 +1208,8 @@ R"LFX(        if (t > finish || float(stepIndex) >= maximumSteps || alpha > 0.99
             {
                 // Refine the crossing between the previous and this sample.
                 float lowT = stepIndex == 0 ? start : previousT;
-                float highT = t;
+)LFX"
+R"LFX(                float highT = t;
                 float lowFraction = stepIndex == 0 ? 0.0 : previousFraction;
                 for (int refine = 0; refine < 4; ++refine)
                 {

@@ -148,7 +148,7 @@ internal static class PackNodeLowering
         }
 
         /// <summary>A number that is no type is Linear, on both sides.</summary>
-        private static int EaseType(double type) => Math.Round(type) is >= 0 and <= 30 and var known ? (int)known : 0;
+        private static int EaseType(double type) => Math.Round(type, MidpointRounding.AwayFromZero) is >= 0 and <= 30 and var known ? (int)known : 0;
 
         private Value Divide(Value a, Value b) => NotByZero(b, by => Node("Divide", 1, ("a", a), ("b", by)));
 

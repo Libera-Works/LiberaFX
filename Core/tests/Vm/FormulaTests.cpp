@@ -134,6 +134,14 @@ auto inputsOf(const LbVmFormulaInfo& formula) -> std::vector<Case>
                 cases.push_back({{x, low, high}});
         }
     }
+    if (std::string{formula.name} == "Ease")
+        for (auto kind = 0; kind < 32; ++kind)
+            for (auto place = -1; place <= 17; ++place) cases.push_back({{static_cast<float>(place) / 16.0f, static_cast<float>(kind)}});
+    if (std::string{formula.name} == "Mod")
+        // The quotient is whole or rounds to a whole number, is large, or the sizes are far apart.
+        for (const auto x : {0.7f, 0.3f, 1.0f, 6.0f, 12345.678f, 16777215.0f, 1e10f, 1e30f, 3.4e38f})
+            for (const auto y : {0.1f, 0.3f, 3.0f, 0.7f, 7.5f, 1e-3f, 1e9f, fromBits(3), fromBits(0x00800001)})
+                for (const auto sign : {1.0f, -1.0f}) cases.push_back({{x * sign, y}}), cases.push_back({{x * sign, -y}});
     auto state = 395u;
     for (auto index = 0; index < 100; ++index)
     {
@@ -309,8 +317,11 @@ auto compareShader(const LbVmFormulaInfo& formula, const Case& entry) -> bool
 {
     if (formula.fixedInput != vm_formula::kLbVmNoInput && entry.inputs[formula.fixedInput] != formula.fixedValue) return true;
     const auto shader = shaderValues(formula, entry);
+    const auto terms = formula.terms == nullptr ? 0.0 : double{formula.terms(entry.inputs)};
     for (auto lane = 0u; lane < formula.resultLanes; ++lane)
     {
+        if (std::abs(double{shader.values[lane]} - double{entry.values[lane]}) <= formula.gpuTolerance * 0x1p-23 * terms) continue;
+        if (shader.values[lane] == 0 && std::abs(double{entry.values[lane]}) * (1 + formula.gpuTolerance * 0x1p-23) > 0x1.fffffep127) continue;
         const auto difference = steps(shader.values[lane]) - steps(entry.values[lane]);
         if (std::max(difference, -difference) <= static_cast<std::int64_t>(formula.gpuTolerance)) continue;
         std::fprintf(stderr, "%s\n      shader %s\n", lineOf(formula, entry).c_str(), lineOf(formula, shader).c_str());

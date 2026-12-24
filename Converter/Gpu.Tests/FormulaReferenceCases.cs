@@ -45,6 +45,8 @@ internal static class FormulaReferenceCases
                 values = [.. values.Where(value => value.Inputs[^1] == only).Select(value => value with { Inputs = value.Inputs[..^1] })];
             // A float step is at most 2^-23 of the number.
             var relative = tolerances[group.Key] * MathF.Pow(2, -23);
+            // So near to the largest float the card's own result may be infinite, and then it gives 0.
+            if (relative > 0) values = [.. values.Where(value => value.Results.All(result => MathF.Abs(result) <= float.MaxValue * (1 - relative)))];
             var kernel = group.Key.ToLowerInvariant();
             var count = values[0].Inputs.Length;
             float[] none = new float[3], noColor = new float[4];

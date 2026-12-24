@@ -453,12 +453,6 @@ float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
 float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
 float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
-vec4 LiberaMathPow4(vec4 x, vec4 y)
-{
-    return vec4(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z), LiberaMathPow(x.w, y.w));
-}
-vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
-vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 #endif
 
 #ifndef LIBERA_IMPORT_VMFORMULAS_GENERATED
@@ -540,8 +534,7 @@ float LiberaGpuLerp(float x, float y, float t)
 float LiberaFormulaFrac(float x) { return x - floor(x); }
 float LiberaGpuFrac(float x)
 {
-)LFX"
-R"LFX(    return LiberaFinite(x) ? LiberaFormulaFrac(x) : 0.0;
+    return LiberaFinite(x) ? LiberaFormulaFrac(x) : 0.0;
 }
 
 float LiberaFormulaCeil(float x) { return ceil(x); }
@@ -556,7 +549,8 @@ float LiberaFormulaSmoothstep(float x, float low, float high)
     t = t > 0.0 ? (t < 1.0 ? t : 1.0) : 0.0;
     return t * t * (3.0 - 2.0 * t);
 }
-float LiberaGpuSmoothstep(float low, float high, float x)
+)LFX"
+R"LFX(float LiberaGpuSmoothstep(float low, float high, float x)
 {
     return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
 }
@@ -603,6 +597,134 @@ vec4 LiberaFormulaNormalize(vec4 v)
 vec4 LiberaGpuNormalize(vec4 v)
 {
     return LiberaFinite(v) ? LiberaFormulaNormalize(v) : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+float LiberaFormulaMod(float x, float y)
+{
+    uint size = asuint(x) & 0x7fffffffu;
+    uint by = asuint(y) & 0x7fffffffu;
+    if (size < by) return x;
+    int exponent = int(size >> 23u);
+    int last = int(by >> 23u);
+    uint rest = size & 0x007fffffu;
+    uint divisor = by & 0x007fffffu;
+    if (exponent > 0) rest = rest | 0x00800000u;
+    else exponent = 1;
+    if (last > 0) divisor = divisor | 0x00800000u;
+    else last = 1;
+    rest = rest % divisor;
+    for (int left = exponent - last; left > 0 && rest != 0u; left = left - 8)
+        rest = (rest << uint(left < 8 ? left : 8)) % divisor;
+    int power = last - 150;
+    int part = power / 2;
+    float value = float(rest) * asfloat(uint(part + 127) << 23u) * asfloat(uint(power - part + 127) << 23u);
+    return (asuint(x) & 0x80000000u) != 0u ? -value : value;
+}
+float LiberaGpuMod(float x, float y)
+{
+    return LiberaFinite(x) && LiberaFinite(y) && y != 0.0 ? LiberaFormulaMod(x, y) : 0.0;
+}
+
+float LiberaFormulaSin(float x) { return LiberaMathSin(x); }
+float LiberaGpuSin(float x)
+{
+    return LiberaFinite(x) ? LiberaFormulaSin(x) : 0.0;
+}
+
+float LiberaFormulaCos(float x) { return LiberaMathCos(x); }
+float LiberaGpuCos(float x)
+{
+    return LiberaFinite(x) ? LiberaFormulaCos(x) : 0.0;
+}
+
+float LiberaFormulaExp(float x) { return LiberaMathExp(x); }
+float LiberaGpuExp(float x)
+{
+    float value = LiberaFinite(x) ? LiberaFormulaExp(x) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
+
+float LiberaFormulaLog(float x) { return LiberaMathLog(x); }
+float LiberaGpuLog(float x)
+{
+    return LiberaFinite(x) && x > 0.0 ? LiberaFormulaLog(x) : 0.0;
+}
+
+float LiberaFormulaPow(float x, float y) { return LiberaMathPow(x, y); }
+float LiberaGpuPow(float x, float y)
+{
+    float value = LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaPow(x, y) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
+
+float LiberaFormulaEase(float t, float type)
+{
+    float x = t;
+    x = clamp(x, 0.0, 1.0);
+    float kind = LiberaFormulaRound(type);
+    kind = clamp(kind, 0.0, 31.0);
+    int k = int(kind);
+    float pi = 3.14159265358979323846;
+    bool first = x < 0.5;
+    float back = -2.0 * x + 2.0;
+    if (k == 0 || k == 31) return x;
+    if (k == 2) return LiberaMathSin((x * pi) * 0.5);
+    if (k < 4)
+    {
+        float wave = LiberaMathCos(k == 1 ? (x * pi) * 0.5 : pi * x);
+        return k == 1 ? 1.0 - wave : -(wave - 1.0) * 0.5;
+    }
+    if (k < 16)
+    {
+        int power = k < 7 ? 2 : (k < 10 ? 3 : (k < 13 ? 4 : 5));
+        int side = k - (power * 3 - 2);
+        float base = side == 0 ? x : (side == 1 ? 1.0 - x : (first ? x : back));
+        float value = base * base;
+        float size = 2.0;
+        if (power > 2) { value = value * base; size = 4.0; }
+        if (power > 3) { value = value * base; size = 8.0; }
+        if (power > 4) { value = value * base; size = 16.0; }
+        return side == 0 ? value : (side == 1 ? 1.0 - value : (first ? size * value : 1.0 - value * 0.5));
+    }
+    if (k < 19 || (k > 24 && k < 28))
+    {
+        if (x == 0.0 || x == 1.0) return x;
+        int side = k < 19 ? k - 16 : k - 25;
+        float value = LiberaMathPow(2.0, side == 0 ? 10.0 * x - 10.0 : (side == 1 ? -10.0 * x : (first ? 20.0 * x - 10.0 : -20.0 * x + 10.0)));
+        if (k < 19) return side == 0 ? value : (side == 1 ? 1.0 - value : (first ? value * 0.5 : (2.0 - value) * 0.5));
+        float turn = (2.0 * pi) / 3.0;
+        float halfTurn = (2.0 * pi) / 4.5;
+        value = value * LiberaMathSin(side == 0 ? (x * 10.0 - 10.75) * turn : (side == 1 ? (x * 10.0 - 0.75) * turn : (20.0 * x - 11.125) * halfTurn));
+        return side == 0 ? -value : (side == 1 ? value + 1.0 : (first ? -value * 0.5 : value * 0.5 + 1.0));
+    }
+    if (k < 22)
+    {
+        // The square root of 1 - b * b, from the distance 1 - b: a float keeps all its digits near the end of the circle.
+        float rest = k == 19 ? 1.0 - x : (k == 20 ? x : (first ? 1.0 - 2.0 * x : 2.0 * x - 1.0));
+        float root = sqrt(rest * (2.0 - rest));
+        return k == 19 ? 1.0 - root : (k == 20 ? root : (first ? (1.0 - root) * 0.5 : (root + 1.0) * 0.5));
+    }
+    if (k < 25)
+    {
+        float over = 1.70158;
+        float more = over * 1.525;
+        float base = k == 23 ? x - 1.0 : (first ? 2.0 * x : 2.0 * x - 2.0);
+        if (k == 22) return (over + 1.0) * x * x * x - over * x * x;
+        if (k == 23) return 1.0 + (over + 1.0) * (base * base * base) + over * (base * base);
+        return first ? ((base * base) * ((more + 1.0) * 2.0 * x - more)) * 0.5
+            : ((base * base) * ((more + 1.0) * (x * 2.0 - 2.0) + more) + 2.0) * 0.5;
+    }
+    float place = k == 28 ? 1.0 - x : (k == 29 ? x : (first ? 1.0 - 2.0 * x : 2.0 * x - 1.0));
+    float rise = 0.0;
+    if (place >= 2.5 / 2.75) { place = place - 2.625 / 2.75; rise = 0.984375; }
+    else if (place >= 2.0 / 2.75) { place = place - 2.25 / 2.75; rise = 0.9375; }
+    else if (place >= 1.0 / 2.75) { place = place - 1.5 / 2.75; rise = 0.75; }
+    float value = 7.5625 * place * place + rise;
+    return k == 28 ? 1.0 - value : (k == 29 ? value : (first ? (1.0 - value) * 0.5 : (1.0 + value) * 0.5));
+}
+float LiberaGpuEase(float t, float type)
+{
+    return LiberaFinite(t) && LiberaFinite(type) ? LiberaFormulaEase(t, type) : 0.0;
 }
 #endif
 
@@ -699,7 +821,8 @@ uint LiberaNoiseHash(vec2 cell, vec2 period, uint seed)
     return h ^ (h >> 16u);
 }
 float LiberaNoiseUnit(uint h) { return float(h >> 8u) / 16777216.0; }
-vec2 LiberaNoisePair(uint h) { return vec2(float(h & 65535u), float(h >> 16u)) / 65536.0; }
+)LFX"
+R"LFX(vec2 LiberaNoisePair(uint h) { return vec2(float(h & 65535u), float(h >> 16u)) / 65536.0; }
 vec2 LiberaNoiseFade(vec2 t) { return t * t * t * (t * (t * 6.0 - 15.0) + 10.0); }
 // offset along a direction of any angle: half a turn from the upper bits, the other half by the sign.
 float LiberaNoiseGradient(uint h, vec2 offset)
@@ -809,8 +932,7 @@ vec4 LiberaNoiseCells(vec2 p, vec2 period, uint seed, uint metric, uint result)
         for (int borderRing = 1; borderRing <= 3; borderRing++)
         {
             if (borderRing == 1 || away * 2.0 > float(borderRing - 1) + side - first)
-)LFX"
-R"LFX(            {
+            {
                 for (int v = -borderRing; v <= borderRing; v++)
                 {
                     for (int u = -borderRing; u <= borderRing; u++)
@@ -974,7 +1096,8 @@ vec4 LiberaTiles(vec2 uv, uint kind, vec2 repeat, uint seed, float shift, bool t
     {
         float row = floor(p.y);
         float up = p.y - row;
-        float moved = LiberaTileShift(row, 0.5);
+)LFX"
+R"LFX(        float moved = LiberaTileShift(row, 0.5);
         float skewed = p.x - moved - up * 0.5;
         float column = floor(skewed);
         float right = skewed - column;
@@ -1058,8 +1181,7 @@ float LiberaEdge(uint what, vec4 row, vec2 repeat, float width, float softness, 
     {
         // In radians: half the way between two middles, and how much of the sphere a pixel is at the middle of this cell.
         unit = 2.7678718 / repeat.x;
-)LFX"
-R"LFX(        pixelSize = vec2(pixelSize.x * 6.28318531 * LiberaMathSin(3.14159265 * row.w), pixelSize.y * 3.14159265);
+        pixelSize = vec2(pixelSize.x * 6.28318531 * LiberaMathSin(3.14159265 * row.w), pixelSize.y * 3.14159265);
     }
     float pixel = max(max(pixelSize.x, pixelSize.y) / unit, 0.000001);
     if (what == 5u)
@@ -1184,7 +1306,8 @@ vec2 LiberaSpherePolar(vec2 uv, vec2 middle, float turn, float scale, bool asPla
     vec2 to = vec2(reachA * LiberaMathSin(around), reachA * heightB * ahead - heightA * reachB);
     float sideways = length(to);
     float away = LiberaMathAtan2(sideways, heightA * heightB + reachA * reachB * ahead) * 0.318309886 * scale;
-    if (asPlace) return to * (away / max(sideways, 0.0000001)) + 0.5;
+)LFX"
+R"LFX(    if (asPlace) return to * (away / max(sideways, 0.0000001)) + 0.5;
     float part = (sideways == 0.0 ? 0.0 : LiberaMathAtan2(to.x, -to.y)) * 0.159154943 - turn;
     return vec2(part - floor(part), away);
 }
@@ -1292,8 +1415,7 @@ vec4 ParticleMaterialStandard(float age, float life, float seed)
 }
 
 // ---- The surface
-)LFX"
-R"LFX(// 0 where the surface faces the camera and 1 at its rim; both sides of a surface give the same (#410).
+// 0 where the surface faces the camera and 1 at its rim; both sides of a surface give the same (#410).
 float PixelFresnel(vec3 normal, vec3 toward, float exponent, bool middle)
 {
     float size = dot(normal, normal) * dot(toward, toward);
@@ -1336,21 +1458,15 @@ float PixelScalar(uint op, float a, float b, float c)
         op = 26u;
     }
     if (op == 6u) return b == 0.0 ? 0.0 : a / b;
-    if (op == 7u) return LiberaMathSin(a);
-    if (op == 8u) return LiberaMathCos(a);
+    if (op == 7u) return LiberaFormulaSin(a);
+    if (op == 8u) return LiberaFormulaCos(a);
     if (op == 22u) return LiberaFormulaRound(a);
-    if (op == 24u) return b == 0.0 ? 0.0 : fmod(a, b);
+    if (op == 24u) return b == 0.0 ? 0.0 : LiberaFormulaMod(a, b);
     if (op == 25u) return LiberaFormulaSign(a);
-    if (op == 26u)
-    {
-        if (a == 0.0) return b == 0.0 ? 1.0 : 0.0;
-        if (a < 0.0 && b != floor(b)) return 0.0;
-        float v = LiberaMathPow(abs(a), b);
-        return a < 0.0 && fmod(abs(b), 2.0) == 1.0 ? -v : v;
-    }
+    if (op == 26u) return LiberaFormulaPow(a, b);
     if (op == 27u) return a > 0.0 ? LiberaFormulaSqrt(a) : 0.0;
-    if (op == 28u) return LiberaMathExp(a);
-    if (op == 29u) return a > 0.0 ? LiberaMathLog(a) : 0.0;
+    if (op == 28u) return LiberaFormulaExp(a);
+    if (op == 29u) return LiberaFormulaLog(a);
     if (op == 31u) return a == b ? 0.0 : LiberaFormulaSmoothstep(c, a, b);
     if (op == 42u) return a > b ? 1.0 : 0.0;
     return a < b ? 1.0 : 0.0; // 43
@@ -1473,7 +1589,8 @@ vec4 PixelCurve(vec4 a, uint table, uint firstConstant)
     for (uint lane = 0u; lane < 4u; ++lane)
     {
         float position = PixelLane(a, lane);
-        // A pattern has one number in all lanes: read its levels once.
+)LFX"
+R"LFX(        // A pattern has one number in all lanes: read its levels once.
         if (lane == 0u || position != previous) value = PixelCurveAt(position, range, levels, firstConstant);
         previous = position;
         result = PixelWithLane(result, lane, value);
@@ -1572,8 +1689,7 @@ vec2 PixelRoundPiece(vec2 p, vec2 a, vec2 b, float radiusA, float radiusB)
     float place = (forward * straight - side * lean) / (straight * size);
     if (place <= 0.0) return vec2(atA, 0.0);
     if (place >= 1.0) return vec2(atB, 1.0);
-)LFX"
-R"LFX(    return vec2(radiusA - side * straight - forward * lean, place);
+    return vec2(radiusA - side * straight - forward * lean, place);
 }
 // The four distances at a place. table: PixelOperation::Lines in LbPixelProgram.h. isRound: its ends and corners.
 vec4 PixelLines(vec2 uv, uint table, bool isRound)
@@ -1744,7 +1860,8 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
     case 1048u:
     {
         place = ParticleSpriteCellUv(a.xy, particle.spriteCurrent);
-        nextPlace = ParticleSpriteCellUv(a.xy, particle.spriteNext);
+)LFX"
+R"LFX(        nextPlace = ParticleSpriteCellUv(a.xy, particle.spriteNext);
         blend = saturate(particle.spriteTime.x);
         break;
     }
@@ -1813,8 +1930,7 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
     // the loop would run for seconds and the system would take the graphics device away.
     if (steps > 32768u) return vec4(0.0, 0.0, 0.0, 0.0);
     uint firstConstant = steps * 2u;
-)LFX"
-R"LFX(    // One call site for each large body (#195): inlined copies made every shader that includes this take minutes to compile.
+    // One call site for each large body (#195): inlined copies made every shader that includes this take minutes to compile.
     for (uint i = 0u; i < steps; ++i)
     {
         vec4 first = PixelRow(i * 2u);

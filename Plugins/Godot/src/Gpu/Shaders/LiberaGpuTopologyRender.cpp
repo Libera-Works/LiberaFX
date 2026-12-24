@@ -425,12 +425,6 @@ float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
 float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
 float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
-vec4 LiberaMathPow4(vec4 x, vec4 y)
-{
-    return vec4(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z), LiberaMathPow(x.w, y.w));
-}
-vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
-vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 #endif
 
 #ifndef LIBERA_IMPORT_RANDOM
@@ -555,8 +549,7 @@ float LiberaGpuCeil(float x)
     return LiberaFinite(x) ? LiberaFormulaCeil(x) : 0.0;
 }
 
-)LFX"
-R"LFX(float LiberaFormulaSmoothstep(float x, float low, float high)
+float LiberaFormulaSmoothstep(float x, float low, float high)
 {
     float t = (x - low) / (high - low);
     t = t > 0.0 ? (t < 1.0 ? t : 1.0) : 0.0;
@@ -567,7 +560,8 @@ float LiberaGpuSmoothstep(float low, float high, float x)
     return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
 }
 
-float LiberaFormulaSaturate(float x) { return x > 0.0 ? (x < 1.0 ? x : 1.0) : 0.0; }
+)LFX"
+R"LFX(float LiberaFormulaSaturate(float x) { return x > 0.0 ? (x < 1.0 ? x : 1.0) : 0.0; }
 float LiberaGpuSaturate(float x)
 {
     return LiberaFinite(x) ? LiberaFormulaSaturate(x) : 0.0;
@@ -610,6 +604,134 @@ vec4 LiberaGpuNormalize(vec4 v)
 {
     return LiberaFinite(v) ? LiberaFormulaNormalize(v) : vec4(0.0, 0.0, 0.0, 0.0);
 }
+
+float LiberaFormulaMod(float x, float y)
+{
+    uint size = asuint(x) & 0x7fffffffu;
+    uint by = asuint(y) & 0x7fffffffu;
+    if (size < by) return x;
+    int exponent = int(size >> 23u);
+    int last = int(by >> 23u);
+    uint rest = size & 0x007fffffu;
+    uint divisor = by & 0x007fffffu;
+    if (exponent > 0) rest = rest | 0x00800000u;
+    else exponent = 1;
+    if (last > 0) divisor = divisor | 0x00800000u;
+    else last = 1;
+    rest = rest % divisor;
+    for (int left = exponent - last; left > 0 && rest != 0u; left = left - 8)
+        rest = (rest << uint(left < 8 ? left : 8)) % divisor;
+    int power = last - 150;
+    int part = power / 2;
+    float value = float(rest) * asfloat(uint(part + 127) << 23u) * asfloat(uint(power - part + 127) << 23u);
+    return (asuint(x) & 0x80000000u) != 0u ? -value : value;
+}
+float LiberaGpuMod(float x, float y)
+{
+    return LiberaFinite(x) && LiberaFinite(y) && y != 0.0 ? LiberaFormulaMod(x, y) : 0.0;
+}
+
+float LiberaFormulaSin(float x) { return LiberaMathSin(x); }
+float LiberaGpuSin(float x)
+{
+    return LiberaFinite(x) ? LiberaFormulaSin(x) : 0.0;
+}
+
+float LiberaFormulaCos(float x) { return LiberaMathCos(x); }
+float LiberaGpuCos(float x)
+{
+    return LiberaFinite(x) ? LiberaFormulaCos(x) : 0.0;
+}
+
+float LiberaFormulaExp(float x) { return LiberaMathExp(x); }
+float LiberaGpuExp(float x)
+{
+    float value = LiberaFinite(x) ? LiberaFormulaExp(x) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
+
+float LiberaFormulaLog(float x) { return LiberaMathLog(x); }
+float LiberaGpuLog(float x)
+{
+    return LiberaFinite(x) && x > 0.0 ? LiberaFormulaLog(x) : 0.0;
+}
+
+float LiberaFormulaPow(float x, float y) { return LiberaMathPow(x, y); }
+float LiberaGpuPow(float x, float y)
+{
+    float value = LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaPow(x, y) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
+
+float LiberaFormulaEase(float t, float type)
+{
+    float x = t;
+    x = clamp(x, 0.0, 1.0);
+    float kind = LiberaFormulaRound(type);
+    kind = clamp(kind, 0.0, 31.0);
+    int k = int(kind);
+    float pi = 3.14159265358979323846;
+    bool first = x < 0.5;
+    float back = -2.0 * x + 2.0;
+    if (k == 0 || k == 31) return x;
+    if (k == 2) return LiberaMathSin((x * pi) * 0.5);
+    if (k < 4)
+    {
+        float wave = LiberaMathCos(k == 1 ? (x * pi) * 0.5 : pi * x);
+        return k == 1 ? 1.0 - wave : -(wave - 1.0) * 0.5;
+    }
+    if (k < 16)
+    {
+        int power = k < 7 ? 2 : (k < 10 ? 3 : (k < 13 ? 4 : 5));
+        int side = k - (power * 3 - 2);
+        float base = side == 0 ? x : (side == 1 ? 1.0 - x : (first ? x : back));
+        float value = base * base;
+        float size = 2.0;
+        if (power > 2) { value = value * base; size = 4.0; }
+        if (power > 3) { value = value * base; size = 8.0; }
+        if (power > 4) { value = value * base; size = 16.0; }
+        return side == 0 ? value : (side == 1 ? 1.0 - value : (first ? size * value : 1.0 - value * 0.5));
+    }
+    if (k < 19 || (k > 24 && k < 28))
+    {
+        if (x == 0.0 || x == 1.0) return x;
+        int side = k < 19 ? k - 16 : k - 25;
+        float value = LiberaMathPow(2.0, side == 0 ? 10.0 * x - 10.0 : (side == 1 ? -10.0 * x : (first ? 20.0 * x - 10.0 : -20.0 * x + 10.0)));
+        if (k < 19) return side == 0 ? value : (side == 1 ? 1.0 - value : (first ? value * 0.5 : (2.0 - value) * 0.5));
+        float turn = (2.0 * pi) / 3.0;
+        float halfTurn = (2.0 * pi) / 4.5;
+        value = value * LiberaMathSin(side == 0 ? (x * 10.0 - 10.75) * turn : (side == 1 ? (x * 10.0 - 0.75) * turn : (20.0 * x - 11.125) * halfTurn));
+        return side == 0 ? -value : (side == 1 ? value + 1.0 : (first ? -value * 0.5 : value * 0.5 + 1.0));
+    }
+    if (k < 22)
+    {
+        // The square root of 1 - b * b, from the distance 1 - b: a float keeps all its digits near the end of the circle.
+        float rest = k == 19 ? 1.0 - x : (k == 20 ? x : (first ? 1.0 - 2.0 * x : 2.0 * x - 1.0));
+        float root = sqrt(rest * (2.0 - rest));
+        return k == 19 ? 1.0 - root : (k == 20 ? root : (first ? (1.0 - root) * 0.5 : (root + 1.0) * 0.5));
+    }
+    if (k < 25)
+    {
+        float over = 1.70158;
+        float more = over * 1.525;
+        float base = k == 23 ? x - 1.0 : (first ? 2.0 * x : 2.0 * x - 2.0);
+        if (k == 22) return (over + 1.0) * x * x * x - over * x * x;
+        if (k == 23) return 1.0 + (over + 1.0) * (base * base * base) + over * (base * base);
+        return first ? ((base * base) * ((more + 1.0) * 2.0 * x - more)) * 0.5
+            : ((base * base) * ((more + 1.0) * (x * 2.0 - 2.0) + more) + 2.0) * 0.5;
+    }
+    float place = k == 28 ? 1.0 - x : (k == 29 ? x : (first ? 1.0 - 2.0 * x : 2.0 * x - 1.0));
+    float rise = 0.0;
+    if (place >= 2.5 / 2.75) { place = place - 2.625 / 2.75; rise = 0.984375; }
+    else if (place >= 2.0 / 2.75) { place = place - 2.25 / 2.75; rise = 0.9375; }
+    else if (place >= 1.0 / 2.75) { place = place - 1.5 / 2.75; rise = 0.75; }
+    float value = 7.5625 * place * place + rise;
+    return k == 28 ? 1.0 - value : (k == 29 ? value : (first ? (1.0 - value) * 0.5 : (1.0 + value) * 0.5));
+}
+float LiberaGpuEase(float t, float type)
+{
+    return LiberaFinite(t) && LiberaFinite(type) ? LiberaFormulaEase(t, type) : 0.0;
+}
 #endif
 
 #ifndef LIBERA_IMPORT_GPUSUPPORT
@@ -644,70 +766,6 @@ vec4 LiberaGpuClamp(vec4 a, vec4 low, vec4 high)
 }
 int LiberaGpuMod(int a, int b) { if (b == 0 || (a == (-2147483647 - 1) && b == -1)) return 0; return a % b; }
 uint LiberaGpuMod(uint a, uint b) { return b == 0u ? 0u : a % b; }
-float LiberaGpuMod(float a, float b) { if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b) || b == 0.0) return 0.0; return LiberaGpuFiniteOrZero(fmod(a, b)); }
-float LiberaGpuExp(float a) { return LiberaGpuIsFinite(a) ? LiberaGpuFiniteOrZero(LiberaMathExp(a)) : 0.0; }
-float LiberaGpuLog(float a) { return LiberaGpuIsFinite(a) && a > 0.0 ? LiberaMathLog(a) : 0.0; }
-float LiberaGpuPow(float a, float b)
-{
-    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b)) return 0.0;
-    if (a == 0.0) return b == 0.0 ? 1.0 : 0.0;
-    if (a < 0.0 && b != floor(b)) return 0.0;
-    float v = LiberaGpuFiniteOrZero(LiberaMathPow(abs(a), b));
-    return a < 0.0 && fmod(abs(b), 2.0) == 1.0 ? -v : v;
-}
-float LiberaGpuEaseOutBounce(float v)
-{
-    float n1 = 7.5625;
-    float d1 = 2.75;
-    if (v < 1.0 / d1) return n1 * v * v;
-    if (v < 2.0 / d1) { v -= 1.5 / d1; return n1 * v * v + 0.75; }
-    if (v < 2.5 / d1) { v -= 2.25 / d1; return n1 * v * v + 0.9375; }
-    v -= 2.625 / d1;
-    return n1 * v * v + 0.984375;
-}
-float LiberaGpuEase(float t, float type)
-{
-    if (!LiberaGpuIsFinite(t) || !LiberaGpuIsFinite(type)) return 0.0;
-    float x = clamp(t, 0.0, 1.0);
-    int k = int(round(type));
-    float pi = 3.14159265;
-    float c1 = 1.70158;
-    float c2 = c1 * 1.525;
-    float c3 = c1 + 1.0;
-    float c4 = (2.0 * pi) / 3.0;
-    float c5 = (2.0 * pi) / 4.5;
-    if (k == 1) return 1.0 - LiberaMathCos((x * pi) * 0.5);
-    if (k == 2) return LiberaMathSin((x * pi) * 0.5);
-    if (k == 3) return -(LiberaMathCos(pi * x) - 1.0) * 0.5;
-    if (k == 4) return x * x;
-    if (k == 5) return 1.0 - (1.0 - x) * (1.0 - x);
-    if (k == 6) return x < 0.5 ? 2.0 * x * x : 1.0 - LiberaMathPow(-2.0 * x + 2.0, 2.0) * 0.5;
-    if (k == 7) return x * x * x;
-    if (k == 8) return 1.0 - LiberaMathPow(1.0 - x, 3.0);
-    if (k == 9) return x < 0.5 ? 4.0 * x * x * x : 1.0 - LiberaMathPow(-2.0 * x + 2.0, 3.0) * 0.5;
-    if (k == 10) return x * x * x * x;
-    if (k == 11) return 1.0 - LiberaMathPow(1.0 - x, 4.0);
-    if (k == 12) return x < 0.5 ? 8.0 * x * x * x * x : 1.0 - LiberaMathPow(-2.0 * x + 2.0, 4.0) * 0.5;
-    if (k == 13) return x * x * x * x * x;
-    if (k == 14) return 1.0 - LiberaMathPow(1.0 - x, 5.0);
-    if (k == 15) return x < 0.5 ? 16.0 * x * x * x * x * x : 1.0 - LiberaMathPow(-2.0 * x + 2.0, 5.0) * 0.5;
-    if (k == 16) return x == 0.0 ? 0.0 : LiberaMathPow(2.0, 10.0 * x - 10.0);
-    if (k == 17) return x == 1.0 ? 1.0 : 1.0 - LiberaMathPow(2.0, -10.0 * x);
-    if (k == 18) return x == 0.0 ? 0.0 : (x == 1.0 ? 1.0 : (x < 0.5 ? LiberaMathPow(2.0, 20.0 * x - 10.0) * 0.5 : (2.0 - LiberaMathPow(2.0, -20.0 * x + 10.0)) * 0.5));
-    if (k == 19) return 1.0 - sqrt(max(0.0, 1.0 - x * x));
-    if (k == 20) return sqrt(max(0.0, 1.0 - LiberaMathPow(x - 1.0, 2.0)));
-    if (k == 21) return x < 0.5 ? (1.0 - sqrt(max(0.0, 1.0 - LiberaMathPow(2.0 * x, 2.0)))) * 0.5 : (sqrt(max(0.0, 1.0 - LiberaMathPow(-2.0 * x + 2.0, 2.0))) + 1.0) * 0.5;
-    if (k == 22) return c3 * x * x * x - c1 * x * x;
-    if (k == 23) return 1.0 + c3 * LiberaMathPow(x - 1.0, 3.0) + c1 * LiberaMathPow(x - 1.0, 2.0);
-    if (k == 24) return x < 0.5 ? (LiberaMathPow(2.0 * x, 2.0) * ((c2 + 1.0) * 2.0 * x - c2)) * 0.5 : (LiberaMathPow(2.0 * x - 2.0, 2.0) * ((c2 + 1.0) * (x * 2.0 - 2.0) + c2) + 2.0) * 0.5;
-    if (k == 25) return x == 0.0 ? 0.0 : (x == 1.0 ? 1.0 : -LiberaMathPow(2.0, 10.0 * x - 10.0) * LiberaMathSin((x * 10.0 - 10.75) * c4));
-    if (k == 26) return x == 0.0 ? 0.0 : (x == 1.0 ? 1.0 : LiberaMathPow(2.0, -10.0 * x) * LiberaMathSin((x * 10.0 - 0.75) * c4) + 1.0);
-    if (k == 27) return x == 0.0 ? 0.0 : (x == 1.0 ? 1.0 : (x < 0.5 ? -(LiberaMathPow(2.0, 20.0 * x - 10.0) * LiberaMathSin((20.0 * x - 11.125) * c5)) * 0.5 : (LiberaMathPow(2.0, -20.0 * x + 10.0) * LiberaMathSin((20.0 * x - 11.125) * c5)) * 0.5 + 1.0));
-    if (k == 28) return 1.0 - LiberaGpuEaseOutBounce(1.0 - x);
-    if (k == 29) return LiberaGpuEaseOutBounce(x);
-    if (k == 30) return x < 0.5 ? (1.0 - LiberaGpuEaseOutBounce(1.0 - 2.0 * x)) * 0.5 : (1.0 + LiberaGpuEaseOutBounce(2.0 * x - 1.0)) * 0.5;
-    return x;
-}
 float LiberaGpuRemap(float a, vec2 sourceRange, vec2 targetRange)
 {
     if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(sourceRange) || !LiberaGpuIsFinite(targetRange) || sourceRange.x == sourceRange.y) return 0.0;
@@ -754,7 +812,8 @@ vec4 LiberaGpuGradientNoiseDerivative3D(vec3 p, uint seed)
 float LiberaGpuGradientNoise3D(vec3 p, uint seed) { return clamp(LiberaGpuGradientNoiseDerivative3D(p, seed).x, -1.0, 1.0); }
 bool LiberaGpuFractalDomain(vec3 p, int octaves, float gain)
 {
-    if (octaves < 1 || octaves > 8 || !LiberaGpuIsFinite(gain) || gain < 0.0 || gain > 1.0 || !LiberaGpuNoiseDomain(p)) return false;
+)LFX"
+R"LFX(    if (octaves < 1 || octaves > 8 || !LiberaGpuIsFinite(gain) || gain < 0.0 || gain > 1.0 || !LiberaGpuNoiseDomain(p)) return false;
     float highestFrequency = float(1u << uint(octaves - 1));
     return max(max(abs(p.x), abs(p.y)), abs(p.z)) <= 1048576.0 / highestFrequency;
 }
@@ -772,8 +831,7 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
         value += amplitude * n.x;
         gradient += amplitude * frequency * n.yzw;
         weight += amplitude;
-)LFX"
-R"LFX(        amplitude *= gain;
+        amplitude *= gain;
         frequency *= 2.0;
     }
     return vec4(value / weight, gradient / weight);
@@ -978,7 +1036,8 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
 // Every reader and writer of the record uses these functions; only they know its rows.
 vec3 LiberaParticleGetPosition(LiberaParticle p) { return p.positionAge.xyz; }
 void LiberaParticleSetPosition(inout LiberaParticle p, vec3 value) { p.positionAge.xyz = value; }
-vec3 LiberaParticleGetVelocity(LiberaParticle p) { return p.velocityLifetime.xyz; }
+)LFX"
+R"LFX(vec3 LiberaParticleGetVelocity(LiberaParticle p) { return p.velocityLifetime.xyz; }
 void LiberaParticleSetVelocity(inout LiberaParticle p, vec3 value) { p.velocityLifetime.xyz = value; }
 vec4 LiberaParticleGetColor(LiberaParticle p) { return p.color; }
 void LiberaParticleSetColor(inout LiberaParticle p, vec4 value) { p.color = value; }
@@ -988,8 +1047,7 @@ float LiberaParticleGetRotation(LiberaParticle p) { return p.sizeRotation.z; }
 void LiberaParticleSetRotation(inout LiberaParticle p, float value) { p.sizeRotation.z = value; }
 float LiberaParticleGetAge(LiberaParticle p) { return p.positionAge.w; }
 void LiberaParticleSetAge(inout LiberaParticle p, float value) { p.positionAge.w = value; }
-)LFX"
-R"LFX(float LiberaParticleGetLifetime(LiberaParticle p) { return p.velocityLifetime.w; }
+float LiberaParticleGetLifetime(LiberaParticle p) { return p.velocityLifetime.w; }
 void LiberaParticleSetLifetime(inout LiberaParticle p, float value) { p.velocityLifetime.w = value; }
 bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
@@ -1176,6 +1234,8 @@ vec4 LiberaGpuFloatInput(uvec4 bits, uint operand, uint resultType)
 
 float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRange, vec2 targetRange)
 {
+    if (op == 7u) return LiberaGpuSin(a);
+    if (op == 8u) return LiberaGpuCos(a);
     if (op == 19u) return LiberaGpuAbs(a);
     if (op == 20u) return LiberaGpuFloor(a);
     if (op == 21u) return LiberaGpuCeil(a);
@@ -1215,7 +1275,8 @@ float LiberaGpuLane(vec4 v, uint lane)
 {
     return lane == 0u ? v.x : (lane == 1u ? v.y : (lane == 2u ? v.z : v.w));
 }
-vec4 LiberaGpuWithLane(vec4 v, uint lane, float value)
+)LFX"
+R"LFX(vec4 LiberaGpuWithLane(vec4 v, uint lane, float value)
 {
     return vec4(lane == 0u ? value : v.x, lane == 1u ? value : v.y, lane == 2u ? value : v.z, lane == 3u ? value : v.w);
 }
@@ -1238,8 +1299,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             if (op == 3u) r = x + y;
             else if (op == 4u) r = x - y;
             else if (op == 5u) r = x * y;
-)LFX"
-R"LFX(            else if (op == 6u) r = type == 1u ? asuint(LiberaGpuDiv(asint(x), asint(y))) : LiberaGpuDiv(x, y);
+            else if (op == 6u) r = type == 1u ? asuint(LiberaGpuDiv(asint(x), asint(y))) : LiberaGpuDiv(x, y);
             else if (type == 1u)
             {
                 if (op == 9u) r = asuint(min(max(asint(x), asint(y)), asint(z)));
@@ -1268,8 +1328,6 @@ R"LFX(            else if (op == 6u) r = type == 1u ? asuint(LiberaGpuDiv(asint(
             result = asuint(r);
         }
     }
-    else if (op == 7u) result = asuint(LiberaMathSin4(asfloat(a)));
-    else if (op == 8u) result = asuint(LiberaMathCos4(asfloat(a)));
     else if (op == 12u || op == 13u)
     {
         // An operand's unused lanes are 0, as the formulas of vectors want them.
@@ -1280,7 +1338,7 @@ R"LFX(            else if (op == 6u) r = type == 1u ? asuint(LiberaGpuDiv(asint(
     else if (op == 15u) result = a.x != 0u ? b : c;
     else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(a.x, b.x, c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
     else if (op == 17u) result = uvec4(a[aux], 0u, 0u, 0u);
-    else if ((op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u))
+    else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u))
     {
         if (type == 1u)
         {
@@ -1457,7 +1515,8 @@ uvec4 LiberaTopologyStripLink(uint i, uint first, uint last, bool closed, uint p
     uint b = min(a + pieces, last);
     t = float(i - a) / float(pieces);
     return uvec4(LiberaTopologyStripBefore(a, first, last, closed, pieces), a, b,
-        LiberaTopologyStripAfter(b, first, last, closed, pieces));
+)LFX"
+R"LFX(        LiberaTopologyStripAfter(b, first, last, closed, pieces));
 }
 
 // #301: the strip direction at t without the curve's swing: a Catmull-Rom curve next to a turn first swings the other
@@ -1471,8 +1530,7 @@ vec3 LiberaTopologyStripGuide(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t)
 // The unit direction across the strip in host space: across the host tangent and the reference
 // (towards the camera, or the fixed up). Where the reference is parallel to the strip the point's spare direction
 // (host space, LiberaTopologyStripSpare; 0 none) stands in for the tangent, then a fixed axis. Plane 1 of a cross ribbon
-)LFX"
-R"LFX(// is turned a quarter about the tangent.
+// is turned a quarter about the tangent.
 vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, uint plane)
 {
     vec3 side = cross(tangent, reference);
@@ -1699,7 +1757,8 @@ float LiberaRibbonLink(uint k)
 }
 
 // Walks the strip [first, last] twice on one thread and puts each point's Age and Life into the first two floats of its
-// Outputs row (stride floats a point), where the point's own thread reads them before it writes its outputs. A walk by
+)LFX"
+R"LFX(// Outputs row (stride floats a point), where the point's own thread reads them before it writes its outputs. A walk by
 // every point would cost the square of the strip's length. #186: a ring's seam (its last point) is its first point again.
 void LiberaRibbonStoreLengths(uint first, uint last, bool closed, uint stride)
 {
@@ -1721,8 +1780,7 @@ void LiberaRibbonStoreLengths(uint first, uint last, bool closed, uint stride)
 
 uint LiberaRenderPointCount()
 {
-)LFX"
-R"LFX(    return min(_Counters[0u], pc.PointCapacity);
+    return min(_Counters[0u], pc.PointCapacity);
 }
 
 // A point's position: as built (fromOutputs false) or as the Render Graph placed it (true).
@@ -2359,12 +2417,6 @@ float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
 float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
 float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
-vec4 LiberaMathPow4(vec4 x, vec4 y)
-{
-    return vec4(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z), LiberaMathPow(x.w, y.w));
-}
-vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
-vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 #endif
 
 #ifndef LIBERA_IMPORT_RANDOM
@@ -2489,8 +2541,7 @@ float LiberaGpuCeil(float x)
     return LiberaFinite(x) ? LiberaFormulaCeil(x) : 0.0;
 }
 
-)LFX"
-R"LFX(float LiberaFormulaSmoothstep(float x, float low, float high)
+float LiberaFormulaSmoothstep(float x, float low, float high)
 {
     float t = (x - low) / (high - low);
     t = t > 0.0 ? (t < 1.0 ? t : 1.0) : 0.0;
@@ -2501,7 +2552,8 @@ float LiberaGpuSmoothstep(float low, float high, float x)
     return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
 }
 
-float LiberaFormulaSaturate(float x) { return x > 0.0 ? (x < 1.0 ? x : 1.0) : 0.0; }
+)LFX"
+R"LFX(float LiberaFormulaSaturate(float x) { return x > 0.0 ? (x < 1.0 ? x : 1.0) : 0.0; }
 float LiberaGpuSaturate(float x)
 {
     return LiberaFinite(x) ? LiberaFormulaSaturate(x) : 0.0;
@@ -2544,6 +2596,134 @@ vec4 LiberaGpuNormalize(vec4 v)
 {
     return LiberaFinite(v) ? LiberaFormulaNormalize(v) : vec4(0.0, 0.0, 0.0, 0.0);
 }
+
+float LiberaFormulaMod(float x, float y)
+{
+    uint size = asuint(x) & 0x7fffffffu;
+    uint by = asuint(y) & 0x7fffffffu;
+    if (size < by) return x;
+    int exponent = int(size >> 23u);
+    int last = int(by >> 23u);
+    uint rest = size & 0x007fffffu;
+    uint divisor = by & 0x007fffffu;
+    if (exponent > 0) rest = rest | 0x00800000u;
+    else exponent = 1;
+    if (last > 0) divisor = divisor | 0x00800000u;
+    else last = 1;
+    rest = rest % divisor;
+    for (int left = exponent - last; left > 0 && rest != 0u; left = left - 8)
+        rest = (rest << uint(left < 8 ? left : 8)) % divisor;
+    int power = last - 150;
+    int part = power / 2;
+    float value = float(rest) * asfloat(uint(part + 127) << 23u) * asfloat(uint(power - part + 127) << 23u);
+    return (asuint(x) & 0x80000000u) != 0u ? -value : value;
+}
+float LiberaGpuMod(float x, float y)
+{
+    return LiberaFinite(x) && LiberaFinite(y) && y != 0.0 ? LiberaFormulaMod(x, y) : 0.0;
+}
+
+float LiberaFormulaSin(float x) { return LiberaMathSin(x); }
+float LiberaGpuSin(float x)
+{
+    return LiberaFinite(x) ? LiberaFormulaSin(x) : 0.0;
+}
+
+float LiberaFormulaCos(float x) { return LiberaMathCos(x); }
+float LiberaGpuCos(float x)
+{
+    return LiberaFinite(x) ? LiberaFormulaCos(x) : 0.0;
+}
+
+float LiberaFormulaExp(float x) { return LiberaMathExp(x); }
+float LiberaGpuExp(float x)
+{
+    float value = LiberaFinite(x) ? LiberaFormulaExp(x) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
+
+float LiberaFormulaLog(float x) { return LiberaMathLog(x); }
+float LiberaGpuLog(float x)
+{
+    return LiberaFinite(x) && x > 0.0 ? LiberaFormulaLog(x) : 0.0;
+}
+
+float LiberaFormulaPow(float x, float y) { return LiberaMathPow(x, y); }
+float LiberaGpuPow(float x, float y)
+{
+    float value = LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaPow(x, y) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
+
+float LiberaFormulaEase(float t, float type)
+{
+    float x = t;
+    x = clamp(x, 0.0, 1.0);
+    float kind = LiberaFormulaRound(type);
+    kind = clamp(kind, 0.0, 31.0);
+    int k = int(kind);
+    float pi = 3.14159265358979323846;
+    bool first = x < 0.5;
+    float back = -2.0 * x + 2.0;
+    if (k == 0 || k == 31) return x;
+    if (k == 2) return LiberaMathSin((x * pi) * 0.5);
+    if (k < 4)
+    {
+        float wave = LiberaMathCos(k == 1 ? (x * pi) * 0.5 : pi * x);
+        return k == 1 ? 1.0 - wave : -(wave - 1.0) * 0.5;
+    }
+    if (k < 16)
+    {
+        int power = k < 7 ? 2 : (k < 10 ? 3 : (k < 13 ? 4 : 5));
+        int side = k - (power * 3 - 2);
+        float base = side == 0 ? x : (side == 1 ? 1.0 - x : (first ? x : back));
+        float value = base * base;
+        float size = 2.0;
+        if (power > 2) { value = value * base; size = 4.0; }
+        if (power > 3) { value = value * base; size = 8.0; }
+        if (power > 4) { value = value * base; size = 16.0; }
+        return side == 0 ? value : (side == 1 ? 1.0 - value : (first ? size * value : 1.0 - value * 0.5));
+    }
+    if (k < 19 || (k > 24 && k < 28))
+    {
+        if (x == 0.0 || x == 1.0) return x;
+        int side = k < 19 ? k - 16 : k - 25;
+        float value = LiberaMathPow(2.0, side == 0 ? 10.0 * x - 10.0 : (side == 1 ? -10.0 * x : (first ? 20.0 * x - 10.0 : -20.0 * x + 10.0)));
+        if (k < 19) return side == 0 ? value : (side == 1 ? 1.0 - value : (first ? value * 0.5 : (2.0 - value) * 0.5));
+        float turn = (2.0 * pi) / 3.0;
+        float halfTurn = (2.0 * pi) / 4.5;
+        value = value * LiberaMathSin(side == 0 ? (x * 10.0 - 10.75) * turn : (side == 1 ? (x * 10.0 - 0.75) * turn : (20.0 * x - 11.125) * halfTurn));
+        return side == 0 ? -value : (side == 1 ? value + 1.0 : (first ? -value * 0.5 : value * 0.5 + 1.0));
+    }
+    if (k < 22)
+    {
+        // The square root of 1 - b * b, from the distance 1 - b: a float keeps all its digits near the end of the circle.
+        float rest = k == 19 ? 1.0 - x : (k == 20 ? x : (first ? 1.0 - 2.0 * x : 2.0 * x - 1.0));
+        float root = sqrt(rest * (2.0 - rest));
+        return k == 19 ? 1.0 - root : (k == 20 ? root : (first ? (1.0 - root) * 0.5 : (root + 1.0) * 0.5));
+    }
+    if (k < 25)
+    {
+        float over = 1.70158;
+        float more = over * 1.525;
+        float base = k == 23 ? x - 1.0 : (first ? 2.0 * x : 2.0 * x - 2.0);
+        if (k == 22) return (over + 1.0) * x * x * x - over * x * x;
+        if (k == 23) return 1.0 + (over + 1.0) * (base * base * base) + over * (base * base);
+        return first ? ((base * base) * ((more + 1.0) * 2.0 * x - more)) * 0.5
+            : ((base * base) * ((more + 1.0) * (x * 2.0 - 2.0) + more) + 2.0) * 0.5;
+    }
+    float place = k == 28 ? 1.0 - x : (k == 29 ? x : (first ? 1.0 - 2.0 * x : 2.0 * x - 1.0));
+    float rise = 0.0;
+    if (place >= 2.5 / 2.75) { place = place - 2.625 / 2.75; rise = 0.984375; }
+    else if (place >= 2.0 / 2.75) { place = place - 2.25 / 2.75; rise = 0.9375; }
+    else if (place >= 1.0 / 2.75) { place = place - 1.5 / 2.75; rise = 0.75; }
+    float value = 7.5625 * place * place + rise;
+    return k == 28 ? 1.0 - value : (k == 29 ? value : (first ? (1.0 - value) * 0.5 : (1.0 + value) * 0.5));
+}
+float LiberaGpuEase(float t, float type)
+{
+    return LiberaFinite(t) && LiberaFinite(type) ? LiberaFormulaEase(t, type) : 0.0;
+}
 #endif
 
 #ifndef LIBERA_IMPORT_GPUSUPPORT
@@ -2578,70 +2758,6 @@ vec4 LiberaGpuClamp(vec4 a, vec4 low, vec4 high)
 }
 int LiberaGpuMod(int a, int b) { if (b == 0 || (a == (-2147483647 - 1) && b == -1)) return 0; return a % b; }
 uint LiberaGpuMod(uint a, uint b) { return b == 0u ? 0u : a % b; }
-float LiberaGpuMod(float a, float b) { if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b) || b == 0.0) return 0.0; return LiberaGpuFiniteOrZero(fmod(a, b)); }
-float LiberaGpuExp(float a) { return LiberaGpuIsFinite(a) ? LiberaGpuFiniteOrZero(LiberaMathExp(a)) : 0.0; }
-float LiberaGpuLog(float a) { return LiberaGpuIsFinite(a) && a > 0.0 ? LiberaMathLog(a) : 0.0; }
-float LiberaGpuPow(float a, float b)
-{
-    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b)) return 0.0;
-    if (a == 0.0) return b == 0.0 ? 1.0 : 0.0;
-    if (a < 0.0 && b != floor(b)) return 0.0;
-    float v = LiberaGpuFiniteOrZero(LiberaMathPow(abs(a), b));
-    return a < 0.0 && fmod(abs(b), 2.0) == 1.0 ? -v : v;
-}
-float LiberaGpuEaseOutBounce(float v)
-{
-    float n1 = 7.5625;
-    float d1 = 2.75;
-    if (v < 1.0 / d1) return n1 * v * v;
-    if (v < 2.0 / d1) { v -= 1.5 / d1; return n1 * v * v + 0.75; }
-    if (v < 2.5 / d1) { v -= 2.25 / d1; return n1 * v * v + 0.9375; }
-    v -= 2.625 / d1;
-    return n1 * v * v + 0.984375;
-}
-float LiberaGpuEase(float t, float type)
-{
-    if (!LiberaGpuIsFinite(t) || !LiberaGpuIsFinite(type)) return 0.0;
-    float x = clamp(t, 0.0, 1.0);
-    int k = int(round(type));
-    float pi = 3.14159265;
-    float c1 = 1.70158;
-    float c2 = c1 * 1.525;
-    float c3 = c1 + 1.0;
-    float c4 = (2.0 * pi) / 3.0;
-    float c5 = (2.0 * pi) / 4.5;
-    if (k == 1) return 1.0 - LiberaMathCos((x * pi) * 0.5);
-    if (k == 2) return LiberaMathSin((x * pi) * 0.5);
-    if (k == 3) return -(LiberaMathCos(pi * x) - 1.0) * 0.5;
-    if (k == 4) return x * x;
-    if (k == 5) return 1.0 - (1.0 - x) * (1.0 - x);
-    if (k == 6) return x < 0.5 ? 2.0 * x * x : 1.0 - LiberaMathPow(-2.0 * x + 2.0, 2.0) * 0.5;
-    if (k == 7) return x * x * x;
-    if (k == 8) return 1.0 - LiberaMathPow(1.0 - x, 3.0);
-    if (k == 9) return x < 0.5 ? 4.0 * x * x * x : 1.0 - LiberaMathPow(-2.0 * x + 2.0, 3.0) * 0.5;
-    if (k == 10) return x * x * x * x;
-    if (k == 11) return 1.0 - LiberaMathPow(1.0 - x, 4.0);
-    if (k == 12) return x < 0.5 ? 8.0 * x * x * x * x : 1.0 - LiberaMathPow(-2.0 * x + 2.0, 4.0) * 0.5;
-    if (k == 13) return x * x * x * x * x;
-    if (k == 14) return 1.0 - LiberaMathPow(1.0 - x, 5.0);
-    if (k == 15) return x < 0.5 ? 16.0 * x * x * x * x * x : 1.0 - LiberaMathPow(-2.0 * x + 2.0, 5.0) * 0.5;
-    if (k == 16) return x == 0.0 ? 0.0 : LiberaMathPow(2.0, 10.0 * x - 10.0);
-    if (k == 17) return x == 1.0 ? 1.0 : 1.0 - LiberaMathPow(2.0, -10.0 * x);
-    if (k == 18) return x == 0.0 ? 0.0 : (x == 1.0 ? 1.0 : (x < 0.5 ? LiberaMathPow(2.0, 20.0 * x - 10.0) * 0.5 : (2.0 - LiberaMathPow(2.0, -20.0 * x + 10.0)) * 0.5));
-    if (k == 19) return 1.0 - sqrt(max(0.0, 1.0 - x * x));
-    if (k == 20) return sqrt(max(0.0, 1.0 - LiberaMathPow(x - 1.0, 2.0)));
-    if (k == 21) return x < 0.5 ? (1.0 - sqrt(max(0.0, 1.0 - LiberaMathPow(2.0 * x, 2.0)))) * 0.5 : (sqrt(max(0.0, 1.0 - LiberaMathPow(-2.0 * x + 2.0, 2.0))) + 1.0) * 0.5;
-    if (k == 22) return c3 * x * x * x - c1 * x * x;
-    if (k == 23) return 1.0 + c3 * LiberaMathPow(x - 1.0, 3.0) + c1 * LiberaMathPow(x - 1.0, 2.0);
-    if (k == 24) return x < 0.5 ? (LiberaMathPow(2.0 * x, 2.0) * ((c2 + 1.0) * 2.0 * x - c2)) * 0.5 : (LiberaMathPow(2.0 * x - 2.0, 2.0) * ((c2 + 1.0) * (x * 2.0 - 2.0) + c2) + 2.0) * 0.5;
-    if (k == 25) return x == 0.0 ? 0.0 : (x == 1.0 ? 1.0 : -LiberaMathPow(2.0, 10.0 * x - 10.0) * LiberaMathSin((x * 10.0 - 10.75) * c4));
-    if (k == 26) return x == 0.0 ? 0.0 : (x == 1.0 ? 1.0 : LiberaMathPow(2.0, -10.0 * x) * LiberaMathSin((x * 10.0 - 0.75) * c4) + 1.0);
-    if (k == 27) return x == 0.0 ? 0.0 : (x == 1.0 ? 1.0 : (x < 0.5 ? -(LiberaMathPow(2.0, 20.0 * x - 10.0) * LiberaMathSin((20.0 * x - 11.125) * c5)) * 0.5 : (LiberaMathPow(2.0, -20.0 * x + 10.0) * LiberaMathSin((20.0 * x - 11.125) * c5)) * 0.5 + 1.0));
-    if (k == 28) return 1.0 - LiberaGpuEaseOutBounce(1.0 - x);
-    if (k == 29) return LiberaGpuEaseOutBounce(x);
-    if (k == 30) return x < 0.5 ? (1.0 - LiberaGpuEaseOutBounce(1.0 - 2.0 * x)) * 0.5 : (1.0 + LiberaGpuEaseOutBounce(2.0 * x - 1.0)) * 0.5;
-    return x;
-}
 float LiberaGpuRemap(float a, vec2 sourceRange, vec2 targetRange)
 {
     if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(sourceRange) || !LiberaGpuIsFinite(targetRange) || sourceRange.x == sourceRange.y) return 0.0;
@@ -2688,7 +2804,8 @@ vec4 LiberaGpuGradientNoiseDerivative3D(vec3 p, uint seed)
 float LiberaGpuGradientNoise3D(vec3 p, uint seed) { return clamp(LiberaGpuGradientNoiseDerivative3D(p, seed).x, -1.0, 1.0); }
 bool LiberaGpuFractalDomain(vec3 p, int octaves, float gain)
 {
-    if (octaves < 1 || octaves > 8 || !LiberaGpuIsFinite(gain) || gain < 0.0 || gain > 1.0 || !LiberaGpuNoiseDomain(p)) return false;
+)LFX"
+R"LFX(    if (octaves < 1 || octaves > 8 || !LiberaGpuIsFinite(gain) || gain < 0.0 || gain > 1.0 || !LiberaGpuNoiseDomain(p)) return false;
     float highestFrequency = float(1u << uint(octaves - 1));
     return max(max(abs(p.x), abs(p.y)), abs(p.z)) <= 1048576.0 / highestFrequency;
 }
@@ -2706,8 +2823,7 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
         value += amplitude * n.x;
         gradient += amplitude * frequency * n.yzw;
         weight += amplitude;
-)LFX"
-R"LFX(        amplitude *= gain;
+        amplitude *= gain;
         frequency *= 2.0;
     }
     return vec4(value / weight, gradient / weight);
@@ -2912,7 +3028,8 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
 // Every reader and writer of the record uses these functions; only they know its rows.
 vec3 LiberaParticleGetPosition(LiberaParticle p) { return p.positionAge.xyz; }
 void LiberaParticleSetPosition(inout LiberaParticle p, vec3 value) { p.positionAge.xyz = value; }
-vec3 LiberaParticleGetVelocity(LiberaParticle p) { return p.velocityLifetime.xyz; }
+)LFX"
+R"LFX(vec3 LiberaParticleGetVelocity(LiberaParticle p) { return p.velocityLifetime.xyz; }
 void LiberaParticleSetVelocity(inout LiberaParticle p, vec3 value) { p.velocityLifetime.xyz = value; }
 vec4 LiberaParticleGetColor(LiberaParticle p) { return p.color; }
 void LiberaParticleSetColor(inout LiberaParticle p, vec4 value) { p.color = value; }
@@ -2922,8 +3039,7 @@ float LiberaParticleGetRotation(LiberaParticle p) { return p.sizeRotation.z; }
 void LiberaParticleSetRotation(inout LiberaParticle p, float value) { p.sizeRotation.z = value; }
 float LiberaParticleGetAge(LiberaParticle p) { return p.positionAge.w; }
 void LiberaParticleSetAge(inout LiberaParticle p, float value) { p.positionAge.w = value; }
-)LFX"
-R"LFX(float LiberaParticleGetLifetime(LiberaParticle p) { return p.velocityLifetime.w; }
+float LiberaParticleGetLifetime(LiberaParticle p) { return p.velocityLifetime.w; }
 void LiberaParticleSetLifetime(inout LiberaParticle p, float value) { p.velocityLifetime.w = value; }
 bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
@@ -3110,6 +3226,8 @@ vec4 LiberaGpuFloatInput(uvec4 bits, uint operand, uint resultType)
 
 float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRange, vec2 targetRange)
 {
+    if (op == 7u) return LiberaGpuSin(a);
+    if (op == 8u) return LiberaGpuCos(a);
     if (op == 19u) return LiberaGpuAbs(a);
     if (op == 20u) return LiberaGpuFloor(a);
     if (op == 21u) return LiberaGpuCeil(a);
@@ -3149,7 +3267,8 @@ float LiberaGpuLane(vec4 v, uint lane)
 {
     return lane == 0u ? v.x : (lane == 1u ? v.y : (lane == 2u ? v.z : v.w));
 }
-vec4 LiberaGpuWithLane(vec4 v, uint lane, float value)
+)LFX"
+R"LFX(vec4 LiberaGpuWithLane(vec4 v, uint lane, float value)
 {
     return vec4(lane == 0u ? value : v.x, lane == 1u ? value : v.y, lane == 2u ? value : v.z, lane == 3u ? value : v.w);
 }
@@ -3172,8 +3291,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             if (op == 3u) r = x + y;
             else if (op == 4u) r = x - y;
             else if (op == 5u) r = x * y;
-)LFX"
-R"LFX(            else if (op == 6u) r = type == 1u ? asuint(LiberaGpuDiv(asint(x), asint(y))) : LiberaGpuDiv(x, y);
+            else if (op == 6u) r = type == 1u ? asuint(LiberaGpuDiv(asint(x), asint(y))) : LiberaGpuDiv(x, y);
             else if (type == 1u)
             {
                 if (op == 9u) r = asuint(min(max(asint(x), asint(y)), asint(z)));
@@ -3202,8 +3320,6 @@ R"LFX(            else if (op == 6u) r = type == 1u ? asuint(LiberaGpuDiv(asint(
             result = asuint(r);
         }
     }
-    else if (op == 7u) result = asuint(LiberaMathSin4(asfloat(a)));
-    else if (op == 8u) result = asuint(LiberaMathCos4(asfloat(a)));
     else if (op == 12u || op == 13u)
     {
         // An operand's unused lanes are 0, as the formulas of vectors want them.
@@ -3214,7 +3330,7 @@ R"LFX(            else if (op == 6u) r = type == 1u ? asuint(LiberaGpuDiv(asint(
     else if (op == 15u) result = a.x != 0u ? b : c;
     else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(a.x, b.x, c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
     else if (op == 17u) result = uvec4(a[aux], 0u, 0u, 0u);
-    else if ((op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u))
+    else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u))
     {
         if (type == 1u)
         {
@@ -3391,7 +3507,8 @@ uvec4 LiberaTopologyStripLink(uint i, uint first, uint last, bool closed, uint p
     uint b = min(a + pieces, last);
     t = float(i - a) / float(pieces);
     return uvec4(LiberaTopologyStripBefore(a, first, last, closed, pieces), a, b,
-        LiberaTopologyStripAfter(b, first, last, closed, pieces));
+)LFX"
+R"LFX(        LiberaTopologyStripAfter(b, first, last, closed, pieces));
 }
 
 // #301: the strip direction at t without the curve's swing: a Catmull-Rom curve next to a turn first swings the other
@@ -3405,8 +3522,7 @@ vec3 LiberaTopologyStripGuide(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t)
 // The unit direction across the strip in host space: across the host tangent and the reference
 // (towards the camera, or the fixed up). Where the reference is parallel to the strip the point's spare direction
 // (host space, LiberaTopologyStripSpare; 0 none) stands in for the tangent, then a fixed axis. Plane 1 of a cross ribbon
-)LFX"
-R"LFX(// is turned a quarter about the tangent.
+// is turned a quarter about the tangent.
 vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, uint plane)
 {
     vec3 side = cross(tangent, reference);
@@ -3633,7 +3749,8 @@ float LiberaRibbonLink(uint k)
 }
 
 // Walks the strip [first, last] twice on one thread and puts each point's Age and Life into the first two floats of its
-// Outputs row (stride floats a point), where the point's own thread reads them before it writes its outputs. A walk by
+)LFX"
+R"LFX(// Outputs row (stride floats a point), where the point's own thread reads them before it writes its outputs. A walk by
 // every point would cost the square of the strip's length. #186: a ring's seam (its last point) is its first point again.
 void LiberaRibbonStoreLengths(uint first, uint last, bool closed, uint stride)
 {
@@ -3655,8 +3772,7 @@ void LiberaRibbonStoreLengths(uint first, uint last, bool closed, uint stride)
 
 uint LiberaRenderPointCount()
 {
-)LFX"
-R"LFX(    return min(_Counters[0u], pc.PointCapacity);
+    return min(_Counters[0u], pc.PointCapacity);
 }
 
 // A point's position: as built (fromOutputs false) or as the Render Graph placed it (true).
@@ -4293,12 +4409,6 @@ float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
 float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
 float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
-vec4 LiberaMathPow4(vec4 x, vec4 y)
-{
-    return vec4(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z), LiberaMathPow(x.w, y.w));
-}
-vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
-vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 #endif
 
 #ifndef LIBERA_IMPORT_RANDOM
@@ -4423,8 +4533,7 @@ float LiberaGpuCeil(float x)
     return LiberaFinite(x) ? LiberaFormulaCeil(x) : 0.0;
 }
 
-)LFX"
-R"LFX(float LiberaFormulaSmoothstep(float x, float low, float high)
+float LiberaFormulaSmoothstep(float x, float low, float high)
 {
     float t = (x - low) / (high - low);
     t = t > 0.0 ? (t < 1.0 ? t : 1.0) : 0.0;
@@ -4435,7 +4544,8 @@ float LiberaGpuSmoothstep(float low, float high, float x)
     return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
 }
 
-float LiberaFormulaSaturate(float x) { return x > 0.0 ? (x < 1.0 ? x : 1.0) : 0.0; }
+)LFX"
+R"LFX(float LiberaFormulaSaturate(float x) { return x > 0.0 ? (x < 1.0 ? x : 1.0) : 0.0; }
 float LiberaGpuSaturate(float x)
 {
     return LiberaFinite(x) ? LiberaFormulaSaturate(x) : 0.0;
@@ -4478,6 +4588,134 @@ vec4 LiberaGpuNormalize(vec4 v)
 {
     return LiberaFinite(v) ? LiberaFormulaNormalize(v) : vec4(0.0, 0.0, 0.0, 0.0);
 }
+
+float LiberaFormulaMod(float x, float y)
+{
+    uint size = asuint(x) & 0x7fffffffu;
+    uint by = asuint(y) & 0x7fffffffu;
+    if (size < by) return x;
+    int exponent = int(size >> 23u);
+    int last = int(by >> 23u);
+    uint rest = size & 0x007fffffu;
+    uint divisor = by & 0x007fffffu;
+    if (exponent > 0) rest = rest | 0x00800000u;
+    else exponent = 1;
+    if (last > 0) divisor = divisor | 0x00800000u;
+    else last = 1;
+    rest = rest % divisor;
+    for (int left = exponent - last; left > 0 && rest != 0u; left = left - 8)
+        rest = (rest << uint(left < 8 ? left : 8)) % divisor;
+    int power = last - 150;
+    int part = power / 2;
+    float value = float(rest) * asfloat(uint(part + 127) << 23u) * asfloat(uint(power - part + 127) << 23u);
+    return (asuint(x) & 0x80000000u) != 0u ? -value : value;
+}
+float LiberaGpuMod(float x, float y)
+{
+    return LiberaFinite(x) && LiberaFinite(y) && y != 0.0 ? LiberaFormulaMod(x, y) : 0.0;
+}
+
+float LiberaFormulaSin(float x) { return LiberaMathSin(x); }
+float LiberaGpuSin(float x)
+{
+    return LiberaFinite(x) ? LiberaFormulaSin(x) : 0.0;
+}
+
+float LiberaFormulaCos(float x) { return LiberaMathCos(x); }
+float LiberaGpuCos(float x)
+{
+    return LiberaFinite(x) ? LiberaFormulaCos(x) : 0.0;
+}
+
+float LiberaFormulaExp(float x) { return LiberaMathExp(x); }
+float LiberaGpuExp(float x)
+{
+    float value = LiberaFinite(x) ? LiberaFormulaExp(x) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
+
+float LiberaFormulaLog(float x) { return LiberaMathLog(x); }
+float LiberaGpuLog(float x)
+{
+    return LiberaFinite(x) && x > 0.0 ? LiberaFormulaLog(x) : 0.0;
+}
+
+float LiberaFormulaPow(float x, float y) { return LiberaMathPow(x, y); }
+float LiberaGpuPow(float x, float y)
+{
+    float value = LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaPow(x, y) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
+
+float LiberaFormulaEase(float t, float type)
+{
+    float x = t;
+    x = clamp(x, 0.0, 1.0);
+    float kind = LiberaFormulaRound(type);
+    kind = clamp(kind, 0.0, 31.0);
+    int k = int(kind);
+    float pi = 3.14159265358979323846;
+    bool first = x < 0.5;
+    float back = -2.0 * x + 2.0;
+    if (k == 0 || k == 31) return x;
+    if (k == 2) return LiberaMathSin((x * pi) * 0.5);
+    if (k < 4)
+    {
+        float wave = LiberaMathCos(k == 1 ? (x * pi) * 0.5 : pi * x);
+        return k == 1 ? 1.0 - wave : -(wave - 1.0) * 0.5;
+    }
+    if (k < 16)
+    {
+        int power = k < 7 ? 2 : (k < 10 ? 3 : (k < 13 ? 4 : 5));
+        int side = k - (power * 3 - 2);
+        float base = side == 0 ? x : (side == 1 ? 1.0 - x : (first ? x : back));
+        float value = base * base;
+        float size = 2.0;
+        if (power > 2) { value = value * base; size = 4.0; }
+        if (power > 3) { value = value * base; size = 8.0; }
+        if (power > 4) { value = value * base; size = 16.0; }
+        return side == 0 ? value : (side == 1 ? 1.0 - value : (first ? size * value : 1.0 - value * 0.5));
+    }
+    if (k < 19 || (k > 24 && k < 28))
+    {
+        if (x == 0.0 || x == 1.0) return x;
+        int side = k < 19 ? k - 16 : k - 25;
+        float value = LiberaMathPow(2.0, side == 0 ? 10.0 * x - 10.0 : (side == 1 ? -10.0 * x : (first ? 20.0 * x - 10.0 : -20.0 * x + 10.0)));
+        if (k < 19) return side == 0 ? value : (side == 1 ? 1.0 - value : (first ? value * 0.5 : (2.0 - value) * 0.5));
+        float turn = (2.0 * pi) / 3.0;
+        float halfTurn = (2.0 * pi) / 4.5;
+        value = value * LiberaMathSin(side == 0 ? (x * 10.0 - 10.75) * turn : (side == 1 ? (x * 10.0 - 0.75) * turn : (20.0 * x - 11.125) * halfTurn));
+        return side == 0 ? -value : (side == 1 ? value + 1.0 : (first ? -value * 0.5 : value * 0.5 + 1.0));
+    }
+    if (k < 22)
+    {
+        // The square root of 1 - b * b, from the distance 1 - b: a float keeps all its digits near the end of the circle.
+        float rest = k == 19 ? 1.0 - x : (k == 20 ? x : (first ? 1.0 - 2.0 * x : 2.0 * x - 1.0));
+        float root = sqrt(rest * (2.0 - rest));
+        return k == 19 ? 1.0 - root : (k == 20 ? root : (first ? (1.0 - root) * 0.5 : (root + 1.0) * 0.5));
+    }
+    if (k < 25)
+    {
+        float over = 1.70158;
+        float more = over * 1.525;
+        float base = k == 23 ? x - 1.0 : (first ? 2.0 * x : 2.0 * x - 2.0);
+        if (k == 22) return (over + 1.0) * x * x * x - over * x * x;
+        if (k == 23) return 1.0 + (over + 1.0) * (base * base * base) + over * (base * base);
+        return first ? ((base * base) * ((more + 1.0) * 2.0 * x - more)) * 0.5
+            : ((base * base) * ((more + 1.0) * (x * 2.0 - 2.0) + more) + 2.0) * 0.5;
+    }
+    float place = k == 28 ? 1.0 - x : (k == 29 ? x : (first ? 1.0 - 2.0 * x : 2.0 * x - 1.0));
+    float rise = 0.0;
+    if (place >= 2.5 / 2.75) { place = place - 2.625 / 2.75; rise = 0.984375; }
+    else if (place >= 2.0 / 2.75) { place = place - 2.25 / 2.75; rise = 0.9375; }
+    else if (place >= 1.0 / 2.75) { place = place - 1.5 / 2.75; rise = 0.75; }
+    float value = 7.5625 * place * place + rise;
+    return k == 28 ? 1.0 - value : (k == 29 ? value : (first ? (1.0 - value) * 0.5 : (1.0 + value) * 0.5));
+}
+float LiberaGpuEase(float t, float type)
+{
+    return LiberaFinite(t) && LiberaFinite(type) ? LiberaFormulaEase(t, type) : 0.0;
+}
 #endif
 
 #ifndef LIBERA_IMPORT_GPUSUPPORT
@@ -4512,70 +4750,6 @@ vec4 LiberaGpuClamp(vec4 a, vec4 low, vec4 high)
 }
 int LiberaGpuMod(int a, int b) { if (b == 0 || (a == (-2147483647 - 1) && b == -1)) return 0; return a % b; }
 uint LiberaGpuMod(uint a, uint b) { return b == 0u ? 0u : a % b; }
-float LiberaGpuMod(float a, float b) { if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b) || b == 0.0) return 0.0; return LiberaGpuFiniteOrZero(fmod(a, b)); }
-float LiberaGpuExp(float a) { return LiberaGpuIsFinite(a) ? LiberaGpuFiniteOrZero(LiberaMathExp(a)) : 0.0; }
-float LiberaGpuLog(float a) { return LiberaGpuIsFinite(a) && a > 0.0 ? LiberaMathLog(a) : 0.0; }
-float LiberaGpuPow(float a, float b)
-{
-    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b)) return 0.0;
-    if (a == 0.0) return b == 0.0 ? 1.0 : 0.0;
-    if (a < 0.0 && b != floor(b)) return 0.0;
-    float v = LiberaGpuFiniteOrZero(LiberaMathPow(abs(a), b));
-    return a < 0.0 && fmod(abs(b), 2.0) == 1.0 ? -v : v;
-}
-float LiberaGpuEaseOutBounce(float v)
-{
-    float n1 = 7.5625;
-    float d1 = 2.75;
-    if (v < 1.0 / d1) return n1 * v * v;
-    if (v < 2.0 / d1) { v -= 1.5 / d1; return n1 * v * v + 0.75; }
-    if (v < 2.5 / d1) { v -= 2.25 / d1; return n1 * v * v + 0.9375; }
-    v -= 2.625 / d1;
-    return n1 * v * v + 0.984375;
-}
-float LiberaGpuEase(float t, float type)
-{
-    if (!LiberaGpuIsFinite(t) || !LiberaGpuIsFinite(type)) return 0.0;
-    float x = clamp(t, 0.0, 1.0);
-    int k = int(round(type));
-    float pi = 3.14159265;
-    float c1 = 1.70158;
-    float c2 = c1 * 1.525;
-    float c3 = c1 + 1.0;
-    float c4 = (2.0 * pi) / 3.0;
-    float c5 = (2.0 * pi) / 4.5;
-    if (k == 1) return 1.0 - LiberaMathCos((x * pi) * 0.5);
-    if (k == 2) return LiberaMathSin((x * pi) * 0.5);
-    if (k == 3) return -(LiberaMathCos(pi * x) - 1.0) * 0.5;
-    if (k == 4) return x * x;
-    if (k == 5) return 1.0 - (1.0 - x) * (1.0 - x);
-    if (k == 6) return x < 0.5 ? 2.0 * x * x : 1.0 - LiberaMathPow(-2.0 * x + 2.0, 2.0) * 0.5;
-    if (k == 7) return x * x * x;
-    if (k == 8) return 1.0 - LiberaMathPow(1.0 - x, 3.0);
-    if (k == 9) return x < 0.5 ? 4.0 * x * x * x : 1.0 - LiberaMathPow(-2.0 * x + 2.0, 3.0) * 0.5;
-    if (k == 10) return x * x * x * x;
-    if (k == 11) return 1.0 - LiberaMathPow(1.0 - x, 4.0);
-    if (k == 12) return x < 0.5 ? 8.0 * x * x * x * x : 1.0 - LiberaMathPow(-2.0 * x + 2.0, 4.0) * 0.5;
-    if (k == 13) return x * x * x * x * x;
-    if (k == 14) return 1.0 - LiberaMathPow(1.0 - x, 5.0);
-    if (k == 15) return x < 0.5 ? 16.0 * x * x * x * x * x : 1.0 - LiberaMathPow(-2.0 * x + 2.0, 5.0) * 0.5;
-    if (k == 16) return x == 0.0 ? 0.0 : LiberaMathPow(2.0, 10.0 * x - 10.0);
-    if (k == 17) return x == 1.0 ? 1.0 : 1.0 - LiberaMathPow(2.0, -10.0 * x);
-    if (k == 18) return x == 0.0 ? 0.0 : (x == 1.0 ? 1.0 : (x < 0.5 ? LiberaMathPow(2.0, 20.0 * x - 10.0) * 0.5 : (2.0 - LiberaMathPow(2.0, -20.0 * x + 10.0)) * 0.5));
-    if (k == 19) return 1.0 - sqrt(max(0.0, 1.0 - x * x));
-    if (k == 20) return sqrt(max(0.0, 1.0 - LiberaMathPow(x - 1.0, 2.0)));
-    if (k == 21) return x < 0.5 ? (1.0 - sqrt(max(0.0, 1.0 - LiberaMathPow(2.0 * x, 2.0)))) * 0.5 : (sqrt(max(0.0, 1.0 - LiberaMathPow(-2.0 * x + 2.0, 2.0))) + 1.0) * 0.5;
-    if (k == 22) return c3 * x * x * x - c1 * x * x;
-    if (k == 23) return 1.0 + c3 * LiberaMathPow(x - 1.0, 3.0) + c1 * LiberaMathPow(x - 1.0, 2.0);
-    if (k == 24) return x < 0.5 ? (LiberaMathPow(2.0 * x, 2.0) * ((c2 + 1.0) * 2.0 * x - c2)) * 0.5 : (LiberaMathPow(2.0 * x - 2.0, 2.0) * ((c2 + 1.0) * (x * 2.0 - 2.0) + c2) + 2.0) * 0.5;
-    if (k == 25) return x == 0.0 ? 0.0 : (x == 1.0 ? 1.0 : -LiberaMathPow(2.0, 10.0 * x - 10.0) * LiberaMathSin((x * 10.0 - 10.75) * c4));
-    if (k == 26) return x == 0.0 ? 0.0 : (x == 1.0 ? 1.0 : LiberaMathPow(2.0, -10.0 * x) * LiberaMathSin((x * 10.0 - 0.75) * c4) + 1.0);
-    if (k == 27) return x == 0.0 ? 0.0 : (x == 1.0 ? 1.0 : (x < 0.5 ? -(LiberaMathPow(2.0, 20.0 * x - 10.0) * LiberaMathSin((20.0 * x - 11.125) * c5)) * 0.5 : (LiberaMathPow(2.0, -20.0 * x + 10.0) * LiberaMathSin((20.0 * x - 11.125) * c5)) * 0.5 + 1.0));
-    if (k == 28) return 1.0 - LiberaGpuEaseOutBounce(1.0 - x);
-    if (k == 29) return LiberaGpuEaseOutBounce(x);
-    if (k == 30) return x < 0.5 ? (1.0 - LiberaGpuEaseOutBounce(1.0 - 2.0 * x)) * 0.5 : (1.0 + LiberaGpuEaseOutBounce(2.0 * x - 1.0)) * 0.5;
-    return x;
-}
 float LiberaGpuRemap(float a, vec2 sourceRange, vec2 targetRange)
 {
     if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(sourceRange) || !LiberaGpuIsFinite(targetRange) || sourceRange.x == sourceRange.y) return 0.0;
@@ -4622,7 +4796,8 @@ vec4 LiberaGpuGradientNoiseDerivative3D(vec3 p, uint seed)
 float LiberaGpuGradientNoise3D(vec3 p, uint seed) { return clamp(LiberaGpuGradientNoiseDerivative3D(p, seed).x, -1.0, 1.0); }
 bool LiberaGpuFractalDomain(vec3 p, int octaves, float gain)
 {
-    if (octaves < 1 || octaves > 8 || !LiberaGpuIsFinite(gain) || gain < 0.0 || gain > 1.0 || !LiberaGpuNoiseDomain(p)) return false;
+)LFX"
+R"LFX(    if (octaves < 1 || octaves > 8 || !LiberaGpuIsFinite(gain) || gain < 0.0 || gain > 1.0 || !LiberaGpuNoiseDomain(p)) return false;
     float highestFrequency = float(1u << uint(octaves - 1));
     return max(max(abs(p.x), abs(p.y)), abs(p.z)) <= 1048576.0 / highestFrequency;
 }
@@ -4640,8 +4815,7 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
         value += amplitude * n.x;
         gradient += amplitude * frequency * n.yzw;
         weight += amplitude;
-)LFX"
-R"LFX(        amplitude *= gain;
+        amplitude *= gain;
         frequency *= 2.0;
     }
     return vec4(value / weight, gradient / weight);
@@ -4846,7 +5020,8 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
 // Every reader and writer of the record uses these functions; only they know its rows.
 vec3 LiberaParticleGetPosition(LiberaParticle p) { return p.positionAge.xyz; }
 void LiberaParticleSetPosition(inout LiberaParticle p, vec3 value) { p.positionAge.xyz = value; }
-vec3 LiberaParticleGetVelocity(LiberaParticle p) { return p.velocityLifetime.xyz; }
+)LFX"
+R"LFX(vec3 LiberaParticleGetVelocity(LiberaParticle p) { return p.velocityLifetime.xyz; }
 void LiberaParticleSetVelocity(inout LiberaParticle p, vec3 value) { p.velocityLifetime.xyz = value; }
 vec4 LiberaParticleGetColor(LiberaParticle p) { return p.color; }
 void LiberaParticleSetColor(inout LiberaParticle p, vec4 value) { p.color = value; }
@@ -4856,8 +5031,7 @@ float LiberaParticleGetRotation(LiberaParticle p) { return p.sizeRotation.z; }
 void LiberaParticleSetRotation(inout LiberaParticle p, float value) { p.sizeRotation.z = value; }
 float LiberaParticleGetAge(LiberaParticle p) { return p.positionAge.w; }
 void LiberaParticleSetAge(inout LiberaParticle p, float value) { p.positionAge.w = value; }
-)LFX"
-R"LFX(float LiberaParticleGetLifetime(LiberaParticle p) { return p.velocityLifetime.w; }
+float LiberaParticleGetLifetime(LiberaParticle p) { return p.velocityLifetime.w; }
 void LiberaParticleSetLifetime(inout LiberaParticle p, float value) { p.velocityLifetime.w = value; }
 bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
@@ -5044,6 +5218,8 @@ vec4 LiberaGpuFloatInput(uvec4 bits, uint operand, uint resultType)
 
 float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRange, vec2 targetRange)
 {
+    if (op == 7u) return LiberaGpuSin(a);
+    if (op == 8u) return LiberaGpuCos(a);
     if (op == 19u) return LiberaGpuAbs(a);
     if (op == 20u) return LiberaGpuFloor(a);
     if (op == 21u) return LiberaGpuCeil(a);
@@ -5083,7 +5259,8 @@ float LiberaGpuLane(vec4 v, uint lane)
 {
     return lane == 0u ? v.x : (lane == 1u ? v.y : (lane == 2u ? v.z : v.w));
 }
-vec4 LiberaGpuWithLane(vec4 v, uint lane, float value)
+)LFX"
+R"LFX(vec4 LiberaGpuWithLane(vec4 v, uint lane, float value)
 {
     return vec4(lane == 0u ? value : v.x, lane == 1u ? value : v.y, lane == 2u ? value : v.z, lane == 3u ? value : v.w);
 }
@@ -5106,8 +5283,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             if (op == 3u) r = x + y;
             else if (op == 4u) r = x - y;
             else if (op == 5u) r = x * y;
-)LFX"
-R"LFX(            else if (op == 6u) r = type == 1u ? asuint(LiberaGpuDiv(asint(x), asint(y))) : LiberaGpuDiv(x, y);
+            else if (op == 6u) r = type == 1u ? asuint(LiberaGpuDiv(asint(x), asint(y))) : LiberaGpuDiv(x, y);
             else if (type == 1u)
             {
                 if (op == 9u) r = asuint(min(max(asint(x), asint(y)), asint(z)));
@@ -5136,8 +5312,6 @@ R"LFX(            else if (op == 6u) r = type == 1u ? asuint(LiberaGpuDiv(asint(
             result = asuint(r);
         }
     }
-    else if (op == 7u) result = asuint(LiberaMathSin4(asfloat(a)));
-    else if (op == 8u) result = asuint(LiberaMathCos4(asfloat(a)));
     else if (op == 12u || op == 13u)
     {
         // An operand's unused lanes are 0, as the formulas of vectors want them.
@@ -5148,7 +5322,7 @@ R"LFX(            else if (op == 6u) r = type == 1u ? asuint(LiberaGpuDiv(asint(
     else if (op == 15u) result = a.x != 0u ? b : c;
     else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(a.x, b.x, c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
     else if (op == 17u) result = uvec4(a[aux], 0u, 0u, 0u);
-    else if ((op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u))
+    else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u))
     {
         if (type == 1u)
         {
@@ -5325,7 +5499,8 @@ uvec4 LiberaTopologyStripLink(uint i, uint first, uint last, bool closed, uint p
     uint b = min(a + pieces, last);
     t = float(i - a) / float(pieces);
     return uvec4(LiberaTopologyStripBefore(a, first, last, closed, pieces), a, b,
-        LiberaTopologyStripAfter(b, first, last, closed, pieces));
+)LFX"
+R"LFX(        LiberaTopologyStripAfter(b, first, last, closed, pieces));
 }
 
 // #301: the strip direction at t without the curve's swing: a Catmull-Rom curve next to a turn first swings the other
@@ -5339,8 +5514,7 @@ vec3 LiberaTopologyStripGuide(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t)
 // The unit direction across the strip in host space: across the host tangent and the reference
 // (towards the camera, or the fixed up). Where the reference is parallel to the strip the point's spare direction
 // (host space, LiberaTopologyStripSpare; 0 none) stands in for the tangent, then a fixed axis. Plane 1 of a cross ribbon
-)LFX"
-R"LFX(// is turned a quarter about the tangent.
+// is turned a quarter about the tangent.
 vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, uint plane)
 {
     vec3 side = cross(tangent, reference);
@@ -5567,7 +5741,8 @@ float LiberaRibbonLink(uint k)
 }
 
 // Walks the strip [first, last] twice on one thread and puts each point's Age and Life into the first two floats of its
-// Outputs row (stride floats a point), where the point's own thread reads them before it writes its outputs. A walk by
+)LFX"
+R"LFX(// Outputs row (stride floats a point), where the point's own thread reads them before it writes its outputs. A walk by
 // every point would cost the square of the strip's length. #186: a ring's seam (its last point) is its first point again.
 void LiberaRibbonStoreLengths(uint first, uint last, bool closed, uint stride)
 {
@@ -5589,8 +5764,7 @@ void LiberaRibbonStoreLengths(uint first, uint last, bool closed, uint stride)
 
 uint LiberaRenderPointCount()
 {
-)LFX"
-R"LFX(    return min(_Counters[0u], pc.PointCapacity);
+    return min(_Counters[0u], pc.PointCapacity);
 }
 
 // A point's position: as built (fromOutputs false) or as the Render Graph placed it (true).

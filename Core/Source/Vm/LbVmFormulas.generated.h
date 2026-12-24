@@ -3,14 +3,19 @@
 #pragma once
 
 #include "../Math/LbFloatPolicy.h"
+#include "../Math/LbDeterministicMath.h"
 #include "../Gpu/LbLslCpp.h"
 #include "liberafx/engine/Host/LbRuntimeResult.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 
 namespace liberafx::vm_formula
 {
 using gpu_reference::abs;
+using gpu_reference::asfloat;
+using gpu_reference::asuint;
 using gpu_reference::ceil;
 using gpu_reference::floor;
 using gpu_reference::float3;
@@ -18,9 +23,12 @@ using gpu_reference::float4;
 using gpu_reference::max;
 using gpu_reference::sqrt;
 using gpu_reference::trunc;
+using gpu_reference::uint;
 
 // Bits rather than std::isfinite: some MSVC toolsets call out for each element.
 inline bool LiberaFinite(float x) noexcept { return (gpu_reference::asuint(x) & 0x7f800000u) != 0x7f800000u; }
+inline float LiberaRounded(float x) noexcept { return x; }
+inline float LiberaRounded(double x) noexcept { return math::deterministic::toFloat(x); }
 
 inline float LiberaFormulaAbs(float x) { return abs(x); }
 struct Abs final
@@ -274,6 +282,189 @@ struct Normalize final
     static float4 value(const float4& v) noexcept { return float4(LiberaFormulaNormalize(v)); }
 };
 
+inline float LiberaFormulaMod(float x, float y)
+{
+    uint size = asuint(x) & 0x7fffffffu;
+    uint by = asuint(y) & 0x7fffffffu;
+    if (size < by) return x;
+    int exponent = int(size >> 23u);
+    int last = int(by >> 23u);
+    uint rest = size & 0x007fffffu;
+    uint divisor = by & 0x007fffffu;
+    if (exponent > 0) rest = rest | 0x00800000u;
+    else exponent = 1;
+    if (last > 0) divisor = divisor | 0x00800000u;
+    else last = 1;
+    rest = rest % divisor;
+    for (int left = exponent - last; left > 0 && rest != 0u; left = left - 8)
+        rest = (rest << uint(left < 8 ? left : 8)) % divisor;
+    int power = last - 150;
+    int part = power / 2;
+    float value = float(rest) * asfloat(uint(part + 127) << 23u) * asfloat(uint(power - part + 127) << 23u);
+    return (asuint(x) & 0x80000000u) != 0u ? -value : value;
+}
+struct Mod final
+{
+    static constexpr unsigned kInputs = 2;
+    static constexpr bool kLimited = true;
+    static constexpr bool kFinite = true;
+    static constexpr bool kVector = false;
+    static constexpr bool kShared = false;
+    static constexpr Result kError = Result::DivideByZero;
+    static bool allowed(float, float y) noexcept { return y != 0.0f; }
+    template <typename... Inputs> static float value(Inputs... inputs) noexcept { return LiberaFormulaMod(inputs...); }
+};
+
+inline auto LiberaFormulaSin(float x) { return math::deterministic::sin(x); }
+struct Sin final
+{
+    static constexpr unsigned kInputs = 1;
+    static constexpr bool kLimited = false;
+    static constexpr bool kFinite = true;
+    static constexpr bool kVector = false;
+    static constexpr bool kShared = false;
+    static constexpr Result kError = Result::InvalidArgument;
+    static bool allowed(float) noexcept { return true; }
+    template <typename... Inputs> static float value(Inputs... inputs) noexcept { return LiberaRounded(LiberaFormulaSin(inputs...)); }
+    static float terms(float x) noexcept { return abs(x) > 65536.0f ? 3.0e38f : 1.0f; }
+    static float termsOf(const float* inputs) noexcept { return terms(inputs[0]); }
+};
+
+inline auto LiberaFormulaCos(float x) { return math::deterministic::cos(x); }
+struct Cos final
+{
+    static constexpr unsigned kInputs = 1;
+    static constexpr bool kLimited = false;
+    static constexpr bool kFinite = true;
+    static constexpr bool kVector = false;
+    static constexpr bool kShared = false;
+    static constexpr Result kError = Result::InvalidArgument;
+    static bool allowed(float) noexcept { return true; }
+    template <typename... Inputs> static float value(Inputs... inputs) noexcept { return LiberaRounded(LiberaFormulaCos(inputs...)); }
+    static float terms(float x) noexcept { return abs(x) > 65536.0f ? 3.0e38f : 1.0f; }
+    static float termsOf(const float* inputs) noexcept { return terms(inputs[0]); }
+};
+
+inline auto LiberaFormulaExp(float x) { return math::deterministic::exp(x); }
+struct Exp final
+{
+    static constexpr unsigned kInputs = 1;
+    static constexpr bool kLimited = false;
+    static constexpr bool kFinite = false;
+    static constexpr bool kVector = false;
+    static constexpr bool kShared = false;
+    static constexpr Result kError = Result::InvalidArgument;
+    static bool allowed(float) noexcept { return true; }
+    template <typename... Inputs> static float value(Inputs... inputs) noexcept { return LiberaRounded(LiberaFormulaExp(inputs...)); }
+};
+
+inline auto LiberaFormulaLog(float x) { return math::deterministic::log(x); }
+struct Log final
+{
+    static constexpr unsigned kInputs = 1;
+    static constexpr bool kLimited = true;
+    static constexpr bool kFinite = true;
+    static constexpr bool kVector = false;
+    static constexpr bool kShared = false;
+    static constexpr Result kError = Result::NonFinite;
+    static bool allowed(float x) noexcept { return x > 0.0f; }
+    template <typename... Inputs> static float value(Inputs... inputs) noexcept { return LiberaRounded(LiberaFormulaLog(inputs...)); }
+    static float terms(float) noexcept { return 1.0f; }
+    static float termsOf(const float* inputs) noexcept { return terms(inputs[0]); }
+};
+
+inline auto LiberaFormulaPow(float x, float y) { return math::deterministic::pow(x, y); }
+struct Pow final
+{
+    static constexpr unsigned kInputs = 2;
+    static constexpr bool kLimited = false;
+    static constexpr bool kFinite = false;
+    static constexpr bool kVector = false;
+    static constexpr bool kShared = false;
+    static constexpr Result kError = Result::InvalidArgument;
+    static bool allowed(float, float) noexcept { return true; }
+    template <typename... Inputs> static float value(Inputs... inputs) noexcept { return LiberaRounded(LiberaFormulaPow(inputs...)); }
+};
+
+inline auto LiberaFormulaEase(float t, float type)
+{
+    double x = t;
+    x = std::clamp(x, 0.0, 1.0);
+    double kind = LiberaFormulaRound(type);
+    kind = std::clamp(kind, 0.0, 31.0);
+    int k = int(kind);
+    double pi = 3.14159265358979323846;
+    bool first = x < 0.5;
+    double back = -2.0 * x + 2.0;
+    if (k == 0 || k == 31) return x;
+    if (k == 2) return math::deterministic::sin((x * pi) * 0.5);
+    if (k < 4)
+    {
+        double wave = math::deterministic::cos(k == 1 ? (x * pi) * 0.5 : pi * x);
+        return k == 1 ? 1.0 - wave : -(wave - 1.0) * 0.5;
+    }
+    if (k < 16)
+    {
+        int power = k < 7 ? 2 : (k < 10 ? 3 : (k < 13 ? 4 : 5));
+        int side = k - (power * 3 - 2);
+        double base = side == 0 ? x : (side == 1 ? 1.0 - x : (first ? x : back));
+        double value = base * base;
+        double size = 2.0;
+        if (power > 2) { value = value * base; size = 4.0; }
+        if (power > 3) { value = value * base; size = 8.0; }
+        if (power > 4) { value = value * base; size = 16.0; }
+        return side == 0 ? value : (side == 1 ? 1.0 - value : (first ? size * value : 1.0 - value * 0.5));
+    }
+    if (k < 19 || (k > 24 && k < 28))
+    {
+        if (x == 0.0 || x == 1.0) return x;
+        int side = k < 19 ? k - 16 : k - 25;
+        double value = math::deterministic::pow(2.0, side == 0 ? 10.0 * x - 10.0 : (side == 1 ? -10.0 * x : (first ? 20.0 * x - 10.0 : -20.0 * x + 10.0)));
+        if (k < 19) return side == 0 ? value : (side == 1 ? 1.0 - value : (first ? value * 0.5 : (2.0 - value) * 0.5));
+        double turn = (2.0 * pi) / 3.0;
+        double halfTurn = (2.0 * pi) / 4.5;
+        value = value * math::deterministic::sin(side == 0 ? (x * 10.0 - 10.75) * turn : (side == 1 ? (x * 10.0 - 0.75) * turn : (20.0 * x - 11.125) * halfTurn));
+        return side == 0 ? -value : (side == 1 ? value + 1.0 : (first ? -value * 0.5 : value * 0.5 + 1.0));
+    }
+    if (k < 22)
+    {
+        // The square root of 1 - b * b, from the distance 1 - b: a double keeps all its digits near the end of the circle.
+        double rest = k == 19 ? 1.0 - x : (k == 20 ? x : (first ? 1.0 - 2.0 * x : 2.0 * x - 1.0));
+        double root = std::sqrt(rest * (2.0 - rest));
+        return k == 19 ? 1.0 - root : (k == 20 ? root : (first ? (1.0 - root) * 0.5 : (root + 1.0) * 0.5));
+    }
+    if (k < 25)
+    {
+        double over = 1.70158;
+        double more = over * 1.525;
+        double base = k == 23 ? x - 1.0 : (first ? 2.0 * x : 2.0 * x - 2.0);
+        if (k == 22) return (over + 1.0) * x * x * x - over * x * x;
+        if (k == 23) return 1.0 + (over + 1.0) * (base * base * base) + over * (base * base);
+        return first ? ((base * base) * ((more + 1.0) * 2.0 * x - more)) * 0.5
+            : ((base * base) * ((more + 1.0) * (x * 2.0 - 2.0) + more) + 2.0) * 0.5;
+    }
+    double place = k == 28 ? 1.0 - x : (k == 29 ? x : (first ? 1.0 - 2.0 * x : 2.0 * x - 1.0));
+    double rise = 0.0;
+    if (place >= 2.5 / 2.75) { place = place - 2.625 / 2.75; rise = 0.984375; }
+    else if (place >= 2.0 / 2.75) { place = place - 2.25 / 2.75; rise = 0.9375; }
+    else if (place >= 1.0 / 2.75) { place = place - 1.5 / 2.75; rise = 0.75; }
+    double value = 7.5625 * place * place + rise;
+    return k == 28 ? 1.0 - value : (k == 29 ? value : (first ? (1.0 - value) * 0.5 : (1.0 + value) * 0.5));
+}
+struct Ease final
+{
+    static constexpr unsigned kInputs = 2;
+    static constexpr bool kLimited = false;
+    static constexpr bool kFinite = true;
+    static constexpr bool kVector = false;
+    static constexpr bool kShared = false;
+    static constexpr Result kError = Result::InvalidArgument;
+    static bool allowed(float, float) noexcept { return true; }
+    template <typename... Inputs> static float value(Inputs... inputs) noexcept { return LiberaRounded(LiberaFormulaEase(inputs...)); }
+    static float terms(float, float) noexcept { return 1.0f; }
+    static float termsOf(const float* inputs) noexcept { return terms(inputs[0], inputs[1]); }
+};
+
 // For the recorded reference (Core/tests/Vm/FormulaTests.cpp). packet: which input each GPU operand is. fixedInput: the input
 // that has no operand (kLbVmNoInput: none), and the number that the GPU takes for it. terms: what gpuTolerance is measured
 // against, if not the result.
@@ -296,7 +487,7 @@ struct LbVmFormulaInfo final
     float (*terms)(const float* inputs) noexcept;
     std::uint32_t gpuTolerance;
 };
-inline constexpr LbVmFormulaInfo kLbVmFormulas[17] = {
+inline constexpr LbVmFormulaInfo kLbVmFormulas[24] = {
     {"Abs", 1, 19, 1, 1, {0, 0}, 1, 1, {0}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
     {"Sign", 4, 25, 1, 1, {0, 0}, 1, 1, {0}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
     {"Floor", 2, 20, 1, 1, {0, 0}, 2, 1, {0}, 1, 1.0f, false, Result::DivideByZero, nullptr, 0},
@@ -314,5 +505,12 @@ inline constexpr LbVmFormulaInfo kLbVmFormulas[17] = {
     {"Cross", 34, 34, 3, 3, {0, 0}, 2, 2, {0, 1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, Cross::termsOf, 4},
     {"Length", 31, 13, 4, 1, {25, 28}, 1, 1, {0}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, nullptr, 8},
     {"Normalize", 33, 12, 4, 4, {27, 30}, 1, 1, {0}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 12},
+    {"Mod", 48, 24, 1, 1, {0, 0}, 2, 2, {0, 1}, kLbVmNoInput, 0.0f, true, Result::DivideByZero, nullptr, 0},
+    {"Sin", 9, 7, 1, 1, {0, 0}, 1, 1, {0}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, Sin::termsOf, 4},
+    {"Cos", 10, 8, 1, 1, {0, 0}, 1, 1, {0}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, Cos::termsOf, 4},
+    {"Exp", 51, 28, 1, 1, {0, 0}, 1, 1, {0}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, nullptr, 8},
+    {"Log", 7, 29, 1, 1, {0, 0}, 1, 1, {0}, kLbVmNoInput, 0.0f, true, Result::NonFinite, Log::termsOf, 8},
+    {"Pow", 6, 26, 1, 1, {0, 0}, 2, 2, {0, 1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, nullptr, 256},
+    {"Ease", 58, 48, 1, 1, {0, 0}, 2, 2, {0, 1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, Ease::termsOf, 32},
 };
 } // namespace liberafx::vm_formula

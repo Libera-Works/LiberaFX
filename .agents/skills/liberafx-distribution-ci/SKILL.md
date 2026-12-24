@@ -126,6 +126,9 @@ Results and nodes that change in the next release (#389, #359, #192, #402 and pi
 - **On the GPU, Round takes a half away from 0** (#395, results change), as on the CPU: 2.5 gives 3 and -2.5 gives -3. Before, a half went to the even number. A formula of a node pack does the same on both sides.
 - **Round in procedural textures and materials takes a half away from 0 too** (#395, results change), and the last digits of their Lerp may differ.
 - **Scale of the noises and the numbers of tiles take a half away from 0** (#395, results change), wired or not: 2.5 draws 3. Before, a half in the node's own value went to the even number.
+- **Mod is exact on the GPU and in procedural textures** (#395, results change), as on the CPU. Before, 0.7 Mod 0.1 could give 0 there instead of 0.1, and a large number gave a wrong rest.
+- **Sin and Cos of a number that is not finite give 0 on the GPU** (#395), like the other operations. Before, they gave a number that is not finite.
+- **Ease Out Circ is smooth at its start on the GPU** (#395), and the last digits of the other Ease curves may differ there. The CPU's results stay.
 - **Lerp has the CPU's formula on the GPU too** (#395): the last digits of a result may differ from before, and at 1 it gives the second input exactly.
 - **Min, Max and Clamp on the GPU give 0 for a number that is not finite** (#395), like the other operations. Before, it passed through or was ignored.
 - **Clamp with Min above Max gives Max on the CPU too** (#395), as the GPU always did. Before, it stopped the effect with an error there.

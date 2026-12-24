@@ -392,12 +392,6 @@ float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
 float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
 float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
-vec4 LiberaMathPow4(vec4 x, vec4 y)
-{
-    return vec4(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z), LiberaMathPow(x.w, y.w));
-}
-vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
-vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 #endif
 
 #ifndef LIBERA_IMPORT_FLUID3DFIRE
@@ -551,12 +545,12 @@ vec4 VolumePixelMain(VolumeVaryings varyings)
                 vec3 halfway = light - direction;
                 halfway = halfway / max(length(halfway), 0.000001); // zero when one looks exactly along the light
                 float highlight = LiberaMathPow(saturate(dot(normal, halfway)), 64.0);
-)LFX"
-R"LFX(                float speed = length(LiberaFluid3DVolumeSampleFields(surface).xyz);
+                float speed = length(LiberaFluid3DVolumeSampleFields(surface).xyz);
                 float foam = cut ? 0.0 : saturate(speed * 0.25 * pc.Look.w); // foam floats: there is none inside the water
                 // Depth below the surface darkens the water towards its tint.
                 vec3 water = pc.Color.rgb * diffuse;
-                vec3 colour = mix(water, vec3(0.8, 0.9, 1.0), fresnel) + highlight + foam * vec3(0.9, 0.95, 1.0);
+)LFX"
+R"LFX(                vec3 colour = mix(water, vec3(0.8, 0.9, 1.0), fresnel) + highlight + foam * vec3(0.9, 0.95, 1.0);
                 float opacity = saturate(pc.Color.a * (0.65 + 0.35 * fresnel) + foam * 0.5);
                 accumulated = colour * opacity;
                 alpha = opacity;
@@ -988,12 +982,6 @@ float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
 float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
 float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
-vec4 LiberaMathPow4(vec4 x, vec4 y)
-{
-    return vec4(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z), LiberaMathPow(x.w, y.w));
-}
-vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
-vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 #endif
 
 #ifndef LIBERA_IMPORT_FLUID3DFIRE
@@ -1146,13 +1134,13 @@ vec4 VolumePixelMain(VolumeVaryings varyings)
                 float diffuse = 0.35 + 0.65 * saturate(dot(normal, light));
                 vec3 halfway = light - direction;
                 halfway = halfway / max(length(halfway), 0.000001); // zero when one looks exactly along the light
-)LFX"
-R"LFX(                float highlight = LiberaMathPow(saturate(dot(normal, halfway)), 64.0);
+                float highlight = LiberaMathPow(saturate(dot(normal, halfway)), 64.0);
                 float speed = length(LiberaFluid3DVolumeSampleFields(surface).xyz);
                 float foam = cut ? 0.0 : saturate(speed * 0.25 * pc.Look.w); // foam floats: there is none inside the water
                 // Depth below the surface darkens the water towards its tint.
                 vec3 water = pc.Color.rgb * diffuse;
-                vec3 colour = mix(water, vec3(0.8, 0.9, 1.0), fresnel) + highlight + foam * vec3(0.9, 0.95, 1.0);
+)LFX"
+R"LFX(                vec3 colour = mix(water, vec3(0.8, 0.9, 1.0), fresnel) + highlight + foam * vec3(0.9, 0.95, 1.0);
                 float opacity = saturate(pc.Color.a * (0.65 + 0.35 * fresnel) + foam * 0.5);
                 accumulated = colour * opacity;
                 alpha = opacity;
