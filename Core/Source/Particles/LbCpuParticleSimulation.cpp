@@ -6,6 +6,8 @@
 #include "../Host/LbTicks.h"
 #include "../Math/LbMatrixMath.h"
 
+#include <utility>
+
 namespace liberafx::cpu_particle_detail {
 auto enqueueInline(void*, Job job, void* context) noexcept -> bool
 {

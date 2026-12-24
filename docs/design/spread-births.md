@@ -61,6 +61,9 @@ before. An advance of one part changes nothing.
 While an effect stands still (frozen, a time scale of 0, held by its budget) its owner may go elsewhere: the first step after it
 spreads nothing.
 
+When the capacity is full, the first births of the step are kept and the ones at the end of the way are dropped (the rule of every
+spawn), so a full trail ends behind the emitter.
+
 ## One implementation
 
 - `Core/Source/Particles/LbBirthSpread.h/.cpp`: the way, the matrix at a part of it, the births' parts.
