@@ -172,6 +172,8 @@ namespace LiberaFx.Unity.Editor
             Clear();
             yield return null;
 
+            foreach (var wait in LongLoops()) yield return wait;
+
             // A paused director pauses the effect; it ends neither the clip nor the effect. A disabled one is paused too.
             foreach (var disabled in new[] { false, true })
             {
@@ -272,6 +274,46 @@ namespace LiberaFx.Unity.Editor
             report += $"Animation Event Finish: {effect.State}\n";
             Require(effect.State == LiberaFxEffectState.Ending, "An Animation Event finishes the effect: " + effect.State);
             Clear();
+        }
+
+        // #456: a looped Timeline with frames of 0.25 s, which jump over the start or the end of the clip, or over the end of the
+        // loop. One start and one end in each round that has a frame inside the clip. The engine skips a clip between two frames.
+        static IEnumerable LongLoops()
+        {
+            var rows = new (string what, double from, double to)[]
+            {
+                ("inside", 0.3, 0.8), ("shorter than a frame", 0.45, 0.6), ("to the end of the loop", 0.6, All), ("from its start", 0, 0.4)
+            };
+            foreach (var (what, from, to) in rows)
+            {
+                Build(from, to, All);
+                Time.captureFramerate = 4;
+                director.extrapolationMode = DirectorWrapMode.Loop;
+                director.Play();
+                var (wanted, rounds, was, before) = (0, 0, false, -1.0);
+                while (rounds < 6)
+                {
+                    yield return null;
+                    var time = director.time;
+                    if (time < before) ++rounds;
+                    var inside = time >= from && time < to;
+                    if (inside && !was) ++wanted;
+                    (was, before) = (inside, time);
+                    Require(LiberaClipTestClip.Starts - LiberaClipTestClip.Ends.Count == (inside ? 1 : 0), $"A long loop, {what}, at {time}: {Told()}");
+                }
+                report += $"A loop with long frames, {what}: {Told()}\n";
+                Require(wanted > 1 && LiberaClipTestClip.Starts == wanted, $"A long loop, {what}: wanted {wanted} starts, got {Told()}");
+                director.Stop();
+                yield return null;
+                yield return null;
+                Require(LiberaClipTestClip.Ends.Count == LiberaClipTestClip.Starts && effect.State != LiberaFxEffectState.Playing,
+                    $"A long loop, {what}: nothing plays on: {Told()}, {effect.State}");
+                Require(LiberaClipTestClip.Ends.Take(LiberaClipTestClip.Ends.Count - 1).All(end => end.Reason == LiberaFxClipEndReason.ReachedEnd),
+                    $"A long loop, {what}: each round ends at the end of the clip: {Told()}");
+                Time.captureFramerate = 60;
+                Clear();
+                yield return null;
+            }
         }
 
         static IEnumerable Middle(string what)
