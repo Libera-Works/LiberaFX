@@ -41,6 +41,20 @@ The progress is a number from 0 (start of the range) to 1 (its end).
 
 A clip plays there as everywhere, only without drawing, so the Signals of the effect still reach the game ([A server without graphics](engine-integration.md#no-graphics)). If you want no effect there, use the switch of your engine or do not play the animation's effect track.
 
+## Try the sample {#sample}
+
+Every plugin comes with the same small scene: a figure walks with dust at each step, then it strikes three times with a trail on its blade.
+
+| Engine | Open | Where the effects are |
+|---|---|---|
+| Godot | `addons/liberafx/samples/animations/effects_in_animations.tscn`, and press **Run Current Scene** | tracks in the clips of the figure's **AnimationPlayer**. The import script `humanoid_import.gd` adds them. |
+| Unity | **Window > Package Manager > LIBERA FX Runtime > Samples > Import**, then the scene `EffectsInAnimations`, and press **Play**. It needs the package **Timeline**. | tracks in the Timeline of the object **Show** |
+| Unreal Engine | `L_EffectsInAnimations` in **Plugins > Libera Runtime for Unreal Content > Samples > Animations**, and press **Play**. In the **Content Browser**, turn on **Settings > Show Plugin Content** first. | notifies on `AS_Walk` and `AS_SwordCombo`, in the track **Effects** |
+
+The two effects are also samples of the LIBERA FX editor, `SwordTrail` and `FootstepDust`. Open them there to see how they are made.
+
+To use `SwordTrail` on your own weapon, put it at the middle of the blade with the front of the effect toward the tip. The front is **-Z** in Godot, **+Z** in Unity and **+X** in Unreal Engine. The ribbon turns with the blade, so it fits a swing in any direction. It takes one point of the blade in each frame and draws a round line through them. A range of 4 to 6 frames at 60 frames a second is enough for a fast cut.
+
 ## Godot
 
 `LiberaFxEffect` has the property `active`, in the Inspector under **Animation**. True plays the effect from its start, false finishes it.
@@ -143,18 +157,6 @@ Each play gets a component of its own, which is removed when the effect is over.
 
 On a dedicated server the notify plays too. To leave it out there, turn off **Trigger on Dedicated Server** of the notify.
 
-### Try the sample {#unreal-sample}
-
-The plugin comes with a level that shows both notifies: a sword trail on a range of a swing, and dust at each step of a walk.
-
-1. In the **Content Browser**, open **Settings** and turn on **Show Plugin Content** and **Show Engine Content**.
-2. Open `L_EffectsInAnimations` in **Plugins > Libera Runtime for Unreal Content > Samples > Animations**, and press **Play**.
-3. Open the montage `AM_Swing` or `AM_Walk` in the same folder. The notifies are in the track **Effects**. Click one to see its settings.
-
-The character and its walk belong to the engine. The two effects are also samples of the LIBERA FX editor, `SwordTrail` and `FootstepDust`. Open them there to see how they are made.
-
-The trail lies flat in the plane of the swing: **Ribbon Facing** has the **Fixed axis** (0, 1, 0). For a swing in the other direction use (0, -1, 0). Otherwise the bright edge runs along the hand and not along the tip.
-
 ### Your own end
 
 Make a Blueprint of **Libera Effect (Timed)** and override **On Effect Ending**. It gets the effect and the end: **Reason**, **Progress**, **Animation**, **Montage**, and whether another montage of the same group plays now (**Replaced**, **Replaced By**). For example, when **Reason** is *Interrupted*, call **Send Signal** with `Cancelled` on the effect and return true; in all other cases return false.
@@ -175,6 +177,8 @@ Good to know:
 3. Drag the ends of the section to the range you want. **+ Section** adds more.
 
 The section has one setting, **Remove at Once at the End**, as above. When the sequence pauses, the effect pauses. In the editor, the effect shows the time of the Sequencer window, also when you move back.
+
+Sequencer can also play the notifies of an animation. If one section repeats its animation, the engine leaves out the notifies in the frame in which the animation starts again. If you have a notify there, such as a step at time 0, use one section for each round. The sample does this for the walk.
 
 For your own end, make a Blueprint of **Libera Effect Section** and override **On Effect Ending**, as with the notify. Your class then appears under **+ Section**. The functions run in the game, not while you scrub in the editor. Sequencer never gives Blending Out. When the actor itself is destroyed, the effect goes with it and the function is not called.
 

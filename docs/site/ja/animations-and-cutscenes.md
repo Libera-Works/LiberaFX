@@ -41,6 +41,20 @@ title: アニメーションとカットシーンのエフェクト
 
 クリップはサーバーでも同じように動き、描画だけをしません。エフェクトの Signal はゲームに届きます（[グラフィックスのないサーバー](engine-integration.md#no-graphics)）。サーバーでエフェクトがいらないときは、エンジン側のスイッチを使うか、そのトラックを再生しないでください。
 
+## サンプルを試す {#sample}
+
+どのプラグインにも、同じ小さなシーンが入っています。人形が 1 歩ごとに砂ぼこりを立てて歩き、そのあと刃の軌跡を引きながら剣を 3 回振ります。
+
+| エンジン | 開くもの | エフェクトの場所 |
+|---|---|---|
+| Godot | `addons/liberafx/samples/animations/effects_in_animations.tscn` を開き、**現在のシーンを実行**を押します | 人形の **AnimationPlayer** のクリップにあるトラック。インポートスクリプト `humanoid_import.gd` が付けます。 |
+| Unity | **Window > Package Manager > LIBERA FX Runtime > Samples > Import** のあと、シーン `EffectsInAnimations` を開き、**Play** を押します。**Timeline** パッケージが必要です。 | オブジェクト **Show** の Timeline にあるトラック |
+| Unreal Engine | **Plugins > Libera Runtime for Unreal Content > Samples > Animations** の `L_EffectsInAnimations` を開き、**Play** を押します。先に**コンテンツブラウザ**の **Settings > Show Plugin Content** をオンにします。 | `AS_Walk` と `AS_SwordCombo` の **Effects** トラックにある通知 |
+
+2 つのエフェクトは LIBERA FX エディターのサンプル `SwordTrail` と `FootstepDust` でもあります。作り方はエディターで開いて見てください。
+
+`SwordTrail` を自分の武器で使うときは、刃の真ん中に置き、エフェクトの前を剣先に向けます。前は Godot では **-Z**、Unity では **+Z**、Unreal Engine では **+X** です。リボンは刃と一緒に回るので、どの向きの振りにも合います。フレームごとに刃の位置を 1 点取り、その点を通る丸い線を描きます。速い振りなら、毎秒 60 フレームで 4 から 6 フレームの範囲で足ります。
+
 ## Godot
 
 `LiberaFxEffect` には `active` プロパティがあります（インスペクターの **Animation**）。true で最初から再生し、false で Finish します。
@@ -143,18 +157,6 @@ public sealed class CancelledClip : LiberaFxEffectClip
 
 専用サーバーでも通知は再生されます。サーバーで出したくないときは、通知の **Trigger on Dedicated Server** をオフにします。
 
-### サンプルを試す {#unreal-sample}
-
-プラグインには、2 つの通知を見られるレベルが入っています。剣を振る範囲に置いた軌跡と、歩く 1 歩ごとの砂ぼこりです。
-
-1. **コンテンツブラウザ**の **Settings** で、**Show Plugin Content** と **Show Engine Content** をオンにします。
-2. **Plugins > Libera Runtime for Unreal Content > Samples > Animations** の `L_EffectsInAnimations` を開き、**Play** を押します。
-3. 同じフォルダーのモンタージュ `AM_Swing` か `AM_Walk` を開きます。通知は **Effects** トラックにあります。クリックすると設定が見られます。
-
-キャラクターと歩くアニメーションはエンジンに付属のものです。2 つのエフェクトは LIBERA FX エディターのサンプル `SwordTrail` と `FootstepDust` でもあります。作り方はエディターで開いて見てください。
-
-軌跡は振る面に沿って平らに描かれます。**Ribbon Facing** が **Fixed axis** の (0, 1, 0) になっているためです。逆向きに振るときは (0, -1, 0) にしてください。そのままだと、明るい縁が剣先ではなく手の側に出ます。
-
 ### 終わり方を自分で決める
 
 **Libera Effect (Timed)** のブループリントを作り、**On Effect Ending** を上書きします。エフェクトと、終わりの情報が渡されます。**Reason**（理由）、**Progress**（進み具合）、**Animation**、**Montage**、同じグループの別のモンタージュが今再生中か（**Replaced**、**Replaced By**）です。たとえば **Reason** が *Interrupted* のとき、エフェクトに **Send Signal** で `Cancelled` を送って true を返し、それ以外では false を返します。
@@ -175,6 +177,8 @@ public sealed class CancelledClip : LiberaFxEffectClip
 3. セクションの両端をドラッグして範囲を決めます。**+ Section** で追加できます。
 
 セクションの設定は、上と同じ **Remove at Once at the End** だけです。シーケンスを一時停止すると、エフェクトも一時停止します。エディタでは、シーケンサーウィンドウの時間の絵を表示します。時間を戻したときも同じです。
+
+シーケンサーは、アニメーションの通知も再生します。1 つのセクションがアニメーションを繰り返すとき、エンジンは、アニメーションが最初に戻るフレームの通知を出しません。そこに通知がある場合（時刻 0 の足音など）は、1 回ごとに 1 つのセクションを使ってください。サンプルの歩きは、この形です。
 
 終わり方を自分で決めるときは、**Libera Effect Section** のブループリントを作り、通知と同じように **On Effect Ending** を上書きします。作ったクラスは **+ Section** に出ます。これらの関数はゲーム中に動き、エディタで時間を動かしている間は動きません。シーケンサーで Blending Out になることはありません。アクター自体が破棄されたときは、エフェクトも一緒に消え、関数は呼ばれません。
 

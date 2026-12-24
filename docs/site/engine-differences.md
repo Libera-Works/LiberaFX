@@ -210,6 +210,7 @@ An engine of your own states its renderers in the
   [bone slot](engine-integration.md#bone-slots) that names the bone gets its pose without the modifier. To include it, put a
   `BoneAttachment3D` on the bone, give the node a name of its own and use that name in the list. While a
   modifier is active, such a node is one frame late, because Godot moves it only after the frame. Without one it has the pose of the same frame.
+  The same is true for an effect that is itself below a `BoneAttachment3D`.
 * **GPU Model Renderer with a mesh that has LODs, Godot:** the picture is right,
   but the whole Particle capacity goes through the vertex shader instead of only
   the live particles, because Godot cannot combine mesh LODs with a draw count

@@ -179,13 +179,13 @@ class CopyReady:
 
 COPY_READY = {
     'Unity': CopyReady(
-        'works.libera.liberafx', ('package.json', 'Runtime', 'Editor', 'USAGE.txt', 'GPU-USAGE.txt'),
+        'works.libera.liberafx', ('package.json', 'Runtime', 'Editor', 'Samples~', 'USAGE.txt', 'GPU-USAGE.txt'),
         {'win-x64/liberafx_native.dll': 'Runtime/Plugins/x86_64/liberafx_native.dll'},
         {'linux-x64/libliberafx_native.so': 'Runtime/Plugins/Linux/x86_64/libliberafx_native.so',
          'osx-arm64/libliberafx_native.dylib': 'Runtime/Plugins/macOS/libliberafx_native.dylib'}, metas=True, left_out=('Editor/Tests',)),
     # THIRD-PARTY-NOTICES.txt: godot-cpp is linked into bin/liberafx_godot.* (#222).
     'Godot': CopyReady(
-        'liberafx', ('USAGE.txt', 'LIVE_PREVIEW.txt', 'THIRD-PARTY-NOTICES.txt', 'plugin.cfg', 'icon.png',
+        'liberafx', ('samples', 'USAGE.txt', 'LIVE_PREVIEW.txt', 'THIRD-PARTY-NOTICES.txt', 'plugin.cfg', 'icon.png',
                      *(f'liberafx_{name}.gd' for name in ('editor_plugin', 'import_plugin', 'bundle_import_plugin', 'library_import', 'import_record', 'texture_assets', 'export_plugin', 'package',
                                                           'record_repair', 'record_dialog', 'renderer_check', 'globals_inspector', 'preview_pictures',
                                                           'live_preview', 'package_preview', 'parameter_node', 'resource_adapter', 'statistics_overlay')),
