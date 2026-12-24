@@ -45,6 +45,7 @@
     <Compile Include="..\..\Editor\Services\Gpu\GpuRenderGraph.Kernels.cs" Link="Services\GpuRenderGraph.Kernels.cs" />
     <Compile Include="..\..\Editor\Services\Gpu\GpuKernelGroups.cs" Link="Services\GpuKernelGroups.cs" />
     <Compile Include="..\Cpu\CpuEmitterMatrixLowering.cs" Link="Services\CpuEmitterMatrixLowering.cs" />
+    <Compile Include="..\Cpu\ConstraintMatrixLowering.cs" Link="Services\ConstraintMatrixLowering.cs" />
     <Compile Include="..\Cpu\OwnerDrawRows.cs" Link="Services\OwnerDrawRows.cs" />
     <Compile Include="..\..\Editor\Models\Graph\OwnerMatrixLowering.cs" Link="Models\OwnerMatrixLowering.cs" />
     <Compile Include="..\..\Editor\Models\Graph\InstanceMatrixLowering.cs" Link="Models\InstanceMatrixLowering.cs" />
