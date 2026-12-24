@@ -66,8 +66,9 @@ vec4 ReadPixelRow(uint row) { return texelFetch(pixel_program,ivec2(int(row&255u
 // Forward+ and Mobile use reversed-Z NDC depth 0..1; Compatibility uses -1..1. libera_metres_per_unit is
 // 1 / the effect's unitsPerMetre (#162), set with the material binding; 1 at Godot's default basis.
 uniform float libera_metres_per_unit=1.0;
-// The last two members of ParticleMaterialValues in fragment(): the normal and the way to the camera, in view space.
-#define LIBERA_SURFACE_ANGLE NORMAL,(PROJECTION_MATRIX[3][3]>0.5?vec3(0.0,0.0,1.0):-VERTEX)
+// The last members of ParticleMaterialValues in fragment(), in view space: the normal, the way to the camera, LIBERA's axes of the world (Godot's
+// Z looks back, docs/design/material-axes.md), the camera's, which are those of view space, and the plane of the triangle.
+#define LIBERA_SURFACE_ANGLE NORMAL,(PROJECTION_MATRIX[3][3]>0.5?vec3(0.0,0.0,1.0):-VERTEX),VIEW_MATRIX[0].xyz,VIEW_MATRIX[1].xyz,-VIEW_MATRIX[2].xyz,vec3(1.0,0.0,0.0),vec3(0.0,1.0,0.0),vec3(0.0,0.0,1.0),cross(dFdx(VERTEX),dFdy(VERTEX))
 #if defined(LIBERA_OPAQUE) || defined(LIBERA_MASKED)
 vec4 LiberaSceneView(vec2 screen_uv, vec3 view_vertex, mat4 inv_projection)
 {
@@ -216,7 +217,8 @@ float LiberaMathFSin(float x)
 }
 float LiberaMathFCos(float x)
 {
-    if (!(x - x == 0.0)) return LiberaMathNaN();
+)LFX"
+R"LFX(    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
     return LiberaMathFKernelCos(reduced.x) * reduced.y;
 }
@@ -224,8 +226,7 @@ float LiberaMathFTan(float x)
 {
     if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-)LFX"
-R"LFX(    return LiberaMathFKernelSin(reduced.x) / LiberaMathFKernelCos(reduced.x);
+    return LiberaMathFKernelSin(reduced.x) / LiberaMathFKernelCos(reduced.x);
 }
 float LiberaMathFExpKernel(float x)
 {
@@ -506,7 +507,8 @@ float LiberaGpuAbs(float x)
     return LiberaFinite(x) ? LiberaFormulaAbs(x) : 0.0;
 }
 
-float LiberaFormulaSign(float x) { return (x > 0.0 ? 1.0 : 0.0) - (x < 0.0 ? 1.0 : 0.0); }
+)LFX"
+R"LFX(float LiberaFormulaSign(float x) { return (x > 0.0 ? 1.0 : 0.0) - (x < 0.0 ? 1.0 : 0.0); }
 float LiberaGpuSign(float x)
 {
     return LiberaFinite(x) ? LiberaFormulaSign(x) : 0.0;
@@ -516,8 +518,7 @@ float LiberaFormulaFloor(float x, float size) { return floor(x / size) * size; }
 float LiberaGpuFloor(float x)
 {
     float size = 1.0;
-)LFX"
-R"LFX(    float value = LiberaFinite(x) && size != 0.0 ? LiberaFormulaFloor(x, size) : 0.0;
+    float value = LiberaFinite(x) && size != 0.0 ? LiberaFormulaFloor(x, size) : 0.0;
     return LiberaFinite(value) ? value : 0.0;
 }
 
@@ -811,11 +812,11 @@ vec2 LiberaDistortionRing(vec2 quadUv, float ringRadius, float ringWidth)
 //                normal-map sampling already returns -1..1 pass rg * 0.5 + 0.5.
 //   hasNormal    true when the card's Engine Material has a Normal texture; false draws the built-in
 //                shock-wave ring.
-//   strength     the card's Strength (UV units) and alpha the Render Graph colour's alpha.
+)LFX"
+R"LFX(//   strength     the card's Strength (UV units) and alpha the Render Graph colour's alpha.
 //   ringRadius   the ring's radius as a fraction of the quad's half size (0..1) and ringWidth its half
 //                width in the same units (> 0).
-)LFX"
-R"LFX(// The ring pushes outwards from the quad centre with a smooth bump at ringRadius; the composite samples
+// The ring pushes outwards from the quad centre with a smooth bump at ringRadius; the composite samples
 // the scene at uv - offset, so the scene behind the ring appears pushed outwards. A normal map's RG
 // (* 2 - 1) gives the offset direction in the quad's Right / Up basis; a flat texel gives no offset.
 vec2 LiberaDistortionOffset(vec2 quadUv, vec2 screenRight, vec2 screenUp, vec2 normalRG, bool hasNormal,
@@ -1074,15 +1075,15 @@ vec4 LiberaNoise(vec2 uv, uint kind, vec2 scale, uint seed, uint metric, uint oc
         result = LiberaNoiseCells(p, period, seed, kind == 7u ? 0u : metric, kind - 4u);
         float size = kind == 7u ? 2.0 : kind == 5u ? 0.75 : 1.0;
         if (metric == 1u && kind != 7u) size = size * 0.75;
-        result = vec4(saturate(result.x * size), result.y, result.z / period.x, result.w / period.y);
+)LFX"
+R"LFX(        result = vec4(saturate(result.x * size), result.y, result.z / period.x, result.w / period.y);
     }
     else
     {
         float value = 0.0;
         if (kind == 0u) value = LiberaNoiseWhite(p, period, seed);
         else if (kind == 1u) value = LiberaNoiseValue(p, period, seed);
-)LFX"
-R"LFX(        else if (kind == 3u) value = 0.5 + 0.5 * LiberaNoiseSimplex(p, period, seed);
+        else if (kind == 3u) value = 0.5 + 0.5 * LiberaNoiseSimplex(p, period, seed);
         else if (kind == 8u) value = 0.5 + 0.35 * LiberaNoiseGabor(p, period, seed, shape);
         else
         {
@@ -1303,13 +1304,13 @@ vec4 LiberaSphereTiles(vec2 uv, float parts, uint seed)
     weights = weights * (parts / (weights.x + weights.y + weights.z));
     // The nearest point of the grid: whole numbers whose sum is parts. The one that was rounded most makes up the sum.
     vec3 whole = floor(weights + 0.5);
-    vec3 rounded = abs(whole - weights);
+)LFX"
+R"LFX(    vec3 rounded = abs(whole - weights);
     float left = parts - whole.x - whole.y - whole.z;
     if (rounded.x >= rounded.y && rounded.x >= rounded.z) whole.x = whole.x + left;
     else if (rounded.y >= rounded.z) whole.y = whole.y + left;
     else whole.z = whole.z + left;
-)LFX"
-R"LFX(    vec3 off = weights - whole;
+    vec3 off = weights - whole;
     float edge = 1.0 - max(abs(off.x - off.y), max(abs(off.y - off.z), abs(off.z - off.x)));
     // A whole number for each cell, the same from every face that has a part of it: the ring from the pole, and the place in the
     // ring in half cells.
@@ -1395,6 +1396,15 @@ struct ParticleMaterialValues
     // one), both in one space and of any length. Zero: no surface, which counts as one that faces the camera.
     vec3 normal;
     vec3 toward;
+    // For Surface Normal (#490): LIBERA's axes of the world (X right, Y up, Z forward) in the space of `normal`, and the plane of the triangle
+    // from the change of the position between pixels, either way round and of any length. Zero: no surface.
+    vec3 axisX;
+    vec3 axisY;
+    vec3 axisZ;
+    vec3 cameraX; // the same of the camera that draws: right and up in the picture, and towards the viewer
+    vec3 cameraY;
+    vec3 cameraZ;
+    vec3 plane;
 #ifdef LIBERA_INSTANCE_WORDS
     // Unreal's GPU sprites (#340): where the instance's custom data holds its particle's attribute words, in groups of
     // four floats, and how many words. No words: the attributes come from custom0 to custom3 and the extra texture.
@@ -1457,6 +1467,16 @@ vec4 ParticleMaterialStandard(float age, float life, float seed)
 
 // ---- The surface
 // 0 where the surface faces the camera and 1 at its rim; both sides of a surface give the same (#410).
+// The surface's normal in LIBERA's axes of the world, on the side that is seen. The engines turn the normal of a back face by different rules, so the
+// side comes from the triangle's plane and not from the engine. 0 without a surface.
+vec4 PixelSurfaceNormal(ParticleMaterialValues particle)
+{
+    vec3 seen = dot(particle.plane, particle.toward) < 0.0 ? -particle.plane : particle.plane;
+    vec3 turned = dot(particle.normal, seen) < 0.0 ? -particle.normal : particle.normal;
+    vec3 n = vec3(dot(turned, particle.axisX), dot(turned, particle.axisY), dot(turned, particle.axisZ));
+    float size = dot(n, n);
+    return size > 0.0 ? vec4(n / sqrt(size), 1.0) : vec4(0.0, 0.0, 0.0, 1.0);
+}
 float PixelFresnel(vec3 normal, vec3 toward, float exponent, bool middle)
 {
     float size = dot(normal, normal) * dot(toward, toward);
@@ -1528,7 +1548,8 @@ vec4 PixelMaths(uint op, vec4 a, vec4 b, vec4 c, vec4 d)
     if (op == 23u) return a - floor(a);
     if (op == 30u) return vec4(LiberaFormulaLerp(a.x, b.x, c.x), LiberaFormulaLerp(a.y, b.y, c.y), LiberaFormulaLerp(a.z, b.z, c.z), LiberaFormulaLerp(a.w, b.w, c.w));
     if (op == 36u) return saturate(a);
-    // Several steps in one (#357): the compiler makes them, no card has them. The inner limits are those of the separate steps,
+)LFX"
+R"LFX(    // Several steps in one (#357): the compiler makes them, no card has them. The inner limits are those of the separate steps,
     // so the result has the same bits.
     if (op == 1000u) return PixelLimit(a * b) + c;
     if (op == 1001u) return a * PixelLimit(b - c);
@@ -1563,8 +1584,7 @@ vec4 PixelColorRamp(float position, uint table, uint mode)
     uint passed = 0u;
     float before = 0.0;
     float after = 0.0;
-)LFX"
-R"LFX(    bool ended = false;
+    bool ended = false;
     for (uint i = 0u; i < positions; ++i)
     {
         if (!ended)
@@ -1808,7 +1828,8 @@ vec4 PixelLines(vec2 uv, uint table, bool isRound)
 #endif
 
 // ---- The program
-// Every operation with a number of its own; firstConstant + table is the first row of its table.
+)LFX"
+R"LFX(// Every operation with a number of its own; firstConstant + table is the first row of its table.
 vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, vec4 b, vec4 c, vec4 d,
     vec2 pixelSize, ParticleMaterialValues particle)
 {
@@ -1848,8 +1869,7 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
         float frame = floor(b.x) + c.w;
         float cell = c.z >= 0.5 ? frame - floor(frame / cells) * cells : clamp(frame, 0.0, cells - 1.0);
         float row = floor(cell / grid.x);
-)LFX"
-R"LFX(        v = vec4((a.x + cell - row * grid.x) / grid.x, (a.y + row) / grid.y, a.z, a.w);
+        v = vec4((a.x + cell - row * grid.x) / grid.x, (a.y + row) / grid.y, a.z, a.w);
         break;
     }
     case 1030u: v = vec4(dot(a.xy, b.xy) + b.z); break;
@@ -1931,6 +1951,7 @@ R"LFX(        v = vec4((a.x + cell - row * grid.x) / grid.x, (a.y + row) / grid.
     }
     case 1057u: v = vec4(LiberaExposureCompensation(a.xyz, LIBERA_EXPOSURE, b.x), a.w); break;
     case 1059u: v = vec4(PixelFresnel(particle.normal, particle.toward, b.x, variant == 1u)); break;
+    case 1060u: v = PixelSurfaceNormal(particle); break;
 #ifdef LIBERA_PIXEL_BAKE
     case 1058u: v = PixelLines(a.xy, firstConstant + table, variant == 1u); break;
 #endif

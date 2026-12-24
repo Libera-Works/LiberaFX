@@ -30,7 +30,24 @@ internal static class FresnelFixture
         };
     }
 
-    public static GraphSnapshot Create()
+    /// <summary>
+    /// #490: the same ball, red where the normal's X in the axes of the world is above 0.3, green where its Y is and blue where its Z is. The colour of a pixel follows
+    /// from the place where its ray meets the ball, however the owner is turned or mirrored, so the engines need no table.
+    /// </summary>
+    public const string NormalName = "SurfaceNormalBall";
+    public static ProceduralRecipe NormalMaterial()
+    {
+        var above = ProceduralResourceSchema.CreatePixel(26, 1);
+        (above.Values[0], above.Values[1]) = (.3f - 1e-4f, .3f + 1e-4f);
+        return ProceduralResourceSchema.Default("ProceduralMaterial") with
+        {
+            Blend = "opaque", Emission = 1, DoubleSided = true, OutputRegister = 2,
+            Operations = [ProceduralResourceSchema.CreatePixel(ProceduralResourceSchema.SurfaceNormalKind, 0), above]
+        };
+    }
+
+    public static GraphSnapshot Create() => Create(Material());
+    public static GraphSnapshot Create(ProceduralRecipe material)
     {
         var sample = ProceduralSamples.Create("Slash");
         // The ball's material reads no texture, so it has no input for the sample's.
@@ -42,7 +59,7 @@ internal static class FresnelFixture
             {
                 "ProceduralModel" => ProceduralGraph.WithRecipe(node with { ChildGraph = null },
                     new ProceduralRecipe { Shape = Array.IndexOf(ProceduralResourceSchema.ShapeNames, "Sphere"), Size = [2, 2, 2], SegmentsU = 128, SegmentsV = 64 }),
-                "ProceduralMaterial" => ProceduralGraph.WithRecipe(node with { ChildGraph = null }, Material()),
+                "ProceduralMaterial" => ProceduralGraph.WithRecipe(node with { ChildGraph = null }, material),
                 _ => node
             })]
         };

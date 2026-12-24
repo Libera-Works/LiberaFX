@@ -470,6 +470,26 @@ Pixel kind 75, operation 1059, `PixelFresnel` in `PixelInterpreter.lsl`: `(1 - |
 **Tests:** `PixelProgramOperationTests.cpp`, `Fresnel` in `ProceduralResourceTests.cs`, and in each engine a ball that is red above 0.4 (`Tests/FresnelFixture.cs`): how
 much of it is red follows from the camera, seen orthographic, in perspective and from inside.
 
+### Surface Normal (#490)
+
+Pixel kind 76, operation 1060, `PixelSurfaceNormal` in `PixelInterpreter.lsl`: the normal in LIBERA's axes of the world ([material-axes.md](material-axes.md)), of length 1, W 1. Material
+only. It has one choice for now, the surface itself; "after bending" comes with the Normal slot.
+
+- **What a material gets.** `ParticleMaterialValues` has LIBERA's three axes and those of the camera in the space of `normal`, and `plane`, the triangle's own plane from the change of the position
+  between two pixels. All are zero where there is no surface, and then the result is 0.
+- **The side that is seen.** The engines turn the normal of a back face by different rules, and a mirrored owner turns the triangles round. So the step takes no engine's rule: the
+  plane is turned to the camera, and the normal to the plane. Fresnel stays as it was.
+
+| Engine | Space | Axes of the world | Axes of the camera | Position |
+|---|---|---|---|---|
+| Unreal | world | constants: Y, Z, X | `ResolvedView`: `ViewRight`, `ViewUp`, `-ViewForward` | `Parameters.WorldPosition_CamRelative` in a pixel shader, else the seen side is that of the camera vector |
+| Unity | view | columns of `UNITY_MATRIX_V` (`LIBERA_SURFACE_AXES`) | those of view space | the pixel's view position |
+| Godot | view | columns of `VIEW_MATRIX`, the third one turned round (`LIBERA_SURFACE_ANGLE`) | those of view space | `VERTEX` |
+| Core | the preview's ball | X right, Y up, Z away from the one who looks | right, up, towards the one who looks | the ball's normal |
+
+**Tests:** `PixelProgramOperationTests.cpp`, `SurfaceNormal` in `ProceduralResourceTests.cs`, and in each engine a ball that is red, green and blue where X, Y and Z are above 0.3
+(`SurfaceNormalBall`): the colour of every pixel follows from where its ray meets the ball, also with a turned and a mirrored owner, and from inside.
+
 ## 6. One source for the shader and the CPU
 
 `Core/Source/Gpu/GpuReference.cmake` already compiles shader text as C++. The interpreter and the noises go the same way.

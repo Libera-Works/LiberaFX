@@ -1204,6 +1204,8 @@ and refreshes the graph context before the next shared message.
 - **Glow at the rim** (#410), in a Procedural Material only: `ImageFresnel` gives 0 where the surface faces the camera and 1 at its rim. `exponent` 0.01 to 100
   (3; higher is thinner), `glow` `rim` or `middle` (inverted). Put it on a round model or metaballs: on a camera-facing sprite or a flat ribbon it is nearly 0.
   Feed it to `ImageColorRamp`, or multiply alpha by it.
+- **Light that a material paints itself** (#490), in a Procedural Material only: `ImageSurfaceNormal` gives the direction in which the surface faces, in the axes of the world
+  (X right, Y up, Z forward, -1 to 1). A `Dot` with the direction to the light into a Color Ramp gives a light and a dark side, and hard steps give toon tones. No parameters.
 - **Soft particles** (#169): in a Procedural Material, **Depth Fade** (pixel
   kind 48, Fade distance m) and **Camera Fade** (kind 49, Fade start / Fade
   length m) give 0..1; multiply alpha by them (TextureSample → AlphaMask with

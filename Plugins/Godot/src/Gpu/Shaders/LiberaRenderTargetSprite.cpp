@@ -1380,6 +1380,15 @@ struct ParticleMaterialValues
     // one), both in one space and of any length. Zero: no surface, which counts as one that faces the camera.
     vec3 normal;
     vec3 toward;
+    // For Surface Normal (#490): LIBERA's axes of the world (X right, Y up, Z forward) in the space of `normal`, and the plane of the triangle
+    // from the change of the position between pixels, either way round and of any length. Zero: no surface.
+    vec3 axisX;
+    vec3 axisY;
+    vec3 axisZ;
+    vec3 cameraX; // the same of the camera that draws: right and up in the picture, and towards the viewer
+    vec3 cameraY;
+    vec3 cameraZ;
+    vec3 plane;
 #ifdef LIBERA_INSTANCE_WORDS
     // Unreal's GPU sprites (#340): where the instance's custom data holds its particle's attribute words, in groups of
     // four floats, and how many words. No words: the attributes come from custom0 to custom3 and the extra texture.
@@ -1440,6 +1449,16 @@ vec4 ParticleMaterialStandard(float age, float life, float seed)
 
 // ---- The surface
 // 0 where the surface faces the camera and 1 at its rim; both sides of a surface give the same (#410).
+// The surface's normal in LIBERA's axes of the world, on the side that is seen. The engines turn the normal of a back face by different rules, so the
+// side comes from the triangle's plane and not from the engine. 0 without a surface.
+vec4 PixelSurfaceNormal(ParticleMaterialValues particle)
+{
+    vec3 seen = dot(particle.plane, particle.toward) < 0.0 ? -particle.plane : particle.plane;
+    vec3 turned = dot(particle.normal, seen) < 0.0 ? -particle.normal : particle.normal;
+    vec3 n = vec3(dot(turned, particle.axisX), dot(turned, particle.axisY), dot(turned, particle.axisZ));
+    float size = dot(n, n);
+    return size > 0.0 ? vec4(n / sqrt(size), 1.0) : vec4(0.0, 0.0, 0.0, 1.0);
+}
 float PixelFresnel(vec3 normal, vec3 toward, float exponent, bool middle)
 {
     float size = dot(normal, normal) * dot(toward, toward);
@@ -1551,7 +1570,8 @@ vec4 PixelColorRamp(float position, uint table, uint mode)
     {
         if (!ended)
         {
-            vec4 four = PixelRow(table + 1u + i);
+)LFX"
+R"LFX(            vec4 four = PixelRow(table + 1u + i);
             for (uint lane = 0u; lane < 4u; ++lane)
             {
                 if (!ended && i * 4u + lane < keys)
@@ -1582,8 +1602,7 @@ vec4 PixelColorRamp(float position, uint table, uint mode)
 // One number through a curve table of #270 (docs/design/vm-speed.md): whole-number interpolation of 16-bit levels.
 float PixelCurveAt(float position, vec4 range, vec4 levels, uint firstConstant)
 {
-)LFX"
-R"LFX(    float last = (levels.x - 1.0) * 256.0;
+    float last = (levels.x - 1.0) * 256.0;
     float q = (position - range.x) * range.y;
     if (levels.z >= 0.5) q = q - floor(q / last) * last;
     q = q >= 0.0 ? q : 0.0;
@@ -1835,7 +1854,8 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
         break;
     }
     case 1030u: v = vec4(dot(a.xy, b.xy) + b.z); break;
-    case 1031u: v = vec4(length(a.xy - b.xy) * b.z); break;
+)LFX"
+R"LFX(    case 1031u: v = vec4(length(a.xy - b.xy) * b.z); break;
     case 1032u: v = vec4(1.0 - PixelSmooth(b.w, b.w + max(c.x, 0.000001), abs(length(a.xy - b.xy) - b.z))); break;
     case 1033u: v = vec4(0.5 + 0.5 * LiberaMathSin((dot(a.xy, b.xy) + b.z) * 6.28318530718)); break;
     case 1034u: v = vec4(fmod(abs(floor(a.x * b.x) + floor(a.y * b.y)), 2.0)); break;
@@ -1856,8 +1876,7 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
         v = vec4(PixelLane(a, uint(lanes.x)), PixelLane(a, uint(lanes.y)), PixelLane(a, uint(lanes.z)), PixelLane(a, uint(lanes.w)));
         break;
     }
-)LFX"
-R"LFX(    case 1042u: v = vec4(a.x, b.x, c.x, d.x); break;
+    case 1042u: v = vec4(a.x, b.x, c.x, d.x); break;
     case 1043u: v = vec4(a.x, a.y, a.z, a.w * b.x); break;
     case 1044u:
     {
@@ -1914,6 +1933,7 @@ R"LFX(    case 1042u: v = vec4(a.x, b.x, c.x, d.x); break;
     }
     case 1057u: v = vec4(LiberaExposureCompensation(a.xyz, LIBERA_EXPOSURE, b.x), a.w); break;
     case 1059u: v = vec4(PixelFresnel(particle.normal, particle.toward, b.x, variant == 1u)); break;
+    case 1060u: v = PixelSurfaceNormal(particle); break;
 #ifdef LIBERA_PIXEL_BAKE
     case 1058u: v = PixelLines(a.xy, firstConstant + table, variant == 1u); break;
 #endif
@@ -2066,7 +2086,8 @@ layout(location=2) out vec4 libera_current;
 layout(location=3) out vec4 libera_next;
 layout(location=4) out vec4 libera_timing;
 layout(location=5) out vec4 libera_misc;
-layout(location=6) flat out uint libera_index;
+)LFX"
+R"LFX(layout(location=6) flat out uint libera_index;
 layout(location=7) flat out uint libera_valid;
 void main()
 {
@@ -2095,12 +2116,18 @@ vec4 LiberaRenderTargetSpriteShade(SpriteVaryings varyings)
     particle.spriteCurrent = varyings.current;
     particle.spriteNext = varyings.next;
     particle.spriteTime = varyings.timing;
-)LFX"
-R"LFX(    // A render-target pass reads no scene depth: Depth Fade and Camera Fade are 1 (soft-particles.md).
+    // A render-target pass reads no scene depth: Depth Fade and Camera Fade are 1 (soft-particles.md).
     particle.view = vec4(65504.0, 65504.0, 0.0, 0.0);
     particle.lodFade = vec4(0.0, 0.0, 0.0, 0.0);
     particle.normal = vec3(0.0);
     particle.toward = vec3(0.0);
+    particle.axisX = vec3(0.0);
+    particle.axisY = vec3(0.0);
+    particle.axisZ = vec3(0.0);
+    particle.cameraX = vec3(0.0);
+    particle.cameraY = vec3(0.0);
+    particle.cameraZ = vec3(0.0);
+    particle.plane = vec3(0.0);
     particle.custom0 = vec4(0.0);
     particle.custom1 = vec4(0.0);
     particle.custom2 = vec4(0.0);
@@ -3498,6 +3525,15 @@ struct ParticleMaterialValues
     // one), both in one space and of any length. Zero: no surface, which counts as one that faces the camera.
     vec3 normal;
     vec3 toward;
+    // For Surface Normal (#490): LIBERA's axes of the world (X right, Y up, Z forward) in the space of `normal`, and the plane of the triangle
+    // from the change of the position between pixels, either way round and of any length. Zero: no surface.
+    vec3 axisX;
+    vec3 axisY;
+    vec3 axisZ;
+    vec3 cameraX; // the same of the camera that draws: right and up in the picture, and towards the viewer
+    vec3 cameraY;
+    vec3 cameraZ;
+    vec3 plane;
 #ifdef LIBERA_INSTANCE_WORDS
     // Unreal's GPU sprites (#340): where the instance's custom data holds its particle's attribute words, in groups of
     // four floats, and how many words. No words: the attributes come from custom0 to custom3 and the extra texture.
@@ -3558,6 +3594,16 @@ vec4 ParticleMaterialStandard(float age, float life, float seed)
 
 // ---- The surface
 // 0 where the surface faces the camera and 1 at its rim; both sides of a surface give the same (#410).
+// The surface's normal in LIBERA's axes of the world, on the side that is seen. The engines turn the normal of a back face by different rules, so the
+// side comes from the triangle's plane and not from the engine. 0 without a surface.
+vec4 PixelSurfaceNormal(ParticleMaterialValues particle)
+{
+    vec3 seen = dot(particle.plane, particle.toward) < 0.0 ? -particle.plane : particle.plane;
+    vec3 turned = dot(particle.normal, seen) < 0.0 ? -particle.normal : particle.normal;
+    vec3 n = vec3(dot(turned, particle.axisX), dot(turned, particle.axisY), dot(turned, particle.axisZ));
+    float size = dot(n, n);
+    return size > 0.0 ? vec4(n / sqrt(size), 1.0) : vec4(0.0, 0.0, 0.0, 1.0);
+}
 float PixelFresnel(vec3 normal, vec3 toward, float exponent, bool middle)
 {
     float size = dot(normal, normal) * dot(toward, toward);
@@ -3669,7 +3715,8 @@ vec4 PixelColorRamp(float position, uint table, uint mode)
     {
         if (!ended)
         {
-            vec4 four = PixelRow(table + 1u + i);
+)LFX"
+R"LFX(            vec4 four = PixelRow(table + 1u + i);
             for (uint lane = 0u; lane < 4u; ++lane)
             {
                 if (!ended && i * 4u + lane < keys)
@@ -3700,8 +3747,7 @@ vec4 PixelColorRamp(float position, uint table, uint mode)
 // One number through a curve table of #270 (docs/design/vm-speed.md): whole-number interpolation of 16-bit levels.
 float PixelCurveAt(float position, vec4 range, vec4 levels, uint firstConstant)
 {
-)LFX"
-R"LFX(    float last = (levels.x - 1.0) * 256.0;
+    float last = (levels.x - 1.0) * 256.0;
     float q = (position - range.x) * range.y;
     if (levels.z >= 0.5) q = q - floor(q / last) * last;
     q = q >= 0.0 ? q : 0.0;
@@ -3953,7 +3999,8 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
         break;
     }
     case 1030u: v = vec4(dot(a.xy, b.xy) + b.z); break;
-    case 1031u: v = vec4(length(a.xy - b.xy) * b.z); break;
+)LFX"
+R"LFX(    case 1031u: v = vec4(length(a.xy - b.xy) * b.z); break;
     case 1032u: v = vec4(1.0 - PixelSmooth(b.w, b.w + max(c.x, 0.000001), abs(length(a.xy - b.xy) - b.z))); break;
     case 1033u: v = vec4(0.5 + 0.5 * LiberaMathSin((dot(a.xy, b.xy) + b.z) * 6.28318530718)); break;
     case 1034u: v = vec4(fmod(abs(floor(a.x * b.x) + floor(a.y * b.y)), 2.0)); break;
@@ -3974,8 +4021,7 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
         v = vec4(PixelLane(a, uint(lanes.x)), PixelLane(a, uint(lanes.y)), PixelLane(a, uint(lanes.z)), PixelLane(a, uint(lanes.w)));
         break;
     }
-)LFX"
-R"LFX(    case 1042u: v = vec4(a.x, b.x, c.x, d.x); break;
+    case 1042u: v = vec4(a.x, b.x, c.x, d.x); break;
     case 1043u: v = vec4(a.x, a.y, a.z, a.w * b.x); break;
     case 1044u:
     {
@@ -4032,6 +4078,7 @@ R"LFX(    case 1042u: v = vec4(a.x, b.x, c.x, d.x); break;
     }
     case 1057u: v = vec4(LiberaExposureCompensation(a.xyz, LIBERA_EXPOSURE, b.x), a.w); break;
     case 1059u: v = vec4(PixelFresnel(particle.normal, particle.toward, b.x, variant == 1u)); break;
+    case 1060u: v = PixelSurfaceNormal(particle); break;
 #ifdef LIBERA_PIXEL_BAKE
     case 1058u: v = PixelLines(a.xy, firstConstant + table, variant == 1u); break;
 #endif
@@ -4184,7 +4231,8 @@ layout(location=2) in vec4 libera_current;
 layout(location=3) in vec4 libera_next;
 layout(location=4) in vec4 libera_timing;
 layout(location=5) in vec4 libera_misc;
-layout(location=6) flat in uint libera_index;
+)LFX"
+R"LFX(layout(location=6) flat in uint libera_index;
 layout(location=7) flat in uint libera_valid;
 layout(location=0) out vec4 libera_target;
 void main()
@@ -4214,13 +4262,19 @@ vec4 LiberaRenderTargetSpriteShade(SpriteVaryings varyings)
     particle.standard = ParticleMaterialStandard(varyings.misc.x, varyings.misc.z, varyings.misc.w);
     particle.spriteCurrent = varyings.current;
     particle.spriteNext = varyings.next;
-)LFX"
-R"LFX(    particle.spriteTime = varyings.timing;
+    particle.spriteTime = varyings.timing;
     // A render-target pass reads no scene depth: Depth Fade and Camera Fade are 1 (soft-particles.md).
     particle.view = vec4(65504.0, 65504.0, 0.0, 0.0);
     particle.lodFade = vec4(0.0, 0.0, 0.0, 0.0);
     particle.normal = vec3(0.0);
     particle.toward = vec3(0.0);
+    particle.axisX = vec3(0.0);
+    particle.axisY = vec3(0.0);
+    particle.axisZ = vec3(0.0);
+    particle.cameraX = vec3(0.0);
+    particle.cameraY = vec3(0.0);
+    particle.cameraZ = vec3(0.0);
+    particle.plane = vec3(0.0);
     particle.custom0 = vec4(0.0);
     particle.custom1 = vec4(0.0);
     particle.custom2 = vec4(0.0);

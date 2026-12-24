@@ -125,6 +125,7 @@ float4 LiberaSpritePixel(LiberaSpriteVaryings i, float2 uv)
     particle.lodFade = _LiberaLodFade;
     particle.normal = i.viewNormal;
     particle.toward = LiberaViewToward(i.viewPosition);
+    LIBERA_SURFACE_AXES(particle, i.viewPosition)
     float4 value = EvaluatePixel(uv, particle);
     value.rgb *= _Emission;
     return value;

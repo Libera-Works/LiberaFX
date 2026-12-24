@@ -1286,6 +1286,15 @@ struct ParticleMaterialValues
     // one), both in one space and of any length. Zero: no surface, which counts as one that faces the camera.
     float3 normal;
     float3 toward;
+    // For Surface Normal (#490): LIBERA's axes of the world (X right, Y up, Z forward) in the space of `normal`, and the plane of the triangle
+    // from the change of the position between pixels, either way round and of any length. Zero: no surface.
+    float3 axisX;
+    float3 axisY;
+    float3 axisZ;
+    float3 cameraX; // the same of the camera that draws: right and up in the picture, and towards the viewer
+    float3 cameraY;
+    float3 cameraZ;
+    float3 plane;
 #ifdef LIBERA_INSTANCE_WORDS
     // Unreal's GPU sprites (#340): where the instance's custom data holds its particle's attribute words, in groups of
     // four floats, and how many words. No words: the attributes come from custom0 to custom3 and the extra texture.
@@ -1338,6 +1347,16 @@ float4 ParticleMaterialStandard(float age, float life, float seed)
 
 // ---- The surface
 // 0 where the surface faces the camera and 1 at its rim; both sides of a surface give the same (#410).
+// The surface's normal in LIBERA's axes of the world, on the side that is seen. The engines turn the normal of a back face by different rules, so the
+// side comes from the triangle's plane and not from the engine. 0 without a surface.
+float4 PixelSurfaceNormal(ParticleMaterialValues particle)
+{
+    float3 seen = dot(particle.plane, particle.toward) < 0.0 ? -particle.plane : particle.plane;
+    float3 turned = dot(particle.normal, seen) < 0.0 ? -particle.normal : particle.normal;
+    float3 n = float3(dot(turned, particle.axisX), dot(turned, particle.axisY), dot(turned, particle.axisZ));
+    float size = dot(n, n);
+    return size > 0.0 ? float4(n / sqrt(size), 1.0) : float4(0.0, 0.0, 0.0, 1.0);
+}
 float PixelFresnel(float3 normal, float3 toward, float exponent, bool middle)
 {
     float size = dot(normal, normal) * dot(toward, toward);
@@ -1810,6 +1829,7 @@ float4 PixelImage(uint op, uint variant, uint table, uint firstConstant, float4 
     }
     case 1057u: v = float4(LiberaExposureCompensation(a.xyz, LIBERA_EXPOSURE, b.x), a.w); break;
     case 1059u: v = ((float4)(PixelFresnel(particle.normal, particle.toward, b.x, variant == 1u))); break;
+    case 1060u: v = PixelSurfaceNormal(particle); break;
 #ifdef LIBERA_PIXEL_BAKE
     case 1058u: v = PixelLines(a.xy, firstConstant + table, variant == 1u); break;
 #endif
@@ -1920,6 +1940,8 @@ void GenerateMain(uint3 id)
     particle.view=float4(65504.0,65504.0,0,0);
     particle.lodFade=float4(0,0,0,0);
     particle.normal=float3(0,0,0); particle.toward=float3(0,0,0);
+    particle.axisX=float3(0,0,0); particle.axisY=float3(0,0,0); particle.axisZ=float3(0,0,0);
+    particle.cameraX=float3(0,0,0); particle.cameraY=float3(0,0,0); particle.cameraZ=float3(0,0,0); particle.plane=float3(0,0,0);
     LiberaProceduralOutput[texel]=EvaluatePixel((float2(texel)+.5)/float(LiberaProceduralResolution),particle);
 }
 [numthreads(8,8,1)]

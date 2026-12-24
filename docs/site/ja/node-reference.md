@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 504 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 505 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -68,7 +68,7 @@ title: 標準ノード図鑑
   - [Point Set (16)](#family-group-point-sets)
   - [ポストプロセス (1)](#family-group-post-process)
   - [プレビュー (1)](#family-group-preview)
-  - [プロシージャル (91)](#family-group-procedural)
+  - [プロシージャル (92)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [トポロジー (14)](#family-group-topology)
 - [標準 Group モジュール (46)](#standard-modules)
@@ -5967,6 +5967,15 @@ title: 標準ノード図鑑
 - **入力:** 入力 A `a`: `FloatX4`, 入力 B `b`: `FloatX4`
 - **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
+
+<span id="node-imagesurfacenormal"></span>
+#### サーフェス法線
+
+`ImageSurfaceNormal` — 面が向いている方向を、ワールドの軸で返します。X は右、Y は上、Z は前で、それぞれ -1 から 1 です。自分で描く光に使います。向きとの内積をとると、その側が明るくなります。いつも、見えている側を向きます。面がない所では 0 です。
+
+- **入力:** なし
+- **出力:** 値 `value`: `FloatX4`
+- **使える場所:** Procedural Material
 
 <span id="node-imagetexturesample"></span>
 #### テクスチャ参照

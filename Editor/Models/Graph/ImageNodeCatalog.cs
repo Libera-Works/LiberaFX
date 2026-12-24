@@ -84,6 +84,7 @@ public static class ImageNodeCatalog
         ("00000049", "ImageBreak"),
         ("0000004a", "ImageDistanceToLines"),
         ("0000004b", "ImageFresnel"),
+        ("0000004c", "ImageSurfaceNormal"),
         ("000000ff", "ImageResult"),
     ];
 }

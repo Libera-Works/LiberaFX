@@ -101,6 +101,7 @@ enum class PixelOperation : std::uint32_t
                         // result is the distance to the edge for the sets 0 to 3, positive inside, within +-reach
     // Material only (#410).
     Fresnel,            // b (exponent); 0 where the surface faces the camera, 1 at its rim; variant 1 the other way round
+    SurfaceNormal,      // (the surface's normal in LIBERA's axes of the world, of length 1, on the side that is seen; 1); 0 without a surface (#490)
     End                 // not an operation: the first free number
 };
 inline constexpr std::uint32_t kPixelMaximumLinePieces = 4096;

@@ -160,7 +160,9 @@ public static class ProceduralResourceSchema
         // 74: the distance to a list of lines (#405), section 5 of the same design.
         "DistanceToLines",
         // 75: 0 to 1 from the angle between the surface and the camera (#410), section 5 of the same design.
-        "Fresnel"];
+        "Fresnel",
+        // 76: the surface's normal in the axes of the world (#490).
+        "SurfaceNormal"];
     public const uint OutputChannelsKind = 46;
     public const uint DistortionRingKind = 47;
     public const uint DepthFadeKind = 48;
@@ -187,6 +189,7 @@ public static class ProceduralResourceSchema
     public const uint MaskKind = 72;
     public const uint LinesKind = 74;
     public const uint FresnelKind = 75;
+    public const uint SurfaceNormalKind = 76;
 
     /// <summary>The choices of a kind that has a list: the node's parameter and its values, in the order of <see cref="ProceduralPixelOperation.Mode"/>.</summary>
     public static (string Parameter, string[] Names)? PixelMode(uint kind) => kind switch
@@ -213,12 +216,12 @@ public static class ProceduralResourceSchema
     /// <summary>The numbers of the noises from before the Noise card.</summary>
     public static bool IsRetired(uint kind) => kind is >= 9 and <= 15;
     /// <summary>Pixel operations that read particle or sprite data: Procedural Material only.</summary>
-    public static bool IsMaterialOnly(uint kind) => kind is 30 or >= 33 and <= 39 or >= 43 and <= 45 or DepthFadeKind or CameraFadeKind or LodFadeKind or ExposureCompensationKind or FresnelKind;
+    public static bool IsMaterialOnly(uint kind) => kind is 30 or >= 33 and <= 39 or >= 43 and <= 45 or DepthFadeKind or CameraFadeKind or LodFadeKind or ExposureCompensationKind or FresnelKind or SurfaceNormalKind;
     /// <summary>Pixel operations that are too heavy to run at each pixel of a draw: Procedural Texture only.</summary>
     public static bool IsTextureOnly(uint kind) => kind == LinesKind;
     /// <summary>Pixel operations that sample one of the material's texture slots (values[0]).</summary>
     public static bool SamplesTexture(uint kind) => kind is 30 or 43;
-    public static bool IsPixelSource(uint kind) => kind is 0 or 1 or 2 or >= 33 and <= 38 or 45 or OutputChannelsKind or LodFadeKind or FresnelKind;
+    public static bool IsPixelSource(uint kind) => kind is 0 or 1 or 2 or >= 33 and <= 38 or 45 or OutputChannelsKind or LodFadeKind or FresnelKind or SurfaceNormalKind;
     public static bool IsPixelBinary(uint kind) => kind is 16 or >= 17 and <= 22 or 29 or >= 39 and <= 42 or NoiseKind or CurlNoiseKind or TilesKind or PolarUvKind or DivideKind or StepKind or DotKind or CrossKind;
     public static int PixelInputCount(uint kind) => IsPixelSource(kind) ? 0 : kind == 42 ? 4 : kind is 41 or DisplaceKind or ClampKind ? 3 : IsPixelBinary(kind) ? 2 : 1;
     // Compose3/4 retain the 64-byte native ABI: values[0/1] hold Z/W source registers.

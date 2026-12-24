@@ -21,7 +21,9 @@ internal enum PixelStepKind
     /// <summary>Texture only (<see cref="PictureLineTable"/>).</summary>
     Lines,
     /// <summary>Material only.</summary>
-    Fresnel
+    Fresnel,
+    /// <summary>Material only.</summary>
+    SurfaceNormal
 }
 
 /// <summary>Four floats of a program.</summary>

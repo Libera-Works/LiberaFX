@@ -39,4 +39,9 @@ float4 LiberaSceneView(float4 svPosition, float3 viewPosition)
 // The last two members of ParticleMaterialValues, in view space (#410): the mesh's normal, and the way to the camera.
 float3 LiberaViewNormal(float3 normal) { return mul((float3x3)UNITY_MATRIX_V, mul(normal, (float3x3)unity_WorldToObject)); }
 float3 LiberaViewToward(float3 viewPosition) { return unity_OrthoParams.w > 0.5 ? float3(0.0, 0.0, 1.0) : -viewPosition; }
+// For Surface Normal (#490), in view space too: LIBERA's axes of the world, which are Unity's, the camera's, which are those of view space, and the plane of the triangle. Only in a pixel shader.
+#define LIBERA_SURFACE_AXES(particle, viewPosition) \
+    particle.axisX = UNITY_MATRIX_V._m00_m10_m20; particle.axisY = UNITY_MATRIX_V._m01_m11_m21; particle.axisZ = UNITY_MATRIX_V._m02_m12_m22; \
+    particle.cameraX = float3(1, 0, 0); particle.cameraY = float3(0, 1, 0); particle.cameraZ = float3(0, 0, 1); \
+    particle.plane = cross(ddx(viewPosition), ddy(viewPosition));
 #endif

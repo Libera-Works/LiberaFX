@@ -34,6 +34,7 @@ A soft shape gets some noise, is bent upward, and takes its colours at the end: 
 | the colours of fire or poison on a grey picture | [ColorRamp](#color-ramp) |
 | something that glows, is transparent, or has a hard edge | [Blend](#blend) |
 | only the rim of a shield or a bubble to glow | [Fresnel](#fresnel) |
+| light and shadow that you paint yourself, in clear tones | [Surface Normal](#surface-normal) |
 | no hard line where smoke meets the ground | [Depth Fade](#soft) |
 
 ## Make one and use it {#use}
@@ -178,6 +179,16 @@ Lights only the rim of a model, where its surface turns away from you.
 **Tip:** use it on round models. A flat picture that faces the camera has no rim, so nothing glows.
 
 More: [Light the rim of a surface](procedural-resources.md#fresnel)
+
+### Surface Normal {#surface-normal}
+
+Tells for each pixel in which direction the surface looks: X is right, Y is up, Z is forward in the world, each from -1 to 1.
+
+**Use it for:** toon smoke with a light and a dark side, a rock that is lit from above, snow on everything that looks up.
+
+It has no settings. Connect it to a **Dot** with the direction to your light, and the result to a **Color Ramp**: 1 looks at the light, 0 is seen from the side by it, -1 looks away. A ramp with hard steps gives the clear tones of a drawing.
+
+**Tip:** the directions belong to the world. When the model turns, its light side stays where the light is. Like Fresnel, it needs a round model.
 
 ### Depth Fade {#soft}
 

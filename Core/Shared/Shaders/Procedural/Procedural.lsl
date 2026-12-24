@@ -14,5 +14,7 @@ void GenerateMain(uint3 id)
     particle.view=float4(65504.0,65504.0,0,0);
     particle.lodFade=float4(0,0,0,0);
     particle.normal=float3(0,0,0); particle.toward=float3(0,0,0);
+    particle.axisX=float3(0,0,0); particle.axisY=float3(0,0,0); particle.axisZ=float3(0,0,0);
+    particle.cameraX=float3(0,0,0); particle.cameraY=float3(0,0,0); particle.cameraZ=float3(0,0,0); particle.plane=float3(0,0,0);
     LIBERA_STORE(Output,texel,EvaluatePixel((float2(texel)+.5)/float(LIBERA_CONST(Resolution)),particle LIBERA_CONTEXT_ARGS));
 }

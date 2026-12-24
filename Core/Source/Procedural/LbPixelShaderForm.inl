@@ -109,6 +109,14 @@ inline auto run(const LiberaProceduralPixelProgram& program, const float* rows, 
     const auto across = u * 2.0f - 1.0f, up = 1.0f - v * 2.0f, height = 1.0f - across * across - up * up;
     if (height > 0.0f) values.normal = {across, up, std::sqrt(height)};
     values.toward = {0.0f, 0.0f, 1.0f};
+    // One looks at it along LIBERA's Z (#490).
+    values.axisX = {1.0f, 0.0f, 0.0f};
+    values.axisY = {0.0f, 1.0f, 0.0f};
+    values.axisZ = {0.0f, 0.0f, -1.0f};
+    values.cameraX = values.axisX;
+    values.cameraY = values.axisY;
+    values.cameraZ = {0.0f, 0.0f, 1.0f};
+    values.plane = values.normal;
     auto context = PixelContext{program, rows, rowCount, time, sampler, user, extraCustom, extraCount};
     const auto result = EvaluatePixel({u, v}, values, context);
     if (context.status != LIBERA_OK) return context.status;

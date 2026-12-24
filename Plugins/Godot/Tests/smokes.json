@@ -4736,6 +4736,10 @@
           "to": "FresnelBall.lfxp"
         },
         {
+          "from": "procedural/SurfaceNormalBall.lfxp",
+          "to": "SurfaceNormalBall.lfxp"
+        },
+        {
           "from": "procedural/TileCellsHexagons.lfxp",
           "to": "TileCellsHexagons.lfxp"
         },

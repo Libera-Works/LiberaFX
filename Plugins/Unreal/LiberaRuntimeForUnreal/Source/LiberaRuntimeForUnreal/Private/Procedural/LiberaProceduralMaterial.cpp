@@ -325,6 +325,10 @@ UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool dou
         evaluator->Code += TEXT("particle.lodFade=float4(LodFadeHidden,LodFadeRemaining,LodFadeDirection,0);");
         // #410: the smooth normal of the mesh; the engine's camera vector is the view axis of an orthographic view.
         evaluator->Code += TEXT("particle.normal=Parameters.TangentToWorld[2];particle.toward=Parameters.CameraVector;");
+        // #490: LIBERA's X, Y, Z are Unreal's Y, Z, X; the axes of the view that is drawn; the plane of the triangle, where a stage has no derivatives the one seen straight on.
+        evaluator->Code += TEXT("particle.axisX=float3(0,1,0);particle.axisY=float3(0,0,1);particle.axisZ=float3(1,0,0);"
+            "particle.cameraX=ResolvedView.ViewRight;particle.cameraY=ResolvedView.ViewUp;particle.cameraZ=-ResolvedView.ViewForward;\n#if PIXELSHADER\n"
+            "particle.plane=cross(ddx(Parameters.WorldPosition_CamRelative),ddy(Parameters.WorldPosition_CamRelative));\n#else\nparticle.plane=particle.toward;\n#endif\n");
         evaluator->Code += solid ? TEXT("particle.view=float4(65504.0,CameraDistance*MetresPerUnit,0,0);")
             : TEXT("particle.view=float4(max(SceneDepth-PixelDepth,0.0)*MetresPerUnit,CameraDistance*MetresPerUnit,0,0);");
         if (ribbon) evaluator->Code += TEXT("particle.color=StripColor;LiberaRibbonValues(particle,ParticleValues,(uint)(Segment.x+0.5),Segment.y,(uint)RibbonValueTexels);UV.x=LiberaRibbonRepeatU(UV.x,RibbonRepeat);");

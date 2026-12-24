@@ -1143,6 +1143,82 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
         TestTrue(*(label + TEXT(" is as red as its angles say")), red + green > 5000 && FMath::Abs(part - view.Red) < .02f);
     }
     component->Stop();
+    // #490: the same ball, red, green and blue where the X, Y and Z of its normal in LIBERA's axes of the world are above 0.3. The colour that a pixel must
+    // have follows from where its ray meets the ball. Turning or mirroring the owner changes nothing; from inside one sees the other side.
+    auto* normalPackage = NewObject<ULiberaSpawnableAsset>(actor);
+    if (!TestTrue(TEXT("SurfaceNormalBall loads"), FFileHelper::LoadFileToArray(ball, *FPaths::Combine(fixtures, TEXT("SurfaceNormalBall.lfxp"))) &&
+            normalPackage->SetPackageBytes(ball) == ELiberaRuntimeResult::Ok))
+    {
+        return false;
+    }
+    component->Package = normalPackage;
+    TestEqual(TEXT("SurfaceNormalBall starts"), component->Play(), ELiberaRuntimeResult::Ok);
+    if (!WaitForShaderCompilation(*this, TEXT("SurfaceNormalBall materials")))
+    {
+        return false;
+    }
+    struct FNormalView
+    {
+        const TCHAR* Name;
+        FVector Eye;
+        double Angle; // 0: orthographic
+        bool Turned;
+        double Mirror;
+    };
+    const auto aslant = FVector(180, 160, 120);
+    for (const auto& view : {FNormalView{TEXT("front"), FVector(-300, 0, 0), 60, false, 1}, FNormalView{TEXT("aslant"), aslant, 60, false, 1},
+             FNormalView{TEXT("turned"), aslant, 60, true, 1}, FNormalView{TEXT("mirrored"), aslant, 60, true, -1},
+             FNormalView{TEXT("orthographic"), aslant, 0, true, 1}, FNormalView{TEXT("inside"), FVector(-.3, 0, 0), 100, true, 1}})
+    {
+        const auto label = FString(TEXT("SurfaceNormalBall-")) + view.Name;
+        actor->SetActorTransform(FTransform(view.Turned ? FRotator(20, 40, 30) : FRotator::ZeroRotator, FVector::ZeroVector, FVector(view.Mirror, 1, 1)));
+        for (auto frame = 0; frame < 5; ++frame)
+        {
+            StepFrame(*world, *component, .02f);
+            FPlatformProcess::Sleep(.01f);
+        }
+        const auto look = (-view.Eye).Rotation();
+        capture.Component->ProjectionType = view.Angle == 0 ? ECameraProjectionMode::Orthographic : ECameraProjectionMode::Perspective;
+        capture.Component->OrthoWidth = 300;
+        capture.Component->FOVAngle = view.Angle == 0 ? 90 : view.Angle;
+        capture.Actor->SetActorLocationAndRotation(view.Eye, look);
+        auto drawn = TArray<FColor>{};
+        TestTrue(*(label + TEXT(" is captured")), CapturePixels(*world, capture, drawn));
+        SavePixels(output, *(label + TEXT(".png")), drawn);
+        LiberaTestCapture::Save(*label, capture.Target, drawn);
+        const auto width = static_cast<int32>(capture.Target->SizeX);
+        const auto axes = FRotationMatrix(look);
+        const auto wide = view.Angle == 0 ? 150.0 : FMath::Tan(FMath::DegreesToRadians(view.Angle / 2));
+        auto right = 0, wrong = 0;
+        for (auto index = 0; index < drawn.Num(); index += 3)
+        {
+            const auto half = width / 2.0;
+            const auto across = (index % width + .5 - half) / half * wide;
+            const auto up = (capture.Target->SizeY / 2.0 - (index / width + .5)) / half * wide;
+            const auto aside = axes.GetUnitAxis(EAxis::Y) * across + axes.GetUnitAxis(EAxis::Z) * up;
+            const auto forward = axes.GetUnitAxis(EAxis::X);
+            const auto from = (view.Angle == 0 ? view.Eye + aside : view.Eye) / 100;
+            const auto along = view.Angle == 0 ? forward : (forward + aside).GetSafeNormal();
+            const auto middle = from.Dot(along);
+            const auto inside = from.Size() < .5;
+            const auto rootSquare = middle * middle - from.SizeSquared() + 1;
+            if (rootSquare < .05) // beside the ball, or at its rim
+            {
+                continue;
+            }
+            const auto normal = (from + along * (-middle + (inside ? 1 : -1) * FMath::Sqrt(rootSquare))) * (inside ? -1 : 1);
+            if (FMath::Abs(normal.X - .3) < .04 || FMath::Abs(normal.Y - .3) < .04 || FMath::Abs(normal.Z - .3) < .04)
+            {
+                continue;
+            }
+            const auto& pixel = drawn[index];
+            const auto same = pixel.R > 100 == normal.Y > .3 && pixel.G > 100 == normal.Z > .3 && pixel.B > 100 == normal.X > .3; // LIBERA's X, Y, Z
+            ++(same ? right : wrong);
+        }
+        AddInfo(FString::Printf(TEXT("%s: %d right and %d wrong pixels"), *label, right, wrong));
+        TestTrue(*(label + TEXT(" has the directions of the world")), right > 1000 && wrong == 0);
+    }
+    component->Stop();
     return !HasAnyErrors();
 }
 

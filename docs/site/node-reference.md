@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 504 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 505 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -68,7 +68,7 @@ This reference covers 504 built-in authoring definitions. Some typed variants ar
   - [Point Sets (16)](#family-group-point-sets)
   - [Post Process (1)](#family-group-post-process)
   - [Preview (1)](#family-group-preview)
-  - [Procedural (91)](#family-group-procedural)
+  - [Procedural (92)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (14)](#family-group-topology)
 - [Standard Group Modules (46)](#standard-modules)
@@ -5967,6 +5967,15 @@ This reference covers 504 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Input A `a`: `FloatX4`, Input B `b`: `FloatX4`
 - **Outputs:** Value `value`: `FloatX4`
 - **Usable in:** Procedural Texture, Procedural Material
+
+<span id="node-imagesurfacenormal"></span>
+#### Surface Normal
+
+`ImageSurfaceNormal` — The direction in which the surface faces, in the axes of the world: X right, Y up, Z forward, each -1 to 1. For light that you paint yourself: a Dot with a direction is bright on that side. Turned to the side that one sees. 0 where there is no surface.
+
+- **Inputs:** None
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Procedural Material
 
 <span id="node-imagetexturesample"></span>
 #### TextureSample

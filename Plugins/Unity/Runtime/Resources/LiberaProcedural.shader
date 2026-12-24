@@ -47,6 +47,7 @@ Shader "Libera/Procedural"
             {
                 ParticleMaterialValues particle = LiberaDrawParticle(float2(input.row, input.place), input.color,
                     LiberaSceneView(input.position, input.view), input.normal, LiberaViewToward(input.view));
+                LIBERA_SURFACE_AXES(particle, input.view)
                 float4 value=(_UsePixelProgram!=0?LiberaDrawProgram(input.uv,particle):SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv))*input.color;
                 return half4(value.rgb * _Emission, LiberaSurfaceAlpha(value.a));
             }
@@ -165,6 +166,7 @@ Shader "Libera/Procedural"
             {
                 ParticleMaterialValues particle = LiberaDrawParticle(float2(input.row, input.place), input.color,
                     LiberaSceneView(input.position, input.view), input.normal, LiberaViewToward(input.view));
+                LIBERA_SURFACE_AXES(particle, input.view)
                 float4 value=(_UsePixelProgram!=0?LiberaDrawProgram(input.uv,particle):tex2D(_MainTex,input.uv))*input.color;
                 return float4(value.rgb*_Emission,LiberaSurfaceAlpha(value.a));
             }

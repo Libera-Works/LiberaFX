@@ -17,6 +17,13 @@ vec4 LiberaRenderTargetSpriteShade(SpriteVaryings varyings)
     particle.lodFade = vec4(0.0, 0.0, 0.0, 0.0);
     particle.normal = vec3(0.0);
     particle.toward = vec3(0.0);
+    particle.axisX = vec3(0.0);
+    particle.axisY = vec3(0.0);
+    particle.axisZ = vec3(0.0);
+    particle.cameraX = vec3(0.0);
+    particle.cameraY = vec3(0.0);
+    particle.cameraZ = vec3(0.0);
+    particle.plane = vec3(0.0);
     particle.custom0 = vec4(0.0);
     particle.custom1 = vec4(0.0);
     particle.custom2 = vec4(0.0);
