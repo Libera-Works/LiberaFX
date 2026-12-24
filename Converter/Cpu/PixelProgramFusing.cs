@@ -50,6 +50,9 @@ internal static class PixelProgramFusing
         };
     }
 
+    /// <summary>Which steps give 0 or 1 and nothing between, in every lane.</summary>
+    private static bool ZeroOrOne(in PixelProgramValues.Value step) => step.Kind is PixelStepKind.Less or PixelStepKind.Checker;
+
     private static int[] Reads(PixelProgramValues values, int output)
     {
         var reads = new int[values.Values.Count];
@@ -106,6 +109,9 @@ internal static class PixelProgramFusing
             case PixelStepKind.Add or PixelStepKind.Subtract when Is(b, 0) && Made(step.A): return step.A;
             case PixelStepKind.Multiply when Is(a, 1) && Made(step.B): return step.B;
             case PixelStepKind.Multiply when Is(b, 1) && Made(step.A): return step.A;
+            // 1 - (1 - x), as a Step that is inverted: exact only for an x of 0 or 1.
+            case PixelStepKind.Subtract when Is(a, 1) && Made(step.B) && values.Values[step.B] is { Kind: PixelStepKind.Subtract } inner &&
+                Is(Fixed(values, inner.A), 1) && Made(inner.B) && ZeroOrOne(values.Values[inner.B]): return inner.B;
             case PixelStepKind.Subtract when step.A == step.B:
             case PixelStepKind.Multiply when Is(a, 0) || Is(b, 0): return PixelProgramValues.Constant(values.Rows([default]));
             case PixelStepKind.Min or PixelStepKind.Max when step.A == step.B && Made(step.A): return step.A;

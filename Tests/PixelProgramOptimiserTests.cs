@@ -83,6 +83,9 @@ internal static class PixelProgramOptimiserTests
         Makes("a product of four", [a, b, c, Two(PictureKind.Multiply, 1, 2), Two(PictureKind.Multiply, 4, 3), Number(.3f), Two(PictureKind.Multiply, 5, 6)], "Noise", "Noise", "Noise", "Product4");
         Makes("the largest of three", [a, b, c, Two(PictureKind.Max, 1, 2), Two(PictureKind.Max, 3, 4)], "Noise", "Noise", "Noise", "Maximum");
         Makes("a power", [a, Node(PictureKind.Power, [1], 3)], "Noise", "PowerPositive");
+        // Step is 1 - Less, so Invert gives Less back. Of a noise it would change the last bits.
+        Makes("an inverted Step", [a, Node(PictureKind.Step, [1, 0], .3f), Node(PictureKind.Invert, [2])], "Noise", "Less");
+        Makes("inverted twice", [a, Node(PictureKind.Invert, [1]), Node(PictureKind.Invert, [2])], "Noise", "Subtract", "Subtract");
         // The product is read twice, or could be more than a register holds.
         Makes("read twice", [a, b, Two(PictureKind.Multiply, 1, 2), Two(PictureKind.Add, 3, 1), Two(PictureKind.Max, 3, 4)], "Noise", "Noise", "Multiply", "Add", "Max");
         Makes("a large constant", [a, Number(1e6f), Two(PictureKind.Multiply, 1, 2), Two(PictureKind.Add, 3, 1)], "Noise", "Multiply", "Add");
@@ -117,7 +120,7 @@ internal static class PixelProgramOptimiserTests
         var random = new Random(seed);
         float Any() => random.Next(3) == 0 ? random.NextSingle() * 4 - 2 : Extremes[random.Next(Extremes.Length)];
         PictureKind[] kinds = [PictureKind.Add, PictureKind.Add, PictureKind.Multiply, PictureKind.Multiply, PictureKind.Subtract, PictureKind.Min, PictureKind.Max, PictureKind.Max,
-            PictureKind.Lerp, PictureKind.Power, PictureKind.Saturate, PictureKind.Invert, PictureKind.Smoothstep, PictureKind.AlphaMask, PictureKind.Channel, PictureKind.Compose3];
+            PictureKind.Lerp, PictureKind.Power, PictureKind.Saturate, PictureKind.Invert, PictureKind.Smoothstep, PictureKind.AlphaMask, PictureKind.Channel, PictureKind.Compose3, PictureKind.Step, PictureKind.Invert];
         var nodes = new List<PictureNode>();
         var size = 4 + random.Next(20);
         for (var index = 0; index < size; ++index)
