@@ -173,6 +173,7 @@ namespace LiberaFx.Unity.Editor
             yield return null;
 
             foreach (var wait in LongLoops()) yield return wait;
+            foreach (var wait in SeedsInPlay()) yield return wait;
 
             // A paused director pauses the effect; it ends neither the clip nor the effect. A disabled one is paused too.
             foreach (var disabled in new[] { false, true })
@@ -316,6 +317,69 @@ namespace LiberaFx.Unity.Editor
             }
         }
 
+        // The effect of a file, with another setting of where its seed comes from (the header flags of LbSpawnablePackage.h).
+        static LiberaFxEffectAsset Seeded(string source)
+        {
+            var bytes = (byte[])rockets.Clone();
+            if (source == "shared") { bytes[21] |= 0x80; bytes[22] |= 2; }
+            if (source == "truly random") bytes[22] |= 1;
+            return Package(bytes);
+        }
+
+        // #453: the clip's effect follows its own Use Seed (#416), not that of the component's effect. A game that starts from the
+        // seed 5 gives the numbers that every engine gives.
+        static IEnumerable SeedsInPlay()
+        {
+            var rows = new (string source, string component, uint[] seeds)[]
+            {
+                ("own", "shared", new uint[] { 0, 0 }),
+                ("shared", "own", new uint[] { 0xe6b4526e, 0xb8b7745a }),
+                ("truly random", "shared", new uint[] { 0x1912aa83 })
+            };
+            foreach (var (source, component, seeds) in rows)
+            {
+                Build(From, To, To);
+                effect.Package = Seeded(component);
+                clip.Package = Seeded(source);
+                LiberaFxRandom.RepeatEverything = source == "truly random";
+                LiberaFxRandom.SetGameSeed(5);
+                director.extrapolationMode = DirectorWrapMode.Loop;
+                director.Play();
+                for (var round = 0; round < seeds.Length; ++round)
+                {
+                    for (var frame = 0; frame < 90 && LiberaClipTestClip.Starts <= round; ++frame) yield return null;
+                    Require(LiberaClipTestClip.Starts == round + 1 && effect.InstanceSeed == seeds[round],
+                        $"The seed of a clip, {source}, play {round + 1}: {effect.InstanceSeed:x}, wanted {seeds[round]:x}");
+                }
+                LiberaFxRandom.RepeatEverything = false;
+                Clear();
+                yield return null;
+            }
+            report += "The clip's effect follows its own Use Seed\n";
+        }
+
+        // Outside Play Mode nothing comes from the game: a shared seed is 0 there (docs/design/game-seed.md). Also after going back.
+        static void SeedsOutside()
+        {
+            LiberaFxRandom.SetGameSeed(5);
+            var state = LiberaFxRandom.State;
+            foreach (var source in new[] { "own", "shared", "truly random" })
+            {
+                Build(From, To, All);
+                effect.Package = Seeded(source == "own" ? "shared" : "own");
+                clip.Package = Seeded(source);
+                director.RebuildGraph();
+                foreach (var time in new[] { 0.6, 0.3, 0.6 })
+                {
+                    Shown(time);
+                    Require(effect.InstanceSeed != 0 == (source == "truly random"), $"The preview's seed, {source}, at {time}: {effect.InstanceSeed:x}");
+                }
+                Clear();
+            }
+            Require(LiberaFxRandom.State.Equals(state), "The preview takes no seed from the game: " + LiberaFxRandom.State);
+            report += "Outside Play Mode: the clip's effect follows its own Use Seed\n";
+        }
+
         static IEnumerable Middle(string what)
         {
             for (var frame = 0; frame < 60 && director.time < 0.5; ++frame) yield return null;
@@ -403,6 +467,7 @@ namespace LiberaFx.Unity.Editor
                 Require(effect.Package == own, $"library {waits}: also when the director goes.");
                 Clear();
             }
+            SeedsOutside();
             report += "Outside Play Mode: Time Scale, Warmup and the component's own effect\n";
         }
 
