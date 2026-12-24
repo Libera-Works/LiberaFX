@@ -59,6 +59,8 @@ The figure is a glTF file in the Godot sample and an FBX file in the Unity sampl
 
 To use `SwordTrail` on your own weapon, put it at the middle of the blade with the front of the effect toward the tip. The front is **-Z** in Godot, **+Z** in Unity and **+X** in Unreal Engine. The ribbon turns with the blade, so it fits a swing in any direction. It takes the tip of the blade in each frame and draws a round line through these points. Start the range when the swing gets fast, and end it when the blade has nearly stopped. If the range ends earlier, the trail stands still while the blade moves on. The speed of the tip gives the width and the brightness, so the trail begins and ends as nothing. For slower or faster swings, open the effect and change **Low** and **High** of the node `Strength of the trail` (10 and 60 metres a second).
 
+**How wide a trail can be.** A trail that is wider than its tightest bend is round folds over itself there, and you see thin bright lines across it. Keep the width on the inner side smaller than the radius of that bend. In the sample the tightest bend of the tip has a radius of 0.54 m, so the trail is at most 0.5 m wide, although the blade is 0.9 m long.
+
 ## Godot
 
 `LiberaFxEffect` has the property `active`, in the Inspector under **Animation**. True plays the effect from its start, false finishes it.
