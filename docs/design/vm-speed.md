@@ -576,6 +576,15 @@ In order of benefit:
 | 5 | **Not needed** (2026-12-22): Game I/O outputs, Branch Time, Previous Value and Current Phase's branches went to the batch path instead; the table below has the rest. Was: the interpreter in blocks of 32 (#151) | only for what 1–3 leave | large | |
 | 6 | Skipping sections whose inputs did not change (#270 B) | mostly taken by the steady nodes of #297 | middle | a measurement of an idle root first |
 
+The measurement item 6 waits for: a launcher whose root only waits, as many copies as a game keeps ready. `ElementHits.unreal.lfxp` is such
+a package (`LiberaFx.Tests --particle-sample-fixtures <dir>`). In a Release build of Core with `LIBERAFX_BUILD_BENCHMARKS=ON`:
+
+```
+liberafx_small_effect_benchmarks ElementHits.unreal.lfxp 256 600 3
+```
+
+It prints the CPU time of one frame for each copy. Item 6 is worth building when an idle copy costs clearly more than an empty effect.
+
 Not built, by the rule that a pass whose effect is under about 1 % is left out:
 
 - **Pass 4, constant folding through Core.** Its prerequisite (the C ABI evaluation) is in, but all constant steps

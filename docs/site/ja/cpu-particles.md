@@ -357,7 +357,7 @@ CPU パーティクルの各ステップでは、Spawn と Update のグラフ�
 * **まとめて実行する経路**：32 粒ずつまとめて計算します。通常はこちらで、何倍も速く動きます。
 * **インタープリター**：1 粒ずつ計算します。まとめて実行する経路でまだ扱えないグラフに使います。Loop Clock、Signal Capture、粒自身の Signal が Reset に届く Previous Value、状態を持つカスタムノードです。段階に Input Signal が届いたステップも、そのステップだけこちらで動きます。近くの粒・World Field・シーン深度の読み取り、Spawn Index、Compare・Signal AND・Signal OR・Signal to Number・Quality Branch・Sequence とそれらが送る Signal、Emit Event、Constraint Solver、Current Phase、Phase Time、Enum Select、Branch Time、Previous Value、Game I/O の出力は、まとめて実行する経路で動きます。
 
-どちらでも結果はビットまで同じです。各システムがどちらで動いているか、インタープリターに落とした原因のノードはどれかは、エディターで測る（[エディターで測る](limits-and-costs.md#measure-in-the-editor)）か、AI クライアントに `libera_statistics` を実行してもらうと分かります。そのノードを別の段階に移すか置き換えると、たいていまとめて実行する経路に戻ります。
+どちらでも結果はビットまで同じです。各システムがどちらで動いているか、インタープリターに落とした原因のノードはどれかは、エディターで測る（[エディターで測る](limits-and-costs.md#measure-in-the-editor)）か、AI クライアントに `libera_statistics` を実行してもらうと分かります。避けるべきノードの一覧や、速くするための特別な組み方はありません。上の少しの場合を除けば、どのグラフにも同じ高速化が効きます。コストは、計算の量と粒の数で決まります。測ってノードの名前が出たときだけ、そのノードを見直してください。それ以外は、読みやすいように組んでかまいません。
 
 粒の多いシステム（約 2,000 粒以上）は、Update を複数のスレッド（既定で最大 8）に分けて動かします。スレッドの数が違っても結果は同じなので、どのマシンでも同じ見た目になります。スレッドはゲームのものを使います。Unreal ではタスク（`libera.Threads.Lanes`）、Godot では WorkerThreadPool（プロジェクト設定 > Libera Fx > Threads > Lanes）、Unity では `LiberaFxWorkerThreads.WorkerCount` です。LIBERA FX が自分でスレッドを作ることはありません。カスタムエンジンでのスレッドの渡し方は [スレッド](custom-engine.md#threads) を見てください。
 
