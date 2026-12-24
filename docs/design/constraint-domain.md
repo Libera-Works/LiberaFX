@@ -320,7 +320,7 @@ It replaces the "node in the Signal chain" of choice 10.
 - A CPU particle has a hidden container `ParticleConstraintLayer` in its child graph, like `ParticleTopologyLayer`. Its Flow
   shows it as a card between Update and Topology, which is the order of the step (§2). It opens in the card flow of the
   layers: Constraint Shapes above, the one Constraint Solver at the bottom, joined by the port type `Constraint`.
-- The graph holds nothing else (node place and graph layer `constraint`). InvMass and RestScale stay in Spawn and Update,
+- The graph holds nothing else but the matrices that place shapes (#461; node place and graph layer `constraint`). InvMass and RestScale stay in Spawn and Update,
   because math belongs there. No solver in the graph = no Constraint; a shape without a solver is a compile error.
 - It is made when it is first opened. A Constraint always runs. (That is not new: a stage has no If branches.)
 - The compiler puts the solver behind the last Particle Stage Output of Update (`LowerConstraintLayer`), so a package has the
@@ -329,6 +329,21 @@ It replaces the "node in the Signal chain" of choice 10.
   keep their Constraints section with Add shape.
 - Projects saved before this are refused, and the message says what to make again. The script that moved the cards is deleted
   (2026-12-22, user: projects of a preview are not carried over).
+
+**A shape that moves** (#461, decided by the user on 2026-12-24). A Constraint Shape has a **Matrix** pin, and a moving shape
+pushes with its own speed.
+
+- The matrix nodes sit next to the shape (Owner Matrix, Transform, Compose Matrix, Matrix Multiply), as in a Local Field graph.
+  `ConstraintMatrixLowering` moves them into the graph of the effect first of all, so Owner Matrix routing and the place of a placed effect
+  treat them as any other node. A shape's four rows are values of the effect's program; the table names them (kind | 8).
+- The world reads the rows once an advance, before anything steps. Between the last matrix and the new one the elements go
+  in even parts over the substeps, and the axes are made unit length and at right angles again. So a point that is hit gets the speed of the
+  shape by its position alone, and nothing is added to a velocity.
+- Friction takes its share from the sliding against the surface: the shape's own motion at the point is taken off first. At
+  friction 1 a point lies still on the moving shape.
+- The first step of a life has no motion. A shape without a wired pin costs and gives what it did before, bit for bit.
+- Left out: GPU particles (their shapes are settings of the Constraints section, with no pins), and values that change by
+  other nodes than the four above.
 
 **Choice 9 - Radius and Friction.** Decided: (a). The Constraint card gets **Collide radius** (m, 0) and **Collide
 friction** (0 to 1, 0) once for all its shapes. Radius keeps a thick rope's surface out of the ball, not only its middle

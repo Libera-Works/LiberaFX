@@ -5,6 +5,7 @@
 // point computes its own correction from the previous iteration's positions, so the result does not depend on the
 // order of the points. ConstraintSolver binds the core to a CPU particle system (positions written back).
 #include "../Particles/LbCpuParticlesInternal.h"
+#include "LbConstraintShapes.h"
 #include "../Renderer/Ribbon/LbRibbonTopologyInternal.h"
 #include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 #include "../Math/LbDeterministicMath.h"
@@ -24,55 +25,6 @@ inline auto finiteSettings(const ConstraintSettings& s) noexcept -> bool
         (s.breakStretch == 0 || s.breakStretch > 1);
 }
 
-// A point this near to a shape's surface (metres) rests on it, so friction holds it.
-inline constexpr double kLbContactSkin = 1e-4;
-
-// True when `x` is surely further than `radius` from a Sphere or Box it is kept out of: no need for the contact, which costs
-// a square root and divisions. The margin is far above rounding, so the result is the contact's.
-inline bool farFrom(const ConstraintShape& shape, double radius, const double (&x)[3]) noexcept
-{
-    if (shape.inside || shape.shape == collide_node_detail::CollideShape::Plane) return false;
-    const double d[3] = {std::abs(x[0] - shape.center.x), std::abs(x[1] - shape.center.y), std::abs(x[2] - shape.center.z)};
-    const auto reach = [radius](double size) { return (std::max(size, 0.0) + radius) * 1.000001 + 1e-9; };
-    if (shape.shape == collide_node_detail::CollideShape::Box)
-        return d[0] > reach(shape.size.x) || d[1] > reach(shape.size.y) || d[2] > reach(shape.size.z);
-    const auto sphere = reach(shape.size.x);
-    return d[0] * d[0] + d[1] * d[1] + d[2] * d[2] > sphere * sphere;
-}
-
-// Pushes `x` out of every shape, in their order (the last one wins where two disagree).
-inline void pushOut(const std::vector<ConstraintShape>& shapes, double radius, double (&x)[3]) noexcept
-{
-    for (const auto& shape : shapes)
-    {
-        if (farFrom(shape, radius, x)) continue;
-        const auto contact = collide_node_detail::collideContact<double>(shape.shape, shape.inside, {x[0], x[1], x[2]}, shape.center, shape.size);
-        if (!(contact.distance < radius)) continue;
-        const auto push = radius - contact.distance;
-        x[0] += contact.normal.x * push;
-        x[1] += contact.normal.y * push;
-        x[2] += contact.normal.z * push;
-    }
-}
-
-// Takes `share` of the sliding part of the motion start -> x from a point that rests on a shape (the last one it touches).
-inline void rub(const std::vector<ConstraintShape>& shapes, double radius, double share, const double (&start)[3], double (&x)[3]) noexcept
-{
-    auto touching = false;
-    auto normal = collide_node_detail::CollideVector3<double>{};
-    for (const auto& shape : shapes)
-    {
-        const auto contact = collide_node_detail::collideContact<double>(shape.shape, shape.inside, {x[0], x[1], x[2]}, shape.center, shape.size);
-        if (!(contact.distance < radius + kLbContactSkin)) continue;
-        touching = true;
-        normal = contact.normal;
-    }
-    if (!touching) return;
-    const double n[3] = {normal.x, normal.y, normal.z};
-    const auto along = (x[0] - start[0]) * n[0] + (x[1] - start[1]) * n[1] + (x[2] - start[2]) * n[2];
-    for (auto axis = 0u; axis < 3; ++axis) x[axis] -= ((x[axis] - start[axis]) - n[axis] * along) * share;
-    pushOut(shapes, radius, x);
-}
 }
 
 bool readConstraintShapes(const std::uint8_t*& cursor, std::size_t& left, std::vector<ConstraintShape>& shapes)
@@ -90,11 +42,15 @@ bool readConstraintShapes(const std::uint8_t*& cursor, std::size_t& left, std::v
     for (auto& shape : shapes)
     {
         auto kind = std::uint32_t{};
-        if (!take(kind) || (kind & 3) > 2 || kind > 6 || kind == 4) return false;
+        if (!take(kind) || (kind & 3) > 2 || kind > 14 || (kind & 7) == 4) return false;
         shape.shape = static_cast<collide_node_detail::CollideShape>(kind & 3);
         shape.inside = (kind & 4) != 0;
         for (auto* lane : {&shape.center.x, &shape.center.y, &shape.center.z, &shape.size.x, &shape.size.y, &shape.size.z})
             if (!take(*lane) || !std::isfinite(*lane)) return false;
+        shape.matrix = (kind & 8) != 0;
+        if (shape.matrix)
+            for (auto& row : shape.rows)
+                if (!take(row)) return false;
     }
     return true;
 }
@@ -292,8 +248,15 @@ void ConstraintCore::step(double dt) noexcept
             read[axis][p] = x0 + (end[axis][p] - x0) / substeps;
         }
     }
+    // Where the shapes are at the end of a substep (and were at its start): one with a Matrix goes from its last place to
+    // the new one in even parts, so what it hits gets the shape's own speed.
+    auto posed = std::array<constraint_shapes_detail::PosedShape, kLbMaxConstraintShapes>{};
+    const auto shapeCount = std::min(shapes.size(), posed.size());
+    for (auto index = std::size_t{}; index < shapeCount; ++index) constraint_shapes_detail::pose(shapes[index], 0, posed[index]);
     for (auto substep = 0u; substep < substeps; ++substep)
     {
+        for (auto index = std::size_t{}; index < shapeCount; ++index)
+            if (shapes[index].matrix) constraint_shapes_detail::pose(shapes[index], (substep + 1.0) / substeps, posed[index]);
         std::fill(lambda.begin(), lambda.end(), 0.0);
         for (auto iteration = 0u; iteration < iterations; ++iteration)
         {
@@ -340,9 +303,9 @@ void ConstraintCore::step(double dt) noexcept
                 // The shapes hold every linked point that can move, inside the same pass (pins never move).
                 if (finite && collide && wi > 0 && bound[p])
                 {
-                    constraint_solver_detail::pushOut(shapes, settings.collideRadius, next);
+                    constraint_shapes_detail::pushOut(posed.data(), shapeCount, settings.collideRadius, next);
                     if (friction > 0 && iteration + 1 == iterations)
-                        constraint_solver_detail::rub(shapes, settings.collideRadius, friction,
+                        constraint_shapes_detail::rub(posed.data(), shapeCount, settings.collideRadius, friction,
                             {substepStart[0][p], substepStart[1][p], substepStart[2][p]}, next);
                     finite = std::isfinite(next[0]) && std::isfinite(next[1]) && std::isfinite(next[2]);
                 }

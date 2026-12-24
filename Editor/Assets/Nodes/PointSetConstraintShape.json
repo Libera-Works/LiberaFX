@@ -12,7 +12,8 @@
   "portCategory": "Parameter",
   "places": { "attribute": "usable" },
   "inputPorts": [
-    { "id": "value", "name": "Source", "portType": "Model", "category": "Parameter", "displayNameKey": "PointSet.Source" }
+    { "id": "value", "name": "Source", "portType": "Model", "category": "Parameter", "displayNameKey": "PointSet.Source" },
+    { "id": "matrix", "name": "Matrix", "displayNameKey": "Constraint.Port.Matrix", "portType": "Matrix3x4", "category": "Parameter" }
   ],
   "outputPorts": [
     { "id": "points", "name": "Points", "portType": "Model", "category": "Parameter", "displayNameKey": "PointSet.Points" }

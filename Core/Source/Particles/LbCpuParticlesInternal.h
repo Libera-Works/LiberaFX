@@ -191,9 +191,14 @@ struct ConstraintShape final {
     collide_node_detail::CollideShape shape = collide_node_detail::CollideShape::Plane;
     bool inside = false;
     collide_node_detail::CollideVector3<double> center, size;
+    // #461 the Matrix pin: the ids of its four rows in the root program, and the matrix at the last step and at this one.
+    bool matrix = false;
+    std::array<std::array<std::uint8_t, 16>, 4> rows{};
+    world_field::Matrix from = world_field::kLbIdentity, to = world_field::kLbIdentity;
 };
-// The table bytes of a shape list: u32 count, then a shape: u32 kind (0 Plane, 1 Sphere, 2 Box) | 4 when inside, f64 center
-// x, y, z, f64 size x, y, z. False when they are invalid. May throw std::bad_alloc.
+// The table bytes of a shape list: u32 count, then a shape: u32 kind (0 Plane, 1 Sphere, 2 Box) | 4 when inside | 8 with a
+// Matrix, f64 center x, y, z, f64 size x, y, z, and with a Matrix the 16-byte ids of its rows. False when they are invalid.
+// May throw std::bad_alloc.
 bool readConstraintShapes(const std::uint8_t*& cursor, std::size_t& left, std::vector<ConstraintShape>& shapes);
 // #384: a system starts with this many slots and doubles them up to kLbSlotGrowth, then grows by half again in whole
 // kLbSlotGrowth (System::reserveSlots). A burst of ten particles does not pay for 64.
@@ -639,6 +644,11 @@ struct PointSetLibrary final {
     world_field::Matrix fieldWorld = world_field::kLbIdentity;
     // #193: steps every Constrain Points source after refresh and before the topologies are built.
     Result constrain(double time) noexcept;
+    // #461 the Constraint Shapes with a Matrix: reads where they are at `time`, before anything steps to it. Where they were at
+    // the step before gives their speed; the first step of a life has none.
+    bool movingShapes = false;
+    double shapeTime = -1;
+    void moveShapes(Instance& root, double time) noexcept;
     // Pool reuse: every set, topology, constraint and count as load left them. Meshes and points of the host stay.
     Result restart();
     const std::shared_ptr<const PointSetMeshes>* meshes = nullptr;

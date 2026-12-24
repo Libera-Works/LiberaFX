@@ -24,6 +24,9 @@ public sealed record ConstraintShape(int Shape, bool Inside, double[] Center, do
 {
     /// <summary>The shape word both solvers read: the kind, and 4 when points stay inside.</summary>
     public uint Kind => (uint)Shape | (Inside ? 4u : 0u);
+
+    /// <summary>#461 CPU: the ids of the four rows of its Matrix in the effect's program; null when it stands still.</summary>
+    public IReadOnlyList<Guid>? Rows { get; init; }
 }
 
 public static class ConstraintShapes

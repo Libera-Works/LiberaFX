@@ -2231,6 +2231,8 @@
       "paths": [
         "Core/tests/cmake/constraints.cmake",
         "Converter/Cpu/CpuParticleCompilation.Constraints.cs",
+        "Converter/Cpu/ConstraintMatrixLowering.cs",
+        "Core/Source/Constraints/LbConstraintShapes.h",
         "Core/Source/Constraints/LbCpuParticleConstraints.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Constraints/LbUnrealCpuParticleConstraints.cpp",
         "Converter/Cpu/PointSetConstraintCompilation.cs",
@@ -2264,6 +2266,7 @@
         "Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Constraints.cs",
         "Plugins/Unity/Runtime/Resources/LiberaGpuConstraint.compute",
         "Tests/ConstraintTests.cs",
+        "Tests/ConstraintTests.Matrix.cs",
         "Tests/GpuConstraintTests.cs",
         "Core/tests/Constraints/ConstraintTests.cpp",
         "Core/tests/Constraints/ConstraintParityTests.cpp",

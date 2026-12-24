@@ -61,7 +61,7 @@ public static class PointSetConstraintCompilation
             Shape = Text(card, "shape"), Normal = Vector(card, "normal"), Offset = Number(card, "offset"), Center = Vector(card, "center"),
             Radius = Number(card, "radius"), HalfSize = Vector(card, "halfSize"),
             Inside = PointSetTable.EffectiveValue(card, "inside").ValueKind == JsonValueKind.True
-        }, $"'{card.Name}' of {constraint}")).ToArray();
+        }, $"'{card.Name}' of {constraint}") with { Rows = ConstraintMatrixLowering.Rows(card) }).ToArray();
     }
 
     /// <summary>Reads and checks a Constrain Points card and the Constraint Shape cards of its chain.</summary>
@@ -196,8 +196,9 @@ public static class PointSetConstraintCompilation
         writer.Write(shapes.Count);
         foreach (var shape in shapes)
         {
-            writer.Write(shape.Kind);
+            writer.Write(shape.Kind | (shape.Rows is null ? 0u : 8u));
             foreach (var lane in shape.Center.Concat(shape.Size)) writer.Write(lane);
+            foreach (var row in shape.Rows ?? []) writer.Write(row.ToByteArray(bigEndian: true));
         }
     }
 

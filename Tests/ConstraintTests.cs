@@ -14,7 +14,7 @@ namespace LiberaFx.Tests;
 // rules (links from a ◆ topology of the particle) and channel layout, then compiled packages run in the native CPU
 // runtime (rope length, pin, break, Constraint Shapes, Tension, determinism, the two samples). Core/tests/Constraints/ConstraintTests.cpp runs the fixtures written by
 // `--constraint-fixtures <dir>` in ctest.
-public static class ConstraintTests
+public static partial class ConstraintTests
 {
     // The first system's custom channel count in a CPU payload (see ParticleGoalTests).
     private const int FirstCustomCountOffset = 8 + 16 + 4 + 4 + 4 + 8 + 4 + 8 + 16 + 4;
@@ -29,6 +29,7 @@ public static class ConstraintTests
         VerifyConstraintGraph();
         VerifyRuntime();
         VerifyBrokenLinks();
+        VerifyShapeMatrix();
         Console.WriteLine("Constraint Solver checks passed.");
     }
 
@@ -249,8 +250,9 @@ public static class ConstraintTests
             ? path : PreviewNativeLibrary.ResolveLibraryPath());
         private T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(_library, name));
 
-        /// <summary>Steps the graph at 60 FPS and returns each frame's positions by particle id.</summary>
-        public List<Dictionary<ulong, double[]>> Run(GraphSnapshot graph, int frames)
+        /// <summary>Steps the graph at 60 FPS and returns each frame's positions by particle id. <paramref name="owner"/>: the
+        /// owner's place at a frame (3 rows of 4).</summary>
+        public List<Dictionary<ulong, double[]>> Run(GraphSnapshot graph, int frames, Func<int, double[]>? owner = null)
         {
             var create = Export<Create>("libera_spawnable_host_create");
             var advance = Export<Advance>("libera_spawnable_host_advance");
@@ -264,9 +266,11 @@ public static class ConstraintTests
             var result = new List<Dictionary<ulong, double[]>>();
             try
             {
+                if (owner is not null) Check(Export<SetOwner>("libera_spawnable_host_set_owner_matrix")(host, owner(0)), "owner");
                 Check(advance(host, 0, 0), "first advance");
                 for (var frame = 1; frame <= frames; frame++)
                 {
+                    if (owner is not null) Check(Export<SetOwner>("libera_spawnable_host_set_owner_matrix")(host, owner(frame)), "owner");
                     Check(advance(host, frame / 60.0, 1 / 60.0), "advance " + frame);
                     Check(count(host, id, out var alive));
                     var positions = new Dictionary<ulong, double[]>();
@@ -311,6 +315,7 @@ public static class ConstraintTests
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Advance(ulong host, double time, double delta);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetOwner(ulong host, double[] rows);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Freeze(ulong host, uint index, float[]? points, ulong capacity, out ulong floats, uint[]? indices, ulong indexCapacity, out ulong count, out uint primitive);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Count(ulong host, byte[] id, out uint count);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Particle(ulong host, byte[] id, uint index, nint output);

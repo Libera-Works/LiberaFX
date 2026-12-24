@@ -89,8 +89,10 @@ Bytes worldBytes(double breakStretch, bool events = false, std::uint32_t brokenO
         u32(table, static_cast<std::uint32_t>(shapes.list.size()));
         for (const auto& shape : shapes.list)
         {
-            u32(table, static_cast<std::uint32_t>(shape.shape) | (shape.inside ? 4u : 0u));
+            u32(table, static_cast<std::uint32_t>(shape.shape) | (shape.inside ? 4u : 0u) | (shape.matrix ? 8u : 0u));
             for (const auto lane : {shape.center.x, shape.center.y, shape.center.z, shape.size.x, shape.size.y, shape.size.z}) raw(table, lane);
+            if (shape.matrix)
+                for (const auto& row : shape.rows) table.insert(table.end(), row.begin(), row.end());
         }
         u32(table, 0); u32(table, 1); u32(table, 0xffffffffu); // user column 0 is InvMass, 1 is RestScale
     }
@@ -539,6 +541,84 @@ void runFriction()
     LIBERAFX_CHECK(std::abs(slide(1, 1, 8)) < 1e-9 && std::abs(slide(1, 4, 8)) < 1e-9);
 }
 
+// #461 a shape with a Matrix: two linked points of `at`, at rest, meet it in one step from its last place to the new one.
+struct Moved final { std::array<double, 3> position[2], velocity[2]; };
+auto moveShape(ConstraintShape shape, const world_field::Matrix& to, const std::array<double, 3> (&at)[2], double friction, std::uint32_t substeps) -> Moved
+{
+    auto core = ConstraintCore{};
+    core.settings = ConstraintSettings{};
+    core.settings.iterations = 8;
+    core.settings.substeps = substeps;
+    core.settings.damping = 0;
+    core.settings.collideFriction = friction;
+    core.reserve(2, 1);
+    shape.matrix = true;
+    shape.to = to;
+    core.shapes = {shape};
+    LIBERAFX_CHECK(core.resize(2));
+    const auto link = std::array<std::uint64_t, 2>{1, 2};
+    core.setLinks(&link, 1, false);
+    for (auto point = 0u; point < 2; ++point)
+    {
+        core.ids[point] = {point + 1, point};
+        core.weight[point] = 1;
+        for (auto axis = 0u; axis < 3; ++axis) core.start[axis][point] = core.end[axis][point] = at[point][axis];
+    }
+    core.step(0.1);
+    auto out = Moved{};
+    for (auto point = 0u; point < 2; ++point)
+        for (auto axis = 0u; axis < 3; ++axis)
+        {
+            out.position[point][axis] = core.read[axis][point];
+            out.velocity[point][axis] = core.velocity[axis][point];
+        }
+    return out;
+}
+
+void runMovingShapes()
+{
+    const auto near = [](double a, double b) { return std::abs(a - b) < 1e-9; };
+    const auto at = [](double x, double y, double z) { return world_field::Matrix{1, 0, 0, x, 0, 1, 0, y, 0, 0, 1, z, 0, 0, 0, 1}; };
+    const auto floor = ConstraintShape{CollideShape::Plane, false, {}, {0, 1, 0}};
+    const std::array<double, 3> resting[2] = {{0, 0, 0}, {1, 0, 0}};
+    for (const auto substeps : {1u, 4u})
+    {
+        // A lift: what lies on it goes up with it and has its speed (0.2 m in 0.1 s), with no friction needed.
+        const auto lifted = moveShape(floor, at(0, 0.2, 0), resting, 0, substeps);
+        // A belt: with friction 1 it takes what lies on it along; without friction it slides away below.
+        const auto belt = moveShape(floor, at(0.3, 0, 0), resting, 1, substeps);
+        const auto ice = moveShape(floor, at(0.3, 0, 0), resting, 0, substeps);
+        for (auto point = 0u; point < 2; ++point)
+        {
+            LIBERAFX_CHECK(near(lifted.position[point][1], 0.2) && near(lifted.velocity[point][1], 2));
+            LIBERAFX_CHECK(near(belt.position[point][0], point + 0.3) && near(belt.velocity[point][0], 3) && near(belt.position[point][1], 0));
+            LIBERAFX_CHECK(near(ice.position[point][0], point) && near(ice.velocity[point][0], 0));
+        }
+    }
+    // A box that is turned by 45 degrees about Z and made twice as long: its corner reaches 2 x sqrt(1/2) + sqrt(1/2) up.
+    const auto s = std::sqrt(0.5);
+    const auto box = ConstraintShape{CollideShape::Box, false, {}, {1, 1, 1}};
+    auto turned = box;
+    turned.from = {2 * s, -s, 0, 5, 2 * s, s, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    const std::array<double, 3> above[2] = {{5 + s, 3 * s + 0.01, 0}, {5 + s, 3 * s + 1.01, 0}}; // just over the corner: free
+    LIBERAFX_CHECK(near(moveShape(turned, turned.from, above, 0, 1).position[0][1], above[0][1]));
+    const std::array<double, 3> within[2] = {{5 - s * 0.9, s * 0.9, 0}, {5 - s * 2, s * 2, 0}}; // under the middle of the short way's face
+    const auto out = moveShape(turned, turned.from, within, 0, 1);
+    LIBERAFX_CHECK((out.position[0][0] - 5) * -s + out.position[0][1] * s > 1 - 1e-3); // pushed out through that face
+    // A ball takes its largest scale.
+    const auto ball = ConstraintShape{CollideShape::Sphere, false, {}, {0.5, 0, 0}};
+    auto grown = ball;
+    grown.from = {1, 0, 0, 0, 0, 3, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    const std::array<double, 3> beside[2] = {{1, 0, 0}, {3, 0, 0}};
+    LIBERAFX_CHECK(moveShape(grown, grown.from, beside, 0, 1).position[0][0] > 1.4);
+    // A floor that turns by 90 degrees about Y with friction 1 turns what lies on it: the way through the middle of the turn.
+    const auto wheel = moveShape(floor, {0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 0, 1}, resting, 1, 8);
+    LIBERAFX_CHECK(std::abs(wheel.position[1][0] - wheel.position[0][0]) < 1e-6 && std::abs(wheel.position[1][2] - wheel.position[0][2] + 1) < 1e-6);
+    // A matrix with no size is still a shape.
+    const auto flat = moveShape(box, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1}, resting, 1, 2);
+    LIBERAFX_CHECK(std::isfinite(flat.position[0][0]) && std::isfinite(flat.velocity[1][1]));
+}
+
 // At most 8 shapes, and only the known kinds.
 void runShapeBytes()
 {
@@ -553,6 +633,9 @@ void runShapeBytes()
     LIBERAFX_CHECK(create({{CollideShape::Plane, true, {}, {0, 1, 0}}}) == Result::InvalidBinary);
     LIBERAFX_CHECK(create({{static_cast<CollideShape>(3), false, {}, {0, 1, 0}}}) == Result::InvalidBinary);
     LIBERAFX_CHECK(create({{CollideShape::Sphere, false, {std::nan(""), 0, 0}, {1, 0, 0}}}) == Result::InvalidBinary);
+    auto moving = plane;
+    moving.matrix = true;
+    LIBERAFX_CHECK(create({moving, plane}) == Result::Ok);
 }
 
 // A falling chain whose links snap: every broken link is one event, readers see it from the next frame's start, once.
@@ -688,6 +771,7 @@ int main()
     runSinglePointSources();
     runShapes();
     runFriction();
+    runMovingShapes();
     runShapeBytes();
     runRestScale();
     runReuse(0);

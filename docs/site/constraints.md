@@ -62,7 +62,7 @@ In the particle's Flow, open the **Constraint** card between **Update** and **To
 
 ![The Flow of a CPU particle with its Constraint card, and the opened Constraint: three Constraint Shapes above the Constraint Solver](images/diagrams/constraint-cards-en.png)
 
-The cards in there run from top to bottom: [Constraint Shapes](#constraint-shapes) above, the one Constraint Solver at the bottom. There is nothing to wire from Update, and no math goes in there; write `InvMass` and `RestScale` in Spawn or Update. A Constraint graph without a Constraint Solver does nothing.
+The cards in there run from top to bottom: [Constraint Shapes](#constraint-shapes) above, the one Constraint Solver at the bottom. There is nothing to wire from Update, and no math goes in there but the matrices of [shapes that move](#moving-shapes); write `InvMass` and `RestScale` in Spawn or Update. A Constraint graph without a Constraint Solver does nothing.
 
 The Constraint always runs, once a step, after every particle has finished Update. It corrects the positions, and sets each linked particle's velocity from how far it moved in the step. A particle without live links keeps the position and velocity its Update gave it.
 
@@ -121,12 +121,23 @@ A floor or a ball in Update acts before the links are solved, so a link can pull
 | **Center**, **Radius** | Sphere, in the points' space. |
 | **Center**, **Half size** | Box, aligned with the axes of the points' space. |
 | **Inside** | Sphere and Box: points stay in the shape instead of out of it. |
+| **Matrix** (pin) | Optional: places the shape. See [A shape that moves](#moving-shapes). CPU particles and Point Sets. |
 
 * **Collide radius** and **Collide friction** are on the Constraint and count for all its shapes.
 * The shapes push in the order of their cards. Where two disagree, the last one wins.
 * Pinned points (`InvMass` 0) never move, and a point without a live link is not held. Use a [Collide node](cpu-particles.md) in Update for those.
 * There is no bounce: the shapes only correct positions.
-* The values are constants of the effect. They do not animate.
+* The other settings are constants of the effect. Only the Matrix moves a shape.
+
+### A shape that moves {#moving-shapes}
+
+Put **Owner Matrix**, **Transform**, **Compose Matrix** or **Matrix Multiply** next to the shape, in the same graph, and wire it to the **Matrix** pin of the shape. With **Owner Matrix** the shape follows the owner of the effect, for example the body under a cloak.
+
+* The position and the rotation of the matrix move and turn the shape. The scale changes its size; a Sphere takes the largest of the three.
+* The shape pushes with its own speed: a point that it hits goes on with it. With **Collide friction** above 0 it also carries along what lies on it.
+* A shape has no speed in the first step. When the owner jumps, the shape goes the whole way in one step.
+* The matrix is in the space of the points. The points of a Point Set of this effect are in the effect's own space, so there use Owner Matrix only for shared points, which are in the world.
+* The shapes of GPU particles do not move yet.
 
 ## A ribbon that tears {#torn-ribbon}
 

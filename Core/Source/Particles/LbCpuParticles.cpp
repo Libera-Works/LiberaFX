@@ -633,6 +633,7 @@ auto CpuParticleWorld::advance(Instance& root, double time, bool emitting, const
     // #231: the quality tier a Stop row is decided by (not provided: High, as the Scalability nodes read it).
     const auto tier = quality.availability == HostQualityAvailability::Known
         ? std::min<std::uint32_t>(static_cast<std::uint32_t>(quality.tier), 4u) : 2u;
+    if (impl_->pointSets->movingShapes) impl_->pointSets->moveShapes(root, time);
     for (auto& system : impl_->systems)
     {
         if (impl_->budgetStopped || ((system->stoppedTiers >> tier) & 1u))

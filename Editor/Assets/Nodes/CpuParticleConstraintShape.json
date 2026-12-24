@@ -12,7 +12,8 @@
   "portCategory": "Parameter",
   "places": { "constraint": "usable" },
   "inputPorts": [
-    { "id": "shapes", "name": "Shapes", "displayNameKey": "Constraint.Port.Shapes", "portType": "Constraint" }
+    { "id": "shapes", "name": "Shapes", "displayNameKey": "Constraint.Port.Shapes", "portType": "Constraint" },
+    { "id": "matrix", "name": "Matrix", "displayNameKey": "Constraint.Port.Matrix", "portType": "Matrix3x4", "category": "Parameter" }
   ],
   "parameters": [
     { "id": "shape", "name": "Shape", "displayNameKey": "Constraint.Shape.Shape", "type": "string", "defaultValue": "plane",

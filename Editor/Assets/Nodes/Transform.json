@@ -5,7 +5,7 @@
   "displayNameKey": "Matrix.Node.Transform", "group": "Matrices", "groupNameKey": "Matrix.Group",
   "keywords": ["Make Transform", "TRS", "SRT", "Position Rotation Scale"],
   "portType": "Matrix", "portCategory": "Parameter",
-  "places": { "default": "usable", "localField": "usable" },
+  "places": { "default": "usable", "localField": "usable", "constraint": "usable", "attribute": "usable" },
   "inputPorts": [
     { "id": "position", "name": "Position", "portType": "FloatX3" },
     { "id": "rotation", "name": "Rotation", "portType": "FloatX3" },

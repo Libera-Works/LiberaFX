@@ -213,7 +213,8 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
     hasParticles = false;
     hasTopologies = false;
     placed = false;
-    lastTime = -1;
+    movingShapes = false;
+    lastTime = shapeTime = -1;
     if (table.empty()) return Result::Ok;
     const auto* cursor = table.data();
     auto left = table.size();
@@ -668,6 +669,8 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
     }
     for (const auto& source : sources) {
         hasConstrained = hasConstrained || source->constrained != nullptr;
+        for (const auto* shapes : {&source->solverShapes, source->constrained ? &source->constrained->core.shapes : nullptr})
+            if (shapes && std::any_of(shapes->begin(), shapes->end(), [](const ConstraintShape& shape) { return shape.matrix; })) movingShapes = true;
         if (source->brokenOf != UINT32_MAX) {
             if (source->brokenOf >= sources.size() || !sources[source->brokenOf]->constrained) return Result::InvalidBinary;
             sources[source->brokenOf]->constrained->core.recordBreaks = true;
@@ -750,7 +753,7 @@ auto PointSetLibrary::restart() -> Result {
     droppedEvents = 0;
     ++revision;
     // An animated model has the shape of the last life's end: the one at time 0 again.
-    lastTime = -1;
+    lastTime = shapeTime = -1;
     return refresh(0);
 }
 

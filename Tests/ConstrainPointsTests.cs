@@ -47,6 +47,30 @@ internal static class ConstrainPointsTests
         Console.WriteLine($"Band over a floor, lowest: {floored[^1]:0.###}");
         Require(floored[^1] is > -.16 and < -.08, $"The band lies on the Plane shape ({floored[^1]:0.###}).");
 
+        // #461 the same floor by the Matrix pin of its shape.
+        var below = FinishFixtures.Node("Transform", FinishFixtures.Parameter("position", "vector3", new[] { 0, -.1, 0 }));
+        var wired = WithShapes(graph, 1);
+        wired = wired with
+        {
+            Nodes = wired.Nodes.Select(node => node.Kind != GraphLayers.AttributeKind ? node : node with
+            {
+                ChildGraph = node.ChildGraph! with
+                {
+                    Nodes = [.. node.ChildGraph.Nodes, below],
+                    Connections = [.. node.ChildGraph.Connections, new(below.Id, node.ChildGraph.Nodes.Single(card => card.Kind.Value == PointSetConstraintCompilation.ShapeKind).Id, "matrix", "value")]
+                }
+            }).ToArray()
+        };
+        GraphValidator.ValidateDocument(wired);
+        GraphValidator.ValidateDocument(wired with
+        {
+            Nodes = wired.Nodes.Select(node => node.Kind != GraphLayers.AttributeKind ? node : node with { ChildGraph = node.ChildGraph! with { Nodes = [.. node.ChildGraph.Nodes, FinishFixtures.Node("OwnerMatrix")] } }).ToArray()
+        });
+        var lowest = double.MaxValue;
+        Frames(SpawnableGroupPackage.Compile(wired), 240, (_, vertices, counts) =>
+            lowest = Enumerable.Range(0, (int)counts.Vertices).Min(vertex => Marshal.PtrToStructure<float>(vertices + vertex * 36 + 4)));
+        Require(Math.Abs(lowest - floored[^1]) < 1e-4, $"The Matrix pin places the shape of a Point Set ({lowest:0.###}, {floored[^1]:0.###}).");
+
         BrokenLinks(graph);
         var package = SpawnableGroupPackage.Compile(graph);
         Draw(package);

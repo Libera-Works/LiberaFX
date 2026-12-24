@@ -64,6 +64,9 @@ public static class GraphLayers
     /// <summary>A particle's own container (its Topology or Constraint graph): directly inside the particle.</summary>
     public static bool IsParticleGraph(GraphNodeKind kind) => kind == ParticleTopologyKind || kind == ParticleConstraintKind;
 
+    /// <summary>A graph of cards where Owner Matrix may sit: it places a fluid (#183) or a Constraint Shape (#461).</summary>
+    public static bool TakesOwnerMatrix(GraphNodeKind? kind) => kind == LocalFieldKind || kind == ParticleConstraintKind || kind == AttributeKind;
+
     /// <summary>A scope container (Local Field or Local Topology graph): directly in the Effect Graph root or a Spawnable Group.</summary>
     public static bool IsScopeContainer(GraphNodeKind kind) => kind == LocalFieldKind || kind == LocalTopologyKind;
 
@@ -433,7 +436,7 @@ public static class GraphLayers
             GraphLayer.Field => $"'{definition.Name}' belongs in the Effect Graph. The World Field graph holds fields and their sources.",
             GraphLayer.Topology => $"'{definition.Name}' belongs in the Effect Graph. The World Topology graph holds point sources and connection rules.",
             GraphLayer.Attribute => $"'{definition.Name}' belongs in the Effect Graph. The Attribute Graph holds Point Sets and their sources.",
-            GraphLayer.Constraint => $"'{definition.Name}' cannot be placed in a particle's Constraint graph. It holds Constraint Shapes and the Constraint Solver; math belongs in Spawn and Update.",
+            GraphLayer.Constraint => $"'{definition.Name}' cannot be placed in a particle's Constraint graph. It holds Constraint Shapes with the matrices that place them, and the Constraint Solver; math belongs in Spawn and Update.",
             GraphLayer.LocalField => $"'{definition.Name}' cannot be placed in a Local Field graph. It holds Primitive, Procedural, Composite, SDF, Derived, Line Velocity and Particle Fields, fluids, Flow Map Fields and Owner Matrix.",
             _ => $"'{definition.Name}' belongs in the {(definition.Layers.Contains("field") ? "World Field" : definition.Layers.Contains("topology") ? "World Topology" : definition.Layers.Contains("localField") ? "Local Field" : definition.Layers.Contains("constraint") ? "particle's Constraint" : "Attribute")} graph."
         };

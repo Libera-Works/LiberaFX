@@ -64,9 +64,9 @@ public static class GraphValidator
         foreach (var node in snapshot.Nodes)
         {
             // Game I/O, Current Camera and Owner Matrix may sit in any Graph Group or Spawnable Group; compilation gives them
-            // their root ports (InnerGameIoLowering, OwnerMatrixLowering). Owner Matrix also in a Local Field graph (it places a fluid, #183).
+            // their root ports (InnerGameIoLowering, OwnerMatrixLowering). Owner Matrix also beside what it places (GraphLayers.TakesOwnerMatrix).
             if (node is not null && GameIoSchema.IsNode(node.Kind) && !GameIoSchema.IsInstanceNode(node.Kind) && depth != 0 &&
-                !InnerGameIoLowering.IsPlace(parentKind) && !(OwnerMatrixLowering.IsNode(node.Kind) && parentKind == GraphLayers.LocalFieldKind))
+                !InnerGameIoLowering.IsPlace(parentKind) && !(OwnerMatrixLowering.IsNode(node.Kind) && GraphLayers.TakesOwnerMatrix(parentKind)))
                 throw new InvalidDataException($"'{node.Name}' must be directly in the effect graph, a Graph Group or a Spawnable Group. Place it there and wire its value in.");
             if (node is not null && GameIoSchema.IsInstanceNode(node.Kind) &&
                 (isDocumentRoot || depth != 0 && parentKind != GraphNodeKind.SpawnableGroup))

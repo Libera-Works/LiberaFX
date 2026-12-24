@@ -196,7 +196,7 @@ public sealed partial class GraphWorkspaceViewModel
         if (IsAttributeLayer) snapshot = ShapeCards.WithFreeNames(snapshot, PointSetNames());
         var owner = CurrentOwnerKind();
         ValidateSnapshot(snapshot, new HashSet<Guid>(), _graphPath.Count,
-            InnerGameIoLowering.IsPlace(owner) || owner == GraphLayers.LocalFieldKind ? owner : null);
+            InnerGameIoLowering.IsPlace(owner) || GraphLayers.TakesOwnerMatrix(owner) ? owner : null);
         ValidateSpawnPlacement(snapshot.Nodes.Select(node => node.Kind), pasting: true);
 
         if (snapshot.Nodes.Count == 0 || !double.IsFinite(x) || !double.IsFinite(y))

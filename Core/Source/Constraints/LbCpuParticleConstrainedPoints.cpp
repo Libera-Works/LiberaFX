@@ -272,6 +272,41 @@ auto ConstrainedPoints::step(PointSetSource& source, const PointSetLibrary& libr
     return Result::Ok;
 }
 
+void PointSetLibrary::moveShapes(Instance& root, double time) noexcept
+{
+    const auto first = shapeTime < 0 || time < shapeTime;
+    const auto next = time > shapeTime;
+    shapeTime = time;
+    const auto move = [&](std::vector<ConstraintShape>& shapes) noexcept {
+        for (auto& shape : shapes)
+        {
+            if (!shape.matrix) continue;
+            auto matrix = world_field::kLbIdentity;
+            auto valid = true;
+            for (auto row = 0u; row < 4 && valid; ++row)
+            {
+                auto values = std::array<double, 4>{};
+                auto width = std::uint8_t{};
+                valid = root.valueComponents(shape.rows[row].data(), values.data(), width) == Result::Ok && width == 4;
+                for (auto column = 0u; valid && column < 4; ++column)
+                {
+                    valid = std::isfinite(values[column]);
+                    matrix[row * 4 + column] = values[column];
+                }
+            }
+            // A matrix that cannot be read leaves the shape where it is.
+            if (next) shape.from = shape.to;
+            if (valid) shape.to = matrix;
+            if (first) shape.from = shape.to;
+        }
+    };
+    for (auto& source : sources)
+    {
+        move(source->solverShapes);
+        if (source->constrained) move(source->constrained->core.shapes);
+    }
+}
+
 auto PointSetLibrary::constrain(double time) noexcept -> Result
 {
     for (auto& source : sources)
