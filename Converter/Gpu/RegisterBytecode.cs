@@ -254,10 +254,6 @@ public sealed class CompiledRegisterKernel
         return (kept.ToArray(), keptMappings.ToArray(), registers);
     }
 
-    internal static uint FieldEncoding(Fields.FieldDescriptor field) =>
-        (uint)GpuFieldSlots.Channel(field) | (uint)field.OutOfBounds << 4 | (field.Sampling == Fields.FieldSampling.Nearest ? 1u : 0u) << 8 |
-        (GpuFieldSlots.Volume(field) ? 1u : 0u) << 9;
-
     /// <summary>The one LGPK packet version (docs/design/format-versions.md).</summary>
     public const uint PacketVersion = 1;
     /// <summary>

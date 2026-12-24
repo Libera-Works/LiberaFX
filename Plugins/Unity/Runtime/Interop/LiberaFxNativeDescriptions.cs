@@ -54,7 +54,7 @@ namespace LiberaFx.Unity
     [StructLayout(LayoutKind.Sequential)]
     internal struct NativeGpuKernelInfo
     {
-        public uint structSize, instructions, registers, threadsX, dispatchGroupsX, flowMapResourceCount, packetBytes;
+        public uint structSize, instructions, registers, threadsX, dispatchGroupsX, packetBytes;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -62,10 +62,6 @@ namespace LiberaFx.Unity
     {
         public uint structSize, kind, slot, flags, stages, output;
         public fixed byte producer[16];
-        public uint axisU, axisV;
-        public double worldMinimumU, worldMaximumU, worldMinimumV, worldMaximumV;
-        public uint semantic, valueType, unit, sampling, outOfBounds, channel, components, encoding;
-        public fixed double defaultValue[4];
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -283,15 +279,15 @@ namespace LiberaFx.Unity
 
         // LIBERA_GPU_* (Gpu.h)
         internal const uint StageSpawn = 0, StageUpdate = 1;
-        internal const uint ResourceTexture2D = 0, ResourceFlowMap2D = 1, ResourceField2D = 2, ResourceSceneDepth = 3;
-        internal const uint OutputNone = 0, OutputDye = 1, OutputColor = 2, OutputField = 3, OutputVolume = 4;
+        internal const uint ResourceTexture2D = 0, ResourceSceneDepth = 1;
+        internal const uint OutputNone = 0, OutputDye = 1, OutputColor = 2, OutputField = 3;
         internal const uint RendererSprite = 0, RendererModel = 1, RendererMetaball = 2, RendererDecal = 3;
         internal const uint ProducerFluid2D = 0, ProducerFluid3D = 1;
         internal const uint ProgramHasSpawnRate = 1u << 0, ProgramDynamicSpawnRate = 1u << 1, ProgramHasConstraints = 1u << 2,
             ProgramHasFieldSource = 1u << 3, ProgramHasDrawMatrix = 1u << 4, ProgramHasEmitterMatrix = 1u << 5,
             ProgramHasDiscontinuity = 1u << 6, ProgramHasBurstTrigger = 1u << 7,
             ProgramHasEventSpawn = 1u << 8; // #212
-        internal const uint ResourceGenerated = 1u << 0, ResourceFieldVolume = 1u << 3;
+        internal const uint ResourceGenerated = 1u << 0;
         internal const uint RendererFrameBlend = 1u << 0, RendererHasSpriteAnimation = 1u << 1,
             RendererHasProceduralMaterial = 1u << 2, RendererHasProceduralTexture = 1u << 3, RendererHasModel = 1u << 4,
             RendererModelBillboard = 1u << 5, RendererHasBounds = 1u << 6, RendererHasProceduralModel = 1u << 7;
@@ -468,7 +464,7 @@ namespace LiberaFx.Unity
         {
             if (layoutChecked) return;
             Check<NativeGpuPayloadInfo>(100); Check<NativeGpuProgramInfo>(368); Check<NativeGpuConstraints>(332);
-            Check<NativeGpuKernelInfo>(28); Check<NativeGpuResourceInfo>(144); Check<NativeGpuRendererInfo>(296);
+            Check<NativeGpuKernelInfo>(24); Check<NativeGpuResourceInfo>(40); Check<NativeGpuRendererInfo>(296);
             Check<NativeGpuTopologyInfo>(392); Check<NativeGpuParticleField>(64); Check<NativeGpuPointSetPublish>(36); Check<NativeGpuFluid2DSettings>(540);
             Check<NativeGpuFluid3DSettings>(664); Check<NativeGpuFluidInfo>(248); Check<NativeGpuGeneratedDrawBinding>(56);
             Check<NativeGpuAncestorProducer>(44); Check<NativeRenderDescriptionInfo>(76); Check<NativeDrawInfo>(376);

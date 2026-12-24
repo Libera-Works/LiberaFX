@@ -84,8 +84,6 @@ auto walk(LiberaGpuPayloadHandle handle) -> std::uint32_t
             std::memcpy(&constantWords, packet.data() + 28, sizeof(constantWords));
             require(packet.size() == liberafx::gpu::gpuPacketBytes(kernel.instructions, constantWords));
             require(std::memcmp(packet.data(), "LGPK", 4) == 0 && !text(handle, LIBERA_GPU_STRING_KERNEL_ID, p, stage, 0).empty());
-            for (auto entry = 0u; entry < kernel.flowMapResourceCount; ++entry)
-                require(!text(handle, LIBERA_GPU_STRING_KERNEL_FLOW_MAP_RESOURCE, p, stage, entry).empty());
         }
         for (auto r = 0u; r < program.resourceCount; ++r)
         {
@@ -253,6 +251,28 @@ void crafted()
     require(read("[]", programs, "", handle, message, sizeof(message)) == LIBERA_INVALID_BINARY && !handle);
     require(std::strstr(message, "container"));
     require(libera_gpu_payload_read(nullptr, 1, nullptr, 0, nullptr, 0, &handle, nullptr, 0) == LIBERA_INVALID_ARGUMENT);
+    // #455: a Flow Map brings a texture and is not drawn; nothing else has one.
+    const auto flowMap = [&](const char* model, const char* rest)
+    {
+        auto text = programs;
+        const auto marker = std::string(R"("model":"FreeSurface"})");
+        const auto at = text.find(marker);
+        require(at != std::string::npos);
+        text.replace(at, marker.size(), std::string(R"("model":")") + model + "\"}" + rest);
+        const auto material = text.find("builtin:fluid-water");
+        require(material != std::string::npos);
+        return text.replace(material, 19, "builtin:fluid-alpha");
+    };
+    require(read(containers, flowMap("FlowMap", R"(,"texture":"/Game/T_Flow.T_Flow","automaticPlane":false)"), "", handle, message, sizeof(message)) == LIBERA_OK && handle);
+    require(libera_gpu_payload_fluid2d_settings(handle, 0, &settings) == LIBERA_OK && settings.model == 4);
+    require(text(handle, LIBERA_GPU_STRING_FLUID2D_TEXTURE, 0, 0, 0) == "/Game/T_Flow.T_Flow");
+    libera_gpu_payload_destroy(handle);
+    for (const auto& refused : {flowMap("FlowMap", R"(,"automaticPlane":false)"), flowMap("FlowMap", R"(,"texture":"/Game/T_Flow.T_Flow")"),
+             flowMap("Smoke", R"(,"texture":"/Game/T_Flow.T_Flow")")})
+    {
+        require(read(containers, refused, "", handle, message, sizeof(message)) != LIBERA_OK && !handle);
+        require(std::strstr(message, "a Flow Map, and nothing else, needs a texture"));
+    }
     // Empty scopes read empty.
     require(libera_gpu_payload_read(nullptr, 0, nullptr, 0, nullptr, 0, &handle, nullptr, 0) == LIBERA_OK && handle);
     require(walk(handle) == 0);

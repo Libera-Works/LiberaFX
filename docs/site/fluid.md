@@ -200,27 +200,26 @@ Export the whole effect, not the fluid alone, when a Field pushes it.
 
 Try the ready-to-edit [Fluid 2D velocity and GPU particle sample](gpu-particles.md#gpu-fluid-velocity).
 
-A fluid provides **fields**, spatial data with a meaning and a unit, that a GPU Particle reads directly. No graph wire, Flow Map or texture binding is involved.
+A fluid is a [Field](local-field.md) of its Local Field graph. A particle reads it by its name, like every other Field.
 
-| Fluid | Fields |
+1. Put the fluid in a scope's Local Field graph and give it a name, for example `Smoke`. Put the GPU Particle in that scope or a scope below it.
+2. In a kernel of the particle, add the **World Field** operation and pick the fluid and an output, or write `worldField("Smoke:velocity", @Position)`.
+
+| Output | Meaning |
 | --- | --- |
-| Fluid 2D | **Velocity (m/s, along the fluid plane)** (Vector3), **Density / water depth**, **Temperature** |
-| Fluid 3D | **Volume velocity (m/s, effect axes)** (Vector3), **Volume density**, **Volume temperature** |
-
-1. Put the fluid in a scope's Local Field graph and the GPU Particle in that scope or a scope below it.
-2. Open the GPU Particle and click the **Local Field** card at the top of its Flow.
-3. In the Inspector, pick the fluid's output for a **Slot** (up to four). The field gets a name such as `velocity`, which you can change.
-4. Choose **Outside the area**: **Use the nearest edge value**, **Zero** or **Default value**. This decides what particles outside the fluid domain read. **Sampling** (Linear or Nearest) and **Time** can also be set per slot.
-5. In a kernel, add **Sample Field** and select the field, or write `sampleField("name", @Position)`. **Field Inside** returns whether the position lies inside the fluid's area.
+| **Velocity** | The speed of the flow in m/s, along the axes of the effect. |
+| **Density** | How much smoke, or how deep the water is. |
+| **Temperature** | The heat of a fire or of smoke. |
+| **Inside** | 1 where the fluid is, 0 outside its box. |
 
 ```text
-@Velocity = sampleField("velocity", @Position);
-@Alive = greaterthan(sampleField("density", @Position), .01);
+@Velocity = worldField("Smoke:velocity", @Position);
+@Alive = greaterthan(worldField("Smoke:density", @Position), .01);
 ```
 
-Renaming a field renames its Sample Field nodes, and a field that a kernel still reads cannot be removed. A GPU particle reads the fields of at most one Fluid 3D.
+Outside its box a fluid gives 0. For another value there, choose it with Inside: `select(greaterthan(worldField("Smoke:inside", @Position), 0), worldField("Smoke:velocity", @Position), float3(0, 1, 0))`. A particle can read as many fluids as it likes, 2D and 3D together.
 
-To spawn particles only where there is smoke, compare the density at random positions in Spawn. The fluid runs before the particles in the same frame. Neither may have a flattened (non-invertible) transform. For a fixed flow texture, use a [Flow Map Field](local-field.md#flow-map-field).
+To spawn particles only where there is smoke, compare the density at random positions in Spawn. The fluid runs before the particles in the same frame. For a fixed flow from a texture, use a [Flow Map Field](local-field.md#flow-map-field).
 
 ## Carry other effects (World Field)
 

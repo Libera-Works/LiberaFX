@@ -70,22 +70,17 @@ public static class AssetReferenceTests
         GpuParticleEditorService.Apply(gpuGraph, gpu.Id, [new() { Action = "resource", Resource = resource }]);
         GpuParticleEditorService.AssignTextureResource(gpuGraph, gpu,
             new("/Game/Textures/Flow.Flow", "Flow", "texture", "Unreal"), resource.Id);
+        // A Flow Map is the texture of its Field.
         var flowAsset = new EngineAsset("/Game/Textures/Flow.Flow", "Flow", "texture", "Unreal");
-        var flowMap = new ResourceDeclaration
-        {
-            Id = "flowMap",
-            Kind = ResourceKind.FlowMap2D,
-            FlowMap = new()
-        };
-        GpuParticleEditorService.Apply(gpuGraph, gpu.Id, [new() { Action = "resource", Resource = flowMap }]);
-        var flowTarget = ResourceAssignment.Targets(gpu, flowAsset).Single(target =>
-            target.Kind == ResourceTargetKind.GpuTexture && target.Id == flowMap.Id);
-        ResourceAssignment.Assign(gpuGraph, gpu, flowAsset, flowTarget);
+        gpuGraph.EnterLocalFieldGraph([]);
+        var flowMap = gpuGraph.CreateNode(FlowMapFieldSchema.Kind, 80, 80);
+        gpuGraph.SetParameter(flowMap, "assetPath", JsonSerializer.SerializeToElement(flowAsset.Path));
+        gpuGraph.EnterScopeGraph([]);
         var gpuIndex = new AssetReferenceIndex([new(first.Resource, gpuGraph.CreateSnapshot())]);
         Require(gpuIndex.Uses.Count(use => use.Target.Binding == "/Game/Textures/Flow.Flow") == 2 &&
-                gpuIndex.Uses.Any(use => use.Parameter == "GPU/flowMap") &&
+                gpuIndex.Uses.Any(use => use.Parameter == "assetPath") &&
                 gpuIndex.Uses.Any(use => use.Target.Binding == "builtin:default-sprite-alpha"),
-            "GPU Texture2D/FlowMap declarations and actual renderer materials must be indexed separately.");
+            "GPU Texture2D declarations, the texture of a Flow Map Field and actual renderer materials must be indexed separately.");
     }
 
     private static void VerifyUiAndIndex()

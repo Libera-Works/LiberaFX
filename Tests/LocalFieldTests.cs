@@ -5,6 +5,7 @@ using Avalonia.Threading;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Converter.Gpu;
 using LiberaFx.Services.Gpu;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Views.Graph;
@@ -22,7 +23,7 @@ internal static class LocalFieldTests
         var rootFluid = Snapshot(factory, GpuParticleEditorService.CreateFluid(factory).Id) with { Name = "Root fluid" };
         var aFluid = Snapshot(factory, GpuParticleEditorService.CreateFluid(factory).Id) with { Name = "A fluid" };
         var cFluid = Snapshot(factory, GpuParticleEditorService.CreateFluid(factory).Id) with { Name = "C fluid" };
-        var consumer = Consumer(factory, (rootFluid.Id, "rootVelocity"), (aFluid.Id, "aVelocity"));
+        var consumer = Consumer(factory, "Root fluid", "A fluid");
 
         var groupB = Spawnable("B", new GraphSnapshot([consumer], []));
         var groupA = Spawnable("A", new GraphSnapshot([LocalFieldTestGraphs.Container(aFluid), groupB], []));
@@ -46,22 +47,9 @@ internal static class LocalFieldTests
 
         var package = SpawnableGroupPackage.Compile(document);
         var template = package.Templates.Single(item => item.ContainerId == groupB.Id);
-        using (var payload = JsonDocument.Parse(template.GpuPrograms))
-        {
-            var ancestors = payload.RootElement.GetProperty("ancestorProducers").EnumerateArray()
-                .ToDictionary(item => item.GetProperty("nodeId").GetGuid());
-            Require(ancestors.Count == 2 && ancestors[rootFluid.Id].GetProperty("containerId").ValueKind == JsonValueKind.Null &&
-                ancestors[aFluid.Id].GetProperty("containerId").GetGuid() == groupA.Id &&
-                ancestors[aFluid.Id].GetProperty("kind").GetString() == "Fluid2D",
-                "B's package names the root fluid (no container) and A's fluid (container A).");
-            var parents = payload.RootElement.GetProperty("parentScopes").EnumerateArray().ToArray();
-            Require(parents.Length == 2 && parents[0].GetGuid() == groupA.Id && parents[1].ValueKind == JsonValueKind.Null,
-                "B's package lists the scopes above it, nearest first: A, then the root.");
-        }
-        using (var payload = JsonDocument.Parse(package.Templates.Single(item => item.ContainerId == groupA.Id).GpuPrograms))
-            Require(!payload.RootElement.TryGetProperty("ancestorProducers", out _), "A reads no ancestor fluid, so it names none.");
+        Require(package.Templates.Count == 3 && template.GpuContainers.SelectMany(node => GpuWorldFields.Used(GpuParticleEditorService.ReadState(node).Program)).Distinct().Count() == 2, "B's particles read the root's and A's fluid by name.");
 
-        var sibling = Consumer(factory, (cFluid.Id, "cVelocity"));
+        var sibling = Consumer(factory, "C fluid");
         var wrong = document with
         {
             Nodes = document.Nodes.Select(node => node.Id == groupA.Id
@@ -71,7 +59,7 @@ internal static class LocalFieldTests
         Require(Throws(() => SpawnableGroupPackage.Compile(wrong)), "B cannot read the fluid of its parent's sibling C.");
         var parentReadsChild = document with
         {
-            Nodes = [.. document.Nodes, Consumer(factory, (aFluid.Id, "aVelocity"))]
+            Nodes = [.. document.Nodes, Consumer(factory, "A fluid")]
         };
         Require(Throws(() => SpawnableGroupPackage.Compile(parentReadsChild)), "The root cannot read a child scope's fluid.");
 
@@ -100,7 +88,7 @@ internal static class LocalFieldTests
         }
         var rootFluid = Fluid("Root fluid");
         var aFluid = Fluid("A fluid");
-        var consumer = Consumer(factory, (rootFluid.Id, "rootVelocity"), (aFluid.Id, "aVelocity"));
+        var consumer = Consumer(factory, "Root fluid", "A fluid");
         var onStart = GraphNodeDefinition.Core.Single(item => item.TypeName == "OnStart").Kind;
         var startB = Node(onStart, null);
         var groupB = Spawnable("B", new GraphSnapshot([consumer], []) { AutoDestroyWhenIdle = false });
@@ -108,8 +96,6 @@ internal static class LocalFieldTests
         var startA = Node(onStart, null);
         var document = new GraphSnapshot([startA, LocalFieldTestGraphs.Container(rootFluid), groupA], [new(startA.Id, groupA.Id, "spawn", "then")]) { AutoDestroyWhenIdle = false };
         var package = SpawnableGroupPackage.Compile(document);
-        using (var payload = JsonDocument.Parse(package.Templates.Single(item => item.ContainerId == groupB.Id).GpuPrograms))
-            Require(payload.RootElement.GetProperty("ancestorProducers").GetArrayLength() == 2, "The nested fixture names both ancestor fluids.");
         File.WriteAllBytes(Path.Combine(directory, "local-field-nested.lfxp"), SpawnableGroupPackageBinary.Serialize(package));
         // B's GPU programs payload: engine tests bind its consumer by node id and renderer material.
         File.WriteAllBytes(Path.Combine(directory, "local-field-nested.json"), package.Templates.Single(item => item.ContainerId == groupB.Id).GpuPrograms);
@@ -187,9 +173,8 @@ internal static class LocalFieldTests
         var document = graph.CreateSnapshot();
         var fluids = LocalFieldTestGraphs.LocalGraph(document)!.Nodes.Where(node => node.Kind == GpuParticleEditorService.FluidKind).ToArray();
         var readers = document.Nodes.Where(node => node.Kind == GpuParticleEditorService.Kind).ToArray();
-        var providers = readers.SelectMany(node => GpuParticleEditorService.ReadState(node).Program.Fields ?? [])
-            .Select(field => field.Provider!.ProducerNodeId).Distinct().ToArray();
-        Require(fluids.Length == 2 && readers.Length == 2 && providers.Length == 2 && providers.All(id => fluids.Any(fluid => fluid.Id == id)),
+        var read = readers.Select(node => GpuParticleEditorService.ReadState(node).Program).SelectMany(GpuWorldFields.Used).Distinct().ToArray();
+        Require(fluids.Length == 2 && readers.Length == 2 && read.Length == 2 && read.All(name => fluids.Any(fluid => fluid.Name == name)),
             "Two pasted copies of a fluid sample share one Local Field graph, and each particle reads its own copy of the fluid.");
         Require(SpawnableGroupPackage.Compile(document).RootGpuContainers.Count(node => GpuParticleEditorService.IsFluid(node.Kind)) == 2,
             "The pasted document compiles with both fluids.");
@@ -270,7 +255,7 @@ internal static class LocalFieldTests
         Require(tree.Fields.Single().Node.Id == flow.Id, "A Flow Map Field is a Local Field of its scope.");
         var package = SpawnableGroupPackage.Compile(document);
         var lowered = GpuParticleEditorService.ReadState(package.Templates.Single().GpuContainers.Single());
-        Require(lowered.Program.Resources.Count == 0 && lowered.Program.Fields is null, "The reader of a Flow Map takes no texture slot.");
+        Require(lowered.Program.Resources.Count == 0, "The reader of a Flow Map takes no texture slot.");
         JsonElement Only(GraphSnapshot graph)
         {
             using var payload = JsonDocument.Parse(SpawnableGroupPackage.Compile(graph).RootGpuPrograms);
@@ -322,23 +307,10 @@ internal static class LocalFieldTests
         return Snapshot(graph, reader.Id);
     }
 
-    private static GraphNodeSnapshot Consumer(GraphWorkspaceViewModel graph, params (Guid Producer, string Name)[] fields) =>
-        Consumer(graph, LiberaFx.Converter.Gpu.Fields.FieldProviders.Fluid2D[0], fields);
-
-    private static GraphNodeSnapshot Consumer(GraphWorkspaceViewModel graph, LiberaFx.Converter.Gpu.Fields.FieldProviderOutput output,
-        params (Guid Producer, string Name)[] fields)
-    {
-        graph.EnterScopeGraph([]);
-        var consumer = GpuParticleEditorService.Create(graph, 420, 80);
-        var edits = new List<GpuEdit> { new() { Action = "capacity", Capacity = 1 } };
-        foreach (var (producer, name) in fields)
-            edits.Add(new() { Action = "field-add", Field = LiberaFx.Converter.Gpu.Fields.FieldProviders.Describe(output, producer, name) });
-        edits.Add(new() { Action = "text", KernelId = "spawn", Text =
-            "@Position = float3(0,0,0); @Velocity = float3(0,0,0); @Lifetime = 100; @Size = float2(.1,.1); @Color = float4(1,1,1,1);" });
-        edits.Add(new() { Action = "text", KernelId = "update", Text = $"@Velocity = sampleField(\"{fields[0].Name}\", @Position);" });
-        GpuParticleEditorService.Apply(graph, consumer.Id, edits, requireValid: false);
-        return Snapshot(graph, consumer.Id);
-    }
+    // Reads the velocity of the first fluid, and takes nothing from the others but that they are there.
+    private static GraphNodeSnapshot Consumer(GraphWorkspaceViewModel graph, params string[] fluids) =>
+        Reader(graph, $"@Velocity = worldField(\"{fluids[0]}:velocity\", @Position)" +
+            string.Concat(fluids.Skip(1).Select(name => $" + worldField(\"{name}:velocity\", @Position) * 0")) + ";");
 
     private static GraphNodeSnapshot Spawnable(string name, GraphSnapshot child) =>
         Node(GraphNodeKind.SpawnableGroup, child) with { Name = name };

@@ -8,7 +8,7 @@
   "version": 1,
   "prefix": "LiberaFluid3D",
   "source": "Fluid3D.lsl",
-  // World forces (world-layers.md §4.6) read the packed World Field bindings of W6-1.
+  // Pushed by (fluid-fields.md §6) reads the packed World Field bindings of W6-1.
   "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/GradientNoise.lsl", "../WorldField/WorldField.lsl" ],
   "resources": [
     { "name": "Read0", "kind": "buffer", "type": "float4" },
@@ -39,7 +39,7 @@
     // x fuel burn rate, y ignition temperature, z heat yield, w cooling rate.
     { "name": "Reaction", "type": "float4" },
     { "name": "Color", "type": "float4" },
-    // x simulation time, y force node count, z World force count, w maximum water speed.
+    // x simulation time, y force node count, z 1 with a push, w maximum water speed.
     { "name": "Time", "type": "float4" },
     // Domain metres to effect space and back (column vectors).
     { "name": "DomainToEffect", "type": "float4x4" },
@@ -47,7 +47,7 @@
     { "name": "SlotCount", "type": "uint" },
     { "name": "Cell", "type": "float" },
     { "name": "Threshold", "type": "float" },
-    // Words in WorldFieldData (0: no World forces).
+    // Words in WorldFieldData (0: nothing pushes).
     { "name": "WorldFieldWordCount", "type": "uint" }
   ],
   "kernels": [

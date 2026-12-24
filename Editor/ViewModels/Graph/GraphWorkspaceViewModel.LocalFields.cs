@@ -2,6 +2,8 @@ using System.Text.Json;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Converter.Gpu;
+using LiberaFx.Services.Gpu;
 
 namespace LiberaFx.ViewModels.Graph;
 
@@ -73,6 +75,52 @@ public sealed partial class GraphWorkspaceViewModel
         scope.VisibleKinds().Select(item => FieldName(item.Node))
             .Concat(scope.VisibleFields().Where(item => WorldFieldTable.IsFluid(item.Field.Node.Kind.Value)).Select(item => item.Field.Node.Name.Trim()))
             .Where(name => name.Length > 0).Distinct(StringComparer.Ordinal).ToArray();
+
+    /// <summary>
+    /// The document with a free name for each fluid and Flow Map of its root whose name is taken, and with the new name in
+    /// everything of the document that reads it: two copies of a sample each read their own fluid.
+    /// </summary>
+    private static GraphSnapshot WithFreeFluids(GraphSnapshot document, GraphSnapshot target)
+    {
+        if (GraphLayers.LocalField(document) is not { ChildGraph: { } local } container) return document;
+        static bool IsFluid(GraphNodeSnapshot node) => WorldFieldTable.IsFluid(node.Kind.Value);
+        static string Name(GraphNodeSnapshot node) => (IsFluid(node) ? node.Name : FieldName(node)).Trim();
+        static IEnumerable<GraphNodeSnapshot> Fields(GraphSnapshot root) =>
+            (GraphLayers.LocalField(root)?.ChildGraph?.Nodes ?? []).Concat(GraphLayers.Find(root, GraphLayer.Field)?.ChildGraph?.Nodes ?? []);
+        var taken = Fields(target).Concat(Fields(document).Where(node => !IsFluid(node))).Select(Name).ToList();
+        var names = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var fluid in local.Nodes.Where(IsFluid))
+        {
+            var free = ShapeCards.FreeName(Name(fluid), taken);
+            taken.Add(free);
+            if (free != Name(fluid)) names.TryAdd(Name(fluid), free);
+        }
+        if (names.Count == 0) return document;
+        string? New(string? name) => name is not null && names.TryGetValue(name.Trim(), out var renamed) ? renamed : null;
+        GraphSnapshot Follow(GraphSnapshot graph, bool own) => graph with { Nodes = [.. graph.Nodes.Select(node => Read(node, own))] };
+        GraphNodeSnapshot Read(GraphNodeSnapshot node, bool own)
+        {
+            node = node with
+            {
+                Name = own && IsFluid(node) && New(node.Name) is { } mine ? mine : node.Name,
+                ChildGraph = node.ChildGraph is { } child && !EffectNodeSchema.IsEffect(node) ? Follow(child, node.Id == container.Id) : node.ChildGraph,
+                Parameters = node.Parameters?.Select(value => value.Id is "field" or FluidPushes.Pin && value.Value.ValueKind == JsonValueKind.String &&
+                    New(value.Value.GetString()) is { } name ? value with { Value = JsonSerializer.SerializeToElement(name) } : value).ToArray()
+            };
+            if (node.KindDomain != "GpuParticle") return node;
+            var state = GpuParticleEditorService.ReadState(node);
+            bool Reads(GpuNode item) => item.Op is GpuOp.WorldField or GpuOp.SceneCollide && New(item.Resource) is not null;
+            return !state.Program.Kernels.Any(kernel => kernel.Nodes.Any(Reads)) ? node : GpuParticleEditorService.WithState(node, state with
+            {
+                Program = state.Program with
+                {
+                    Kernels = [.. state.Program.Kernels.Select(kernel => kernel with
+                        { Nodes = [.. kernel.Nodes.Select(item => Reads(item) ? item with { Resource = New(item.Resource) } : item)] })]
+                }
+            });
+        }
+        return Follow(document, false);
+    }
 
     internal static string FieldName(GraphNodeSnapshot node) =>
         node.Parameters?.FirstOrDefault(parameter => parameter.Id == "fieldName")?.Value is { ValueKind: JsonValueKind.String } value

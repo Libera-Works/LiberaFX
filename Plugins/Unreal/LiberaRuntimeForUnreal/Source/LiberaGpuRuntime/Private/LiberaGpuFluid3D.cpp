@@ -330,13 +330,3 @@ void FLiberaGpuFluid3D::AddVolumePass(FRDGBuilder& graph, const FMatrix44f& tran
     own->RenderTargets[0] = FRenderTargetBinding(extent, ERenderTargetLoadAction::ELoad);
     AddLiberaFluid3DDraw<FLiberaFluid3DExtentVS, FLiberaFluid3DExtentPS>(graph, own, featureLevel, extentRect, profileName, 0);
 }
-
-void LiberaFluid3DFieldMapping(const FLiberaGpuFluid3D& producer, const FMatrix44f& consumerDrawTransform, FVector4f* rows)
-{
-    const auto mapping = producer.DomainToHost.Inverse() * consumerDrawTransform;
-    const float extent[3] = {producer.Settings.domainWidth, producer.Settings.domainHeight, producer.Settings.domainDepth};
-    for (auto row = 0; row < 3; ++row)
-        rows[row] = FVector4f(mapping.M[row][0], mapping.M[row][1], mapping.M[row][2], mapping.M[row][3]) / extent[row];
-    rows[3] = FVector4f(producer.Settings.width, producer.Settings.height, producer.Settings.depth,
-        float(liberafx::gpu::fluid3DCellCount(producer.Settings)));
-}

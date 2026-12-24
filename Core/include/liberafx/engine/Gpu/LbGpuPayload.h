@@ -14,7 +14,6 @@
 // liberafx/Gpu.h; docs/design/custom-engine-core.md lists the rules.
 
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
-#include "liberafx/engine/Fields/LbField.h"
 #include "liberafx/engine/Host/LbRuntimeResult.h"
 #include "liberafx/engine/Fields/LbFluid2D.h"
 #include "liberafx/engine/Fields/LbFluid3D.h"
@@ -59,32 +58,11 @@ struct Kernel final {
     std::vector<std::uint8_t> packet;
     std::uint32_t instructions = 0, registers = 0;
     std::uint32_t threadsX = 64, dispatchGroupsX = 0; // dispatchGroupsX = ceil(capacity / 64)
-    std::vector<std::string> flowMapResourceIds;       // resources its FlowMap and Field instructions read
 };
 
-enum class ResourceKind : std::uint32_t { Texture2D = 0, FlowMap2D = 1, Field2D = 2, SceneDepth = 3 };
+enum class ResourceKind : std::uint32_t { Texture2D = 0, SceneDepth = 1 };
 // The fluid output a generated resource or draw binding reads.
-enum class GeneratedOutput : std::uint32_t { None = 0, Dye = 1, Color = 2, Field = 3, Volume = 4 };
-enum class Axis : std::uint32_t { X = 0, Y = 1, Z = 2 };
-
-// A FlowMap2D slot: a static signed-normalized texture mapped onto world bounds on two axes.
-struct FlowMap final {
-    Axis axisU = Axis::X, axisV = Axis::Z;
-    double worldMinimumU = -1, worldMaximumU = 1, worldMinimumV = -1, worldMaximumV = 1;
-};
-
-// A Field2D slot's contract (Sample Field / Field Inside): current-frame GPU field of a Fluid 2D, or of a Fluid 3D's
-// Published grid (volume).
-struct FieldContract final {
-    field::Descriptor descriptor;  // semantic, value type, unit, sampling, out of bounds, default value
-    std::string providerOutput;    // "Velocity", "Density", "Temperature" or "Volume" + one of them
-    std::uint32_t channel = 0;     // 0 velocity, 2 density, 3 temperature
-    std::uint32_t components = 1;  // the sampled lanes
-    bool volume = false;
-    // The packet word the Field instructions carry: channel | outOfBounds << 4 | nearest << 8 | volume << 9.
-    std::uint32_t encoding = 0;
-};
-
+enum class GeneratedOutput : std::uint32_t { None = 0, Dye = 1, Color = 2, Field = 3 };
 struct Resource final {
     std::string id;
     ResourceKind kind = ResourceKind::Texture2D;
@@ -95,8 +73,6 @@ struct Resource final {
     std::optional<Id> producer;
     GeneratedOutput output = GeneratedOutput::None;
     std::uint32_t stages = 0; // bit 0 Spawn, bit 1 Update: the kernels whose instructions read this slot
-    std::optional<FlowMap> flowMap;     // FlowMap2D
-    std::optional<FieldContract> field; // Field2D
 };
 
 // metadata.constraints (#108, #193): the constraint solver's settings; offsets lie inside the custom float stride
@@ -477,7 +453,7 @@ LIBERA_RUNTIME_CORE_API auto resolvePacketOperators(const char* carrier, std::si
 
 // What a simulation packet reads, per resource slot.
 struct PacketUse final {
-    std::array<bool, kLbMaxResources> flowMap{}, field{}, sceneDepth{};
+    std::array<bool, kLbMaxResources> sceneDepth{};
 };
 
 // Validates one simulation LGPK packet against its kernel id, stage (0 Spawn, 1 Update) and custom float stride:

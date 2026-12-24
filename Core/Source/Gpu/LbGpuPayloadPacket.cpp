@@ -152,7 +152,7 @@ auto arity(std::uint32_t op, std::uint32_t type) noexcept -> std::uint32_t
         return 2;
     if ((op >= 30 && op <= 32) || op == 88) return 3;
     if ((op >= 38 && op <= 40) || op == 66) return 4;
-    if (op == 54 || op == 52 || op == 53 || op == 55 || op == 58 || op == 77) return 1;
+    if (op == 54 || op == 55 || op == 58 || op == 77) return 1;
     if (op == 57) return 2; // Point Set Sample(index, curve), #116: curve optional
     if (op == 59) return 0;
     if (op == 69) return 1;
@@ -209,13 +209,13 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
         // Fast ops, #144; #252), 77 (CurveLut, #270) and 88 (Ease with speeds, #448). #225: no Constant (0); constants are pool operands.
         const auto* own = ownOperators->find(op);
         if (own) ownCalls[own->pack].insert(own->call);
-        if (op == 0 || (!own && op > 43 && op != 48 && (op < 52 || op > 59) && op != 66 && (op < 69 || op > 77) && op != 88) || type > 6 ||
+        if (op == 0 || op == 41 || (!own && op > 43 && op != 48 && (op < 54 || op > 59) && op != 66 && (op < 69 || op > 77) && op != 88) || type > 6 ||
             instruction.flags != 0)
             return invalid("unsupported opcode " + std::to_string(op) + " or type " + std::to_string(type), Result::UnsupportedBinary);
         const auto basicMath = (op >= 3 && op <= 6) || (op >= 9 && op <= 11);
         const auto operands = own ? own->inputs : arity(op, type);
-        // Ops 41 (Float3), 52, 53, 55, 56, 57 and 77: d is the Float4 immediate constant.
-        const auto immediate = (op == 41 && type == 5) || op == 52 || op == 53 || op == 55 || op == 56 || op == 57 || op == 77;
+        // Ops 55, 56, 57 and 77: d is the Float4 immediate constant.
+        const auto immediate = op == 55 || op == 56 || op == 57 || op == 77;
         for (auto j = 0u; j < 4u; ++j)
         {
             if (immediate && j == 3)
@@ -334,22 +334,6 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
         {
             valid = aux == 0 && type == 0 && argType(0) == 5 && argType(1) == 2;
         }
-        else if (op == 41)
-        {
-            // FlowMap sample: aux = the FlowMap2D slot; a Float3 position reads axes from the fourth operand word.
-            // #225: integer = encoding (0..2) | the Float3 axes (u | v << 2) << 16; d = the bounds (min u, min v, size u, size v).
-            valid = (type == 4 || type == 5) && argType(0) == type && aux < kLbMaxResources && (instruction.integer & 0xffffu) <= 2;
-            if (valid && type == 5)
-            {
-                const auto axes = instruction.integer >> 16;
-                const auto u = axes & 3u, v = (axes >> 2) & 3u;
-                valid = (axes & ~0xfu) == 0 && u < 3 && v < 3 && u != v;
-                for (auto k = 0u; k < 4u && valid; ++k)
-                    valid = std::isfinite(constantFloat(3, k)) && (k < 2 || constantFloat(3, k) > 0.0f);
-            }
-            else valid &= (instruction.integer >> 16) == 0;
-            if (valid) use.flowMap[aux] = true;
-        }
         else if (op == 42 || op == 43)
         {
             valid = aux == 0 && type == 3 && argType(0) == 0 && argType(1) == 0;
@@ -360,15 +344,6 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
             // 3 valid: Float; 4 quaternion: Float4).
             valid = aux <= 4 && type == (aux == 4 ? 6u : aux == 3 ? 0u : 5u);
             for (auto j = 0u; j < 4u; ++j) valid &= argType(j) == 6;
-        }
-        else if (op == 52 || op == 53)
-        {
-            // Sample Field / Field Inside: a Float3 simulation-space position into a Field2D slot.
-            // Integer0 = channel | outOfBounds << 4 | nearest << 8 | Fluid 3D volume << 9.
-            const auto encoding = instruction.integer;
-            valid = aux < kLbMaxResources && argType(0) == 5 && (op == 53 ? type == 3 : isFloat(type)) &&
-                (encoding & ~0x3ffu) == 0 && (encoding & 15u) != 1u && (encoding & 15u) <= 3u && ((encoding >> 4) & 15u) <= 2u;
-            if (valid) use.field[aux] = true;
         }
         else if (op == 54)
         {
@@ -436,9 +411,8 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
         }
         if (!valid) return invalid("invalid operand type, attribute/uniform slot, or store");
         // The integer word belongs to the ops that read it.
-        const auto usesInteger = op == 41 || (op >= 52 && op <= 59) || op == 77;
+        const auto usesInteger = (op >= 54 && op <= 59) || op == 77;
         if (!usesInteger && instruction.integer != 0) return invalid("nonzero inactive integer field");
-        if ((op == 52 || op == 53) && !validConstants(words, args[3])) return invalid("invalid field default value");
         if (op != 18 && !words.write(dst, type)) return invalid("invalid or misaligned destination word");
     }
     if (!ownCalls.empty())

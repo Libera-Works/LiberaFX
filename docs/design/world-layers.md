@@ -452,7 +452,6 @@ VFX で一番重いのはたいていピクセルの重ね塗りなので、少�
 | 既存 | 扱い |
 |---|---|
 | Field 契約（C# / ネイティブ）、`field::PolylineIndex`、2D 格子サンプル | そのまま土台にする |
-| GPU の `SampleField` / `FieldInside`（命令 52 / 53） | Effect Graph の Field ノードの GPU 実装として使う |
 | Fluid 2D ノード | Field Graph 専用のノードに移す |
 | `CpuParticleRibbonField`（名前で別システムを指定） | 済: Collect Libera Particles の Shape = Ribbon と World Field の Along / Tangent に置き換えた（ノードと op 0x6E は削除） |
 | field-core.md の M4（GPU Ribbon Field） | W6 に吸収する |

@@ -7,7 +7,6 @@ using Avalonia.Media;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using LiberaFx.Converter.Gpu;
-using LiberaFx.Converter.Gpu.Fields;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Panels;
 
@@ -59,8 +58,7 @@ public partial class GpuWorkspaceView
         AddCard("Source", "2. " + text.Get("Fluid.Flow.SourceTitle"), source, prefix + "SourceEnabled");
         AddCard("Forces", "3. " + text.Get("Fluid.Flow.ForcesTitle"), forces + "\n" + text.Get("Fluid.PushedByHint"),
             text.Get("Fluid.Forces"));
-        var outputs = (volume is not null ? FieldProviders.Fluid3D : FieldProviders.Fluid2D)
-            .Select(output => "· " + text.Get("Field.Output." + output.OutputId));
+        var outputs = GpuWorldFields.Fluid.Select(output => "· " + text.Get("Field.Output." + output));
         AddCard("Outputs", "4. " + text.Get("Fluid.Flow.OutputsTitle"),
             string.Join("\n", outputs) + "\n" + text.Get("Fluid.Flow.OutputsHint"), null);
         var consumers = vm.State.GeneratedConsumers?.Count ?? 0;

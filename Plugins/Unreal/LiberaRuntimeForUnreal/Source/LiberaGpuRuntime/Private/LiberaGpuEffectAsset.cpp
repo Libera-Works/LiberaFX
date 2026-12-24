@@ -267,7 +267,6 @@ bool ULiberaGpuEffectAsset::ImportProgram(const liberafx::gpu_payload::Program& 
     {
         auto binding = FLiberaGpuTextureBinding{};
         binding.Id = Utf8Text(resource.id);
-        binding.bFlowMap = resource.kind == lbgpu::ResourceKind::FlowMap2D;
         if (resource.producer)
         {
             binding.GeneratedProducerNodeId = LiberaGpuGuid(*resource.producer).ToString(EGuidFormats::DigitsWithHyphens);
@@ -286,14 +285,6 @@ bool ULiberaGpuEffectAsset::ImportProgram(const liberafx::gpu_payload::Program& 
                 error = FString::Printf(TEXT("GPU texture not found or wrong type: %s"), *path);
                 return false;
             }
-        }
-        if (resource.field)
-        {
-            binding.bField = true;
-            binding.bFieldVolume = resource.field->volume;
-            binding.bGeneratedPlaneCoordinates = !resource.field->volume;
-            binding.FieldEncoding = resource.field->encoding;
-            binding.FieldComponents = resource.field->components;
         }
         newTextures.Add(MoveTemp(binding));
     }

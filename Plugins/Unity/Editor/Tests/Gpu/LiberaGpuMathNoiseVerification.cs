@@ -73,13 +73,13 @@ namespace LiberaFx.Unity.Editor
             return File.ReadAllBytes(path);
         }
         // Runs the probe's simulation flow (Spawn/Update steps, in order) on the shared interpreter.
-        static void RunFlow(string probe, LiberaGpuParticle[] particles, Texture[] flowMaps = null)
+        static void RunFlow(string probe, LiberaGpuParticle[] particles)
         {
             var metadata = JsonUtility.FromJson<ProbeMetadata>(LoadText(probe + ".metadata.json").text);
             Require(metadata?.flow != null, probe + " metadata has no flow");
             foreach (var step in metadata.flow)
                 if (step.kind == "Spawn" || step.kind == "Update")
-                    LiberaGpuInterpreterProbe.Run(Packet(probe, step.kernelId), particles, flowMaps);
+                    LiberaGpuInterpreterProbe.Run(Packet(probe, step.kernelId), particles);
         }
         static int Capacity(string probe) => JsonUtility.FromJson<ProbeMetadata>(LoadText(probe + ".metadata.json").text).capacity;
 
@@ -154,12 +154,11 @@ namespace LiberaFx.Unity.Editor
                         CheckVector(value, c.expected, c.absoluteTolerance, c.relativeTolerance, c.kernelId + " case " + i);
                     }
                 }
-                VerifyFlowMap();
                 File.WriteAllText(Output("math-noise-verification.txt"), "PASS\nUnity: " + Application.unityVersion +
                     "\nDevice: " + SystemInfo.graphicsDeviceName + "\nAPI: " + SystemInfo.graphicsDeviceType +
                     "\nNoise cases: " + noise.cases.Length + "\nMath cases: " + math.cases.Length +
                     "\nMath kernels: " + groups.Count + "\nNoise guards: passed\nCurl divergence: " + divergence +
-                    "\nFlowMap UV, world axes, bilinear filtering and clamping: passed\n");
+                    "\n");
                 LiberaVerification.End(0);
             }
             catch (Exception e)
@@ -167,47 +166,6 @@ namespace LiberaFx.Unity.Editor
                 File.WriteAllText(Output("math-noise-verification.txt"), "FAIL\n" + e);
                 Debug.LogException(e);
                 LiberaVerification.End(1);
-            }
-        }
-
-        private static void VerifyFlowMap()
-        {
-            var field = new Texture2D(2, 2, TextureFormat.RGBA32, false, true)
-            {
-                filterMode = FilterMode.Point,
-                wrapMode = TextureWrapMode.Repeat
-            };
-            try
-            {
-                field.SetPixels(new[] { Color.red, Color.green, Color.black, Color.white });
-                field.Apply();
-                var inputs = new[]
-                {
-                    new[] { -.5f, -2f, .8f }, new[] { -.5f, 2f, -.8f },
-                    new[] { -.5f, 0f, .8f }, new[] { .5f, .5f, -.8f }
-                };
-                var expected = new[]
-                {
-                    new[] { -1f, 1f, 0f }, new[] { 1f, -1f, 0f },
-                    new[] { 0f, 0f, 0f }, new[] { 1f, 1f, 0f }
-                };
-                var particles = new LiberaGpuParticle[Capacity("flowmap")];
-                for (var index = 0; index < inputs.Length; ++index)
-                {
-                    particles[index] = Particle(inputs[index], (uint)index);
-                }
-                RunFlow("flowmap", particles, new Texture[] { field });
-                for (var index = 0; index < inputs.Length; ++index)
-                {
-                    Require(particles[index].Alive, "FlowMap unexpectedly killed particle " + index);
-                    CheckVector(particles[index].Velocity, expected[index], .02f, 0, "FlowMap world case " + index);
-                    Require(Math.Abs(particles[index].Lifetime - 100f) <= .02f, "FlowMap changed the lifetime of particle " + index);
-                    CheckVector(particles[index].Size, new[] { -1f, -1f }, .02f, 0, "FlowMap UV case " + index);
-                }
-            }
-            finally
-            {
-                UnityEngine.Object.DestroyImmediate(field);
             }
         }
     }

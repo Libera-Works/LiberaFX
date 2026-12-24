@@ -45,7 +45,6 @@ public enum GpuOp
     Fbm = 38,
     Turbulence = 39,
     CurlNoise = 40,
-    SampleFlowMap = 41,
     GreaterThan = 42,
     LessThan = 43,
     /// <summary>One CurveLut instruction (#270) reading the node's table (GpuNode.CurveTable, or Curve baked).</summary>
@@ -54,10 +53,6 @@ public enum GpuOp
     ReadAttributeById = 46,
     ReadParticleFound = 47,
     Ease = 48,
-    /// <summary>Field Core (#82): value of a declared field at a simulation-space position; the type is the field's.</summary>
-    SampleField = 52,
-    /// <summary>Field Core (#82): whether a simulation-space position is inside the field's domain.</summary>
-    FieldInside = 53,
     /// <summary>World Field (#82 W6-1): a Field of the effect's Field Graph (Resource = Field name, ComponentIndex = output selector, as the CPU World Field) at a simulation-space position. Outputs: GpuWorldFields.</summary>
     WorldField = 54,
     /// <summary>Scene Depth (world-layers.md W7c): the engine's depth of what the camera sees, through the program's SceneDepth slot. Resource = Scene Depth Field name, Value = [thickness]; ComponentIndex 1 inside, 2 distance, 4 surface normal, 7 surface point (as World Field). Outputs: GpuSceneDepth.</summary>
@@ -207,8 +202,6 @@ public static partial class GpuOperationRegistry
             [In("position", GpuType.Float3, 0), In("seed", GpuType.UInt, 0, optional: true), In("octaves", GpuType.Int, 4, optional: true, min: 1, max: 8), In("gain", GpuType.Float, 0.5, optional: true, min: 0, max: 1)], [new("result", GpuType.Float)]),
         Op(GpuOp.CurlNoise, "libera.nodes.gpu/CurlNoise", "Curl Noise", "curlnoise", 4, 4, TypePolicy.FractalNoise,
             [In("position", GpuType.Float3, 0), In("seed", GpuType.UInt, 0, optional: true), In("octaves", GpuType.Int, 4, optional: true, min: 1, max: 8), In("gain", GpuType.Float, 0.5, optional: true, min: 0, max: 1)], [new("result", GpuType.Float3)]),
-        Op(GpuOp.SampleFlowMap, "libera.nodes.gpu/SampleFlowMap", "Flow Map", "sampleFlowMap", 1, 1, TypePolicy.FlowMapSample,
-            [In("coordinates", GpuType.Float2, 0)], []),
         Op(GpuOp.GreaterThan, "libera.nodes.gpu/GreaterThan", "GreaterThan", "greaterthan", 2, 2, TypePolicy.ScalarComparison,
             [In("a", GpuType.Float, 0), In("b", GpuType.Float, 1)], [new("result", GpuType.Bool)]),
         Op(GpuOp.LessThan, "libera.nodes.gpu/LessThan", "LessThan", "lessthan", 2, 2, TypePolicy.ScalarComparison,
@@ -239,10 +232,6 @@ public static partial class GpuOperationRegistry
             [In("y", GpuType.Float, 0), In("x", GpuType.Float, 1)], []),
         Op(GpuOp.FPow, "libera.nodes.gpu/FPow", "FPow", "fpow", 2, 2, TypePolicy.FloatBroadcast,
             [In("a", GpuType.Float, 0), In("b", GpuType.Float, 1)], []),
-        Op(GpuOp.SampleField, "libera.nodes.gpu/SampleField", "Sample Field", "sampleField", 1, 1, TypePolicy.FieldSample,
-            [In("position", GpuType.Float3, 0)], []),
-        Op(GpuOp.FieldInside, "libera.nodes.gpu/FieldInside", "Field Inside", "fieldInside", 1, 1, TypePolicy.FieldSample,
-            [In("position", GpuType.Float3, 0)], [new("result", GpuType.Bool)]),
         Op(GpuOp.WorldField, "libera.nodes.gpu/WorldField", "World Field", "worldField", 1, 1, TypePolicy.WorldField,
             [In("in0", GpuType.Float3, 0)], []),
         Op(GpuOp.SceneDepth, "libera.nodes.gpu/SceneDepth", "Scene Depth", "sceneDepth", 1, 1, TypePolicy.SceneDepth,

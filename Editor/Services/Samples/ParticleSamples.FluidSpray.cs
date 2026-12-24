@@ -1,6 +1,5 @@
 using System.Text.Json;
 using LiberaFx.Converter.Gpu;
-using LiberaFx.Converter.Gpu.Fields;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Gpu;
@@ -68,12 +67,11 @@ public static partial class ParticleSamples
             local.ChildGraph.Nodes.Select(item => item.Id != water.Id ? item : GpuParticleEditorService.WithState(water,
                 fluid with { Fluid3D = fluid.Fluid3D! with { Width = (uint)cells, Height = (uint)cells, Depth = (uint)cells } })).ToArray() } }).ToArray() };
 
-        // Volume density: how much of a cell is water. Outside the box there is none.
-        var inside = FieldProviders.Describe(FieldProviders.Fluid3D[1], water.Id, "water", new Guid("6b0f7f5e-6a0e-4f0e-9a51-0c2f3c1d7b03")) with { OutOfBounds = FieldOutOfBounds.Zero };
+        // The density of the water: how much of a cell is water. Outside the box there is none.
         var program = GpuSamples.CreateEmitter(32768);
         program = program with
         {
-            Id = "sprayLook", InitialBurst = 0, SpawnRate = 0, Fields = [inside],
+            Id = "sprayLook", InitialBurst = 0, SpawnRate = 0,
             Kernels =
             [
                 // Most drops are small and slow, a few are large or fast. They leave as a cone around the point's direction.
@@ -93,10 +91,10 @@ public static partial class ParticleSamples
                     @Velocity = (@Velocity + float3(0, -9.81, 0) * dt) * exp(dt * -0.4);
                     @Position += @Velocity * dt;
                     let sunk = select(lessthan(@Position.y, {{surface}}), select(lessthan(@Velocity.y, 0), 0, @Lifetime), @Lifetime);
-                    let back = select(greaterthan(sampleField("water", @Position), 0.5), 0, sunk);
+                    let back = select(greaterthan(worldField("{{FluidSprayWater}}:density", @Position), 0.5), 0, sunk);
                     @Lifetime = select(greaterthan(@Age, 0.05), back, sunk);
                     @Color = float4(0.86, 0.94, 1, select(lessthan(@Position.y, {{surface}}), 0, lerp(0.55, 0.9, random(@Seed, 4u))));
-                    """, "update", KernelStage.Update, resources: [.. program.Resources, GpuFieldSlots.Slot(inside)])
+                    """, "update", KernelStage.Update)
             ]
         };
         var state = new GpuEditorState { Program = program, RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) } };

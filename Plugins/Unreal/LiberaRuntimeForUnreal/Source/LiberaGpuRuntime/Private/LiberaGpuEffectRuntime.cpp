@@ -366,8 +366,7 @@ bool ULiberaGpuEffectRuntime::SetFluidPresentation(const FMatrix44f& localToWorl
 {
     check(IsInGameThread());
     if (!FluidConfiguration || !IsFiniteAffineDrawTransform(localToWorld) ||
-        (effectToHost && !IsFiniteAffineDrawTransform(*effectToHost)) ||
-        (FluidConfiguration->bRequiresInvertibleMapping && FMath::Abs(localToWorld.Determinant()) < 1.e-8f))
+        (effectToHost && !IsFiniteAffineDrawTransform(*effectToHost)))
     {
         LastError = TEXT("Fluid presentation requires a configured fluid and finite affine transform.");
         return false;
@@ -377,7 +376,7 @@ bool ULiberaGpuEffectRuntime::SetFluidPresentation(const FMatrix44f& localToWorl
     if (effectToHost) FluidConfiguration->EffectToHost = *effectToHost;
     if (State)
     {
-        if (const auto* texture = FluidConfiguration->Texture.Get()) State->bFluidTextureWhole.store(texture->IsFullyStreamedIn());
+        if (auto* texture = FluidConfiguration->Texture.Get()) State->bFluidTextureWhole.store(texture->IsFullyStreamedIn());
         auto state = State;
         auto nextTransform = localToWorld;
         ENQUEUE_RENDER_COMMAND(LiberaGpuFluidPresentation)(
@@ -475,21 +474,11 @@ bool ULiberaGpuEffectRuntime::BindGeneratedTexture(const FString& resourceId,
     check(IsInGameThread());
     const auto* binding = Effect ? Effect->GetTextures().FindByPredicate(
         [&](const auto& texture) { return texture.Id == resourceId && texture.IsGenerated(); }) : nullptr;
-    const auto volume = output == liberafx::gpu_payload::GeneratedOutput::Volume;
-    if (!binding || !producer || !producer->State || (volume ? !producer->State->Volume : !producer->State->bFluid2D) ||
+    if (!binding || !producer || !producer->State || !producer->State->bFluid2D ||
         output != binding->GetGeneratedOutput())
     {
         LastError = TEXT("Generated GPU texture binding is invalid or its producer is inactive.");
         return false;
-    }
-    if (binding->bGeneratedPlaneCoordinates)
-    {
-        if (!producer->FluidConfiguration || FMath::Abs(producer->FluidConfiguration->LocalToWorld.Determinant()) < 1.e-8f)
-        {
-            LastError = TEXT("Generated field coordinates require an invertible producer transform.");
-            return false;
-        }
-        producer->FluidConfiguration->bRequiresInvertibleMapping = true;
     }
     GeneratedTextureSources.Add(resourceId, producer->State);
     LastError.Reset();
@@ -710,13 +699,6 @@ bool ULiberaGpuEffectRuntime::SetDrawTransform(const FMatrix44f& drawTransform, 
             return false;
         }
     }
-    const auto hasMappedFields = Effect && Effect->GetTextures().ContainsByPredicate(
-        [](const auto& texture) { return texture.bGeneratedPlaneCoordinates || texture.bFieldVolume; });
-    if (hasMappedFields && FMath::Abs(nextDrawTransform.Determinant()) < 1.e-8f)
-    {
-        LastError = TEXT("Generated field sampling requires an invertible consumer Matrix.");
-        return false;
-    }
     InvalidateParticleScope();
     AuthoredDrawTransform = nextAuthoredTransform;
     DrawTransform = nextDrawTransform;
@@ -915,7 +897,6 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
             binding.bGenerated = texture.IsGenerated();
             binding.bGeneratedFields = texture.GetGeneratedOutput() == liberafx::gpu_payload::GeneratedOutput::Field;
             binding.bGeneratedStraight = texture.GetGeneratedOutput() == liberafx::gpu_payload::GeneratedOutput::Color;
-            binding.bGeneratedVolume = texture.GetGeneratedOutput() == liberafx::gpu_payload::GeneratedOutput::Volume;
             binding.bSceneDepth = texture.bSceneDepth;
             state->bUsesSceneDepth |= texture.bSceneDepth;
             if (binding.bGenerated)
@@ -929,14 +910,6 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
                 binding.GeneratedOwner = producer->Pin();
             }
             if (texture.Texture) binding.Reference = texture.Texture->TextureReference.TextureReferenceRHI;
-            // Generated outputs initialize on the render queue before consumer dispatch.
-            // Inspect only external textures here; reading a producer's RHI state on
-            // the game thread would race its queued zero-duration initialization.
-            if (texture.bFlowMap && !binding.bGenerated && !binding.GetTexture())
-            {
-                LastError = TEXT("FlowMap texture has no initialized GPU resource.");
-                return false;
-            }
             state->Textures.Add(MoveTemp(binding));
         }
         for (const auto& kernel : state->Kernels)

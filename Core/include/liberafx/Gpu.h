@@ -29,7 +29,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuParticleLayout {
     uint32_t maxRegisterWords;        /* #225: register words per particle and kernel */
     uint32_t maxParticlesPerPlayer;
     uint32_t maxFlowSteps;
-    uint32_t maxTextureSlots;         /* flow maps, Fluid 2D fields, Fluid 3D volumes, Scene Depth: one each */
+    uint32_t maxTextureSlots;         /* its own textures and Scene Depth: one each */
     uint32_t maxFlowBytes;
     uint32_t flowHeaderBytes;
     uint32_t fieldMappingRowsPerSlot; /* FieldMappings: rows per texture slot */
@@ -74,11 +74,9 @@ enum {
 typedef struct LiberaGpuPayload* LiberaGpuPayloadHandle;
 
 enum { LIBERA_GPU_STAGE_SPAWN = 0, LIBERA_GPU_STAGE_UPDATE = 1 };
-enum { LIBERA_GPU_RESOURCE_TEXTURE2D = 0, LIBERA_GPU_RESOURCE_FLOW_MAP2D = 1, LIBERA_GPU_RESOURCE_FIELD2D = 2,
-    LIBERA_GPU_RESOURCE_SCENE_DEPTH = 3 };
+enum { LIBERA_GPU_RESOURCE_TEXTURE2D = 0, LIBERA_GPU_RESOURCE_SCENE_DEPTH = 1 };
 /* The fluid output a generated resource or draw binding reads. */
-enum { LIBERA_GPU_OUTPUT_NONE = 0, LIBERA_GPU_OUTPUT_DYE = 1, LIBERA_GPU_OUTPUT_COLOR = 2, LIBERA_GPU_OUTPUT_FIELD = 3,
-    LIBERA_GPU_OUTPUT_VOLUME = 4 };
+enum { LIBERA_GPU_OUTPUT_NONE = 0, LIBERA_GPU_OUTPUT_DYE = 1, LIBERA_GPU_OUTPUT_COLOR = 2, LIBERA_GPU_OUTPUT_FIELD = 3 };
 enum { LIBERA_GPU_RENDERER_SPRITE = 0, LIBERA_GPU_RENDERER_MODEL = 1, LIBERA_GPU_RENDERER_METABALL = 2,
     LIBERA_GPU_RENDERER_DECAL = 3 /* #175: Render Graph rows read back, one engine decal per live particle */ };
 enum { LIBERA_GPU_TOPOLOGY_CHAIN = 0, LIBERA_GPU_TOPOLOGY_TRAIL = 1, LIBERA_GPU_TOPOLOGY_RADIAL = 2,
@@ -99,10 +97,7 @@ enum {
     LIBERA_GPU_PROGRAM_HAS_EVENT_SPAWN = 1u << 8 /* #212: eventSpawnSet / eventSpawnPerEvent, the ring lives on the GPU */
 };
 enum {
-    LIBERA_GPU_RESOURCE_GENERATED = 1u << 0,
-    LIBERA_GPU_RESOURCE_HAS_FLOW_MAP = 1u << 1,
-    LIBERA_GPU_RESOURCE_HAS_FIELD = 1u << 2,
-    LIBERA_GPU_RESOURCE_FIELD_VOLUME = 1u << 3
+    LIBERA_GPU_RESOURCE_GENERATED = 1u << 0
 };
 enum {
     LIBERA_GPU_RENDERER_FRAME_BLEND = 1u << 0,
@@ -148,10 +143,8 @@ enum {
     LIBERA_GPU_STRING_CONTENT_HASH = 2,              /* program */
     LIBERA_GPU_STRING_CANONICAL_JSON = 3,            /* program */
     LIBERA_GPU_STRING_KERNEL_ID = 4,                 /* program, index = stage */
-    LIBERA_GPU_STRING_KERNEL_FLOW_MAP_RESOURCE = 5,  /* program, index = stage, part = entry */
     LIBERA_GPU_STRING_RESOURCE_ID = 6,               /* program, index = resource */
     LIBERA_GPU_STRING_RESOURCE_PATH = 7,             /* program, index = resource (empty when generated) */
-    LIBERA_GPU_STRING_RESOURCE_PROVIDER_OUTPUT = 8,  /* program, index = resource (Field2D) */
     LIBERA_GPU_STRING_RENDERER_FLOW_ID = 9,          /* program, index = renderer */
     LIBERA_GPU_STRING_RENDERER_MATERIAL = 10,        /* program, index = renderer */
     LIBERA_GPU_STRING_RENDERER_TARGET_SLOT = 11,     /* program, index = renderer */
@@ -232,7 +225,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuProgramInfo {
 
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuKernelInfo {
     uint32_t structSize;
-    uint32_t instructions, registers, threadsX, dispatchGroupsX, flowMapResourceCount;
+    uint32_t instructions, registers, threadsX, dispatchGroupsX;
     uint32_t packetBytes;
 } LiberaGpuKernelInfo;
 
@@ -242,12 +235,6 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuResourceInfo {
     uint32_t stages;            /* bit 0 Spawn, bit 1 Update */
     uint32_t output;            /* LIBERA_GPU_OUTPUT_* of a generated resource */
     uint8_t producer[16];
-    /* FlowMap2D: axes 0 X, 1 Y, 2 Z */
-    uint32_t axisU, axisV;
-    double worldMinimumU, worldMaximumU, worldMinimumV, worldMaximumV;
-    /* Field2D: liberafx::field enums */
-    uint32_t semantic, valueType, unit, sampling, outOfBounds, channel, components, encoding;
-    double defaultValue[4];
 } LiberaGpuResourceInfo;
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuRendererInfo {

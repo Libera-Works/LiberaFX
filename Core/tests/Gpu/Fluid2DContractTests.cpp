@@ -1,4 +1,5 @@
 #include "liberafx/engine/Fields/LbFluid2D.h"
+#include "liberafx/engine/Fields/LbFluidField.h"
 
 #include <cmath>
 #include <cstdlib>
@@ -95,6 +96,18 @@ auto verifyFluidContract(const char* fixture) -> void
     requireFluid(!validFluid2DSettings(confined), "Nonfinite vorticity accepted.");
     confined.vorticity = -1;
     requireFluid(!validFluid2DSettings(confined), "Negative vorticity accepted.");
+    // #455: a Flow Map is one pass, the texture into the velocity, and rests when each reader has its grid.
+    auto map = Fluid2DSettings{};
+    map.model = 4;
+    auto mapPlan = Fluid2DPlan{};
+    requireFluid(validFluid2DSettings(map) && makeFluid2DPlan(map, mapPlan) && mapPlan.count == 1 &&
+        mapPlan.passes[0].pass == Fluid2DPass::FlowMap && mapPlan.passes[0].write0 == Fluid2DField::Velocity,
+        "A Flow Map must write its velocity in one pass.");
+    requireFluid(makeFluid2DUniforms(map, 0).reaction == decltype(Fluid2DUniforms::reaction){}, "A Flow Map turns the picture only when the engine asks.");
+    requireFluid(!fluid2DStandsStill(map, 3, 1) && fluid2DStandsStill(map, 3, 3) && !fluid2DStandsStill(settings, 1, 1),
+        "A Flow Map rests once every reader was served; another fluid never does.");
+    map.model = 5;
+    requireFluid(!validFluid2DSettings(map), "An unknown fluid model was accepted.");
     if (fixture == nullptr || *fixture == '\0')
     {
         return;

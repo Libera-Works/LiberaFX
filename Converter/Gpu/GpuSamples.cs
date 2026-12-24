@@ -49,18 +49,10 @@ public static class GpuSamples
             """, "update", KernelStage.Update);
         return program with { Id = "curlTurbulence", SpawnRate = 320, Kernels = [spawn, update] };
     }
-    /// <summary>Particles that read a Fluid 2D producer's velocity and density fields (#82).</summary>
-    public static GpuProgram CreateFluidVelocityParticles(Guid producer)
+    /// <summary>Particles that read the velocity and the density of a Fluid 2D by its name.</summary>
+    public static GpuProgram CreateFluidVelocityParticles(string fluid)
     {
         var program = CreateEmitter(2048);
-        List<Fields.FieldDescriptor> fields =
-        [
-            Fields.FieldProviders.Describe(Fields.FieldProviders.Fluid2D[0], producer, "velocity",
-                new Guid("6b0f7f5e-6a0e-4f0e-9a51-0c2f3c1d7a01")) with { OutOfBounds = Fields.FieldOutOfBounds.Zero },
-            Fields.FieldProviders.Describe(Fields.FieldProviders.Fluid2D[1], producer, "density",
-                new Guid("6b0f7f5e-6a0e-4f0e-9a51-0c2f3c1d7a02")) with { OutOfBounds = Fields.FieldOutOfBounds.Zero }
-        ];
-        var slots = program.Resources.Concat(fields.Select(GpuFieldSlots.Slot)).ToList();
         var spawn = GpuDsl.Compile("""
             @Position = emitterPosition + float3(0, -0.38, 0);
             @Velocity = float3(0, 0, 0);
@@ -68,31 +60,23 @@ public static class GpuSamples
             @Size = float2(0.05, 0.05);
             @Color = float4(1, 0.8, 0.2, 0.8);
             """, "spawn", KernelStage.Spawn);
-        var update = GpuDsl.Compile("""
-            @Velocity = sampleField("velocity", @Position);
+        var update = GpuDsl.Compile($$"""
+            @Velocity = worldField("{{fluid}}:velocity", @Position);
             @Position += @Velocity * dt;
-            let glow = clamp(sampleField("density", @Position) * 4, 0.25, 1);
+            let glow = clamp(worldField("{{fluid}}:density", @Position) * 4, 0.25, 1);
             @Color.a = 0.8 * glow * clamp(@Age, 0, 1) * clamp(@Lifetime - @Age, 0, 1);
-            """, "update", KernelStage.Update, resources: slots);
+            """, "update", KernelStage.Update);
         return program with
         {
-            Id = "fluidVelocityParticles", SpawnRate = 100, Fields = fields, Kernels = [spawn, update],
+            Id = "fluidVelocityParticles", SpawnRate = 100, Kernels = [spawn, update],
             Flow = program.Flow.Select(flow => flow.Kind == FlowKind.Spawn
                 ? flow with { SpawnShape = new() { Kind = GpuSpawnShapeKind.Circle, Radius = 0.06 } } : flow).ToList()
         };
     }
     /// <summary>GPU particles carried by a Fluid 3D's volume velocity, glowing where it is dense (docs/design/fluid-3d.md §6.1).</summary>
-    public static GpuProgram CreateVolumeVelocityParticles(Guid producer)
+    public static GpuProgram CreateVolumeVelocityParticles(string fluid)
     {
         var program = CreateEmitter(4096);
-        List<Fields.FieldDescriptor> fields =
-        [
-            Fields.FieldProviders.Describe(Fields.FieldProviders.Fluid3D[0], producer, "velocity",
-                new Guid("6b0f7f5e-6a0e-4f0e-9a51-0c2f3c1d7b01")) with { OutOfBounds = Fields.FieldOutOfBounds.Zero },
-            Fields.FieldProviders.Describe(Fields.FieldProviders.Fluid3D[1], producer, "density",
-                new Guid("6b0f7f5e-6a0e-4f0e-9a51-0c2f3c1d7b02")) with { OutOfBounds = Fields.FieldOutOfBounds.Zero }
-        ];
-        var slots = program.Resources.Concat(fields.Select(GpuFieldSlots.Slot)).ToList();
         var spawn = GpuDsl.Compile("""
             @Position = emitterPosition + float3(0.5, 0.1, 0.5);
             @Velocity = float3(0, 0, 0);
@@ -100,15 +84,15 @@ public static class GpuSamples
             @Size = float2(0.03, 0.03);
             @Color = float4(1, 0.75, 0.3, 0.8);
             """, "spawn", KernelStage.Spawn);
-        var update = GpuDsl.Compile("""
-            @Velocity = sampleField("velocity", @Position);
+        var update = GpuDsl.Compile($$"""
+            @Velocity = worldField("{{fluid}}:velocity", @Position);
             @Position += @Velocity * dt;
-            let glow = clamp(sampleField("density", @Position) * 2, 0.2, 1);
+            let glow = clamp(worldField("{{fluid}}:density", @Position) * 2, 0.2, 1);
             @Color.a = 0.8 * glow * clamp(@Age, 0, 1) * clamp(@Lifetime - @Age, 0, 1);
-            """, "update", KernelStage.Update, resources: slots);
+            """, "update", KernelStage.Update);
         return program with
         {
-            Id = "volumeVelocityParticles", SpawnRate = 300, Fields = fields, Kernels = [spawn, update],
+            Id = "volumeVelocityParticles", SpawnRate = 300, Kernels = [spawn, update],
             Flow = program.Flow.Select(flow => flow.Kind == FlowKind.Spawn
                 ? flow with { SpawnShape = new() { Kind = GpuSpawnShapeKind.Sphere, Radius = 0.08 } } : flow).ToList()
         };

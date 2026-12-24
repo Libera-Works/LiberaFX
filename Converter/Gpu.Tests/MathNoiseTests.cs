@@ -46,7 +46,7 @@ internal static partial class Program
             Check(LiberaFx.Converter.Gpu.GpuCompiler.Validate(p).Count == 0, "Math fixture validates");
             var c = LiberaFx.Converter.Gpu.GpuCompiler.Compile(p);
             Check(c.Kernels.Count == 18 + 2 + 7 + 5 + 23, "All common math extension operations, Sin, Cos, the seven Fast ops, the five Decompose Transform outputs and the edges of 23 shared formulas");
-            foreach (var op in LiberaFx.Converter.Gpu.GpuOperationRegistry.Operations.Keys.Where(o => (int)o >= 19 && o is not (LiberaFx.Converter.Gpu.GpuOp.ReadAttributeById or LiberaFx.Converter.Gpu.GpuOp.SampleField or LiberaFx.Converter.Gpu.GpuOp.WorldField or LiberaFx.Converter.Gpu.GpuOp.SceneDepth or LiberaFx.Converter.Gpu.GpuOp.SceneCollide or LiberaFx.Converter.Gpu.GpuOp.CollideShape or LiberaFx.Converter.Gpu.GpuOp.PointSetRead or LiberaFx.Converter.Gpu.GpuOp.DecomposeTransform or
+            foreach (var op in LiberaFx.Converter.Gpu.GpuOperationRegistry.Operations.Keys.Where(o => (int)o >= 19 && o is not (LiberaFx.Converter.Gpu.GpuOp.ReadAttributeById or LiberaFx.Converter.Gpu.GpuOp.WorldField or LiberaFx.Converter.Gpu.GpuOp.SceneDepth or LiberaFx.Converter.Gpu.GpuOp.SceneCollide or LiberaFx.Converter.Gpu.GpuOp.CollideShape or LiberaFx.Converter.Gpu.GpuOp.PointSetRead or LiberaFx.Converter.Gpu.GpuOp.DecomposeTransform or
                 LiberaFx.Converter.Gpu.GpuOp.Group or LiberaFx.Converter.Gpu.GpuOp.GroupOutput)))
             {
                 var defaults = LiberaFx.Converter.Gpu.GpuOperationRegistry.GetDefaultInputs(op);
@@ -54,9 +54,9 @@ internal static partial class Program
             }
             Check(LiberaFx.Converter.Gpu.GpuOperationRegistry.TypesMatch(LiberaFx.Converter.Gpu.GpuOp.ReadAttributeById, LiberaFx.Converter.Gpu.GpuType.Float4, [LiberaFx.Converter.Gpu.GpuType.Float]),
                 "Read By ID gets its result type from the selected attribute.");
-            Check(LiberaFx.Converter.Gpu.GpuOperationRegistry.TypesMatch(LiberaFx.Converter.Gpu.GpuOp.SampleField, LiberaFx.Converter.Gpu.GpuType.Float3, [LiberaFx.Converter.Gpu.GpuType.Float3]) &&
-                !LiberaFx.Converter.Gpu.GpuOperationRegistry.TryInferType(LiberaFx.Converter.Gpu.GpuOp.SampleField, [LiberaFx.Converter.Gpu.GpuType.Float3], out _),
-                "Sample Field gets its result type from the selected field.");
+            Check(LiberaFx.Converter.Gpu.GpuOperationRegistry.TypesMatch(LiberaFx.Converter.Gpu.GpuOp.WorldField, LiberaFx.Converter.Gpu.GpuType.Float3, [LiberaFx.Converter.Gpu.GpuType.Float3]) &&
+                !LiberaFx.Converter.Gpu.GpuOperationRegistry.TryInferType(LiberaFx.Converter.Gpu.GpuOp.WorldField, [LiberaFx.Converter.Gpu.GpuType.Float3], out _),
+                "World Field gets its result type from the selected output.");
             Check(!LiberaFx.Converter.Gpu.GpuOperationRegistry.TryInferType(LiberaFx.Converter.Gpu.GpuOp.Lerp,
                 [LiberaFx.Converter.Gpu.GpuType.Float2, LiberaFx.Converter.Gpu.GpuType.Float3, LiberaFx.Converter.Gpu.GpuType.Float], out _), "Mixed dimensions rejected");
             Check(LiberaFx.Converter.Gpu.GpuOperationRegistry.TryInferType(LiberaFx.Converter.Gpu.GpuOp.Lerp,
@@ -140,79 +140,24 @@ internal static partial class Program
             JsonReject(c.CanonicalJson.Replace("\"libera.nodes.gpu/Fbm\"", "\"UnknownFutureNoise\""), "InvalidJson");
             Check(LiberaFx.Converter.Gpu.GpuCompiler.Validate(LiberaFx.Converter.Gpu.GpuSamples.CreateNoiseGuardProbe()).Count == 0, "Computed invalid params are bounded runtime zeros");
         });
-        Run("flow map resource semantics and backend lowering", () =>
+        Run("the budget of a program charges registers and packets", () =>
         {
-            var resources = new[]
-            {
-                new LiberaFx.Converter.Gpu.ResourceDeclaration
-                {
-                    Id = "wind map/flow",
-                    Kind = LiberaFx.Converter.Gpu.ResourceKind.FlowMap2D,
-                    FlowMap = new()
-                    {
-                        AxisU = LiberaFx.Converter.Gpu.GpuAxis.Y,
-                        AxisV = LiberaFx.Converter.Gpu.GpuAxis.X,
-                        WorldMinimumU = -10,
-                        WorldMaximumU = 30,
-                        WorldMinimumV = -20,
-                        WorldMaximumV = 20
-                    }
-                }
-            };
-            var kernel = LiberaFx.Converter.Gpu.GpuDsl.Compile(
-                "@Velocity = sampleFlowMap(\"wind map/flow\", @Position); @Age = turbulence(@Position);",
-                "k", LiberaFx.Converter.Gpu.KernelStage.Update, resources: resources);
-            var program = One() with { Resources = resources.ToList(), Kernels = [kernel] };
-            var compiled = LiberaFx.Converter.Gpu.GpuCompiler.Compile(program);
-            Check(LiberaFx.Converter.Gpu.GpuProgramBudget.Check(compiled).Count == 0, "The FlowMap and noise fixture is inside the limits of a program");
+            var kernel = LiberaFx.Converter.Gpu.GpuDsl.Compile("@Velocity = @Position; @Age = turbulence(@Position);",
+                "k", LiberaFx.Converter.Gpu.KernelStage.Update);
+            var program = One() with { Kernels = [kernel] };
+            Check(LiberaFx.Converter.Gpu.GpuProgramBudget.Check(LiberaFx.Converter.Gpu.GpuCompiler.Compile(program)).Count == 0,
+                "The noise fixture is inside the limits of a program");
             // The registers and the packet count as well: particles that fill the budget to the last whole one are too many.
             var full = LiberaFx.Converter.Gpu.GpuCompiler.Compile(program with
                 { Capacity = (uint)(LiberaFx.Converter.Gpu.GpuProgramBudget.MaxWorkBytes / LiberaFx.Converter.Gpu.GpuParticleLayout.Stride) });
             Check(full.ParticleBufferBytes <= LiberaFx.Converter.Gpu.GpuProgramBudget.MaxWorkBytes &&
                 LiberaFx.Converter.Gpu.GpuProgramBudget.Check(full).Single().Code == "WorkBudget",
                 "The work budget charges registers and packets in addition to particles");
-            var instruction = compiled.RegisterKernels.Single().Instructions.Single(i =>
-                i.Opcode == LiberaFx.Converter.Gpu.GpuInstructionOpcode.SampleFlowMap);
-            Check(instruction.Type == LiberaFx.Converter.Gpu.GpuType.Float3 && instruction.Aux == 0 &&
-                instruction.Integer0 >> 16 == 1 && instruction.D == uint.MaxValue && instruction.FloatImmediate == new Vector4(-10, -20, 40, 40),
-                "World sampling packs the typed resource index, axis pair and bounds");
-            using var metadataDocument = JsonDocument.Parse(compiled.ExportMetadataJson());
-            var metadata = metadataDocument.RootElement;
-            Check(metadata.GetProperty("resources")[0].GetProperty("kind").GetString() == "FlowMap2D" &&
-                metadata.GetProperty("resources")[0].GetProperty("flowMap").GetProperty("axisU").GetString() == "Y" &&
-                metadata.GetProperty("kernels")[0].GetProperty("flowMapResourceIds")[0].GetString() == "wind map/flow",
-                "Backend metadata carries the resource meaning and per-kernel binding");
-            using var textureMetadataDocument = JsonDocument.Parse(
-                LiberaFx.Converter.Gpu.GpuCompiler.Compile(LiberaFx.Converter.Gpu.GpuSamples.CreateEmitter() with
-                    { Resources = [new() { Id = "plainTexture", Kind = LiberaFx.Converter.Gpu.ResourceKind.Texture2D }] })
-                    .ExportMetadataJson());
-            Check(!textureMetadataDocument.RootElement.GetProperty("resources")[0].TryGetProperty("flowMap", out _),
-                "Ordinary Texture2D metadata omits optional FlowMap settings for Unreal import");
-            var emitted = LiberaFx.Converter.Gpu.GpuDsl.Emit(kernel, resources: resources);
-            var copy = LiberaFx.Converter.Gpu.GpuDsl.Compile(emitted.Text, "k", kernel.Stage, options: new()
-            {
-                NodeIdsBySpan = emitted.NodeIdsBySpan,
-                WriteIdsBySpan = emitted.WriteIdsBySpan
-            }, resources: resources);
-            Check(copy.Nodes.Any(node => node.Op == LiberaFx.Converter.Gpu.GpuOp.SampleFlowMap &&
-                node.Resource == "wind map/flow" && node.Type == LiberaFx.Converter.Gpu.GpuType.Float3),
-                "Flow-map DSL roundtrip preserves resource ID and coordinate type");
-            var uvKernel = LiberaFx.Converter.Gpu.GpuDsl.Compile(
-                "@Size = sampleFlowMap(\"wind map/flow\", float2(0.25, 0.75));",
-                "k", LiberaFx.Converter.Gpu.KernelStage.Update, resources: resources);
-            var uvInstruction = LiberaFx.Converter.Gpu.GpuCompiler.Compile(
-                One() with { Resources = resources.ToList(), Kernels = [uvKernel] })
-                .RegisterKernels.Single().Instructions.Single(i =>
-                    i.Opcode == LiberaFx.Converter.Gpu.GpuInstructionOpcode.SampleFlowMap);
-            Check(uvInstruction.Type == LiberaFx.Converter.Gpu.GpuType.Float2 &&
-                uvInstruction.D == uint.MaxValue && uvInstruction.FloatImmediate == Vector4.Zero,
-                "UV sampling needs no world-projection payload");
-            var invalid = program with { Resources = [resources[0] with { FlowMap = resources[0].FlowMap! with { AxisV = LiberaFx.Converter.Gpu.GpuAxis.Y } }] };
-            Check(LiberaFx.Converter.Gpu.GpuCompiler.Validate(invalid).Any(d => d.Code == "FlowMapSettings"),
-                "Duplicate world axes are rejected");
-            var wrongKind = program with { Resources = [resources[0] with { Kind = LiberaFx.Converter.Gpu.ResourceKind.Texture2D }] };
-            Check(LiberaFx.Converter.Gpu.GpuCompiler.Validate(wrongKind).Any(d => d.Code == "FlowMapResource"),
-                "Flow-map sampling cannot bind an ordinary Texture2D declaration");
+        });
+        Run("sampling an asset directly is no operation: a Flow Map is read as a Field", () =>
+        {
+            foreach (var name in new[] { "sampleFlowMap", "sampleField", "fieldInside" })
+                DslReject($"@Velocity = {name}(\"wind\", @Position);");
         });
         Run("noise range determinism and lattice continuity", () =>
         {

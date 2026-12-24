@@ -92,14 +92,13 @@ share the same name, so use the connections and types above to identify them.
    so both are in the same scope. No graph wire is needed: the particles read the
    fluid's fields by name.
 2. Open `Particles following fluid`. The **Local Field** card at the top of its
-   Flow shows `velocity` and `density`, which read the `Fluid 2D smoke` node's
-   Velocity and Density fields and read zero outside the fluid area. The fluid
-   solver runs before the particles in the same frame.
+   Flow lists the Field `Fluid 2D smoke`, which is the fluid. Outside its area it reads
+   zero. The fluid solver runs before the particles in the same frame.
 3. Open **Update → Edit Graph** and inspect the **Kernel Graph**.
-   `Position` on **Particle Stage Input** connects to `Sample Field · velocity`,
+   `Position` on **Particle Stage Input** connects to `◇ Fluid 2D smoke:velocity`,
    which reads the fluid velocity at the particle's position. Its output is
    written to `Velocity` and also multiplied by `DeltaTime` from **Emitter State
-   Input** to advance Position. `Sample Field · density` raises the particle's opacity
+   Input** to advance Position. `◇ Fluid 2D smoke:density` raises the particle's opacity
    where the smoke is dense. Spawn places particles near the smoke source,
    with capacity `2048`, `100` per second and a `4`-second lifetime.
 4. Connect a compatible engine, set preview to `60` FPS and `0–600`, and play.
@@ -111,7 +110,7 @@ To make the particles follow the flow more slowly, change the Update graph.
 Drag from an output pin to an input pin, or from an input pin to an output pin, to connect nodes.
 
 1. Press `Space` or right-click inside the kernel canvas to add a `Mul` node (`Vector3`). Select the `Constant : Vector3` connected to the new Mul's B and edit its `X / Y / Z` components in the **Inspector** panel (`0.5, 0.5, 0.5`).
-2. Connect the output of `Sample Field · velocity` to input A of the new `Mul : Vector3`. This replaces the existing connection to A.
+2. Connect the output of `◇ Fluid 2D smoke:velocity` to input A of the new `Mul : Vector3`. This replaces the existing connection to A.
 3. Connect the new Mul's output to input A of the existing `Mul : Vector3` that multiplies by time (its B is wired from `DeltaTime` on **Emitter State Input**).
 4. Wire the new Mul's output directly to `Velocity` on **Stage Output**. The same multiplier now applies to both the velocity output and the calculation that advances Position.
 5. Use **Compile** to check diagnostics, restart preview and compare. The yellow particles should follow the fluid more slowly than before.

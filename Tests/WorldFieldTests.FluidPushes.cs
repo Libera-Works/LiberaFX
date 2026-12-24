@@ -2,6 +2,7 @@ using System.Text.Json;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
+using LiberaFx.ViewModels.Graph;
 using LiberaFx.Services.Gpu;
 
 namespace LiberaFx.Tests;
@@ -57,6 +58,33 @@ internal static partial class WorldFieldTests
         var second = Field(WorldFieldTable.CompositeKind, "Second", []);
         Expect(() => Pushes([carried, second, wind, a], [Into(second, carried, "a"), Into(wind, carried, "b"), Into(carried, second, "a"), Into(wind, second, "b"), Into(carried, a)]),
             "feeds back into itself");
+    }
+
+    /// <summary>What the cards say: the note of a loop, the name that nothing has, and which of a wire and a name counts.</summary>
+    internal static void FluidPushingCards()
+    {
+        var a = PushedFluid("A", 2); var b = PushedFluid("B", 3); var wind = Field("WorldFieldPublishAttractor", "Wind", []);
+        var loop = Open(Scope([Named(a, "A"), b], [Into(a, b)]));
+        Require(Card(loop, a).FieldReadbackSummary.Length > 0 && Card(loop, b).FieldReadbackSummary.Length == 0, "Only the card of the loop has the note.");
+        Require(loop.TypeProblems.Count == 0, "A loop is no problem: " + string.Join(" | ", loop.TypeProblems.Select(item => item.Message)));
+
+        var unknown = Open(Scope([Named(a, "Nowhere"), wind], []));
+        Require(unknown.TypeProblems.Single(item => item.Message.Contains("Nowhere")).Node.Id == a.Id && Card(unknown, a).HasDiagnostics,
+            "The card says that nothing has the name, and the Problems list too.");
+        Require(Name(unknown, a) is { HasConnection: false, CanEditValue: true }, "Without a wire the name counts.");
+        var wired = Open(Scope([Named(a, "Nowhere"), wind], [Into(wind, a)]));
+        Require(wired.TypeProblems.Count == 0 && Name(wired, a) is { HasConnection: true, CanEditValue: false }, "With a wire the name is not active, so it is no problem.");
+
+        static GraphWorkspaceViewModel Open(GraphSnapshot graph)
+        {
+            var workspace = new GraphWorkspaceViewModel(new LiberaFx.Models.Commands.UndoRedoManager());
+            workspace.InitializeFromSnapshot(graph);
+            workspace.EnterLocalFieldGraph([]);
+            return workspace;
+        }
+        static GraphNodeViewModel Card(GraphWorkspaceViewModel workspace, GraphNodeSnapshot node) => workspace.Nodes.Single(item => item.Id == node.Id);
+        static NodeParameterEditorViewModel Name(GraphWorkspaceViewModel workspace, GraphNodeSnapshot node) =>
+            Card(workspace, node).InlineParameters.Single(item => item.Id == FluidPushes.Pin);
     }
 
     private sealed record PushedProgram(Guid Id, int? PushedBy, int StepOrder, bool InLoop);

@@ -6,12 +6,12 @@ namespace LiberaFx.Unity
     /// <summary>
     /// Verification only: runs one LGPK packet of the shared interpreter (kernel Simulate of
     /// Resources/LiberaGpuParticle.compute) over caller-supplied particles, with no emitter, flow
-    /// or presentation. Canonical math, noise and flow-map checks compare its results with the
+    /// or presentation. Canonical math and noise checks compare its results with the
     /// Core references, exactly as every engine executes the same packets.
     /// </summary>
     internal static class LiberaGpuInterpreterProbe
     {
-        internal static void Run(byte[] packet, LiberaGpuParticle[] particles, Texture[] flowMaps = null,
+        internal static void Run(byte[] packet, LiberaGpuParticle[] particles,
             float deltaTime = 0, float time = 0)
         {
             if (packet == null || packet.Length < LiberaGpuProgram.BlockBytes || packet.Length % 16 != 0 ||
@@ -25,7 +25,7 @@ namespace LiberaFx.Unity
             var words = new uint[packet.Length / 4];
             Buffer.BlockCopy(packet, 0, words, 0, packet.Length);
             ComputeBuffer particleBuffer = null, custom = null, registers = null, instructions = null,
-                volume = null, world = null, mappings = null, trace = null, events = null, spawnState = null;
+                world = null, mappings = null, trace = null, events = null, spawnState = null;
             try
             {
                 var count = particles.Length;
@@ -36,7 +36,6 @@ namespace LiberaFx.Unity
                 registers = new ComputeBuffer(Math.Max(1, (int)(count * Math.Max(1u, registerCount))), 4); // #225: register words
                 instructions = new ComputeBuffer(words.Length / 4, 16);
                 instructions.SetData(words);
-                volume = new ComputeBuffer(1, 16);
                 world = new ComputeBuffer(1, 4);
                 // Field rows, then the #128 Owner Discontinuity rows (none: zeros, identity Delta Matrix).
                 mappings = new ComputeBuffer(LiberaGpuParticleRuntime.FieldMappingRowCount, 16);
@@ -50,7 +49,6 @@ namespace LiberaFx.Unity
                 compute.SetBuffer(kernel, "_CustomData", custom);
                 compute.SetBuffer(kernel, "_Registers", registers);
                 compute.SetBuffer(kernel, "_Instructions", instructions);
-                compute.SetBuffer(kernel, "_VolumeFields", volume);
                 compute.SetBuffer(kernel, "_WorldFieldData", world);
                 compute.SetBuffer(kernel, "_FieldMappings", mappings);
                 compute.SetBuffer(kernel, "_Instances", mappings); // #274: not read by one system
@@ -58,10 +56,7 @@ namespace LiberaFx.Unity
                 compute.SetBuffer(kernel, "_Events", events);
                 compute.SetBuffer(kernel, "_SpawnState", spawnState);
                 for (var slot = 0; slot < LiberaGpuParticleRuntime.MaxTextureSlots; ++slot)
-                {
-                    var texture = flowMaps != null && slot < flowMaps.Length ? flowMaps[slot] : null;
-                    compute.SetTexture(kernel, "_FlowMap" + slot, texture ? texture : Texture2D.blackTexture);
-                }
+                    compute.SetTexture(kernel, "_FlowMap" + slot, Texture2D.blackTexture);
                 compute.SetInt("_Capacity", count);
                 compute.SetInt("_SpawnStart", 0);
                 compute.SetInt("_SpawnCount", 0);
@@ -81,7 +76,7 @@ namespace LiberaFx.Unity
             finally
             {
                 particleBuffer?.Release(); custom?.Release(); registers?.Release(); instructions?.Release();
-                volume?.Release(); world?.Release(); mappings?.Release(); trace?.Release(); events?.Release(); spawnState?.Release();
+                world?.Release(); mappings?.Release(); trace?.Release(); events?.Release(); spawnState?.Release();
                 UnityEngine.Object.DestroyImmediate(compute);
             }
         }

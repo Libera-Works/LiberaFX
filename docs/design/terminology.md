@@ -36,7 +36,7 @@ Field と Topology は、それぞれ **World** と **Local** に分ける。単
 
 | 使う | 意味 | 今のノード・UI |
 | --- | --- | --- |
-| **Local Field** | 同じエフェクトの中だけで読む Field。提供元が出し、同じスコープか下位スコープの GPU パーティクルが読む（兄弟・子のものは読まない）。 | Fluid 2D / Fluid 3D の出力、Flow Map Field（テクスチャ、コンパイル時に Flow Map リソースへ変換）、GPU パーティクルの Local Field カード、Sample Field、Field Inside |
+| **Local Field** | 同じエフェクトの中だけで読む Field。提供元が出し、同じスコープか下位スコープの GPU パーティクルが読む（兄弟・子のものは読まない）。 | Fluid 2D / Fluid 3D の出力、Flow Map Field（テクスチャ、コンパイル時に止まった Fluid 2D へ変換）、GPU パーティクルの Local Field カード、Sample Field、Field Inside |
 | **World Field** | タグを使って、世界のすべての Libera エフェクトと共有する Field。 | World Field グラフの Collect Libera Particles / Publish Attractor / Collect Libera Fields、Effect Graph の World Field ノード |
 | **Local Topology** | このエフェクト自身の点（CPU / GPU パーティクル、Ribbon Point List / History）から作るトポロジー。 | パーティクルの Topology Graph（旧 Topology DAG）。ルートの World Topology グラフには持たない |
 | **World Topology** | 世界から集めた点で作るトポロジー。 | World Topology グラフの Source（記憶する World Field の名前）、リボンの形で集める World Field |

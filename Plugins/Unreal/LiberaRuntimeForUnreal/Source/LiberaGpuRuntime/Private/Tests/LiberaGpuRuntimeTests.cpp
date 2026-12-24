@@ -1,7 +1,6 @@
 #include "../LiberaGpuState.h"
 #include "liberafx/engine/Gpu/LbGpuInstructions.generated.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
-#include "LiberaTestSkip.h"
 #include "TextureResource.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -76,27 +75,6 @@ FLiberaGpuKernelPacket TestPacket(bool update, float movement)
     uint32 bits;
     FMemory::Memcpy(&bits, &movement, sizeof(bits));
     TestWord(packet.Bytes, 64 + 3 * 32, bits);
-    return packet;
-}
-
-// Velocity = Flow Map (slot 0) at the Position projected on axes y (u) and x (v), bounds (-1, -1, 2, 2).
-FLiberaGpuKernelPacket FlowMapTestPacket()
-{
-    FLiberaGpuKernelPacket packet;
-    packet.Id = TEXT("wind");
-    packet.bUpdate = true;
-    packet.Bytes.SetNumZeroed(64 + 3 * 32 + 16);
-    TestHeader(packet.Bytes, 3, 8, 1, 4);
-    TestInstruction(packet.Bytes, 0, 1, 5, 0, MAX_uint32, MAX_uint32, 0, 0);
-    TestInstruction(packet.Bytes, 1, 41, 5, 4, 0u | TestFloat3, TestConstant | 6u << 24, 0, 1u << 16);
-    TestInstruction(packet.Bytes, 2, 18, 5, MAX_uint32, 4u | TestFloat3, MAX_uint32, 1, 0);
-    for (auto index = 0; index < 4; ++index)
-    {
-        float value = index < 2 ? -1.0f : 2.0f;
-        uint32 bits = 0;
-        FMemory::Memcpy(&bits, &value, sizeof(bits));
-        TestWord(packet.Bytes, 64 + 3 * 32 + index * 4, bits);
-    }
     return packet;
 }
 
@@ -803,9 +781,9 @@ FTestParticle LiberaGpuReferenceInput(const TSharedPtr<FJsonObject>& reference)
     return result;
 }
 
-// Runs one kernel over the inputs; textures fill the kernel's resource slots in order.
+// Runs one kernel over the inputs.
 bool LiberaGpuEvaluateReferences(const TArray<FLiberaGpuKernelPacket>& kernels, const FString& kernelId,
-    const TArray<FTestParticle>& inputs, TArray<FTestParticle>& outputs, TArray<UTexture2D*> textures = {})
+    const TArray<FTestParticle>& inputs, TArray<FTestParticle>& outputs)
 {
     auto kernel = kernels.FindByPredicate([&kernelId](const FLiberaGpuKernelPacket& packet) { return packet.Id == kernelId; });
     if (!kernel || inputs.IsEmpty()) return false;
@@ -813,12 +791,6 @@ bool LiberaGpuEvaluateReferences(const TArray<FLiberaGpuKernelPacket>& kernels, 
     state->Capacity = inputs.Num();
     state->Kernels.Add(*kernel);
     state->MaximumRegisters = ComponentPacketWord(kernel->Bytes, 16);
-    for (const auto* texture : textures)
-    {
-        FLiberaGpuRenderTexture binding;
-        binding.Reference = texture->TextureReference.TextureReferenceRHI;
-        state->Textures.Add(MoveTemp(binding));
-    }
     FLiberaGpuFlowStep step;
     step.Kind = kernel->bUpdate ? TEXT("Update") : TEXT("Spawn");
     step.Index = 0;
@@ -1326,68 +1298,6 @@ bool FLiberaGpuNoiseReferenceTest::RunTest(const FString& parameters)
         FVector4f(0, 0, 0, 0), 3, tolerance);
     TestEqual(TEXT("Guarded noise result stays alive"), guardOutput[0].SeedAlive.Y, 1u);
     AddInfo(FString::Printf(TEXT("Canonical GPU noise proof: %d cases, curl divergence=%.9g"), cases.Num(), divergence));
-    return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuFlowMapReadbackTest,
-    "Libera.GPU.Compute.FlowMapTextureSampling",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FLiberaGpuFlowMapReadbackTest::RunTest(const FString& parameters)
-{
-    if (GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5)
-    {
-        AddError(TEXT("A real SM5 GPU is required for FlowMap sampling verification."));
-        return false;
-    }
-
-    auto texture = UTexture2D::CreateTransient(2, 2, PF_B8G8R8A8);
-    if (!TestNotNull(TEXT("Transient FlowMap texture is created"), texture))
-    {
-        return false;
-    }
-    texture->SRGB = false;
-    texture->Filter = TF_Bilinear;
-    if (!texture->GetPlatformData() || texture->GetPlatformData()->Mips.IsEmpty())
-    {
-        AddError(TEXT("Transient FlowMap texture has no writable mip."));
-        return false;
-    }
-    auto& mip = texture->GetPlatformData()->Mips[0];
-    auto pixels = static_cast<FColor*>(mip.BulkData.Lock(LOCK_READ_WRITE));
-    if (!pixels)
-    {
-        mip.BulkData.Unlock();
-        AddError(TEXT("Transient FlowMap texture mip could not be locked."));
-        return false;
-    }
-    pixels[0] = FColor::Black;
-    pixels[1] = FColor(255, 128, 0, 255);
-    pixels[2] = FColor::Black;
-    pixels[3] = FColor::Black;
-    mip.BulkData.Unlock();
-    texture->UpdateResource();
-    FlushRenderingCommands();
-
-    // Core reads and checks FlowMap2D slots (Core/tests/Gpu/GpuPayloadTests.cpp); here the packet samples one texture.
-    FTestParticle input;
-    input.PositionAge = FVector4f(-0.5f, 0.5f, 0, 0);
-    input.VelocityLifetime.W = 1000;
-    input.SeedAlive = FUintVector4(1, 1, 0, 0);
-    TArray<FTestParticle> outputs;
-    if (!LiberaGpuEvaluateReferences({FlowMapTestPacket()}, TEXT("wind"), {input}, outputs, {texture}))
-    {
-        AddError(TEXT("FlowMap GPU kernel dispatch or readback failed."));
-        return false;
-    }
-    TestTrue(TEXT("FlowMap red channel maps to selected U axis"),
-        FMath::IsNearlyEqual(outputs[0].VelocityLifetime.Y, 1.0f, 0.02f));
-    TestTrue(TEXT("FlowMap green channel is decoded from unsigned to signed values"),
-        FMath::IsNearlyZero(outputs[0].VelocityLifetime.X, 0.02f));
-    TestTrue(TEXT("FlowMap leaves the unused world axis at zero"),
-        FMath::IsNearlyZero(outputs[0].VelocityLifetime.Z, 0.02f));
-    TestEqual(TEXT("FlowMap writes a finite live particle"), outputs[0].SeedAlive.Y, 1u);
-    AddInfo(TEXT("FlowMap world-axis projection, texture sampling and signed RG decoding executed on the GPU."));
     return true;
 }
 
@@ -1967,167 +1877,6 @@ bool FLiberaGpuFluid2DModelsTest::RunTest(const FString& parameters)
     {
         GEngine->DestroyWorldContext(world);
     }
-    return !HasAnyErrors();
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuFluid2DFieldConsumersTest,
-    "Libera.GPU.Fluid2D.GeneratedFieldConsumers",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FLiberaGpuFluid2DFieldConsumersTest::RunTest(const FString& parameters)
-{
-    auto fixtureDirectory = FString{};
-    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaFluidFixtures="), fixtureDirectory) || fixtureDirectory.IsEmpty())
-    {
-        // Opt-in like Libera.Runtime.Spawnable.Fluid2DCompilerFixtures: needs compiler-produced fixtures.
-        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaFluidFixtures"));
-    }
-    if (GUsingNullRHI)
-    {
-        AddError(TEXT("Fluid2D field consumers require a real GPU RHI."));
-        return false;
-    }
-    auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false)
-        .CreatePhysicsScene(false).CreateNavigation(false).CreateAISystem(false)
-        .ShouldSimulatePhysics(false).SetTransactional(false);
-    auto* world = UWorld::CreateWorld(EWorldType::Game, false, FName(TEXT("LiberaFluidFieldsWorld")),
-        nullptr, true, ERHIFeatureLevel::Num, &init);
-    if (!TestNotNull(TEXT("Field world"), world))
-    {
-        return false;
-    }
-    auto* actor = world->SpawnActor<AActor>();
-    auto* producer = NewObject<ULiberaGpuEffectRuntime>(actor);
-    auto* consumer = NewObject<ULiberaGpuEffectRuntime>(actor);
-    producer->Initialize(actor);
-    consumer->Initialize(actor);
-    auto settings = liberafx::gpu::Fluid2DSettings{};
-    settings.width = 24;
-    settings.height = 40;
-    settings.pressureIterations = 39;
-    const auto sample = [&](const TArray<FVector4f>& values, float u, float v)
-    {
-        const auto x = FMath::Clamp(u * settings.width - .5f, 0.0f, float(settings.width - 1));
-        const auto y = FMath::Clamp(v * settings.height - .5f, 0.0f, float(settings.height - 1));
-        const auto x0 = FMath::FloorToInt(x), y0 = FMath::FloorToInt(y);
-        const auto x1 = FMath::Min(x0 + 1, int32(settings.width - 1));
-        const auto y1 = FMath::Min(y0 + 1, int32(settings.height - 1));
-        return FMath::Lerp(FMath::Lerp(values[y0 * settings.width + x0], values[y0 * settings.width + x1], x - x0),
-            FMath::Lerp(values[y1 * settings.width + x0], values[y1 * settings.width + x1], x - x0), y - y0);
-    };
-    for (const auto* mode : {TEXT("generated-fields"), TEXT("generated-mask")})
-    {
-        auto json = FString{};
-        auto root = TSharedPtr<FJsonObject>{};
-        if (!TestTrue(TEXT("Compiler field fixture loads"), FFileHelper::LoadFileToString(json,
-            *FPaths::Combine(fixtureDirectory, FString(mode) + TEXT(".json")))) ||
-            !TestTrue(TEXT("Compiler field fixture parses"), FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(json), root)))
-        {
-            break;
-        }
-        const auto delivery = root->GetArrayField(TEXT("programs"))[0]->AsObject()->GetObjectField(TEXT("delivery"));
-        auto bundle = FString{};
-        FJsonSerializer::Serialize(delivery.ToSharedRef(), TJsonWriterFactory<>::Create(&bundle));
-        auto error = FString{};
-        auto* asset = ULiberaGpuEffectAsset::CreateInMemory(actor, bundle, error);
-        if (!TestNotNull(*error, asset))
-        {
-            break;
-        }
-        const auto mask = FString(mode) == TEXT("generated-mask");
-        TestTrue(TEXT("Producer settings"), producer->SetFluid2D(settings, 100, FMatrix44f::Identity, false));
-        TestTrue(TEXT("Producer plays"), producer->Play());
-        FlushRenderingCommands();
-        TestTrue(TEXT("Consumer program"), consumer->SetEffect(asset));
-        TestTrue(TEXT("Field binding"), consumer->BindGeneratedTexture(TEXT("generatedField"), producer,
-            liberafx::gpu_payload::GeneratedOutput::Field));
-        consumer->SpawnPerSecond = 1;
-        TestTrue(TEXT("Consumer plays"), consumer->Play());
-        const auto started = FPlatformTime::Seconds();
-        for (auto frame = 0; frame < 120; ++frame)
-        {
-            producer->Tick(1.0f / 60);
-            consumer->Tick(1.0f / 60);
-        }
-        // Keep the single slot stable while inspecting transformed sampling.
-        consumer->SpawnPerSecond = 0;
-        for (auto transformed = 0; transformed < 2; ++transformed)
-        {
-            const auto matrix = transformed == 0 ? FMatrix44f::Identity : FMatrix44f(FTransform(
-                FQuat(FVector::UpVector, PI / 6), FVector(5, -2, 0), FVector(1.2, .8, 1)).ToMatrixWithScale().GetTransposed());
-            TestTrue(TEXT("Producer presentation"), producer->SetFluidPresentation(matrix, false));
-            producer->Tick(1.0f / 60);
-            consumer->Tick(1.0f / 60);
-            auto velocity = TArray<FVector4f>{};
-            auto dye = TArray<FVector4f>{};
-            TestTrue(TEXT("Velocity diagnostic"), ReadFluid2DField(producer->State, 0, velocity));
-            TestTrue(TEXT("Density diagnostic"), ReadFluid2DField(producer->State, 2, dye));
-            auto bytes = TArray<uint8>{};
-            bytes.SetNumZeroed(FTestParticle::GpuBytes);
-            auto copied = false;
-            const auto state = consumer->State;
-            ENQUEUE_RENDER_COMMAND(LiberaGpuFieldConsumerReadback)([state, &bytes, &copied](FRHICommandListImmediate& commands)
-            {
-                if (!state || !state->ParticleResources->ParticleBuffer())
-                {
-                    return;
-                }
-                FRHIGPUBufferReadback readback(TEXT("LiberaGpu.FieldConsumer"));
-                FRDGBuilder graph(commands);
-                const auto resourceOwner = state->ParticleResources;
-                AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(resourceOwner->ParticleBuffer()), bytes.Num());
-                graph.Execute();
-                if (WaitForLiberaGpuReadback(commands, readback))
-                {
-                    if (const auto* data = readback.Lock(bytes.Num()))
-                    {
-                        FMemory::Memcpy(bytes.GetData(), data, bytes.Num());
-                        copied = true;
-                        readback.Unlock();
-                    }
-                }
-            });
-            FlushRenderingCommands();
-            if (!TestTrue(TEXT("Consumer particle readback"), copied) || velocity.Num() == 0 || dye.Num() == 0)
-            {
-                break;
-            }
-            const auto particle = FTestParticle::Read(bytes.GetData());
-            const auto position = particle.PositionAge, actual = particle.VelocityLifetime;
-            const auto alive = particle.SeedAlive.Y;
-            const auto local = matrix.GetTransposed().Inverse().TransformPosition(FVector3f(position.X, position.Y, position.Z));
-            const auto u = local.X / 100 + .5f, v = local.Y / 100 + .5f;
-            if (mask)
-            {
-                TestEqual(TEXT("Same-frame density Alive mask"), alive != 0, sample(dye, u, v).W > .01f);
-            }
-            else
-            {
-                TestTrue(TEXT("Velocity particle is alive"), alive != 0);
-                const auto field = sample(velocity, u, v);
-                const auto expected = matrix.GetTransposed().TransformVector(FVector3f(field.X * 100, field.Y * 100, 0));
-                const auto difference = (FVector3f(actual.X, actual.Y, actual.Z) - FVector3f(expected)).Size();
-                TestTrue(TEXT("Same-frame transformed velocity matches CPU bilinear oracle"), difference < .02f);
-                // Color x, y: Field Inside at the particle and 1000 m beside it. Rotation: the F-Curve table at y -30.
-                auto color = FVector4f{};
-                auto rotation = 0.0f;
-                FMemory::Memcpy(&color, bytes.GetData() + 32, 16);
-                FMemory::Memcpy(&rotation, bytes.GetData() + 56, 4);
-                TestTrue(TEXT("Field Inside is true in the plane and false beside it"), color.X == 1 && color.Y == 0);
-                TestTrue(TEXT("The F-Curve table gives 0.5 at the particle"), FMath::Abs(rotation - .5f) < .001f);
-                AddInfo(FString::Printf(TEXT("Raw velocity transformed=%d error=%g"), transformed, difference));
-            }
-        }
-        AddInfo(FString::Printf(TEXT("%s 24x40, 120 frames plus diagnostic reads: %.3f ms; fluid allocation=%llu bytes"),
-            mode, (FPlatformTime::Seconds() - started) * 1000, uint64(settings.width) * settings.height * 144));
-        consumer->Stop();
-        producer->Stop();
-        FlushRenderingCommands();
-    }
-    consumer->Stop();
-    producer->Stop();
-    FlushRenderingCommands();
-    world->DestroyWorld(false);
     return !HasAnyErrors();
 }
 

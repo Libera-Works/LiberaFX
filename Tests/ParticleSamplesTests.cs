@@ -170,13 +170,11 @@ internal static class ParticleSamplesTests
                 var producer = LiberaFx.Tests.LocalFieldTestGraphs.LocalGraph(graph)!.Nodes.Single(node => node.Kind == GpuParticleEditorService.FluidKind);
                 var consumer = graph.Nodes.Single(node => node.Name == "Particles following fluid");
                 var state = GpuParticleEditorService.ReadState(consumer);
-                var fields = state.Program.Fields ?? [];
                 var update = state.Program.Kernels.Single(kernel => kernel.Stage == KernelStage.Update);
-                if (GpuParticleEditorService.ReadState(producer).Fluid2D is null || fields.Count != 2 ||
-                    fields.Any(field => field.Provider?.ProducerNodeId != producer.Id) ||
+                if (GpuParticleEditorService.ReadState(producer).Fluid2D is null ||
                     state.GeneratedResources is { Count: > 0 } ||
-                    !update.Nodes.Any(node => node.Op == GpuOp.SampleField && node.Resource == "velocity") ||
-                    !update.Nodes.Any(node => node.Op == GpuOp.SampleField && node.Resource == "density") ||
+                    !update.Nodes.Any(node => node.Op == GpuOp.WorldField && node.Resource == producer.Name && node.ComponentIndex == GpuWorldFields.Outputs["velocity"]) ||
+                    !update.Nodes.Any(node => node.Op == GpuOp.WorldField && node.Resource == producer.Name && node.ComponentIndex == GpuWorldFields.Outputs["density"]) ||
                     !update.Writes.Any(write => write.Attribute == "Position"))
                 {
                     throw new InvalidOperationException("GpuFluidVelocity must move particles with the Fluid 2D velocity field and glow by density.");
@@ -214,19 +212,11 @@ internal static class ParticleSamplesTests
                 if (name == "Fluid3DParticles")
                 {
                     var consumer = graph.Nodes.Single(node => node.Kind.Value == "GpuParticle");
-                    var fields = GpuParticleEditorService.ReadState(consumer).Program.Fields ?? [];
-                    var compiled = GpuParticleEditorService.Compile(GpuParticleEditorService.ReadState(consumer));
-                    if (fields.Count != 2 || fields.Any(field => field.Provider?.ProducerNodeId != producer.Id || !GpuFieldSlots.Volume(field)) ||
-                        gpu.RootElement.GetProperty("programs").GetArrayLength() != 1 ||
-                        !compiled.RegisterKernels.SelectMany(kernel => kernel.Instructions).Any(instruction =>
-                            instruction.Opcode == GpuInstructionOpcode.SampleField && (instruction.Integer0 & 0x200u) != 0))
-                        throw new InvalidOperationException("Fluid3DParticles must sample the Fluid 3D volume fields (op 52, flag 0x200).");
-                    // Unreal binds the producer's Published buffer, not a FieldOutput texture.
-                    var generated = gpu.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("generatedResources");
-                    if (generated.EnumerateObject().Count() != 2 || generated.EnumerateObject().Any(binding =>
-                            binding.Value.GetProperty("outputId").GetString() != "VolumeOutput" ||
-                            binding.Value.GetProperty("producerNodeId").GetGuid() != producer.Id))
-                        throw new InvalidOperationException("Fluid3DParticles must bind its volume fields as VolumeOutput.");
+                    var update = GpuParticleEditorService.ReadState(consumer).Program.Kernels.Single(kernel => kernel.Stage == KernelStage.Update);
+                    if (!new[] { "velocity", "density" }.All(output => update.Nodes.Any(node => node.Op == GpuOp.WorldField &&
+                            node.Resource == producer.Name && node.ComponentIndex == GpuWorldFields.Outputs[output])) ||
+                        gpu.RootElement.GetProperty("programs").GetArrayLength() != 1 || !volumes[0].TryGetProperty("fieldGrid", out _))
+                        throw new InvalidOperationException("Fluid3DParticles must read the velocity and the density of its fluid by name.");
                 }
                 if (name == "Fluid3DWorldField")
                 {

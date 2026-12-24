@@ -285,17 +285,6 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     auto worldFieldWords = 0u;
     auto worldFields = AddLiberaGpuWorldFieldUpload(graph, frame.WorldFields.Get(), frame.PointSets, *ProfileName, worldFieldWords);
     ++GLiberaGpuUploads;
-    // Fluid 3D: the one volume producer's Published buffer (validated per asset), else a cleared stand-in.
-    auto volumeFields = FRDGBufferRef{};
-    for (const auto& texture : Textures)
-        if (texture.bGeneratedVolume && texture.GeneratedOwner && texture.GeneratedOwner->Volume &&
-            texture.GeneratedOwner->Volume->HasPublished())
-            volumeFields = graph.RegisterExternalBuffer(texture.GeneratedOwner->Volume->Published());
-    if (!volumeFields)
-    {
-        volumeFields = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(FVector4f), 2), TEXT("LiberaGpu.NoVolumeFields"));
-        AddClearUAVPass(graph, graph.CreateUAV(volumeFields), 0u); ++GLiberaGpuPasses;
-    }
     // #175 GPU Event Points: the copies the last frame recorded were read by this frame's snapshot (recorded before the
     // systems step), so the frame's first step starts from a cleared buffer; a cleared stand-in without events.
     auto events = FRDGBufferRef{};
@@ -385,7 +374,6 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
             parameters->LiberaGpuTraceCount = executionTrace && executionTrace->Desc.BytesPerElement == 4 ? executionTrace->Desc.NumElements / 2 : 0;
             parameters->LiberaGpuWorldFieldData = graph.CreateSRV(worldFields);
             parameters->LiberaGpuWorldFieldWordCount = worldFieldWords;
-            parameters->LiberaGpuVolumeFields = graph.CreateSRV(volumeFields);
             parameters->LiberaGpuFlowMapSampler = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
             parameters->LiberaGpuCapacity = Capacity;
             parameters->LiberaGpuParticleBase = resourceOwner->ParticleBase(); // #278
@@ -526,34 +514,5 @@ void FLiberaGpuState::PrepareSimulationInputs(const FLiberaGpuFrame& frame, FVec
             texture = GWhiteTexture ? GWhiteTexture->TextureRHI.GetReference() : nullptr;
         }
         textures[textureIndex] = texture;
-        if (textureIndex < Textures.Num() && Textures[textureIndex].bGeneratedVolume &&
-            Textures[textureIndex].GeneratedOwner && Textures[textureIndex].GeneratedOwner->Volume)
-            LiberaFluid3DFieldMapping(*Textures[textureIndex].GeneratedOwner->Volume, DrawTransform,
-                &rows[textureIndex * 4]);
-        if (textureIndex < Textures.Num() && Textures[textureIndex].bGeneratedFields)
-        {
-            const auto& producer = Textures[textureIndex].GeneratedOwner;
-            if (producer)
-            {
-                const auto inverse = producer->FluidLocalToWorld.Inverse() * DrawTransform;
-                const auto worldToConsumer = DrawTransform.Inverse();
-                const auto width = producer->FluidSettings.domainWidth * producer->FluidSizeScale;
-                const auto height = producer->FluidSettings.domainHeight * producer->FluidSizeScale;
-                auto& u = rows[textureIndex * 4];
-                auto& v = rows[textureIndex * 4 + 1];
-                u = FVector4f(inverse.M[0][0], inverse.M[0][1], inverse.M[0][2], inverse.M[0][3]) / width; u.W += .5f;
-                v = FVector4f(inverse.M[1][0], inverse.M[1][1], inverse.M[1][2], inverse.M[1][3]) / height; v.W += .5f;
-                for (auto axis = 0; axis < 2; ++axis)
-                {
-                    const auto basis = FVector4f(producer->FluidLocalToWorld.M[0][axis], producer->FluidLocalToWorld.M[1][axis], producer->FluidLocalToWorld.M[2][axis], 0) * producer->FluidSizeScale;
-                    // W carries the grid resolution so Field2D Nearest sampling can snap to cell centres.
-                    rows[textureIndex * 4 + 2 + axis] = FVector4f(
-                        worldToConsumer.M[0][0] * basis.X + worldToConsumer.M[0][1] * basis.Y + worldToConsumer.M[0][2] * basis.Z,
-                        worldToConsumer.M[1][0] * basis.X + worldToConsumer.M[1][1] * basis.Y + worldToConsumer.M[1][2] * basis.Z,
-                        worldToConsumer.M[2][0] * basis.X + worldToConsumer.M[2][1] * basis.Y + worldToConsumer.M[2][2] * basis.Z,
-                        float(axis == 0 ? producer->FluidSettings.width : producer->FluidSettings.height));
-                }
-            }
-        }
     }
 }

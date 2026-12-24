@@ -45,8 +45,6 @@ internal static class GpuInstructionHandlers
     {
         registry.Encode(new FCurve(), GpuOp.FCurve);
         registry.Encode(new Decompose(), GpuOp.DecomposeTransform);
-        registry.Encode(new FlowMap(), GpuOp.SampleFlowMap);
-        registry.Encode(new Field(), GpuOp.SampleField, GpuOp.FieldInside);
         registry.Encode(new WorldField(), GpuOp.WorldField);
         registry.Encode(new SceneDepth(), GpuOp.SceneDepth, GpuOp.SceneCollide);
         registry.Encode(new PointSet(), GpuOp.PointSetSample, GpuOp.PointSetRead, GpuOp.PointSetCount);
@@ -96,51 +94,6 @@ internal static class GpuInstructionHandlers
                 check.Error(n, "DecomposeOutput", "Decompose Transform needs one of its outputs: position, rotation, quaternion, scale or valid.", "component");
             else if (n.Type != GpuOperationRegistry.DecomposeType(n.ComponentIndex.Value))
                 check.Error(n, "TypeMismatch", $"Decompose Transform output {GpuOperationRegistry.DecomposeOutputs[n.ComponentIndex.Value]} is {GpuOperationRegistry.DecomposeType(n.ComponentIndex.Value)}.", "out");
-        }
-    }
-
-    private sealed class FlowMap : IGpuInstructionHandler, IGpuOperatorChecks
-    {
-        public GpuInstructionWords Encode(GpuNode node, GpuEncoding encoding)
-        {
-            var slot = encoding.ResourceSlot(node.Resource!);
-            var settings = encoding.Resource(slot).FlowMap!;
-            var encoded = (uint)settings.Encoding;
-            if (node.Type != GpuType.Float3) return new(slot, encoded);
-            // A Float3 position is projected on two axes (u | v << 2, integer bits 16-19) of the world rectangle.
-            return new(slot, encoded | (uint)settings.AxisU << 16 | (uint)settings.AxisV << 18,
-                new((float)settings.WorldMinimumU, (float)settings.WorldMinimumV,
-                    (float)(settings.WorldMaximumU - settings.WorldMinimumU), (float)(settings.WorldMaximumV - settings.WorldMinimumV)));
-        }
-
-        public GpuNodePayload Payload(GpuOp op) => new(Resource: true);
-
-        public void ValidateConnected(GpuNode n, GpuNodeCheck check)
-        {
-            if (n.Resource is null || !check.Resources.TryGetValue(n.Resource, out var resource) || resource.Kind != ResourceKind.FlowMap2D)
-                check.Error(n, "FlowMapResource", "Flow-map sampling requires a declared FlowMap2D resource.", "resource");
-        }
-    }
-
-    private sealed class Field : IGpuInstructionHandler, IGpuOperatorChecks
-    {
-        public GpuInstructionWords Encode(GpuNode node, GpuEncoding encoding)
-        {
-            var slot = encoding.ResourceSlot(node.Resource!);
-            var field = encoding.Resource(slot).Field!;
-            var fallback = field.DefaultValue ?? [];
-            float Lane(int i) => i < fallback.Length ? (float)fallback[i] : 0f;
-            return new(slot, CompiledRegisterKernel.FieldEncoding(field), new(Lane(0), Lane(1), Lane(2), Lane(3)));
-        }
-
-        public GpuNodePayload Payload(GpuOp op) => new(Resource: true);
-
-        public void ValidateConnected(GpuNode n, GpuNodeCheck check)
-        {
-            if (n.Resource is null || !check.Resources.TryGetValue(n.Resource, out var slot) || slot.Field is not { } field)
-                check.Error(n, "FieldReference", "Field sampling requires a declared program field.", "resource");
-            else if (n.Op == GpuOp.SampleField && n.Type != GpuFieldSlots.ValueType(field))
-                check.Error(n, "TypeMismatch", $"Field '{field.Name}' samples as {GpuFieldSlots.ValueType(field)}.", "out");
         }
     }
 

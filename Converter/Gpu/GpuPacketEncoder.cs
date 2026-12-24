@@ -28,12 +28,10 @@ public sealed class GpuEncodedKernel
         offset >= 1u << 24 ? throw new InvalidOperationException("GPU operand offset out of range.")
             : offset | (uint)type << 24 | (constant ? ConstantBit : 0u);
 
-    /// <summary>Ops whose operand d is a Float4 immediate constant (bounds, default value, thickness, stream).</summary>
+    /// <summary>Ops whose operand d is a Float4 immediate constant (thickness, stream, table).</summary>
     public static bool HasImmediateOperand(GpuInstruction instruction) => instruction.Opcode switch
     {
-        GpuInstructionOpcode.SampleFlowMap => instruction.Type == GpuType.Float3,
-        GpuInstructionOpcode.SampleField or GpuInstructionOpcode.FieldInside or GpuInstructionOpcode.SceneDepth
-            or GpuInstructionOpcode.SceneCollide or GpuInstructionOpcode.PointSetSample or GpuInstructionOpcode.CurveLut => true,
+        GpuInstructionOpcode.SceneDepth or GpuInstructionOpcode.SceneCollide or GpuInstructionOpcode.PointSetSample or GpuInstructionOpcode.CurveLut => true,
         _ => false
     };
 

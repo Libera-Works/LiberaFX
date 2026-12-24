@@ -212,27 +212,6 @@ auto uploadFlowMap(RenderingDevice& device, const Ref<Texture2D>& texture, RID& 
     return Result::Ok;
 }
 
-auto uploadFlowMaps(RenderingDevice& device, EmitterConfig& emitter, std::array<RID, kLbMaxFlowResources>& flowMaps,
-    std::vector<RID>& owned, std::uint64_t& bytesUsed, String& error) -> Result
-{
-    flowMaps = {};
-    for (auto slot = 0u; slot < kLbMaxFlowResources; ++slot) {
-        auto& texture = emitter.flowTextures[slot];
-        if (texture.is_null()) {
-            continue;
-        }
-        auto rid = RID{};
-        if (const auto uploaded = uploadFlowMap(device, texture, rid, bytesUsed, error); uploaded != Result::Ok) return uploaded;
-        owned.push_back(rid);
-        flowMaps[slot] = rid;
-        texture.unref();
-    }
-    // Field2D slots keep the producer texture resolved for this scope (borrowed, never owned).
-    for (auto slot = 0u; slot < kLbMaxFlowResources; ++slot)
-        if (emitter.fieldTextures[slot].is_valid()) flowMaps[slot] = emitter.fieldTextures[slot]->get_texture_rd_rid();
-    return Result::Ok;
-}
-
 auto freezeFlowMaps(RenderingDevice& device, const std::array<RID, kLbMaxFlowResources>& source,
     std::array<RID, kLbMaxFlowResources>& frozen, String& error) -> Result
 {
@@ -319,7 +298,7 @@ auto packetRegisters(const PackedByteArray& packet) -> std::uint32_t
 }
 
 auto createKernelUniforms(RenderingDevice& device, const RID& shader, const RID& fieldSampler,
-    const RID& emptyField, const std::array<RID, 3>& standIns, const EmitterResources& resourceOwner,
+    const RID& emptyField, const std::array<RID, 2>& standIns, const EmitterResources& resourceOwner,
     const RID& packet) -> RID
 {
     auto bindings = TypedArray<RDUniform>{};
@@ -327,23 +306,22 @@ auto createKernelUniforms(RenderingDevice& device, const RID& shader, const RID&
     bindings.append(storageUniform(1, resourceOwner.customStorage));
     bindings.append(storageUniform(2, resourceOwner.registers));
     bindings.append(storageUniform(3, packet));
-    bindings.append(storageUniform(4, resourceOwner.volumeFields.is_valid() ? resourceOwner.volumeFields : standIns[0]));
-    bindings.append(storageUniform(5, resourceOwner.worldFields.is_valid() ? resourceOwner.worldFields : standIns[1]));
-    bindings.append(storageUniform(6, resourceOwner.events));
-    bindings.append(storageUniform(7, resourceOwner.boundTrace ? resourceOwner.executionTrace : standIns[2]));
-    bindings.append(storageUniform(8, resourceOwner.fieldMappingStorage));
-    bindings.append(storageUniform(9, resourceOwner.fieldMappingStorage)); // #274 Instances: not read by one system
+    bindings.append(storageUniform(4, resourceOwner.worldFields.is_valid() ? resourceOwner.worldFields : standIns[0]));
+    bindings.append(storageUniform(5, resourceOwner.events));
+    bindings.append(storageUniform(6, resourceOwner.boundTrace ? resourceOwner.executionTrace : standIns[1]));
+    bindings.append(storageUniform(7, resourceOwner.fieldMappingStorage));
+    bindings.append(storageUniform(8, resourceOwner.fieldMappingStorage)); // #274 Instances: not read by one system
     for (auto slot = 0u; slot < kLbMaxFlowResources; ++slot)
     {
         bindings.append(samplerUniform(kLbFlowMapBinding + static_cast<std::int32_t>(slot), fieldSampler,
             resourceOwner.flowMaps[slot].is_valid() ? resourceOwner.flowMaps[slot] : emptyField));
     }
-    bindings.append(storageUniform(14, resourceOwner.spawnState)); // #212 SpawnState
+    bindings.append(storageUniform(13, resourceOwner.spawnState)); // #212 SpawnState
     return device.uniform_set_create(bindings, shader, 0);
 }
 
 auto uploadWorldFields(RenderingDevice& device, const RID& shader, const RID& fieldSampler,
-    const RID& emptyField, const std::array<RID, 3>& standIns, EmitterResources& resourceOwner) -> bool
+    const RID& emptyField, const std::array<RID, 2>& standIns, EmitterResources& resourceOwner) -> bool
 {
     // A new Scene Depth texture (W7c): rebind the kernels.
     if (resourceOwner.sceneDepthStale)
@@ -393,7 +371,7 @@ auto uploadWorldFields(RenderingDevice& device, const RID& shader, const RID& fi
 
 auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publishShader,
     const RID& publishPipeline, const RID& fieldSampler, const RID& emptyField, const RID& renderShader,
-    const std::array<RID, 3>& standIns, Emitter& emitter, String& error,
+    const std::array<RID, 2>& standIns, Emitter& emitter, String& error,
     const EmitterResources* copySource, bool captureExecution) -> Result
 {
     auto& resourceOwner = emitter.particleResources();
@@ -728,93 +706,29 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
     return Result::Ok;
 }
 
-auto resolveGeneratedEmitterTextures(Emitter& emitter, PackageFluid2DRenderer* fluids, PackageFluid3DRenderer* volumes,
-    String& error, const std::vector<std::pair<NodeId, std::uint64_t>>& scopes) -> Result
+auto updateFieldMappings(Emitter& emitter, Node3D* root, const Transform3D& consumer, String& error) -> Result
 {
-    auto own = std::vector<std::pair<NodeId, std::uint64_t>>{{emitter.containerId, emitter.instanceId}};
-    const auto& candidates = scopes.empty() ? own : scopes;
-    // The first scope (own, then the ancestors) that runs the producer.
-    const auto find = [&](const NodeId& producer, bool fields, bool straight, NodeId& scope, std::uint64_t& instance) {
-        if (!fluids) return Ref<Texture2D>{};
-        for (const auto& [container, id] : candidates)
-        {
-            auto texture = fluids->outputTexture(producer, container, id, fields, straight);
-            if (texture.is_valid()) { scope = container; instance = id; return texture; }
-        }
-        return Ref<Texture2D>{};
-    };
-
-    // Field2D slots (#82) borrow their producer's FieldOutput texture from this scope or an ancestor's.
-    for (auto slot = 0u; slot < kLbMaxFlowResources; ++slot)
-    {
-        if (!emitter.fieldSlots[slot]) continue;
-        if (emitter.fieldVolumes[slot])
-        {
-            // Fluid 3D (§6.1): the producer's Published grid at binding 4, from this scope or an ancestor's.
-            auto published = RID{};
-            for (const auto& [container, id] : candidates)
-            {
-                published = volumes ? volumes->published(emitter.fieldProducers[slot], container, id) : RID{};
-                if (published.is_valid()) { emitter.fieldScopes[slot] = container; emitter.fieldInstances[slot] = id; break; }
-            }
-            if (!published.is_valid()) return fail(error, "The Fluid 3D Field producer is unavailable in this scope", Result::NotReady);
-            emitter.volumeFields = published;
-            continue;
-        }
-        const auto texture = find(emitter.fieldProducers[slot], true, false, emitter.fieldScopes[slot], emitter.fieldInstances[slot]);
-        auto* native = Object::cast_to<Texture2DRD>(texture.ptr());
-        if (!native || !native->get_texture_rd_rid().is_valid())
-            return fail(error, "The Field producer is unavailable in this scope", Result::NotReady);
-        emitter.fieldTextures[slot] = Ref<Texture2DRD>(native);
-        emitter.flowMaps[slot] = native->get_texture_rd_rid();
-    }
-    return Result::Ok;
-}
-
-auto updateFieldMappings(Emitter& emitter, PackageFluid2DRenderer* fluids, PackageFluid3DRenderer* volumes, Node3D* root,
-    Transform3D consumer, String& error) -> Result
-{
-    // Each Field2D slot's plane mapping (#82), as Unreal: simulation space → producer uv (rows 0-1, w = offset)
-    // and the producer's grid axes in simulation space (rows 2-3, w = grid width / height).
-    const auto any = [](const auto& slots) { return std::any_of(slots.begin(), slots.end(), [](bool slot) { return slot; }); };
-    if (!any(emitter.fieldSlots) && !any(emitter.sceneDepthSlots)) return Result::Ok;
+    if (std::none_of(emitter.sceneDepthSlots.begin(), emitter.sceneDepthSlots.end(), [](bool slot) { return slot; })) return Result::Ok;
     auto& resourceOwner = emitter.particleResources();
     if (resourceOwner.fieldMappingData.size() < static_cast<std::int64_t>(kLbFieldMappingBytes)) return fail(error, "GPU field mappings are not allocated", Result::NotReady);
     // Scene Depth slots (W7c): the captured depth texture and simulation → view rows.
-    if (any(emitter.sceneDepthSlots))
-    {
-        ensureSceneDepthCapture(root ? root->get_viewport() : nullptr);
-        auto rows = std::array<Vector4, 4>{};
-        const auto valid = sceneDepthMapping(consumer, emitter.originHost, rows);
-        const auto& depth = kLbSceneDepth();
-        for (auto slot = 0u; slot < kLbMaxFlowResources; ++slot)
-        {
-            if (!emitter.sceneDepthSlots[slot]) continue;
-            for (auto row = 0u; row < 4; ++row)
-                for (auto lane = 0u; lane < 4; ++lane)
-                    putFloat(resourceOwner.fieldMappingData.ptrw() + (slot * 16 + row * 4 + lane) * 4, valid ? static_cast<float>(rows[row][lane]) : 0.0f);
-            const auto texture = valid ? depth.texture : RID{};
-            if (resourceOwner.flowMaps[slot] != texture) { resourceOwner.flowMaps[slot] = texture; resourceOwner.sceneDepthStale = true; }
-        }
-        if (valid && resourceOwner.sceneDepthGeneration != depth.generation)
-        {
-            resourceOwner.sceneDepthGeneration = depth.generation;
-            resourceOwner.sceneDepthStale = true;
-        }
-    }
+    ensureSceneDepthCapture(root ? root->get_viewport() : nullptr);
+    auto rows = std::array<Vector4, 4>{};
+    const auto valid = sceneDepthMapping(consumer, emitter.originHost, rows);
+    const auto& depth = kLbSceneDepth();
     for (auto slot = 0u; slot < kLbMaxFlowResources; ++slot)
     {
-        if (!emitter.fieldSlots[slot]) continue;
-        auto mapping = std::array<Vector4, 4>{};
-        const auto mapped = emitter.fieldVolumes[slot]
-            ? volumes ? volumes->fieldMapping(emitter.fieldProducers[slot], emitter.fieldScopes[slot], emitter.fieldInstances[slot],
-                consumer, mapping, error) : fail(error, "The Fluid 3D Field producer is unavailable in this scope", Result::NotReady)
-            : fluids ? fluids->fieldMapping(emitter.fieldProducers[slot], emitter.fieldScopes[slot], emitter.fieldInstances[slot],
-                consumer, mapping, error) : fail(error, "The Field producer is unavailable in this scope", Result::NotReady);
-        if (mapped != Result::Ok) return mapped;
+        if (!emitter.sceneDepthSlots[slot]) continue;
         for (auto row = 0u; row < 4; ++row)
             for (auto lane = 0u; lane < 4; ++lane)
-                putFloat(resourceOwner.fieldMappingData.ptrw() + (slot * 16 + row * 4 + lane) * 4, static_cast<float>(mapping[row][lane]));
+                putFloat(resourceOwner.fieldMappingData.ptrw() + (slot * 16 + row * 4 + lane) * 4, valid ? static_cast<float>(rows[row][lane]) : 0.0f);
+        const auto texture = valid ? depth.texture : RID{};
+        if (resourceOwner.flowMaps[slot] != texture) { resourceOwner.flowMaps[slot] = texture; resourceOwner.sceneDepthStale = true; }
+    }
+    if (valid && resourceOwner.sceneDepthGeneration != depth.generation)
+    {
+        resourceOwner.sceneDepthGeneration = depth.generation;
+        resourceOwner.sceneDepthStale = true;
     }
     return Result::Ok;
 }

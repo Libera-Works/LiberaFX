@@ -2942,7 +2942,9 @@
       "ui": ["--local-field"],
       "tests": {
         "dotnet": ["--local-field"],
-        "unreal": ["Libera.GPU.Compute.FlowMapTextureSampling"]
+        "unreal": ["Libera.Runtime.GpuFluid"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaGpuFluidVerification.Run"],
+        "godot": ["gpu_fluid_smoke"]
       },
       "smoke": {
         "dotnet": ["--local-field"]
@@ -3092,7 +3094,6 @@
         "ctest": ["liberafx_fluid2d_contract_tests", "liberafx_fluid2d_contract_fixture_tests"],
         "unreal": [
           "Libera.GPU.Fluid2D.ExecutionAndPlaneFramebuffer",
-          "Libera.GPU.Fluid2D.GeneratedFieldConsumers",
           "Libera.GPU.Fluid2D.ModelsAndSceneFramebuffer",
           "Libera.GPU.Fluid2D.VorticityConfinement",
           "Libera.Runtime.SceneColour",

@@ -8,7 +8,7 @@
   "Fluid3D.Pass.Clear": "圧力をクリア",
   "Fluid3D.Pass.InitializeWater": "最初の水を満たす",
   "Fluid3D.Pass.AdvectVelocity": "速度を移流",
-  "Fluid3D.Pass.ApplyForces": "力を加える（浮力、重力、ソース、渦、フォースノード、ワールドフォース）",
+  "Fluid3D.Pass.ApplyForces": "力を加える（浮力、重力、ソース、渦、フォースノード、Pushed by）",
   "Fluid3D.Pass.Divergence": "発散",
   "Fluid3D.Pass.Jacobi": "圧力を解く",
   "Fluid3D.Pass.ProjectVelocity": "速度を投影（閉じた壁）",

@@ -4,17 +4,8 @@ using System.Text.Json.Serialization;
 namespace LiberaFx.Converter.Gpu;
 
 public enum CompilationPurpose { SourceExport }
-public sealed record ResourceMetadata(string Id, ResourceKind Kind, int Register, uint Width, uint Height,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FlowMapSettings? FlowMap = null)
-{
-    /// <summary>Field2D slots carry the field contract the runtime samples with.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Fields.FieldDescriptor? Field { get; init; }
-}
-public sealed record KernelMetadata(string Id, KernelStage Stage, uint ThreadsX, uint DispatchGroupsX)
-{
-    public IReadOnlyList<string> FlowMapResourceIds { get; init; } = [];
-}
+public sealed record ResourceMetadata(string Id, ResourceKind Kind, int Register, uint Width, uint Height);
+public sealed record KernelMetadata(string Id, KernelStage Stage, uint ThreadsX, uint DispatchGroupsX);
 public sealed record FlowMetadata(string Id, FlowKind Kind, string? KernelId, string? ResourceId);
 public sealed record GpuCustomAttributeMetadata(string Id, Guid Key, GpuType Type, int FloatOffset);
 public sealed record GpuExportMetadata
@@ -83,14 +74,10 @@ public sealed class CompiledGpuProgram
         UnwrittenAttributes = unwritten;
         snapshot = p; ProgramId = p.Id; Capacity = p.Capacity; CanonicalJson = json; ContentHash = GpuHash.Of(json);
         Kernels = Array.AsReadOnly(p.Kernels.Select((k, i) => new KernelMetadata(
-            k.Id, k.Stage, 64, (p.Capacity + 63) / 64)
-        {
-            FlowMapResourceIds = Array.AsReadOnly(k.Nodes.Where(node => node.Op is GpuOp.SampleFlowMap or GpuOp.SampleField or GpuOp.FieldInside)
-                .Select(node => node.Resource!).Distinct(StringComparer.Ordinal).OrderBy(id => id, StringComparer.Ordinal).ToArray())
-        }).ToArray());
-        var slots = GpuFieldSlots.Resources(p);
+            k.Id, k.Stage, 64, (p.Capacity + 63) / 64)).ToArray());
+        var slots = GpuSceneDepth.Resources(p);
         Resources = Array.AsReadOnly(slots.Select((r, i) =>
-            new ResourceMetadata(r.Id, r.Kind, i, r.Width, r.Height, r.FlowMap) { Field = r.Field }).ToArray());
+            new ResourceMetadata(r.Id, r.Kind, i, r.Width, r.Height)).ToArray());
         Flow = Array.AsReadOnly(p.Flow.Select(f => new FlowMetadata(f.Id, f.Kind, f.Kernel, f.Resource)).ToArray());
         var worldFields = p.WorldFields ?? GpuWorldFields.Used(p);
         WorldFields = Array.AsReadOnly(worldFields.ToArray());

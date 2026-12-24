@@ -117,7 +117,7 @@ internal static class Fluid2DAuthoringTests
                 Fluid2DCompiler.Parse(GpuParticleEditorService.Export(vm.State, "json")).Width == 24,
                 "Source exports must describe the selected simulation, not the dormant particle graph.");
             Require(GpuParticleEditorService.ExportMetadata(vm.State, "json") is Fluid2DExportMetadata
-                { Kind: "Fluid2D", ShaderModule: "fluid-2d", UniformBufferBytes: 672, RuntimeExecuted: false } &&
+                { Kind: "Fluid2D", ShaderModule: "fluid-2d", UniformBufferBytes: 608, RuntimeExecuted: false } &&
                 ResourceAssignment.Targets(graph.GetNode(node.Id),
                     new EngineAsset("builtin:white", "White", "texture", "Core")).Count == 0,
                 "Fluid source metadata and resource assignment must not expose dormant particle resources.");
@@ -327,7 +327,7 @@ internal static class Fluid2DAuthoringTests
             if (mode is "generated-fields" or "generated-mask")
             {
                 // The producer plane spans 100 units (set above): the consumer at (0, -30, 0) samples uv (0.5, 0.2).
-                CreateGeneratedFieldConsumer(scope, fluid.Id, mode == "generated-mask");
+                CreateGeneratedFieldConsumer(scope, fluid.Name, mode == "generated-mask");
             }
             if (mode == "mixed")
             {
@@ -472,20 +472,18 @@ internal static class Fluid2DAuthoringTests
             [new(model.Id, draw.Id, modelPin, "value"), new(material.Id, draw.Id, materialPin, "value")]);
     }
 
-    private static GraphNodeViewModel CreateGeneratedFieldConsumer(GraphWorkspaceViewModel graph, Guid producer, bool mask)
+    private static GraphNodeViewModel CreateGeneratedFieldConsumer(GraphWorkspaceViewModel graph, string fluid, bool mask)
     {
         var consumer = GpuParticleEditorService.Create(graph, 420, 80);
-        var output = LiberaFx.Converter.Gpu.Fields.FieldProviders.Fluid2D[mask ? 1 : 0];
         GpuParticleEditorService.Apply(graph, consumer.Id, [
             new() { Action = "capacity", Capacity = 1 },
-            new() { Action = "field-add", Field = LiberaFx.Converter.Gpu.Fields.FieldProviders.Describe(output, producer, "generatedField") },
             new() { Action = "text", KernelId = "spawn", Text =
                 "@Position = float3(0,-30,0); @Velocity = float3(0,0,0); @Lifetime = 100; @Size = float2(.1,.1); @Color = float4(1,1,1,1);" },
             new() { Action = "text", KernelId = "update", Text = mask
-                ? "@Alive = greaterthan(sampleField(\"generatedField\", @Position), .01);"
-                : "@Velocity = sampleField(\"generatedField\", @Position);" +
-                  " @Color = float4(select(fieldInside(\"generatedField\", @Position), 1, 0)," +
-                  " select(fieldInside(\"generatedField\", add(@Position, float3(1000,0,0))), 1, 0), 0, 1);" }
+                ? $"@Alive = greaterthan(worldField(\"{fluid}:density\", @Position), .01);"
+                : $"@Velocity = worldField(\"{fluid}:velocity\", @Position);" +
+                  $" @Color = float4(worldField(\"{fluid}:inside\", @Position)," +
+                  $" worldField(\"{fluid}:inside\", add(@Position, float3(1000,0,0))), 0, 1);" }
         ], requireValid: true);
         // The engine tests check Rotation: an F-Curve table (the text form has no curves), 0.25 at y -40 to 0.75 at y -20.
         if (!mask)
@@ -512,52 +510,23 @@ internal static class Fluid2DAuthoringTests
         return consumer;
     }
 
-    // Fields (#82): a GPU Particle reads a Fluid 2D node's fields without Flow Maps.
+    // A GPU Particle reads a Fluid 2D as a Field, by its name: nothing to declare, no texture slot (#455).
     private static void VerifyFieldBindings()
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         var (fluidGraph, producer) = LocalFieldTestGraphs.AddFluid(graph);
         Require(GpuParticleEditorService.ReadState(producer).Fluid2D is not null, "A new Fluid 2D node simulates a fluid.");
-        var consumer = CreateGeneratedFieldConsumer(graph, producer.Id, mask: false);
-        var state = GpuParticleEditorService.ReadState(graph.GetNode(consumer.Id));
-        var field = state.Program.Fields!.Single();
-        Require(field.Semantic == LiberaFx.Converter.Gpu.Fields.FieldSemantic.Velocity && field.Provider!.ProducerNodeId == producer.Id &&
-            GpuProgramDeliveryService.Validate(graph.CreateSnapshot()).Count == 0, "A GPU Particle declares a valid Fluid 2D velocity field.");
-        var snapshot = graph.CreateSnapshot();
-        using (var payload = JsonDocument.Parse(GpuProgramDeliveryService.CreateExecutablePayload(snapshot)))
+        var consumer = CreateGeneratedFieldConsumer(graph, producer.Name, mask: false);
+        Require(graph.ReadableFieldNames(consumer.Id).Contains(producer.Name) && GpuProgramDeliveryService.Validate(graph.CreateSnapshot()).Count == 0,
+            "The fluid is one of the Fields that the particle can read.");
+        var package = SpawnableGroupPackage.Compile(graph.CreateSnapshot());
+        using (var payload = JsonDocument.Parse(package.RootGpuPrograms))
         {
-            var unreal = payload.RootElement.GetProperty("programs")[0].GetProperty("delivery");
-            var binding = unreal.GetProperty("generatedResources").GetProperty("generatedField");
-            var slot = unreal.GetProperty("metadata").GetProperty("resources").EnumerateArray()
-                .Single(resource => resource.GetProperty("id").GetString() == "generatedField");
-            Require(binding.GetProperty("producerNodeId").GetGuid() == producer.Id && binding.GetProperty("outputId").GetString() == "FieldOutput" &&
-                slot.GetProperty("kind").GetString() == "Field2D" &&
-                slot.GetProperty("field").GetProperty("semantic").GetString() == "Velocity",
-                "The package carries the field contract and binds its slot to the provider's field texture.");
+            var delivery = payload.RootElement.GetProperty("programs")[0].GetProperty("delivery");
+            Require(delivery.GetProperty("metadata").GetProperty("resources").GetArrayLength() == 0 &&
+                payload.RootElement.GetProperty("fluidPrograms")[0].TryGetProperty("fieldGrid", out _),
+                "The reader takes no texture slot, and the fluid has a grid for its readers.");
         }
-        GpuParticleEditorService.Apply(graph, consumer.Id, [new() { Action = "field-update",
-            Field = field with { OutOfBounds = LiberaFx.Converter.Gpu.Fields.FieldOutOfBounds.Zero } }], requireValid: true);
-        Require(GpuParticleEditorService.ReadState(graph.GetNode(consumer.Id)).Program.Fields!.Single().OutOfBounds ==
-            LiberaFx.Converter.Gpu.Fields.FieldOutOfBounds.Zero, "Field policy edits apply.");
-        GpuParticleEditorService.Apply(graph, consumer.Id, [new() { Action = "field-update", Field = field with { Name = "flow" } }], requireValid: true);
-        Require(GpuParticleEditorService.ReadState(graph.GetNode(consumer.Id)).Program.Kernels
-            .SelectMany(kernel => kernel.Nodes).Single(node => node.Op == GpuOp.SampleField).Resource == "flow",
-            "Renaming a field keeps its Sample Field nodes connected.");
-        Require(graph.History.Undo() && graph.History.Undo() && GraphSnapshot.ContentEquals(snapshot, graph.CreateSnapshot()) &&
-            graph.History.Redo() && graph.History.Redo(), "Field edits support Undo/Redo.");
-        try
-        {
-            GpuParticleEditorService.Apply(graph, consumer.Id, [new() { Action = "field-remove", Field = field }]);
-            throw new InvalidOperationException("A sampled field was removed.");
-        }
-        catch (ArgumentException) { }
-        try
-        {
-            GpuParticleEditorService.Apply(graph, consumer.Id, [new() { Action = "field-add",
-                Field = field with { Id = Guid.NewGuid(), Name = "bad", Unit = LiberaFx.Converter.Gpu.Fields.FieldUnit.Metres } }]);
-            throw new InvalidOperationException("A field with a mismatched unit was accepted.");
-        }
-        catch (ArgumentException) { }
         try
         {
             GpuParticleEditorService.Apply(graph, consumer.Id, [new() { Action = "fluid-settings", Fluid2D = new() }]);
@@ -572,16 +541,16 @@ internal static class Fluid2DAuthoringTests
             Require(GraphSnapshot.ContentEquals(current, ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph),
                 "Fields and Fluid 2D nodes survive project save/load.");
         }
-        var copy = Guid.NewGuid();
-        var source = current.Nodes.Single(node => node.Id == consumer.Id);
-        var remapped = GpuParticleEditorService.ReadState(source with
-        {
-            Parameters = GpuParticleEditorService.RemapReferences(source, new Dictionary<Guid, Guid> { [producer.Id] = copy, [consumer.Id] = Guid.NewGuid() })
-        });
-        Require(remapped.Program.Fields!.Single().Provider!.ProducerNodeId == copy, "Copying a provider with its consumer remaps the field.");
         fluidGraph.DeleteNode(fluidGraph.GetNode(producer.Id));
-        Require(GpuProgramDeliveryService.Validate(graph.CreateSnapshot()).Any(item => item.Diagnostic.Code == "FieldProvider"),
-            "A field without its Fluid 2D provider is diagnosed.");
+        try
+        {
+            SpawnableGroupPackage.Compile(graph.CreateSnapshot());
+            throw new InvalidOperationException("A particle that reads a deleted fluid was compiled.");
+        }
+        catch (Exception error) when (error is InvalidDataException or GpuValidationException)
+        {
+            Require(error.Message.Contains(producer.Name, StringComparison.Ordinal), "The error names the Field that is missing: " + error.Message);
+        }
     }
 
     private static void VerifyGeneratedBindings()

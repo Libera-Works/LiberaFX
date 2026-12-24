@@ -278,6 +278,3 @@ struct FLiberaGpuFluid3DConfiguration
 
     FMatrix44f DomainToEffect() const { return EffectToHost.Inverse() * DomainToHost; }
 };
-
-// Rows 0-2 map consumer simulation positions to the normalized domain; row 3 = (W, H, D, cells).
-void LiberaFluid3DFieldMapping(const FLiberaGpuFluid3D& producer, const FMatrix44f& consumerDrawTransform, FVector4f* rows);

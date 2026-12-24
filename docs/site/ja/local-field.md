@@ -61,7 +61,7 @@ title: Local Field
 
 | ノード | 追加するもの |
 | --- | --- |
-| **Fluid 2D**・**Fluid 3D** | [Fluid](fluid.md)。Fluid 2D は速度・密度・温度を、Fluid 3D はボリュームの速度・密度・温度を出します。ダブルクリックで Fluid Flow が開きます。 |
+| **Fluid 2D**・**Fluid 3D** | [Fluid](fluid.md)。速度・密度・温度を出します。ダブルクリックで Fluid Flow が開きます。 |
 | **Flow Map Field** | テクスチャから作る [Flow Map Field](#flow-map-field)。流れの速度（m/s）を出します。 |
 | Field のノード | 下の [Field の種類](#local-field-graph-force-fields)。 |
 | **親の行列**（Owner Matrix）・**Transform (位置・回転・スケール)**・**行列を作成 (Compose Matrix)**・**行列の積 (Matrix Multiply)** | Fluid の置き場所を決めます。Fluid の **描画行列**（Draw Matrix）につなぎます。つながないと Fluid はワールド原点に置かれます。Owner Matrix をつなぐと、エフェクトを再生するオブジェクトと一緒に動きます。 |
@@ -99,19 +99,14 @@ World Field のグラフとの違い:
 
 読み手には、自分のスコープと上のスコープの Local Field が見えます。
 
-**Field のノードは名前で読みます。** World Field と同じです。
+グラフにあるものは、Field のノードも、流体も、Flow Map Field も、World Field と同じように名前で読みます。
 
 - **CPU パーティクル:** Spawn / Update ステージの **World Field** ノード。**ノードを追加 ▸ Field ▸ ◇ 名前** に、このスコープから読める Local Field、続いて World Field が並びます。
-- **GPU パーティクル:** `worldField("Vortex:force", @Position)` または World Field 命令。パーティクルの **Local Field** カードに、読める Field のノードが出ます。
+- **GPU パーティクル:** `worldField("Vortex:force", @Position)` または World Field 命令。パーティクルの **Local Field** カードに、読める Field が出ます。
 
-**Fluid と Flow Map Field は Slot で読みます。** 読めるのは GPU パーティクルです。
+流体と Flow Map Field は、**Velocity**・**Density**・**Temperature**・**Inside** を出します。だれも読まない流体は、読むための格子を作りません。例は [別の GPU パーティクルを動かす](fluid.md#drive-another-gpu-particle-system) を参照してください。
 
-1. GPU パーティクルを開きます。Flow のいちばん上に **Local Field** カードがあり、使っている Slot の数（例：*1 / 4*）が出ます。
-2. カードを押すと、インスペクターに **Slot** が 4 つ並びます。Slot で、このスコープから見える Fluid か Flow Map Field の出力（「ノード · 出力（スコープ）」）を選びます。
-3. Slot は `velocity` などの名前の Field になります。名前は **名前** で変えられます。必要なら **サンプリング**・**範囲外**・**時間** を設定します。
-4. カーネルでは `sampleField("velocity", @Position)` または **Sample Field** ノードで読みます。**Field Inside** は、点が Fluid の格子の中にあるかを返します。
-
-Field の名前は、その GPU パーティクル自身のリソース名と重ならないようにします。Slot を **(None)** に戻すと Field は消えます。例は [別の GPU パーティクルを動かす](fluid.md#drive-another-gpu-particle-system) を参照してください。
+**読むタイミング。** GPU パーティクルは、同じエフェクトの流体を同じフレームで読みます。CPU パーティクルは GPU から読み戻すので、2〜3 フレーム遅れます。Flow Map は変わらないので、遅れは見えません。
 
 <a id="local-collect"></a>
 
@@ -139,7 +134,7 @@ Local Field グラフの **Collect Libera Particles** は、このエフェク�
 
 ## Flow Map Field
 
-Flow Map Field は、テクスチャに描いた固定の速度場をパーティクルに与えます。テクスチャの RG が符号付き正規化の速度です（0.5 が 0）。
+Flow Map Field は、テクスチャに描いた固定の流れを出します。止まっている流体と同じ Field です。パーティクルが読めるほか、流体を押すこと（**Pushed by**）も、[Carry Field](fields.md#carry-field) の流れにすることもできます。テクスチャの RG が符号付き正規化の速度です（0.5 が 0）。絵の最初の行が V = 0 です。
 
 ノードを選んで（または Local Field 画面のカードを押して）、インスペクターで次を設定します。
 
@@ -149,6 +144,7 @@ Flow Map Field は、テクスチャに描いた固定の速度場をパーテ�
 | **U 軸 / V 軸** | テクスチャの U と V がエフェクトのどの軸に沿うか。0 = X、1 = Y、2 = Z。既定は X と Z（地面）。 |
 | **ワールド最小 / 最大（U, V）** | テクスチャが覆うワールドの範囲。既定は (−1, −1)〜(1, 1)。 |
 | **スケール（最大で m/s）** | RG が最大のときの速度。流れ = テクスチャの符号付き正規化 RG × スケール。既定は 1。 |
+| **セル数** | 格子の一辺のセルの数（8〜256）。既定は 128。多いほど、テクスチャの細い線が残ります。 |
 | **焼き込み元の World Field・焼き込む時刻・焼き込む平面の高さ・焼き込み解像度** | 下の **テクスチャを焼き込み** の設定です。 |
 
 **World Field からテクスチャを焼き込む。** **焼き込み元の World Field** にこのエフェクトの World Field の名前（風・渦・Simulation Field など）を入れ、時刻と平面の高さ（U でも V でもない軸）を決めて、ノードプロパティの **テクスチャを焼き込み** を押します。エディタはエフェクトを 0 秒からその時刻まで動かし、保存済みプロジェクトの隣に `Baked/<ノード名>.png` を書き出して、見つかった最大の押す力を **スケール** に設定します。PNG はリニア（sRGB でない）テクスチャとしてエンジンにインポートし、**テクスチャ** にその資産を指定してください。コマンドラインからも同じ焼き込みができます（[一括変換・ビルド連携](batch-conversion.md)）。焼き込み中は、エフェクトの何かが Field を読んでいる必要があります。
@@ -159,6 +155,6 @@ Flow Map Field の再生にエンジン側の追加設定はいりません。
 
 ## 制限
 
-- Fluid と Flow Map Field を読めるのは **GPU パーティクルだけ**です（CPU で読むには GPU → CPU の読み戻しが必要になるため）。Field のノードは CPU・GPU のどちらのパーティクルも読めます。
-- ひとつの GPU パーティクルの Slot は **4 つまで**、読める **Fluid 3D は 1 つまで**です。
-- **Field Inside** は Flow Map Field を読めません。Flow Map は範囲全体を覆うためです。
+- Field の名前は、エフェクトの中で 1 つだけです。読まれる流体が 2 つあるとき、同じ名前にはできません。
+- Flow Map Field の格子は 256 × 256 まで、スケールは 1000 m/s までです。
+- 範囲の外では、Flow Map Field は 0 を返します。

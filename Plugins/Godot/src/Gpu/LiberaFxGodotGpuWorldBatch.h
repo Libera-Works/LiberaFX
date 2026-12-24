@@ -14,7 +14,7 @@ struct GpuWorldBatchContext
 {
     godot::RenderingDevice* device = nullptr;
     godot::RID shader, fieldSampler, emptyField, pipeline;
-    std::array<godot::RID, 3> standIns{};
+    std::array<godot::RID, 2> standIns{};
     // Runs a task on Godot's render thread (the first player's queue).
     std::function<Result(std::function<Result()>)> run;
 };

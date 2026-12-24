@@ -137,7 +137,6 @@ void DispatchRange(FRHICommandListImmediate& commandList, const FLiberaGpuPool& 
         return buffer;
     };
     auto trace = standIn(4, 2, TEXT("LiberaGpu.NoExecutionTrace"));
-    auto volumeFields = standIn(sizeof(FVector4f), 2, TEXT("LiberaGpu.NoVolumeFields"));
     auto events = standIn(kLbGpuParticleStrideBytes, 1, TEXT("LiberaGpu.NoEvents"));
     auto spawnState = standIn(4, liberafx::gpu::event_spawn::kLbEventSpawnStateWords, TEXT("LiberaGpu.NoSpawnState"));
     auto shader = TShaderMapRef<FLiberaGpuInterpreterCS>(GetGlobalShaderMap(GMaxRHIFeatureLevel));
@@ -159,7 +158,6 @@ void DispatchRange(FRHICommandListImmediate& commandList, const FLiberaGpuPool& 
         parameters->LiberaGpuTraceCount = 0;
         parameters->LiberaGpuWorldFieldData = graph.CreateSRV(worldFields);
         parameters->LiberaGpuWorldFieldWordCount = 0;
-        parameters->LiberaGpuVolumeFields = graph.CreateSRV(volumeFields);
         parameters->LiberaGpuFlowMapSampler = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
         parameters->LiberaGpuCapacity = capacity;
         parameters->LiberaGpuParticleBase = first * capacity;

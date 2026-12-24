@@ -5,8 +5,8 @@ namespace LiberaFx.Converter.Gpu;
 public enum TypePolicy
 {
     Literal, Attribute, Uniform, ArithmeticBroadcast, FloatUnary, VectorUnary, Length, Compose, Select, Random, Component,
-    NumericUnary, FloatBroadcast, Dot, Cross, Distance, Remap, GradientNoise, FractalNoise, FlowMapSample, ScalarComparison, Identity,
-    ReadById, ReadByIdFound, FieldSample, WorldField, SceneDepth, SceneCollide,
+    NumericUnary, FloatBroadcast, Dot, Cross, Distance, Remap, GradientNoise, FractalNoise, ScalarComparison, Identity,
+    ReadById, ReadByIdFound, WorldField, SceneDepth, SceneCollide,
     PointSetSample, PointSetRead, PointSetCount, Spring, Arrive, ArriveProgress, Scalability, ArriveColor, CollideShape,
     // #182: Decompose Transform (Matrix, or its four Float4 rows once lowered) and Transform Point / Direction (Matrix, Float3).
     Decompose, MatrixTransform,
@@ -113,7 +113,6 @@ public static partial class GpuOperationRegistry
         if (d.Policy is TypePolicy.Literal or TypePolicy.Attribute or TypePolicy.Uniform or TypePolicy.ReadById or TypePolicy.Group) return false;
         if (d.Policy is TypePolicy.WorldField or TypePolicy.SceneDepth or TypePolicy.SceneCollide or TypePolicy.CollideShape or TypePolicy.PointSetRead or TypePolicy.Decompose) return false; // the type comes from the selected output
         // A sampled value's type comes from the field declaration; only the inside flag is fixed.
-        if (d.Policy == TypePolicy.FieldSample && d.ResultType is null) return false;
         result = d.ResultType ?? d.Policy switch
         {
             TypePolicy.Compose => inputs.Count switch { 2 => GpuType.Float2, 3 => GpuType.Float3, 4 => GpuType.Float4, _ => GpuType.Float },
@@ -153,10 +152,8 @@ public static partial class GpuOperationRegistry
             TypePolicy.Remap => Float(result) && inputs[0] == result && inputs[1] == GpuType.Float2 && inputs[2] == GpuType.Float2,
             TypePolicy.GradientNoise => inputs[0] == GpuType.Float3 && inputs[1] == GpuType.UInt,
             TypePolicy.FractalNoise => inputs[0] == GpuType.Float3 && inputs[1] == GpuType.UInt && inputs[2] == GpuType.Int && inputs[3] == GpuType.Float,
-            TypePolicy.FlowMapSample => result == inputs[0] && (inputs[0] is GpuType.Float2 or GpuType.Float3),
             TypePolicy.ScalarComparison => inputs.All(type => type == GpuType.Float),
             TypePolicy.ReadById or TypePolicy.ReadByIdFound => inputs.Count == 1 && IsIdInput(inputs[0]),
-            TypePolicy.FieldSample => inputs[0] == GpuType.Float3 && (d.ResultType is not null || Float(result)),
             TypePolicy.WorldField => inputs[0] == GpuType.Float3 && result is GpuType.Float or GpuType.Float3 or GpuType.Float4,
             TypePolicy.SceneDepth => inputs[0] == GpuType.Float3 && result is GpuType.Float or GpuType.Float3,
             TypePolicy.SceneCollide or TypePolicy.CollideShape => inputs.All(type => type == GpuType.Float3) && result is GpuType.Float or GpuType.Float3,
@@ -185,8 +182,6 @@ public static partial class GpuOperationRegistry
     public static IReadOnlyList<GpuInputDescriptor> GetDefaultInputs(GpuOp op, GpuType preferredResult = GpuType.Float) => GetDefaultInputs(Describe(op), preferredResult);
     internal static IReadOnlyList<GpuInputDescriptor> GetDefaultInputs(GpuOperationDescriptor d, GpuType preferredResult)
     {
-        if (d.Policy == TypePolicy.FlowMapSample)
-            return preferredResult == GpuType.Float3 ? [In(d.Inputs[0].Id, GpuType.Float3, 0)] : d.Inputs;
         if (d.Policy is not (TypePolicy.ArithmeticBroadcast or TypePolicy.FloatBroadcast or TypePolicy.FloatUnary or TypePolicy.NumericUnary or TypePolicy.Select or TypePolicy.Choose or TypePolicy.Variable or TypePolicy.VectorUnary or TypePolicy.Remap))
             return d.Inputs;
         // A Matrix (#182) or Quaternion result is never valid here; validation reports it.
@@ -205,7 +200,7 @@ public static partial class GpuOperationRegistry
     public static bool TryGetDslOperation(string name, out GpuOp op)
     {
         foreach (var d in Operations.Values)
-            if (d.DslName == name && d.Policy is not (TypePolicy.Literal or TypePolicy.Attribute or TypePolicy.Uniform or TypePolicy.Component or TypePolicy.FieldSample or TypePolicy.Variable or TypePolicy.Scalability or TypePolicy.Decompose or TypePolicy.Group))
+            if (d.DslName == name && d.Policy is not (TypePolicy.Literal or TypePolicy.Attribute or TypePolicy.Uniform or TypePolicy.Component or TypePolicy.Variable or TypePolicy.Scalability or TypePolicy.Decompose or TypePolicy.Group))
             { op = d.Op; return true; }
         op = default; return false;
     }

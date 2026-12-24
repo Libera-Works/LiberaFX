@@ -8,7 +8,7 @@
   "version": 1,
   "prefix": "LiberaFluid",
   "source": "Fluid2D.lsl",
-  // World forces (world-layers.md §4.6) read the packed World Field bindings of W6-1.
+  // Pushed by (fluid-fields.md §6) reads the packed World Field bindings of W6-1.
   "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/GradientNoise.lsl", "../WorldField/WorldField.lsl" ],
   "resources": [
     { "name": "Read0", "kind": "buffer", "type": "float4" },
@@ -39,9 +39,8 @@
     { "name": "Reaction", "type": "float4" },
     // [0] x node count, y time; then three float4 per authored force node (8 nodes).
     { "name": "ForceNodes", "type": "float4", "arrayLength": 25 },
-    // World forces: [0..3] x Field index, y output (0 Force, 1 Direction x Influence), z strength, w 0;
-    // [4..6] rows of domain metres (centred, z = 0) to effect space; [7..8] rows of effect axes to domain
-    // axes. The count is ForceNodes[0].z.
+    // Of a push: [0..2] rows of domain metres (centred, z = 0) to effect space, [3..4] rows of effect axes
+    // to domain axes. ForceNodes[0].z is 1 with a push.
     { "name": "Placement", "type": "float4", "arrayLength": 5 },
     // Words in WorldFieldData.
     { "name": "WorldFieldWordCount", "type": "uint" }

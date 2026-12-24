@@ -7,7 +7,7 @@ namespace LiberaFx.Unity
     // One instance per authored GPU container per effect scope. No GameObject
     // or engine component is allocated for a fluid. Core validates the settings, plans each substep's passes, splits a
     // frame into substeps and writes the constant buffer (Fields.h); Unity dispatches the kernels.
-    internal sealed unsafe class LiberaFluid2DInstance : IDisposable, ILiberaGpuFieldSource
+    internal sealed unsafe class LiberaFluid2DInstance : IDisposable
     {
         // The kernels in LIBERA_FLUID2D_PASS_* order.
         private static readonly string[] Names =
@@ -305,22 +305,7 @@ namespace LiberaFx.Unity
         internal uint StepOrder => settings.stepOrder;
         internal ComputeBuffer FieldForDiagnostics(int index) => buffers[index];
 
-        public void GetGridSize(out int width, out int height) { width = settings.width; height = settings.height; }
-
-        public void GetMapping(Matrix4x4 consumerToWorld, out Vector4 uvU, out Vector4 uvV, out Vector4 velocityU, out Vector4 velocityV)
-        {
-            var determinant = sourceToWorld.determinant;
-            var consumerDeterminant = consumerToWorld.determinant;
-            if (float.IsNaN(determinant) || float.IsInfinity(determinant) || Math.Abs(determinant) < .00000001f ||
-                float.IsNaN(consumerDeterminant) || float.IsInfinity(consumerDeterminant) || Math.Abs(consumerDeterminant) < .00000001f)
-                throw new InvalidOperationException("Generated field sampling needs an invertible producer transform.");
-            var inverse = sourceToWorld.inverse * consumerToWorld;
-            uvU = inverse.GetRow(0) / (settings.domainWidth * sizeScale); uvU.w += .5f;
-            uvV = inverse.GetRow(settings.ModelId == 2 ? 2 : 1) / (settings.domainHeight * sizeScale); uvV.w += .5f;
-            var worldToConsumer = consumerToWorld.inverse;
-            velocityU = worldToConsumer.MultiplyVector(sourceToWorld.MultiplyVector(Vector3.right) * sizeScale);
-            velocityV = worldToConsumer.MultiplyVector(sourceToWorld.MultiplyVector(settings.ModelId == 2 ? Vector3.forward : Vector3.up) * sizeScale);
-        }
+        internal void GetGridSize(out int width, out int height) { width = settings.width; height = settings.height; }
 
         private void BuildShallowSurface(Mesh target)
         {

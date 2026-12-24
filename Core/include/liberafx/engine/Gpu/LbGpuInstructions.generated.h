@@ -48,12 +48,9 @@ enum class LbGpuInstruction : std::uint32_t {
     Fbm = 38,
     Turbulence = 39,
     CurlNoise = 40,
-    SampleFlowMap = 41,
     GreaterThan = 42,
     LessThan = 43,
     Ease = 48,
-    SampleField = 52,
-    FieldInside = 53,
     WorldField = 54,
     SceneDepth = 55,
     SceneCollide = 56,
@@ -78,8 +75,8 @@ inline constexpr std::uint32_t kLbGpuInstructionLimit = 89;
 // #294: the pack these operators belong to by name, the first number of other packs, and this table's hash.
 inline constexpr char kLbGpuBuiltInPack[] = "libera.nodes.gpu";
 inline constexpr std::uint32_t kLbGpuPackNumbers = 1024;
-inline constexpr std::uint32_t kLbGpuBuiltInTableHash = 0x7b2999deu;
-inline constexpr std::uint32_t kLbGpuBuiltInPacketHash = 0xc73fd0a9u; // LGPK header word 6
+inline constexpr std::uint32_t kLbGpuBuiltInTableHash = 0xca0ebb69u;
+inline constexpr std::uint32_t kLbGpuBuiltInPacketHash = 0x2ca636d8u; // LGPK header word 6
 inline constexpr std::uint32_t kLbGpuTableInstructionBytes = 32;
 inline constexpr std::uint32_t kLbGpuTableParticleStride = 80;
 
@@ -90,7 +87,7 @@ struct LbGpuInstructionInfo final {
     const char* cpu; // empty when there is no CPU twin
 };
 
-inline constexpr LbGpuInstructionInfo kLbGpuInstructions[64] = {
+inline constexpr LbGpuInstructionInfo kLbGpuInstructions[61] = {
     {LbGpuInstruction::Constant, "Constant", ""},
     {LbGpuInstruction::ReadAttribute, "ReadAttribute", ""},
     {LbGpuInstruction::ReadUniform, "ReadUniform", ""},
@@ -132,12 +129,9 @@ inline constexpr LbGpuInstructionInfo kLbGpuInstructions[64] = {
     {LbGpuInstruction::Fbm, "Fbm", ""},
     {LbGpuInstruction::Turbulence, "Turbulence", ""},
     {LbGpuInstruction::CurlNoise, "CurlNoise", ""},
-    {LbGpuInstruction::SampleFlowMap, "SampleFlowMap", ""},
     {LbGpuInstruction::GreaterThan, "GreaterThan", ""},
     {LbGpuInstruction::LessThan, "LessThan", ""},
     {LbGpuInstruction::Ease, "Ease", ""},
-    {LbGpuInstruction::SampleField, "SampleField", ""},
-    {LbGpuInstruction::FieldInside, "FieldInside", ""},
     {LbGpuInstruction::WorldField, "WorldField", ""},
     {LbGpuInstruction::SceneDepth, "SceneDepth", ""},
     {LbGpuInstruction::SceneCollide, "SceneCollide", ""},

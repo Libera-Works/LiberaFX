@@ -215,6 +215,7 @@ internal static partial class WorldFieldTests
         Sdf();
         FluidFields();
         FluidPushing();
+        FluidPushingCards();
         LargeFrame();
         FieldSamples();
         ActorFields();

@@ -54,7 +54,6 @@ RWStructuredBuffer<LiberaParticle> LiberaGpuParticles;
 RWStructuredBuffer<uint> LiberaGpuCustomData;
 RWStructuredBuffer<uint> LiberaGpuRegisters;
 StructuredBuffer<uint4> LiberaGpuInstructions;
-StructuredBuffer<float4> LiberaGpuVolumeFields;
 StructuredBuffer<uint> LiberaGpuWorldFieldData;
 RWStructuredBuffer<LiberaParticle> LiberaGpuEvents;
 RWStructuredBuffer<uint> LiberaGpuTrace;
@@ -2873,7 +2872,7 @@ void LiberaGpuStoreAttribute(inout LiberaParticle p, uint slot, uint4 bits, uint
     LiberaParticleSetAttribute(p, slot, bits);
 }
 
-// The 4 texture slots of a GPU Particle program (limit gpu-texture-slots, kGpuMaxFlowResources).
+// The 4 texture slots of a GPU Particle program (limit gpu-texture-slots, kGpuMaxFlowResources); Scene Depth is the one that is read.
 float4 LiberaGpuSampleFlowMap(uint textureIndex, float2 uv)
 {
     switch (textureIndex)
@@ -2884,85 +2883,6 @@ float4 LiberaGpuSampleFlowMap(uint textureIndex, float2 uv)
         case 3u: return LiberaGpuFlowMap3.SampleLevel(LiberaGpuFlowMapSampler,uv,0.0);
         default: return float4(0.0, 0.0, 0.0, 0.0);
     }
-}
-
-float4 LiberaGpuLoadVolumeField(uint3 cell, uint3 size, uint cells, uint channel)
-{
-    uint index = cell.x + size.x * (cell.y + size.y * cell.z);
-    if (channel == 3u) return float4(LiberaGpuVolumeFields[cells + index].x, 0.0, 0.0, 0.0);
-    float4 value = LiberaGpuVolumeFields[index];
-    return channel == 2u ? float4(value.w, 0.0, 0.0, 0.0) : float4(value.xyz, 0.0);
-}
-
-// mapping = (W, H, D, cells); uvw in [0, 1] across the domain. Cell-centred trilinear or nearest.
-float4 LiberaGpuSampleVolumeField(float4 mapping, float3 uvw, uint channel, bool nearest)
-{
-    uint3 size = uint3(max(mapping.xyz, float3(1.0, 1.0, 1.0)));
-    uint cells = uint(mapping.w);
-    float3 extent = float3(size);
-    if (nearest) return LiberaGpuLoadVolumeField(uint3(min(floor(uvw * extent), extent - 1.0)), size, cells, channel);
-    float3 g = clamp(uvw * extent - 0.5, float3(0.0, 0.0, 0.0), extent - 1.0);
-    uint3 c0 = uint3(floor(g));
-    uint3 c1 = min(c0 + 1u, size - 1u);
-    float3 f = g - float3(c0);
-    float4 x00 = lerp(LiberaGpuLoadVolumeField(uint3(c0.x, c0.y, c0.z), size, cells, channel), LiberaGpuLoadVolumeField(uint3(c1.x, c0.y, c0.z), size, cells, channel), f.x);
-    float4 x10 = lerp(LiberaGpuLoadVolumeField(uint3(c0.x, c1.y, c0.z), size, cells, channel), LiberaGpuLoadVolumeField(uint3(c1.x, c1.y, c0.z), size, cells, channel), f.x);
-    float4 x01 = lerp(LiberaGpuLoadVolumeField(uint3(c0.x, c0.y, c1.z), size, cells, channel), LiberaGpuLoadVolumeField(uint3(c1.x, c0.y, c1.z), size, cells, channel), f.x);
-    float4 x11 = lerp(LiberaGpuLoadVolumeField(uint3(c0.x, c1.y, c1.z), size, cells, channel), LiberaGpuLoadVolumeField(uint3(c1.x, c1.y, c1.z), size, cells, channel), f.x);
-    return lerp(lerp(x00, x10, f.y), lerp(x01, x11, f.y), f.z);
-}
-
-// Field2D (#82): integer = channel | outOfBounds << 4 | nearest << 8 | volume << 9; immediate = default value.
-uint4 LiberaGpuField(uint mapBase, uint op, uint type, uint aux, uint4 immediate, uint integer, float3 effectPosition)
-{
-    float4 position = float4(effectPosition, 1.0);
-    uint row = mapBase + aux * 4u;
-    float2 raw = float2(dot(LiberaGpuFieldMappings[row], position), dot(LiberaGpuFieldMappings[row + 1u], position));
-    uint channel = integer & 15u;
-    uint policy = (integer >> 4u) & 15u;
-    bool nearest = (integer & 0x100u) != 0u;
-    bool volume = (integer & 0x200u) != 0u;
-    // A Fluid 3D volume: rows 0-2 map effect space to the normalized domain, row 3 = (W, H, D, cells).
-    float3 rawVolume = float3(raw, dot(LiberaGpuFieldMappings[row + 2u], position));
-    bool inside = raw.x >= 0.0 && raw.y >= 0.0 && raw.x <= 1.0 && raw.y <= 1.0 &&
-        (!volume || (rawVolume.z >= 0.0 && rawVolume.z <= 1.0));
-    if (op == 53u) return uint4(inside ? 1u : 0u, 0u, 0u, 0u);
-    if (!inside && policy == 1u) return uint4(0u, 0u, 0u, 0u);
-    if (!inside && policy == 2u) return immediate;
-    if (volume) return asuint(LiberaGpuSampleVolumeField(LiberaGpuFieldMappings[row + 3u], saturate(rawVolume), channel, nearest));
-    float2 uv = saturate(raw);
-    if (nearest)
-    {
-        float2 size = max(float2(LiberaGpuFieldMappings[row + 2u].w, LiberaGpuFieldMappings[row + 3u].w), float2(1.0, 1.0));
-        uv = (min(floor(uv * size), size - 1.0) + 0.5) / size;
-    }
-    float4 sampled = LiberaGpuSampleFlowMap(aux, uv);
-    if (channel == 2u) return asuint(float4(sampled.b, 0.0, 0.0, 0.0));
-    if (channel == 3u) return asuint(float4(sampled.a, 0.0, 0.0, 0.0));
-    if (type == 5u) return asuint(float4(LiberaGpuFieldMappings[row + 2u].xyz * sampled.r + LiberaGpuFieldMappings[row + 3u].xyz * sampled.g, 0.0));
-    return asuint(float4(sampled.rg, 0.0, 0.0));
-}
-
-// Flow map (op 41): a two-lane uv input (type 4), or a three-lane position projected on two axes
-// (dIndex bits: axis u, axis v << 2) through bounds = (min u, min v, size u, size v).
-uint4 LiberaGpuFlowMap(uint type, uint aux, uint dIndex, uint4 immediate, float4 a)
-{
-    if (type == 4u)
-    {
-        float2 flow = LiberaGpuSampleFlowMap(aux, saturate(a.xy)).rg * 2.0 - 1.0;
-        return asuint(float4(flow, 0.0, 0.0));
-    }
-    uint axisU = dIndex & 3u;
-    uint axisV = (dIndex >> 2u) & 3u;
-    float4 bounds = asfloat(immediate);
-    float2 uv = saturate((float2(a[axisU], a[axisV]) - bounds.xy) / bounds.zw);
-    float2 flow = LiberaGpuSampleFlowMap(aux, uv).rg * 2.0 - 1.0;
-    // SM5 cannot dynamically write a temporary's lanes in the instruction loop.
-    float3 flowVector = float3(
-        axisV == 0u ? flow.y : (axisU == 0u ? flow.x : 0.0),
-        axisV == 1u ? flow.y : (axisU == 1u ? flow.x : 0.0),
-        axisV == 2u ? flow.y : (axisU == 2u ? flow.x : 0.0));
-    return asuint(float4(flowVector, 0.0));
 }
 
 // Scene Depth (W7c, op 55/56). The slot's texture is the engine's linear view depth; its mapping
@@ -3360,8 +3280,6 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
             else if (aux >= 27u && aux <= 31u) result = asuint(LiberaGpuFieldMappings[sim.mapBase + LiberaGpuDiscontinuityRow() + aux - 26u]);
         }
         else if (op == 18u) LiberaGpuStoreAttribute(p, aux, a, at, type);
-        else if (op == 41u) result = LiberaGpuFlowMap(type, aux, integer >> 16u, d, asfloat(a));
-        else if (op == 52u || op == 53u) result = LiberaGpuField(sim.mapBase, op, type, aux, d, integer, asfloat(a).xyz);
         // World Field (#82 W6-1): aux = Field index, integer.x = output selector; positions in effect space.
         else if (op == 54u) result = asuint(LiberaWorldFieldRead(aux, integer, asfloat(a).xyz));
         else if (op == 55u) result = LiberaGpuSceneDepthRead(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz);

@@ -197,19 +197,10 @@ namespace LiberaFx.Unity
                     var textures = new List<LiberaGpuTextureBinding>(gpu.textures);
                     foreach (var reference in gpu.generatedResources)
                     {
-                        if (reference.output == NativeDescriptions.OutputVolume)
-                        {
-                            // Fluid 3D (§6.1): the slot reads the producer's Published grid, not a texture.
-                            if (!scope.TryGetVolume(reference.producerNodeId, out var volume))
-                                throw new InvalidOperationException("Generated Fluid 3D producer is unavailable in this scope.");
-                            textures.Add(new LiberaGpuTextureBinding { resourceId = reference.resourceId, texture = Texture2D.blackTexture,
-                                volumeSource = volume });
-                            continue;
-                        }
-                        if (!scope.TryGetGeneratedOutput(reference.producerNodeId, reference.output, out var texture, out var source) || !texture)
+                        if (!scope.TryGetGeneratedOutput(reference.producerNodeId, reference.output, out var texture) || !texture)
                             throw new InvalidOperationException("Generated GPU texture producer is unavailable in this scope.");
                         textures.Add(new LiberaGpuTextureBinding { resourceId = reference.resourceId, texture = texture,
-                            premultipliedAlpha = reference.output == NativeDescriptions.OutputDye, generatedSource = source });
+                            premultipliedAlpha = reference.output == NativeDescriptions.OutputDye });
                     }
                     var gpuObject = new GameObject("Libera FX GPU " + gpu.nodeId);
                     gpuObject.layer = scope.scopeObject.layer;
@@ -255,7 +246,7 @@ namespace LiberaFx.Unity
 
                 Texture Resolve(string producer, uint output)
                 {
-                    if (!scope.TryGetGeneratedOutput(producer, output, out var texture, out _))
+                    if (!scope.TryGetGeneratedOutput(producer, output, out var texture))
                         throw new InvalidOperationException("Generated draw producer is unavailable in this scope.");
                     return texture;
                 }
@@ -745,9 +736,9 @@ namespace LiberaFx.Unity
             return false;
         }
 
-        private bool TryGetGeneratedOutput(string nodeId, uint output, out RenderTexture texture, out ILiberaGpuFieldSource source)
+        private bool TryGetGeneratedOutput(string nodeId, uint output, out RenderTexture texture)
         {
-            if (TryGetOwnGeneratedOutput(nodeId, output, out texture, out source)) return true;
+            if (TryGetOwnGeneratedOutput(nodeId, output, out texture)) return true;
             if (parentScopes == null || findScope == null) return false;
             // Local Field: walk the parent instances (nearest first) to the ancestor scope that owns the fluid.
             var parentInstance = parentInstanceId;
@@ -755,19 +746,18 @@ namespace LiberaFx.Unity
             {
                 var parent = findScope(container, parentInstance);
                 if (parent == null) return false;
-                if (parent.TryGetOwnGeneratedOutput(nodeId, output, out texture, out source)) return true;
+                if (parent.TryGetOwnGeneratedOutput(nodeId, output, out texture)) return true;
                 parentInstance = parent.parentInstanceId;
             }
             return false;
         }
 
-        private bool TryGetOwnGeneratedOutput(string nodeId, uint output, out RenderTexture texture, out ILiberaGpuFieldSource source)
+        private bool TryGetOwnGeneratedOutput(string nodeId, uint output, out RenderTexture texture)
         {
-            texture = null; source = null;
+            texture = null;
             foreach (var fluid in fluidPrograms)
                 if (fluid.NodeId == nodeId)
                 {
-                    source = fluid;
                     // Core's output kind (LIBERA_GPU_OUTPUT_*), not a name, picks the texture.
                     texture = output switch
                     {

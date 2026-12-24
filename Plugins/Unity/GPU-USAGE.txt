@@ -164,16 +164,12 @@ fixed 1/60 s steps; writes gpu-constraint-verification.txt beside Assets).
 
 Create a material using Libera/GPU Particle Billboard and enable GPU instancing.
 Add LiberaGpuParticleRuntime and assign the delivery JSON, material,
-and one Texture2D binding for every exported resource ID. FlowMap2D uses the
+and one Texture2D binding for every exported resource ID. A Flow Map Field uses the
 same Texture2D binding path. Every resource must have an explicit non-null
 Texture2D; unresolved/null bindings are rejected instead of silently
 substituting white. Play On Enable configures and starts automatically.
-Flow maps sample RG and decode [0,1] to [-1,1]. Float2 inputs are UVs; Float3
-inputs use the resource's configured world-axis pair and bounds. Any Texture2D
-can be assigned; disable sRGB for vector data when possible. The runtime binds
-each flow-map texture only to compute kernels that reference it. Flow-map
-sampling is bilinear and clamps at the edge, independently of the texture's
-filter and wrap settings (the interpreter uses an inline linear/clamp sampler).
+Flow maps decode RG from [0,1] to [-1,1] into the grid of the Field, once. Any Texture2D
+can be assigned; disable sRGB for vector data when possible.
 
 Code can call Configure(program, material, bindings), StartSimulation,
 StopSimulation, ResetSimulation, Step(deltaTime, start, count, position, camera)
@@ -261,11 +257,7 @@ Each instance resolves its own output; prepared definitions do not retain a
 native texture from another instance. Bound drawing consumers suppress the automatic
 source plane unless authored otherwise. Static asset references remain distinct.
 
-FlowMap2D FloatVelocity reads raw RG. FloatDensity reads BA (density and
- temperature); SignedNormalized retains the old RG*2-1 behavior. GeneratedPlane
-coordinates use the producer plane transform and convert velocity into consumer
-simulation space. Source and consumer matrices must be invertible. Sampling
-clamps at the edge. Particle comparison opcodes 42/43 implement scalar float
+Particles read a fluid by the name of its Field (worldField). Particle comparison opcodes 42/43 implement scalar float
 GreaterThan/LessThan, so density masks/probabilities can set Alive on the GPU.
 The LGPK packet envelope is version 1; interpreters reject unknown ops.
 

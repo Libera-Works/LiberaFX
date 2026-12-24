@@ -88,8 +88,6 @@ struct FLiberaGpuRenderTexture
     bool bGenerated = false;
     bool bGeneratedFields = false;
     bool bGeneratedStraight = false;
-    // Fluid 3D VolumeOutput: samples GeneratedOwner->Volume's Published buffer, not a texture.
-    bool bGeneratedVolume = false;
     // W7c: the state's captured scene depth (FLiberaGpuState::SceneDepth), bound at dispatch.
     bool bSceneDepth = false;
 
@@ -103,7 +101,6 @@ struct FLiberaGpuFluid2DConfiguration
     FMatrix44f LocalToWorld = FMatrix44f::Identity;
     bool bVisible = true;
     bool bAutomaticPlane = true;
-    bool bRequiresInvertibleMapping = false;
     FMatrix44f EffectToHost = FMatrix44f::Identity;
     FLiberaGpuFluidField FluidField;
     TStrongObjectPtr<UTexture2D> Texture; // of a Flow Map

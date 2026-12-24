@@ -48,7 +48,7 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     GpuPointSetPipelines pointSetPipelines; // Created only when a program publishes a Point Set (#140).
     GpuEventSpawnPipeline eventSpawnPipeline; // Created only when a program spawns per GPU event (#212).
     GpuBlendPipeline blendPipeline; // Created only for a fixed-step package (#250 render interpolation).
-    std::array<godot::RID, 3> standIns{}; // Zeroed VolumeFields, WorldFieldData and Trace buffers.
+    std::array<godot::RID, 2> standIns{}; // Zeroed WorldFieldData and Trace buffers.
     godot::RID fieldSampler;
     godot::RID emptyField;
     godot::PackedByteArray parameters;
@@ -68,15 +68,11 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     std::array<float, 2> finish{}; // #290 FinishTime (seconds + 1 while finishing, else 0) and FinishProgress
     bool finishRequested = false; // #290 the game called Finish: the root takes no GPU events any more
     std::vector<EmitterTemplate> templates;
-    // Local Field: every live Spawnable instance (template, instance) → its spawning parent instance (0 = root).
-    struct Lineage { NodeId container{}; std::uint64_t instance = 0, parent = 0; };
-    std::vector<Lineage> lineage;
     std::vector<GeneratedGpuDrawTexture> drawBindings;
     godot::PackedStringArray unreadParameters; // #300 (the statistics' unmerged lines)
     std::vector<gpu_payload::NodePackUse> nodePacks; // #326, each pack once
     std::unique_ptr<PackageFluid2DRenderer> fluids;
     std::unique_ptr<PackageFluid3DRenderer> volumes;
-    std::vector<RID> flowTextures; // Impl-owned immutable flow map textures.
     std::uint32_t activeCapacity = 0;
     std::uint64_t rootId = 0;
     bool stopping = false;

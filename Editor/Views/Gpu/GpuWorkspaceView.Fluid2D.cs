@@ -21,7 +21,7 @@ public partial class GpuWorkspaceView
         {
             Name = "FluidFieldsSummary",
             Text = LocalizationService.Shared.Get("Field.Published") + "\n" + string.Join("\n",
-                (vm.State.Fluid3D is not null ? LiberaFx.Converter.Gpu.Fields.FieldProviders.Fluid3D : LiberaFx.Converter.Gpu.Fields.FieldProviders.Fluid2D).Select(output => "· " + LocalizationService.Shared.Get("Field.Output." + output.OutputId))),
+                GpuWorldFields.Fluid.Select(output => "· " + LocalizationService.Shared.Get("Field.Output." + output))),
             TextWrapping = TextWrapping.Wrap
         });
     }

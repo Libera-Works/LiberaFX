@@ -1,5 +1,5 @@
 // #139 GPU payloads (liberafx/engine/Gpu/LbGpuPayload.h): one GPU particle program's delivery: metadata, kernels and their
-// packets, resources (FlowMap, Field, Scene Depth and generated slots), constraints and renderer bindings.
+// packets, resources (Scene Depth and generated slots), constraints and renderer bindings.
 #include "../Renderer/LbDrawDescriptionDetail.h"
 #include "LbGpuPayloadDetail.h"
 #include "liberafx/engine/Package/LbFormatVersions.h"
@@ -24,92 +24,7 @@ auto stageOf(std::string_view name) noexcept -> int
 auto generatedOutput(std::string_view name) noexcept -> GeneratedOutput
 {
     return name == "DyeOutput" ? GeneratedOutput::Dye : name == "ColorOutput" ? GeneratedOutput::Color
-        : name == "FieldOutput" ? GeneratedOutput::Field : name == "VolumeOutput" ? GeneratedOutput::Volume
-        : GeneratedOutput::None;
-}
-
-auto axis(std::string_view name, Axis& out) noexcept -> bool
-{
-    if (name == "X") out = Axis::X;
-    else if (name == "Y") out = Axis::Y;
-    else if (name == "Z") out = Axis::Z;
-    else return false;
-    return true;
-}
-
-template <std::size_t N>
-auto indexOf(std::string_view value, const char* const (&names)[N], bool optional) noexcept -> int
-{
-    if (optional && value.empty()) return 0;
-    for (auto index = 0u; index < N; ++index)
-        if (value == names[index]) return static_cast<int>(index);
-    return -1;
-}
-
-auto flowMap(Reader& reader, const json::Value& value, const std::string& where, FlowMap& out) -> bool
-{
-    if (!value.isObject()) return reader.fail(where, "a FlowMap2D slot needs its flowMap settings");
-    // Fluid data reaches particles through Field2D slots; Flow Maps are static signed-normalized textures.
-    if (value.has("encoding") && value["encoding"].string() != "SignedNormalized")
-        return reader.fail(where + ".encoding", "unknown flow map encoding");
-    if (value.has("coordinates") && value["coordinates"].string() != "WorldBounds")
-        return reader.fail(where + ".coordinates", "unknown flow map coordinate mode");
-    if (!axis(value["axisU"].string(), out.axisU) || !axis(value["axisV"].string(), out.axisV) || out.axisU == out.axisV)
-        return reader.fail(where, "axisU and axisV must be two different axes of X, Y and Z");
-    if (!reader.finite(value["worldMinimumU"], out.worldMinimumU) || !reader.finite(value["worldMaximumU"], out.worldMaximumU) ||
-        !reader.finite(value["worldMinimumV"], out.worldMinimumV) || !reader.finite(value["worldMaximumV"], out.worldMaximumV) ||
-        !(static_cast<float>(out.worldMinimumU) < static_cast<float>(out.worldMaximumU)) ||
-        !(static_cast<float>(out.worldMinimumV) < static_cast<float>(out.worldMaximumV)))
-        return reader.fail(where, "world bounds must be finite with minimum below maximum");
-    return true;
-}
-
-auto fieldContract(Reader& reader, const json::Value& value, const std::string& where, FieldContract& out) -> bool
-{
-    const auto& provider = value["provider"];
-    if (!value.isObject() || !provider.isObject() || provider["outputId"].string().empty())
-        return reader.fail(where, "a Field2D slot needs a field contract with a provider");
-    static const char* const semantics[] = {"Custom", "Velocity", "Density", "Temperature", "Distance", "Direction", "Tangent", "Influence"};
-    static const char* const types[] = {"Scalar", "Vector2", "Vector3", "Vector4"};
-    static const char* const units[] = {"None", "Normalized", "Metres", "MetresPerSecond", "Kelvin"};
-    static const char* const samplings[] = {"Linear", "Nearest"};
-    static const char* const policies[] = {"Clamp", "Zero", "Default"};
-    const auto semantic = indexOf(value["semantic"].string(), semantics, false);
-    const auto type = indexOf(value["valueType"].string(), types, false);
-    const auto unit = indexOf(value["unit"].string(), units, false);
-    const auto sampling = indexOf(value["sampling"].string(), samplings, !value.has("sampling"));
-    const auto policy = indexOf(value["outOfBounds"].string(), policies, !value.has("outOfBounds"));
-    // Fluid 3D volume outputs (VolumeVelocity / VolumeDensity / VolumeTemperature) read the Published grid.
-    out.providerOutput = std::string(provider["outputId"].string());
-    out.volume = out.providerOutput.rfind("Volume", 0) == 0;
-    const auto output = out.volume ? out.providerOutput.substr(6) : out.providerOutput;
-    const auto channel = output == "Velocity" ? 0 : output == "Density" ? 2 : output == "Temperature" ? 3 : -1;
-    if (semantic < 0 || type < 0 || unit < 0 || sampling < 0 || policy < 0 || channel < 0)
-        return reader.fail(where, "unknown field semantic, type, unit, sampling, policy or provider output");
-    if (value["backend"].string() != "Gpu" || (value.has("time") && value["time"].string() != "CurrentFrame"))
-        return reader.fail(where, "GPU particles read current-frame GPU fields only");
-    auto& descriptor = out.descriptor;
-    descriptor.semantic = static_cast<field::Semantic>(semantic);
-    descriptor.valueType = static_cast<field::ValueType>(type + 1);
-    descriptor.unit = static_cast<field::Unit>(unit);
-    descriptor.sampling = static_cast<field::Sampling>(sampling);
-    descriptor.outOfBounds = static_cast<field::OutOfBounds>(policy);
-    out.components = static_cast<std::uint32_t>(field::components(descriptor.valueType));
-    const auto& defaults = value["defaultValue"];
-    if (!defaults.isNull())
-    {
-        if (!defaults.isArray() || defaults.size() > 4) return reader.fail(where + ".defaultValue", "at most 4 numbers");
-        for (auto lane = 0u; lane < defaults.size(); ++lane)
-            if (!reader.finite(defaults.at(lane), descriptor.defaultValue[lane]))
-                return reader.fail(where + ".defaultValue", "values must be finite");
-    }
-    if (!field::validDescriptor(descriptor) ||
-        (channel == 0 ? (out.volume ? out.components != 3 : out.components != 2 && out.components != 3) : out.components != 1))
-        return reader.fail(where, "field contract and provider output disagree");
-    out.channel = static_cast<std::uint32_t>(channel);
-    out.encoding = static_cast<std::uint32_t>(channel) | static_cast<std::uint32_t>(policy) << 4 |
-        static_cast<std::uint32_t>(sampling) << 8 | (out.volume ? 1u << 9 : 0u);
-    return true;
+        : name == "FieldOutput" ? GeneratedOutput::Field : GeneratedOutput::None;
 }
 
 auto constraints(Reader& reader, const json::Value& metadata, const std::string& where, std::uint32_t customStride,
@@ -445,13 +360,6 @@ auto program(Reader& reader, const json::Value& delivery, const std::string& whe
         if (info["id"].string() != kernel.id || !info["threadsX"].isNumber() || info["threadsX"].number() != 64 ||
             !info["dispatchGroupsX"].isNumber() || info["dispatchGroupsX"].number() != kernel.dispatchGroupsX)
             return reader.fail(at, "the kernel disagrees with its packet (id, 64 threads, ceil(capacity / 64) groups)");
-        const auto& ids = info["flowMapResourceIds"];
-        if (!ids.isNull() && !ids.isArray()) return reader.fail(at + ".flowMapResourceIds", "expected an array");
-        for (const auto& id : ids.items())
-        {
-            if (!id.isString()) return reader.fail(at + ".flowMapResourceIds", "expected resource ids");
-            kernel.flowMapResourceIds.emplace_back(id.string());
-        }
     }
 
     // Flow: Spawn, Update, then one RenderSprite step per renderer binding.
@@ -487,15 +395,12 @@ auto program(Reader& reader, const json::Value& delivery, const std::string& whe
     for (const auto& [id, value] : paths.members())
         if (!value.isString() || generated.has(id)) return reader.fail(where + ".resourceAssetPaths", "invalid or doubly bound resource " + id);
     auto resourceIds = std::unordered_set<std::string>{};
-    std::array<std::unordered_set<std::string>, 2> sampledIds;
     for (auto slot = 0u; slot < kLbMaxResources; ++slot)
     {
-        const auto flowRead = uses[0].flowMap[slot] || uses[1].flowMap[slot];
-        const auto fieldRead = uses[0].field[slot] || uses[1].field[slot];
         const auto depthRead = uses[0].sceneDepth[slot] || uses[1].sceneDepth[slot];
         if (slot >= resources.size())
         {
-            if (flowRead || fieldRead || depthRead) return reader.fail(where, "an instruction reads an undeclared resource slot");
+            if (depthRead) return reader.fail(where, "an instruction reads an undeclared resource slot");
             continue;
         }
         const auto& entry = resources.at(slot);
@@ -508,17 +413,12 @@ auto program(Reader& reader, const json::Value& delivery, const std::string& whe
             entry["register"].number() != slot)
             return reader.fail(at, "invalid or duplicate resource id or register");
         for (auto stage = 0u; stage < 2u; ++stage)
-            if (uses[stage].flowMap[slot] || uses[stage].field[slot] || uses[stage].sceneDepth[slot]) resource.stages |= 1u << stage;
+            if (uses[stage].sceneDepth[slot]) resource.stages |= 1u << stage;
         const auto kind = entry["kind"].string();
         if (kind == "Texture2D") resource.kind = ResourceKind::Texture2D;
-        else if (kind == "FlowMap2D") resource.kind = ResourceKind::FlowMap2D;
-        else if (kind == "Field2D") resource.kind = ResourceKind::Field2D;
         else if (kind == "SceneDepth") resource.kind = ResourceKind::SceneDepth;
-        else return reader.fail(at + ".kind", "expected Texture2D, FlowMap2D, Field2D or SceneDepth");
-        if ((resource.kind == ResourceKind::FlowMap2D) != entry.has("flowMap") || (resource.kind == ResourceKind::Field2D) != entry.has("field"))
-            return reader.fail(at, "only FlowMap2D slots carry flowMap settings and only Field2D slots a field contract");
-        if ((flowRead && resource.kind != ResourceKind::FlowMap2D) || (fieldRead && resource.kind != ResourceKind::Field2D) ||
-            (depthRead && resource.kind != ResourceKind::SceneDepth))
+        else return reader.fail(at + ".kind", "expected Texture2D or SceneDepth");
+        if (depthRead && resource.kind != ResourceKind::SceneDepth)
             return reader.fail(at, "the kernels sample this slot as another kind");
         const auto& reference = generated[resource.id];
         if (!reference.isNull())
@@ -543,67 +443,14 @@ auto program(Reader& reader, const json::Value& delivery, const std::string& whe
         case ResourceKind::SceneDepth:
             if (resource.producer) return reader.fail(at, "a Scene Depth slot is not generated");
             break;
-        case ResourceKind::FlowMap2D:
-            // Flow Maps are static textures; a generated fluid is sampled through a Field instead.
-            if (resource.producer) return reader.fail(at, "a FlowMap2D slot binds a static texture");
-            resource.flowMap.emplace();
-            if (!flowMap(reader, entry["flowMap"], at + ".flowMap", *resource.flowMap)) return false;
-            break;
-        case ResourceKind::Field2D:
-            resource.field.emplace();
-            if (!fieldContract(reader, entry["field"], at + ".field", *resource.field)) return false;
-            if (!resource.producer ||
-                resource.output != (resource.field->volume ? GeneratedOutput::Volume : GeneratedOutput::Field))
-                return reader.fail(at, "a Field2D slot reads its producer's FieldOutput (VolumeOutput for a Fluid 3D)");
-            break;
         case ResourceKind::Texture2D:
             // A texture slot bound to the program but sampled by no instruction (sprites sample through materials).
             if (resource.stages != 0) return reader.fail(at, "no instruction samples a Texture2D slot");
-            if (resource.output == GeneratedOutput::Volume) return reader.fail(at, "a Texture2D slot cannot read a volume");
             break;
         }
-        for (auto stage = 0u; stage < 2u; ++stage)
-            if (uses[stage].flowMap[slot] || uses[stage].field[slot]) sampledIds[stage].insert(resource.id);
     }
     for (const auto& [id, value] : generated.members())
         if (!resourceIds.count(id)) return reader.fail(where + ".generatedResources", "undeclared generated resource " + id);
-    // Field and FlowMap instructions agree with their slots.
-    for (const auto& kernel : out.kernels)
-    {
-        const auto* bytes = kernel.packet.data();
-        for (auto index = 0u; index < kernel.instructions; ++index)
-        {
-            // #225: words op | type << 16, destination, a, b, c, d, aux, integer.
-            const auto* instruction = bytes + gpu::kLbGpuPacketHeaderBytes + std::size_t{gpu::kLbGpuInstructionBytes} * index;
-            const auto op = detail::word(instruction) & 0xffffu;
-            const auto type = (detail::word(instruction) >> 16) & 0xffu;
-            if (op == 52 || op == 53)
-            {
-                const auto& field = out.resources[detail::word(instruction + 24)].field;
-                if (detail::word(instruction + 28) != field->encoding || (op == 52 && lanes(type) != field->components))
-                    return reader.fail(where, "kernel " + kernel.id + ": a Field instruction disagrees with its field contract");
-            }
-            // Flow maps are signed normalized (encoding 0).
-            if (op == 41 && (detail::word(instruction + 28) & 0xffffu) != 0)
-                return reader.fail(where, "kernel " + kernel.id + ": a FlowMap instruction disagrees with its resource");
-        }
-    }
-    for (auto stage = 0u; stage < 2u; ++stage)
-    {
-        auto actual = sampledIds[stage];
-        for (const auto& id : out.kernels[stage].flowMapResourceIds)
-            if (actual.erase(id) != 1) return reader.fail(meta + ".kernels", "flowMapResourceIds disagree with the packets");
-        if (!actual.empty()) return reader.fail(meta + ".kernels", "flowMapResourceIds are incomplete");
-    }
-    // A program reads the volume of one Fluid 3D only.
-    const Id* volume = nullptr;
-    for (const auto& resource : out.resources)
-    {
-        if (!resource.field || !resource.field->volume) continue;
-        if (volume && *volume != *resource.producer) return reader.fail(where, "a GPU program reads the fields of one Fluid 3D only");
-        volume = &*resource.producer;
-    }
-
     // Renderer bindings, in RenderSprite flow order.
     if (renderers.size() != renderSteps.size())
         return reader.fail(where + ".rendererBindings", "every RenderSprite step needs exactly one renderer binding");

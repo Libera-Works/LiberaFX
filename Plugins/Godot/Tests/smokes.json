@@ -2503,6 +2503,10 @@
         {
           "from": "wf/gpu-fluid-pushed.lfxp",
           "to": "gpu-fluid-pushed.lfxp"
+        },
+        {
+          "from": "wf/gpu-fluid-flow-map.lfxp",
+          "to": "gpu-fluid-flow-map.lfxp"
         }
       ],
       "repoFiles": [],
@@ -3291,10 +3295,6 @@
         {
           "from": "spawnable/spawnable.godot-gpu-matrix.lfxp",
           "to": "spawnable.godot-gpu-matrix.lfxp"
-        },
-        {
-          "from": "spawnable/spawnable.godot-flow-map.lfxp",
-          "to": "spawnable.godot-flow-map.lfxp"
         }
       ],
       "repoFiles": [],

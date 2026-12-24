@@ -181,51 +181,16 @@ public static class GpuCompiler
             GlobalId(r.Id);
             if (ValidId(r.Id)) resources.TryAdd(r.Id, r);
             if (!Enum.IsDefined(r.Kind)) Add("ResourceKind", "Unknown resource kind.");
-            if (r.Kind is not (ResourceKind.Texture2D or ResourceKind.FlowMap2D))
+            if (r.Kind != ResourceKind.Texture2D)
                 Add("UnsupportedResource", "Storage textures and buffers are reserved, not implemented.");
-            if (r.Kind == ResourceKind.FlowMap2D)
-            {
-                if (r.FlowMap is not { } settings)
-                    Add("FlowMapSettings", "FlowMap2D resources require sampling settings.");
-                else
-                {
-                    var bounds = new[] { settings.WorldMinimumU, settings.WorldMaximumU, settings.WorldMinimumV, settings.WorldMaximumV };
-                    var ranges = new[] { settings.WorldMaximumU - settings.WorldMinimumU, settings.WorldMaximumV - settings.WorldMinimumV };
-                    if (!Enum.IsDefined(settings.Encoding) || !Enum.IsDefined(settings.Coordinates) || !Enum.IsDefined(settings.AxisU) || !Enum.IsDefined(settings.AxisV) || settings.AxisU == settings.AxisV ||
-                        bounds.Any(value => !double.IsFinite(value) || !float.IsFinite((float)value)) ||
-                        ranges.Any(value => !double.IsFinite(value) || !float.IsFinite((float)value) || value <= 0))
-                        Add("FlowMapSettings", "Flow-map axes must be distinct and world bounds must be finite, increasing, and representable as floats.");
-                }
-            }
-            else if (r.FlowMap is not null)
-                Add("FlowMapSettings", "Only FlowMap2D resources may define flow-map sampling settings.");
-            if (r.Field is not null) Add("Payload", "Field slots are produced from program fields, not authored resources.");
             if ((r.Width == 0) != (r.Height == 0) || (ulong)r.Width * r.Height > limits.MaxResourceTexels)
                 Add("ResourceSize", "Texture dimensions must both be zero (external) or bounded positive values.");
         }
-        if (p.Fields is { } fields)
-        {
-            if (fields.Count > 1024) { Add("Limit", "Program field limit exceeded."); return d.AsReadOnly(); }
-            foreach (var diagnostic in Fields.FieldContract.ValidateAll(fields.Where(field => field is not null)))
-                d.Add(diagnostic);
-            foreach (var field in fields)
-            {
-                if (field is null) { Add("Field", "Null field."); continue; }
-                GlobalId(field.Name);
-                if (ValidId(field.Name)) resources.TryAdd(field.Name, GpuFieldSlots.Slot(field));
-                if (field.Backend != Fields.FieldBackend.Gpu || GpuFieldSlots.Channel(field) < 0)
-                    Add("FieldProvider", $"Field '{field.Name}' is not provided on the GPU; GPU particles cannot read it.");
-                else if (GpuFieldSlots.Channel(field) == 0 ? (GpuFieldSlots.Volume(field) ? field.ValueType != Fields.FieldValueType.Vector3
-                        : field.ValueType is not (Fields.FieldValueType.Vector2 or Fields.FieldValueType.Vector3))
-                    : field.ValueType != Fields.FieldValueType.Scalar)
-                    Add("FieldProvider", $"Field '{field.Name}' value type does not match its provider output.");
-            }
-        }
         // Limit gpu-texture-slots (Editor/Assets/Limits/Limits.json): the kernel binds 4 textures; the editor cites the limit by code.
-        if (p.Kernels.All(k => k?.Nodes is not null && k.Nodes.All(n => n is not null)) && (p.Fields?.All(f => f is not null) ?? true) &&
-            p.Resources.All(r => r is not null) && GpuFieldSlots.Resources(p).Count is var slots && slots > limits.MaxTextureSlots)
-            Add("TextureSlots", $"A GPU Particle reads at most {limits.MaxTextureSlots} textures (flow maps, Fluid 2D and Fluid 3D fields, " +
-                $"Scene Depth); this one needs {slots}. Read fewer fields in this GPU Particle or split it.");
+        if (p.Kernels.All(k => k?.Nodes is not null && k.Nodes.All(n => n is not null)) &&
+            p.Resources.All(r => r is not null) && GpuSceneDepth.Resources(p).Count is var slots && slots > limits.MaxTextureSlots)
+            Add("TextureSlots", $"A GPU Particle reads at most {limits.MaxTextureSlots} textures (its own and Scene Depth); this one needs {slots}. " +
+                "Use fewer textures in this GPU Particle or split it.");
         var kernels = new Dictionary<string, KernelGraph>(StringComparer.Ordinal);
         foreach (var k in p.Kernels)
         {

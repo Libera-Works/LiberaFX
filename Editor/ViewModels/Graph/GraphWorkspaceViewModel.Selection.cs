@@ -116,12 +116,12 @@ public sealed partial class GraphWorkspaceViewModel
 
     /// <summary>
     /// Pastes a whole document (a sample) into the root graph as one edit: its effect nodes, and the contents of its World
-    /// Field / World Topology / Attribute graphs merged into this document's. A shape whose name is taken gets a free one,
-    /// so that the pasted emitters keep the shape they came with.
+    /// Field / World Topology / Attribute graphs merged into this document's. A shape or a fluid whose name is taken gets a
+    /// free one, so that the pasted emitters keep the shape and the fluid they came with.
     /// </summary>
     public void PasteDocument(GraphSnapshot snapshot, double x, double y) =>
         _history.RunCompound(LocalizationService.Shared.Get("Messages.History.PasteNodes"), () =>
-            PasteDocumentParts(WithFreeShapes(snapshot, _document.PointSetNames()), x, y));
+            PasteDocumentParts(WithFreeFluids(WithFreeShapes(snapshot, _document.PointSetNames()), _document.CreateSnapshot()), x, y));
 
     private void PasteDocumentParts(GraphSnapshot snapshot, double x, double y)
     {

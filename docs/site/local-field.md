@@ -59,8 +59,8 @@ Press **Edit Graph** on a column's **Local Field graph** card (with no Spawnable
 
 | Node | Adds |
 | --- | --- |
-| **Fluid 2D**, **Fluid 3D** | A [fluid](fluid.md). Fluid 2D publishes Velocity, Density and Temperature; Fluid 3D publishes Volume velocity, Volume density and Volume temperature. Double-click it to open its Fluid Flow. |
-| **Flow Map Field** | A [Flow Map Field](#flow-map-field) from a texture. Publishes Flow velocity (m/s). |
+| **Fluid 2D**, **Fluid 3D** | A [fluid](fluid.md). It gives Velocity, Density and Temperature. Double-click it to open its Fluid Flow. |
+| **Flow Map Field** | A [Flow Map Field](#flow-map-field) from a texture. It gives Velocity (m/s). |
 | Field nodes | The [Field kinds](#local-field-graph-force-fields) below. |
 | **Owner Matrix**, **Transform**, **Compose Matrix**, **Matrix Multiply** | Place a fluid: wire one into the fluid's **Draw Matrix**. Without one, the fluid sits at the world origin; Owner Matrix moves it with the object that plays the effect. |
 
@@ -97,19 +97,14 @@ Differences from the World Field graph:
 
 A reader sees the Local Fields of its own scope and the scopes above it.
 
-**Field nodes, by name.** They are read like a World Field:
+Everything in the graph is read by its name, like a World Field: the Field nodes, the fluids and the Flow Map Fields.
 
 - **CPU particles:** the **World Field** node in a Spawn or Update stage. **Add Node ▸ Field ▸ ◇ name** lists the Local Fields this scope can read, then the World Fields.
-- **GPU particles:** `worldField("Vortex:force", @Position)` or the World Field operation. The particle's **Local Field** card lists the Field nodes it can read.
+- **GPU particles:** `worldField("Vortex:force", @Position)` or the World Field operation. The particle's **Local Field** card lists the Fields it can read.
 
-**Fluids and Flow Map Fields, through slots.** GPU particles read them:
+A fluid or a Flow Map Field gives **Velocity**, **Density**, **Temperature** and **Inside**. A fluid that nobody reads makes no grid for readers. See [Drive another GPU particle system](fluid.md#drive-another-gpu-particle-system) for an example.
 
-1. Open the GPU particle. The **Local Field** card is at the top of its Flow and shows the slots in use (for example *1 / 4*).
-2. Click the card. The Inspector shows four **Slots**. In a slot, pick an output (*node · output (scope)*) of a fluid or Flow Map Field this scope can see.
-3. The slot becomes a field with a name such as `velocity`; change it under **Name**. Set **Sampling**, **Outside the area** and **Time** if needed.
-4. In a kernel, read it with `sampleField("velocity", @Position)` or the **Sample Field** node. **Field Inside** tells whether a point is inside a fluid's grid.
-
-A field name must not be the same as one of the GPU particle's own resources. Set a slot back to **(None)** to remove its field. See [Drive another GPU particle system](fluid.md#drive-another-gpu-particle-system) for an example.
+**When it is read.** GPU particles read a fluid of their effect in the same frame. CPU particles read it back from the GPU, 2 to 3 frames late; a Flow Map does not change, so the delay does not show.
 
 <a id="local-collect"></a>
 
@@ -137,7 +132,7 @@ Each scope can also hold a **Local Topology graph**: the same cards as [World To
 
 ## Flow Map Field
 
-A Flow Map Field gives particles a fixed velocity field painted in a texture. The texture's RG channels are signed-normalized velocity (0.5 = zero).
+A Flow Map Field gives a fixed flow painted in a texture. It is a Field like a fluid that stands still: particles read it, it can push a fluid (**Pushed by**), and it can be the Flow of a [Carry Field](fields.md#carry-field). The texture's RG channels are signed-normalized velocity (0.5 = zero). The first row of the picture is V = 0.
 
 Select the node (or click its card on the Local Field screen) and set, in the Inspector:
 
@@ -147,6 +142,7 @@ Select the node (or click its card on the Local Field screen) and set, in the In
 | **U axis / V axis** | Which effect axes the texture's U and V follow: 0 = X, 1 = Y, 2 = Z. Default X and Z (a ground plane). |
 | **World minimum / maximum (U, V)** | The world rectangle the texture covers. Default (−1, −1) to (1, 1). |
 | **Scale (m/s at full)** | The velocity a full RG value means: the flow is the texture's signed-normalized RG times Scale. Default 1. |
+| **Cells** | The cells of the grid on each side, 8 to 256. Default 128. More cells keep finer lines of the texture. |
 | **Bake from World Field, Bake at time, Bake plane height, Bake resolution** | Settings for **Bake Texture** (below). |
 
 **Baking the texture from a World Field.** Set **Bake from World Field** to the name of a World Field of this effect (wind, a vortex, a Simulation Field…), choose the time and the plane height (the axis that is neither U nor V), and press **Bake Texture** in Node Properties. The editor runs the effect from 0 s to that time, writes `Baked/<node name>.png` next to the saved project, and sets **Scale** to the strongest push it found. Import the PNG into the engine as a linear (not sRGB) texture and point **Texture** at it. You can also run this bake from the command line ([Batch conversion](batch-conversion.md)). Something in the effect must read a Field while baking.
@@ -155,6 +151,6 @@ No extra engine setup is needed to play a Flow Map Field.
 
 ## Limits
 
-- Fluids and Flow Map Fields are read by **GPU particles** only (a CPU read would need a GPU → CPU readback). Field nodes are read by CPU and GPU particles.
-- A GPU particle has at most **four** slots, and reads the fields of at most **one Fluid 3D**.
-- **Field Inside** cannot read a Flow Map Field; a flow map covers its whole rectangle.
+- The name of a Field is unique in the effect. Two fluids that something reads may not have the same name.
+- A Flow Map Field has at most 256 × 256 cells, and Scale is at most 1000 m/s.
+- Outside its rectangle a Flow Map Field gives 0.

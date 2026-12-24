@@ -189,7 +189,7 @@ auto FluidRenderBridge::testRebuildUniformSets(FluidResources& resources, const 
             bindings.append(storageUniform(3, fieldRid(resources.fields, dispatch.write1, dummy_)));
             bindings.append(storageUniform(5, resources.worldFields.is_valid() ? resources.worldFields : dummy_));
         bindings.append(bufferUniform(kLbUniformBinding, resources.uniforms));
-        bindings.append(gpu_detail::samplerUniform(kLbSourceMapBinding, sampler_, resources.sourceMap.is_valid() ? resources.sourceMap : dummyMap_));
+        bindings.append(gpu_runtime_detail::samplerUniform(kLbSourceMapBinding, sampler_, resources.sourceMap.is_valid() ? resources.sourceMap : dummyMap_));
             bindings.append(imageUniform(4, dispatch.pass == Fluid2DPass::RenderFields ? resources.fieldOutput : dispatch.pass == Fluid2DPass::RenderColor ? resources.colorOutput : resources.output));
             const auto set = device_->uniform_set_create(bindings, shaders_[pass], 0);
             if (!set.is_valid()) {
@@ -396,7 +396,7 @@ auto FluidRenderBridge::allocateOnRenderThread(const Fluid2DSettings& settings, 
     }
     if (settings.model == 4) {
         auto bytes = std::uint64_t{};
-        const auto uploaded = texture.is_valid() ? gpu_detail::uploadFlowMap(*device_, texture, resources.sourceMap, bytes, detail)
+        const auto uploaded = texture.is_valid() ? gpu_runtime_detail::uploadFlowMap(*device_, texture, resources.sourceMap, bytes, detail)
             : error(detail, "A Flow Map has no texture", Result::InvalidArgument);
         if (uploaded != Result::Ok) {
             releaseOnRenderThread(resources);
@@ -424,7 +424,7 @@ auto FluidRenderBridge::allocateOnRenderThread(const Fluid2DSettings& settings, 
             bindings.append(storageUniform(3, dummy_));
             bindings.append(storageUniform(5, resources.worldFields.is_valid() ? resources.worldFields : dummy_));
         bindings.append(bufferUniform(kLbUniformBinding, resources.uniforms));
-        bindings.append(gpu_detail::samplerUniform(kLbSourceMapBinding, sampler_, resources.sourceMap.is_valid() ? resources.sourceMap : dummyMap_));
+        bindings.append(gpu_runtime_detail::samplerUniform(kLbSourceMapBinding, sampler_, resources.sourceMap.is_valid() ? resources.sourceMap : dummyMap_));
             bindings.append(imageUniform(4, index == 2 ? resources.fieldOutput : index == 3 ? resources.colorOutput : resources.output));
             initializationSets[index] = device_->uniform_set_create(bindings, shaders_[index == 0 ? initialize : index == 1 ? render : index == 2 ? renderFields : renderColor], 0);
             if (!initializationSets[index].is_valid())
@@ -465,7 +465,7 @@ auto FluidRenderBridge::createPassSets(const FluidResources& resources, const Fl
         bindings.append(storageUniform(3, fieldRid(resources.fields, dispatch.write1, dummy_)));
         bindings.append(storageUniform(5, resources.worldFields.is_valid() ? resources.worldFields : dummy_));
         bindings.append(bufferUniform(kLbUniformBinding, resources.uniforms));
-        bindings.append(gpu_detail::samplerUniform(kLbSourceMapBinding, sampler_, resources.sourceMap.is_valid() ? resources.sourceMap : dummyMap_));
+        bindings.append(gpu_runtime_detail::samplerUniform(kLbSourceMapBinding, sampler_, resources.sourceMap.is_valid() ? resources.sourceMap : dummyMap_));
         bindings.append(imageUniform(4, image));
         return device_->uniform_set_create(bindings, shaders_[pass], 0);
     };

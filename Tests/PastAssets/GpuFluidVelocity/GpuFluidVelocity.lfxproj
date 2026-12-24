@@ -440,34 +440,6 @@
                 }
               ],
               "resources": [],
-              "fields": [
-                {
-                  "id": "6b0f7f5e-6a0e-4f0e-9a51-0c2f3c1d7a01",
-                  "name": "velocity",
-                  "semantic": "Velocity",
-                  "valueType": "Vector3",
-                  "unit": "MetresPerSecond",
-                  "outOfBounds": "Zero",
-                  "backend": "Gpu",
-                  "provider": {
-                    "producerNodeId": "1a03647c-a0e1-41f4-a231-1dd37b49e3b2",
-                    "outputId": "Velocity"
-                  }
-                },
-                {
-                  "id": "6b0f7f5e-6a0e-4f0e-9a51-0c2f3c1d7a02",
-                  "name": "density",
-                  "semantic": "Density",
-                  "valueType": "Scalar",
-                  "unit": "Normalized",
-                  "outOfBounds": "Zero",
-                  "backend": "Gpu",
-                  "provider": {
-                    "producerNodeId": "1a03647c-a0e1-41f4-a231-1dd37b49e3b2",
-                    "outputId": "Density"
-                  }
-                }
-              ],
               "kernels": [
                 {
                   "id": "spawn",
@@ -669,7 +641,7 @@
                     },
                     {
                       "id": "text_000001",
-                      "op": "libera.nodes.gpu/SampleField",
+                      "op": "libera.nodes.gpu/WorldField",
                       "type": "Float3",
                       "inputs": [
                         "text_000000"
@@ -677,8 +649,8 @@
                       "value": [],
                       "attribute": null,
                       "uniform": null,
-                      "componentIndex": null,
-                      "resource": "velocity",
+                      "componentIndex": 20,
+                      "resource": "Fluid 2D smoke",
                       "sourceSpan": {
                         "start": 12,
                         "length": 34
@@ -737,7 +709,7 @@
                     },
                     {
                       "id": "text_000005",
-                      "op": "libera.nodes.gpu/SampleField",
+                      "op": "libera.nodes.gpu/WorldField",
                       "type": "Float",
                       "inputs": [
                         "text_000004"
@@ -745,8 +717,8 @@
                       "value": [],
                       "attribute": null,
                       "uniform": null,
-                      "componentIndex": null,
-                      "resource": "density",
+                      "componentIndex": 31,
+                      "resource": "Fluid 2D smoke",
                       "sourceSpan": {
                         "start": 96,
                         "length": 33
@@ -2823,34 +2795,6 @@
                         }
                       ],
                       "resources": [],
-                      "fields": [
-                        {
-                          "id": "6b0f7f5e-6a0e-4f0e-9a51-0c2f3c1d7a01",
-                          "name": "velocity",
-                          "semantic": "Velocity",
-                          "valueType": "Vector3",
-                          "unit": "MetresPerSecond",
-                          "outOfBounds": "Zero",
-                          "backend": "Gpu",
-                          "provider": {
-                            "producerNodeId": "1a03647c-a0e1-41f4-a231-1dd37b49e3b2",
-                            "outputId": "Velocity"
-                          }
-                        },
-                        {
-                          "id": "6b0f7f5e-6a0e-4f0e-9a51-0c2f3c1d7a02",
-                          "name": "density",
-                          "semantic": "Density",
-                          "valueType": "Scalar",
-                          "unit": "Normalized",
-                          "outOfBounds": "Zero",
-                          "backend": "Gpu",
-                          "provider": {
-                            "producerNodeId": "1a03647c-a0e1-41f4-a231-1dd37b49e3b2",
-                            "outputId": "Density"
-                          }
-                        }
-                      ],
                       "kernels": [
                         {
                           "id": "spawn",
@@ -3052,7 +2996,7 @@
                             },
                             {
                               "id": "text_000001",
-                              "op": "libera.nodes.gpu/SampleField",
+                              "op": "libera.nodes.gpu/WorldField",
                               "type": "Float3",
                               "inputs": [
                                 "text_000000"
@@ -3060,8 +3004,8 @@
                               "value": [],
                               "attribute": null,
                               "uniform": null,
-                              "componentIndex": null,
-                              "resource": "velocity",
+                              "componentIndex": 20,
+                              "resource": "Fluid 2D smoke",
                               "sourceSpan": {
                                 "start": 12,
                                 "length": 34
@@ -3120,7 +3064,7 @@
                             },
                             {
                               "id": "text_000005",
-                              "op": "libera.nodes.gpu/SampleField",
+                              "op": "libera.nodes.gpu/WorldField",
                               "type": "Float",
                               "inputs": [
                                 "text_000004"
@@ -3128,8 +3072,8 @@
                               "value": [],
                               "attribute": null,
                               "uniform": null,
-                              "componentIndex": null,
-                              "resource": "density",
+                              "componentIndex": 31,
+                              "resource": "Fluid 2D smoke",
                               "sourceSpan": {
                                 "start": 96,
                                 "length": 33

@@ -49,26 +49,6 @@ struct FLiberaGpuTextureBinding
     bool bSceneDepth = false;
 
     UPROPERTY()
-    bool bFlowMap = false;
-    UPROPERTY()
-    uint32 FlowEncoding = 0;
-    UPROPERTY()
-    bool bGeneratedPlaneCoordinates = false;
-
-    // Field2D slot (#82): samples its provider's FieldOutput on the producer plane.
-    UPROPERTY()
-    bool bField = false;
-    // Fluid 3D volume slot (fluid-3d.md §6.1): samples its producer's Published buffer (VolumeOutput).
-    UPROPERTY()
-    bool bFieldVolume = false;
-    // Channel | outOfBounds << 4 | nearest << 8 | volume << 9, identical to the packet's Integer0.
-    UPROPERTY()
-    uint32 FieldEncoding = 0;
-    // Components of the sampled value (1 scalar, 2 in-plane vector, 3 vector on the plane).
-    UPROPERTY()
-    uint32 FieldComponents = 0;
-
-    UPROPERTY()
     FString GeneratedProducerNodeId;
 
     // The producer's fluid output (liberafx::gpu_payload::GeneratedOutput), as Core's payload reader gives it.

@@ -498,10 +498,6 @@
         "id": "CurlNoise"
       },
       {
-        "op": 41,
-        "id": "SampleFlowMap"
-      },
-      {
         "op": 42,
         "id": "GreaterThan"
       },
@@ -512,15 +508,6 @@
       {
         "op": 48,
         "id": "Ease"
-      },
-      {
-        "op": 52,
-        "id": "SampleField",
-        "comment": "Aux = field texture slot; Integer0 = channel | outOfBounds << 4 | nearest << 8; immediate = default value."
-      },
-      {
-        "op": 53,
-        "id": "FieldInside"
       },
       {
         "op": 54,

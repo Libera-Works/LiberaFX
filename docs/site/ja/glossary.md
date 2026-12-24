@@ -99,7 +99,7 @@ title: 用語集
 | 用語 | 意味 |
 | --- | --- |
 | Effect Graph / World Field / World Topology | ファイルにあるグラフです。ファイルを開くとカードが並びます。**World Field** は World Field を集めたり公開したりし、**World Topology** はそこから点と線を作り、**Effect Graph** はエフェクトのノードを編集してどう見せるかを決めます。カードの **グラフを編集** で開き、階層バーのファイル名で戻ります。パーティクル自身の **Topology Graph** は、その Flow から開きます。 |
-| Local Field / World Field | Field は、速度や密度のように意味と単位を持つ空間データです。**Local Field** は同じエフェクトの中だけで読む Field で、たとえば Fluid 2D の速度や Flow Map Field を Sample Field で読みます。スコープは自分と上位スコープの Local Field を読めます（[Local Field](local-field.md)）。**World Field** はタグを使って世界のすべてのエフェクトと共有する Field で、Collect Libera Particles、Primitive Field、Collect External Shapes（ゲーム側の形）で作り、World Field ノードで読みます。 |
+| Local Field / World Field | Field は、速度や密度のように意味と単位を持つ空間データです。**Local Field** は同じエフェクトの中だけで読む Field で、たとえば流体や Flow Map Field です。スコープは自分と上位スコープの Local Field を読めます（[Local Field](local-field.md)）。**World Field** はタグを使って世界のすべてのエフェクトと共有する Field で、Collect Libera Particles、Primitive Field、Collect External Shapes（ゲーム側の形）で作り、World Field ノードで読みます。 |
 | Local Topology / World Topology | Topology は点とそのつながりの決まりです。**Local Topology** はこのエフェクト自身のパーティクルや点から作り、各パーティクルの **Topology Graph** で編集します。**World Topology** は World Field が世界から集めた点で作ります。どちらもリボンレンダラーで描けます。 |
 | タグ | エフェクトやノードに付ける名前で、`Ki.Blue` のようにドットで親子をつなぎます。World Field はタグが合うものだけを集めます。 |
 | Actor Field | エフェクトが反応するゲームのキャラクター（や物）。付けた **Libera Field Source** がタグ付きの形をボーンごとに強さと 4 つの Channels つきで登録し、**Collect External Shapes** が粒を外へ押したり、まわりを回したりします。[Actor Field](fields.md#actor-field-characters-that-push-effects) を参照してください。 |

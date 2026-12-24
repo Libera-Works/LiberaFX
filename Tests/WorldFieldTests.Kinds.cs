@@ -195,8 +195,9 @@ internal static partial class WorldFieldTests
         var ball = SdfShape(("primitive", 0d), ("size", new[] { 1d, 0, 0 }), ("center", new[] { shift + .5, 0, 0 }));
         var sdf = Kind(WorldFieldTable.SdfKind, "Ball", ("radius", 3d), ("strength", 1.5), ("forceMode", 0d));
         var solid = Kind("WorldFieldComposite", "Solid", ("operation", 0d));
-        // #350: the Trail of a head that flies past, 0.3 m beside the origin. The Trail stays there, with a velocity of 5 mm/s.
-        var heads = TrailHeads("Flyer", "Flight", 1, [shift - 1, .3, 0], [0, 0, 0], [40, 0, 0], fasterById: false, [.005, 0, 0]);
+        // #350: the Trail of a head that creeps along at 5 mm/s, 0.3 m beside the origin. (A faster head is no use here: how fast a point
+        // of its Trail is depends on the steps since it was laid, and engines step as they draw.)
+        var heads = TrailHeads("Flyer", "Flight", 1, [shift, .3, 0], [0, 0, 0], [.005, 0, 0], fasterById: false, [.005, 0, 0]);
         var speed = Kind(WorldFieldTable.LineVelocityKind, "Line speed", ("topology", "Flight"), ("strength", 400d));
         var kinds = Kind("WorldFieldComposite", "Kinds", ("operation", 0d));
         graph = GraphLayers.Ensure(graph, GraphLayer.Field, out var container);

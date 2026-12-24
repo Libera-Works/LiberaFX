@@ -218,27 +218,26 @@ Fluid 3D は箱の中のセルを計算し、ボリュームとして描きま�
 
 編集できる完成例は [Fluid 2D の速度でパーティクルを運ぶサンプル](gpu-particles.md#gpu-fluid-velocity)を参照してください。
 
-Fluid は **Field**（意味と単位を持つ空間データ）を提供し、GPU Particle はそれを直接読みます。グラフの線、Flow Map、テクスチャのバインドは使いません。
+流体は、Local Field グラフの [Field](local-field.md) です。パーティクルは、ほかの Field と同じように名前で読みます。
 
-| Fluid | Field |
+1. 流体をスコープの Local Field グラフに置き、`Smoke` のような名前を付けます。GPU Particle は、そのスコープかその下のスコープに置きます。
+2. パーティクルのカーネルに **World Field** の命令を追加して、流体と出力を選びます。`worldField("Smoke:velocity", @Position)` と書いても同じです。
+
+| 出力 | 意味 |
 | --- | --- |
-| Fluid 2D | **速度（m/s、流体の平面に沿う）**（Vector3）、**密度 / 水深**、**温度** |
-| Fluid 3D | **ボリュームの速度（m/s、エフェクト軸）**（Vector3）、**ボリュームの密度**、**ボリュームの温度** |
-
-1. Fluid をスコープの Local Field グラフに、GPU Particle をそのスコープかその下のスコープに置きます。
-2. GPU Particle を開き、Flow の一番上にある **Local Field** カードをクリックします。
-3. Inspector で、**Slot**（最大 4 つ）に Fluid の出力を選びます。Field には `velocity` などの名前が付き、変更できます。
-4. **範囲外** で **端の値を使う**、**0**、**既定値** のいずれかを選びます。流体の領域外にあるパーティクルが読む値を決めます。Slot ごとに **サンプリング**（線形補間か最近傍）と **時間** も選べます。
-5. カーネルで **Sample Field** を追加して Field を選ぶか、`sampleField("名前", @Position)` と書きます。**Field Inside** は、位置が Fluid の範囲内かどうかを返します。
+| **Velocity** | 流れの速さ（m/s、エフェクトの軸）。 |
+| **Density** | 煙の濃さ、または水の深さ。 |
+| **Temperature** | 炎や煙の温度。 |
+| **Inside** | 流体のある所は 1、箱の外は 0。 |
 
 ```text
-@Velocity = sampleField("velocity", @Position);
-@Alive = greaterthan(sampleField("density", @Position), .01);
+@Velocity = worldField("Smoke:velocity", @Position);
+@Alive = greaterthan(worldField("Smoke:density", @Position), .01);
 ```
 
-Field の名前を変えると Sample Field ノードも追従し、カーネルが読んでいる Field は削除できません。1 つの GPU パーティクルが読めるのは、1 つの Fluid 3D の Field までです。
+箱の外では、流体は 0 を返します。外で別の値を使うときは、Inside で選びます。例：`select(greaterthan(worldField("Smoke:inside", @Position), 0), worldField("Smoke:velocity", @Position), float3(0, 1, 0))`。1 つのパーティクルが読める流体の数に決まりはなく、2D と 3D を一緒に読めます。
 
-煙のある所だけにパーティクルを出すには、Spawn でランダムな位置の密度を比べます。Fluid は同じフレームでパーティクルより先に計算されます。どちらも潰れた（逆行列のない）変換にしないでください。固定の流れのテクスチャには [Flow Map Field](local-field.md#flow-map-field) を使います。
+煙のある所だけにパーティクルを出すには、Spawn でランダムな位置の密度を比べます。流体は、同じフレームでパーティクルより先に計算されます。テクスチャに描いた固定の流れには [Flow Map Field](local-field.md#flow-map-field) を使います。
 
 <a id="carry-other-effects-world-field"></a>
 

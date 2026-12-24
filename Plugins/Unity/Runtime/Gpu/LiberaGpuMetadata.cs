@@ -12,7 +12,6 @@ namespace LiberaFx.Unity
         public string id, kind;
         public int register;
         public string path;
-        internal bool fieldVolume;
     }
 
     // What the GPU runtime needs of a program besides its packets, read and checked by Core (liberafx/engine/Gpu/LbGpuPayload.h).
@@ -87,7 +86,7 @@ namespace LiberaFx.Unity
             return ids.ToArray();
         }
 
-        static readonly string[] ResourceKinds = { "Texture2D", "FlowMap2D", "Field2D", "SceneDepth" };
+        static readonly string[] ResourceKinds = { "Texture2D", "SceneDepth" };
 
         unsafe LiberaGpuProgram(NativeGpuPayload payload, uint index, uint rendererIndex, string effect)
         {
@@ -116,8 +115,7 @@ namespace LiberaFx.Unity
                     id = payload.String(NativeDescriptions.StringResourceId, index, slot),
                     kind = ResourceKinds[resource.kind],
                     register = (int)resource.slot,
-                    path = payload.String(NativeDescriptions.StringResourcePath, index, slot),
-                    fieldVolume = (resource.flags & NativeDescriptions.ResourceFieldVolume) != 0
+                    path = payload.String(NativeDescriptions.StringResourcePath, index, slot)
                 };
             }
             if ((info.flags & NativeDescriptions.ProgramHasConstraints) != 0)

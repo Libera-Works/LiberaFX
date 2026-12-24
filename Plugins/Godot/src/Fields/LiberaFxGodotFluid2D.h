@@ -79,8 +79,6 @@ public:
     void costs(std::uint64_t& bytes, std::uint64_t& dropped) const noexcept;
     auto outputTexture(const FluidNodeId& node, const FluidNodeId& container,
         GeneratorInstanceId instance, bool fields = false, bool straight = false) const -> godot::Ref<godot::Texture2D>;
-    auto fieldMapping(const FluidNodeId& node, const FluidNodeId& container, GeneratorInstanceId instance,
-        const godot::Transform3D& consumerToWorld, std::array<godot::Vector4, 4>& mapping, godot::String& error) const -> Result;
     // Fluid Field sources: each tagged fluid's coarse grid downloads.
     auto fluidFieldSources() const -> std::vector<gpu_detail::FluidFieldSource>;
 #ifdef LIBERAFX_GODOT_TEST_HOOKS

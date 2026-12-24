@@ -40,7 +40,7 @@ internal static partial class Program
                 Math.Abs(frame.DiscardedDelta + frame.StepDelta * frame.Substeps - 2) < 1e-6,
                 "A hitch must not cause unbounded GPU work or silently advance skipped time.");
             var uniforms = Fluid2DCompiler.Uniforms(settings with { SourceEnabled = false }, frame.StepDelta);
-            Check(uniforms.Length == 168 && uniforms[15] == 0 && uniforms[11] == settings.SourceDensity,
+            Check(uniforms.Length * 4 == Fluid2DCompiler.UniformBytes && uniforms[15] == 0 && uniforms[11] == settings.SourceDensity,
                 "Source gating must disable the source without changing the saved density or buoyancy.");
             uniforms[0] = 0;
             Check(Fluid2DCompiler.Uniforms(settings, frame.StepDelta)[0] == settings.Width,
@@ -140,7 +140,7 @@ internal static partial class Program
                 Check(Fluid2DCompiler.Parse(Fluid2DCompiler.Serialize(settings)) == settings,
                     "The distinct simulation model must survive canonical settings persistence.");
                 var metadata = Fluid2DCompiler.Metadata(settings);
-                Check(metadata.UniformBufferBytes == 672 && metadata.ResourcePlan is not null,
+                Check(metadata.UniformBufferBytes == 608 && metadata.ResourcePlan is not null,
                     "Every model must declare its complete uniform and resource contract.");
                 Check(Fluid2DCompiler.Uniforms(settings, 0)[20] == (float)model,
                     "The GPU model selector must be separate from vorticity.");

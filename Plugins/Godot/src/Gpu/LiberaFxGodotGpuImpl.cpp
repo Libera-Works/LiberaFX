@@ -312,10 +312,6 @@ PackageGpuRenderer::Impl::~Impl()
     };
     auto error = String{};
     runOnRenderThread([&]() {
-        for (const auto& texture : flowTextures)
-        {
-            release(texture);
-        }
         for (const auto& buffer : standIns)
         {
             release(buffer);

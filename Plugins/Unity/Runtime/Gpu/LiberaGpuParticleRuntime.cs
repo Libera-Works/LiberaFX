@@ -7,26 +7,12 @@ using UnityEngine.Rendering;
 
 namespace LiberaFx.Unity
 {
-    internal interface ILiberaGpuFieldSource
-    {
-        void GetMapping(Matrix4x4 consumerToWorld, out Vector4 uvU, out Vector4 uvV, out Vector4 velocityU, out Vector4 velocityV);
-        void GetGridSize(out int width, out int height);
-    }
-    // A Fluid 3D producer (fluid-3d.md §6.1): its Published grid and the consumer mapping rows
-    // (rows 0-2: consumer simulation space to the normalized domain; row 3: W, H, D, cells).
-    internal interface ILiberaGpuVolumeFieldSource
-    {
-        ComputeBuffer Published { get; }
-        void GetVolumeMapping(Matrix4x4 consumerToWorld, out Vector4 row0, out Vector4 row1, out Vector4 row2, out Vector4 row3);
-    }
     [Serializable] public sealed class LiberaGpuTextureBinding
     {
         public string resourceId;
         public Texture texture;
         public bool premultipliedAlpha;
         public bool flipY;
-        [NonSerialized] internal ILiberaGpuFieldSource generatedSource;
-        [NonSerialized] internal ILiberaGpuVolumeFieldSource volumeSource;
     }
 
     /// <summary>
@@ -85,7 +71,7 @@ namespace LiberaFx.Unity
         int simulateKernel, renderKernel;
         ComputeBuffer[] instructions;
         ComputeBuffer registers, renderInstructions, renderRegisters, renderOutputs;
-        ComputeBuffer volumeStandIn, worldFieldStandIn, mappingStandIn, traceStandIn, eventsStandIn;
+        ComputeBuffer worldFieldStandIn, mappingStandIn, traceStandIn, eventsStandIn;
         // World Fields this program reads (W6-1/W8): the host's packed bindings, grown on demand.
         ComputeBuffer worldFieldData;
         int worldFieldWordCount; // words of this frame's World Field data and its fluid grids (0: the stand-in is bound)
@@ -122,7 +108,7 @@ namespace LiberaFx.Unity
             PositionId = Shader.PropertyToID("_EmitterPosition"), EmitterRowsId = Shader.PropertyToID("_EmitterRows"),
             ParticlesId = Shader.PropertyToID("_Particles"), CustomDataId = Shader.PropertyToID("_CustomData"),
             RegistersId = Shader.PropertyToID("_Registers"), InstructionsId = Shader.PropertyToID("_Instructions"),
-            VolumeFieldsId = Shader.PropertyToID("_VolumeFields"), WorldFieldDataId = Shader.PropertyToID("_WorldFieldData"),
+            WorldFieldDataId = Shader.PropertyToID("_WorldFieldData"),
             SpawnStateId = Shader.PropertyToID("_SpawnState"), TraceId = Shader.PropertyToID("_Trace"), EventsId = Shader.PropertyToID("_Events"), FieldMappingsId = Shader.PropertyToID("_FieldMappings"), InstancesId = Shader.PropertyToID("_Instances"),
             OutputsId = Shader.PropertyToID("_Outputs"), OutputStrideId = Shader.PropertyToID("_OutputStride"),
             RenderSizeScaleId = Shader.PropertyToID("_SizeScale"), RowsId = Shader.PropertyToID("_Rows"),
@@ -143,7 +129,7 @@ namespace LiberaFx.Unity
             if (Marshal.SizeOf(typeof(LiberaGpuParticle)) != LiberaGpuLayout.ParticleStride) throw new InvalidOperationException("Managed particle ABI is not the GPU particle record.");
         }
 
-        // Every declared simulation resource is bound: each FlowMap2D and Field2D slot.
+        // Every declared simulation resource is bound: each texture and Scene Depth slot.
         static Texture[] ResolveTextures(LiberaGpuProgram next, LiberaGpuTextureBinding[] bindings, ISet<string> deferred = null)
         {
             var map = new Dictionary<string, LiberaGpuTextureBinding>(StringComparer.Ordinal);
@@ -165,11 +151,6 @@ namespace LiberaFx.Unity
                 if (r.kind == "SceneDepth" && !map.ContainsKey(r.id)) map.Add(r.id, null);
             if (map.Count != metadata.resources.Length || metadata.resources.Any(r => !map.ContainsKey(r.id)))
                 throw new ArgumentException("GPU texture bindings do not exactly match the program resources.");
-            if (metadata.resources.Any(r => r.kind == "FlowMap2D" && map[r.id] == null))
-                throw new ArgumentException("Flow Maps are static textures; sample a generated fluid through a Field instead.");
-            if (metadata.resources.Any(r => r.kind == "Field2D" && map[r.id] != null &&
-                (r.fieldVolume ? map[r.id].volumeSource == null : map[r.id].generatedSource == null)))
-                throw new ArgumentException("Field2D slots read a generated producer output.");
             return metadata.resources.Select(r => map[r.id]?.texture).ToArray();
         }
 
@@ -197,7 +178,7 @@ namespace LiberaFx.Unity
             LiberaGpuParticleResources nextResources;
             ComputeBuffer[] nextInstructions;
             ComputeBuffer nextRegisters, nextRenderInstructions = null, nextRenderRegisters = null, nextOutputs;
-            ComputeBuffer nextVolume, nextWorld, nextMappings, nextTrace, nextEvents, nextRows;
+            ComputeBuffer nextWorld, nextMappings, nextTrace, nextEvents, nextRows;
             LiberaGpuConstraintPasses nextConstraints = null;
             LiberaGpuPool.Slot poolSlot = null;
             try
@@ -241,7 +222,6 @@ namespace LiberaFx.Unity
                     nextRenderRegisters = Buffer(checked(capacity * next.renderRegisters), 4);
                 }
                 nextOutputs = Buffer(checked(capacity * Math.Max(1, next.renderStride)), sizeof(float));
-                nextVolume = Buffer(1, 16);
                 nextWorld = Buffer(1, sizeof(uint));
                 nextMappings = Buffer(FieldMappingRowCount, 16);
                 nextTrace = Buffer(1, sizeof(uint));
@@ -278,27 +258,19 @@ namespace LiberaFx.Unity
             AdoptConstraintPasses(nextConstraints);
             instructions = nextInstructions; registers = nextRegisters;
             renderInstructions = nextRenderInstructions; renderRegisters = nextRenderRegisters; renderOutputs = nextOutputs;
-            volumeStandIn = nextVolume; worldFieldStandIn = nextWorld; mappingStandIn = nextMappings; traceStandIn = nextTrace; eventsStandIn = nextEvents; rowsStandIn = nextRows;
+            worldFieldStandIn = nextWorld; mappingStandIn = nextMappings; traceStandIn = nextTrace; eventsStandIn = nextEvents; rowsStandIn = nextRows;
             ResetEffectValues();
-            fieldSources = metadata.resources.Select(r => r.kind == "Field2D"
-                ? bindings.FirstOrDefault(b => b != null && b.resourceId == r.id)?.generatedSource : null).ToArray();
-            if (fieldSources.All(source => source == null)) fieldSources = null;
-            volumeSources = metadata.resources.Select(r => r.kind == "Field2D"
-                ? bindings.FirstOrDefault(b => b != null && b.resourceId == r.id)?.volumeSource : null).ToArray();
-            if (volumeSources.All(source => source == null)) volumeSources = null;
             sceneDepthSlots = Enumerable.Range(0, metadata.resources.Length).Where(i => metadata.resources[i].kind == "SceneDepth").ToArray();
             if (sceneDepthSlots.Length == 0) sceneDepthSlots = null;
             // Bindings that never change for this program; per-generation buffers bind at dispatch.
             simulate.SetBuffer(simulateKernel, RegistersId, registers);
-            simulate.SetBuffer(simulateKernel, VolumeFieldsId, volumeStandIn);
             simulate.SetBuffer(simulateKernel, WorldFieldDataId, worldFieldStandIn);
             simulate.SetBuffer(simulateKernel, FieldMappingsId, mappingStandIn);
             simulate.SetBuffer(simulateKernel, InstancesId, mappingStandIn); // #274: not read by one system
             simulate.SetInt(WorldFieldWordsId, 0);
             for (var slot = 0; slot < FlowMapIds.Length; ++slot)
             {
-                var kind = slot < metadata.resources.Length ? metadata.resources[slot].kind : null;
-                var texture = kind == "FlowMap2D" || kind == "Field2D" ? slotTextures[slot] : null;
+                var texture = slot < metadata.resources.Length && metadata.resources[slot].kind == "Texture2D" ? slotTextures[slot] : null;
                 simulate.SetTexture(simulateKernel, FlowMapIds[slot], texture ? texture : Texture2D.blackTexture);
             }
             if (next.HasRenderGraph)
@@ -974,14 +946,14 @@ namespace LiberaFx.Unity
             spriteAnimation=null;
             foreach (var buffer in instructions ?? Array.Empty<ComputeBuffer>()) buffer?.Release();
             registers?.Release(); renderInstructions?.Release(); renderRegisters?.Release(); renderOutputs?.Release();
-            volumeStandIn?.Release(); worldFieldStandIn?.Release(); mappingStandIn?.Release(); traceStandIn?.Release(); eventsStandIn?.Release();
+            worldFieldStandIn?.Release(); mappingStandIn?.Release(); traceStandIn?.Release(); eventsStandIn?.Release();
             worldFieldData?.Release(); worldFieldData = null; worldFieldWordCount = 0;
             ReleasePointSetPublishes();
             ReleaseEventSpawn(); // #212
             rowsStandIn?.Release(); rowsStandIn = null;
             instructions = null; registers = renderInstructions = renderRegisters = renderOutputs = null;
-            volumeStandIn = worldFieldStandIn = mappingStandIn = traceStandIn = eventsStandIn = null;
-            fieldSources = null; volumeSources = null; fieldMappings = null; sceneDepthSlots = null;
+            worldFieldStandIn = mappingStandIn = traceStandIn = eventsStandIn = null;
+            fieldMappings = null; sceneDepthSlots = null;
             if (simulate != null) DestroyOwnedObject(simulate);
             if (render != null) DestroyOwnedObject(render);
             simulate = render = null;

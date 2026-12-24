@@ -59,7 +59,6 @@ internal static class SpawnablePackageBinaryTests
             File.WriteAllBytes(Path.ChangeExtension(outputPath, ".root-gpu.lfxp"), rootGpuBytes);
             File.WriteAllText(Path.ChangeExtension(outputPath, ".root-gpu.node.txt"), rootGpuNode.Id.ToString());
         }
-        File.WriteAllBytes(Path.ChangeExtension(outputPath, ".godot-flow-map.lfxp"), Verify(CreateGodotFlowMapFixture()));
         var batchVariants = new List<(string Name, SpawnableGroupPackage Package)>();
         var adapter = CreateAdapterFixture(includeGpu: false, batchVariants: batchVariants);
         File.WriteAllBytes(Path.ChangeExtension(outputPath, ".adapter.lfxp"), Verify(adapter.Package));
@@ -456,37 +455,6 @@ internal static class SpawnablePackageBinaryTests
         var template = new SpawnableTemplate(Guid.NewGuid(), Guid.NewGuid(), program.ToBinary(),
             [], [], []);
         return SpawnableGroupPackageBinary.Serialize(new SpawnableGroupPackage(rootProgram.ToBinary(), [template]));
-    }
-
-    private static SpawnableGroupPackage CreateGodotFlowMapFixture()
-    {
-        var graph = new GraphWorkspaceViewModel(new UndoRedoManager()) { AutoDestroyWhenIdle = false };
-        var gpu = graph.CreateNode(new("GpuParticle"));
-        var state = GpuParticleEditorService.ReadState(gpu);
-        const string resourceId = "godotFlowMap";
-        var resources = state.Program.Resources.Append(new ResourceDeclaration
-        {
-            Id = resourceId, Kind = ResourceKind.FlowMap2D, Width = 2, Height = 2, FlowMap = new()
-        }).ToList();
-        var spawn = state.Program.Kernels.Single(kernel => kernel.Stage == KernelStage.Spawn);
-        var replacement = GpuDsl.Compile(
-            "@Position = sampleFlowMap(\"godotFlowMap\", float3(0, 0, 1));" +
-            "@Size = sampleFlowMap(\"godotFlowMap\", float2(2, -1));",
-            spawn.Id, spawn.Stage, resources: resources);
-        var paths = new Dictionary<string, string>(state.ResourceAssetPaths)
-        {
-            [resourceId] = "/Game/FX/T_GodotFlow.T_GodotFlow"
-        };
-        graph.SetParameter(gpu, GpuParticleEditorService.ParameterId, JsonSerializer.SerializeToElement(state with
-        {
-            ResourceAssetPaths = paths,
-            Program = state.Program with
-            {
-                Resources = resources,
-                Kernels = state.Program.Kernels.Select(kernel => kernel == spawn ? replacement : kernel).ToList()
-            }
-        }, GpuParticleEditorService.Json));
-        return SpawnableGroupPackage.Compile(graph.CreateSnapshot());
     }
 
     // Every renderer card in the graph (child graphs included) gets this Fixed box centre.

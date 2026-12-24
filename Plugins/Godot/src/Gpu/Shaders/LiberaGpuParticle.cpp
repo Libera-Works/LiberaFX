@@ -59,17 +59,16 @@ layout(set=0,binding=0,std430) buffer ParticlesBlock { LiberaParticle _Particles
 layout(set=0,binding=1,std430) buffer CustomDataBlock { uint _CustomData[]; };
 layout(set=0,binding=2,std430) buffer RegistersBlock { uint _Registers[]; };
 layout(set=0,binding=3,std430) readonly buffer InstructionsBlock { uvec4 _Instructions[]; };
-layout(set=0,binding=4,std430) readonly buffer VolumeFieldsBlock { vec4 _VolumeFields[]; };
-layout(set=0,binding=5,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
-layout(set=0,binding=6,std430) writeonly buffer EventsBlock { LiberaParticle _Events[]; };
-layout(set=0,binding=7,std430) buffer TraceBlock { uint _Trace[]; };
-layout(set=0,binding=8,std430) readonly buffer FieldMappingsBlock { vec4 _FieldMappings[]; };
-layout(set=0,binding=9,std430) readonly buffer InstancesBlock { vec4 _Instances[]; };
-layout(set=0,binding=10) uniform sampler2D _FlowMap0;
-layout(set=0,binding=11) uniform sampler2D _FlowMap1;
-layout(set=0,binding=12) uniform sampler2D _FlowMap2;
-layout(set=0,binding=13) uniform sampler2D _FlowMap3;
-layout(set=0,binding=14,std430) buffer SpawnStateBlock { uint _SpawnState[]; };
+layout(set=0,binding=4,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
+layout(set=0,binding=5,std430) writeonly buffer EventsBlock { LiberaParticle _Events[]; };
+layout(set=0,binding=6,std430) buffer TraceBlock { uint _Trace[]; };
+layout(set=0,binding=7,std430) readonly buffer FieldMappingsBlock { vec4 _FieldMappings[]; };
+layout(set=0,binding=8,std430) readonly buffer InstancesBlock { vec4 _Instances[]; };
+layout(set=0,binding=9) uniform sampler2D _FlowMap0;
+layout(set=0,binding=10) uniform sampler2D _FlowMap1;
+layout(set=0,binding=11) uniform sampler2D _FlowMap2;
+layout(set=0,binding=12) uniform sampler2D _FlowMap3;
+layout(set=0,binding=13,std430) buffer SpawnStateBlock { uint _SpawnState[]; };
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
@@ -246,12 +245,12 @@ vec2 LiberaMathSplit(float x)
     float value = x;
     int bias = 0;
     if (value < 1.17549435e-38)
-)LFX"
-R"LFX(    {
+    {
         value = value * 8388608.0;
         bias = -23;
     }
-    uint word = asuint(value);
+)LFX"
+R"LFX(    uint word = asuint(value);
     int exponent = int(word >> 23u) - 127 + bias;
     float mantissa = asfloat((word & 0x007fffffu) | 0x3f800000u);
     if (mantissa > 1.41421356)
@@ -544,9 +543,9 @@ float LiberaGpuMin(float x, float y)
 
 float LiberaFormulaMax(float x, float y) { return x < y ? y : x; }
 float LiberaGpuMax(float x, float y)
+{
 )LFX"
-R"LFX({
-    return LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaMax(x, y) : 0.0;
+R"LFX(    return LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaMax(x, y) : 0.0;
 }
 
 float LiberaFormulaClamp(float x, float low, float high)
@@ -2917,7 +2916,7 @@ void LiberaGpuStoreAttribute(inout LiberaParticle p, uint slot, uvec4 bits, uint
     LiberaParticleSetAttribute(p, slot, bits);
 }
 
-// The 4 texture slots of a GPU Particle program (limit gpu-texture-slots, kGpuMaxFlowResources).
+// The 4 texture slots of a GPU Particle program (limit gpu-texture-slots, kGpuMaxFlowResources); Scene Depth is the one that is read.
 vec4 LiberaGpuSampleFlowMap(uint textureIndex, vec2 uv)
 {
     switch (textureIndex)
@@ -2928,85 +2927,6 @@ vec4 LiberaGpuSampleFlowMap(uint textureIndex, vec2 uv)
         case 3u: return textureLod(_FlowMap3,uv,float(0.0));
         default: return vec4(0.0, 0.0, 0.0, 0.0);
     }
-}
-
-vec4 LiberaGpuLoadVolumeField(uvec3 cell, uvec3 size, uint cells, uint channel)
-{
-    uint index = cell.x + size.x * (cell.y + size.y * cell.z);
-    if (channel == 3u) return vec4(_VolumeFields[cells + index].x, 0.0, 0.0, 0.0);
-    vec4 value = _VolumeFields[index];
-    return channel == 2u ? vec4(value.w, 0.0, 0.0, 0.0) : vec4(value.xyz, 0.0);
-}
-
-// mapping = (W, H, D, cells); uvw in [0, 1] across the domain. Cell-centred trilinear or nearest.
-vec4 LiberaGpuSampleVolumeField(vec4 mapping, vec3 uvw, uint channel, bool nearest)
-{
-    uvec3 size = uvec3(max(mapping.xyz, vec3(1.0, 1.0, 1.0)));
-    uint cells = uint(mapping.w);
-    vec3 extent = vec3(size);
-    if (nearest) return LiberaGpuLoadVolumeField(uvec3(min(floor(uvw * extent), extent - 1.0)), size, cells, channel);
-    vec3 g = clamp(uvw * extent - 0.5, vec3(0.0, 0.0, 0.0), extent - 1.0);
-    uvec3 c0 = uvec3(floor(g));
-    uvec3 c1 = min(c0 + 1u, size - 1u);
-    vec3 f = g - vec3(c0);
-    vec4 x00 = mix(LiberaGpuLoadVolumeField(uvec3(c0.x, c0.y, c0.z), size, cells, channel), LiberaGpuLoadVolumeField(uvec3(c1.x, c0.y, c0.z), size, cells, channel), f.x);
-    vec4 x10 = mix(LiberaGpuLoadVolumeField(uvec3(c0.x, c1.y, c0.z), size, cells, channel), LiberaGpuLoadVolumeField(uvec3(c1.x, c1.y, c0.z), size, cells, channel), f.x);
-    vec4 x01 = mix(LiberaGpuLoadVolumeField(uvec3(c0.x, c0.y, c1.z), size, cells, channel), LiberaGpuLoadVolumeField(uvec3(c1.x, c0.y, c1.z), size, cells, channel), f.x);
-    vec4 x11 = mix(LiberaGpuLoadVolumeField(uvec3(c0.x, c1.y, c1.z), size, cells, channel), LiberaGpuLoadVolumeField(uvec3(c1.x, c1.y, c1.z), size, cells, channel), f.x);
-    return mix(mix(x00, x10, f.y), mix(x01, x11, f.y), f.z);
-}
-
-// Field2D (#82): integer = channel | outOfBounds << 4 | nearest << 8 | volume << 9; immediate = default value.
-uvec4 LiberaGpuField(uint mapBase, uint op, uint type, uint aux, uvec4 immediate, uint integer, vec3 effectPosition)
-{
-    vec4 position = vec4(effectPosition, 1.0);
-    uint row = mapBase + aux * 4u;
-    vec2 raw = vec2(dot(_FieldMappings[row], position), dot(_FieldMappings[row + 1u], position));
-    uint channel = integer & 15u;
-    uint policy = (integer >> 4u) & 15u;
-    bool nearest = (integer & 0x100u) != 0u;
-    bool volume = (integer & 0x200u) != 0u;
-    // A Fluid 3D volume: rows 0-2 map effect space to the normalized domain, row 3 = (W, H, D, cells).
-    vec3 rawVolume = vec3(raw, dot(_FieldMappings[row + 2u], position));
-    bool inside = raw.x >= 0.0 && raw.y >= 0.0 && raw.x <= 1.0 && raw.y <= 1.0 &&
-        (!volume || (rawVolume.z >= 0.0 && rawVolume.z <= 1.0));
-    if (op == 53u) return uvec4(inside ? 1u : 0u, 0u, 0u, 0u);
-    if (!inside && policy == 1u) return uvec4(0u, 0u, 0u, 0u);
-    if (!inside && policy == 2u) return immediate;
-    if (volume) return asuint(LiberaGpuSampleVolumeField(_FieldMappings[row + 3u], saturate(rawVolume), channel, nearest));
-    vec2 uv = saturate(raw);
-    if (nearest)
-    {
-        vec2 size = max(vec2(_FieldMappings[row + 2u].w, _FieldMappings[row + 3u].w), vec2(1.0, 1.0));
-        uv = (min(floor(uv * size), size - 1.0) + 0.5) / size;
-    }
-    vec4 sampled = LiberaGpuSampleFlowMap(aux, uv);
-    if (channel == 2u) return asuint(vec4(sampled.b, 0.0, 0.0, 0.0));
-    if (channel == 3u) return asuint(vec4(sampled.a, 0.0, 0.0, 0.0));
-    if (type == 5u) return asuint(vec4(_FieldMappings[row + 2u].xyz * sampled.r + _FieldMappings[row + 3u].xyz * sampled.g, 0.0));
-    return asuint(vec4(sampled.rg, 0.0, 0.0));
-}
-
-// Flow map (op 41): a two-lane uv input (type 4), or a three-lane position projected on two axes
-// (dIndex bits: axis u, axis v << 2) through bounds = (min u, min v, size u, size v).
-uvec4 LiberaGpuFlowMap(uint type, uint aux, uint dIndex, uvec4 immediate, vec4 a)
-{
-    if (type == 4u)
-    {
-        vec2 flow = LiberaGpuSampleFlowMap(aux, saturate(a.xy)).rg * 2.0 - 1.0;
-        return asuint(vec4(flow, 0.0, 0.0));
-    }
-    uint axisU = dIndex & 3u;
-    uint axisV = (dIndex >> 2u) & 3u;
-    vec4 bounds = asfloat(immediate);
-    vec2 uv = saturate((vec2(a[axisU], a[axisV]) - bounds.xy) / bounds.zw);
-    vec2 flow = LiberaGpuSampleFlowMap(aux, uv).rg * 2.0 - 1.0;
-    // SM5 cannot dynamically write a temporary's lanes in the instruction loop.
-    vec3 flowVector = vec3(
-        axisV == 0u ? flow.y : (axisU == 0u ? flow.x : 0.0),
-        axisV == 1u ? flow.y : (axisU == 1u ? flow.x : 0.0),
-        axisV == 2u ? flow.y : (axisU == 2u ? flow.x : 0.0));
-    return asuint(vec4(flowVector, 0.0));
 }
 
 // Scene Depth (W7c, op 55/56). The slot's texture is the engine's linear view depth; its mapping
@@ -3050,8 +2970,7 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
     uint row = mapBase + aux * 4u;
     vec4 position = vec4(effectPosition, 1.0);
     vec3 view = vec3(dot(_FieldMappings[row], position), dot(_FieldMappings[row + 1u], position),
-)LFX"
-R"LFX(        dot(_FieldMappings[row + 2u], position));
+        dot(_FieldMappings[row + 2u], position));
     vec4 projection = _FieldMappings[row + 3u];
     if (!(projection.z > 0.0) || !(projection.x > 0.0) || !(projection.y > 0.0) || !(projection.w > 0.0) || !(view.z > 1e-4)) return hit;
     vec2 ndc = vec2(view.x * projection.x / view.z, view.y * projection.y / view.z);
@@ -3127,7 +3046,8 @@ void LiberaGpuTraceComplete(uint i, uint capacity)
     memoryBarrierBuffer();
     uint tracePass = pc.TracePass;
     uint previous = atomicCompSwap(_Trace[i * 2u],tracePass - 1u,tracePass);
-    if (tracePass == 0u || previous != tracePass - 1u) LiberaGpuTraceFail(capacity);
+)LFX"
+R"LFX(    if (tracePass == 0u || previous != tracePass - 1u) LiberaGpuTraceFail(capacity);
 }
 
 // #175 GPU Event Points: header word 14 = 1 when an Event Points set reads this system.
@@ -3304,8 +3224,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
         // Ops 41, 52, 53, 55, 56 and 57: d is the Float4 immediate constant (bounds, default value, thickness, stream).
         uvec4 d = LiberaGpuLoadOperand(second.y, sim.stride, i);
         uvec4 result = uvec4(0u, 0u, 0u, 0u);
-)LFX"
-R"LFX(        if (LiberaGpuPureOperation(op, type, first, second, a, b, c, d, result)) { }
+        if (LiberaGpuPureOperation(op, type, first, second, a, b, c, d, result)) { }
         else if (op == 1u) result = LiberaGpuAttribute(p, aux, at, type);
         else if (op == 2u)
         {
@@ -3336,8 +3255,6 @@ R"LFX(        if (LiberaGpuPureOperation(op, type, first, second, a, b, c, d, re
             else if (aux >= 27u && aux <= 31u) result = asuint(_FieldMappings[sim.mapBase + LiberaGpuDiscontinuityRow() + aux - 26u]);
         }
         else if (op == 18u) LiberaGpuStoreAttribute(p, aux, a, at, type);
-        else if (op == 41u) result = LiberaGpuFlowMap(type, aux, integer >> 16u, d, asfloat(a));
-        else if (op == 52u || op == 53u) result = LiberaGpuField(sim.mapBase, op, type, aux, d, integer, asfloat(a).xyz);
         // World Field (#82 W6-1): aux = Field index, integer.x = output selector; positions in effect space.
         else if (op == 54u) result = asuint(LiberaWorldFieldRead(aux, integer, asfloat(a).xyz));
         else if (op == 55u) result = LiberaGpuSceneDepthRead(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz);
@@ -3363,7 +3280,8 @@ R"LFX(        if (LiberaGpuPureOperation(op, type, first, second, a, b, c, d, re
         LiberaParticleSetAlive(p, false);
     LiberaParticleSetAlive(p, LiberaParticleGetAlive(p));
     _Particles[at]=p;
-    // A particle that was alive (or spawned) this step and is dead now: a death with its last values.
+)LFX"
+R"LFX(    // A particle that was alive (or spawned) this step and is dead now: a death with its last values.
     if (!LiberaParticleGetAlive(p) && LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(capacity + i, p);
 }
 
@@ -3498,17 +3416,16 @@ layout(set=0,binding=0,std430) buffer ParticlesBlock { LiberaParticle _Particles
 layout(set=0,binding=1,std430) buffer CustomDataBlock { uint _CustomData[]; };
 layout(set=0,binding=2,std430) buffer RegistersBlock { uint _Registers[]; };
 layout(set=0,binding=3,std430) readonly buffer InstructionsBlock { uvec4 _Instructions[]; };
-layout(set=0,binding=4,std430) readonly buffer VolumeFieldsBlock { vec4 _VolumeFields[]; };
-layout(set=0,binding=5,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
-layout(set=0,binding=6,std430) writeonly buffer EventsBlock { LiberaParticle _Events[]; };
-layout(set=0,binding=7,std430) buffer TraceBlock { uint _Trace[]; };
-layout(set=0,binding=8,std430) readonly buffer FieldMappingsBlock { vec4 _FieldMappings[]; };
-layout(set=0,binding=9,std430) readonly buffer InstancesBlock { vec4 _Instances[]; };
-layout(set=0,binding=10) uniform sampler2D _FlowMap0;
-layout(set=0,binding=11) uniform sampler2D _FlowMap1;
-layout(set=0,binding=12) uniform sampler2D _FlowMap2;
-layout(set=0,binding=13) uniform sampler2D _FlowMap3;
-layout(set=0,binding=14,std430) buffer SpawnStateBlock { uint _SpawnState[]; };
+layout(set=0,binding=4,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
+layout(set=0,binding=5,std430) writeonly buffer EventsBlock { LiberaParticle _Events[]; };
+layout(set=0,binding=6,std430) buffer TraceBlock { uint _Trace[]; };
+layout(set=0,binding=7,std430) readonly buffer FieldMappingsBlock { vec4 _FieldMappings[]; };
+layout(set=0,binding=8,std430) readonly buffer InstancesBlock { vec4 _Instances[]; };
+layout(set=0,binding=9) uniform sampler2D _FlowMap0;
+layout(set=0,binding=10) uniform sampler2D _FlowMap1;
+layout(set=0,binding=11) uniform sampler2D _FlowMap2;
+layout(set=0,binding=12) uniform sampler2D _FlowMap3;
+layout(set=0,binding=13,std430) buffer SpawnStateBlock { uint _SpawnState[]; };
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
@@ -3685,12 +3602,12 @@ vec2 LiberaMathSplit(float x)
     float value = x;
     int bias = 0;
     if (value < 1.17549435e-38)
-)LFX"
-R"LFX(    {
+    {
         value = value * 8388608.0;
         bias = -23;
     }
-    uint word = asuint(value);
+)LFX"
+R"LFX(    uint word = asuint(value);
     int exponent = int(word >> 23u) - 127 + bias;
     float mantissa = asfloat((word & 0x007fffffu) | 0x3f800000u);
     if (mantissa > 1.41421356)
@@ -3983,9 +3900,9 @@ float LiberaGpuMin(float x, float y)
 
 float LiberaFormulaMax(float x, float y) { return x < y ? y : x; }
 float LiberaGpuMax(float x, float y)
+{
 )LFX"
-R"LFX({
-    return LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaMax(x, y) : 0.0;
+R"LFX(    return LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaMax(x, y) : 0.0;
 }
 
 float LiberaFormulaClamp(float x, float low, float high)
@@ -6356,7 +6273,7 @@ void LiberaGpuStoreAttribute(inout LiberaParticle p, uint slot, uvec4 bits, uint
     LiberaParticleSetAttribute(p, slot, bits);
 }
 
-// The 4 texture slots of a GPU Particle program (limit gpu-texture-slots, kGpuMaxFlowResources).
+// The 4 texture slots of a GPU Particle program (limit gpu-texture-slots, kGpuMaxFlowResources); Scene Depth is the one that is read.
 vec4 LiberaGpuSampleFlowMap(uint textureIndex, vec2 uv)
 {
     switch (textureIndex)
@@ -6367,85 +6284,6 @@ vec4 LiberaGpuSampleFlowMap(uint textureIndex, vec2 uv)
         case 3u: return textureLod(_FlowMap3,uv,float(0.0));
         default: return vec4(0.0, 0.0, 0.0, 0.0);
     }
-}
-
-vec4 LiberaGpuLoadVolumeField(uvec3 cell, uvec3 size, uint cells, uint channel)
-{
-    uint index = cell.x + size.x * (cell.y + size.y * cell.z);
-    if (channel == 3u) return vec4(_VolumeFields[cells + index].x, 0.0, 0.0, 0.0);
-    vec4 value = _VolumeFields[index];
-    return channel == 2u ? vec4(value.w, 0.0, 0.0, 0.0) : vec4(value.xyz, 0.0);
-}
-
-// mapping = (W, H, D, cells); uvw in [0, 1] across the domain. Cell-centred trilinear or nearest.
-vec4 LiberaGpuSampleVolumeField(vec4 mapping, vec3 uvw, uint channel, bool nearest)
-{
-    uvec3 size = uvec3(max(mapping.xyz, vec3(1.0, 1.0, 1.0)));
-    uint cells = uint(mapping.w);
-    vec3 extent = vec3(size);
-    if (nearest) return LiberaGpuLoadVolumeField(uvec3(min(floor(uvw * extent), extent - 1.0)), size, cells, channel);
-    vec3 g = clamp(uvw * extent - 0.5, vec3(0.0, 0.0, 0.0), extent - 1.0);
-    uvec3 c0 = uvec3(floor(g));
-    uvec3 c1 = min(c0 + 1u, size - 1u);
-    vec3 f = g - vec3(c0);
-    vec4 x00 = mix(LiberaGpuLoadVolumeField(uvec3(c0.x, c0.y, c0.z), size, cells, channel), LiberaGpuLoadVolumeField(uvec3(c1.x, c0.y, c0.z), size, cells, channel), f.x);
-    vec4 x10 = mix(LiberaGpuLoadVolumeField(uvec3(c0.x, c1.y, c0.z), size, cells, channel), LiberaGpuLoadVolumeField(uvec3(c1.x, c1.y, c0.z), size, cells, channel), f.x);
-    vec4 x01 = mix(LiberaGpuLoadVolumeField(uvec3(c0.x, c0.y, c1.z), size, cells, channel), LiberaGpuLoadVolumeField(uvec3(c1.x, c0.y, c1.z), size, cells, channel), f.x);
-    vec4 x11 = mix(LiberaGpuLoadVolumeField(uvec3(c0.x, c1.y, c1.z), size, cells, channel), LiberaGpuLoadVolumeField(uvec3(c1.x, c1.y, c1.z), size, cells, channel), f.x);
-    return mix(mix(x00, x10, f.y), mix(x01, x11, f.y), f.z);
-}
-
-// Field2D (#82): integer = channel | outOfBounds << 4 | nearest << 8 | volume << 9; immediate = default value.
-uvec4 LiberaGpuField(uint mapBase, uint op, uint type, uint aux, uvec4 immediate, uint integer, vec3 effectPosition)
-{
-    vec4 position = vec4(effectPosition, 1.0);
-    uint row = mapBase + aux * 4u;
-    vec2 raw = vec2(dot(_FieldMappings[row], position), dot(_FieldMappings[row + 1u], position));
-    uint channel = integer & 15u;
-    uint policy = (integer >> 4u) & 15u;
-    bool nearest = (integer & 0x100u) != 0u;
-    bool volume = (integer & 0x200u) != 0u;
-    // A Fluid 3D volume: rows 0-2 map effect space to the normalized domain, row 3 = (W, H, D, cells).
-    vec3 rawVolume = vec3(raw, dot(_FieldMappings[row + 2u], position));
-    bool inside = raw.x >= 0.0 && raw.y >= 0.0 && raw.x <= 1.0 && raw.y <= 1.0 &&
-        (!volume || (rawVolume.z >= 0.0 && rawVolume.z <= 1.0));
-    if (op == 53u) return uvec4(inside ? 1u : 0u, 0u, 0u, 0u);
-    if (!inside && policy == 1u) return uvec4(0u, 0u, 0u, 0u);
-    if (!inside && policy == 2u) return immediate;
-    if (volume) return asuint(LiberaGpuSampleVolumeField(_FieldMappings[row + 3u], saturate(rawVolume), channel, nearest));
-    vec2 uv = saturate(raw);
-    if (nearest)
-    {
-        vec2 size = max(vec2(_FieldMappings[row + 2u].w, _FieldMappings[row + 3u].w), vec2(1.0, 1.0));
-        uv = (min(floor(uv * size), size - 1.0) + 0.5) / size;
-    }
-    vec4 sampled = LiberaGpuSampleFlowMap(aux, uv);
-    if (channel == 2u) return asuint(vec4(sampled.b, 0.0, 0.0, 0.0));
-    if (channel == 3u) return asuint(vec4(sampled.a, 0.0, 0.0, 0.0));
-    if (type == 5u) return asuint(vec4(_FieldMappings[row + 2u].xyz * sampled.r + _FieldMappings[row + 3u].xyz * sampled.g, 0.0));
-    return asuint(vec4(sampled.rg, 0.0, 0.0));
-}
-
-// Flow map (op 41): a two-lane uv input (type 4), or a three-lane position projected on two axes
-// (dIndex bits: axis u, axis v << 2) through bounds = (min u, min v, size u, size v).
-uvec4 LiberaGpuFlowMap(uint type, uint aux, uint dIndex, uvec4 immediate, vec4 a)
-{
-    if (type == 4u)
-    {
-        vec2 flow = LiberaGpuSampleFlowMap(aux, saturate(a.xy)).rg * 2.0 - 1.0;
-        return asuint(vec4(flow, 0.0, 0.0));
-    }
-    uint axisU = dIndex & 3u;
-    uint axisV = (dIndex >> 2u) & 3u;
-    vec4 bounds = asfloat(immediate);
-    vec2 uv = saturate((vec2(a[axisU], a[axisV]) - bounds.xy) / bounds.zw);
-    vec2 flow = LiberaGpuSampleFlowMap(aux, uv).rg * 2.0 - 1.0;
-    // SM5 cannot dynamically write a temporary's lanes in the instruction loop.
-    vec3 flowVector = vec3(
-        axisV == 0u ? flow.y : (axisU == 0u ? flow.x : 0.0),
-        axisV == 1u ? flow.y : (axisU == 1u ? flow.x : 0.0),
-        axisV == 2u ? flow.y : (axisU == 2u ? flow.x : 0.0));
-    return asuint(vec4(flowVector, 0.0));
 }
 
 // Scene Depth (W7c, op 55/56). The slot's texture is the engine's linear view depth; its mapping
@@ -6489,8 +6327,7 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
     uint row = mapBase + aux * 4u;
     vec4 position = vec4(effectPosition, 1.0);
     vec3 view = vec3(dot(_FieldMappings[row], position), dot(_FieldMappings[row + 1u], position),
-)LFX"
-R"LFX(        dot(_FieldMappings[row + 2u], position));
+        dot(_FieldMappings[row + 2u], position));
     vec4 projection = _FieldMappings[row + 3u];
     if (!(projection.z > 0.0) || !(projection.x > 0.0) || !(projection.y > 0.0) || !(projection.w > 0.0) || !(view.z > 1e-4)) return hit;
     vec2 ndc = vec2(view.x * projection.x / view.z, view.y * projection.y / view.z);
@@ -6566,7 +6403,8 @@ void LiberaGpuTraceComplete(uint i, uint capacity)
     memoryBarrierBuffer();
     uint tracePass = pc.TracePass;
     uint previous = atomicCompSwap(_Trace[i * 2u],tracePass - 1u,tracePass);
-    if (tracePass == 0u || previous != tracePass - 1u) LiberaGpuTraceFail(capacity);
+)LFX"
+R"LFX(    if (tracePass == 0u || previous != tracePass - 1u) LiberaGpuTraceFail(capacity);
 }
 
 // #175 GPU Event Points: header word 14 = 1 when an Event Points set reads this system.
@@ -6743,8 +6581,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
         // Ops 41, 52, 53, 55, 56 and 57: d is the Float4 immediate constant (bounds, default value, thickness, stream).
         uvec4 d = LiberaGpuLoadOperand(second.y, sim.stride, i);
         uvec4 result = uvec4(0u, 0u, 0u, 0u);
-)LFX"
-R"LFX(        if (LiberaGpuPureOperation(op, type, first, second, a, b, c, d, result)) { }
+        if (LiberaGpuPureOperation(op, type, first, second, a, b, c, d, result)) { }
         else if (op == 1u) result = LiberaGpuAttribute(p, aux, at, type);
         else if (op == 2u)
         {
@@ -6775,8 +6612,6 @@ R"LFX(        if (LiberaGpuPureOperation(op, type, first, second, a, b, c, d, re
             else if (aux >= 27u && aux <= 31u) result = asuint(_FieldMappings[sim.mapBase + LiberaGpuDiscontinuityRow() + aux - 26u]);
         }
         else if (op == 18u) LiberaGpuStoreAttribute(p, aux, a, at, type);
-        else if (op == 41u) result = LiberaGpuFlowMap(type, aux, integer >> 16u, d, asfloat(a));
-        else if (op == 52u || op == 53u) result = LiberaGpuField(sim.mapBase, op, type, aux, d, integer, asfloat(a).xyz);
         // World Field (#82 W6-1): aux = Field index, integer.x = output selector; positions in effect space.
         else if (op == 54u) result = asuint(LiberaWorldFieldRead(aux, integer, asfloat(a).xyz));
         else if (op == 55u) result = LiberaGpuSceneDepthRead(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz);
@@ -6802,7 +6637,8 @@ R"LFX(        if (LiberaGpuPureOperation(op, type, first, second, a, b, c, d, re
         LiberaParticleSetAlive(p, false);
     LiberaParticleSetAlive(p, LiberaParticleGetAlive(p));
     _Particles[at]=p;
-    // A particle that was alive (or spawned) this step and is dead now: a death with its last values.
+)LFX"
+R"LFX(    // A particle that was alive (or spawned) this step and is dead now: a death with its last values.
     if (!LiberaParticleGetAlive(p) && LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(capacity + i, p);
 }
 
@@ -6937,17 +6773,16 @@ layout(set=0,binding=0,std430) buffer ParticlesBlock { LiberaParticle _Particles
 layout(set=0,binding=1,std430) buffer CustomDataBlock { uint _CustomData[]; };
 layout(set=0,binding=2,std430) buffer RegistersBlock { uint _Registers[]; };
 layout(set=0,binding=3,std430) readonly buffer InstructionsBlock { uvec4 _Instructions[]; };
-layout(set=0,binding=4,std430) readonly buffer VolumeFieldsBlock { vec4 _VolumeFields[]; };
-layout(set=0,binding=5,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
-layout(set=0,binding=6,std430) writeonly buffer EventsBlock { LiberaParticle _Events[]; };
-layout(set=0,binding=7,std430) buffer TraceBlock { uint _Trace[]; };
-layout(set=0,binding=8,std430) readonly buffer FieldMappingsBlock { vec4 _FieldMappings[]; };
-layout(set=0,binding=9,std430) readonly buffer InstancesBlock { vec4 _Instances[]; };
-layout(set=0,binding=10) uniform sampler2D _FlowMap0;
-layout(set=0,binding=11) uniform sampler2D _FlowMap1;
-layout(set=0,binding=12) uniform sampler2D _FlowMap2;
-layout(set=0,binding=13) uniform sampler2D _FlowMap3;
-layout(set=0,binding=14,std430) buffer SpawnStateBlock { uint _SpawnState[]; };
+layout(set=0,binding=4,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
+layout(set=0,binding=5,std430) writeonly buffer EventsBlock { LiberaParticle _Events[]; };
+layout(set=0,binding=6,std430) buffer TraceBlock { uint _Trace[]; };
+layout(set=0,binding=7,std430) readonly buffer FieldMappingsBlock { vec4 _FieldMappings[]; };
+layout(set=0,binding=8,std430) readonly buffer InstancesBlock { vec4 _Instances[]; };
+layout(set=0,binding=9) uniform sampler2D _FlowMap0;
+layout(set=0,binding=10) uniform sampler2D _FlowMap1;
+layout(set=0,binding=11) uniform sampler2D _FlowMap2;
+layout(set=0,binding=12) uniform sampler2D _FlowMap3;
+layout(set=0,binding=13,std430) buffer SpawnStateBlock { uint _SpawnState[]; };
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
@@ -7124,12 +6959,12 @@ vec2 LiberaMathSplit(float x)
     float value = x;
     int bias = 0;
     if (value < 1.17549435e-38)
-)LFX"
-R"LFX(    {
+    {
         value = value * 8388608.0;
         bias = -23;
     }
-    uint word = asuint(value);
+)LFX"
+R"LFX(    uint word = asuint(value);
     int exponent = int(word >> 23u) - 127 + bias;
     float mantissa = asfloat((word & 0x007fffffu) | 0x3f800000u);
     if (mantissa > 1.41421356)
@@ -7422,9 +7257,9 @@ float LiberaGpuMin(float x, float y)
 
 float LiberaFormulaMax(float x, float y) { return x < y ? y : x; }
 float LiberaGpuMax(float x, float y)
+{
 )LFX"
-R"LFX({
-    return LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaMax(x, y) : 0.0;
+R"LFX(    return LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaMax(x, y) : 0.0;
 }
 
 float LiberaFormulaClamp(float x, float low, float high)
@@ -9795,7 +9630,7 @@ void LiberaGpuStoreAttribute(inout LiberaParticle p, uint slot, uvec4 bits, uint
     LiberaParticleSetAttribute(p, slot, bits);
 }
 
-// The 4 texture slots of a GPU Particle program (limit gpu-texture-slots, kGpuMaxFlowResources).
+// The 4 texture slots of a GPU Particle program (limit gpu-texture-slots, kGpuMaxFlowResources); Scene Depth is the one that is read.
 vec4 LiberaGpuSampleFlowMap(uint textureIndex, vec2 uv)
 {
     switch (textureIndex)
@@ -9806,85 +9641,6 @@ vec4 LiberaGpuSampleFlowMap(uint textureIndex, vec2 uv)
         case 3u: return textureLod(_FlowMap3,uv,float(0.0));
         default: return vec4(0.0, 0.0, 0.0, 0.0);
     }
-}
-
-vec4 LiberaGpuLoadVolumeField(uvec3 cell, uvec3 size, uint cells, uint channel)
-{
-    uint index = cell.x + size.x * (cell.y + size.y * cell.z);
-    if (channel == 3u) return vec4(_VolumeFields[cells + index].x, 0.0, 0.0, 0.0);
-    vec4 value = _VolumeFields[index];
-    return channel == 2u ? vec4(value.w, 0.0, 0.0, 0.0) : vec4(value.xyz, 0.0);
-}
-
-// mapping = (W, H, D, cells); uvw in [0, 1] across the domain. Cell-centred trilinear or nearest.
-vec4 LiberaGpuSampleVolumeField(vec4 mapping, vec3 uvw, uint channel, bool nearest)
-{
-    uvec3 size = uvec3(max(mapping.xyz, vec3(1.0, 1.0, 1.0)));
-    uint cells = uint(mapping.w);
-    vec3 extent = vec3(size);
-    if (nearest) return LiberaGpuLoadVolumeField(uvec3(min(floor(uvw * extent), extent - 1.0)), size, cells, channel);
-    vec3 g = clamp(uvw * extent - 0.5, vec3(0.0, 0.0, 0.0), extent - 1.0);
-    uvec3 c0 = uvec3(floor(g));
-    uvec3 c1 = min(c0 + 1u, size - 1u);
-    vec3 f = g - vec3(c0);
-    vec4 x00 = mix(LiberaGpuLoadVolumeField(uvec3(c0.x, c0.y, c0.z), size, cells, channel), LiberaGpuLoadVolumeField(uvec3(c1.x, c0.y, c0.z), size, cells, channel), f.x);
-    vec4 x10 = mix(LiberaGpuLoadVolumeField(uvec3(c0.x, c1.y, c0.z), size, cells, channel), LiberaGpuLoadVolumeField(uvec3(c1.x, c1.y, c0.z), size, cells, channel), f.x);
-    vec4 x01 = mix(LiberaGpuLoadVolumeField(uvec3(c0.x, c0.y, c1.z), size, cells, channel), LiberaGpuLoadVolumeField(uvec3(c1.x, c0.y, c1.z), size, cells, channel), f.x);
-    vec4 x11 = mix(LiberaGpuLoadVolumeField(uvec3(c0.x, c1.y, c1.z), size, cells, channel), LiberaGpuLoadVolumeField(uvec3(c1.x, c1.y, c1.z), size, cells, channel), f.x);
-    return mix(mix(x00, x10, f.y), mix(x01, x11, f.y), f.z);
-}
-
-// Field2D (#82): integer = channel | outOfBounds << 4 | nearest << 8 | volume << 9; immediate = default value.
-uvec4 LiberaGpuField(uint mapBase, uint op, uint type, uint aux, uvec4 immediate, uint integer, vec3 effectPosition)
-{
-    vec4 position = vec4(effectPosition, 1.0);
-    uint row = mapBase + aux * 4u;
-    vec2 raw = vec2(dot(_FieldMappings[row], position), dot(_FieldMappings[row + 1u], position));
-    uint channel = integer & 15u;
-    uint policy = (integer >> 4u) & 15u;
-    bool nearest = (integer & 0x100u) != 0u;
-    bool volume = (integer & 0x200u) != 0u;
-    // A Fluid 3D volume: rows 0-2 map effect space to the normalized domain, row 3 = (W, H, D, cells).
-    vec3 rawVolume = vec3(raw, dot(_FieldMappings[row + 2u], position));
-    bool inside = raw.x >= 0.0 && raw.y >= 0.0 && raw.x <= 1.0 && raw.y <= 1.0 &&
-        (!volume || (rawVolume.z >= 0.0 && rawVolume.z <= 1.0));
-    if (op == 53u) return uvec4(inside ? 1u : 0u, 0u, 0u, 0u);
-    if (!inside && policy == 1u) return uvec4(0u, 0u, 0u, 0u);
-    if (!inside && policy == 2u) return immediate;
-    if (volume) return asuint(LiberaGpuSampleVolumeField(_FieldMappings[row + 3u], saturate(rawVolume), channel, nearest));
-    vec2 uv = saturate(raw);
-    if (nearest)
-    {
-        vec2 size = max(vec2(_FieldMappings[row + 2u].w, _FieldMappings[row + 3u].w), vec2(1.0, 1.0));
-        uv = (min(floor(uv * size), size - 1.0) + 0.5) / size;
-    }
-    vec4 sampled = LiberaGpuSampleFlowMap(aux, uv);
-    if (channel == 2u) return asuint(vec4(sampled.b, 0.0, 0.0, 0.0));
-    if (channel == 3u) return asuint(vec4(sampled.a, 0.0, 0.0, 0.0));
-    if (type == 5u) return asuint(vec4(_FieldMappings[row + 2u].xyz * sampled.r + _FieldMappings[row + 3u].xyz * sampled.g, 0.0));
-    return asuint(vec4(sampled.rg, 0.0, 0.0));
-}
-
-// Flow map (op 41): a two-lane uv input (type 4), or a three-lane position projected on two axes
-// (dIndex bits: axis u, axis v << 2) through bounds = (min u, min v, size u, size v).
-uvec4 LiberaGpuFlowMap(uint type, uint aux, uint dIndex, uvec4 immediate, vec4 a)
-{
-    if (type == 4u)
-    {
-        vec2 flow = LiberaGpuSampleFlowMap(aux, saturate(a.xy)).rg * 2.0 - 1.0;
-        return asuint(vec4(flow, 0.0, 0.0));
-    }
-    uint axisU = dIndex & 3u;
-    uint axisV = (dIndex >> 2u) & 3u;
-    vec4 bounds = asfloat(immediate);
-    vec2 uv = saturate((vec2(a[axisU], a[axisV]) - bounds.xy) / bounds.zw);
-    vec2 flow = LiberaGpuSampleFlowMap(aux, uv).rg * 2.0 - 1.0;
-    // SM5 cannot dynamically write a temporary's lanes in the instruction loop.
-    vec3 flowVector = vec3(
-        axisV == 0u ? flow.y : (axisU == 0u ? flow.x : 0.0),
-        axisV == 1u ? flow.y : (axisU == 1u ? flow.x : 0.0),
-        axisV == 2u ? flow.y : (axisU == 2u ? flow.x : 0.0));
-    return asuint(vec4(flowVector, 0.0));
 }
 
 // Scene Depth (W7c, op 55/56). The slot's texture is the engine's linear view depth; its mapping
@@ -9928,8 +9684,7 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
     uint row = mapBase + aux * 4u;
     vec4 position = vec4(effectPosition, 1.0);
     vec3 view = vec3(dot(_FieldMappings[row], position), dot(_FieldMappings[row + 1u], position),
-)LFX"
-R"LFX(        dot(_FieldMappings[row + 2u], position));
+        dot(_FieldMappings[row + 2u], position));
     vec4 projection = _FieldMappings[row + 3u];
     if (!(projection.z > 0.0) || !(projection.x > 0.0) || !(projection.y > 0.0) || !(projection.w > 0.0) || !(view.z > 1e-4)) return hit;
     vec2 ndc = vec2(view.x * projection.x / view.z, view.y * projection.y / view.z);
@@ -10005,7 +9760,8 @@ void LiberaGpuTraceComplete(uint i, uint capacity)
     memoryBarrierBuffer();
     uint tracePass = pc.TracePass;
     uint previous = atomicCompSwap(_Trace[i * 2u],tracePass - 1u,tracePass);
-    if (tracePass == 0u || previous != tracePass - 1u) LiberaGpuTraceFail(capacity);
+)LFX"
+R"LFX(    if (tracePass == 0u || previous != tracePass - 1u) LiberaGpuTraceFail(capacity);
 }
 
 // #175 GPU Event Points: header word 14 = 1 when an Event Points set reads this system.
@@ -10182,8 +9938,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
         // Ops 41, 52, 53, 55, 56 and 57: d is the Float4 immediate constant (bounds, default value, thickness, stream).
         uvec4 d = LiberaGpuLoadOperand(second.y, sim.stride, i);
         uvec4 result = uvec4(0u, 0u, 0u, 0u);
-)LFX"
-R"LFX(        if (LiberaGpuPureOperation(op, type, first, second, a, b, c, d, result)) { }
+        if (LiberaGpuPureOperation(op, type, first, second, a, b, c, d, result)) { }
         else if (op == 1u) result = LiberaGpuAttribute(p, aux, at, type);
         else if (op == 2u)
         {
@@ -10214,8 +9969,6 @@ R"LFX(        if (LiberaGpuPureOperation(op, type, first, second, a, b, c, d, re
             else if (aux >= 27u && aux <= 31u) result = asuint(_FieldMappings[sim.mapBase + LiberaGpuDiscontinuityRow() + aux - 26u]);
         }
         else if (op == 18u) LiberaGpuStoreAttribute(p, aux, a, at, type);
-        else if (op == 41u) result = LiberaGpuFlowMap(type, aux, integer >> 16u, d, asfloat(a));
-        else if (op == 52u || op == 53u) result = LiberaGpuField(sim.mapBase, op, type, aux, d, integer, asfloat(a).xyz);
         // World Field (#82 W6-1): aux = Field index, integer.x = output selector; positions in effect space.
         else if (op == 54u) result = asuint(LiberaWorldFieldRead(aux, integer, asfloat(a).xyz));
         else if (op == 55u) result = LiberaGpuSceneDepthRead(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz);
@@ -10241,7 +9994,8 @@ R"LFX(        if (LiberaGpuPureOperation(op, type, first, second, a, b, c, d, re
         LiberaParticleSetAlive(p, false);
     LiberaParticleSetAlive(p, LiberaParticleGetAlive(p));
     _Particles[at]=p;
-    // A particle that was alive (or spawned) this step and is dead now: a death with its last values.
+)LFX"
+R"LFX(    // A particle that was alive (or spawned) this step and is dead now: a death with its last values.
     if (!LiberaParticleGetAlive(p) && LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(capacity + i, p);
 }
 

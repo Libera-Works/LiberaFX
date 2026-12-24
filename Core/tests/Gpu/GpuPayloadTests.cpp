@@ -119,7 +119,7 @@ const std::string renderOperators = packs +
 auto delivery() -> std::string
 {
     const auto hash = sha256Hex(reinterpret_cast<const std::uint8_t*>("{}"), 2);
-    auto kernels = R"([{"id":")" + spawnKernel + R"(","stage":"Spawn","threadsX":64,"dispatchGroupsX":2,"flowMapResourceIds":[]},)"
+    auto kernels = R"([{"id":")" + spawnKernel + R"(","stage":"Spawn","threadsX":64,"dispatchGroupsX":2},)"
         R"({"id":")" + updateKernel + R"(","stage":"Update","threadsX":64,"dispatchGroupsX":2}])";
     auto flow = R"([{"id":"spawn","kind":"Spawn","kernelId":")" + spawnKernel + R"("},{"id":"update","kind":"Update","kernelId":")" +
         updateKernel + R"("},{"id":"render","kind":"RenderSprite","kernelId":null,"resourceId":null}])";
@@ -592,7 +592,7 @@ void rules()
     rejects(withPrograms(R"("particleStride":80)", R"("particleStride":96)"));
     rejects(withPrograms(R"("runtimeExecuted":false)", R"("runtimeExecuted":true)"));
     rejects(withPrograms(R"("rendererBindingsVersion":1)", R"("rendererBindingsVersion":2)"), "version");
-    rejects(withPrograms(R"("dispatchGroupsX":2,"flowMapResourceIds")", R"("dispatchGroupsX":3,"flowMapResourceIds")"));
+    rejects(withPrograms(R"("dispatchGroupsX":2})", R"("dispatchGroupsX":3})"));
     rejects(withPrograms(R"("customFloatStride":0)", R"("customFloatStride":1)"), "kernel");
     {
         // The 64-byte header ends "AA=": a non-zero dropped bit, then a padding group inside the text.

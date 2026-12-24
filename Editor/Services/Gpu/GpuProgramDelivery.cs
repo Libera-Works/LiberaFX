@@ -428,22 +428,6 @@ public static class GpuProgramDeliveryService
         var errors = new List<GpuContainerDiagnostic>();
         foreach (var (id, state) in own.Where(pair => !pair.Value.IsFluid))
         {
-        foreach (var field in state.Program.Fields ?? [])
-        {
-            if (field.Provider is not { } provider) continue;
-            if (!states.TryGetValue(provider.ProducerNodeId, out var producer) || !producer.IsFluid)
-                errors.Add(new(id, new("FieldProvider", $"Field '{field.Name}' needs a Fluid 2D or Fluid 3D provider in its scope or an ancestor scope.")));
-            else if (producer.Fluid2D is not null && !LiberaFx.Converter.Gpu.Fields.FieldProviders.Fluid2D.Any(output => output.OutputId == provider.OutputId))
-                errors.Add(new(id, new("FieldProvider", $"Fluid 2D does not publish field output '{provider.OutputId}'.")));
-            else if (producer.Fluid3D is not null && !LiberaFx.Converter.Gpu.Fields.FieldProviders.Fluid3D.Any(output => output.OutputId == provider.OutputId))
-                errors.Add(new(id, new("FieldProvider", $"Fluid 3D does not publish field output '{provider.OutputId}'.")));
-            else if (provider.ProducerNodeId == id)
-                errors.Add(new(id, new("FieldProvider", $"Field '{field.Name}' cannot be provided by its own node.")));
-        }
-        // The runtime binds one Fluid 3D volume per particle program (fluid-3d.md §6.1).
-        if ((state.Program.Fields ?? []).Where(field => field.Provider is { } provider && states.TryGetValue(provider.ProducerNodeId, out var producer) &&
-                producer.Fluid3D is not null).Select(field => field.Provider!.ProducerNodeId).Distinct().Count() > 1)
-            errors.Add(new(id, new("FieldProvider", "A GPU particle program can read the fields of one Fluid 3D only.")));
         foreach (var (resourceId, reference) in state.GeneratedResources ?? [])
         {
             var resource = state.Program.Resources.SingleOrDefault(item => item.Id == resourceId);
@@ -476,8 +460,8 @@ public static class GpuProgramDeliveryService
             {
                 throw new InvalidDataException("Fluids require the executable effect-package transport, not particle source delivery.");
             }
-            if (state.GeneratedResources is { Count: > 0 } || state.Program.Fields is { Count: > 0 })
-                throw new InvalidDataException("Generated resources and fields require whole-effect package delivery.");
+            if (state.GeneratedResources is { Count: > 0 })
+                throw new InvalidDataException("Generated resources require whole-effect package delivery.");
             var compiled = GpuParticleEditorService.Compile(state);
             RequireBudget(node.Id, compiled);
             var flat = GroupBoundaryLowering.Lower(graph);
@@ -600,7 +584,7 @@ public static class GpuProgramDeliveryService
             var compiled = GpuParticleEditorService.Compile(state);
             RequireBudget(node.Id, compiled);
             foreach (var resource in compiled.Resources)
-                if (resource.Kind is not (ResourceKind.Field2D or ResourceKind.SceneDepth) && state.GeneratedResources?.ContainsKey(resource.Id) != true &&
+                if (resource.Kind != ResourceKind.SceneDepth && state.GeneratedResources?.ContainsKey(resource.Id) != true &&
                     (!state.ResourceAssetPaths.TryGetValue(resource.Id, out var assetPath) || string.IsNullOrWhiteSpace(assetPath)))
                     throw new InvalidDataException(
                         $"GPU resource '{resource.Id}' on node '{node.Id:D}' has no engine asset reference.");
@@ -670,9 +654,7 @@ public static class GpuProgramDeliveryService
     {
         if (ancestors is not { Count: > 0 }) return null;
         var read = states.Where(state => !state.IsFluid).SelectMany(state =>
-            (state.Program.Fields ?? []).Select(field => field.Provider?.ProducerNodeId)
-                .Concat((state.GeneratedResources ?? []).Values.Select(reference => (Guid?)reference.ProducerNodeId)))
-            .OfType<Guid>().ToHashSet();
+            (state.GeneratedResources ?? []).Values.Select(reference => reference.ProducerNodeId)).ToHashSet();
         var result = ancestors.Where(item => read.Contains(item.Node.Id))
             .Select(item => new GpuAncestorProducer(item.Node.Id, item.ContainerId,
                 GpuParticleEditorService.IsFluid3D(item.Node.Kind) ? "Fluid3D" : "Fluid2D")).ToArray();
@@ -839,17 +821,6 @@ public static class GpuProgramDeliveryService
         return materials.Length == 0 && textures.Length == 0 && inputs.Length == 0
             ? null
             : new GpuDrawMaterialData(materials, textures, inputs);
-    }
-
-    // Each field samples its provider's FieldOutput texture (Fluid 2D) or VolumeOutput buffer (Fluid 3D) through its own slot.
-    private static Dictionary<string, GeneratedGpuResourceReference>? GeneratedBindings(GpuEditorState state)
-    {
-        var bindings = new Dictionary<string, GeneratedGpuResourceReference>(state.GeneratedResources ?? []);
-        foreach (var field in state.Program.Fields ?? [])
-            if (field.Provider is { } provider)
-                bindings[field.Name] = new(provider.ProducerNodeId,
-                    LiberaFx.Converter.Gpu.Fields.FieldProviders.Fluid3D.Any(output => output.OutputId == provider.OutputId) ? "VolumeOutput" : "FieldOutput");
-        return bindings.Count > 0 ? bindings : null;
     }
 
     // W7c: the Scene Depth slot is bound to the engine's captured depth ("builtin:sceneDepth").
@@ -1072,7 +1043,7 @@ public static class GpuProgramDeliveryService
             compiled.RegisterKernels.Select(k => GpuKernelPacket.Of(k)).ToArray(),
             SceneDepthAssetPaths(state, compiled), bindingsVersion, rendererBindings)
         {
-            GeneratedResources = GeneratedBindings(state)
+            GeneratedResources = state.GeneratedResources is { Count: > 0 } ? state.GeneratedResources : null
         };
     }
 }

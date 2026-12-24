@@ -8,7 +8,7 @@
   "Fluid3D.Pass.Clear": "Clear pressure",
   "Fluid3D.Pass.InitializeWater": "Fill initial water",
   "Fluid3D.Pass.AdvectVelocity": "Advect velocity",
-  "Fluid3D.Pass.ApplyForces": "Apply forces (buoyancy, gravity, source, vorticity, force nodes, World forces)",
+  "Fluid3D.Pass.ApplyForces": "Apply forces (buoyancy, gravity, source, vorticity, force nodes, Pushed by)",
   "Fluid3D.Pass.Divergence": "Divergence",
   "Fluid3D.Pass.Jacobi": "Solve pressure",
   "Fluid3D.Pass.ProjectVelocity": "Project velocity (closed walls)",

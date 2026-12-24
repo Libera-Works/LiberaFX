@@ -2,7 +2,7 @@ namespace LiberaFx.Converter.Gpu;
 
 /// <summary>
 /// Scene Depth (world-layers.md W7c): GPU particles read the engine's depth of what the camera
-/// sees through one SceneDepth texture slot after the fields. The engine binds a linear view
+/// sees through one SceneDepth texture slot after the authored textures. The engine binds a linear view
 /// depth texture there and fills the slot's four field-mapping rows: effect-to-view rows 0..2
 /// (x right, y up, z forward, effect units) and (P00, P11, depth scale, 1 / width); a depth
 /// scale of 0 means no depth this frame, and nothing collides.
@@ -31,6 +31,9 @@ public static class GpuSceneDepth
 
     public static bool Uses(GpuProgram program) =>
         program.Kernels.Any(kernel => kernel.Nodes.Any(node => node.Op is GpuOp.SceneDepth or GpuOp.SceneCollide));
+
+    /// <summary>The texture slots of a program: its authored resources, then Scene Depth when a kernel reads it.</summary>
+    public static IReadOnlyList<ResourceDeclaration> Resources(GpuProgram p) => Uses(p) ? p.Resources.Append(Slot).ToList() : p.Resources;
 
     public static ResourceDeclaration Slot { get; } = new() { Id = SlotId, Kind = ResourceKind.SceneDepth };
 

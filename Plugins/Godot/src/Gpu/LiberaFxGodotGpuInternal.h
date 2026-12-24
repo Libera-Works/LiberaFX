@@ -95,7 +95,6 @@ struct EmitterConfig {
     // #226 the method (0 exact, 1 cells, 2 buckets over the Fixed bounds box) and its resolution.
     std::uint32_t sortMethod = 0, sortResolution = 0;
     sprites::MaterialChoice spriteMaterial;
-    std::array<godot::Ref<godot::Texture2D>, kLbMaxFlowResources> flowTextures;
     // The sprite's Render Graph (renderer bindings): a stage-2 LGPK packet, its output row
     // stride in floats and the offsets of position, right, up, size and color.
     godot::PackedByteArray renderPacket;
@@ -156,20 +155,8 @@ struct EmitterConfig {
     std::vector<GpuPointSetPublishConfig> pointSetPublishes;
     // #212: K children per event of the Event Points set at scope index eventSpawnSet, on the GPU (perEvent 0: none).
     std::uint32_t eventSpawnSet = 0, eventSpawnPerEvent = 0;
-    // Field2D slots (#82, Sample Field / Field Inside): each samples its producer's FieldOutput on the
-    // producer plane. The texture is resolved per scope; the mapping rows are refreshed every frame.
-    std::array<bool, kLbMaxFlowResources> fieldSlots{};
     // Scene Depth slots (W7c): the captured linear depth, mapping rows refreshed every frame.
     std::array<bool, kLbMaxFlowResources> sceneDepthSlots{};
-    // Fluid 3D volume slots (docs/design/fluid-3d.md §6.1): Field slots reading a Fluid 3D's Published grid.
-    std::array<bool, kLbMaxFlowResources> fieldVolumes{};
-    std::array<NodeId, kLbMaxFlowResources> fieldProducers{};
-    std::array<std::uint32_t, kLbMaxFlowResources> fieldEncodings{}, fieldComponents{};
-    std::array<godot::Ref<godot::Texture2DRD>, kLbMaxFlowResources> fieldTextures;
-    // Local Field: the scope (template, instance) that owns each producer, found at spawn
-    // in this scope or by walking the parent instances. Root = empty template, instance 0.
-    std::array<NodeId, kLbMaxFlowResources> fieldScopes{};
-    std::array<std::uint64_t, kLbMaxFlowResources> fieldInstances{};
 };
 
 struct KernelResources {
@@ -255,7 +242,6 @@ struct EmitterResources {
         swap(kernelResources, other.kernelResources);
         swap(customStorage, other.customStorage);
         swap(flowMaps, other.flowMaps);
-        swap(volumeFields, other.volumeFields);
         swap(frozenFlowMaps, other.frozenFlowMaps);
         swap(registers, other.registers);
         swap(registerCount, other.registerCount);
@@ -343,10 +329,9 @@ struct EmitterResources {
     std::function<void(EmitterResources&)> cleanup;
     std::array<KernelResources, 2> kernelResources;
     godot::RID customStorage;
-    // Flow map textures by resource slot (invalid = unused). Normal mode borrows Impl::flowTextures;
+    // The textures by resource slot (invalid = unused): the depth picture of a Scene Depth slot, which is borrowed;
     // private candidates bind their own frozenFlowMaps copies, which alone carry release authority.
     std::array<godot::RID, kLbMaxFlowResources> flowMaps{};
-    godot::RID volumeFields; // Borrowed: the one Fluid 3D producer's Published grid (binding 4).
     std::array<godot::RID, kLbMaxFlowResources> frozenFlowMaps{}; // Private candidate-owned snapshots.
     godot::RID registers; // Simulation registers (#225): capacity x registerCount words, word-major.
     std::uint32_t registerCount = 0;
@@ -612,14 +597,9 @@ static_assert(std::is_nothrow_move_constructible_v<EmitterResources>);
 struct EmitterTemplate {
     NodeId containerId{};
     std::vector<EmitterConfig> emitters;
-    // Borrowed immutable FlowMap bindings, indexed exactly like emitters.
-    // These are assigned explicitly to a fresh child, never copied with config.
-    std::vector<std::array<godot::RID, kLbMaxFlowResources>> flowBindings;
     std::vector<Fluid2DProgram> fluids;
     std::vector<Fluid3DProgram> volumes;
     std::vector<GeneratedGpuDrawTexture> drawBindings;
-    // Local Field: the scopes above this one, nearest first (empty id = the root); set when it reads ancestor fluids.
-    std::vector<NodeId> parentScopes;
 };
 
 auto fail(godot::String& error, const godot::String& detail,
@@ -637,7 +617,6 @@ struct GpuScopeConfig {
     std::vector<Fluid2DProgram> fluids;
     std::vector<Fluid3DProgram> volumes;
     std::vector<GeneratedGpuDrawTexture> drawBindings;
-    std::vector<NodeId> parentScopes; // set when the scope reads ancestor fluids (Local Field)
     std::vector<gpu_payload::NodePackUse> nodePacks; // #326
 };
 auto readGpuScope(const Bytes& containers, const Bytes& manifest, const Bytes& renderConfig, const Textures& textures,

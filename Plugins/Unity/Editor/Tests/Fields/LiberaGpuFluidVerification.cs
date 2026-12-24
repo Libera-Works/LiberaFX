@@ -13,7 +13,8 @@ namespace LiberaFx.Unity.Editor
     /// systems of GPU particles, "Near" of the fluid's own effect and "Far" of an effect placed in it; each stands at (3, 0, 0) + the
     /// velocity that it reads, and a CPU particle at the origin sees how far away that is. In "gpu-only" nothing on the CPU reads the
     /// fluid, so no grid may come back; in "with-cpu" the particle Leaf reads the same place on the CPU; in "pushed"
-    /// the fluid has no flow of its own, a Fluid 3D pushes it. Each plays twice at once,
+    /// the fluid has no flow of its own, a Fluid 3D pushes it; in "flow-map" each effect has a Flow Map Field
+    /// instead, and the particles stand at (3, 3, 0) + the first texel of its texture. Each plays twice at once,
     /// upright and, 100 m away, turned. Same expectations as Unreal's Libera.Runtime.GpuFluid.
     /// Fixtures: CommentImageSmokeTests --world-field-fixtures DIR (gpu-fluid.txt); set LIBERAFX_UNITY_WORLD_FIELD_FIXTURES=DIR.
     /// Run LiberaFx.Unity.Editor.LiberaGpuFluidVerification.Run in a dedicated project (no -quit); it exits the Editor.
@@ -51,7 +52,7 @@ namespace LiberaFx.Unity.Editor
                 Require(!string.IsNullOrEmpty(directory) && Directory.Exists(directory), "Set LIBERAFX_UNITY_WORLD_FIELD_FIXTURES.");
                 fixtures = File.ReadAllLines(Path.Combine(directory, "gpu-fluid.txt"))
                     .Select(line => line.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)).ToArray();
-                Require(fixtures.Length == 4 && fixtures.All(parts => parts.Length >= 6), "gpu-fluid.txt names four fixtures.");
+                Require(fixtures.Length == 5 && fixtures.All(parts => parts.Length >= 6), "gpu-fluid.txt names five fixtures.");
                 var camera = new GameObject("GPU Fluid camera").AddComponent<Camera>();
                 camera.transform.position = new Vector3(0, 0, -10);
                 camera.tag = "MainCamera";
@@ -69,6 +70,15 @@ namespace LiberaFx.Unity.Editor
                 var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
                 bindings.GetType().GetField("gpuPrograms", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(bindings,
                     parts.Skip(4).Take(2).Select(id => new LiberaFxUnityGpuProgramBinding { nodeId = id, spawnRate = 1, sizeScale = 1 }).ToArray());
+                if (parts[0] == "flow-map")
+                {
+                    // Rows of a Unity texture go from the bottom to the top; the first texel of the picture is in the last one.
+                    var texture = new Texture2D(2, 2, TextureFormat.RGBAFloat, false, true);
+                    texture.SetPixels(new[] { new Color(.75f, .875f, 0), new Color(.25f, .875f, 0), new Color(.75f, .125f, 0), new Color(.25f, .125f, 0) });
+                    texture.Apply(false);
+                    bindings.GetType().GetField("renderAssets", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(bindings, new[]
+                        { new LiberaFxUnityRenderAssetBinding { assetIdentity = "/Game/FX/T_FlowMapFixture.T_FlowMapFixture", texture = texture } });
+                }
                 var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(directory, parts[1])));
                 var owner = new GameObject(parts[0] + (index == 0 ? " upright" : " turned"));
@@ -96,8 +106,9 @@ namespace LiberaFx.Unity.Editor
                 var read = new List<(NativeCpuParticleSnapshot Near, NativeCpuParticleSnapshot Far, NativeCpuParticleSnapshot Leaf, LiberaFluidFieldReadback Field)>();
                 foreach (var effect in effects)
                 {
-                    var fields = effect.RootFluidsForDiagnostics.Where(fluid => fluid.FluidField != null).Select(fluid => fluid.FluidField).ToArray();
-                    Require(fields.Length == 1 && fields[0].GridsMade > 0, effect.name + ": the fluid makes its grid on the GPU.");
+                    var fields = effect.RootFluidsForDiagnostics.Select(fluid => fluid.FluidField)
+                        .Concat(effect.RootVolumesForDiagnostics.Select(volume => volume.FluidField)).Where(field => field != null).ToArray();
+                    Require(fields.Length == (parts[0] == "pushed" ? 2 : 1) && fields.All(field => field.GridsMade > 0), effect.name + ": the fluid makes its grid on the GPU.");
                     var alive = Read(effect, parts[2], out var near) & Read(effect, parts[3], out var far);
                     var leaf = default(NativeCpuParticleSnapshot);
                     if (parts.Length > 6) alive &= Read(effect, parts[6], out leaf) && fields[0].Deliveries > 0;
@@ -113,8 +124,12 @@ namespace LiberaFx.Unity.Editor
                 var line = $"{parts[0]}: upright {read[0].Near.ColorB:F4} {read[0].Far.ColorB:F4}, turned {read[1].Near.ColorB:F4} {read[1].Far.ColorB:F4}, " +
                     $"{read[0].Field.Deliveries} and {read[1].Field.Deliveries} grids read back\n";
                 var seen = read[0].Near.ColorB;
-                var problem = Math.Abs(seen - 3) > .05 ? null : "The GPU particles read a flow: ";
-                foreach (var other in new[] { read[0].Far.ColorB, read[1].Near.ColorB, read[1].Far.ColorB })
+                // A Flow Map lies in the space of the effect and does not follow the owner: only the upright one is asked.
+                var map = parts[0] == "flow-map";
+                var problem = map ? Math.Abs(seen - Math.Sqrt(3.5 * 3.5 + 2.25 * 2.25)) < .02 ? null : "The particles read the first texel of the Flow Map: "
+                    : Math.Abs(seen - 3) > .05 ? null : "The GPU particles read a flow: ";
+                if (map && Math.Abs(read[0].Far.ColorB - seen) >= .02) problem ??= "The placed effect reads its own Flow Map: ";
+                if (!map) foreach (var other in new[] { read[0].Far.ColorB, read[1].Near.ColorB, read[1].Far.ColorB })
                     if (Math.Abs(other - seen) >= .02) problem ??= "The reader of the other effect and the turned fluid agree: ";
                 if (parts.Length > 6)
                 {

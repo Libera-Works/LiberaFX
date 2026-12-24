@@ -26,24 +26,6 @@ namespace LiberaFx.Unity
             }
         }
 
-        // This scope's volume, else the nearest ancestor scope's (Local Field).
-        private bool TryGetVolume(string nodeId, out LiberaFluid3DInstance volume)
-        {
-            volume = volumePrograms.Find(item => item.NodeId == nodeId);
-            if (volume != null) return true;
-            if (parentScopes == null || findScope == null) return false;
-            var parentInstance = parentInstanceId;
-            foreach (var container in parentScopes)
-            {
-                var parent = findScope(container, parentInstance);
-                if (parent == null) return false;
-                volume = parent.volumePrograms.Find(item => item.NodeId == nodeId);
-                if (volume != null) return true;
-                parentInstance = parent.parentInstanceId;
-            }
-            return false;
-        }
-
         // domain -> world: the coordinate basis times the Draw Matrix (identity when unconnected). The owner's
         // transform is never applied implicitly.
         private void ApplyVolumes(NativeInstance.NativeSpawnableHostBase host)

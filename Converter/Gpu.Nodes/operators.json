@@ -132,10 +132,6 @@
       "outputs": [{ "id": "result", "type": "Float3" }]
     },
     {
-      "id": "SampleFlowMap", "displayName": "Flow Map", "dslName": "sampleFlowMap", "typePolicy": "FlowMapSample",
-      "inputs": [{ "id": "coordinates", "type": "Float2" }]
-    },
-    {
       "id": "GreaterThan", "typePolicy": "ScalarComparison", "renderGraph": true,
       "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }],
       "outputs": [{ "id": "result", "type": "Bool" }]
@@ -175,17 +171,6 @@
     { "id": "FLog", "typePolicy": "FloatUnary", "renderGraph": true, "renderNodes": ["MathRuntimeFastLog"], "inputs": [{ "id": "value", "type": "Float" }] },
     { "id": "FAtan2", "typePolicy": "FloatBroadcast", "renderGraph": true, "renderNodes": ["MathRuntimeFastATan2", "ATan2"], "inputs": [{ "id": "y", "type": "Float" }, { "id": "x", "type": "Float", "default": 1 }] },
     { "id": "FPow", "typePolicy": "FloatBroadcast", "renderGraph": true, "renderNodes": ["MathRuntimeFastPow"], "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }] },
-    {
-      "id": "SampleField", "displayName": "Sample Field", "dslName": "sampleField", "typePolicy": "FieldSample",
-      "inputs": [{ "id": "position", "type": "Float3" }],
-      "comment": "Field Core (#82): value of a declared field at a simulation-space position; the type is the field's."
-    },
-    {
-      "id": "FieldInside", "displayName": "Field Inside", "dslName": "fieldInside", "typePolicy": "FieldSample",
-      "inputs": [{ "id": "position", "type": "Float3" }],
-      "outputs": [{ "id": "result", "type": "Bool" }],
-      "comment": "Field Core (#82): whether a simulation-space position is inside the field's domain."
-    },
     {
       "id": "WorldField", "displayName": "World Field", "dslName": "worldField", "typePolicy": "WorldField",
       "inputs": [{ "id": "in0", "type": "Float3" }],

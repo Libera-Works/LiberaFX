@@ -3702,10 +3702,10 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 <span id="node-flowmapfield"></span>
 #### Flow Map Field
 
-`FlowMapField` — Provide a flow texture as a Local Field that GPU particles read with Sample Field; see Local Field.
+`FlowMapField` — A fixed flow from a texture, as a Field: read it by name, let it push a fluid or carry another Field; see Local Field.
 
 - **Inputs:** None
-- **Outputs:** None
+- **Outputs:** Field `field`: `Field`
 - **Usable in:** Local Field
 - **Settings and defaults:**
   - Texture `assetPath` (`string`): `""`
@@ -3714,6 +3714,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
   - World minimum (U, V) `worldMinimum` (`vector2`): `[-1, -1]`
   - World maximum (U, V) `worldMaximum` (`vector2`): `[1, 1]`
   - Scale (m/s at full) `scale` (`float`): `1`
+  - Cells of a side (8 to 256) `cells` (`int`): `128`
   - Bake from World Field `bakeField` (`string`): `""`
   - Bake at time (s) `bakeTime` (`float`): `0`
   - Bake plane height `bakeHeight` (`float`): `0`
@@ -3724,11 +3725,12 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 `Fluid2D` — Simulate smoke, water or fire on a 2D grid. Double-click to open its Fluid Flow; see Fluid2D.
 
-- **Inputs:** Draw Matrix `drawMatrix`: `Matrix`
+- **Inputs:** Draw Matrix `drawMatrix`: `Matrix`, Pushed by `pushedBy`: `Field`
 - **Outputs:** Field `field`: `Field`
 - **Usable in:** Local Field
 - **Needs from the engine:** Fluids ([what each renderer can draw](engine-differences.md#renderers))
 - **Settings and defaults:**
+  - Pushed by `pushedBy` (`string`): `""`
   - Write to World Field `fieldWrite` (`bool`): `false`
   - Strength of the Field `fieldStrength` (`float`): `1`
   - Fluid workspace `gpuState` (`gpuState`): `{}`
@@ -3738,11 +3740,12 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 `Fluid3D` — Simulate a smoke, fire or water volume on a 3D grid; see Fluid 3D.
 
-- **Inputs:** Draw Matrix `drawMatrix`: `Matrix`
+- **Inputs:** Draw Matrix `drawMatrix`: `Matrix`, Pushed by `pushedBy`: `Field`
 - **Outputs:** Field `field`: `Field`
 - **Usable in:** Local Field
 - **Needs from the engine:** Fluids ([what each renderer can draw](engine-differences.md#renderers))
 - **Settings and defaults:**
+  - Pushed by `pushedBy` (`string`): `""`
   - Write to World Field `fieldWrite` (`bool`): `false`
   - Strength of the Field `fieldStrength` (`float`): `1`
   - Field readback cell `fieldCell` (`float`): `0.5`

@@ -1417,7 +1417,7 @@
       "moduleVersion": 9,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuInterpreter.usf",
-      "textHash": "9fb4444234c53eafcd7dfe1890d8b8549c717bf84077d14508013cebd299b2c9",
+      "textHash": "b3978615f5ed8ff06641d075bde93deac340fb4d6fc57d0d958d461e6b691b93",
       "bindings": [
         {
           "name": "Particles",
@@ -1437,11 +1437,6 @@
         {
           "name": "Instructions",
           "engineName": "LiberaGpuInstructions",
-          "slot": -1
-        },
-        {
-          "name": "VolumeFields",
-          "engineName": "LiberaGpuVolumeFields",
           "slot": -1
         },
         {

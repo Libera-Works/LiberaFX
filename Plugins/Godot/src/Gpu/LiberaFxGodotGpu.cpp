@@ -321,7 +321,6 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
         return emitter.instanceId == event.instanceId && emitter.containerId == containerId;
     };
     if (event.kind == SpawnableHostEventKind::Spawn) {
-        if (event.instanceId != 0) impl_->lineage.push_back({containerId, event.instanceId, event.parentInstanceId});
         if (impl_->fluids)
         {
             const auto result = impl_->fluids->handleEvent(event, error);
@@ -351,24 +350,8 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
                 }
                 capacity += source.capacity;
             }
-            if (definition->flowBindings.size() != definition->emitters.size())
-            {
-                return fail(error, "GPU child FlowMap bindings are not initialized", Result::NotReady);
-            }
             // Until the complete child scope is ready, local move-only owners
             // clean up partial setup (including earlier emitters) on any return.
-            // Local Field: this scope, then the ancestor scopes reached through the parent instances.
-            auto scopes = std::vector<std::pair<NodeId, std::uint64_t>>{{containerId, event.instanceId}};
-            auto parent = event.parentInstanceId;
-            for (const auto& container : definition->parentScopes)
-            {
-                if (container == NodeId{}) { scopes.push_back({container, 0}); break; }
-                scopes.push_back({container, parent});
-                const auto found = std::find_if(impl_->lineage.begin(), impl_->lineage.end(),
-                    [&](const auto& item) { return item.container == container && item.instance == parent; });
-                if (found == impl_->lineage.end()) break;
-                parent = found->parent;
-            }
             auto children = std::vector<Emitter>{};
             children.reserve(definition->emitters.size());
             impl_->emitters.reserve(impl_->emitters.size() + definition->emitters.size());
@@ -376,15 +359,9 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
                 const auto& source = definition->emitters[index];
                 children.push_back(impl_->makeEmitter(source));
                 auto& emitter = children.back();
-                emitter.flowMaps = definition->flowBindings[index];
                 emitter.containerId = containerId;
                 emitter.instanceId = event.instanceId;
                 emitter.startTime = event.time;
-                auto resolved = resolveGeneratedEmitterTextures(emitter, impl_->fluids.get(), impl_->volumes.get(), error, scopes);
-                if (resolved != Result::Ok)
-                {
-                    return resolved;
-                }
                 emitter.seed = static_cast<std::uint32_t>(event.seed); // #213: the instance seed Core published
                 if (impl_->seeds) emitter.seed = impl_->seeds->systemSeed(emitter.nodeId.data(), emitter.seed);
                 auto result = impl_->runOnRenderThread([&]() {
@@ -426,9 +403,6 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
         event.kind == SpawnableHostEventKind::Destroy ||
         event.kind == SpawnableHostEventKind::ForceTerminated) {
         auto all = event.kind == SpawnableHostEventKind::ForceTerminated && event.instanceId == 0;
-        impl_->lineage.erase(std::remove_if(impl_->lineage.begin(), impl_->lineage.end(), [&](const auto& item) {
-            return all || (item.container == containerId && item.instance == event.instanceId);
-        }), impl_->lineage.end());
         auto retired = std::remove_if(impl_->emitters.begin(), impl_->emitters.end(), [&](auto& emitter) {
             if (!all && !matches(emitter)) {
                 return false;
@@ -643,7 +617,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         auto consumer = Transform3D{};
         const auto presented = publishParticles(emitter, host, error, &consumer);
         if (presented != Result::Ok) return presented;
-        const auto mapped = updateFieldMappings(emitter, impl_->fluids.get(), impl_->volumes.get(), root, consumer, error);
+        const auto mapped = updateFieldMappings(emitter, root, consumer, error);
         if (mapped != Result::Ok) return mapped;
         const auto viewed = updateRenderView(emitter, host, root, elapsed, error);
         if (viewed != Result::Ok) return viewed;

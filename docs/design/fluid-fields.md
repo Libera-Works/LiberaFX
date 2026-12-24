@@ -35,7 +35,7 @@ Decided by the user on 2026-12-24:
         v   read by name: GPU particles, CPU particles, forces of another fluid
 ```
 
-## 2. How it is today
+## 2. How it was before
 
 | Way | Who reads | How | Late |
 |---|---|---|---|
@@ -213,9 +213,9 @@ One implementation is left: a grid block in the World Field data, one function i
 | 1 (done) | The grid block copied on the GPU, in Core and three engines, for Collect Libera Fluids. No new card. | medium |
 | 2 (done) | The row of a fluid, output pins on Fluid 2D and 3D, marks for CPU and GPU readers, Density and Temperature | large |
 | 3 (done) | Carry Field, the list of readings, the setting By | medium |
-| 4 | Order of fluids, loops, a fluid pushed by a fluid | medium |
-| 5 | Flow Map as a grid | small |
-| 6 | The old ways go; samples, MCP tools, pages; the projects that use `sampleField` are converted | medium |
+| 4 (done) | Order of fluids, loops, a fluid pushed by a fluid | medium |
+| 5 (done) | Flow Map as a grid: a Fluid 2D that stands still and is filled once from the texture | small |
+| 6 (done) | The old ways go; samples, MCP tools, pages; the projects that use `sampleField` are converted | medium |
 
 Stage 1 helps effects that exist now and proves the way in Unreal and Unity. Stages 2 and 3 together are the first that a user sees.
 

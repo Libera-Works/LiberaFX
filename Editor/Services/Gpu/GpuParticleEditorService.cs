@@ -2,7 +2,6 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using LiberaFx.Converter.Gpu;
-using LiberaFx.Converter.Gpu.Fields;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Sprite;
 #if !LIBERAFX_CONVERTER
@@ -99,8 +98,6 @@ public sealed record GpuEdit
     public bool? AutomaticPlane { get; init; }
     public Fluid2DForceNode? FluidForce { get; init; }
     public GpuGeneratedTextureConsumer? GeneratedConsumer { get; init; }
-    /// <summary>field-add / field-update (matched by id) / field-remove (by id).</summary>
-    public FieldDescriptor? Field { get; init; }
     /// <summary>constraints (set the whole Constraints section, #108) / constraints-remove.</summary>
     public GpuConstraintSettings? Constraints { get; init; }
 }
@@ -130,7 +127,7 @@ public static class GpuParticleEditorService
         var state = ReadState(node);
         var mapped = state with
         {
-            Program = GpuKernelGroups.MapGroups(MapFieldProviders(state.Program, ids), ids),
+            Program = GpuKernelGroups.MapGroups(state.Program, ids),
             GeneratedResources = state.GeneratedResources?.ToDictionary(pair => pair.Key,
                 pair => ids.TryGetValue(pair.Value.ProducerNodeId, out var replacement)
                     ? pair.Value with { ProducerNodeId = replacement } : pair.Value),
@@ -144,13 +141,6 @@ public static class GpuParticleEditorService
     public static bool IsGpu(GraphNodeKind kind) => kind == Kind || kind == FluidKind || kind == Fluid3DKind;
     public static bool IsFluid(GraphNodeKind kind) => kind == FluidKind || kind == Fluid3DKind;
     public static bool IsFluid3D(GraphNodeKind kind) => kind == Fluid3DKind;
-    // Field providers keep their references when copied or pasted with their consumers.
-    private static GpuProgram MapFieldProviders(GpuProgram program, IReadOnlyDictionary<Guid, Guid> ids) =>
-        program.Fields is not { Count: > 0 } fields ? program : program with
-        {
-            Fields = fields.Select(field => field.Provider is { } provider && ids.TryGetValue(provider.ProducerNodeId, out var replacement)
-                ? field with { Provider = provider with { ProducerNodeId = replacement } } : field).ToList()
-        };
     public static string RendererTypeName(GpuEditorState state, FlowStep flow) =>
         flow.Kind != FlowKind.RenderSprite ? RendererTypeName(flow.Kind) :
         state.RendererSettings.GetValueOrDefault(flow.Id)?.Renderer switch
@@ -277,9 +267,6 @@ public static class GpuParticleEditorService
                 consumer is null || consumer.TargetNodeId == Guid.Empty || consumer.ParameterId is not { Length: > 0 and <= 256 } ||
                 consumer.OutputId is not ("DyeOutput" or "ColorOutput" or "FieldOutput"))))
                 return false;
-            if (state.Program.Fields is { } declaredFields && (declaredFields.Count > 64 || declaredFields.Any(field => field is null) ||
-                FieldContract.ValidateAll(declaredFields).Count > 0))
-                return false;
             if (state.FluidRenderer is { } renderer &&
                 (renderer.Material != Fluid2DPresets.RendererMaterial(state.Fluid2D?.Model ?? Fluid2DModel.Smoke) || !double.IsFinite(renderer.SizeScale) ||
                     renderer.SizeScale <= 0 || renderer.SizeScale > 10000))
@@ -298,11 +285,7 @@ public static class GpuParticleEditorService
                         shape.Picked is not null && !LiberaFx.Converter.Cpu.EmitShapes.Picks.Contains(shape.Picked) || shape.HalfExtents is null ||
                         shape.HalfExtents.Count != 3 || shape.HalfExtents.Any(value => !double.IsFinite(value)) ||
                         !double.IsFinite(shape.Radius))) ||
-                p.Resources.Any(r => r is null || r.Id is not { Length: > 0 and <= 128 } || !Enum.IsDefined(r.Kind) ||
-                    (r.Kind == ResourceKind.FlowMap2D) != (r.FlowMap is not null) ||
-                    r.FlowMap is { } flowMap && (!Enum.IsDefined(flowMap.AxisU) || !Enum.IsDefined(flowMap.AxisV) ||
-                        !double.IsFinite(flowMap.WorldMinimumU) || !double.IsFinite(flowMap.WorldMaximumU) ||
-                        !double.IsFinite(flowMap.WorldMinimumV) || !double.IsFinite(flowMap.WorldMaximumV) || !Enum.IsDefined(flowMap.Encoding) || !Enum.IsDefined(flowMap.Coordinates))) ||
+                p.Resources.Any(r => r is null || r.Id is not { Length: > 0 and <= 128 } || !Enum.IsDefined(r.Kind)) ||
                 p.Kernels.Any(k => k is null || k.Id is not { Length: > 0 and <= 128 } ||
                     !Enum.IsDefined(k.Stage) ||
                     k.Nodes is null || k.Writes is null || k.Nodes.Count > 4096 || k.Writes.Count > 4096 ||
@@ -365,7 +348,7 @@ public static class GpuParticleEditorService
 
     public static IEnumerable<ResourceDeclaration> TextureResources(GpuEditorState state) =>
         !state.IsFluid ? state.Program.Resources.Where(resource =>
-            resource.Kind is ResourceKind.Texture2D or ResourceKind.FlowMap2D) : [];
+            resource.Kind == ResourceKind.Texture2D) : [];
 
 #if !LIBERAFX_CONVERTER
     public static void AssignTextureResource(GraphWorkspaceViewModel graph, GraphNodeViewModel node,
@@ -375,7 +358,7 @@ public static class GpuParticleEditorService
         if (asset.AssetClass != "texture") throw new ArgumentException("Select a texture asset.");
         PreviewAssetStore.ValidateAssetPath(asset.Path);
         var resource = ReadState(node).Program.Resources.SingleOrDefault(resource =>
-            resource.Id == resourceId && (resource.Kind is ResourceKind.Texture2D or ResourceKind.FlowMap2D))
+            resource.Id == resourceId && resource.Kind == ResourceKind.Texture2D)
             ?? throw new ArgumentException("Select an existing texture resource.");
         Apply(graph, node.Id, [new() { Action = "resource", Resource = resource, AssetPath = asset.Path }]);
     }
@@ -514,13 +497,6 @@ public static class GpuParticleEditorService
     }
 
 #endif
-    private static void RenameFieldReferences(GpuProgram program, string previous, string name)
-    {
-        foreach (var kernel in program.Kernels)
-            for (var i = 0; i < kernel.Nodes.Count; i++)
-                if (kernel.Nodes[i].Op is GpuOp.SampleField or GpuOp.FieldInside && kernel.Nodes[i].Resource == previous)
-                    kernel.Nodes[i] = kernel.Nodes[i] with { Resource = name };
-    }
     private static GpuEditorState Stage(GpuEditorState state, GpuEdit edit)
     {
         if (edit.Action == "spawn-rate")
@@ -697,34 +673,6 @@ public static class GpuParticleEditorService
             }
             return state;
         }
-        if (edit.Action is "field-add" or "field-update")
-        {
-            var field = edit.Field ?? throw new ArgumentException("Field required.");
-            var fields = p.Fields?.ToList() ?? [];
-            var index = fields.FindIndex(item => item.Id == field.Id);
-            if (edit.Action == "field-add" ? index >= 0 : index < 0)
-                throw new ArgumentException(edit.Action == "field-add" ? "Field id already exists." : "Field not found.");
-            var errors = FieldContract.Validate(field);
-            if (errors.Count > 0) throw new ArgumentException(errors[0].Message);
-            if (edit.Action == "field-add") fields.Add(field);
-            else
-            {
-                var previous = fields[index].Name;
-                fields[index] = field;
-                if (previous != field.Name) RenameFieldReferences(p, previous, field.Name);
-            }
-            return state with { Program = p with { Fields = fields } };
-        }
-        if (edit.Action == "field-remove")
-        {
-            var id = edit.Field?.Id ?? throw new ArgumentException("Field id required.");
-            var fields = p.Fields?.ToList() ?? [];
-            var field = fields.SingleOrDefault(item => item.Id == id) ?? throw new ArgumentException("Field not found.");
-            if (p.Kernels.Any(kernel => kernel.Nodes.Any(n => n.Op is GpuOp.SampleField or GpuOp.FieldInside && n.Resource == field.Name)))
-                throw new ArgumentException($"Field '{field.Name}' is still sampled; remove its Sample Field nodes first.");
-            fields.Remove(field);
-            return state with { Program = p with { Fields = fields.Count == 0 ? null : fields } };
-        }
         if (edit.Action == "attribute-add")
         {
             var attr = edit.Attribute ?? throw new ArgumentException("Attribute declaration required.");
@@ -806,13 +754,13 @@ public static class GpuParticleEditorService
                 DslLoweringOptions? maps = null;
                 try
                 {
-                    var emitted = GpuDsl.Emit(k, resources: GpuFieldSlots.Resources(p));
+                    var emitted = GpuDsl.Emit(k, resources: GpuSceneDepth.Resources(p));
                     if (emitted.Text == text)
                         maps = new() { NodeIdsBySpan = emitted.NodeIdsBySpan, WriteIdsBySpan = emitted.WriteIdsBySpan };
                 }
                 catch (GpuValidationException) { } // without span maps the source still shows, only without node highlighting
                 maps = (maps ?? new()) with { AttributeDeclarations = p.Attributes };
-                var replacement = GpuDsl.Compile(text, k.Id, k.Stage, options: maps, resources: GpuFieldSlots.Resources(p));
+                var replacement = GpuDsl.Compile(text, k.Id, k.Stage, options: maps, resources: GpuSceneDepth.Resources(p));
                 var candidate = p with { Kernels = p.Kernels.Select(x => x.Id == k.Id ? replacement : x).ToList() };
                 var errors = GpuCompiler.Validate(candidate).Where(d => d.KernelId == k.Id).ToList();
                 if (errors.Count > 0) throw new GpuValidationException(errors);
@@ -880,15 +828,6 @@ public static class GpuParticleEditorService
             if (n.Op == GpuOp.Choose && GpuSelect.TypeOf(k, n, edit.Input, edit.Action == "connect"
                     ? k.Nodes.Single(candidate => candidate.Id == edit.SourceId).Type : null) is var chosen && chosen != n.Type)
                 k.Nodes[k.Nodes.FindIndex(candidate => candidate.Id == n.Id)] = GpuSelect.WithType(n, chosen);
-            if (edit.Action == "connect" && n.Op == GpuOp.SampleFlowMap && edit.Input == 0)
-            {
-                var source = k.Nodes.Single(candidate => candidate.Id == edit.SourceId);
-                if (source.Type is GpuType.Float2 or GpuType.Float3)
-                {
-                    var nodeIndex = k.Nodes.FindIndex(candidate => candidate.Id == n.Id);
-                    k.Nodes[nodeIndex] = n with { Type = source.Type };
-                }
-            }
             else if (edit.Action == "connect" && n.Op == GpuOp.Reroute && edit.Input == 0)
             {
                 var source = k.Nodes.Single(candidate => candidate.Id == edit.SourceId);

@@ -142,7 +142,6 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
         definition.fluids = std::move(scope.fluids);
         definition.volumes = std::move(scope.volumes);
         definition.drawBindings = std::move(scope.drawBindings);
-        definition.parentScopes = std::move(scope.parentScopes);
         if (result == Result::Ok) result = resolveModels(definition.emitters);
         if (result != Result::Ok) {
             return result;
@@ -199,11 +198,6 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
     const auto hasParticles = !impl->emitters.empty() ||
         std::any_of(impl->templates.begin(), impl->templates.end(),
             [](const auto& definition) { return !definition.emitters.empty(); });
-    for (auto& emitter : impl->emitters)
-    {
-        result = resolveGeneratedEmitterTextures(emitter, impl->fluids.get(), impl->volumes.get(), error);
-        if (result != Result::Ok) return result;
-    }
     if (hasParticles) {
         result = impl->runOnRenderThread([&]() -> Result {
             impl->device = server ? server->get_rendering_device() : nullptr;
@@ -246,25 +240,10 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
             if (impl->parameters.resize(kLbPushConstantBytes) != godot::OK) {
                 return fail(error, "Could not allocate LGPK dispatch uniforms", Result::InsufficientWork);
             }
-            auto flowBytes = std::uint64_t{};
-            for (auto& definition : impl->templates) {
-                definition.flowBindings.resize(definition.emitters.size());
-                for (auto index = std::size_t{}; index < definition.emitters.size(); ++index) {
-                    result = uploadFlowMaps(*impl->device, definition.emitters[index], definition.flowBindings[index],
-                        impl->flowTextures, flowBytes, error);
-                    if (result != Result::Ok) {
-                        return result;
-                    }
-                }
-            }
             for (auto& emitter : impl->emitters) {
                 impl->activeCapacity += emitter.capacity;
-                result = uploadFlowMaps(*impl->device, emitter, emitter.flowMaps,
-                    impl->flowTextures, flowBytes, error);
-                if (result == Result::Ok) {
-                    result = setupEmitter(*impl->device, impl->shader, impl->publishShader, impl->publishPipeline,
-                        impl->fieldSampler, impl->emptyField, impl->renderShader, impl->standIns, emitter, error);
-                }
+                result = setupEmitter(*impl->device, impl->shader, impl->publishShader, impl->publishPipeline,
+                    impl->fieldSampler, impl->emptyField, impl->renderShader, impl->standIns, emitter, error);
                 if (result == Result::Ok) {
                     result = setupTopologies(*impl->device, impl->topologyPipelines, emitter.particles, emitter.drawParticles(), emitter.capacity,
                         emitter.topologyDraws, emitter.topologies, error);

@@ -65,7 +65,7 @@ The general rules for domains (one job each, connected only through explicit dat
 - **Inputs grow only on cards that gather** (Merge, Composite): a new input with each wire.
 - **Fluids and Flow Maps as Fields** (docs/design/fluid-fields.md, all as recommended): **Carry Field** is a card of its own, no pin on every card. GPU readers get a
   finer grid (64 x 64 x 64, 2D 256 x 256) than the CPU. What pushes a fluid is one input pin **Pushed by**, no list. Fluid 2D has **Depth**, 0 = any distance.
-  `sampleFlowMap` goes; Flow Map Field does the same for CPU and GPU.
+  `sampleFlowMap` and `sampleField` are gone: `worldField("Name:velocity", p)` reads every Field. A Flow Map Field is a fluid that stands still, for CPU and GPU.
 
 ## Moving shapes and cut loops (2026-12-24)
 

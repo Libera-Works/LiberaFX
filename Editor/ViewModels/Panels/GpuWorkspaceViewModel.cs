@@ -202,8 +202,7 @@ public sealed partial class GpuWorkspaceViewModel : ObservableObject, IDisposabl
                 var types = Enumerable.Range(0, count).Select(index => index == input ? source.Type :
                     index < target.Inputs.Count && nodes.TryGetValue(target.Inputs[index], out var connected) ? connected.Type :
                     index < defaults.Count ? defaults[index].DefaultType : GpuType.Float).ToArray();
-                var result = target.Op == GpuOp.SampleFlowMap ? source.Type : type;
-                if (GpuOperatorNames.IsMissing(target.Op) || GpuOperationRegistry.TypesMatch(target.Op, result, types)) valid.Add((target.Id, input));
+                if (GpuOperatorNames.IsMissing(target.Op) || GpuOperationRegistry.TypesMatch(target.Op, type, types)) valid.Add((target.Id, input));
             }
         }
         return valid;
@@ -250,7 +249,7 @@ public sealed partial class GpuWorkspaceViewModel : ObservableObject, IDisposabl
             if (Kernel is not { } k) return "";
             if (State.Drafts.TryGetValue(k.Id, out var draft)) return _text = draft.Text;
             if (IsTextReadOnly) k = ExpandedState.Program.Kernels.Single(kernel => kernel.Id == k.Id);
-            try { return _text = GpuDsl.Emit(k, resources: GpuFieldSlots.Resources(State.Program)).Text; }
+            try { return _text = GpuDsl.Emit(k, resources: GpuSceneDepth.Resources(State.Program)).Text; }
             catch (GpuValidationException) { return ""; }
         }
     }
@@ -263,13 +262,6 @@ public sealed partial class GpuWorkspaceViewModel : ObservableObject, IDisposabl
         if (op == GpuOp.Compose) descriptors = descriptors.Take(Math.Max(2, components)).ToArray();
         if (GpuOperationRegistry.TryInferType(op, descriptors.Select(d => d.DefaultType).ToArray(), out var inferred))
             type = inferred;
-        if (op is GpuOp.SampleField or GpuOp.FieldInside)
-        {
-            // A sampled field's type follows its declaration; the inside flag is always Bool.
-            var field = State.Program.Fields?.FirstOrDefault()
-                ?? throw new InvalidOperationException(LocalizationService.Shared.Get("Field.AddFirst"));
-            type = op == GpuOp.FieldInside ? GpuType.Bool : GpuFieldSlots.ValueType(field);
-        }
         // W6-1: a Field of the effect's World Field graph; it starts on the first Field's influence.
         var worldField = op == GpuOp.WorldField
             ? Graph.ReadableFieldNames(ContainerId).FirstOrDefault() ?? throw new InvalidOperationException(LocalizationService.Shared.Get("Field.WorldAddFirst"))
@@ -306,9 +298,7 @@ public sealed partial class GpuWorkspaceViewModel : ObservableObject, IDisposabl
             Uniform = op == GpuOp.ReadUniform ? ParticleAbi.Uniforms.First(u => u.Value == type).Key : null,
             ComponentIndex = op is GpuOp.Component or GpuOp.WorldField or GpuOp.SceneCollide or GpuOp.CollideShape or GpuOp.PointSetRead or GpuOp.DecomposeTransform ? 0 :
                 op is GpuOp.PointSetSample or GpuOp.PointSetCount ? 1 : null,
-            Resource = op == GpuOp.SampleFlowMap
-                ? State.Program.Resources.FirstOrDefault(resource => resource.Kind == ResourceKind.FlowMap2D)?.Id
-                : op is GpuOp.SampleField or GpuOp.FieldInside ? State.Program.Fields![0].Name : worldField ?? sceneDepth ?? pointSet,
+            Resource = worldField ?? sceneDepth ?? pointSet,
             Curve = op == GpuOp.FCurve ? GpuCurveData.DefaultLinear() : null,
             Inputs = descriptors.Select(_ => "").ToList()
         };

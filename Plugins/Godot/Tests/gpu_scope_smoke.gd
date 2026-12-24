@@ -362,40 +362,7 @@ func run() -> void:
 			return
 		if not check(not is_instance_valid(draw), "Replay teardown frees draw node"):
 			return
-	var flow_package := FileAccess.get_file_as_bytes("res://spawnable.godot-flow-map.lfxp")
-	if not check(player._play_package(flow_package) != 0, "FlowMap requires an explicit Godot texture binding"):
-		return
-	var image := Image.create_empty(2, 2, false, Image.FORMAT_RGBAF)
-	image.set_pixel(0, 0, Color(0.25, 0.25, 0, 1))
-	image.set_pixel(1, 0, Color(0.75, 0.25, 0, 1))
-	image.set_pixel(0, 1, Color(0.25, 0.75, 0, 1))
-	image.set_pixel(1, 1, Color(0.75, 0.75, 0, 1))
-	player.set_texture_binding("/Game/FX/T_GodotFlow.T_GodotFlow", ImageTexture.create_from_image(image))
-	await process_frame
-	if not check(player._play_package(flow_package) == 0, "FlowMap package admitted: " + player.get_gpu_error()):
-		return
-	player.set_process_internal(false)
-	if not check(player._advance(0.1) == 0, "FlowMap dispatch: " + player.get_gpu_error()):
-		return
-	gpu_root = player.get_node_or_null("LiberaFxGpuRoot") as Node3D
-	if not check(gpu_root != null and gpu_root.get_child_count() == 1, "FlowMap root emitter attached"):
-		return
-	draw = gpu_root.get_child(0) as MultiMeshInstance3D
-	if not check(draw != null and draw.multimesh.visible_instance_count > 0, "FlowMap produced particles"):
-		return
-	await RenderingServer.frame_post_draw
-	var flow_fields: Dictionary = player._test_read_gpu_particles(0)
-	if not check(flow_fields.get("result", -1) == 0, "Test-only FlowMap state readback"):
-		return
-	var flow_state: PackedFloat32Array = flow_fields.state
-	var flow_center := Vector3(flow_state[0], flow_state[1], flow_state[2])
-	# Clamped UV (2, -1) samples the corner texel (0.75, 0.25): signed normalized (0.5, -0.5).
-	var flow_size := Color(flow_state[12], flow_state[13], 0, 0)
-	if not check(is_zero_approx(flow_center.x) and is_equal_approx(flow_center.z, 0.5)
-			and is_equal_approx(flow_size.r, 0.5) and is_equal_approx(flow_size.g, -0.5),
-			"FlowMap world mapping and clamped UV sampling: center=%s size=%s" % [flow_center, flow_size]):
-		return
-	print("PASS: Godot child ownership, replay, dispatch, draw Matrix, retirement and FlowMap")
+	print("PASS: Godot child ownership, replay, dispatch, draw Matrix and retirement")
 	quit(0)
 
 

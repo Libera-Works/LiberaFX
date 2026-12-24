@@ -151,10 +151,15 @@ A Composite Field adds and masks values at one place. A **Carry Field** changes 
 2. Add a **Carry Field**. Wire the Noise into **Field** and the fluid's **Field** output into **Flow**.
 3. Read the Carry Field with a World Field node, or wire it into the **A** of a Composite Field. To keep only the part inside the smoke, use **Multiply** with the fluid as **B** and **By** set to **Density**.
 
+![Three pictures of the same smoke: a Noise that stands still, the same Noise carried by the smoke, and the carried Noise times the density of the smoke](images/carried-noise.png)
+
+*Left: the Noise alone. Middle: carried by the smoke. Right: carried, times the density of the smoke.*
+
 **Seconds** is how far back the flow is followed (first value 0.25). Then the reading starts again; two readings are mixed, half a turn apart, so nobody sees that. When the result looks like torn threads, make Seconds smaller.
 
 - Flow must be a Field that has a Velocity: a fluid, Collect Libera Fluids, a Simulation Field, a Particle Field, a Line Velocity Field or Collect External Shapes.
 - Each new reading takes another part of a **Noise**, so its pattern moves on and does not come back. Any other Field has a fixed place: a carried Sphere or Gradient is pulled out along the flow and pulses softly, two times in each span of Seconds.
+- Look closely at a carried Noise and its brightness still moves a little, 4 times a second with the first value of Seconds. For a very even look use a mask, as on the right, or a smaller **Strength**.
 - A Carry Field stores nothing. A loop or a jump in time gives the same picture.
 - It counts as one of the 8 steps of a chain, and one chain holds at most one. Everything before it in the chain is read twice, so put the costly parts that need no moving behind it.
 

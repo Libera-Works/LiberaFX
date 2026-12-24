@@ -1547,59 +1547,54 @@
           "slot": 3
         },
         {
-          "name": "VolumeFields",
-          "engineName": "_VolumeFields",
-          "slot": 4
-        },
-        {
           "name": "WorldFieldData",
           "engineName": "_WorldFieldData",
-          "slot": 5
+          "slot": 4
         },
         {
           "name": "Events",
           "engineName": "_Events",
-          "slot": 6
+          "slot": 5
         },
         {
           "name": "Trace",
           "engineName": "_Trace",
-          "slot": 7
+          "slot": 6
         },
         {
           "name": "FieldMappings",
           "engineName": "_FieldMappings",
-          "slot": 8
+          "slot": 7
         },
         {
           "name": "Instances",
           "engineName": "_Instances",
-          "slot": 9
+          "slot": 8
         },
         {
           "name": "FlowMap0",
           "engineName": "_FlowMap0",
-          "slot": 10
+          "slot": 9
         },
         {
           "name": "FlowMap1",
           "engineName": "_FlowMap1",
-          "slot": 11
+          "slot": 10
         },
         {
           "name": "FlowMap2",
           "engineName": "_FlowMap2",
-          "slot": 12
+          "slot": 11
         },
         {
           "name": "FlowMap3",
           "engineName": "_FlowMap3",
-          "slot": 13
+          "slot": 12
         },
         {
           "name": "SpawnState",
           "engineName": "_SpawnState",
-          "slot": 14
+          "slot": 13
         },
         {
           "name": "Capacity",

@@ -386,8 +386,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_kernel(
     if (!item || stage > 1) return missing(payload);
     const auto& kernel = item->kernels[stage];
     auto full = LiberaGpuKernelInfo{sizeof(LiberaGpuKernelInfo), kernel.instructions, kernel.registers, kernel.threadsX,
-        kernel.dispatchGroupsX, static_cast<std::uint32_t>(kernel.flowMapResourceIds.size()),
-        static_cast<std::uint32_t>(kernel.packet.size())};
+        kernel.dispatchGroupsX, static_cast<std::uint32_t>(kernel.packet.size())};
     return copyOut(full, info);
 }
 
@@ -401,34 +400,10 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_resource(
     full.structSize = sizeof(full);
     full.kind = static_cast<std::uint32_t>(resource->kind);
     full.slot = resource->slot;
-    full.flags = (resource->producer ? LIBERA_GPU_RESOURCE_GENERATED : 0u) | (resource->flowMap ? LIBERA_GPU_RESOURCE_HAS_FLOW_MAP : 0u) |
-        (resource->field ? LIBERA_GPU_RESOURCE_HAS_FIELD : 0u) |
-        (resource->field && resource->field->volume ? LIBERA_GPU_RESOURCE_FIELD_VOLUME : 0u);
+    full.flags = (resource->producer ? LIBERA_GPU_RESOURCE_GENERATED : 0u);
     full.stages = resource->stages;
     full.output = static_cast<std::uint32_t>(resource->output);
     if (resource->producer) std::memcpy(full.producer, resource->producer->data(), 16);
-    if (resource->flowMap)
-    {
-        full.axisU = static_cast<std::uint32_t>(resource->flowMap->axisU);
-        full.axisV = static_cast<std::uint32_t>(resource->flowMap->axisV);
-        full.worldMinimumU = resource->flowMap->worldMinimumU;
-        full.worldMaximumU = resource->flowMap->worldMaximumU;
-        full.worldMinimumV = resource->flowMap->worldMinimumV;
-        full.worldMaximumV = resource->flowMap->worldMaximumV;
-    }
-    if (resource->field)
-    {
-        const auto& descriptor = resource->field->descriptor;
-        full.semantic = static_cast<std::uint32_t>(descriptor.semantic);
-        full.valueType = static_cast<std::uint32_t>(descriptor.valueType);
-        full.unit = static_cast<std::uint32_t>(descriptor.unit);
-        full.sampling = static_cast<std::uint32_t>(descriptor.sampling);
-        full.outOfBounds = static_cast<std::uint32_t>(descriptor.outOfBounds);
-        full.channel = resource->field->channel;
-        full.components = resource->field->components;
-        full.encoding = resource->field->encoding;
-        std::copy(descriptor.defaultValue.begin(), descriptor.defaultValue.end(), full.defaultValue);
-    }
     return copyOut(full, info);
 }
 
@@ -821,18 +796,13 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_string(LiberaGpuPayloadHandl
     case LIBERA_GPU_STRING_CONTENT_HASH: text = item ? &item->contentHash : nullptr; break;
     case LIBERA_GPU_STRING_CANONICAL_JSON: text = item ? &item->canonicalJson : nullptr; break;
     case LIBERA_GPU_STRING_KERNEL_ID: text = item && index < 2 ? &item->kernels[index].id : nullptr; break;
-    case LIBERA_GPU_STRING_KERNEL_FLOW_MAP_RESOURCE:
-        text = item && index < 2 ? at(item->kernels[index].flowMapResourceIds, part) : nullptr;
-        break;
     case LIBERA_GPU_STRING_RESOURCE_ID:
     case LIBERA_GPU_STRING_RESOURCE_PATH:
-    case LIBERA_GPU_STRING_RESOURCE_PROVIDER_OUTPUT:
     {
         const auto* resource = item ? at(item->resources, index) : nullptr;
         if (resource)
         {
-            text = which == LIBERA_GPU_STRING_RESOURCE_ID ? &resource->id : which == LIBERA_GPU_STRING_RESOURCE_PATH ? &resource->path
-                : resource->field ? &resource->field->providerOutput : nullptr;
+            text = which == LIBERA_GPU_STRING_RESOURCE_ID ? &resource->id : &resource->path;
         }
         break;
     }

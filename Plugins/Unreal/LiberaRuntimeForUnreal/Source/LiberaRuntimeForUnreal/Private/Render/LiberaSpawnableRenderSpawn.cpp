@@ -5,11 +5,11 @@
 #include "LiberaSharedMaterials.h"
 
 ULiberaGpuEffectRuntime* FLiberaSpawnableRenderState::FImpl::FindAncestorProducer(
-    const FInstance& instance, const FGuid& producer, bool volume) const
+    const FInstance& instance, const FGuid& producer) const
 {
     const auto* definition = instance.Definition;
     const auto* ancestor = definition ? definition->AncestorProducers.FindByPredicate(
-        [&](const auto& item) { return item.NodeId == producer && item.bVolume == volume; }) : nullptr;
+        [&](const auto& item) { return item.NodeId == producer && !item.bVolume; }) : nullptr;
     if (!ancestor) return nullptr;
     // Walk the parent chain: parent container + the spawning parent instance (0 = the root).
     auto container = definition->ParentContainer;
@@ -246,8 +246,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
             const auto producerIndex = instance->GpuRuntimeNodeIds.IndexOfByKey(producer);
             auto* source = instance->Gpu.IsValidIndex(producerIndex) && instance->GpuRuntimeIsFluid[producerIndex]
                 ? instance->Gpu[producerIndex].Get()
-                : FindAncestorProducer(*instance, producer,
-                    texture.GetGeneratedOutput() == liberafx::gpu_payload::GeneratedOutput::Volume);
+                : FindAncestorProducer(*instance, producer);
             if (!source || !gpu->BindGeneratedTexture(texture.Id, source, texture.GetGeneratedOutput()))
             {
                 return Fail(TEXT("Generated texture producer is not active in this scope or an ancestor scope."));

@@ -431,14 +431,6 @@ auto PackageFluid3DRenderer::isEmpty() const noexcept -> bool
     return !impl_ || (impl_->active.empty() && impl_->templates.empty());
 }
 
-auto PackageFluid3DRenderer::published(const Fluid3DNodeId& node, const Fluid3DNodeId& container, GeneratorInstanceId instance) const -> RID
-{
-    for (const auto& state : impl_->active)
-        if (state->program.nodeId == node && state->program.containerId == container && state->program.instanceId == instance)
-            return state->resources.fields[static_cast<std::size_t>(liberafx::gpu::Fluid3DField::Published)];
-    return RID{};
-}
-
 auto PackageFluid3DRenderer::pointSets() const -> std::vector<std::shared_ptr<fluid3d::SurfaceEvents>>
 {
     auto sets = std::vector<std::shared_ptr<fluid3d::SurfaceEvents>>{};
@@ -474,27 +466,6 @@ auto PackageFluid3DRenderer::fluidFieldSources() const -> std::vector<gpu_detail
             sources.push_back({gpu_detail::fieldSourceId(state->program.containerId, state->program.instanceId, state->program.nodeId),
                 state->resources.fluidField, gpu_detail::fieldSourceScope(state->program.containerId, state->program.instanceId)});
     return sources;
-}
-
-auto PackageFluid3DRenderer::fieldMapping(const Fluid3DNodeId& node, const Fluid3DNodeId& container, GeneratorInstanceId instance,
-    const Transform3D& consumerToWorld, std::array<Vector4, 4>& mapping, String& detail) const -> Result
-{
-    for (const auto& state : impl_->active)
-    {
-        if (state->program.nodeId != node || state->program.containerId != container || state->program.instanceId != instance) continue;
-        if (std::abs(state->domainRelative.basis.determinant()) < 1e-12)
-            return fail(detail, "The Fluid 3D producer has no placement yet", Result::NotReady);
-        // Consumer simulation positions to the normalized domain (UE LiberaFluid3DFieldMapping); both relative to O.
-        const auto mapped = state->domainRelative.affine_inverse() * consumerToWorld;
-        const auto& s = state->program.settings;
-        const double extent[3] = {s.domainWidth, s.domainHeight, s.domainDepth};
-        for (auto row = 0; row < 3; ++row)
-            mapping[row] = Vector4(mapped.basis.rows[row][0] / extent[row], mapped.basis.rows[row][1] / extent[row],
-                mapped.basis.rows[row][2] / extent[row], mapped.origin[row] / extent[row]);
-        mapping[3] = Vector4(s.width, s.height, s.depth, static_cast<real_t>(liberafx::gpu::fluid3DCellCount(s)));
-        return Result::Ok;
-    }
-    return fail(detail, "The Fluid 3D Field producer is outside this scope", Result::InvalidArgument);
 }
 
 #ifdef LIBERAFX_GODOT_TEST_HOOKS

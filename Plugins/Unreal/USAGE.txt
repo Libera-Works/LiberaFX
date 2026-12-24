@@ -704,11 +704,7 @@ Each instance resolves its own output; prepared definitions do not retain a
 native texture from another instance. Bound drawing consumers suppress the automatic
 source plane unless authored otherwise. Static asset references remain distinct.
 
-FlowMap2D FloatVelocity reads raw RG. FloatDensity reads BA (density and
- temperature); SignedNormalized retains the old RG*2-1 behavior. GeneratedPlane
-coordinates use the producer plane transform and convert velocity into consumer
-simulation space. Source and consumer matrices must be invertible. Sampling
-clamps at the edge. Particle comparison opcodes 42/43 implement scalar float
+Particles read a fluid by the name of its Field (worldField). Particle comparison opcodes 42/43 implement scalar float
 GreaterThan/LessThan, so density masks/probabilities can set Alive on the GPU.
 LGPK always uses envelope version 1, including programs with extended custom
 attributes or particleId reads.

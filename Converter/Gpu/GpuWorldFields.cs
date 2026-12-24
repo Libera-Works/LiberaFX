@@ -15,6 +15,9 @@ public static class GpuWorldFields
         ["velocity"] = 20, ["color"] = 23, ["channels"] = 27, ["density"] = 31, ["temperature"] = 32
     };
 
+    /// <summary>What a fluid publishes: the outputs of <see cref="Outputs"/> that its own editor lists.</summary>
+    public static IReadOnlyList<string> Fluid { get; } = ["velocity", "density", "temperature"];
+
     public static bool IsVector(int selector) => selector is 4 or 7 or 10 or 14 or 20;
     // color (#103): the nearest point's carried colour; channels (#100): the nearest external shape's channels. Float4.
     public static GpuType Type(int selector) => selector is 23 or 27 ? GpuType.Float4 : IsVector(selector) ? GpuType.Float3 : GpuType.Float;

@@ -158,9 +158,7 @@ Godot の Post Process は、Mobile ではコンピュートシェーダーで�
 ### 6.1 GPU パーティクルが読む
 
 - `FieldProviders.Fluid3D`: Velocity（Vector3、m/s、エフェクト空間）、Density、Temperature。
-- 新しい資源の種類は作らない。スロットは `Field2D` のままで、Field の出力が `Volume*` のとき符号（`GpuFieldSlots.Volume`）に 0x200 を立てる。インタープリターの命令 52 / 53 がこの印で 3D に分かれる。Volume velocity は Vector3 に限る。
-- 配信: Field の生成バインディングは `(producer, "VolumeOutput")`（Fluid 2D は `"FieldOutput"`）。1 つのパーティクルのプログラムが読める Fluid 3D は 1 つ（C# の診断と Unreal のアセット検証の両方で断る）。
-- 作り手の Published をコピーせずに、読むだけの SRV `VolumeFields`（`buffer`）に結ぶ。ボリュームの Field もマッピングの行のためにテクスチャのスロットを 1 つ使う（4 つまで）。`FieldMappings` の行 0〜2 = 読む側のシミュレーション空間から正規化した箱への行列（DomainToHost⁻¹ × 読む側の DrawTransform ÷ 領域の大きさ）、行 3 = (W, H, D, セル数)。セル中心のトリリニア（Nearest も可）。
+- 読み方は World Field の 1 つだけ：`worldField("名前:出力", 位置)`。格子は World Field のデータの中にある（[fluid-fields.md](fluid-fields.md) 3〜4 節、#455）。Fluid 3D の数に制限はない。
 - 空間: DomainToHost = つないだ Draw Matrix（ホストの単位に直したもの）またはオーナー。DomainToEffect = オーナーの EffectToHost⁻¹ × DomainToHost。つながなければ単位行列で、箱はパーティクルと同じエフェクト空間の原点に置かれる。
 
 ### 6.2 世界の Field の力が流体を押す

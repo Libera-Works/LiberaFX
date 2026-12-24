@@ -55,11 +55,8 @@ Stores preserve other attributes and spare slots during Update.
 
 Flow v1: at most one Spawn, at most one Update, then RenderSprite step(s).
 RenderSprite binds a declared Texture2D; an engine backend consumes the GPU
-buffer directly. FlowMap2D is a declared Texture2D interpreted as a vector
-field by SampleFlowMap. Unity's generated ComputeShader and Unreal's
-interpreter use bilinear clamp sampling at mip 0 regardless of asset-side
-filter/wrap settings; linear RG texture data is recommended. Compute code
-does not render or perform CPU per-particle work.
+buffer directly. Particles read Fields, fluids and Flow Maps from the World Field
+data (`worldField`), not from textures. Compute code does not render or perform CPU per-particle work.
 RenderStartTexture, ComputePass, storage textures and arbitrary buffers are
 reserved with explicit unsupported diagnostics. Texture2D dimensions 0,0 mean
 external; otherwise both dimensions must be positive and bounded.
@@ -157,9 +154,9 @@ Common math/noise extension (append-only opcodes, version1 packet unchanged):
   19 Abs, 20 Floor, 21 Ceil, 22 Round, 23 Frac, 24 Mod, 25 Sign,
   26 Pow, 27 Sqrt, 28 Exp, 29 Log, 30 Lerp, 31 Smoothstep, 32 Remap,
   33 Dot, 34 Cross, 35 Distance, 36 Saturate,
-  37 GradientNoise3D, 38 Fbm, 39 Turbulence, 40 CurlNoise, 41 SampleFlowMap.
-  Ops 19..40 use aux0 and no immediate payload; SampleFlowMap uses aux as the
-  FlowMap2D resource index.
+  37 GradientNoise3D, 38 Fbm, 39 Turbulence, 40 CurlNoise.
+  41, 52 and 53 are free (texture reads of Fields, gone with #455).
+  Ops 19..40 use aux0 and no immediate payload.
   Unary uses a; binary a/b; ternary a/b/c; fractal noise a/b/c/d.
   None use casts or packed float encodings for UInt seeds / Int octaves.
   Old opcode/type values, particle/uniform/packet layout and lifecycle unchanged.
@@ -181,11 +178,6 @@ Typing / operand order:
   Fbm/Turbulence/CurlNoise: a=position Float3, b=seed UInt,
     c=octaves Int1..8, d=gain Float0..1.
     Fbm/Turbulence -> Float; CurlNoise -> Float3.
-  SampleFlowMap: a=Float2 UV or Float3 world position, result matches a.
-    RG is decoded as rg*2-1. World projection uses the resource's selected
-    axis pair and bounds; instruction d packs the axes and immediate.xy/zw
-    stores minimumU/minimumV/rangeU/rangeV. Strength remains graph-side math.
-    Any Texture2D may be assigned; Linear vector data is recommended.
 
 New math policies:
   New Float math guards return zero per lane for nonfinite input/result.
@@ -261,7 +253,7 @@ GPU topology prototypes (prepare, identity candidate, generation selector and
   particle stage) were removed in #82 W6-2 with the experimental GPU Ribbon.
   GPU topology returns as W6 work built on the shader SDK.
 
-Implemented: all common math, four noise ops and SampleFlowMap listed above; graph/DSL/packet
+Implemented: all common math and four noise ops listed above; graph/DSL/packet
   lowering, metadata and shader source. Future: clamped five-bound Fit convenience,
   editable frequency/lacunarity inside noise op, quaternion algebra, texture
   simulation passes. Engine runtime support/verification belongs to each backend.

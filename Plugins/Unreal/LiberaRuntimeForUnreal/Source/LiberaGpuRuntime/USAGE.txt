@@ -21,10 +21,8 @@ a serialized discriminator for the engine's runtime white texture. Missing
 bindings never silently fall back to white. Invalid replacement packets and unresolved
 texture references leave an existing asset's program unchanged. There is no
 per-effect shader: the packets run on the shared LiberaGpuInterpreter.usf.
-FlowMap2D resources use the same UTexture2D binding. SampleFlowMap decodes RG
-from [0,1] to [-1,1]; Float2 coordinates are UVs and Float3 coordinates use
-the resource's selected world-axis pair and bounds. Any Texture2D can be
-assigned, with Linear vector data recommended.
+The texture of a Flow Map Field uses the same UTexture2D binding: RG is decoded from
+[0,1] to [-1,1] into the grid of the Field, once. Linear vector data is recommended.
 
 ULiberaGpuEffectRuntime is an internal UObject, not an actor component.
 The internal `ULiberaSpawnableComponent` owned by `ULiberaEffectComponent` ticks
@@ -241,7 +239,6 @@ inside the documented bounded coordinate domain.
 New real-GPU tests:
   Libera.GPU.Compute.ExtendedMathCanonicalReferences
   Libera.GPU.Compute.NoiseCanonicalReferencesAndCurlDivergence
-  Libera.GPU.Compute.FlowMapTextureSampling
 The math/noise cases initialize test-only particle buffers from Core reference
 inputs and compare actual GPU results: 79 math cases/23 kernels (incl. Decompose Transform); 16 noise cases,
 seed/domain/parameter guards and central curl divergence. Production simulation

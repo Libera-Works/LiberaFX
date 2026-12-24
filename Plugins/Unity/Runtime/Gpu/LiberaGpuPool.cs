@@ -43,7 +43,7 @@ namespace LiberaFx.Unity
             internal ComputeShader simulate;
             internal int kernel;
             internal ComputeBuffer[] instructions;
-            internal ComputeBuffer volumeStandIn, worldStandIn, traceStandIn, eventsStandIn, spawnStateStandIn;
+            internal ComputeBuffer worldStandIn, traceStandIn, eventsStandIn, spawnStateStandIn;
             internal Pool(string key, int capacity, int customStride, int registerCount, uint[][] packets,
                 string interpreter)
             {
@@ -209,7 +209,7 @@ namespace LiberaFx.Unity
                 else UnityEngine.Object.DestroyImmediate(pool.simulate);
             }
             foreach (var buffer in pool.instructions ?? Array.Empty<ComputeBuffer>()) buffer?.Release();
-            pool.volumeStandIn?.Release(); pool.worldStandIn?.Release(); pool.traceStandIn?.Release();
+            pool.worldStandIn?.Release(); pool.traceStandIn?.Release();
             pool.eventsStandIn?.Release(); pool.spawnStateStandIn?.Release();
         }
 
@@ -405,8 +405,6 @@ namespace LiberaFx.Unity
                     pool.instructions[stage] = new ComputeBuffer(Math.Max(1, pool.packets[stage].Length / 4), 16);
                     pool.instructions[stage].SetData(pool.packets[stage]);
                 }
-                pool.volumeStandIn = new ComputeBuffer(1, 16);
-                pool.volumeStandIn.SetData(new Vector4[1]);
                 pool.worldStandIn = new ComputeBuffer(1, 4);
                 pool.worldStandIn.SetData(new uint[1]);
                 pool.traceStandIn = new ComputeBuffer(1, 4);
@@ -417,7 +415,6 @@ namespace LiberaFx.Unity
                 pool.spawnStateStandIn.SetData(new uint[LiberaGpuParticleRuntime.EventSpawnStateWords]);
                 var shader = pool.simulate;
                 var kernel = pool.kernel;
-                shader.SetBuffer(kernel, "_VolumeFields", pool.volumeStandIn);
                 shader.SetBuffer(kernel, "_WorldFieldData", pool.worldStandIn);
                 shader.SetBuffer(kernel, "_Trace", pool.traceStandIn);
                 shader.SetBuffer(kernel, "_Events", pool.eventsStandIn);

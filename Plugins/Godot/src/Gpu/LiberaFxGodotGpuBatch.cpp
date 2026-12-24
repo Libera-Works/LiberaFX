@@ -60,7 +60,7 @@ auto reserveScratch(RenderingDevice& device, GpuBatchPool& pool, std::uint32_t s
 
 // The spawn and update bindings: the shared interpreter's layout (createKernelUniforms) over the chunk and the scratch.
 auto bindScratch(RenderingDevice& device, const RID& shader, const RID& fieldSampler, const RID& emptyField,
-    const std::array<RID, 3>& standIns, GpuBatchPool& pool, const Emitter& leader) -> bool
+    const std::array<RID, 2>& standIns, GpuBatchPool& pool, const Emitter& leader) -> bool
 {
     const auto& owner = leader.particleResources();
     auto valid = pool.uniforms[0].is_valid() && device.uniform_set_is_valid(pool.uniforms[0]) &&
@@ -80,17 +80,16 @@ auto bindScratch(RenderingDevice& device, const RID& shader, const RID& fieldSam
         bindings.append(storageUniform(2, pool.registers));
         bindings.append(storageUniform(3, owner.kernelResources[index].storage));
         bindings.append(storageUniform(4, standIns[0]));
-        bindings.append(storageUniform(5, standIns[1]));
-        bindings.append(storageUniform(6, owner.events));
-        bindings.append(storageUniform(7, standIns[2]));
-        bindings.append(storageUniform(8, pool.mappings));
-        bindings.append(storageUniform(9, pool.instances));
+        bindings.append(storageUniform(5, owner.events));
+        bindings.append(storageUniform(6, standIns[1]));
+        bindings.append(storageUniform(7, pool.mappings));
+        bindings.append(storageUniform(8, pool.instances));
         for (auto slot = 0u; slot < kLbMaxFlowResources; ++slot)
         {
             bindings.append(samplerUniform(kLbFlowMapBinding + static_cast<std::int32_t>(slot), fieldSampler,
                 owner.flowMaps[slot].is_valid() ? owner.flowMaps[slot] : emptyField));
         }
-        bindings.append(storageUniform(14, owner.spawnState));
+        bindings.append(storageUniform(13, owner.spawnState));
         pool.uniforms[index] = device.uniform_set_create(bindings, shader, 0);
         if (!pool.uniforms[index].is_valid()) return false;
     }
@@ -170,13 +169,13 @@ auto canJoinGpuBatch(const Emitter& emitter) noexcept -> bool
     const auto& owner = emitter.particleResources();
     return gpuBatching() && owner.pooled() &&
         emitter.batchFallback == static_cast<std::uint8_t>(liberafx::gpu_batch::Fallback::None) &&
-        !emitter.qualityStopped && !owner.writeSealed && !owner.executionTrace.is_valid() && !owner.volumeFields.is_valid() &&
+        !emitter.qualityStopped && !owner.writeSealed && !owner.executionTrace.is_valid() &&
         owner.worldFieldWords == 0 && !emitter.constraints.enabled && emitter.eventSpawnPerEvent == 0 &&
         emitter.capacity > 0 && owner.kernelResources[0].storage.is_valid() && owner.kernelResources[1].storage.is_valid();
 }
 
 auto prepareGpuBatches(RenderingDevice& device, const RID& shader, const RID& fieldSampler, const RID& emptyField,
-    const std::array<RID, 3>& standIns, std::vector<Emitter>& emitters, double elapsed, double delta, double spawnPerSecond,
+    const std::array<RID, 2>& standIns, std::vector<Emitter>& emitters, double elapsed, double delta, double spawnPerSecond,
     std::vector<GpuBatchRound>& rounds, std::vector<bool>& batched) -> bool
 {
     rounds.clear();
@@ -193,7 +192,7 @@ auto prepareGpuBatches(RenderingDevice& device, const RID& shader, const RID& fi
 }
 
 auto prepareGpuBatchCandidates(RenderingDevice& device, const RID& shader, const RID& fieldSampler, const RID& emptyField,
-    const std::array<RID, 3>& standIns, const std::vector<GpuBatchCandidate>& candidates, std::size_t minimum,
+    const std::array<RID, 2>& standIns, const std::vector<GpuBatchCandidate>& candidates, std::size_t minimum,
     std::vector<GpuBatchRound>& rounds, std::vector<bool>& batched) -> bool
 {
     ++prepareTag;

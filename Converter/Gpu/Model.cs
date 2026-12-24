@@ -10,10 +10,7 @@ namespace LiberaFx.Converter.Gpu;
 public enum GpuType { Float = 0, Int = 1, UInt = 2, Bool = 3, Float2 = 4, Float3 = 5, Float4 = 6, Quaternion = 7, Matrix = 8 }
 public enum KernelStage { Spawn, Update, Render }
 public enum FlowKind { Spawn, Update, RenderSprite, RenderStartTexture, ComputePass }
-public enum ResourceKind { Texture2D, StorageTexture2D, Buffer, FlowMap2D, Field2D, SceneDepth }
-public enum GpuAxis { X, Y, Z }
-public enum FlowMapEncoding { SignedNormalized }
-public enum FlowMapCoordinates { WorldBounds }
+public enum ResourceKind { Texture2D, StorageTexture2D, Buffer, SceneDepth }
 public enum GpuSpawnShapeKind { Point, Box, Sphere, Circle }
 
 public sealed record GpuProgram
@@ -35,9 +32,6 @@ public sealed record GpuProgram
     public uint? Seed { get; init; }
     public List<AttributeDeclaration> Attributes { get; init; } = ParticleAbi.Attributes.ToList();
     public List<ResourceDeclaration> Resources { get; init; } = [];
-    /// <summary>Fields this program samples (#82). Each occupies a texture slot after <see cref="Resources"/>.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public List<Fields.FieldDescriptor>? Fields { get; init; }
     /// <summary>
     /// The effect's Field table (#82 W6-1), set when the effect is compiled: World Field reads lower
     /// to an index in it. Null while authoring (reads then index the Fields they use, in order).
@@ -67,23 +61,6 @@ public sealed record ResourceDeclaration
     public ResourceKind Kind { get; init; }
     public uint Width { get; init; }
     public uint Height { get; init; }
-    public FlowMapSettings? FlowMap { get; init; }
-    /// <summary>Only on compiler-produced Field2D slots; never authored directly.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Fields.FieldDescriptor? Field { get; init; }
-}
-public sealed record FlowMapSettings
-{
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public FlowMapEncoding Encoding { get; init; }
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public FlowMapCoordinates Coordinates { get; init; }
-    public GpuAxis AxisU { get; init; } = GpuAxis.X;
-    public GpuAxis AxisV { get; init; } = GpuAxis.Z;
-    public double WorldMinimumU { get; init; } = -1;
-    public double WorldMaximumU { get; init; } = 1;
-    public double WorldMinimumV { get; init; } = -1;
-    public double WorldMaximumV { get; init; } = 1;
 }
 public sealed record KernelGraph
 {
@@ -219,8 +196,8 @@ public sealed record GpuLimits
     public int MaxKernels { get; init; } = 64;
     public int MaxNodesPerKernel { get; init; } = 4096;
     /// <summary>
-    /// Texture slots per program: flow maps, Fluid 2D and Fluid 3D fields and Scene Depth take one each
-    /// (GpuFieldSlots.Resources). The kernel binds 4 (kGpuMaxFlowResources; limit gpu-texture-slots).
+    /// Texture slots per program: authored textures and Scene Depth take one each
+    /// (GpuSceneDepth.Resources). The kernel binds 4 (kGpuMaxFlowResources; limit gpu-texture-slots).
     /// </summary>
     public int MaxTextureSlots { get; init; } = 4;
     public int MaxFlowSteps { get; init; } = 128;

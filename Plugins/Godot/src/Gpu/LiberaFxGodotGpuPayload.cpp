@@ -194,21 +194,6 @@ auto emitter(const payload::Program& program, const Textures& textures, const St
         case payload::ResourceKind::SceneDepth:
             out.sceneDepthSlots[slot] = true;
             break;
-        case payload::ResourceKind::Field2D:
-            out.fieldSlots[slot] = true;
-            out.fieldVolumes[slot] = resource.field->volume;
-            out.fieldEncodings[slot] = resource.field->encoding;
-            out.fieldComponents[slot] = resource.field->components;
-            out.fieldProducers[slot] = *resource.producer;
-            break;
-        case payload::ResourceKind::FlowMap2D:
-        {
-            const auto texture = lookup(textures, resource.path);
-            if (texture.is_null() && !withoutPicture()) // #390
-                return fail(error, "Missing GPU Texture2D binding for " + String::utf8(resource.path.c_str()), Result::InvalidArgument);
-            if (resource.stages != 0) out.flowTextures[slot] = texture;
-            break;
-        }
         case payload::ResourceKind::Texture2D:
             // A sprite's generated texture slot (a fluid output declared on the program): bound but never drawn,
             // because a sprite samples textures through its material only. Godot binds no other texture slots.
@@ -383,7 +368,6 @@ auto readGpuScope(const Bytes& containers, const Bytes& manifest, const Bytes& r
         texture.mainTexture = binding.mainTexture;
         out.drawBindings.push_back(std::move(texture));
     }
-    if (!scope.ancestorProducers.empty()) out.parentScopes = scope.parentScopes;
     return Result::Ok;
 }
 

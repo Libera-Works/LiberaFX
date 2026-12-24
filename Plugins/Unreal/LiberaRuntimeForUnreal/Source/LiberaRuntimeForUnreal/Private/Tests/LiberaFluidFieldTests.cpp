@@ -8,6 +8,7 @@
 #include "LiberaGpuEffectAsset.h"
 #include "DynamicRHI.h"
 #include "RenderingThread.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "Components/SceneComponent.h"
 #include "Misc/AutomationTest.h"
@@ -15,6 +16,8 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "UObject/Package.h"
+#include "UObject/StrongObjectPtr.h"
 #include "UObject/UObjectHash.h"
 #include "Transport/LiberaQualityContext.h"
 
@@ -119,7 +122,8 @@ bool FLiberaFluidFieldTest::RunTest(const FString&)
 // GPU particles, "Near" of the fluid's own effect and "Far" of an effect placed in it; each stands at (3, 0, 0) + the velocity that it
 // reads, and a CPU particle at the origin sees how far away that is. In "gpu-only" nothing on the CPU reads the fluid, so no grid may
 // come back; in "with-cpu" the particle Leaf reads the same place on the CPU; in "pushed"
-// the fluid has no flow of its own, a Fluid 3D pushes it. Fixtures: `--world-field-fixtures` (gpu-fluid.txt).
+// the fluid has no flow of its own, a Fluid 3D pushes it; in "flow-map" each effect has a Flow Map Field instead, and the
+// particles stand at (3, 3, 0) + the first texel of its texture. Fixtures: `--world-field-fixtures` (gpu-fluid.txt).
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuFluidTest, "Libera.Runtime.GpuFluid",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -135,8 +139,19 @@ bool FLiberaGpuFluidTest::RunTest(const FString&)
     }
     auto lines = TArray<FString>{};
     if (!TestTrue(TEXT("Read gpu-fluid.txt"), FFileHelper::LoadFileToStringArray(lines, *FPaths::Combine(directory, TEXT("gpu-fluid.txt")))) ||
-        !TestEqual(TEXT("Four fixtures"), lines.Num(), 4))
+        !TestEqual(TEXT("Five fixtures"), lines.Num(), 5))
         return false;
+    // The Flow Map's texture, found by its path like an asset of the project: 2 x 2 texels, the first row on top.
+    auto* texturePackage = CreatePackage(TEXT("/Game/FX/T_FlowMapFixture"));
+    auto* texture = UTexture2D::CreateTransient(2, 2, PF_A32B32G32R32F);
+    if (!TestNotNull(TEXT("The Flow Map texture"), texture)) return false;
+    texture->Rename(TEXT("T_FlowMapFixture"), texturePackage, REN_DontCreateRedirectors | REN_NonTransactional);
+    const auto keep = TStrongObjectPtr<UTexture2D>(texture);
+    auto& mip = texture->GetPlatformData()->Mips[0];
+    const FLinearColor texels[] = {{.75f, .125f, 0}, {.25f, .125f, 0}, {.75f, .875f, 0}, {.25f, .875f, 0}};
+    FMemory::Memcpy(mip.BulkData.Lock(LOCK_READ_WRITE), texels, sizeof(texels));
+    mip.BulkData.Unlock();
+    texture->UpdateResource();
     struct FSeen
     {
         double Near = 0, Far = 0;
@@ -220,6 +235,17 @@ bool FLiberaGpuFluidTest::RunTest(const FString&)
         if (!TestEqual(TEXT("Package validates"), asset->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
         auto upright = FSeen{}, turned = FSeen{};
         // Turned about an axis that is none of the fluid's: the particles see the same, if the velocity turns too.
+        if (parts[0] == TEXT("flow-map"))
+        {
+            // It lies in the space of the effect and does not follow the owner. (3, 3) + (.5, -.75).
+            if (!play(asset, parts, FQuat::Identity, upright)) return false;
+            AddInfo(FString::Printf(TEXT("flow-map: %f %f"), upright.Near, upright.Far));
+            const auto expected = FVector2D(3.5, 2.25).Size();
+            TestEqual(TEXT("The particles read the first texel of the Flow Map"), upright.Near, expected, 0.02);
+            TestEqual(TEXT("The placed effect reads its own Flow Map"), upright.Far, expected, 0.02);
+            TestEqual(TEXT("Nothing is read back when only the GPU reads"), upright.Deliveries, 0);
+            continue;
+        }
         if (!play(asset, parts, FQuat::Identity, upright) || !play(asset, parts, FQuat(FVector(1, 2, 3).GetSafeNormal(), 1.1), turned)) return false;
         AddInfo(FString::Printf(TEXT("%s: upright %f %f, turned %f %f, %d grids read back"), *parts[0], upright.Near, upright.Far, turned.Near,
             turned.Far, upright.Deliveries));

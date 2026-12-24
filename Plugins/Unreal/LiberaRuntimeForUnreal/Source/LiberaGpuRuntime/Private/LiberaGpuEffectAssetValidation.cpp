@@ -38,34 +38,20 @@ bool ULiberaGpuEffectAsset::ValidateProgram(FString& error) const
             return false;
         }
     }
-    FString volumeProducer;
     for (const auto& texture : Textures)
     {
         FGuid producer;
         const auto output = texture.GetGeneratedOutput();
-        const auto generatedOutputValid = texture.bField
-            ? (texture.bFieldVolume ? output == lbgpu::GeneratedOutput::Volume && !texture.bGeneratedPlaneCoordinates
-                : output == lbgpu::GeneratedOutput::Field && texture.bGeneratedPlaneCoordinates)
-            : !texture.bFlowMap && (output == lbgpu::GeneratedOutput::Dye || output == lbgpu::GeneratedOutput::Color ||
-                output == lbgpu::GeneratedOutput::Field);
+        const auto generatedOutputValid = output == lbgpu::GeneratedOutput::Dye || output == lbgpu::GeneratedOutput::Color ||
+            output == lbgpu::GeneratedOutput::Field;
         if ((texture.IsGenerated() && (texture.bBuiltinWhite || texture.Texture ||
                 !FGuid::Parse(texture.GeneratedProducerNodeId, producer) || !producer.IsValid() || !generatedOutputValid)) ||
-            (texture.bSceneDepth && (texture.IsGenerated() || texture.bBuiltinWhite || texture.Texture || texture.bField || texture.bFlowMap)) ||
+            (texture.bSceneDepth && (texture.IsGenerated() || texture.bBuiltinWhite || texture.Texture)) ||
             (!texture.IsGenerated() && !texture.bSceneDepth &&
-                (texture.bField || (texture.bBuiltinWhite && texture.Texture) || (!texture.bBuiltinWhite && !texture.Texture))))
+                ((texture.bBuiltinWhite && texture.Texture) || (!texture.bBuiltinWhite && !texture.Texture))))
         {
             error = TEXT("Missing GPU texture dependency.");
             return false;
-        }
-        // The interpreter binds one Fluid 3D Published buffer per program.
-        if (texture.bFieldVolume)
-        {
-            if (!volumeProducer.IsEmpty() && volumeProducer != texture.GeneratedProducerNodeId)
-            {
-                error = TEXT("A GPU particle program can read the fields of one Fluid 3D only.");
-                return false;
-            }
-            volumeProducer = texture.GeneratedProducerNodeId;
         }
     }
     const auto customStride = GetCustomFloatStride();
@@ -84,17 +70,13 @@ bool ULiberaGpuEffectAsset::ValidateProgram(FString& error) const
             error = TEXT("Invalid GPU kernel packet: ") + FString(UTF8_TO_TCHAR(message.c_str()));
             return false;
         }
-        // The slots a packet samples must be of the kind it samples.
+        // A slot whose depth a packet reads must be a Scene Depth slot.
         for (auto slot = 0; slot < int32(lbgpu::kLbMaxResources); ++slot)
-        {
-            if (!use.flowMap[slot] && !use.field[slot] && !use.sceneDepth[slot]) continue;
-            if (!Textures.IsValidIndex(slot) || use.flowMap[slot] != Textures[slot].bFlowMap ||
-                use.field[slot] != Textures[slot].bField || use.sceneDepth[slot] != Textures[slot].bSceneDepth)
+            if (use.sceneDepth[slot] && (!Textures.IsValidIndex(slot) || !Textures[slot].bSceneDepth))
             {
                 error = TEXT("A GPU kernel samples a resource slot of another kind.");
                 return false;
             }
-        }
         registers = FMath::Max(registers, PacketWord(kernel.Bytes, 16));
         programBytes += uint64(kernel.Bytes.Num());
     }

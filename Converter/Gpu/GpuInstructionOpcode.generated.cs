@@ -47,13 +47,9 @@ public enum GpuInstructionOpcode : uint
     Fbm = 38,
     Turbulence = 39,
     CurlNoise = 40,
-    SampleFlowMap = 41,
     GreaterThan = 42,
     LessThan = 43,
     Ease = 48,
-    /// <summary>Aux = field texture slot; Integer0 = channel | outOfBounds &lt;&lt; 4 | nearest &lt;&lt; 8; immediate = default value.</summary>
-    SampleField = 52,
-    FieldInside = 53,
     /// <summary>Aux = index in the effect's Field table; Integer0 = output selector (0 influence … 19 capture order, 20 velocity).</summary>
     WorldField = 54,
     /// <summary>Aux = the SceneDepth slot; Integer0 = output selector; Float0 = thickness (W7c).</summary>
@@ -86,7 +82,7 @@ public static class GpuBuiltInPack
 {
     public const string Id = "libera.nodes.gpu";
     public const uint Numbers = 1024;
-    public const uint TableHash = 0x7b2999deu;
+    public const uint TableHash = 0xca0ebb69u;
 
     /// <summary>The full name of every instruction, by number; empty where there is none.</summary>
     internal static readonly string[] InstructionNames =
@@ -132,7 +128,7 @@ public static class GpuBuiltInPack
         "libera.nodes.gpu/Fbm",
         "libera.nodes.gpu/Turbulence",
         "libera.nodes.gpu/CurlNoise",
-        "libera.nodes.gpu/SampleFlowMap",
+        "",
         "libera.nodes.gpu/GreaterThan",
         "libera.nodes.gpu/LessThan",
         "",
@@ -143,8 +139,8 @@ public static class GpuBuiltInPack
         "",
         "",
         "",
-        "libera.nodes.gpu/SampleField",
-        "libera.nodes.gpu/FieldInside",
+        "",
+        "",
         "libera.nodes.gpu/WorldField",
         "libera.nodes.gpu/SceneDepth",
         "libera.nodes.gpu/SceneCollide",

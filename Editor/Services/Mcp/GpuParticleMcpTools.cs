@@ -79,7 +79,7 @@ public sealed class GpuParticleMcpTools
         textGrammar = "Restricted original typed DSL: let, @Attribute assignment, param(\"deltaTime\"), float2/3/4 constructors, registered math. Not VEX/HLSL.",
         editActions = new[] { "add", "remove", "update", "move", "connect", "disconnect", "write", "write-remove",
             "text", "draft", "discard-draft", "capacity", "seed", "flow-add", "flow-remove", "flow-move", "flow-update", "resource", "renderer",
-            "fluid-settings", "fluid-renderer", "fluid-output", "field-add", "field-update", "field-remove",
+            "fluid-settings", "fluid-renderer", "fluid-output",
             "fluid-force-add", "fluid-force-update", "fluid-force-remove", "fluid-consumer-bind", "fluid-consumer-remove",
             "fluid3d-settings", "resource-plan", "resource-plan-reset", "attribute-add", "attribute-rename", "attribute-remove",
             "constraints", "constraints-remove", "group-add" },
@@ -95,12 +95,11 @@ public sealed class GpuParticleMcpTools
             position = "{x,y}", write = "{id,attribute,value}", text = "DSL, or version-1 resource plan JSON for resource-plan",
             flow = "{id,kind,kernel?,resource?}", capacity = "uint", seed = "uint below 2^24: the system Seed (#213; particle Seeds and random values match a CPU Particle of the same Seed and seedFrom, a parameter of the node: see libera_seed; its parameter spreadBirths, default true, spreads the births of an Emitter Rate along the way of a moving Emitter Matrix)",
             attribute = "{id,type} for attribute-add (custom per-particle attribute, e.g. Home Float3); attribute-rename: nodeId = old id, text = new id; attribute-remove: nodeId",
-            resource = "{id,kind,width,height,flowMap?}", assetPath = "Engine asset reference or builtin:white for billboards. For FlowMap2D select a Texture2D; linear RG data is recommended.",
+            resource = "{id,kind,width,height}", assetPath = "Engine asset reference or builtin:white for billboards.",
             material = "builtin:default-sprite-alpha for renderer (a plain square, blended as alpha; for a glow wire a Procedural Material with blend additive to the GPU Particle), or builtin:fluid-alpha for fluid-renderer", sizeScale = "Finite draw-size multiplier in (0,10000]",
             spriteRenderer = "Sprite or Model, for flow-add of a RenderSprite step or renderer. A Sprite draws a quad with the material on its renderer's own Material pin on the GPU Particle (named '<renderer>: Material'; an Engine or Procedural Material; its Sprite editor animation plays in the material); a Model renderer also has a '<renderer>: Model' pin for an Engine Model (own materials, or an Engine Material replaces them) or a Procedural Model (with a Procedural Material or none; mismatched pairs fail the build); a Metaball renderer's Material pin takes either kind too; render steps take no texture resource and renderers no texture settings (textures go into the material). A renderer's Target (Framebuffer or a Render Texture slot) is its node's hidden 'renderTarget' parameter in the GPU Particle's child graph, set with libera_graph_set_parameter",
             fluid2D = "Replacement Fluid2DSettings for fluid-settings on a Fluid2D node.",
             fluid3D = "Replacement Fluid3DSettings (forces included) for fluid3d-settings on a Fluid3D node.",
-            field = "FieldDescriptor {id,name,semantic,valueType,unit,sampling?,outOfBounds?,defaultValue?,backend,provider:{producerNodeId,outputId}} for field-add/field-update; field-remove needs only id. Build one from fields.fluid2DOutputs or fields.fluid3DOutputs.",
             generatedResource = "{producerNodeId,outputId}; replaces assetPath for a same-scope generated source",
             automaticPlane = "null=automatic, true=on, false=off",
             generatedConsumer = "{targetNodeId,parameterId,outputId} for fluid-consumer-bind/remove",
@@ -132,13 +131,9 @@ public sealed class GpuParticleMcpTools
         },
         fields = new
         {
-            summary = "Fields (#82) are spatial data with a semantic, unit and out-of-bounds policy. A GPU Particle declares the fields it reads (field-add) and samples them with sampleField(\"name\", position) or fieldInside(\"name\", position); no Flow Map is involved.",
-            fluid2DOutputs = LiberaFx.Converter.Gpu.Fields.FieldProviders.Fluid2D,
-            fluid3DOutputs = LiberaFx.Converter.Gpu.Fields.FieldProviders.Fluid3D,
-            semantics = Enum.GetNames<LiberaFx.Converter.Gpu.Fields.FieldSemantic>(), units = Enum.GetNames<LiberaFx.Converter.Gpu.Fields.FieldUnit>(),
-            outOfBounds = Enum.GetNames<LiberaFx.Converter.Gpu.Fields.FieldOutOfBounds>(),
-            engines = "Unreal, Unity and Godot.",
-            cpuReadback = false
+            summary = "A kernel reads every Field of the effect, a fluid and a Flow Map included, by its name: worldField(\"Smoke:velocity\", position). There is nothing to declare. Outside a fluid or a Flow Map velocity, density and temperature are 0; the output inside tells the two apart.",
+            outputs = GpuWorldFields.Outputs.Keys, fluidOutputs = GpuWorldFields.Fluid,
+            engines = "Unreal, Unity and Godot."
         },
         fluid2D = new
         {

@@ -7,7 +7,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
-using LiberaFx.Converter.Gpu.Fields;
+using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Settings;
@@ -214,7 +214,7 @@ public sealed class LocalFieldView : UserControl
             if (flowMap)
                 body.Children.Add(Muted(FlowMapFieldSchema.AssetPath(field.Node) is { Length: > 0 } path ? path : text.Get("LocalField.FlowMap.NoTexture")));
             foreach (var output in LocalFieldScopes.Outputs(field.Node.Kind))
-                body.Children.Add(new TextBlock { Text = "· " + text.Get("Field.Output." + output.OutputId), TextWrapping = TextWrapping.Wrap });
+                body.Children.Add(new TextBlock { Text = "· " + text.Get("Field.Output." + output), TextWrapping = TextWrapping.Wrap });
             var card = Card(body, strong: false);
             card.Classes.Add("clickable");
             Controls.NotDrawnSurface.SetIsGrey(card, state is { IsNotDrawn: true });

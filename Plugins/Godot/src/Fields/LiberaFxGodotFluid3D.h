@@ -78,9 +78,6 @@ public:
     auto isEmpty() const noexcept -> bool;
     // #128: grid bytes of the running fluids (added to bytes) and every fluid the pool cap dropped (added to dropped).
     void costs(std::uint64_t& bytes, std::uint64_t& dropped) const noexcept;
-    // GPU particle volume fields: the producer's Published grid and the consumer mapping rows
-    // (rows 0-2: consumer simulation space to the normalized domain; row 3: W, H, D, cells).
-    auto published(const Fluid3DNodeId& node, const Fluid3DNodeId& container, GeneratorInstanceId instance) const -> godot::RID;
     auto fieldSources() const -> std::vector<Fluid3DFieldSource>;
     // Fluid Field sources: each tagged volume's coarse grid downloads.
     auto fluidFieldSources() const -> std::vector<gpu_detail::FluidFieldSource>;
@@ -89,8 +86,6 @@ public:
     auto pointSets() const -> std::vector<std::shared_ptr<fluid3d::SurfaceEvents>>;
     // Whether a fluid here, or one that can be spawned, fills a Point Set.
     auto fillsPointSets() const noexcept -> bool;
-    auto fieldMapping(const Fluid3DNodeId& node, const Fluid3DNodeId& container, GeneratorInstanceId instance,
-        const godot::Transform3D& consumerToWorld, std::array<godot::Vector4, 4>& mapping, godot::String& error) const -> Result;
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
     // The first root volume: grid size, simulation time and its Published grid (two vectors per cell).
     auto testReadPublished(godot::Dictionary& out, godot::String& error) -> Result;

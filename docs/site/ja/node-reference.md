@@ -3702,10 +3702,10 @@ title: 標準ノード図鑑
 <span id="node-flowmapfield"></span>
 #### Flow Map Field
 
-`FlowMapField` — 流れのテクスチャを Local Field として提供し、GPU パーティクルが Sample Field で読みます。Local Field のページを参照してください。
+`FlowMapField` — テクスチャに描いた固定の流れを Field として出します。名前で読むほか、流体を押す、別の Field を運ぶこともできます。Local Field のページを参照してください。
 
 - **入力:** なし
-- **出力:** なし
+- **出力:** Field `field`: `Field`
 - **使える場所:** Local Field
 - **設定と既定値:**
   - テクスチャ `assetPath` (`string`): `""`
@@ -3714,6 +3714,7 @@ title: 標準ノード図鑑
   - ワールド最小（U, V） `worldMinimum` (`vector2`): `[-1, -1]`
   - ワールド最大（U, V） `worldMaximum` (`vector2`): `[1, 1]`
   - スケール（最大で m/s） `scale` (`float`): `1`
+  - 一辺のセル数（8～256） `cells` (`int`): `128`
   - 焼き込み元の World Field `bakeField` (`string`): `""`
   - 焼き込む時刻（秒） `bakeTime` (`float`): `0`
   - 焼き込む平面の高さ `bakeHeight` (`float`): `0`
@@ -3724,11 +3725,12 @@ title: 標準ノード図鑑
 
 `Fluid2D` — 2D の格子で煙・水・炎を計算します。ダブルクリックで Fluid Flow を開きます。Fluid2D のページを参照してください。
 
-- **入力:** 描画行列 `drawMatrix`: `Matrix`
+- **入力:** 描画行列 `drawMatrix`: `Matrix`, Pushed by `pushedBy`: `Field`
 - **出力:** Field `field`: `Field`
 - **使える場所:** Local Field
 - **エンジンに必要な機能:** 流体（[レンダラーごとの表](engine-differences.md#renderers)）
 - **設定と既定値:**
+  - Pushed by `pushedBy` (`string`): `""`
   - World Field に書き込む `fieldWrite` (`bool`): `false`
   - Field の強さ `fieldStrength` (`float`): `1`
   - Fluid workspace `gpuState` (`gpuState`): `{}`
@@ -3738,11 +3740,12 @@ title: 標準ノード図鑑
 
 `Fluid3D` — 3D の格子で煙・炎・水のボリュームを計算します。Fluid 3D のページを参照してください。
 
-- **入力:** 描画行列 `drawMatrix`: `Matrix`
+- **入力:** 描画行列 `drawMatrix`: `Matrix`, Pushed by `pushedBy`: `Field`
 - **出力:** Field `field`: `Field`
 - **使える場所:** Local Field
 - **エンジンに必要な機能:** 流体（[レンダラーごとの表](engine-differences.md#renderers)）
 - **設定と既定値:**
+  - Pushed by `pushedBy` (`string`): `""`
   - World Field に書き込む `fieldWrite` (`bool`): `false`
   - Field の強さ `fieldStrength` (`float`): `1`
   - Field 読み戻しのセル `fieldCell` (`float`): `0.5`

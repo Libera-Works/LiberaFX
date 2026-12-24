@@ -152,7 +152,7 @@ static int logGpu(const uint8_t* containers, uint64_t containerBytes, const uint
     const uint8_t* render, uint64_t renderBytes)
 {
     static const char* renderers[] = {"sprite", "model", "metaball"};
-    static const char* resources[] = {"texture2d", "flow-map2d", "field2d", "scene-depth"};
+    static const char* resources[] = {"texture2d", "scene-depth"};
     LiberaGpuPayloadHandle payload = 0;
     LiberaGpuPayloadInfo info;
     char message[256] = {0};
@@ -189,7 +189,7 @@ static int logGpu(const uint8_t* containers, uint64_t containerBytes, const uint
             memset(&resource, 0, sizeof(resource));
             resource.structSize = sizeof(resource);
             libera_gpu_payload_resource(payload, p, r, &resource);
-            printf(" %s", resource.kind < 4 ? resources[resource.kind] : "unknown");
+            printf(" %s", resource.kind < 2 ? resources[resource.kind] : "unknown");
         }
         printf(" topology=%u\n", program.topologyDrawCount);
     }

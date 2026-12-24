@@ -24,7 +24,7 @@ engine:
 
 | Operations | Unreal | Unity | Godot |
 |---|---|---|---|
-| `SampleField`, `FieldInside` (a fluid's fields) | `Libera.GPU.Fluid2D.GeneratedFieldConsumers` | `LiberaFluid2DFieldConsumersVerification` | `fluid_2d_field_consumers_smoke` |
+| `WorldField` of a fluid or a Flow Map | `Libera.Runtime.GpuFluid` | `LiberaGpuFluidVerification` | `gpu_fluid_smoke` |
 | `WorldField` | `Libera.Runtime.WorldField` | `LiberaWorldFieldVerification` | `world_field_smoke` |
 | `SceneDepth`, `SceneCollide` | `Libera.Runtime.SceneDepth` | `LiberaSceneDepthVerification` | `scene_depth_smoke` |
 | `PointSetSample`, `PointSetRead`, `PointSetCount` | `Libera.Runtime.PointSetGpu` | `LiberaPointSetGpuVerification` | `point_set_gpu_smoke` |
@@ -56,9 +56,7 @@ all effects together.
   See [particle materials](particle-material.md)
   for renderer links, stable field identities and verification scope.
 - Resolve each declared resource by its binding in the selected project. Do not
-  substitute a same-named asset. `FlowMap2D` stores linear RG vector data,
-  decoded to signed XY with linear-clamp sampling. World projection uses the
-  authored axis pair and bounds; UV mode consumes authored UVs.
+  substitute a same-named asset.
 - The engine adapter owns the GPU buffers and resolved resources. Portable
   workers never call engine graphics APIs. The compiler requires Spawn before
   Update and all simulation kernels before rendering. Preserve the authored
@@ -113,7 +111,7 @@ runtime. Package format, LGPK ABI, and engine build
 compatibility are separate checks. Incompatible versions must fail admission
 rather than be guessed from available fields.
 
-The canonical exporter supplies typed math, noise and FlowMap inputs and
+The canonical exporter supplies typed math and noise inputs and
 reference outputs. Use Unity's `LiberaGpuMathNoiseVerification.Run`, Unreal's
 `Libera.GPU.Compute` automation cases, and Godot's
 [canonical Vulkan harness](../Plugins/Godot/Tests/GPU_CANONICAL.txt)
@@ -124,7 +122,7 @@ engine's shader compilation, build/cook and device execution before advertising
 support.
 
 On Windows, Unreal 5.7 passed the `Libera.GPU.Compute` suite on both D3D11
-and D3D12/SM6, including spawn/update, canonical math and noise, and FlowMap
+and D3D12/SM6, including spawn/update, and canonical math and noise
 readback. `Libera.GPU.Render.BillboardFramebuffer` also passed on both RHIs.
 D3D12 diagnostic readback submits the RHI work before polling for completion;
 production dispatch does not wait on these diagnostic fences.

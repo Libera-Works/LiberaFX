@@ -101,7 +101,7 @@
   "LocalField.Fluid3D": "Fluid 3D",
   "LocalField.OpenField": "Open this fluid's Fluid Flow",
   "LocalField.Hint": "Fields this effect makes, by scope. A scope can use its own fields and the fields of the scopes above it (its parent, up to Root), never a sibling's or a child's. GPU particles pick fluids and flow maps on their Local Field card; CPU and GPU particles read the Local Field graph's Fields by name with the World Field node.",
-  "LocalField.ParticleHint": "Fields this particle reads. Checked outputs are sampled by name with Sample Field. Fields of this scope and of the scopes above it are listed.",
+  "LocalField.ParticleHint": "Fields this particle can read by name with World Field. Fields of this scope and of the scopes above it are listed.",
   "LocalField.NoneVisible": "No fields are visible here. Add a Fluid 2D / Fluid 3D / Flow Map or a Local Field graph Field on the Local Field screen (top of the file › Local Field › Edit Graph).",
   "LocalField.FlowMap": "Flow Map Field (texture)",
   "LocalField.FlowMap.Node": "Flow Map Field",

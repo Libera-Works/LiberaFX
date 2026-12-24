@@ -63,12 +63,12 @@ internal static partial class ShaderSdkTests
                     if (!symbol.EndsWith("Fragment", StringComparison.Ordinal))
                         Require(FragmentOnly.Match(Regex.Replace(code, "//[^\n]*", "")) is { Success: false }, $"{shader.Module.Id} {symbol} has nothing that only a fragment shader may have: {FragmentOnly.Match(code).Value}");
         }
-        // Fluid 2D: 512 bytes of constants exceed the push-constant limit, so Godot reads a uniform buffer after the resources;
+        // Fluid 2D: 608 bytes of constants exceed the push-constant limit, so Godot reads a uniform buffer after the resources;
         // RenderFields overrides the image format of Output.
         var fluid = shaders.Single(item => item.Backend.Id == "godot" && item.Module.Id == "fluid-2d");
         Require(fluid.Output.Bindings.Where(item => item.Slot >= 0).Select(item => (item.Name, item.Slot)).SequenceEqual(
-            [("Read0", 0), ("Read1", 1), ("Write0", 2), ("Write1", 3), ("Output", 4), ("WorldFieldData", 5), ("Parameters", 6)]) &&
-            fluid.AllText().Contains("layout(set=0,binding=6,std140) uniform Parameters", StringComparison.Ordinal) &&
+            [("Read0", 0), ("Read1", 1), ("Write0", 2), ("Write1", 3), ("Output", 4), ("WorldFieldData", 5), ("SourceMap", 6), ("Parameters", 7)]) &&
+            fluid.AllText().Contains("layout(set=0,binding=7,std140) uniform Parameters", StringComparison.Ordinal) &&
             Regex.IsMatch(fluid.AllText(), @"kLbFluid2DRenderFields =\s*R""LFX\((?:(?!LFX"").)*binding=4,rgba32f", RegexOptions.Singleline) &&
             Regex.IsMatch(fluid.AllText(), @"kLbFluid2DRenderDye =\s*R""LFX\((?:(?!LFX"").)*binding=4,rgba16f", RegexOptions.Singleline),
             "Godot Fluid 2D binds its constants as a uniform buffer and RenderFields writes rgba32f.");
@@ -99,8 +99,8 @@ internal static partial class ShaderSdkTests
         var particle = shaders.Single(item => item.Module.Id == "gpu-particle" && item.Backend.Id == "unreal").AllText();
         Require(particle.Contains("Texture2D<float4> LiberaGpuFlowMap3;", StringComparison.Ordinal) &&
             !particle.Contains("LiberaGpuFlowMap4", StringComparison.Ordinal) &&
-            Regex.Matches(particle, @"\bRWStructuredBuffer<").Count == 6 && Regex.Matches(particle, @"(?<!RW)StructuredBuffer<").Count == 5,
-            "The GPU particle kernel binds 4 flow-map textures, 5 read-only (#274 Instances) and 6 read-write buffers (#175 Events, #212 SpawnState).");
+            Regex.Matches(particle, @"\bRWStructuredBuffer<").Count == 6 && Regex.Matches(particle, @"(?<!RW)StructuredBuffer<").Count == 4,
+            "The GPU particle kernel binds 4 textures, 4 read-only (#274 Instances) and 6 read-write buffers (#175 Events, #212 SpawnState).");
         Require(Generated("gpu-particle", "godot").Contains("readonly buffer FieldMappingsBlock", StringComparison.Ordinal),
             "Godot declares the read-only GPU particle buffers readonly.");
         var unreal = shaders.Single(item => item.Backend.Id == "unreal" && item.Profile == ShaderProfiles.Compute && item.Module.Id == "procedural");

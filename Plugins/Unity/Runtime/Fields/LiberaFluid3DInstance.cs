@@ -13,7 +13,7 @@ namespace LiberaFx.Unity
     /// Spaces: domain metres [0, Domain] (y up); domainToWorld places it in Unity's world. Core validates the settings,
     /// plans the passes, splits a frame into substeps and writes the constants and nodes (Fields.h).
     /// </summary>
-    internal sealed unsafe class LiberaFluid3DInstance : IDisposable, ILiberaGpuVolumeFieldSource
+    internal sealed unsafe class LiberaFluid3DInstance : IDisposable
     {
         static readonly int DomainToHostId = Shader.PropertyToID("_DomainToHost"),
             ViewProjectionId = Shader.PropertyToID("_ViewProjection"), PreViewTranslationId = Shader.PropertyToID("_PreViewTranslation"),
@@ -94,6 +94,7 @@ namespace LiberaFx.Unity
             DrawRows = prepared.drawMatrixRowNodeBytes;
             FieldSource = prepared.fieldSource;
             settings = prepared.settings;
+            fluidGrids = new LiberaFluidGridReader(settings.inLoop != 0);
             var native = settings.Native();
             NativeFluid.Require(NativeFluid.libera_fluid3d_validate(ref native), "libera_fluid3d_validate");
             plan = NativeFluid.Plan(native);
@@ -294,19 +295,6 @@ namespace LiberaFx.Unity
                     (corner >> 1 & 1) * settings.domainHeight, (corner >> 2 & 1) * settings.domainDepth)));
             Graphics.DrawProcedural(material, bounds, MeshTopology.Triangles, 36, 1, camera, properties, ShadowCastingMode.Off, false,
                 owner ? owner.gameObject.layer : 0);
-        }
-
-        /// <summary>GPU particle volume fields: consumer simulation space to the normalized domain; row 3 = W, H, D, cells.</summary>
-        public void GetVolumeMapping(Matrix4x4 consumerToWorld, out Vector4 row0, out Vector4 row1, out Vector4 row2, out Vector4 row3)
-        {
-            var determinant = domainToWorld.determinant;
-            if (float.IsNaN(determinant) || Math.Abs(determinant) < 1e-12f)
-                throw new InvalidOperationException("The Fluid 3D producer has no placement yet.");
-            var mapped = domainToWorld.inverse * consumerToWorld;
-            row0 = mapped.GetRow(0) / settings.domainWidth;
-            row1 = mapped.GetRow(1) / settings.domainHeight;
-            row2 = mapped.GetRow(2) / settings.domainDepth;
-            row3 = new Vector4(settings.width, settings.height, settings.depth, settings.CellCount);
         }
 
         public void Dispose()

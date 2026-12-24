@@ -81,15 +81,15 @@ Flow の先頭には、このパーティクルが読める Field を一覧す�
 
 1. `Assets/Samples/GpuFluidVelocity.lfxproj` を開き、別名で保存します。
    `Particles following fluid` は Effect Graph に、`Fluid 2D smoke` ノードはルートの [Local Field グラフ](local-field.md#open-the-local-field-graph) にあります。
-   両方は同じスコープにあり、パーティクル側が Fluid の Field を名前で読むため、グラフの線は不要です。
-2. `Particles following fluid` を開きます。Flow の先頭の **Local Field** カードに `velocity` と
-   `density` があり、`Fluid 2D smoke` の速度と密度の Field を読みます。流体の範囲外では 0 を読みます。
+   両方は同じスコープにあり、パーティクル側がFluid の Field を名前で読むため、グラフの線は不要です。
+2. `Particles following fluid` を開きます。Flow の先頭の **Local Field** カードに、
+   流体の Field `Fluid 2D smoke` が並びます。流体の範囲外では 0 を読みます。
    Fluid の計算は同じフレームでパーティクルより先に実行されます。
 3. **Update → グラフを編集** で **カーネルグラフ**を確認します。
-   **パーティクルステージ入力** の `Position` から `Sample Field · velocity` へ線がつながり、
-   その位置の Fluid の速度を読みます。速度は `Velocity` に出力され、
+   **パーティクルステージ入力** の `Position` から `◇ Fluid 2D smoke:velocity` へ線がつながり、
+   その位置のFluid の速度を読みます。速度は `Velocity` に出力され、
    **Emitter State Input** の `DeltaTime` と掛け合わせて位置を進める計算にも使われます。
-   `Sample Field · density` は煙の濃い所でパーティクルの不透明度を上げます。
+   `◇ Fluid 2D smoke:density` は煙の濃い所でパーティクルの不透明度を上げます。
    Spawn は煙の発生源近くにパーティクルを置きます。上限 `2048`、毎秒 `100` パーティクル、寿命 `4` 秒です。
 4. 対応エンジンに接続し、`60` FPS・`0–600` フレームで再生します。
    黄色いパーティクルが煙に運ばれ、煙の濃い所で明るくなります。パーティクルを見やすくするため
@@ -100,7 +100,7 @@ Flow の先頭には、このパーティクルが読める Field を一覧す�
 
 1. カーネルグラフ上で `Space` キーを押すか右クリックし、`Mul`（`Vector3`）を追加します。
    新しい `Mul` の B につながる `Constant : Vector3` を選び、**インスペクター** パネルで `X / Y / Z` を `0.5, 0.5, 0.5` に編集します。
-2. `Sample Field · velocity` の出力を、新しい `Mul : Vector3` の A につなぎます。
+2. `◇ Fluid 2D smoke:velocity` の出力を、新しい `Mul : Vector3` の A につなぎます。
    もともと A につながっていた線は置き換わります。
 3. 新しい `Mul` の出力を、元からある時間を掛ける `Mul : Vector3` の A につなぎます。
    その Mul の B には **Emitter State Input** の `DeltaTime` がつながっています。

@@ -333,11 +333,11 @@ public static partial class ParticleSamples
             FluidRenderer = new(Fluid2DPresets.RendererMaterial(Fluid2DModel.Smoke), 1),
             FluidAutomaticPlane = false
         };
-        var producer = root.Add("Fluid2D", "Fluid 2D smoke", (GpuParticleEditorService.ParameterId, "gpuState",
+        root.Add("Fluid2D", "Fluid 2D smoke", (GpuParticleEditorService.ParameterId, "gpuState",
             JsonSerializer.SerializeToElement(fluid, GpuParticleEditorService.Json)));
         var particles = new GpuEditorState
         {
-            Program = GpuSamples.CreateFluidVelocityParticles(producer),
+            Program = GpuSamples.CreateFluidVelocityParticles("Fluid 2D smoke"),
             RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) }
         };
         var gpuParticles = root.Add("GpuParticle", "Particles following fluid", (GpuParticleEditorService.ParameterId, "gpuState",
@@ -368,7 +368,7 @@ public static partial class ParticleSamples
             ("fieldCell", "float", .1d), (FluidPushes.Pin, "string", name == "Fluid3DWorldField" ? "Pull" : ""));
         if (name is "Fluid3DParticles" or "Fluid3DWorldField")
         {
-            var program = name == "Fluid3DParticles" ? GpuSamples.CreateVolumeVelocityParticles(producer) : GpuSamples.CreateWorldFieldSeekers("Smoke");
+            var program = name == "Fluid3DParticles" ? GpuSamples.CreateVolumeVelocityParticles("Fluid 3D smoke") : GpuSamples.CreateWorldFieldSeekers("Smoke");
             var particles = root.Add("GpuParticle", name == "Fluid3DParticles" ? "Particles in the smoke" : "Particles seeking the smoke",
                 (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(new GpuEditorState
                 {

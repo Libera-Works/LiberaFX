@@ -88,13 +88,13 @@ using liberafx::gpu::Fluid2DSettings;
 static_assert(sizeof(float) == sizeof(std::uint32_t) && std::numeric_limits<float>::is_iec559);
 // Generated from the shader SDK modules GpuParticle (Simulate) and GpuRenderGraph (Render): the
 // same interpreter as every other engine. Bindings follow declaration order (gpu-particle:
-// 0 Particles, 1 CustomData, 2 Registers, 3 Instructions, 4 VolumeFields, 5 WorldFieldData,
-// 6 Events (#175), 7 Trace, 8 FieldMappings (rows 16-21 = the #128 Owner Discontinuity), 9 Instances (#274), 10..13
-// FlowMap0..3, 14 SpawnState; 3-5, 8 and 9 are readonly; 128-byte
+// 0 Particles, 1 CustomData, 2 Registers, 3 Instructions, 4 WorldFieldData, 5 Events (#175),
+// 6 Trace, 7 FieldMappings (rows 16-21 = the #128 Owner Discontinuity), 8 Instances (#274), 9..12
+// FlowMap0..3, 13 SpawnState; 3, 4, 7 and 8 are readonly; 128-byte
 // push constants).
 inline constexpr auto& kLbComputeSource = liberafx::gpu::shaders::kLbGpuParticleSimulate;
 inline constexpr auto& kLbRenderGraphSource = liberafx::gpu::shaders::kLbGpuRenderGraph;
-constexpr auto kLbFlowMapBinding = 10;
+constexpr auto kLbFlowMapBinding = 9;
 constexpr auto kLbPushConstantBytes = 128u;
 // gpu-render-graph parameters (std140 UBO): Capacity, OutputStride, Time, SizeScale, Rows[8] at 16,
 // QualityTier at 144 (#109, tier + 1, 0 = not provided), ParticleBase at 148, FinishTime and FinishProgress at 152 (#290), ViewProjection at 160 (#124, effect space),
@@ -151,14 +151,10 @@ auto storageUniform(std::int32_t binding, const RID& resource) -> Ref<RDUniform>
 auto verifyEmitterOwnership() -> bool;
 #endif
 
-// Flow maps become immutable RGBA32F textures sampled bilinearly by the interpreter (the red and
-// green channels; signed normalized like every engine). Unused slots stay invalid.
-// The texels of a texture as RGBA32F (at most 4096 x 4096), which the caller owns.
+// The texels of a texture as RGBA32F (at most 4096 x 4096), which the caller owns: a Flow Map Field fills its grid from it.
 auto uploadFlowMap(RenderingDevice& device, const Ref<Texture2D>& texture, RID& rid, std::uint64_t& bytesUsed, String& error) -> Result;
-auto uploadFlowMaps(RenderingDevice& device, EmitterConfig& emitter, std::array<RID, kLbMaxFlowResources>& flowMaps,
-    std::vector<RID>& owned, std::uint64_t& bytesUsed, String& error) -> Result;
 
-// Private candidates freeze the actual uploaded flow map texels, not a borrowed RID.
+// Private candidates freeze the actual texels of the slots, not a borrowed RID.
 auto freezeFlowMaps(RenderingDevice& device, const std::array<RID, kLbMaxFlowResources>& source,
     std::array<RID, kLbMaxFlowResources>& frozen, String& error) -> Result;
 
@@ -172,25 +168,21 @@ auto packetRegisters(const PackedByteArray& packet) -> std::uint32_t;
 
 // The simulation kernel's uniform set: storage 0..7 and the flow-map samplers.
 auto createKernelUniforms(RenderingDevice& device, const RID& shader, const RID& fieldSampler,
-    const RID& emptyField, const std::array<RID, 3>& standIns, const EmitterResources& resourceOwner,
+    const RID& emptyField, const std::array<RID, 2>& standIns, const EmitterResources& resourceOwner,
     const RID& packet) -> RID;
 
 // Uploads the staged World Field words, growing the buffer (and rebinding both kernels) when needed.
 auto uploadWorldFields(RenderingDevice& device, const RID& shader, const RID& fieldSampler,
-    const RID& emptyField, const std::array<RID, 3>& standIns, EmitterResources& resourceOwner) -> bool;
+    const RID& emptyField, const std::array<RID, 2>& standIns, EmitterResources& resourceOwner) -> bool;
 
-// standIns: zeroed VolumeFields, WorldFieldData and Trace buffers for kernels that do not use them.
+// standIns: zeroed WorldFieldData and Trace buffers for kernels that do not use them.
 auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publishShader,
     const RID& publishPipeline, const RID& fieldSampler, const RID& emptyField, const RID& renderShader,
-    const std::array<RID, 3>& standIns, Emitter& emitter, String& error,
+    const std::array<RID, 2>& standIns, Emitter& emitter, String& error,
     const EmitterResources* copySource = nullptr, bool captureExecution = false) -> Result;
 
-// scopes: where producers may live, nearest first (empty = this emitter's own scope only).
-auto resolveGeneratedEmitterTextures(Emitter& emitter, PackageFluid2DRenderer* fluids, PackageFluid3DRenderer* volumes,
-    String& error, const std::vector<std::pair<NodeId, std::uint64_t>>& scopes = {}) -> Result;
-// Main thread, each frame after publishParticles: the Field2D slots' plane mappings for this frame.
-auto updateFieldMappings(Emitter& emitter, PackageFluid2DRenderer* fluids, PackageFluid3DRenderer* volumes, godot::Node3D* root,
-    godot::Transform3D consumer, String& error) -> Result;
+// Main thread, each frame after publishParticles: the depth picture and its mapping for the Scene Depth slots of this frame.
+auto updateFieldMappings(Emitter& emitter, godot::Node3D* root, const godot::Transform3D& consumer, String& error) -> Result;
 
 auto publishParticles(Emitter& emitter, SpawnableHost& host, String& error, Transform3D* drawTransform = nullptr) -> Result;
 

@@ -749,8 +749,8 @@ struct FLiberaSpawnableRenderState::FImpl
         int32& width) const;
 
     bool Spawn(FGuid container, int64 id, double time, uint64 seed, int64 parentInstance = 0);
-    // Local Field: the live fluid runtime an ancestor scope of this instance owns, or null.
-    ULiberaGpuEffectRuntime* FindAncestorProducer(const FInstance& instance, const FGuid& producer, bool volume) const;
+    // The live Fluid 2D runtime an ancestor scope of this instance owns, or null.
+    ULiberaGpuEffectRuntime* FindAncestorProducer(const FInstance& instance, const FGuid& producer) const;
 
     bool ReadCpuModel(const liberafx::draw::Draw& description, const FDefinition& definition, FCpuParticleDraw& draw);
     bool ReadProceduralModelMaster(const FDefinition& definition, FCpuParticleDraw& draw);

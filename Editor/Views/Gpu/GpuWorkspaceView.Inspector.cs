@@ -9,7 +9,6 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using LiberaFx.Converter.Gpu;
-using LiberaFx.Converter.Gpu.Fields;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Settings;
@@ -138,10 +137,8 @@ public partial class GpuWorkspaceView : UserControl
             ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<GpuType>((t, _) => new TextBlock { Text = GpuTypeLabel(t) }),
             SelectedItem = n.Type
         };
-        if (n.Op == GpuOp.SampleFlowMap)
-            NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Gpu.FlowMapTypeFromInput") });
         // #109 Scalability is always Float; a uniform's type and Decompose Transform's output decide theirs (#182), a Select's first wire its own (#359).
-        else if (n.Op is not (GpuOp.Scalability or GpuOp.ReadUniform or GpuOp.DecomposeTransform or GpuOp.Choose))
+        if (n.Op is not (GpuOp.Scalability or GpuOp.ReadUniform or GpuOp.DecomposeTransform or GpuOp.Choose))
         {
             NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Gpu.ResultType") });
             NodeInspector.Children.Add(type);
@@ -256,31 +253,6 @@ public partial class GpuWorkspaceView : UserControl
         if (n.Op is GpuOp.ReadAttribute or GpuOp.ReadAttributeById) NodeInspector.Children.Add(attr);
         var uniform = new ComboBox { ItemsSource = ParticleAbi.Uniforms.Keys.ToArray(), SelectedItem = n.Uniform };
         if (n.Op == GpuOp.ReadUniform) NodeInspector.Children.Add(uniform);
-        var flowMap = new ComboBox
-        {
-            ItemsSource = vm.State.Program.Resources.Where(resource => resource.Kind == ResourceKind.FlowMap2D)
-                .Select(resource => resource.Id).ToArray(),
-            SelectedItem = n.Resource
-        };
-        if (n.Op == GpuOp.SampleFlowMap)
-        {
-            NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Gpu.FlowMapResource") });
-            NodeInspector.Children.Add(flowMap);
-        }
-        var fields = vm.State.Program.Fields ?? [];
-        var fieldBox = new ComboBox
-        {
-            ItemsSource = fields.Select(field => field.Name).ToArray(),
-            SelectedItem = n.Resource,
-            IsEnabled = !vm.Graph.IsReadOnly
-        };
-        if (n.Op is GpuOp.SampleField or GpuOp.FieldInside)
-        {
-            NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Field.Sampled") });
-            NodeInspector.Children.Add(fieldBox);
-            if (fields.FirstOrDefault(field => field.Name == n.Resource) is { } sampled)
-                NodeInspector.Children.Add(new TextBlock { Text = FieldSummary(sampled), TextWrapping = TextWrapping.Wrap });
-        }
         var component = new ComboBox
         {
             ItemsSource = new[] { "0 (X)", "1 (Y)", "2 (Z)", "3 (W)" },
@@ -459,7 +431,6 @@ public partial class GpuWorkspaceView : UserControl
         void CommitInspector() => Run(() =>
         {
             var nextAttr = n.Op is GpuOp.ReadAttribute or GpuOp.ReadAttributeById ? attr.SelectedItem as string : n.Attribute;
-            var nextField = n.Op is GpuOp.SampleField or GpuOp.FieldInside ? fieldBox.SelectedItem as string : null;
             var nextSelector = n.Op == GpuOp.WorldField && worldOutputBox.SelectedItem is string output
                 ? GpuWorldFields.Outputs[output]
                 : n.Op is GpuOp.SceneCollide or GpuOp.CollideShape && collideOutputBox.SelectedItem is string collideOutput
@@ -469,9 +440,7 @@ public partial class GpuWorkspaceView : UserControl
                 : n.Op == GpuOp.DecomposeTransform ? Math.Clamp(decomposeOutputBox.SelectedIndex, 0, GpuOperationRegistry.DecomposeOutputs.Count - 1)
                 : n.Op == GpuOp.Choose ? chooseRangeBox.SelectedIndex == 1 ? 1 : null
                 : n.ComponentIndex;
-            var nextType = n.Op == GpuOp.SampleFlowMap
-                ? n.Type
-                : n.Op == GpuOp.WorldField ? GpuWorldFields.Type(nextSelector ?? 0)
+            var nextType = n.Op == GpuOp.WorldField ? GpuWorldFields.Type(nextSelector ?? 0)
                 : n.Op == GpuOp.SceneCollide ? GpuSceneDepth.Type(n.Op, nextSelector ?? 0)
                 : n.Op == GpuOp.CollideShape ? GpuCollideLowering.Type(nextSelector ?? 0)
                 : n.Op == GpuOp.PointSetRead ? SelectedUserAttribute()?.Type ?? GpuPointSets.AttributeType(nextSelector ?? 0)
@@ -480,9 +449,6 @@ public partial class GpuWorkspaceView : UserControl
                     ParticleAbi.Uniforms.TryGetValue(chosenUniform, out var uniformType) ? uniformType
                 : n.Op == GpuOp.PointSetSample ? GpuType.Float4
                 : n.Op == GpuOp.PointSetCount ? GpuType.Float
-                : n.Op == GpuOp.FieldInside ? GpuType.Bool
-                : n.Op == GpuOp.SampleField
-                    ? fields.FirstOrDefault(field => field.Name == nextField) is { } chosen ? GpuFieldSlots.ValueType(chosen) : n.Type
                 : n.Op == GpuOp.ReadAttributeById && nextAttr is not null
                     ? vm.State.Program.Attributes.FirstOrDefault(a => a.Id == nextAttr)?.Type ?? n.Type
                     : type.SelectedItem as GpuType? ?? n.Type;
@@ -502,12 +468,11 @@ public partial class GpuWorkspaceView : UserControl
                 Attribute = nextAttr,
                 Uniform = n.Op == GpuOp.ReadUniform ? uniform.SelectedItem as string : n.Uniform,
                 ComponentIndex = n.Op == GpuOp.Component ? Math.Clamp(component.SelectedIndex, 0, 3) : nextSelector,
-                Resource = n.Op == GpuOp.SampleFlowMap ? flowMap.SelectedItem as string
-                    : n.Op == GpuOp.WorldField ? worldFieldBox.SelectedItem as string ?? n.Resource
+                Resource = n.Op == GpuOp.WorldField ? worldFieldBox.SelectedItem as string ?? n.Resource
                     : n.Op == GpuOp.SceneCollide ? collideFieldBox.SelectedItem as string ?? n.Resource
                     : n.Op is GpuOp.PointSetSample or GpuOp.PointSetCount ? pointSetBox.SelectedItem as string ?? n.Resource
                     : n.Op == GpuOp.PointSetRead ? SelectedUserAttribute()?.Name
-                    : nextField ?? n.Resource,
+                    : n.Resource,
                 RadiusFromSize = n.Op is GpuOp.SceneCollide or GpuOp.CollideShape && collideSizeCheck.IsChecked == true
                     ? (double)(collideFactorBox.Value ?? 1) : null,
                 SourceSpan = null
@@ -532,8 +497,6 @@ public partial class GpuWorkspaceView : UserControl
         };
         attr.SelectionChanged += (_, _) => CommitInspector();
         uniform.SelectionChanged += (_, _) => CommitInspector();
-        flowMap.SelectionChanged += (_, _) => CommitInspector();
-        fieldBox.SelectionChanged += (_, _) => CommitInspector();
         component.SelectionChanged += (_, _) => CommitInspector();
         worldFieldBox.SelectionChanged += (_, _) => CommitInspector();
         pointSetBox.SelectionChanged += (_, _) => CommitInspector();
@@ -758,10 +721,6 @@ public partial class GpuWorkspaceView : UserControl
         var hasDiagnostics = !string.IsNullOrWhiteSpace(DiagnosticText.Text);
         DiagnosticsSeparator.IsVisible = DiagnosticsHeading.IsVisible = DiagnosticText.IsVisible = hasDiagnostics;
     }
-    private static string FieldSummary(FieldDescriptor field) =>
-        $"{LocalizationService.Shared.Get("Field.Semantic." + field.Semantic)} · {field.ValueType} · " +
-        $"{LocalizationService.Shared.Get("Field.Unit." + field.Unit)} · {LocalizationService.Shared.Get("Field.OutOfBounds." + field.OutOfBounds)}";
-
     private void OnTextChanged(object? sender, TextChangedEventArgs e)
     {
         if (_refreshing || Workspace is not { Kernel: { } k } vm) return;

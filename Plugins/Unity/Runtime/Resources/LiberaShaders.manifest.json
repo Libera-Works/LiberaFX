@@ -1362,7 +1362,7 @@
       "moduleVersion": 9,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuParticle.compute",
-      "textHash": "caf0b55a1dde9222e05e1ff4f3be280d2294b5f43fdd0ca81062f081614ae721",
+      "textHash": "bcd373a771dae1c73a13d73aa5503aa54dcb830d6de5bd26f887a75b89a11dd8",
       "bindings": [
         {
           "name": "Particles",
@@ -1382,11 +1382,6 @@
         {
           "name": "Instructions",
           "engineName": "_Instructions",
-          "slot": -1
-        },
-        {
-          "name": "VolumeFields",
-          "engineName": "_VolumeFields",
           "slot": -1
         },
         {

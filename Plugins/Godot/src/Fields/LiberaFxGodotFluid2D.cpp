@@ -715,37 +715,6 @@ auto PackageFluid2DRenderer::outputTexture(const FluidNodeId& node, const FluidN
     return {};
 }
 
-auto PackageFluid2DRenderer::fieldMapping(const FluidNodeId& node, const FluidNodeId& container,
-    GeneratorInstanceId instance, const Transform3D& consumerToWorld, std::array<Vector4, 4>& mapping, String& detail) const -> Result
-{
-    if (!impl_ || !Thread::is_main_thread()) return error(detail, "Field coordinates require the main thread", Result::NotReady);
-    auto* scope = Object::cast_to<FluidRenderScopeNode>(ObjectDB::get_instance(impl_->rootNodeId));
-    for (const auto& state : impl_->active)
-    {
-        if (state->program.nodeId != node || state->program.containerId != container || state->program.instanceId != instance) continue;
-        if (!scope) return error(detail, "No spatial field scope", Result::NotReady);
-        // Both relative to the instance origin O (the consumer is a GPU Draw Matrix of the same host, #144 stage 5).
-        const auto& source = state->drawRelative;
-        if (std::abs(source.basis.determinant()) < 1.e-8 || std::abs(consumerToWorld.basis.determinant()) < 1.e-8)
-            return error(detail, "Field coordinates require invertible producer and consumer transforms", Result::InvalidArgument);
-        const auto inverse = source.affine_inverse() * consumerToWorld;
-        const auto toConsumer = consumerToWorld.basis.inverse();
-        const auto vAxis = state->program.settings.model == 2 ? 2 : 1;
-        const auto width = state->program.settings.domainWidth * state->program.sizeScale;
-        const auto height = state->program.settings.domainHeight * state->program.sizeScale;
-        const auto u = inverse.basis[0] / width, v = inverse.basis[vAxis] / height;
-        mapping[0] = Vector4(u.x, u.y, u.z, inverse.origin.x / width + .5);
-        mapping[1] = Vector4(v.x, v.y, v.z, inverse.origin[vAxis] / height + .5);
-        const auto velocityU = toConsumer.xform(source.basis.get_column(0) * state->program.sizeScale);
-        const auto velocityV = toConsumer.xform(source.basis.get_column(vAxis) * state->program.sizeScale);
-        // w: the grid size, for nearest sampling of Field2D slots.
-        mapping[2] = Vector4(velocityU.x, velocityU.y, velocityU.z, state->program.settings.width);
-        mapping[3] = Vector4(velocityV.x, velocityV.y, velocityV.z, state->program.settings.height);
-        return Result::Ok;
-    }
-    return error(detail, "Field producer is outside this scope", Result::InvalidArgument);
-}
-
 auto PackageFluid2DRenderer::fluidFieldSources() const -> std::vector<gpu_detail::FluidFieldSource>
 {
     auto sources = std::vector<gpu_detail::FluidFieldSource>{};

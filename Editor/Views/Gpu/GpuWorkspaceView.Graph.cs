@@ -495,7 +495,6 @@ public partial class GpuWorkspaceView : UserControl
             GpuOp.ReadParticleFound => "Exists By ID",
             GpuOp.ReadUniform => LocalizationService.Shared.GetNodeLabel("Gpu.ReadUniform", "Read Uniform") + " · " +
                 UniformDisplayName(node.Uniform),
-            GpuOp.SampleFlowMap => GpuOperationRegistry.Operations[node.Op].DisplayName + " · " + node.Resource,
             GpuOp.WorldField => "◇ " + GpuWorldFields.Format(node.Resource ?? "", node.ComponentIndex ?? 0),
             GpuOp.SceneDepth or GpuOp.SceneCollide => OperationDisplayName(node.Op) + " · " + GpuSceneDepth.Format(node.Op, node.Resource ?? "", node.ComponentIndex ?? 0) + GpuCollideRadius.Suffix(node.RadiusFromSize),
             GpuOp.CollideShape when GpuCollideLowering.Valid(node) =>

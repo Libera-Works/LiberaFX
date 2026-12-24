@@ -175,7 +175,6 @@ public:
     // Fluid 3D (docs/design/fluid-3d.md): the shipped LiberaFluid3D kernels and a ray-marched box.
     // domainToHost places the domain box (metres) in Unreal world; effectToHost is the owner's effect
     // space, where pushing Fields are read and the volume publishes itself (fieldSource, optional).
-    // GPU particles sample it through a VolumeOutput binding (BindGeneratedTexture).
     bool SetFluid3D(const liberafx::gpu::Fluid3DSettings& settings, const FMatrix44f& domainToHost,
         const FMatrix44f& effectToHost, bool visible, const FLiberaGpuFieldSource* fieldSource = nullptr);
     // light: the scene's light, `towards` in host axes (fluid-3d-light.md); null: a lit fluid uses its own light.
@@ -402,7 +401,6 @@ private:
     friend class FLiberaGpuFluid2DExecutionTest;
     friend class FLiberaGpuFluid2DVorticityTest;
     friend class FLiberaGpuFluid2DModelsTest;
-    friend class FLiberaGpuFluid2DFieldConsumersTest;
 #endif
     UPROPERTY(Transient)
     TArray<TObjectPtr<ULiberaFluidOutputTexture>> FluidOutputTextures;

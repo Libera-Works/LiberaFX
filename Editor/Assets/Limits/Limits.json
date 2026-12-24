@@ -198,9 +198,9 @@
       "title": "Textures per GPU Particle",
       "value": "4 texture reads per GPU Particle (Spawn and Update together)",
       "behavior": "compileError",
-      "description": "A GPU Particle reads at most 4 textures: each Flow Map Field, Fluid 2D field, Fluid 3D volume field and Scene Depth it reads takes one slot. Every engine binds these 4 slots on every dispatch, so the GPU particle kernel stays well inside the graphics API binding budgets.",
+      "description": "A GPU Particle reads at most 4 textures: each Scene Depth it reads takes one slot. Fields, fluids and Flow Map Fields take none. Every engine binds these 4 slots on every dispatch, so the GPU particle kernel stays well inside the graphics API binding budgets.",
       "diagnosticCodes": ["TextureSlots"],
-      "fix": "Read fewer fields in one GPU Particle, combine fields in a World Field, or split the particles into two GPU Particles."
+      "fix": "Read fewer Scene Depths in one GPU Particle, or split the particles into two GPU Particles."
     },
     {
       "id": "unreal-srv-64",
