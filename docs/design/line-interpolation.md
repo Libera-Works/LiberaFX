@@ -198,6 +198,9 @@ hold the worst case, as Build's do. Without the node nothing is added.
 | 1,024 trails of 64 points (the stars of GpuFireworks) | 66,560 | 4 | 13.8 MB |
 | the same | 66,560 | 16 | 55 MB: refused, see Limits |
 
+A Render Graph of the ribbon's own runs for every one of these points and needs its registers and an output row for each. The
+converter counts them in the 256 MiB budget (#452), and the message names the Interpolate node that brings the most.
+
 Godot copies the built points into an image for its materials, so there the added memory counts about twice.
 
 ### Time

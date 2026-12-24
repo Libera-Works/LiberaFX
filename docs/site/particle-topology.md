@@ -93,7 +93,7 @@ Every rule except Point Order runs on CPU particles, on what a World Field remem
 * A topology of particles supports systems with a capacity of 1 to 65,536.
 * On the GPU, a particle using Spatial, Shortest Path, Neighbor Propagation or Custom Topology can hold at most 8192 particles, and Shortest Path connects particles up to 32 links away from the start.
 * On the GPU, capacity × **Points per trail** of a Trail must be at most 2,097,152.
-* On the GPU, a ribbon has at most 1,048,576 points after **Interpolate**, counted for a full system: capacity × points of the rule × **Pieces per link**. More does not compile. A Trail has **Points per trail** + 1 points per particle, a Chain 1, a Radial 2.
+* On the GPU, a ribbon has at most 1,048,576 points after **Interpolate**, counted for a full system: capacity × points of the rule × **Pieces per link**. More does not compile. A Trail has **Points per trail** + 1 points per particle, a Chain 1, a Radial 2. When the ribbon has a Render Graph of its own, it needs memory for every one of these points too, and the effect must stay within the [GPU work budget](limits-and-costs.md). The error names the **Interpolate** node.
 
 ### Build CPU particle topologies on the GPU {#topology-backend}
 

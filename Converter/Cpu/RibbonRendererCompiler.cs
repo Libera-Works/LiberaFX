@@ -498,20 +498,24 @@ public static class RibbonRendererCompiler
     }
 
     /// <summary>
+    /// #128: a Render Graph other than the default runs on the GPU per built point (GpuTopologyRender); the default one is a
+    /// pass-through and is not evaluated (null).
+    /// </summary>
+    public static Services.Gpu.GpuRenderProgram? CompileGpuRenderGraph(GraphNodeSnapshot node) =>
+        node.ChildGraph is { } child && !IsDefaultRenderGraph(node.Kind, child) ? Services.Gpu.GpuRenderGraph.CompileRibbon(node) : null;
+
+    /// <summary>
     /// The GPU program's copy of a Ribbon renderer of its particles (W6-2). The GPU builds the strips; with nothing on the
     /// Material pin it draws them with its fixed shader (white, blended as alpha), otherwise as a surface
     /// with the pin's material (GpuProgramDelivery.WithRibbonMaterial, #181). Width and Tint are constants.
     /// </summary>
     public static Services.Gpu.GpuTopologyDraw CreateGpuTopologyDraw(GraphNodeSnapshot node, ILookup<Guid, GraphConnectionSnapshot> connections,
-        IRenderResourceBindingContext? resources, double sizeScale)
+        IRenderResourceBindingContext? resources, double sizeScale, Services.Gpu.GpuRenderProgram? renderGraph)
     {
         var route = TopologyLayer.ParticleRoute.Decode(node) is { Gpu: true } decoded ? decoded
             : throw new InvalidDataException("Expected a Ribbon renderer of GPU particles.");
         var definition = RenderNodeSchema.Effective(GraphNodeDefinition.All.Single(item => item.Kind == node.Kind), node.Parameters);
         var wired = connections[node.Id].Select(edge => edge.TargetPortId).Where(port => port is "width" or "tint").ToArray();
-        // #128: a Render Graph other than the default runs on the GPU per built point (GpuTopologyRender); the
-        // default one is a pass-through and is not evaluated.
-        var renderGraph = node.ChildGraph is { } child && !IsDefaultRenderGraph(node.Kind, child) ? Services.Gpu.GpuRenderGraph.CompileRibbon(node) : null;
         if (wired.Length != 0)
             throw new InvalidDataException($"Ribbon renderer '{node.Name}' draws GPU particles: '{wired[0]}' must not be connected (the GPU topology uses the Width and Tint values).");
         var width = Number(Parameter(node, "width", definition), "width");

@@ -53,6 +53,8 @@ public static partial class TopologyLayer
         public double FilterLength { get; init; }
         public int Pieces { get; init; } = 1;
         public int Curve { get; init; }
+        /// <summary>The name of the Interpolate node that gives <see cref="Pieces"/>.</summary>
+        public string? PiecesNode { get; init; }
     }
 
     /// <summary>
@@ -84,6 +86,9 @@ public static partial class TopologyLayer
         public double FilterLength { get; init; }
         // #409 Interpolate: the curve of the added points (LIBERA_RIBBON_CURVE_*); 0 without them.
         public int Curve { get; init; }
+        // #452 on GPU particles: the name of that Interpolate node, for messages. It does not reach the runtime.
+        [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string? InterpolateNode { get; init; }
         // #183 Point Order: every strip is a ring (Core's per-strip closed flag); false for the other rules.
         public bool Closed { get; init; }
         // #193: a Constraint of the source links with this topology and can break links: the strips end at broken ones.
@@ -238,7 +243,7 @@ public static partial class TopologyLayer
                     var lines = Branches(Upstream(node), depth + 1);
                     if (lines.Any(route => route.Pieces > 1))
                         throw new InvalidDataException($"Topology '{name}' has two Interpolate nodes on one path: keep one and set its Pieces per link.");
-                    return lines.Select(route => route with { Pieces = pieces, Curve = curve }).ToArray();
+                    return lines.Select(route => route with { Pieces = pieces, Curve = curve, PiecesNode = node.Name }).ToArray();
                 }
                 GraphNodeSnapshot? rule = null;
                 var source = node;
@@ -407,7 +412,7 @@ public static partial class TopologyLayer
             // W6-2: the GPU program builds the strips from its particle buffer and draws them.
             if (route.Rule is not { } gpuRule)
                 throw new InvalidDataException($"Topology '{name}' uses the GPU particles of '{sourceName}': put a Trail, Chain or Radial (or another topology rule) between its Source and Output.");
-            var gpuRoute = Styled(GpuParticle(producer, gpuRule, name));
+            var gpuRoute = Styled(GpuParticle(producer, gpuRule, name)) with { InterpolateNode = route.PiecesNode };
             RequireInterpolated(gpuRoute, name);
             rest.Add(new NodeParameterSnapshot(ParticleParameter, "string", JsonSerializer.SerializeToElement(gpuRoute.Encode())));
         }

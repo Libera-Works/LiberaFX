@@ -372,6 +372,27 @@ public static partial class TopologyLayerTests
         var longTrail = Node(TopologyLayer.TrailKind, new NodeParameterSnapshot("points", "int", JsonSerializer.SerializeToElement(63)));
         GpuTopologyDraws(Below(GpuParticles(longTrail, 1024), longTrail, Interpolate(16)), out _); // 1024 x 64 x 16: just as many as may be
         Reject(() => GpuTopologyDraws(Below(GpuParticles(longTrail, 1024), longTrail, Interpolate(17)), out _), "at most 1,048,576");
+        // #452: the Render Graph's registers count for every one of these points, and the message names the node that brings them.
+        GraphSnapshot Turned(int pieces, int copies = 1)
+        {
+            var lines = Below(GpuParticles(longTrail, 1024), longTrail, Interpolate(pieces) with { Name = "Rounder" });
+            GraphSnapshot? Facing() => RenderGraphOrientationTests.RibbonFacing(RenderGraphOrientationLowering.RibbonCamera, kind: RibbonRendererSchema.GpuKindName).ChildGraph;
+            return lines with { Nodes = [.. lines.Nodes.Select(node => node.ChildGraph is { } child && child.Nodes.FirstOrDefault(card => card.Kind == RibbonRendererSchema.GpuKind) is { } ribbon
+                ? node with { ChildGraph = Copies(child, ribbon with { ChildGraph = Facing() }) } : node)] };
+            GraphSnapshot Copies(GraphSnapshot child, GraphNodeSnapshot ribbon)
+            {
+                var more = Enumerable.Range(1, copies - 1).Select(_ => ribbon with { Id = Guid.NewGuid(), ChildGraph = Facing() }).ToArray();
+                return child with
+                {
+                    Nodes = [.. child.Nodes.Select(card => card.Id == ribbon.Id ? ribbon : card), .. more],
+                    Connections = [.. child.Connections, .. more.SelectMany(copy => child.Connections.Where(edge => edge.TargetNodeId == ribbon.Id).Select(edge => edge with { TargetNodeId = copy.Id }))]
+                };
+            }
+        }
+        Require(GpuTopologyDraws(Turned(2), out _)[0].TryGetProperty("renderGraph", out _), "A Render Graph over 131,072 points fits.");
+        GpuTopologyDraws(Turned(16), out _); // one of 1,048,576 points too, but not four
+        Reject(() => GpuTopologyDraws(Turned(16, 4), out _), "The Interpolate node 'Rounder' gives Ribbon renderer");
+        Reject(() => GpuTopologyDraws(Turned(16, 4), out _), "up to 1,048,576 points");
     }
 
     // CPU particles drawn as Spatial (A) merged with a Chain (B), then filtered; `broken(false)` leaves B unconnected.

@@ -502,7 +502,10 @@ public static class GpuProgramDeliveryService
         foreach (var system in topologyDraws.Keys)
             if (!states.Any(item => item.Node.Id == system && !item.State.IsFluid))
                 throw new InvalidDataException($"Ribbon renderer '{topologyDraws[system][0].Name}' draws GPU particles of a system that is not in this scope.");
+        // #452: compiled here, because the budget counts what they need for every built point.
+        var ribbonGraphs = topologyDraws.Values.SelectMany(draws => draws).ToDictionary(draw => draw.Id, RibbonRendererCompiler.CompileGpuRenderGraph);
         ulong ownedBytes = 0;
+        var interpolated = new List<InterpolatedRibbon>();
         foreach (var item in states)
         {
             if (item.State.Fluid2D is { } fluid)
@@ -517,7 +520,13 @@ public static class GpuProgramDeliveryService
                 ownedBytes += compiled.ParticleBufferBytes + (ulong)compiled.Capacity * registerWords * 4 +
                     (ulong)compiled.RegisterKernels.Sum(kernel => (long)kernel.SerializeLittleEndian().Length);
                 foreach (var draw in topologyDraws.GetValueOrDefault(item.Node.Id) ?? [])
-                    ownedBytes += GpuTopologyBytes(TopologyLayer.ParticleRoute.Decode(draw)!, compiled.Capacity);
+                {
+                    var route = TopologyLayer.ParticleRoute.Decode(draw)!;
+                    var bytes = GpuTopologyBytes(route, compiled.Capacity) + RibbonRenderBytes(route, compiled.Capacity, ribbonGraphs[draw.Id]);
+                    ownedBytes += bytes;
+                    if (route.InterpolateNode is { } name)
+                        interpolated.Add(new(name, draw.Name, GpuPointSetSources.TopologyPointCapacity(route, (int)compiled.Capacity), bytes));
+                }
                 if (GpuFieldReadback.Tags(item.Node).Count != 0) ownedBytes += GpuFieldReadback.OwnedBytes;
                 ownedBytes += GpuParticleFieldBinding.OwnedBytes(item.Node);
                 ownedBytes += GpuPointSetSources.OwnedBytes(item.Node, compiled.Capacity);
@@ -525,7 +534,7 @@ public static class GpuProgramDeliveryService
             }
         }
         if (ownedBytes > 256UL * 1024 * 1024)
-            throw new InvalidDataException("An execution scope exceeds the 256 MiB owned GPU resource budget." + LimitRegistry.Cite("gpu-work-budget"));
+            throw new InvalidDataException("An execution scope exceeds the 256 MiB owned GPU resource budget." + LargestInterpolated(interpolated) + LimitRegistry.Cite("gpu-work-budget"));
         var generatedErrors = ValidateGeneratedResources(graph, ancestors);
         if (generatedErrors.Count != 0)
             throw new GpuValidationException(generatedErrors.Select(error => error.Diagnostic));
@@ -594,7 +603,7 @@ public static class GpuProgramDeliveryService
                 delivery = delivery with
                 {
                     TopologyDraws = draws.Select(draw => WithRibbonMaterial(
-                        RibbonRendererCompiler.CreateGpuTopologyDraw(draw, flatIncoming, resources, sizeScale),
+                        RibbonRendererCompiler.CreateGpuTopologyDraw(draw, flatIncoming, resources, sizeScale, ribbonGraphs[draw.Id]),
                         draw, flatNodes, flatIncoming, resources)).ToArray()
                 };
             }
@@ -680,6 +689,20 @@ public static class GpuProgramDeliveryService
 
         ulong Interpolated(ulong built) => route.Subdivisions > 1 ? built * (ulong)route.Subdivisions * (48 + 4) + built * 4 + 32 : 0;
     }
+
+    /// <summary>
+    /// #452: what a ribbon's Render Graph needs for every point the ribbon may have, those of Interpolate too: its registers and
+    /// its output row. The engines allocate the same (GpuTopologyRender).
+    /// </summary>
+    private static ulong RibbonRenderBytes(TopologyLayer.ParticleRoute route, uint capacity, GpuRenderProgram? graph) => graph is null ? 0
+        : (ulong)GpuPointSetSources.TopologyPointCapacity(route, (int)capacity) * (RegisterWords(graph.Base64) + (ulong)graph.Stride) * 4;
+
+    /// <summary>A ribbon with an Interpolate node (#452): the node, the renderer, the most points and all the ribbon's GPU memory.</summary>
+    private sealed record InterpolatedRibbon(string Node, string Renderer, int Points, ulong Bytes);
+
+    // Which Interpolate brings the most: the budget's message names it. Empty without one.
+    private static string LargestInterpolated(IReadOnlyList<InterpolatedRibbon> ribbons) => ribbons.MaxBy(ribbon => ribbon.Bytes) is not { } most ? ""
+        : string.Create(System.Globalization.CultureInfo.InvariantCulture, $" The Interpolate node '{most.Node}' gives Ribbon renderer '{most.Renderer}' up to {most.Points:N0} points; the ribbon needs {most.Bytes / (1024.0 * 1024):0.#} MiB. Lower the Pieces per link, the Trail points or the Capacity, or make the Render Graph smaller.");
 
     // The register count of an LGPK packet (header word 4).
     private static uint RegisterWords(string base64) => BitConverter.ToUInt32(Convert.FromBase64String(base64), 16);
