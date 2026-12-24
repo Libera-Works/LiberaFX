@@ -53,6 +53,8 @@ Every plugin comes with the same small scene: a figure walks with dust at each s
 
 The two effects are also samples of the LIBERA FX editor, `SwordTrail` and `FootstepDust`. Open them there to see how they are made.
 
+The figure is a glTF file in the Godot sample and an FBX file in the Unity sample, because Unity does not import glTF without an extra package. The clips and their times are the same.
+
 To use `SwordTrail` on your own weapon, put it at the middle of the blade with the front of the effect toward the tip. The front is **-Z** in Godot, **+Z** in Unity and **+X** in Unreal Engine. The ribbon turns with the blade, so it fits a swing in any direction. It takes one point of the blade in each frame and draws a round line through them. A range of 4 to 6 frames at 60 frames a second is enough for a fast cut.
 
 ## Godot
@@ -73,6 +75,7 @@ Good to know:
 - A paused animation, or one at speed 0 (a hit-stop), does not end the range. The effect plays on.
 - An `AnimationTree` does not tell when it leaves an animation. The keys work there, but a cut animation does not finish the effect, and the reason is Unknown.
 - In the editor the effect shows the time of the Animation panel, also when you move back. For this `clip_player` must be set. Your functions do not run there.
+- The first picture of the effect comes one frame after its key. If another `AnimationPlayer` starts the animation, the animation itself also begins one frame late. At 30 frames a second, a very short range can lose its beginning.
 
 ### Your own end
 
