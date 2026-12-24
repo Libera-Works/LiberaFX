@@ -55,7 +55,7 @@ public static class MaterialMergeReport
             var info = Function<Info>("libera_render_description_info");
             var draw = Function<Draw>("libera_render_description_draw");
             var text = Function<DrawString>("libera_render_description_draw_string");
-            foreach (var configuration in package.Templates.Select(template => template.RenderConfiguration).Prepend(package.RootRenderConfiguration))
+            foreach (var configuration in package.Templates.Select(template => template.RenderConfiguration).Prepend(package.RootRenderConfiguration).Select(SpawnableGroupPackageBinary.AsLoaded))
             {
                 if (configuration.Length == 0) continue;
                 var message = new byte[512];

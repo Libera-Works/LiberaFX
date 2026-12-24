@@ -39,13 +39,17 @@ public static partial class SpawnableGroupPackageBinary
 
     private sealed record FramesText([property: JsonPropertyName("base64")] byte[] Base64);
 
+    /// <summary>A render configuration as an engine gives it to Core: a loaded package has its sprite timelines in place again,
+    /// and a Vertex Animation (#351) stays the key of its library entry.</summary>
+    public static byte[] AsLoaded(byte[] renderConfiguration) => new LibraryCollector().Extract(renderConfiguration, onlyVertexAnimations: true);
+
     internal sealed class LibraryCollector
     {
         private readonly Dictionary<string, LibraryEntry> _entries = new(StringComparer.Ordinal);
         public IReadOnlyList<LibraryEntry> Entries => _entries.Values.OrderBy(entry => Convert.ToHexString(entry.Key), StringComparer.Ordinal).ToArray();
 
         // Every "spriteAnimation": {...} and "animationFrames": {...} object outside a string becomes a reference to its entry.
-        public byte[] Extract(byte[] json)
+        public byte[] Extract(byte[] json, bool onlyVertexAnimations = false)
         {
             if (json.Length == 0 || json.AsSpan().IndexOf(SpriteAnimationKey) < 0 && json.AsSpan().IndexOf(VertexAnimationKey) < 0) return json;
             var output = new MemoryStream(json.Length);
@@ -58,7 +62,7 @@ public static partial class SpawnableGroupPackageBinary
                 var name = json.AsSpan(index, end - index);
                 var kind = name.SequenceEqual(SpriteAnimationKey) ? LibrarySpriteAnimation : name.SequenceEqual(VertexAnimationKey) ? LibraryVertexAnimation : (byte)0;
                 index = end;
-                if (kind == 0) continue;
+                if (kind == 0 || onlyVertexAnimations && kind != LibraryVertexAnimation) continue;
                 var colon = SkipSpace(json, index);
                 if (colon >= json.Length || json[colon] != (byte)':') continue;
                 var open = SkipSpace(json, colon + 1);
