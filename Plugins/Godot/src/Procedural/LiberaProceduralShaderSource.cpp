@@ -1320,6 +1320,8 @@ R"LFX(#endif
 // The operations that only a texture has (Distance to Lines).
 #define LIBERA_PIXEL_BAKE 1
 #define LIBERA_PIXEL_SIZE(uv) (vec2(1.0,1.0)/float(pc.Resolution))
+// A texture has no surface.
+#define LIBERA_PIXEL_SLOPE(uv) vec4(0.0,0.0,0.0,0.0)
 // What the engine multiplies this view's light by (#284). An engine's material defines it before; 1: no exposure.
 #ifndef LIBERA_EXPOSURE
 #define LIBERA_EXPOSURE 1.0
@@ -1349,15 +1351,15 @@ struct ParticleMaterialValues
     // one), both in one space and of any length. Zero: no surface, which counts as one that faces the camera.
     vec3 normal;
     vec3 toward;
-    // For Surface Normal (#490): LIBERA's axes of the world (X right, Y up, Z forward) in the space of `normal`, and the plane of the triangle
-    // from the change of the position between pixels, either way round and of any length. Zero: no surface.
+    // For Surface Normal and the Normal slot (#490): LIBERA's axes of the world (X right, Y up, Z forward) in the space of `normal`. Zero: no surface.
     vec3 axisX;
     vec3 axisY;
     vec3 axisZ;
     vec3 cameraX; // the same of the camera that draws: right and up in the picture, and towards the viewer
     vec3 cameraY;
     vec3 cameraZ;
-    vec3 plane;
+    vec3 acrossX; // how the position changes to the next pixel in the two directions of the screen (ddx, ddy), in the space of `normal`
+    vec3 acrossY;
 #ifdef LIBERA_INSTANCE_WORDS
     // Unreal's GPU sprites (#340): where the instance's custom data holds its particle's attribute words, in groups of
     // four floats, and how many words. No words: the attributes come from custom0 to custom3 and the extra texture.
@@ -1409,19 +1411,60 @@ vec4 ParticleMaterialStandard(float age, float life, float seed)
 }
 
 // ---- The surface
-// 0 where the surface faces the camera and 1 at its rim; both sides of a surface give the same (#410).
-// The surface's normal in LIBERA's axes of the world, or in those of the camera that draws, on the side that is seen. The engines turn the normal of a back face by different rules, so the
-// side comes from the triangle's plane and not from the engine. 0 without a surface.
-vec4 PixelSurfaceNormal(ParticleMaterialValues particle, bool camera)
+// The surface's normal in the space of `particle`, of length 1, on the side that is seen; 0 without a surface. The engines turn the normal of a
+// back face by different rules, so the side comes from the plane of the triangle and not from the engine.
+vec3 PixelSeenNormal(ParticleMaterialValues particle)
 {
-    vec3 seen = dot(particle.plane, particle.toward) < 0.0 ? -particle.plane : particle.plane;
-    vec3 turned = dot(particle.normal, seen) < 0.0 ? -particle.normal : particle.normal;
-    vec3 n = vec3(dot(turned, particle.axisX), dot(turned, particle.axisY), dot(turned, particle.axisZ));
-    if (camera)
-        n = vec3(dot(turned, particle.cameraX), dot(turned, particle.cameraY), dot(turned, particle.cameraZ));
-    float size = dot(n, n);
-    return size > 0.0 ? vec4(n / sqrt(size), 1.0) : vec4(0.0, 0.0, 0.0, 1.0);
+    vec3 plane = cross(particle.acrossX, particle.acrossY);
+    // No plane outside a pixel shader: then the side is that of the camera.
+    float side = dot(plane, plane) > 0.0 ? dot(plane, particle.toward) * dot(plane, particle.normal) : dot(particle.toward, particle.normal);
+    float size = dot(particle.normal, particle.normal);
+    return size > 0.0 ? particle.normal * ((side < 0.0 ? -1.0 : 1.0) / sqrt(size)) : vec3(0.0, 0.0, 0.0);
 }
+// A direction in LIBERA's axes of the world, in the space of `particle`.
+vec3 PixelFromWorld(ParticleMaterialValues particle, vec3 value)
+{
+    return particle.axisX * value.x + particle.axisY * value.y + particle.axisZ * value.z;
+}
+vec3 PixelLengthOne(vec3 value)
+{
+    float size = dot(value, value);
+    return size > 0.0 ? value / sqrt(size) : vec3(0.0, 0.0, 0.0);
+}
+// The normal of the material (#490): what its Normal slot says, in LIBERA's axes of the world. slope: how the UV changes to the next pixel, x and y
+// in one direction of the screen, z and w in the other, as acrossX and acrossY do for the place. All turns between spaces are here.
+vec4 PixelBendNormal(ParticleMaterialValues particle, vec3 value, bool world, vec4 slope)
+{
+    vec3 surface = PixelSeenNormal(particle);
+    vec3 bent = surface;
+    if (world) bent = PixelLengthOne(PixelFromWorld(particle, value));
+    else
+    {
+        // The ways along U and along V on the surface. Whichever way the screen, the UV or the owner is turned round is in both changes, so it is
+        // taken out here. Without a UV there is no way, and the surface stays as it is.
+        float area = slope.x * slope.w - slope.y * slope.z;
+        float turned = area > 0.0 ? 1.0 : (area < 0.0 ? -1.0 : 0.0);
+        vec3 alongU = (particle.acrossX * slope.w - particle.acrossY * slope.y) * turned;
+        vec3 alongV = (particle.acrossY * slope.x - particle.acrossX * slope.z) * turned;
+        alongU = PixelLengthOne(alongU - surface * dot(surface, alongU));
+        alongV = PixelLengthOne(alongV - surface * dot(surface, alongV));
+        vec3 picture = value * 2.0 - 1.0;
+        bent = PixelLengthOne(surface * picture.z + alongU * picture.x + alongV * picture.y);
+    }
+    // A normal that points away from the camera cannot be seen: it stops at the rim.
+    float away = dot(bent, particle.toward);
+    if (away < 0.0) bent = PixelLengthOne(bent - particle.toward * (away / dot(particle.toward, particle.toward)));
+    if (dot(bent, bent) <= 0.0) bent = surface;
+    return vec4(dot(bent, particle.axisX), dot(bent, particle.axisY), dot(bent, particle.axisZ), 1.0);
+}
+// In LIBERA's axes of the world, or in those of the camera that draws. bent: the normal of the material, or 0 for the surface's own.
+vec4 PixelSurfaceNormal(ParticleMaterialValues particle, vec3 bent, bool camera)
+{
+    vec3 normal = dot(bent, bent) > 0.0 ? PixelFromWorld(particle, bent) : PixelSeenNormal(particle);
+    if (camera) return vec4(dot(normal, particle.cameraX), dot(normal, particle.cameraY), dot(normal, particle.cameraZ), 1.0);
+    return vec4(dot(normal, particle.axisX), dot(normal, particle.axisY), dot(normal, particle.axisZ), 1.0);
+}
+// 0 where the surface faces the camera and 1 at its rim; both sides of a surface give the same (#410).
 float PixelFresnel(vec3 normal, vec3 toward, float exponent, bool middle)
 {
     float size = dot(normal, normal) * dot(toward, toward);
@@ -1512,7 +1555,8 @@ vec4 PixelMaths(uint op, vec4 a, vec4 b, vec4 c, vec4 d)
 }
 
 // ---- Rows and tables
-vec4 PixelRow(uint row) { return _Rows[row]; }
+)LFX"
+R"LFX(vec4 PixelRow(uint row) { return _Rows[row]; }
 // The constant row that an input names; an input that is not there is 0.
 vec4 PixelConstant(int source, uint firstConstant)
 {
@@ -1585,8 +1629,7 @@ float PixelCurveAt(float position, vec4 range, vec4 levels, uint firstConstant)
     if (high >= 65536.0) high = high - 65536.0;
     return range.w + (low * (256.0 - fraction) + high * fraction) * range.z;
 }
-)LFX"
-R"LFX(vec4 PixelCurve(vec4 a, uint table, uint firstConstant)
+vec4 PixelCurve(vec4 a, uint table, uint firstConstant)
 {
     vec4 range = PixelRow(table);
     vec4 levels = PixelRow(table + 1u);
@@ -1775,7 +1818,7 @@ vec4 PixelLines(vec2 uv, uint table, bool isRound)
 // ---- The program
 // Every operation with a number of its own; firstConstant + table is the first row of its table.
 vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, vec4 b, vec4 c, vec4 d,
-    vec2 pixelSize, ParticleMaterialValues particle)
+    vec2 pixelSize, vec4 slope, ParticleMaterialValues particle)
 {
     vec4 v = a;
     // The operations that sample an image share one sampling: where, and how much of the second place.
@@ -1796,7 +1839,8 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
     case 1027u:
     {
         vec2 move = (b.xy - c.z) * (c.x * d.x);
-        if (variant == 0u) move = PixelDirection(c.y) * move.x;
+)LFX"
+R"LFX(        if (variant == 0u) move = PixelDirection(c.y) * move.x;
         v = vec4(a.xy + move, a.z, a.w);
         break;
     }
@@ -1859,8 +1903,7 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
     {
         if (variant == 0u) v = particle.standard;
         else if (variant == 1u) v = particle.color;
-)LFX"
-R"LFX(        else v = vec4(1.0 - particle.lodFade.x, 1.0 - particle.lodFade.y, particle.lodFade.z, 0.0);
+        else v = vec4(1.0 - particle.lodFade.x, 1.0 - particle.lodFade.y, particle.lodFade.z, 0.0);
         break;
     }
     case 1047u: v = PixelParticleParam(particle, firstConstant + table); break;
@@ -1895,8 +1938,9 @@ R"LFX(        else v = vec4(1.0 - particle.lodFade.x, 1.0 - particle.lodFade.y, 
         break;
     }
     case 1057u: v = vec4(LiberaExposureCompensation(a.xyz, LIBERA_EXPOSURE, b.x), a.w); break;
-    case 1059u: v = vec4(PixelFresnel(particle.normal, particle.toward, b.x, variant == 1u)); break;
-    case 1060u: v = PixelSurfaceNormal(particle, variant == 1u); break;
+    case 1059u: v = vec4(PixelFresnel(dot(a.xyz, a.xyz) > 0.0 ? PixelFromWorld(particle, a.xyz) : particle.normal, particle.toward, b.x, variant == 1u)); break;
+    case 1060u: v = PixelSurfaceNormal(particle, a.xyz, variant == 1u); break;
+    case 1061u: v = PixelBendNormal(particle, a.xyz, variant == 1u, slope); break;
 #ifdef LIBERA_PIXEL_BAKE
     case 1058u: v = PixelLines(a.xy, firstConstant + table, variant == 1u); break;
 #endif
@@ -1930,6 +1974,7 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
 {
     // Taken once, outside the loop: a pixel shader may only ask for it here.
     vec2 pixelSize = LIBERA_PIXEL_SIZE(uv);
+    vec4 slope = LIBERA_PIXEL_SLOPE(uv);
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     LIBERA_PIXEL_REGISTERS(uv)
     uint steps = pc.StepCount;
@@ -1953,7 +1998,7 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
         uint op = uint(first.x);
         vec4 v = vec4(0.0, 0.0, 0.0, 0.0);
         if (op < 1024u) v = PixelMaths(op, a, b, c, d);
-        else v = PixelImage(op, uint(second.w), uint(second.z), firstConstant, a, b, c, d, pixelSize, particle);
+        else v = PixelImage(op, uint(second.w), uint(second.z), firstConstant, a, b, c, d, pixelSize, slope, particle);
         // Half-float storage has a finite range, even when intermediate arithmetic overflows.
         // 256 in the destination saturates the result: the same limit, with other numbers.
         uint to = uint(first.y);
@@ -2007,8 +2052,9 @@ void GenerateMain(uvec3 id)
     particle.view=vec4(65504.0,65504.0,0,0);
     particle.lodFade=vec4(0,0,0,0);
     particle.normal=vec3(0,0,0); particle.toward=vec3(0,0,0);
-    particle.axisX=vec3(0,0,0); particle.axisY=vec3(0,0,0); particle.axisZ=vec3(0,0,0);
-    particle.cameraX=vec3(0,0,0); particle.cameraY=vec3(0,0,0); particle.cameraZ=vec3(0,0,0); particle.plane=vec3(0,0,0);
+)LFX"
+R"LFX(    particle.axisX=vec3(0,0,0); particle.axisY=vec3(0,0,0); particle.axisZ=vec3(0,0,0);
+    particle.cameraX=vec3(0,0,0); particle.cameraY=vec3(0,0,0); particle.cameraZ=vec3(0,0,0); particle.acrossX=vec3(0,0,0); particle.acrossY=vec3(0,0,0);
     imageStore(_Output,ivec2(texel),EvaluatePixel((vec2(texel)+.5)/float(pc.Resolution),particle));
 }
 void main()

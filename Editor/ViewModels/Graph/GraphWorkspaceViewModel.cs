@@ -769,6 +769,11 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         foreach (var (nodeId, field, size) in FieldLingerHints.Of(snapshot))
             if (byId.TryGetValue(nodeId, out var target))
                 problems.Add(new GraphProblemViewModel(target, LocalizationService.Shared.Get(FieldLingerHints.TextKey, field.Name, size[0], size[1], size[2])));
+        // #490: a Normal slot that changes nothing.
+        if (NormalSlot.Unread(snapshot) is { } unread && byId.TryGetValue(unread, out var slot))
+            problems.Add(new GraphProblemViewModel(slot, LocalizationService.Shared.Get(NormalSlot.UnreadKey)));
+        foreach (var (nodeId, material) in NormalSlot.WithoutUv(snapshot))
+            if (byId.TryGetValue(nodeId, out var target)) problems.Add(new GraphProblemViewModel(target, LocalizationService.Shared.Get(NormalSlot.NoUvKey, target.Name, material)));
         // #184: Effect nodes whose file could not be found (only their pins are known; the effect cannot be built).
         foreach (var node in snapshot.Nodes)
         {

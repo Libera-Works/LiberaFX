@@ -308,6 +308,7 @@ internal static class Program
             ProceduralGraphTests.Run();
             CardGraphTests.Run();
             LiberaFx.Tests.PictureTextureTests.Run();
+            LiberaFx.Tests.NormalSlotTests.Run();
             return;
         }
         if (args is ["--breath-lightning-samples"])

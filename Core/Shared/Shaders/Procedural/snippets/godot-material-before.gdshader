@@ -36,7 +36,7 @@ vec4 ReadPixelRow(uint row) { return texelFetch(pixel_program,ivec2(int(row&255u
 uniform float libera_metres_per_unit=1.0;
 // The last members of ParticleMaterialValues in fragment(), in view space: the normal, the way to the camera, LIBERA's axes of the world (Godot's
 // Z looks back, docs/design/material-axes.md), the camera's, which are those of view space, and the plane of the triangle.
-#define LIBERA_SURFACE_ANGLE NORMAL,(PROJECTION_MATRIX[3][3]>0.5?vec3(0.0,0.0,1.0):-VERTEX),VIEW_MATRIX[0].xyz,VIEW_MATRIX[1].xyz,-VIEW_MATRIX[2].xyz,vec3(1.0,0.0,0.0),vec3(0.0,1.0,0.0),vec3(0.0,0.0,1.0),cross(dFdx(VERTEX),dFdy(VERTEX))
+#define LIBERA_SURFACE_ANGLE NORMAL,(PROJECTION_MATRIX[3][3]>0.5?vec3(0.0,0.0,1.0):-VERTEX),VIEW_MATRIX[0].xyz,VIEW_MATRIX[1].xyz,-VIEW_MATRIX[2].xyz,vec3(1.0,0.0,0.0),vec3(0.0,1.0,0.0),vec3(0.0,0.0,1.0),dFdx(VERTEX),dFdy(VERTEX)
 #if defined(LIBERA_OPAQUE) || defined(LIBERA_MASKED)
 vec4 LiberaSceneView(vec2 screen_uv, vec3 view_vertex, mat4 inv_projection)
 {

@@ -5456,6 +5456,7 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - 光る場所 `glow` (`string`): `"rim"`
   - 指数 `exponent` (`float`): `3`
+  - Normal `normal` (`string`): `"bent"`
 
 <span id="node-imageinvert"></span>
 #### 反転
@@ -5720,12 +5721,13 @@ title: 標準ノード図鑑
 <span id="node-imageresult"></span>
 #### 結果
 
-`ImageResult` — 画像グラフの結果です。色を Color につなぐか、チャンネル別の出力をオンにして R、G、B、A をつなぐか数値で指定します。
+`ImageResult` — 画像グラフの結果です。色を Color につなぐか、チャンネル別の出力をオンにして R、G、B、A をつなぐか数値で指定します。マテリアルの Normal は、面が向いて見える方向です。フレネルと Surface Normal が読みます。変わるのは見た目だけで、モデルから出るパーティクルは、モデル自身の法線に従います。
 
-- **入力:** 出力 `color`: `FloatX4`, R `r`: `FloatX4`, G `g`: `FloatX4`, B `b`: `FloatX4`, A `a`: `FloatX4`
+- **入力:** 出力 `color`: `FloatX4`, R `r`: `FloatX4`, G `g`: `FloatX4`, B `b`: `FloatX4`, A `a`: `FloatX4`, Normal `normal`: `FloatX4`
 - **出力:** なし
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
+  - Normal の種類 `normalIs` (`string`): `"picture"`
   - R・G・B・A を個別に割り当てる (レンダーターゲット用) `channels` (`bool`): `false`
   - R：使う成分（0 = X/R 〜 3 = W/A） `rComponent` (`int`): `0`
   - R：線がないときの値 `rConstant` (`float`): `0`
@@ -5890,6 +5892,7 @@ title: 標準ノード図鑑
 - **使える場所:** Procedural Material
 - **設定と既定値:**
   - 座標系 `space` (`string`): `"world"`
+  - Normal `normal` (`string`): `"bent"`
 
 <span id="node-imagetexturesample"></span>
 #### テクスチャ参照

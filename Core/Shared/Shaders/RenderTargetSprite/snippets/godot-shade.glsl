@@ -23,7 +23,8 @@ vec4 LiberaRenderTargetSpriteShade(SpriteVaryings varyings)
     particle.cameraX = vec3(0.0);
     particle.cameraY = vec3(0.0);
     particle.cameraZ = vec3(0.0);
-    particle.plane = vec3(0.0);
+    particle.acrossX = vec3(0.0);
+    particle.acrossY = vec3(0.0);
     particle.custom0 = vec4(0.0);
     particle.custom1 = vec4(0.0);
     particle.custom2 = vec4(0.0);

@@ -16,10 +16,12 @@
     {"id": "r", "name": "R", "portType": "FloatX4"},
     {"id": "g", "name": "G", "portType": "FloatX4"},
     {"id": "b", "name": "B", "portType": "FloatX4"},
-    {"id": "a", "name": "A", "portType": "FloatX4"}
+    {"id": "a", "name": "A", "portType": "FloatX4"},
+    {"id": "normal", "name": "Normal", "displayNameKey": "PictureNodes.Normal", "portType": "FloatX4"}
   ],
   "outputPorts": [],
   "parameters": [
+    {"id": "normalIs", "name": "Normal is", "displayNameKey": "PictureNodes.NormalIs", "type": "string", "defaultValue": "picture", "editor": {"kind": "choices", "choices": [{"value": "picture", "name": "Picture", "displayNameKey": "PictureNodes.NormalIs.Picture"}, {"value": "world", "name": "World direction", "displayNameKey": "PictureNodes.NormalIs.World"}]}},
     {"id": "channels", "name": "Map R, G, B, A separately", "displayNameKey": "Procedural.OutputChannels.Custom", "type": "bool", "defaultValue": false},
     {"id": "rComponent", "name": "R component", "displayNameKey": "Procedural.Result.RComponent", "type": "int", "defaultValue": 0,
       "enabledWhen": {"parameter": "channels", "equals": true}, "editor": {"kind": "slider", "minimum": 0, "maximum": 3, "step": 1}},

@@ -277,7 +277,7 @@
   "Procedural.Close": "閉じる",
   "Procedural.Palette": "モディファイヤー",
   "Procedural.CannotShow": "この画像グラフはカードで表示できません。中身は変更していません。",
-  "Procedural.ResultHint": "画像グラフの結果です。色を Color につなぐか、チャンネル別の出力をオンにして R、G、B、A をつなぐか数値で指定します。",
+  "Procedural.ResultHint": "画像グラフの結果です。色を Color につなぐか、チャンネル別の出力をオンにして R、G、B、A をつなぐか数値で指定します。マテリアルの Normal は、面が向いて見える方向です。フレネルと Surface Normal が読みます。変わるのは見た目だけで、モデルから出るパーティクルは、モデル自身の法線に従います。",
   "Procedural.Result.RComponent": "R：使う成分（0 = X/R 〜 3 = W/A）",
   "Procedural.Result.RConstant": "R：線がないときの値",
   "Procedural.Result.GComponent": "G：使う成分（0 = X/R 〜 3 = W/A）",

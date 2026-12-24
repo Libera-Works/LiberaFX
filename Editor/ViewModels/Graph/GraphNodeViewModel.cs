@@ -463,10 +463,14 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     /// <summary>Its inputs follow its wires: a wire can show the next one.</summary>
     internal bool HasGrowingInputs => BaseDefinition.Kind == GraphNodeKind.GraphGroup || BaseDefinition.InputPorts?.Any(port => port.After is not null || port.EnabledWhen is not null) == true;
 
+    // A texture has no surface, so its Result shows no Normal (#490).
+    private bool IsTextureResult => ProceduralPixelGraph.IsResult(BaseDefinition.Kind) &&
+        _workspace.CanvasCardOwner is { } owner && ProceduralResourceSchema.Name(owner.Kind) == "ProceduralTexture";
+
     private bool IsWired(string port) => _workspace.Connections.Any(connection => connection.Target == this && connection.TargetPortId == port);
 
     public IReadOnlyList<GraphInputPortDefinition> VisibleInputPorts => InputPorts.Where(port =>
-        !(port.Hidden && !IsWired(port.Id)) && (port.After is not { } before || IsWired(port.Id) || IsWired(before)) &&
+        !(port.Hidden && !IsWired(port.Id)) && !(IsTextureResult && port.Id == ProceduralPixelGraph.NormalPort && !IsWired(port.Id)) && (port.After is not { } before || IsWired(port.Id) || IsWired(before)) &&
         (port.EnabledWhen is not { } condition || IsWired(port.Id) || condition.IsMet(GetParameterValue(Definition.Parameters.First(item => item.Id == condition.Parameter)))) &&
         !(IsGpuParticle && port.Id == "emitterPosition" &&
           !_workspace.Connections.Any(connection => connection.Target == this && connection.TargetPortId == port.Id)) &&
@@ -1038,6 +1042,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
             !parameter.Hidden && !SharedPointCard.HasNoField(definition.Kind, parameter.Id) &&
             (!IsGpuParticle || parameter.Type != "gpuState") &&
             (!IsSequence || parameter.Id != SequenceSchema.OutputCountParameter) &&
+            (parameter.Id != ProceduralPixelGraph.NormalIsParameter || !IsTextureResult) &&
             (!IsComment || parameter.Id is not ("image" or "width" or "height")) &&
             (!SelectSchema.IsNode(definition.Kind) || SelectSchema.ShowsNumber(definition, parameter.Id)) &&
             (!RenderNodeSchema.IsRenderNode(definition) ||

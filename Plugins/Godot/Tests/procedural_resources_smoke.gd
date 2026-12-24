@@ -175,6 +175,20 @@ func has_fresnel(viewport: SubViewport, camera: Camera3D, output: String) -> boo
 # #490: a ball that is red, green and blue where the X, Y and Z of its normal in LIBERA's axes of the world are above 0.3 (Tests/FresnelFixture.cs). The
 # expected colour of a pixel follows from where its ray meets the ball. Turning or mirroring the owner changes nothing; from inside one sees the other side.
 # SurfaceNormalBallCamera has the axes of the camera instead: right and up in the picture, and towards the viewer.
+# BentNormalBall has a picture in the Normal slot of its material that leans by (0.6, 0.3) along U and V, BentNormalBallWorld a direction in the world: its own
+# normal as (y, z, x). A normal that would point away from the camera stops at the rim.
+func bent_normal(sample: String, own: Vector3, place: Vector3, basis: Basis, along: Vector3) -> Vector3:
+	var bent := Vector3(own.y, -own.z, -own.x) # (y, z, x) in LIBERA's axes, whose Z is Godot's -Z
+	if sample == "BentNormalBall":
+		# The ways of U and V on the ball that Core makes, at this place in the owner's own axes.
+		var u := basis * Vector3(place.z, 0, -place.x).normalized()
+		var v := basis * (Vector3.UP - place * place.y).normalized()
+		bent = own * 0.7416 + u * 0.6 + v * 0.3
+	var away := bent.dot(-along)
+	if away < 0.0:
+		bent += along * away
+	return Vector3.ZERO if bent.length() < 0.15 else bent.normalized() # looks straight away: every way to the rim is as good
+
 func has_surface_normal(viewport: SubViewport, camera: Camera3D, output: String, sample: String) -> bool:
 	var of_camera := sample.ends_with("Camera")
 	var owner := Node3D.new()
@@ -215,8 +229,15 @@ func has_surface_normal(viewport: SubViewport, camera: Camera3D, output: String,
 				if root_of < 0.05: # beside the ball, or at its rim
 					continue
 				var normal := from + along * (-middle + (1.0 if inside else -1.0) * sqrt(root_of))
+				var place := owner.basis.inverse() * normal
 				if inside:
 					normal = -normal
+				if sample.begins_with("Bent"):
+					if absf(place.y) > 0.9: # U has no way at the poles
+						continue
+					normal = bent_normal(sample, normal, place, owner.basis, along)
+					if normal == Vector3.ZERO:
+						continue
 				var expected := normal * camera.global_basis if of_camera else Vector3(normal.x, normal.y, -normal.z) # Godot's Z looks back
 				var near_edge := false
 				for axis in 3:
@@ -336,7 +357,7 @@ func run() -> void:
 	for sample in ["LineDistances", "TileCellsHexagons", "TileCellsBricks", "TileCellsTriangles", "TileCellsRhombuses", "TileCellsSphere", "PictureMathsNumbers"]:
 		if not await has_core_tile_cells(viewport, output, sample):
 			return
-	for sample in ["SurfaceNormalBall", "SurfaceNormalBallCamera"]:
+	for sample in ["SurfaceNormalBall", "SurfaceNormalBallCamera", "BentNormalBall", "BentNormalBallWorld"]:
 		if not await has_surface_normal(viewport, camera, output, sample):
 			return
 	if not await has_fresnel(viewport, camera, output):

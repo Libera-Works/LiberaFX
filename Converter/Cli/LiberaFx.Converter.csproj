@@ -277,6 +277,7 @@
     <Compile Include="..\..\Editor\Models\Graph\ProceduralPixelGraph.cs" Link="Models\ProceduralPixelGraph.cs" />
     <Compile Include="..\..\Editor\Models\Graph\ImageNodeCatalog.cs" Link="Models\ImageNodeCatalog.cs" />
     <Compile Include="..\..\Editor\Models\Graph\ProceduralGraph.cs" Link="Models\ProceduralGraph.cs" />
+    <Compile Include="..\..\Editor\Models\Graph\NormalSlot.cs" Link="Models\NormalSlot.cs" />
     <Compile Include="..\..\Editor\Models\Graph\GeometryNodeCatalog.cs" Link="Models\GeometryNodeCatalog.cs" />
     <Compile Include="..\..\Editor\Models\Graph\ProceduralGeometryGraph.cs" Link="Models\ProceduralGeometryGraph.cs" />
     <Compile Include="..\..\Editor\Models\Graph\ShapeCards.cs" Link="Models\ShapeCards.cs" />

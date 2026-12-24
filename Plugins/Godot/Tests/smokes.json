@@ -3754,6 +3754,30 @@
           "to": "normal-gpu-chain.lfxp"
         },
         {
+          "from": "material-parameters/bump-cpu-chain.lfxp",
+          "to": "bump-cpu-chain.lfxp"
+        },
+        {
+          "from": "material-parameters/bump-cpu-sprite.lfxp",
+          "to": "bump-cpu-sprite.lfxp"
+        },
+        {
+          "from": "material-parameters/bump-cpu-model.lfxp",
+          "to": "bump-cpu-model.lfxp"
+        },
+        {
+          "from": "material-parameters/bump-gpu-chain.lfxp",
+          "to": "bump-gpu-chain.lfxp"
+        },
+        {
+          "from": "material-parameters/bump-gpu-sprite.lfxp",
+          "to": "bump-gpu-sprite.lfxp"
+        },
+        {
+          "from": "material-parameters/bump-gpu-model.lfxp",
+          "to": "bump-gpu-model.lfxp"
+        },
+        {
           "from": "material-parameters/normalcamera-cpu-chain.lfxp",
           "to": "normalcamera-cpu-chain.lfxp"
         },
@@ -4818,6 +4842,14 @@
         {
           "from": "procedural/SurfaceNormalBallCamera.lfxp",
           "to": "SurfaceNormalBallCamera.lfxp"
+        },
+        {
+          "from": "procedural/BentNormalBall.lfxp",
+          "to": "BentNormalBall.lfxp"
+        },
+        {
+          "from": "procedural/BentNormalBallWorld.lfxp",
+          "to": "BentNormalBallWorld.lfxp"
         },
         {
           "from": "procedural/TileCellsHexagons.lfxp",

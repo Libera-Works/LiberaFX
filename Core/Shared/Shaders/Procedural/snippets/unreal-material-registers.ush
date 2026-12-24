@@ -9,6 +9,9 @@
 // How much of the UV one screen pixel covers. Only a pixel shader knows it; others get a pixel of a 1,024 texture.
 #if PIXELSHADER
 #define LIBERA_PIXEL_SIZE(uv) fwidth(uv)
+// How the UV changes to the next pixel: ddx in x and y, ddy in z and w.
+#define LIBERA_PIXEL_SLOPE(uv) float4(ddx(uv),ddy(uv))
 #else
 #define LIBERA_PIXEL_SIZE(uv) float2(0.0009765625,0.0009765625)
+#define LIBERA_PIXEL_SLOPE(uv) float4(0.0,0.0,0.0,0.0)
 #endif

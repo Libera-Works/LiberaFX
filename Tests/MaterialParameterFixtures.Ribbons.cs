@@ -15,6 +15,8 @@ namespace LiberaFx.Tests;
 //   tile-direct-ribbon.lfxp       the same on a Point List of one metre
 //   normal-{cpu,gpu}-chain.lfxp   its Surface Normal / 2 + 0.5 in the axes of the world (#490); normalcamera-*: in those of the camera.
 //                                 The strips do not turn to the camera: they face (0.6, 0, -0.8), to the right and to the front
+//   bump-{cpu,gpu}-{chain,sprite,model}.lfxp   the same with a picture in the material's Normal slot that leans by (0.28, -0.6) along U and V (#490). Sprites and
+//                                 the flat model show it in the axes of the camera
 internal static partial class MaterialParameterFixtures
 {
     private static void WriteRibbons(string directory)
@@ -29,6 +31,8 @@ internal static partial class MaterialParameterFixtures
             Save($"color-{engine}-trail", RibbonGraph(engine, "TopologyTrail", Pixel(37)));
             Save($"tile-{engine}-chain", RibbonGraph(engine, "TopologyChain", Pixel(0), Tile));
             Save($"normal-{engine}-chain", RibbonGraph(engine, "TopologyChain", Normal(false), Turned));
+            Save($"bump-{engine}-chain", RibbonGraph(engine, "TopologyChain", Bumped(false), Turned));
+            foreach (var renderer in new[] { "sprite", "model" }) Save($"bump-{engine}-{renderer}", RendererGraph($"{engine}-{renderer}", Bumped(true)));
             Save($"normalcamera-{engine}-chain", RibbonGraph(engine, "TopologyChain", Normal(true), Turned));
         }
         Save("tile-direct-ribbon", RibbonGraph("direct", "", Pixel(0), Tile));
@@ -59,6 +63,14 @@ internal static partial class MaterialParameterFixtures
                 ProceduralResourceSchema.CreatePixel(18, 1) with { InputB = 2 }, ProceduralResourceSchema.CreatePixel(17, 3) with { InputB = 2 }],
             OutputRegister = 4
         };
+    }
+
+    private static ProceduralRecipe Bumped(bool camera)
+    {
+        var normal = Normal(camera);
+        var picture = ProceduralResourceSchema.CreatePixel(1, 0);
+        new[] { .64f, .2f, .8747f, 1 }.CopyTo(picture.Values, 0);
+        return normal with { Operations = [.. normal.Operations, picture], NormalRegister = (uint)normal.Operations.Length + 1 };
     }
 
     internal static ProceduralRecipe Pixel(uint kind) => new() { Operations = [ProceduralResourceSchema.CreatePixel(kind, 0)], OutputRegister = 1 };

@@ -35,6 +35,7 @@ A soft shape gets some noise, is bent upward, and takes its colours at the end: 
 | something that glows, is transparent, or has a hard edge | [Blend](#blend) |
 | only the rim of a shield or a bubble to glow | [Fresnel](#fresnel) |
 | light and shadow that you paint yourself, in clear tones | [Surface Normal](#surface-normal) |
+| bumps that are painted, not modelled | [The Normal slot](#normal-slot) |
 | no hard line where smoke meets the ground | [Depth Fade](#soft) |
 
 ## Make one and use it {#use}
@@ -194,6 +195,30 @@ Tells for each pixel in which direction the surface looks, as three numbers from
 For light, connect it to a **Dot** with the direction to your light, and the result to a **Color Ramp**: 1 looks at the light, 0 is seen from the side by it, -1 looks away. A ramp with hard steps gives the clear tones of a drawing.
 
 **Tip:** when the model turns, its light side stays where the light is. Like Fresnel, it needs a round model. With **Camera**, each view has its own directions: both halves of a split screen are right. In a shadow, the light is the viewer.
+
+### The Normal slot {#normal-slot}
+
+Bends the direction in which the surface seems to look, without more triangles. The slot is the input **Normal** on the **Image Result** of a Procedural Material.
+
+**Use it for:** lumps on a round puff of smoke, grain on a stone, waves on a shield, light on a flat picture.
+
+| Normal is | What to connect | Use it for |
+| --- | --- | --- |
+| **Picture** | A **Normal Map** node, or a Texture Sample of a normal picture | Bumps that are fixed to the surface |
+| **World direction** | A direction that you calculate, X right, Y up, Z forward, each from -1 to 1 | A surface that looks where you want, and metaballs |
+
+LIBERA's materials know no light, so the slot alone changes nothing that you see. **Fresnel** and **Surface Normal** look at it: build the light from them. Their setting **Normal** chooses what they see, **After bending** or the **Surface itself**.
+
+**There are two normals.** The slot changes the look only. Particles that leave the model follow the model's own normals. To make them follow the bumps too, put the bumps into the model, with a Noise or Wave modifier.
+
+**Tip:** a node that feeds the slot sees the surface's own normal, and its card says so. Bumps look the same from both sides of a surface.
+
+**Limits:**
+
+- Metaballs have no UV, so a Picture does nothing on them, and the list of problems says so. World direction works.
+- A Transform UV that turns the picture does not turn the direction of its bumps.
+- A normal picture must have X in red, Y in green and Z in blue, with green towards V = 1. That is what Normal Map makes.
+- A Normal Map calculates its height four times. Put a heavy height into a Procedural Texture.
 
 ### Depth Fade {#soft}
 

@@ -148,7 +148,7 @@ void fragment() {
     if (dot(topology_normal, topology_toward) < 0.0) discard;
 #endif
     // The strip's normal is in world space: LIBERA's axes there (Godot's Z looks back), the camera's, and the plane of the triangle (#490).
-#define LIBERA_RIBBON_SURFACE topology_normal, topology_toward, vec3(1.0,0.0,0.0), vec3(0.0,1.0,0.0), vec3(0.0,0.0,-1.0), INV_VIEW_MATRIX[0].xyz, INV_VIEW_MATRIX[1].xyz, INV_VIEW_MATRIX[2].xyz, mat3(INV_VIEW_MATRIX) * cross(dFdx(topology_view), dFdy(topology_view))
+#define LIBERA_RIBBON_SURFACE topology_normal, topology_toward, vec3(1.0,0.0,0.0), vec3(0.0,1.0,0.0), vec3(0.0,0.0,-1.0), INV_VIEW_MATRIX[0].xyz, INV_VIEW_MATRIX[1].xyz, INV_VIEW_MATRIX[2].xyz, mat3(INV_VIEW_MATRIX) * dFdx(topology_view), mat3(INV_VIEW_MATRIX) * dFdy(topology_view)
     // The call stands on one line: Godot's preprocessor reads line by line, and gives up the whole shader without a word.
     vec4 seen = LiberaSceneView(SCREEN_UV, topology_view, INV_PROJECTION_MATRIX);
     vec4 value = LiberaRibbonProgram(topology_uv, LIBERA_RIBBON_PARTICLE(topology_color, topology_row, topology_place, seen));

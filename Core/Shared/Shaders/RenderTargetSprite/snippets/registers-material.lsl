@@ -8,3 +8,5 @@
 #endif
 // How much of the UV one screen pixel covers.
 #define LIBERA_PIXEL_SIZE(uv) fwidth(uv)
+// How the UV changes to the next pixel: ddx in x and y, ddy in z and w.
+#define LIBERA_PIXEL_SLOPE(uv) float4(ddx(uv),ddy(uv))

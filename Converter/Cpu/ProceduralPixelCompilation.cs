@@ -26,16 +26,27 @@ internal static class ProceduralPixelCompilation
             open.Push((register, Enumerable.Range(0, ProceduralResourceSchema.PixelInputCount(op.Kind)).Select(c => ProceduralResourceSchema.PixelInput(op, c))
                 .Concat(ProceduralResourceSchema.OutputChannelRegisters(op)).ToList().GetEnumerator()));
         }
-        Open(recipe.OutputRegister);
-        while (open.Count > 0)
+        void Take(uint source)
         {
-            var (register, sources) = open.Peek();
-            if (sources.MoveNext()) { Open(sources.Current); continue; }
-            open.Pop();
-            operations.Add(ProceduralResourceSchema.MapPixelInputs(recipe.Operations[register - 1], row => mapping[row]));
-            mapping[register] = (uint)operations.Count;
+            Open(source);
+            while (open.Count > 0)
+            {
+                var (register, sources) = open.Peek();
+                if (sources.MoveNext()) { Open(sources.Current); continue; }
+                open.Pop();
+                operations.Add(ProceduralResourceSchema.MapPixelInputs(recipe.Operations[register - 1], row => mapping[row]));
+                mapping[register] = (uint)operations.Count;
+            }
         }
-        return recipe with { Operations = operations.ToArray(), OutputRegister = PixelSource.Map(recipe.OutputRegister, row => mapping[row]) };
+        Take(recipe.OutputRegister);
+        // The Normal slot runs only for a node of the picture that looks at the normal (#490).
+        var normal = operations.Any(ProceduralResourceSchema.ReadsNormal) ? recipe.NormalRegister : 0;
+        Take(normal);
+        return recipe with
+        {
+            Operations = operations.ToArray(), OutputRegister = PixelSource.Map(recipe.OutputRegister, row => mapping[row]),
+            NormalRegister = PixelSource.Map(normal, row => mapping[row])
+        };
     }
     internal static HashSet<int> TextureSlots(GraphNodeSnapshot node, ProceduralRecipe recipe,
         ILookup<Guid, GraphConnectionSnapshot> incoming)

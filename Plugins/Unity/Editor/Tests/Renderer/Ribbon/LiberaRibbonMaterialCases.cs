@@ -18,9 +18,14 @@ namespace LiberaFx.Unity.Editor
             foreach (var urp in new[] { false, true })
                 foreach (var package in new[] { "values-cpu-chain", "values-gpu-chain", "values-cpu-trail", "values-gpu-trail", "color-cpu-trail",
                     "color-gpu-trail", "tile-cpu-chain", "tile-gpu-chain", "tile-direct-ribbon",
-                    "normal-cpu-chain", "normal-gpu-chain", "normalcamera-cpu-chain", "normalcamera-gpu-chain" })
+                    "normal-cpu-chain", "normal-gpu-chain", "normalcamera-cpu-chain", "normalcamera-gpu-chain",
+                    "bump-cpu-chain", "bump-gpu-chain", "bump-cpu-sprite", "bump-gpu-sprite", "bump-cpu-model", "bump-gpu-model" })
                     yield return new Case { name = (urp ? "URP, ribbon " : "Ribbon ") + package, package = package, shader = "Mesh", ribbon = true, urp = urp };
         }
+
+        // Normal / 2 + 0.5: on the strip U runs down, from the oldest particle, and V along (0.8, 0, 0.6). U is to the right on the others, V down on a sprite and up on a Plane.
+        private static readonly Vector3 BumpOnChain = new Vector3(.485f, .36f, .0203f), BumpOnSprite = new Vector3(.64f, .8f, .8747f),
+            BumpOnModel = new Vector3(.64f, .2f, .8747f);
 
         private static void VerifyRibbon(Case item, LiberaFxEffect[] components)
         {
@@ -37,6 +42,13 @@ namespace LiberaFx.Unity.Editor
                 // #490: Surface Normal / 2 + 0.5 on a strip that faces (0.6, 0, -0.8); the camera's Z looks at the viewer.
                 var front = item.package.StartsWith("normalcamera", StringComparison.Ordinal) ? .9f : .1f;
                 Pixels(item, 0, (at, color) => Math.Abs(color.r - .8f) < .005f && Math.Abs(color.g - .5f) < .005f && Math.Abs(color.b - front) < .005f);
+                return;
+            }
+            if (item.package.StartsWith("bump", StringComparison.Ordinal))
+            {
+                // The same with a picture in the Normal slot that leans by (0.28, -0.6) along U and V. Sprites and models show it in the axes of the camera.
+                var wanted = item.package.EndsWith("chain", StringComparison.Ordinal) ? BumpOnChain : item.package.EndsWith("sprite", StringComparison.Ordinal) ? BumpOnSprite : BumpOnModel;
+                Pixels(item, 0, (at, color) => Math.Abs(color.r - wanted.x) < .005f && Math.Abs(color.g - wanted.y) < .005f && Math.Abs(color.b - wanted.z) < .005f);
                 return;
             }
             if (item.package.StartsWith("tile", StringComparison.Ordinal))

@@ -43,12 +43,14 @@ internal enum PictureKind
     Break,
     /// <summary>Input: UV. <see cref="PictureNode.Strips"/>. Values: reach. Variant: 0 sharp corners, 1 round. A texture only.</summary>
     DistanceToLines,
-    /// <summary>Values: exponent. Variant: 0 the rim is 1, 1 the middle. A material only.</summary>
+    /// <summary>Values: exponent. Variant: 0 the rim is 1, 1 the middle. Input: the material's normal, if it is not the surface's own (<see cref="PixelProgramCompiler.WithNormal"/>). A material only.</summary>
     Fresnel,
-    /// <summary>No input and no values. Variant: 0 the axes of the world, 1 those of the camera. A material only.</summary>
+    /// <summary>No values. Variant: 0 the axes of the world, 1 those of the camera. Input: as Fresnel. A material only.</summary>
     SurfaceNormal,
     /// <summary>Input: the position. <see cref="PictureNode.Keys"/>; variant 0 linear, 1 smooth, 2 step.</summary>
-    ColorRamp
+    ColorRamp,
+    /// <summary>Not a node of the author: the Normal slot of a material's result. Input: what the slot reads. Variant: 0 a normal picture, 1 a direction in the world.</summary>
+    BendNormal = 1000
 }
 
 /// <summary>A key of a Color Ramp.</summary>
@@ -147,7 +149,7 @@ internal sealed class PixelProgramCompiler
         // PictureLineBinding has put strips there everywhere else.
         if (recipe.Operations.FirstOrDefault(op => op.LinesFrom is not null) is { } unbound)
             throw new InvalidDataException($"'{unbound.Name ?? "Distance to Lines"}' reads the Point Set '{unbound.LinesFrom!.PointSet}', and a picture in the Attribute Graph cannot: it helps to make the Point Sets. Set Lines from to Drawn.");
-        return [.. recipe.Operations.Select(op => new PictureNode(op.Id, (PictureKind)op.Kind, Inputs(op),
+        PictureNode[] nodes = [.. recipe.Operations.Select(op => new PictureNode(op.Id, (PictureKind)op.Kind, Inputs(op),
             ProceduralDefinitionWriter.Values(node, op.Id, op.Values))
         {
             Name = string.IsNullOrWhiteSpace(op.Name) ? ProceduralResourceSchema.PixelNames[op.Kind] : op.Name.Trim(),
@@ -156,6 +158,39 @@ internal sealed class PixelProgramCompiler
             Strips = op.Strips ?? [],
             Wired = op.Kind == ProceduralResourceSchema.OutputChannelsKind ? [] : [wired(op.Id, 0), wired(op.Id, 1), wired(op.Id, 2)]
         })];
+        return recipe.NormalRegister == 0 ? nodes : WithNormal(nodes, (int)recipe.NormalRegister, recipe.NormalInWorld, row => ProceduralResourceSchema.ReadsNormal(recipe.Operations[row]));
+    }
+
+    private static readonly Guid NormalSlotId = new("89e9b18d-9ea2-48c0-bb26-a890000000f1");
+
+    /// <summary>
+    /// The nodes with the Normal slot (#490): each of the <paramref name="readers"/> gets the slot's normal as its input. What feeds the slot sees the
+    /// surface's own normal, so a node that looks at a normal, through others too, and stands on both sides is there twice, with one id.
+    /// </summary>
+    internal static PictureNode[] WithNormal(PictureNode[] nodes, int slot, bool inWorld, Func<int, bool> readers)
+    {
+        var looks = new bool[nodes.Length];
+        // An input may stand after its reader, so go on until nothing changes.
+        for (var changed = true; changed;)
+        {
+            changed = false;
+            for (var row = 0; row < looks.Length; ++row)
+                if (!looks[row] && (readers(row) || nodes[row].Inputs.Any(input => input > 0 && looks[(int)PixelSource.Row((uint)input) - 1])))
+                    looks[row] = changed = true;
+        }
+        var result = nodes.ToList();
+        var copies = new int[nodes.Length];
+        for (var row = 0; row < looks.Length; ++row)
+        {
+            if (!looks[row]) continue;
+            result.Add(nodes[row]);
+            copies[row] = result.Count;
+        }
+        int Inside(int source) => source > 0 && copies[(int)PixelSource.Row((uint)source) - 1] is > 0 and var copy ? (int)PixelSource.Map((uint)source, _ => (uint)copy) : source;
+        for (var at = nodes.Length; at < result.Count; ++at) result[at] = result[at] with { Inputs = [.. result[at].Inputs.Select(Inside)] };
+        result.Add(new(NormalSlotId, PictureKind.BendNormal, [Inside(slot)], new float[12]) { Name = "Normal", Variant = inWorld ? 1 : 0 });
+        for (var row = 0; row < nodes.Length; ++row) if (readers(row)) result[row] = nodes[row] with { Inputs = [result.Count] };
+        return [.. result];
     }
 
     private static int[] Inputs(ProceduralPixelOperation op) => op.Kind == ProceduralResourceSchema.OutputChannelsKind
@@ -212,8 +247,8 @@ internal sealed class PixelProgramCompiler
     private IEnumerable<(int Node, int Uv)> Make(PictureNode node, int output, int uv)
     {
         var inputs = new int[node.Inputs.Length];
-        // Displace asks its picture later, and Normal Map its heights: not at this UV.
-        for (var input = node.Kind switch { PictureKind.Displace => 1, PictureKind.NormalMap => node.Inputs.Length, _ => 0 }; input < inputs.Length; ++input)
+        // Displace asks its picture later, Normal Map its heights and Fresnel the normal of the material: not at this UV.
+        for (var input = node.Kind switch { PictureKind.Displace => 1, PictureKind.NormalMap or PictureKind.Fresnel or PictureKind.SurfaceNormal => node.Inputs.Length, _ => 0 }; input < inputs.Length; ++input)
         {
             inputs[input] = node.Kind == PictureKind.OutputChannels && node.Inputs[input] < 0 ? PixelProgramValues.None : uv;
             if (node.Inputs[input] <= 0) continue;
@@ -389,8 +424,17 @@ internal sealed class PixelProgramCompiler
             case PictureKind.DepthFade: result = Step(PixelStepKind.DepthFade, b: Row(V(0))); break;
             case PictureKind.ExposureCompensation: result = Step(PixelStepKind.ExposureCompensation, In(0), Splat(V(0))); break;
             case PictureKind.CameraFade: result = Step(PixelStepKind.CameraFade, b: Row(V(0), V(1))); break;
-            case PictureKind.Fresnel: result = Step(PixelStepKind.Fresnel, b: Row(V(0)), variant: node.Variant); break;
-            case PictureKind.SurfaceNormal: result = Step(PixelStepKind.SurfaceNormal, variant: node.Variant); break;
+            case PictureKind.Fresnel or PictureKind.SurfaceNormal:
+                var normal = PixelProgramValues.None;
+                if (node.Inputs is [> 0 and var bent])
+                {
+                    // One normal for a pixel: a Displace above does not move it.
+                    yield return (bent, PixelProgramValues.Uv);
+                    normal = _answer;
+                }
+                result = node.Kind == PictureKind.Fresnel ? Step(PixelStepKind.Fresnel, normal, Row(V(0)), variant: node.Variant) : Step(PixelStepKind.SurfaceNormal, normal, variant: node.Variant);
+                break;
+            case PictureKind.BendNormal: result = Step(PixelStepKind.BendNormal, In(0), variant: node.Variant); break;
             case PictureKind.Displace:
             {
                 var mask = node.Inputs.Length > 2 && node.Inputs[2] > 0 ? In(2) : Splat(1);
@@ -725,7 +769,7 @@ internal sealed class PixelProgramCompiler
         {
             changed = false;
             for (var index = 0; index < not.Length; ++index)
-                if (!not[index] && (ProceduralResourceSchema.IsMaterialOnly((uint)nodes[index].Kind) || nodes[index].Inputs.Any(input => input > 0 && not[(int)PixelSource.Row((uint)input) - 1])))
+                if (!not[index] && (nodes[index].Kind == PictureKind.BendNormal || ProceduralResourceSchema.IsMaterialOnly((uint)nodes[index].Kind) || nodes[index].Inputs.Any(input => input > 0 && not[(int)PixelSource.Row((uint)input) - 1])))
                     not[index] = changed = true;
         }
         return [.. nodes.Where((_, index) => !not[index]).Select(node => node.Id)];
@@ -794,7 +838,7 @@ internal sealed class PixelProgramCompiler
         return With(best, true) is { } found && found.Weight <= cost.Weight * (1 - SavesEnough) ? (nodes[best].Id, found.Weight) : null;
     }
 
-    private static bool CanBecomeTexture(PixelStepKind kind) => kind is < PixelStepKind.Particle or > PixelStepKind.CameraFade and not (PixelStepKind.TextureSample or PixelStepKind.ExposureCompensation or PixelStepKind.Fresnel or PixelStepKind.SurfaceNormal);
+    private static bool CanBecomeTexture(PixelStepKind kind) => kind is < PixelStepKind.Particle or > PixelStepKind.CameraFade and not (PixelStepKind.TextureSample or PixelStepKind.ExposureCompensation or PixelStepKind.Fresnel or PixelStepKind.SurfaceNormal or PixelStepKind.BendNormal);
 
     // The nodes whose steps the output needs.
     private HashSet<Guid> Live(int output)
@@ -864,6 +908,7 @@ internal static class PixelStepWeights
         PixelStepKind.Tiles => .6,
         PixelStepKind.Shape => .8,
         PixelStepKind.Edge or PixelStepKind.PolarUv or PixelStepKind.Fresnel or PixelStepKind.SurfaceNormal => .3,
+        PixelStepKind.BendNormal => .5,
         // The pieces that a pixel tests on average.
         PixelStepKind.Lines => .3 + Simple * values.Blocks[step.Table].Rows[0].W / Math.Pow(values.Blocks[step.Table].Rows[0].X, 2),
         _ => Simple

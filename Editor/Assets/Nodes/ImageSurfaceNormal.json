@@ -17,6 +17,7 @@
     {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4", "singleValue": "never"}
   ],
   "parameters": [
-    {"id": "space", "name": "Space", "displayNameKey": "PictureNodes.SurfaceNormal.Space", "type": "string", "defaultValue": "world", "editor": {"kind": "choices", "choices": [{"value": "world", "name": "World", "displayNameKey": "PictureNodes.SurfaceNormal.World"}, {"value": "camera", "name": "Camera", "displayNameKey": "PictureNodes.SurfaceNormal.Camera"}]}}
+    {"id": "space", "name": "Space", "displayNameKey": "PictureNodes.SurfaceNormal.Space", "type": "string", "defaultValue": "world", "editor": {"kind": "choices", "choices": [{"value": "world", "name": "World", "displayNameKey": "PictureNodes.SurfaceNormal.World"}, {"value": "camera", "name": "Camera", "displayNameKey": "PictureNodes.SurfaceNormal.Camera"}]}},
+    {"id": "normal", "name": "Normal", "displayNameKey": "PictureNodes.Normal", "type": "string", "defaultValue": "bent", "editor": {"kind": "choices", "choices": [{"value": "bent", "name": "After bending", "displayNameKey": "PictureNodes.Normal.Bent"}, {"value": "surface", "name": "Surface itself", "displayNameKey": "PictureNodes.Normal.Surface"}]}}
   ]
 }

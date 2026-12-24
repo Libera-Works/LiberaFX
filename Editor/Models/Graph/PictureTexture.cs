@@ -31,8 +31,24 @@ public static class PictureTexture
         var shown = channels is null ? [recipe.OutputRegister] : channels.Where(channel => channel.Register is not null).Select(channel => channel.Register!.Value).ToArray();
         if (shown.Length == 0 || shown.Any(source => stays[PixelSource.Row(source)])) return null;
 
-        var (moved, moves) = Take(operations, register => !stays[register]);
-        var (kept, keeps) = Take(operations, register => stays[register]);
+        // What the Normal slot reads stays (#490). A node that the picture reads too is then in both graphs, with an id of its own in the texture's.
+        bool[] Reached(IEnumerable<uint> sources)
+        {
+            var reached = new bool[operations.Length + 1];
+            foreach (var source in sources) reached[PixelSource.Row(source)] = true;
+            for (var register = operations.Length; register > 0; register--)
+                if (reached[register]) foreach (var input in Inputs(operations[register - 1])) reached[PixelSource.Row(input)] = true;
+            return reached;
+        }
+        var bends = Reached([recipe.NormalRegister]);
+        var pictured = Reached(shown);
+        bool Both(int register) => bends[register] && pictured[register];
+        // A pin of the owner cannot go to two nodes.
+        if (Enumerable.Range(1, operations.Length).Any(register => Both(register) && operations[register - 1].Exposed != 0)) return null;
+        var (moved, moves) = Take(operations, register => !stays[register] && !bends[register] || Both(register));
+        for (var register = 1; register <= operations.Length; register++)
+            if (Both(register)) moved[(int)moves[register] - 1] = moved[(int)moves[register] - 1] with { Id = Guid.NewGuid() };
+        var (kept, keeps) = Take(operations, register => stays[register] || bends[register]);
         var free = Enumerable.Range(0, 4).Except(kept.Where(op => ProceduralResourceSchema.SamplesTexture(op.Kind)).Select(op => (int)op.Values[0])).ToArray();
         if (free.Length == 0) return null;
 
@@ -81,7 +97,7 @@ public static class PictureTexture
             material with { ChildGraph = Without(node => !ProceduralPixelGraph.IsResult(node.Kind) && !stayIds.Contains(node.Id)) },
             recipe with
             {
-                Operations = [.. kept], OutputRegister = sampled,
+                Operations = [.. kept], OutputRegister = sampled, NormalRegister = PixelSource.Map(recipe.NormalRegister, row => keeps[row]),
                 OutputChannels = channels is null ? null : [.. channels.Select(channel => channel.Register is null ? channel : channel with { Register = sampled })]
             });
         return new(sampler, producer, free[0]);

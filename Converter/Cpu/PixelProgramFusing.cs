@@ -278,7 +278,7 @@ internal static class PixelProgramFusing
             {
                 PixelStepKind.Noise when step.Variant is < 4 or > 7 => 1,
                 PixelStepKind.Saturate or PixelStepKind.Smoothstep or PixelStepKind.Stripes or PixelStepKind.Checker or PixelStepKind.Ring or
-                    PixelStepKind.DepthFade or PixelStepKind.CameraFade or PixelStepKind.Fresnel or PixelStepKind.SurfaceNormal or PixelStepKind.Edge => 1,
+                    PixelStepKind.DepthFade or PixelStepKind.CameraFade or PixelStepKind.Fresnel or PixelStepKind.SurfaceNormal or PixelStepKind.BendNormal or PixelStepKind.Edge => 1,
                 PixelStepKind.Add or PixelStepKind.Subtract => Of(step.A) + Of(step.B),
                 PixelStepKind.Multiply => Of(step.A) * Of(step.B),
                 PixelStepKind.Min or PixelStepKind.Max => Math.Max(Of(step.A), Of(step.B)),

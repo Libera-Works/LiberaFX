@@ -479,10 +479,10 @@ much of it is red follows from the camera, seen orthographic, in perspective and
 ### Surface Normal (#490)
 
 Pixel kind 76, operation 1060, `PixelSurfaceNormal` in `PixelInterpreter.lsl`: the normal in LIBERA's axes of the world ([material-axes.md](material-axes.md)), of length 1, W 1. Variant 1
-(Space: Camera) gives the axes of the view that is drawn instead: right and up in the picture, Z towards the viewer. Material only. It gives the surface itself; "after bending" comes with the Normal slot.
+(Space: Camera) gives the axes of the view that is drawn instead: right and up in the picture, Z towards the viewer. Material only. Its input is the normal that the [Normal slot](#the-normal-slot-490) bends, if there is one; **Normal: Surface itself** leaves it out.
 
-- **What a material gets.** `ParticleMaterialValues` has LIBERA's three axes and those of the camera in the space of `normal`, and `plane`, the triangle's own plane from the change of the position
-  between two pixels. All are zero where there is no surface, and then the result is 0.
+- **What a material gets.** `ParticleMaterialValues` has LIBERA's three axes and those of the camera in the space of `normal`, and `acrossX` and `acrossY`, how the position
+  changes to the next pixel; their cross product is the triangle's own plane. All are zero where there is no surface, and then the result is 0.
 - **A pass without a viewer.** A shadow map is drawn with the light as the viewer in all three engines, so Camera gives the directions as the light sees them. A bake, a render
   target and the post-process billboards have no surface: 0.
 - **The side that is seen.** The engines turn the normal of a back face by different rules, and a mirrored owner turns the triangles round. So the step takes no engine's rule: the
@@ -500,6 +500,38 @@ Pixel kind 76, operation 1060, `PixelSurfaceNormal` in `PixelInterpreter.lsl`: t
 (`SurfaceNormalBall`): the colour of every pixel follows from where its ray meets the ball, also with a turned and a mirrored owner, and from inside.
 `SurfaceNormalBallCamera` is the same with the axes of the camera; in Unreal and Unity two cameras also draw one frame.
 CPU and GPU ribbons: `normal-*` and `normalcamera-*` in `Tests/MaterialParameterFixtures.Ribbons.cs`, a strip that does not turn to the camera, in each engine's test of material parameters.
+
+### The Normal slot (#490)
+
+Decided by the user on 2026-12-24: *Picture* is the default of **Normal is**; Fresnel and Surface Normal in the slot's own graph read the surface's normal, and the card says so; metaballs get no bump from
+a picture, and the editor says so; a bump looks as painted from both sides. The slot **Normal** on the Material's Result is the one place that says a material's normal. Without a wire it is the
+surface's own, with the same program and the same bytes as before. LIBERA's materials know no light, so it changes a picture only through **Fresnel** and **Surface Normal**.
+
+**The rule: one place turns, and nodes see one space.** Operation 1061, `PixelBendNormal`, makes every turn between spaces. Its result is a value like any other, in a register: a normal in LIBERA's axes of the
+world, of length 1. Fresnel and Surface Normal take it as an input that the author does not see. Nothing overwrites `particle.normal`, so no order of steps matters, and a node that feeds the slot and is shown
+too just has two values.
+
+| Point | Decision | Why |
+|---|---|---|
+| **What the slot takes** | **Normal is**: *Picture* (0 to 1, as Normal Map makes it) or *World direction* (-1 to 1) | Nothing is guessed from the wire, and no node converts in a second place |
+| **No ring** | The compiler copies the nodes that feed the slot and look at a normal, through others too (`WithNormal`). The copies see the surface | Equal steps still become one, so only what differs is calculated twice |
+| **Nobody reads it** | The slot's steps are left out, and the list of problems says so | Otherwise the author pays for a bump that cannot be seen |
+| **Under a Displace** | The normal is asked at the pixel's own UV | It belongs to the pixel |
+| **Tangent** | From the change of position and of UV between pixels (`LIBERA_PIXEL_SLOPE`), along U and along V, each square to the normal and of length 1 | It works on sprites, models and ribbons without vertex data. Inside a triangle it is constant, so very coarse models show it a little |
+| **Green** | Along +V of the UV that the program gets | Unity's sprite pass has turned V over already, so no engine needs a flip |
+| **Mirrored** | The sign of the UV's change takes out the screen's direction, a turned UV and a mirrored owner | No engine flag is needed |
+| **Bent away from the camera** | The part that points away is taken out, so it stops at the rim | A dark line would run inside the rim |
+| **No UV** (metaballs) | *Picture* leaves the surface's normal; `NormalSlot.WithoutUv` tells the author. *World direction* works | A made-up UV would swim over the skin |
+| **No surface** (bakes, render targets) | The slot does nothing | As Fresnel |
+
+**Two normals.** The slot is read only while a pixel is drawn; it never reaches particles, collision or Point Sets. Emit from Shape and Read Point Attributes read the model's own normals. For particles
+that follow the bumps too, the bump goes into the model (Noise, Wave), or a noise is added to the Normal in Spawn.
+
+**Make this a texture** keeps the slot and what feeds it in the material. A node that the picture needs too is then in both, unless it has a pin of the owner: then nothing is moved.
+
+**Tests:** `PixelProgramOperationTests.cpp`; `NormalSlotTests.cs` (`--procedural-graphs`), with values from Core. In each engine `BentNormalBall` (a picture that leans one way along U and another along V) and
+`BentNormalBallWorld` (the surface's normal as (y, z, x), so every direction is on the ball): the colour of a pixel follows from where its ray meets the ball, also turned, mirrored and from inside.
+`bump-*` in `Tests/MaterialParameterFixtures.Ribbons.cs`: the same picture on CPU and GPU ribbons, sprites and models in each engine's test of material parameters.
 
 ## 6. One source for the shader and the CPU
 

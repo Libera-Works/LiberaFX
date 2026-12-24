@@ -1146,6 +1146,8 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
     // #490: the same ball, red, green and blue where the X, Y and Z of its normal in LIBERA's axes of the world are above 0.3. The colour that a pixel must
     // have follows from where its ray meets the ball. Turning or mirroring the owner changes nothing; from inside one sees the other side.
     // SurfaceNormalBallCamera has the axes of the camera that draws: right and up in the picture, and towards the viewer.
+    // BentNormalBall has a picture in the Normal slot of its material that leans by (0.6, 0.3) along U and V, BentNormalBallWorld a direction in the world: its
+    // own normal as LIBERA's (y, z, x). A normal that would point away from the camera stops at the rim.
     struct FNormalView
     {
         const TCHAR* Name;
@@ -1156,7 +1158,7 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
         bool SameFrame = false; // as the view before it
     };
     const auto aslant = FVector(180, 160, 120);
-    for (const TCHAR* ballName : {TEXT("SurfaceNormalBall"), TEXT("SurfaceNormalBallCamera")})
+    for (const TCHAR* ballName : {TEXT("SurfaceNormalBall"), TEXT("SurfaceNormalBallCamera"), TEXT("BentNormalBall"), TEXT("BentNormalBallWorld")})
     {
         const auto ofCamera = FString(ballName).EndsWith(TEXT("Camera"));
         auto* normalPackage = NewObject<ULiberaSpawnableAsset>(actor);
@@ -1213,6 +1215,33 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
                     continue;
                 }
                 auto normal = (from + along * (-middle + (inside ? 1 : -1) * FMath::Sqrt(rootSquare))) * (inside ? -1 : 1);
+                if (FString(ballName).StartsWith(TEXT("Bent")))
+                {
+                    const auto& owner = actor->GetActorTransform();
+                    const auto place = owner.InverseTransformPosition(normal * (inside ? -1 : 1));
+                    if (FMath::Abs(place.Z) > .9) // U has no way at the poles
+                    {
+                        continue;
+                    }
+                    if (FString(ballName) == TEXT("BentNormalBall"))
+                    {
+                        // The ways of U and V on the ball that Core makes, at this place in the owner's own axes.
+                        const auto alongU = owner.TransformVector(FVector(place.Y, -place.X, 0)).GetSafeNormal();
+                        const auto alongV = owner.TransformVector(FVector(0, 0, 1) - place * place.Z).GetSafeNormal();
+                        normal = normal * .7416 + alongU * .6 + alongV * .3;
+                    }
+                    else
+                    {
+                        normal = FVector(normal.Y, normal.Z, normal.X); // LIBERA's X, Y, Z are Unreal's Y, Z, X
+                    }
+                    const auto away = FMath::Min(normal.Dot(-along), 0.0);
+                    normal += along * away;
+                    if (normal.Size() < .15) // looks straight away: every way to the rim is as good
+                    {
+                        continue;
+                    }
+                    normal.Normalize();
+                }
                 if (ofCamera)
                 {
                     normal = FVector(-normal.Dot(forward), normal.Dot(axes.GetUnitAxis(EAxis::Y)), normal.Dot(axes.GetUnitAxis(EAxis::Z)));

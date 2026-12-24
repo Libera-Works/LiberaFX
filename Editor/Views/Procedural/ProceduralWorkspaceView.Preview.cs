@@ -248,7 +248,9 @@ public sealed partial class ProceduralWorkspaceView
         var baseRecipe = ProceduralResourceSchema.ReadEffective(snapshot);
         return ProceduralGraph.WithRecipe(snapshot, baseRecipe with
         {
-            Operations = baseRecipe.Operations[..(stageIndex + 1)], OutputRegister = (uint)(stageIndex + 1), OutputChannels = null
+            // The Normal slot may stand after the stage. A stage that feeds it sees the surface's own normal.
+            Operations = baseRecipe.NormalRegister != 0 ? baseRecipe.Operations : baseRecipe.Operations[..(stageIndex + 1)], OutputRegister = (uint)(stageIndex + 1), OutputChannels = null,
+            NormalRegister = snapshot.ChildGraph is { } graph && NormalSlot.Feeds(graph, baseRecipe.Operations[stageIndex].Id) ? 0 : baseRecipe.NormalRegister
         });
     }
 

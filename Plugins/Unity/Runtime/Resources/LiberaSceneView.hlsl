@@ -55,5 +55,5 @@ float3 LiberaViewToward(float3 viewPosition) { return unity_OrthoParams.w > 0.5 
 #define LIBERA_SURFACE_AXES(particle, viewPosition) \
     particle.axisX = UNITY_MATRIX_V._m00_m10_m20; particle.axisY = UNITY_MATRIX_V._m01_m11_m21; particle.axisZ = UNITY_MATRIX_V._m02_m12_m22; \
     particle.cameraX = float3(1, 0, 0); particle.cameraY = float3(0, 1, 0); particle.cameraZ = float3(0, 0, 1); \
-    particle.plane = cross(ddx(viewPosition), ddy(viewPosition));
+    particle.acrossX = ddx(viewPosition); particle.acrossY = ddy(viewPosition);
 #endif

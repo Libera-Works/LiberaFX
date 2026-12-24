@@ -48,6 +48,29 @@ internal static class FresnelFixture
         };
     }
 
+    /// <summary>
+    /// The ball of <see cref="NormalName"/> with a wire in the Normal slot. Picture: it leans everywhere the same way, by (0.6, 0.3) along U and V. World direction: the
+    /// surface's own normal with its axes changed round, (y, z, x), so every direction of the world is on the ball. In both a normal that would point away from the
+    /// camera stops at the rim.
+    /// </summary>
+    public const string BentName = "BentNormalBall", BentWorldName = "BentNormalBallWorld";
+    public static ProceduralRecipe BentMaterial(bool world)
+    {
+        ProceduralPixelOperation Operation(uint kind, uint a, params float[] values)
+        {
+            var op = ProceduralResourceSchema.CreatePixel(kind, a);
+            values.CopyTo(op.Values, 0);
+            return op;
+        }
+        var above = Operation(26, 3, .3f - 1e-4f, .3f + 1e-4f);
+        return ProceduralResourceSchema.Default("ProceduralMaterial") with
+        {
+            Blend = "opaque", Emission = 1, DoubleSided = true, OutputRegister = 4, NormalRegister = 2, NormalInWorld = world,
+            Operations = [Operation(ProceduralResourceSchema.SurfaceNormalKind, 0), world ? Operation(ProceduralResourceSchema.MaskKind, 1, 1, 2, 0, 3) : Operation(1, 0, .8f, .65f, .8708f, 1),
+                Operation(ProceduralResourceSchema.SurfaceNormalKind, 0), above]
+        };
+    }
+
     public static GraphSnapshot Create() => Create(Material());
     public static GraphSnapshot Create(ProceduralRecipe material)
     {

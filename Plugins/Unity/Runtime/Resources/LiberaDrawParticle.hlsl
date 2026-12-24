@@ -31,7 +31,7 @@ ParticleMaterialValues LiberaDrawParticle(float2 segment, float4 color, float4 v
     particle.lodFade = _LiberaLodFade;
     particle.normal = normal;
     particle.toward = toward;
-    particle.axisX = particle.axisY = particle.axisZ = particle.cameraX = particle.cameraY = particle.cameraZ = particle.plane = float3(0, 0, 0); // LIBERA_SURFACE_AXES sets them
+    particle.axisX = particle.axisY = particle.axisZ = particle.cameraX = particle.cameraY = particle.cameraZ = particle.acrossX = particle.acrossY = float3(0, 0, 0); // LIBERA_SURFACE_AXES sets them
 #if defined(LIBERA_RIBBON_VALUES)
     LiberaRibbonSegment(segment);
     particle.standard = LiberaRibbonStandard(LiberaRibbonValue(0u, 0u), LiberaRibbonValue(1u, 0u), liberaRibbonPlace);

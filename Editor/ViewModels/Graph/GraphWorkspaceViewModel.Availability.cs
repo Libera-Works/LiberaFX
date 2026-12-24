@@ -98,6 +98,7 @@ public sealed partial class GraphWorkspaceViewModel
     /// <summary>The notes of the nodes of a graph level: a renderer's own, and on a particle node those of its renderers.</summary>
     internal static IEnumerable<(Guid NodeId, string Note)> CardNotes(GraphSnapshot level)
     {
+        foreach (var node in NormalSlot.SeeTheSurface(level)) yield return (node, LocalizationService.Shared.Get(NormalSlot.FeedsKey));
         foreach (var node in level.Nodes)
         {
             var notes = string.Join(Environment.NewLine, (node.ChildGraph?.Nodes ?? []).Prepend(node)

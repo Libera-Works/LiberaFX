@@ -5456,6 +5456,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Glow `glow` (`string`): `"rim"`
   - Exponent `exponent` (`float`): `3`
+  - Normal `normal` (`string`): `"bent"`
 
 <span id="node-imageinvert"></span>
 #### Invert
@@ -5720,12 +5721,13 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 <span id="node-imageresult"></span>
 #### Result
 
-`ImageResult` — The result of the image graph: wire a colour to Color, or turn on separate channels and wire or set R, G, B and A.
+`ImageResult` — The result of the image graph: wire a colour to Color, or turn on separate channels and wire or set R, G, B and A. Normal, in a material, is where its surface seems to face: Fresnel and Surface Normal see it. It changes the look only; particles that leave the model follow the model's own normals.
 
-- **Inputs:** Output `color`: `FloatX4`, R `r`: `FloatX4`, G `g`: `FloatX4`, B `b`: `FloatX4`, A `a`: `FloatX4`
+- **Inputs:** Output `color`: `FloatX4`, R `r`: `FloatX4`, G `g`: `FloatX4`, B `b`: `FloatX4`, A `a`: `FloatX4`, Normal `normal`: `FloatX4`
 - **Outputs:** None
 - **Usable in:** Procedural Texture, Procedural Material
 - **Settings and defaults:**
+  - Normal is `normalIs` (`string`): `"picture"`
   - Map R, G, B, A separately (render targets) `channels` (`bool`): `false`
   - R: channel (0 = X/R to 3 = W/A) `rComponent` (`int`): `0`
   - R: value without a wire `rConstant` (`float`): `0`
@@ -5890,6 +5892,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 - **Usable in:** Procedural Material
 - **Settings and defaults:**
   - Space `space` (`string`): `"world"`
+  - Normal `normal` (`string`): `"bent"`
 
 <span id="node-imagetexturesample"></span>
 #### TextureSample

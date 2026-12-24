@@ -23,7 +23,9 @@ internal enum PixelStepKind
     /// <summary>Material only.</summary>
     Fresnel,
     /// <summary>Material only.</summary>
-    SurfaceNormal
+    SurfaceNormal,
+    /// <summary>Material only: what the Normal slot of its result says, as a normal of the world.</summary>
+    BendNormal
 }
 
 /// <summary>Four floats of a program.</summary>

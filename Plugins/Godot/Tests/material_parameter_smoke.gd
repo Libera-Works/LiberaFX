@@ -190,6 +190,9 @@ func run() -> void:
 		await ribbon_values(engine + "-trail")
 		await ribbon_tiles(engine + "-chain")
 		await ribbon_normal("normal-" + engine + "-chain", Vector3(0.6, 0, -0.8))
+		await ribbon_normal("bump-" + engine + "-chain", BUMP_CHAIN[engine])
+		for renderer in ["sprite", "model"]:
+			await ribbon_normal("bump-" + engine + "-" + renderer, BUMP_FLAT[renderer])
 		await ribbon_normal("normalcamera-" + engine + "-chain", Vector3(0.6, 0, 0.8)) # its Z looks at the viewer
 	await ribbon_tiles("direct-ribbon")
 	if not compatibility: # it blends in the screen's colour space, and draws no GPU particles
@@ -609,6 +612,12 @@ func ribbon_values(ribbon: String) -> void:
 	check(own.size() >= 2, "%s: each segment has the random value of a particle (%s)" % [what, randoms])
 	await finish(players)
 
+
+# The normals of the bump-* effects: a picture in the Normal slot that leans by (0.28, -0.6) along U and V. On the strip U runs down, from
+# the oldest particle, and V along (0.8, 0, 0.6). Sprites and the flat model show it in the axes of the camera: U to the right, V down on a sprite and up on a Plane.
+# The V of a GPU ribbon runs the other way across the strip in Godot alone (its draw takes the side in Godot's mirrored axes), so its lean does too.
+const BUMP_CHAIN := {"cpu": Vector3(-0.03, -0.28, -0.9595), "gpu": Vector3(0.93, -0.28, -0.2395)}
+const BUMP_FLAT := {"sprite": Vector3(0.28, 0.6, 0.7494), "model": Vector3(0.28, -0.6, 0.7494)}
 
 # #490: Surface Normal / 2 + 0.5 on a strip that faces (0.6, 0, -0.8) in LIBERA's axes, whose Z is Godot's -Z.
 func ribbon_normal(what: String, normal: Vector3) -> void:

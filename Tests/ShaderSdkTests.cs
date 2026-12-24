@@ -427,7 +427,9 @@ ParticleMaterialValues MakeParticle()
     particle.standard=float4(0,0,0,0); particle.color=particle.standard; particle.custom0=particle.standard;
     particle.custom1=particle.standard; particle.custom2=particle.standard; particle.custom3=particle.standard; particle.index=0.0;
     particle.spriteCurrent=particle.standard; particle.spriteNext=particle.standard; particle.spriteTime=particle.standard;
-    particle.view=float4(65504.0,65504.0,0,0);
+    particle.view=float4(65504.0,65504.0,0,0); particle.normal=float3(0,0,1); particle.toward=particle.normal;
+    particle.axisX=float3(1,0,0); particle.axisY=float3(0,1,0); particle.axisZ=float3(0,0,1); particle.acrossX=particle.axisX; particle.acrossY=particle.axisY;
+    particle.cameraX=particle.axisX; particle.cameraY=particle.axisY; particle.cameraZ=particle.axisZ;
     particle.lodFade=float4(0,0,0,0); return particle;
 }
 """;

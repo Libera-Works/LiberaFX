@@ -277,7 +277,7 @@
   "Procedural.Close": "Close",
   "Procedural.Palette": "Modifiers",
   "Procedural.CannotShow": "These cards cannot show this image graph. Nothing in it was changed.",
-  "Procedural.ResultHint": "The result of the image graph: wire a colour to Color, or turn on separate channels and wire or set R, G, B and A.",
+  "Procedural.ResultHint": "The result of the image graph: wire a colour to Color, or turn on separate channels and wire or set R, G, B and A. Normal, in a material, is where its surface seems to face: Fresnel and Surface Normal see it. It changes the look only; particles that leave the model follow the model's own normals.",
   "Procedural.Result.RComponent": "R: channel (0 = X/R to 3 = W/A)",
   "Procedural.Result.RConstant": "R: value without a wire",
   "Procedural.Result.GComponent": "G: channel (0 = X/R to 3 = W/A)",

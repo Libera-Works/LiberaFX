@@ -23,7 +23,8 @@ static_assert(static_cast<int>(PixelOperation::PixelSize) == 1024 && static_cast
     static_cast<int>(PixelOperation::Noise) == 1035 && static_cast<int>(PixelOperation::ColorRamp) == 1039 &&
     static_cast<int>(PixelOperation::Curve) == 1040 && static_cast<int>(PixelOperation::OutputChannels) == 1045 &&
     static_cast<int>(PixelOperation::ExposureCompensation) == 1057 &&
-    static_cast<int>(PixelOperation::Lines) == 1058 && static_cast<int>(PixelOperation::Fresnel) == 1059 && static_cast<int>(PixelOperation::SurfaceNormal) == 1060 && static_cast<int>(PixelOperation::End) == 1061);
+    static_cast<int>(PixelOperation::Lines) == 1058 && static_cast<int>(PixelOperation::Fresnel) == 1059 && static_cast<int>(PixelOperation::SurfaceNormal) == 1060 &&
+    static_cast<int>(PixelOperation::BendNormal) == 1061 && static_cast<int>(PixelOperation::End) == 1062);
 static_assert(static_cast<int>(FusedPixelOperation::MultiplyAdd) == 1000 && static_cast<int>(FusedPixelOperation::PowerPositive) == 1006 && kPixelSaturate == 256);
 
 auto fixtureBytes() -> std::vector<std::uint8_t>

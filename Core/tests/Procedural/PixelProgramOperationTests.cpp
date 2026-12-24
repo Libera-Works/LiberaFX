@@ -408,6 +408,30 @@ void testParticle()
     expect("Surface Normal of the camera in the middle", surfaceNormal(0.5f, 0.5f, 1), {0, 0, 1, 1});
     expect("Surface Normal of the camera on the right", surfaceNormal(0.9f, 0.5f, 1), {0.8f, 0, 0.6f, 1});
     expect("Surface Normal beside the ball", surfaceNormal(0.01f, 0.01f), {0, 0, 0, 1});
+    // What the Normal slot says (#490): a picture along U and V, or a direction in the world.
+    const auto bend = [&](float x, float y, const Row& slot, std::uint32_t kind, PixelOperation reader = PixelOperation::BendNormal, std::uint32_t variant = 0) {
+        program = ProgramBuilder{};
+        auto place = Place{};
+        place.u = x;
+        place.v = y;
+        program.step(PixelOperation::BendNormal, 1, program.value(slot[0], slot[1], slot[2], slot[3]), kLbNone, kLbNone, kLbNone, 0, kind);
+        if (reader == PixelOperation::BendNormal) return run(program, place);
+        const auto second = reader == PixelOperation::Fresnel ? program.value(1) : kLbNone;
+        return run(program.step(reader, 0, 1, second, kLbNone, kLbNone, 0, variant), place);
+    };
+    expect("A flat picture", bend(0.9f, 0.5f, {0.5f, 0.5f, 1, 1}, 0), {0.8f, 0, -0.6f, 1});
+    expect("Red leans along U", bend(0.5f, 0.5f, {1, 0.5f, 0.5f, 1}, 0), {1, 0, 0, 1});
+    expect("Green leans along V, down in the picture", bend(0.5f, 0.5f, {0.5f, 1, 0.5f, 1}, 0), {0, -1, 0, 1});
+    expect("Red on a slope", bend(0.9f, 0.5f, {0.8f, 0.5f, 0.9f, 1}, 0), {1, 0, 0, 1});
+    expect("Past the rim it stops at the rim", bend(0.9f, 0.5f, {1, 0.5f, 0.5f, 1}, 0), {1, 0, 0, 1});
+    expect("A direction in the world", bend(0.5f, 0.5f, {0, 3, 0, 1}, 1), {0, 1, 0, 1});
+    expect("A direction straight away from the camera", bend(0.5f, 0.5f, {0, 0, 1, 1}, 1), {0, 0, -1, 1});
+    expect("No direction", bend(0.9f, 0.5f, {0, 0, 0, 1}, 1), {0.8f, 0, -0.6f, 1});
+    expect("A bump beside the ball", bend(0.01f, 0.01f, {1, 0.5f, 0.5f, 1}, 0), {0, 0, 0, 1});
+    expect("Fresnel sees the bend", bend(0.5f, 0.5f, {0.8f, 0, -0.6f, 1}, 1, PixelOperation::Fresnel), all(0.4f));
+    expect("Fresnel beside the ball, bent", bend(0.01f, 0.01f, {1, 0.5f, 0.5f, 1}, 0, PixelOperation::Fresnel), all(0));
+    expect("Surface Normal sees the bend", bend(0.5f, 0.5f, {0.8f, 0, -0.6f, 1}, 1, PixelOperation::SurfaceNormal), {0.8f, 0, -0.6f, 1});
+    expect("Surface Normal sees the bend, camera", bend(0.5f, 0.5f, {0.8f, 0, -0.6f, 1}, 1, PixelOperation::SurfaceNormal, 1), {0.8f, 0, 0.6f, 1});
     program = ProgramBuilder{};
     expect("Sprite Time", run(program.step(PixelOperation::SpriteTime, 0)), all(0));
 }

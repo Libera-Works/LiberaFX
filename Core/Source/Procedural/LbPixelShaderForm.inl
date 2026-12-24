@@ -48,6 +48,7 @@ inline auto samplePicture(PixelContext& context, uint slot, float2 uv) -> float4
 #define kSlotTexture2 2u
 #define kSlotTexture3 3u
 #define LIBERA_PIXEL_SIZE(uv) splatfloat2(1.0f / static_cast<float>(context.program.resolution))
+#define LIBERA_PIXEL_SLOPE(uv) float4{1.0f, 0.0f, 0.0f, 1.0f} // as acrossX and acrossY below: along U, and along V
 #define LIBERA_INSERT(name) LIBERA_INSERT_##name
 #define LIBERA_INSERT_registers
 #define LIBERA_INSERT_customRead                                                                                       \
@@ -82,6 +83,7 @@ inline auto samplePicture(PixelContext& context, uint slot, float2 uv) -> float4
 #undef LIBERA_PIXEL_WRITE
 #undef LIBERA_PIXEL_INPUT
 #undef LIBERA_PIXEL_SIZE
+#undef LIBERA_PIXEL_SLOPE
 #undef LIBERA_INSERT
 #undef LIBERA_INSERT_registers
 #undef LIBERA_INSERT_customRead
@@ -107,7 +109,13 @@ inline auto run(const LiberaProceduralPixelProgram& program, const float* rows, 
     values.view = {65504.0f, 65504.0f, 0.0f, 0.0f};
     // The surface is a ball that fills the picture; there is none around it (#410).
     const auto across = u * 2.0f - 1.0f, up = 1.0f - v * 2.0f, height = 1.0f - across * across - up * up;
-    if (height > 0.0f) values.normal = {across, up, std::sqrt(height)};
+    if (height > 0.0f)
+    {
+        const auto front = std::sqrt(height);
+        values.normal = {across, up, front};
+        values.acrossX = {2.0f, 0.0f, -2.0f * across / front};
+        values.acrossY = {0.0f, -2.0f, 2.0f * up / front};
+    }
     values.toward = {0.0f, 0.0f, 1.0f};
     // One looks at it along LIBERA's Z (#490).
     values.axisX = {1.0f, 0.0f, 0.0f};
@@ -116,7 +124,6 @@ inline auto run(const LiberaProceduralPixelProgram& program, const float* rows, 
     values.cameraX = values.axisX;
     values.cameraY = values.axisY;
     values.cameraZ = {0.0f, 0.0f, 1.0f};
-    values.plane = values.normal;
     auto context = PixelContext{program, rows, rowCount, time, sampler, user, extraCustom, extraCount};
     const auto result = EvaluatePixel({u, v}, values, context);
     if (context.status != LIBERA_OK) return context.status;

@@ -95,12 +95,22 @@ public static class ProceduralGraph
         while (open.TryPop(out var id))
             if (needed.Add(id))
                 foreach (var edge in graph.Connections.Where(edge => edge.TargetNodeId == id)) open.Push(edge.SourceNodeId);
-        var result = graph.Nodes.First(node => IsResult(node.Kind)) with { Parameters = null };
+        var result = graph.Nodes.First(node => IsResult(node.Kind));
+        // A node of the picture looks at the normal that the material's slot bends (#490); one that feeds the slot sees the surface's own.
+        var bent = !IsModel(owner.Kind) && NormalSlot.Feeds(graph, shown) ? null : graph.Connections.FirstOrDefault(edge => edge.TargetNodeId == result.Id && edge.TargetPortId == ProceduralPixelGraph.NormalPort);
+        if (bent is not null)
+        {
+            open.Push(bent.SourceNodeId);
+            while (open.TryPop(out var id))
+                if (needed.Add(id))
+                    foreach (var edge in graph.Connections.Where(edge => edge.TargetNodeId == id)) open.Push(edge.SourceNodeId);
+        }
+        result = result with { Parameters = bent is null ? null : [.. (result.Parameters ?? []).Where(value => value.Id == ProceduralPixelGraph.NormalIsParameter)] };
         return owner with { ChildGraph = graph with
         {
             Nodes = [.. graph.Nodes.Where(node => needed.Contains(node.Id) && !IsResult(node.Kind)), result],
             Connections = [.. graph.Connections.Where(edge => needed.Contains(edge.TargetNodeId) && edge.TargetNodeId != result.Id),
-                new(shown, result.Id, IsModel(owner.Kind) ? "geometry" : "color", "value")]
+                new(shown, result.Id, IsModel(owner.Kind) ? "geometry" : "color", "value"), .. bent is null ? Array.Empty<GraphConnectionSnapshot>() : [bent]]
         } };
     }
 

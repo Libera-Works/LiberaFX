@@ -874,6 +874,8 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                     }
                     if (PictureNodeEditor.Has(op.Kind)) PictureEditor(stage, slot, op);
                     else if (ProceduralResourceSchema.PixelMode(op.Kind) is { } mode) ModeChoice(stage, slot, op, mode);
+                    if (ProceduralResourceSchema.HasNormalChoice(op.Kind))
+                        ChoiceText(stage, L("PictureNodes.Normal"), new[] { L("PictureNodes.Normal.Bent"), L("PictureNodes.Normal.Surface") }, op.OfSurface ? 1 : 0, v => Pixel(slot, x => x with { OfSurface = v == 1 }));
                     if (op.Kind == ProceduralResourceSchema.MaskKind)
                     {
                         for (var lane = 0; lane < 4; ++lane)
@@ -935,7 +937,11 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                     Choice(_inspector, "Output", sources.Select(source => source.Label), Array.FindIndex(sources, source => source.Source == r.OutputRegister),
                         v => Save(Recipe with { OutputRegister = sources[v].Source }));
                 }
-                if (!Model && ProceduralResourceSchema.Name(_node.Definition.Kind) == "ProceduralMaterial") OutputChannelsEditor(r);
+                if (!Model && ProceduralResourceSchema.Name(_node.Definition.Kind) == "ProceduralMaterial")
+                {
+                    NormalSlotEditor(r);
+                    OutputChannelsEditor(r);
+                }
                 _inspector.Children.Add(new TextBlock { Text = StageSummary(r, -2), TextWrapping = Avalonia.Media.TextWrapping.Wrap });
             }
         }
@@ -945,6 +951,17 @@ public sealed partial class ProceduralWorkspaceView : UserControl
             FocusSelected();
         }
         RefreshTexturePreview();
+    }
+    private static string L(string key) => LocalizationService.Shared.Get(key);
+    // The Normal slot of a material (#490).
+    private void NormalSlotEditor(ProceduralRecipe r)
+    {
+        var sources = Sources(r, r.Operations.Length).Prepend((Label: L("PictureNodes.Normal.Own"), Source: 0u)).ToArray();
+        ChoiceText(_inspector, L("PictureNodes.Normal"), sources.Select(source => source.Label), Array.FindIndex(sources, source => source.Source == r.NormalRegister),
+            v => Save(Recipe with { NormalRegister = sources[v].Source }));
+        if (r.NormalRegister != 0)
+            ChoiceText(_inspector, L("PictureNodes.NormalIs"), new[] { L("PictureNodes.NormalIs.Picture"), L("PictureNodes.NormalIs.World") }, r.NormalInWorld ? 1 : 0, v => Save(Recipe with { NormalInWorld = v == 1 }));
+        _inspector.Children.Add(new TextBlock { Text = L("PictureNodes.Normal.Tip"), FontSize = 11.5, TextWrapping = Avalonia.Media.TextWrapping.Wrap });
     }
     // The Procedural Material RGBA output mapping (post-process.md §1.4): off = the Output operation's colour.
     private void OutputChannelsEditor(ProceduralRecipe r)
@@ -1078,6 +1095,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         {
             Operations = next.Select((op, i) => ProceduralResourceSchema.MapPixelInputs(op, row => MapRow(row, (uint)i))).ToArray(),
             OutputRegister = output != 0 ? output : (uint)next.Length,
+            NormalRegister = Map(old.NormalRegister, (uint)next.Length),
             // A mapped channel whose operation was removed becomes the constant 0.
             OutputChannels = old.OutputChannels?.Select(channel => channel.Register is { } register
                 ? Map(register, (uint)next.Length) is var mapped and not 0 ? channel with { Register = mapped } : channel with { Register = null, Constant = 0 }

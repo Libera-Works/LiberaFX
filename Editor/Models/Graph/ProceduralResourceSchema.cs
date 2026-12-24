@@ -37,6 +37,9 @@ public sealed record ProceduralPixelOperation
     /// <summary>A Noise, Curl Noise or Tiles with a Scale of its own upwards. Off: the first Scale counts for both.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Stretch { get; init; }
+    /// <summary>A Fresnel or Surface Normal that looks at the surface itself, also where the material's Normal slot bends it (#490).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool OfSurface { get; init; }
     /// <summary>The curve of a Curve node, over an input from 0 to 1.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public GpuCurveData? Curve { get; init; }
@@ -116,6 +119,12 @@ public sealed record ProceduralRecipe
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ProceduralOutputChannel[]? OutputChannels { get; init; }
+    /// <summary>What the Normal slot of a Procedural Material reads, a <see cref="PixelSource"/> (#490). 0: the surface's own normal.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public uint NormalRegister { get; init; }
+    /// <summary>The slot reads a direction in the world, not a normal picture.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool NormalInWorld { get; init; }
 }
 
 public static class ProceduralResourceSchema
@@ -221,6 +230,10 @@ public static class ProceduralResourceSchema
     public static bool IsRetired(uint kind) => kind is >= 9 and <= 15;
     /// <summary>Pixel operations that read particle or sprite data: Procedural Material only.</summary>
     public static bool IsMaterialOnly(uint kind) => kind is 30 or >= 33 and <= 39 or >= 43 and <= 45 or DepthFadeKind or CameraFadeKind or LodFadeKind or ExposureCompensationKind or FresnelKind or SurfaceNormalKind;
+    /// <summary>Pixel operations that look at the normal, and can choose which one.</summary>
+    public static bool HasNormalChoice(uint kind) => kind is FresnelKind or SurfaceNormalKind;
+    /// <summary>Whether an operation sees what the Normal slot of its material says.</summary>
+    public static bool ReadsNormal(ProceduralPixelOperation op) => HasNormalChoice(op.Kind) && !op.OfSurface;
     /// <summary>Pixel operations that are too heavy to run at each pixel of a draw: Procedural Texture only.</summary>
     public static bool IsTextureOnly(uint kind) => kind == LinesKind;
     /// <summary>Pixel operations that sample one of the material's texture slots (values[0]).</summary>
@@ -542,6 +555,10 @@ public static class ProceduralResourceSchema
             throw new InvalidDataException("Procedural Material RGBA output needs four channels, each an operation's value channel " +
                 "(1..operations, X..W) or a finite constant.");
         }
+        if (r.NormalRegister != 0 && kind != "ProceduralMaterial")
+            throw new InvalidDataException("The Normal of the Result belongs to a Procedural Material: a texture has no surface. Take the wire away, and put the picture into the Normal of the material that uses it.");
+        if (r.NormalRegister != 0 && (PixelSource.Row(r.NormalRegister) < 1 || !PixelSource.IsValid(r.NormalRegister, r.Operations, r.Operations.Length)))
+            throw new InvalidDataException("The Normal of the Result reads an operation that is not there.");
         if (kind == "ProceduralModel") GeometryBudget.Check(ProceduralGeometryGraph.Rows(r), _ => 0);
     }
     /// <summary>The pins of a Sweep node stand beside those of the modifiers, under the next number after theirs.</summary>

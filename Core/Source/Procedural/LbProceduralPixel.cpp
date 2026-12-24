@@ -59,8 +59,8 @@ constexpr Rule kLbRules[] = {
     {number(Op::Tiles), kLbABC, 0, 4, false, false}, {number(Op::Shape), kLbABC, 0, 1, false, false},
     {number(Op::Edge), kLbABC, 0, 6, false, false}, {number(Op::PolarUv), kLbABC, 0, 2, false, false},
     {number(Op::ExposureCompensation), kLbAB, 0, 0, false, true},
-    {number(Op::Lines), kLbA, 0, 1, true, false}, {number(Op::Fresnel), kLbB, 0, 1, false, true},
-    {number(Op::SurfaceNormal), 0, 0, 1, false, true},
+    {number(Op::Lines), kLbA, 0, 1, true, false}, {number(Op::Fresnel), kLbB, kLbA, 1, false, true},
+    {number(Op::SurfaceNormal), 0, kLbA, 1, false, true}, {number(Op::BendNormal), kLbA, 0, 1, false, true},
 };
 
 auto whole(float value, float low, float high) -> bool { return value >= low && value <= high && value == std::floor(value); }

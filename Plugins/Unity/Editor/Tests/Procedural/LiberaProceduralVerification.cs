@@ -31,9 +31,25 @@ namespace LiberaFx.Unity.Editor
         private const string FresnelBall = "FresnelBall";
         // #490: the same ball, red, green and blue where the X, Y and Z of its normal in the axes of the world are above 0.3.
         // The second one has the axes of the camera: right and up in the picture, and towards the viewer.
-        private static readonly string[] NormalBalls = { "SurfaceNormalBall", "SurfaceNormalBallCamera" };
+        private static readonly string[] NormalBalls = { "SurfaceNormalBall", "SurfaceNormalBallCamera", "BentNormalBall", "BentNormalBallWorld" };
         // The colour that a pixel must have follows from where its ray meets the ball. Pixels at the rim, and those near 0.3, are left out.
-        private static void CheckNormals(Camera camera, Color32[] pixels, int width, int height, string name, string view)
+        // The last two have a wire in the Normal slot of their material: a picture that leans by (0.6, 0.3) along U and V, and a direction in the world, the
+        // surface's own normal as (y, z, x). A normal that would point away from the camera stops at the rim.
+        private static Vector3 Bent(string name, Vector3 own, Vector3 place, Transform owner, Vector3 along)
+        {
+            var bent = new Vector3(own.y, own.z, own.x);
+            if (name == NormalBalls[2])
+            {
+                // The ways of U and V on the ball that Core makes, at this place in the owner's own axes.
+                var u = owner.TransformVector(new Vector3(-place.z, 0, place.x)).normalized;
+                var v = owner.TransformVector(Vector3.up - place * place.y).normalized;
+                bent = own * .7416f + u * .6f + v * .3f;
+            }
+            var away = Vector3.Dot(bent, -along);
+            if (away < 0) bent += along * away;
+            return bent.magnitude < .15f ? Vector3.zero : bent.normalized; // looks straight away: every way to the rim is as good
+        }
+        private static void CheckNormals(Transform owner, Camera camera, Color32[] pixels, int width, int height, string name, string view)
         {
             var (right, wrong) = (0, 0);
             for (var y = 0; y < height; y += 2)
@@ -45,7 +61,14 @@ namespace LiberaFx.Unity.Editor
                     var root = middle * middle - ray.origin.sqrMagnitude + 1;
                     if (root < .05f) continue;
                     var normal = ray.origin + ray.direction * (-middle + (inside ? 1 : -1) * Mathf.Sqrt(root));
+                    var place = owner.InverseTransformPoint(normal);
                     if (inside) normal = -normal;
+                    if (name.StartsWith("Bent", StringComparison.Ordinal))
+                    {
+                        if (Math.Abs(place.y) > .9f) continue; // U has no way at the poles
+                        normal = Bent(name, normal, place, owner, ray.direction);
+                        if (normal == Vector3.zero) continue;
+                    }
                     if (name == NormalBalls[1]) normal = Vector3.Scale(camera.transform.InverseTransformDirection(normal), new Vector3(1, 1, -1));
                     if (Enumerable.Range(0, 3).Any(axis => Math.Abs(normal[axis] - .3f) < .04f)) continue;
                     var c = pixels[y * width + x];
@@ -179,18 +202,19 @@ namespace LiberaFx.Unity.Editor
                     var turned = Quaternion.AngleAxis(40, new Vector3(1, 2, 3));
                     var (straight, aslant) = (new Vector3(0, 0, -3), new Vector3(1.6f, 1.2f, 1.8f));
                     // Turning or mirroring the owner changes nothing; from inside one sees the other side.
+                    var time = 0.0; // the owner is read when the effect advances
                     foreach (var (view, eye, angle, rotation, scale) in new[] { ("front", straight, 60f, Quaternion.identity, 1f), ("aslant", aslant, 60f, Quaternion.identity, 1f),
                         ("turned", aslant, 60f, turned, 1f), ("mirrored", aslant, 60f, turned, -1f), ("orthographic", aslant, 0f, turned, 1f), ("inside", straight * .001f, 100f, turned, 1f) })
                     {
                         owner.transform.rotation = rotation; owner.transform.localScale = new Vector3(scale, 1, 1);
                         camera.orthographic = angle == 0; if (angle > 0) camera.fieldOfView = angle;
                         camera.transform.position = eye; camera.transform.LookAt(Vector3.zero);
-                        Require(player.AdvancePreview(.1) == NativeResult.Ok, name + ": " + player.LastError);
+                        Require(player.AdvancePreview(time += .1) == NativeResult.Ok, name + ": " + player.LastError);
                         await NextFrame();
                         var ball = Capture(camera, target, image);
                         File.WriteAllBytes(Path.Combine(output, name + "-" + view + ".png"), image.EncodeToPNG());
                         LiberaTestCapture.Save(image, name + "-" + view);
-                        CheckNormals(camera, ball, image.width, image.height, name, view);
+                        CheckNormals(owner.transform, camera, ball, image.width, image.height, name, view);
                     }
                     // Two cameras in one frame.
                     owner.transform.localScale = Vector3.one; camera.fieldOfView = 60;
@@ -198,7 +222,7 @@ namespace LiberaFx.Unity.Editor
                     foreach (var (view, eye) in new[] { ("first camera", straight), ("second camera", aslant) })
                     {
                         camera.transform.position = eye; camera.transform.LookAt(Vector3.zero);
-                        CheckNormals(camera, Capture(camera, target, image), image.width, image.height, name, view);
+                        CheckNormals(owner.transform, camera, Capture(camera, target, image), image.width, image.height, name, view);
                     }
                     Require(player.Stop() == NativeResult.Ok, "Stop failed.");
                     UnityEngine.Object.DestroyImmediate(owner); owner = null;

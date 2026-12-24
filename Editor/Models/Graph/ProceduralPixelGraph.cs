@@ -13,6 +13,11 @@ public static class ProceduralPixelGraph
 {
     public const string OperatorPrefix = "libera.nodes.image/";
     public const string ResultKind = "ImageResult";
+    /// <summary>The slot of a material's result that says its normal, and what it takes (#490).</summary>
+    public const string NormalPort = "normal", NormalIsParameter = "normalIs";
+    public static readonly string[] NormalIs = ["picture", "world"];
+    // Which normal a Fresnel or Surface Normal looks at.
+    private static readonly (string Parameter, string[] Names) NormalOf = ("normal", ["bent", "surface"]);
     private const string LinkParameter = "link";
     private const string Lanes = "rgba";
     private const double RowHeight = 280;
@@ -125,6 +130,8 @@ public static class ProceduralPixelGraph
         var result = previous?.Nodes.FirstOrDefault(node => IsResult(node.Kind))?.Id ?? StageId(owner, ResultStage);
         var values = new List<NodeParameterSnapshot>();
         if (recipe.OutputRegister > 0) edges.Add(new(ids[PixelSource.Row(recipe.OutputRegister) - 1], result, "color", OutputPort(recipe, recipe.OutputRegister)));
+        if (recipe.NormalRegister > 0) edges.Add(new(ids[PixelSource.Row(recipe.NormalRegister) - 1], result, NormalPort, OutputPort(recipe, recipe.NormalRegister)));
+        if (recipe.NormalInWorld) values.Add(Value(NormalIsParameter, "string", NormalIs[1]));
         if (recipe.OutputChannels is { } channels)
         {
             values.Add(Value("channels", "bool", true));
@@ -160,7 +167,7 @@ public static class ProceduralPixelGraph
         int[] Sources(IEnumerable<uint> sources) => sources.Select(PixelSource.Row).Where(register => register > 0).Select(register => (int)register - 1).Distinct().ToArray();
         var sources = recipe.Operations.Select((op, row) => Sources(Enumerable.Range(0, ProceduralResourceSchema.PixelInputCount(op.Kind))
             .Select(input => ProceduralResourceSchema.PixelInput(op, input)).Where(register => register <= row)))
-            .Append(Sources([recipe.OutputRegister, .. (recipe.OutputChannels ?? []).Select(channel => channel.Register ?? 0)])).ToArray();
+            .Append(Sources([recipe.OutputRegister, .. (recipe.OutputChannels ?? []).Select(channel => channel.Register ?? 0), recipe.NormalRegister])).ToArray();
         var column = new int[count + 1];
         for (var i = 0; i < count; i++) column[i] = sources[i].Select(source => column[source] + 1).DefaultIfEmpty().Max();
         column[count] = column.Max() + 1;
@@ -202,6 +209,8 @@ public static class ProceduralPixelGraph
         {
             Operations = rows.Operations.ToArray(),
             OutputRegister = output,
+            NormalRegister = rows.Read(result, NormalPort),
+            NormalInWorld = Mode(result, resultDefinition, (NormalIsParameter, NormalIs)) == 1,
             OutputChannels = !Read(result.Parameters, resultDefinition, "channels").GetBoolean() ? null :
                 Lanes.Select(lane => new ProceduralOutputChannel
                 {
@@ -356,6 +365,7 @@ public static class ProceduralPixelGraph
             LinesFrom = kind == ProceduralResourceSchema.LinesKind ? LinesFrom(node, definition) : null,
             Mode = ProceduralResourceSchema.PixelMode(kind) is { } mode ? Mode(node, definition, mode) : 0,
             Stretch = PictureCards.HasStretch(kind) && Read(node.Parameters, definition, NoiseCard.StretchParameter).GetBoolean(),
+            OfSurface = ProceduralResourceSchema.HasNormalChoice(kind) && Mode(node, definition, NormalOf) == 1,
             Exposed = ProceduralGraph.ExposedBits(node.Kind, node.Parameters),
             Id = node.Id,
             Name = node.Name == definition.Name ? null : node.Name,
@@ -417,6 +427,7 @@ public static class ProceduralPixelGraph
             result.AddRange([Value(PictureLineSource.From, "string", PictureLineSource.FromPointSet), Value(PictureLineSource.PointSetId, "string", source.PointSet),
                 Value("seenFrom", "string", PictureLineSource.Sides[source.SeenFrom]), Value("margin", "float", source.Margin), Value("width", "float", source.Width)]);
         if (ProceduralResourceSchema.PixelMode(op.Kind) is { } mode && (op.Kind != ProceduralResourceSchema.ColorRampKind || op.Mode != 0)) result.Add(Value(mode.Parameter, "string", mode.Names[op.Mode]));
+        if (op.OfSurface) result.Add(Value(NormalOf.Parameter, "string", NormalOf.Names[1]));
         if (PictureCards.HasStretch(op.Kind)) result.Add(Value(NoiseCard.StretchParameter, "bool", op.Stretch));
         if (definition.Parameters.Any(parameter => parameter.Id == "seed")) result.Add(Value("seed", "int", unchecked((int)op.Seed)));
         if (ProceduralGraph.ExposedValue(definition.Kind, op.Exposed) is { } exposed) result.Add(exposed);
