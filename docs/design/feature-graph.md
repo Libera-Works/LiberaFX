@@ -917,7 +917,7 @@ Built-in sample effects and templates authored in code and shipped as .lfxproj s
 
 - Depends on: `cpu-particles`, `gpu-particles`, `world-field`, `ribbon`, `constraints`, `splines-curves`, `metaball`, `post-process`, `render-targets`, `point-sets`
 - Used by: `emit-patterns`, `past-assets`, `reference-effects`, `sample-checks`
-- Files: `Editor/Services/Samples/ParticleSamples.cs`, `Editor/Services/Samples/ParticleSamples.RenderTargets.cs`, `Editor/Services/Samples/ParticleSamples.ScanDome.cs`, `Tests/ScanDomeTests.cs`, `Editor/Services/Samples/EffectSampleAuthoring.cs`, `Editor/Services/Samples/GameEffectTemplates.cs`, `Editor/Assets/Samples/**`, `Samples/**`, `Tests/ParticleSamplesTests.cs`, `Tests/SampleSpawnSourceTests.cs`, `Tests/EffectSampleAuthoringTests.cs`, `Tests/SampleRegeneration.cs`
+- Files: `Editor/Services/Samples/ParticleSamples.cs`, `Editor/Services/Samples/ParticleSamples.RenderTargets.cs`, `Editor/Services/Samples/ParticleSamples.ScanDome.cs`, `Tests/ScanDomeTests.cs`, `Editor/Services/Samples/ParticleSamples.WaterMagic.cs`, `Editor/Services/Samples/ParticleSamples.NumberStage.cs`, `Tests/WaterMagicTests.cs`, `Editor/Services/Samples/EffectSampleAuthoring.cs`, `Editor/Services/Samples/GameEffectTemplates.cs`, `Editor/Assets/Samples/**`, `Samples/**`, `Tests/ParticleSamplesTests.cs`, `Tests/SampleSpawnSourceTests.cs`, `Tests/EffectSampleAuthoringTests.cs`, `Tests/SampleRegeneration.cs`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |

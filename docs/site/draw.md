@@ -88,6 +88,20 @@ Particles that come close melt into one smooth body.
 
 **Tip:** keep Voxel Size large while you work, and lower it at the end.
 
+<a id="water-magic"></a>
+
+#### A spell of water
+
+![Four moments of CpuWaterMagic: two bands draw a ring, they melt into one ball, the ball bursts into arms, the arms tear into drops](images/water-magic.jpg)
+
+Open `CpuWaterMagic.lfxproj`. No force moves this water: in **Update** every ball finds its place by its number and the time.
+
+* **Place and size:** the water is where the effect is, and as large as the effect. Move and scale the effect to hit something. **Middle of the spell** lifts the ball 1.55 m; set it to 0 to have the ball on the effect itself.
+* **The moment of the hit:** the ball bursts 3.95 seconds after the start. The game then hears the signal **WaterBurst**.
+* **Another look each time:** one angle comes from the [seed](quaternion-random.md) of the play. The same seed gives the same water.
+* **Loose drops** are small models, not metaballs. Many loose metaballs far apart need a large grid, and that is heavy.
+* **The look** is in two materials. **Bends the picture** shifts what is behind the water. **Water** paints its colour, the sky on its rim and the highlights. The highlights are painted, so they do not follow the lights of the scene.
+
 <a id="ribbon-and-decal"></a>
 
 ### Ribbon

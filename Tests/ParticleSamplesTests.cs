@@ -93,7 +93,7 @@ internal static class ParticleSamplesTests
                         draw.GetProperty("assetPath").GetString() == "builtin:procedural-material"))
                     throw new InvalidOperationException(name + " must draw its line as a ribbon with a Procedural Material.");
             }
-            else if (name.StartsWith("Cpu", StringComparison.Ordinal) && name != "CpuMetaball")
+            else if (name.StartsWith("Cpu", StringComparison.Ordinal) && name is not ("CpuMetaball" or ParticleSamples.WaterMagicName))
             {
                 using var render = JsonDocument.Parse(package.RootRenderConfiguration);
                 // #155: a sample's Direct Ribbon Renderer shares cpuParticles[]; the glow sprite is the first other entry.
@@ -242,6 +242,7 @@ internal static class ParticleSamplesTests
         ReferenceEffects();
         SwordTrailAtThirtyFrames();
         ScanDomeTests.Run(); // #476
+        WaterMagicTests.Run(); // #489
     }
 
     // #287: in a game with 30 frames a second the blade's emitter stands at one place in each frame. Two particles there would fold the ribbon.
