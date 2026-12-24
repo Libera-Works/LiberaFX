@@ -619,7 +619,8 @@ auto ProceduralPackageRenderer::testModelMeshes() const -> std::vector<godot::Re
 #endif
 
 auto ProceduralPackageRenderer::resolveMaterialFormat(const std::uint8_t* container, std::uint64_t instance,
-    const std::string& resourceId, procedural_adapter::Blend& blend, bool& doubleSided, bool* readsLodFade) const -> bool
+    const std::string& resourceId, procedural_adapter::Blend& blend, bool& doubleSided, bool* readsLodFade,
+    bool* readsNormal) const -> bool
 {
     if (!impl_) return false;
     auto target = procedural_godot::Id{};
@@ -629,6 +630,7 @@ auto ProceduralPackageRenderer::resolveMaterialFormat(const std::uint8_t* contai
         const auto found = scope->resources.find(resourceId);
         if (found == scope->resources.end() || !found->second || !found->second->native) return false;
         if (readsLodFade) *readsLodFade |= procedural_adapter::readsLodFade(found->second->native->definition()); // #285
+        if (readsNormal) *readsNormal |= procedural_adapter::readsNormal(found->second->native->definition()); // #501
         blend = found->second->native->definition().blend;
         doubleSided = found->second->native->definition().doubleSided;
         return true;

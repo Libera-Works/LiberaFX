@@ -9,6 +9,7 @@
 #include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
 
+#include <algorithm>
 #include <cmath>
 
 namespace liberafx::godot_adapter {
@@ -121,6 +122,13 @@ static auto stripArrays(const ribbon_adapter::Geometry::Mesh& data, const godot:
     arrays.resize(godot::Mesh::ARRAY_MAX);
     arrays[godot::Mesh::ARRAY_VERTEX] = positions;
     arrays[godot::Mesh::ARRAY_TEX_UV] = uvs;
+    if (!data.normals.empty())
+    {
+        auto normals = godot::PackedFloat32Array{};
+        normals.resize(vertexCount * 3);
+        std::copy_n(data.normals.data(), vertexCount * 3, normals.ptrw());
+        arrays[godot::Mesh::ARRAY_CUSTOM1] = normals;
+    }
     if (data.material.rows.size() >= data.counts.vertices * std::size_t{2} && !data.material.rows.empty())
     {
         auto segments = godot::PackedVector2Array{};
@@ -190,7 +198,7 @@ auto RibbonRenderer::updateViewVariants(godot::Node3D& scope, const SpawnableHos
             }
             variant.mesh->add_surface_from_arrays(godot::Mesh::PRIMITIVE_TRIANGLES, stripArrays(variant.data, sortShift_, valued() ? values_.add(variant.data.material) : 0u), {},
                 godot::Dictionary{},
-                static_cast<std::int64_t>(godot::Mesh::ARRAY_CUSTOM_RGBA_FLOAT) << godot::Mesh::ARRAY_FORMAT_CUSTOM0_SHIFT);
+                ribbon_material::customFormat(!variant.data.normals.empty()));
             variant.mesh->surface_set_material(0, material);
             variant.mesh->set_custom_aabb(mesh_->get_custom_aabb());
         }

@@ -248,6 +248,27 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_particle_values(LiberaRib
     return LIBERA_OK;
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_set_surface_normals(LiberaRibbonAdapterHandle adapter, uint8_t enabled)
+{
+    if (!adapter) return LIBERA_INVALID_HANDLE;
+    if (adapter->owner != std::this_thread::get_id()) return LIBERA_BUSY;
+    adapter->geometry.setSurfaceNormals(enabled != 0);
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_surface_normals(LiberaRibbonAdapterHandle adapter, uint32_t slot,
+    const float** outNormals, uint32_t* outVertexCount)
+{
+    if (!adapter) return LIBERA_INVALID_HANDLE;
+    if (!outNormals || !outVertexCount || (slot != LIBERA_RIBBON_OWN_STRIP && slot >= adapter->views.size())) return LIBERA_INVALID_ARGUMENT;
+    const auto own = slot == LIBERA_RIBBON_OWN_STRIP;
+    const auto& normals = own ? adapter->geometry.surfaceNormals() : adapter->views[slot].normals;
+    const auto count = own ? adapter->geometry.counts().vertices : adapter->views[slot].counts.vertices;
+    *outNormals = normals.empty() ? nullptr : normals.data();
+    *outVertexCount = normals.empty() ? 0u : count;
+    return LIBERA_OK;
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_set_topology_compute(LiberaRibbonAdapterHandle adapter,
     const LiberaTopologyComputeExecutor* executor)
 {

@@ -60,7 +60,7 @@ C ABI は、スポーナブルホスト、Game I/O、イベント、CPU パー�
 | `renderer/Procedural.h` | Procedural のモデルとピクセル、変化しないリソースの識別子（`libera_render_description_procedural*`、`libera_procedural_adapter_*`）、ジオメトリの計画、パーティクルのマテリアルの値 |
 | `renderer/Metaball.h` | メタボールのメッシュ |
 | `renderer/VertexAnimation.h` | テクスチャで動くモデルのファイルとフレーム |
-| `renderer/Ribbon.h` | リボン（`libera_ribbon_*`。`libera_ribbon_adapter_*` は描画の記述とホストからリボンのジオメトリを作ります。描画の `viewDependent` が 0 でないときは、更新のあとに `libera_ribbon_adapter_build_view` で、2 台目からのカメラごとに帯を作り直します。15 台まで。どのカメラにも見えないリボンは、`libera_ribbon_adapter_set_build_mesh` で帯を作らずに更新でき、同じフレームで必要になったら `libera_ribbon_adapter_build_pending` で作れます）と、Topology に沿ったリボン（`libera_ribbon_topology_*`、`LiberaTopologyComputeExecutor`） |
+| `renderer/Ribbon.h` | リボン（`libera_ribbon_*`。`libera_ribbon_adapter_*` は描画の記述とホストからリボンのジオメトリを作ります。描画の `viewDependent` が 0 でないときは、更新のあとに `libera_ribbon_adapter_build_view` で、2 台目からのカメラごとに帯を作り直します。15 台まで。どのカメラにも見えないリボンは、`libera_ribbon_adapter_set_build_mesh` で帯を作らずに更新でき、同じフレームで必要になったら `libera_ribbon_adapter_build_pending` で作れます。法線を読むマテリアルには、`libera_ribbon_adapter_set_surface_normals` と `libera_ribbon_adapter_surface_normals` で頂点ごとの法線を渡せます）と、Topology に沿ったリボン（`libera_ribbon_topology_*`、`LiberaTopologyComputeExecutor`） |
 | `renderer/Project.h` | プロジェクト独自のレンダラー。種類が `LIBERA_DRAW_PROJECT` の描画の 1 フレーム分を、エンジンの軸と単位の配列で受け取ります（`libera_renderer_frame_*`）。ゲームのコードが名前で登録するレンダラーも、ここで扱います（`libera_renderers_register`、`libera_renderers_find`） |
 | `Gpu.h` | GPU のペイロード、バッチ、GPU パーティクルのレイアウト、GPU の純粋な演算 |
 | `Vm.h` | スポーナブルホストより下のプログラム、インスタンス、ジェネレーター。ツール向けの Core 自身の値として、番号で選んだ VM の演算 1 つ（`libera_vm_operation_info`、`libera_vm_evaluate`）と、状態を持たない組み込みノード（`libera_builtin_node_evaluate`） |

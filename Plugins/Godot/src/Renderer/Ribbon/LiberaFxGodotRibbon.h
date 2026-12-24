@@ -59,7 +59,7 @@ public:
     void setTexture(const godot::Ref<godot::Texture2D>& texture);
     // #341: draws with a Procedural Material in the strip's pixels; the returned material takes its program
     // (ProceduralPackageRenderer::bindMaterial).
-    auto useProcedural(procedural_adapter::Blend blend, bool doubleSided, bool lodFade) -> const godot::Ref<godot::ShaderMaterial>&;
+    auto useProcedural(procedural_adapter::Blend blend, bool doubleSided, bool lodFade, bool normal) -> const godot::Ref<godot::ShaderMaterial>&;
     void setShaderParameter(const godot::StringName& name, const godot::Variant& value);
     // Draw order (sort-order.md): the ribbon's place in the Draw Stack (once, before its first update), and the
     // sort anchor its next update draws from (geometry is placed relative to it).
@@ -151,6 +151,8 @@ private:
     std::uint32_t segmentOffset_ = 0;
     std::uint32_t colorOffset_ = 0;
     std::uint32_t customOffset_ = 0;
+    std::uint32_t normalOffset_ = 0;
+    bool withNormals_ = false; // #501: its material reads the normal; the vertices carry it in CUSTOM1
     bool surfaceInitialized_ = false;
     bool hasGeometry_ = false;
     std::uint64_t surfaceUpdates_ = 0;

@@ -112,12 +112,15 @@ LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_ribbon
    length, and 6n indices per plane.
    #494: widthDirections (3 floats per point, may be null): where it is not zero, the two edges are the point -/+ its unit
    direction times half the width, slanted to the strip or not. It wins over the normal, keeps its sign, and a tight bend does
-   not shorten it. */
+   not shorten it.
+   #501 surfaceNormals (3 floats per vertex, vertexCapacity vertices; may be null): the way the strip's surface looks at the
+   vertex, across the side and the tangent of its point, as a GPU ribbon's. Length 1. Between two points it turns evenly, so
+   a bent strip shows no pieces. */
 LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_strip(
     const LiberaRibbonPoint* points, uint32_t pointCount, const float* normals, const float* widthDirections,
     const LiberaRibbonOptions* options, uint32_t ribbonMode, uint32_t stripFlags,
     LiberaSpriteVertex* vertices, uint32_t vertexCapacity,
-    uint32_t* indices, uint32_t indexCapacity, LiberaRibbonCounts* counts);
+    uint32_t* indices, uint32_t indexCapacity, float* surfaceNormals, LiberaRibbonCounts* counts);
 
 /* #341: the point of each vertex ring libera_ribbon_generate_strip makes of these points, in order (one plane; a cross
    ribbon's second plane repeats them): points at the same place make one ring, a closed strip repeats its first point at
@@ -283,13 +286,13 @@ LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_genera
     LiberaRibbonCounts* counts);
 /* #186: libera_ribbon_topology_generate_points where stripFlags (LIBERA_RIBBON_STRIP_*) apply to every strip on top
    of its own flags: the Ribbon renderer's Loop passes LIBERA_RIBBON_STRIP_CLOSED.
-   widthDirections (#494) as in libera_ribbon_generate_strip. */
+   widthDirections (#494) as in libera_ribbon_generate_strip. surfaceNormals (#501) too. */
 LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_generate_strips(
     LiberaRibbonTopologyHandle topology, const LiberaRibbonPoint* points, uint32_t pointCount, const float* normals,
     const float* widthDirections,
     const LiberaRibbonOptions* options, uint32_t ribbonMode, uint32_t stripFlags, float widthScale, const float tint[4],
     LiberaSpriteVertex* vertices, uint32_t vertexCapacity, uint32_t* indices, uint32_t indexCapacity,
-    LiberaRibbonCounts* counts);
+    float* surfaceNormals, LiberaRibbonCounts* counts);
 
 /* A ribbon's geometry settings (the definition the libera_ribbon_* calls take). */
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaDrawRibbon {
@@ -473,6 +476,15 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_set_pa
     LiberaRibbonAdapterHandle adapter, uint8_t enabled);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_particle_values(
     LiberaRibbonAdapterHandle adapter, uint32_t slot, LiberaRibbonParticleValues* outValues);
+
+/* #501: how the surface of the strip looks at each vertex, for a material that reads the normal (libera_ribbon_generate_strip).
+   set_surface_normals 1: the next updates (and build_view) also give it; 0 is the default and costs nothing.
+   surface_normals: 3 floats per vertex of the strip in slot (LIBERA_RIBBON_OWN_STRIP: the last update's). vertexCount 0 when
+   there are none. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_set_surface_normals(
+    LiberaRibbonAdapterHandle adapter, uint8_t enabled);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_surface_normals(
+    LiberaRibbonAdapterHandle adapter, uint32_t slot, const float** outNormals, uint32_t* outVertexCount);
 
 /* #88 Topology backend (docs/design/topology-backend.md). A particle (or Field) topology follows the host's
    LiberaSpawnableHostOptions::topologyBackend. With ComputeOnly the adapter runs the topology through the engine's

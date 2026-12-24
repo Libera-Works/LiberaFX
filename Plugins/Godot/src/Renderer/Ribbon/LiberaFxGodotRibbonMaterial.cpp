@@ -3,6 +3,7 @@
 #include "LiberaFxGodotLodFadeMaterial.h"
 #include "LiberaProceduralMaterialShader.h"
 #include <godot_cpp/classes/image.hpp>
+#include <godot_cpp/classes/mesh.hpp>
 #include <godot_cpp/variant/vector4i.hpp>
 #include <algorithm>
 #include <array>
@@ -11,7 +12,7 @@
 namespace liberafx::godot_adapter::ribbon_material {
 namespace {
 // Built once per process; released when the extension unloads, while the RenderingServer still exists.
-std::array<godot::Ref<godot::Shader>, 8 * surface::kLbBlends> cpuShaders;
+std::array<godot::Ref<godot::Shader>, 16 * surface::kLbBlends> cpuShaders;
 
 constexpr auto tableWidth = 1024u;
 constexpr auto texelBytes = 16u;
@@ -64,15 +65,21 @@ constexpr auto cpuSource = R"(
 varying vec4 ribbon_color;
 varying flat float ribbon_row;
 varying float ribbon_place;
+#if defined(LIBERA_RIBBON_NORMALS)
+varying vec3 ribbon_normal;
+#endif
 void vertex() {
     ribbon_color = CUSTOM0;
+#if defined(LIBERA_RIBBON_NORMALS)
+    ribbon_normal = mat3(VIEW_MATRIX) * (MODEL_NORMAL_MATRIX * CUSTOM1.xyz);
+#endif
     ribbon_row = UV2.x;
     ribbon_place = UV2.y;
 }
 void fragment() {
-    // The mesh has no normals (#490): the plane of the strip here, on the side that is seen.
-    vec3 plane = cross(dFdx(VERTEX), dFdy(VERTEX));
-    NORMAL = plane * ((dot(plane, VERTEX) > 0.0 ? -1.0 : 1.0) / max(length(plane), 1e-20));
+#if defined(LIBERA_RIBBON_NORMALS)
+    NORMAL = ribbon_normal / max(length(ribbon_normal), 1e-20);
+#endif
     vec4 value = LiberaRibbonProgram(UV, LIBERA_RIBBON_PARTICLE(ribbon_color, ribbon_row, ribbon_place, LiberaSceneView(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX)));
     LIBERA_SURFACE(value.rgb, clamp(value.a, 0.0, 1.0))
 }
@@ -85,14 +92,21 @@ auto programSource(bool lodFade, bool values) -> godot::String
         procedural_shader::kLbMaterial + ribbonSource;
 }
 
-auto cpuShader(surface::Blend blend, bool doubleSided, bool lodFade, bool values) -> godot::Ref<godot::Shader>
+auto cpuShader(surface::Blend blend, bool doubleSided, bool lodFade, bool values, bool normals) -> godot::Ref<godot::Shader>
 {
-    auto& shader = cpuShaders[static_cast<std::size_t>(blend) * 8 + (values ? 4 : 0) + (lodFade ? 2 : 0) + (doubleSided ? 1 : 0)];
+    auto& shader = cpuShaders[static_cast<std::size_t>(blend) * 16 + (normals ? 8 : 0) + (values ? 4 : 0) + (lodFade ? 2 : 0) + (doubleSided ? 1 : 0)];
     if (shader.is_valid()) return shader;
     shader.instantiate();
     shader->set_code(godot::String("shader_type spatial;\nrender_mode unshaded, shadows_disabled") + surface::renderModes(blend) +
-        (doubleSided ? ", cull_disabled;\n" : ", cull_back;\n") + surface::defines(blend) + programSource(lodFade, values) + cpuSource);
+        (doubleSided ? ", cull_disabled;\n" : ", cull_back;\n") + surface::defines(blend) + (normals ? "#define LIBERA_RIBBON_NORMALS\n" : "") +
+        programSource(lodFade, values) + cpuSource);
     return shader;
+}
+
+auto customFormat(bool normals) -> std::int64_t
+{
+    return (static_cast<std::int64_t>(godot::Mesh::ARRAY_CUSTOM_RGBA_FLOAT) << godot::Mesh::ARRAY_FORMAT_CUSTOM0_SHIFT) |
+        (normals ? static_cast<std::int64_t>(godot::Mesh::ARRAY_CUSTOM_RGB_FLOAT) << godot::Mesh::ARRAY_FORMAT_CUSTOM1_SHIFT : 0);
 }
 
 void bindRepeat(godot::ShaderMaterial& material, std::uint32_t uvMode)

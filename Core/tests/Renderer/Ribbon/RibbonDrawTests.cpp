@@ -248,7 +248,7 @@ int main()
             auto vertices = std::array<LiberaSpriteVertex, 8>{};
             auto indices = std::array<uint32_t, 18>{};
             LIBERAFX_CHECK(libera_ribbon_generate_strip(strip, 4, given, across, &up, 0, 0, vertices.data(), 8, indices.data(), 18,
-                &counts) == LIBERA_OK && counts.vertices == 8);
+                nullptr, &counts) == LIBERA_OK && counts.vertices == 8);
             return vertices;
         };
         const auto slanted = make(normals, directions);
@@ -264,7 +264,7 @@ int main()
         LIBERAFX_CHECK(std::memcmp(plain.data(), same.data(), sizeof(plain)) == 0);
         float bad[12] = {};
         bad[7] = std::numeric_limits<float>::infinity();
-        LIBERAFX_CHECK(libera_ribbon_generate_strip(strip, 4, nullptr, bad, &up, 0, 0, nullptr, 0, nullptr, 0, &counts) == LIBERA_INVALID_ARGUMENT);
+        LIBERAFX_CHECK(libera_ribbon_generate_strip(strip, 4, nullptr, bad, &up, 0, 0, nullptr, 0, nullptr, 0, nullptr, &counts) == LIBERA_INVALID_ARGUMENT);
     }
     // #128: libera_ribbon_tangents is the generator's strip direction: smoothed inside, one-sided at the ends, a
     // repeated point takes its predecessor's, a single point gets zero.

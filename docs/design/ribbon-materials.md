@@ -105,6 +105,10 @@ Core builds the table, the engines upload it:
 - Points at the same place collapse to one ring of vertices. The table has one row per ring, not per point, so `row + 1` is
   always the next point drawn; the seam of a ring gets the first row again.
 - A further camera's strip (#285) has its own rings, therefore its own table.
+- **How the surface looks** (#501): with `setSurfaceNormals` (C: `libera_ribbon_adapter_set_surface_normals`) the strip also has a normal per vertex: across
+  the side and the tangent of its point, the rule of a GPU ribbon. Between two points it turns evenly, also where the quads share no vertices. Unity and
+  Unreal always ask for it, as any material of the engine may read it. Godot asks only when the Procedural Material has a Fresnel or a Surface Normal
+  (`procedural_adapter::readsNormal`): other ribbons keep their vertices. Test: `twist-*` and `twistvalues-*` in `Tests/MaterialParameterFixtures.Ribbons.cs`.
 - **Topology backend ComputeOnly**: the kernels return each point's source slot, so rules without history look the row up.
   A Trail whose material reads particle values is built on the CPU (fallback `ParticleValues`, in the status), because the
   readback carries no recorded values.

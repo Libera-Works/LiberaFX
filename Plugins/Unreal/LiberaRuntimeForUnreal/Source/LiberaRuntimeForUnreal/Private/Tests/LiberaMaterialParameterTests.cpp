@@ -943,13 +943,14 @@ bool FLiberaRibbonMaterialPixelTest::RunTest(const FString&)
              TEXT("color-cpu-trail"), TEXT("color-gpu-trail"), TEXT("tile-cpu-chain"), TEXT("tile-gpu-chain"), TEXT("tile-direct-ribbon"),
              TEXT("normal-cpu-chain"), TEXT("normal-gpu-chain"), TEXT("normalcamera-cpu-chain"), TEXT("normalcamera-gpu-chain"),
              TEXT("bump-cpu-chain"), TEXT("bump-gpu-chain"), TEXT("bump-cpu-sprite"), TEXT("bump-gpu-sprite"), TEXT("bump-cpu-model"), TEXT("bump-gpu-model"),
-             TEXT("bumpmirror-cpu-chain"), TEXT("bumpmirror-gpu-chain")})
+             TEXT("bumpmirror-cpu-chain"), TEXT("bumpmirror-gpu-chain"),
+             TEXT("twist-cpu-chain"), TEXT("twist-gpu-chain"), TEXT("twistvalues-cpu-chain"), TEXT("twistvalues-gpu-chain")})
     {
         auto shown = FShown{};
         const auto name = FString(TEXT("ribbon ")) + package;
         if (!Show(*this, FPaths::Combine(directory, FString(package) + TEXT(".lfxp")), unused.Get(), *name, shown, {}, 225)) continue; // three particles live
         TestEqual(*(name + TEXT(": no texture is made for the material")), shown.Textures, 0);
-        const auto color = name.Contains(TEXT("color")), tile = name.Contains(TEXT("tile")), normal = name.Contains(TEXT("normal")), bump = name.Contains(TEXT("bump"));
+        const auto color = name.Contains(TEXT("color")), tile = name.Contains(TEXT("tile")), normal = name.Contains(TEXT("normal")), bump = name.Contains(TEXT("bump")), twist = name.Contains(TEXT("twist"));
         const auto trail = name.Contains(TEXT("trail")), direct = name.Contains(TEXT("direct"));
         auto lit = 0, wrong = 0;
         auto first = FString{};
@@ -973,6 +974,16 @@ bool FLiberaRibbonMaterialPixelTest::RunTest(const FString&)
             else if (normal) good = value.Equals(FVector(0.8, 0.5, name.Contains(TEXT("normalcamera")) ? 0.9 : 0.1), 0.004);
             // The same with a picture in the Normal slot that leans by (0.28, -0.6) along U and V. Sprites and models show it in the axes of the camera.
             else if (bump) good = value.Equals(name.Contains(TEXT("chain")) ? kLbBumpOnChain : name.Contains(TEXT("sprite")) ? kLbBumpOnSprite : kLbBumpOnModel, 0.004);
+            // #501: the strip twists from particle to particle, and between two of them the normal turns evenly. Only near its middle, where the strip
+            // is at the depth of the particles.
+            else if (twist)
+            {
+                // A ribbon's Render Graph sees the points where the effect stands, not over its foot.
+                const auto at = [foot = kLbPlaces[effect].Z / 100](double y) { return FVector(0.6 * (y + foot) - 0.9, 0, -0.8).GetSafeNormal(); };
+                const auto birth = 3.75 - height, lower = height - (FMath::CeilToDouble(birth) - birth);
+                const auto wanted = FMath::Lerp(at(lower), at(lower + 1), height - lower).GetSafeNormal();
+                good = FMath::Abs(right - kLbPlaces[effect].Y) > 10 || value.Equals(wanted * 0.5 + FVector(0.5), 0.01);
+            }
             else if (tile)
             {
                 good = value.X > -0.001 && value.X < 1.001 && value.Y > -0.001 && value.Y < 1.001 && FMath::Abs(value.Z) < 0.005;
@@ -998,7 +1009,7 @@ bool FLiberaRibbonMaterialPixelTest::RunTest(const FString&)
         AddInfo(FString::Printf(TEXT("%s: %d lit pixels, %d wrong"), *name, lit, wrong));
         TestTrue(*FString::Printf(TEXT("%s: the ribbons are drawn (%d pixels)"), *name, lit), lit > 300);
         TestEqual(*FString::Printf(TEXT("%s: every pixel shows its place's values (%s)"), *name, *first), wrong, 0);
-        if (!color && !tile && !normal && !bump)
+        if (!color && !tile && !normal && !bump && !twist)
         {
             auto distinct = TSet<int32>{};
             for (const auto& item : randoms) distinct.Add(FMath::RoundToInt32(item.Value * 500));

@@ -3863,6 +3863,14 @@
           "to": "bumpmirror-cpu-chain.lfxp"
         },
         {
+          "from": "material-parameters/twist-cpu-chain.lfxp",
+          "to": "twist-cpu-chain.lfxp"
+        },
+        {
+          "from": "material-parameters/twistvalues-cpu-chain.lfxp",
+          "to": "twistvalues-cpu-chain.lfxp"
+        },
+        {
           "from": "material-parameters/bump-cpu-sprite.lfxp",
           "to": "bump-cpu-sprite.lfxp"
         },
@@ -3877,6 +3885,14 @@
         {
           "from": "material-parameters/bumpmirror-gpu-chain.lfxp",
           "to": "bumpmirror-gpu-chain.lfxp"
+        },
+        {
+          "from": "material-parameters/twist-gpu-chain.lfxp",
+          "to": "twist-gpu-chain.lfxp"
+        },
+        {
+          "from": "material-parameters/twistvalues-gpu-chain.lfxp",
+          "to": "twistvalues-gpu-chain.lfxp"
         },
         {
           "from": "material-parameters/bump-gpu-sprite.lfxp",

@@ -48,7 +48,7 @@ public:
     auto modelAnimation(const std::uint8_t* container, std::uint64_t instance, const std::string& resourceId) const -> const ModelAnimation*;
     // A Procedural Material's blend and sidedness in a scope.
     auto resolveMaterialFormat(const std::uint8_t* container, std::uint64_t instance, const std::string& resourceId,
-        procedural_adapter::Blend& blend, bool& doubleSided, bool* readsLodFade = nullptr) const -> bool;
+        procedural_adapter::Blend& blend, bool& doubleSided, bool* readsLodFade = nullptr, bool* readsNormal = nullptr) const -> bool;
     // particleTime: the draw carries the local time in its particle values, not in the material, so effects of any age draw
     // with equal materials (#300); it gets the time to write there.
     auto bindMaterial(const std::uint8_t* container, std::uint64_t instance,

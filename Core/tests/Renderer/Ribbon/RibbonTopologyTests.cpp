@@ -445,10 +445,10 @@ void stripsAreThoseOfOneStrip()
             auto options = LiberaRibbonOptions{facing, 0, 0, 0, 1, 0, 2, 3, 9};
             auto counts = LiberaRibbonCounts{};
             LIBERAFX_CHECK(libera_ribbon_topology_generate_strips(topology, nullptr, 0, nullptr, nullptr, &options, mode, flags, 1, tint, nullptr, 0,
-                nullptr, 0, &counts) == LIBERA_INSUFFICIENT_WORK);
+                nullptr, 0, nullptr, &counts) == LIBERA_INSUFFICIENT_WORK);
             auto mesh = Mesh{std::vector<LiberaSpriteVertex>(counts.vertices), std::vector<uint32_t>(counts.indices)};
             LIBERAFX_CHECK(libera_ribbon_topology_generate_strips(topology, nullptr, 0, nullptr, nullptr, &options, mode, flags, 1, tint,
-                mesh.vertices.data(), counts.vertices, mesh.indices.data(), counts.indices, &counts) == LIBERA_OK);
+                mesh.vertices.data(), counts.vertices, mesh.indices.data(), counts.indices, nullptr, &counts) == LIBERA_OK);
             auto vertex = 0u, index = 0u;
             for (auto strip = 0u; strip < stripCount; ++strip)
             {
@@ -458,7 +458,7 @@ void stripsAreThoseOfOneStrip()
                 LIBERAFX_CHECK(libera_ribbon_generate_strip(points + starts[strip], end - starts[strip], nullptr, nullptr, &options, mode,
                     (own[strip] & LIBERA_RIBBON_STRIP_TORN) != 0 ? 0u : own[strip] | flags, // a cut strip takes no Loop (#451)
                     one.vertices.data(), static_cast<std::uint32_t>(one.vertices.size()), one.indices.data(),
-                    static_cast<std::uint32_t>(one.indices.size()), &part) == LIBERA_OK);
+                    static_cast<std::uint32_t>(one.indices.size()), nullptr, &part) == LIBERA_OK);
                 LIBERAFX_CHECK(vertex + part.vertices <= counts.vertices && index + part.indices <= counts.indices);
                 LIBERAFX_CHECK(std::memcmp(mesh.vertices.data() + vertex, one.vertices.data(), part.vertices * sizeof(LiberaSpriteVertex)) == 0);
                 for (auto at = 0u; at < part.indices; ++at) LIBERAFX_CHECK(mesh.indices[index + at] == one.indices[at] + vertex);
@@ -486,7 +486,7 @@ void stripsAreThoseOfOneStrip()
     vertices[0].x = 123;
     auto counts = LiberaRibbonCounts{};
     LIBERAFX_CHECK(libera_ribbon_topology_generate_strips(topology, points.data(), 4, nullptr, nullptr, &options, 0, 0, 1, tint, vertices.data(), 16,
-        indices.data(), 48, &counts) == LIBERA_ARITHMETIC_OVERFLOW);
+        indices.data(), 48, nullptr, &counts) == LIBERA_ARITHMETIC_OVERFLOW);
     LIBERAFX_CHECK(vertices[0].x == 123 && indices[0] == 77u && counts.vertices == 0 && counts.indices == 0);
     libera_ribbon_topology_destroy(topology);
 }

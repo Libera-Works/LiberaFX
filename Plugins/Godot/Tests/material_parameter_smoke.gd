@@ -194,6 +194,8 @@ func run() -> void:
 		await ribbon_normal("normal-" + engine + "-chain", Vector3(0.6, 0, -0.8))
 		await ribbon_normal("bump-" + engine + "-chain", BUMP_CHAIN)
 		await ribbon_normal("bumpmirror-" + engine + "-chain", BUMP_CHAIN)
+		await ribbon_normal("twist-" + engine + "-chain", Vector3.ZERO, 225)
+		await ribbon_normal("twistvalues-" + engine + "-chain", Vector3.ZERO, 225)
 		for renderer in ["sprite", "model"]:
 			await ribbon_normal("bump-" + engine + "-" + renderer, BUMP_FLAT[renderer])
 		await ribbon_normal("normalcamera-" + engine + "-chain", Vector3(0.6, 0, 0.8)) # its Z looks at the viewer
@@ -655,18 +657,28 @@ func ribbon_edges() -> void:
 const BUMP_CHAIN := Vector3(-0.03, -0.28, -0.9595)
 const BUMP_FLAT := {"sprite": Vector3(0.28, 0.6, 0.7494), "model": Vector3(0.28, -0.6, 0.7494)}
 
+# twist-*: the strip's normal is another at each particle, and between two of them it turns evenly (#501); normal is not used.
+func twist(height: float) -> Vector3:
+	return Vector3(0.6 * height - 0.9, 0, -0.8).normalized()
+
+
 # #490: Surface Normal / 2 + 0.5 on a strip that faces (0.6, 0, -0.8) in LIBERA's axes, whose Z is Godot's -Z.
-func ribbon_normal(what: String, normal: Vector3) -> void:
+func ribbon_normal(what: String, normal: Vector3, frames := 165) -> void:
 	var players: Array = await start(what, StandardMaterial3D.new())
 	if players.is_empty():
 		return
-	await step(players, 165)
+	await step(players, frames)
 	var image := await picture(what)
 	var expected := normal * 0.5 + Vector3.ONE * 0.5
 	var lit := 0
 	var wrong := 0
 	var first := ""
 	for y in range(0, image.get_height(), 2):
+		if what.begins_with("twist"):
+			var height := 2.0 + (image.get_height() / 2.0 - y - 0.5) * camera.size / image.get_height()
+			var birth := frames / 60.0 - height
+			var lower := height - (ceilf(birth) - birth)
+			expected = twist(lower).lerp(twist(lower + 1.0), height - lower).normalized() * 0.5 + Vector3.ONE * 0.5
 		for x in image.get_width():
 			var shown := image.get_pixel(x, y)
 			if shown.get_luminance() < 0.02:

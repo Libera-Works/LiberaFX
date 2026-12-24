@@ -135,7 +135,8 @@ private:
         FString& error) const;
     static bool Upload(FLiberaNativeRibbonPrimitive& primitive, FGeometryUploadBuffer (&buffers)[2], int32& next,
         const LiberaSpriteVertex* vertices, const uint32* indices, LiberaRibbonCounts counts, const FTransform& worldTransform,
-        FString& error, const liberafx::ribbon_adapter::MaterialRows& rows, int32 firstRow);
+        FString& error, const liberafx::ribbon_adapter::MaterialRows& rows, int32 firstRow,
+        const std::vector<float>& surfaceNormals);
     // #341: the value rows of every view's strip, one after the other, in the textures its material reads.
     struct FValues
     {

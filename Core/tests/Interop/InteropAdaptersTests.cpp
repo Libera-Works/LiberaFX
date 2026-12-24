@@ -1,6 +1,7 @@
 // #139: ribbon and procedural adapters through the C ABI (liberafx/Renderer.h).
 #include "liberafx/LiberaFX.h"
 
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -324,6 +325,31 @@ void ribbonViews(const char* path)
     for (const auto slot : {LIBERA_RIBBON_OWN_STRIP, 0u})
         require(libera_ribbon_adapter_particle_values(adapter, slot, &values) == LIBERA_OK && values.rowCount == 0 &&
             values.vertexCount == 0 && values.structSize == sizeof(values));
+    // #501: how the strip looks at each vertex, only when asked for: of length 1, and this strip turns to its camera.
+    const float* normals = nullptr;
+    auto normalCount = 1u;
+    require(libera_ribbon_adapter_set_surface_normals(0, 1) == LIBERA_INVALID_HANDLE);
+    require(libera_ribbon_adapter_surface_normals(adapter, LIBERA_RIBBON_OWN_STRIP, nullptr, &normalCount) == LIBERA_INVALID_ARGUMENT);
+    require(libera_ribbon_adapter_surface_normals(adapter, LIBERA_RIBBON_MAX_FURTHER_VIEWS, &normals, &normalCount) == LIBERA_INVALID_ARGUMENT);
+    require(libera_ribbon_adapter_surface_normals(adapter, LIBERA_RIBBON_OWN_STRIP, &normals, &normalCount) == LIBERA_OK && !normals && normalCount == 0);
+    require(libera_ribbon_adapter_set_surface_normals(adapter, 1) == LIBERA_OK);
+    step();
+    require(libera_ribbon_adapter_build_view(adapter, 0, &other, &viewVertices, &viewIndices, &view) == LIBERA_OK);
+    for (const auto slot : {LIBERA_RIBBON_OWN_STRIP, 0u})
+    {
+        require(libera_ribbon_adapter_surface_normals(adapter, slot, &normals, &normalCount) == LIBERA_OK && normalCount == counts.vertices);
+        const auto* strip = slot == 0u ? viewVertices : vertices;
+        const auto& eye = slot == 0u ? other : camera;
+        for (auto i = 0u; i < normalCount; ++i)
+        {
+            const auto x = normals[i * 3], y = normals[i * 3 + 1], z = normals[i * 3 + 2];
+            require(std::abs(x * x + y * y + z * z - 1) < 1e-4);
+            require(std::abs(x * (eye.position[0] - strip[i].x) + y * (eye.position[1] - strip[i].y) + z * (eye.position[2] - strip[i].z)) > 5);
+        }
+    }
+    require(libera_ribbon_adapter_set_surface_normals(adapter, 0) == LIBERA_OK);
+    step();
+    require(libera_ribbon_adapter_surface_normals(adapter, LIBERA_RIBBON_OWN_STRIP, &normals, &normalCount) == LIBERA_OK && normalCount == 0);
     // #254: no view draws it: the topology keeps running, nothing is built, then it builds again at once.
     require(libera_ribbon_adapter_set_build_mesh(adapter, 0) == LIBERA_OK);
     step();

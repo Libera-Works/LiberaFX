@@ -13,6 +13,7 @@
 FLiberaRibbonRenderer::FLiberaRibbonRenderer(const FLiberaRibbonDefinition& definition)
     : definition_(definition), geometry_(definition.native)
 {
+    geometry_.setSurfaceNormals(true); // #501: any material of the engine may read them
 }
 
 namespace
@@ -238,7 +239,8 @@ bool FLiberaRibbonRenderer::UpdateGroups(ULiberaSpawnableComponent& owner, const
         const auto* indices = perView ? variant.Mesh.indices.data() : geometry_.indices().data();
         const auto& rows = perView ? variant.Mesh.material : geometry_.materialRows();
         if (!Upload(*variant.Primitive, variant.Buffers, variant.Next, vertices, indices,
-                perView ? variant.Mesh.counts : geometry_.counts(), worldTransform, error, rows, perView && Valued() ? values_.Add(rows) : 0))
+                perView ? variant.Mesh.counts : geometry_.counts(), worldTransform, error, rows, perView && Valued() ? values_.Add(rows) : 0,
+                perView ? variant.Mesh.normals : geometry_.surfaceNormals()))
             return false;
     }
     if (Valued() && !LiberaCpuParticleRendering::UploadMaterialValues(values_))
@@ -384,13 +386,20 @@ bool FLiberaRibbonRenderer::Update(double time, const FTransform& worldTransform
     values_.ExtraValues.Reset();
     const auto& rows = geometry_.materialRows();
     return Upload(*primitive_, geometryUploadBuffers_, nextGeometryUploadBuffer_, geometry_.vertices().data(),
-        geometry_.indices().data(), geometry_.counts(), worldTransform, error, rows, Valued() ? values_.Add(rows) : 0);
+        geometry_.indices().data(), geometry_.counts(), worldTransform, error, rows, Valued() ? values_.Add(rows) : 0,
+        geometry_.surfaceNormals());
 }
 
 bool FLiberaRibbonRenderer::Upload(FLiberaNativeRibbonPrimitive& primitive, FGeometryUploadBuffer (&buffers)[2], int32& next,
     const LiberaSpriteVertex* vertices, const uint32* indices, LiberaRibbonCounts counts, const FTransform& worldTransform,
-    FString& error, const liberafx::ribbon_adapter::MaterialRows& rows, int32 firstRow)
+    FString& error, const liberafx::ribbon_adapter::MaterialRows& rows, int32 firstRow, const std::vector<float>& surfaceNormals)
 {
+    if (surfaceNormals.size() < SIZE_T(counts.vertices) * 3)
+    {
+        error = TEXT("Ribbon normals do not match the strip.");
+        return false;
+    }
+    const auto* normals = surfaceNormals.data();
     const auto valued = !rows.rows.empty() && rows.rows.size() >= SIZE_T(counts.vertices) * 2;
     auto& upload = buffers[next];
     if (!upload.Fence.IsFenceComplete())
@@ -418,29 +427,20 @@ bool FLiberaRibbonRenderer::Upload(FLiberaNativeRibbonPrimitive& primitive, FGeo
         vertex.g = FMath::Clamp(vertex.g, 0.f, 1.f);
         vertex.b = FMath::Clamp(vertex.b, 0.f, 1.f);
         vertex.a = FMath::Clamp(vertex.a, 0.f, 1.f);
-        // Left and right of a strip have the same frame: computed at the left one (#487).
+        // Left and right of a strip have the same frame: taken at the left one (#487). The normal is Core's, as in the other engines (#501).
         if (index % 2 == 0)
         {
-            // With value rows every quad has four vertices of its own (A left, A right, B left, B right).
-            const auto other = (valued ? index % 4 == 0 : index + 2 < counts.vertices) ? index + 2 : index - 2;
-            const auto& left = vertices[index];
             const auto& right = vertices[index + 1];
-            const auto& neighbor = vertices[other];
-            tangent = FVector3f(neighbor.x - left.x, neighbor.y - left.y, neighbor.z - left.z);
-            if (other < index)
-            {
-                tangent = -tangent;
-            }
-            tangent = tangent.GetSafeNormal();
-            const auto side = FVector3f(right.x - left.x, right.y - left.y, right.z - left.z).GetSafeNormal();
-            normal = FVector3f::CrossProduct(side, tangent).GetSafeNormal();
-            if (tangent.IsNearlyZero())
-            {
-                tangent = FVector3f(1, 0, 0);
-            }
+            normal = FVector3f(normals[index * 3], normals[index * 3 + 1], normals[index * 3 + 2]);
             if (normal.IsNearlyZero())
             {
                 normal = FVector3f(0, 0, 1);
+            }
+            tangent = FVector3f::CrossProduct(normal, FVector3f(right.x - vertex.x, right.y - vertex.y, right.z - vertex.z)).GetSafeNormal();
+            if (tangent.IsNearlyZero())
+            {
+                auto across = FVector3f::ZeroVector; // a point of no width
+                normal.FindBestAxisVectors(tangent, across);
             }
         }
         auto& out = upload.Vertices.Emplace_GetRef(FVector3f(vertex.x, vertex.y, vertex.z), tangent, normal,

@@ -193,6 +193,7 @@ namespace LiberaFx.Unity
                     if (result != NativeResult.Ok || adapter == IntPtr.Zero)
                         throw new InvalidOperationException("Core could not create the Ribbon adapter: " + result);
                 }
+                NativeInstance.Check(NativeRibbonValues.libera_ribbon_adapter_set_surface_normals(adapter, 1)); // any material may read them
                 createdMesh = new Mesh { name = "Ribbon", indexFormat = IndexFormat.UInt32 };
                 createdMesh.MarkDynamic();
                 var activeMaterial = definition.material;
@@ -418,19 +419,18 @@ namespace LiberaFx.Unity
         [StructLayout(LayoutKind.Sequential)]
         private struct StripVertex
         {
-            public Vector3 position;
+            public Vector3 position, normal;
             public Color color;
             public Vector2 uv;
         }
 
         private static readonly VertexAttributeDescriptor PositionPart = new VertexAttributeDescriptor(VertexAttribute.Position);
-        // A stream of its own: Unity computes the normals.
-        private static readonly VertexAttributeDescriptor NormalPart = new VertexAttributeDescriptor(VertexAttribute.Normal, stream: 1);
+        private static readonly VertexAttributeDescriptor NormalPart = new VertexAttributeDescriptor(VertexAttribute.Normal);
         private static readonly VertexAttributeDescriptor ColorPart = new VertexAttributeDescriptor(VertexAttribute.Color, dimension: 4);
         private static readonly VertexAttributeDescriptor UvPart = new VertexAttributeDescriptor(VertexAttribute.TexCoord0, dimension: 2);
         private static readonly VertexAttributeDescriptor[] Layout = { PositionPart, NormalPart, ColorPart, UvPart };
         private static readonly VertexAttributeDescriptor[] ValueLayout =
-            { PositionPart, NormalPart, ColorPart, UvPart, new VertexAttributeDescriptor(VertexAttribute.TexCoord1, dimension: 2, stream: 2) };
+            { PositionPart, NormalPart, ColorPart, UvPart, new VertexAttributeDescriptor(VertexAttribute.TexCoord1, dimension: 2, stream: 1) };
         private const MeshUpdateFlags UploadFlags = MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontRecalculateBounds |
             MeshUpdateFlags.DontNotifyMeshUsers;
 
@@ -440,11 +440,15 @@ namespace LiberaFx.Unity
             var (vertexCount, indexCount) = ((int)counts.vertices, (int)counts.indices);
             if (vertices.Length < vertexCount) Array.Resize(ref vertices, Math.Max(vertexCount, vertices.Length * 2));
             if (indices.Length < indexCount) Array.Resize(ref indices, Math.Max(indexCount, indices.Length * 2));
+            // #501: Core's, as the other engines have them. Unity's own would show the pieces of a strip whose quads share no vertices.
+            NativeInstance.Check(NativeRibbonValues.libera_ribbon_adapter_surface_normals(adapter, strip, out var normals, out var normalCount));
+            if (normalCount != counts.vertices) throw new InvalidOperationException("Ribbon normals do not match the strip.");
             fixed (StripVertex* to = vertices)
                 for (var index = 0; index < vertexCount; index++)
                 {
                     ref readonly var v = ref nativeVertices[index];
                     to[index].position = new Vector3(v.X, v.Y, v.Z);
+                    to[index].normal = normals[index];
                     to[index].color = new Color(v.R, v.G, v.B, v.A);
                     to[index].uv = new Vector2(v.U, v.V);
                 }
@@ -454,12 +458,11 @@ namespace LiberaFx.Unity
             target.Clear();
             target.SetVertexBufferParams(vertexCount, valued ? ValueLayout : Layout);
             target.SetVertexBufferData(vertices, 0, 0, vertexCount, 0, UploadFlags);
-            if (valued) target.SetVertexBufferData(segments, 0, 0, vertexCount, 2, UploadFlags);
+            if (valued) target.SetVertexBufferData(segments, 0, 0, vertexCount, 1, UploadFlags);
             target.SetIndexBufferParams(indexCount, IndexFormat.UInt32);
             target.SetIndexBufferData(indices, 0, 0, indexCount, UploadFlags);
             target.subMeshCount = 1;
             target.SetSubMesh(0, new SubMeshDescriptor(0, indexCount) { vertexCount = vertexCount }, UploadFlags);
-            target.RecalculateNormals();
             target.RecalculateBounds();
         }
 

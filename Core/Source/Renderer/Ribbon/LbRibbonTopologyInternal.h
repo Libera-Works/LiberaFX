@@ -104,10 +104,10 @@ class UniqueIds final {
 
 namespace liberafx::ribbon {
 // #487 (LbRibbonDraw.cpp): the mesh of libera_ribbon_generate_strip in one pass, its indices from 0. vertices and indices hold what
-// (pointCount + 1) rings need; after a failure their content is undefined.
+// (pointCount + 1) rings need; after a failure their content is undefined. surfaceNormals: 3 floats a vertex, or null (#501).
 auto writeStrip(const LiberaRibbonPoint* points, std::uint32_t pointCount, const StripAxes& axes, const LiberaRibbonOptions& options,
-    std::uint32_t ribbonMode, std::uint32_t stripFlags, LiberaSpriteVertex* vertices, std::uint32_t* indices, LiberaRibbonCounts& counts)
-    -> LiberaResult;
+    std::uint32_t ribbonMode, std::uint32_t stripFlags, LiberaSpriteVertex* vertices, std::uint32_t* indices,
+    float* surfaceNormals, LiberaRibbonCounts& counts) -> LiberaResult;
 }
 
 struct LiberaRibbonTopology final {
@@ -135,6 +135,7 @@ struct LiberaRibbonTopology final {
     // #487: the mesh is made here in one pass and copied when it is whole, since a caller's storage changes only on success.
     std::vector<LiberaSpriteVertex> meshVertices;
     std::vector<std::uint32_t> meshIndices;
+    std::vector<float> meshNormals; // #501, only when asked for
     // #341 particle values (docs/design/ribbon-materials.md); all empty for a ribbon whose material reads none.
     // nextValues: libera_ribbon_topology_set_values, a row per particle of the next update; valueRows: the particle's row
     // by id; values: the rows `sources` (one per point of `points`) name. A Trail's rows are those its points recorded.

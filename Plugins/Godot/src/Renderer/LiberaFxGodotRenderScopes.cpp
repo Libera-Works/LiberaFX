@@ -93,10 +93,10 @@ auto PackageRenderRenderer::updateScope(SpawnableHost& host,
                 const auto instance = child ? child->instanceId : 0;
                 auto blend = procedural_adapter::Blend::Alpha;
                 auto doubleSided = true;
-                auto lodFade = false;
-                if (!procedural_->resolveMaterialFormat(container, instance, draw.proceduralMaterial, blend, doubleSided, &lodFade) ||
+                auto lodFade = false, normal = false;
+                if (!procedural_->resolveMaterialFormat(container, instance, draw.proceduralMaterial, blend, doubleSided, &lodFade, &normal) ||
                     !procedural_->bindMaterial(container, instance, draw.proceduralMaterial,
-                        renderable.ribbon->useProcedural(surface::inView(blend, draw.sort.viewLayer, draw.target.adds), doubleSided, lodFade)))
+                        renderable.ribbon->useProcedural(surface::inView(blend, draw.sort.viewLayer, draw.target.adds), doubleSided, lodFade, normal)))
                     return Result::InvalidBinary;
             }
             else if (renderable.ribbon && procedural_ && !draw.proceduralTexture.empty())

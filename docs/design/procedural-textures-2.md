@@ -470,7 +470,7 @@ Pixel kind 75, operation 1059, `PixelFresnel` in `PixelInterpreter.lsl`: `(1 - |
 |---|---|---|
 | Unreal | `Parameters.TangentToWorld[2]`, in the Custom node of the 24 `M_Procedural_*` masters | `Parameters.CameraVector` |
 | Unity | the mesh's, passed to the pixel in view space (`LiberaViewNormal`); a sprite's is that of its quad | `LiberaViewToward` |
-| Godot | `NORMAL`; a GPU ribbon's own varying; the plane of the triangle on a CPU or Direct ribbon, whose mesh has no normals, so a bent strip shows its pieces (#501) | `LIBERA_SURFACE_ANGLE`, from `VERTEX` and `PROJECTION_MATRIX` |
+| Godot | `NORMAL`; a GPU ribbon's own varying; `CUSTOM1` on a CPU or Direct ribbon, which its mesh has only for a material that reads it ([ribbon-materials.md](ribbon-materials.md)) | `LIBERA_SURFACE_ANGLE`, from `VERTEX` and `PROJECTION_MATRIX` |
 | Core | a ball that fills the picture, for the preview | the view axis |
 
 **Tests:** `PixelProgramOperationTests.cpp`, `Fresnel` in `ProceduralResourceTests.cs`, and in each engine a ball that is red above 0.4 (`Tests/FresnelFixture.cs`): how

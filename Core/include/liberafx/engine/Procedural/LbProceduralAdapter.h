@@ -101,6 +101,15 @@ inline auto readsLodFade(const Definition& definition) -> bool
     return libera_procedural_pixel_has_operation(&definition.pixel, definition.rows.data(), rowCount(definition),
         static_cast<std::uint32_t>(procedural::PixelOperation::Particle), 2) != 0;
 }
+// #501: the material reads how the surface looks (Fresnel, Surface Normal), so its mesh needs normals.
+inline auto readsNormal(const Definition& definition) -> bool
+{
+    const auto has = [&](procedural::PixelOperation operation) {
+        return libera_procedural_pixel_has_operation(&definition.pixel, definition.rows.data(), rowCount(definition),
+            static_cast<std::uint32_t>(operation), 0xffffffffu) != 0;
+    };
+    return has(procedural::PixelOperation::Fresnel) || has(procedural::PixelOperation::SurfaceNormal);
+}
 // The last particle channel (LbParticleMaterial.h: 0-3 standard, 4-7 colour, 8 on the attributes) that a Particle Param of
 // the material reads, plus 1. 0: none.
 inline auto linkedChannels(const Definition& definition) -> std::uint32_t

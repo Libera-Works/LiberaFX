@@ -27,6 +27,11 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_ribbon_adapter_particle_values(IntPtr adapter, uint slot,
             ref NativeRibbonParticleValues values);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_ribbon_adapter_set_surface_normals(IntPtr adapter, byte enabled);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_ribbon_adapter_surface_normals(IntPtr adapter, uint slot, out Vector3* normals,
+            out uint vertexCount);
     }
 
     // #341 (docs/design/ribbon-materials.md): what LiberaProcedural.shader needs of a ribbon besides its strip

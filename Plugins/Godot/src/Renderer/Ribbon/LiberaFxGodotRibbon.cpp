@@ -160,10 +160,11 @@ auto RibbonRenderer::initializeSurface(godot::String& error) -> bool
     if (valued()) arrays[godot::Mesh::ARRAY_TEX_UV2] = zeros(godot::PackedVector2Array{}, maxVertices_);
     arrays[godot::Mesh::ARRAY_COLOR] = zeros(godot::PackedColorArray{}, maxVertices_);
     arrays[godot::Mesh::ARRAY_CUSTOM0] = zeros(godot::PackedFloat32Array{}, maxVertices_ * 4); // #223 the exact colour
+    if (withNormals_) arrays[godot::Mesh::ARRAY_CUSTOM1] = zeros(godot::PackedFloat32Array{}, maxVertices_ * 3);
     arrays[godot::Mesh::ARRAY_INDEX] = zeros(godot::PackedInt32Array{}, maxIndices_);
     mesh_->add_surface_from_arrays(godot::Mesh::PRIMITIVE_TRIANGLES, arrays, {},
         godot::Dictionary{}, godot::Mesh::ARRAY_FLAG_USE_DYNAMIC_UPDATE |
-            (static_cast<std::int64_t>(godot::Mesh::ARRAY_CUSTOM_RGBA_FLOAT) << godot::Mesh::ARRAY_FORMAT_CUSTOM0_SHIFT));
+            ribbon_material::customFormat(withNormals_));
     if (mesh_->get_surface_count() != 1) {
         error = "Godot could not create the Ribbon dynamic mesh surface.";
         return false;
@@ -195,11 +196,14 @@ auto RibbonRenderer::initializeSurface(godot::String& error) -> bool
         static_cast<std::int32_t>(maxVertices_), godot::Mesh::ARRAY_COLOR);
     customOffset_ = server->mesh_surface_get_format_offset(serverFormat,
         static_cast<std::int32_t>(maxVertices_), godot::Mesh::ARRAY_CUSTOM0);
+    normalOffset_ = withNormals_ ? server->mesh_surface_get_format_offset(serverFormat,
+        static_cast<std::int32_t>(maxVertices_), godot::Mesh::ARRAY_CUSTOM1) : 0u;
     if (vertexStride_ == 0 || attributeStride_ == 0 ||
         (indexStride_ != 2 && indexStride_ != 4) ||
         vertexOffset_ + sizeof(godot::Vector3) > vertexStride_ ||
         uvOffset_ + sizeof(godot::Vector2) > attributeStride_ || segmentOffset_ + sizeof(godot::Vector2) > attributeStride_ ||
-        colorOffset_ + 4 > attributeStride_ || customOffset_ + 4 * sizeof(float) > attributeStride_) {
+        colorOffset_ + 4 > attributeStride_ || customOffset_ + 4 * sizeof(float) > attributeStride_ ||
+        normalOffset_ + 3 * sizeof(float) > attributeStride_) {
         error = "Godot returned an unsupported Ribbon mesh format.";
         return false;
     }
@@ -235,6 +239,7 @@ auto RibbonRenderer::updateSurface(godot::AABB& bounds, godot::String& error) ->
     auto* indexData = indexBytes_.ptrw();
     const auto& material = geometry_.materialRows();
     const auto* segments = valued() && material.rows.size() >= std::size_t{counts.vertices} * 2 ? material.rows.data() : nullptr;
+    const auto* normals = withNormals_ && geometry_.surfaceNormals().size() >= std::size_t{counts.vertices} * 3 ? geometry_.surfaceNormals().data() : nullptr;
     const auto packColor = [](float value) { return static_cast<std::uint8_t>(std::clamp(value, 0.0f, 1.0f) * 255.0f); };
     auto minimum = godot::Vector3{}, maximum = godot::Vector3{};
     for (auto index = 0u; index < counts.vertices; ++index) {
@@ -250,6 +255,7 @@ auto RibbonRenderer::updateSurface(godot::AABB& bounds, godot::String& error) ->
         else if (valued()) std::memset(attributes + segmentOffset_, 0, sizeof(uv));
         for (auto lane = 0u; lane < 4u; ++lane) attributes[colorOffset_ + lane] = packColor(exact[lane]);
         std::memcpy(attributes + customOffset_, exact, sizeof(exact));
+        if (normals) std::memcpy(attributes + normalOffset_, normals + std::size_t{index} * 3, 3 * sizeof(float));
     }
     bounds = godot::AABB(minimum, maximum - minimum);
     for (auto index = 0u; index < counts.indices; ++index) {
@@ -292,11 +298,17 @@ void RibbonRenderer::setTexture(const godot::Ref<godot::Texture2D>& texture)
     }
 }
 
-auto RibbonRenderer::useProcedural(procedural_adapter::Blend blend, bool doubleSided, bool lodFade)
+auto RibbonRenderer::useProcedural(procedural_adapter::Blend blend, bool doubleSided, bool lodFade, bool normal)
     -> const godot::Ref<godot::ShaderMaterial>&
 {
     if (material_.is_null()) return material_;
-    if (const auto shader = ribbon_material::cpuShader(blend, doubleSided, lodFade, valued()); material_->get_shader() != shader)
+    if (withNormals_ != normal)
+    {
+        withNormals_ = normal;
+        geometry_.setSurfaceNormals(normal);
+        reserve(maxVertices_, maxIndices_); // another vertex format
+    }
+    if (const auto shader = ribbon_material::cpuShader(blend, doubleSided, lodFade, valued(), withNormals_); material_->get_shader() != shader)
     {
         material_->set_shader(shader);
         ribbon_material::bindRepeat(*material_.ptr(), definition_.options.uvMode);

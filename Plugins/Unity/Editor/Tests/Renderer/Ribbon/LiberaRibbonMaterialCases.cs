@@ -20,7 +20,8 @@ namespace LiberaFx.Unity.Editor
                     "color-gpu-trail", "tile-cpu-chain", "tile-gpu-chain", "tile-direct-ribbon",
                     "normal-cpu-chain", "normal-gpu-chain", "normalcamera-cpu-chain", "normalcamera-gpu-chain",
                     "bump-cpu-chain", "bump-gpu-chain", "bump-cpu-sprite", "bump-gpu-sprite", "bump-cpu-model", "bump-gpu-model",
-                    "bumpmirror-cpu-chain", "bumpmirror-gpu-chain" })
+                    "bumpmirror-cpu-chain", "bumpmirror-gpu-chain",
+                    "twist-cpu-chain", "twist-gpu-chain", "twistvalues-cpu-chain", "twistvalues-gpu-chain" })
                     yield return new Case { name = (urp ? "URP, ribbon " : "Ribbon ") + package, package = package, shader = "Mesh", ribbon = true, urp = urp };
         }
 
@@ -52,6 +53,20 @@ namespace LiberaFx.Unity.Editor
                 Pixels(item, 0, (at, color) => Math.Abs(color.r - wanted.x) < .005f && Math.Abs(color.g - wanted.y) < .005f && Math.Abs(color.b - wanted.z) < .005f);
                 return;
             }
+            if (item.package.StartsWith("twist", StringComparison.Ordinal))
+            {
+                // #501: between two particles the normal turns evenly, also where the pieces of the strip share no vertices.
+                Pixels(item, 0, (at, color) =>
+                {
+                    var index = Mathf.Clamp(Mathf.RoundToInt((at.x + 3) / 2), 0, places.Length - 1);
+                    if (Math.Abs(at.x - places[index]) > .1f) return true; // elsewhere the strip is not at the depth of the particles
+                    var birth = (CheckFrame + 1.5f - index * Younger) / 60 - at.y;
+                    var lower = at.y - (Mathf.Ceil(birth) - birth);
+                    var wanted = Vector3.Lerp(Twist(lower), Twist(lower + 1), at.y - lower).normalized;
+                    return Math.Abs(color.r - wanted.x * .5f - .5f) < .01f && Math.Abs(color.g - .5f) < .005f && Math.Abs(color.b - wanted.z * .5f - .5f) < .01f;
+                });
+                return;
+            }
             if (item.package.StartsWith("tile", StringComparison.Ordinal))
             {
                 Tiles(item);
@@ -74,6 +89,8 @@ namespace LiberaFx.Unity.Editor
             Check(randoms.Values.Select(value => Mathf.RoundToInt(value * 500)).Distinct().Count() >= (trail ? 3 : 2),
                 item.name + ": each segment has the random value of a particle (" + string.Join(", ", randoms.Values) + ")");
         }
+
+        private static Vector3 Twist(float height) => new Vector3(.6f * height - .9f, 0, -.8f).normalized;
 
         // U in red, V in green. Every quarter of a metre, 16 pixels along the ribbon, has the whole range of U.
         private static void Tiles(Case item)

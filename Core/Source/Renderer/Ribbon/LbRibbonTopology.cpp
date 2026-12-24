@@ -986,14 +986,14 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_generate_points(
     LiberaRibbonCounts* counts)
 {
     return libera_ribbon_topology_generate_strips(topology, points, pointCount, normals, nullptr, options, ribbonMode, 0,
-        widthScale, tint, vertices, vertexCapacity, indices, indexCapacity, counts);
+        widthScale, tint, vertices, vertexCapacity, indices, indexCapacity, nullptr, counts);
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_generate_strips(
     LiberaRibbonTopologyHandle topology, const LiberaRibbonPoint* points, uint32_t pointCount, const float* normals,
     const float* widthDirections, const LiberaRibbonOptions* options, uint32_t ribbonMode, uint32_t stripFlags, float widthScale, const float tint[4],
     LiberaSpriteVertex* vertices, uint32_t vertexCapacity, uint32_t* indices, uint32_t indexCapacity,
-    LiberaRibbonCounts* counts)
+    float* surfaceNormals, LiberaRibbonCounts* counts)
 {
     if (!counts) return LIBERA_INVALID_ARGUMENT;
     *counts = {};
@@ -1022,6 +1022,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_generate_strips(
         const auto most = (scaled.size() + strips) * planes;
         if (topology->meshVertices.size() < most * 2) topology->meshVertices.resize(most * 2);
         if (topology->meshIndices.size() < most * 6) topology->meshIndices.resize(most * 6);
+        if (surfaceNormals && topology->meshNormals.size() < most * 6) topology->meshNormals.resize(most * 6);
         auto total = std::size_t{}, totalIndices = std::size_t{};
         for (auto strip = std::size_t{}; strip < strips; ++strip)
         {
@@ -1032,7 +1033,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_generate_strips(
             const auto result = liberafx::ribbon::writeStrip(scaled.data() + first, end - first,
                 liberafx::ribbon::StripAxes{normals, widthDirections}.from(first), optionsOf(*topology, *options, strip), ribbonMode,
                 liberafx::ribbon_topology::drawnFlags(stripFlags, liberafx::ribbon_topology::stripFlags(*topology, strip)),
-                topology->meshVertices.data() + total, made, part);
+                topology->meshVertices.data() + total, made,
+                surfaceNormals ? topology->meshNormals.data() + total * 3 : nullptr, part);
             if (result != LIBERA_OK) return result;
             const auto offset = static_cast<std::uint32_t>(total);
             for (auto index = 0u; index < part.indices; ++index) made[index] += offset;
@@ -1046,6 +1048,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_generate_strips(
         if (!vertices || !indices || vertexCapacity < total || indexCapacity < totalIndices) return LIBERA_INSUFFICIENT_WORK;
         std::copy_n(topology->meshVertices.data(), total, vertices);
         std::copy_n(topology->meshIndices.data(), totalIndices, indices);
+        if (surfaceNormals) std::copy_n(topology->meshNormals.data(), total * 3, surfaceNormals);
         return LIBERA_OK;
     }
     catch (const std::bad_alloc&)

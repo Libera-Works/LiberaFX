@@ -18,6 +18,8 @@ namespace LiberaFx.Tests;
 //   bump-{cpu,gpu}-{chain,sprite,model}.lfxp   the same with a picture in the material's Normal slot that leans by (0.28, -0.6) along U and V (#490). Sprites and
 //                                 the flat model show it in the axes of the camera
 //   bumpmirror-{cpu,gpu}-chain.lfxp   the strip of bump-* under a Draw Matrix that mirrors X (#511)
+//   twist-{cpu,gpu}-chain.lfxp    normal-* on a strip that twists (#501): the Render Graph's Normal is (0.6 y - 0.9, 0, -0.8) at a particle y metres high in the world,
+//                                 and between two particles it turns evenly. twistvalues-*: its material also reads a particle value
 internal static partial class MaterialParameterFixtures
 {
     private static void WriteRibbons(string directory)
@@ -34,6 +36,8 @@ internal static partial class MaterialParameterFixtures
             Save($"normal-{engine}-chain", RibbonGraph(engine, "TopologyChain", Normal(false), Turned));
             Save($"bump-{engine}-chain", RibbonGraph(engine, "TopologyChain", Bumped(false), Turned));
             Save($"bumpmirror-{engine}-chain", Mirrored(RibbonGraph(engine, "TopologyChain", Bumped(false), Turned)));
+            Save($"twist-{engine}-chain", Twisted(RibbonGraph(engine, "TopologyChain", Normal(false), Turned)));
+            Save($"twistvalues-{engine}-chain", Twisted(RibbonGraph(engine, "TopologyChain", WithAge(Normal(false)), Turned)));
             foreach (var renderer in new[] { "sprite", "model" }) Save($"bump-{engine}-{renderer}", RendererGraph($"{engine}-{renderer}", Bumped(true)));
             Save($"normalcamera-{engine}-chain", RibbonGraph(engine, "TopologyChain", Normal(true), Turned));
         }
@@ -47,6 +51,42 @@ internal static partial class MaterialParameterFixtures
             ? Changed(node, RibbonRendererSchema.Is, card => Link(recipe, attribute.Contains(':') ? attribute : card.Kind == RibbonRendererSchema.GpuKind
                 ? GpuAttribute(new(attribute, LiberaFx.Converter.Gpu.GpuType.Float)) : ParticleAttributeFixtures.Pin(attribute), 0)(card)) : node)]
     };
+
+    // The Ribbon card's Normal from the height of each particle.
+    private static GraphSnapshot Twisted(GraphSnapshot graph)
+    {
+        GraphNodeSnapshot Twist(GraphNodeSnapshot card)
+        {
+            var (particle, lanes) = (Node(RenderGraphSchema.ParticleKind), Node("BreakVector3"));
+            var (scaled, x) = (Node("Multiply", Parameter("b", "float", 0.6)), Node("Add", Parameter("b", "float", -0.9)));
+            var normal = Node("ComposeVector3", Parameter("z", "float", -0.8));
+            card = Constant(card, "normal", normal);
+            var inner = card.ChildGraph!;
+            inner = inner with { Connections = [.. inner.Connections.Select(wire => wire.SourceNodeId == normal.Id ? wire with { SourcePortId = "value" } : wire)] };
+            return card with { ChildGraph = inner with
+            {
+                Nodes = [.. inner.Nodes, particle, lanes, scaled, x],
+                Connections = [.. inner.Connections, new(particle.Id, lanes.Id, "a", "position"), new(lanes.Id, scaled.Id, "a", "y"),
+                    new(scaled.Id, x.Id, "a", null), new(x.Id, normal.Id, "x", null)]
+            } };
+        }
+        return graph with { Nodes = [.. graph.Nodes.Select(node => node.ChildGraph?.Nodes.Any(item => RibbonRendererSchema.Is(item.Kind)) == true
+            ? Changed(node, RibbonRendererSchema.Is, Twist) : node)] };
+    }
+
+    // The material plus a thousandth of the particle's normalized age: nothing to see, but every piece of a CPU strip has vertices of its own.
+    private static ProceduralRecipe WithAge(ProceduralRecipe recipe)
+    {
+        var small = ProceduralResourceSchema.CreatePixel(1, 0);
+        new[] { .001f, 0, 0, 0 }.CopyTo(small.Values, 0);
+        var next = (uint)recipe.Operations.Length + 1;
+        return recipe with
+        {
+            Operations = [.. recipe.Operations, ProceduralResourceSchema.CreatePixel(33, 0), small, ProceduralResourceSchema.CreatePixel(18, next) with { InputB = next + 1 },
+                ProceduralResourceSchema.CreatePixel(17, recipe.OutputRegister) with { InputB = next + 2 }],
+            OutputRegister = next + 3
+        };
+    }
 
     // The owner's matrix with X the other way round.
     private static GraphSnapshot Mirrored(GraphSnapshot graph)

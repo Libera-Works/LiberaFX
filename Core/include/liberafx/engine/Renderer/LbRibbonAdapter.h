@@ -23,6 +23,8 @@ class Geometry final {
     std::vector<LiberaRibbonPoint> points_;
     std::vector<LiberaSpriteVertex> vertices_;
     std::vector<std::uint32_t> indices_;
+    std::vector<float> surfaceNormals_; // #501: 3 per vertex while wantsNormals_, else empty
+    bool wantsNormals_ = false;
     LiberaRibbonCounts counts_{};
     std::unique_ptr<LiberaRibbonTopology, TopologyDeleter> topology_;
     std::vector<LiberaCpuParticleSnapshot> particles_;
@@ -70,6 +72,7 @@ class Geometry final {
     std::vector<double> graphValues_; // #494: what the Render Graph reads of pointValues_, a row of customSlotCount per strip point
     std::vector<std::uint32_t> rings_;
     std::vector<LiberaSpriteVertex> quads_;
+    std::vector<float> quadNormals_;
     std::vector<std::uint32_t> quadIndices_;
     std::uint32_t valueFloats_ = 0;    // of the last update; 0: no values
     std::uint32_t materialFloats_ = 0; // of them, the material's; 0: no material rows
@@ -134,8 +137,8 @@ class Geometry final {
     // #341: gives a built topology mesh its value rows and its quads their own vertices. points: the strip points it was
     // built from.
     auto buildMaterialRows(const LiberaRibbonPoint* points, std::uint32_t count, std::uint32_t mode, std::uint32_t loopFlags,
-        std::vector<LiberaSpriteVertex>& vertices, std::vector<std::uint32_t>& indices, LiberaRibbonCounts& counts,
-        MaterialRows& out) -> LiberaResult
+        std::vector<LiberaSpriteVertex>& vertices, std::vector<std::uint32_t>& indices, std::vector<float>& surfaceNormals,
+        LiberaRibbonCounts& counts, MaterialRows& out) -> LiberaResult
     {
         out.clear();
         if (counts.vertices == 0) return LIBERA_OK;
@@ -153,6 +156,7 @@ class Geometry final {
         if (result != LIBERA_OK) return result;
         out.extraCount = materialFloats_ - kLbMaterialValueFloats;
         quads_.clear();
+        quadNormals_.clear();
         quadIndices_.clear();
         const auto planes = mode == 1 ? 2u : 1u;
         auto vertexBase = 0u;
@@ -178,9 +182,15 @@ class Geometry final {
             for (auto plane = 0u; plane < planes; ++plane)
                 for (auto ring = 0u; ring + 1 < rings; ++ring)
                 {
-                    const auto* from = vertices.data() + vertexBase + (plane * rings + ring) * 2u;
+                    const auto fromVertex = std::size_t{vertexBase} + (plane * rings + ring) * 2u;
+                    const auto* from = vertices.data() + fromVertex;
                     const auto base = static_cast<std::uint32_t>(quads_.size());
                     quads_.insert(quads_.end(), from, from + 4);
+                    if (wantsNormals_)
+                    {
+                        const auto* normal = surfaceNormals.data() + fromVertex * 3;
+                        quadNormals_.insert(quadNormals_.end(), normal, normal + 12);
+                    }
                     for (const auto corner : {0u, 1u, 2u, 2u, 1u, 3u}) quadIndices_.push_back(base + corner);
                     for (auto corner = 0u; corner < 4u; ++corner)
                     {
@@ -193,6 +203,7 @@ class Geometry final {
         if (vertexBase != counts.vertices || quadIndices_.size() != counts.indices) return LIBERA_INTERNAL_ERROR;
         if (quads_.size() > std::numeric_limits<std::uint32_t>::max()) return LIBERA_ARITHMETIC_OVERFLOW;
         vertices.swap(quads_);
+        if (wantsNormals_) surfaceNormals.swap(quadNormals_);
         indices.swap(quadIndices_);
         counts.vertices = static_cast<std::uint32_t>(vertices.size());
         return LIBERA_OK;
@@ -614,21 +625,28 @@ class Geometry final {
         const auto* directions = dataOf(widthDirections_);
         result = libera_ribbon_topology_generate_strips(topology_.get(), points, pointCount, normals, directions, &options, mode,
             loopFlags, widthScale, color, vertices_.data(), static_cast<std::uint32_t>(vertices_.size()), indices_.data(),
-            static_cast<std::uint32_t>(indices_.size()), &counts_);
+            static_cast<std::uint32_t>(indices_.size()), normalsFor(surfaceNormals_, vertices_), &counts_);
         if (result == LIBERA_INSUFFICIENT_WORK)
         {
             if (vertices_.size() < counts_.vertices) vertices_.resize(counts_.vertices);
             if (indices_.size() < counts_.indices) indices_.resize(counts_.indices);
             result = libera_ribbon_topology_generate_strips(topology_.get(), points, pointCount, normals, directions, &options, mode,
                 loopFlags, widthScale, color, vertices_.data(), static_cast<std::uint32_t>(vertices_.size()), indices_.data(),
-                static_cast<std::uint32_t>(indices_.size()), &counts_);
+                static_cast<std::uint32_t>(indices_.size()), normalsFor(surfaceNormals_, vertices_), &counts_);
         }
         if (result == LIBERA_OK && materialFloats_)
-            result = buildMaterialRows(points, pointCount, mode, loopFlags, vertices_, indices_, counts_, material_);
+            result = buildMaterialRows(points, pointCount, mode, loopFlags, vertices_, indices_, surfaceNormals_, counts_, material_);
         if (result != LIBERA_OK) counts_ = {};
         else last_ = {true, true, definition.renderGraph != nullptr, options, definition.options.facing, mode, loopFlags,
             pointCount, points, widthScale, {color[0], color[1], color[2], color[3]}};
         return result;
+    }
+
+    // #501: where a strip in vertices writes how its surface looks, or null.
+    auto normalsFor(std::vector<float>& normals, const std::vector<LiberaSpriteVertex>& vertices) const -> float*
+    {
+        normals.resize(wantsNormals_ ? vertices.size() * 3 : 0);
+        return wantsNormals_ ? normals.data() : nullptr;
     }
 
     // After the first half of an update: its strip now, or left for buildPending.
@@ -660,7 +678,7 @@ class Geometry final {
         const auto mode = definition.crossRibbon ? 1u : 0u;
         const auto result = libera_ribbon_generate_strip(points_.data(), count, dataOf(normals_), dataOf(widthDirections_),
             &options, mode, loopFlags, vertices_.data(), static_cast<std::uint32_t>(vertices_.size()), indices_.data(),
-            static_cast<std::uint32_t>(indices_.size()), &counts_);
+            static_cast<std::uint32_t>(indices_.size()), normalsFor(surfaceNormals_, vertices_), &counts_);
         if (result == LIBERA_OK)
             last_ = {true, false, definition.renderGraph != nullptr, options, definition.options.facing, mode, loopFlags, count,
                 points_.data()};
@@ -697,6 +715,8 @@ public:
     // Whether the next updates give materialRows() for a material that reads particle values. An engine that draws such a material
     // without them turns them off; the Render Graph reads its own values either way (#494).
     void setMaterialRows(bool rows) noexcept { materialRows_ = rows; }
+    // #501: true = the next updates also give surfaceNormals(), for a material that reads the surface's normal.
+    void setSurfaceNormals(bool wanted) noexcept { wantsNormals_ = wanted; }
     static auto valid(const Camera& camera) noexcept -> bool
     {
         return std::all_of(camera.position, camera.position + 3, finiteFloat) &&
@@ -729,6 +749,8 @@ public:
     auto vertices() const -> const std::vector<LiberaSpriteVertex>& { return vertices_; }
     auto indices() const -> const std::vector<std::uint32_t>& { return indices_; }
     auto counts() const -> LiberaRibbonCounts { return counts_; }
+    // 3 floats per vertex, or empty (setSurfaceNormals).
+    auto surfaceNormals() const -> const std::vector<float>& { return surfaceNormals_; }
     // #341: empty unless the last update got a ReadParticleValues, the definition asks for values and a strip was built.
     auto materialRows() const -> const MaterialRows& { return material_; }
 
@@ -842,6 +864,7 @@ public:
     struct Mesh {
         std::vector<LiberaSpriteVertex> vertices;
         std::vector<std::uint32_t> indices;
+        std::vector<float> normals; // #501: 3 per vertex, or empty
         LiberaRibbonCounts counts{};
         MaterialRows material; // #341
     };
@@ -878,12 +901,13 @@ public:
         options = withCamera(options, camera);
         const auto generate = [&](LiberaSpriteVertex* vertices, std::uint32_t vertexCount, std::uint32_t* indices,
                                   std::uint32_t indexCount) {
+            auto* surface = normalsFor(out.normals, out.vertices);
             return last_.topology
                 ? libera_ribbon_topology_generate_strips(topology_.get(), points, last_.count, normals, directions,
                       &options, last_.mode, last_.loopFlags, last_.width, last_.color, vertices, vertexCount, indices,
-                      indexCount, &out.counts)
+                      indexCount, surface, &out.counts)
                 : libera_ribbon_generate_strip(points, last_.count, normals, directions, &options, last_.mode,
-                      last_.loopFlags, vertices, vertexCount, indices, indexCount, &out.counts);
+                      last_.loopFlags, vertices, vertexCount, indices, indexCount, surface, &out.counts);
         };
         out.vertices.resize(std::max(out.vertices.size(), vertices_.size()));
         out.indices.resize(std::max(out.indices.size(), indices_.size()));
@@ -897,7 +921,7 @@ public:
                 static_cast<std::uint32_t>(out.indices.size()));
         }
         if (result == LIBERA_OK && last_.topology && materialFloats_)
-            result = buildMaterialRows(points, last_.count, last_.mode, last_.loopFlags, out.vertices, out.indices, out.counts,
+            result = buildMaterialRows(points, last_.count, last_.mode, last_.loopFlags, out.vertices, out.indices, out.normals, out.counts,
                 out.material);
         if (result != LIBERA_OK) out.counts = {};
         return result;

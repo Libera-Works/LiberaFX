@@ -17,8 +17,11 @@ namespace liberafx::godot_adapter::ribbon_material {
 // for which the shader defines LIBERA_RIBBON_SURFACE
 // the material's colour times the strip's. values: the ribbon has rows; without them every particle value is 0.
 auto programSource(bool lodFade, bool values) -> godot::String;
-// The shader of a CPU or Direct ribbon (RibbonRenderer's mesh: colour in CUSTOM0, row and place in UV2).
-auto cpuShader(surface::Blend blend, bool doubleSided, bool lodFade, bool values) -> godot::Ref<godot::Shader>;
+// The shader of a CPU or Direct ribbon (RibbonRenderer's mesh: colour in CUSTOM0, row and place in UV2). normals: the
+// material reads the normal of the surface (procedural_adapter::readsNormal), and the mesh has it in CUSTOM1 (#501).
+auto cpuShader(surface::Blend blend, bool doubleSided, bool lodFade, bool values, bool normals) -> godot::Ref<godot::Shader>;
+// The format flags of that mesh's CUSTOM arrays.
+auto customFormat(bool normals) -> std::int64_t;
 // Tile and Tile (World): the material sees U from 0 to 1 in every repeat.
 void bindRepeat(godot::ShaderMaterial& material, std::uint32_t uvMode);
 // Where the rows are: texel first + row * stride of a texture `width` texels wide; the standard values are a row's first
