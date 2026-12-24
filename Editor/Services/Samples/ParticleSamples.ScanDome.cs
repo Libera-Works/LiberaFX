@@ -17,11 +17,11 @@ namespace LiberaFx.Services.Samples;
 // Gaps and running lights are in the material of the lines.
 public static partial class ParticleSamples
 {
-    public const string ScanDomeName = "CpuScanDome", ScanDomeExtra = "Extra Seconds", ScanDomeStay = "Stay Until Finished";
+    public const string ScanDomeName = "CpuScanDome", ScanDomeSeconds = "Seconds", ScanDomeStay = "Stay Until Finished";
     private const string DomePoints = "Dome", DomeLines = "Net";
     private const uint DomeSidePoints = 12;
     private const float DomeTurn = 120;
-    private const double DomeRadius = 12, DomeOpenSeconds = 5, DomeGoesSeconds = 2, DomeLineWidth = .07, DomeRepeat = 1.6;
+    private const double DomeRadius = 12, DomeSeconds = 7, DomeGoesSeconds = 2, DomeLineWidth = .07, DomeRepeat = 1.6;
     // Only the links with running lights are drawn in the whole width; the line itself ends at .36 of it.
     private const float DomeNarrow = .4f;
     private const int DomeDots = 16; // places for a light on one repeat
@@ -31,9 +31,9 @@ public static partial class ParticleSamples
         var root = new Builder();
         root.Comment("CpuScanDome · a dome of points joined by lines that opens around the player (#476)\n" +
             "The Attribute Graph makes about 1,000 points on a ball of 12 m. The Topology Graph joins near points once, where they rest, so no line comes or goes. A Direct Ribbon draws the lines and one CPU particle for each point draws the joints. Open the two Render Graphs: the blocks Opens and Sways are the same in both, and must stay the same, or the lines leave their joints. Gaps and running lights are in Line material. Change the radius in the Procedural Model, the length of the lines in Spatial.\n" +
-            "It lasts 7 seconds. Two Input Properties change that. Extra Seconds keeps it open longer. Stay Until Finished lets it sway without end: turn it off, or call Finish, and it goes dark in 2 seconds and the effect is over. Stop takes it away at once. To see this here, set their Preview Value.\n" +
+            "Two Input Properties say how long it lasts. Seconds is the whole time, 7 at first. Stay Until Finished lets it sway without end: turn it off, or call Finish, and it goes dark in 2 seconds and the effect is over. Stop takes it away at once. To see this here, change their Initial value.\n" +
             "プレイヤーのまわりに広がる、点と線のドームです。Attribute Graph が 12 m の球の上に約 1,000 個の点を作り、Topology Graph が、休む場所で近い点どうしを一度だけつなぎます。だから途中で線が現れたり消えたりしません。線は Direct Ribbon が、結び目は点ごとに 1 個の CPU パーティクルが描きます。2 つの Render Graph の Opens と Sways のブロックは同じ中身です。片方だけ変えると、線が結び目から離れます。すき間と走る光は Line material にあります。半径は Procedural Model で、線の長さは Spatial で変えます。\n" +
-            "長さは 7 秒です。2 つの Input Property で変えられます。Extra Seconds は開いている時間を延ばします。Stay Until Finished をオンにすると、ずっと漂い続けます。オフに戻すか、ゲームが Finish を呼ぶと、2 秒で暗くなって終わります。Stop はその場ですぐに消します。ここで試すときは Preview Value を設定してください。");
+            "長さは 2 つの Input Property で決まります。Seconds は全体の時間で、最初は 7 秒です。Stay Until Finished をオンにすると、ずっと漂い続けます。オフに戻すか、ゲームが Finish を呼ぶと、2 秒で暗くなって終わります。Stop はその場ですぐに消します。ここで試すときは Initial value を変えてください。");
         var gone = DomeGone(root);
         root.Block("Drawing", "Both renderers get the same Draw Matrix and the same Gone.\n2 つのレンダラーに、同じ Draw Matrix と同じ Gone を渡します。");
         var grows = root.Add("Mad", "Grows as it goes", ("b", "float", .05), ("c", "float", 1d));
@@ -109,14 +109,13 @@ public static partial class ParticleSamples
     {
         const string valueType = "enum:1e309707-1fa0-4d38-aed9-42d000000001";
         root.Block("How long it stays", "When the time is over, the effect enters the phase End. With Stay Until Finished on, it does not.\n時間が来ると、フェーズが End に変わります。Stay Until Finished がオンの間は変わりません。");
-        // A property that the game does not set is 0, so the usual time is in the graph and the property adds to it.
-        var extra = root.Add("InputProperty", ScanDomeExtra, ("name", "string", ScanDomeExtra), ("valueType", valueType, 0));
+        var seconds = root.Add("InputProperty", ScanDomeSeconds, ("name", "string", ScanDomeSeconds), ("valueType", valueType, 0), ("initialValue", "float", DomeSeconds));
         var stay = root.Add("InputProperty", ScanDomeStay, ("name", "string", ScanDomeStay), ("valueType", valueType, 6));
-        var longer = root.Add("Add", "Seconds that it stays", ("b", "float", DomeOpenSeconds));
-        root.Wire(extra, longer, "a", "value");
+        var open = root.Add("Add", "Without the 2 seconds of its end", ("b", "float", -DomeGoesSeconds));
+        root.Wire(seconds, open, "a", "value");
         var over = root.Add("Subtract", "Seconds over the time");
         root.Wire(root.Add("Time", "Time"), over, "a");
-        root.Wire(longer, over, "b");
+        root.Wire(open, over, "b");
         var may = root.Add("Select", "Not while it shall stay", ("inputCount", "int", 2), ("in1", "float", -1d));
         root.Wire(stay, may, "index", "value");
         root.Wire(over, may, "in0");

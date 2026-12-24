@@ -24,8 +24,8 @@ internal static class ScanDomeTests
         {
             var play = new Play(library, graph);
             Require(Near(play.JointsGone(20), 7), "The dome is gone after 7 seconds.");
-            Require(Near(play.JointsGone(20, at: 1, ParticleSamples.ScanDomeExtra, 3), 10), "Extra Seconds, set while it plays, keeps it longer.");
-            Require(Near(play.JointsGone(20, at: 1, ParticleSamples.ScanDomeExtra, -9), 3), "A time that is over already begins the end at once.");
+            Require(Near(play.JointsGone(20, at: 1, ParticleSamples.ScanDomeSeconds, 10), 10), "Seconds, set while it plays, is the whole time.");
+            Require(Near(play.JointsGone(20, at: 1, ParticleSamples.ScanDomeSeconds, 1), 3), "A time that is over already begins the end at once.");
             Require(Near(play.JointsGone(20, at: 3, finish: true), 5), "Finish lets it go dark in 2 seconds.");
             Require(double.IsInfinity(play.JointsGone(60, at: 0, ParticleSamples.ScanDomeStay, 1)), "Stay Until Finished: it goes on.");
             // An hour: every joint is still there, though none lives longer than 2 seconds. Then the two ways to end it.
@@ -33,7 +33,7 @@ internal static class ScanDomeTests
             Require(Near(play.JointsGone(200, at: 100, ParticleSamples.ScanDomeStay, 0, stay: true), 102), "Stay Until Finished, turned off: it goes dark in 2 seconds.");
         }
         finally { NativeLibrary.Free(library); }
-        Console.WriteLine("Scan dome: 7 seconds, Extra Seconds, Stay Until Finished for an hour, Finish, and one movement for lines and joints.");
+        Console.WriteLine("Scan dome: 7 seconds, Seconds, Stay Until Finished for an hour, Finish, and one movement for lines and joints.");
     }
 
     // A line leaves its joint when the two Render Graphs move a point differently: the blocks Opens and Sways hold the same nodes.
