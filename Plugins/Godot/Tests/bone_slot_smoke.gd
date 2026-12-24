@@ -137,13 +137,13 @@ func turns(package: String, absolute: bool) -> bool:
 		return false
 	# Forward goes to the right. The second step has no velocity any more.
 	skeleton.set_bone_pose_rotation(hand, (Basis(Vector3.UP, -PI / 2) * rest).get_rotation_quaternion())
-	if not check(player._advance(1.0 / 60) == 0 and player._advance(2.0 / 60) == 0, "Advance the turned pose"):
+	if not check(player._advance(1.0 / 60) == 0 and player._advance(1.0 / 60) == 0, "Advance the turned pose"):
 		return false
 	if not seen.call(Vector3(1, 0.5, -0.25), Vector3.ZERO):
 		return false
 	# The character moves 0.6 m in a sixtieth of a second: 36 metres a second, of which a tenth is seen.
 	skeleton.get_parent().position += Vector3(0.6, 0, 0)
-	if not check(player._advance(3.0 / 60) == 0, "Advance the moved character"):
+	if not check(player._advance(1.0 / 60) == 0, "Advance the moved character"):
 		return false
 	var way: Vector3 = player.global_basis.inverse() * Vector3(3.6, 0, 0)
 	if not seen.call(Vector3(1, 0.5, -0.25), Vector3(way.x, way.y, -way.z)):
