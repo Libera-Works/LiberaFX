@@ -6,7 +6,7 @@ namespace LiberaFx.Unity
 {
     /// <summary>
     /// One Fluid 3D domain (docs/design/fluid-3d.md) per authored container per effect scope: the SDK module
-    /// Fluid3D (Resources/LiberaFluid3D.compute) on the shared pass plan, World forces from the scope's World
+    /// Fluid3D (Resources/LiberaFluid3D.compute) on the shared pass plan, pushing Fields from the scope's World
     /// Fields, the ray-marched volume (Resources/LiberaFluid3DVolume.shader) drawn per camera from two 3D textures
     /// (LiberaFluid3DVolumeSource, §5.1: the copy of Published after every step, or an engine Texture3D), the Published
     /// grid that GPU particles sample (VolumeOutput) and the Collect table for World Field publication.
@@ -48,7 +48,7 @@ namespace LiberaFx.Unity
         LiberaFluidGridKey gridKey;
         ComputeBuffer nodes, readStandIn, writeStandIn0, writeStandIn1, cellStandIn, worldFieldStandIn, worldFieldData;
         int worldFieldWords;
-        readonly LiberaFluidGridReader fluidGrids = new LiberaFluidGridReader(true);
+        readonly LiberaFluidGridReader fluidGrids;
         Material material;
         // What the ray march samples: the simulation's volume textures unless an engine Texture3D stands in.
         LiberaFluid3DVolumeSource volumeSource;
@@ -64,7 +64,8 @@ namespace LiberaFx.Unity
         internal LiberaGpuFieldReadback FieldReadback { get; private set; }
         // Fluid Field (field-kinds.md §7.1): the coarse grid's downloads while a Field collects the tags.
         internal LiberaFluidFieldReadback FluidField { get; private set; }
-        internal bool UsesWorldFields => settings.worldForces.Length != 0;
+        internal bool UsesWorldFields => settings.pushedBy >= 0;
+        internal uint StepOrder => settings.stepOrder;
         internal int LastSubsteps { get; private set; }
         internal double SimulationTime => simulationTime;
         public ComputeBuffer Published => fields?[NativeFluid.FieldPublished];
@@ -110,9 +111,9 @@ namespace LiberaFx.Unity
                 gridKey = new LiberaFluidGridKey(LiberaFluidGridKind.Fluid3D, settings.width, settings.height, settings.depth);
                 grid = LiberaFxFluidPool.Acquire(gridKey);
                 fields = grid.buffers;
-                nodes = new ComputeBuffer(36, 16, ComputeBufferType.Structured);
+                nodes = new ComputeBuffer(32, 16, ComputeBufferType.Structured);
                 NativeFluid.Require(NativeFluid.libera_fluid3d_nodes(ref native, out var nodeVectors), "libera_fluid3d_nodes");
-                var nodeData = new Vector4[36];
+                var nodeData = new Vector4[32];
                 for (var index = 0; index < nodeData.Length; index++) nodeData[index] = Vector(nodeVectors.vectors, index);
                 nodes.SetData(nodeData);
                 readStandIn = new ComputeBuffer(1, 16);
@@ -226,7 +227,7 @@ namespace LiberaFx.Unity
             compute.Dispatch(kernel, count.x, count.y, count.z);
         }
 
-        /// <summary>The World Fields (W6-1) of this frame for World forces (world_field::pack words of this scope).</summary>
+        /// <summary>The World Fields (W6-1) of this frame for pushing Fields (world_field::pack words of this scope).</summary>
         internal void SetWorldFieldData(uint[] words, int count)
         {
             if (disposed || !UsesWorldFields) return;

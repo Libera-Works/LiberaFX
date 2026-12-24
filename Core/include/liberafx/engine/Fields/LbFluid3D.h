@@ -4,6 +4,8 @@
 // settings validation, the per-substep pass plan, stepping and the constant/node layouts of
 // the SDK module Core/Shared/Shaders/Fluid3D.
 
+#include "liberafx/engine/Fields/LbFluid2D.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -18,12 +20,6 @@ struct Fluid3DForceNode {
     std::uint32_t seed = 0, octaves = 3;
     std::uint32_t inputA = 0, inputB = 0; // 1-based earlier node, 0 = none.
     float roughness = 0.5f, animationSpeed = 0;
-};
-
-struct Fluid3DWorldForce {
-    std::int32_t fieldIndex = -1; // Field table index (lowered from the name at compile time).
-    std::uint32_t output = 0;     // 0 Force, 1 Pull (Direction × Influence).
-    float strength = 1;
 };
 
 // The light on smoke and fire (docs/design/fluid-3d-light.md, LbFluid3DLight.h).
@@ -63,8 +59,10 @@ struct Fluid3DSettings {
     float exposureCompensation = 0;
     std::uint32_t forceCount = 0;
     std::array<Fluid3DForceNode, 8> forces{};
-    std::uint32_t worldForceCount = 0;
-    std::array<Fluid3DWorldForce, 4> worldForces{};
+    // The Field that pushes the fluid (docs/design/fluid-fields.md section 6): its index in the Field table, -1 for none.
+    std::int32_t pushedBy = -1;
+    std::uint32_t stepOrder = 0; // the fluids of an effect step by this number, so a fluid comes after those that push it.
+    std::uint32_t inLoop = 0;    // 1: it pushes itself, also through others. It reads the grids of the frame before.
     Fluid3DLight light{};
     float sourceSeconds = 0; // the source stops after this time of the simulation; 0: never.
 };
@@ -110,7 +108,7 @@ static_assert(sizeof(Fluid3DConstants) == 68 * 4, "Fluid3D constants are 9 float
 
 // The 256 MiB owned-buffer budget at 144 bytes per cell (Fluid3DCompiler.MaximumCells).
 inline constexpr std::uint32_t kLbFluid3DMaximumCells = 256u * 1024u * 1024u / 144u; // 1864135
-inline constexpr std::uint32_t kLbFluid3DNodeVectors = 8 * 4 + 4;
+inline constexpr std::uint32_t kLbFluid3DNodeVectors = 8 * 4;
 using Fluid3DNodes = std::array<std::array<float, 4>, kLbFluid3DNodeVectors>;
 
 inline auto fluid3DCellCount(const Fluid3DSettings& s) noexcept -> std::uint64_t
@@ -135,7 +133,7 @@ inline auto validFluid3DSettings(const Fluid3DSettings& s) noexcept -> bool
     const auto range = [](float value, float minimum, float maximum) {
         return std::isfinite(value) && value >= minimum && value <= maximum;
     };
-    if (s.forceCount > s.forces.size() || s.worldForceCount > s.worldForces.size()) return false;
+    if (s.forceCount > s.forces.size()) return false;
     for (auto index = 0u; index < s.forceCount; ++index)
     {
         const auto& node = s.forces[index];
@@ -145,11 +143,7 @@ inline auto validFluid3DSettings(const Fluid3DSettings& s) noexcept -> bool
             !range(node.roughness, 0, 1) || !range(node.animationSpeed, -100, 100))
             return false;
     }
-    for (auto index = 0u; index < s.worldForceCount; ++index)
-    {
-        const auto& force = s.worldForces[index];
-        if (force.fieldIndex < 0 || force.fieldIndex > 255 || force.output > 1 || !range(force.strength, -1000, 1000)) return false;
-    }
+    if (s.pushedBy < -1 || s.pushedBy > 255 || s.stepOrder >= kLbFluidSteps || s.inLoop > 1) return false;
     const auto size = [](std::uint32_t n) { return n >= 8 && n <= 256; };
     return s.version == 1 && s.model <= 2 && size(s.width) && size(s.height) && size(s.depth) &&
         fluid3DCellCount(s) <= kLbFluid3DMaximumCells &&
@@ -260,7 +254,7 @@ inline auto makeFluid3DConstants(const Fluid3DSettings& s, float delta, double t
     c.reaction = {s.fuelBurnRate, s.ignitionTemperature, s.heatYield, s.coolingRate};
     c.color = {s.colorR, s.colorG, s.colorB, s.colorA};
     c.time = {static_cast<float>(std::fmod(std::max(time, 0.0), 4096.0)), static_cast<float>(s.forceCount),
-        static_cast<float>(s.worldForceCount), s.maximumWaterSpeed};
+        static_cast<float>(s.pushedBy + 1), s.maximumWaterSpeed};
     return c;
 }
 
@@ -278,11 +272,6 @@ inline auto makeFluid3DNodes(const Fluid3DSettings& s) noexcept -> Fluid3DNodes
         nodes[index * 4 + 1] = {node.frequency, static_cast<float>(node.seed), static_cast<float>(node.octaves), node.roughness};
         nodes[index * 4 + 2] = {node.animationSpeed, static_cast<float>(node.inputA), static_cast<float>(node.inputB), output ? 1.0f : 0.0f};
         nodes[index * 4 + 3] = {node.strength, 0, 0, 0};
-    }
-    for (auto index = 0u; index < std::min<std::uint32_t>(s.worldForceCount, 4); ++index)
-    {
-        const auto& force = s.worldForces[index];
-        nodes[32 + index] = {static_cast<float>(force.fieldIndex), static_cast<float>(force.output), force.strength, 0};
     }
     return nodes;
 }

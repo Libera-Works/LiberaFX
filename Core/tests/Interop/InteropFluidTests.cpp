@@ -34,8 +34,7 @@ void fluid2d()
     auto native = gpu::Fluid2DSettings{};
     native.forceCount = 1;
     native.forces[0].kind = 1;
-    native.worldForceCount = 1;
-    native.worldForces[0].fieldIndex = 2;
+    native.pushedBy = 2;
     auto settings = mirror<LiberaFluid2DSettings>(native);
     require(libera_fluid2d_validate(&settings) == LIBERA_OK);
     auto count = 0u;
@@ -62,7 +61,8 @@ void fluid2d()
     const auto core = gpu::makeFluid2DUniforms(native, frame.stepDelta, 3.5);
     require(std::memcmp(&uniforms, &core, sizeof(core)) == 0);
     const double translate[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 3, 4, 1}; // column-major
-    require(libera_fluid2d_set_domain_to_effect(&uniforms, translate) == LIBERA_OK && uniforms.worldForces[4][3] == 2);
+    require(libera_fluid2d_set_domain_to_effect(&uniforms, translate) == LIBERA_OK && uniforms.placement[0][3] == 2 &&
+        uniforms.forceNodes[0][2] == 3);
     const double singular[16]{};
     require(libera_fluid2d_set_domain_to_effect(&uniforms, singular) == LIBERA_INVALID_ARGUMENT);
 

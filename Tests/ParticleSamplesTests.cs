@@ -23,11 +23,10 @@ internal static class ParticleSamplesTests
         // Libera.Runtime.SceneColour: the smoke that looks the same at every exposure.
         File.WriteAllBytes(Path.Combine(output, "Fluid3DSmokeCompensated.lfxp"), SpawnableGroupPackageBinary.Serialize(
             SpawnableGroupPackage.Compile(WithExposureCompensation(ParticleSamples.Create("Fluid3DSmoke"), 1))));
-        // The engine checks of the World forces compare the smoke of the frozen FluidWind with the same smoke without a wind: no force moves it to a side.
+        // The engine checks of the pushing Fields compare the smoke of the frozen FluidWind with the same smoke without a wind: no force moves it to a side.
         var windy = ParticleSamples.Place(LiberaFx.Services.Assets.EffectNodeAssets.Load(Path.Combine(AppContext.BaseDirectory, "PastAssets", "FluidWind", "FluidWind.lfxproj")).Root, "FluidWind");
         File.WriteAllBytes(Path.Combine(output, "FluidWind.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(windy)));
-        File.WriteAllBytes(Path.Combine(output, "StillSmoke.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(WithState(
-            windy, state => state.Fluid2D is { } fluid ? state with { Fluid2D = fluid with { WorldForces = [] } } : null))));
+        File.WriteAllBytes(Path.Combine(output, "StillSmoke.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Unpushed(windy))));
     }
 
     // #472: a card that is only moved, on any level and inside a GPU program too, leaves the exported file as it was.
@@ -185,14 +184,13 @@ internal static class ParticleSamplesTests
             }
             if (name == "FluidSmoke")
             {
-                // World forces on a Fluid 2D (world-layers.md §4.6): the fluid entry carries the Air Field index.
+                // Pushed by of a Fluid 2D: the entry of the fluid has the index of the Air Field.
                 using var gpu = JsonDocument.Parse(package.RootGpuPrograms);
                 var fluids = gpu.RootElement.GetProperty("fluidPrograms");
                 var table = WorldFieldTable.Extract(graph);
-                if (fluids.GetArrayLength() != 1 || !fluids[0].TryGetProperty("worldFieldIndices", out var indices) ||
-                    indices.GetArrayLength() != 1 || indices[0].GetInt32() != table.Find(ParticleSamples.SmokeAir) ||
-                    fluids[0].GetProperty("settings").GetProperty("worldForces")[0].GetProperty("output").GetString() != "Force")
-                    throw new InvalidOperationException("FluidSmoke must lower its World force to the Air Field.");
+                if (fluids.GetArrayLength() != 1 || !fluids[0].TryGetProperty("pushedBy", out var index) ||
+                    index.GetInt32() != table.Find(ParticleSamples.SmokeAir))
+                    throw new InvalidOperationException("FluidSmoke must be pushed by the Air Field.");
             }
             if (name is ParticleSamples.LitSmokeName or ParticleSamples.LitExplosionName)
             {
@@ -234,11 +232,10 @@ internal static class ParticleSamplesTests
                 {
                     var volume = volumes[0];
                     var table = WorldFieldTable.Extract(graph);
-                    if (!volume.TryGetProperty("worldFieldIndices", out var indices) || indices.GetArrayLength() != 1 ||
-                        indices[0].GetInt32() != table.Find("Pull") ||
+                    if (!volume.TryGetProperty("pushedBy", out var index) || index.GetInt32() != table.Find("Pull") ||
                         !volume.TryGetProperty("fieldSource", out var source) ||
                         source.GetProperty("tags")[0].GetString() != "Libera.Smoke" || source.GetProperty("cell").GetDouble() != .1)
-                        throw new InvalidOperationException("Fluid3DWorldField must lower its World force to Pull and publish Libera.Smoke through readback.");
+                        throw new InvalidOperationException("Fluid3DWorldField must be pushed by Pull and publish Libera.Smoke through readback.");
                 }
             }
         }
@@ -283,6 +280,16 @@ internal static class ParticleSamplesTests
     // Every Fluid 3D of the graph with this exposure compensation (docs/design/fluid-3d.md §5.3).
     private static GraphSnapshot WithExposureCompensation(GraphSnapshot graph, float value) => WithState(graph, state =>
         state.Fluid3D is { } fluid ? state with { Fluid3D = fluid with { ExposureCompensation = value } } : null);
+
+    // The graph whose fluids no Field pushes.
+    private static GraphSnapshot Unpushed(GraphSnapshot graph) => graph with
+    {
+        Nodes = [.. graph.Nodes.Select(node => node with
+        {
+            ChildGraph = node.ChildGraph is { } child ? Unpushed(child) : null,
+            Parameters = node.Parameters is null ? null : [.. node.Parameters.Where(parameter => parameter.Id != FluidPushes.Pin)]
+        })]
+    };
 
     // The graph with other settings in its GPU cards; null leaves a card as it is.
     private static GraphSnapshot WithState(GraphSnapshot graph, Func<GpuEditorState, GpuEditorState?> change) => graph with

@@ -91,7 +91,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
     instance->Retained = &Retained;
     if (RetainedBytes() + instance->Definition->GpuBytes > ULiberaGpuEffectAsset::MaximumGpuBytes)
         return Fail(TEXT("Active renderer or aggregate GPU memory budget exceeded."));
-    for (const auto& fluid : instance->Definition->FluidPrograms)
+    const auto addFluid = [&](const FFluidProgram& fluid) -> bool
     {
         auto runtime = TStrongObjectPtr<ULiberaGpuEffectRuntime>(
             NewObject<ULiberaGpuEffectRuntime>(actor, NAME_None, RF_Transient));
@@ -115,8 +115,9 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
         if (!gpu->SetFluid2D(fluid.Settings, fluid.SizeScale, localToWorld, visible, fluid.bAutomaticPlane, ownerMatrix) ||
             (fluid.FluidField.IsSource() && !gpu->SetFluidField(fluid.FluidField)) || !gpu->Play())
             return Fail(TEXT("GPU fluid instance creation failed: ") + gpu->LastError);
-    }
-    for (const auto& volume : instance->Definition->Fluid3DPrograms)
+        return true;
+    };
+    const auto addVolume = [&](const FFluid3DProgram& volume) -> bool
     {
         auto runtime = TStrongObjectPtr<ULiberaGpuEffectRuntime>(
             NewObject<ULiberaGpuEffectRuntime>(actor, NAME_None, RF_Transient));
@@ -139,6 +140,18 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
             !gpu->SetFluid3DPresentation(connected ? drawTransform : ownerMatrix, ownerMatrix, visible,
                 LiberaFluidSceneLight(Owner, volume.Settings).GetPtrOrNull()) || !gpu->Play())
             return Fail(TEXT("GPU Fluid 3D instance creation failed: ") + gpu->LastError);
+        return true;
+    };
+    // Runtimes step in this order: each fluid after those that push it, whether they are flat or not.
+    auto lastStep = 0u;
+    for (const auto& fluid : instance->Definition->FluidPrograms) lastStep = FMath::Max(lastStep, fluid.Settings.stepOrder);
+    for (const auto& volume : instance->Definition->Fluid3DPrograms) lastStep = FMath::Max(lastStep, volume.Settings.stepOrder);
+    for (auto step = 0u; step <= lastStep; ++step)
+    {
+        for (const auto& fluid : instance->Definition->FluidPrograms)
+            if (fluid.Settings.stepOrder == step && !addFluid(fluid)) return false;
+        for (const auto& volume : instance->Definition->Fluid3DPrograms)
+            if (volume.Settings.stepOrder == step && !addVolume(volume)) return false;
     }
     const auto resolveGenerated = [&](const FGeneratedDrawTexture& binding) -> UTexture*
     {

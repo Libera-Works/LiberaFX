@@ -192,8 +192,7 @@ public partial class GpuWorkspaceView
             Text = text.Get("Fluid.Units"), TextWrapping = TextWrapping.Wrap
         });
         BuildFluidForces(vm);
-        BuildFluidWorldForces(vm, vm.State.Fluid2D!.WorldForces, forces => Run(() => vm.Edit(new()
-            { Action = "fluid-settings", Fluid2D = vm.State.Fluid2D! with { WorldForces = forces } })));
+        BuildFluidPushedBy();
         BuildFluidDrawConsumers(vm);
 
         void Add(string id, double value, Func<Fluid2DSettings, double, Fluid2DSettings> update) =>

@@ -1,5 +1,5 @@
 // Fluid 3D in Godot (docs/design/fluid-3d.md): the fluid3DPrograms of a package, one simulation per
-// scope instance on the global RenderingDevice, World forces from the scope's World Fields, the
+// scope instance on the global RenderingDevice, pushing Fields from the scope's World Fields, the
 // ray-marched volume (LiberaFxGodotFluid3DVolume) and the Published grid that GPU particles sample.
 //
 // Spaces: domain metres [0, Domain] (y up); domainToWorld places it in Godot's world: the Draw Matrix
@@ -72,7 +72,9 @@ public:
 
     auto attach(godot::Node& owner, godot::String& error) -> Result;
     auto handleEvent(const SpawnableHostEvent& event, godot::String& error) -> Result;
-    auto advance(SpawnableHost& host, double elapsed, double delta, godot::String& error) -> Result;
+    // The fluids of one step (settings stepOrder), 0 to lastStep().
+    auto advance(SpawnableHost& host, double elapsed, double delta, std::uint32_t step, godot::String& error) -> Result;
+    auto lastStep() const noexcept -> std::uint32_t;
     auto isEmpty() const noexcept -> bool;
     // #128: grid bytes of the running fluids (added to bytes) and every fluid the pool cap dropped (added to dropped).
     void costs(std::uint64_t& bytes, std::uint64_t& dropped) const noexcept;

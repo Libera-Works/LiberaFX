@@ -13,7 +13,8 @@ namespace LiberaFx.Converter.Cpu;
 /// </list>
 /// This pass moves the providers and every node that feeds them, with the wires between them, into the scope graph that
 /// owns the Local Field graph, keeping node ids. A fluid is also a Field (#455): it leaves a row node with its id, and the
-/// wires from its Field output stay on that. Everything after it (GPU programs, Flow Map lowering, Owner Matrix routing)
+/// wires from its Field output stay on that. The wire into its pin Pushed by becomes a parameter of the fluid
+/// (<see cref="FluidPushes"/>). Everything after it (GPU programs, Flow Map lowering, Owner Matrix routing)
 /// sees the providers where a scope's GPU work lives, and the Field table reads only Field kinds.
 /// </summary>
 public static class LocalFieldLowering
@@ -34,7 +35,7 @@ public static class LocalFieldLowering
                 var moved = Moved(local);
                 var fluids = local.Nodes.Where(item => WorldFieldTable.IsFluid(item.Kind.Value)).Select(item => item.Id).ToHashSet();
                 string Name(Guid id) => local.Nodes.FirstOrDefault(item => item.Id == id)?.Name ?? "?";
-                foreach (var edge in local.Connections.Where(edge => moved.Contains(edge.SourceNodeId) != moved.Contains(edge.TargetNodeId) &&
+                foreach (var edge in local.Connections.Where(edge => !FluidPushes.IsPin(edge, fluids) && moved.Contains(edge.SourceNodeId) != moved.Contains(edge.TargetNodeId) &&
                              !(fluids.Contains(edge.SourceNodeId) && edge.SourcePortId == WorldFieldTable.FluidPort)))
                     throw new InvalidDataException(
                         $"The wire from '{Name(edge.SourceNodeId)}' ({edge.SourcePortId}) to '{Name(edge.TargetNodeId)}' ({edge.TargetPortId}) in the Local Field graph joins a Field to a node that places a fluid or Flow Map. Only the Field output of a fluid connects to a Field.");
@@ -47,8 +48,10 @@ public static class LocalFieldLowering
                         Connections = local.Connections.Where(edge => !moved.Contains(edge.TargetNodeId)).ToArray()
                     }
                 });
-                nodes.AddRange(local.Nodes.Where(item => moved.Contains(item.Id)));
-                edges.AddRange(local.Connections.Where(edge => moved.Contains(edge.TargetNodeId)));
+                nodes.AddRange(local.Nodes.Where(item => moved.Contains(item.Id)).Select(item =>
+                    local.Connections.FirstOrDefault(edge => edge.TargetNodeId == item.Id && FluidPushes.IsPin(edge, fluids)) is { } push
+                        ? FluidPushes.WithWire(item, push.SourceNodeId) : item));
+                edges.AddRange(local.Connections.Where(edge => moved.Contains(edge.TargetNodeId) && !FluidPushes.IsPin(edge, fluids)));
                 changed = true;
                 continue;
             }
@@ -69,11 +72,12 @@ public static class LocalFieldLowering
         new(fluid.Id, new(WorldFieldTable.FluidRowKind), fluid.Name, fluid.X, fluid.Y, "Field", fluid.PortCategory, Parameters:
             (fluid.Parameters ?? []).Where(parameter => parameter.Id == WorldFieldTable.FluidStrengthParameter).ToArray());
 
-    // The providers and every node that feeds them (the matrices that place a fluid).
+    // The providers and every node that places them (matrices). The Field that pushes a fluid stays.
     private static HashSet<Guid> Moved(GraphSnapshot local)
     {
         var moved = local.Nodes.Where(item => LocalFieldScopes.IsProvider(item.Kind)).Select(item => item.Id).ToHashSet();
-        var incoming = local.Connections.ToLookup(edge => edge.TargetNodeId);
+        var fluids = local.Nodes.Where(item => WorldFieldTable.IsFluid(item.Kind.Value)).Select(item => item.Id).ToHashSet();
+        var incoming = local.Connections.Where(edge => !FluidPushes.IsPin(edge, fluids)).ToLookup(edge => edge.TargetNodeId);
         var pending = new Stack<Guid>(moved);
         while (pending.TryPop(out var id))
             foreach (var edge in incoming[id])

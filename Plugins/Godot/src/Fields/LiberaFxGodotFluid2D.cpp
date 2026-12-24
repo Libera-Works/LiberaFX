@@ -534,8 +534,17 @@ auto PackageFluid2DRenderer::handleEvent(const SpawnableHostEvent& event, String
     return Result::Ok;
 }
 
+auto PackageFluid2DRenderer::lastStep() const noexcept -> std::uint32_t
+{
+    auto last = 0u;
+    for (const auto& state : impl_->active) {
+        last = std::max(last, state->program.settings.stepOrder);
+    }
+    return last;
+}
+
 auto PackageFluid2DRenderer::advance(SpawnableHost& host, double elapsed, double delta,
-    String& detail) -> Result
+    std::uint32_t step, String& detail) -> Result
 {
     detail = String{};
     if (!Thread::is_main_thread() || !std::isfinite(elapsed) || elapsed < 0 ||
@@ -546,6 +555,9 @@ auto PackageFluid2DRenderer::advance(SpawnableHost& host, double elapsed, double
         return Result::NotReady;
     }
     for (const auto& state : impl_->active) {
+        if (state->program.settings.stepOrder != step) {
+            continue;
+        }
         auto transform = Transform3D{};
         const auto origin = effectOriginOf(host);
         auto result = transformFor(host, state->program, transform, detail, origin.data());
@@ -566,11 +578,11 @@ auto PackageFluid2DRenderer::advance(SpawnableHost& host, double elapsed, double
         if (frame.substeps == 0) {
             continue;
         }
-        if (state->program.settings.worldForceCount == 0 && !state->resources.fluidField) {
+        if (state->program.settings.pushedBy < 0 && !state->resources.fluidField) {
             impl_->bridge->dispatch(state->resources, state->program.settings, state->plan, frame);
             continue;
         }
-        // World forces (world-layers.md §4.6): this scope's World Fields as of this frame's advance,
+        // Pushed by (docs/design/fluid-fields.md section 6): this scope's World Fields as of this frame's advance,
         // and the domain (centred metres) placed in effect space: effect -> world is the coordinate basis
         // (never the owner's transform); the fluid surface is drawTransform scaled.
         auto scope = SpawnableScope{};
@@ -582,7 +594,7 @@ auto PackageFluid2DRenderer::advance(SpawnableHost& host, double elapsed, double
         const std::uint32_t* words = nullptr;
         auto wordCount = std::size_t{};
         auto bytes = PackedByteArray{};
-        const auto fields = state->program.settings.worldForceCount != 0 ? host.worldFieldGpuData(scope, words, wordCount)
+        const auto fields = state->program.settings.pushedBy >= 0 ? host.worldFieldGpuData(scope, words, wordCount)
             : Result::InvalidHandle;
         if (fields == Result::Ok && wordCount != 0) {
             // #191: the buffer starts at the first frame's size and grows; no frame is dropped.
@@ -784,7 +796,7 @@ auto PackageFluid2DRenderer::testReadFields(Dictionary& fields, String& detail) 
     fields["height"] = static_cast<std::int64_t>(state.program.settings.height);
     fields["pressureIterations"] =
         static_cast<std::int64_t>(state.program.settings.pressureIterations);
-    // #191: the newest frame's World Field words and the buffer holding them (none without World forces).
+    // #191: the newest frame's World Field words and the buffer holding them (none without pushing Fields).
     fields["world_field_words"] = static_cast<std::int64_t>(state.resources.worldFieldWords);
     fields["world_field_capacity"] = static_cast<std::int64_t>(state.resources.worldFieldCapacity);
     for (auto index = std::size_t{}; index < kLbFieldCount; ++index) {

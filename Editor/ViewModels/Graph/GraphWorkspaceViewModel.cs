@@ -768,6 +768,9 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         // #396: a connected Emitter Matrix that no stage reads leaves the particles at the effect's origin.
         foreach (var (nodeId, system) in EmitterMatrixHints.Of(snapshot, _document.CreateSnapshot))
             if (byId.TryGetValue(nodeId, out var target)) problems.Add(new GraphProblemViewModel(target, LocalizationService.Shared.Get(EmitterMatrixHints.TextKey, system.Name)));
+        // #455: a fluid that names a Field it cannot see in Pushed by (a compile error too).
+        foreach (var (nodeId, fluid, field) in UnknownFluidPushes(snapshot))
+            if (byId.TryGetValue(nodeId, out var target)) problems.Add(new GraphProblemViewModel(target, LocalizationService.Shared.Get("Fluid.PushedBy.Unknown", fluid, field)));
         // A Primitive Field with Linger that is too large to leave wind behind.
         foreach (var (nodeId, field, size) in FieldLingerHints.Of(snapshot))
             if (byId.TryGetValue(nodeId, out var target))

@@ -73,9 +73,10 @@ void fluidGridMade(FluidFieldReadbackState& state, const godot::RID& grid, const
 // Render thread, before the fluid's buffers go.
 void removeFluidGrid(godot::RenderingDevice& device, FluidFieldReadbackState& state);
 // Render thread: uploads a reader's words (the first `upload` of `count`) and copies the grids that they read behind them.
-// The buffer holds world_field_pack::blockWords. fluid: the reader is a fluid.
+// The buffer holds world_field_pack::blockWords. late: the reader is a fluid in a loop, which takes
+// the grids of the frame before.
 auto uploadWorldFieldWords(godot::RenderingDevice& device, const godot::RID& buffer, godot::PackedByteArray& words, std::uint32_t count,
-    std::uint32_t upload, std::uint64_t frame, bool fluid) -> bool;
+    std::uint32_t upload, std::uint64_t frame, bool late) -> bool;
 
 // Render thread, once per frame after the steps: the free ring slot to fill, or -1 (nobody on the CPU reads, or all in
 // flight). domainToEffect: row-major domain metres -> effect space as the grid is reduced.

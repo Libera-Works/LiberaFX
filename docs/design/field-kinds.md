@@ -116,15 +116,15 @@ Local Field（エフェクトの中だけで読む Field）に、World Field と
    - Local Field グラフに置いた Field は公開タグを持たない。グラフの画面はタグのメニューを出さず、コンパイラは貼り付けで残ったタグを無視する。
    - Primitive の Physics と Linger は世界に書くので、Local ではコンパイル エラー（「World Field を使う」と案内）。
 3. **読める範囲:** 今の Local Field と同じ。自分のスコープと上のスコープ（親から Root まで）の Field を読める。兄弟・子のスコープの Field は読めない（コンパイル エラー。読み手、Field、両方のスコープ名を出す）。
-   - **CPU パーティクルも読める。** World Field ノード（`CpuParticleWorldField`）で名前を指定する。GPU パーティクルは同じ `worldField` 命令、Fluid の World forces と Collide も同じ名前で読める。
-   - **名前で読む（id ではなく）理由:** すべての読み手（CPU の World Field ノード、GPU の `worldField` 命令と GPU プログラムの `WorldFields` 名前表、Fluid の World forces、Collide）が、Field 名で Field 表の行を引く。World と Local を同じ名前空間にすれば、読み手を一つも変えずに Local を読める。そのため **Field 名は World と Local を合わせてエフェクトの中で一意**（重複はコンパイル エラー）。issue の「id で参照」は、パッケージの Local Field 表が行ごとにノード id を持つことで満たす（エディターの読み手は名前、パッケージは行番号と id）。
+   - **CPU パーティクルも読める。** World Field ノード（`CpuParticleWorldField`）で名前を指定する。GPU パーティクルは同じ `worldField` 命令、Fluid の Pushed by と Collide も同じ名前で読める。
+   - **名前で読む（id ではなく）理由:** すべての読み手（CPU の World Field ノード、GPU の `worldField` 命令と GPU プログラムの `WorldFields` 名前表、Fluid の Pushed by、Collide）が、Field 名で Field 表の行を引く。World と Local を同じ名前空間にすれば、読み手を一つも変えずに Local を読める。そのため **Field 名は World と Local を合わせてエフェクトの中で一意**（重複はコンパイル エラー）。issue の「id で参照」は、パッケージの Local Field 表が行ごとにノード id を持つことで満たす（エディターの読み手は名前、パッケージは行番号と id）。
 4. **遅れ:** 目標は 1 フレーム以内。
    - Primitive / Procedural / Composite / SDF: 同じフレーム（読み手の bind で評価する）。ノードに「Local Field · 同じフレーム」。
    - Derived: World の Derived と同じく、フレーム開始時に取り込んだ粒（前のフレームの位置、field-core の `PreviousFrame`）を読む。自分の粒で作った Field を自分が読む循環もこれで切れる。ノードに「Local Field · フレーム開始時の粒を読む · 1 フレーム遅れ」。
    - GPU で作った Field を CPU が読む場合（§10.6 の GPU の粒から作る Field、Local の Fluid）: ノードに「GPU 読み戻し · 2〜3 フレーム遅れ · 約 N KB/フレーム」（Collect Libera Fluids と同じ文言と計算）。GPU の粒から作る Particle Field のノードと、その Local の読み手に出す。
    - **時間補間はしない。** 補間は届いていない未来の値を推し量ることになり、遅れを隠すうえ決定性も崩す。遅れはそのまま表示する。
 5. **パッケージ:** World Field の Field 表の書式はそのまま（行の書き方も World と同じ。分岐しない）。
-   - Local の行は World の行の後ろに並ぶ（スコープはルートから深さ優先、各グラフの中はノードの順）。Field 表はエフェクトで一つなので、行番号と GPU の名前表はどのスコープでも同じ。`GpuWorldFieldBinding` も Fluid の World forces も変えていない。
+   - Local の行は World の行の後ろに並ぶ（スコープはルートから深さ優先、各グラフの中はノードの順）。Field 表はエフェクトで一つなので、行番号と GPU の名前表はどのスコープでも同じ。`GpuWorldFieldBinding` も Fluid の読み方も変えていない。
    - 各スコープの CPU パッケージの最後（Point Set 表の後）に **Local Field 表**: 個数 u32、Local の行ごとに（行番号 u32、ノード id 16 バイト、深さ u8）。深さ = そのパッケージのスコープから何段上のスコープの Field か（0 = 自分）。`0xFF` = このスコープからは読めない（作らない）。行はどのスコープも同じで、深さだけがスコープごとに違う（＝ issue の「スコープごとの localFields 表」）。
    - コンパイラ: `WorldFieldTable.Extract` が World のグラフの後に各スコープの Local Field グラフを読む（`WorldFieldTable.Local.cs`）。`ValidateLocalReads` がスコープの規則を検査し、Local Field グラフの入れ物は Field 表を作った後で取り除く（`GraphLayers.StripLocalFields`）。各スコープのパッケージには `VfxCompileOptions.FieldScopes`（自分、親、…、Root）を渡す。
 

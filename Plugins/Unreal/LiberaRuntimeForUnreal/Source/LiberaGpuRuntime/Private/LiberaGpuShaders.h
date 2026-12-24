@@ -188,7 +188,7 @@ class FLiberaGpuRecordedReceiptCS : public FGlobalShader
     SHADER_PARAMETER(FVector4f, LiberaFluidReaction) \
     SHADER_PARAMETER_ARRAY(FVector4f, LiberaFluidForceNodes, [25]) \
     SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaFluidWorldFieldData) \
-    SHADER_PARAMETER_ARRAY(FVector4f, LiberaFluidWorldForces, [9]) \
+    SHADER_PARAMETER_ARRAY(FVector4f, LiberaFluidPlacement, [5]) \
     SHADER_PARAMETER(uint32, LiberaFluidWorldFieldWordCount)
 
 #define LIBERA_DECLARE_FLUID_SHADER(ClassName) \

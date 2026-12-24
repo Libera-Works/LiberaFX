@@ -1,6 +1,6 @@
 extends "res://fluid_2d_gpu_smoke.gd"
 
-# #191: a Fluid 3D pulled towards +x by its World force (Pull, the Core attractor), in a World Field frame
+# #191: a Fluid 3D pulled towards +x by its pushing Field (Pull, the Core attractor), in a World Field frame
 # over 4096 words: Crowd's 1500 still CPU particles are packed before Pull. Godot used to drop such frames
 # (a fixed 4096-word buffer) and the smoke rose straight up; now the buffer starts at the first frame's size
 # and grows. Same frames as Unreal's

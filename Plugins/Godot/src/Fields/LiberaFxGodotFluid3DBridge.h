@@ -34,7 +34,7 @@ struct Resources final {
     std::array<godot::RID, liberafx::gpu::kLbFluid3DFieldCount> fields{};
     godot::RID nodes;
     godot::RID uniforms;
-    // World forces (world-layers.md §4.6, #191): the packed World Fields, worldFieldCapacity words. None (the
+    // Pushing Fields (world-layers.md §4.6, #191): the packed World Fields, worldFieldCapacity words. None (the
     // stand-in) until the first frame that has words; reserveWorldFields makes it that size and grows it
     // geometrically, rebuilding every set. worldFieldWords: the newest frame's word count (main thread).
     godot::RID worldFields;

@@ -80,12 +80,12 @@ public partial class GpuWorkspaceView
         {
             if (model.SelectedIndex < 0 || model.SelectedIndex == (int)vm.State.Fluid3D!.Model) return;
             var current = vm.State.Fluid3D!;
-            // A model switch loads that model's preset at the current grid, keeping forces and World forces.
+            // A model switch loads that model's preset at the current grid, keeping the forces.
             Run(() => Edit(Fluid3DPresets.Create((Fluid3DModel)model.SelectedIndex) with
             {
                 Width = current.Width, Height = current.Height, Depth = current.Depth,
                 DomainWidth = current.DomainWidth, DomainHeight = current.DomainHeight, DomainDepth = current.DomainDepth,
-                Forces = current.Forces, WorldForces = current.WorldForces,
+                Forces = current.Forces,
                 ExposureCompensation = current.ExposureCompensation, Light = current.Light
             }));
         };
@@ -151,7 +151,8 @@ public partial class GpuWorkspaceView
         Add("PublishThreshold", settings.PublishThreshold, (s, v) => s with { PublishThreshold = (float)v });
         NodeInspector.Children.Add(new TextBlock { Text = text.Get("Fluid3D.Units"), TextWrapping = TextWrapping.Wrap });
         BuildFluid3DForces(vm);
-        BuildFluid3DWorldForces(vm);
+        BuildFluidPushedBy();
+        BindingsPanel.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Fluid3D.PublishHint"), TextWrapping = TextWrapping.Wrap, Margin = new(0, 8, 0, 0) });
 
         void Add(string id, double value, Func<Fluid3DSettings, double, Fluid3DSettings> update)
         {
@@ -268,58 +269,11 @@ public partial class GpuWorkspaceView
         });
     }
 
-    // World Field forces (§6.2): a Field of the effect's World Field graph, by name, pushes the fluid.
-    private void BuildFluid3DWorldForces(GpuWorkspaceViewModel vm)
-    {
-        BuildFluidWorldForces(vm, vm.State.Fluid3D!.WorldForces, forces => Edit(vm.State.Fluid3D! with { WorldForces = forces }));
-        BindingsPanel.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Fluid3D.PublishHint"), TextWrapping = TextWrapping.Wrap, Margin = new(0, 8, 0, 0) });
-    }
-
-    // Shared by Fluid 2D and Fluid 3D: up to four World Fields, by name, that push the fluid.
-    private void BuildFluidWorldForces(GpuWorkspaceViewModel vm, IReadOnlyList<FluidWorldForce>? current, Action<IReadOnlyList<FluidWorldForce>?> set)
+    // Shared by Fluid 2D and Fluid 3D: the Field that pushes the fluid is chosen on its card, by a wire or by its name.
+    private void BuildFluidPushedBy()
     {
         var text = LocalizationService.Shared;
-        BindingsPanel.Children.Add(new TextBlock { Text = text.Get("Fluid3D.WorldForces"), FontWeight = FontWeight.SemiBold });
-        BindingsPanel.Children.Add(new TextBlock { Text = text.Get("Fluid3D.WorldForcesHint"), TextWrapping = TextWrapping.Wrap });
-        var forces = current ?? [];
-        var outputs = Enum.GetValues<FluidWorldForceOutput>();
-        for (var index = 0; index < forces.Count; index++)
-        {
-            var force = forces[index];
-            var at = index;
-            var panel = new StackPanel { Spacing = 4 };
-            var field = new TextBox { Text = force.Field, IsEnabled = !vm.Graph.IsReadOnly };
-            var output = new ComboBox
-            {
-                ItemsSource = outputs.Select(value => text.Get("Fluid3D.WorldForceOutput." + value)).ToArray(),
-                SelectedIndex = (int)force.Output, IsEnabled = !vm.Graph.IsReadOnly
-            };
-            var strength = new TextBox { Text = force.Strength.ToString("R", CultureInfo.InvariantCulture), IsEnabled = !vm.Graph.IsReadOnly };
-            panel.Children.Add(new TextBlock { Text = text.Get("Fluid3D.WorldForceField") });
-            panel.Children.Add(field);
-            panel.Children.Add(new TextBlock { Text = text.Get("Fluid3D.WorldForceOutput") });
-            panel.Children.Add(output);
-            panel.Children.Add(new TextBlock { Text = text.Get("Fluid.Force.Strength") });
-            panel.Children.Add(Controls.NumberDrag.Enable(strength));
-            var apply = Button(text.Get("Fluid.Apply"), () => set(forces.Select((item, i) => i != at ? item : new FluidWorldForce
-            {
-                Field = (field.Text ?? "").Trim(), Output = outputs[Math.Max(output.SelectedIndex, 0)],
-                Strength = float.Parse(strength.Text ?? "", NumberStyles.Float, CultureInfo.InvariantCulture)
-            }).ToList()));
-            var remove = Button(text.Get("Fluid.RemoveForce"), () =>
-            {
-                var rest = forces.Where((_, i) => i != at).ToList();
-                set(rest.Count == 0 ? null : rest);
-            });
-            apply.IsEnabled = remove.IsEnabled = !vm.Graph.IsReadOnly;
-            panel.Children.Add(apply);
-            panel.Children.Add(remove);
-            BindingsPanel.Children.Add(FluidCard(panel));
-        }
-        if (vm.Graph.IsReadOnly || forces.Count >= FluidWorldForces.Maximum) return;
-        var name = new TextBox { PlaceholderText = text.Get("Fluid3D.WorldForceField") };
-        BindingsPanel.Children.Add(name);
-        BindingsPanel.Children.Add(Button(text.Get("Fluid3D.AddWorldForce"), () =>
-            set([.. forces, new FluidWorldForce { Field = (name.Text ?? "").Trim() }])));
+        BindingsPanel.Children.Add(new TextBlock { Text = text.Get("Fluid.PushedBy"), FontWeight = FontWeight.SemiBold });
+        BindingsPanel.Children.Add(new TextBlock { Text = text.Get("Fluid.PushedByHint"), TextWrapping = TextWrapping.Wrap });
     }
 }

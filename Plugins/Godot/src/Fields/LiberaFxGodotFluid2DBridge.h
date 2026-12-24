@@ -82,7 +82,7 @@ struct FluidResources final {
     RID fieldOutput;
     RID colorOutput;
     RID uniforms;
-    // World forces (world-layers.md §4.6, #191): the packed World Fields, worldFieldCapacity words; the
+    // Pushing Fields (world-layers.md §4.6, #191): the packed World Fields, worldFieldCapacity words; the
     // empty stand-in (dummy) until a frame has words. reserveWorldFields makes it the first frame's size and
     // grows it geometrically, rebuilding the sets. worldFieldWords: the newest frame's count (main thread).
     RID worldFields;

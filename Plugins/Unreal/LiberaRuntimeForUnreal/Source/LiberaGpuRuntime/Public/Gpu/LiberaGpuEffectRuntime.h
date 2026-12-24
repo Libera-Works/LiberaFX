@@ -160,7 +160,7 @@ public:
 
     // Fluid scopes use the shipped LiberaFluid2D global shader and an engine-owned
     // RGBA16F output texture. No author-created component or user shader is used.
-    // effectToHost is the owner's effect space in Unreal world (World forces read World Fields there).
+    // effectToHost is the owner's effect space in Unreal world (pushing Fields read World Fields there).
     bool SetFluid2D(const liberafx::gpu::Fluid2DSettings& settings, float sizeScale,
         const FMatrix44f& localToWorld, bool visible, bool automaticPlane = true,
         const FMatrix44f& effectToHost = FMatrix44f::Identity);
@@ -173,7 +173,7 @@ public:
     UTexture* GetFluidOutputTexture(liberafx::gpu_payload::GeneratedOutput output);
     // Fluid 3D (docs/design/fluid-3d.md): the shipped LiberaFluid3D kernels and a ray-marched box.
     // domainToHost places the domain box (metres) in Unreal world; effectToHost is the owner's effect
-    // space, where World forces are read and the volume publishes itself (fieldSource, optional).
+    // space, where pushing Fields are read and the volume publishes itself (fieldSource, optional).
     // GPU particles sample it through a VolumeOutput binding (BindGeneratedTexture).
     bool SetFluid3D(const liberafx::gpu::Fluid3DSettings& settings, const FMatrix44f& domainToHost,
         const FMatrix44f& effectToHost, bool visible, const FLiberaGpuFieldSource* fieldSource = nullptr);

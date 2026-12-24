@@ -622,17 +622,12 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             emitter.sampledSpawnRate = rate;
         }
     }
-    if (impl_->fluids)
+    // Each fluid after those that push it, whether they are flat or not.
+    const auto lastStep = std::max(impl_->fluids ? impl_->fluids->lastStep() : 0u, impl_->volumes ? impl_->volumes->lastStep() : 0u);
+    for (auto step = 0u; step <= lastStep; ++step)
     {
-        const auto result = impl_->fluids->advance(host, elapsed, delta, error);
-        if (result != Result::Ok)
-        {
-            return result;
-        }
-    }
-    if (impl_->volumes)
-    {
-        const auto result = impl_->volumes->advance(host, elapsed, delta, error);
+        auto result = impl_->fluids ? impl_->fluids->advance(host, elapsed, delta, step, error) : Result::Ok;
+        if (result == Result::Ok && impl_->volumes) result = impl_->volumes->advance(host, elapsed, delta, step, error);
         if (result != Result::Ok) return result;
     }
     if (impl_->emitters.empty()) {

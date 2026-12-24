@@ -212,23 +212,31 @@ public sealed record GpuExecutableProgram(Guid NodeId, GpuProgramDelivery Delive
 public sealed record GpuFluidRenderer(string Material, double SizeScale);
 public sealed record GpuFluidProgram(Guid NodeId, Fluid2DSettings Settings, GpuFluidRenderer Renderer)
 {
+    /// <summary>FluidPush: the Field table index of the Field that pushes it, its place among the fluids, and whether it pushes itself.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? PushedBy { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int StepOrder { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool InLoop { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? AutomaticPlane { get; init; }
-    /// <summary>The Field table indices of Settings.WorldForces, in order.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public IReadOnlyList<int>? WorldFieldIndices { get; init; }
     /// <summary>Its coarse grid for Collect Libera Fluids (field-kinds.md §7.1), when it writes to World Fields.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public GpuFluidField? FieldGrid { get; init; }
 }
 /// <summary>
 /// A Fluid 3D simulation (docs/design/fluid-3d.md): the fixed SDK kernels (module fluid-3d) run the
-/// settings; WorldFieldIndices lowers its World forces; FieldSource publishes it to World Fields.
+/// settings; PushedBy, StepOrder and InLoop are its FluidPush; FieldSource publishes it to World Fields.
 /// </summary>
 public sealed record GpuFluid3DProgram(Guid NodeId, Fluid3DSettings Settings)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public IReadOnlyList<int>? WorldFieldIndices { get; init; }
+    public int? PushedBy { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int StepOrder { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool InLoop { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public GpuFieldSource? FieldSource { get; init; }
     /// <summary>Its coarse grid for Collect Libera Fluids (field-kinds.md §7.1), when it writes to World Fields.</summary>
@@ -280,6 +288,10 @@ public sealed record GpuAncestorContext(IReadOnlyList<GpuAncestorFluid> Fluids, 
 
 public static class GpuProgramDeliveryService
 {
+    // Only a whole effect has the Field table that the pin Pushed by is resolved with.
+    private static FluidPush Push(GraphNodeSnapshot fluid) => FluidPushes.Read(fluid) ?? (!FluidPushes.IsPushed(fluid) ? FluidPush.None
+        : throw new InvalidDataException($"Fluid '{fluid.Name}' is pushed by a Field: export the whole effect, not the fluid alone."));
+
     /// <summary>The Fluid 2D / Fluid 3D nodes of one execution scope, as seen by its nested scopes.</summary>
     public static IReadOnlyList<GpuAncestorFluid> ScopeFluids(GraphSnapshot graph, Guid? containerId) =>
         Containers(graph).Where(node => GpuParticleEditorService.IsFluid(node.Kind)).Select(node => new GpuAncestorFluid(node, containerId)).ToArray();
@@ -554,13 +566,11 @@ public static class GpuProgramDeliveryService
                 throw new GpuValidationException(errors);
             }
             var renderer = item.State.FluidRenderer ?? new(Fluid2DPresets.RendererMaterial(item.State.Fluid2D!.Model), 1);
-            var indices = GpuWorldFieldBinding.WorldForceIndices(item.Node);
-            if (item.State.Fluid2D!.WorldForces is { Count: > 0 } forces && (indices is null || indices.Count != forces.Count))
-                throw new InvalidDataException($"Fluid 2D '{item.Node.Name}' World forces need the effect's World Field graph (whole-effect package delivery).");
+            var push = Push(item.Node);
             return new GpuFluidProgram(item.Node.Id, item.State.Fluid2D!, new GpuFluidRenderer(renderer.Material, renderer.SizeScale))
             {
                 AutomaticPlane = item.State.FluidAutomaticPlane ?? (consumers.Contains(item.Node.Id) ? false : null),
-                WorldFieldIndices = item.State.Fluid2D!.WorldForces is { Count: > 0 } ? indices : null,
+                PushedBy = push.PushedBy < 0 ? null : push.PushedBy, StepOrder = push.StepOrder, InLoop = push.InLoop,
                 FieldGrid = GpuFluidField.For(GpuFieldReadback.Tags(item.Node), item.State.Fluid2D!)
             };
         }).ToArray();
@@ -568,13 +578,11 @@ public static class GpuProgramDeliveryService
         {
             if (GpuParticleEditorService.Diagnostics(item.State) is { Count: > 0 } errors) throw new GpuValidationException(errors);
             var settings = item.State.Fluid3D!;
-            var indices = GpuWorldFieldBinding.WorldForceIndices(item.Node);
-            if (settings.WorldForces is { Count: > 0 } forces && (indices is null || indices.Count != forces.Count))
-                throw new InvalidDataException($"Fluid 3D '{item.Node.Name}' World forces need the effect's World Field graph (whole-effect package delivery).");
+            var push = Push(item.Node);
             var tags = GpuFieldReadback.Tags(item.Node);
             return new GpuFluid3DProgram(item.Node.Id, settings)
             {
-                WorldFieldIndices = settings.WorldForces is { Count: > 0 } ? indices : null,
+                PushedBy = push.PushedBy < 0 ? null : push.PushedBy, StepOrder = push.StepOrder, InLoop = push.InLoop,
                 FieldSource = tags.Count == 0 ? null : new GpuFieldSource(tags, GpuFieldReadback.Cell(item.Node), GpuFieldReadback.Slots),
                 FieldGrid = GpuFluidField.For(tags, settings),
                 SurfaceEvents = GpuPointSetSources.DeliverSpray(item.Node, settings)

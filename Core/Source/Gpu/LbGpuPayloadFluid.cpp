@@ -1,5 +1,5 @@
 // #139 GPU payloads (liberafx/engine/Gpu/LbGpuPayload.h): Fluid 2D and Fluid 3D programs (fluidPrograms, fluid3DPrograms):
-// camelCase settings with enum names, force graphs, World forces lowered to Field table indices, the coarse Fluid
+// camelCase settings with enum names, force graphs, pushing Fields lowered to Field table indices, the coarse Fluid
 // Field grid and a Fluid 3D's World Field source.
 #include "LbGpuPayloadDetail.h"
 #include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
@@ -87,36 +87,20 @@ auto forces(Reader& reader, const json::Value& values, const std::string& where,
     return true;
 }
 
-// World forces (world-layers.md §4.6): names in the settings, Field table indices on the program entry.
-template <typename Force>
-auto worldForces(Reader& reader, const json::Value& values, const json::Value& indices, const std::string& where,
-    std::array<Force, 4>& out, std::uint32_t& count) -> bool
+// pushedBy: the Field that pushes the fluid (its index in the Field table); stepOrder and inLoop: its place among the fluids
+// of its effect (docs/design/fluid-fields.md section 6). The compiler writes them on the program entry.
+template <typename Settings>
+auto pushedBy(Reader& reader, const json::Value& entry, const std::string& where, Settings& settings) -> bool
 {
-    count = 0;
-    const auto& list = values["worldForces"];
-    const auto indexCount = indices.isArray() ? indices.size() : 0u;
-    if (list.isNull())
-    {
-        if (indexCount != 0) return reader.fail(where, "worldFieldIndices without World forces");
-        return true;
-    }
-    if (!list.isArray() || list.size() > out.size() || list.size() != indexCount)
-        return reader.fail(where + ".worldForces", "at most 4 World forces, one Field index each");
-    for (auto index = 0u; index < list.size(); ++index)
-    {
-        const auto& force = list.at(index);
-        auto& target = out[index];
-        auto field = std::int64_t{};
-        if (!force.isObject() || force["field"].string().empty() || !floatSetting(force, "strength", target.strength) ||
-            !reader.whole(indices.at(index), 0, 255, field))
-            return reader.fail(path(where + ".worldForces", index), "needs a field name, a strength and a Field index 0..255");
-        const auto output = force["output"].string();
-        if (output == "Force") target.output = 0;
-        else if (output == "Pull") target.output = 1;
-        else return reader.fail(path(where + ".worldForces", index), "output must be Force or Pull");
-        target.fieldIndex = static_cast<std::int32_t>(field);
-    }
-    count = static_cast<std::uint32_t>(list.size());
+    auto field = std::int64_t{-1}, order = std::int64_t{0};
+    if (entry.has("pushedBy") && !reader.whole(entry["pushedBy"], 0, 255, field))
+        return reader.fail(where + ".pushedBy", "must be a Field index 0..255", Result::UnsupportedBinary);
+    if (entry.has("stepOrder") && !reader.whole(entry["stepOrder"], 0, gpu::kLbFluidSteps - 1, order))
+        return reader.fail(where + ".stepOrder", "must be 0..255", Result::UnsupportedBinary);
+    if (entry.has("inLoop") && !entry["inLoop"].isBool()) return reader.fail(where + ".inLoop", "must be a boolean");
+    settings.pushedBy = static_cast<std::int32_t>(field);
+    settings.stepOrder = static_cast<std::uint32_t>(order);
+    settings.inLoop = entry.has("inLoop") && entry["inLoop"].boolean() ? 1u : 0u;
     return true;
 }
 
@@ -145,8 +129,7 @@ auto fieldGrid(Reader& reader, const json::Value& entry, const std::string& wher
     return true;
 }
 
-auto settings2D(Reader& reader, const json::Value& values, const json::Value& indices, const std::string& where,
-    gpu::Fluid2DSettings& settings) -> bool
+auto settings2D(Reader& reader, const json::Value& values, const std::string& where, gpu::Fluid2DSettings& settings) -> bool
 {
     settings = gpu::Fluid2DSettings{};
     const auto invalid = [&](const char* key) { return reader.fail(where + "." + key, "invalid Fluid 2D setting", Result::UnsupportedBinary); };
@@ -182,8 +165,7 @@ auto settings2D(Reader& reader, const json::Value& values, const json::Value& in
         else if (model == "Combustion") settings.model = 3;
         else return invalid("model");
     }
-    if (!forces(reader, values, where + ".forces", settings.forces, settings.forceCount, false) ||
-        !worldForces(reader, values, indices, where, settings.worldForces, settings.worldForceCount))
+    if (!forces(reader, values, where + ".forces", settings.forces, settings.forceCount, false))
         return false;
     if (!gpu::validFluid2DSettings(settings)) return reader.fail(where, "Fluid 2D settings are outside supported limits", Result::UnsupportedBinary);
     return true;
@@ -213,8 +195,7 @@ auto light3D(Reader& reader, const json::Value& values, const std::string& where
     return true;
 }
 
-auto settings3D(Reader& reader, const json::Value& values, const json::Value& indices, const std::string& where,
-    gpu::Fluid3DSettings& settings) -> bool
+auto settings3D(Reader& reader, const json::Value& values, const std::string& where, gpu::Fluid3DSettings& settings) -> bool
 {
     settings = gpu::Fluid3DSettings{};
     const auto invalid = [&](const char* key) { return reader.fail(where + "." + key, "invalid Fluid 3D setting", Result::UnsupportedBinary); };
@@ -252,8 +233,7 @@ auto settings3D(Reader& reader, const json::Value& values, const json::Value& in
         return invalid("exposureCompensation");
     if (values.has("sourceSeconds") && !floatSetting(values, "sourceSeconds", settings.sourceSeconds)) return invalid("sourceSeconds");
     if (values.has("light") && !light3D(reader, values["light"], where + ".light", settings.light)) return false;
-    if (!forces(reader, values, where + ".forces", settings.forces, settings.forceCount, true) ||
-        !worldForces(reader, values, indices, where, settings.worldForces, settings.worldForceCount))
+    if (!forces(reader, values, where + ".forces", settings.forces, settings.forceCount, true))
         return false;
     if (!gpu::validFluid3DSettings(settings)) return reader.fail(where, "Fluid 3D settings are outside supported limits", Result::UnsupportedBinary);
     return true;
@@ -302,10 +282,7 @@ auto fluid2D(Reader& reader, const json::Value& entry, const std::string& where,
         if (!entry["automaticPlane"].isBool()) return reader.fail(where + ".automaticPlane", "must be a boolean");
         out.automaticPlane = entry["automaticPlane"].boolean();
     }
-    const auto& indices = entry["worldFieldIndices"];
-    if (entry.has("worldFieldIndices") && (!indices.isArray() || indices.size() == 0))
-        return reader.fail(where + ".worldFieldIndices", "must be a non-empty array", Result::UnsupportedBinary);
-    if (!settings2D(reader, entry["settings"], indices, where + ".settings", out.settings) ||
+    if (!settings2D(reader, entry["settings"], where + ".settings", out.settings) || !pushedBy(reader, entry, where, out.settings) ||
         !fieldGrid(reader, entry, where + ".fieldGrid", gpu::kLbFluid2DFieldGrid(out.settings),
             gpu::kLbFluid2DFieldGrid(out.settings, gpu::kLbFluidFieldGpuLimit), out.field))
         return false;
@@ -323,10 +300,7 @@ auto fluid3D(Reader& reader, const json::Value& entry, const std::string& where,
 {
     if (!entry.isObject() || !nodeId(entry["nodeId"], out.nodeId) || !entry["settings"].isObject())
         return reader.fail(where, "a Fluid 3D program needs nodeId and settings");
-    const auto& indices = entry["worldFieldIndices"];
-    if (entry.has("worldFieldIndices") && (!indices.isArray() || indices.size() > 4))
-        return reader.fail(where + ".worldFieldIndices", "must be an array of up to 4 Field indices", Result::UnsupportedBinary);
-    return settings3D(reader, entry["settings"], indices, where + ".settings", out.settings) &&
+    return settings3D(reader, entry["settings"], where + ".settings", out.settings) && pushedBy(reader, entry, where, out.settings) &&
         surfaceEvents(reader, entry, where + ".surfaceEvents", out.settings, out.surfaceEvents) &&
         fieldSource(reader, entry, where + ".fieldSource", out.fieldSource) &&
         fieldGrid(reader, entry, where + ".fieldGrid", gpu::kLbFluid3DFieldGrid(out.settings),

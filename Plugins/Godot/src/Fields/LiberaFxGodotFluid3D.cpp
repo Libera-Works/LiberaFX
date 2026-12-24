@@ -1,4 +1,4 @@
-// PackageFluid3DRenderer: the Fluid 3D domains of a package, their scope instances and World forces.
+// PackageFluid3DRenderer: the Fluid 3D domains of a package, their scope instances and pushing Fields.
 #include "LiberaFxGodotFluid3D.h"
 #include "LiberaFxGodotFluid3DBridge.h"
 #include "LiberaFxGodotFluid3DVolume.h"
@@ -322,7 +322,14 @@ auto PackageFluid3DRenderer::handleEvent(const SpawnableHostEvent& event, String
     return Result::Ok;
 }
 
-auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double delta, String& detail) -> Result
+auto PackageFluid3DRenderer::lastStep() const noexcept -> std::uint32_t
+{
+    auto last = 0u;
+    for (const auto& state : impl_->active) last = std::max(last, state->program.settings.stepOrder);
+    return last;
+}
+
+auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double delta, std::uint32_t step, String& detail) -> Result
 {
     detail = String{};
     if (!Thread::is_main_thread() || !std::isfinite(elapsed) || elapsed < 0 || !std::isfinite(delta) || delta < 0)
@@ -330,6 +337,7 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
     if (impl_->bridge->hasError(detail)) return Result::NotReady;
     for (auto& state : impl_->active)
     {
+        if (state->program.settings.stepOrder != step) continue;
         auto domainToWorld = Transform3D{}, effectToWorld = Transform3D{}, domainRelative = Transform3D{};
         auto visible = false;
         auto result = impl_->placement(host, *state, domainToWorld, effectToWorld, domainRelative, visible, detail);
@@ -353,9 +361,9 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
             if (cleared != Result::Ok) return cleared;
             continue;
         }
-        // World forces (world-layers.md §4.6): this scope's World Fields as of this advance.
+        // Pushed by (docs/design/fluid-fields.md section 6): this scope's World Fields as of this advance.
         auto words = PackedByteArray{};
-        if (state->program.settings.worldForceCount != 0)
+        if (state->program.settings.pushedBy >= 0)
         {
             auto scope = SpawnableScope{};
             if (state->program.instanceId != 0)

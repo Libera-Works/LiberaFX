@@ -18,7 +18,7 @@ auto requireFluid3D(bool condition, const char* message) -> void
     if (!condition) throw std::runtime_error(message);
 }
 
-// Mirrors Fluid3DTests.ContractSettings (World force "Wind" lowered to Field index 6).
+// Mirrors Fluid3DTests.ContractSettings (pushing Field "Wind" lowered to Field index 6).
 auto makeContractSettings() -> gpu::Fluid3DSettings
 {
     auto s = gpu::Fluid3DSettings{};
@@ -40,8 +40,7 @@ auto makeContractSettings() -> gpu::Fluid3DSettings
     s.forces[2].x = 1;
     s.forces[2].y = -2;
     s.forces[2].z = 0.5f;
-    s.worldForceCount = 1;
-    s.worldForces[0] = {6, 1, 4};
+    s.pushedBy = 6;
     return s;
 }
 
@@ -79,8 +78,8 @@ auto verifyFluid3DContract(const char* fixture) -> void
     invalid.forces[0].inputA = 1;
     requireFluid3D(!validFluid3DSettings(invalid), "A force reading itself accepted.");
     invalid = settings;
-    invalid.worldForces[0].fieldIndex = -1;
-    requireFluid3D(!validFluid3DSettings(invalid), "Unlowered World force accepted.");
+    invalid.pushedBy = 256;
+    requireFluid3D(!validFluid3DSettings(invalid), "A Field beyond the table accepted.");
     invalid = settings;
     invalid.vorticity = std::numeric_limits<float>::quiet_NaN();
     requireFluid3D(!validFluid3DSettings(invalid), "NaN vorticity accepted.");

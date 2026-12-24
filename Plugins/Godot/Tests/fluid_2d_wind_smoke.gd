@@ -1,8 +1,8 @@
 extends "res://fluid_2d_gpu_smoke.gd"
 
-# World forces on a Fluid 2D (world-layers.md §4.6), same expectations as Unreal's
+# Pushing Fields on a Fluid 2D (world-layers.md §4.6), same expectations as Unreal's
 # Libera.Runtime.Spawnable.FluidWind and Unity's LiberaFluidWindVerification: FluidWind (smoke whose
-# World force reads Air, where Breeze blows +X) leans right; StillSmoke rises straight up.
+# Pushing Field reads Air, where Breeze blows +X) leans right; StillSmoke rises straight up.
 # Stage StillSmoke.lfxp and FluidWind.lfxp (LiberaFx.Tests --particle-sample-fixtures <dir>).
 
 
@@ -35,7 +35,7 @@ func run() -> void:
 			weighted += d * ((float(cell % width) + .5) / width - .5)
 			velocity += fields.velocity[cell * 4]
 		results[sample] = {"density": density, "centroid": weighted / maxf(density, 1e-9), "velocity": velocity / cells}
-		# #191: the World Field buffer starts at the frame's size (it used to be a fixed 4 MiB); none without World forces.
+		# #191: the World Field buffer starts at the frame's size (it used to be a fixed 4 MiB); none without pushing Fields.
 		var words := int(fields.get("world_field_words", -1))
 		var capacity := int(fields.get("world_field_capacity", -1))
 		print("%s World Fields: %d words in a %d-word buffer" % [sample, words, capacity])
@@ -52,9 +52,9 @@ func run() -> void:
 		return
 	if not check(absf(still.centroid) < .02 and absf(still.velocity) < .02, "Still smoke rises straight up"):
 		return
-	if not check(windy.velocity > still.velocity + .05, "The Breeze World force pushes the air along +X"):
+	if not check(windy.velocity > still.velocity + .05, "The Breeze Field pushes the air along +X"):
 		return
 	if not check(windy.centroid > still.centroid + .03, "The wind carries the smoke to the right"):
 		return
-	print("PASS Fluid2D World forces (fluid wind)")
+	print("PASS Fluid2D pushing Fields (fluid wind)")
 	quit(0)

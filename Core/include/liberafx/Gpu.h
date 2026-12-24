@@ -334,12 +334,6 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuFluidForce {
     float roughness, animationSpeed;
 } LiberaGpuFluidForce;
 
-typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuFluidWorldForce {
-    int32_t fieldIndex;
-    uint32_t output;
-    float strength;
-} LiberaGpuFluidWorldForce;
-
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuFluid2DSettings {
     uint32_t structSize;
     uint32_t version, width, height, pressureIterations, maximumSubsteps, sourceEnabled, model;
@@ -350,9 +344,11 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuFluid2DSettings {
     float colorR, colorG, colorB, colorA;
     float exposureCompensation; /* 0..1: how much of the camera's exposure is taken out again (0 follows it) */
     float fieldDepth; /* as a Field: how thick across its plane, in domain metres (0: any distance) */
-    uint32_t forceCount, worldForceCount;
+    uint32_t forceCount;
+    int32_t pushedBy;   /* the Field that pushes it: Field table index, -1 for none */
+    uint32_t stepOrder; /* the fluids of an effect step by this number, 0..255 */
+    uint32_t inLoop;    /* 1: it pushes itself, also through others, and reads the fluids of the frame before */
     LiberaGpuFluidForce forces[8];
-    LiberaGpuFluidWorldForce worldForces[4];
 } LiberaGpuFluid2DSettings;
 
 /* The light on smoke and fire. Colours are linear, 0..1. */
@@ -378,9 +374,11 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuFluid3DSettings {
     float gravity, initialWaterLevel, maximumWaterSpeed;
     float colorR, colorG, colorB, colorA, absorption, emission, foam, publishThreshold;
     float exposureCompensation; /* 0..1: how much of the camera's exposure is taken out again (0 follows it) */
-    uint32_t forceCount, worldForceCount;
+    uint32_t forceCount;
+    int32_t pushedBy;   /* the Field that pushes it: Field table index, -1 for none */
+    uint32_t stepOrder; /* the fluids of an effect step by this number, 0..255 */
+    uint32_t inLoop;    /* 1: it pushes itself, also through others, and reads the fluids of the frame before */
     LiberaGpuFluidForce forces[8];
-    LiberaGpuFluidWorldForce worldForces[4];
     LiberaFluid3DLight light;
     float sourceSeconds; /* the source stops after this time of the simulation; 0: never */
 } LiberaGpuFluid3DSettings;

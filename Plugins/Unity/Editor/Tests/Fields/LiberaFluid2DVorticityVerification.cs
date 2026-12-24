@@ -50,7 +50,7 @@ namespace LiberaFx.Unity.Editor
                 compute.SetVector("_Model", Vector4.zero);
                 compute.SetVector("_Reaction", Vector4.zero);
                 compute.SetVectorArray("_ForceNodes", new Vector4[25]);
-                compute.SetVectorArray("_WorldForces", new Vector4[9]);
+                compute.SetVectorArray("_Placement", new Vector4[5]);
                 compute.SetInt("_WorldFieldWordCount", 0);
                 worldFields = new ComputeBuffer(1, 4);
                 compute.SetBuffer(kernel, "_WorldFieldData", worldFields);

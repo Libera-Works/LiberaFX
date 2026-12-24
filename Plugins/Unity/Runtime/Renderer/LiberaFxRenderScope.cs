@@ -280,8 +280,7 @@ namespace LiberaFx.Unity
                 if (localTime > float.MaxValue)
                     throw new InvalidOperationException("GPU scope initial age exceeds Unity float range.");
                 var emitterPosition = Vector3.zero;
-                foreach (var fluid in fluidPrograms) fluid.Step(localTime);
-                foreach (var volume in volumePrograms) volume.Step(localTime);
+                StepFluids(localTime);
                 foreach (var gpu in gpuPrograms)
                     if (gpu && gpu.IsRunning && !HoldStopped(host, gpu, (float)localTime))
                         gpu.StepSpawnable((float)localTime, emitterPosition, extraBurst: ConsumeBurst(gpu),
@@ -341,8 +340,7 @@ namespace LiberaFx.Unity
             if (delta > 0)
             {
                 var emitterPosition = Vector3.zero;
-                foreach (var fluid in fluidPrograms) fluid.Step(delta);
-                foreach (var volume in volumePrograms) volume.Step(delta);
+                StepFluids(delta);
                 foreach (var gpu in gpuPrograms)
                     if (gpu && gpu.IsRunning && !HoldStopped(host, gpu, (float)delta))
                         gpu.StepSpawnable((float)delta, emitterPosition, extraBurst: ConsumeBurst(gpu),
@@ -418,7 +416,7 @@ namespace LiberaFx.Unity
                 draw.Update(host, rootScope, containerId, instanceId);
             if (host != null && gpuPrograms.Count == 0 && fluidPrograms.Exists(fluid => fluid.UsesWorldFields))
             {
-                // Fluid 2D World forces read the World Fields of this frame's advance.
+                // The Field that pushes a fluid is read as of this frame's advance.
                 var fields = host.WorldFieldGpuData(rootScope ? null : containerId, rootScope ? 0 : instanceId, ref worldFieldWords, out var fieldWords);
                 if (fields != NativeResult.Ok)
                     throw new InvalidOperationException("Cannot read the World Fields of a fluid: " + fields + ".");
@@ -593,8 +591,7 @@ namespace LiberaFx.Unity
                     if (result != NativeResult.Ok) throw new InvalidOperationException("GPU scope emission end could not be read: " + result);
                     if (!gpuEmissionOpen) gpuPendingBursts.Clear();
                 }
-                foreach (var fluid in fluidPrograms) fluid.Step(stepSeconds);
-                foreach (var volume in volumePrograms) volume.Step(stepSeconds);
+                StepFluids(stepSeconds);
                 foreach (var gpu in gpuPrograms)
                 {
                     if (!gpu || !gpu.IsRunning) continue;

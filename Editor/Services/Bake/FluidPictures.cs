@@ -188,8 +188,7 @@ public static class FluidPictures
             progress?.Report((index + 1) * 0.9 / steps.Length);
         }, peer, cancellation);
         var written = await Task.Run(() => writer.Write(request.Folder, request.Replace, new Rest(progress), cancellation), cancellation);
-        var state = GpuParticleEditorService.ReadState(fluid);
-        return new(written, (state.Fluid3D?.WorldForces ?? state.Fluid2D?.WorldForces) is { Count: > 0 } && HasMatrix(effect, request.Fluid));
+        return new(written, Pushed(effect, request.Fluid) && HasMatrix(effect, request.Fluid));
     }
 
     private static byte[] Compile(GraphSnapshot effect, Guid fluid, PreviewAssetStore engine, Guid peer)
@@ -205,6 +204,10 @@ public static class FluidPictures
         }
         catch (GpuValidationException ex) { throw new InvalidDataException("The effect does not compile: " + ex.Message, ex); }
     }
+
+    // A Field stands where it is, so a fluid that one pushes moves another way at the origin.
+    private static bool Pushed(GraphSnapshot graph, Guid fluid) => graph.Nodes.Any(node => node.Id == fluid && FluidPushes.IsPushed(node) ||
+        node.ChildGraph is { } child && Pushed(child, fluid)) || graph.Connections.Any(edge => edge.TargetNodeId == fluid && edge.TargetPortId == FluidPushes.Pin);
 
     // The owner stands at the origin while the pictures are drawn, so an Owner Matrix alone moves nothing.
     private static bool HasMatrix(GraphSnapshot graph, Guid fluid) =>

@@ -195,7 +195,7 @@ auto Bridge::allocateOnRenderThread(const liberafx::gpu::Fluid3DSettings& settin
         releaseOnRenderThread(resources);
         return fail(detail, "Could not allocate Fluid 3D node and constant buffers", Result::InsufficientWork);
     }
-    // World forces (#191): no World Field buffer yet; the first frame with words makes one of that size.
+    // Pushing Fields (#191): no World Field buffer yet; the first frame with words makes one of that size.
     if (!collect.tags.empty())
     {
         const auto created = gpu_detail::createFieldReadback(*device_, collect, resources.readback, detail);
@@ -359,7 +359,7 @@ void Bridge::dispatchOnRenderThread(Resources resources, const liberafx::gpu::Fl
     }
     auto words = worldFields;
     if (worldWords != 0 && !gpu_detail::uploadWorldFieldWords(*device_, resources.worldFields, words, uploadWords, uploadWords,
-            resources.frame, true))
+            resources.frame, settings.inLoop != 0))
     {
         recordError("Could not upload the Fluid 3D World Fields");
         return;

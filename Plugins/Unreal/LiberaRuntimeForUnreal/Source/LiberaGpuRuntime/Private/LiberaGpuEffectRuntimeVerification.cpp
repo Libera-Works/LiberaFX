@@ -565,8 +565,8 @@ bool ULiberaGpuEffectRuntime::ReadFluid2DForTest(TArray<FVector4f>& velocity, TA
         report = TEXT("The Fluid 2D cell buffer readback was unavailable.");
         return false;
     }
-    report = FString::Printf(TEXT("Fluid2D readback: %dx%d, words %u, world rows"), grid.X, grid.Y, State->FluidLastUniforms.worldFieldWordCount);
-    for (const auto& row : State->FluidLastUniforms.worldForces)
+    report = FString::Printf(TEXT("Fluid2D readback: %dx%d, words %u, placement"), grid.X, grid.Y, State->FluidLastUniforms.worldFieldWordCount);
+    for (const auto& row : State->FluidLastUniforms.placement)
         report += FString::Printf(TEXT(" (%g %g %g %g)"), row[0], row[1], row[2], row[3]);
     report += FString::Printf(TEXT(" grid.z %g simulated %.3f"), State->FluidLastUniforms.grid[2], State->FluidSimulationTime);
     return true;

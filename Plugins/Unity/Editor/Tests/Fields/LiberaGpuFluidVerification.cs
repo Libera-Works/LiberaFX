@@ -12,7 +12,8 @@ namespace LiberaFx.Unity.Editor
     /// #455 (docs/design/fluid-fields.md): GPU particles read a fluid by a copy on the GPU. Each fixture has a Fluid 2D and two
     /// systems of GPU particles, "Near" of the fluid's own effect and "Far" of an effect placed in it; each stands at (3, 0, 0) + the
     /// velocity that it reads, and a CPU particle at the origin sees how far away that is. In "gpu-only" nothing on the CPU reads the
-    /// fluid, so no grid may come back; in "with-cpu" the particle Leaf reads the same place on the CPU. Each plays twice at once,
+    /// fluid, so no grid may come back; in "with-cpu" the particle Leaf reads the same place on the CPU; in "pushed"
+    /// the fluid has no flow of its own, a Fluid 3D pushes it. Each plays twice at once,
     /// upright and, 100 m away, turned. Same expectations as Unreal's Libera.Runtime.GpuFluid.
     /// Fixtures: CommentImageSmokeTests --world-field-fixtures DIR (gpu-fluid.txt); set LIBERAFX_UNITY_WORLD_FIELD_FIXTURES=DIR.
     /// Run LiberaFx.Unity.Editor.LiberaGpuFluidVerification.Run in a dedicated project (no -quit); it exits the Editor.
@@ -50,7 +51,7 @@ namespace LiberaFx.Unity.Editor
                 Require(!string.IsNullOrEmpty(directory) && Directory.Exists(directory), "Set LIBERAFX_UNITY_WORLD_FIELD_FIXTURES.");
                 fixtures = File.ReadAllLines(Path.Combine(directory, "gpu-fluid.txt"))
                     .Select(line => line.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)).ToArray();
-                Require(fixtures.Length == 3 && fixtures.All(parts => parts.Length >= 6), "gpu-fluid.txt names three fixtures.");
+                Require(fixtures.Length == 4 && fixtures.All(parts => parts.Length >= 6), "gpu-fluid.txt names four fixtures.");
                 var camera = new GameObject("GPU Fluid camera").AddComponent<Camera>();
                 camera.transform.position = new Vector3(0, 0, -10);
                 camera.tag = "MainCamera";

@@ -127,8 +127,6 @@ public sealed record Fluid3DSettings
     public float PublishThreshold { get; init; } = .1f;
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<Fluid3DForceNode>? Forces { get; init; }
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public IReadOnlyList<FluidWorldForce>? WorldForces { get; init; }
     /// <summary>The light on smoke and fire; none: not lit.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Fluid3DLight? Light { get; init; }
@@ -162,9 +160,8 @@ public static class Fluid3DCompiler
     // The 256 MiB owned-buffer budget at 144 bytes per cell (nine Float4 fields, Published doubled).
     public const uint MaximumCells = 256u * 1024 * 1024 / 144; // 1,864,135
     public const int MaximumForceNodes = 8;
-    public const int MaximumWorldForces = FluidWorldForces.Maximum;
-    // Nodes buffer: four float4 per force node, then one float4 per World force.
-    public const int NodeVectors = MaximumForceNodes * 4 + MaximumWorldForces;
+    // Nodes buffer: four float4 per force node.
+    public const int NodeVectors = MaximumForceNodes * 4;
     public const int ConstantFloats = 9 * 4 + 2 * 16;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
@@ -182,7 +179,6 @@ public static class Fluid3DCompiler
     {
         ArgumentNullException.ThrowIfNull(settings);
         ValidateForces(settings.Forces);
-        ValidateWorldForces(settings.WorldForces);
         if (settings.Version != 1 || !Enum.IsDefined(settings.Model) ||
             settings.Width is < 8 or > 256 || settings.Height is < 8 or > 256 || settings.Depth is < 8 or > 256 ||
             CellCount(settings) > MaximumCells ||
@@ -257,8 +253,6 @@ public static class Fluid3DCompiler
                 throw new ArgumentException("Invalid cell-force node identity or parameters.");
         }
     }
-
-    public static void ValidateWorldForces(IReadOnlyList<FluidWorldForce>? forces) => FluidWorldForces.Validate(forces);
 
     private static bool Range(float value, float minimum, float maximum) =>
         float.IsFinite(value) && value >= minimum && value <= maximum;
@@ -364,7 +358,7 @@ public static class Fluid3DCompiler
     /// Reaction, Color, Time (float4 each), then DomainToEffect and EffectToDomain (column-major float4x4).
     /// </summary>
     public static float[] Constants(Fluid3DSettings settings, float delta, double time = 0,
-        float[]? domainToEffect = null, float[]? effectToDomain = null)
+        float[]? domainToEffect = null, float[]? effectToDomain = null, int pushedBy = -1)
     {
         Validate(settings);
         if (!Range(delta, 0, settings.MaximumStep)) throw new ArgumentOutOfRangeException(nameof(delta));
@@ -380,17 +374,16 @@ public static class Fluid3DCompiler
             (float)settings.Model, settings.Gravity, settings.InitialWaterLevel, settings.SourceTemperature,
             settings.FuelBurnRate, settings.IgnitionTemperature, settings.HeatYield, settings.CoolingRate,
             settings.ColorR, settings.ColorG, settings.ColorB, settings.ColorA,
-            (float)(time % 4096), settings.Forces?.Count ?? 0, settings.WorldForces?.Count ?? 0, settings.MaximumWaterSpeed
+            (float)(time % 4096), settings.Forces?.Count ?? 0, pushedBy + 1, settings.MaximumWaterSpeed
         ];
         return [.. values, .. domainToEffect ?? identity, .. effectToDomain ?? identity];
     }
 
     /// <summary>
     /// The Nodes buffer: per force node (kind, x, y, z), (frequency, seed, octaves, roughness),
-    /// (animation speed, input A + 1, input B + 1, output), (strength, 0, 0, 0); then per World force
-    /// (Field table index, output, strength, 0). <paramref name="worldFieldIndices"/> lowers the names.
+    /// (animation speed, input A + 1, input B + 1, output), (strength, 0, 0, 0).
     /// </summary>
-    public static float[] Nodes(Fluid3DSettings settings, IReadOnlyList<int>? worldFieldIndices = null)
+    public static float[] Nodes(Fluid3DSettings settings)
     {
         Validate(settings);
         var data = new float[NodeVectors * 4];
@@ -408,14 +401,6 @@ public static class Fluid3DCompiler
                 Fluid2DForceKind.Density or Fluid2DForceKind.Temperature) &&
                 !nodes.Any(value => value.InputA == node.Id || value.InputB == node.Id) ? 1 : 0;
             data[o + 12] = node.Strength;
-        }
-        var forces = settings.WorldForces ?? [];
-        if (forces.Count > 0 && (worldFieldIndices is null || worldFieldIndices.Count != forces.Count))
-            throw new ArgumentException("Every World Field force needs its Field table index.", nameof(worldFieldIndices));
-        for (var i = 0; i < forces.Count; i++)
-        {
-            var o = (MaximumForceNodes * 4 + i) * 4;
-            data[o] = worldFieldIndices![i]; data[o + 1] = (float)forces[i].Output; data[o + 2] = forces[i].Strength;
         }
         return data;
     }

@@ -360,14 +360,12 @@ public static partial class ParticleSamples
         var root = new Builder();
         var model = name switch { "Fluid3DFire" => Fluid3DModel.Combustion, "Fluid3DWater" => Fluid3DModel.Water, _ => Fluid3DModel.Smoke };
         var settings = Fluid3DPresets.Create(model);
-        if (name == "Fluid3DWorldField")
-            settings = settings with { WorldForces = [new FluidWorldForce { Field = "Pull", Output = FluidWorldForceOutput.Force, Strength = 1 }] };
         var producer = root.Add("Fluid3D", name switch
         {
             "Fluid3DFire" => "Fluid 3D fire", "Fluid3DWater" => "Fluid 3D water", _ => "Fluid 3D smoke"
         }, (GpuParticleEditorService.ParameterId, "gpuState",
             JsonSerializer.SerializeToElement(new GpuEditorState { Fluid3D = settings }, GpuParticleEditorService.Json)),
-            ("fieldCell", "float", .1d));
+            ("fieldCell", "float", .1d), (FluidPushes.Pin, "string", name == "Fluid3DWorldField" ? "Pull" : ""));
         if (name is "Fluid3DParticles" or "Fluid3DWorldField")
         {
             var program = name == "Fluid3DParticles" ? GpuSamples.CreateVolumeVelocityParticles(producer) : GpuSamples.CreateWorldFieldSeekers("Smoke");
@@ -394,7 +392,7 @@ public static partial class ParticleSamples
                 "Particles read the smoke's volume velocity and density: the flow carries them and they glow where the smoke is dense.\n" +
                 "パーティクルが Fluid 3D の速度と密度を読み、煙に乗って濃い所で明るくなります。",
             "Fluid3DWorldField" => "Fluid3DWorldField · World Fields push the fluid, and the fluid publishes itself\n" +
-                "The World Field graph's Core attracts; the smoke reads Pull as a World force and bends towards it. The smoke is tagged Libera.Smoke, " +
+                "The World Field graph's Core attracts; the smoke is pushed by Pull and bends towards it. The smoke is tagged Libera.Smoke, " +
                 "so the Smoke Field collects its dense cells (GPU readback, a few frames late) and the particles fly to the cloud.\n" +
                 "Field が煙を引き寄せ、タグの付いた煙は World Field に公開され、パーティクルが煙に集まります。",
             _ => "Fluid3DSmoke · rising smoke in a 1 m box, 64³ cells, vorticity confinement.\n" +

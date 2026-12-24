@@ -118,7 +118,8 @@ bool FLiberaFluidFieldTest::RunTest(const FString&)
 // #455 (docs/design/fluid-fields.md): GPU particles read a fluid by a copy on the GPU. Each fixture has a Fluid 2D and two systems of
 // GPU particles, "Near" of the fluid's own effect and "Far" of an effect placed in it; each stands at (3, 0, 0) + the velocity that it
 // reads, and a CPU particle at the origin sees how far away that is. In "gpu-only" nothing on the CPU reads the fluid, so no grid may
-// come back; in "with-cpu" the particle Leaf reads the same place on the CPU. Fixtures: `--world-field-fixtures` (gpu-fluid.txt).
+// come back; in "with-cpu" the particle Leaf reads the same place on the CPU; in "pushed"
+// the fluid has no flow of its own, a Fluid 3D pushes it. Fixtures: `--world-field-fixtures` (gpu-fluid.txt).
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuFluidTest, "Libera.Runtime.GpuFluid",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -134,7 +135,7 @@ bool FLiberaGpuFluidTest::RunTest(const FString&)
     }
     auto lines = TArray<FString>{};
     if (!TestTrue(TEXT("Read gpu-fluid.txt"), FFileHelper::LoadFileToStringArray(lines, *FPaths::Combine(directory, TEXT("gpu-fluid.txt")))) ||
-        !TestEqual(TEXT("Three fixtures"), lines.Num(), 3))
+        !TestEqual(TEXT("Four fixtures"), lines.Num(), 4))
         return false;
     struct FSeen
     {
@@ -192,7 +193,7 @@ bool FLiberaGpuFluidTest::RunTest(const FString&)
             auto readers = uint32{};
             auto pending = 0;
             runtime->ReadFluidFieldStateForTest(readers, grids, pending);
-            seen.Deliveries = runtime->GetFluidFieldDeliveries();
+            seen.Deliveries += runtime->GetFluidFieldDeliveries();
         }
         auto own = FVector4{}, other = FVector4{}, leaf = FVector4{};
         success = success && TestTrue(TEXT("The fluid makes its grid on the GPU"), grids > 0) &&

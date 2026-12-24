@@ -35,8 +35,7 @@ public static class Fluid3DTests
                 new Fluid3DForceNode { Id = position, Kind = Fluid2DForceKind.CellPosition },
                 new Fluid3DForceNode { Id = curl, InputA = position, Kind = Fluid2DForceKind.CurlNoise, Strength = 3, Frequency = 2, Seed = 7, Octaves = 2 },
                 new Fluid3DForceNode { Id = noise, Kind = Fluid2DForceKind.Acceleration, X = 1, Y = -2, Z = .5f }
-            ],
-            WorldForces = [new FluidWorldForce { Field = "Wind", Output = FluidWorldForceOutput.Pull, Strength = 4 }]
+            ]
         };
     }
 
@@ -63,7 +62,7 @@ public static class Fluid3DTests
         {
             var preset = Fluid3DPresets.Create(model);
             var json = Fluid3DCompiler.Serialize(preset);
-            Require(Fluid3DCompiler.Parse(json) with { Forces = null, WorldForces = null } == preset with { Forces = null, WorldForces = null },
+            Require(Fluid3DCompiler.Parse(json) with { Forces = null } == preset with { Forces = null },
                 $"{model} preset round-trips.");
             Require(Fluid3DPresets.RendererMaterial(model).StartsWith("builtin:fluid3d-", StringComparison.Ordinal), "Preset material.");
         }
@@ -79,11 +78,6 @@ public static class Fluid3DTests
             "The largest valid fluid fits the 256 MiB budget.");
         Throws(() => Fluid3DCompiler.Validate(settings with { Vorticity = float.NaN }), "NaN vorticity.");
         Throws(() => Fluid3DCompiler.Validate(settings with { SourceZ = 1.5f }), "Source outside the domain.");
-        Throws(() => Fluid3DCompiler.Validate(settings with { WorldForces = [new FluidWorldForce { Field = " " }] }), "Unnamed World force.");
-        Throws(() => Fluid3DCompiler.Validate(settings with
-        {
-            WorldForces = Enumerable.Range(0, 5).Select(i => new FluidWorldForce { Field = "F" + i }).ToList()
-        }), "Five World forces.");
         Throws(() => Fluid3DCompiler.Validate(settings with
         {
             Forces = [new Fluid3DForceNode { Id = Guid.NewGuid(), InputA = Guid.NewGuid() }]
@@ -140,18 +134,16 @@ public static class Fluid3DTests
                 flat.Model + " at 30 frames per second loses time.");
 
         // Layouts.
-        var constants = Fluid3DCompiler.Constants(settings, .01f, 5);
+        var constants = Fluid3DCompiler.Constants(settings, .01f, 5, pushedBy: 6);
         Require(constants.Length == Fluid3DCompiler.ConstantFloats, "Constant count.");
         Require(constants[0] == 24 && constants[2] == 16 && constants[3] == .01f && constants[7] == 2.5f && constants[20] == 1 &&
-            constants[32] == 5 && constants[33] == 3 && constants[34] == 1 && constants[36] == 1 && constants[41] == 1,
+            constants[32] == 5 && constants[33] == 3 && constants[34] == 7 && constants[36] == 1 && constants[41] == 1,
             "Constant lanes.");
-        Throws(() => Fluid3DCompiler.Nodes(settings), "World forces need Field indices.");
-        var nodes = Fluid3DCompiler.Nodes(settings, [6]);
+        var nodes = Fluid3DCompiler.Nodes(settings);
         Require(nodes.Length == Fluid3DCompiler.NodeVectors * 4, "Node buffer size.");
         Require(nodes[0] == 3 && nodes[11] == 0, "Cell position node feeds curl and is not an output.");
         Require(nodes[16] == 2 && nodes[25] == 1 && nodes[27] == 1 && nodes[28] == 3, "Curl reads node 1 and is an output.");
         Require(nodes[32] == 0 && nodes[33] == 1 && nodes[34] == -2 && nodes[35] == .5f && nodes[43] == 1, "Constant acceleration.");
-        Require(nodes[128] == 6 && nodes[129] == 1 && nodes[130] == 4, "World force lowered to its Field index.");
         Console.WriteLine("Fluid 3D settings, plan, stepping and layouts passed.");
     }
 
@@ -188,8 +180,8 @@ public static class Fluid3DTests
         using var stream = File.Create(Path.Combine(directory, "fluid3d-contract.bin"));
         using var writer = new BinaryWriter(stream);
         writer.Write(settings.Width); writer.Write(settings.Height); writer.Write(settings.Depth); writer.Write(settings.PressureIterations);
-        foreach (var value in Fluid3DCompiler.Constants(settings, settings.MaximumStep)) writer.Write(value);
-        foreach (var value in Fluid3DCompiler.Nodes(settings, [6])) writer.Write(value);
+        foreach (var value in Fluid3DCompiler.Constants(settings, settings.MaximumStep, pushedBy: 6)) writer.Write(value);
+        foreach (var value in Fluid3DCompiler.Nodes(settings)) writer.Write(value);
         var plan = Fluid3DCompiler.Step(settings);
         writer.Write((uint)plan.Count);
         foreach (var pass in plan)

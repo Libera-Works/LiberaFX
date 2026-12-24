@@ -1168,7 +1168,7 @@ void ULiberaGpuEffectRuntime::Tick(float deltaTime, float emissionDelta)
         auto state = State;
         auto frame = FLiberaGpuFrame{};
         frame.Delta = deltaTime;
-        frame.WorldFields = WorldFieldData; // Fluid 3D World forces
+        frame.WorldFields = WorldFieldData; // Fluid 3D pushing Fields
         ENQUEUE_RENDER_COMMAND(LiberaGpuFluidTick)([state, frame](FRHICommandListImmediate& commandList)
         {
             state->Dispatch(commandList, frame);

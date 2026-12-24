@@ -4,12 +4,27 @@ using UnityEngine;
 
 namespace LiberaFx.Unity
 {
-    // Fluid 3D volumes of a render scope (docs/design/fluid-3d.md): placement, World forces, Local Field
+    // Fluid 3D volumes of a render scope (docs/design/fluid-3d.md): placement, pushing Fields, Local Field
     // lookup for GPU particle volume fields and World Field publication through Collect.
     internal sealed partial class LiberaFxRenderScope
     {
         private readonly List<LiberaFluid3DInstance> volumePrograms = new List<LiberaFluid3DInstance>();
         internal IReadOnlyList<LiberaFluid3DInstance> VolumesForDiagnostics => volumePrograms;
+
+        // Each fluid after those that push it, whether they are flat or not (docs/design/fluid-fields.md section 6).
+        private void StepFluids(double delta)
+        {
+            var last = 0u;
+            foreach (var fluid in fluidPrograms) last = Math.Max(last, fluid.StepOrder);
+            foreach (var volume in volumePrograms) last = Math.Max(last, volume.StepOrder);
+            for (var step = 0u; step <= last; ++step)
+            {
+                foreach (var fluid in fluidPrograms)
+                    if (fluid.StepOrder == step) fluid.Step(delta);
+                foreach (var volume in volumePrograms)
+                    if (volume.StepOrder == step) volume.Step(delta);
+            }
+        }
 
         // This scope's volume, else the nearest ancestor scope's (Local Field).
         private bool TryGetVolume(string nodeId, out LiberaFluid3DInstance volume)

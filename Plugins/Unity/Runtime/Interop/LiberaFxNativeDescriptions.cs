@@ -135,8 +135,8 @@ namespace LiberaFx.Unity
         public double cell;
     }
 
-    // LiberaGpuFluid2DSettings / LiberaGpuFluid3DSettings end with forces[8] (LiberaGpuFluidForce, 12 words each) and
-    // worldForces[4] (LiberaGpuFluidWorldForce, 3 words each), kept here as raw words.
+    // LiberaGpuFluid2DSettings / LiberaGpuFluid3DSettings end with forces[8] (LiberaGpuFluidForce, 12 words each), kept
+    // here as raw words.
     [StructLayout(LayoutKind.Sequential)]
     internal unsafe struct NativeGpuFluid2DSettings
     {
@@ -146,9 +146,10 @@ namespace LiberaFx.Unity
         public float gravity, initialWaterDepth, maximumWaterSpeed, fuelBurnRate, ignitionTemperature, heatYield, coolingRate,
             sourceTemperature;
         public float colorR, colorG, colorB, colorA, exposureCompensation, fieldDepth;
-        public uint forceCount, worldForceCount;
+        public uint forceCount;
+        public int pushedBy;
+        public uint stepOrder, inLoop;
         public fixed uint forces[8 * 12];
-        public fixed uint worldForces[4 * 3];
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -160,9 +161,10 @@ namespace LiberaFx.Unity
         public float fuelBurnRate, ignitionTemperature, heatYield, coolingRate, sourceTemperature;
         public float gravity, initialWaterLevel, maximumWaterSpeed;
         public float colorR, colorG, colorB, colorA, absorption, emission, foam, publishThreshold, exposureCompensation;
-        public uint forceCount, worldForceCount;
+        public uint forceCount;
+        public int pushedBy;
+        public uint stepOrder, inLoop;
         public fixed uint forces[8 * 12];
-        public fixed uint worldForces[4 * 3];
         public NativeFluid3DLight light;
         public float sourceSeconds;
     }
@@ -466,8 +468,8 @@ namespace LiberaFx.Unity
             if (layoutChecked) return;
             Check<NativeGpuPayloadInfo>(100); Check<NativeGpuProgramInfo>(368); Check<NativeGpuConstraints>(332);
             Check<NativeGpuKernelInfo>(28); Check<NativeGpuResourceInfo>(144); Check<NativeGpuRendererInfo>(296);
-            Check<NativeGpuTopologyInfo>(392); Check<NativeGpuParticleField>(64); Check<NativeGpuPointSetPublish>(36); Check<NativeGpuFluid2DSettings>(580);
-            Check<NativeGpuFluid3DSettings>(704); Check<NativeGpuFluidInfo>(248); Check<NativeGpuGeneratedDrawBinding>(56);
+            Check<NativeGpuTopologyInfo>(392); Check<NativeGpuParticleField>(64); Check<NativeGpuPointSetPublish>(36); Check<NativeGpuFluid2DSettings>(540);
+            Check<NativeGpuFluid3DSettings>(664); Check<NativeGpuFluidInfo>(248); Check<NativeGpuGeneratedDrawBinding>(56);
             Check<NativeGpuAncestorProducer>(44); Check<NativeRenderDescriptionInfo>(76); Check<NativeDrawInfo>(376);
             Check<NativeDrawInput>(88); Check<NativeDrawResource>(16); Check<NativeDrawRibbon>(296);
             Check<NativeDrawCpuSpriteGpu>(80); Check<NativeCpuSpriteGpuInput>(16); Check<NativeCpuSpriteGpuBox>(56);

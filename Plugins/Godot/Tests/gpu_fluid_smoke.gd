@@ -4,7 +4,8 @@ extends SceneTree
 # GPU particles, "Near" of the fluid's own effect and "Far" of an effect placed in it; each stands at (3, 0, 0) + the velocity that it
 # reads, and a CPU particle at the origin sees how far away that is. In "gpu-only" nothing on the CPU reads the fluid, so no grid may
 # come back; in "with-cpu" the particle Leaf reads the same place on the CPU; in "by-wire" Near reads a fire through a wire, and its density and
-# temperature too, and both stand at (0, 3, 0) + the velocity. Same expectations as Unreal's Libera.Runtime.GpuFluid.
+# temperature too, and both stand at (0, 3, 0) + the velocity; in "pushed" the fluid has no flow of its own, a Fluid 3D pushes it.
+# Same expectations as Unreal's Libera.Runtime.GpuFluid.
 # Fixtures: CommentImageSmokeTests --world-field-fixtures <dir> (gpu-fluid.txt). Requires LIBERAFX_GODOT_TEST_HOOKS.
 
 const FRAMES := 150
@@ -24,7 +25,7 @@ func run() -> void:
 	camera.position = Vector3(0, 0, 10)
 	camera.make_current()
 	var lines := FileAccess.get_file_as_string("res://gpu-fluid.txt").strip_edges().split("\n")
-	if not check(lines.size() == 3, "Three fixtures of GPU readers"):
+	if not check(lines.size() == 4, "Four fixtures of GPU readers"):
 		return
 	for line in lines:
 		var parts := line.strip_edges().split(" ", false)
@@ -70,11 +71,11 @@ func play(parts: PackedStringArray, basis: Basis) -> Dictionary:
 	var fields: Array = player._test_fluid_fields()
 	if not check(player.get_gpu_error() == "", "No GPU error: " + player.get_gpu_error()):
 		return {}
-	if not check(fields.size() == 1 and int(fields[0].grids) > 0, "The fluid makes its grid on the GPU: " + str(fields)):
+	if not check(fields.size() == (2 if parts[0] == "pushed" else 1) and fields.all(func(field): return int(field.grids) > 0), "The fluid makes its grid on the GPU: " + str(fields)):
 		return {}
 	if not check(near.size() >= 8 and far.size() >= 8 and near[7] == 1 and far[7] == 1, "Both systems are seen: %s, %s" % [str(near), str(far)]):
 		return {}
-	var result := {near = near[6], far = far[6], deliveries = int(fields[0].deliveries)}
+	var result := {near = near[6], far = far[6], deliveries = fields.reduce(func(sum, field): return sum + int(field.deliveries), 0)}
 	if parts.size() > 6:
 		var leaf: PackedFloat64Array = player._test_read_cpu_particles(parts[6])
 		result.leaf = Vector3(leaf[4], leaf[5], leaf[6])

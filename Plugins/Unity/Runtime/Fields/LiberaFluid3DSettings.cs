@@ -31,7 +31,9 @@ namespace LiberaFx.Unity
         internal float exposureCompensation;
         internal NativeFluid3DLight light = new NativeFluid3DLight { directionY = 1 }; // docs/design/fluid-3d-light.md
         internal LiberaFluid3DForceNode[] forces = Array.Empty<LiberaFluid3DForceNode>();
-        internal LiberaFluid2DWorldForce[] worldForces = Array.Empty<LiberaFluid2DWorldForce>();
+        // The Field that pushes the fluid (its index in the Field table, -1 for none), and its place among the fluids of its effect.
+        internal int pushedBy = -1;
+        internal uint stepOrder, inLoop;
 
         internal long CellCount => (long)width * height * depth;
 
@@ -53,8 +55,8 @@ namespace LiberaFx.Unity
                 colorG = s.colorG, colorB = s.colorB, colorA = s.colorA, absorption = s.absorption, emission = s.emission,
                 foam = s.foam, publishThreshold = s.publishThreshold, exposureCompensation = s.exposureCompensation,
                 light = s.light, sourceSeconds = s.sourceSeconds,
-                forces = new LiberaFluid3DForceNode[s.forceCount],
-                worldForces = new LiberaFluid2DWorldForce[s.worldForceCount]
+                pushedBy = s.pushedBy, stepOrder = s.stepOrder, inLoop = s.inLoop,
+                forces = new LiberaFluid3DForceNode[s.forceCount]
             };
             var forces = s.forces;
             for (var index = 0; index < settings.forces.Length; ++index)
@@ -68,10 +70,6 @@ namespace LiberaFx.Unity
                     inputB = (int)w[9], roughness = LiberaFluid2DSettings.F(w[10]), animationSpeed = LiberaFluid2DSettings.F(w[11])
                 };
             }
-            var world = s.worldForces;
-            for (var index = 0; index < settings.worldForces.Length; ++index)
-                settings.worldForces[index] = new LiberaFluid2DWorldForce
-                    { fieldIndex = (int)world[index * 3], output = (int)world[index * 3 + 1], strength = LiberaFluid2DSettings.F(world[index * 3 + 2]) };
             return settings;
         }
 
@@ -85,9 +83,8 @@ namespace LiberaFx.Unity
         internal unsafe NativeFluid3DSettings Native()
         {
             var forceNodes = forces ?? Array.Empty<LiberaFluid3DForceNode>();
-            var world = worldForces ?? Array.Empty<LiberaFluid2DWorldForce>();
-            if (forceNodes.Length > 8 || world.Length > 4)
-                throw new InvalidOperationException("Fluid 3D has more than 8 force nodes or 4 World forces.");
+            if (forceNodes.Length > 8)
+                throw new InvalidOperationException("Fluid 3D has more than 8 force nodes.");
             var s = new NativeFluid3DSettings
             {
                 structSize = (uint)sizeof(NativeFluid3DSettings), version = 1, model = (uint)model, width = (uint)width,
@@ -102,7 +99,8 @@ namespace LiberaFx.Unity
                 sourceTemperature = sourceTemperature, gravity = gravity, initialWaterLevel = initialWaterLevel,
                 maximumWaterSpeed = maximumWaterSpeed, colorR = colorR, colorG = colorG, colorB = colorB, colorA = colorA,
                 absorption = absorption, marchSteps = (uint)marchSteps, emission = emission, foam = foam,
-                publishThreshold = publishThreshold, exposureCompensation = exposureCompensation, light = light, sourceSeconds = sourceSeconds, forceCount = (uint)forceNodes.Length, worldForceCount = (uint)world.Length
+                publishThreshold = publishThreshold, exposureCompensation = exposureCompensation, light = light, sourceSeconds = sourceSeconds, forceCount = (uint)forceNodes.Length,
+                pushedBy = pushedBy, stepOrder = stepOrder, inLoop = inLoop
             };
             for (var index = 0; index < forceNodes.Length; ++index)
             {
@@ -114,7 +112,6 @@ namespace LiberaFx.Unity
                 w[8] = (uint)node.inputA; w[9] = (uint)node.inputB; w[10] = LiberaFluid2DSettings.U(node.roughness);
                 w[11] = LiberaFluid2DSettings.U(node.animationSpeed);
             }
-            LiberaFluid2DSettings.WorldForces(world, s.worldForces);
             return s;
         }
     }

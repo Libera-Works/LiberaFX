@@ -221,11 +221,11 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const
 
     auto plan = Fluid2DPlan{};
     if (!makeFluid2DPlan(FluidSettings, plan)) return;
-    // World forces: the packed World Fields and the domain placement in effect space
+    // Pushed by: the packed World Fields, and the domain placement in effect space
     // (domain metres -> surface units -> Unreal world -> effect).
     const auto* worldWords = gpuFrame.WorldFields.Get();
     auto wordCount = 0u;
-    const auto worldFields = AddLiberaGpuWorldFieldWords(graph, FluidSettings.worldForceCount ? worldWords : nullptr, 0, true,
+    const auto worldFields = AddLiberaGpuWorldFieldWords(graph, FluidSettings.pushedBy >= 0 ? worldWords : nullptr, 0, FluidSettings.inLoop != 0,
         TEXT("LiberaFluid.WorldFields"), wordCount);
     if (FluidField) FluidField->BeginGrid(graph);
     auto domainToEffect = FMatrix44f::Identity;
@@ -237,7 +237,7 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const
     double domainToEffectColumns[16];
     for (auto row = 0; row < 4; ++row)
         for (auto column = 0; column < 4; ++column) domainToEffectColumns[column * 4 + row] = domainToEffect.M[row][column];
-    const auto placeWorldForces = [&](Fluid2DUniforms& uniforms)
+    const auto placeDomain = [&](Fluid2DUniforms& uniforms)
     {
         uniforms.worldFieldWordCount = wordCount;
         setFluid2DDomainToEffect(uniforms, domainToEffectColumns);
@@ -275,7 +275,7 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const
     for (auto substep = uint32{0}; substep < frame.substeps; ++substep)
     {
         auto uniforms = makeFluid2DUniforms(FluidSettings, frame.stepDelta, FluidSimulationTime);
-        placeWorldForces(uniforms);
+        placeDomain(uniforms);
         FluidLastUniforms = uniforms;
         FluidSimulationTime += frame.stepDelta;
         for (auto index = uint32{0}; index < plan.count; ++index)
@@ -342,7 +342,7 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const
     if (FluidField && (free >= 0 || FluidField->ReadByGpu()))
     {
         auto uniforms = makeFluid2DUniforms(FluidSettings, 0, FluidSimulationTime);
-        placeWorldForces(uniforms);
+        placeDomain(uniforms);
         auto matrix = std::array<double, 16>{};
         for (auto row = 0; row < 4; ++row)
             for (auto column = 0; column < 4; ++column) matrix[row * 4 + column] = domainToEffect.M[row][column];

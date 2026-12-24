@@ -58,7 +58,7 @@ void FLiberaGpuFluid3D::AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid
     }
     const auto nodes = graph.RegisterExternalBuffer(Nodes);
     auto words = 0u;
-    const auto world = AddLiberaGpuWorldFieldWords(graph, worldFieldWords, 0, true, TEXT("LiberaFluid3D.WorldFields"), words);
+    const auto world = AddLiberaGpuWorldFieldWords(graph, worldFieldWords, 0, Settings.inLoop != 0, TEXT("LiberaFluid3D.WorldFields"), words);
     if (fluidField) fluidField->BeginGrid(graph);
     static const FVector4f zero(0, 0, 0, 0);
     // Unused bindings: every generated kernel declares all module resources.

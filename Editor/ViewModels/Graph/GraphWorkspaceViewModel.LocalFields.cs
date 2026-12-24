@@ -108,6 +108,27 @@ public sealed partial class GraphWorkspaceViewModel
         return text.Get("LocalField.Lag.SameFrame");
     }
 
+    /// <summary>The note of a fluid that pushes itself, also through others (#455). Empty for every other fluid.</summary>
+    public string FluidLoopSummary(GraphNodeViewModel fluid)
+    {
+        if (!Pushed(fluid)) return string.Empty;
+        return FluidPushes.InLoop(_document._rootSnapshot).Contains(fluid.Id)
+            ? LiberaFx.Services.Settings.LocalizationService.Shared.Get("Fluid.InLoop") : string.Empty;
+
+        bool Pushed(GraphNodeViewModel node) => Connections.Any(edge => edge.Target == node && edge.TargetPortId == FluidPushes.Pin) ||
+            node.Parameters?.FirstOrDefault(parameter => parameter.Id == FluidPushes.Pin)?.Value is { ValueKind: JsonValueKind.String } name &&
+            !string.IsNullOrWhiteSpace(name.GetString());
+    }
+
+    /// <summary>The fluids of the open graph that name a Field in Pushed by which they cannot see (a wire counts before the name).</summary>
+    internal IEnumerable<(Guid NodeId, string Fluid, string Field)> UnknownFluidPushes(GraphSnapshot graph)
+    {
+        foreach (var node in graph.Nodes.Where(node => WorldFieldTable.IsFluid(node.Kind.Value)))
+            if (FluidPushes.Name(node) is { Length: > 0 } name && !graph.Connections.Any(edge => edge.TargetNodeId == node.Id && edge.TargetPortId == FluidPushes.Pin) &&
+                !_document.ReadableFieldNames(node.Id).Contains(name, StringComparer.Ordinal))
+                yield return (node.Id, node.Name, name);
+    }
+
     private static GraphSnapshot MapGraph(GraphSnapshot root, IReadOnlyList<Guid> path, Func<GraphSnapshot, GraphSnapshot> map)
     {
         if (path.Count == 0) return map(root);

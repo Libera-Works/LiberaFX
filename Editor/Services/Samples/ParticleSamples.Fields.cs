@@ -17,8 +17,8 @@ public static partial class ParticleSamples
     private const string PushEnum = "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e13";
     private const string TimeEnum = "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e14";
 
-    // World forces on a Fluid 2D (world-layers.md §4.6): Breeze publishes a light wind along +X; the smoke reads
-    // every Libera.Wind Field through Air as a World force, so it leans to the right. Lingering wind that
+    // A Field that pushes a Fluid 2D: Breeze publishes a light wind along +X; the smoke reads
+    // every Libera.Wind Field through Air (Pushed by), so it leans to the right. Lingering wind that
     // other effects leave (FieldExplosion's Blast) is part of Air too.
     public const string SmokeAir = "Air";
     public const string SmokeBreeze = "Breeze";
@@ -28,7 +28,6 @@ public static partial class ParticleSamples
         var root = new Builder();
         var fluid = SmokeColumn(Fluid2DPresets.Create(Fluid2DModel.Smoke)) with
         {
-            WorldForces = [new FluidWorldForce { Field = SmokeAir, Output = FluidWorldForceOutput.Force, Strength = 1 }],
             ExposureCompensation = 1
         };
         root.Add(GpuParticleEditorService.FluidKind.Value, "FluidSmoke", (GpuParticleEditorService.ParameterId, "gpuState",
@@ -36,14 +35,14 @@ public static partial class ParticleSamples
             {
                 RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) },
                 Fluid2D = fluid, FluidRenderer = new(Fluid2DPresets.RendererMaterial(Fluid2DModel.Smoke), 1)
-            }, GpuParticleEditorService.Json)));
+            }, GpuParticleEditorService.Json)), (FluidPushes.Pin, "string", SmokeAir));
         root.Comment("FluidSmoke · Fluid 2D smoke in a light wind\n" +
             "Smoke rises from the Source: Buoyancy lifts it, Vorticity curls it, and a Curl Noise among the cell forces makes it sway. " +
-            "The World Field graph's Breeze blows along +X. The smoke reads every Libera.Wind Field through Air (Fluid settings → World Field forces), so it leans to the right. " +
-            "Wind other effects leave in the air (Primitive Field → Linger, as in FieldExplosion) blows it too. For smoke in still air, set the Strength of Air to 0.\n" +
+            "The World Field graph's Breeze blows along +X. The smoke reads every Libera.Wind Field through Air (Pushed by on its card), so it leans to the right. " +
+            "Wind other effects leave in the air (Primitive Field → Linger, as in FieldExplosion) blows it too. For smoke in still air, leave Pushed by empty.\n" +
             "For ink in water: a strong colour, Buoyancy 0, a faster Source velocity and nearly no Density dissipation.\n" +
             "Preview: 60 FPS, frames 0–600.\n" +
-            "Source から煙が上ります。Buoyancy が持ち上げ、Vorticity が渦を巻かせ、セルの力の Curl Noise がゆらします。Breeze が +X 方向に風を吹かせ、煙は Air で Libera.Wind を読んで右へなびきます。他のエフェクトが残した風（Linger）でも流れます。風をなくすには、Air の強さを 0 にします。\n" +
+            "Source から煙が上ります。Buoyancy が持ち上げ、Vorticity が渦を巻かせ、セルの力の Curl Noise がゆらします。Breeze が +X 方向に風を吹かせ、煙は Air で Libera.Wind を読んで右へなびきます。他のエフェクトが残した風（Linger）でも流れます。風をなくすには、カードの Pushed by を空にします。\n" +
             "水の中のインクにするには、濃い色、Buoyancy 0、速い Source velocity、ほとんど 0 の Density dissipation にします。");
         var graph = GraphLayers.Ensure(root.Graph with { AutoDestroyWhenIdle = false }, GraphLayer.Field, out var fieldLayer);
         var fields = new Builder();

@@ -109,13 +109,13 @@ namespace LiberaFx.Unity
     internal sealed unsafe class LiberaFluidGridReader
     {
         const int HeaderWords = 28; // world_field_pack::kLbFluidHeaderWords
-        readonly bool fluid;
+        readonly bool late;
         uint[] words = Array.Empty<uint>();
         NativeFluidGrid[] grids = Array.Empty<NativeFluidGrid>();
         int count, gridCount;
 
-        /// <param name="fluid">The reader is a fluid: fluids have no order, so it takes the grid of the frame before.</param>
-        internal LiberaFluidGridReader(bool fluid) => this.fluid = fluid;
+        /// <param name="late">The reader is a fluid in a loop: it takes the grid of the frame before.</param>
+        internal LiberaFluidGridReader(bool late) => this.late = late;
 
         /// <summary>The words that the reader's buffer needs: its own and the places of the grids.</summary>
         internal int Read(uint[] source, int sourceCount)
@@ -142,7 +142,7 @@ namespace LiberaFx.Unity
             for (var index = 0; index < gridCount; ++index)
             {
                 var read = grids[index];
-                var entry = LiberaFluidGrids.Find(read.grid, fluid || read.otherEffect != 0, out var cells, out var matrix);
+                var entry = LiberaFluidGrids.Find(read.grid, late || read.otherEffect != 0, out var cells, out var matrix);
                 if (entry == null) continue;
                 NativeResult placed;
                 fixed (uint* data = words)

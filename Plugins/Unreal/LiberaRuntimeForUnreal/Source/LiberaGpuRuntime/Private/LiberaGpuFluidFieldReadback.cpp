@@ -52,7 +52,7 @@ void FLiberaGpuFluidFieldReadback::RemoveGrid()
     ENQUEUE_RENDER_COMMAND(LiberaGpuRemoveFluidGrid)([id](FRHICommandListImmediate&) { LiberaFluidGridTable().remove(id); });
 }
 
-FRDGBufferRef AddLiberaGpuWorldFieldWords(FRDGBuilder& graph, const TArray<uint32>* words, uint32 uploaded, bool bFluid,
+FRDGBufferRef AddLiberaGpuWorldFieldWords(FRDGBuilder& graph, const TArray<uint32>* words, uint32 uploaded, bool bLate,
     const TCHAR* name, uint32& wordCount)
 {
     static const uint32 noWorldFields = 0;
@@ -69,7 +69,7 @@ FRDGBufferRef AddLiberaGpuWorldFieldWords(FRDGBuilder& graph, const TArray<uint3
     };
     auto copies = TArray<FCopy>{};
     auto placed = *words; // the headers are written for this frame's grids
-    LiberaFluidGridTable().place(placed.GetData(), count, GFrameCounterRenderThread, bFluid,
+    LiberaFluidGridTable().place(placed.GetData(), count, GFrameCounterRenderThread, bLate,
         [&](const TRefCountPtr<FRDGPooledBuffer>& cells, uint32 word, uint32 cellCount) { copies.Add({cells, word, cellCount}); });
     wordCount = uint32(liberafx::world_field_pack::blockWords(words->GetData(), count));
     const auto buffer = CreateStructuredBuffer(graph, name, 4, wordCount, placed.GetData(), uint64(uploaded) * 4);

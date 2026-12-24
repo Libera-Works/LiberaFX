@@ -7,7 +7,7 @@ namespace LiberaFx.Converter.Cpu;
 
 // Local Field kinds (#120, docs/design/field-kinds.md §10). A scope (the Effect Graph root or a Spawnable Group) may
 // hold a Local Field graph: the same Field nodes as the World Field graph, without tags. Its rows follow the World
-// Field rows in the one Field table, so every reader (CPU World Field node, GPU worldField op, Fluid World forces,
+// Field rows in the one Field table, so every reader (CPU World Field node, GPU worldField op, Pushed by of a fluid,
 // Collide) reads them by name unchanged. A scope reads its own Local Fields and its ancestors'; never a sibling's or a
 // child's. Each scope's CPU package carries the Local Field table: per Local row its node id and how many scopes up
 // its owner is from that package's scope.
@@ -182,8 +182,7 @@ public sealed partial record WorldFieldTable
                 foreach (var collide in state.Program.Kernels.SelectMany(kernel => kernel.Nodes)
                              .Where(item => item.Op == GpuOp.SceneCollide && item.Resource is { Length: > 0 }))
                     yield return (node.Name, collide.Resource!);
-                foreach (var force in state.Fluid3D?.WorldForces ?? state.Fluid2D?.WorldForces ?? [])
-                    yield return (node.Name, force.Field);
+                if (state.IsFluid && FluidPushes.Name(node) is { Length: > 0 } pushing) yield return (node.Name, pushing);
             }
             if (node.ChildGraph is { } child)
                 foreach (var read in Reads(child, owner ?? (CpuParticleSchema.IsContainer(node.Kind) ? node.Name : null))) yield return read;

@@ -39,7 +39,7 @@
     // World forces: [0..3] x Field index, y output (0 Force, 1 Direction x Influence), z strength, w 0;
     // [4..6] rows of domain metres (centred, z = 0) to effect space; [7..8] rows of effect axes to domain
     // axes. The count is ForceNodes[0].z.
-    { "name": "WorldForces", "type": "float4", "arrayLength": 9 },
+    { "name": "Placement", "type": "float4", "arrayLength": 5 },
     // Words in WorldFieldData.
     { "name": "WorldFieldWordCount", "type": "uint" }
   ],

@@ -190,6 +190,11 @@
             "ChildGraph": null,
             "Parameters": [
               {
+                "Id": "pushedBy",
+                "Type": "string",
+                "Value": "Air"
+              },
+              {
                 "Id": "gpuState",
                 "Type": "gpuState",
                 "Value": {
@@ -861,13 +866,6 @@
                     "sourceVelocityX": 0,
                     "sourceVelocityY": 2,
                     "buoyancy": 1,
-                    "worldForces": [
-                      {
-                        "field": "Air",
-                        "output": "Force",
-                        "strength": 1
-                      }
-                    ],
                     "colorR": 1,
                     "colorG": 1,
                     "colorB": 1,
@@ -1142,6 +1140,11 @@
                     "Curve": null,
                     "ChildGraph": null,
                     "Parameters": [
+                      {
+                        "Id": "pushedBy",
+                        "Type": "string",
+                        "Value": "Air"
+                      },
                       {
                         "Id": "gpuState",
                         "Type": "gpuState",
@@ -1814,13 +1817,6 @@
                             "sourceVelocityX": 0,
                             "sourceVelocityY": 2,
                             "buoyancy": 1,
-                            "worldForces": [
-                              {
-                                "field": "Air",
-                                "output": "Force",
-                                "strength": 1
-                              }
-                            ],
                             "colorR": 1,
                             "colorG": 1,
                             "colorB": 1,

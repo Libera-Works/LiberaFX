@@ -3,7 +3,7 @@
   "Fluid3D.Model.Smoke": "煙 / インクのボリューム",
   "Fluid3D.Model.Combustion": "燃料 / 温度の炎",
   "Fluid3D.Model.Water": "グリッドの水（体積率、自由表面）",
-  "Fluid3D.ModelHint": "モデルを変えると、今のグリッドのままそのモデルのプリセットを読み込みます。フォースノードとワールドフォースは残ります。元に戻すで前の設定に戻ります。",
+  "Fluid3D.ModelHint": "モデルを変えると、今のグリッドのままそのモデルのプリセットを読み込みます。フォースノードは残ります。元に戻すで前の設定に戻ります。",
   "Fluid3D.Summary": "Draw Matrix で置く箱の中の 3D グリッドです（メートル、Y が上）。毎フレーム下のパスを GPU で実行し、レイマーチでボリュームを描きます。",
   "Fluid3D.Pass.Clear": "圧力をクリア",
   "Fluid3D.Pass.InitializeWater": "最初の水を満たす",
@@ -83,12 +83,5 @@
   "Fluid3D.PublishThreshold": "World Field に公開する密度のしきい値",
   "Fluid3D.Units": "位置は箱に対して 0〜1、長さはメートル、速さは m/s です。Draw Matrix で箱を置き、回し、拡大縮小します。",
   "Fluid3D.ForcesHint": "セルごとに評価するノードを 8 個まで置けます。加速度は X・Y・Z を持ち、ノイズとカールノイズは 3D です。どこにもつながっていない値のノードは加速度に足されます。",
-  "Fluid3D.WorldForces": "World Field の力",
-  "Fluid3D.WorldForcesHint": "このエフェクトの World Field グラフにある Field を 4 つまで使って流体を押せます。Force は Field の力を、Pull は方向 × 影響を読みます。",
-  "Fluid3D.WorldForceField": "Field 名",
-  "Fluid3D.WorldForceOutput": "出力",
-  "Fluid3D.WorldForceOutput.Force": "力",
-  "Fluid3D.WorldForceOutput.Pull": "Pull（方向 × 影響）",
-  "Fluid3D.AddWorldForce": "ワールドフォースを追加",
   "Fluid3D.PublishHint": "このノードにタグを付けると World Field に公開されます。そのタグを集める Collect Libera Particles には、密度の高い粗いセル（Field 読み戻しセル）ごとに 1 点が、数フレーム遅れて見えます。"
 }

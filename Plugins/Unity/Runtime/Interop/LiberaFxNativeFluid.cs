@@ -6,7 +6,7 @@ namespace LiberaFx.Unity
     // #139 liberafx/Fields.h: Fluid 2D / 3D through Core. Core validates the settings, plans the passes of a
     // substep, splits a frame into substeps and writes the shader constants; Unity runs the grids on its compute API.
     // Each settings struct is structSize followed by Core's settings in declaration order (forces as raw words:
-    // LiberaFluid2DForceNode 11 words, LiberaFluid3DForceNode 12, LiberaFluidWorldForce 3).
+    // LiberaFluid2DForceNode 11 words, LiberaFluid3DForceNode 12).
     [StructLayout(LayoutKind.Sequential)]
     internal unsafe struct NativeFluid2DSettings
     {
@@ -23,8 +23,8 @@ namespace LiberaFx.Unity
             sourceTemperature;
         public uint forceCount;
         public fixed uint forces[8 * 11];
-        public uint worldForceCount;
-        public fixed uint worldForces[4 * 3];
+        public int pushedBy;
+        public uint stepOrder, inLoop;
         public float colorR, colorG, colorB, colorA, exposureCompensation, fieldDepth;
     }
 
@@ -71,8 +71,8 @@ namespace LiberaFx.Unity
         public float emission, foam, publishThreshold, exposureCompensation;
         public uint forceCount;
         public fixed uint forces[8 * 12];
-        public uint worldForceCount;
-        public fixed uint worldForces[4 * 3];
+        public int pushedBy;
+        public uint stepOrder, inLoop;
         public NativeFluid3DLight light;
         public float sourceSeconds;
     }
@@ -93,12 +93,12 @@ namespace LiberaFx.Unity
         public double discardedDelta;
     }
 
-    // The Fluid 2D constant buffer: grid, domain, source, force, color, model, reaction, forceNodes[25], worldForces[9]
+    // The Fluid 2D constant buffer: grid, domain, source, force, color, model, reaction, forceNodes[25], placement[5]
     // (float4 each), then the World Field word count.
     [StructLayout(LayoutKind.Sequential)]
     internal unsafe struct NativeFluid2DUniforms
     {
-        public fixed float vectors[(7 + 25 + 9) * 4];
+        public fixed float vectors[(7 + 25 + 5) * 4];
         public uint worldFieldWordCount;
         public fixed uint padding[3];
     }
@@ -115,7 +115,7 @@ namespace LiberaFx.Unity
     [StructLayout(LayoutKind.Sequential)]
     internal unsafe struct NativeFluid3DNodes
     {
-        public fixed float vectors[36 * 4];
+        public fixed float vectors[32 * 4];
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -234,10 +234,10 @@ namespace LiberaFx.Unity
 
         static NativeFluid()
         {
-            Check<NativeFluid2DSettings>(548); Check<NativeFluid3DSettings>(704); Check<NativeFluidDispatch>(20);
-            Check<NativeFluidFrame>(24); Check<NativeFluid2DUniforms>(672); Check<NativeFluid3DConstants>(272);
+            Check<NativeFluid2DSettings>(508); Check<NativeFluid3DSettings>(664); Check<NativeFluidDispatch>(20);
+            Check<NativeFluidFrame>(24); Check<NativeFluid2DUniforms>(608); Check<NativeFluid3DConstants>(272);
             Check<NativeFluid3DLight>(88); Check<NativeFluid3DSceneLight>(40); Check<NativeFluid3DLightPlan>(208);
-            Check<NativeFluid3DNodes>(576); Check<NativeFluidGridKey>(16); Check<NativeFluidGridPoolStatistics>(64);
+            Check<NativeFluid3DNodes>(512); Check<NativeFluidGridKey>(16); Check<NativeFluidGridPoolStatistics>(64);
         }
 
         private static void Check<T>(int size) where T : unmanaged

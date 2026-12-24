@@ -56,6 +56,9 @@ internal static partial class WorldFieldTests
                 "The engine fixture delivers both fluids' grids.");
         foreach (var (cpu, wire) in new[] { (false, false), (true, false), (false, true) })
             Require(SpawnableGroupPackage.Compile(GpuFluidFixture(cpu, wire)).RootGpuPrograms.Length != 0, "The fixture of the GPU readers compiles.");
+        using (var gpu = JsonDocument.Parse(SpawnableGroupPackage.Compile(GpuFluidFixture(cpu: false, pushed: true)).RootGpuPrograms))
+            Require(gpu.RootElement.GetProperty("fluidPrograms")[0] is var ink && ink.TryGetProperty("pushedBy", out _) && ink.GetProperty("stepOrder").GetInt32() == 1,
+                "In the engine fixture a Fluid 3D pushes a Fluid 2D, which steps after it.");
         // The editor badge of Collect Libera Fluids: this effect's matching fluids and their bytes a frame.
         {
             var fixture = FluidFieldFixture();

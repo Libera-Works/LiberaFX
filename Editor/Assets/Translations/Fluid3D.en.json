@@ -3,7 +3,7 @@
   "Fluid3D.Model.Smoke": "Smoke / ink volume",
   "Fluid3D.Model.Combustion": "Fuel / temperature fire",
   "Fluid3D.Model.Water": "Grid water (fraction, free surface)",
-  "Fluid3D.ModelHint": "Changing model loads its preset at the current grid and keeps force nodes and World forces. Undo restores the previous settings.",
+  "Fluid3D.ModelHint": "Changing model loads its preset at the current grid and keeps force nodes. Undo restores the previous settings.",
   "Fluid3D.Summary": "A 3D grid in a box placed by Draw Matrix (metres, Y up). Each frame runs the passes below on the GPU and draws the volume by ray marching.",
   "Fluid3D.Pass.Clear": "Clear pressure",
   "Fluid3D.Pass.InitializeWater": "Fill initial water",
@@ -83,12 +83,5 @@
   "Fluid3D.PublishThreshold": "World Field publish threshold (density)",
   "Fluid3D.Units": "Positions are normalized to the box; lengths in metres, speeds in m/s. Draw Matrix places, rotates and scales the box.",
   "Fluid3D.ForcesHint": "Up to eight nodes evaluated per cell. Acceleration has X, Y and Z; noise and curl noise are 3D. Unconnected value nodes add to the acceleration.",
-  "Fluid3D.WorldForces": "World Field forces",
-  "Fluid3D.WorldForcesHint": "Up to four Fields of this effect's World Field graph push the fluid. Force reads the Field's force; Pull reads direction × influence.",
-  "Fluid3D.WorldForceField": "Field name",
-  "Fluid3D.WorldForceOutput": "Output",
-  "Fluid3D.WorldForceOutput.Force": "Force",
-  "Fluid3D.WorldForceOutput.Pull": "Pull (direction × influence)",
-  "Fluid3D.AddWorldForce": "Add World force",
   "Fluid3D.PublishHint": "Give this node tags to publish it to World Fields: Collect Libera Particles with those tags sees one point per dense coarse cell (Field readback cell), a few frames late."
 }

@@ -20,7 +20,7 @@ namespace LiberaFx.Unity
         private static readonly int GridId = Shader.PropertyToID("_Grid"), DomainId = Shader.PropertyToID("_Domain"),
             SourceId = Shader.PropertyToID("_Source"), ForceId = Shader.PropertyToID("_Force"), ColorId = Shader.PropertyToID("_Color"),
             ModelVectorId = Shader.PropertyToID("_Model"), ReactionId = Shader.PropertyToID("_Reaction"),
-            ForceNodesId = Shader.PropertyToID("_ForceNodes"), WorldForcesId = Shader.PropertyToID("_WorldForces"),
+            ForceNodesId = Shader.PropertyToID("_ForceNodes"), PlacementId = Shader.PropertyToID("_Placement"),
             WorldFieldWordCountId = Shader.PropertyToID("_WorldFieldWordCount");
         private readonly LiberaFluid2DSettings settings;
         private readonly NativeFluidDispatch[] plan;
@@ -29,11 +29,11 @@ namespace LiberaFx.Unity
         private readonly byte[][] drawRows;
         private readonly int[] kernels = new int[Names.Length];
         private readonly Vector4[] forceUniforms = new Vector4[25];
-        private readonly Vector4[] worldForceUniforms = new Vector4[9];
+        private readonly Vector4[] placementUniforms = new Vector4[5];
         private readonly double[] domainColumns = new double[16];
         private ComputeBuffer worldFieldData, worldFieldStandIn;
         private int worldFieldWords;
-        private readonly LiberaFluidGridReader fluidGrids = new LiberaFluidGridReader(true);
+        private readonly LiberaFluidGridReader fluidGrids;
         private Matrix4x4 effectToWorld = Matrix4x4.identity, domainToEffect = Matrix4x4.identity;
         private double simulationTime;
         private readonly LiberaFxRenderStatisticsCounter memoryCounter;
@@ -90,13 +90,14 @@ namespace LiberaFx.Unity
             sourceToWorld = Matrix4x4.identity;
             NodeId = prepared.nodeId;
             settings = prepared.settings;
+            fluidGrids = new LiberaFluidGridReader(settings.inLoop != 0);
             sizeScale = prepared.sizeScale;
             drawRows = prepared.drawMatrixRowNodeBytes;
             var native = settings.Native();
             NativeFluid.Require(NativeFluid.libera_fluid2d_validate(ref native), "libera_fluid2d_validate");
             plan = NativeFluid.Plan(native);
             if (prepared.fluidField != null) FluidField = new LiberaFluidFieldReadback(prepared.fluidField);
-            PlaceWorldForces();
+            PlaceDomain();
             memoryCounter = statistics;
             try
             {
@@ -207,7 +208,7 @@ namespace LiberaFx.Unity
             var settingsCopy = settings.Native(); // read each time: settings stay live
             NativeFluid.Require(NativeFluid.libera_fluid2d_uniforms(ref settingsCopy, delta, simulationTime, out var uniforms),
                 "libera_fluid2d_uniforms");
-            // A singular placement zeroes the effect-to-domain rows (World forces then push nothing).
+            // A singular placement zeroes the effect-to-domain rows (no Field pushes it then).
             fixed (double* columns = domainColumns) NativeFluid.libera_fluid2d_set_domain_to_effect(ref uniforms, columns);
             var v = uniforms.vectors;
             compute.SetVector(GridId, Vector(v, 0));
@@ -218,20 +219,20 @@ namespace LiberaFx.Unity
             compute.SetVector(ModelVectorId, Vector(v, 5));
             compute.SetVector(ReactionId, Vector(v, 6));
             for (var index = 0; index < forceUniforms.Length; index++) forceUniforms[index] = Vector(v, 7 + index);
-            for (var index = 0; index < worldForceUniforms.Length; index++) worldForceUniforms[index] = Vector(v, 32 + index);
+            for (var index = 0; index < placementUniforms.Length; index++) placementUniforms[index] = Vector(v, 32 + index);
             compute.SetVectorArray(ForceNodesId, forceUniforms);
-            compute.SetVectorArray(WorldForcesId, worldForceUniforms);
+            compute.SetVectorArray(PlacementId, placementUniforms);
             compute.SetInt(WorldFieldWordCountId, worldFieldWords);
         }
 
         private static Vector4 Vector(float* vectors, int index) =>
             new Vector4(vectors[index * 4], vectors[index * 4 + 1], vectors[index * 4 + 2], vectors[index * 4 + 3]);
 
-        /// <summary>The World Fields (W6-1) of this frame for World forces: words packed by the native host
+        /// <summary>The World Fields (W6-1) of this frame for the Field that pushes the fluid: words packed by the native host
         /// for this scope (world_field::pack). Zero words binds the empty stand-in.</summary>
         internal void SetWorldFieldData(uint[] words, int count)
         {
-            if (disposed || (settings.worldForces?.Length ?? 0) == 0) return;
+            if (disposed || !UsesWorldFields) return;
             if (count < 0 || count > 0 && (words == null || count > words.Length)) throw new ArgumentOutOfRangeException(nameof(count));
             var block = fluidGrids.Read(words, count);
             if (count > 0 && (worldFieldData == null || worldFieldData.count < block))
@@ -244,7 +245,7 @@ namespace LiberaFx.Unity
         }
 
         // Domain metres (centred) -> surface units -> world -> effect, and the inverse linear part for forces.
-        private void PlaceWorldForces()
+        private void PlaceDomain()
         {
             var domain = Matrix4x4.identity;
             domain.SetColumn(0, new Vector4(sizeScale, 0, 0, 0));
@@ -277,7 +278,7 @@ namespace LiberaFx.Unity
         {
             sourceToWorld = placement;
             effectToWorld = effectSpaceToWorld ?? Matrix4x4.identity;
-            PlaceWorldForces();
+            PlaceDomain();
             if (submission == null) return;
             submission.layer = owner.gameObject.layer;
             var scale = settings.ModelId == 2
@@ -288,7 +289,8 @@ namespace LiberaFx.Unity
         }
 
         internal byte[][] DrawRows => drawRows;
-        internal bool UsesWorldFields => (settings.worldForces?.Length ?? 0) != 0;
+        internal bool UsesWorldFields => settings.pushedBy >= 0;
+        internal uint StepOrder => settings.stepOrder;
         internal ComputeBuffer FieldForDiagnostics(int index) => buffers[index];
 
         public void GetGridSize(out int width, out int height) { width = settings.width; height = settings.height; }

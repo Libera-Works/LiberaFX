@@ -57,6 +57,7 @@ struct FLiberaGpuFluidFieldReadback
 };
 
 // Render thread: a reader's World Field words as a buffer, with the fluid grids that it reads copied behind them.
-// wordCount: the words of the whole buffer. uploaded: the words that come from the CPU (0: all). bFluid: the reader is a fluid.
-FRDGBufferRef AddLiberaGpuWorldFieldWords(FRDGBuilder& graph, const TArray<uint32>* words, uint32 uploaded, bool bFluid,
+// wordCount: the words of the whole buffer. uploaded: the words that come from the CPU (0: all). bLate: the reader is a fluid in a
+// loop, which takes the grids of the frame before.
+FRDGBufferRef AddLiberaGpuWorldFieldWords(FRDGBuilder& graph, const TArray<uint32>* words, uint32 uploaded, bool bLate,
     const TCHAR* name, uint32& wordCount);

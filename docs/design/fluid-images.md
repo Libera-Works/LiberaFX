@@ -45,7 +45,7 @@ otherwise contradict each other. The number of tiles in a row is chosen by itsel
 |---|---|---|
 | Fluid 3D | yes | yes, from the shader's own text (#349) |
 | Fluid 2D | yes | no: its shaders have no CPU form yet |
-| World Field forces (wind) | yes | no: the CPU form answers 0 |
+| A Field in Pushed by (wind) | yes | no: the CPU form answers 0 |
 | Same picture as the preview | yes, it is the same program | up to rounding |
 | Same picture on every PC | nearly: GPUs round differently | yes |
 | Time, 64 frames of 64³ in 2 s | not measured; the simulation plays about as fast as in the preview | about 40 s (0.2 s a step x 120, about 0.2 s a picture) |
@@ -73,7 +73,7 @@ writer (section 6), which does not know who drew.
 still runs, so wind from other cards still pushes it. The user's effect is not changed. `preview-pictures.md` has the messages.
 
 **The fluid's Draw Matrix is left out**, so the editor knows where the box stands. The simulation does not change by that, with one
-exception: World Field forces push where the box is. If the fluid has such forces and more in its Draw
+exception: a Field in Pushed by pushes where the box is. If the fluid has one and more in its Draw
 Matrix than the Owner Matrix, the result says that the wind at the effect's origin was used. A Spawnable Group around the fluid plays once, from the start of the effect and at its origin (its Spawn input is wired to On Start in the copy that is drawn), whatever spawns it in the effect. Nested groups too.
 
 **Light.** With the light of #349 the direction of the light is fixed in the pictures. The pictures use the fluid's *own light* if

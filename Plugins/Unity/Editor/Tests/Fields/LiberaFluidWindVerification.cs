@@ -6,8 +6,8 @@ using UnityEngine;
 namespace LiberaFx.Unity.Editor
 {
     /// <summary>
-    /// World forces on a Fluid 2D (world-layers.md §4.6), same expectations as Unreal's Libera.Runtime.Spawnable.FluidWind:
-    /// FluidWind (smoke whose World force reads Air, where Breeze blows +X) leans right; StillSmoke rises straight.
+    /// Pushing Fields on a Fluid 2D (world-layers.md §4.6), same expectations as Unreal's Libera.Runtime.Spawnable.FluidWind:
+    /// FluidWind (smoke whose pushing Field reads Air, where Breeze blows +X) leans right; StillSmoke rises straight.
     /// Fixtures: LiberaFx.Tests --particle-sample-fixtures DIR; set LIBERAFX_UNITY_FLUID_SAMPLES=DIR.
     /// Run LiberaFx.Unity.Editor.LiberaFluidWindVerification.Run in a dedicated project (no -quit); it exits the Editor.
     /// </summary>
@@ -84,9 +84,9 @@ namespace LiberaFx.Unity.Editor
                 var windy = Measure(1);
                 Require(still.density > 1e-3 && windy.density > 1e-3, "Both smokes have density: " + report);
                 Require(Math.Abs(still.centroid) < .02 && Math.Abs(still.velocity) < .02, "Still smoke rises straight up: " + report);
-                Require(windy.velocity > still.velocity + .05, "The Breeze World force pushes the air along +X: " + report);
+                Require(windy.velocity > still.velocity + .05, "The Breeze Field pushes the air along +X: " + report);
                 Require(windy.centroid > still.centroid + .03, "The wind carries the smoke to the right: " + report);
-                File.WriteAllText(ResultPath, report + "PASS: Unity Fluid 2D World forces match Unreal\n");
+                File.WriteAllText(ResultPath, report + "PASS: Unity Fluid 2D pushing Fields match Unreal\n");
                 Finish(null);
             }
             catch (Exception error) { EditorApplication.update -= Check; Finish(error); }

@@ -17,12 +17,15 @@
       "name": "Draw Matrix",
       "displayNameKey": "Gpu.DrawMatrix",
       "portType": "Matrix"
-    }
+    },
+    { "id": "pushedBy", "name": "Pushed by", "displayNameKey": "Fluid.PushedBy", "portType": "Field", "category": "Parameter" }
   ],
   "outputPorts": [
     { "id": "field", "name": "Field", "portType": "Field", "category": "Parameter", "displayNameKey": "Field.Port.Field" }
   ],
   "parameters": [
+    { "id": "pushedBy", "name": "Pushed by", "displayNameKey": "Fluid.PushedBy", "type": "string", "defaultValue": "",
+      "editor": { "kind": "choices", "choices": [ { "value": "", "name": "(none)", "displayNameKey": "PointSet.None" } ] } },
     { "id": "fieldWrite", "name": "Write to World Field", "displayNameKey": "Field.WriteToWorldField", "type": "bool", "defaultValue": false },
     { "id": "fieldStrength", "name": "Strength", "displayNameKey": "Fluid.FieldStrength", "type": "float", "defaultValue": 1 },
     {

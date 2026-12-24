@@ -46,31 +46,12 @@ internal static partial class Program
             Check(Fluid2DCompiler.Uniforms(settings, frame.StepDelta)[0] == settings.Width,
                 "One emitter's uniform upload must not modify another emitter.");
         });
-        Run("fluid World forces", () =>
+        Run("fluid Pushed by", () =>
         {
-            var settings = new Fluid2DSettings
-            {
-                WorldForces = [new FluidWorldForce { Field = "Air", Output = FluidWorldForceOutput.Pull, Strength = 2.5f }]
-            };
-            var parsed = Fluid2DCompiler.Parse(Fluid2DCompiler.Serialize(settings));
-            Check(parsed.WorldForces is [{ Field: "Air", Output: FluidWorldForceOutput.Pull, Strength: 2.5f }],
-                "World forces must survive persistence.");
-            Check(!Fluid2DCompiler.Serialize(new Fluid2DSettings()).Contains("worldForces", StringComparison.Ordinal),
-                "No World forces writes no key (older packages stay byte-identical).");
-            var uniforms = Fluid2DCompiler.Uniforms(settings, 0, 0, [7]);
-            Check(uniforms[28 + 2] == 1 && uniforms[128] == 7 && uniforms[129] == 1 && uniforms[130] == 2.5f &&
-                uniforms[144] == 1 && uniforms[149] == 1 && uniforms[154] == 1 && uniforms[156] == 1 && uniforms[161] == 1 &&
-                uniforms[164] == 0, "World force lanes: count in ForceNodes[0].z, entries, identity placement, word count.");
-            foreach (var invalid in new[]
-            {
-                settings with { WorldForces = [new FluidWorldForce { Field = " " }] },
-                settings with { WorldForces = Enumerable.Range(0, 5).Select(i => new FluidWorldForce { Field = "F" + i }).ToList() },
-                settings with { WorldForces = [new FluidWorldForce { Field = "Air", Strength = float.NaN }] }
-            })
-            {
-                try { Fluid2DCompiler.Validate(invalid); throw new InvalidOperationException("Invalid World forces must be rejected."); }
-                catch (ArgumentException) { }
-            }
+            var uniforms = Fluid2DCompiler.Uniforms(new Fluid2DSettings(), 0, 0, pushedBy: 7);
+            Check(uniforms.Length * 4 == Fluid2DCompiler.UniformBytes && uniforms[28 + 2] == 8 && Fluid2DCompiler.Uniforms(new Fluid2DSettings(), 0)[28 + 2] == 0 &&
+                uniforms[128] == 1 && uniforms[133] == 1 && uniforms[138] == 1 && uniforms[140] == 1 && uniforms[145] == 1 && uniforms[148] == 0,
+                "Pushed by: the Field plus one in ForceNodes[0].z, identity placement, word count.");
         });
         Run("fluid settings validation and persistence", () =>
         {

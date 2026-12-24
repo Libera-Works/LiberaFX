@@ -34,7 +34,6 @@ public partial class GpuWorkspaceView
         FlowPanel.Children.Add(new TextBlock { Text = text.Get("Fluid.Flow.Hint"), TextWrapping = TextWrapping.Wrap, MaxWidth = 640 });
 
         string domain, source, forces;
-        string? worldForces = null;
         string prefix = volume is not null ? "Fluid3D" : "Fluid";
         if (volume is not null)
         {
@@ -46,9 +45,6 @@ public partial class GpuWorkspaceView
                     Number(volume.SourceRadius), Number(volume.SourceAmount))
                 : text.Get("Fluid.Flow.SourceOff");
             forces = ForceText(volume.Forces?.Count ?? 0);
-            worldForces = volume.WorldForces is { Count: > 0 } world
-                ? text.Get("Fluid.Flow.WorldForces", string.Join(", ", world.Select(item => item.Field)))
-                : text.Get("Fluid.Flow.NoWorldForces");
         }
         else
         {
@@ -58,13 +54,10 @@ public partial class GpuWorkspaceView
                 ? text.Get("Fluid.Flow.Source2D", Number(plane.SourceX), Number(plane.SourceY), Number(plane.SourceRadius), Number(plane.SourceDensity))
                 : text.Get("Fluid.Flow.SourceOff");
             forces = ForceText(plane.Forces?.Count ?? 0);
-            worldForces = plane.WorldForces is { Count: > 0 } world
-                ? text.Get("Fluid.Flow.WorldForces", string.Join(", ", world.Select(item => item.Field)))
-                : text.Get("Fluid.Flow.NoWorldForces");
         }
         AddCard("Domain", "1. " + text.Get("Fluid.Flow.DomainTitle"), domain, prefix + "Width");
         AddCard("Source", "2. " + text.Get("Fluid.Flow.SourceTitle"), source, prefix + "SourceEnabled");
-        AddCard("Forces", "3. " + text.Get("Fluid.Flow.ForcesTitle"), worldForces is null ? forces : forces + "\n" + worldForces,
+        AddCard("Forces", "3. " + text.Get("Fluid.Flow.ForcesTitle"), forces + "\n" + text.Get("Fluid.PushedByHint"),
             text.Get("Fluid.Forces"));
         var outputs = (volume is not null ? FieldProviders.Fluid3D : FieldProviders.Fluid2D)
             .Select(output => "· " + text.Get("Field.Output." + output.OutputId));

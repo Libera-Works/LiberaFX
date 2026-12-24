@@ -82,12 +82,12 @@ void removeFluidGrid(RenderingDevice& device, FluidFieldReadbackState& state)
 }
 
 auto uploadWorldFieldWords(RenderingDevice& device, const RID& buffer, PackedByteArray& words, std::uint32_t count, std::uint32_t upload,
-    std::uint64_t frame, bool fluid) -> bool
+    std::uint64_t frame, bool late) -> bool
 {
     struct Copy { RID source; std::uint32_t target, bytes; };
     auto copies = std::vector<Copy>{};
     if (liberafx::world_field_pack::fluidGridCount(reinterpret_cast<const std::uint32_t*>(words.ptr()), count) != 0)
-        fluidGrids().place(reinterpret_cast<std::uint32_t*>(words.ptrw()), count, frame, fluid,
+        fluidGrids().place(reinterpret_cast<std::uint32_t*>(words.ptrw()), count, frame, late,
             [&](const RID& cells, std::uint32_t word, std::uint32_t cellCount) { copies.push_back({cells, word * 4u, cellCount * 16u}); });
     if (device.buffer_update(buffer, 0, upload * 4u, words) != OK) return false;
     for (const auto& copy : copies)

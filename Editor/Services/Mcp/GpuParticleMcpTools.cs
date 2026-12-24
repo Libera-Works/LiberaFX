@@ -14,6 +14,7 @@ namespace LiberaFx.Services.Mcp;
 public sealed class GpuParticleMcpTools
 {
     // The features of a renderer (Editor/Assets/Engines/EngineFeatures.json) that decide about a GPU Particle.
+    private const string PushedByHelp = "parameter pushedBy: the name of a Field that the fluid can see; its Force pushes the fluid at each cell. A wire into the pin pushedBy counts before the name. Several Fields go through a Composite Field.";
     private static readonly string[] GpuFeatures = ["gpuParticles", "gpuSurfaceMaterials", "sceneDepth", "decals"];
     private static string Json(object value) => JsonSerializer.Serialize(value, GpuParticleEditorService.Json);
     private static async Task<string> OnUi(Func<string> action) =>
@@ -98,7 +99,7 @@ public sealed class GpuParticleMcpTools
             material = "builtin:default-sprite-alpha for renderer (a plain square, blended as alpha; for a glow wire a Procedural Material with blend additive to the GPU Particle), or builtin:fluid-alpha for fluid-renderer", sizeScale = "Finite draw-size multiplier in (0,10000]",
             spriteRenderer = "Sprite or Model, for flow-add of a RenderSprite step or renderer. A Sprite draws a quad with the material on its renderer's own Material pin on the GPU Particle (named '<renderer>: Material'; an Engine or Procedural Material; its Sprite editor animation plays in the material); a Model renderer also has a '<renderer>: Model' pin for an Engine Model (own materials, or an Engine Material replaces them) or a Procedural Model (with a Procedural Material or none; mismatched pairs fail the build); a Metaball renderer's Material pin takes either kind too; render steps take no texture resource and renderers no texture settings (textures go into the material). A renderer's Target (Framebuffer or a Render Texture slot) is its node's hidden 'renderTarget' parameter in the GPU Particle's child graph, set with libera_graph_set_parameter",
             fluid2D = "Replacement Fluid2DSettings for fluid-settings on a Fluid2D node.",
-            fluid3D = "Replacement Fluid3DSettings (forces and worldForces included) for fluid3d-settings on a Fluid3D node.",
+            fluid3D = "Replacement Fluid3DSettings (forces included) for fluid3d-settings on a Fluid3D node.",
             field = "FieldDescriptor {id,name,semantic,valueType,unit,sampling?,outOfBounds?,defaultValue?,backend,provider:{producerNodeId,outputId}} for field-add/field-update; field-remove needs only id. Build one from fields.fluid2DOutputs or fields.fluid3DOutputs.",
             generatedResource = "{producerNodeId,outputId}; replaces assetPath for a same-scope generated source",
             automaticPlane = "null=automatic, true=on, false=off",
@@ -143,28 +144,26 @@ public sealed class GpuParticleMcpTools
         {
             kind = "Fluid2D", node = "Create a Fluid2D node in the scope's Local Field graph (libera_graph_enter nodeId \"localField\" first; fluids are not usable in the Effect Graph); it always simulates a fluid and provides fields to GPU Particles of that scope and the scopes below.", settings = new Fluid2DSettings(),
             models = Enum.GetNames<Fluid2DModel>(), forceKinds = Enum.GetNames<Fluid2DForceKind>(),
-            worldForces = "settings.worldForces: up to four { field, output (Force | Pull), strength } naming Fields of the effect's World Field graph; they push the fluid at each cell (Collect Libera Fields includes the lingering wind).",
-            worldForceOutputs = Enum.GetNames<FluidWorldForceOutput>(),
+            pushedBy = PushedByHelp,
             presets = Enum.GetValues<Fluid2DModel>().Select(model => new
             {
                 model, settings = Fluid2DPresets.Create(model), material = Fluid2DPresets.RendererMaterial(model)
             }),
             resources = Fluid2DCompiler.Resources(new()), passes = Fluid2DCompiler.Step(new()),
             packageVersion = LiberaFx.Models.FormatVersions.GpuExecutablePayload, material = "builtin:fluid-alpha",
-            limits = "Grid8-1024, pressure1-128, substeps1-64, force nodes0-8, World forces0-4. Smoke, side-view free surface, flat-bed shallow water and fuel/temperature combustion. 3D fluids are the Fluid3D node; no arbitrary runtime passes or writable main-framebuffer binding."
+            limits = "Grid8-1024, pressure1-128, substeps1-64, force nodes0-8. Smoke, side-view free surface, flat-bed shallow water and fuel/temperature combustion. 3D fluids are the Fluid3D node; no arbitrary runtime passes or writable main-framebuffer binding."
         },
         fluid3D = new
         {
             kind = "Fluid3D",
             node = "Create a Fluid3D node in the scope's Local Field graph (libera_graph_enter nodeId \"localField\" first); wire Owner Matrix or Transform there into its Draw Matrix, which places the box [0, domain] in metres, Y up. It simulates smoke, fire or grid water, draws its own ray-marched volume and provides volume fields.",
-            settings = new Fluid3DSettings(), models = Enum.GetNames<Fluid3DModel>(), forceKinds = Enum.GetNames<Fluid2DForceKind>(),
-            worldForceOutputs = Enum.GetNames<FluidWorldForceOutput>(),
+            pushedBy = PushedByHelp, settings = new Fluid3DSettings(), models = Enum.GetNames<Fluid3DModel>(), forceKinds = Enum.GetNames<Fluid2DForceKind>(),
             presets = Enum.GetValues<Fluid3DModel>().Select(model => new { model, settings = Fluid3DPresets.Create(model) }),
             resources = Fluid3DCompiler.Resources(new()), passes = Fluid3DCompiler.Step(new()).Select(pass => pass.Kernel).Distinct(),
             shaderModules = new[] { "fluid-3d", "fluid-3d-volume" },
-            worldFields = "worldForces: up to 4 {field, output: Force|Pull, strength} name Fields of the effect's World Field graph that push the fluid. Tags on the node publish dense cells to World Fields through GPU readback (fieldCell parameter, publishThreshold setting).",
+            worldFields = "Tags on the node publish dense cells to World Fields through GPU readback (fieldCell parameter, publishThreshold setting).",
             engines = "Unreal, Unity and Godot.",
-            limits = "Cells per axis 8-256, at most 1864135 cells (144 bytes each, the 256 MiB budget; e.g. 128x128x112), pressure 1-128 (water rounds up to even), substeps 1-64, force nodes 0-8, World forces 0-4, march steps 8-512."
+            limits = "Cells per axis 8-256, at most 1864135 cells (144 bytes each, the 256 MiB budget; e.g. 128x128x112), pressure 1-128 (water rounds up to even), substeps 1-64, force nodes 0-8, march steps 8-512."
         }
     });
 

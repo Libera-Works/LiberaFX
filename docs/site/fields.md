@@ -224,7 +224,7 @@ In a CPU Particle, add **World Field** to Spawn or Update and choose the field. 
 | **Along**, **Tangent** | With a ribbon-shaped field: 0 to 1 along the ribbon, and its direction. |
 | **Captured**, **Time Since Captured**, **Capture Order** | With a field that remembers: whether the nearest particle was captured, how long ago, and its place in the order (0 first). |
 
-**World Field (Scalar)** and **World Field (Vector3)** read one output as a single value. GPU particles read the same outputs in their kernels, and Fluid 2D and Fluid 3D can use World forces; see [GPU particles](gpu-particles.md), [Fluid](fluid.md#push-the-fluid-with-world-fields-wind).
+**World Field (Scalar)** and **World Field (Vector3)** read one output as a single value. GPU particles read the same outputs in their kernels, and a Field can push a Fluid 2D or Fluid 3D (**Pushed by**); see [GPU particles](gpu-particles.md), [Fluid](fluid.md#push-the-fluid-with-world-fields-wind).
 
 ## Surfaces: SDF Field
 
@@ -297,6 +297,6 @@ The **World Topology** card builds points and lines from what a World Field coll
 
   ![Four moments of GpuRibbonSleeve: thin glowing ribbons fly through blue dust, each inside a sleeve of glowing grains](images/ribbon-sleeve.jpg)
 
-- `FluidSmoke.lfxproj`: **Breeze** blows along +X and the smoke reads every `Libera.Wind` Field through **Air** as a World force, so it leans to the right. Wind other effects leave behind (**Linger**) blows it too.
+- `FluidSmoke.lfxproj`: **Breeze** blows along +X and the smoke reads every `Libera.Wind` Field through **Air** (**Pushed by** on its card), so it leans to the right. Wind other effects leave behind (**Linger**) blows it too.
 
 Open one with **File → Open** from `Assets/Samples` in the editor package, then open its World Field card.

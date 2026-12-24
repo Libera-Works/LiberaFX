@@ -9,7 +9,7 @@
 // Core/Shared/Shaders/Fluid3D and Fluid3DVolume: never edit LiberaFluid3D*.usf.
 //
 // One Fluid 3D node is one FLiberaGpuFluid3D: eight pooled float4 grids (Fluid3DField), the
-// per-substep pass plan of liberafx::gpu::makeFluid3DPlan, World forces read from the effect's
+// per-substep pass plan of liberafx::gpu::makeFluid3DPlan, pushing Fields read from the effect's
 // packed World Field bindings, a Collect pass into the World Field readback ring while a Field
 // takes its tags, and one ray-marched box draw per view. The draw samples two half4 3D textures
 // (§5.1): the Copy kernel (Fluid3DVolumeTexture) fills them from Published at the end of each step,

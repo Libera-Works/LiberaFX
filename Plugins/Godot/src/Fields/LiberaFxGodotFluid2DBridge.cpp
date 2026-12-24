@@ -375,7 +375,7 @@ auto FluidRenderBridge::allocateOnRenderThread(const Fluid2DSettings& settings, 
         releaseOnRenderThread(resources);
         return error(detail, "Could not allocate Fluid2D uniform buffer", Result::NotReady);
     }
-    // World forces (#191): no World Field buffer yet; the first frame with words makes one of that size.
+    // Pushing Fields (#191): no World Field buffer yet; the first frame with words makes one of that size.
     if (!createPassSets(resources, plan, resources.uniformSets, resources.fieldGridSet)) {
         releaseOnRenderThread(resources);
         return error(detail, "Could not bind a Fluid2D pass to its native fields", Result::NotReady);
@@ -543,7 +543,7 @@ void FluidRenderBridge::dispatchOnRenderThread(const FluidResources& resources, 
     }
     auto words = worldFields;
     if (worldWords != 0 && !gpu_detail::uploadWorldFieldWords(*device_, resources.worldFields, words, uploadWords, uploadWords,
-            resources.frame, true)) {
+            resources.frame, settings.inLoop != 0)) {
         recordError("Could not upload the Fluid2D World Fields");
         return;
     }

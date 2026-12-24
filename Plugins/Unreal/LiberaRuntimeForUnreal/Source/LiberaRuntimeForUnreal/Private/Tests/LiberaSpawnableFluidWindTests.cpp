@@ -16,9 +16,9 @@
 #include "Misc/Paths.h"
 #include "UObject/UObjectHash.h"
 
-// World forces on a Fluid 2D (world-layers.md §4.6): the compiler's FluidWind sample (smoke whose
-// World force reads the Air Field, where Breeze blows along +X) against StillSmoke (the same smoke
-// without World forces). Samples come from LiberaFx.Tests --particle-sample-fixtures <dir>.
+// Pushing Fields on a Fluid 2D (world-layers.md §4.6): the compiler's FluidWind sample (smoke whose
+// Pushing Field reads the Air Field, where Breeze blows along +X) against StillSmoke (the same smoke
+// without pushing Fields). Samples come from LiberaFx.Tests --particle-sample-fixtures <dir>.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaSpawnableFluidWindTest,
     "Libera.Runtime.Spawnable.FluidWind",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -120,7 +120,7 @@ bool FLiberaSpawnableFluidWindTest::RunTest(const FString&)
     {
         TestTrue(TEXT("Both smokes have density"), still.Density > 1.e-3 && windy.Density > 1.e-3);
         TestTrue(TEXT("Still smoke rises straight up"), FMath::Abs(still.CentroidX) < 0.02 && FMath::Abs(still.VelocityX) < 0.02);
-        TestTrue(TEXT("The Breeze World force pushes the air along +X"), windy.VelocityX > still.VelocityX + 0.05);
+        TestTrue(TEXT("The Breeze Field pushes the air along +X"), windy.VelocityX > still.VelocityX + 0.05);
         TestTrue(TEXT("The wind carries the smoke to the right"), windy.CentroidX > still.CentroidX + 0.03);
     }
     world->DestroyWorld(false);

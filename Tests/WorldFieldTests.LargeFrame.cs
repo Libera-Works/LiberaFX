@@ -8,9 +8,9 @@ using LiberaFx.Converter.Gpu;
 
 namespace LiberaFx.Tests;
 
-// #191: a Fluid 3D whose World force reads a World Field frame far over 4096 words. Crowd collects 1500 still CPU
+// #191: a Fluid 3D whose pushing Field reads a World Field frame far over 4096 words. Crowd collects 1500 still CPU
 // particles (tagged Libera.Crowd) in a row beside the 1 m box: 6000 words of points, packed before Pull, the
-// Collect Libera Fields of the Core attractor at +x that the smoke reads as its World force. Every engine must
+// Collect Libera Fields of the Core attractor at +x that the smoke reads as its pushing Field. Every engine must
 // upload the whole frame: Godot used to drop frames over 4096 words, and with them the pull.
 internal static partial class WorldFieldTests
 {
@@ -45,15 +45,12 @@ internal static partial class WorldFieldTests
         core = core with { Parameters = [.. core.Parameters!, Parameter("offset", "vector3", new[] { 1.5d, .5, .5 })] };
         var pull = Field("WorldFieldCollectFields", "Pull", ["Libera.Attractor"]);
         pull = pull with { Parameters = [.. pull.Parameters!, Parameter("excludeSelf", "bool", false)] };
-        var settings = Fluid3DPresets.Create(Fluid3DModel.Smoke, 32) with
-        {
-            WorldForces = [new FluidWorldForce { Field = "Pull", Output = FluidWorldForceOutput.Force, Strength = 1 }]
-        };
+        var settings = Fluid3DPresets.Create(Fluid3DModel.Smoke, 32);
         var smoke = Node("Fluid3D") with
         {
             Name = "Smoke",
             Parameters = [new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(
-                new GpuEditorState { Fluid3D = settings }, GpuParticleEditorService.Json))]
+                new GpuEditorState { Fluid3D = settings }, GpuParticleEditorService.Json)), Parameter(FluidPushes.Pin, "string", "Pull")]
         };
         var graph = WithField(WithField(WithField(new GraphSnapshot([crowd, LocalFieldTestGraphs.Container(smoke)], []), crowdField), core), pull);
         var container = GraphLayers.Find(graph, GraphLayer.Field)!;
@@ -76,8 +73,8 @@ internal static partial class WorldFieldTests
             var volume = gpu.RootElement.GetProperty("fluid3DPrograms").EnumerateArray().Single();
             var table = WorldFieldTable.Extract(effect);
             Require(table.Find("Crowd") == 0 && table.Find("Pull") == 2 &&
-                volume.GetProperty("worldFieldIndices").EnumerateArray().Single().GetInt32() == table.Find("Pull"),
-                "The large-frame Fluid 3D reads Pull, packed after the Crowd points, as its World force.");
+                volume.GetProperty("pushedBy").GetInt32() == table.Find("Pull"),
+                "The large-frame Fluid 3D reads Pull, packed after the Crowd points.");
         }
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         try

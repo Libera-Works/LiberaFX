@@ -239,32 +239,15 @@ float3 LiberaFluid3DAuthoredForce(int3 cell, float density, float temperature)
     return total;
 }
 
-// World Field forces, sampled at the cell centre in effect space, returned in domain axes.
-float3 LiberaFluid3DWorldForce(int3 cell)
+// Pushed by (docs/design/fluid-fields.md section 6): the Force of a Field at the cell centre, returned in domain axes.
+float3 LiberaFluid3DPush(int3 cell)
 {
-    int count = int(LIBERA_CONST(Time).z);
-    if (count <= 0 || LIBERA_CONST(WorldFieldWordCount) == 0u) return float3(0.0, 0.0, 0.0);
+    int field = int(LIBERA_CONST(Time).z + 0.5); // its index plus 1, 0 for none
+    if (field <= 0 || LIBERA_CONST(WorldFieldWordCount) == 0u) return float3(0.0, 0.0, 0.0);
     float3 effectPosition = LIBERA_TRANSFORM(DomainToEffect, float4(LiberaFluid3DCentre(cell), 1.0)).xyz;
-    float3 total = float3(0.0, 0.0, 0.0);
-    LIBERA_LOOP for (int index = 0; index < 4; ++index)
-    {
-        if (index >= count) break;
-        float4 force = LIBERA_LOAD(Nodes, 32u + uint(index));
-        uint field = uint(force.x + 0.5);
-        // One call site for the World Field read (#195): each inlined copy of LiberaWorldFieldRead costs minutes of
-        // shader compile. Part 0 reads the force (10) or the wind direction (4); part 1 the wind strength (0).
-        float3 value = float3(0.0, 0.0, 0.0);
-        float scale = 1.0;
-        LIBERA_LOOP for (uint part = 0u; part < 2u; ++part)
-        {
-            if (part == 1u && force.y < 0.5) break;
-            float4 read = LiberaWorldFieldRead(field, part == 1u ? 0u : (force.y < 0.5 ? 10u : 4u), effectPosition);
-            if (part == 0u) value = read.xyz;
-            else scale = read.x;
-        }
-        total += value * scale * force.z;
-    }
-    float3 domainForce = LIBERA_TRANSFORM(EffectToDomain, float4(total, 0.0)).xyz;
+    // One call site for the World Field read (#195): each inlined copy costs minutes of shader compile.
+    float3 push = LiberaWorldFieldRead(uint(field - 1), 10u, effectPosition).xyz;
+    float3 domainForce = LIBERA_TRANSFORM(EffectToDomain, float4(push, 0.0)).xyz;
     return LiberaFluid3DFinite3(domainForce) ? domainForce : float3(0.0, 0.0, 0.0);
 }
 
@@ -353,7 +336,7 @@ void ApplyForcesMain(uint3 id)
         }
     }
     acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
-    acceleration += LiberaFluid3DWorldForce(cell);
+    acceleration += LiberaFluid3DPush(cell);
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
     if (model == 2u) weight = LiberaFluid3DPourWeight(weight);

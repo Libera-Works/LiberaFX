@@ -44,8 +44,11 @@ public sealed partial record WorldFieldTable
         if (fluids.Length == 0) return read;
         foreach (var edge in scopes.SelectMany(scope => scope.Container!.ChildGraph!.Connections).Where(edge => edge.SourcePortId == FluidPort))
             if (fluids.Any(fluid => fluid.Id == edge.SourceNodeId)) read.Add(edge.SourceNodeId);
-        var names = LocalFieldScopes.Build(root, "Root").DepthFirst().Select(scope => GraphAt(root, scope.GraphPath)).OfType<GraphSnapshot>()
-            .SelectMany(Reads).Select(item => item.Field).ToHashSet(StringComparer.Ordinal);
+        var graphs = LocalFieldScopes.Build(root, "Root").DepthFirst().Select(scope => GraphAt(root, scope.GraphPath)).OfType<GraphSnapshot>().ToArray();
+        // A fluid that pushes a fluid: the wire is a parameter of the pushed one by now.
+        var pushing = graphs.SelectMany(graph => graph.Nodes).Select(FluidPushes.Wire).OfType<Guid>().ToHashSet();
+        read.UnionWith(fluids.Select(fluid => fluid.Id).Where(pushing.Contains));
+        var names = graphs.SelectMany(Reads).Select(item => item.Field).ToHashSet(StringComparer.Ordinal);
         names.ExceptWith(scopes.SelectMany(scope => scope.Container!.ChildGraph!.Nodes).Concat(world?.Nodes ?? [])
             .Where(node => IsFieldKind(node.Kind.Value)).Select(node => Text(node, "fieldName").Trim()));
         read.UnionWith(fluids.Where(fluid => names.Contains(fluid.Name.Trim())).Select(fluid => fluid.Id));

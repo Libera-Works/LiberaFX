@@ -867,7 +867,8 @@ void fluidRules()
     rejects(withPrograms(R"("width":64,"height":64,"domainWidth")", R"("width":64.5,"height":64,"domainWidth")"), "width");
     rejects(withPrograms(R"("sourceEnabled":true)", R"("sourceEnabled":1)"), "sourceEnabled");
     rejects(withPrograms(R"("automaticPlane":false)", R"("automaticPlane":"no")"), "automaticPlane");
-    rejects(withPrograms(R"("automaticPlane":false)", R"("automaticPlane":false,"worldFieldIndices":[1])"), "World forces");
+    rejects(withPrograms(R"("automaticPlane":false)", R"("automaticPlane":false,"pushedBy":256)"), "pushedBy");
+    rejects(withPrograms(R"("automaticPlane":false)", R"("automaticPlane":false,"inLoop":1)"), "inLoop");
     rejects(withPrograms(R"("automaticPlane":false)", R"("automaticPlane":false,"fieldGrid":{"tags":["Fluid"],"factor":3,"dims":[1,1,1]})"),
         "factor");
     {
@@ -878,13 +879,13 @@ void fluidRules()
         auto error = draw::DescribeError{};
         require(read(grid, payload, &error) == Result::Ok);
         require(payload.fluids2D[0].field.tags.size() == 1 && payload.fluids2D[0].field.grid.dims[0] == 64);
-        // World forces: names in the settings, Field table indices on the program entry.
-        auto forces = withPrograms(R"("model":"Combustion"})", R"("model":"Combustion","worldForces":[{"field":"Wind","output":"Pull","strength":2}]})");
-        rejects(forces, "World forces");
-        forces.programs = replace(forces.programs, R"("automaticPlane":false)", R"("automaticPlane":false,"worldFieldIndices":[7])");
-        require(read(forces, payload, &error) == Result::Ok);
-        require(payload.fluids2D[0].settings.worldForceCount == 1 && payload.fluids2D[0].settings.worldForces[0].fieldIndex == 7 &&
-            payload.fluids2D[0].settings.worldForces[0].output == 1);
+        // Pushed by: a Field of the table, and the fluid's place among the fluids of its effect.
+        auto pushed = withPrograms(R"("automaticPlane":false)", R"("automaticPlane":false,"pushedBy":7,"stepOrder":2,"inLoop":true)");
+        require(read(pushed, payload, &error) == Result::Ok);
+        const auto& settings = payload.fluids2D[0].settings;
+        require(settings.pushedBy == 7 && settings.stepOrder == 2 && settings.inLoop == 1);
+        require(read(withPrograms(R"("automaticPlane":false)", R"("automaticPlane":false,"extra":true)"), payload, &error) == Result::Ok);
+        require(payload.fluids2D[0].settings.pushedBy == -1 && payload.fluids2D[0].settings.inLoop == 0);
     }
     // Generated draw bindings need a Fluid 2D of the scope and a target in the render configuration.
     const auto generated = R"(,"generatedDrawBindings":[{"nodeId":")" + row1 + R"(","producerNodeId":")" + fluid1 +

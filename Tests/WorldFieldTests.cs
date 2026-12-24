@@ -214,6 +214,7 @@ internal static partial class WorldFieldTests
         Bake();
         Sdf();
         FluidFields();
+        FluidPushing();
         LargeFrame();
         FieldSamples();
         ActorFields();

@@ -255,37 +255,18 @@ float2 LiberaFluidAuthoredForce(int2 cell, float density, float temperature)
     return total;
 }
 
-// World forces (world-layers.md §4.6): World Field pushes, read at the cell centre in effect space
-// and returned in domain axes (m/s^2). Collect Libera Fields includes the lingering wind.
-float2 LiberaFluidWorldForce(int2 cell)
+// Pushed by (docs/design/fluid-fields.md section 6): the Force of a Field, read at the cell centre in effect space and returned
+// in domain axes (m/s^2). Collect Libera Fields includes the lingering wind.
+float2 LiberaFluidPush(int2 cell)
 {
-    int count = int(LIBERA_CONST(ForceNodes)[0].z + 0.5);
-    if (count <= 0 || LIBERA_CONST(WorldFieldWordCount) == 0u) return float2(0, 0);
+    int field = int(LIBERA_CONST(ForceNodes)[0].z + 0.5); // its index plus 1, 0 for none
+    if (field <= 0 || LIBERA_CONST(WorldFieldWordCount) == 0u) return float2(0, 0);
     float4 local = float4(((float2(cell) + float2(0.5, 0.5)) / LIBERA_CONST(Grid).xy - float2(0.5, 0.5)) * LIBERA_CONST(Domain).xy, 0.0, 1.0);
-    float3 effectPosition = float3(dot(LIBERA_CONST(WorldForces)[4], local), dot(LIBERA_CONST(WorldForces)[5], local),
-        dot(LIBERA_CONST(WorldForces)[6], local));
-    float3 total = float3(0, 0, 0);
-    float4 forces[4];
-    LIBERA_UNROLL for (int copy = 0; copy < 4; ++copy) forces[copy] = LIBERA_CONST(WorldForces)[copy];
-    LIBERA_LOOP for (int index = 0; index < 4; ++index)
-    {
-        if (index >= count) break;
-        float4 force = forces[index];
-        uint field = uint(force.x + 0.5);
-        // One call site for the World Field read (#195): each inlined copy of LiberaWorldFieldRead costs minutes of
-        // shader compile. Part 0 reads the force (10) or the wind direction (4); part 1 the wind strength (0).
-        float3 value = float3(0.0, 0.0, 0.0);
-        float scale = 1.0;
-        LIBERA_LOOP for (uint part = 0u; part < 2u; ++part)
-        {
-            if (part == 1u && force.y < 0.5) break;
-            float4 read = LiberaWorldFieldRead(field, part == 1u ? 0u : (force.y < 0.5 ? 10u : 4u), effectPosition);
-            if (part == 0u) value = read.xyz;
-            else scale = read.x;
-        }
-        total += value * scale * force.z;
-    }
-    float2 domainForce = float2(dot(LIBERA_CONST(WorldForces)[7].xyz, total), dot(LIBERA_CONST(WorldForces)[8].xyz, total));
+    float3 effectPosition = float3(dot(LIBERA_CONST(Placement)[0], local), dot(LIBERA_CONST(Placement)[1], local),
+        dot(LIBERA_CONST(Placement)[2], local));
+    // One call site for the World Field read (#195): each inlined copy costs minutes of shader compile.
+    float3 push = LiberaWorldFieldRead(uint(field - 1), 10u, effectPosition).xyz;
+    float2 domainForce = float2(dot(LIBERA_CONST(Placement)[3].xyz, push), dot(LIBERA_CONST(Placement)[4].xyz, push));
     return abs(domainForce.x) < 1e30 && abs(domainForce.y) < 1e30 ? domainForce : float2(0, 0);
 }
 
@@ -337,7 +318,7 @@ void ApplyForcesMain(uint3 id)
     velocity += LIBERA_CONST(Grid).z * LiberaFluidConfinement0(cell);
     velocity += LIBERA_CONST(Grid).z * LiberaFluidAuthoredForce(cell, LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).z : density,
         LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).y : 0.0);
-    velocity += LIBERA_CONST(Grid).z * LiberaFluidWorldForce(cell);
+    velocity += LIBERA_CONST(Grid).z * LiberaFluidPush(cell);
     LIBERA_STORE(Write0, index, float4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0));
 }
 
@@ -521,7 +502,7 @@ void ShallowWaterMain(uint3 id)
     q.x += min(maximumDepth - q.x, LIBERA_CONST(Grid).z * LIBERA_CONST(Source).w * source);
     q.yz += q.x * LIBERA_CONST(Grid).z * LIBERA_CONST(Force).xy * source;
     q.yz += q.x * LIBERA_CONST(Grid).z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
-    q.yz += q.x * LIBERA_CONST(Grid).z * LiberaFluidWorldForce(cell);
+    q.yz += q.x * LIBERA_CONST(Grid).z * LiberaFluidPush(cell);
     q.yz *= LiberaMathExp(-LIBERA_CONST(Domain).z * LIBERA_CONST(Grid).z);
     if (q.x <= 0.000001) q.yz = float2(0, 0);
     else q.yz = q.x * LiberaFluidBoundWaterSpeed(q.yz / q.x);

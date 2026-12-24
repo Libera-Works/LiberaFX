@@ -3322,7 +3322,7 @@
         "Core/Shared/Shaders/FluidGridCopy/**",
         "Plugins/Unity/Runtime/Resources/LiberaFluidGridCopy.compute",
         "Editor/Services/Gpu/GpuFluidField.cs",
-        "Converter/Gpu/FluidWorldForce.cs",
+        "Converter/Cpu/FluidPushes.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuEffectRuntimeFluidField.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuFluidFieldReadback.*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderFluidFields.cpp",
@@ -3337,7 +3337,7 @@
         "Plugins/Godot/Tests/gpu_fluid_smoke.gd",
         "Plugins/Unity/Editor/Tests/Fields/LiberaFluidFieldVerification.cs",
         "Plugins/Unity/Editor/Tests/Fields/LiberaGpuFluidVerification.cs",
-        "Tests/WorldFieldTests.FluidGrids.cs", "Converter/Cpu/WorldFieldTable.Fluids.cs",
+        "Tests/WorldFieldTests.FluidGrids.cs", "Tests/WorldFieldTests.FluidPushes.cs", "Converter/Cpu/WorldFieldTable.Fluids.cs",
         "Editor/Assets/Nodes/WorldFieldCollectFluids.json"
       ],
       "dependsOn": ["world-field", "fluid-2d", "fluid-3d"],

@@ -10,13 +10,6 @@ namespace LiberaFx.Unity
         internal int seed, octaves = 3;
         internal int inputA, inputB;
     }
-    // A World Field that pushes the fluid (world-layers.md §4.6); the name was lowered to a Field table index.
-    internal sealed class LiberaFluid2DWorldForce
-    {
-        internal int fieldIndex;
-        internal int output; // 0 Force, 1 Direction x Influence.
-        internal float strength = 1;
-    }
     /// <summary>Statistics for the most recent simulation call.</summary>
     public struct LiberaFluid2DFrameStats
     {
@@ -44,15 +37,16 @@ namespace LiberaFx.Unity
         // 0 Smoke, 1 FreeSurface, 2 ShallowWater, 3 Combustion.
         internal int ModelId;
         internal LiberaFluid2DForceNode[] forces = Array.Empty<LiberaFluid2DForceNode>();
-        internal LiberaFluid2DWorldForce[] worldForces = Array.Empty<LiberaFluid2DWorldForce>();
+        // The Field that pushes the fluid (its index in the Field table, -1 for none), and its place among the fluids of its effect.
+        internal int pushedBy = -1;
+        internal uint stepOrder, inLoop;
 
         /// <summary>The settings as Core reads them (Fields.h LiberaFluid2DSettings).</summary>
         internal unsafe NativeFluid2DSettings Native()
         {
             var forceNodes = forces ?? Array.Empty<LiberaFluid2DForceNode>();
-            var world = worldForces ?? Array.Empty<LiberaFluid2DWorldForce>();
-            if (forceNodes.Length > 8 || world.Length > 4)
-                throw new InvalidOperationException("Fluid 2D has more than 8 force nodes or 4 World forces.");
+            if (forceNodes.Length > 8)
+                throw new InvalidOperationException("Fluid 2D has more than 8 force nodes.");
             var s = new NativeFluid2DSettings
             {
                 structSize = (uint)sizeof(NativeFluid2DSettings), version = (uint)version, width = (uint)width, height = (uint)height,
@@ -64,7 +58,7 @@ namespace LiberaFx.Unity
                 gravity = gravity, initialWaterDepth = initialWaterDepth, maximumWaterSpeed = maximumWaterSpeed,
                 fuelBurnRate = fuelBurnRate, ignitionTemperature = ignitionTemperature, heatYield = heatYield,
                 coolingRate = coolingRate, sourceTemperature = sourceTemperature, forceCount = (uint)forceNodes.Length,
-                worldForceCount = (uint)world.Length, colorR = colorR, colorG = colorG, colorB = colorB, colorA = colorA,
+                pushedBy = pushedBy, stepOrder = stepOrder, inLoop = inLoop, colorR = colorR, colorG = colorG, colorB = colorB, colorA = colorA,
                 exposureCompensation = exposureCompensation, fieldDepth = fieldDepth
             };
             for (var index = 0; index < forceNodes.Length; ++index)
@@ -75,18 +69,7 @@ namespace LiberaFx.Unity
                 w[5] = (uint)node.seed; w[6] = (uint)node.octaves; w[7] = (uint)node.inputA; w[8] = (uint)node.inputB;
                 w[9] = U(node.roughness); w[10] = U(node.animationSpeed);
             }
-            WorldForces(world, s.worldForces);
             return s;
-        }
-
-        internal static unsafe void WorldForces(LiberaFluid2DWorldForce[] world, uint* words)
-        {
-            for (var index = 0; index < world.Length; ++index)
-            {
-                words[index * 3] = (uint)world[index].fieldIndex;
-                words[index * 3 + 1] = (uint)world[index].output;
-                words[index * 3 + 2] = U(world[index].strength);
-            }
         }
 
         internal static unsafe LiberaFluid2DSettings FromCore(NativeGpuFluid2DSettings s)
@@ -104,8 +87,8 @@ namespace LiberaFx.Unity
                 ignitionTemperature = s.ignitionTemperature, heatYield = s.heatYield, coolingRate = s.coolingRate,
                 sourceTemperature = s.sourceTemperature, colorR = s.colorR, colorG = s.colorG, colorB = s.colorB,
                 colorA = s.colorA, exposureCompensation = s.exposureCompensation, fieldDepth = s.fieldDepth, ModelId = (int)s.model,
-                forces = new LiberaFluid2DForceNode[s.forceCount],
-                worldForces = new LiberaFluid2DWorldForce[s.worldForceCount]
+                pushedBy = s.pushedBy, stepOrder = s.stepOrder, inLoop = s.inLoop,
+                forces = new LiberaFluid2DForceNode[s.forceCount]
             };
             var forces = s.forces;
             for (var index = 0; index < settings.forces.Length; ++index)
@@ -118,10 +101,6 @@ namespace LiberaFx.Unity
                     roughness = F(w[10]), animationSpeed = F(w[11])
                 };
             }
-            var world = s.worldForces;
-            for (var index = 0; index < settings.worldForces.Length; ++index)
-                settings.worldForces[index] = new LiberaFluid2DWorldForce
-                    { fieldIndex = (int)world[index * 3], output = (int)world[index * 3 + 1], strength = F(world[index * 3 + 2]) };
             return settings;
         }
 

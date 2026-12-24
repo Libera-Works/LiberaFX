@@ -180,12 +180,6 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaFluidFrame {
     double discardedDelta;
 } LiberaFluidFrame;
 
-typedef struct LiberaFluidWorldForce {
-    int32_t fieldIndex; /* Field table index */
-    uint32_t output;    /* 0 Force, 1 Direction x Influence */
-    float strength;
-} LiberaFluidWorldForce;
-
 /* ---- Fluid 2D ---- */
 
 typedef struct LiberaFluid2DForceNode {
@@ -212,19 +206,20 @@ typedef struct LiberaFluid2DSettings {
         sourceTemperature;
     uint32_t forceCount;
     LiberaFluid2DForceNode forces[8];
-    uint32_t worldForceCount;
-    LiberaFluidWorldForce worldForces[4];
+    int32_t pushedBy;   /* the Field that pushes it: Field table index, -1 for none */
+    uint32_t stepOrder; /* the fluids of an effect step by this number, 0..255 */
+    uint32_t inLoop;    /* 1: it pushes itself, also through others, and reads the fluids of the frame before */
     float colorR, colorG, colorB, colorA;
     float exposureCompensation; /* 0..1: how much of the camera's exposure is taken out again when it is drawn (0 follows it) */
     float fieldDepth; /* as a Field: how thick across its plane, in domain metres (0: any distance) */
 } LiberaFluid2DSettings;
 
-/* The Fluid 2D constant buffer (672 bytes). worldForces[4..6]: domain metres to effect rows, [7..8] effect axes to
+/* The Fluid 2D constant buffer (608 bytes). placement[0..2]: domain metres to effect rows, [3..4] effect axes to
    domain axes (libera_fluid2d_set_domain_to_effect); worldFieldWordCount: the engine's World Field words. */
 typedef struct LiberaFluid2DUniforms {
     float grid[4], domain[4], source[4], force[4], color[4], model[4], reaction[4];
     float forceNodes[25][4];
-    float worldForces[9][4];
+    float placement[5][4];
     uint32_t worldFieldWordCount;
     uint32_t padding[3];
 } LiberaFluid2DUniforms;
@@ -277,8 +272,9 @@ typedef struct LiberaFluid3DSettings {
     float exposureCompensation; /* 0..1: how much of the camera's exposure is taken out again when it is drawn (0 follows it) */
     uint32_t forceCount;
     LiberaFluid3DForceNode forces[8];
-    uint32_t worldForceCount;
-    LiberaFluidWorldForce worldForces[4];
+    int32_t pushedBy;   /* the Field that pushes it: Field table index, -1 for none */
+    uint32_t stepOrder; /* the fluids of an effect step by this number, 0..255 */
+    uint32_t inLoop;    /* 1: it pushes itself, also through others, and reads the fluids of the frame before */
     LiberaFluid3DLight light; /* Gpu.h */
     float sourceSeconds; /* the source stops after this time of the simulation; 0: never */
 } LiberaFluid3DSettings;
@@ -288,9 +284,9 @@ typedef struct LiberaFluid3DConstants {
     float grid[4], domain[4], motion[4], source[4], sourceVelocity[4], model[4], reaction[4], color[4], time[4];
     float domainToEffect[16], effectToDomain[16];
 } LiberaFluid3DConstants;
-/* The Fluid 3D force node buffer: four float4 per node (8), then one per World force (4). */
+/* The Fluid 3D force node buffer: four float4 per node (8). */
 typedef struct LiberaFluid3DNodes {
-    float vectors[36][4];
+    float vectors[32][4];
 } LiberaFluid3DNodes;
 
 enum { LIBERA_FLUID3D_MAXIMUM_CELLS = 1864135 /* the 256 MiB budget at 144 bytes a cell */ };

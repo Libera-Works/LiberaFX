@@ -125,8 +125,9 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
     private bool IsTopologyChoice => _exposed is null && (RibbonRendererSchema.Is(_node.Definition.Kind) && Id == TopologyLayer.DrawParameter ||
         _node.Definition.TypeName is "CpuParticleConstraintSolver" or "PointSetConstrain" && Id is "stretchTopology" or "bendTopology");
 
-    // The Field that pushes a Constrain Points card's points (#193): none, or one its graph can read.
-    private bool IsFieldChoice => _exposed is null && _node.Definition.TypeName == "PointSetConstrain" && Id == "field";
+    // The Field that pushes a Constrain Points card's points (#193) or a fluid (#455): none, or one its graph can read.
+    private bool IsFieldChoice => _exposed is null && (_node.Definition.TypeName == "PointSetConstrain" && Id == "field" ||
+        _node.Definition.TypeName is "Fluid2D" or "Fluid3D" && Id == LiberaFx.Converter.Cpu.FluidPushes.Pin);
 
     private IReadOnlyList<NodeParameterChoice> FieldChoices()
     {

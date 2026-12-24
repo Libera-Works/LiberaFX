@@ -100,7 +100,7 @@ A Fluid 3D simulates a box of cells and draws it as a volume.
 | Fuel / temperature fire | Fuel injection, ignition-gated burning, heat release, cooling and smoke | Temperature emission over grey smoke |
 | Grid water (fraction, free surface) | Water fraction on the grid with gravity; air cells hold zero pressure | Clear where it is thin, dark where it is deep; it mirrors a sky and shows foam where water rubs on water |
 
-Changing model loads its preset at the current grid; force nodes and World forces are kept. Set the grid (8 to 256 cells per side; 64³ by default) and the domain box in metres. Start with a small grid such as 64³; larger grids such as 128³ exceed the per-scope GPU memory limit. The source has a normalized position in the box, a radius in metres, an amount and a velocity. Without a Draw Matrix the box spans `[0, size]` on each axis from the world origin (Y up).
+Changing model loads its preset at the current grid; force nodes are kept. Set the grid (8 to 256 cells per side; 64³ by default) and the domain box in metres. Start with a small grid such as 64³; larger grids such as 128³ exceed the per-scope GPU memory limit. The source has a normalized position in the box, a radius in metres, an amount and a velocity. Without a Draw Matrix the box spans `[0, size]` on each axis from the world origin (Y up).
 
 Water is a grid simulation. Splashes are transported water fractions: no detached droplets or particle liquid. For top-down shallow water, a Fluid 2D is cheaper.
 
@@ -169,11 +169,32 @@ Example: Cell position + Simulation time → Curl Noise; Curl Noise × Density �
 
 <a id="push-the-fluid-with-world-fields-wind"></a>
 
-### World Field forces (wind)
+### Pushed by: a Field, or another fluid
 
-Under **World Field forces** in the Inspector (**Add World force**), add up to four Fields from this effect's World Field graph by name. Each one pushes every cell: **Force** reads the Field's force, **Pull** reads direction × influence, and **Strength** scales it. A **Collect Libera Fields** Field includes the wind that other effects leave in the air (**Linger** on a Primitive Field), so an explosion nearby keeps blowing the smoke after it ends. The fluid samples the Fields at each cell's centre, in effect space, every step.
+**Pushed by** on the card of a fluid takes one Field. Its **Force** pushes every cell of the fluid, at the centre of the cell and in every step, for as long as the effect plays.
 
-Export the whole effect, not the fluid alone, when it uses World forces. The `FluidSmoke` sample shows a breeze bending rising smoke.
+- **Wire it**: a Field or another fluid of the same Local Field graph goes to the pin.
+- **Or choose its name**: without a wire, the card shows a list with the Fields that the fluid can see. These are the Fields of its own scope, of the scopes above it and of the World Field graph.
+- **A wire counts before the name.** While a wire is there the name is not shown.
+
+A name that the fluid cannot see is an error on its card, and the effect does not compile.
+
+Ways to use it:
+
+| You want | Put into **Pushed by** |
+| --- | --- |
+| Wind | A **Primitive Field** with **Push** set to **Wind** |
+| The wind of other effects too | **Collect Libera Fields** in the World Field graph. It also holds the wind that an explosion leaves in the air (**Linger**). The `FluidSmoke` sample does this |
+| Smoke that is drawn to a point | A **Primitive Field** with **Push** set to **Pull in** |
+| Smoke that is drawn to particles or to a line | **Collect Libera Particles** or a **Derived Field**: their Force points to what they found |
+| Smoke that is moved by other smoke | The other fluid. Its **Strength** says how much of its velocity becomes a push |
+| Several of these | A **Composite Field** that adds them |
+
+How strong the push is, you set on the Field: its **Strength**.
+
+**Order.** A fluid moves after the fluids that push it, so it feels them in the same frame. Two fluids can push each other, and a fluid can push itself (choose its own name): then all fluids of that loop read the frame before, and their cards say so.
+
+Export the whole effect, not the fluid alone, when a Field pushes it.
 
 ## Drive another GPU particle system
 

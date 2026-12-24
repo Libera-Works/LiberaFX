@@ -122,13 +122,6 @@ void copyForces(const Node* nodes, std::uint32_t count, LiberaGpuFluidForce* out
     }
 }
 
-template <typename Force>
-void copyWorldForces(const Force* forces, std::uint32_t count, LiberaGpuFluidWorldForce* out)
-{
-    for (auto index = 0u; index < count && index < 4u; ++index)
-        out[index] = {forces[index].fieldIndex, forces[index].output, forces[index].strength};
-}
-
 auto drawInputs(const Renderer& item, std::uint32_t list) -> const std::vector<liberafx::draw::Input>*
 {
     if (list == LIBERA_DRAW_LIST_INPUTS) return &item.inputs;
@@ -714,9 +707,10 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_fluid2d_settings(
     full.exposureCompensation = s.exposureCompensation;
     full.fieldDepth = s.fieldDepth;
     full.forceCount = s.forceCount;
-    full.worldForceCount = s.worldForceCount;
+    full.pushedBy = s.pushedBy;
+    full.stepOrder = s.stepOrder;
+    full.inLoop = s.inLoop;
     copyForces(s.forces.data(), s.forceCount, full.forces);
-    copyWorldForces(s.worldForces.data(), s.worldForceCount, full.worldForces);
     return copyOut(full, settings);
 }
 
@@ -771,9 +765,10 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_fluid3d_settings(
     full.publishThreshold = s.publishThreshold;
     full.exposureCompensation = s.exposureCompensation;
     full.forceCount = s.forceCount;
-    full.worldForceCount = s.worldForceCount;
+    full.pushedBy = s.pushedBy;
+    full.stepOrder = s.stepOrder;
+    full.inLoop = s.inLoop;
     copyForces(s.forces.data(), s.forceCount, full.forces);
-    copyWorldForces(s.worldForces.data(), s.worldForceCount, full.worldForces);
     static_assert(sizeof(full.light) == sizeof(s.light)); // the same layout: LbInteropFluid.cpp
     std::memcpy(&full.light, &s.light, sizeof(full.light));
     full.sourceSeconds = s.sourceSeconds;

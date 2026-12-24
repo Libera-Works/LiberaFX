@@ -127,6 +127,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     public bool IsFieldCollect => CollectsField || FieldReadbackSummary.Length > 0;
     public string FieldReadbackSummary => CollectsField ? _workspace.FieldReadbackSummary(this)
         : BaseDefinition.Kind == GraphWorkspaceViewModel.WorldFieldReadKind ? _workspace.LocalFieldLagSummary(this)
+        : LiberaFx.Services.Gpu.GpuParticleEditorService.IsFluid(BaseDefinition.Kind) ? _workspace.FluidLoopSummary(this)
         // #140: Particle Points / Topology Points of GPU particles note how their readers see them.
         : BaseDefinition.Kind.Value is LiberaFx.Converter.Cpu.PointSetTable.ParticlesKind or LiberaFx.Converter.Cpu.PointSetTable.TopologyKind
             ? _workspace.PointSetSourceLag(this) : string.Empty;

@@ -19,7 +19,8 @@ internal static partial class WorldFieldTests
     /// "Leaf" reads the same fluid at the same place on the CPU; without it nothing on the CPU does, and no grid may be read back.</summary>
     /// <remarks><paramref name="wire"/>: "Near" reads its own fluid without a tag, through the wire from the fluid to a Composite. The fluid is
     /// a fire, whose flow goes up here, so the particles stand at (0, 3, 0) + the velocity.</remarks>
-    internal static GraphSnapshot GpuFluidFixture(bool cpu, bool wire = false)
+    /// <remarks><paramref name="pushed"/>: the fluid has no source and no flow of its own. A Fluid 3D wired to its pin Pushed by moves it.</remarks>
+    internal static GraphSnapshot GpuFluidFixture(bool cpu, bool wire = false, bool pushed = false)
     {
         var flow = Field("WorldFieldCollectFluids", "Flow", ["Libera.Ink"]);
         flow = WithFlag(flow, excludeSelf: false);
@@ -48,6 +49,8 @@ internal static partial class WorldFieldTests
         Fluid(TaggedFluid2D(), "Fluid2D", out var ink);
         if (wire) ink = GpuParticleEditorService.WithState(ink, GpuParticleEditorService.ReadState(ink) with
             { Fluid2D = LiberaFx.Converter.Gpu.Fluid2DPresets.Create(LiberaFx.Converter.Gpu.Fluid2DModel.Combustion) });
+        if (pushed) ink = GpuParticleEditorService.WithState(ink, GpuParticleEditorService.ReadState(ink) with
+            { Fluid2D = new LiberaFx.Converter.Gpu.Fluid2DSettings { SourceEnabled = false, Buoyancy = 0 } });
         graph = graph with { Nodes = [.. graph.Nodes, .. own.Nodes, ink with { Name = "Ink" }], Connections = [.. graph.Connections, .. own.Connections] };
         foreach (var name in new[] { "Near", "Far" })
         {
@@ -56,6 +59,17 @@ internal static partial class WorldFieldTests
         }
         if (cpu) graph = At(Reader("Leaf", graph, "Flow", ("velocity", "x"), ("velocity", "y"), ("velocity", "z"), ("count", null)), "Leaf", GridPoint);
         graph = LiberaFx.Services.Samples.SampleOwnerWiring.Wire(Staying(graph) with { AutoDestroyWhenIdle = false }, "gpu-fluids");
+        if (pushed)
+        {
+            var blower = GpuParticleEditorService.WithState(Node("Fluid3D") with { Name = "Blower" }, new GpuEditorState
+            {
+                Fluid3D = LiberaFx.Converter.Gpu.Fluid3DPresets.Create(LiberaFx.Converter.Gpu.Fluid3DModel.Smoke, 16) with
+                    { SourceX = .2f, SourceY = .2f, SourceZ = .1f, SourceRadius = .3f, SourceVelocityX = 1.5f, SourceVelocityY = 0, Buoyancy = 0 }
+            });
+            blower = blower with { Parameters = [.. (blower.Parameters ?? []).Where(item => item.Id != WorldFieldTable.FluidStrengthParameter),
+                Parameter(WorldFieldTable.FluidStrengthParameter, "float", 4d)] };
+            return WithLocalFields(graph, [blower], ("Blower", "Ink", FluidPushes.Pin));
+        }
         return wire ? WithLocalFields(graph, [Kind("WorldFieldProcedural", "Calm", ("strength", 0d)), Kind(WorldFieldTable.CompositeKind, "Both")],
             ("Ink", "Both", "a"), ("Calm", "Both", "b")) : graph;
 
@@ -152,9 +166,9 @@ internal static partial class WorldFieldTests
     private static void WriteGpuFluids(string directory)
     {
         var lines = new List<string>();
-        foreach (var (name, cpu, wire) in new[] { ("gpu-only", false, false), ("with-cpu", true, false), ("by-wire", false, true) })
+        foreach (var (name, cpu, wire, pushed) in new[] { ("gpu-only", false, false, false), ("with-cpu", true, false, false), ("by-wire", false, true, false), ("pushed", false, false, true) })
         {
-            var graph = GpuFluidFixture(cpu, wire);
+            var graph = GpuFluidFixture(cpu, wire, pushed);
             File.WriteAllBytes(Path.Combine(directory, $"gpu-fluid-{name}.lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph))));
             Guid Id(string system) => graph.Nodes.Single(node => node.Name == system).Id;

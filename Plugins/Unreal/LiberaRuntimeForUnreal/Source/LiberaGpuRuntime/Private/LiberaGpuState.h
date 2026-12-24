@@ -116,7 +116,7 @@ inline void AddLiberaFluidComputePass(FRDGBuilder& graph,
     uint32 width, uint32 height, const TCHAR* eventName, FRDGBufferRef worldFields = nullptr)
 {
     auto parameters = graph.AllocParameters<typename Shader::FParameters>();
-    // World forces (world-layers.md §4.6): every kernel declares the module's World Field buffer.
+    // Every kernel declares the module's World Field buffer.
     if (!worldFields)
     {
         static const uint32 none = 0;
@@ -124,10 +124,10 @@ inline void AddLiberaFluidComputePass(FRDGBuilder& graph,
     }
     parameters->LiberaFluidWorldFieldData = graph.CreateSRV(worldFields);
     parameters->LiberaFluidWorldFieldWordCount = uniforms.worldFieldWordCount;
-    for (auto index = 0; index < 9; ++index)
+    for (auto index = 0; index < 5; ++index)
     {
-        const auto& value = uniforms.worldForces[index];
-        parameters->LiberaFluidWorldForces[index] = FVector4f(value[0], value[1], value[2], value[3]);
+        const auto& value = uniforms.placement[index];
+        parameters->LiberaFluidPlacement[index] = FVector4f(value[0], value[1], value[2], value[3]);
     }
     if (dispatch.read0 != liberafx::gpu::Fluid2DField::None)
         parameters->LiberaFluidRead0 = graph.CreateSRV(fields[static_cast<int32>(dispatch.read0)]);
@@ -457,9 +457,9 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     TUniquePtr<FLiberaFluidGridLease> FluidGrid;
     // The pool cap refused the grid: the fluid does not run (counted once, never retried).
     bool bFluidDropped = false;
-    // Effect space in Unreal world for World forces.
+    // Effect space in Unreal world for pushing Fields.
     FMatrix44f FluidEffectToHost = FMatrix44f::Identity;
-    // Tests: the World force rows and word count of the last fluid step.
+    // Tests: the pushing Field rows and word count of the last fluid step.
     liberafx::gpu::Fluid2DUniforms FluidLastUniforms{};
     TRefCountPtr<IPooledRenderTarget> FluidOutput;
     TRefCountPtr<IPooledRenderTarget> FluidFieldOutput;

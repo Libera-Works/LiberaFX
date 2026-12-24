@@ -165,7 +165,7 @@ Godot の Post Process は、Mobile ではコンピュートシェーダーで�
 
 ### 6.2 世界の Field の力が流体を押す
 
-- 設定 `WorldForces`（最大 4）: Field 名、出力（Force または Direction × Influence）、強さ。
+- ピン **Pushed by**: Field 1 つの Force。線か、線がなければ名前（`FluidPushes`、[fluid-fields.md](fluid-fields.md) 6 節）。流体は押す側の後に動き、ループの中では前のフレームを読む。
 - コンパイル時に Field 表の番号に下ろし、GPU の読み手として登録する（W6-1 と同じフラグ）。
 - ApplyForces が `LiberaWorldField.ush` の `LiberaWorldFieldRead` をセルの中心（エフェクト空間）で呼ぶ。
 

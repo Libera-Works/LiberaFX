@@ -3,9 +3,10 @@
 // steps of the frame), and each reader copies it into its own World Field buffer. One table for the whole engine, because a
 // reader may play in another effect. Used on the thread that records GPU work, so no locks.
 //
-// Particles of the fluid's own effect take the grid of this frame: an effect steps its fluids first. Every other reader (an
-// effect that may play before the fluid or after it, a fluid) takes the grid of the frame before, whatever the order is; for
-// these the fluid keeps a second grid, from the first time that one of them comes too late to see it in the scratch.
+// Readers of the fluid's own effect take the grid of this frame: an effect steps its fluids first, each one after those that
+// push it. Every other reader (an effect that may play before the fluid or after it, a fluid that pushes itself, also through
+// others) takes the grid of the frame before, whatever the order is; for these the fluid keeps a second grid, from the first
+// time that one of them comes too late to see it in the scratch.
 #pragma once
 
 #include "liberafx/engine/Fields/LbFluidField.h"
@@ -65,7 +66,8 @@ public:
     }
 
     // Before a reader's words go to the GPU: writes the header of every grid that is there, and calls
-    // copy(cells, first word in the reader's buffer, cell count) for it; the others stand still. late: the reader is a fluid.
+    // copy(cells, first word in the reader's buffer, cell count) for it; the others stand still. late: the reader is a fluid in a
+    // loop (settings inLoop).
     template <typename Copy>
     void place(std::uint32_t *words, std::size_t count, std::uint64_t frame, bool late, Copy copy)
     {
