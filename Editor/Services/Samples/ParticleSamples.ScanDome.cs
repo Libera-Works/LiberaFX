@@ -20,6 +20,8 @@ public static partial class ParticleSamples
     public const string ScanDomeName = "CpuScanDome", ScanDomeExtra = "Extra Seconds", ScanDomeStay = "Stay Until Finished";
     private const string DomePoints = "Dome", DomeLines = "Net";
     private const double DomeRadius = 12, DomeOpenSeconds = 5, DomeGoesSeconds = 2, DomeLineWidth = .07, DomeRepeat = 1.6;
+    // Only the links with running lights are drawn in the whole width; the line itself ends at .36 of it.
+    private const float DomeNarrow = .4f;
     private const int DomeDots = 16; // places for a light on one repeat
 
     private static GraphSnapshot ScanDome()
@@ -142,8 +144,8 @@ public static partial class ParticleSamples
         Nodes = [.. graph.Nodes.Select(node => node.Kind == GraphNodeDefinition.All.Single(item => item.TypeName == card).Kind ? node with { ChildGraph = draw(node.ChildGraph!) } : node)]
     };
 
-    // The material of a line, over its repeat (U) and across it (V). The ribbon's color brings numbers, not a color: red and blue are two
-    // random values of the link, green is the light, alpha the patch; so the material takes the color out again at the end.
+    // The material of a line, over its repeat (U) and across it (V). The ribbon's color brings numbers, not a color: red is a random
+    // value of the link, green the light, blue the part of the width that is drawn, alpha the patch; so the material takes the color out again at the end.
     private static (ProceduralRecipe, PictureSteps) DomeLineMaterial(out Guid gone)
     {
         var steps = new List<ProceduralPixelOperation>();
@@ -158,10 +160,11 @@ public static partial class ParticleSamples
         uint Fall(string name, uint a, float low, float high) => Add(25, name, Add(26, name + ": edge", a, 0, low, high));
         blocks.Block(steps.Count, "Line", "A thin line with fine gaps, other gaps for every link.\n細い線です。リンクごとに違う、細かい切れ目があります。");
         var data = Add(37, "Numbers of the link");
-        uint one = Add(28, "Random 1", data, 0, 0), light = Add(28, "Light", data, 0, 1), two = Add(28, "Random 2", data, 0, 2);
+        uint one = Add(28, "Random 1", data, 0, 0), light = Add(28, "Light", data, 0, 1), part = Add(28, "Part of the width", data, 0, 2);
         var along = Add(4, "Along the line", 0, 0, 1, 0);
         var across = Add(4, "Across the line, -1 to 1", 0, 0, 0, 2, -1);
-        var line = Fall("Thin line", Add(63, "Away from the middle", across), .08f, .36f);
+        var some = Add(ProceduralResourceSchema.StepKind, "Only on some links", part, Grey(.7f));
+        var line = Fall("Thin line", Times("Away from the middle", Add(63, "Across, on one side", across), part), .08f, .36f);
         var noise = Add(ProceduralResourceSchema.NoiseKind, "Uneven pieces", 0, one, 34, 1, 0, 0, 1, .5f);
         steps[^1] = steps[^1] with { Mode = 1, Stretch = true };
         var cut = Times("Line with gaps", line, Add(26, "Fine gaps", noise, 0, .13f, .22f));
@@ -175,7 +178,6 @@ public static partial class ParticleSamples
         const float row = 5f / DomeDots;
         var group = Add(25, "Five in a row", Add(ProceduralResourceSchema.StepKind, "After the row", run, Grey(row)));
         var strength = Add(4, "The first is the brightest", run, 0, .8f / row, 0, .2f);
-        var some = Add(ProceduralResourceSchema.StepKind, "Only on some links", two, Grey(.74f));
         var lights = Times("Rows of lights", Times("Row", dot, group), Times("Strength", strength, some));
 
         blocks.Block(steps.Count, "Color, and going dark", "Change the two colors here. Gone, from the effect, takes the light away patch by patch.\n2 つの色はここで変えます。エフェクトから来る Gone が、場所ごとに光を消します。");
@@ -295,7 +297,7 @@ public static partial class ParticleSamples
         {
             var make = new DomeDrawing(graph);
             var moved = make.Move();
-            make._g.Block("Lines", "The color carries numbers for the material: two random values of the link, which come from its direction, the light, and how late the patch goes dark.\n色は、マテリアルに渡す数です。線の向きから作った乱数 2 つ、明るさ、そのまとまりが暗くなる順番が入っています。");
+            make._g.Block("Lines", "The color carries numbers for the material: a random value of the link, which comes from its direction, the light, the part of the width that is drawn, and how late the patch goes dark.\n色は、マテリアルに渡す数です。線の向きから作った乱数、明るさ、描く幅の割合、そのまとまりが暗くなる順番が入っています。");
             Pin Random(string name, double[] by) => make.Mad(name, make.Make("Sin", name + ": wave", ("a", make.Make("DotVector3", name + ": from the direction", ("a", make.Of("tangent")), ("b", by)))), .4, .6);
             var eye = new Pin(make._g.Add("MatrixAxes", "Camera"), "translation");
             make._g.Wire(make._g.Add("RenderView", "Render View"), eye.Node, "matrix", "matrix");
@@ -303,9 +305,11 @@ public static partial class ParticleSamples
             var light = make.Make("Max", "Not right before the camera", ("a", make.Times("Fades near it", moved.Light, make.Soft("Far enough", away, .8, 2.6))), ("b", .0001));
             // Never so thin that it flickers, never a beam when it is near. Metres for each metre to the camera.
             var width = make.Make("Clamp", "Not too thin, not too thick", ("a", DomeLineWidth), ("b", make.Times("Thinnest", away, .0042)), ("c", make.Times("Thickest", away, .011)));
-            var numbers = make.Make("ComposeVector4", "Numbers for the material", ("r", Random("Random 1", [173.1, 291.7, 237.3])), ("g", light), ("b", Random("Random 2", [311.3, 157.9, 413.1])), ("a", moved.Late));
+            // A link without lights is drawn on a narrower strip; the material shows the same line on it, with fewer pixels.
+            var part = make.Mad("Part of the width", make.Make("Step", "Has lights", ("a", Random("Random 2", [311.3, 157.9, 413.1])), ("b", .74)), 1 - DomeNarrow, DomeNarrow);
+            var numbers = make.Make("ComposeVector4", "Numbers for the material", ("r", Random("Random 1", [173.1, 291.7, 237.3])), ("g", light), ("b", part), ("a", moved.Late));
             make.Out("color", make.Make("Vector4ToColor", "As a color", ("a", numbers)));
-            make.Out("size", make.Make("ScalarToVector2", "Width", ("a", width)));
+            make.Out("size", make.Make("ScalarToVector2", "Width", ("a", make.Times("Width of the strip", width, part))));
             make.Out("position", moved.World);
             return make.Graph();
         }
