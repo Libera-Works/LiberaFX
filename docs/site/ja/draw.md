@@ -2,21 +2,17 @@
 title: Renderer
 ---
 
-[ホーム](index.md) · [CPU パーティクル](cpu-particles.md) · [GPU パーティクル](gpu-particles.md) · [Direct Draw](direct-draw.md)
+[ホーム](index.md) · [Direct Draw](direct-draw.md) · [Render Graph](render-graph.md) · [Material Parameters](material-parameters.md) · [Draw Order](draw-order.md)
 
 # Renderer
 
-> **対象：** エフェクトアーティスト・デザイナー向け — エフェクトを画面にどう出すかを選びます。スプライト・モデル・メタボール・リボン・デカールと、そのマテリアル・置き方・描き先・順番です。
+> **対象：** エフェクトアーティスト・デザイナー。同じ動きを、どの見せ方で画面に出すかを選びます。それぞれの使い方と設定は、リンク先のページにあります。
 
-エフェクトが見せるものは、すべて **描画（Renderer）のカード** が描きます。同じレンダラーが 3 つの場所にあります。
+**Renderer** は、エフェクトの衣装です。同じ踊りでも、衣装を替えれば別の役に見えます。同じ粒の動きも、光る点で描けば火花に、羽のモデルで描けば鳥の群れに、帯で描けば流れ星になります。1 つの粒に、衣装を何枚も重ねられます。
 
-| 場所 | 描くもの | カード |
-| --- | --- | --- |
-| [CPU Particle](cpu-particles.md#5-renderers-choose-how-particles-look) | 生きているパーティクルごとに 1 つ | CPU Sprite / Model / Metaball / Ribbon / Decal Renderer |
-| [GPU Particle](gpu-particles.md#gpu-renderers-and-materials) | GPU で計算するパーティクルごとに 1 つ | GPU Sprite / Model / Metaball / Ribbon / Decal Renderer |
-| [Direct Draw](direct-draw.md) | パーティクルなしで 1 つ | Direct Sprite / Model / Metaball / Ribbon / Decal Renderer |
+![同じ粒の 3 つの見せ方。光る点だけ、尾を足したもの、さらに床を照らしたもの](../images/renderer-dots-tails-light.png)
 
-カードは、パーティクルの Flow や Direct Draw の **+ 描画 (Renderer) を追加** で足します。1 つのノードに複数のカードを持てます。たとえば同じ場所にモデルと光るスプライトを描けます。
+どれも同じ粒の、同じ瞬間です。左は Sprite だけ、中央は Ribbon を足し、右はさらに Light を足しました（サンプル `CpuTrailLights`）。
 
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
@@ -28,80 +24,186 @@ title: Renderer
 
 <a id="renderers"></a>
 
-## レンダラー
+## どれを使えばいい？ {#which}
 
-| レンダラー | 描くもの | 詳しく |
+| やりたいこと | 使うもの | 詳しく |
 | --- | --- | --- |
-| **Sprite** | 平らな四角形（既定ではカメラを向く） | [Sprite](#sprite)、[Sprite Animation](sprite-animation.md) |
-| **Model** | モデル（Engine Model か Procedural Model） | [Model](#model) |
-| **Metaball** | パーティクルや点を包んでつながる面 | [Metaball](#metaball) |
-| **Ribbon** | 順番に並んだ点に沿う帯（軌跡・ロープ・ビーム） | [Ribbon](ribbon-renderer.md) |
-| **Decal** | 箱の中の地面や壁に投影するデカール | [Decal](decal-renderer.md) |
-| **Light** | パーティクルのまわりのシーンを照らす光 | [Light](light-renderer.md) |
+| 火花、煙、光、パラパラ漫画の炎 | [Sprite](#sprite) | [Sprite Animation](sprite-animation.md) |
+| 破片、葉、鳥、魔法の剣 | [Model](#model) | [Vertex Animation](vertex-animation.md) |
+| 粒どうしがくっつく水や粘液 | [Metaball](#metaball) | |
+| 剣の軌跡、ロープ、ビーム、稲妻 | [Ribbon](#ribbon) | [Ribbon](ribbon-renderer.md) |
+| 焦げ跡、足跡、地面の魔法陣 | [Decal](#decal) | [Decal](decal-renderer.md) |
+| 火花で床や壁を照らす | [Light](#light) | [Light](light-renderer.md) |
+| 陽炎、衝撃波で景色をゆがませる | [Render Target](#where-it-draws-targets) | [Render Target](render-targets.md) |
+| 粒を使わず、1 つだけ置く | [Direct Draw](#use) | [Direct Draw](direct-draw.md) |
 
-<a id="sprite"></a>
+## 作って使う {#use}
+
+1. **置く場所を選びます。** 粒を描くなら [CPU Particle](cpu-particles.md#5-renderers-choose-how-particles-look) か [GPU Particle](gpu-particles.md#gpu-renderers-and-materials) を開きます。光る輪や盾のように 1 つだけ描くなら [Direct Draw](direct-draw.md) を置きます。
+2. **カードを足します。** **+ 描画 (Renderer) を追加** を押し、下から選びます。
+3. **見た目をつなぎます。** 外側のノードに、カードの名前が付いた **Material** ピンが出ます。そこへマテリアルをつなぎます。
+
+**コツ：** カードは何枚でも重ねられます。火花なら、Sprite で光る点を、Ribbon で尾を、Light で床の明かりを描きます。
+
+## レンダラーを選ぶ {#choose}
 
 ### Sprite
 
-パーティクルごとに四角形を 1 枚（Direct Draw では 1 枚）、Material ピンのマテリアルで描きます。マテリアルがなければ、パーティクルの色の無地の四角をアルファ合成で描きます。光らせるには、合成方式を **加算（Additive）** にした Procedural Material をつなぎます。インスペクターで **描画倍率**（Draw scale）、**フレームブレンド** を設定します。マテリアルをつないでいないときは、**ソフト距離** と **カメラフェード** で、シーンと交わる所やカメラに近づいた所をやわらかくできます（[ソフトパーティクル](procedural-resources.md#soft-particles)）。
+カメラを向く、平らな絵です。軽くて、いちばんよく使います。
 
-パラパラアニメや Sprite エディターで作ったアニメーションは [Sprite Animation](sprite-animation.md) を参照してください。再生するのはマテリアルです。
+**使いどころ：** 火花、煙、炎、雪、きらめき。
 
-<a id="model"></a>
+| 設定 | 小さくすると | 大きくすると |
+| --- | --- | --- |
+| **描画倍率** | 粒が 1 つずつ離れて見える | 重なって、1 つの煙や光に見える |
+
+**コツ：** 何もつながないと、ただの四角です。光らせるなら、合成を **加算** にした [プロシージャルマテリアル](procedural.md#blend) をつなぎます。
+
+詳しく：[Sprite Animation](sprite-animation.md) · [地面と交わる所をぼかす](procedural-resources.md#soft-particles)
 
 ### Model
 
-パーティクルごとに（Direct Draw では 1 つ）モデルを描きます。カードの Model ピンに **Engine Model** か **プロシージャルモデル**（Procedural Model）をつなぎます。Material ピンのマテリアルは、モデル自身のマテリアルを置き換えます。Render Graph の色はインスタンスごとのカスタムデータとしてマテリアルに届くので、それを読むマテリアルならモデルごとに色を変えられます。
+立体のモデルです。どこから見ても厚みがあります。
 
-<a id="metaball"></a>
+**使いどころ：** 岩の破片、舞う葉、チョウの群れ、竜巻、シールド。
+
+| 使うモデル | 向いているもの |
+| --- | --- |
+| **エンジンモデル** | 作り込んだ岩や武器 |
+| **プロシージャルモデル** | 再生中に形が変わる竜巻やつる。[作り方](procedural.md#models) |
+| [Vertex Animation](vertex-animation.md) | 羽ばたく鳥、こわれる箱 |
+
+**コツ：** 遠くの小さなものは、Model より Sprite のほうが軽く、違いもほとんど分かりません。
 
 ### Metaball
 
-生きているパーティクルを、Marching Cubes で作る 1 つのつながったメッシュで包み、頂点カラーを混ぜて描きます。Direct Draw はメタボールを 1 つ描きます。インスペクターで **Iso Level**、**Voxel Size**、**Max Grid Resolution** を設定し、必要なら Material ピンにマテリアルをつなぎます。
+近づいた粒がくっついて、1 つのなめらかなかたまりになります。
+
+**使いどころ：** 水滴、スライム、溶岩、水銀。
+
+| 設定 | 小さくすると | 大きくすると |
+| --- | --- | --- |
+| **Iso Level** | 太って、離れた粒ともくっつく | 細くなり、ばらばらの玉に分かれる |
+| **Voxel Size** | なめらかな面。重い | かくかくした面。軽い |
+
+**コツ：** 作っている間は Voxel Size を大きめにし、最後に小さくします。
 
 <a id="ribbon-and-decal"></a>
 
-### Ribbon と Decal
+### Ribbon
 
-**Ribbon** は ◆ トポロジー、または Ribbon Point List や Ribbon Point History の点を描きます。[Ribbon](ribbon-renderer.md) を参照してください。どの点を線でつなぐかは [Topology](particle-topology.md) で決めます。
+点を順につないだ、1 本の帯です。どの点をつなぐかは [Topology](topology.md) で決めます。
 
-**Decal** は、パーティクルごとに（Direct Draw では 1 つ）デカールを箱の中の面に投影します。描けるのはフレームバッファーの下だけです。[Decal](decal-renderer.md) を参照してください。
+**使いどころ：** 剣の軌跡、ロープ、ビーム、稲妻、流れ星の尾。
 
-**Light** は、パーティクルごとに（Direct Draw では 1 か所で）まわりの地面や壁を照らします。影は出ません。[Light](light-renderer.md) を参照してください。
+| 設定 | 小さくすると | 大きくすると |
+| --- | --- | --- |
+| **幅の倍率** | 細い光の糸 | 太い帯。きつい曲がりでは、内側が細くなる |
 
-<a id="materials-and-textures"></a>
+**コツ：** 光る線には、ノード一覧の **光る線・リボン用** のマテリアルを使うと、白い芯と柔らかい縁がすぐに出ます。
 
-## マテリアルとテクスチャ
+詳しく：[Ribbon](ribbon-renderer.md)
 
-どのカードも、マテリアル（Model のカードはモデルも）を、カード名の付いたピン（*カード名: Material*、*カード名: Model*）で受け取ります。
+### Decal
 
-* Material ピンには **Engine Material** か **Procedural Material** をつなぎます。Decal のカードには、エンジンのデカール用に作った Engine Material だけをつなぎます。
-* Model ピンには **Engine Model** か **プロシージャルモデル** をつなぎます。
-* カードにはテクスチャのピンも設定もありません。テクスチャはマテリアルを通してだけ届きます。
-* パーティクルのカードに Procedural Material をつなぐと、カードのインスペクターに **パーティクルの値 → マテリアル** が出て、パーティクルの属性をマテリアルの **ParticleParam** 入力に渡せます（Metaball のカードにはありません）。Model カードには、カスタムの値を 12 個まで渡せます（Float3 は 3 個分）。GPU パーティクルの属性は名前で選びます。GPU の Model カードには、Int と UInt の属性は渡せません。GPU の Ribbon カードに渡せる自分の属性は、`Custom0`・`Custom1`・`Custom2` だけです。
+地面や壁に貼り付く絵です。でこぼこにも沿います。
 
-Material ピンに何もつながないカードは、エンジン組み込みの見た目（無地の四角、モデル自身のマテリアル、頂点カラーの面、既定のデカール、白いリボン）で描きます。
+**使いどころ：** 焦げ跡、足跡、地面の魔法陣、飛び散った絵の具。
+
+| 設定 | 小さくすると | 大きくすると |
+| --- | --- | --- |
+| **最大の角度** | 上を向いた面にだけ付き、壁には付かない | 箱の中の、すべての面に付く |
+
+**コツ：** デカールには、エンジンのデカール用に作ったマテリアルが必要です。
+
+詳しく：[Decal](decal-renderer.md)
+
+### Light
+
+粒のまわりの床や壁を照らします。光そのものは見えないので、Sprite と組み合わせます。
+
+**使いどころ：** 火花、爆発の閃光、飛んでいく火の玉。
+
+| 設定 | 小さくすると | 大きくすると |
+| --- | --- | --- |
+| **明るさ** | ほのかに色が付く | 床や壁が白く照らされる |
+| **半径** | 足もとだけが明るい | 部屋全体に広がる |
+
+**コツ：** 影は出ず、壁の向こうにも光が届きます。薄い壁の近くでは、半径を小さくします。
+
+詳しく：[Light](light-renderer.md)
+
+## 描いたあとを整える {#refine}
 
 <a id="place-each-item-render-graph"></a>
 
-## 1 つずつ置く：Render Graph
+### 1 つずつ向きや色を変える：Render Graph
 
-描画のカードの **グラフを編集** で、その [Render Graph](render-graph.md) が開きます。パーティクルごと（リボンは点ごと）に動き、どこに・どの大きさで・どの向きで・どの色で描くかを決めます。既定の Sprite のグラフはカメラを向き、既定の Model のグラフは Draw Matrix に従います。変わるのは描き方だけで、パーティクルの値は変わりません。
+粒の動きはそのままで、描くときの向き、大きさ、色だけを変えます。
+
+**使いどころ：** 速いほど長く伸びる火花、進む方を向く矢、いつもカメラを向く煙。
+
+**コツ：** グラフを組まなくても、インスペクターの **向き** のボタンで、よく使う向きを選べます。
+
+詳しく：[Render Graph](render-graph.md)
 
 <a id="where-it-draws-targets"></a>
 
-## 描き先：Target
+### 景色をゆがませる：Render Target
 
-描画のカードは **Target** のカードの下に並びます。**ターゲット: フレームバッファー** は画面に描きます。**Distortion** などの Render Texture のスロットは、そこに並んだレンダラーが描いたものをポストプロセス用に集めます（陽炎、衝撃波）。[Render Target](render-targets.md) を参照してください。
+粒を画面に描く代わりに、うしろの景色をずらすために使います。粒そのものは見えません。
+
+**使いどころ：** 陽炎、衝撃波、透明な敵。
+
+**コツ：** サンプル `DistortionShockwave` を開き、床の模様の上で再生すると、ゆがみがよく分かります。
+
+詳しく：[Render Target](render-targets.md)
 
 <a id="which-draws-first-draw-order"></a>
 
-## 描く順番：描画順
+### どちらを手前に見せるか：Draw Order
 
-エフェクトの中では **Draw Stack** の順に描き、エフェクトどうしは **Sort Group** で決まります。[描画順](draw-order.md) を参照してください。
+煙の前に火花が出るか、煙に隠れるかを決めます。
+
+**使いどころ：** 火花が煙に隠れて見えないとき、重なりがちらつくとき。
+
+詳しく：[Draw Order](draw-order.md)
+
+### 遠くや性能の低い機種では減らす：Quality and LOD {#quality}
+
+離れたときや、性能の低い機種で、どのカードを描かないかを決めます。
+
+**使いどころ：** 遠くでは細かい塵を消し、炎だけを残す。
+
+詳しく：[Quality and LOD](quality-lod.md)
+
+<a id="materials-and-textures"></a>
+
+## ピンにつなげるもの
+
+| つなぐもの | 見え方 |
+| --- | --- |
+| 何もつながない | 色の付いた四角、モデルのもとの見た目、白いリボンなど、仮の見た目 |
+| **プロシージャルマテリアル** | ノードで作った見た目。粒の色や年齢を使える。[作り方](procedural.md#pictures) |
+| **エンジンマテリアル** | ゲームエンジンで作ったマテリアルの見た目。粒ごとの値は [Material Parameters](material-parameters.md) で渡す |
+
+テクスチャは、マテリアルの中で使います。カードに直接はつなげません。
+
+粒の値を **プロシージャルマテリアル** で使うには、カードのインスペクターの **パーティクルの値 → マテリアル** で選びます。渡せる数には限りがあります。Model のカードでは、数値を 12 個まで渡せます（向きのように 3 つの数でできた値は、3 個と数えます）。GPU Ribbon のカードでは、`Custom0`、`Custom1`、`Custom2` だけです。GPU Model のカードには、整数の値を渡せません。Metaball のカードには、この項目がありません。
+
+## ほかのドメインと組み合わせる {#together}
+
+| ドメイン | 例 |
+| --- | --- |
+| [Particle](particle.md) | 1 つの粒を、光る点・尾・床の明かりの 3 枚で描く。 |
+| [Attribute](attribute.md) | 円の点を、粒なしで光る輪として描く。 |
+| [Field](field.md) | Fluid 2D の煙の動画を、Ribbon に貼る。 |
+| [Topology](topology.md) | 粒をつないだ線を、Ribbon で見せる。 |
+| [Constraint](constraint.md) | 揺れるロープに、縄のテクスチャを貼る。 |
+| [Procedural](procedural.md) | ノードで作ったモデルとマテリアルを使う。 |
 
 ## 次に進む
 
-- [Direct Draw](direct-draw.md)：パーティクルなしで 1 つ描く。
-- [Render Graph](render-graph.md)：1 つずつの位置・向き・大きさ・色。
-- [標準ノード図鑑](node-reference.md)：すべての描画ノードとピン。
+- サンプル `CpuTrailLights` を床の近くに置き、光る点・尾・明かりの 3 枚を、1 枚ずつ外して見比べます。
+- [Direct Draw](direct-draw.md)：粒なしで 1 つ描く。
+- [標準ノード図鑑](node-reference.md)：すべてのレンダラーとピン。

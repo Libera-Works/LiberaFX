@@ -2,21 +2,17 @@
 title: Renderer
 ---
 
-[Home](index.md) · [CPU particles](cpu-particles.md) · [GPU particles](gpu-particles.md) · [Direct Draw](direct-draw.md)
+[Home](index.md) · [Direct Draw](direct-draw.md) · [Render Graph](render-graph.md) · [Material Parameters](material-parameters.md) · [Draw Order](draw-order.md)
 
 # Renderer
 
-> **Audience:** Effect Artists & Designers — choose how an effect appears on screen: sprites, models, metaballs, ribbons and decals, their materials, placement, targets and order.
+> **For:** effect artists. Choose how a motion appears on the screen. How to use each renderer, with its settings, is on the pages that this one links to.
 
-Everything an effect shows is drawn by a **renderer card**. The same renderers exist in three places:
+A **Renderer** is the costume of an effect. One dance looks like another role when the dancer changes clothes. In the same way, one motion of particles is a shower of sparks when you draw glowing dots, a flock of birds when you draw models with wings, and shooting stars when you draw bands. One particle can wear several costumes at once.
 
-| Place | Draws | Cards |
-| --- | --- | --- |
-| [CPU Particle](cpu-particles.md#5-renderers-choose-how-particles-look) | One item per live particle | CPU Sprite / Model / Metaball / Ribbon / Decal Renderer |
-| [GPU Particle](gpu-particles.md#gpu-renderers-and-materials) | One item per live particle, simulated on the GPU | GPU Sprite / Model / Metaball / Ribbon / Decal Renderer |
-| [Direct Draw](direct-draw.md) | One item, without particles | Direct Sprite / Model / Metaball / Ribbon / Decal Renderer |
+![The same particles three times: only glowing dots, with tails added, and with light on the floor added](images/renderer-dots-tails-light.png)
 
-Add a card with **+ Add Renderer** on the particle's Flow or the Direct Draw. One node can hold several cards, for example a model and a glow sprite at the same place.
+These are the same particles at the same moment: on the left only a Sprite, in the middle a Ribbon is added, and on the right a Light as well (sample `CpuTrailLights`).
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
@@ -26,64 +22,188 @@ Add a card with **+ Add Renderer** on the particle's Flow or the Direct Draw. On
 
 </details>
 
-## Renderers
+<a id="renderers"></a>
 
-| Renderer | Draws | More |
+## Which one do I need? {#which}
+
+| I want… | Use | More |
 | --- | --- | --- |
-| **Sprite** | A flat quad, camera-facing by default | [Sprite](#sprite), [Sprite Animation](sprite-animation.md) |
-| **Model** | A model: an Engine Model or a Procedural Model | [Model](#model) |
-| **Metaball** | A fused surface around the particles or points | [Metaball](#metaball) |
-| **Ribbon** | A strip along an ordered line of points: a trail, a rope, a beam | [Ribbon](ribbon-renderer.md) |
-| **Decal** | A decal projected onto the ground and walls in a box | [Decal](decal-renderer.md) |
-| **Light** | Light on the scene around each particle | [Light](light-renderer.md) |
+| sparks, smoke, light, a flame from a flipbook | [Sprite](#sprite) | [Sprite Animation](sprite-animation.md) |
+| debris, leaves, birds, a magic sword | [Model](#model) | [Vertex Animation](vertex-animation.md) |
+| water or slime whose drops melt together | [Metaball](#metaball) | |
+| a sword trail, a rope, a beam, lightning | [Ribbon](#ribbon) | [Ribbon](ribbon-renderer.md) |
+| burn marks, footprints, a magic circle on the ground | [Decal](#decal) | [Decal](decal-renderer.md) |
+| sparks that light the floor and walls | [Light](#light) | [Light](light-renderer.md) |
+| heat haze or a shock wave that bends the view | [Render Target](#where-it-draws-targets) | [Render Target](render-targets.md) |
+| a single thing, without particles | [Direct Draw](#use) | [Direct Draw](direct-draw.md) |
+
+## Make one and use it {#use}
+
+1. **Choose the place.** To draw particles, open a [CPU Particle](cpu-particles.md#5-renderers-choose-how-particles-look) or a [GPU Particle](gpu-particles.md#gpu-renderers-and-materials). For a single thing, such as a glowing ring or a shield, add a [Direct Draw](direct-draw.md).
+2. **Add a card.** Click **+ Add Renderer** and choose one of those below.
+3. **Connect the look.** The node outside gets a **Material** pin with the name of the card. Connect a material to it.
+
+**Tip:** you can stack as many cards as you like. For a spark, a Sprite draws the glowing dot, a Ribbon its tail and a Light the glow on the floor.
+
+## Choose a renderer {#choose}
 
 ### Sprite
 
-A quad per particle (or one quad for a Direct Draw), drawn with the material on its Material pin. With no material, it draws a plain square in the particle's colour, blended as alpha. For a glow, wire a Procedural Material with **Additive** blending. Set **Draw scale** and **Frame blending** in the Inspector. With no material connected, **Soft distance** and **Camera fade** soften the sprite where it meets the scene or nears the camera ([soft particles](procedural-resources.md#soft-particles)).
+A flat picture that faces the camera. It is light, and you will use it most.
 
-To play a flipbook or an animation made in the Sprite editor, see [Sprite Animation](sprite-animation.md). The material plays it.
+**Use it for:** sparks, smoke, flames, snow, glitter.
+
+| Setting | Small | Large |
+| --- | --- | --- |
+| **Draw scale** | You see each one by itself | They overlap and look like one cloud or one light |
+
+**Tip:** with nothing connected it is a plain square. To make it glow, connect a [Procedural Material](procedural.md#blend) with **Additive** blending.
+
+More: [Sprite Animation](sprite-animation.md) · [Soften it where it meets the ground](procedural-resources.md#soft-particles)
 
 ### Model
 
-A model per particle (or one model for a Direct Draw). Wire an **Engine Model** or a **Procedural Model** to the card's Model pin. A material on its Material pin replaces the model's own materials. The Render Graph color reaches the material as per-instance custom data, so a material that reads it can tint each model.
+A solid model, with depth from every side.
+
+**Use it for:** pieces of rock, leaves in the wind, a swarm of butterflies, a tornado, a shield.
+
+| Which model | Good for |
+| --- | --- |
+| **Engine Model** | Rocks and weapons made with care |
+| **Procedural Model** | Tornadoes and vines that change their shape while they play. [How to make one](procedural.md#models) |
+| [Vertex Animation](vertex-animation.md) | Birds that beat their wings, a box that breaks |
+
+**Tip:** for small things far away take a Sprite. It is lighter, and you hardly see a difference.
 
 ### Metaball
 
-Surfaces the live particles as one fused mesh built with Marching Cubes, with blended vertex colors; a Direct Draw draws one metaball. Set **Iso Level**, **Voxel Size** and **Max Grid Resolution** in the Inspector, and optionally wire a material to its Material pin.
+Particles that come close melt into one smooth body.
 
-### Ribbon and Decal
+**Use it for:** drops of water, slime, lava, mercury.
 
-A **Ribbon** draws a ◆ topology, or the points of a Ribbon Point List or Ribbon Point History; see [Ribbon](ribbon-renderer.md). Which points join into lines is decided by the [Topology](particle-topology.md).
+| Setting | Small | Large |
+| --- | --- | --- |
+| **Iso Level** | It is fat, and even distant particles melt together | It gets thin and falls apart into single balls |
+| **Voxel Size** | A smooth surface; heavy | A surface with corners; light |
 
-A **Decal** projects one decal per particle (or one for a Direct Draw) onto the surfaces in its box; it draws only under the Framebuffer. See [Decal](decal-renderer.md).
+**Tip:** keep Voxel Size large while you work, and lower it at the end.
 
-A **Light** lights the ground and walls around each particle (or one place for a Direct Draw), without shadows. See [Light](light-renderer.md).
+<a id="ribbon-and-decal"></a>
 
-## Materials and textures
+### Ribbon
 
-Every card takes its material (and a Model card its model) through pins named after the card: *card name: Material* and *card name: Model*.
+One band through a row of points. The [Topology](topology.md) decides which points it joins.
 
-* A Material pin takes an **Engine Material** or a **Procedural Material**. A Decal card takes only an Engine Material made for the engine's decals.
-* A Model pin takes an **Engine Model** or a **Procedural Model**.
-* A card has no texture pin or texture setting: a texture reaches it only through its material.
-* With a Procedural Material on a particle's card, the card's Inspector shows **Particle values → Material**, which feeds particle attributes to the material's **ParticleParam** inputs (not on Metaball cards). A Model card takes up to 12 custom values (a Float3 is three). On GPU particles you choose your attributes by name; a GPU Model card cannot take Int and UInt ones, and a GPU Ribbon card takes only `Custom0`, `Custom1` and `Custom2`.
+**Use it for:** sword trails, ropes, beams, lightning, the tails of shooting stars.
 
-A card with nothing on its Material pin draws the engine's built-in look: a plain square, the model's own materials, a vertex-colour surface, the default decal, or a white ribbon.
+| Setting | Small | Large |
+| --- | --- | --- |
+| **Width multiplier** | A thin thread of light | A broad band. In tight bends its inner side gets narrower |
 
-## Place each item: Render Graph
+**Tip:** for a glowing line, take the material **Glowing Line for ribbons** from the node list. It has a white core and a soft edge at once.
 
-**Edit Graph** on a renderer card opens its [Render Graph](render-graph.md). It runs for each particle (or each ribbon point) and decides where, how big, in which direction and in what colour it is drawn: the default Sprite graph faces the camera, the default Model graph follows the Draw Matrix. It changes only the drawing, not the particle values.
+More: [Ribbon](ribbon-renderer.md)
 
-## Where it draws: Targets
+### Decal
 
-Renderer cards sit under **Target** cards. **Target: Framebuffer** draws to the screen. A Render Texture slot such as **Distortion** collects what its renderers draw for a post-process (heat haze, shock waves). See [Render Target](render-targets.md).
+A picture that sticks to the ground and walls, also where they are uneven.
 
-## Which draws first: Draw Order
+**Use it for:** burn marks, footprints, a magic circle on the ground, splashes of paint.
 
-Inside an effect, renderers draw in the order of the **Draw Stack**; between effects, **Sort Groups** decide. See [Draw Order](draw-order.md).
+| Setting | Small | Large |
+| --- | --- | --- |
+| **Max angle** | Only on surfaces that look up, not on walls | On every surface in its box |
+
+**Tip:** a decal needs a material that was made for the decals of your engine.
+
+More: [Decal](decal-renderer.md)
+
+### Light
+
+Lights the floor and walls around each particle. You do not see the light itself, so combine it with a Sprite.
+
+**Use it for:** sparks, the flash of an explosion, a fireball in flight.
+
+| Setting | Small | Large |
+| --- | --- | --- |
+| **Brightness** | A faint tint | The floor and walls turn white |
+| **Radius** | Only the ground beside it is lit | The light fills the room |
+
+**Tip:** it casts no shadows and goes through walls. Near a thin wall, take a small Radius.
+
+More: [Light](light-renderer.md)
+
+## Refine the drawing {#refine}
+
+<a id="place-each-item-render-graph"></a>
+
+### Turn or tint each one: Render Graph
+
+Changes the direction, size and colour of what is drawn. The motion of the particles stays the same.
+
+**Use it for:** sparks that get longer when they are fast, arrows that point where they fly, smoke that always faces the camera.
+
+**Tip:** you do not have to build a graph. The buttons under **Orientation** in the Inspector set the usual directions.
+
+More: [Render Graph](render-graph.md)
+
+<a id="where-it-draws-targets"></a>
+
+### Bend the view: Render Target
+
+The particles do not appear on the screen; they shift the picture behind them.
+
+**Use it for:** heat haze, shock waves, an invisible enemy.
+
+**Tip:** play the sample `DistortionShockwave` above a floor with a pattern, and you see the bending well.
+
+More: [Render Target](render-targets.md)
+
+<a id="which-draws-first-draw-order"></a>
+
+### Which one is in front: Draw Order
+
+Decides if sparks are in front of the smoke or hidden by it.
+
+**Use it for:** sparks that you cannot see because of the smoke, layers that flicker.
+
+More: [Draw Order](draw-order.md)
+
+### Less in the distance and on small devices: Quality and LOD {#quality}
+
+Chooses which cards are left out when the effect is far away or the device is weak.
+
+**Use it for:** a fire that loses its fine dust in the distance but keeps its flames.
+
+More: [Quality and LOD](quality-lod.md)
+
+<a id="materials-and-textures"></a>
+
+## What you can connect to the pins
+
+| Connected | What you see |
+| --- | --- |
+| Nothing | A stand-in: a coloured square, the model as it came, a white ribbon |
+| **Procedural Material** | A look made with nodes, which can use the colour and age of the particle. [How to make one](procedural.md#pictures) |
+| **Engine Material** | The look of a material that you made in your game engine. [Material Parameters](material-parameters.md) hand it values for each particle |
+
+Textures go into a material, never straight into a card.
+
+To use values of the particles in a **Procedural Material**, choose them in the card's Inspector under **Particle values → Material**. Their number is limited. A Model card takes 12 numbers (a value made of three numbers, such as a direction, counts as three). A GPU Ribbon card takes only `Custom0`, `Custom1` and `Custom2`. A GPU Model card takes no whole numbers. A Metaball card does not have this setting.
+
+## Together with the other domains {#together}
+
+| Domain | Example |
+| --- | --- |
+| [Particle](particle.md) | Draw one particle three times: as a glowing dot, as a tail and as light on the floor. |
+| [Attribute](attribute.md) | Draw the points of a circle as a glowing ring, without particles. |
+| [Field](field.md) | Put the moving smoke of a Fluid 2D on a Ribbon. |
+| [Topology](topology.md) | Show the lines between particles as Ribbons. |
+| [Constraint](constraint.md) | Put the texture of a rope on a rope that swings. |
+| [Procedural](procedural.md) | Use models and materials made with nodes. |
 
 ## Next steps
 
-- [Direct Draw](direct-draw.md): draw one item without particles.
-- [Render Graph](render-graph.md): per-item position, facing, size and color.
-- [Node reference](node-reference.md): every renderer node and its pins.
+- Put the sample `CpuTrailLights` near a floor, and take away its dots, tails and light one after the other.
+- [Direct Draw](direct-draw.md), to draw one thing without particles.
+- [Node reference](node-reference.md), for every renderer and its pins.

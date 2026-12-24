@@ -2,20 +2,17 @@
 title: Render Graph
 ---
 
-[ホーム](index.md) · [CPU パーティクル](cpu-particles.md) · [GPU パーティクル](gpu-particles.md) · [Topology](particle-topology.md)
+[ホーム](index.md) · [CPU Particle](cpu-particles.md) · [GPU Particle](gpu-particles.md) · [Topology](particle-topology.md)
 
 # Render Graph
 
 > **対象：** エフェクトアーティスト・デザイナー向け — 描画時のパーティクルの位置・向き・サイズ・色を調整します。
 
-Sprite・Model・Metaball のレンダラーは、それぞれ **Render Graph** を持ちます。Render Graph は、
-各パーティクルをどこにどう描くかを決める、小さく純粋なグラフです。シミュレーションは 1 回だけ実行し、
-Render Graph はエンジンが描画するときに、描画先のカメラを使って描くパーティクルごとに評価されます。
-カメラに向くビルボード、速度方向に伸びる筋、何かの方を向くモデルなども、
-レンダラーの設定ではなく通常のグラフ編集で作れます。
+粒を描くときに、1 つずつ向きを変えたり、伸ばしたり、大きさや色を変えたりできます。いつもカメラを向く煙、速いほど長く伸びる火花、進む方を向く矢などです。粒の動きはそのままで、見え方だけが変わります。
 
-Render Graph は値を読むだけで、シミュレーションを変えることはできません。
-Render Graph のないレンダラーは不正で、組み込みの代替動作はありません。
+Sprite・Model・Metaball のレンダラーには、そのための **Render Graph** が 1 つずつあります。粒の値と、見ているカメラの両方を使えるので、画面を分割しても、それぞれの画面で正しく見えます。よく使う向きなら、組まなくても [向きのプリセット](#orientation-presets) のボタンで選べます。
+
+Render Graph は粒の値を読むだけで、変えることはありません。レンダラーには必ず 1 つ要るので、消さずに中身を変えてください。
 
 ## 開き方と編集
 
@@ -183,7 +180,7 @@ Position に（速度で向ける Facing を使うなら Facing の Position に
 | スケール | Vector3 | — | (1, 1, 1) |
 | Color | Color | — | パーティクルの Color |
 
-Model が[頂点アニメーション](vertex-animation.md)の間は、CPU Model Renderer に **アニメーション**（Float）も出ます。
+Model が[Vertex Animation](vertex-animation.md)の間は、CPU Model Renderer に **アニメーション**（Float）も出ます。
 アニメーションの中の位置を 0〜1 で渡します。つながなければ、自動で再生します。
 
 軸でモデルを回し、スケールで大きさを掛けます。色はインスタンスごとのカラーとして

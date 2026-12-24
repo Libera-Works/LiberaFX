@@ -2,22 +2,17 @@
 title: Render Target
 ---
 
-[ホーム](index.md) · [CPU パーティクル](cpu-particles.md) · [GPU パーティクル](gpu-particles.md) · [Direct Draw](direct-draw.md) · [プロシージャル素材](procedural-resources.md)
+[ホーム](index.md) · [CPU Particle](cpu-particles.md) · [GPU Particle](gpu-particles.md) · [Direct Draw](direct-draw.md) · [Procedural Resources](procedural-resources.md)
 
 # Render Target
 
 > **対象：** エフェクトアーティスト・デザイナー向け — 陽炎や衝撃波の歪みのように、ポストプロセスが読む画面バッファへパーティクルを描きます。
 
-レンダラーはどれも、いずれかの **Target** に描きます。**Framebuffer** は
-目に見える画面そのもので、レンダラーは標準でここに描きます。**Render Texture**
-ターゲットは、プロジェクトで名前を付けた画面バッファ（**スロット**）です。
-Render Texture ターゲットの下のレンダラーは、マテリアルの 4 つの数値（R・G・B・A）を
-スロットへ書き込み、ポストプロセスがそのスロットを読んで画面を変えます。
-標準のプロジェクトにはスロットが 1 つあります。**Distortion** です。赤と緑が画面上のずれ量で、
-ディストーション合成がパーティクルの奥の映像をそのぶんだけ歪めます。
+エフェクトのうしろの景色をゆがませます。炎の上でゆらめく空気や、爆発のあとに画面を走る輪などです。粒そのものは見えず、背景のずれ方だけが見えます。
 
-どの Target の下でも、レンダラー自体は変わりません。Render Graph・形状・
-Material ピンはそのままで、描く先とブレンドだけがターゲットのスロットで決まります。
+レンダラーの上にある **Target** で選びます。ふだんの **フレームバッファー** の下では、画面に描きます。**Distortion** の下では、景色をずらします。マテリアルの赤が左右、緑が上下のずれです。レンダラーの動き・形・Material ピンは、どちらでも同じです。
+
+**Distortion** は、プロジェクトにはじめからある **スロット** です。スロットは、画面全体に掛ける効果のために、マテリアルの 4 つの数値（R・G・B・A）をためておく場所です。[自分のスロット](#render-target-slots-project-settings) も作れます。
 
 ## Flow の Target カード
 
@@ -104,7 +99,7 @@ InUse の注意は[上の節](#fade-a-slot-over-time)を見てください。
   オンにして、各チャンネルのソースを選びます。オペレーションの X・Y・Z・W の値か、**定数** です。
   負の値も使えます。Distortion のような符号付きスロットには、そのままの値が入ります。オフのときは
   マテリアルの色を書きます（Framebuffer と同じ動き）。
-  [プロシージャル素材](procedural-resources.md#map-the-rgba-output) を参照してください。
+  [Procedural Resources](procedural-resources.md#map-the-rgba-output) を参照してください。
 - **Engine Material：** マテリアルの出力そのものです。スロットでの扱いは [エンジンごとの違い](engine-differences.md) を参照してください。
 - **既定のスプライトマテリアル：** パーティクルの色（RGBA）です。
 
@@ -205,5 +200,5 @@ GDExtension には既定のスロット一覧（エディターと同じ Distort
 
 ## 次のステップ
 
-- [プロシージャル素材](procedural-resources.md)：ディストーションリングのマテリアルを編集し、出力を割り当てます。
+- [Procedural Resources](procedural-resources.md)：ディストーションリングのマテリアルを編集し、出力を割り当てます。
 - [Render Graph](render-graph.md)：リングを描くクアッドの位置と大きさを決めます。

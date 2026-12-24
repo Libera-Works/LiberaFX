@@ -8,17 +8,11 @@ title: Render Target
 
 > **Audience:** Effect Artists & Designers — draw particles into a screen buffer that a post-process reads, such as heat haze and shock-wave distortion.
 
-Every renderer draws into a **Target**. The **Framebuffer** target is the
-screen you see: that is where renderers draw by default. A **Render Texture**
-target is a named screen buffer of the project, a **slot**. Renderers under a
-Render Texture target write their material's four numbers (R, G, B, A) into the
-slot, and a post-process reads the slot and changes the picture. The default
-project has one slot, **Distortion**: red and green are a screen offset, and
-the distortion composite bends the image behind the particles by that offset.
+Bend what is behind an effect: air that shimmers over a fire, or a ring that runs through the picture after a blast. The particles themselves are not seen; you see how they shift the background.
 
-The renderer itself does not change under another Target. Its Render Graph,
-its geometry and its Material pin are the same; only where it draws and how it
-blends come from the Target's slot.
+You choose this with the **Target** above a renderer. Under **Framebuffer**, the usual one, the renderer draws to the screen. Under **Distortion** it shifts the picture: the red of its material moves it sideways, and the green up and down. Motion, shape and Material pin of the renderer stay the same.
+
+**Distortion** is the first of the project's **slots**. A slot keeps the four numbers of a material (R, G, B, A) for an effect on the whole screen. A project can have [slots of its own](#render-target-slots-project-settings).
 
 ## Target cards in the Flow
 

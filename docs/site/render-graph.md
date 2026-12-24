@@ -8,15 +8,11 @@ title: Render Graph
 
 > **Audience:** Effect Artists & Designers — customize how each particle or item is placed, oriented, and colored at render time.
 
-Sprite, Model and Metaball renderers each own a **Render Graph**: a small, pure graph that
-decides where and how each particle is drawn. The simulation runs once; the
-engine evaluates the Render Graph for every drawn particle while it draws, using
-the camera it draws for. A billboard that faces the camera, a streak stretched
-along the velocity or a model turned to face something are therefore ordinary
-graph edits, not renderer options.
+Turn, stretch, resize or tint each particle as it is drawn: smoke that always faces the camera, sparks that get longer when they are fast, arrows that point where they fly. The motion stays the same; only the picture changes.
 
-A Render Graph only reads values. It cannot change the simulation, and a
-renderer without one is invalid: there is no built-in fallback.
+Every Sprite, Model and Metaball renderer has a **Render Graph** for this. It sees each particle and the camera that looks at it, so in split screen each player gets the right view. For the usual directions you do not have to build anything: press a button under [Orientation presets](#orientation-presets).
+
+A Render Graph reads the values of a particle but never changes them. A renderer cannot do without one, so change its graph instead of deleting it.
 
 ## Opening and editing
 
