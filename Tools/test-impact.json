@@ -525,6 +525,11 @@
       "suites": ["dotnet-smoke", "packaging-verify"]
     },
     {
+      "name": "The writer of the samples' figure (#449: needs Blender and a downloaded library, so it never runs here; --vertex-animation checks the file it wrote)",
+      "globs": ["Tools/Write-HumanoidModel.py", "Tools/HumanoidModel/**"],
+      "suites": []
+    },
+    {
       "name": "Pictures of the bundled samples (#368: for people to look through, never checked here)",
       "globs": ["Tools/Write-SampleSheets.py", "Tools/sample-sheets.gd", "Tools/sample-sheets.json"],
       "suites": ["docs-links"]

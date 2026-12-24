@@ -24,8 +24,9 @@ internal static partial class VertexAnimationTests
         Gltf();
         GltfRefused();
         Bones();
+        Humanoid(repository);
         Fixtures(repository);
-        Console.WriteLine("Vertex animation: tracks, shapes, pieces, loops, limits, glTF, bones and the shared files passed.");
+        Console.WriteLine("Vertex animation: tracks, shapes, pieces, loops, limits, glTF, bones, the figure of the samples and the shared files passed.");
     }
 
     // ---- models made here ----
