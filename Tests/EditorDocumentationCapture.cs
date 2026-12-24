@@ -36,7 +36,8 @@ internal static class EditorDocumentationCapture
         var main = new MainViewModel();
         using var crashDrafts = new CrashDraftStore();
         main.SelectedColorScheme = "LiberaDark";
-        var window = new MainWindow { Width = 1440, Height = 900, DataContext = main };
+        // High enough that the Field cards of a new document are whole.
+        var window = new MainWindow { Width = 1440, Height = 960, DataContext = main };
         window.Show();
         var blank = main.ActiveDocument ?? throw new InvalidOperationException("The editor started without a document.");
         string language = "en";

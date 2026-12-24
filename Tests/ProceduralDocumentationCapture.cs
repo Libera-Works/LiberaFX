@@ -82,7 +82,7 @@ internal static class ProceduralDocumentationCapture
     private static void CaptureMaterial(string directory, string language)
     {
         var main = new MainViewModel { SelectedColorScheme = "LiberaDark" };
-        var window = new MainWindow { Width = 1500, Height = 1250, DataContext = main, ShowActivated = false };
+        var window = new MainWindow { Width = 1500, Height = 1310, DataContext = main, ShowActivated = false };
         window.Show();
         try
         {
