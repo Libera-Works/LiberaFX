@@ -58,7 +58,7 @@ Good to know:
 - One node plays one range at a time. If the next range begins while the last one still fades, the effect starts again. Use two nodes if both must be visible.
 - A paused animation, or one at speed 0 (a hit-stop), does not end the range. The effect plays on.
 - An `AnimationTree` does not tell when it leaves an animation. The keys work there, but a cut animation does not finish the effect, and the reason is Unknown.
-- In the editor, moving through the animation does not play the effect.
+- In the editor the effect shows the time of the Animation panel, also when you move back. For this `clip_player` must be set. Your functions do not run there.
 
 ### Your own end
 

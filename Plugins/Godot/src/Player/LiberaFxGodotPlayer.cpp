@@ -722,6 +722,10 @@ godot::Array LiberaFxEffect::get_draw_visibility() const
 
 void LiberaFxEffect::_process(double delta)
 {
+    if (clipPreview_) {
+        previewClip();
+        return;
+    }
     if (state_ == STATE_LOADING) {
         pollLibraries();
         return;

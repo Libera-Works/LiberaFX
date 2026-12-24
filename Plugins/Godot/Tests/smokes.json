@@ -1083,6 +1083,10 @@
         {
           "from": "finish/finish-cpu-rockets.lfxp",
           "to": "finish-cpu-rockets.lfxp"
+        },
+        {
+          "from": "finish/finish.txt",
+          "to": "finish.txt"
         }
       ],
       "repoFiles": [

@@ -324,6 +324,7 @@ void LiberaFxEffect::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("_test_read_model_vertices"), &LiberaFxEffect::_test_read_model_vertices);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_procedural_bytes"), &LiberaFxEffect::_test_procedural_bytes);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_break_clock"), &LiberaFxEffect::_test_break_clock);
+    godot::ClassDB::bind_method(godot::D_METHOD("_test_preview_clip"), &LiberaFxEffect::_test_preview_clip);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_shader_cache"), &LiberaFxEffect::_test_shader_cache);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_gpu_dispatch_counts"), &LiberaFxEffect::_test_gpu_dispatch_counts);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_set_gpu_batching", "enabled"), &LiberaFxEffect::_test_set_gpu_batching);

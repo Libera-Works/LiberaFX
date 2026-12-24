@@ -19,7 +19,7 @@ namespace liberafx::godot_adapter {
 
 void LiberaFxEffect::_ready()
 {
-    set_process((playback_ && !paused_) || state_ == STATE_LOADING);
+    set_process(clipPreview_ || (playback_ && !paused_) || state_ == STATE_LOADING);
     if (godot::Engine::get_singleton()->is_editor_hint()) return;
     if (active_) return beginClip();
     if (!autoplay_ || package_.is_null()) return;
@@ -31,6 +31,7 @@ void LiberaFxEffect::_ready()
 void LiberaFxEffect::_exit_tree()
 {
     clipOwnerLeaves(false);
+    clipShown_ = {};
     if (state_ == STATE_IDLE && !active_) return;
     auto* world = LiberaSharedEffectWorld::existing(*this);
     if (world && !world->is_inside_tree()) { // the whole tree is ending

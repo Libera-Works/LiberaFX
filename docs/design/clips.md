@@ -236,6 +236,11 @@ What the player sends (measured with 4.8):
 - An animation that fades out still sends its keys. One node plays one range at a time, so a new range starts it again.
 - A bool on a *Continuous* track flips between the keys and is set in each frame. The track must be *Discrete*.
 
+**In the editor** the node with a `clip_player` shows the picture of the time at which that player stands, also while the time is moved by hand: the last range
+that has begun, on by the difference when the time goes on, from its start again when it goes back, and finished after its end. A longer way goes in steps of 1/30 s,
+and the player is put to each of them, so that a trail has the path of the sword. Then the player stands where it stood. The player's speed counts, `clip_ended` and
+`_clip_ending` do not run, and nothing is saved in the scene.
+
 ## 7. Order and files
 
 Unreal's two notifies with the tests of §3 → Unity Timeline → Sequencer → Godot. The API stage of an engine must be in

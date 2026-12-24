@@ -15,6 +15,7 @@ using godot::AnimationPlayer;
 namespace player_clip_detail {
 
 inline constexpr auto kLbTimeTolerance = 1e-4; // seconds: key times and the player's position are rounded
+inline constexpr auto kLbLongestPreviewStep = 1.0 / 30; // as the other engines' previews
 
 static AnimationPlayer* playerOf(std::uint64_t id)
 {
@@ -63,6 +64,29 @@ static double rangeEnd(const AnimationPlayer& player, const Ref<Animation>& anim
             if (off(key)) return animation->track_get_key_time(track, key) + (forward ? length : -length);
         }
     return natural;
+}
+
+// The last range that has begun at this time of the animation; from < 0: none.
+struct Range final {
+    double from = -1, to = 0;
+};
+
+static Range rangeAt(const AnimationPlayer& player, const Ref<Animation>& animation, const Node* effect, double at)
+{
+    auto range = Range{};
+    const auto track = activeTrack(player, animation, effect);
+    auto on = false;
+    for (auto key = 0; track >= 0 && key < animation->track_get_key_count(track); ++key) {
+        const auto time = turnTime(**animation, track, key, true);
+        const auto value = static_cast<bool>(animation->track_get_key_value(track, key));
+        if (value && !on) {
+            if (time > at + kLbTimeTolerance) break;
+            range = {time, static_cast<double>(animation->get_length())};
+        }
+        else if (!value && on) range.to = time;
+        on = value;
+    }
+    return range;
 }
 
 // How far one frame plays the animation.
@@ -115,8 +139,8 @@ using namespace player_clip_detail;
 void LiberaFxEffect::set_active(bool on)
 {
     if (wrongThread("set_active") || on == active_) return;
-    // In the editor an animation only shows its value here: scrubbing plays nothing (docs/design/clips.md).
-    if (godot::Engine::get_singleton()->is_editor_hint()) {
+    // In the editor the value alone plays nothing: previewClip shows the picture of the animation's time.
+    if (clipPreview_ || godot::Engine::get_singleton()->is_editor_hint()) {
         active_ = on;
         return;
     }
@@ -246,6 +270,68 @@ void LiberaFxEffect::endClipWithoutPlayer(std::int64_t serial)
 void LiberaFxEffect::clipOwnerLeaves(bool forGood)
 {
     if (active_ && !clipWaits_ && !godot::Engine::get_singleton()->is_editor_hint() && (forGood || leavesForGood(this))) endClip(CLIP_END_OWNER_GONE);
+}
+
+void LiberaFxEffect::set_clip_player(const NodePath& path)
+{
+    clipPlayer_ = path;
+    toldClipPlayer_ = false;
+    if (godot::Engine::get_singleton()->is_editor_hint()) startClipPreview();
+}
+
+void LiberaFxEffect::startClipPreview()
+{
+    clipPreview_ = true;
+    set_process(true);
+}
+
+// In the editor the effect shows the picture of the time at which `clip_player` stands, also while that time is moved by hand:
+// on by the difference when it goes on, from the start of the range again when it goes back. Nothing of this is saved.
+void LiberaFxEffect::previewClip()
+{
+    auto* player = clipPlayer_.is_empty() ? nullptr : godot::Object::cast_to<AnimationPlayer>(get_node_or_null(clipPlayer_));
+    const auto name = player ? String(player->get_assigned_animation()) : String{};
+    const auto animation = !name.is_empty() && player->has_animation(name) ? player->get_animation(name) : Ref<Animation>{};
+    const auto at = animation.is_valid() ? static_cast<double>(player->get_current_animation_position()) : 0.0;
+    const auto range = animation.is_valid() ? rangeAt(*player, animation, this, at) : Range{};
+    if (range.from < 0 || package_.is_null()) {
+        if (std::exchange(clipShown_, ClipShown{}).begun) stop();
+        set_process(true);
+        return;
+    }
+    // The effect's own time: an animation that plays faster gives it less.
+    const auto speed = std::abs(static_cast<double>(player->get_speed_scale()));
+    const auto rate = speed > 0 ? speed : 1.0;
+    const auto until = std::max(at - range.from, 0.0), length = range.to - range.from;
+    const auto package = static_cast<std::uint64_t>(package_->get_instance_id());
+    auto& shown = clipShown_;
+    // What the animation moves is moved along, so that a trail has the path of the sword.
+    auto posed = false;
+    const auto pose = [&](double time) {
+        player->seek(time, true, true);
+        posed = true;
+    };
+    if (!shown.begun || shown.animation != name || shown.package != package || shown.from != range.from || shown.length != length ||
+        shown.rate != rate || until < shown.at - kLbTimeTolerance) {
+        shown = {true, false, name, package, range.from, length, rate, 0};
+        if (until > kLbTimeTolerance) pose(range.from);
+        restart();
+    }
+    else if (state_ == STATE_LOADING) pollLibraries();
+    const auto many = until - shown.at > kLbLongestPreviewStep;
+    while (playback_ && until - shown.at > kLbTimeTolerance) {
+        auto next = std::min(until, shown.at + kLbLongestPreviewStep);
+        if (!shown.ended && next > length) next = std::max(shown.at, length);
+        if (many) pose(range.from + next);
+        if (next > shown.at && advance((next - shown.at) / rate) != code(Result::Ok)) break;
+        shown.at = next;
+        if (shown.ended || next < length - kLbTimeTolerance) continue;
+        shown.ended = true;
+        finish();
+    }
+    if (state_ != STATE_LOADING) shown.at = until; // over, or failed: not again in each frame. Loading: made up for later
+    if (posed) player->seek(at, true, true);
+    set_process(true); // the end of a play switches it off
 }
 
 void LiberaFxEffect::endClip(ClipEnd reason)

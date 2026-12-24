@@ -210,7 +210,7 @@ public:
     void set_active(bool on);
     bool get_active() const { return active_; }
     // The AnimationPlayer with that key: when it stops, or plays something else, before the key that ends the range.
-    void set_clip_player(const NodePath& path) { clipPlayer_ = path; toldClipPlayer_ = false; }
+    void set_clip_player(const NodePath& path);
     NodePath get_clip_player() const { return clipPlayer_; }
     // Why the range ended: the same reasons in every engine. Unknown is said, never guessed.
     enum ClipEnd { CLIP_END_UNKNOWN = 0, CLIP_END_REACHED_END, CLIP_END_BLENDING_OUT, CLIP_END_INTERRUPTED, CLIP_END_JUMPED, CLIP_END_OWNER_GONE };
@@ -355,6 +355,7 @@ public:
     std::int64_t _test_procedural_bytes();
     // #290: moves the host's clock ahead, so every later advance fails (time may not go back).
     int _test_break_clock();
+    void _test_preview_clip() { startClipPreview(); } // as in the editor
     // #268: compute shaders compiled and reused through the SPIR-V cache since the process started (compiles, hits).
     Dictionary _test_shader_cache();
     // #274: GPU particle simulation since the last call (any player): compute lists, dispatches and uploads; reading resets.
@@ -772,6 +773,17 @@ private:
     void clipPlayerLeaves();
     void endClipWithoutPlayer(std::int64_t serial);
     void clipOwnerLeaves(bool forGood);
+    // In the editor: what is shown of the range at which the animation stands. Times in seconds of the animation.
+    struct ClipShown final {
+        bool begun = false, ended = false;
+        String animation;
+        std::uint64_t package = 0;
+        double from = 0, length = 0, rate = 1, at = 0; // at: since the start of the range
+    };
+    void startClipPreview();
+    void previewClip();
+    ClipShown clipShown_;
+    bool clipPreview_ = false; // never in a game
     NodePath clipPlayer_;
     Clip clip_;
     std::uint64_t clipSerial_ = 0;

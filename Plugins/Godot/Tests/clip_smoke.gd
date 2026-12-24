@@ -20,6 +20,11 @@ const SCRIPT := """extends LiberaFxEffect
 var log: Array
 var keep := false
 var state_at_end := -1
+var spots: Array[float] = [] # where an animation has put it, one after another
+var spot := 0.0:
+	set(value):
+		spot = value
+		spots.append(value)
 func _clip_ending(reason: int, progress: float) -> bool:
 	log.append([reason, progress])
 	state_at_end = get_state()
@@ -77,6 +82,10 @@ func run() -> void:
 	await off_outside()
 	await loops()
 	await long_loops()
+	if ClassDB.class_has_method("LiberaFxEffect", "_test_preview_clip"):
+		await preview()
+	else:
+		check(false, "build with LIBERAFX_GODOT_TEST_HOOKS=ON")
 	await handled()
 	await again()
 	if failures == 0:
@@ -246,6 +255,58 @@ func long_loops() -> void:
 			await clear()
 
 
+# The editor moves the time by hand: the effect shows the picture of that time, whichever way it was reached.
+func preview() -> void:
+	build()
+	effect._test_preview_clip()
+	player.assigned_animation = "swing"
+	var pictures := {}
+	# [time, seconds of the effect; -1: nothing is shown]
+	for step: Array in [[0.05, -1.0], [0.3, 0.2], [0.32, 0.22], [0.2, 0.1], [0.3, 0.2], [0.55, 0.45], [0.3, 0.2], [0.0, -1.0], [0.3, 0.2]]:
+		player.seek(step[0], true)
+		await process_frame
+		await process_frame
+		var shown: float = effect.get_effect_time() if effect.get_state() != 0 else -1.0
+		check(absf(shown - step[1]) < 1e-3, "the preview at %s s shows the effect at %s s, wanted %s" % [step[0], shown, step[1]])
+		check(is_equal_approx(player.current_animation_position, step[0]), "the preview leaves the animation where it stands")
+		check(effect.get_state() == (0 if step[1] < 0.0 else PLAYING if step[0] < OFF else ENDING), "the preview at %s s: state %d" % [step[0], effect.get_state()])
+		var picture := places()
+		check(step[1] < 0.0 or picture.size() > 0, "the preview at %s s has particles" % step[0])
+		check(not pictures.has(step[0]) or pictures[step[0]] == picture, "the same time shows the same particles: %s s" % step[0])
+		pictures[step[0]] = picture
+	check(ends.is_empty(), "the preview calls none of the project's functions")
+	player.speed_scale = 2.0
+	await process_frame
+	await process_frame
+	check(absf(effect.get_effect_time() - 0.1) < 1e-3, "an animation of double speed: %s" % effect.get_effect_time())
+	player.assigned_animation = "other"
+	await process_frame
+	await process_frame
+	check(effect.get_state() == 0, "another animation shows none of this one")
+	await clear()
+
+	# What the animation moves is moved along: the effect sees each place on the way.
+	build()
+	effect._test_preview_clip()
+	var moving := animation(ON, OFF, 0.6)
+	var track := moving.add_track(Animation.TYPE_VALUE)
+	moving.track_set_path(track, "Effect:spot")
+	moving.track_insert_key(track, 0.0, 0.0)
+	moving.track_insert_key(track, 0.6, 6.0)
+	player.get_animation_library("").add_animation("moving", moving)
+	player.assigned_animation = "moving"
+	player.seek(0.3, true)
+	effect.spots.clear()
+	await process_frame
+	await process_frame
+	var spots: Array[float] = effect.spots
+	print("OBS: the preview's way: %s" % [spots])
+	check(spots.size() >= 7 and absf(spots[0] - 1.0) < 1e-3 and spots == sorted(spots) and absf(effect.spot - 3.0) < 1e-3,
+		"the animation is put to each step from the start of the range to the time: %s" % [spots])
+	check(absf(effect.get_effect_time() - 0.2) < 1e-3, "the moving effect's time: %s" % effect.get_effect_time())
+	await clear()
+
+
 # The script returns true: it has ended the effect itself, so nothing else does.
 func handled() -> void:
 	build()
@@ -297,6 +358,21 @@ func build(watched := true) -> void:
 		effect.clip_player = NodePath("../Player")
 	generation = effect.get_playback_generation()
 	root.add_child(scene)
+
+
+func places() -> PackedFloat64Array:
+	var result := PackedFloat64Array()
+	for line in FileAccess.get_file_as_string("res://finish.txt").split("\n"):
+		var words := line.strip_edges().split(" ")
+		if words.size() == 2 and words[0].begins_with("finish-cpu-rockets."):
+			result.append_array(effect._test_read_cpu_particles(words[1]))
+	return result
+
+
+func sorted(values: Array[float]) -> Array[float]:
+	var result := values.duplicate()
+	result.sort()
+	return result
 
 
 func animation(on: float, off: float, length: float, loop := false, mode := Animation.UPDATE_DISCRETE) -> Animation:
