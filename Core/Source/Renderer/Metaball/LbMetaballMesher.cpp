@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <limits>
+#include <type_traits>
 
 namespace liberafx::metaball {
 namespace metaball_mesher_detail {
@@ -324,6 +325,7 @@ constexpr std::int32_t kBrick = 8;
 constexpr std::int32_t kBrickRows = kBrick * kBrick;
 constexpr std::int32_t kBrickPoints = kBrickRows * kBrick;
 constexpr std::int32_t kMaxAxis = 96;
+constexpr std::size_t kThreadedReaches = 256; // balls times the bricks they reach
 
 struct Grid {
     float origin[3]{};
@@ -602,6 +604,24 @@ struct Field {
     }
 };
 
+// Triangle corners of each of the 256 cases.
+struct CornerCounts {
+    std::uint8_t of[256]{};
+    constexpr CornerCounts() {
+        for (int cube = 0; cube < 256; ++cube)
+            while (kTriTable[cube][of[cube]] != -1) ++of[cube];
+    }
+};
+constexpr CornerCounts kCornerCounts{};
+
+// work(index) for each index, on the game's threads. Each index writes only what is its own, so the threads change nothing.
+template <typename Work>
+void ForEach(const Threads& threads, std::size_t count, Work&& work) {
+    using Type = std::remove_reference_t<Work>;
+    parallelFor(threads, static_cast<std::uint32_t>(count),
+        [](void* context, std::uint32_t index) noexcept { (*static_cast<Type*>(context))(index); }, &work);
+}
+
 } // namespace metaball_mesher_detail
 using namespace metaball_mesher_detail;
 
@@ -609,13 +629,15 @@ const int* TriTable() {
     return &kTriTable[0][0];
 }
 
-Mesh BuildMesh(const Sphere* spheres, std::size_t count, const Settings& settings) {
+Mesh BuildMesh(const Sphere* spheres, std::size_t count, const Settings& settings, const Threads& gameThreads) {
     Mesh mesh;
     Grid grid;
     if (!MakeGrid(spheres, count, settings, grid)) return mesh;
     Bricks bricks;
     FindBricks(spheres, count, grid, bricks);
     const auto brickCount = bricks.places.size();
+    // A small surface is done before other threads wake up.
+    const auto threads = bricks.balls.size() < kThreadedReaches ? Threads{} : gameThreads;
     const float iso = settings.isoLevel;
 
     // The field, and which points are inside.
@@ -625,20 +647,27 @@ Mesh BuildMesh(const Sphere* spheres, std::size_t count, const Settings& setting
         return place.y * kBrick + row % kBrick < grid.size[1] && place.z * kBrick + row / kBrick < grid.size[2];
     };
     const auto points = RowBits::first(grid.size[0]);
-    for (std::size_t brick = 0; brick < brickCount; ++brick) {
+    std::vector<std::uint8_t> insideBytes(brickCount * kBrickRows);
+    ForEach(threads, brickCount, [&](std::size_t brick) {
         float* density = bricks.density.data() + brick * kBrickPoints;
         ForBallRows(spheres, grid, bricks, brick, [](std::int32_t) { return true; },
             [&](std::int32_t row, const float (&field)[kBrick], const Sphere&) {
                 float* out = density + row * kBrick;
                 for (std::int32_t i = 0; i < kBrick; ++i) out[i] += field[i];
             });
-        const auto& place = bricks.places[brick];
         for (std::int32_t row = 0; row < kBrickRows; ++row) {
-            if (!inGrid(place, row)) continue;
             unsigned bits = 0;
             for (std::int32_t i = 0; i < kBrick; ++i) bits |= static_cast<unsigned>(density[row * kBrick + i] >= iso) << i;
-            inside.at(place.y * kBrick + row % kBrick, place.z * kBrick + row / kBrick)
-                .setByte(place.x, static_cast<std::uint8_t>(bits & points.byte(place.x)));
+            insideBytes[brick * kBrickRows + static_cast<std::size_t>(row)] = static_cast<std::uint8_t>(bits);
+        }
+    });
+    for (std::size_t brick = 0; brick < brickCount; ++brick) {
+        const auto& place = bricks.places[brick];
+        for (std::int32_t row = 0; row < kBrickRows; ++row) {
+            const auto bits = insideBytes[brick * kBrickRows + static_cast<std::size_t>(row)];
+            if (bits != 0 && inGrid(place, row))
+                inside.at(place.y * kBrick + row % kBrick, place.z * kBrick + row / kBrick)
+                    .setByte(place.x, static_cast<std::uint8_t>(bits & points.byte(place.x)));
         }
     }
 
@@ -654,13 +683,13 @@ Mesh BuildMesh(const Sphere* spheres, std::size_t count, const Settings& setting
         return out;
     };
     bricks.color.assign(brickCount * kBrickPoints * 4, 0.0f);
-    for (std::size_t brick = 0; brick < brickCount; ++brick) {
+    ForEach(threads, brickCount, [&](std::size_t brick) {
         const auto& place = bricks.places[brick];
         std::uint64_t asked = 0;
         for (std::int32_t row = 0; row < kBrickRows; ++row)
             if (inGrid(place, row) && nextToSurface(place.y * kBrick + row % kBrick, place.z * kBrick + row / kBrick).byte(place.x) != 0)
                 asked |= 1ull << row;
-        if (asked == 0) continue;
+        if (asked == 0) return;
         float* color = bricks.color.data() + brick * kBrickPoints * 4;
         ForBallRows(spheres, grid, bricks, brick, [asked](std::int32_t row) { return (asked >> row & 1u) != 0; },
             [&](std::int32_t row, const float (&field)[kBrick], const Sphere& s) {
@@ -669,7 +698,7 @@ Mesh BuildMesh(const Sphere* spheres, std::size_t count, const Settings& setting
                     for (std::int32_t i = 0; i < kBrick; ++i) out[i] += field[i] * s.color[c];
                 }
             });
-    }
+    });
 
     // One vertex for each place where the surface crosses the grid, shared by the triangles around it.
     const auto rowAt = [&](std::int32_t y, std::int32_t z) {
@@ -687,7 +716,8 @@ Mesh BuildMesh(const Sphere* spheres, std::size_t count, const Settings& setting
     if (vertexCount == 0) return mesh;
     mesh.vertices.resize(vertexCount);
     const Field field{grid, bricks};
-    for (std::int32_t z = 0; z < grid.size[2]; ++z)
+    ForEach(threads, static_cast<std::size_t>(grid.size[2]), [&](std::size_t layer) {
+        const auto z = static_cast<std::int32_t>(layer);
         for (std::int32_t y = 0; y < grid.size[1]; ++y)
             for (int axis = 0; axis < 3; ++axis) {
                 auto* out = mesh.vertices.data() + vertexRows[rowAt(y, z)].first[axis];
@@ -695,11 +725,12 @@ Mesh BuildMesh(const Sphere* spheres, std::size_t count, const Settings& setting
                     *out++ = field.vertex({x, y, z}, {x + (axis == 0), y + (axis == 1), z + (axis == 2)}, iso);
                 });
             }
+    });
 
-    // The triangles of the cells that the surface passes through: x fastest, then y, then z.
-    mesh.indices.reserve(static_cast<std::size_t>(vertexCount) * 6);
+    // The triangles of the cells that the surface passes through: x fastest, then y, then z. First how many corners each
+    // layer of cells has, then each layer writes its own.
     const auto cellsOfRow = RowBits::first(grid.size[0] - 1);
-    for (std::int32_t z = 0; z < grid.size[2] - 1; ++z)
+    const auto forCells = [&](std::int32_t z, auto&& row, auto&& cell) {
         for (std::int32_t y = 0; y < grid.size[1] - 1; ++y) {
             const RowBits rows[4]{inside.at(y, z), inside.at(y, z + 1), inside.at(y + 1, z), inside.at(y + 1, z + 1)};
             const auto any = rows[0] | rows[1] | rows[2] | rows[3];
@@ -707,25 +738,47 @@ Mesh BuildMesh(const Sphere* spheres, std::size_t count, const Settings& setting
             const auto all = rows[0] & rows[1] & rows[2] & rows[3];
             const auto mixed = ((any | any.after()) ^ (all & all.after())) & cellsOfRow;
             if (!mixed.any()) continue;
-            Pairs pairs[3][4];
-            for (int axis = 0; axis < 3; ++axis)
-                for (int corner = 0; corner < 4; ++corner) {
-                    const auto py = y + corner / 2, pz = z + corner % 2;
-                    pairs[axis][corner] = {PairsAlong(inside, grid.size[0], axis, py, pz), vertexRows[rowAt(py, pz)].first[axis]};
-                }
+            row(y);
             mixed.each([&](std::int32_t x) {
                 int cube = 0;
                 for (int c = 0; c < 8; ++c)
                     cube |= rows[kCornerOffset[c][1] * 2 + kCornerOffset[c][2]].bit(x + kCornerOffset[c][0]) << c;
+                cell(x, cube);
+            });
+        }
+    };
+    const auto layers = static_cast<std::size_t>(grid.size[2] - 1);
+    std::vector<std::size_t> firstCorner(layers + 1, 0);
+    ForEach(threads, layers, [&](std::size_t z) {
+        std::size_t corners = 0;
+        forCells(static_cast<std::int32_t>(z), [](std::int32_t) {}, [&](std::int32_t, int cube) { corners += kCornerCounts.of[cube]; });
+        firstCorner[z + 1] = corners;
+    });
+    for (std::size_t z = 0; z < layers; ++z) firstCorner[z + 1] += firstCorner[z];
+    mesh.indices.resize(firstCorner[layers]);
+    ForEach(threads, layers, [&](std::size_t layer) {
+        if (firstCorner[layer] == firstCorner[layer + 1]) return;
+        const auto z = static_cast<std::int32_t>(layer);
+        auto* out = mesh.indices.data() + firstCorner[layer];
+        Pairs pairs[3][4];
+        forCells(z,
+            [&](std::int32_t y) {
+                for (int axis = 0; axis < 3; ++axis)
+                    for (int corner = 0; corner < 4; ++corner) {
+                        const auto py = y + corner / 2, pz = z + corner % 2;
+                        pairs[axis][corner] = {PairsAlong(inside, grid.size[0], axis, py, pz), vertexRows[rowAt(py, pz)].first[axis]};
+                    }
+            },
+            [&](std::int32_t x, int cube) {
                 std::uint32_t vertices[12]{};
                 for (int e = 0; e < 12; ++e) {
                     if ((kEdgeTable[cube] >> e & 1) == 0) continue;
                     const auto& edge = kCellEdges[e];
                     vertices[e] = pairs[edge.axis][edge.y * 2 + edge.z].vertex(x + edge.x);
                 }
-                for (int i = 0; kTriTable[cube][i] != -1; ++i) mesh.indices.push_back(vertices[kTriTable[cube][i]]);
+                for (int i = 0; kTriTable[cube][i] != -1; ++i) *out++ = vertices[kTriTable[cube][i]];
             });
-        }
+    });
     return mesh;
 }
 

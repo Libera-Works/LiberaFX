@@ -1,4 +1,6 @@
 #pragma once
+#include "liberafx/engine/Host/LbThreads.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -50,7 +52,9 @@ constexpr std::uint32_t GpuVertexBudget(std::int32_t maxGridResolution) {
 }
 
 /// Evaluates the Wyvill metaball scalar field on a bounded 3D grid and extracts
-/// an iso-surface triangle mesh with central-difference normals and blended vertex colors.
-LIBERA_RUNTIME_CORE_API Mesh BuildMesh(const Sphere* spheres, std::size_t count, const Settings& settings);
+/// an iso-surface triangle mesh with central-difference normals and blended vertex colors. Triangles share
+/// their vertices. A large surface uses the game's threads when it gets them; the mesh is the same bit for bit.
+LIBERA_RUNTIME_CORE_API Mesh BuildMesh(const Sphere* spheres, std::size_t count, const Settings& settings,
+                                       const Threads& threads = {});
 
 } // namespace liberafx::metaball
