@@ -4,8 +4,9 @@
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
-// LiberaMathF*: the Fast functions behind the FSin family of nodes, constant for constant the algorithm of Core's
-// Core/Source/Math/LbFastMath.cpp (liberafx_gpu_math_parity_tests compiles this file as C++ and compares the bits).
+// LiberaMathF*: the Fast functions behind the FSin family of nodes. Core runs this text too (#395): LbFastMath.cpp calls the C++
+// that Core/Source/Math/FastMathCpp.cmake makes of it, so the CPU and an IEEE device have the same bits. After a change run
+// cmake -P Core/Source/Math/FastMathCpp.cmake and the same with Core/Source/Procedural/PixelShaderCpp.cmake.
 // LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
 // double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
@@ -15,6 +16,13 @@ bool LiberaMathFinite(float x) { return (asuint(x) & 0x7f800000u) != 0x7f800000u
 bool LiberaMathNegative(float x) { return (asuint(x) & 0x80000000u) != 0u; }
 float LiberaMathNaN() { return asfloat(0x7fc00000u); }
 float LiberaMathInfinity() { return asfloat(0x7f800000u); }
+
+// floor of a number that fits an int. A CPU has no fast floor everywhere, but the way to an int and back is.
+int LiberaMathFloorInt(float x)
+{
+    int whole = int(x);
+    return whole - (float(whole) > x ? 1 : 0);
+}
 
 // 2^n for n in [-252, 254] as two exact power-of-two factors.
 float LiberaMathScale(float value, int n)
@@ -26,17 +34,14 @@ float LiberaMathScale(float value, int n)
 
 // Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
 // two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
-// same bits on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more. The loop hint saves FXC a lot.
+// same bits on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more; a usual angle needs none. The loop hint saves FXC a lot.
 float LiberaMathWrapTwoPi(float x)
 {
     float y = x;
-    LIBERA_LOOP for (int round = 0; round < 24; round++)
+    LIBERA_LOOP for (int round = 0; abs(y) > 65536.0f && round < 24; round++)
     {
-        if (y > 65536.0f || y < -65536.0f)
-        {
-            float m = asfloat(asuint(floor(y * 0.159154943f)) & 0xffff0000u);
-            y = (y - m * 6.283203125f) - m * -1.7817598e-05f;
-        }
+        float m = asfloat(asuint(floor(y * 0.159154943f)) & 0xffff0000u);
+        y = (y - m * 6.283203125f) - m * -1.7817598e-05f;
     }
     return y;
 }
@@ -46,12 +51,11 @@ float LiberaMathWrapTwoPi(float x)
 // One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 float2 LiberaMathFReduce(float x)
 {
-    float y = x;
-    y = LiberaMathWrapTwoPi(y);
-    float n = floor(y * 0.318309886f + 0.5f);
+    float y = LiberaMathWrapTwoPi(x);
+    int k = LiberaMathFloorInt(y * 0.318309886f + 0.5f);
+    float n = float(k);
     float r = (y - n * 3.140625f) - n * 9.67653589793e-4f;
-    float signValue = 1.0f - 2.0f * (n - 2.0f * floor(n * 0.5f));
-    return float2(r, signValue);
+    return float2(r, float(1 - ((k & 1) << 1)));
 }
 // Minimax over |r| <= pi/2: sine odd degree 7, cosine even degree 8.
 float LiberaMathFKernelSin(float r)
@@ -84,10 +88,11 @@ float LiberaMathFTan(float x)
 }
 float LiberaMathFExpKernel(float x)
 {
-    float n = floor(x * 1.44269504f + 0.5f);
+    int k = LiberaMathFloorInt(x * 1.44269504f + 0.5f);
+    float n = float(k);
     float r = (x - n * 0.693359375f) - n * -2.12194440e-4f;
     float p = (1.0f + r) + (r * r) * (4.999920177e-01f + r * (1.666713329e-01f + r * (4.189449810e-02f + r * 8.312040658e-03f)));
-    return LiberaMathScale(p, int(n));
+    return LiberaMathScale(p, k);
 }
 float LiberaMathFExp(float x)
 {

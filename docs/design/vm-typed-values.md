@@ -1124,8 +1124,8 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
     depend on the GPU vendor's transcendental approximations. The tools read the interpreter's values from this source
     compiled into Core (`libera_gpu_pure_operation`, #291); no C# copy exists.
   - **Tolerance (accurate GPU functions against Core's double-evaluated `LbDeterministicMath`), measured by
-    `liberafx_gpu_math_parity_tests`.** The `.lsl` is compiled as C++, with float literals suffixed at configure
-    time. Error is measured relative to max(|expected|, 1):
+    `liberafx_gpu_math_parity_tests`.** The test compiles the checked-in C++ of the `.lsl`
+    (`LbFastMath.generated.inl`). Error is measured relative to max(|expected|, 1):
 
     | Function | Measured error | Bound |
     |---|---|---|
@@ -1154,7 +1154,7 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
       entry. A per-node option would be an Enum input, which keeps a stage off the batched path and makes the
       accuracy invisible on the canvas.
     - Implementation:
-      - Core: `LbFastMath.h/.cpp`, float-only. Bits are identical on x64 and ARM64.
+      - One text for the CPU and the GPU: `LiberaMath.lsl` (`LiberaMathF*`). `LbFastMath.cpp` compiles it as C++ (#395), float-only. Bits are identical on x64 and ARM64.
         - FSin, FCos, FTan: one float reduction by π (`n = floor(x/π + 0.5)`, `r = (x - n·3.140625) - n·9.6765e-4`,
           exact for |n| < 2^16) and a minimax polynomial over |r| ≤ π/2: sine odd degree 7, cosine even degree 8,
           tan = sin/cos of the same r. The sign (-1)^n is a multiply by ±1, so there is no branch on the data.
@@ -1165,9 +1165,8 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
       - Tools: `libera_gpu_pure_operation` (the `.lsl` compiled into Core, #291).
       - Render Graph: lowering to the same GPU ops.
     - Every place that offers Sin offers the F nodes too (`places` as Sin).
-    - The Fast algorithms are the same in Core, `.lsl` and C#:
-      - `liberafx_gpu_math_parity_tests`: the shim gives 0 mismatches over 65,536 inputs per function.
-      - The `LiberaFx.Converter.Gpu.Tests` twin test: the C# digests equal Core's per-function digests.
+    - The Fast algorithms have one text, so no test compares copies of them:
+      - `liberafx_fast_math_current`: the checked-in C++ is the one of the present `.lsl`.
       - The determinism check (`libera_math_determinism_check`) covers them. Its golden digests were re-recorded once
         for the added functions and the bounded large-angle reduction; the 17 accurate digests did not change.
     - Accuracy, from `liberafx_deterministic_math_tests`, against the double C library:

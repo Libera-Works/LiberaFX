@@ -129,8 +129,9 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
-// LiberaMathF*: the Fast functions behind the FSin family of nodes, constant for constant the algorithm of Core's
-// Core/Source/Math/LbFastMath.cpp (liberafx_gpu_math_parity_tests compiles this file as C++ and compares the bits).
+// LiberaMathF*: the Fast functions behind the FSin family of nodes. Core runs this text too (#395): LbFastMath.cpp calls the C++
+// that Core/Source/Math/FastMathCpp.cmake makes of it, so the CPU and an IEEE device have the same bits. After a change run
+// cmake -P Core/Source/Math/FastMathCpp.cmake and the same with Core/Source/Procedural/PixelShaderCpp.cmake.
 // LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
 // double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
@@ -140,6 +141,13 @@ bool LiberaMathFinite(float x) { return (asuint(x) & 0x7f800000u) != 0x7f800000u
 bool LiberaMathNegative(float x) { return (asuint(x) & 0x80000000u) != 0u; }
 float LiberaMathNaN() { return asfloat(0x7fc00000u); }
 float LiberaMathInfinity() { return asfloat(0x7f800000u); }
+
+// floor of a number that fits an int. A CPU has no fast floor everywhere, but the way to an int and back is.
+int LiberaMathFloorInt(float x)
+{
+    int whole = int(x);
+    return whole - (float(whole) > x ? 1 : 0);
+}
 
 // 2^n for n in [-252, 254] as two exact power-of-two factors.
 float LiberaMathScale(float value, int n)
@@ -151,17 +159,14 @@ float LiberaMathScale(float value, int n)
 
 // Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
 // two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
-// same bits on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more. The loop hint saves FXC a lot.
+// same bits on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more; a usual angle needs none. The loop hint saves FXC a lot.
 float LiberaMathWrapTwoPi(float x)
 {
     float y = x;
-    for (int round = 0; round < 24; round++)
+    for (int round = 0; abs(y) > 65536.0 && round < 24; round++)
     {
-        if (y > 65536.0 || y < -65536.0)
-        {
-            float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
-            y = (y - m * 6.283203125) - m * -1.7817598e-05;
-        }
+        float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
+        y = (y - m * 6.283203125) - m * -1.7817598e-05;
     }
     return y;
 }
@@ -171,12 +176,11 @@ float LiberaMathWrapTwoPi(float x)
 // One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
-    float y = x;
-    y = LiberaMathWrapTwoPi(y);
-    float n = floor(y * 0.318309886 + 0.5);
+    float y = LiberaMathWrapTwoPi(x);
+    int k = LiberaMathFloorInt(y * 0.318309886 + 0.5);
+    float n = float(k);
     float r = (y - n * 3.140625) - n * 9.67653589793e-4;
-    float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
-    return vec2(r, signValue);
+    return vec2(r, float(1 - ((k & 1) << 1)));
 }
 // Minimax over |r| <= pi/2: sine odd degree 7, cosine even degree 8.
 float LiberaMathFKernelSin(float r)
@@ -209,10 +213,11 @@ float LiberaMathFTan(float x)
 }
 float LiberaMathFExpKernel(float x)
 {
-    float n = floor(x * 1.44269504 + 0.5);
+    int k = LiberaMathFloorInt(x * 1.44269504 + 0.5);
+    float n = float(k);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
     float p = (1.0 + r) + (r * r) * (4.999920177e-01 + r * (1.666713329e-01 + r * (4.189449810e-02 + r * 8.312040658e-03)));
-    return LiberaMathScale(p, int(n));
+    return LiberaMathScale(p, k);
 }
 float LiberaMathFExp(float x)
 {
@@ -247,7 +252,8 @@ float LiberaMathFLogKernel(float x)
     float f = split.y - 1.0;
     float s = f / (2.0 + f);
     float z = s * s;
-    float twoS = 2.0 * s;
+)LFX"
+R"LFX(    float twoS = 2.0 * s;
     float fraction = twoS + (twoS * z) * (3.333339152e-01 + z * (1.998831355e-01 + z * 1.494919857e-01));
     return split.x * 0.693359375 + (split.x * -2.12194440e-4 + fraction);
 }
@@ -255,8 +261,7 @@ float LiberaMathFLog(float x)
 {
     if (x != x || x < 0.0) return LiberaMathNaN();
     if (x == 0.0) return -LiberaMathInfinity();
-)LFX"
-R"LFX(    if (!LiberaMathFinite(x)) return x;
+    if (!LiberaMathFinite(x)) return x;
     return LiberaMathFLogKernel(x);
 }
 float LiberaMathFAtanUnit(float t)
@@ -557,7 +562,8 @@ vec3 LiberaFormulaCross(vec3 x, vec3 y) { return cross(x, y); }
 vec3 LiberaGpuCross(vec3 x, vec3 y)
 {
     vec3 value = LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaCross(x, y) : vec3(0.0, 0.0, 0.0);
-    return LiberaFinite(value) ? value : vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(    return LiberaFinite(value) ? value : vec3(0.0, 0.0, 0.0);
 }
 
 float LiberaFormulaLength(vec4 v)
@@ -569,8 +575,7 @@ float LiberaFormulaLength(vec4 v)
 float LiberaGpuLength(vec4 v)
 {
     float value = LiberaFinite(v) ? LiberaFormulaLength(v) : 0.0;
-)LFX"
-R"LFX(    return LiberaFinite(value) ? value : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
 }
 
 vec4 LiberaFormulaNormalize(vec4 v)
@@ -815,15 +820,15 @@ vec4 LiberaNoiseCells(vec2 p, vec2 period, uint seed, uint metric, uint result)
 float LiberaNoiseGabor(vec2 p, vec2 period, uint seed, vec3 shape)
 {
     vec2 cell = floor(p);
-    vec2 f = p - cell;
+)LFX"
+R"LFX(    vec2 f = p - cell;
     float sum = 0.0;
     for (uint i = 0u; i < 36u; i++)
     {
         uint column = i / 4u;
         vec2 place = vec2(float(column - (column / 3u) * 3u) - 1.0, float(column / 3u) - 1.0);
         uint salt = seed + (i - column * 4u) * 0x3c6ef372u;
-)LFX"
-R"LFX(        vec2 offset = f - place - LiberaNoisePair(LiberaNoiseHash(cell + place, period, salt));
+        vec2 offset = f - place - LiberaNoisePair(LiberaNoiseHash(cell + place, period, salt));
         float inside = max(1.0 - dot(offset, offset), 0.0);
         if (inside > 0.0)
         {
@@ -1068,14 +1073,14 @@ vec2 LiberaPolar(vec2 uv, vec2 middle, float turn, float scale)
 
 // ---- A sphere, whose UV goes once around it (u) and from the lower pole to the upper one (v), as the Sphere of a Procedural Model has it.
 
-// The arc sine of one weight of a face, times the sine of the angle between two corners.
+)LFX"
+R"LFX(// The arc sine of one weight of a face, times the sine of the angle between two corners.
 float LiberaSphereArc(float weight)
 {
     float x = saturate(weight * 0.894427191);
     return LiberaMathAtan2(x, sqrt(max(1.0 - x * x, 0.0)));
 }
-)LFX"
-R"LFX(// Hexagons on a sphere: the places nearest to the points of a triangle grid on an icosahedron, one of whose 12 corners is at
+// Hexagons on a sphere: the places nearest to the points of a triangle grid on an icosahedron, one of whose 12 corners is at
 // each pole. The cells at the corners have five sides, as no sphere has hexagons alone. parts: how many cells an edge of the icosahedron
 // has; there are 5 * parts cells around the middle and 10 * parts * parts + 2 in all. The result is as that of LiberaTiles, with the
 // middle in UV and near the place, also over the seam. The sphere is folded to a tenth: half of one of the five sectors, above the equator.
@@ -1299,13 +1304,13 @@ float PixelSmooth(float lo, float hi, float value)
 vec2 PixelDirection(float degrees)
 {
     float angle = degrees * 0.0174532925199433;
-    return vec2(LiberaMathCos(angle), LiberaMathSin(angle));
+)LFX"
+R"LFX(    return vec2(LiberaMathCos(angle), LiberaMathSin(angle));
 }
 
 // The one-number forms of the shared operation table (GpuShared/GpuSupport.lsl has the same rules): a value that has no
 // answer is 0. One call site runs them lane by lane.
-)LFX"
-R"LFX(float PixelScalar(uint op, float a, float b, float c)
+float PixelScalar(uint op, float a, float b, float c)
 {
     // Power of a positive base, in one step with its limit.
     if (op == 1006u)
@@ -1579,15 +1584,15 @@ vec4 PixelLines(vec2 uv, uint table, bool isRound)
         if (i == 0u || at % 4u == 0u) four = PixelRow(entries + at / 4u);
         uint entry = uint(PixelLane(four, at % 4u));
         uint piece = pieces + entry / 2u * 3u;
-        vec4 left = PixelRow(piece);
+)LFX"
+R"LFX(        vec4 left = PixelRow(piece);
         vec4 right = PixelRow(piece + 1u);
         vec4 how = PixelRow(piece + 2u);
         float value = -reach;
         bool ready = true;
         if (isRound)
         {
-)LFX"
-R"LFX(            vec2 edge = PixelRoundPiece(p, left.xy, left.zw, right.x, right.y);
+            vec2 edge = PixelRoundPiece(p, left.xy, left.zw, right.x, right.y);
             value = edge.x < 0.0 ? edge.x * mix(how.x, how.y, edge.y) : edge.x;
         }
         else
@@ -1824,10 +1829,10 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
 
 #ifndef LIBERA_IMPORT_SURFACE
 #define LIBERA_IMPORT_SURFACE
-// What a Procedural Material's Blend does with a pixel's opacity (docs/design/opaque-masked.md), one rule for every engine.
-// surface: procedural_adapter::surfaceValue (LbProceduralAdapter.h): -2 Alpha or Additive, -1 Opaque, else a masked
 )LFX"
-R"LFX(// material's cutoff. Portable Libera shader source: see docs/design/shader-sdk.md.
+R"LFX(// What a Procedural Material's Blend does with a pixel's opacity (docs/design/opaque-masked.md), one rule for every engine.
+// surface: procedural_adapter::surfaceValue (LbProceduralAdapter.h): -2 Alpha or Additive, -1 Opaque, else a masked
+// material's cutoff. Portable Libera shader source: see docs/design/shader-sdk.md.
 // Whether a masked material leaves the pixel out: it draws where the opacity is the cutoff or more.
 bool LiberaSurfaceCut(float opacity, float surface) { return surface >= 0.0 && !(opacity >= surface); }
 // What is blended: an opaque material, and what a masked one keeps, covers all of the pixel.
@@ -2084,8 +2089,9 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
-// LiberaMathF*: the Fast functions behind the FSin family of nodes, constant for constant the algorithm of Core's
-// Core/Source/Math/LbFastMath.cpp (liberafx_gpu_math_parity_tests compiles this file as C++ and compares the bits).
+// LiberaMathF*: the Fast functions behind the FSin family of nodes. Core runs this text too (#395): LbFastMath.cpp calls the C++
+// that Core/Source/Math/FastMathCpp.cmake makes of it, so the CPU and an IEEE device have the same bits. After a change run
+// cmake -P Core/Source/Math/FastMathCpp.cmake and the same with Core/Source/Procedural/PixelShaderCpp.cmake.
 // LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
 // double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
@@ -2095,6 +2101,13 @@ bool LiberaMathFinite(float x) { return (asuint(x) & 0x7f800000u) != 0x7f800000u
 bool LiberaMathNegative(float x) { return (asuint(x) & 0x80000000u) != 0u; }
 float LiberaMathNaN() { return asfloat(0x7fc00000u); }
 float LiberaMathInfinity() { return asfloat(0x7f800000u); }
+
+// floor of a number that fits an int. A CPU has no fast floor everywhere, but the way to an int and back is.
+int LiberaMathFloorInt(float x)
+{
+    int whole = int(x);
+    return whole - (float(whole) > x ? 1 : 0);
+}
 
 // 2^n for n in [-252, 254] as two exact power-of-two factors.
 float LiberaMathScale(float value, int n)
@@ -2106,17 +2119,14 @@ float LiberaMathScale(float value, int n)
 
 // Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
 // two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
-// same bits on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more. The loop hint saves FXC a lot.
+// same bits on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more; a usual angle needs none. The loop hint saves FXC a lot.
 float LiberaMathWrapTwoPi(float x)
 {
     float y = x;
-    for (int round = 0; round < 24; round++)
+    for (int round = 0; abs(y) > 65536.0 && round < 24; round++)
     {
-        if (y > 65536.0 || y < -65536.0)
-        {
-            float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
-            y = (y - m * 6.283203125) - m * -1.7817598e-05;
-        }
+        float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
+        y = (y - m * 6.283203125) - m * -1.7817598e-05;
     }
     return y;
 }
@@ -2126,12 +2136,11 @@ float LiberaMathWrapTwoPi(float x)
 // One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
-    float y = x;
-    y = LiberaMathWrapTwoPi(y);
-    float n = floor(y * 0.318309886 + 0.5);
+    float y = LiberaMathWrapTwoPi(x);
+    int k = LiberaMathFloorInt(y * 0.318309886 + 0.5);
+    float n = float(k);
     float r = (y - n * 3.140625) - n * 9.67653589793e-4;
-    float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
-    return vec2(r, signValue);
+    return vec2(r, float(1 - ((k & 1) << 1)));
 }
 // Minimax over |r| <= pi/2: sine odd degree 7, cosine even degree 8.
 float LiberaMathFKernelSin(float r)
@@ -2164,10 +2173,11 @@ float LiberaMathFTan(float x)
 }
 float LiberaMathFExpKernel(float x)
 {
-    float n = floor(x * 1.44269504 + 0.5);
+    int k = LiberaMathFloorInt(x * 1.44269504 + 0.5);
+    float n = float(k);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
     float p = (1.0 + r) + (r * r) * (4.999920177e-01 + r * (1.666713329e-01 + r * (4.189449810e-02 + r * 8.312040658e-03)));
-    return LiberaMathScale(p, int(n));
+    return LiberaMathScale(p, k);
 }
 float LiberaMathFExp(float x)
 {
@@ -2202,7 +2212,8 @@ float LiberaMathFLogKernel(float x)
     float f = split.y - 1.0;
     float s = f / (2.0 + f);
     float z = s * s;
-    float twoS = 2.0 * s;
+)LFX"
+R"LFX(    float twoS = 2.0 * s;
     float fraction = twoS + (twoS * z) * (3.333339152e-01 + z * (1.998831355e-01 + z * 1.494919857e-01));
     return split.x * 0.693359375 + (split.x * -2.12194440e-4 + fraction);
 }
@@ -2210,8 +2221,7 @@ float LiberaMathFLog(float x)
 {
     if (x != x || x < 0.0) return LiberaMathNaN();
     if (x == 0.0) return -LiberaMathInfinity();
-)LFX"
-R"LFX(    if (!LiberaMathFinite(x)) return x;
+    if (!LiberaMathFinite(x)) return x;
     return LiberaMathFLogKernel(x);
 }
 float LiberaMathFAtanUnit(float t)
@@ -2512,7 +2522,8 @@ vec3 LiberaFormulaCross(vec3 x, vec3 y) { return cross(x, y); }
 vec3 LiberaGpuCross(vec3 x, vec3 y)
 {
     vec3 value = LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaCross(x, y) : vec3(0.0, 0.0, 0.0);
-    return LiberaFinite(value) ? value : vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(    return LiberaFinite(value) ? value : vec3(0.0, 0.0, 0.0);
 }
 
 float LiberaFormulaLength(vec4 v)
@@ -2524,8 +2535,7 @@ float LiberaFormulaLength(vec4 v)
 float LiberaGpuLength(vec4 v)
 {
     float value = LiberaFinite(v) ? LiberaFormulaLength(v) : 0.0;
-)LFX"
-R"LFX(    return LiberaFinite(value) ? value : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
 }
 
 vec4 LiberaFormulaNormalize(vec4 v)
@@ -2770,15 +2780,15 @@ vec4 LiberaNoiseCells(vec2 p, vec2 period, uint seed, uint metric, uint result)
 float LiberaNoiseGabor(vec2 p, vec2 period, uint seed, vec3 shape)
 {
     vec2 cell = floor(p);
-    vec2 f = p - cell;
+)LFX"
+R"LFX(    vec2 f = p - cell;
     float sum = 0.0;
     for (uint i = 0u; i < 36u; i++)
     {
         uint column = i / 4u;
         vec2 place = vec2(float(column - (column / 3u) * 3u) - 1.0, float(column / 3u) - 1.0);
         uint salt = seed + (i - column * 4u) * 0x3c6ef372u;
-)LFX"
-R"LFX(        vec2 offset = f - place - LiberaNoisePair(LiberaNoiseHash(cell + place, period, salt));
+        vec2 offset = f - place - LiberaNoisePair(LiberaNoiseHash(cell + place, period, salt));
         float inside = max(1.0 - dot(offset, offset), 0.0);
         if (inside > 0.0)
         {
@@ -3023,14 +3033,14 @@ vec2 LiberaPolar(vec2 uv, vec2 middle, float turn, float scale)
 
 // ---- A sphere, whose UV goes once around it (u) and from the lower pole to the upper one (v), as the Sphere of a Procedural Model has it.
 
-// The arc sine of one weight of a face, times the sine of the angle between two corners.
+)LFX"
+R"LFX(// The arc sine of one weight of a face, times the sine of the angle between two corners.
 float LiberaSphereArc(float weight)
 {
     float x = saturate(weight * 0.894427191);
     return LiberaMathAtan2(x, sqrt(max(1.0 - x * x, 0.0)));
 }
-)LFX"
-R"LFX(// Hexagons on a sphere: the places nearest to the points of a triangle grid on an icosahedron, one of whose 12 corners is at
+// Hexagons on a sphere: the places nearest to the points of a triangle grid on an icosahedron, one of whose 12 corners is at
 // each pole. The cells at the corners have five sides, as no sphere has hexagons alone. parts: how many cells an edge of the icosahedron
 // has; there are 5 * parts cells around the middle and 10 * parts * parts + 2 in all. The result is as that of LiberaTiles, with the
 // middle in UV and near the place, also over the seam. The sphere is folded to a tenth: half of one of the five sectors, above the equator.
@@ -3254,13 +3264,13 @@ float PixelSmooth(float lo, float hi, float value)
 vec2 PixelDirection(float degrees)
 {
     float angle = degrees * 0.0174532925199433;
-    return vec2(LiberaMathCos(angle), LiberaMathSin(angle));
+)LFX"
+R"LFX(    return vec2(LiberaMathCos(angle), LiberaMathSin(angle));
 }
 
 // The one-number forms of the shared operation table (GpuShared/GpuSupport.lsl has the same rules): a value that has no
 // answer is 0. One call site runs them lane by lane.
-)LFX"
-R"LFX(float PixelScalar(uint op, float a, float b, float c)
+float PixelScalar(uint op, float a, float b, float c)
 {
     // Power of a positive base, in one step with its limit.
     if (op == 1006u)
@@ -3534,15 +3544,15 @@ vec4 PixelLines(vec2 uv, uint table, bool isRound)
         if (i == 0u || at % 4u == 0u) four = PixelRow(entries + at / 4u);
         uint entry = uint(PixelLane(four, at % 4u));
         uint piece = pieces + entry / 2u * 3u;
-        vec4 left = PixelRow(piece);
+)LFX"
+R"LFX(        vec4 left = PixelRow(piece);
         vec4 right = PixelRow(piece + 1u);
         vec4 how = PixelRow(piece + 2u);
         float value = -reach;
         bool ready = true;
         if (isRound)
         {
-)LFX"
-R"LFX(            vec2 edge = PixelRoundPiece(p, left.xy, left.zw, right.x, right.y);
+            vec2 edge = PixelRoundPiece(p, left.xy, left.zw, right.x, right.y);
             value = edge.x < 0.0 ? edge.x * mix(how.x, how.y, edge.y) : edge.x;
         }
         else
@@ -3779,10 +3789,10 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
 
 #ifndef LIBERA_IMPORT_SURFACE
 #define LIBERA_IMPORT_SURFACE
-// What a Procedural Material's Blend does with a pixel's opacity (docs/design/opaque-masked.md), one rule for every engine.
-// surface: procedural_adapter::surfaceValue (LbProceduralAdapter.h): -2 Alpha or Additive, -1 Opaque, else a masked
 )LFX"
-R"LFX(// material's cutoff. Portable Libera shader source: see docs/design/shader-sdk.md.
+R"LFX(// What a Procedural Material's Blend does with a pixel's opacity (docs/design/opaque-masked.md), one rule for every engine.
+// surface: procedural_adapter::surfaceValue (LbProceduralAdapter.h): -2 Alpha or Additive, -1 Opaque, else a masked
+// material's cutoff. Portable Libera shader source: see docs/design/shader-sdk.md.
 // Whether a masked material leaves the pixel out: it draws where the opacity is the cutoff or more.
 bool LiberaSurfaceCut(float opacity, float surface) { return surface >= 0.0 && !(opacity >= surface); }
 // What is blended: an opaque material, and what a masked one keeps, covers all of the pixel.

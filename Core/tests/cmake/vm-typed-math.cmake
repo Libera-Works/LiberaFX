@@ -13,20 +13,15 @@ if(Python3_Interpreter_FOUND)
     add_test(NAME liberafx_vm_formulas_generated
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/../Tools/Write-VmFormulas.py" --check)
 endif()
-# #144 GPU math (Core/Shared/Shaders/GpuShared/LiberaMath.lsl) compiled as C++: Fast functions bit-identical to
-# Core's LbFastMath, accurate functions within the stated tolerance of LbDeterministicMath. The .lsl literals get an
-# f suffix first, so the C++ build evaluates in float as the shader does.
-file(READ "${CMAKE_CURRENT_SOURCE_DIR}/Shared/Shaders/GpuShared/LiberaMath.lsl" LIBERAFX_MATH_LSL)
-string(REGEX REPLACE "([0-9]+\\.[0-9]+(e[-+]?[0-9]+)?)([^0-9a-zA-Z_])" "\\1f\\3" LIBERAFX_MATH_LSL "${LIBERAFX_MATH_LSL}")
-file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/generated/LiberaMath.lsl.inl" "${LIBERAFX_MATH_LSL}")
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/Shared/Shaders/GpuShared/LiberaMath.lsl")
+# #144, #395 LiberaMath.lsl as C++: the CPU's Fast functions are this text, so the checked-in C++ must be the one of the present
+# file. Its accurate functions stay within the stated tolerance of LbDeterministicMath.
+add_test(NAME liberafx_fast_math_current
+    COMMAND "${CMAKE_COMMAND}" -DCHECK=1 -P "${CMAKE_CURRENT_SOURCE_DIR}/Source/Math/FastMathCpp.cmake")
 add_executable(liberafx_gpu_math_parity_tests tests/Gpu/GpuMathParityTests.cpp)
-target_include_directories(liberafx_gpu_math_parity_tests PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(liberafx_gpu_math_parity_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_gpu_math_parity_tests COMMAND liberafx_gpu_math_parity_tests)
 # #270 F-Curve tables: Core's lookup (Core/Source/Math/LbCurveLut.h) and the GPU's (the CurveLut section of
-# GpuShared/GpuInterpreterCore.lsl, compiled as C++ the same way as LiberaMath.lsl above) give the same bits.
+# GpuShared/GpuInterpreterCore.lsl, compiled as C++ with an f after each number) give the same bits.
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/Shared/Shaders/GpuShared/GpuInterpreterCore.lsl" LIBERAFX_CURVE_LUT_LSL)
 string(REGEX MATCH "// BEGIN CurveLut.*// END CurveLut" LIBERAFX_CURVE_LUT_LSL "${LIBERAFX_CURVE_LUT_LSL}")
 string(REGEX REPLACE "([0-9]+\\.[0-9]+(e[-+]?[0-9]+)?)([^0-9a-zA-Z_])" "\\1f\\3" LIBERAFX_CURVE_LUT_LSL "${LIBERAFX_CURVE_LUT_LSL}")

@@ -116,8 +116,9 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
-// LiberaMathF*: the Fast functions behind the FSin family of nodes, constant for constant the algorithm of Core's
-// Core/Source/Math/LbFastMath.cpp (liberafx_gpu_math_parity_tests compiles this file as C++ and compares the bits).
+// LiberaMathF*: the Fast functions behind the FSin family of nodes. Core runs this text too (#395): LbFastMath.cpp calls the C++
+// that Core/Source/Math/FastMathCpp.cmake makes of it, so the CPU and an IEEE device have the same bits. After a change run
+// cmake -P Core/Source/Math/FastMathCpp.cmake and the same with Core/Source/Procedural/PixelShaderCpp.cmake.
 // LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
 // double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
@@ -127,6 +128,13 @@ bool LiberaMathFinite(float x) { return (asuint(x) & 0x7f800000u) != 0x7f800000u
 bool LiberaMathNegative(float x) { return (asuint(x) & 0x80000000u) != 0u; }
 float LiberaMathNaN() { return asfloat(0x7fc00000u); }
 float LiberaMathInfinity() { return asfloat(0x7f800000u); }
+
+// floor of a number that fits an int. A CPU has no fast floor everywhere, but the way to an int and back is.
+int LiberaMathFloorInt(float x)
+{
+    int whole = int(x);
+    return whole - (float(whole) > x ? 1 : 0);
+}
 
 // 2^n for n in [-252, 254] as two exact power-of-two factors.
 float LiberaMathScale(float value, int n)
@@ -138,17 +146,14 @@ float LiberaMathScale(float value, int n)
 
 // Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
 // two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
-// same bits on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more. The loop hint saves FXC a lot.
+// same bits on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more; a usual angle needs none. The loop hint saves FXC a lot.
 float LiberaMathWrapTwoPi(float x)
 {
     float y = x;
-    for (int round = 0; round < 24; round++)
+    for (int round = 0; abs(y) > 65536.0 && round < 24; round++)
     {
-        if (y > 65536.0 || y < -65536.0)
-        {
-            float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
-            y = (y - m * 6.283203125) - m * -1.7817598e-05;
-        }
+        float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
+        y = (y - m * 6.283203125) - m * -1.7817598e-05;
     }
     return y;
 }
@@ -158,12 +163,11 @@ float LiberaMathWrapTwoPi(float x)
 // One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
-    float y = x;
-    y = LiberaMathWrapTwoPi(y);
-    float n = floor(y * 0.318309886 + 0.5);
+    float y = LiberaMathWrapTwoPi(x);
+    int k = LiberaMathFloorInt(y * 0.318309886 + 0.5);
+    float n = float(k);
     float r = (y - n * 3.140625) - n * 9.67653589793e-4;
-    float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
-    return vec2(r, signValue);
+    return vec2(r, float(1 - ((k & 1) << 1)));
 }
 // Minimax over |r| <= pi/2: sine odd degree 7, cosine even degree 8.
 float LiberaMathFKernelSin(float r)
@@ -196,10 +200,11 @@ float LiberaMathFTan(float x)
 }
 float LiberaMathFExpKernel(float x)
 {
-    float n = floor(x * 1.44269504 + 0.5);
+    int k = LiberaMathFloorInt(x * 1.44269504 + 0.5);
+    float n = float(k);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
     float p = (1.0 + r) + (r * r) * (4.999920177e-01 + r * (1.666713329e-01 + r * (4.189449810e-02 + r * 8.312040658e-03)));
-    return LiberaMathScale(p, int(n));
+    return LiberaMathScale(p, k);
 }
 float LiberaMathFExp(float x)
 {
@@ -258,15 +263,15 @@ float LiberaMathFAtanUnit(float t)
     return base + (u + (u * z) * (-3.330297064e-01 + z * 1.863118385e-01));
 }
 
-// ---- Accurate ----------------------------------------------------------------------------------------------------
+)LFX"
+R"LFX(// ---- Accurate ----------------------------------------------------------------------------------------------------
 
 // pi/2 in three parts (Cody-Waite): n * part is exact for |n| < 2^16 (part 1 and 2 have 8 and 12 significant bits).
 vec2 LiberaMathReduce(float x)
 {
     float y = x;
     y = LiberaMathWrapTwoPi(y);
-)LFX"
-R"LFX(    float n = floor(y * 0.636619772 + 0.5);
+    float n = floor(y * 0.636619772 + 0.5);
     float r = ((y - n * 1.5703125) - n * 4.83751296997e-4) - n * 7.54978995489e-8;
     float q = n - 4.0 * floor(n * 0.25);
     return vec2(r, q);
@@ -550,7 +555,8 @@ float LiberaGpuCeil(float x)
     return LiberaFinite(x) ? LiberaFormulaCeil(x) : 0.0;
 }
 
-float LiberaFormulaSmoothstep(float x, float low, float high)
+)LFX"
+R"LFX(float LiberaFormulaSmoothstep(float x, float low, float high)
 {
     float t = (x - low) / (high - low);
     t = t > 0.0 ? (t < 1.0 ? t : 1.0) : 0.0;
@@ -558,8 +564,7 @@ float LiberaFormulaSmoothstep(float x, float low, float high)
 }
 float LiberaGpuSmoothstep(float low, float high, float x)
 {
-)LFX"
-R"LFX(    return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
+    return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
 }
 
 float LiberaFormulaSaturate(float x) { return x > 0.0 ? (x < 1.0 ? x : 1.0) : 0.0; }
@@ -767,14 +772,14 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
         value += amplitude * n.x;
         gradient += amplitude * frequency * n.yzw;
         weight += amplitude;
-        amplitude *= gain;
+)LFX"
+R"LFX(        amplitude *= gain;
         frequency *= 2.0;
     }
     return vec4(value / weight, gradient / weight);
 }
 float LiberaGpuFbm(vec3 p, uint seed, int octaves, float gain) { return clamp(LiberaGpuFbmDerivative3D(p, seed, octaves, gain).x, -1.0, 1.0); }
-)LFX"
-R"LFX(float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
+float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 {
     if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
     float value = 0.0;
@@ -983,11 +988,11 @@ float LiberaParticleGetRotation(LiberaParticle p) { return p.sizeRotation.z; }
 void LiberaParticleSetRotation(inout LiberaParticle p, float value) { p.sizeRotation.z = value; }
 float LiberaParticleGetAge(LiberaParticle p) { return p.positionAge.w; }
 void LiberaParticleSetAge(inout LiberaParticle p, float value) { p.positionAge.w = value; }
-float LiberaParticleGetLifetime(LiberaParticle p) { return p.velocityLifetime.w; }
+)LFX"
+R"LFX(float LiberaParticleGetLifetime(LiberaParticle p) { return p.velocityLifetime.w; }
 void LiberaParticleSetLifetime(inout LiberaParticle p, float value) { p.velocityLifetime.w = value; }
 bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
-)LFX"
-R"LFX(void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
+void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
@@ -1233,12 +1238,12 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             if (op == 3u) r = x + y;
             else if (op == 4u) r = x - y;
             else if (op == 5u) r = x * y;
-            else if (op == 6u) r = type == 1u ? asuint(LiberaGpuDiv(asint(x), asint(y))) : LiberaGpuDiv(x, y);
+)LFX"
+R"LFX(            else if (op == 6u) r = type == 1u ? asuint(LiberaGpuDiv(asint(x), asint(y))) : LiberaGpuDiv(x, y);
             else if (type == 1u)
             {
                 if (op == 9u) r = asuint(min(max(asint(x), asint(y)), asint(z)));
-)LFX"
-R"LFX(                else if (op == 10u) r = asuint(min(asint(x), asint(y)));
+                else if (op == 10u) r = asuint(min(asint(x), asint(y)));
                 else r = asuint(max(asint(x), asint(y)));
             }
             else if (op == 9u) r = min(max(x, y), z);
@@ -1466,13 +1471,13 @@ vec3 LiberaTopologyStripGuide(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t)
 // The unit direction across the strip in host space: across the host tangent and the reference
 // (towards the camera, or the fixed up). Where the reference is parallel to the strip the point's spare direction
 // (host space, LiberaTopologyStripSpare; 0 none) stands in for the tangent, then a fixed axis. Plane 1 of a cross ribbon
-// is turned a quarter about the tangent.
+)LFX"
+R"LFX(// is turned a quarter about the tangent.
 vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, uint plane)
 {
     vec3 side = cross(tangent, reference);
     if (dot(spare, spare) > 0.0) // given only where the reference is parallel
-)LFX"
-R"LFX(        side = cross(spare, dot(reference, tangent) < 0.0 ? -tangent : tangent);
+        side = cross(spare, dot(reference, tangent) < 0.0 ? -tangent : tangent);
     if (length(side) <= 0.000000000001)
     {
         vec3 axis = abs(tangent.x) <= abs(tangent.y) && abs(tangent.x) <= abs(tangent.z) ? vec3(1.0, 0.0, 0.0)
@@ -1716,14 +1721,14 @@ void LiberaRibbonStoreLengths(uint first, uint last, bool closed, uint stride)
 
 uint LiberaRenderPointCount()
 {
-    return min(_Counters[0u], pc.PointCapacity);
+)LFX"
+R"LFX(    return min(_Counters[0u], pc.PointCapacity);
 }
 
 // A point's position: as built (fromOutputs false) or as the Render Graph placed it (true).
 vec3 LiberaRenderPosition(uint index, bool fromOutputs)
 {
-)LFX"
-R"LFX(    if (!fromOutputs) return _Points[index * 3u].xyz;
+    if (!fromOutputs) return _Points[index * 3u].xyz;
     uint base = index * pc.OutputStride;
     return vec3(_Outputs[base], _Outputs[base + 1u], _Outputs[base + 2u]);
 }
@@ -2045,8 +2050,9 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
-// LiberaMathF*: the Fast functions behind the FSin family of nodes, constant for constant the algorithm of Core's
-// Core/Source/Math/LbFastMath.cpp (liberafx_gpu_math_parity_tests compiles this file as C++ and compares the bits).
+// LiberaMathF*: the Fast functions behind the FSin family of nodes. Core runs this text too (#395): LbFastMath.cpp calls the C++
+// that Core/Source/Math/FastMathCpp.cmake makes of it, so the CPU and an IEEE device have the same bits. After a change run
+// cmake -P Core/Source/Math/FastMathCpp.cmake and the same with Core/Source/Procedural/PixelShaderCpp.cmake.
 // LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
 // double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
@@ -2056,6 +2062,13 @@ bool LiberaMathFinite(float x) { return (asuint(x) & 0x7f800000u) != 0x7f800000u
 bool LiberaMathNegative(float x) { return (asuint(x) & 0x80000000u) != 0u; }
 float LiberaMathNaN() { return asfloat(0x7fc00000u); }
 float LiberaMathInfinity() { return asfloat(0x7f800000u); }
+
+// floor of a number that fits an int. A CPU has no fast floor everywhere, but the way to an int and back is.
+int LiberaMathFloorInt(float x)
+{
+    int whole = int(x);
+    return whole - (float(whole) > x ? 1 : 0);
+}
 
 // 2^n for n in [-252, 254] as two exact power-of-two factors.
 float LiberaMathScale(float value, int n)
@@ -2067,17 +2080,14 @@ float LiberaMathScale(float value, int n)
 
 // Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
 // two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
-// same bits on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more. The loop hint saves FXC a lot.
+// same bits on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more; a usual angle needs none. The loop hint saves FXC a lot.
 float LiberaMathWrapTwoPi(float x)
 {
     float y = x;
-    for (int round = 0; round < 24; round++)
+    for (int round = 0; abs(y) > 65536.0 && round < 24; round++)
     {
-        if (y > 65536.0 || y < -65536.0)
-        {
-            float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
-            y = (y - m * 6.283203125) - m * -1.7817598e-05;
-        }
+        float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
+        y = (y - m * 6.283203125) - m * -1.7817598e-05;
     }
     return y;
 }
@@ -2087,12 +2097,11 @@ float LiberaMathWrapTwoPi(float x)
 // One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
-    float y = x;
-    y = LiberaMathWrapTwoPi(y);
-    float n = floor(y * 0.318309886 + 0.5);
+    float y = LiberaMathWrapTwoPi(x);
+    int k = LiberaMathFloorInt(y * 0.318309886 + 0.5);
+    float n = float(k);
     float r = (y - n * 3.140625) - n * 9.67653589793e-4;
-    float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
-    return vec2(r, signValue);
+    return vec2(r, float(1 - ((k & 1) << 1)));
 }
 // Minimax over |r| <= pi/2: sine odd degree 7, cosine even degree 8.
 float LiberaMathFKernelSin(float r)
@@ -2125,10 +2134,11 @@ float LiberaMathFTan(float x)
 }
 float LiberaMathFExpKernel(float x)
 {
-    float n = floor(x * 1.44269504 + 0.5);
+    int k = LiberaMathFloorInt(x * 1.44269504 + 0.5);
+    float n = float(k);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
     float p = (1.0 + r) + (r * r) * (4.999920177e-01 + r * (1.666713329e-01 + r * (4.189449810e-02 + r * 8.312040658e-03)));
-    return LiberaMathScale(p, int(n));
+    return LiberaMathScale(p, k);
 }
 float LiberaMathFExp(float x)
 {
@@ -2187,15 +2197,15 @@ float LiberaMathFAtanUnit(float t)
     return base + (u + (u * z) * (-3.330297064e-01 + z * 1.863118385e-01));
 }
 
-// ---- Accurate ----------------------------------------------------------------------------------------------------
+)LFX"
+R"LFX(// ---- Accurate ----------------------------------------------------------------------------------------------------
 
 // pi/2 in three parts (Cody-Waite): n * part is exact for |n| < 2^16 (part 1 and 2 have 8 and 12 significant bits).
 vec2 LiberaMathReduce(float x)
 {
     float y = x;
     y = LiberaMathWrapTwoPi(y);
-)LFX"
-R"LFX(    float n = floor(y * 0.636619772 + 0.5);
+    float n = floor(y * 0.636619772 + 0.5);
     float r = ((y - n * 1.5703125) - n * 4.83751296997e-4) - n * 7.54978995489e-8;
     float q = n - 4.0 * floor(n * 0.25);
     return vec2(r, q);
@@ -2479,7 +2489,8 @@ float LiberaGpuCeil(float x)
     return LiberaFinite(x) ? LiberaFormulaCeil(x) : 0.0;
 }
 
-float LiberaFormulaSmoothstep(float x, float low, float high)
+)LFX"
+R"LFX(float LiberaFormulaSmoothstep(float x, float low, float high)
 {
     float t = (x - low) / (high - low);
     t = t > 0.0 ? (t < 1.0 ? t : 1.0) : 0.0;
@@ -2487,8 +2498,7 @@ float LiberaFormulaSmoothstep(float x, float low, float high)
 }
 float LiberaGpuSmoothstep(float low, float high, float x)
 {
-)LFX"
-R"LFX(    return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
+    return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
 }
 
 float LiberaFormulaSaturate(float x) { return x > 0.0 ? (x < 1.0 ? x : 1.0) : 0.0; }
@@ -2696,14 +2706,14 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
         value += amplitude * n.x;
         gradient += amplitude * frequency * n.yzw;
         weight += amplitude;
-        amplitude *= gain;
+)LFX"
+R"LFX(        amplitude *= gain;
         frequency *= 2.0;
     }
     return vec4(value / weight, gradient / weight);
 }
 float LiberaGpuFbm(vec3 p, uint seed, int octaves, float gain) { return clamp(LiberaGpuFbmDerivative3D(p, seed, octaves, gain).x, -1.0, 1.0); }
-)LFX"
-R"LFX(float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
+float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 {
     if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
     float value = 0.0;
@@ -2912,11 +2922,11 @@ float LiberaParticleGetRotation(LiberaParticle p) { return p.sizeRotation.z; }
 void LiberaParticleSetRotation(inout LiberaParticle p, float value) { p.sizeRotation.z = value; }
 float LiberaParticleGetAge(LiberaParticle p) { return p.positionAge.w; }
 void LiberaParticleSetAge(inout LiberaParticle p, float value) { p.positionAge.w = value; }
-float LiberaParticleGetLifetime(LiberaParticle p) { return p.velocityLifetime.w; }
+)LFX"
+R"LFX(float LiberaParticleGetLifetime(LiberaParticle p) { return p.velocityLifetime.w; }
 void LiberaParticleSetLifetime(inout LiberaParticle p, float value) { p.velocityLifetime.w = value; }
 bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
-)LFX"
-R"LFX(void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
+void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
@@ -3162,12 +3172,12 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             if (op == 3u) r = x + y;
             else if (op == 4u) r = x - y;
             else if (op == 5u) r = x * y;
-            else if (op == 6u) r = type == 1u ? asuint(LiberaGpuDiv(asint(x), asint(y))) : LiberaGpuDiv(x, y);
+)LFX"
+R"LFX(            else if (op == 6u) r = type == 1u ? asuint(LiberaGpuDiv(asint(x), asint(y))) : LiberaGpuDiv(x, y);
             else if (type == 1u)
             {
                 if (op == 9u) r = asuint(min(max(asint(x), asint(y)), asint(z)));
-)LFX"
-R"LFX(                else if (op == 10u) r = asuint(min(asint(x), asint(y)));
+                else if (op == 10u) r = asuint(min(asint(x), asint(y)));
                 else r = asuint(max(asint(x), asint(y)));
             }
             else if (op == 9u) r = min(max(x, y), z);
@@ -3395,13 +3405,13 @@ vec3 LiberaTopologyStripGuide(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t)
 // The unit direction across the strip in host space: across the host tangent and the reference
 // (towards the camera, or the fixed up). Where the reference is parallel to the strip the point's spare direction
 // (host space, LiberaTopologyStripSpare; 0 none) stands in for the tangent, then a fixed axis. Plane 1 of a cross ribbon
-// is turned a quarter about the tangent.
+)LFX"
+R"LFX(// is turned a quarter about the tangent.
 vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, uint plane)
 {
     vec3 side = cross(tangent, reference);
     if (dot(spare, spare) > 0.0) // given only where the reference is parallel
-)LFX"
-R"LFX(        side = cross(spare, dot(reference, tangent) < 0.0 ? -tangent : tangent);
+        side = cross(spare, dot(reference, tangent) < 0.0 ? -tangent : tangent);
     if (length(side) <= 0.000000000001)
     {
         vec3 axis = abs(tangent.x) <= abs(tangent.y) && abs(tangent.x) <= abs(tangent.z) ? vec3(1.0, 0.0, 0.0)
@@ -3645,14 +3655,14 @@ void LiberaRibbonStoreLengths(uint first, uint last, bool closed, uint stride)
 
 uint LiberaRenderPointCount()
 {
-    return min(_Counters[0u], pc.PointCapacity);
+)LFX"
+R"LFX(    return min(_Counters[0u], pc.PointCapacity);
 }
 
 // A point's position: as built (fromOutputs false) or as the Render Graph placed it (true).
 vec3 LiberaRenderPosition(uint index, bool fromOutputs)
 {
-)LFX"
-R"LFX(    if (!fromOutputs) return _Points[index * 3u].xyz;
+    if (!fromOutputs) return _Points[index * 3u].xyz;
     uint base = index * pc.OutputStride;
     return vec3(_Outputs[base], _Outputs[base + 1u], _Outputs[base + 2u]);
 }
@@ -3974,8 +3984,9 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
-// LiberaMathF*: the Fast functions behind the FSin family of nodes, constant for constant the algorithm of Core's
-// Core/Source/Math/LbFastMath.cpp (liberafx_gpu_math_parity_tests compiles this file as C++ and compares the bits).
+// LiberaMathF*: the Fast functions behind the FSin family of nodes. Core runs this text too (#395): LbFastMath.cpp calls the C++
+// that Core/Source/Math/FastMathCpp.cmake makes of it, so the CPU and an IEEE device have the same bits. After a change run
+// cmake -P Core/Source/Math/FastMathCpp.cmake and the same with Core/Source/Procedural/PixelShaderCpp.cmake.
 // LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
 // double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
@@ -3985,6 +3996,13 @@ bool LiberaMathFinite(float x) { return (asuint(x) & 0x7f800000u) != 0x7f800000u
 bool LiberaMathNegative(float x) { return (asuint(x) & 0x80000000u) != 0u; }
 float LiberaMathNaN() { return asfloat(0x7fc00000u); }
 float LiberaMathInfinity() { return asfloat(0x7f800000u); }
+
+// floor of a number that fits an int. A CPU has no fast floor everywhere, but the way to an int and back is.
+int LiberaMathFloorInt(float x)
+{
+    int whole = int(x);
+    return whole - (float(whole) > x ? 1 : 0);
+}
 
 // 2^n for n in [-252, 254] as two exact power-of-two factors.
 float LiberaMathScale(float value, int n)
@@ -3996,17 +4014,14 @@ float LiberaMathScale(float value, int n)
 
 // Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
 // two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
-// same bits on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more. The loop hint saves FXC a lot.
+// same bits on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more; a usual angle needs none. The loop hint saves FXC a lot.
 float LiberaMathWrapTwoPi(float x)
 {
     float y = x;
-    for (int round = 0; round < 24; round++)
+    for (int round = 0; abs(y) > 65536.0 && round < 24; round++)
     {
-        if (y > 65536.0 || y < -65536.0)
-        {
-            float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
-            y = (y - m * 6.283203125) - m * -1.7817598e-05;
-        }
+        float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
+        y = (y - m * 6.283203125) - m * -1.7817598e-05;
     }
     return y;
 }
@@ -4016,12 +4031,11 @@ float LiberaMathWrapTwoPi(float x)
 // One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
-    float y = x;
-    y = LiberaMathWrapTwoPi(y);
-    float n = floor(y * 0.318309886 + 0.5);
+    float y = LiberaMathWrapTwoPi(x);
+    int k = LiberaMathFloorInt(y * 0.318309886 + 0.5);
+    float n = float(k);
     float r = (y - n * 3.140625) - n * 9.67653589793e-4;
-    float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
-    return vec2(r, signValue);
+    return vec2(r, float(1 - ((k & 1) << 1)));
 }
 // Minimax over |r| <= pi/2: sine odd degree 7, cosine even degree 8.
 float LiberaMathFKernelSin(float r)
@@ -4054,10 +4068,11 @@ float LiberaMathFTan(float x)
 }
 float LiberaMathFExpKernel(float x)
 {
-    float n = floor(x * 1.44269504 + 0.5);
+    int k = LiberaMathFloorInt(x * 1.44269504 + 0.5);
+    float n = float(k);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
     float p = (1.0 + r) + (r * r) * (4.999920177e-01 + r * (1.666713329e-01 + r * (4.189449810e-02 + r * 8.312040658e-03)));
-    return LiberaMathScale(p, int(n));
+    return LiberaMathScale(p, k);
 }
 float LiberaMathFExp(float x)
 {
@@ -4116,15 +4131,15 @@ float LiberaMathFAtanUnit(float t)
     return base + (u + (u * z) * (-3.330297064e-01 + z * 1.863118385e-01));
 }
 
-// ---- Accurate ----------------------------------------------------------------------------------------------------
+)LFX"
+R"LFX(// ---- Accurate ----------------------------------------------------------------------------------------------------
 
 // pi/2 in three parts (Cody-Waite): n * part is exact for |n| < 2^16 (part 1 and 2 have 8 and 12 significant bits).
 vec2 LiberaMathReduce(float x)
 {
     float y = x;
     y = LiberaMathWrapTwoPi(y);
-)LFX"
-R"LFX(    float n = floor(y * 0.636619772 + 0.5);
+    float n = floor(y * 0.636619772 + 0.5);
     float r = ((y - n * 1.5703125) - n * 4.83751296997e-4) - n * 7.54978995489e-8;
     float q = n - 4.0 * floor(n * 0.25);
     return vec2(r, q);
@@ -4408,7 +4423,8 @@ float LiberaGpuCeil(float x)
     return LiberaFinite(x) ? LiberaFormulaCeil(x) : 0.0;
 }
 
-float LiberaFormulaSmoothstep(float x, float low, float high)
+)LFX"
+R"LFX(float LiberaFormulaSmoothstep(float x, float low, float high)
 {
     float t = (x - low) / (high - low);
     t = t > 0.0 ? (t < 1.0 ? t : 1.0) : 0.0;
@@ -4416,8 +4432,7 @@ float LiberaFormulaSmoothstep(float x, float low, float high)
 }
 float LiberaGpuSmoothstep(float low, float high, float x)
 {
-)LFX"
-R"LFX(    return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
+    return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
 }
 
 float LiberaFormulaSaturate(float x) { return x > 0.0 ? (x < 1.0 ? x : 1.0) : 0.0; }
@@ -4625,14 +4640,14 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
         value += amplitude * n.x;
         gradient += amplitude * frequency * n.yzw;
         weight += amplitude;
-        amplitude *= gain;
+)LFX"
+R"LFX(        amplitude *= gain;
         frequency *= 2.0;
     }
     return vec4(value / weight, gradient / weight);
 }
 float LiberaGpuFbm(vec3 p, uint seed, int octaves, float gain) { return clamp(LiberaGpuFbmDerivative3D(p, seed, octaves, gain).x, -1.0, 1.0); }
-)LFX"
-R"LFX(float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
+float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 {
     if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
     float value = 0.0;
@@ -4841,11 +4856,11 @@ float LiberaParticleGetRotation(LiberaParticle p) { return p.sizeRotation.z; }
 void LiberaParticleSetRotation(inout LiberaParticle p, float value) { p.sizeRotation.z = value; }
 float LiberaParticleGetAge(LiberaParticle p) { return p.positionAge.w; }
 void LiberaParticleSetAge(inout LiberaParticle p, float value) { p.positionAge.w = value; }
-float LiberaParticleGetLifetime(LiberaParticle p) { return p.velocityLifetime.w; }
+)LFX"
+R"LFX(float LiberaParticleGetLifetime(LiberaParticle p) { return p.velocityLifetime.w; }
 void LiberaParticleSetLifetime(inout LiberaParticle p, float value) { p.velocityLifetime.w = value; }
 bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
-)LFX"
-R"LFX(void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
+void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
@@ -5091,12 +5106,12 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             if (op == 3u) r = x + y;
             else if (op == 4u) r = x - y;
             else if (op == 5u) r = x * y;
-            else if (op == 6u) r = type == 1u ? asuint(LiberaGpuDiv(asint(x), asint(y))) : LiberaGpuDiv(x, y);
+)LFX"
+R"LFX(            else if (op == 6u) r = type == 1u ? asuint(LiberaGpuDiv(asint(x), asint(y))) : LiberaGpuDiv(x, y);
             else if (type == 1u)
             {
                 if (op == 9u) r = asuint(min(max(asint(x), asint(y)), asint(z)));
-)LFX"
-R"LFX(                else if (op == 10u) r = asuint(min(asint(x), asint(y)));
+                else if (op == 10u) r = asuint(min(asint(x), asint(y)));
                 else r = asuint(max(asint(x), asint(y)));
             }
             else if (op == 9u) r = min(max(x, y), z);
@@ -5324,13 +5339,13 @@ vec3 LiberaTopologyStripGuide(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t)
 // The unit direction across the strip in host space: across the host tangent and the reference
 // (towards the camera, or the fixed up). Where the reference is parallel to the strip the point's spare direction
 // (host space, LiberaTopologyStripSpare; 0 none) stands in for the tangent, then a fixed axis. Plane 1 of a cross ribbon
-// is turned a quarter about the tangent.
+)LFX"
+R"LFX(// is turned a quarter about the tangent.
 vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, uint plane)
 {
     vec3 side = cross(tangent, reference);
     if (dot(spare, spare) > 0.0) // given only where the reference is parallel
-)LFX"
-R"LFX(        side = cross(spare, dot(reference, tangent) < 0.0 ? -tangent : tangent);
+        side = cross(spare, dot(reference, tangent) < 0.0 ? -tangent : tangent);
     if (length(side) <= 0.000000000001)
     {
         vec3 axis = abs(tangent.x) <= abs(tangent.y) && abs(tangent.x) <= abs(tangent.z) ? vec3(1.0, 0.0, 0.0)
@@ -5574,14 +5589,14 @@ void LiberaRibbonStoreLengths(uint first, uint last, bool closed, uint stride)
 
 uint LiberaRenderPointCount()
 {
-    return min(_Counters[0u], pc.PointCapacity);
+)LFX"
+R"LFX(    return min(_Counters[0u], pc.PointCapacity);
 }
 
 // A point's position: as built (fromOutputs false) or as the Render Graph placed it (true).
 vec3 LiberaRenderPosition(uint index, bool fromOutputs)
 {
-)LFX"
-R"LFX(    if (!fromOutputs) return _Points[index * 3u].xyz;
+    if (!fromOutputs) return _Points[index * 3u].xyz;
     uint base = index * pc.OutputStride;
     return vec3(_Outputs[base], _Outputs[base + 1u], _Outputs[base + 2u]);
 }

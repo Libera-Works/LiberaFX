@@ -39,7 +39,7 @@ The 49 pure GPU instructions against the CPU, read from the source:
 | Another formula, or the same one in another form; equal bits are not promised | 15 | Sin, Cos, Exp, Log, Pow, Ease, Lerp, Round, Normalize, Length, the 4 noises, Decompose Transform |
 | No CPU operation of that form | 3 | Select (the CPU compares two numbers), Remap, Distance |
 
-For the fast functions and the Curve table a test proves equal bits. For the other 23, stage 1 must prove it.
+For the Curve table a test proves equal bits, and the fast functions had such a test until they became one text. For the other 23, stage 1 must prove it.
 
 **Differences in types and results**
 
@@ -146,7 +146,7 @@ allowed inputs and the tolerance. `Tools/Write-VmFormulas.py` writes `LbVmFormul
 | Trial | Abs, Sign, Frac, Ceil, Smoothstep, Saturate | one source |
 | One number | Floor, Round, Sqrt, Min, Max, Clamp, Lerp | one source, all widths of their nodes |
 | Vectors | Dot, Cross, Length, Normalize, Distance | one source, for 2, 3 and 4 lanes |
-| Fast functions | FSin, FCos, FTan, FExp, FLog, FAtan2, FPow | open |
+| Fast functions | FSin, FCos, FTan, FExp, FLog, FAtan2, FPow | one source: `LiberaMath.lsl`, which `LbFastMath.cpp` compiles as C++ (`FastMathCpp.cmake`); same bits |
 | Pixel program | Round, Sign, Sqrt, Lerp, Smoothstep | one source; Sin, Cos, Pow, Exp, Log and Mod wait for their pair |
 | Pairs with a tolerance | Sin, Cos, Exp, Log, Pow, Ease, Mod, the noises | open |
 | Table operations | Add, Subtract, Multiply, Divide | open |

@@ -103,8 +103,9 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
-// LiberaMathF*: the Fast functions behind the FSin family of nodes, constant for constant the algorithm of Core's
-// Core/Source/Math/LbFastMath.cpp (liberafx_gpu_math_parity_tests compiles this file as C++ and compares the bits).
+// LiberaMathF*: the Fast functions behind the FSin family of nodes. Core runs this text too (#395): LbFastMath.cpp calls the C++
+// that Core/Source/Math/FastMathCpp.cmake makes of it, so the CPU and an IEEE device have the same bits. After a change run
+// cmake -P Core/Source/Math/FastMathCpp.cmake and the same with Core/Source/Procedural/PixelShaderCpp.cmake.
 // LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
 // double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
@@ -114,6 +115,13 @@ bool LiberaMathFinite(float x) { return (asuint(x) & 0x7f800000u) != 0x7f800000u
 bool LiberaMathNegative(float x) { return (asuint(x) & 0x80000000u) != 0u; }
 float LiberaMathNaN() { return asfloat(0x7fc00000u); }
 float LiberaMathInfinity() { return asfloat(0x7f800000u); }
+
+// floor of a number that fits an int. A CPU has no fast floor everywhere, but the way to an int and back is.
+int LiberaMathFloorInt(float x)
+{
+    int whole = int(x);
+    return whole - (float(whole) > x ? 1 : 0);
+}
 
 // 2^n for n in [-252, 254] as two exact power-of-two factors.
 float LiberaMathScale(float value, int n)
@@ -125,17 +133,14 @@ float LiberaMathScale(float value, int n)
 
 // Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
 // two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
-// same bits on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more. The loop hint saves FXC a lot.
+// same bits on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more; a usual angle needs none. The loop hint saves FXC a lot.
 float LiberaMathWrapTwoPi(float x)
 {
     float y = x;
-    for (int round = 0; round < 24; round++)
+    for (int round = 0; abs(y) > 65536.0 && round < 24; round++)
     {
-        if (y > 65536.0 || y < -65536.0)
-        {
-            float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
-            y = (y - m * 6.283203125) - m * -1.7817598e-05;
-        }
+        float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
+        y = (y - m * 6.283203125) - m * -1.7817598e-05;
     }
     return y;
 }
@@ -145,12 +150,11 @@ float LiberaMathWrapTwoPi(float x)
 // One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
-    float y = x;
-    y = LiberaMathWrapTwoPi(y);
-    float n = floor(y * 0.318309886 + 0.5);
+    float y = LiberaMathWrapTwoPi(x);
+    int k = LiberaMathFloorInt(y * 0.318309886 + 0.5);
+    float n = float(k);
     float r = (y - n * 3.140625) - n * 9.67653589793e-4;
-    float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
-    return vec2(r, signValue);
+    return vec2(r, float(1 - ((k & 1) << 1)));
 }
 // Minimax over |r| <= pi/2: sine odd degree 7, cosine even degree 8.
 float LiberaMathFKernelSin(float r)
@@ -183,10 +187,11 @@ float LiberaMathFTan(float x)
 }
 float LiberaMathFExpKernel(float x)
 {
-    float n = floor(x * 1.44269504 + 0.5);
+    int k = LiberaMathFloorInt(x * 1.44269504 + 0.5);
+    float n = float(k);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
     float p = (1.0 + r) + (r * r) * (4.999920177e-01 + r * (1.666713329e-01 + r * (4.189449810e-02 + r * 8.312040658e-03)));
-    return LiberaMathScale(p, int(n));
+    return LiberaMathScale(p, k);
 }
 float LiberaMathFExp(float x)
 {
@@ -262,7 +267,8 @@ float LiberaMathKernelSin(float r)
     float z = r * r;
     return r + (r * z) * (-1.666665454e-01 + z * (8.332156058e-03 + z * -1.951463236e-04));
 }
-float LiberaMathKernelCos(float r)
+)LFX"
+R"LFX(float LiberaMathKernelCos(float r)
 {
     float z = r * r;
     return (1.0 - 0.5 * z) + (z * z) * (4.166664555e-02 + z * (-1.388730984e-03 + z * 2.443241027e-05));
@@ -272,8 +278,7 @@ float LiberaMathSin(float x)
     if (!LiberaMathFinite(x)) return LiberaMathNaN();
     if (x == 0.0) return x;
     vec2 reduced = LiberaMathReduce(x);
-)LFX"
-R"LFX(    uint q = uint(reduced.y);
+    uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelSin(reduced.x);
     if (q == 1u) return LiberaMathKernelCos(reduced.x);
     if (q == 2u) return -LiberaMathKernelSin(reduced.x);
@@ -573,11 +578,11 @@ vec2 LiberaDistortionAxis(vec2 axis, vec2 fallback)
     return len > 0.000001 ? axis / len : fallback;
 }
 
-// The shock-wave ring at one quad UV (0..1, top-left origin): the offset direction and amount in the quad's
+)LFX"
+R"LFX(// The shock-wave ring at one quad UV (0..1, top-left origin): the offset direction and amount in the quad's
 // Right / Up basis (x along Right, y along Up), pushing outwards from the quad centre with a smooth bump at
 // ringRadius (a fraction of the quad's half size) of half width ringWidth, faded out at the quad's edge.
-)LFX"
-R"LFX(vec2 LiberaDistortionRing(vec2 quadUv, float ringRadius, float ringWidth)
+vec2 LiberaDistortionRing(vec2 quadUv, float ringRadius, float ringWidth)
 {
     vec2 p = vec2(quadUv.x * 2.0 - 1.0, 1.0 - quadUv.y * 2.0);
     float r = length(p);
@@ -818,7 +823,8 @@ float LiberaNoiseOctaves(vec2 p, vec2 period, uint seed, uint octaves, float gai
 {
     bool turned = period.x == period.y;
     vec2 at = p;
-    vec2 size = period;
+)LFX"
+R"LFX(    vec2 size = period;
     float sum = 0.0;
     float weight = 1.0;
     float squares = 0.0;
@@ -829,8 +835,7 @@ float LiberaNoiseOctaves(vec2 p, vec2 period, uint seed, uint octaves, float gai
         if (mode == 1u) n = abs(n);
         if (mode == 2u)
         {
-)LFX"
-R"LFX(            n = max(1.0 - abs(n) * 1.3, 0.0);
+            n = max(1.0 - abs(n) * 1.3, 0.0);
             n = n * n * carried;
             carried = min(n * 2.0, 1.0);
         }
@@ -1064,11 +1069,11 @@ vec4 LiberaSphereTiles(vec2 uv, float parts, uint seed)
     float side = inside < 0.0 ? -1.0 : 1.0;
     float turn = abs(inside) * 1.25663706;
     vec3 place = vec3(reach * LiberaMathCos(turn), abs(height), reach * LiberaMathSin(turn));
-    // The face, and the weights of its three corners: that at the pole, the two between the equator and the pole, two below the equator.
+)LFX"
+R"LFX(    // The face, and the weights of its three corners: that at the pole, the two between the equator and the pole, two below the equator.
     vec3 weights = vec3(place.y - 0.618033989 * place.x, 0.690983006 * place.x - 0.951056516 * place.z, 0.690983006 * place.x + 0.951056516 * place.z);
     vec3 first = vec3(0.0, 1.0, 0.0);
-)LFX"
-R"LFX(    vec3 second = vec3(0.723606798, 0.447213595, -0.525731112);
+    vec3 second = vec3(0.723606798, 0.447213595, -0.525731112);
     vec3 third = vec3(0.723606798, 0.447213595, 0.525731112);
     bool cap = weights.x >= 0.0;
     bool pointsUp = false;
@@ -1311,13 +1316,13 @@ vec4 PixelMaths(uint op, vec4 a, vec4 b, vec4 c, vec4 d)
     if (op == 36u) return saturate(a);
     // Several steps in one (#357): the compiler makes them, no card has them. The inner limits are those of the separate steps,
     // so the result has the same bits.
-    if (op == 1000u) return PixelLimit(a * b) + c;
+)LFX"
+R"LFX(    if (op == 1000u) return PixelLimit(a * b) + c;
     if (op == 1001u) return a * PixelLimit(b - c);
     if (op == 1002u) return PixelLimit(a * b) * c;
     if (op == 1003u) return PixelLimit(PixelLimit(a * b) * c) * d;
     if (op == 1004u) return PixelLimit(PixelLimit(a + b) + c) + d;
-)LFX"
-R"LFX(    if (op == 1005u) return max(max(a, b), max(c, d));
+    if (op == 1005u) return max(max(a, b), max(c, d));
     vec4 r = vec4(0.0, 0.0, 0.0, 0.0);
     for (uint lane = 0u; lane < 4u; ++lane)
     {
@@ -1591,7 +1596,8 @@ vec4 PixelLines(vec2 uv, uint table, bool isRound)
 // ---- The program
 // Every operation with a number of its own; firstConstant + table is the first row of its table.
 vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, vec4 b, vec4 c, vec4 d,
-    vec2 pixelSize, ParticleMaterialValues particle)
+)LFX"
+R"LFX(    vec2 pixelSize, ParticleMaterialValues particle)
 {
     vec4 v = a;
     // The operations that sample an image share one sampling: where, and how much of the second place.
@@ -1600,8 +1606,7 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
     float blend = 0.0;
     switch (op)
     {
-)LFX"
-R"LFX(    case 1024u: v = vec4(pixelSize, 0.0, 0.0); break;
+    case 1024u: v = vec4(pixelSize, 0.0, 0.0); break;
     case 1025u: v = vec4(pc.LocalTime); break;
     case 1026u:
     {
@@ -1817,11 +1822,11 @@ void GenerateMain(uvec3 id)
     particle.index=0.0;
     particle.standard=vec4(0,0,0,0); particle.color=particle.standard; particle.custom0=particle.standard;
     particle.custom1=particle.standard; particle.custom2=particle.standard; particle.custom3=particle.standard;
-    particle.spriteCurrent=particle.standard; particle.spriteNext=particle.standard; particle.spriteTime=particle.standard;
+)LFX"
+R"LFX(    particle.spriteCurrent=particle.standard; particle.spriteNext=particle.standard; particle.spriteTime=particle.standard;
     // A texture bake sees no scene: depth and camera are far, so Depth Fade and Camera Fade are 1.
     particle.view=vec4(65504.0,65504.0,0,0);
-)LFX"
-R"LFX(    particle.lodFade=vec4(0,0,0,0);
+    particle.lodFade=vec4(0,0,0,0);
     particle.normal=vec3(0,0,0); particle.toward=vec3(0,0,0);
     imageStore(_Output,ivec2(texel),EvaluatePixel((vec2(texel)+.5)/float(pc.Resolution),particle));
 }
