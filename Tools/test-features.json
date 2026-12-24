@@ -117,6 +117,8 @@
     ]
   },
   "translations": {
+    "PlayError": "preview-report",
+    "SentSignals": "preview-report",
     "Asset": "engine-resources",
     "ProjectRenderer": "project-renderers",
     "CurveLut": "vm-typed-math",
@@ -3059,9 +3061,16 @@
       "id": "fluid-pictures",
       "title": "Written pictures",
       "group": "fields",
-      "summary": "Writes a fluid (drawn alone by the connected engine, #400) or a Procedural Texture (drawn by the editor, #425) as PNG files or one sheet of tiles, and opens the sheet in the sprite editor.",
+      "summary": "Writes a fluid (drawn alone by the connected engine, #400) or a Procedural Texture (drawn by the editor, #425) as PNG files or one sheet of tiles, puts them into the project of the connected engine (#450) and opens the sheet in the sprite editor.",
       "paths": [
         "Editor/Services/Preview/PreviewAssetStore.PictureSequence.cs",
+        "Editor/Services/Preview/PreviewAssetStore.Import.cs",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Assets/LiberaPictureImport.*",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaPictureImportTests.cpp",
+        "Plugins/Godot/Tests/written_picture_editor.gd",
+        "Plugins/Godot/Tests/written_picture_smoke.gd",
+        "Plugins/Unity/Editor/Tests/Renderer/Sprite/LiberaWrittenPictureVerification.cs",
+        "Tests/WrittenPictureImportTests.cs",
         "Editor/Services/Bake/FluidPictures.cs",
         "Editor/Services/Bake/PictureSequence.cs",
         "Editor/Services/Bake/PictureSequenceWriter.cs",
@@ -3080,8 +3089,10 @@
       ],
       "dependsOn": ["fluid-3d", "live-preview"],
       "tests": {
-        "dotnet": ["--fluid-pictures", "--picture-sequence", "--write-pictures"],
-        "godot": ["fluid_pictures_smoke"]
+        "dotnet": ["--fluid-pictures", "--picture-sequence", "--write-pictures", "--written-picture-import"],
+        "godot": ["fluid_pictures_smoke", "written_picture_smoke"],
+        "unreal": ["Libera.Editor.PictureImport"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaWrittenPictureVerification.Run"]
       },
       "smoke": {
         "dotnet": ["--fluid-pictures"],
@@ -5604,6 +5615,44 @@
         "ctest": ["liberafx_live_preview_tests"],
         "unreal": ["Libera.Runtime.EditorTransport.Validation"],
         "godot": ["package_preview_smoke"]
+      }
+    },
+    {
+      "id": "preview-report",
+      "title": "Failed node and sent Signals in the preview",
+      "group": "live",
+      "summary": "A playing effect tells the editor which node gave an error, and how often each Output Signal was sent.",
+      "paths": [
+        "docs/design/preview-report.md",
+        "Core/Source/Vm/LbEvaluationFailure.cpp",
+        "Core/Source/Host/LbSpawnableHostReport.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Vm/LbUnrealEvaluationFailure.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostReport.cpp",
+        "Editor/Services/Preview/PreviewReport.cs",
+        "Editor/ViewModels/Graph/GraphWorkspaceViewModel.PreviewReport.cs",
+        "Editor/ViewModels/Main/MainViewModel.PreviewReport.cs",
+        "Tests/PreviewReport*Tests.cs",
+        "Editor/Services/Samples/ParticleSamples.Signals.cs",
+        "Editor/Assets/Samples/SoundSignals.lfxproj"
+      ],
+      "dependsOn": [
+        "game-io",
+        "live-preview"
+      ],
+      "tests": {
+        "dotnet": [
+          "--preview-report",
+          "--preview-report-views"
+        ],
+        "unreal": [
+          "Libera.Runtime.Spawnable.SignalValues"
+        ],
+        "godot": [
+          "signal_value_smoke"
+        ],
+        "unity": [
+          "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSignalValueEditorBatch"
+        ]
       }
     },
     {

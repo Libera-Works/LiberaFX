@@ -52,6 +52,7 @@ internal static class CardSize
         var outputPins = new Dictionary<string, double>();
         for (var i = 0; i < outputs.Length; i++) outputPins[outputs[i].Id] = top + i * Row;
         var (minWidth, extra) = Special(node.Kind.Value);
+        if (node.Kind.Value == "CpuParticle" && outputs.Length > 0) minWidth = 620; // the pins of its outputs get as much room as its long inputs
         // The rows of a particle's renderers are a little taller: seen from the third one on.
         extra += 8 * Math.Max(0, inputs.Count(port => port.Id.StartsWith("cpu:", StringComparison.Ordinal)) - 2);
         // An image node with a name of its own shows its kind below it (20), and may have the mark that says how often it runs (16).

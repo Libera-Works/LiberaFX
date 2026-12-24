@@ -448,6 +448,47 @@ LiberaFxGlobals.state_signal.connect(func(effect_id, instance_number, type, reas
 
 自作のエンジンでは [C インターフェイス](custom-engine.md)を使います。
 
+## エフェクトの音、音で動くエフェクト {#sound}
+
+LIBERA FX は音を鳴らしません。エフェクトが Signal を送り、ゲーム（エンジンやサウンドの仕組み）が鳴らします。サンプル **SoundSignals** に両方の例があります。
+
+* **短い音：** 地面に当たった火花が、場所と速さを付けて `Hit` を送ります。その場所で音を鳴らします。速さが音の大きさの目安です。
+* **続く音：** On Start が `Burn` を送ります。音を鳴らし始めてエフェクト ID で覚えておき、上のコードのように State Signal の **Gone** で止めます。
+
+音が鳴らないときは、**ウィンドウ → デバッグ** の **送った Signal を表示** をオンにします。出力 Signal がそれぞれ何回送られたかがエディターに出ます。
+
+**逆の向き：** 音楽や声に合わせて動くエフェクトは、`Loudness` のような **入力プロパティ** を読みます。音の大きさをエンジンで測り、毎フレーム入れてください。[グローバル](#globals-in-the-game)の入力プロパティなら、すべてのエフェクトに一度に届きます。
+
+```csharp
+// Unity: Audio Source のあるオブジェクトに付けます
+readonly float[] samples = new float[256];
+
+void Update()
+{
+    source.GetOutputData(samples, 0);
+    float sum = 0;
+    foreach (float s in samples) sum += s * s;
+    fx.SetProperty("Loudness", Mathf.Sqrt(sum / samples.Length));
+}
+```
+
+```cpp
+// Unreal: Audio は UAudioComponent です。鳴っている間、音の大きさが届きます。Blueprint では On Audio Single Envelope Value
+Audio->OnAudioSingleEnvelopeValue.AddDynamic(this, &AMyActor::OnLoudness);
+
+void AMyActor::OnLoudness(const USoundWave* Wave, const float Loudness)
+{
+    Effect->SetPropertyFloat(TEXT("Loudness"), Loudness);
+}
+```
+
+```gdscript
+# Godot: オーディオバスの音の大きさ
+func _process(_delta):
+    var decibel = AudioServer.get_bus_peak_volume_left_db(AudioServer.get_bus_index("Music"), 0)
+    $LiberaFxEffect.set_property("Loudness", db_to_linear(decibel))
+```
+
 ## 制限
 
 * プレビュー中に入力プロパティを設定したり、特定のインスタンスを狙って送ったりする操作はエディターにありません。

@@ -30,10 +30,10 @@ from liberatools import engine_run, files, paths, processes
 
 SHADER_SDK = '--shader-sdk'
 # Not suites: fixture writers, tools and engine-bound switches. --vm-ir-* are measurement tools (#270) that write into a
-# folder they are given.
+# folder they are given; --*-timings print times that somebody reads.
 _NOT_SUITES = re.compile(
     'fixture|save-sample|relayout-samples|show-graph|card-sizes|graph-open-times|godot|unity|unreal|viewer-discovery|real-rhi|live-game|write-authoring|inspector-plugins-|breakpoint|'
-    'engine-parity|ui-review|audit|crash-report-extension|regenerate|past-assets-|^--vm-ir-|^--shader-sdk$|^--all-documentation$')
+    'engine-parity|ui-review|audit|crash-report-extension|regenerate|past-assets-|^--vm-ir-|-timings$|^--shader-sdk$|^--all-documentation$')
 # Suites the name filter above would leave out although they are tests; the other live-game switches write fixtures for engine runs.
 _STILL_SUITES = {'--live-game-asset-override', '--live-game-editor-ui', '--viewer-discovery', '--crash-report-extension',
                  '--field-ui-review', '--matrix-ui-review'}

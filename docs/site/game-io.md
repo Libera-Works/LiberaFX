@@ -458,6 +458,47 @@ LiberaFxGlobals.state_signal.connect(func(effect_id, instance_number, type, reas
 
 In your own engine, use the [C interface](custom-engine.md).
 
+## A sound for an effect, and an effect for a sound {#sound}
+
+LIBERA FX plays no sound. The effect sends Signals, and your game, its engine or its sound system plays. The sample **SoundSignals** has both kinds:
+
+* **A short sound:** each spark that hits the ground sends `Hit` with its place and its speed. Play a sound there; the speed says how loud.
+* **A sound that goes on:** On Start sends `Burn`. Start the sound, keep it under the effect ID, and stop it at the State Signal **Gone**, as in the code above.
+
+Is a sound missing? Switch on **Show sent Signals** in **Window → Debug**: the editor then shows how often each Output Signal was sent.
+
+**The other direction:** an effect that follows the music or a voice reads an **Input Property**, for example `Loudness`. Measure the loudness with your engine and set it in each frame. A [global](#globals-in-the-game) Input Property reaches all effects at once.
+
+```csharp
+// Unity: on the object with the Audio Source
+readonly float[] samples = new float[256];
+
+void Update()
+{
+    source.GetOutputData(samples, 0);
+    float sum = 0;
+    foreach (float s in samples) sum += s * s;
+    fx.SetProperty("Loudness", Mathf.Sqrt(sum / samples.Length));
+}
+```
+
+```cpp
+// Unreal: Audio is a UAudioComponent. Its envelope arrives while the sound plays. In Blueprint: On Audio Single Envelope Value
+Audio->OnAudioSingleEnvelopeValue.AddDynamic(this, &AMyActor::OnLoudness);
+
+void AMyActor::OnLoudness(const USoundWave* Wave, const float Loudness)
+{
+    Effect->SetPropertyFloat(TEXT("Loudness"), Loudness);
+}
+```
+
+```gdscript
+# Godot: the loudness of an audio bus
+func _process(_delta):
+    var decibel = AudioServer.get_bus_peak_volume_left_db(AudioServer.get_bus_index("Music"), 0)
+    $LiberaFxEffect.set_property("Loudness", db_to_linear(decibel))
+```
+
 ## Limits
 
 * The editor cannot set Input Properties or target a spawned instance while previewing.

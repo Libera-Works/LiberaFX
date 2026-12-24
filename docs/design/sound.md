@@ -15,7 +15,7 @@ should be enough. So whatever this memo adds is public API that a game's own pla
 show first that the ID alone is not enough.
 
 How sure each statement is: **[code]** read in this repository or in an engine's source or manual, **[tried]** run,
-**[assumed]** neither. Everything without a mark is a proposal. Stage 1 is built (#402), "Pop CPU Particle Event" is gone, and of stage 2 Core and the C interface are built; the rest is not.
+**[assumed]** neither. Everything without a mark is a proposal. Stage 1 is built (#402), "Pop CPU Particle Event" is gone, stage 2 (#352), stage 4, the sample and the pages are built. Libera Sound (section 3) is not.
 
 ## 1. Is one Signal enough?
 
@@ -236,12 +236,15 @@ where the player and not the asset has it (Unity), the reference needs an answer
 ## 4. The live preview
 
 No sound plays there. The author should still see that a Signal was sent, because it is otherwise hard to tell "not sent"
-from "nobody plays it". Today the editor shows no sent Output Signals. [code: a search found no use]
+from "nobody plays it". Before stage 4 the editor showed no sent Output Signals.
 
 The user's view (2026-12-23): a card that flashes all the time during the preview would be annoying; in a debug mode it is
 useful. So the proposal is: **off by default, and nothing flashes in the normal preview.** Only while debugging is switched on
 does the Output Signal card flash and show how many it sent since the last restart. This helps every use of Signals, not only
 sound. The numbers must come from the engine that shows the preview, so it is a stage of its own, after the State Signal.
+
+**Built** as proposed here, with one difference: the engine always counts, which is one addition for each sent Signal, and the
+switch only decides what the editor shows ([preview-report.md](preview-report.md)).
 
 **Where the switch goes.** The Debug panel (*Window → Debug*) is the right place, but the execution debugger in it
 (`ExecutionDebugPaneViewModel`) is not the right switch. [code]
@@ -266,8 +269,21 @@ global one for all effects. Nothing new is needed. The page shows one short exam
 
 ## 6. Cost, tests, sample, pages
 
-**Cost to measure:** a CPU Particle with 10,000 particles and Output Properties but no Signals (should get cheaper: fewer
-messages); 200 and 2,000 Signals in one step, sending and receiving apart. No numbers exist yet.
+**Cost**, measured on 2026-12-24 on a quiet machine, in the editor's own runtime (`CommentImageSmokeTests
+--particle-signal-timings`, middle of 300 steps):
+
+| CPU particles | One step | Reading the events |
+|---|---|---|
+| 10,000, no output pins | 1.64 ms | 0.00 ms |
+| 10,000, a place and a number on output pins, no Signal | 2.35 ms | 0.00 ms |
+| 200, the same pins, no Signal | 0.045 ms | 0.00 ms |
+| 200, each sends in every step | 0.058 ms | 0.09 ms |
+| 2,000, the same pins, no Signal | 0.46 ms | 0.00 ms |
+| 2,000, each sends in every step | 0.58 ms | 0.90 ms |
+
+So a Signal costs about 60 ns to send and 450 ns to read. The time to read is that of the C# test program, which makes a
+new object for each event; an engine's own code was not measured. The two pins cost 70 ns for each particle in each step, also
+when nobody sends: wire only what a Signal needs.
 
 **Tests without a loudspeaker:** they compare what the reference asks the engine to play and stop, not what is heard. How it
 sounds is not tested; somebody has to listen once per engine.
@@ -283,7 +299,7 @@ ID finds the effect while it plays and nothing afterwards. Hidden, Shown, Paused
 section 2, also while the game is paused, from the start, over a Restart, and by the budget; none for an effect that leaves
 the view, and none before the Gone of the same frame. For instances: runs out, forced, switched off, one inside another, two groups at once, and only one Gone when the whole effect goes.
 
-**Sample:** sparks that send `Hit`, and a flame that sends `Burn` and stops with Gone.
+**Sample:** `SoundSignals`: sparks that send `Hit` with their place and speed, and a flame that sends `Burn` and stops with Gone.
 
 **Pages (EN and JA):** a part in *Game I/O* on the effect ID and the State Signal, with a sound of a flame as the example, then many flames in one
 effect with the rule "the Output Signal has to be inside the group" right beside it, and the
@@ -302,7 +318,7 @@ Each one can land alone.
    away, then Core and the C interface, then one engine per landing, with the page. All the rest builds on it, and it is useful without sound.
    *Built on 2026-12-24 for Core and the three engines.*
 3. **Libera Sound**, the reference, with the sample. What it turns out to need goes into stage 2's API.
-4. **The editor shows sent Signals**, only while its debug switch is on (section 4).
+4. **The editor shows sent Signals**, only while its debug switch is on (section 4). *Built.*
 
 ## 8. Questions for the user
 

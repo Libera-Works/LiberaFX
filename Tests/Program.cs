@@ -1028,6 +1028,11 @@ internal static class Program
             LiberaFx.Tests.FixedStepFixtures.Run();
             return;
         }
+        if (args is ["--particle-signal-timings"]) // by hand, under the lock "measure"
+        {
+            LiberaFx.Tests.ParticleSignalTests.Timings();
+            return;
+        }
         if (args is ["--spawn-timing"])
         {
             LiberaFx.Tests.SpawnTimingFixtures.Run();
@@ -1577,6 +1582,12 @@ internal static class Program
             PreviewReportTests.Run(LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath());
             return;
         }
+        if (args is ["--preview-report-views"] or ["--preview-report-views", _])
+        {
+            InitializeIsolatedUi();
+            PreviewReportViewTests.Run(args.Length > 1 ? args[1] : null);
+            return;
+        }
         if (args is ["--instance-limits"])
         {
             InitializeIsolatedUi();
@@ -1593,12 +1604,6 @@ internal static class Program
         {
             InitializeIsolatedUi();
             LiberaFx.Tests.EmitterMatrixHintTests.Run(LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath());
-        }
-        if (args is ["--preview-report-views"] or ["--preview-report-views", _])
-        {
-            InitializeIsolatedUi();
-            PreviewReportViewTests.Run(args.Length > 1 ? args[1] : null);
-            return;
             return;
         }
         if (args is ["--root-delay"])

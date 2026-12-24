@@ -1,5 +1,6 @@
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Assets;
 using static LiberaFx.Tests.InnerGameIoTests;
 
 namespace LiberaFx.Tests;
@@ -13,7 +14,7 @@ internal static class ParticleSignalTests
     public static void Run()
     {
         var failures = new List<Exception>();
-        foreach (var part in new Action[] { EachHasItsOwnValues, ManyWithoutAReader, ThePinsKeepTheStepsValue, IntoTwoCards, IntoAVariable, InGroups, StartsGroups, IntoARunningGroup, TheLastStep })
+        foreach (var part in new Action[] { EachHasItsOwnValues, ManyWithoutAReader, ThePinsKeepTheStepsValue, IntoTwoCards, IntoAVariable, InGroups, StartsGroups, IntoARunningGroup, InAPlacedEffect, TheLastStep, TheSample })
             try { part(); }
             catch (Exception error) { failures.Add(error); }
         if (failures.Count != 0) throw new AggregateException(failures);
@@ -47,6 +48,78 @@ internal static class ParticleSignalTests
                 AreOwn(host.Events(), count, $"{count} particles, frame {frame}");
             }
             Require(host.Counter(CpuSignals) == 0, "nothing was left out");
+        }
+    }
+
+    // The place on a particle's pin counts from the Effect node, as the particles do: moved with it, and not turned, because no Emitter Matrix turns the particles.
+    private static void InAPlacedEffect()
+    {
+        var alone = Sparks(3).Heard();
+        var effect = new EffectNodeAssets.LoadedEffect(Path.GetFullPath("sparks.lfxproj"), alone with { Nodes = [.. alone.Nodes, Node("OwnerMatrix")] }, "1", []); // it stands where the node is
+        double[] place = [0, -1, 0, 10, 1, 0, 0, 20, 0, 0, 1, 30, 0, 0, 0, 1];
+        var graph = EffectNodePlayTests.At(effect, place);
+        var (node, card) = (graph.Nodes.Single(item => item.ChildGraph is not null), Node("OutputSignal", ("name", "Hit"), ("valueType", 1)));
+        string Pin(string kind) => SpawnableGroupSchema.OutputPortId(node.ChildGraph!.Nodes.Single(item => item.Kind.Value == kind).Id);
+        graph = graph with
+        {
+            Nodes = [.. graph.Nodes, card],
+            Connections = [.. graph.Connections, new(node.Id, card.Id, "signal", Pin("SpawnOutputSignal")), new(node.Id, card.Id, "value", Pin("SpawnOutputFloat")), new(node.Id, card.Id, "position", Pin("SpawnOutputVector3"))]
+        };
+        using var host = new Host(Compile(graph));
+        Heard[] heard = [.. host.Started, .. Play(host, 2)];
+        heard = [.. heard.Where(item => item.IsSignal)];
+        Require(heard.Length >= 3 && heard.All(item => Math.Abs(item.Position[0] - 10 - item.Values[0] / 2) < 1e-6 && Math.Abs(item.Position[1] - 20) < 1e-6 && Math.Abs(item.Position[2] - 30) < 1e-6),
+            "in a placed effect: " + Say(heard));
+    }
+
+    // #352: the sample that the pages show: one Burn at the start, and a Hit for each spark that meets the ground, there and with its speed.
+    private static void TheSample()
+    {
+        var package = Compile(LiberaFx.Services.Samples.ParticleSamples.Create(LiberaFx.Services.Samples.ParticleSamples.SoundSignalsName));
+        using var host = new Host(package);
+        Heard[] heard = [.. host.Started, .. Play(host, 180)];
+        Heard[] Of(string name) => [.. heard.Where(item => item.IsSignal && package.GameIoPorts[(int)item.Port].Name == name)];
+        var hits = Of("Hit");
+        Require(Of("Burn").Length == 1, $"the flame starts once: {Of("Burn").Length}");
+        Require(hits.Length is > 30 and < 300 && hits.All(item => Math.Abs(item.Position[1]) < .05 && item.Values[0] is > 1 and < 12), "sparks on the ground: " + Say(hits));
+        Require(hits.Select(item => item.Values[0]).Distinct().Count() > 20, "each spark has a speed of its own");
+        Console.WriteLine($"SoundSignals: {hits.Length} hits in 3 s, {hits.Min(item => item.Values[0]):0.0} to {hits.Max(item => item.Values[0]):0.0} m/s");
+    }
+
+    /// <summary>#352 (docs/design/sound.md section 6): what it costs. Prints; nothing is compared. Run it on a quiet machine (the lock "measure").</summary>
+    public static void Timings()
+    {
+        // 10,000 particles: without output pins, with the two values, and with a Signal of each of them.
+        var alone = Time("10,000 particles, no output pins", 10000, pins: false, sends: false);
+        var values = Time("10,000 particles, a place and a number on output pins, no Signal", 10000, pins: true, sends: false);
+        Console.WriteLine($"  the two pins: {(values - alone) * 1000:0} microseconds a step");
+        foreach (var count in new[] { 200, 2000 })
+        {
+            var quiet = Time($"{count} particles, no Signal", count, pins: true, sends: false);
+            var sent = Time($"{count} particles, each sends", count, pins: true, sends: true);
+            Console.WriteLine($"  sending {count}: {(sent - quiet) * 1000:0} microseconds a step, {(sent - quiet) * 1e6 / count:0} ns each");
+        }
+
+        static double Time(string label, int count, bool pins, bool sends)
+        {
+            using var host = new Host(Compile(Sparks(count, life: 1000, pins: pins, sends: sends).Heard()));
+            var (steps, taken) = (new List<double>(), new List<double>());
+            for (var frame = 1; frame <= 360; frame++)
+            {
+                var from = System.Diagnostics.Stopwatch.GetTimestamp();
+                host.Advance(frame);
+                var between = System.Diagnostics.Stopwatch.GetTimestamp();
+                var heard = host.Events().Count(item => item.IsSignal);
+                var end = System.Diagnostics.Stopwatch.GetTimestamp();
+                Require(!sends || frame < 3 || heard == count, $"{label}: {heard} arrived");
+                if (frame <= 60) continue;
+                steps.Add(System.Diagnostics.Stopwatch.GetElapsedTime(from, between).TotalMilliseconds);
+                taken.Add(System.Diagnostics.Stopwatch.GetElapsedTime(between, end).TotalMilliseconds);
+            }
+            steps.Sort();
+            taken.Sort();
+            Console.WriteLine($"{label}: step {steps[150]:0.000} ms (10 to 90 %: {steps[30]:0.000} to {steps[270]:0.000}), reading the events {taken[150]:0.000} ms");
+            return steps[150];
         }
     }
 
@@ -238,7 +311,7 @@ internal static class ParticleSignalTests
         }
     }
 
-    private static Emitter Sparks(int count, double life = 10, bool interpreted = false)
+    private static Emitter Sparks(int count, double life = 10, bool interpreted = false, bool pins = true, bool sends = true)
     {
         var system = Node("CpuParticle", ("rate", 0.0), ("burst", count), ("capacity", count));
         var child = CpuParticleSchema.CreateChild(system.Kind);
@@ -251,7 +324,8 @@ internal static class ParticleSignalTests
                 "CpuParticleSpawn" => node with { ChildGraph = Stage(node, [set], entry => [Then(entry, set)]) },
                 "CpuParticleUpdate" => node with
                 {
-                    ChildGraph = Stage(node, interpreted ? [hit, place, strength, id, at, Node("LoopClock")] : [hit, place, strength, id, at],
+                    ChildGraph = !sends ? Stage(node, pins ? [hit, place, strength, id, at] : [hit, place, strength, id], entry => pins
+                        ? [new(id.Id, at.Id, "x", "value"), new(at.Id, place.Id, null, "value"), new(id.Id, strength.Id, null, "value")] : []) : Stage(node, interpreted ? [hit, place, strength, id, at, Node("LoopClock")] : [hit, place, strength, id, at],
                         entry => [new(entry.Id, hit.Id, null, "then"), new(id.Id, at.Id, "x", "value"), new(at.Id, place.Id, null, "value"), new(id.Id, strength.Id, null, "value")])
                 },
                 "CpuParticleSpriteDraw" => node with { Parameters = [new("assetPath", "string", System.Text.Json.JsonSerializer.SerializeToElement("builtin:white"))] },

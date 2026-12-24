@@ -355,7 +355,8 @@ internal static class EffectPlaceLowering
 
         private static string? PortType(GraphNodeSnapshot node, string? port)
         {
-            if (node.ChildGraph is { } child && child.Nodes.FirstOrDefault(item => SpawnableGroupSchema.OutputPortId(item.Id) == port) is { } output) return output.PortType;
+            if (node.ChildGraph is { } child && (child.Nodes.FirstOrDefault(item => SpawnableGroupSchema.OutputPortId(item.Id) == port) ??
+                CpuParticleSchema.Boundaries(child).FirstOrDefault(item => CpuParticleSchema.PortId(item.Id) == port)) is { } output) return output.PortType;
             return GraphNodeDefinition.Find(node.Kind)?.OutputPorts?.FirstOrDefault(item => item.Id == port)?.PortType ?? node.PortType;
         }
 

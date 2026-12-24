@@ -139,6 +139,7 @@ flowchart LR
   end
   subgraph live_group ["Preview, live sessions and debugging"]
     live_preview["Live Preview and Package Preview"]
+    preview_report["Failed node and sent Signals in the preview"]
     signal_timeline["Signal Timeline and Playback"]
     debug_draw["Preview Debug Draw"]
     execution_debugger["Execution Debugger"]
@@ -388,6 +389,8 @@ flowchart LR
   live_preview --> runtime_host
   live_preview --> spawnable_package
   live_preview --> world_field
+  preview_report --> game_io
+  preview_report --> live_preview
   signal_timeline --> lifecycle_signals
   signal_timeline --> live_preview
   debug_draw --> runtime_host
@@ -632,7 +635,7 @@ Effect lifecycle phases, signals, logical/enum branches, delays, temporal values
 Named game inputs/outputs, instance properties and signals and scene bindings exchanged with the game.
 
 - Depends on: `runtime-host`
-- Used by: `camera-weather`, `emit-patterns`, `game-api`, `global-game-io`, `large-worlds`
+- Used by: `camera-weather`, `emit-patterns`, `game-api`, `global-game-io`, `large-worlds`, `preview-report`
 - Files: `Core/tests/cmake/game-io.cmake`, `docs/design/instance-game-io.md`, `Editor/Models/Graph/GameIoSchema.cs`, `Editor/Models/Graph/InnerGameIoLowering.cs`, `Tests/PreviewValueTests.cs`, `Converter/Cpu/SpawnableGroupPackageBinary.ValueRoutes.cs`, `Core/Source/Host/LbNamedIo*`, `Core/Source/Interop/LbInteropGameIo.cpp`, `Core/include/liberafx/engine/Host/LbNamedIo.h`, `Core/include/liberafx/engine/Host/LbSceneBindings.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealNamedIo*.cpp`, `Plugins/Godot/src/Player/LiberaFxGodotPlayerGameIo.cpp`, `Tests/GameIoCompilationTests.cs`, `Tests/InnerGameIo*.cs`, `Tests/ParticleSignalTests.cs`, `Tests/StateSignalTests.cs`, `Core/include/liberafx/StateSignals.h`, `Core/include/liberafx/engine/Host/LbStateSignals.h`, `Core/Source/Host/LbStateSignals.cpp`, `Core/Source/Host/LbPlayState.h`, `Core/Source/Interop/LbInteropStateSignals.cpp`, `Core/tests/Host/StateSignalTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealStateSignals.cpp`, `Core/tests/Host/InstanceGameIoTests.cpp`, `Core/tests/Host/InnerSignalTests.cpp`, `Core/tests/Host/LateSignalTests.cpp`, `Core/Source/Host/LbSpawnableHostSignals.cpp`, `Core/Source/Host/LbSpawnableHostValueRoutes.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostValueRoutes.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostSignals.cpp`, `Core/tests/Host/SceneBindingTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaInstanceGameIoFacadeTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSignalValueTests.cpp`, `Plugins/Godot/Tests/signal_value_smoke.gd`, `Plugins/Godot/Tests/instance_property_smoke.gd`, `Tests/InstanceLimitFixtures.cs`, `Plugins/Godot/Tests/instance_limit_smoke.gd`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaInstanceLimitTests.cpp`, `Editor/Assets/Enums/SignalValueType.json`, `docs/design/signal-values.md`, `Plugins/Unity/Editor/Tests/Host/LiberaFxSourceBatchAcceptanceVerification*.cs`, `Editor/Assets/Nodes/GameIoRuntimeOutputSignal.json`, `Editor/Assets/Nodes/InputProperty.json`, `Editor/Assets/Nodes/InputSignal.json`, `Editor/Assets/Nodes/InstanceInputProperty.json`, `Editor/Assets/Nodes/InstanceInputSignal.json`, `Editor/Assets/Nodes/InstanceOutputProperty.json`, `Editor/Assets/Nodes/InstanceOutputSignal.json`, `Editor/Assets/Nodes/OutputProperty.json`, `Editor/Assets/Nodes/OutputSignal.json`
 - Translations: `InstanceGameIo.*`
 
@@ -1390,17 +1393,19 @@ Fields made from one CPU or GPU particle system (density, velocity, custom attri
 
 #### Written pictures (`fluid-pictures`)
 
-Writes a fluid (drawn alone by the connected engine, #400) or a Procedural Texture (drawn by the editor, #425) as PNG files or one sheet of tiles, and opens the sheet in the sprite editor.
+Writes a fluid (drawn alone by the connected engine, #400) or a Procedural Texture (drawn by the editor, #425) as PNG files or one sheet of tiles, puts them into the project of the connected engine (#450) and opens the sheet in the sprite editor.
 
 - Depends on: `fluid-3d`, `live-preview`
 - Used by: nothing
-- Files: `Editor/Services/Preview/PreviewAssetStore.PictureSequence.cs`, `Editor/Services/Bake/FluidPictures.cs`, `Editor/Services/Bake/PictureSequence.cs`, `Editor/Services/Bake/PictureSequenceWriter.cs`, `Editor/Services/Bake/PictureWriting.cs`, `Editor/Services/Bake/ProceduralPictures.cs`, `Editor/Services/Assets/EngineProjectFile.cs`, `Editor/Services/Mcp/WritePicturesMcpTools.cs`, `Editor/ViewModels/Panels/SpriteEditorViewModel.Pictures.cs`, `Editor/Views/Windows/WritePicturesWindow.cs`, `Plugins/Godot/liberafx_preview_pictures.gd`, `Plugins/Godot/Tests/fluid_pictures_smoke.gd`, `Tests/FluidPicturesTests.cs`, `Tests/PictureSequenceTests.cs`, `Tests/WritePicturesTests.cs`, `docs/design/fluid-images.md`
+- Files: `Editor/Services/Preview/PreviewAssetStore.PictureSequence.cs`, `Editor/Services/Preview/PreviewAssetStore.Import.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Assets/LiberaPictureImport.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaPictureImportTests.cpp`, `Plugins/Godot/Tests/written_picture_editor.gd`, `Plugins/Godot/Tests/written_picture_smoke.gd`, `Plugins/Unity/Editor/Tests/Renderer/Sprite/LiberaWrittenPictureVerification.cs`, `Tests/WrittenPictureImportTests.cs`, `Editor/Services/Bake/FluidPictures.cs`, `Editor/Services/Bake/PictureSequence.cs`, `Editor/Services/Bake/PictureSequenceWriter.cs`, `Editor/Services/Bake/PictureWriting.cs`, `Editor/Services/Bake/ProceduralPictures.cs`, `Editor/Services/Assets/EngineProjectFile.cs`, `Editor/Services/Mcp/WritePicturesMcpTools.cs`, `Editor/ViewModels/Panels/SpriteEditorViewModel.Pictures.cs`, `Editor/Views/Windows/WritePicturesWindow.cs`, `Plugins/Godot/liberafx_preview_pictures.gd`, `Plugins/Godot/Tests/fluid_pictures_smoke.gd`, `Tests/FluidPicturesTests.cs`, `Tests/PictureSequenceTests.cs`, `Tests/WritePicturesTests.cs`, `docs/design/fluid-images.md`
 - Translations: `WritePictures.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--fluid-pictures` (smoke), `--picture-sequence`, `--write-pictures` |
-| Engine | Godot | `fluid_pictures_smoke` (smoke) |
+| Logic | .NET | `--fluid-pictures` (smoke), `--picture-sequence`, `--write-pictures`, `--written-picture-import` |
+| Engine | Unreal | `Libera.Editor.PictureImport` |
+| Engine | Godot | `fluid_pictures_smoke` (smoke), `written_picture_smoke` |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaWrittenPictureVerification.Run` |
 
 #### Spray of water (`fluid-spray`)
 
@@ -2031,7 +2036,7 @@ Per-renderer bounds (#133): boundsMode / boundsPadding / boundsCenter / boundsEx
 Editor-to-engine preview protocol, compiled package preview, viewer discovery, connection invitations and prepared playback.
 
 - Depends on: `runtime-host`, `spawnable-package`, `world-field`
-- Used by: `breath-lightning-samples`, `debug-draw`, `execution-debugger`, `flame-samples`, `fluid-pictures`, `hit-marks`, `live-game`, `signal-timeline`
+- Used by: `breath-lightning-samples`, `debug-draw`, `execution-debugger`, `flame-samples`, `fluid-pictures`, `hit-marks`, `live-game`, `preview-report`, `signal-timeline`
 - Files: `Core/tests/cmake/live-preview.cmake`, `Core/Source/Interop/LbInteropPreview.cpp`, `Core/tests/Interop/InteropPreviewTests.cpp`, `Plugins/Godot/LIVE_PREVIEW.txt`, `Plugins/Godot/liberafx_live_preview.gd`, `Plugins/Godot/liberafx_preview_pictures.gd`, `Editor/Services/Preview/PreviewAssetStore.Pictures.cs`, `Editor/Services/Preview/PreviewPictureSheet.cs`, `Editor/Services/Mcp/PreviewPicturesMcpTools.cs`, `Tests/PreviewPicturesTests.cs`, `Plugins/Godot/Tests/preview_pictures_smoke.gd`, `Editor/Services/Preview/CompiledPreviewProtocol.cs`, `Editor/Services/Preview/EditorNativeHostSession.cs`, `Editor/Services/Preview/PackagePreviewSender.cs`, `Editor/Services/Preview/NativeSpawnableSession.cs`, `Editor/Services/Preview/PackageParameterDelta.cs`, `Editor/Services/Preview/PreviewConnectionInvitation.cs`, `Editor/Services/Preview/PreviewDiscoveryPipe.cs`, `Editor/Services/Preview/PreviewHost.cs`, `Editor/Services/Preview/PreviewListener.cs`, `Editor/Services/Preview/PreviewNativeLibrary.cs`, `Editor/Services/Native/CoreLibrary.cs`, `Editor/Services/Native/PackageLoadCheck.cs`, `Tests/PackageLoadCheckTests.cs`, `Editor/Services/Preview/PreviewProtocol.cs`, `Editor/Services/Preview/BindingsPackagePreviewSender.cs`, `Editor/Services/Preview/ViewerDiscovery.cs`, `Editor/ViewModels/Panels/PreviewPaneViewModel.cs`, `Editor/Views/Panels/PreviewPaneView*`, `Editor/Views/Windows/PreviewConnectionsWindow*`, `Core/Source/Live/LbLivePreview.cpp`, `Core/Source/Interop/LbInteropSession.cpp`, `Core/Source/Live/LbPreviewConnectionInvitation.cpp`, `Core/Source/Host/LbPreparedPlayback.cpp`, `Core/include/liberafx/engine/Live/LbLivePreview.h`, `Core/Source/Live/LbLivePackage.h`, `Core/include/liberafx/engine/Live/LbPackagePreviewContract.h`, `Core/include/liberafx/engine/Live/LbPreviewConnectionInvitation.h`, `Core/include/liberafx/engine/Host/LbPreparedPlayback.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealPreparedPlayback.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Live/LbUnrealPreviewConnectionInvitation.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Live/LiberaRuntimeCoreLivePreview.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Preview/**`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/LiberaRuntimeForUnrealEditorModule.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/LiberaRuntimeForUnrealEditor.Build.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/USAGE.txt`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaEditorTransport*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaEffectPackagePlayback.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaEditorConnectionComponent.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaEditorConnectionStatistics.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Components/LiberaEditorConnectionComponent.h`, `Plugins/Unity/Editor/Preview/**`, `Plugins/Unity/Runtime/Interop/LiberaFxNativePreview.cs`, `Plugins/Unity/Runtime/Interop/LiberaFxPreviewClient.cs`, `Plugins/Unity/Editor/LiberaFx.Unity.Editor.asmdef`, `Plugins/Unity/Runtime/Interop/LiberaFxPreparedRuntime.cs`, `Tests/PreviewProtocolTests*.cs`, `Plugins/Unity/Editor/Tests/Live/LiberaFxWssPreviewVerification.cs`, `Plugins/Godot/liberafx_package_preview.gd`, `Tests/CompiledPreviewProtocolTests.cs`, `Tests/PreviewTelemetryTests.cs`, `Tests/PreviewStatisticsTests.cs`, `Tests/PreviewAcknowledgementTests.cs`, `Tests/PreviewSignalSendTests.cs`, `Tests/ViewerDiscovery*Tests.cs`, `Tests/GodotPackagePreviewTests.cs`, `Tests/LocalPreviewMcpClient.cs`, `Core/tests/Live/LivePreviewTests.cpp`, `Core/tests/Live/LivePackageTests.cpp`, `Core/tests/Live/PreviewInvitationTests.cpp`, `Core/tests/Host/PreparedExecutionTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaEditorPreviewSessionTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaEffectPlacementTests.cpp`, `Plugins/Godot/Tests/package_preview_smoke.gd`, `Plugins/Godot/Tests/godot_wss_editor_send_smoke.gd`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaPreviewMotionTests.cpp`, `Plugins/Godot/src/Live/LiberaFxGodotPreviewDiscovery.*`, `Plugins/Godot/Tests/liberafx_editor_preview_test.gd`, `Tests/GodotEditorPreviewTests.cs`, `Plugins/Unity/Editor/Tests/Live/LiberaFxPreviewDiscoveryVerification.cs`, `Plugins/Unity/Editor/Tests/Live/LiberaFxScenePreviewVerification.cs`
 - Translations: `Connections.*`, `PreviewAcknowledgement.*`
 
@@ -2043,6 +2048,22 @@ Editor-to-engine preview protocol, compiled package preview, viewer discovery, c
 | Engine | Unreal | `Libera.Editor.Preview.ConnectionInvitation`, `Libera.Editor.Preview.DeferredTabRestoration`, `Libera.Editor.Preview.EmptySceneAndDeferredConnection`, `Libera.Editor.Preview.LocalDiscovery`, `Libera.Editor.Preview.MenuShowLifecycle`, `Libera.Editor.Preview.NativeCameraNavigation`, `Libera.Editor.Preview.ProfileRestart`, `Libera.Runtime.EditorConnection.PreviewMotionInstances`, `Libera.Runtime.EditorConnection.PreviewMotionWorldFields`, `Libera.Runtime.EditorConnection.PreviewWarmup`, `Libera.Runtime.EditorTransport.ReceiveQueueBurst`, `Libera.Runtime.EditorTransport.Validation` (smoke) |
 | Engine | Godot | `preview_pictures_smoke`, `package_preview_smoke` (smoke), `godot_wss_editor_send_smoke`, `godot_editor_preview` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxWssPreviewVerification.Run`, `LiberaFx.Unity.Editor.LiberaFxPreviewDiscoveryVerification.Run`, `LiberaFx.Unity.Editor.LiberaFxScenePreviewVerification.Run` |
+
+#### Failed node and sent Signals in the preview (`preview-report`)
+
+A playing effect tells the editor which node gave an error, and how often each Output Signal was sent.
+
+- Depends on: `game-io`, `live-preview`
+- Used by: nothing
+- Files: `docs/design/preview-report.md`, `Core/Source/Vm/LbEvaluationFailure.cpp`, `Core/Source/Host/LbSpawnableHostReport.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Vm/LbUnrealEvaluationFailure.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostReport.cpp`, `Editor/Services/Preview/PreviewReport.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.PreviewReport.cs`, `Editor/ViewModels/Main/MainViewModel.PreviewReport.cs`, `Tests/PreviewReport*Tests.cs`, `Editor/Services/Samples/ParticleSamples.Signals.cs`, `Editor/Assets/Samples/SoundSignals.lfxproj`
+- Translations: `PlayError.*`, `SentSignals.*`
+
+| Layer | Kind | Tests |
+| --- | --- | --- |
+| Logic | .NET | `--preview-report`, `--preview-report-views` |
+| Engine | Unreal | `Libera.Runtime.Spawnable.SignalValues` |
+| Engine | Godot | `signal_value_smoke` |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSignalValueEditorBatch` |
 
 #### Signal Timeline and Playback (`signal-timeline`)
 
@@ -2412,6 +2433,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | `ParticleField` | `particle-field` |
 | `ParticleSort` | `particle-sort` |
 | `PictureNodes` | `procedural-resources` |
+| `PlayError` | `preview-report` |
 | `PointSets` | `point-sets` |
 | `PostProcess` | `post-process` |
 | `PreviewAcknowledgement` | `live-preview` |
@@ -2431,6 +2453,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | `ScalarMath` | `builtin-nodes` |
 | `Search` | `extensions` |
 | `Seed` | `lifecycle-signals` |
+| `SentSignals` | `preview-report` |
 | `SharedRibbon` | `ribbon` |
 | `SpawnableRibbon` | `ribbon` |
 | `Sprite` | `sprite-material` |

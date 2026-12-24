@@ -1857,6 +1857,30 @@
       "program": "84a538086da3fa76"
     },
     {
+      "file": "Editor/Assets/Samples/SoundSignals.lfxproj",
+      "node": "35f88701-f1bd-4f3c-9241-8fdbb788d047",
+      "kind": "ProceduralTexture",
+      "program": "a6851cb67317e400"
+    },
+    {
+      "file": "Editor/Assets/Samples/SoundSignals.lfxproj",
+      "node": "a2f42608-b2fc-461c-8ff8-7c80b2290684",
+      "kind": "ProceduralMaterial",
+      "program": "842bc1f5a1edbdec"
+    },
+    {
+      "file": "Editor/Assets/Samples/SoundSignals.lfxproj",
+      "node": "d74d0a89-fd16-4ccd-b78c-571b91719229",
+      "kind": "ProceduralMaterial",
+      "program": "1efd29459c541716"
+    },
+    {
+      "file": "Editor/Assets/Samples/SoundSignals.lfxproj",
+      "node": "9b1a6e7a-de3b-4834-a0e1-7ebf08192c69",
+      "kind": "ProceduralMaterial",
+      "program": "5303fe157f10e024"
+    },
+    {
       "file": "Editor/Assets/Samples/SwordTrail.lfxproj",
       "node": "c957c260-8f56-4178-9cf9-f04d8a129e39",
       "kind": "ProceduralTexture",
