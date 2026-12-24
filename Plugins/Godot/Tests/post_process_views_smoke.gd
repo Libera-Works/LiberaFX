@@ -143,6 +143,21 @@ func bloom() -> void:
 	print("OBS: bloom at 5 m and at 20 m ", during)
 	expect(during[NEAR] > before[NEAR] * 2.0 and absf(during[FAR] - before[FAR]) < 0.005, "Each view has the bloom of its own distance")
 	player.free()
+	# The effect's own camera (its viewport's) is out of reach and looks away, the other one is near.
+	var own := views[NEAR].get_camera_3d()
+	var other := views[FAR].get_camera_3d()
+	own.position.z = 200
+	own.rotation.y = PI
+	other.position.z = 5
+	player = play("post-process-bloom-near", NEAR)
+	await frames(10)
+	during = [await halo(NEAR), await halo(FAR)]
+	print("OBS: the effect's own camera far away ", during)
+	expect(during[FAR] > before[FAR] * 2.0 and absf(during[NEAR] - before[NEAR]) < 0.005, "A far first camera takes nothing from a near second one")
+	player.free()
+	own.position.z = 5
+	own.rotation.y = 0
+	other.position.z = 20
 	# A game without glow: Bloom switches it on.
 	environment.glow_enabled = false
 	await frames(4)

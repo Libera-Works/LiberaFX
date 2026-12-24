@@ -41,11 +41,27 @@ auto seenBy(SpawnableHost& host, const Camera3D& camera, SeenEntries& seen) -> R
     return result == Result::NotReady ? Result::Ok : result;
 }
 
+// Whether the effect has a Screen at all, whatever any camera sees of it: the count without a place to write to, asked with a
+// camera that is always valid.
+auto hasScreens(SpawnableHost& host, std::size_t& count) -> Result
+{
+    constexpr auto camera = std::array<double, 16>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    const auto result = host.postProcessEntries(camera.data(), defaultHostProjection().data(), nullptr, 0, count);
+    if (result != Result::Ok) count = 0;
+    return result == Result::NotReady ? Result::Ok : result;
+}
+
 } // namespace
 
 Result LiberaFxEffect::publishPostProcess(SpawnableHost& host) const
 {
     const auto player = static_cast<std::uint64_t>(get_instance_id());
+    // An effect without a Screen ends here: it does not look for cameras.
+    auto screens = std::size_t{};
+    if (const auto result = hasScreens(host, screens); result != Result::Ok || screens == 0) {
+        withdrawPostProcessEntries(player);
+        return result;
+    }
     auto* camera = static_cast<Camera3D*>(nullptr);
     if (!cameraPath_.is_empty()) {
         camera = godot::Object::cast_to<Camera3D>(get_node_or_null(cameraPath_));
@@ -63,8 +79,7 @@ Result LiberaFxEffect::publishPostProcess(SpawnableHost& host) const
     if (camera && camera->is_inside_tree() && camera->get_viewport()) {
         auto own = SeenEntries{};
         const auto result = seenBy(host, *camera, own);
-        // An effect without a Screen ends here: it does not look for other cameras.
-        if (result != Result::Ok || own.count == 0) {
+        if (result != Result::Ok) {
             withdrawPostProcessEntries(player);
             return result;
         }
@@ -73,8 +88,11 @@ Result LiberaFxEffect::publishPostProcess(SpawnableHost& host) const
             withdrawPostProcessEntries(player);
             return Result::Ok;
         }
-        seen.push_back(own);
-        ensurePostProcessEffect(camera);
+        // A camera that gets nothing takes nothing from the others.
+        if (own.count != 0) {
+            seen.push_back(own);
+            ensurePostProcessEffect(camera);
+        }
     }
     if (const auto world = everyView ? worldOf(*this) : godot::Ref<godot::World3D>{}; world.is_valid()) {
         for (const auto id : viewports::drawing()) {

@@ -225,7 +225,8 @@ by the slot's blend (Add and Max are order independent; Alpha follows draw order
   per camera after each advance. #387: every drawing camera of the effect's world (`viewports::drawing()`, #386) gets the
   entries of its own place, unless the game names a camera. Bloom (`LiberaFxGodotPostProcessBloom`): Godot's glow runs after
   the composite, from the Environment, so a camera with a bloom change draws with a copy of its Environment
-  (`camera_set_environment`), which follows the original every frame; the game's resource is never written.
+  (`camera_set_environment`), which follows the original every frame; the game's resource is never written. Comparing its 98 properties
+  costs at most about 0.01 ms of CPU time for each such camera and frame (11 µs measured from GDScript on a desktop).
 - [x] Unity: built-in command buffer (`CameraEvent.BeforeImageEffects`) and URP 17 `LiberaFxPostProcessFeature`
   (Render Graph compute pass, bloom delta on the volume stack); HDRP not covered.
 - [x] HitFlash sample (flash, radial blur, aberration, vignette); MCP sample list and operator skill.
