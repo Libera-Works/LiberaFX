@@ -1,4 +1,5 @@
 #if WITH_DEV_AUTOMATION_TESTS
+#include "Application/ThrottleManager.h"
 #include "LiberaClipTestStage.h"
 
 #include "AnimGraphNode_Root.h"
@@ -287,24 +288,33 @@ static void cutRows(FStage& scene, bool branching)
 }
 
 // The montage plays in a real session of the editor, and the session ends in the middle of the range.
+// While assets or shaders compile, the editor keeps its own windows quick and does not tick the played world: its time stands
+// still, and nothing in the session ever ends (#480). This test asks it to tick all the same.
 class FPlayInEditor : public IAutomationLatentCommand
 {
 public:
-    explicit FPlayInEditor(FAutomationTestBase& test) : Scene(test) {}
+    explicit FPlayInEditor(FAutomationTestBase& test) : Scene(test) { FSlateThrottleManager::Get().DisableThrottle(true); }
+    virtual ~FPlayInEditor() override { FSlateThrottleManager::Get().DisableThrottle(false); }
 
     virtual bool Update() override
     {
-        if (++Frames > 3000) return !Scene.Check(false, FString::Printf(TEXT("step %d does not end"), Step));
         const auto& log = FStage::Log();
+        if (++Frames > 3000 && Step < 2)
+            return Fail(FString::Printf(TEXT("step %d does not end: %s, the mesh %s, the world at %.2f s, the montage at %.2f"), Step, *Scene.Told(),
+                Scene.Mesh && Scene.Mesh->IsCompiling() ? TEXT("is still built") : TEXT("is ready"),
+                GEditor->PlayWorld ? GEditor->PlayWorld->GetTimeSeconds() : -1.0,
+                Step == 1 && Scene.Player() ? Scene.Player()->Montage_GetPosition(Montage) : -1.0f));
         switch (Step)
         {
         case 0:
             if (!GEditor->PlayWorld || !GEditor->PlayWorld->HasBegunPlay()) return false;
-            if (!Scene.Open(GEditor->PlayWorld)) return true;
+            if (!Scene.Open(GEditor->PlayWorld)) return Fail(TEXT("the stage does not open"));
             Montage = playRange(Scene, TEXT("Play In Editor ends"), Branching, 1.9f);
             ++Step;
             return false;
         case 1:
+            if (!GEditor->PlayWorld || GEditor->PlayWorld != Scene.World) return Fail(TEXT("the session went away by itself"));
+            if (!Scene.Player()) return Fail(TEXT("the mesh has no animation instance"));
             if (Scene.Player()->Montage_GetPosition(Montage) < 0.6f) return false;
             Scene.Check(log.Begins == 1 && log.Ends.Num() == 0, TEXT("the effect plays in the range: ") + Scene.Told());
             GUnrealEd->RequestEndPlayMap();
@@ -312,6 +322,7 @@ public:
             return false;
         default:
             if (GEditor->PlayWorld) return false;
+            if (Failed) return true;
             told(Scene, log.Begins == 1 && log.Ends.Num() == 1 && log.Ends[0].Reason == EReason::OwnerGone, TEXT("one end, the owner is gone"));
             return true;
         }
@@ -320,6 +331,17 @@ public:
     bool Branching = false;
 
 private:
+    // The session ends here too: the next row would find this one's world, which goes away under it.
+    bool Fail(const FString& why)
+    {
+        Scene.Check(false, why);
+        Failed = true;
+        Step = 2;
+        if (GEditor->PlayWorld) GUnrealEd->RequestEndPlayMap();
+        return false;
+    }
+
+    bool Failed = false;
     FStage Scene;
     UAnimMontage* Montage = nullptr;
     int32 Step = 0;
