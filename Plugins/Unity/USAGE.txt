@@ -223,7 +223,7 @@ The Unity `LiberaFxSpawnableImporter` imports `.lfxp` packages and validates the
 The importer resolves package references that are `Assets/` or `Packages/`
 paths or Unity GUIDs; its Resource Overrides and Material Overrides import
 settings replace or add others. Add `LiberaFxEffect` to an object
-and assign that asset to Effect. For other keys, and for GPU program bindings,
+and assign that asset to Effect. For other keys,
 assign a `LiberaFxUnityBindingAsset` created from Assets > Create > LiberaFx >
 Unity Bindings to Engine Bindings; it wins over the importer's values. It maps opaque
 render/material identities and GPU node GUIDs to project-local Unity Mesh,
@@ -315,9 +315,12 @@ shader properties, and scalar/vector/texture type mismatches fail preflight
 before native OnStart. The package's authored parameter name remains unchanged;
 the mapping only selects the Unity property used by MaterialPropertyBlock.
 
-GPU nodes require the package's executable `GpuPrograms` payload and a GPU
-program binding by node GUID: every declared simulation texture, spawn rate and
-size scale. The package carries the program (register packets for the shared
+GPU nodes require the package's executable `GpuPrograms` payload. They play
+without a GPU program binding. A simulation texture that the package names (a
+Flow Map) is looked up like every other asset: import, Resource Overrides, then
+the binding asset's Render Assets; without it Play fails and LastError names it.
+An entry in GPU Programs, by node GUID, can still replace such a texture; its
+size scale must be the renderer's. The package carries the program (register packets for the shared
 interpreter in Resources), the Render Graph and the sprite or model material
 choice (resolved through the material bindings); there is no per-effect
 ComputeShader, and runtime shader compilation and filesystem-path loading are

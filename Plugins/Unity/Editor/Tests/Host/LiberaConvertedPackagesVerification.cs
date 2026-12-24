@@ -10,9 +10,10 @@ namespace LiberaFx.Unity.Editor
     /// <summary>
     /// #74: what `LiberaFxConverter batch` writes from a project, without the editor, is imported as a user imports it (a .lfxp file in
     /// Assets) and plays: it is seen, Stop takes it away, and Play shows it again. GpuFireworks: GPU particles whose children start where
-    /// they end. GpuFluidVelocity: GPU particles in a Fluid 2D. GpuRibbonDust: GPU and CPU particles in one effect.
+    /// they end. No binding asset is made for them (#509), as in a first try. GpuFluidVelocity: GPU particles in a Fluid 2D. GpuRibbonDust: GPU and CPU particles in one effect.
+    /// Last, GPU particles that read a Flow Map: without its texture the error names it, and with it in the Render Assets the effect plays.
     /// As Unreal's Libera.Runtime.ConvertedPackages. Fixtures: Tests/Fixtures/converted-effects.txt, written by regen-fixtures.py; set
-    /// LIBERAFX_UNITY_CONVERTED_FIXTURES. Exits the Editor (0 = pass).
+    /// LIBERAFX_UNITY_CONVERTED_FIXTURES and LIBERAFX_UNITY_FLOW_MAP_FIXTURE. Exits the Editor (0 = pass).
     /// </summary>
     [InitializeOnLoad]
     public static class LiberaConvertedPackagesVerification
@@ -73,8 +74,7 @@ namespace LiberaFx.Unity.Editor
             var owner = new GameObject(one.Name);
             owner.SetActive(false);
             effect = owner.AddComponent<LiberaFxEffect>();
-            // A user fills in this asset by hand: one entry for each GPU program (docs/site/engine-integration.md).
-            Require(effect.ConfigureForSession(asset, LiberaPerViewVerification.GpuBindings(File.ReadAllBytes(file))) == NativeResult.Ok,
+            Require(effect.ConfigureForSession(asset, null) == NativeResult.Ok,
                 "Configure " + one.Name + ": " + effect.LastError);
             effect.SkipUnseenDraws = false;
             owner.SetActive(true);
@@ -111,9 +111,44 @@ namespace LiberaFx.Unity.Editor
                 }
                 Object.DestroyImmediate(effect.gameObject);
                 if (++at < Cases.Length) Load();
-                else Finish(null);
+                else
+                {
+                    FlowMap();
+                    Finish(null);
+                }
             }
             catch (Exception error) { Finish(error); }
+        }
+
+        static void FlowMap()
+        {
+            const string identity = "/Game/FX/T_GodotFlow.T_GodotFlow";
+            var file = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_FLOW_MAP_FIXTURE");
+            Require(!string.IsNullOrEmpty(file) && File.Exists(file), "Set LIBERAFX_UNITY_FLOW_MAP_FIXTURE.");
+            File.Copy(file, AssetPath, true);
+            AssetDatabase.ImportAsset(AssetPath, ImportAssetOptions.ForceSynchronousImport);
+            var asset = AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>(AssetPath);
+            var owner = new GameObject("Flow map");
+            owner.SetActive(false);
+            effect = owner.AddComponent<LiberaFxEffect>();
+            Require(effect.ConfigureForSession(asset, null) == NativeResult.Ok, "Configure the flow map: " + effect.LastError);
+            owner.SetActive(true);
+            Require(effect.Play() != NativeResult.Ok && effect.LastError.Contains("'" + identity + "'") && effect.LastError.Contains("Render Assets"),
+                "The error names the missing texture and where to add it: " + effect.LastError);
+            Object.DestroyImmediate(owner);
+
+            var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
+            typeof(LiberaFxUnityBindingAsset).GetField("renderAssets", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                .SetValue(bindings, new[] { new LiberaFxUnityRenderAssetBinding { assetIdentity = identity, texture = Texture2D.grayTexture } });
+            owner = new GameObject("Flow map with its texture");
+            owner.SetActive(false);
+            effect = owner.AddComponent<LiberaFxEffect>();
+            Require(effect.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure the flow map with its texture: " + effect.LastError);
+            owner.SetActive(true);
+            Require(effect.Play() == NativeResult.Ok && string.IsNullOrEmpty(effect.LastError), "The flow map plays with its texture: " + effect.LastError);
+            Object.DestroyImmediate(owner);
+            Object.DestroyImmediate(bindings);
+            report += "flow map: the error names the texture, and it plays with it\n";
         }
 
         static int Lit(string label)

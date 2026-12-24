@@ -263,8 +263,8 @@ Unity の `Assets` 以下へ置くと `LiberaFxEffectAsset` としてインポ�
 **Render Assets** の正確な `assetIdentity` に Mesh／Texture と必要な既定 Material を割り当て、
 必要に応じて **Materials** とシェーダープロパティの明示的対応付けを設定します。
 キーは単なる参照識別子であり、Unity のパスを名前から推測する仕組みではありません。
-割り当てアセットの値はインポーターの値より優先されます。GPU パーティクルにはノードごとの
-GPU プログラムの割り当ても必要です。[GPU ガイド](gpu-particles.md)を参照してください。
+割り当てアセットの値はインポーターの値より優先されます。GPU パーティクル専用の割り当ては要りません。
+GPU パーティクルが読むテクスチャも、同じようにキーで見つかります。
 
 GameObject に `LiberaFxEffect` を追加し、**Package**（使う場合は **Engine Bindings** も）を指定します。
 **Play On Enable** を有効にして Play Mode、またはコードから `Play()` を呼びます。

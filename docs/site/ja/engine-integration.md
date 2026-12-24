@@ -176,8 +176,8 @@ GPU パーティクルから作られていない Field です。
 
 ## 最初のエフェクトを再生する
 
-最初は描画・GPU ノードを含まない CPU のエフェクトパッケージ（`.lfxp`）を使うと、
-メッシュやマテリアルを割り当てる前に、読み込みと名前付き Game I/O を切り分けられます。
+最初は、サンプルの **CpuFountain** や **GpuFireworks** のように、エンジンのメッシュ・マテリアル・
+テクスチャを使わないエフェクトを使います。割り当てなしで再生できるので、読み込みだけを先に確認できます。
 `.lfxproj` を保存し、`Converter` フォルダーに同梱された `LiberaFxConverter` で変換します。
 Windows の例は次のとおりです。
 
@@ -194,9 +194,10 @@ Windows の例は次のとおりです。
 パッケージが `Assets/`・`Packages/` のパスや GUID で指す Unity のアセットを解決します。
 それ以外のキーは、インポート設定の **Resource Overrides**・**Material Overrides** で指定できます。
 `LiberaFxEffect` を追加し、**Package** にアセットを割り当てます。
-インポーターが解決できないキーがあるときや、ノードごとの GPU 割り当てが必要な GPU パーティクルを
-使うときは、割り当てアセット（**Assets → Create → LiberaFx → Unity Bindings**）を
-**Engine Bindings** に指定します。**Play On Enable** を有効にして Play Mode に入るか、
+インポーターが解決できないキーがあるときは、割り当てアセット
+（**Assets → Create → LiberaFx → Unity Bindings**）を **Engine Bindings** に指定します。
+GPU パーティクルに割り当ては要りません。Flow Map のように GPU パーティクルが読むテクスチャも、
+ほかのアセットと同じ方法で見つかります。**Play On Enable** を有効にして Play Mode に入るか、
 `Play()` を呼びます。開始に失敗した場合は `LastError` を確認し、出力は
 `SignalReceived` と `PropertyChanged` で受け取ります。
 

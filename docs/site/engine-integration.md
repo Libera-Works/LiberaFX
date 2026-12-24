@@ -185,9 +185,9 @@ from a fluid or from GPU particles.
 
 ## Play a first effect
 
-Start with a CPU-only effect package (`.lfxp`) without draw or GPU nodes.
-This lets you verify loading and named Game I/O before setting up mesh or material
-bindings. Save your `.lfxproj`, then compile it using the bundled `LiberaFxConverter`
+Start with an effect that uses no mesh, material or texture of your engine, such as
+the sample **CpuFountain** or **GpuFireworks**. It plays without any binding, so you
+can check loading first. Save your `.lfxproj`, then compile it using the bundled `LiberaFxConverter`
 from the `Converter` directory. For example, on Windows:
 
 ```powershell
@@ -206,8 +206,9 @@ path or by GUID. Its import settings have **Resource Overrides** and
 **Material Overrides** for other keys. Add a `LiberaFxEffect` and
 assign the asset to **Package**. Assign a binding asset
 (**Assets → Create → LiberaFx → Unity Bindings**) to **Engine Bindings** when
-the package needs keys the importer cannot resolve, and for GPU particles,
-which need a GPU binding per node. Enable **Play On Enable** and enter Play
+the package needs keys the importer cannot resolve. GPU particles need no
+binding: a texture that they read, such as a Flow Map, is found as every other
+asset is. Enable **Play On Enable** and enter Play
 Mode, or call `Play()` explicitly. Inspect `LastError` on failure and use
 `SignalReceived` and `PropertyChanged` to observe authored outputs.
 

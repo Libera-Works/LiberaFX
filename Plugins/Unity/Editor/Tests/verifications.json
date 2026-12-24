@@ -196,11 +196,12 @@
       "group": true,
       "loop": true,
       "env": {
-        "LIBERAFX_UNITY_CONVERTED_FIXTURES": "{fixtures}/converted"
+        "LIBERAFX_UNITY_CONVERTED_FIXTURES": "{fixtures}/converted",
+        "LIBERAFX_UNITY_FLOW_MAP_FIXTURE": "{fixtures}/spawnable/spawnable.godot-flow-map.lfxp"
       },
       "draws": true,
       "timeoutSeconds": 600,
-      "$comment": "#74: packages of the command line converter (GPU particles, a Fluid 2D, GPU with CPU particles) are imported, seen, gone after Stop and seen again."
+      "$comment": "#74: packages of the command line converter (GPU particles, a Fluid 2D, GPU with CPU particles) are imported, seen, gone after Stop and seen again, without a binding asset (#509). GPU particles that read a Flow Map name the missing texture and play with it."
     },
     "LiberaFx.Unity.Editor.LiberaManyRenderersVerification.Run": {
       "pipelines": ["urp"],

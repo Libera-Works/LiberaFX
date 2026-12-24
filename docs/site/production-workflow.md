@@ -279,8 +279,8 @@ For any other key, create **Assets → Create → LiberaFx → Unity Bindings**.
 Mesh/Texture and required default materials; use **Materials** and explicit
 shader property mappings where needed. These keys are opaque lookup keys, not
 guessed Unity asset paths, and the binding asset wins over the importer's
-values. GPU particles also need a GPU program binding per node; see the
-[GPU guide](gpu-particles.md).
+values. GPU particles need no entry of their own; a texture that they read is
+found by its key, as above.
 Attach `LiberaFxEffect` to a GameObject and assign **Package** (and
 **Engine Bindings** when used). Enable **Play On Enable** and enter Play Mode, or call
 `Play()` yourself. Inspect `LastError` and `SignalReceived`.

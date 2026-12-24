@@ -111,7 +111,7 @@ namespace LiberaFx.Unity
         public string nodeId;
         public byte[] nodeIdBytes; // the same, as Core reads it
         public string rendererId; // #413: the flow id of its sprite, model or other renderer
-        public LiberaFxUnityGpuProgramBinding binding;
+        public LiberaGpuTextureBinding[] textures; // the static ones; a fluid's are in generatedResources
         public LiberaGpuProgram program;
         public LiberaGpuMetadata packageMetadata;
         public float sizeScale;

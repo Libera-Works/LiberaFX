@@ -194,7 +194,7 @@ namespace LiberaFx.Unity
                 var drawBoxes = prepared.gpuPrograms.Length == 0 ? null : renderParent.GetComponentInParent<LiberaFxEffect>(true)?.DrawBoxes;
                 foreach (var gpu in prepared.gpuPrograms)
                 {
-                    var textures = new List<LiberaGpuTextureBinding>(gpu.binding.textures ?? Array.Empty<LiberaGpuTextureBinding>());
+                    var textures = new List<LiberaGpuTextureBinding>(gpu.textures);
                     foreach (var reference in gpu.generatedResources)
                     {
                         if (reference.output == NativeDescriptions.OutputVolume)
