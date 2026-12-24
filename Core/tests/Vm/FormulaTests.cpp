@@ -121,8 +121,8 @@ auto evaluateBatch(const CustomNodeDescriptor& node, const std::vector<Case>& ca
     bool inputsFinite = false) -> Result
 {
     auto columns = std::vector<std::vector<float>>(node.inputCount);
-    const float* inputs[4]{};
-    CustomValueSlot slots[4]{};
+    auto inputs = std::vector<const float*>(node.inputCount);
+    auto slots = std::vector<CustomValueSlot>(node.inputCount);
     for (auto input = 0u; input < node.inputCount; ++input)
     {
         for (const auto& entry : cases) columns[input].push_back(entry.inputs[input]);
@@ -134,12 +134,12 @@ auto evaluateBatch(const CustomNodeDescriptor& node, const std::vector<Case>& ca
     float* outputs[1] = {output.data()};
     auto invocation = CustomNodeInvocation{};
     invocation.inputCount = node.inputCount;
-    invocation.inputSlots = slots;
+    invocation.inputSlots = slots.data();
     invocation.outputCount = 1;
     invocation.outputSlots = &outputSlot;
     invocation.inputsFinite = inputsFinite;
     auto status = Result::Ok;
-    for (auto repeat = 0; repeat < repeats; ++repeat) status = node.functionBatch(invocation, cases.size(), inputs, outputs);
+    for (auto repeat = 0; repeat < repeats; ++repeat) status = node.functionBatch(invocation, cases.size(), inputs.data(), outputs);
     return status;
 }
 

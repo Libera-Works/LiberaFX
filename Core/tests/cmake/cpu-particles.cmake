@@ -5,7 +5,7 @@ add_executable(liberafx_cpu_particle_batch_tests tests/Particles/CpuParticleBatc
 target_link_libraries(liberafx_cpu_particle_batch_tests PRIVATE liberafx_runtime)
 if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
     set(batch "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/batch")
-    # Three processes, so that they run side by side: together they need more than 6 minutes under ASan on GitHub.
+    # Four processes, so that they run side by side: together they need more than 6 minutes under ASan on GitHub.
     # The last package of each is the one that stays on the interpreter.
     set(fallback "${batch}/CpuBatch-fallback.lfxp")
     add_test(NAME liberafx_cpu_particle_batch_tests COMMAND liberafx_cpu_particle_batch_tests
@@ -31,6 +31,8 @@ if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
         --mixed-error "${batch}/CpuBatch-error-order.lfxp" --late-error "${batch}/CpuBatch-late-error.lfxp"
         --far-edges "${batch}/CpuBatch-far-edges.lfxp"
         "${batch}/CpuCompare-signals.lfxp" "${batch}/CpuCompare-move.lfxp" --batched "${batch}/CpuCompare-select.lfxp" --batched "${batch}/CpuCompare-variables.lfxp" --batched "${batch}/CpuCompare-variables-swap.lfxp" --batched "${batch}/CpuCompare-point-sets.lfxp" --select-error "${batch}/CpuCompare-select-error.lfxp" --compare-error "${batch}/CpuCompare-late-error.lfxp"
+        "${fallback}")
+    add_test(NAME liberafx_cpu_particle_batch_signal_tests COMMAND liberafx_cpu_particle_batch_tests
         "${batch}/CpuEventRainSplash.lfxp" "${batch}/CpuEvents-dense.lfxp" "${batch}/CpuBatch-shared.lfxp" "${batch}/CpuBranch-signals.lfxp"
         "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/fallback/cpu-particles.lfxp"
         "${batch}/CpuGameIo-properties.lfxp" "${batch}/CpuGameIo-signals.lfxp" "${batch}/CpuGameIo-default-signals.lfxp"
@@ -42,10 +44,11 @@ else()
     add_test(NAME liberafx_cpu_particle_batch_tests COMMAND liberafx_cpu_particle_batch_tests)
     add_test(NAME liberafx_cpu_particle_batch_logic_tests COMMAND liberafx_cpu_particle_batch_tests)
     add_test(NAME liberafx_cpu_particle_batch_event_tests COMMAND liberafx_cpu_particle_batch_tests)
+    add_test(NAME liberafx_cpu_particle_batch_signal_tests COMMAND liberafx_cpu_particle_batch_tests)
 endif()
 # Every fixture runs on 1, 2 and 8 lanes (#151): past the CI's 90 s default under ASan.
 set_tests_properties(liberafx_cpu_particle_batch_tests liberafx_cpu_particle_batch_logic_tests liberafx_cpu_particle_batch_event_tests
-    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 360)
+    liberafx_cpu_particle_batch_signal_tests PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 360)
 # #316: Current Phase and Phase Time in the particle stages are the owner's.
 add_executable(liberafx_cpu_particle_phase_tests tests/Particles/CpuParticlePhaseTests.cpp)
 target_link_libraries(liberafx_cpu_particle_phase_tests PRIVATE liberafx_runtime)
@@ -83,5 +86,5 @@ endif()
 liberafx_fixture_tests(liberafx_cpu_particle_fixture_tests liberafx_cpu_particle_material_fixture_tests
     liberafx_cpu_particle_material_z_fixture_tests liberafx_cpu_particle_material_high_fixture_tests
     liberafx_cpu_particle_material_dynamic_fixture_tests
-    liberafx_cpu_particle_batch_tests liberafx_cpu_particle_batch_logic_tests liberafx_cpu_particle_batch_event_tests
+    liberafx_cpu_particle_batch_tests liberafx_cpu_particle_batch_logic_tests liberafx_cpu_particle_batch_event_tests liberafx_cpu_particle_batch_signal_tests
     liberafx_cpu_particle_phase_tests liberafx_cpu_particle_stage_time_tests)
