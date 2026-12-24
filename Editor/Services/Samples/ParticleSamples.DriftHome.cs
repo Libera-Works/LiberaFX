@@ -50,8 +50,8 @@ public static partial class ParticleSamples
         var shape = spawn.Emit("In a ball", "Swarm ball", "Sphere", [1.5, 1.5, 1.5], DriftCenter);
         spawn.Wire(shape, spawnOut, "position", "position");
         spawn.Wire(spawn.Add("Float", "Lifetime", ("value", "float", 1000d)), spawnOut, "life");
-        spawn.Wire(spawn.Add("FloatX2", "Size", ("value", "vector2", new[] { .05, .05 })), spawnOut, "size");
-        spawn.Wire(spawn.Add("Color", "Tint", ("value", "color", new[] { .55, .85, 1, 1 })), spawnOut, "color");
+        spawn.Wire(spawn.Add("FloatX2", "Size", ("value", "vector2", new[] { .11, .11 })), spawnOut, "size");
+        spawn.Wire(spawn.Add("Color", "Tint", ("value", "color", new[] { .35, 1.2, 2.2, 1 })), spawnOut, "color");
 
         var update = new Builder();
         var tick = update.Add("CpuParticleStageEvent", "Update");
