@@ -30,6 +30,7 @@ internal static partial class WorldFieldTests
         Require(GpuFluidField.FactorFor(64, 64, 64) == 2 && GpuFluidField.FactorFor(128, 128, 1) == 2 && GpuFluidField.FactorFor(32, 32, 32) == 1 &&
             GpuFluidField.FactorFor(1024, 1024, 1) == 16 && GpuFluidField.FactorFor(256, 256, 256) == 8 && GpuFluidField.FactorFor(100, 30, 1) == 2,
             "The coarse factor keeps the grid within 64 cells an axis and 32768 cells.");
+        VerifyFluidGridLimits();
         var carry = SpawnableGroupPackage.Compile(ParticleSamples.Create("FieldFluidCarry"));
         using (var gpu = JsonDocument.Parse(carry.RootGpuPrograms))
         {

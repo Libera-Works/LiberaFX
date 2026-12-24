@@ -500,24 +500,24 @@ void OutputMain(uint3 id)
         model == 2u ? state.w : 0.0, 0.0));
 }
 
-// Fluid Field (field-kinds.md §7.1): the coarse factor f, the smallest that keeps every axis at most
-// 64 cells and the grid at most 32768 (liberafx::gpu::fluidFieldFactor).
-uint LiberaFluid3DFieldFactor()
+// Fluid Field (field-kinds.md §7.1): the coarse factor f, the smallest that keeps every axis and the grid within
+// their most cells (liberafx::gpu::fluidFieldFactor).
+uint LiberaFluid3DFieldFactor(int axisCells, int cells)
 {
     int3 n = LiberaFluid3DSize();
     LIBERA_LOOP for (int f = 1; f < 1024; ++f)
     {
         int3 c = (n + int3(f - 1, f - 1, f - 1)) / f;
-        if (c.x <= 64 && c.y <= 64 && c.z <= 64 && c.x * c.y * c.z <= 32768) return uint(f);
+        if (c.x <= axisCells && c.y <= axisCells && c.z <= axisCells && c.x * c.y * c.z <= cells) return uint(f);
     }
     return 1024u;
 }
 
 // Read0 velocity, Read1 state; Write0 the coarse grid: each coarse cell the mean of its f^3 fine
 // cells (domain-axis velocity, density), at index x + cx * (y + cy * z).
-void FieldGridMain(uint3 id)
+void LiberaFluid3DReduce(uint3 id, int axisCells, int cells)
 {
-    int f = int(LiberaFluid3DFieldFactor());
+    int f = int(LiberaFluid3DFieldFactor(axisCells, cells));
     int3 n = LiberaFluid3DSize();
     int3 coarse = (n + int3(f - 1, f - 1, f - 1)) / f;
     int3 c = int3(id);
@@ -538,6 +538,10 @@ void FieldGridMain(uint3 id)
     bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z) && isfinite(mean.w);
     LIBERA_STORE(Write0, uint(c.x + coarse.x * (c.y + coarse.y * c.z)), finite ? mean : float4(0.0, 0.0, 0.0, 0.0));
 }
+
+// liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.
+void FieldGridMain(uint3 id) { LiberaFluid3DReduce(id, 64, 32768); }
+void FieldGridGpuMain(uint3 id) { LiberaFluid3DReduce(id, 256, 262144); }
 
 // Read0 Published. Adds every cell denser than Threshold to the GpuFieldReduce table at its
 // effect-space centre (Cell units, ±512 cells around the effect origin).

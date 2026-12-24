@@ -179,6 +179,9 @@ namespace LiberaFx.Unity
         public uint fieldSourceTagCount, fieldSourceSlots, reserved0;
         public fixed double fieldBoxMin[3], fieldBoxSize[3];
         public double fieldSourceCell;
+        public fixed double fieldGpuBoxMin[3], fieldGpuBoxSize[3];
+        public fixed uint fieldGpuDims[3];
+        public uint reserved1;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -464,7 +467,7 @@ namespace LiberaFx.Unity
             Check<NativeGpuPayloadInfo>(100); Check<NativeGpuProgramInfo>(368); Check<NativeGpuConstraints>(332);
             Check<NativeGpuKernelInfo>(28); Check<NativeGpuResourceInfo>(144); Check<NativeGpuRendererInfo>(296);
             Check<NativeGpuTopologyInfo>(392); Check<NativeGpuParticleField>(64); Check<NativeGpuPointSetPublish>(36); Check<NativeGpuFluid2DSettings>(576);
-            Check<NativeGpuFluid3DSettings>(704); Check<NativeGpuFluidInfo>(184); Check<NativeGpuGeneratedDrawBinding>(56);
+            Check<NativeGpuFluid3DSettings>(704); Check<NativeGpuFluidInfo>(248); Check<NativeGpuGeneratedDrawBinding>(56);
             Check<NativeGpuAncestorProducer>(44); Check<NativeRenderDescriptionInfo>(76); Check<NativeDrawInfo>(376);
             Check<NativeDrawInput>(88); Check<NativeDrawResource>(16); Check<NativeDrawRibbon>(296);
             Check<NativeDrawCpuSpriteGpu>(80); Check<NativeCpuSpriteGpuInput>(16); Check<NativeCpuSpriteGpuBox>(56);

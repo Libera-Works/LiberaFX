@@ -44,6 +44,8 @@ static_assert(sizeof(LiberaFluidDispatch) == sizeof(gpu::Fluid3DDispatch));
 static_assert(LIBERA_FLUID3D_MAXIMUM_CELLS == gpu::kLbFluid3DMaximumCells);
 static_assert(LIBERA_FLUID2D_PASS_FIELD_GRID == static_cast<int>(gpu::Fluid2DPass::FieldGrid));
 static_assert(LIBERA_FLUID3D_PASS_FIELD_GRID == static_cast<int>(gpu::Fluid3DPass::FieldGrid));
+static_assert(LIBERA_FLUID2D_PASS_FIELD_GRID_GPU == static_cast<int>(gpu::Fluid2DPass::FieldGridGpu));
+static_assert(LIBERA_FLUID3D_PASS_FIELD_GRID_GPU == static_cast<int>(gpu::Fluid3DPass::FieldGridGpu));
 
 template <class Settings, class C>
 auto read(const C* settings, Settings& out) -> bool
@@ -72,6 +74,12 @@ void writeFrame(const gpu::Fluid2DFrame& frame, LiberaFluidFrame& out)
     full.stepDelta = frame.stepDelta;
     full.discardedDelta = frame.discardedDelta;
     out = full;
+}
+
+auto fieldLimit(std::uint32_t reader) noexcept -> const gpu::FluidFieldLimit*
+{
+    return reader == gpu::kLbFluidReadByCpu ? &gpu::kLbFluidFieldCpuLimit
+        : reader == gpu::kLbFluidReadByGpu ? &gpu::kLbFluidFieldGpuLimit : nullptr;
 }
 
 void writeGrid(const gpu::FluidFieldGrid& grid, LiberaFluidFieldGrid& out)
@@ -257,24 +265,26 @@ LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_light(const LiberaFluid3DSetting
 // ---- Fluid Field ----
 
 LiberaResult LIBERA_INTEROP_CALL libera_fluid2d_field_grid(const LiberaFluid2DSettings* settings,
-    LiberaFluidFieldGrid* outGrid)
+    uint32_t reader, LiberaFluidFieldGrid* outGrid)
 {
     auto s = gpu::Fluid2DSettings{};
-    if (!outGrid || outGrid->structSize < sizeof(LiberaFluidFieldGrid) || !read(settings, s) ||
+    const auto* limit = fieldLimit(reader);
+    if (!limit || !outGrid || outGrid->structSize < sizeof(LiberaFluidFieldGrid) || !read(settings, s) ||
         !gpu::validFluid2DSettings(s))
         return LIBERA_INVALID_ARGUMENT;
-    writeGrid(gpu::kLbFluid2DFieldGrid(s), *outGrid);
+    writeGrid(gpu::kLbFluid2DFieldGrid(s, *limit), *outGrid);
     return LIBERA_OK;
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_field_grid(const LiberaFluid3DSettings* settings,
-    LiberaFluidFieldGrid* outGrid)
+    uint32_t reader, LiberaFluidFieldGrid* outGrid)
 {
     auto s = gpu::Fluid3DSettings{};
-    if (!outGrid || outGrid->structSize < sizeof(LiberaFluidFieldGrid) || !read(settings, s) ||
+    const auto* limit = fieldLimit(reader);
+    if (!limit || !outGrid || outGrid->structSize < sizeof(LiberaFluidFieldGrid) || !read(settings, s) ||
         !gpu::validFluid3DSettings(s))
         return LIBERA_INVALID_ARGUMENT;
-    writeGrid(gpu::kLbFluid3DFieldGrid(s), *outGrid);
+    writeGrid(gpu::kLbFluid3DFieldGrid(s, *limit), *outGrid);
     return LIBERA_OK;
 }
 

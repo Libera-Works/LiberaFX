@@ -658,6 +658,9 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_fluid(
     std::copy(std::begin(field.grid.dims), std::end(field.grid.dims), full.fieldDims);
     std::copy(std::begin(field.grid.boxMin), std::end(field.grid.boxMin), full.fieldBoxMin);
     std::copy(std::begin(field.grid.boxSize), std::end(field.grid.boxSize), full.fieldBoxSize);
+    std::copy(std::begin(field.gpuGrid.dims), std::end(field.gpuGrid.dims), full.fieldGpuDims);
+    std::copy(std::begin(field.gpuGrid.boxMin), std::end(field.gpuGrid.boxMin), full.fieldGpuBoxMin);
+    std::copy(std::begin(field.gpuGrid.boxSize), std::end(field.gpuGrid.boxSize), full.fieldGpuBoxSize);
     if (box && box->fieldSource)
     {
         full.fieldSourceTagCount = static_cast<std::uint32_t>(box->fieldSource->tags.size());

@@ -287,6 +287,9 @@ struct FLiberaGpuFluidField
     int32 Factor = 0; // 0: not a source
     FIntVector Dims = FIntVector(1, 1, 1);
     double BoxMin[3] = {0, 0, 0}, BoxSize[3] = {1, 1, 1}; // domain metres; SetFluidField writes them
+    // The finer grid for GPU readers (liberafx::gpu::kLbFluidFieldGpuLimit), written with the box.
+    uint32 GpuDims[3] = {1, 1, 1};
+    double GpuBoxMin[3] = {0, 0, 0}, GpuBoxSize[3] = {1, 1, 1};
     bool IsSource() const { return Factor > 0 && !Tags.IsEmpty(); }
     int32 CellCount() const { return Dims.X * Dims.Y * Dims.Z; }
 };

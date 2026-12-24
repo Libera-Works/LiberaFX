@@ -337,19 +337,31 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const
         }
     }
     // Fluid Field (field-kinds.md §7.1): the coarse grid into the Divergence scratch, for its readers.
-    if (FluidField && FluidField->Readers.load() != 0)
+    // That of the CPU first: its copy is queued before the GPU's is written over it.
+    const auto free = FluidField ? FluidField->BeginStep() : -1;
+    if (FluidField && (free >= 0 || FluidField->ReadByGpu()))
     {
         auto uniforms = makeFluid2DUniforms(FluidSettings, 0, FluidSimulationTime);
         placeWorldForces(uniforms);
-        TShaderMapRef<FLiberaFluidFieldGridCS> fieldGridShader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
-        AddLiberaFluidComputePass(graph, fieldGridShader, kLbFluid2DFieldGridDispatch, uniforms, fields, output,
-            FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.FieldGrid"), worldFields);
         auto matrix = std::array<double, 16>{};
         for (auto row = 0; row < 4; ++row)
             for (auto column = 0; column < 4; ++column) matrix[row * 4 + column] = domainToEffect.M[row][column];
-        FluidField->GridMade(graph, fields[int32(Fluid2DField::Divergence)], matrix);
+        const auto cells = fields[int32(Fluid2DField::Divergence)];
+        if (free >= 0)
+        {
+            TShaderMapRef<FLiberaFluidFieldGridCS> shader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
+            AddLiberaFluidComputePass(graph, shader, kLbFluid2DFieldGridDispatch, uniforms, fields, output,
+                FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.FieldGrid"), worldFields);
+            FluidField->Enqueue(graph, free, cells, matrix);
+        }
+        if (FluidField->ReadByGpu())
+        {
+            TShaderMapRef<FLiberaFluidFieldGridGpuCS> shader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
+            AddLiberaFluidComputePass(graph, shader, kLbFluid2DFieldGridGpuDispatch, uniforms, fields, output,
+                FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.FieldGridGpu"), worldFields);
+            FluidField->GridMade(graph, cells, matrix);
+        }
     }
-    else if (FluidField) FluidField->BeginStep(); // a readback that was still under way when the last reader went
     for (auto index = 0; index < FluidFields.Num(); ++index)
         FluidFields[index] = graph.ConvertToExternalBuffer(fields[index]);
     FluidOutput = graph.ConvertToExternalTexture(output);

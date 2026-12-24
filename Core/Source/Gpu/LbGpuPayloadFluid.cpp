@@ -122,7 +122,7 @@ auto worldForces(Reader& reader, const json::Value& values, const json::Value& i
 
 // fieldGrid: the coarse grid Collect Libera Fluids Fields reads (tags and the fluid's own factor and cells).
 auto fieldGrid(Reader& reader, const json::Value& entry, const std::string& where, const gpu::FluidFieldGrid& expected,
-    FluidField& out) -> bool
+    const gpu::FluidFieldGrid& gpuGrid, FluidField& out) -> bool
 {
     out = FluidField{};
     const auto& grid = entry["fieldGrid"];
@@ -141,6 +141,7 @@ auto fieldGrid(Reader& reader, const json::Value& entry, const std::string& wher
         out.tags.emplace_back(item.string());
     }
     out.grid = expected;
+    out.gpuGrid = gpuGrid;
     return true;
 }
 
@@ -305,7 +306,8 @@ auto fluid2D(Reader& reader, const json::Value& entry, const std::string& where,
     if (entry.has("worldFieldIndices") && (!indices.isArray() || indices.size() == 0))
         return reader.fail(where + ".worldFieldIndices", "must be a non-empty array", Result::UnsupportedBinary);
     if (!settings2D(reader, entry["settings"], indices, where + ".settings", out.settings) ||
-        !fieldGrid(reader, entry, where + ".fieldGrid", gpu::kLbFluid2DFieldGrid(out.settings), out.field))
+        !fieldGrid(reader, entry, where + ".fieldGrid", gpu::kLbFluid2DFieldGrid(out.settings),
+            gpu::kLbFluid2DFieldGrid(out.settings, gpu::kLbFluidFieldGpuLimit), out.field))
         return false;
     // The model's own built-in material.
     const auto* expected = out.settings.model == 3 ? "builtin:fluid-fire"
@@ -327,7 +329,8 @@ auto fluid3D(Reader& reader, const json::Value& entry, const std::string& where,
     return settings3D(reader, entry["settings"], indices, where + ".settings", out.settings) &&
         surfaceEvents(reader, entry, where + ".surfaceEvents", out.settings, out.surfaceEvents) &&
         fieldSource(reader, entry, where + ".fieldSource", out.fieldSource) &&
-        fieldGrid(reader, entry, where + ".fieldGrid", gpu::kLbFluid3DFieldGrid(out.settings), out.field);
+        fieldGrid(reader, entry, where + ".fieldGrid", gpu::kLbFluid3DFieldGrid(out.settings),
+            gpu::kLbFluid3DFieldGrid(out.settings, gpu::kLbFluidFieldGpuLimit), out.field);
 }
 
 } // namespace liberafx::gpu_payload::detail

@@ -69,7 +69,10 @@ auto fluidField(const payload::FluidField& in) -> FluidFieldConfig
 {
     auto out = FluidFieldConfig{};
     out.tags = in.tags;
-    if (!in.tags.empty()) out.grid = in.grid;
+    if (!in.tags.empty()) {
+        out.grid = in.grid;
+        out.gpuGrid = in.gpuGrid;
+    }
     return out;
 }
 

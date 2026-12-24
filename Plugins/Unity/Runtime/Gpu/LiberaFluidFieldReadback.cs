@@ -16,6 +16,9 @@ namespace LiberaFx.Unity
         internal readonly uint[] dims = { 1, 1, 1 };
         internal readonly double[] boxMin = new double[3], boxSize = { 1, 1, 1 };
 
+        /// <summary>The finer grid for GPU readers.</summary>
+        internal LiberaFluidFieldGrid gpu;
+
         internal int CellCount => (int)(dims[0] * dims[1] * dims[2]);
     }
 
@@ -59,16 +62,20 @@ namespace LiberaFx.Unity
         /// <summary>Before the fluid steps, which overwrites its scratch.</summary>
         internal void BeginStep() => LiberaFluidGrids.BeginStep(GridId);
 
-        /// <summary>Once per frame after the steps: whether to reduce now.</summary>
-        internal bool Begin() => !disposed && Readers != 0;
+        /// <summary>Once per frame after the steps: whether to make the grid of the CPU (FieldGrid, then Download) and that
+        /// of the GPU (FieldGridGpu, then Made). Both go into the same scratch, so the CPU's is first.</summary>
+        internal bool ForCpu => !disposed && (Readers & NativeInstance.NativeSpawnableHostBase.FluidReadByCpu) != 0 && pending < Ring;
+        internal bool ForGpu => !disposed && (Readers & NativeInstance.NativeSpawnableHostBase.FluidReadByGpu) != 0;
 
-        /// <summary>After FieldGrid wrote the grid into <paramref name="grid"/>: readers find it on the GPU; the CPU's gets a download.</summary>
-        internal void Finish(ComputeBuffer grid, Matrix4x4 domainToEffect)
+        internal void Made(ComputeBuffer grid, Matrix4x4 domainToEffect)
+        {
+            LiberaFluidGrids.Made(GridId, grid, Grid.gpu, RowMajor(domainToEffect));
+            ++GridsMade;
+        }
+
+        internal void Download(ComputeBuffer grid, Matrix4x4 domainToEffect)
         {
             var placed = RowMajor(domainToEffect);
-            LiberaFluidGrids.Made(GridId, grid, Grid, placed);
-            ++GridsMade;
-            if ((Readers & NativeInstance.NativeSpawnableHostBase.FluidReadByCpu) == 0 || pending >= Ring) return;
             ++pending;
             AsyncGPUReadback.Request(grid, Grid.CellCount * 16, 0, request => Received(request, placed));
         }

@@ -183,8 +183,8 @@ auto SpawnableHost::setFluidGrid(std::uint32_t source, const std::uint32_t *dims
   if (host.operationActive) return Result::Busy;
   if (!dims) return Result::InvalidArgument;
   for (auto axis = 0; axis < 3; ++axis)
-    if (dims[axis] < 1 || dims[axis] > gpu::kLbFluidFieldAxisCells) return Result::InvalidArgument;
-  if (dims[0] * dims[1] * dims[2] > gpu::kLbFluidFieldCells) return Result::InvalidArgument;
+    if (dims[axis] < 1 || dims[axis] > gpu::kLbFluidFieldGpuLimit.axisCells) return Result::InvalidArgument;
+  if (dims[0] * dims[1] * dims[2] > gpu::kLbFluidFieldGpuLimit.cells) return Result::InvalidArgument;
   static std::atomic<std::uint32_t> last{0};
   for (const auto &item : host.fluidFieldSources)
     if (item->source == source) {

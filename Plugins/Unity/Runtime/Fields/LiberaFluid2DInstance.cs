@@ -15,7 +15,7 @@ namespace LiberaFx.Unity
             "Clear", "AdvectVelocity", "ApplyForces",
             "Divergence", "Jacobi", "ProjectVelocity",
             "AdvectDye", "Publish", "RenderDye",
-            "InitializeWater", "ShallowWater", "RenderFields", "RenderColor", "FieldGrid"
+            "InitializeWater", "ShallowWater", "RenderFields", "RenderColor", "FieldGrid", "FieldGridGpu"
         };
         private static readonly int GridId = Shader.PropertyToID("_Grid"), DomainId = Shader.PropertyToID("_Domain"),
             SourceId = Shader.PropertyToID("_Source"), ForceId = Shader.PropertyToID("_Force"), ColorId = Shader.PropertyToID("_Color"),
@@ -27,7 +27,7 @@ namespace LiberaFx.Unity
         private readonly float sizeScale;
         private readonly Transform owner;
         private readonly byte[][] drawRows;
-        private readonly int[] kernels = new int[14];
+        private readonly int[] kernels = new int[Names.Length];
         private readonly Vector4[] forceUniforms = new Vector4[25];
         private readonly Vector4[] worldForceUniforms = new Vector4[9];
         private readonly double[] domainColumns = new double[16];
@@ -184,14 +184,22 @@ namespace LiberaFx.Unity
             }
             // Fluid Field: once per frame while a Field collects the tags, the coarse grid into the Divergence
             // scratch (rewritten by the next step's Divergence pass), for its readers.
-            if (FluidField != null && FluidField.Begin())
+            if (FluidField == null) return;
+            if (FluidField.ForCpu)
             {
-                var grid = FluidField.Grid;
-                Dispatch(NativeFluid.Pass2DFieldGrid, NativeFluid.FieldVelocity, NativeFluid.FieldState, NativeFluid.FieldDivergence, -1,
-                    (int)(grid.dims[0] + 7) / 8, (int)(grid.dims[1] + 7) / 8);
-                FluidField.Finish(buffers[NativeFluid.FieldDivergence], domainToEffect);
+                Reduce(NativeFluid.Pass2DFieldGrid, FluidField.Grid);
+                FluidField.Download(buffers[NativeFluid.FieldDivergence], domainToEffect);
+            }
+            if (FluidField.ForGpu)
+            {
+                Reduce(NativeFluid.Pass2DFieldGridGpu, FluidField.Grid.gpu);
+                FluidField.Made(buffers[NativeFluid.FieldDivergence], domainToEffect);
             }
         }
+
+        private void Reduce(uint pass, LiberaFluidFieldGrid grid) =>
+            Dispatch(pass, NativeFluid.FieldVelocity, NativeFluid.FieldState, NativeFluid.FieldDivergence, -1,
+                (int)(grid.dims[0] + 7) / 8, (int)(grid.dims[1] + 7) / 8);
 
         // Core's constant buffer for one substep at the current simulation time, with this frame's domain placement.
         private void Uniforms(float delta)

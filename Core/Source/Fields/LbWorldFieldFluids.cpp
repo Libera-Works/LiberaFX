@@ -73,12 +73,12 @@ bool makeFluid(const Matrix &domainToWorld, const double boxMin[3], const double
     auto total = std::int64_t{1};
     for (auto k = 0; k < 3; ++k)
     {
-        if (dims[k] < 1 || dims[k] > gpu::kLbFluidFieldAxisCells || !std::isfinite(boxMin[k]) || !std::isfinite(boxSize[k]) ||
+        if (dims[k] < 1 || dims[k] > gpu::kLbFluidFieldCpuLimit.axisCells || !std::isfinite(boxMin[k]) || !std::isfinite(boxSize[k]) ||
             boxSize[k] <= 0)
             return false;
         total *= dims[k];
     }
-    if (total > gpu::kLbFluidFieldCells) return false;
+    if (total > gpu::kLbFluidFieldCpuLimit.cells) return false;
     for (const auto value : domainToWorld)
         if (!std::isfinite(value)) return false;
     // Grid coordinates -> domain metres -> world.
@@ -113,6 +113,7 @@ void bindFluids(const Definition &definition, const std::vector<std::shared_ptr<
                 Binding &binding)
 {
     const auto limit = std::min<std::uint32_t>(definition.maxSources, kLbMaxFluidsPerField);
+    binding.gpu = definition.gpu;
     for (const auto &fluid : fluids)
     {
         if (definition.excludeSelf && fluid->instance == instance) continue;
@@ -184,7 +185,7 @@ void packFluids(const Binding &binding, std::vector<std::uint32_t> &out, std::si
             out.reserve(out.size() + fluid.cells.size());
             for (const auto value : fluid.cells) out.push_back(floatBits(value));
         }
-        else if (fluid.grid != 0) wants.push_back({header, &fluid, (binding.otherEffects >> index & 1u) != 0});
+        else if (fluid.grid != 0 && binding.gpu) wants.push_back({header, &fluid, (binding.otherEffects >> index & 1u) != 0});
     }
 }
 

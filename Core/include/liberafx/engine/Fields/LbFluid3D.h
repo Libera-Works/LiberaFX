@@ -78,7 +78,7 @@ inline constexpr std::int32_t kLbFluid3DFieldCount = 8;
 enum class Fluid3DPass {
     Clear, InitializeWater, AdvectVelocity, ApplyForces, Divergence, Jacobi, ProjectVelocity, AdvectState, Publish, Output,
     // The kernel index: 10 is Collect (dispatched by the engines, never in a plan). See LbFluidField.h.
-    FieldGrid = 11
+    FieldGrid = 11, FieldGridGpu
 };
 
 struct Fluid3DDispatch {

@@ -43,7 +43,7 @@ namespace LiberaFx.Unity
             fluidFieldSources[source] = flows;
             if (registered) return;
             ScopeFieldSource(host, NativeInstance.NativeSpawnableHostBase.FieldSourceFluid, source);
-            result = host.SetFluidGrid(source, grid.dims, out var gridId);
+            result = host.SetFluidGrid(source, grid.gpu.dims, out var gridId);
             if (result != NativeResult.Ok)
                 throw new InvalidOperationException("Cannot name the grid of a fluid of the World Field: " + result + ".");
             field.GridId = gridId;

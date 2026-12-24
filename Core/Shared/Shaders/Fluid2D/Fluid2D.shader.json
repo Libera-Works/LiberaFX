@@ -59,7 +59,9 @@
     { "name": "RenderColor", "threads": [8, 8, 1] },
     // Fluid Field (field-kinds.md §7.1): Read0 velocity, Read1 dye; Write0 (the Divergence
     // scratch) the coarse grid, one float4 per coarse cell (domain-axis velocity xy, 0, density).
-    { "name": "FieldGrid", "threads": [8, 8, 1] }
+    { "name": "FieldGrid", "threads": [8, 8, 1] },
+    // The same for GPU readers, finer.
+    { "name": "FieldGridGpu", "threads": [8, 8, 1] }
   ],
   "profiles": {
     "compute": {

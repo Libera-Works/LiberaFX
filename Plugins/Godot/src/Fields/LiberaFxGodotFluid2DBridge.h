@@ -57,7 +57,7 @@ using liberafx::gpu::Fluid2DPlan;
 using liberafx::gpu::Fluid2DSettings;
 using liberafx::gpu::Fluid2DUniforms;
 
-constexpr auto kLbPassCount = 14u; // Fluid2DPass order, FieldGrid last
+constexpr auto kLbPassCount = 15u; // Fluid2DPass order, FieldGridGpu last
 constexpr auto kLbFieldCount = 7u;
 constexpr auto kLbUniformBytes = sizeof(Fluid2DUniforms);
 constexpr auto kLbMaximumActiveFluids = 16u;

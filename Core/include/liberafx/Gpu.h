@@ -383,8 +383,8 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuFluid3DSettings {
     float sourceSeconds; /* the source stops after this time of the simulation; 0: never */
 } LiberaGpuFluid3DSettings;
 
-/* A Fluid 2D or Fluid 3D program (libera_gpu_payload_fluid). The coarse Fluid Field grid is set when its tag count
-   is above 0. */
+/* A Fluid 2D or Fluid 3D program (libera_gpu_payload_fluid). The coarse Fluid Field grids (for the CPU, and the finer one
+   for GPU readers) are set when its tag count is above 0. */
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuFluidInfo {
     uint32_t structSize;
     uint32_t flags; /* LIBERA_GPU_FLUID_* */
@@ -395,6 +395,8 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuFluidInfo {
     uint32_t fieldSourceTagCount, fieldSourceSlots, reserved0; /* Fluid 3D */
     double fieldBoxMin[3], fieldBoxSize[3];
     double fieldSourceCell;
+    double fieldGpuBoxMin[3], fieldGpuBoxSize[3];
+    uint32_t fieldGpuDims[3], reserved1;
 } LiberaGpuFluidInfo;
 
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuGeneratedDrawBinding {

@@ -21,14 +21,15 @@ using liberafx::gpu::Fluid3DDispatch;
 using liberafx::gpu::Fluid3DField;
 using liberafx::gpu::Fluid3DPass;
 
-// The fluid-3d module emits one GLSL source per kernel, in Fluid3DPass order (Collect, then FieldGrid last).
+// The fluid-3d module emits one GLSL source per kernel, in Fluid3DPass order (Collect, then the two FieldGrid last).
 auto source(std::uint32_t kernel) noexcept -> const char*
 {
     namespace shaders = liberafx::gpu::shaders;
     static const char* const sources[kLbKernelCount] = {
         shaders::kLbFluid3DClear, shaders::kLbFluid3DInitializeWater, shaders::kLbFluid3DAdvectVelocity, shaders::kLbFluid3DApplyForces,
         shaders::kLbFluid3DDivergence, shaders::kLbFluid3DJacobi, shaders::kLbFluid3DProjectVelocity, shaders::kLbFluid3DAdvectState,
-        shaders::kLbFluid3DPublish, shaders::kLbFluid3DOutput, shaders::kLbFluid3DCollect, shaders::kLbFluid3DFieldGrid};
+        shaders::kLbFluid3DPublish, shaders::kLbFluid3DOutput, shaders::kLbFluid3DCollect, shaders::kLbFluid3DFieldGrid,
+        shaders::kLbFluid3DFieldGridGpu};
     return kernel < kLbKernelCount ? sources[kernel] : "";
 }
 
@@ -451,23 +452,21 @@ void Bridge::dispatchOnRenderThread(Resources resources, const liberafx::gpu::Fl
     // into the Divergence scratch (rewritten by the next step's Divergence pass), then its download for the CPU.
     if (resources.fluidField && resources.fluidField->readers.load() != 0)
     {
-        const auto& pass = liberafx::gpu::kLbFluid3DFieldGridDispatch;
-        const auto& grid = resources.fluidField->config.grid;
+        const auto& pass = liberafx::gpu::kLbFluid3DFieldGridDispatch; // FieldGridGpu has the same buffers
         const auto found = resources.sets.find(std::make_tuple(static_cast<int>(pass.read0), static_cast<int>(pass.read1),
             static_cast<int>(pass.write0), static_cast<int>(pass.write1)));
-        const auto list = found != resources.sets.end() ? device_->compute_list_begin() : -1;
-        if (list >= 0)
-        {
-            device_->compute_list_bind_compute_pipeline(list, pipelines_[kLbFieldGridKernel]);
+        const auto reduce = [&](Fluid3DPass kernel, const liberafx::gpu::FluidFieldGrid& grid) {
+            const auto list = found != resources.sets.end() ? device_->compute_list_begin() : -1;
+            if (list < 0) return false;
+            device_->compute_list_bind_compute_pipeline(list, pipelines_[static_cast<std::size_t>(kernel)]);
             device_->compute_list_bind_uniform_set(list, found->second, 0);
             device_->compute_list_dispatch(list, groups(grid.dims[0]), groups(grid.dims[1]), groups(grid.dims[2]));
             device_->compute_list_end();
-            const auto& cells = resources.fields[static_cast<std::size_t>(Fluid3DField::Divergence)];
-            const auto matrix = gpu_detail::rowMajor(domainToEffect);
-            gpu_detail::fluidGridMade(*resources.fluidField, cells, matrix);
-            const auto slot = gpu_detail::beginFluidFieldReadback(*resources.fluidField, matrix);
-            if (slot >= 0) gpu_detail::queueFluidFieldReadback(*device_, resources.fluidField, cells, slot);
-        }
+            return true;
+        };
+        gpu_detail::reduceFluidField(*device_, resources.fluidField, resources.fields[static_cast<std::size_t>(Fluid3DField::Divergence)],
+            gpu_detail::rowMajor(domainToEffect), [&](const auto& grid) { return reduce(Fluid3DPass::FieldGrid, grid); },
+            [&](const auto& grid) { return reduce(Fluid3DPass::FieldGridGpu, grid); });
     }
     // W6-3: once per frame while a Field collects the tags, dense cells into the table, then its download.
     if (!resources.readback) return;

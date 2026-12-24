@@ -15,12 +15,13 @@ liberafx::gpu::FluidGridShare<TRefCountPtr<FRDGPooledBuffer>>& LiberaFluidGridTa
 
 void FLiberaGpuFluidFieldReadback::BeginGrid(FRDGBuilder& graph)
 {
+    const auto cells = Source.GpuDims[0] * Source.GpuDims[1] * Source.GpuDims[2];
     LiberaFluidGridTable().beginStep(GridId.load(), [&](const TRefCountPtr<FRDGPooledBuffer>& now, TRefCountPtr<FRDGPooledBuffer>& before)
     {
         const auto target = before ? graph.RegisterExternalBuffer(before)
-            : graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(FVector4f), uint32(Source.CellCount())),
+            : graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(FVector4f), cells),
                 TEXT("LiberaGpu.FluidGridBefore"));
-        AddCopyBufferPass(graph, target, 0, graph.RegisterExternalBuffer(now), 0, Bytes());
+        AddCopyBufferPass(graph, target, 0, graph.RegisterExternalBuffer(now), 0, uint64(cells) * 16);
         if (!before) before = graph.ConvertToExternalBuffer(target);
         return true;
     });
@@ -29,16 +30,14 @@ void FLiberaGpuFluidFieldReadback::BeginGrid(FRDGBuilder& graph)
 void FLiberaGpuFluidFieldReadback::GridMade(FRDGBuilder& graph, FRDGBufferRef grid, const std::array<double, 16>& domainToEffect)
 {
     auto box = liberafx::gpu::FluidFieldGrid{};
-    box.factor = uint32(Source.Factor);
     for (auto axis = 0; axis < 3; ++axis)
     {
-        box.dims[axis] = uint32(Source.Dims[axis]);
-        box.boxMin[axis] = Source.BoxMin[axis];
-        box.boxSize[axis] = Source.BoxSize[axis];
+        box.dims[axis] = Source.GpuDims[axis];
+        box.boxMin[axis] = Source.GpuBoxMin[axis];
+        box.boxSize[axis] = Source.GpuBoxSize[axis];
     }
     LiberaFluidGridTable().made(GridId.load(), graph.ConvertToExternalBuffer(grid), box, domainToEffect, GFrameCounterRenderThread);
     ++GridsMade;
-    if (const auto free = BeginStep(); free >= 0) Enqueue(graph, free, grid, domainToEffect);
 }
 
 void FLiberaGpuFluidFieldReadback::RemoveGrid()

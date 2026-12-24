@@ -88,6 +88,7 @@ void WarmFluidPipelines(FRHICommandListImmediate& commandList, bool fluid2D, boo
         WarmComputePipeline<FLiberaFluidRenderFieldsCS>(commandList);
         WarmComputePipeline<FLiberaFluidRenderColorCS>(commandList);
         WarmComputePipeline<FLiberaFluidFieldGridCS>(commandList);
+        WarmComputePipeline<FLiberaFluidFieldGridGpuCS>(commandList);
     }
     if (fluid3D)
     {
@@ -103,6 +104,7 @@ void WarmFluidPipelines(FRHICommandListImmediate& commandList, bool fluid2D, boo
         WarmComputePipeline<FLiberaFluid3DOutputCS>(commandList);
         WarmComputePipeline<FLiberaFluid3DCollectCS>(commandList);
         WarmComputePipeline<FLiberaFluid3DFieldGridCS>(commandList);
+        WarmComputePipeline<FLiberaFluid3DFieldGridGpuCS>(commandList);
     }
 }
 }

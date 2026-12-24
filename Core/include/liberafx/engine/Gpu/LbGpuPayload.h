@@ -303,7 +303,7 @@ struct ParticleField final {
 // A fluid's coarse grid for Collect Libera Fluids Fields (empty tags: not a source).
 struct FluidField final {
     std::vector<std::string> tags;
-    gpu::FluidFieldGrid grid{};
+    gpu::FluidFieldGrid grid{}, gpuGrid{}; // for the CPU, for GPU readers
 };
 
 struct BurstTrigger final {

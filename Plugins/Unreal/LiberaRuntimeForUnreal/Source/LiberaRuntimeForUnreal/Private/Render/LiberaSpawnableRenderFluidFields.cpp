@@ -36,7 +36,7 @@ bool FLiberaSpawnableRenderState::FImpl::PublishFluidField(const FInstance& inst
     if (!registered)
     {
         auto grid = uint32{};
-        if (Owner.SetFluidGrid(source, dims, grid) != ELiberaRuntimeResult::Ok)
+        if (Owner.SetFluidGrid(source, field->GpuDims, grid) != ELiberaRuntimeResult::Ok)
             return Fail(TEXT("Cannot name the grid of a fluid of the World Field."));
         gpu.SetFluidGrid(grid);
     }

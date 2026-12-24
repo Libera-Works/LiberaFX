@@ -62,7 +62,7 @@ auto fluidGridFrame() -> std::uint64_t
 
 void beginFluidGrid(RenderingDevice& device, FluidFieldReadbackState& state)
 {
-    const auto bytes = state.config.grid.cellCount() * 16u;
+    const auto bytes = state.config.gpuGrid.cellCount() * 16u;
     fluidGrids().beginStep(state.gridId.load(), [&](const RID& now, RID& before) {
         if (!before.is_valid()) before = device.storage_buffer_create(bytes);
         return before.is_valid() && device.buffer_copy(now, before, 0, 0, bytes) == OK;
@@ -71,7 +71,7 @@ void beginFluidGrid(RenderingDevice& device, FluidFieldReadbackState& state)
 
 void fluidGridMade(FluidFieldReadbackState& state, const RID& grid, const std::array<double, 16>& domainToEffect)
 {
-    fluidGrids().made(state.gridId.load(), grid, state.config.grid, domainToEffect, state.frame.load());
+    fluidGrids().made(state.gridId.load(), grid, state.config.gpuGrid, domainToEffect, state.frame.load());
     ++state.grids;
 }
 
@@ -199,7 +199,7 @@ auto FluidFieldHandOff::handOff(SpawnableHost& host, const std::vector<FluidFiel
         if (!registered)
         {
             auto grid = std::uint32_t{};
-            if (host.setFluidGrid(item.id, config.grid.dims, grid) != Result::Ok)
+            if (host.setFluidGrid(item.id, config.gpuGrid.dims, grid) != Result::Ok)
             {
                 error = "Cannot name the grid of a fluid of the World Field";
                 return Result::NotReady;

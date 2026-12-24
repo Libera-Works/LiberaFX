@@ -1,6 +1,7 @@
 #include "../../Source/Fields/LbWorldField.h"
 #include "../../Source/Fields/LbWorldFieldFluids.h"
 #include "liberafx/engine/Fields/LbFluidField.h"
+#include "liberafx/engine/Fields/LbFluidField.h"
 #include "liberafx/engine/Fields/LbFluidGridShare.h"
 #include "liberafx/engine/Fields/LbWorldFieldPack.h"
 #include "../TestCheck.h"
@@ -185,6 +186,12 @@ void packing()
         LIBERAFX_CHECK(words[at + 12] == 2 && words[at + 13] == 1 && words[at + 14] == 1);
     }
     LIBERAFX_CHECK(words[header + 15] == first.cells && words[header + pack::kLbFluidHeaderWords + 15] == second.cells);
+    // A reader on the CPU alone keeps no room for the grids.
+    definitions[0].cpu = true;
+    definitions[0].gpu = false;
+    auto own = std::vector<std::uint32_t>{};
+    wf::pack(*frame.bind(&definitions, 1, definitions, wf::kLbIdentity), own);
+    LIBERAFX_CHECK(pack::fluidGridCount(own.data(), own.size()) == 0 && pack::blockWords(own.data(), own.size()) == own.size());
     // A block without fluids needs only its own words; one that is cut off names no grid.
     LIBERAFX_CHECK(pack::blockWords(words.data(), pack::kLbHeaderWords) == pack::kLbHeaderWords);
     LIBERAFX_CHECK(pack::fluidGridCount(words.data(), words.size() - 1) == 0 && pack::fluidGridCount(nullptr, 0) == 0);
@@ -227,6 +234,7 @@ void sharing()
     frame.addFluid(far2);
     auto definitions = std::vector<wf::Definition>{collect({"Smoke"})};
     definitions[0].excludeSelf = false;
+    definitions[0].gpu = true;
     auto packed = std::vector<std::uint32_t>{};
     wf::pack(*frame.bind(&definitions, 1, definitions, wf::kLbIdentity), packed);
 
@@ -282,6 +290,29 @@ void sharing()
     LIBERAFX_CHECK(share.remove(9) == -90 && share.remove(9) == 0);
     LIBERAFX_CHECK(read(4, false) == (std::vector<int>{-1, -1}));
 }
+
+// #455: the grid for GPU readers is finer than that of the CPU, and fills the same box where the domain is a multiple of both.
+void sizes()
+{
+    namespace gpu = liberafx::gpu;
+    const auto dims = [](const gpu::FluidFieldGrid &grid, std::uint32_t x, std::uint32_t y, std::uint32_t z) {
+        return grid.dims[0] == x && grid.dims[1] == y && grid.dims[2] == z;
+    };
+    const auto thickness = [](const gpu::FluidFieldGrid &grid) { return grid.boxSize[2]; };
+    auto volume = gpu::Fluid3DSettings{};
+    volume.width = volume.height = volume.depth = 64;
+    LIBERAFX_CHECK(dims(gpu::kLbFluid3DFieldGrid(volume), 32, 32, 32));
+    LIBERAFX_CHECK(dims(gpu::kLbFluid3DFieldGrid(volume, gpu::kLbFluidFieldGpuLimit), 64, 64, 64));
+    volume.width = volume.height = volume.depth = 128;
+    LIBERAFX_CHECK(dims(gpu::kLbFluid3DFieldGrid(volume, gpu::kLbFluidFieldGpuLimit), 64, 64, 64));
+    auto plane = gpu::Fluid2DSettings{};
+    plane.width = plane.height = 256;
+    const auto cpu = gpu::kLbFluid2DFieldGrid(plane), fine = gpu::kLbFluid2DFieldGrid(plane, gpu::kLbFluidFieldGpuLimit);
+    LIBERAFX_CHECK(dims(cpu, 64, 64, 1) && dims(fine, 256, 256, 1));
+    // As thick as the CPU's: the same points are in both.
+    for (auto k = 0; k < 3; ++k) LIBERAFX_CHECK(near(cpu.boxMin[k], fine.boxMin[k], 1e-6) && near(cpu.boxSize[k], fine.boxSize[k], 1e-6));
+    LIBERAFX_CHECK(near(thickness(cpu), cpu.boxSize[0] / 64, 1e-6));
+}
 } // namespace
 
 int main()
@@ -292,5 +323,6 @@ int main()
     packing();
     readers();
     sharing();
+    sizes();
     return 0;
 }

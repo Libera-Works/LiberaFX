@@ -30,6 +30,7 @@ auto fluid2DComputeSource(liberafx::gpu::Fluid2DPass pass) noexcept -> const cha
     case Fluid2DPass::RenderFields: return shaders::kLbFluid2DRenderFields;
     case Fluid2DPass::RenderColor: return shaders::kLbFluid2DRenderColor;
     case Fluid2DPass::FieldGrid: return shaders::kLbFluid2DFieldGrid;
+    case Fluid2DPass::FieldGridGpu: return shaders::kLbFluid2DFieldGridGpu;
     }
     return "";
 }
@@ -582,18 +583,18 @@ void FluidRenderBridge::dispatchOnRenderThread(const FluidResources& resources, 
     // Fluid Field (field-kinds.md §7.1): once per frame while a Field collects the tags, the coarse grid
     // into the Divergence scratch (rewritten by the next step's Divergence pass), then its download for the CPU.
     if (!resources.fluidField || resources.fluidField->readers.load() == 0) return;
-    const auto& grid = resources.fluidField->config.grid;
-    const auto list = resources.fieldGridSet.is_valid() ? device_->compute_list_begin() : -1;
-    if (list < 0) return;
-    device_->compute_list_bind_compute_pipeline(list, pipelines_[passIndex(Fluid2DPass::FieldGrid)]);
-    device_->compute_list_bind_uniform_set(list, resources.fieldGridSet, 0);
-    device_->compute_list_dispatch(list, (grid.dims[0] + 7) / 8, (grid.dims[1] + 7) / 8, 1);
-    device_->compute_list_end();
-    const auto& cells = resources.fields[static_cast<std::size_t>(Fluid2DField::Divergence)];
-    const auto matrix = gpu_detail::rowMajor(domainToEffect);
-    gpu_detail::fluidGridMade(*resources.fluidField, cells, matrix);
-    const auto slot = gpu_detail::beginFluidFieldReadback(*resources.fluidField, matrix);
-    if (slot >= 0) gpu_detail::queueFluidFieldReadback(*device_, resources.fluidField, cells, slot);
+    const auto reduce = [&](Fluid2DPass pass, const liberafx::gpu::FluidFieldGrid& grid) {
+        const auto list = resources.fieldGridSet.is_valid() ? device_->compute_list_begin() : -1;
+        if (list < 0) return false;
+        device_->compute_list_bind_compute_pipeline(list, pipelines_[passIndex(pass)]);
+        device_->compute_list_bind_uniform_set(list, resources.fieldGridSet, 0);
+        device_->compute_list_dispatch(list, (grid.dims[0] + 7) / 8, (grid.dims[1] + 7) / 8, 1);
+        device_->compute_list_end();
+        return true;
+    };
+    gpu_detail::reduceFluidField(*device_, resources.fluidField, resources.fields[static_cast<std::size_t>(Fluid2DField::Divergence)],
+        gpu_detail::rowMajor(domainToEffect), [&](const auto& grid) { return reduce(Fluid2DPass::FieldGrid, grid); },
+        [&](const auto& grid) { return reduce(Fluid2DPass::FieldGridGpu, grid); });
 }
 
 void FluidRenderBridge::releaseOnRenderThread(FluidResources& resources)

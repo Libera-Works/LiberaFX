@@ -14,4 +14,5 @@ extern const char* const kLbFluid3DPublish;
 extern const char* const kLbFluid3DOutput;
 extern const char* const kLbFluid3DCollect;
 extern const char* const kLbFluid3DFieldGrid;
+extern const char* const kLbFluid3DFieldGridGpu;
 }

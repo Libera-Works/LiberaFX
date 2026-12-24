@@ -1,5 +1,6 @@
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Gpu;
 
 namespace LiberaFx.Tests;
 
@@ -54,6 +55,27 @@ internal static partial class WorldFieldTests
                 }
             };
             return graph with { Nodes = [.. graph.Nodes.Select(node => node.Name == system ? Move(node) : node)] };
+        }
+    }
+
+    /// <summary>The kernels and the editor cannot include the header with the sizes of the grids: they have the same numbers.</summary>
+    private static void VerifyFluidGridLimits()
+    {
+        var core = Path.Combine(GodotPackagePreviewTests.FindRepositoryRoot(), "Core");
+        var header = File.ReadAllText(Path.Combine(core, "include", "liberafx", "engine", "Fields", "LbFluidField.h"));
+        (int Axis, int Cells) Limit(string name)
+        {
+            var match = global::System.Text.RegularExpressions.Regex.Match(header, name + @"\{(\d+), (\d+)\}");
+            Require(match.Success, "LbFluidField.h has " + name + ".");
+            return (int.Parse(match.Groups[1].Value), int.Parse(match.Groups[2].Value));
+        }
+        var (cpu, gpu) = (Limit("kLbFluidFieldCpuLimit"), Limit("kLbFluidFieldGpuLimit"));
+        Require(cpu == (GpuFluidField.MaxAxisCells, GpuFluidField.MaxCells), "The editor has the CPU grid's size of LbFluidField.h.");
+        foreach (var name in new[] { "Fluid2D", "Fluid3D" })
+        {
+            var shader = File.ReadAllText(Path.Combine(core, "Shared", "Shaders", name, name + ".lsl"));
+            Require(shader.Contains($"Reduce(id, {cpu.Axis}, {cpu.Cells});") && shader.Contains($"Reduce(id, {gpu.Axis}, {gpu.Cells});"),
+                name + ".lsl has the grid sizes of LbFluidField.h.");
         }
     }
 

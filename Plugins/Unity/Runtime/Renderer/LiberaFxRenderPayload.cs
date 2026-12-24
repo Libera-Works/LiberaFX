@@ -263,6 +263,7 @@ namespace LiberaFx.Unity
             if (info.fieldTagCount == 0) return null;
             var grid = new LiberaFluidFieldGrid
             {
+                gpu = new LiberaFluidFieldGrid(),
                 factor = (int)info.fieldFactor,
                 tags = Enumerable.Range(0, (int)info.fieldTagCount).Select(tag => payload.String(tagString, 0, index, (uint)tag)).ToArray()
             };
@@ -271,6 +272,9 @@ namespace LiberaFx.Unity
                 grid.dims[axis] = info.fieldDims[axis];
                 grid.boxMin[axis] = info.fieldBoxMin[axis];
                 grid.boxSize[axis] = info.fieldBoxSize[axis];
+                grid.gpu.dims[axis] = info.fieldGpuDims[axis];
+                grid.gpu.boxMin[axis] = info.fieldGpuBoxMin[axis];
+                grid.gpu.boxSize[axis] = info.fieldGpuBoxSize[axis];
             }
             return grid;
         }

@@ -68,7 +68,8 @@ void fluid2d()
 
     auto grid = LiberaFluidFieldGrid{};
     grid.structSize = sizeof(grid);
-    require(libera_fluid2d_field_grid(&settings, &grid) == LIBERA_OK);
+    require(libera_fluid2d_field_grid(&settings, 0, &grid) == LIBERA_INVALID_ARGUMENT);
+    require(libera_fluid2d_field_grid(&settings, LIBERA_FLUID_READ_BY_CPU, &grid) == LIBERA_OK);
     const auto coreGrid = gpu::kLbFluid2DFieldGrid(native);
     require(grid.factor == coreGrid.factor && grid.dims[0] == coreGrid.dims[0] && grid.boxMin[0] == coreGrid.boxMin[0]);
 
@@ -122,7 +123,8 @@ void fluid3d()
     require(libera_fluid3d_light(&settings, nullptr, &light) == LIBERA_INVALID_ARGUMENT);
     auto grid = LiberaFluidFieldGrid{};
     grid.structSize = sizeof(grid);
-    require(libera_fluid3d_field_grid(&settings, &grid) == LIBERA_OK && grid.dims[0] * grid.dims[1] * grid.dims[2] <= 32768);
+    require(libera_fluid3d_field_grid(&settings, LIBERA_FLUID_READ_BY_CPU, &grid) == LIBERA_OK && grid.dims[0] * grid.dims[1] * grid.dims[2] <= 32768);
+    require(libera_fluid3d_field_grid(&settings, LIBERA_FLUID_READ_BY_GPU, &grid) == LIBERA_OK && grid.dims[0] * grid.dims[1] * grid.dims[2] <= 262144);
 }
 
 struct Engine {

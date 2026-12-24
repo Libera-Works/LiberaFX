@@ -457,6 +457,7 @@ struct Binding final
     // CollectFluids: the matching fluids of this frame (shared: the frame keeps them alive). Gather: its one grid.
     std::vector<std::shared_ptr<const Fluid>> fluids;
     std::uint32_t otherEffects = 0; // bit i: fluids[i] plays in another effect (#455)
+    bool gpu = false;               // Definition::gpu: the block keeps room for the grids of the fluids
     // SDF: world-to-local rows 0..2, world metres per local metre, Flow's world direction (unit) and the source.
     std::array<double, 12> sdfWorldToLocal{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
     double sdfScale = 1, hover = 0;

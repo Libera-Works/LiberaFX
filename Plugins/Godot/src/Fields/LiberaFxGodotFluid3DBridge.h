@@ -24,7 +24,7 @@
 
 namespace liberafx::godot_adapter::fluid3d {
 
-inline constexpr auto kLbKernelCount = 12u; // Fluid3DPass order: ..., Output, Collect, FieldGrid.
+inline constexpr auto kLbKernelCount = 13u; // Fluid3DPass order: ..., Output, Collect, FieldGrid, FieldGridGpu.
 inline constexpr auto kLbCollectKernel = 10u;
 inline constexpr auto kLbFieldGridKernel = 11u;
 // Module constants (LbFluid3D.h Fluid3DConstants), then SlotCount, Cell, Threshold, WorldFieldWordCount (std140).

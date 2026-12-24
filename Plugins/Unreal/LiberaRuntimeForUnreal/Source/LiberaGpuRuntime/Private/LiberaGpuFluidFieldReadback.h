@@ -38,12 +38,14 @@ struct FLiberaGpuFluidFieldReadback
 
     // Render thread, before the fluid steps: keeps the grid of the frame before for readers that need it.
     void BeginGrid(FRDGBuilder& graph);
-    // Render thread, after FieldGrid wrote the grid: the readers of every effect find it, and the CPU's gets its copy.
+    // Render thread, after FieldGridGpu wrote the grid: the readers of every effect find it.
     void GridMade(FRDGBuilder& graph, FRDGBufferRef grid, const std::array<double, 16>& domainToEffect);
     // Any thread: the fluid stopped, nobody finds its grid any more.
     void RemoveGrid();
 
     uint32 Bytes() const { return uint32(Source.CellCount()) * 16u; }
+    // Render thread: whether something on the GPU read this fluid in the last advance.
+    bool ReadByGpu() const { return (Readers.load() & liberafx::gpu::kLbFluidReadByGpu) != 0; }
 
     // Render thread, once a frame after the simulation steps: takes finished readbacks and returns a
     // free ring slot when something on the CPU reads this fluid, or -1 (nothing to do, or every readback in flight).

@@ -69,7 +69,8 @@ enum class Fluid2DField : std::int32_t {
 enum class Fluid2DPass {
     Clear, AdvectVelocity, ApplyForces, Divergence, Jacobi, ProjectVelocity, AdvectDye, Publish, RenderDye,
     InitializeWater, ShallowWater, RenderFields, RenderColor,
-    FieldGrid // after a frame's steps while a Fluid Field reads it (LbFluidField.h)
+    FieldGrid, // after a frame's steps while a Fluid Field reads it on the CPU (LbFluidField.h)
+    FieldGridGpu // and on the GPU
 };
 struct Fluid2DDispatch {
     Fluid2DPass pass = Fluid2DPass::Clear;

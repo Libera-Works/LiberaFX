@@ -2,12 +2,16 @@
 #include "LiberaGpuEffectRuntime.h"
 #include "LiberaGpuState.h"
 
-static void PlaceLiberaFluidField(FLiberaGpuFluidField& field, const liberafx::gpu::FluidFieldGrid& grid)
+static void PlaceLiberaFluidField(FLiberaGpuFluidField& field, const liberafx::gpu::FluidFieldGrid& grid,
+    const liberafx::gpu::FluidFieldGrid& gpuGrid)
 {
     for (auto axis = 0; axis < 3; ++axis)
     {
         field.BoxMin[axis] = grid.boxMin[axis];
         field.BoxSize[axis] = grid.boxSize[axis];
+        field.GpuDims[axis] = gpuGrid.dims[axis];
+        field.GpuBoxMin[axis] = gpuGrid.boxMin[axis];
+        field.GpuBoxSize[axis] = gpuGrid.boxSize[axis];
     }
 }
 
@@ -24,7 +28,8 @@ bool ULiberaGpuEffectRuntime::SetFluidField(const FLiberaGpuFluidField& field)
             return false;
         }
         FluidConfiguration->FluidField = field;
-        PlaceLiberaFluidField(FluidConfiguration->FluidField, grid);
+        PlaceLiberaFluidField(FluidConfiguration->FluidField, grid,
+            liberafx::gpu::kLbFluid2DFieldGrid(settings, liberafx::gpu::kLbFluidFieldGpuLimit));
         return true;
     }
     if (Fluid3DConfiguration)
@@ -36,7 +41,8 @@ bool ULiberaGpuEffectRuntime::SetFluidField(const FLiberaGpuFluidField& field)
             return false;
         }
         Fluid3DConfiguration->FluidField = field;
-        PlaceLiberaFluidField(Fluid3DConfiguration->FluidField, grid);
+        PlaceLiberaFluidField(Fluid3DConfiguration->FluidField, grid,
+            liberafx::gpu::kLbFluid3DFieldGrid(Fluid3DConfiguration->Settings, liberafx::gpu::kLbFluidFieldGpuLimit));
         return true;
     }
     LastError = TEXT("A Fluid Field needs a configured Fluid 2D or Fluid 3D.");

@@ -166,12 +166,15 @@ namespace LiberaFx.Unity
             light?.SmokeMoved();
             // Fluid Field: once per frame while a Field collects the tags, the coarse grid into the Divergence
             // scratch (rewritten by the next step's Divergence pass), for its readers.
-            if (FluidField != null && FluidField.Begin())
+            if (FluidField != null && FluidField.ForCpu)
             {
-                var grid = FluidField.Grid;
-                Dispatch(NativeFluid.Pass3DFieldGrid, NativeFluid.FieldVelocity, NativeFluid.FieldState, NativeFluid.FieldDivergence, -1,
-                    groups: new Vector3Int((int)(grid.dims[0] + 3) / 4, (int)(grid.dims[1] + 3) / 4, (int)(grid.dims[2] + 3) / 4));
-                FluidField.Finish(fields[NativeFluid.FieldDivergence], domainToEffect);
+                Reduce(NativeFluid.Pass3DFieldGrid, FluidField.Grid);
+                FluidField.Download(fields[NativeFluid.FieldDivergence], domainToEffect);
+            }
+            if (FluidField != null && FluidField.ForGpu)
+            {
+                Reduce(NativeFluid.Pass3DFieldGridGpu, FluidField.Grid.gpu);
+                FluidField.Made(fields[NativeFluid.FieldDivergence], domainToEffect);
             }
             // W6-3: once per frame while a Field collects the tags, dense cells into the table, then its download.
             if (FieldReadback != null && FieldReadback.Begin(out var table))
@@ -181,6 +184,10 @@ namespace LiberaFx.Unity
                 FieldReadback.Finish();
             }
         }
+
+        void Reduce(uint pass, LiberaFluidFieldGrid grid) =>
+            Dispatch(pass, NativeFluid.FieldVelocity, NativeFluid.FieldState, NativeFluid.FieldDivergence, -1,
+                groups: new Vector3Int((int)(grid.dims[0] + 3) / 4, (int)(grid.dims[1] + 3) / 4, (int)(grid.dims[2] + 3) / 4));
 
         void Uniforms(float delta, int slots)
         {

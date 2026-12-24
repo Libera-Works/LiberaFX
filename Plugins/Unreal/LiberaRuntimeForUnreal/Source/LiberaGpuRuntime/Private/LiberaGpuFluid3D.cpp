@@ -143,16 +143,28 @@ void FLiberaGpuFluid3D::AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid
         }
     }
     // Fluid Field (field-kinds.md §7.1): the coarse grid into the Divergence scratch, for its readers.
-    if (fluidField && fluidField->Readers.load() != 0)
+    // That of the CPU first: its copy is queued before the GPU's is written over it.
+    const auto free = fluidField ? fluidField->BeginStep() : -1;
+    if (fluidField && (free >= 0 || fluidField->ReadByGpu()))
     {
-        auto* parameters = parametersFor(kLbFluid3DFieldGridDispatch, makeFluid3DConstants(Settings, 0, Time));
-        AddLiberaFluid3DKernel<FLiberaFluid3DFieldGridCS>(graph, parameters, groups, TEXT("FieldGrid"));
+        const auto constants = makeFluid3DConstants(Settings, 0, Time);
+        const auto cells = fields[int32(Fluid3DField::Divergence)];
         auto matrix = std::array<double, 16>{};
         for (auto row = 0; row < 4; ++row)
             for (auto column = 0; column < 4; ++column) matrix[row * 4 + column] = DomainToEffect.M[row][column];
-        fluidField->GridMade(graph, fields[int32(Fluid3DField::Divergence)], matrix);
+        if (free >= 0)
+        {
+            AddLiberaFluid3DKernel<FLiberaFluid3DFieldGridCS>(graph, parametersFor(kLbFluid3DFieldGridDispatch, constants), groups,
+                TEXT("FieldGrid"));
+            fluidField->Enqueue(graph, free, cells, matrix);
+        }
+        if (fluidField->ReadByGpu())
+        {
+            AddLiberaFluid3DKernel<FLiberaFluid3DFieldGridGpuCS>(graph, parametersFor(kLbFluid3DFieldGridGpuDispatch, constants), groups,
+                TEXT("FieldGridGpu"));
+            fluidField->GridMade(graph, cells, matrix);
+        }
     }
-    else if (fluidField) fluidField->BeginStep(); // a readback that was still under way when the last reader went
     if (VolumeSource.Kind == FLiberaFluid3DVolumeSource::EKind::Simulation)
         AddVolumeTextureCopy(graph, fields[int32(Fluid3DField::Published)]);
     Light.bSmokeMoved = true;

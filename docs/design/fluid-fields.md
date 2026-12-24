@@ -181,6 +181,18 @@ Godot 4.8, 40,001 GPU particles that read the speed of a Fluid 3D of 64 x 64 x 6
 - A reader in another effect takes the grid of the frame before.
 - The picture is that of before, two frames earlier: compared at four frames, equal in every pixel.
 
+### 9.2 The larger grid for GPU readers
+
+A GPU reader gets a grid of its own size (section 8); the CPU keeps the smaller one, as it has to be read back. The fluid makes only the grids that somebody reads.
+
+| | CPU grid | GPU grid |
+|---|---|---|
+| Fluid 3D of 64 x 64 x 64 | 32 x 32 x 32, 512 KB | 64 x 64 x 64, 4 MB |
+| Fluid 2D of 256 x 256 | 64 x 64, 64 KB | 256 x 256, 1 MB |
+
+- Each GPU system that reads the fluid has a copy of this size in its World Field buffer. A fluid that other effects read keeps the grid of the frame before as well.
+- The frame time of both sizes is measured in the quiet window.
+
 ## 10. What goes, and the stages
 
 One implementation is left: a grid block in the World Field data, one function in Core, one in `WorldField.lsl`.

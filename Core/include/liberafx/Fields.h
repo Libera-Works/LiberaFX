@@ -154,14 +154,16 @@ enum {
     LIBERA_FLUID2D_PASS_DIVERGENCE = 3, LIBERA_FLUID2D_PASS_JACOBI = 4, LIBERA_FLUID2D_PASS_PROJECT_VELOCITY = 5,
     LIBERA_FLUID2D_PASS_ADVECT_DYE = 6, LIBERA_FLUID2D_PASS_PUBLISH = 7, LIBERA_FLUID2D_PASS_RENDER_DYE = 8,
     LIBERA_FLUID2D_PASS_INITIALIZE_WATER = 9, LIBERA_FLUID2D_PASS_SHALLOW_WATER = 10,
-    LIBERA_FLUID2D_PASS_RENDER_FIELDS = 11, LIBERA_FLUID2D_PASS_RENDER_COLOR = 12, LIBERA_FLUID2D_PASS_FIELD_GRID = 13
+    LIBERA_FLUID2D_PASS_RENDER_FIELDS = 11, LIBERA_FLUID2D_PASS_RENDER_COLOR = 12, LIBERA_FLUID2D_PASS_FIELD_GRID = 13,
+    LIBERA_FLUID2D_PASS_FIELD_GRID_GPU = 14
 };
 /* Fluid 3D pass ids (kernel indices; 10 is Collect, which engines dispatch themselves). */
 enum {
     LIBERA_FLUID3D_PASS_CLEAR = 0, LIBERA_FLUID3D_PASS_INITIALIZE_WATER = 1, LIBERA_FLUID3D_PASS_ADVECT_VELOCITY = 2,
     LIBERA_FLUID3D_PASS_APPLY_FORCES = 3, LIBERA_FLUID3D_PASS_DIVERGENCE = 4, LIBERA_FLUID3D_PASS_JACOBI = 5,
     LIBERA_FLUID3D_PASS_PROJECT_VELOCITY = 6, LIBERA_FLUID3D_PASS_ADVECT_STATE = 7, LIBERA_FLUID3D_PASS_PUBLISH = 8,
-    LIBERA_FLUID3D_PASS_OUTPUT = 9, LIBERA_FLUID3D_PASS_FIELD_GRID = 11
+    LIBERA_FLUID3D_PASS_OUTPUT = 9, LIBERA_FLUID3D_PASS_FIELD_GRID = 11,
+    LIBERA_FLUID3D_PASS_FIELD_GRID_GPU = 12
 };
 
 typedef struct LiberaFluidDispatch {
@@ -331,12 +333,14 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaFluidFieldGrid {
     uint32_t reserved;
     double boxMin[3], boxSize[3]; /* domain metres */
 } LiberaFluidFieldGrid;
-/* After a frame's steps while a Fluid Field reads the fluid, dispatch the FIELD_GRID pass: velocity and state in,
-   the coarse grid out into the Divergence scratch. */
+/* After a frame's steps while a Fluid Field reads the fluid, dispatch the FIELD_GRID pass when the CPU reads it, and the
+   FIELD_GRID_GPU pass when the GPU does: velocity and state in, the coarse grid out into the Divergence scratch. When both
+   read it, record the read-back of the first before you dispatch the second. The grid of the GPU is finer. reader:
+   LIBERA_FLUID_READ_BY_CPU or LIBERA_FLUID_READ_BY_GPU. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid2d_field_grid(const LiberaFluid2DSettings* settings,
-    LiberaFluidFieldGrid* outGrid);
+    uint32_t reader, LiberaFluidFieldGrid* outGrid);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_field_grid(const LiberaFluid3DSettings* settings,
-    LiberaFluidFieldGrid* outGrid);
+    uint32_t reader, LiberaFluidFieldGrid* outGrid);
 
 /* ---- The fluid grid pool (#123): reuse, prewarm, memory cap and idle limit ----
    An engine-thread object (no lock: one thread, or the engine's own lock). Grids are engine resources named by a

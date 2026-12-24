@@ -556,24 +556,24 @@ void RenderFieldsMain(uint3 id)
     LIBERA_STORE(Output, cell, outputColor);
 }
 
-// Fluid Field (field-kinds.md §7.1): the coarse factor f, the smallest that keeps every axis at most
-// 64 cells and the grid at most 32768 (liberafx::gpu::fluidFieldFactor).
-int LiberaFluidFieldFactor()
+// Fluid Field (field-kinds.md §7.1): the coarse factor f, the smallest that keeps every axis and the grid within
+// their most cells (liberafx::gpu::fluidFieldFactor).
+int LiberaFluidFieldFactor(int axisCells, int cells)
 {
     int2 n = int2(LIBERA_CONST(Grid).xy);
     LIBERA_LOOP for (int f = 1; f < 1024; ++f)
     {
         int2 c = (n + int2(f - 1, f - 1)) / f;
-        if (c.x <= 64 && c.y <= 64 && c.x * c.y <= 32768) return f;
+        if (c.x <= axisCells && c.y <= axisCells && c.x * c.y <= cells) return f;
     }
     return 1024;
 }
 
 // Read0 velocity, Read1 dye; Write0 the coarse grid: each coarse cell the mean of its f^2 fine
 // cells (domain-axis velocity xy, 0, density), at index x + cx * y.
-void FieldGridMain(uint3 id)
+void LiberaFluidReduce(uint3 id, int axisCells, int cells)
 {
-    int f = LiberaFluidFieldFactor();
+    int f = LiberaFluidFieldFactor(axisCells, cells);
     int2 n = int2(LIBERA_CONST(Grid).xy);
     int2 coarse = (n + int2(f - 1, f - 1)) / f;
     int2 c = int2(id.xy);
@@ -593,6 +593,10 @@ void FieldGridMain(uint3 id)
     bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z);
     LIBERA_STORE(Write0, uint(c.x + coarse.x * c.y), finite ? float4(mean.xy, 0.0, mean.z) : float4(0, 0, 0, 0));
 }
+
+// liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.
+void FieldGridMain(uint3 id) { LiberaFluidReduce(id, 64, 32768); }
+void FieldGridGpuMain(uint3 id) { LiberaFluidReduce(id, 256, 262144); }
 
 void RenderColorMain(uint3 id)
 {

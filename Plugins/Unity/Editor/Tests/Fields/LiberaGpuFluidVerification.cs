@@ -111,18 +111,21 @@ namespace LiberaFx.Unity.Editor
                 }
                 var line = $"{parts[0]}: upright {read[0].Near.ColorB:F4} {read[0].Far.ColorB:F4}, turned {read[1].Near.ColorB:F4} {read[1].Far.ColorB:F4}, " +
                     $"{read[0].Field.Deliveries} and {read[1].Field.Deliveries} grids read back\n";
-                report += line;
                 var seen = read[0].Near.ColorB;
-                Require(Math.Abs(seen - 3) > .05, "The GPU particles read a flow: " + report);
+                var problem = Math.Abs(seen - 3) > .05 ? null : "The GPU particles read a flow: ";
                 foreach (var other in new[] { read[0].Far.ColorB, read[1].Near.ColorB, read[1].Far.ColorB })
-                    Require(Math.Abs(other - seen) < .02, "The reader of the other effect and the turned fluid agree: " + report);
+                    if (Math.Abs(other - seen) >= .02) problem ??= "The reader of the other effect and the turned fluid agree: ";
                 if (parts.Length > 6)
                 {
                     var flow = read[0].Leaf;
                     var expected = Math.Sqrt((3 + flow.ColorR) * (3 + flow.ColorR) + flow.ColorG * flow.ColorG + flow.ColorB * flow.ColorB);
-                    Require(Math.Abs(seen - expected) < .02, $"GPU and CPU read the same flow ({expected:F4}): " + report);
+                    if (Math.Abs(seen - expected) >= .02) problem ??= $"GPU and CPU read the same flow ({expected:F4}): ";
                 }
-                else Require(read.All(item => item.Field.Deliveries == 0), "Nothing is read back when only the GPU reads: " + report);
+                // On a busy machine what comes back is from the start, when the flow still grows: look again until the time is up.
+                if (problem != null && EditorApplication.timeSinceStartup - startRealtime < LimitSeconds) return;
+                report += line;
+                Require(problem == null, problem + report);
+                if (parts.Length <= 6) Require(read.All(item => item.Field.Deliveries == 0), "Nothing is read back when only the GPU reads: " + report);
                 foreach (var effect in effects)
                 {
                     effect.Stop();
