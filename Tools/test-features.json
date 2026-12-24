@@ -6526,6 +6526,7 @@
         "Editor/Views/Windows/AnythingSearchWindow.cs",
         "Editor/Views/Controls/ParameterEditorHost.cs",
         "Editor/Views/Controls/NumberDrag.cs",
+        "Editor/ViewModels/Graph/NumberText.cs",
         "Editor/ViewModels/Graph/NodeParameterEditorViewModel.Live.cs",
         "Editor/Services/Preview/LiveParameter.cs",
         "Tests/NumberDragTests.cs",

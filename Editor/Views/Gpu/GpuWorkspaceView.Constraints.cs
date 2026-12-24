@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Services.Settings;
+using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Panels;
 
 namespace LiberaFx.Views.Gpu;
@@ -132,10 +133,10 @@ public partial class GpuWorkspaceView
         }
         TextBox Number(string name, double value, Func<double, GpuConstraintSettings> apply, bool whole = false)
         {
-            var box = Controls.NumberDrag.Enable(new TextBox { Name = name, Text = value.ToString("R", CultureInfo.InvariantCulture) }, whole, minimum: 0);
+            var box = Controls.NumberDrag.Enable(new TextBox { Name = name, Text = NumberText.Show(value, CultureInfo.InvariantCulture) }, whole, minimum: 0);
             void Apply()
             {
-                if (!double.TryParse(box.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed))
+                if (!NumberText.Read(box.Text, value, CultureInfo.InvariantCulture, out var parsed))
                 {
                     Status.Text = text.Get("Gpu.Constraints.NumberRequired");
                     return;

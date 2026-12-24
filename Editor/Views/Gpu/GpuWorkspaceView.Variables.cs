@@ -6,6 +6,7 @@ using Avalonia.Media;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Settings;
+using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Panels;
 
 namespace LiberaFx.Views.Gpu;
@@ -81,10 +82,10 @@ public partial class GpuWorkspaceView
                 initial.Children.Add(check);
                 continue;
             }
-            var box = new TextBox { Text = node.Value[index].ToString("G", CultureInfo.InvariantCulture), IsEnabled = enabled };
+            var box = new TextBox { Text = NumberText.Show(node.Value[index], CultureInfo.InvariantCulture), IsEnabled = enabled };
             OnCommit(box, () =>
             {
-                if (double.TryParse(box.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) && float.IsFinite((float)number) && number != node.Value[index])
+                if (NumberText.Read(box.Text, node.Value[index], CultureInfo.InvariantCulture, out var number) && float.IsFinite((float)number) && number != node.Value[index])
                     Commit(index, number);
             });
             initial.Children.Add(Controls.NumberDrag.Enable(box));

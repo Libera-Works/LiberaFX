@@ -12,6 +12,7 @@ using LiberaFx.Converter.Gpu;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Settings;
+using LiberaFx.ViewModels.Graph;
 using LiberaFx.Views.Graph;
 
 namespace LiberaFx.Views.Gpu;
@@ -140,7 +141,7 @@ public partial class GpuWorkspaceView : UserControl
                             : (inputDef.DefaultValue.Count > 0 ? inputDef.DefaultValue[0] : 0d);
                         var box = new TextBox
                         {
-                            Text = initialVal.ToString("G", CultureInfo.InvariantCulture),
+                            Text = NumberText.Show(initialVal, CultureInfo.InvariantCulture),
                             Width = 52,
                             FontSize = 10,
                             MinHeight = 20,
@@ -150,8 +151,7 @@ public partial class GpuWorkspaceView : UserControl
                         };
                         void CommitDefault()
                         {
-                            if (!double.TryParse(box.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) ||
-                                !double.IsFinite(parsed)) return;
+                            if (!NumberText.Read(box.Text, initialVal, CultureInfo.InvariantCulture, out var parsed)) return;
                             Run(() => vm.Edit(new() { Action = "update", KernelId = k.Id, Node = WithInputDefault(n, input,
                                 Enumerable.Repeat(parsed, GpuOperationRegistry.Width(inputDef.DefaultType)).ToArray()) }));
                         }
@@ -213,7 +213,7 @@ public partial class GpuWorkspaceView : UserControl
                     {
                         var box = new TextBox
                         {
-                            Text = (n.Value.Count > 0 ? n.Value[0] : 0d).ToString("G", CultureInfo.InvariantCulture),
+                            Text = NumberText.Show(n.Value.Count > 0 ? n.Value[0] : 0d, CultureInfo.InvariantCulture),
                             FontSize = 11,
                             MinHeight = 22,
                             Padding = new Thickness(6, 2),
@@ -221,7 +221,7 @@ public partial class GpuWorkspaceView : UserControl
                         };
                         void CommitInline()
                         {
-                            if (double.TryParse(box.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed))
+                            if (NumberText.Read(box.Text, n.Value.Count > 0 ? n.Value[0] : 0d, CultureInfo.InvariantCulture, out var parsed))
                                 Run(() => vm.Edit(new() { Action = "update", KernelId = k.Id, Node = n with { Value = [parsed] } }));
                         }
                         box.LostFocus += (_, _) => CommitInline();

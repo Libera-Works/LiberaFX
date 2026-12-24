@@ -42,6 +42,7 @@ internal static class NumberDragTests
             NumberBoxes();
             Parameters();
             Cards();
+            Tails();
             CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
             Comma();
         }
@@ -293,6 +294,50 @@ internal static class NumberDragTests
             mouse.Drag(vectorHost.GetVisualDescendants().OfType<TextBox>().ElementAt(1), 10);
             Require(vectorNode.GetParameterValue(vector).EnumerateArray().Select(item => item.GetDouble()).SequenceEqual([1, 2.2, 3]), "one part of a vector.");
         });
+    }
+
+    // #457: a box shows what a 32-bit float can carry, and reading it back does not change what is stored.
+    private static void Tails()
+    {
+        foreach (var (stored, shown) in new[] { (0.45 - 0.78, "-0.33"), (0.4499999999999996, "0.45"), (0.1, "0.1"), ((double)0.1f, "0.1"), (0, "0"),
+            (1.0 / 3, "0.33333334"), (100000000, "100000000"), (1e-7, "1E-07"), (1e300, "1E+300"), (1e-300, "1E-300"), (2, "2") })
+        {
+            var text = NumberText.Show(stored, CultureInfo.InvariantCulture);
+            Equal(text, shown, $"the text of {stored:R}.");
+            Require(NumberText.Read(text, stored, CultureInfo.InvariantCulture, out var back) && back.Equals(stored), $"{stored:R} is unchanged when it is read back.");
+        }
+        Require(NumberText.Read("0.3", 0.45 - 0.78, CultureInfo.InvariantCulture, out var typed) && typed == 0.3, "a typed number is taken as it is.");
+        Require(!NumberText.Read("x", 1, CultureInfo.InvariantCulture, out _), "a text that is no number.");
+
+        const double tail = 0.45 - 0.78;
+        var (graph, node, parameter) = Card("float");
+        graph.SetParameter(node, parameter.Id, JsonSerializer.SerializeToElement(tail));
+        double Value() => node.GetParameterValue(parameter).GetDouble();
+        foreach (var compact in new[] { false, true })
+        {
+            var editor = new NodeParameterEditorViewModel(graph, node, parameter);
+            var host = new ParameterEditorHost { DataContext = editor, Compact = compact, Width = 500 };
+            With(new StackPanel { Children = { host } }, (_, mouse) =>
+            {
+                var box = host.GetVisualDescendants().OfType<TextBox>().Single();
+                Equal(box.Text, "-0.33", "the box shows no tail.");
+                Equal(editor.DisplayValue, "-0.33", "nor does the card.");
+                mouse.Drag(box, 10);
+                Equal(Value().ToString("R", CultureInfo.InvariantCulture), "-0.31", "a drag writes a value without a tail.");
+                graph.SetParameter(node, parameter.Id, JsonSerializer.SerializeToElement(tail));
+                box.Focus();
+                Dispatcher.UIThread.RunJobs();
+                box.RaiseEvent(new FocusChangedEventArgs(InputElement.LostFocusEvent));
+                Dispatcher.UIThread.RunJobs();
+                editor.ValueText = editor.ValueText;
+                Require(Value().Equals(tail), $"leaving the box keeps the stored value: {Value():R}.");
+            });
+        }
+        var (vectorGraph, vectorNode, vector) = Card("vector3");
+        vectorGraph.SetParameter(vectorNode, vector.Id, JsonSerializer.SerializeToElement(new[] { tail, 2.0, 3.0 }));
+        var vectorEditor = new NodeParameterEditorViewModel(vectorGraph, vectorNode, vector) { Y = "5" };
+        Equal(vectorEditor.X, "-0.33", "a part of a vector.");
+        Require(vectorNode.GetParameterValue(vector).EnumerateArray().Select(item => item.GetDouble()).SequenceEqual([tail, 5, 3]), "the other parts keep all digits.");
     }
 
     private static void Cards()

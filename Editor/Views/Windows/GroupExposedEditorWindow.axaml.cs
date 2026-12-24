@@ -60,9 +60,9 @@ public partial class GroupExposedEditorWindow : Window
                 Description = DescriptionField.Text ?? "",
                 Category = CategoryField.Text ?? "",
                 Order = order,
-                Minimum = ParseOptional(MinimumField.Text),
-                Maximum = ParseOptional(MaximumField.Text),
-                Step = ParseOptional(StepField.Text),
+                Minimum = ParseOptional(MinimumField.Text, previous.Minimum),
+                Maximum = ParseOptional(MaximumField.Text, previous.Maximum),
+                Step = ParseOptional(StepField.Text, previous.Step),
                 Presentation = PresentationField.SelectedIndex switch { 1 => "text", 2 => "slider", _ => null }
             };
             _graph.UpdateGroupExposedItem(group, updated);
@@ -77,13 +77,13 @@ public partial class GroupExposedEditorWindow : Window
 
     private void OnCancel(object? sender, RoutedEventArgs e) => Close();
 
-    private static double? ParseOptional(string? text)
+    private static double? ParseOptional(string? text, double? stored)
     {
         if (string.IsNullOrWhiteSpace(text)) return null;
-        if (!double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out var value) || !double.IsFinite(value))
+        if (!NumberText.Read(text, stored ?? double.NaN, CultureInfo.CurrentCulture, out var value))
             throw new ArgumentException(LocalizationService.Shared.Get("Panels.ExposedInvalidNumber"));
         return value;
     }
 
-    private static string Format(double? value) => value?.ToString("R", CultureInfo.CurrentCulture) ?? "";
+    private static string Format(double? value) => value is { } number ? NumberText.Show(number, CultureInfo.CurrentCulture) : "";
 }

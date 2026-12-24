@@ -332,7 +332,7 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
     {
         get => Type switch
         {
-            "float" => Value.GetDouble().ToString("R", CultureInfo.CurrentCulture),
+            "float" => NumberText.Show(Value.GetDouble(), CultureInfo.CurrentCulture),
             "int" => Value.GetInt32().ToString(CultureInfo.CurrentCulture),
             "string" => Value.GetString() ?? string.Empty,
             _ => JsonValue
@@ -343,8 +343,7 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
                 SetValue(JsonSerializer.SerializeToElement(value ?? string.Empty));
             else if (Type == "int" && int.TryParse(value, NumberStyles.Integer, CultureInfo.CurrentCulture, out var integer))
                 SetValue(JsonSerializer.SerializeToElement(integer));
-            else if (Type == "float" && double.TryParse(value, NumberStyles.Float, CultureInfo.CurrentCulture, out var number) &&
-                     double.IsFinite(number))
+            else if (Type == "float" && NumberText.Read(value, Value.GetDouble(), CultureInfo.CurrentCulture, out var number))
                 SetValue(JsonSerializer.SerializeToElement(number));
             else if (Type is not ("float" or "int"))
                 SetJsonValue(value);
@@ -489,17 +488,17 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
     private string Component(int index)
     {
         if (Value.ValueKind != JsonValueKind.Array || index >= Value.GetArrayLength()) return string.Empty;
-        return Value[index].GetDouble().ToString("R", CultureInfo.CurrentCulture);
+        return NumberText.Show(Value[index].GetDouble(), CultureInfo.CurrentCulture);
     }
 
     private void SetComponent(int index, string? text)
     {
-        if (!double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out var number) || !double.IsFinite(number))
+        var values = Value.EnumerateArray().Select(item => item.GetDouble()).ToArray();
+        if (!NumberText.Read(text, index < values.Length ? values[index] : 0, CultureInfo.CurrentCulture, out var number))
         {
             Reject("Messages.EnterValidNumber");
             return;
         }
-        var values = Value.EnumerateArray().Select(item => item.GetDouble()).ToArray();
         if (index >= values.Length) return;
         values[index] = number;
         SetValue(JsonSerializer.SerializeToElement(values));

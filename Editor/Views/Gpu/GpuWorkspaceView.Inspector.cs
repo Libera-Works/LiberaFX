@@ -13,6 +13,7 @@ using LiberaFx.Converter.Gpu.Fields;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Settings;
+using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Panels;
 using LiberaFx.Views.Controls;
 
@@ -172,7 +173,7 @@ public partial class GpuWorkspaceView : UserControl
             {
                 var raw = i < componentBoxes.Count ? componentBoxes[i].Text : null;
                 var fallback = i < n.Value.Count ? n.Value[i] : 0d;
-                list.Add(double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) ? parsed : fallback);
+                list.Add(NumberText.Read(raw, fallback, CultureInfo.InvariantCulture, out var parsed) ? parsed : fallback);
             }
             return list;
         }
@@ -197,7 +198,7 @@ public partial class GpuWorkspaceView : UserControl
             {
                 var box = new TextBox
                 {
-                    Text = (i < values.Count ? values[i] : 0d).ToString("G", CultureInfo.InvariantCulture),
+                    Text = NumberText.Show(i < values.Count ? values[i] : 0d, CultureInfo.InvariantCulture),
                     HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch
                 };
                 box.LostFocus += (_, _) => onCommit();
@@ -235,7 +236,7 @@ public partial class GpuWorkspaceView : UserControl
             {
                 var box = new TextBox
                 {
-                    Text = (tier < n.Value.Count ? n.Value[tier] : 0d).ToString("G", CultureInfo.InvariantCulture),
+                    Text = NumberText.Show(tier < n.Value.Count ? n.Value[tier] : 0d, CultureInfo.InvariantCulture),
                     IsEnabled = !vm.Graph.IsReadOnly
                 };
                 tierBoxes.Add(NumberDrag.Enable(box));
@@ -247,8 +248,10 @@ public partial class GpuWorkspaceView : UserControl
             }
         }
         List<double> ReadTierValues() => tierBoxes.Select((box, tier) =>
-            double.TryParse(box.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) && double.IsFinite(parsed)
-                ? parsed : tier < n.Value.Count ? n.Value[tier] : 0d).ToList();
+        {
+            var stored = tier < n.Value.Count ? n.Value[tier] : 0d;
+            return NumberText.Read(box.Text, stored, CultureInfo.InvariantCulture, out var parsed) ? parsed : stored;
+        }).ToList();
         var attr = new ComboBox { ItemsSource = ParticleAbi.Attributes.Select(a => a.Id).ToArray(), SelectedItem = n.Attribute };
         if (n.Op is GpuOp.ReadAttribute or GpuOp.ReadAttributeById) NodeInspector.Children.Add(attr);
         var uniform = new ComboBox { ItemsSource = ParticleAbi.Uniforms.Keys.ToArray(), SelectedItem = n.Uniform };
