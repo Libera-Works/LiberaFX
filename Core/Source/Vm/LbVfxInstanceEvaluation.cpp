@@ -495,7 +495,7 @@ auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
         {
             auto descriptor = program_->bindings_[index].descriptor;
             if (descriptor == nullptr) return failed(index, Result::UnknownCustomNode);
-            if (pureRefresh && !isLatePureBuiltin(descriptor)) return failed(index, Result::UnsupportedBinary);
+            if (pureRefresh && !isPureCustomNode(descriptor)) return failed(index, Result::UnsupportedBinary);
             status = callCustom(index, operands, nullptr, nullptr);
             break;
         }
@@ -522,7 +522,7 @@ auto Instance::isPureNode(std::uint32_t index) const noexcept -> bool
 {
     auto node = readNode(program_->bytes_, program_->nodeMapOffset_, index);
     return node.kind == NodeKind::Operation || node.kind == NodeKind::Time || node.kind == NodeKind::Curve ||
-           (node.kind == NodeKind::CustomParameter && isLatePureBuiltin(program_->bindings_[index].descriptor));
+           (node.kind == NodeKind::CustomParameter && isPureCustomNode(program_->bindings_[index].descriptor));
 }
 
 auto Instance::evaluateEnumSelect(std::uint32_t index, std::uint32_t target) noexcept -> Result

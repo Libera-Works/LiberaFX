@@ -113,6 +113,7 @@ auto noiseDescriptor(unsigned id, unsigned inputCount, unsigned outputWidth, Res
     }
     descriptor.typeId[15] = static_cast<std::uint8_t>(id);
     descriptor.abiVersion = 1;
+    descriptor.reads = CustomNodeReads::Inputs;
     descriptor.inputCount = static_cast<std::uint8_t>(inputCount);
     descriptor.inputTypes[0] = 3;
     for (auto input = 1u; input < inputCount; ++input)

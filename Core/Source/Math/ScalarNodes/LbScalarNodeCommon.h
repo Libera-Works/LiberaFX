@@ -29,6 +29,7 @@ inline auto descriptor(std::uint8_t id, std::uint8_t inputCount, CustomNodeFunct
     }
     result.typeId[15] = id;
     result.abiVersion = 1;
+    result.reads = CustomNodeReads::Inputs;
     result.inputCount = inputCount;
     for (auto i = 0u; i < inputCount; ++i)
     {

@@ -679,7 +679,7 @@ auto Program::markPureDependents(bool *dirty, const Instance *running, bool keep
         }
         continue;
       }
-      if (depends && !isLatePureBuiltin(bindings_[index].descriptor)) {
+      if (depends && !isPureCustomNode(bindings_[index].descriptor)) {
         if (keepOthers) {
           continue;
         }

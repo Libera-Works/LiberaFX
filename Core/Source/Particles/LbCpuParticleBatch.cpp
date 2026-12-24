@@ -70,8 +70,10 @@ auto signalRelay(const CustomNodeDescriptor* descriptor) noexcept -> bool
 auto builtinMath(const CustomNodeDescriptor* descriptor, std::uint8_t id) noexcept -> bool
 {
     constexpr std::uint8_t prefix[15] = {0x74, 0x30, 0x5a, 0xc1, 0x91, 0xb2, 0x4c, 0x33, 0x8d, 0x44, 0, 0, 0, 0, 0};
-    return descriptor != nullptr && std::memcmp(descriptor->typeId, prefix, sizeof(prefix)) == 0 &&
-           descriptor->typeId[15] == id && isLatePureBuiltin(descriptor);
+    if (descriptor == nullptr || std::memcmp(descriptor->typeId, prefix, sizeof(prefix)) != 0 || descriptor->typeId[15] != id) return false;
+    auto count = std::size_t{};
+    const auto* nodes = builtinNodes(count);
+    return std::any_of(nodes, nodes + count, [&](const CustomNodeDescriptor& node) { return &node == descriptor; });
 }
 
 // Lifetime colour: Age / Lifetime -> Clamp(0, 1) -> 1 - x -> Compose(r, g, b, x) becomes one step, as the compiler's
@@ -167,15 +169,15 @@ void gatherSharedSteps(cpu_particle_detail::ParticleBatchPlan& plan)
     }
 }
 
-// #270: how often a Core built-in's result can change beside its inputs. The host time nodes read the particle's age or the
-// time of the Spawn call; Scalability and Quality Tier read the host's quality, one for the whole step.
-auto builtinChanges(const CustomNodeDescriptor& descriptor) noexcept -> cpu_particle_detail::ValueChange
+// #270: how often a custom node's result can change beside its inputs. The host time nodes read the particle's age or the time
+// of the Spawn call; what a node of `Step` reads is one for the whole step.
+auto customNodeChanges(const CustomNodeDescriptor& descriptor) noexcept -> cpu_particle_detail::ValueChange
 {
     using cpu_particle_detail::ValueChange;
-    if (!isLatePureBuiltin(&descriptor)) return ValueChange::Particle;
-    const auto id = descriptor.typeId[15];
-    if (descriptor.typeId[0] == 0x4a && (id == 0x50 || id == 0x51)) return ValueChange::Frame;
-    return descriptor.typeId[0] == 0x74 ? ValueChange::Constant : ValueChange::Particle;
+    if (!isPureCustomNode(&descriptor)) return ValueChange::Particle;
+    return descriptor.reads == CustomNodeReads::Inputs ? ValueChange::Constant
+         : descriptor.reads == CustomNodeReads::Step   ? ValueChange::Frame
+                                                       : ValueChange::Particle;
 }
 
 // #151: the Enum values of a stage program. An Enum comes from a literal (a group's Enum input included), so which branch
@@ -304,7 +306,7 @@ struct LateValues final {
                     depends = depends || dirty[plan.inputs[input] + word];
             if (!depends) continue;
             if (step.kind != BatchStepKind::Table && step.kind != BatchStepKind::Curve &&
-                !isLatePureBuiltin(plan.bindings[step.node].descriptor)) return false;
+                !isPureCustomNode(plan.bindings[step.node].descriptor)) return false;
             const auto output = step.output, firstInput = step.firstInput;
             step.firstInput = static_cast<std::uint32_t>(plan.inputs.size());
             for (auto input = firstInput; input < firstInput + step.inputCount; ++input)
@@ -533,7 +535,7 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
                 return fail(F::CustomNodeState, index);
             const auto* callback = particleCallback(descriptor);
             if (descriptor->function == System::invoke && callback == nullptr) return fail(F::CustomNodeState, index);
-            least = callback == nullptr ? builtinChanges(*descriptor) : ValueChange::Particle;
+            least = callback == nullptr ? customNodeChanges(*descriptor) : ValueChange::Particle;
             pure = least != ValueChange::Particle;
             outputCount = outputWords(*descriptor);
             if (callback != nullptr)
@@ -552,7 +554,7 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
             else
             {
                 step.kind = descriptor->functionBatch != nullptr ? BatchStepKind::CallBatch : BatchStepKind::Call;
-                if (!isLatePureBuiltin(descriptor)) plan.threadSafe = false;
+                if (!isPureCustomNode(descriptor)) plan.threadSafe = false;
             }
             for (auto input = 0u; input < descriptor->inputCount; ++input)
                 if (!addInput(operandWords[3 + input], descriptor->inputTypes[input])) return columns();

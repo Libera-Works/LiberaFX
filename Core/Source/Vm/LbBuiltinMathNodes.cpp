@@ -17,6 +17,7 @@ auto constantDescriptor(std::uint8_t id, CustomNodeFunction function, CustomNode
     std::copy_n(prefix, sizeof prefix, descriptor.typeId);
     descriptor.typeId[15] = id;
     descriptor.abiVersion = 1;
+    descriptor.reads = CustomNodeReads::Inputs;
     descriptor.outputCount = 1;
     descriptor.outputTypes[0] = 1;
     descriptor.function = function;

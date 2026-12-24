@@ -2,7 +2,8 @@
 
 namespace liberafx::quaternion_random_node_detail
 {
-auto makeDescriptor(unsigned id, std::initializer_list<unsigned> widths, unsigned outputWidth, NodeFunction function) noexcept
+auto makeDescriptor(unsigned id, std::initializer_list<unsigned> widths, unsigned outputWidth, NodeFunction function,
+    CustomNodeReads reads = CustomNodeReads::Inputs) noexcept
     -> CustomNodeDescriptor
 {
     auto descriptor = CustomNodeDescriptor{};
@@ -10,6 +11,7 @@ auto makeDescriptor(unsigned id, std::initializer_list<unsigned> widths, unsigne
     std::copy(prefix.begin(), prefix.end(), descriptor.typeId);
     descriptor.typeId[15] = static_cast<std::uint8_t>(id);
     descriptor.abiVersion = 1;
+    descriptor.reads = reads;
     descriptor.execution = CustomExecution::Parameter;
     descriptor.inputCount = static_cast<std::uint8_t>(widths.size());
     auto index = 0u;
@@ -37,11 +39,12 @@ auto quaternionRandomNodeDescriptors() noexcept -> const QuaternionRandomNodeDes
         makeDescriptor(0x09, {3, 1}, 4, quaternionAxisAngle),
         makeDescriptor(0x0a, {4, 4, 1}, 4, quaternionSlerp),
         makeDescriptor(0x0b, {4, 3}, 3, quaternionRotateVector),
-        makeDescriptor(0x21, {1, 1, 1, 1, 1}, 1, randomFloat),
-        makeDescriptor(0x22, {1, 1, 1, 1, 1}, 1, randomInt),
-        makeDescriptor(0x23, {1, 1, 3, 3, 1}, 3, randomVector3),
-        makeDescriptor(0x24, {1, 1, 1}, 3, randomUnitSphere),
-        makeDescriptor(0x25, {1, 1, 1}, 3, randomInSphere)};
+        // The Random nodes also read the seeds of their instance (randomInputs).
+        makeDescriptor(0x21, {1, 1, 1, 1, 1}, 1, randomFloat, CustomNodeReads::Step),
+        makeDescriptor(0x22, {1, 1, 1, 1, 1}, 1, randomInt, CustomNodeReads::Step),
+        makeDescriptor(0x23, {1, 1, 3, 3, 1}, 3, randomVector3, CustomNodeReads::Step),
+        makeDescriptor(0x24, {1, 1, 1}, 3, randomUnitSphere, CustomNodeReads::Step),
+        makeDescriptor(0x25, {1, 1, 1}, 3, randomInSphere, CustomNodeReads::Step)};
     return descriptors;
 }
 }

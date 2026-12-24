@@ -30,6 +30,7 @@ template <unsigned kind> auto makeHostTimeDescriptor() noexcept -> CustomNodeDes
     descriptor.outputCount = 1;
     descriptor.outputTypes[0] = static_cast<std::uint8_t>(1);
     descriptor.function = evaluateHostTime<kind>;
+    descriptor.reads = CustomNodeReads::Time;
     return descriptor;
 }
 
@@ -150,6 +151,7 @@ auto makeQualityDescriptor(std::uint8_t suffix, std::uint8_t inputs, CustomNodeF
     descriptor.outputCount = 1;
     descriptor.outputTypes[0] = static_cast<std::uint8_t>(1);
     descriptor.function = function;
+    descriptor.reads = CustomNodeReads::Step; // the host quality, the finish state, the Point Set counts
     return descriptor;
 }
 } // namespace liberafx::builtin_time_detail

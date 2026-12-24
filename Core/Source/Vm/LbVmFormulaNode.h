@@ -192,6 +192,7 @@ template <typename Formula, unsigned width = 1> auto descriptor(std::uint8_t id)
     for (auto index = 0u; index < 10; ++index) result.typeId[index] = prefix[index];
     result.typeId[15] = id;
     result.abiVersion = 1;
+    result.reads = CustomNodeReads::Inputs;
     result.inputCount = static_cast<std::uint8_t>(Formula::kInputs);
     for (auto input = 0u; input < Formula::kInputs; ++input)
         result.inputTypes[input] = static_cast<std::uint8_t>(Formula::kShared && input + 1 == Formula::kInputs ? 1u : width);

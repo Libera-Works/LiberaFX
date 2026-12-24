@@ -3,6 +3,7 @@
 #include "CustomNodeProgramFixture.h"
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include "../../Source/Math/LbMatrixMath.h"
+#include "../../Source/Vm/LbVfxRuntimeValueInternal.h"
 #include <array>
 #include "../TestCheck.h"
 #include <cmath>
@@ -110,6 +111,59 @@ void verifyConnectedNodes(const CustomNodeDescriptor* registry, std::size_t coun
     LIBERAFX_CHECK(instance.valueComponents(runtime_test_fixture::nodeIdAt(bytes, 2), values.data(), width) == Result::Ok);
     LIBERAFX_CHECK(width == 4 && std::abs(values[0] - 1) < 1e-6 && values[1] == 0.25 && values[2] == 0 && values[3] == 1);
 }
+
+// #500: every Core node that keeps nothing states what its result follows from (CustomNodeReads), and the statement holds:
+// the result stays the same bits when what it does not name changes.
+void verifyStatedReads(const CustomNodeDescriptor* registry, std::size_t count)
+{
+    const auto quality = [](HostQualityTier tier) {
+        auto snapshot = HostQualitySnapshot{};
+        snapshot.availability = HostQualityAvailability::Known;
+        snapshot.tier = tier;
+        return snapshot;
+    };
+    const HostQualitySnapshot qualities[] = {quality(HostQualityTier::Low), quality(HostQualityTier::Ultra)};
+    const std::uint32_t counts[2][4] = {{1, 2, 3, 4}, {5, 6, 7, 8}}, seeds[] = {11, 12};
+    const double totals[2][2] = {{1, 2}, {3, 4}};
+    const auto surroundings = [&](unsigned clocks, unsigned step) {
+        auto call = CustomNodeInvocation{};
+        call.hasTimeContext = true;
+        call.time = call.effectTime = call.realEffectTime = call.realInstanceAge = call.evaluationTime = 1.0 + clocks;
+        call.frameDelta = call.realFrameDelta = 0.25 * (1.0 + clocks);
+        call.quality = &qualities[step];
+        call.pointSetCounts = counts[step];
+        call.pointSetCountSize = 4;
+        call.pointSetEventTotals = totals[step];
+        call.pointSetEventTotalSize = 2;
+        call.instanceSeed = &seeds[step];
+        call.trulyRandomSeed = 20 + step;
+        return call;
+    };
+    auto stated = std::array<unsigned, 4>{};
+    for (auto index = std::size_t{}; index < count; ++index)
+    {
+        const auto& node = registry[index];
+        if (node.execution != CustomExecution::Parameter || node.stateBytes != 0 || node.context != nullptr) continue;
+        LIBERAFX_CHECK(node.reads != CustomNodeReads::Unstated && vfx_runtime_detail::isPureCustomNode(&node));
+        ++stated[static_cast<std::size_t>(node.reads)];
+        auto inputs = std::array<double, 64>{};
+        for (auto lane = std::size_t{}; lane < inputs.size(); ++lane) inputs[lane] = lane % 5 == 0 ? 2 : 1;
+        auto results = std::array<std::array<float, 64>, 3>{};
+        const auto call = [&](unsigned result, unsigned clocks, unsigned step) {
+            auto around = surroundings(clocks, step);
+            return runtime_test_fixture::invokeCustom(node, inputs, results[result], &around);
+        };
+        const auto first = call(0, 0, 0), clocks = call(1, 1, 0), step = call(2, 0, 1);
+        const auto same = [&](unsigned result) { return std::memcmp(results[0].data(), results[result].data(), sizeof(results[0])) == 0; };
+        if (node.reads != CustomNodeReads::Time) LIBERAFX_CHECK(first == clocks && same(1));
+        if (node.reads != CustomNodeReads::Step) LIBERAFX_CHECK(first == step && same(2));
+    }
+    LIBERAFX_CHECK(stated[1] > 80 && stated[2] == 11 && stated[3] == 5); // Step: 5 Random nodes, 2 of quality, 3 of the finish state, Point Set Count
+    // A host's node in the place of a Core node promises nothing by its id.
+    auto replaced = registry[0];
+    replaced.reads = CustomNodeReads::Unstated;
+    LIBERAFX_CHECK(!vfx_runtime_detail::isPureCustomNode(&replaced));
+}
 }
 
 int main()
@@ -127,6 +181,7 @@ int main()
     LIBERAFX_CHECK(registry != nullptr && count == 111); // Includes the three real-time clock primitives, the two quality nodes (#109), the three Finish State nodes (#290), Point Set Count (#101), the four noise nodes (#166), the three Collide nodes (#167) and the seven Fast math nodes (#144).
     const std::uint8_t expectedPrefix[] = {0x74, 0x30, 0x5a, 0xc1, 0x91, 0xb2, 0x4c, 0x33, 0x8d, 0x44};
     LIBERAFX_CHECK(std::memcmp(registry[0].typeId, expectedPrefix, sizeof(expectedPrefix)) == 0);
+    verifyStatedReads(registry, count);
     verifyConnectedNodes(registry, count);
     for (auto i = std::size_t{}; i < count; ++i)
     {

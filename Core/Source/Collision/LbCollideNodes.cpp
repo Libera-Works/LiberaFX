@@ -80,6 +80,7 @@ auto collideDescriptor(unsigned id, CollideShape shape, Result (*function)(Custo
     }
     descriptor.typeId[15] = static_cast<std::uint8_t>(id);
     descriptor.abiVersion = 1;
+    descriptor.reads = CustomNodeReads::Inputs;
     const std::uint8_t plane[] = {3, 3, 1, 1, 1, 3, 3};
     const std::uint8_t sphere[] = {3, 3, 1, 1, 1, 3, 1, 1};
     const std::uint8_t box[] = {3, 3, 1, 1, 1, 3, 3, 1};

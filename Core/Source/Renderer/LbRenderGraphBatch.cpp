@@ -154,7 +154,7 @@ void splitSteps(const RenderGraphProgram::Impl& source, RenderGraphBatch& batch)
     {
         auto level = std::uint8_t{kLbOnce};
         if ((step.kind == BatchStepKind::Call || step.kind == BatchStepKind::CallBatch) &&
-            !isLatePureBuiltin(plan.bindings[step.node].descriptor))
+            !isPureCustomNode(plan.bindings[step.node].descriptor))
             level = kLbEach;
         for (auto input = 0u; input < step.inputCount; ++input)
             for (auto word = 0u; word < vmTypeWords(plan.inputTypes[step.firstInput + input]); ++word)

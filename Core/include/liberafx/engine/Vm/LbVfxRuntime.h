@@ -68,6 +68,16 @@ using CustomNodeInitialize = Result (*)(void* state, std::size_t stateBytes, voi
 using CustomNodeCleanup = void (*)(void* state, std::size_t stateBytes, void* context) noexcept;
 using SignalObserver = Result (*)(void* context, const std::uint8_t nodeId[16]) noexcept;
 
+// #500: what the result of a Parameter node follows from, beside its inputs. A node states it where it is defined. A node that states
+// something here keeps nothing between calls, has no context and may run on several threads at once: particle stages then use
+// worker threads, calculate a result that all particles share once, and may calculate it again after a Signal.
+enum class CustomNodeReads : std::uint8_t {
+    Unstated,   // nothing is known: one call per particle on one thread, and never a second one in a step
+    Inputs,     // the inputs alone
+    Step,       // also what stays the same during a step: the host's quality and finish state, Point Set counts, the instance's seeds
+    Time        // also the clocks of what it runs for
+};
+
 struct CustomNodeDescriptor final {
     std::uint8_t typeId[16]{};
     std::uint32_t abiVersion = 0;
@@ -89,6 +99,7 @@ struct CustomNodeDescriptor final {
     // Power-of-two alignment required for state (16 through 64). State storage is
     // placed at this alignment; workAlignment() reports the Program-wide requirement.
     std::size_t stateAlignment = 16;
+    CustomNodeReads reads = CustomNodeReads::Unstated;
 };
 
 struct CustomNodeInvocation final {

@@ -30,46 +30,15 @@ inline auto wordToDouble(float word, std::uint8_t type) noexcept -> double {
                               : static_cast<double>(word);
 }
 
-// Only the Core-owned, explicitly enumerated arithmetic and matrix primitives
-// may be re-evaluated after Signal dispatch. A host registry can override a
-// builtin UUID, so matching the UUID alone must never establish purity.
-inline auto isLatePureBuiltin(const CustomNodeDescriptor *descriptor) noexcept
+// #500: whether a Parameter node may run again in the same step, and on any thread: it says what its result follows from
+// (CustomNodeReads) and keeps nothing. A node that a host puts in the place of a Core node says so itself, or does not.
+inline auto isPureCustomNode(const CustomNodeDescriptor *descriptor) noexcept
     -> bool {
-  if (descriptor == nullptr || descriptor->abiVersion != 1 ||
-      descriptor->execution != CustomExecution::Parameter ||
-      descriptor->stateBytes != 0 || descriptor->context != nullptr) {
-    return false;
-  }
-  auto count = std::size_t{0};
-  auto builtins = builtinNodes(count);
-  auto isBuiltin = false;
-  for (auto index = std::size_t{0}; index < count; ++index) {
-    if (descriptor == &builtins[index]) {
-      isBuiltin = true;
-      break;
-    }
-  }
-  if (!isBuiltin) {
-    return false;
-  }
-  constexpr auto mathPrefix = std::array<std::uint8_t, 15>{
-      0x74, 0x30, 0x5a, 0xc1, 0x91, 0xb2, 0x4c, 0x33,
-      0x8d, 0x44, 0,    0,    0,    0,    0};
-  auto id = descriptor->typeId[15];
-  constexpr auto timePrefix = std::array<std::uint8_t, 15>{
-      0xc9, 0x82, 0xe1, 0xbe, 0x8f, 0x78, 0x4d, 0x28,
-      0x9a, 0x65, 0x4f, 0x4a, 0xa4, 0x52, 0x49};
-  if (std::memcmp(descriptor->typeId, timePrefix.data(), timePrefix.size()) == 0 && id >= 0xe6 && id <= 0xea)
-    return true;
-  // #109 Scalability and Quality Tier read only the host quality, like the host time nodes.
-  constexpr auto qualityPrefix = std::array<std::uint8_t, 15>{
-      0x4a, 0x94, 0xe8, 0x82, 0x39, 0xe8, 0x4e, 0xfb,
-      0x92, 0xc7, 0x18, 0,    0,    0,    0};
-  if (std::memcmp(descriptor->typeId, qualityPrefix.data(), qualityPrefix.size()) == 0 && (id == 0x50 || id == 0x51))
-    return true;
-  return std::memcmp(descriptor->typeId, mathPrefix.data(),
-                     mathPrefix.size()) == 0 &&
-         id >= 1 && id <= 47;
+  return descriptor != nullptr && descriptor->abiVersion == 1 &&
+         descriptor->execution == CustomExecution::Parameter &&
+         descriptor->stateBytes == 0 && descriptor->context == nullptr &&
+         descriptor->initialize == nullptr && descriptor->cleanup == nullptr &&
+         descriptor->reads != CustomNodeReads::Unstated;
 }
 
 inline auto validInt32(double value) noexcept -> bool {
