@@ -66,6 +66,7 @@ internal static class GraphFlowLayoutTests
         VerifyRerouteAndHorizontalPlacement();
         VerifyColumns();
         VerifyFrames();
+        VerifyExposedPins();
         VerifyCardSizes();
         VerifyManyCardsStayCheap();
         VerifyBundledLayout();
@@ -374,6 +375,26 @@ internal static class GraphFlowLayoutTests
                 "Framing a wide graph or selected node must not reposition it.");
         }
         finally { window.Close(); }
+    }
+
+    // #476: a card with a short name is as wide as the labels of its exposed values need, and the layout reckons with that.
+    private static void VerifyExposedPins()
+    {
+        foreach (var (kind, value) in new[] { (4u, 0), (6u, 4), (16u, 0) })
+        {
+            var recipe = ProceduralResourceSchema.Default("ProceduralMaterial") with
+            {
+                Operations = [new() { Id = Guid.NewGuid(), Kind = 1, Values = [1, 1, 1, 1] }, new() { Id = Guid.NewGuid(), Kind = kind, InputA = 1, Values = [1, 1, 1, 1, 1, 1, 1, 1], Exposed = 1u << value }],
+                OutputRegister = 2
+            };
+            var definition = GraphNodeDefinition.Find(new("ProceduralMaterial"))!;
+            var node = ProceduralGraph.WithRecipe(new(Guid.NewGuid(), definition.Kind, "Line", 0, 0, definition.PortType, definition.PortCategory), recipe, ownStages: false);
+            var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+            graph.InitializeFromSnapshot(new([node], []));
+            var real = graph.Nodes.Single().RenderedWidth;
+            var reckoned = SnapshotLayout.Sizes([node], [])[node.Id].Width;
+            Require(Math.Abs(real - reckoned) < 1, $"A material with an exposed value of image node {kind} is {real} wide, and the layout reckons with {reckoned}.");
+        }
     }
 
     // The size a layout reckons with, against the real card: each kind of node in the samples, with each set of wired inputs.

@@ -60,7 +60,7 @@ internal static class CardSize
         var height = Math.Max(y, top + Math.Max(1, outputs.Length) * Row) + Header - 58 + (constant ? 50 : 0) + extra + (pictures ?? 0);
 
         static double Names(IEnumerable<string> names) => names.Select(name => name.Length * 7.5 + 32).DefaultIfEmpty(0).Max();
-        var left = definition.InputPorts is null ? 77 : Names(inputs.Select(port => port.Name));
+        var left = definition.InputPorts is null ? 77 : Names(inputs.Select(port => Label(node, port)));
         var right = definition.OutputPorts is null ? 77 : Names(outputs.Select(port => port.Name));
         var needed = left > 0 && right > 0 ? Math.Max(left, right) * 2 + 28 : left + right + 28;
         if (field > 0 && right > 0) field += right + 20;
@@ -68,6 +68,16 @@ internal static class CardSize
         if (node.ChildGraph is null) header -= 58 + 56;
         var width = Math.Clamp(Math.Ceiling(Math.Max(needed, field)), Math.Max(!constant && fields ? 280 : 240, Math.Max(minWidth, Math.Max(field, header))), 620);
         return new(width, height, inputPins, outputPins);
+    }
+
+    // The pin of an exposed value shows the value's label, with its spaces ("Direction U"), not the id that the pin is made with. English in
+    // every language: a layout must not depend on the language of the editor that makes it.
+    private static string Label(GraphNodeSnapshot node, GraphInputPortDefinition port)
+    {
+        if (!ProceduralGraph.IsOwner(node.Kind) || !ProceduralResourceSchema.TryParseScalarPort(port.Id, out var stage, out _)) return port.Name;
+        return node.ChildGraph?.Nodes.FirstOrDefault(item => item.Id == stage) is { } image && ProceduralPixelGraph.Operator(image.Kind) is { } kind
+            ? ProceduralResourceSchema.PixelLabelName(kind, port.Name)
+            : string.Concat(port.Name.Select((letter, index) => index > 0 && char.IsUpper(letter) && char.IsLower(port.Name[index - 1]) ? " " + letter : letter.ToString()));
     }
 
     // What a kind of card shows besides its pins and fields: a picture, buttons, a hint, or long names.
