@@ -6,13 +6,13 @@ namespace ribbon_interpolate_detail {
 // Two points nearer than this are one place, as in the strip generator (LbRibbonDraw.cpp).
 constexpr auto kLbSamePlace = 1e-6;
 
-auto samePlace(const LiberaRibbonPoint& a, const LiberaRibbonPoint& b) noexcept -> bool
+auto sameEnds(const LiberaRibbonPoint& a, const LiberaRibbonPoint& b) noexcept -> bool
 {
     const auto x = static_cast<double>(a.x) - b.x, y = static_cast<double>(a.y) - b.y, z = static_cast<double>(a.z) - b.z;
     return !(std::sqrt(x * x + y * y + z * z) > kLbSamePlace);
 }
 
-auto mix(float a, float b, double t) noexcept -> float
+auto mixEnds(float a, float b, double t) noexcept -> float
 {
     return static_cast<float>(a + (static_cast<double>(b) - a) * t);
 }
@@ -58,11 +58,11 @@ auto liberafx::ribbon_interpolate::canClose(const std::vector<LiberaRibbonStripP
     auto last = std::size_t{};
     for (auto index = std::size_t{}; index < input.size(); ++index)
     {
-        if (index != 0 && samePlace(input[last], input[index])) continue;
+        if (index != 0 && sameEnds(input[last], input[index])) continue;
         last = index;
         ++places;
     }
-    if (places >= 2 && samePlace(input[last], input[0])) --places;
+    if (places >= 2 && sameEnds(input[last], input[0])) --places;
     return places >= 3;
 }
 
@@ -72,7 +72,7 @@ auto liberafx::ribbon_interpolate::interpolate(const std::vector<LiberaRibbonStr
     using namespace ribbon_interpolate_detail;
     const auto n = input.size();
     // A last point on the first one is the ring's seam.
-    const auto seam = ring && n > 3 && samePlace(input.back(), input.front());
+    const auto seam = ring && n > 3 && sameEnds(input.back(), input.front());
     const auto around = seam ? n - 1 : n;
     const auto links = ring ? around : n - 1;
     const auto linkAt = [&](std::size_t index) {
@@ -89,7 +89,7 @@ auto liberafx::ribbon_interpolate::interpolate(const std::vector<LiberaRibbonStr
         const auto link = linkAt(index);
         const auto &from = input[index], &to = input[(index + 1) % around];
         // Catmull-Rom would make a small loop between two points at one place (#301): all its points stay there.
-        const auto still = curve == LIBERA_RIBBON_CURVE_CATMULL_ROM && samePlace(from, to);
+        const auto still = curve == LIBERA_RIBBON_CURVE_CATMULL_ROM && sameEnds(from, to);
         for (auto step = 0u; step < pieces; ++step)
         {
             const auto t = static_cast<double>(step) / pieces;
@@ -97,8 +97,8 @@ auto liberafx::ribbon_interpolate::interpolate(const std::vector<LiberaRibbonStr
             const auto exact = still || (step == 0 && (curve != LIBERA_RIBBON_CURVE_B_SPLINE || link.first));
             const auto place = [&](float LiberaRibbonPoint::*axis) { return exact ? from.*axis : along(link, curve, axis, t); };
             points.push_back({LiberaRibbonPoint{place(&LiberaRibbonPoint::x), place(&LiberaRibbonPoint::y),
-                place(&LiberaRibbonPoint::z), mix(from.width, to.width, t), mix(from.r, to.r, t), mix(from.g, to.g, t),
-                mix(from.b, to.b, t), mix(from.a, to.a, t)},
+                place(&LiberaRibbonPoint::z), mixEnds(from.width, to.width, t), mixEnds(from.r, to.r, t), mixEnds(from.g, to.g, t),
+                mixEnds(from.b, to.b, t), mixEnds(from.a, to.a, t)},
                 {from.source.a, to.source.a, static_cast<float>(t)}}); // the rule's points have a == b
         }
     }

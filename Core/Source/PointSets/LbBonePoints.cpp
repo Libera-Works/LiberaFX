@@ -455,7 +455,7 @@ auto SpawnableHost::setPointSetBones(const char* slot, const char* list, const c
         for (auto at = std::uint32_t{}; at < namesBytes; at += static_cast<std::uint32_t>(split.back().size()) + 1) split.emplace_back(names + at);
         auto& slots = impl_->boneSlots;
         auto found = std::find_if(slots.begin(), slots.end(), [&](const auto& item) { return item.name == slot; });
-        auto next = found == slots.end() ? Slot{} : *found;
+        auto next = found == slots.end() ? bone_points::Slot{} : *found;
         next.name = slot;
         const auto before = std::move(next.choice);
         const auto pose = std::move(next.pose);

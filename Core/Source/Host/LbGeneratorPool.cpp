@@ -59,7 +59,7 @@ auto GeneratorPool::createWithCaptureLimit(
     }
     work = (work + 7) & ~std::size_t{7};
     auto defaults = defaultsCount * sizeof(double);
-    constexpr auto kLbSlotParts = sizeof(Slot) + 4096;
+    constexpr auto kLbSlotParts = sizeof(GeneratorSlot) + 4096;
     auto base =
         sizeof(Impl) + sizeof(GeneratorPool) + 128 +
         eventCapacity * (sizeof(GeneratorEvent) + sizeof(GeneratorSignalEvent) +
@@ -129,7 +129,7 @@ auto GeneratorPool::spawnTagged(double time, const GeneratorCapture *captures,
         {
             return Result::InsufficientWork;
         }
-        auto slot = static_cast<Slot *>(nullptr);
+        auto slot = static_cast<GeneratorSlot *>(nullptr);
         while (impl_->firstFree < impl_->slots.size() && impl_->slots[impl_->firstFree]->id) ++impl_->firstFree;
         if (impl_->firstFree < impl_->slots.size()) slot = impl_->slots[impl_->firstFree];
         if (!slot)
