@@ -172,6 +172,16 @@
       "timeoutSeconds": 600,
       "$comment": "#180 Effect node: two Effect nodes sharing one template body spawn, draw on their own sides and end by themselves (Stop notices, root finished)."
     },
+    "LiberaFx.Unity.Editor.LiberaPlacedPicturesVerification.Run": {
+      "group": true,
+      "loop": true,
+      "env": {
+        "LIBERAFX_EFFECT_NODE_FIXTURES": "{fixtures}/effect-node"
+      },
+      "draws": true,
+      "timeoutSeconds": 900,
+      "$comment": "#377: effects with Point Sets, topologies and constraints look the same in a placed Effect node as with their owner there. #408: a half transparent GPU ribbon 1000 m from the origin looks like a near one, without dots."
+    },
     "LiberaFx.Unity.Editor.LiberaManyRenderersVerification.Run": {
       "pipelines": ["urp"],
       "env": {

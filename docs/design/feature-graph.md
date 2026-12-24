@@ -560,9 +560,9 @@ Scalar, vector, integer, quaternion and random nodes with their native implement
 | --- | --- | --- |
 | Logic | .NET | `--game-io`, `--world-fields`, `--signal-timeline`, `--editor-checks` |
 | Native | ctest | `liberafx_large_world_tests` (smoke) |
-| Engine | Unreal | `Libera.Runtime.LargeWorld.FarOriginPlacement`, `Libera.Runtime.LargeWorld.GpuFarOriginPlacement`, `Libera.Runtime.MathDeterminism` |
-| Engine | Godot | `far_origin_smoke`, `math_determinism_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxLargeWorldVerification.Run`, `LiberaFx.Unity.Editor.LiberaFxLargeWorldVerification.RunMathDeterminism` |
+| Engine | Unreal | `Libera.Runtime.LargeWorld.FarOriginPlacement`, `Libera.Runtime.LargeWorld.GpuFarOriginPlacement`, `Libera.Runtime.MathDeterminism`, `Libera.Runtime.PlacedPictures` |
+| Engine | Godot | `far_origin_smoke`, `math_determinism_smoke`, `placed_pictures_smoke` |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxLargeWorldVerification.Run`, `LiberaFx.Unity.Editor.LiberaFxLargeWorldVerification.RunMathDeterminism`, `LiberaFx.Unity.Editor.LiberaPlacedPicturesVerification.Run` |
 
 #### Matrices and Transforms (`matrix-transforms`)
 
@@ -799,16 +799,16 @@ The sizes that Unity's C# copies of the C structs are checked with are written b
 
 - Depends on: `spawnable-package`, `graph-groups`
 - Used by: `dependency-graph`, `many-renderers`
-- Files: `Editor/Models/Graph/EffectNodeSchema.cs`, `Editor/Models/Graph/EffectPlaceLowering.cs`, `Editor/Models/Graph/EmissionEnds.cs`, `Editor/Models/Graph/IdleEndHints.cs`, `Editor/Services/Assets/EffectNodeAssets.cs`, `Editor/Services/Assets/EffectNodeAssets.Expand.cs`, `Editor/Services/Mcp/EffectNodeMcpTools.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.Effects.cs`, `Editor/ViewModels/Panels/NodePropertiesPaneViewModel.Effect.cs`, `Tests/EffectNodeTests.cs`, `Tests/EffectNodeEndTests.cs`, `Tests/EffectNodePlayTests.cs`, `Tests/InnerOnDestroyTests.cs`, `Tests/InnerParticleSignalTests.cs`, `Tests/RootDelayTests.cs`, `Tests/ScopeDrawsFixture.cs`, `Tests/ScopeLifeFixture.cs`, `Tests/ScopeFixtureTests.cs`, `Core/tests/Package/ScopeDrawsTests.cpp`, `Core/tests/Package/ScopeLifeTests.cpp`, `Core/tests/cmake/effect-node.cmake`, `docs/design/effect-node.md`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaEffectNodeTests.cpp`, `Plugins/Unity/Editor/Tests/Host/LiberaEffectNodeVerification.cs`, `Plugins/Godot/Tests/effect_node_smoke.gd`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaScopeTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaScopeTestScene.h`, `Plugins/Unity/Editor/Tests/Renderer/LiberaScopeDrawsVerification.cs`, `Plugins/Godot/Tests/scope_draws_smoke.gd`
+- Files: `Editor/Models/Graph/EffectNodeSchema.cs`, `Editor/Models/Graph/EffectPlaceLowering.cs`, `Editor/Models/Graph/EmissionEnds.cs`, `Editor/Models/Graph/IdleEndHints.cs`, `Editor/Services/Assets/EffectNodeAssets.cs`, `Editor/Services/Assets/EffectNodeAssets.Expand.cs`, `Editor/Services/Mcp/EffectNodeMcpTools.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.Effects.cs`, `Editor/ViewModels/Panels/NodePropertiesPaneViewModel.Effect.cs`, `Tests/EffectNodeTests.cs`, `Tests/EffectNodeEndTests.cs`, `Tests/EffectNodePlayTests.cs`, `Tests/InnerOnDestroyTests.cs`, `Tests/InnerParticleSignalTests.cs`, `Tests/RootDelayTests.cs`, `Tests/PlacedPicturesFixture.cs`, `Tests/ScopeDrawsFixture.cs`, `Tests/ScopeLifeFixture.cs`, `Tests/ScopeFixtureTests.cs`, `Core/tests/Package/ScopeDrawsTests.cpp`, `Core/tests/Package/ScopeLifeTests.cpp`, `Core/tests/cmake/effect-node.cmake`, `docs/design/effect-node.md`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaEffectNodeTests.cpp`, `Plugins/Unity/Editor/Tests/Host/LiberaEffectNodeVerification.cs`, `Plugins/Godot/Tests/effect_node_smoke.gd`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaScopeTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaScopeTestScene.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaPlacedPictureTests.cpp`, `Plugins/Unity/Editor/Tests/Host/LiberaPlacedPicturesVerification.cs`, `Plugins/Godot/Tests/placed_pictures_smoke.gd`, `Plugins/Unity/Editor/Tests/Renderer/LiberaScopeDrawsVerification.cs`, `Plugins/Godot/Tests/scope_draws_smoke.gd`
 - Translations: `Effect.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--effect-node` (smoke), `--effect-node-plays`, `--inner-on-destroy`, `--inner-particle-signal`, `--root-delay`, `--wait-for-signal` |
 | Native | ctest | `liberafx_scope_draws_tests`, `liberafx_scope_life_tests` |
-| Engine | Unreal | `Libera.Runtime.EffectNode`, `Libera.Runtime.ScopeDraws`, `Libera.Runtime.ScopeLife` |
-| Engine | Godot | `effect_node_smoke`, `scope_draws_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEffectNodeVerification.Run`, `LiberaFx.Unity.Editor.LiberaScopeDrawsVerification.Run` |
+| Engine | Unreal | `Libera.Runtime.EffectNode`, `Libera.Runtime.PlacedPictures`, `Libera.Runtime.ScopeDraws`, `Libera.Runtime.ScopeLife` |
+| Engine | Godot | `effect_node_smoke`, `placed_pictures_smoke`, `scope_draws_smoke` |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEffectNodeVerification.Run`, `LiberaFx.Unity.Editor.LiberaPlacedPicturesVerification.Run`, `LiberaFx.Unity.Editor.LiberaScopeDrawsVerification.Run` |
 
 #### Dependency graph (`dependency-graph`)
 

@@ -3856,6 +3856,21 @@
       "timeoutSeconds": 180,
       "$comment": "#180: two Effect nodes sharing one body spawn, draw on their own sides and end by themselves; reads real pixels."
     },
+    "placed_pictures_smoke": {
+      "files": [],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {
+        "LIBERAFX_EFFECT_NODE_FIXTURES": "{fixtures}/effect-node"
+      },
+      "args": [],
+      "timeoutSeconds": 300,
+      "$comment": "#377: effects with Point Sets, topologies and constraints look the same in a placed Effect node as with their owner there. #408: a half transparent GPU ribbon 1000 m from the origin looks like a near one, without dots; reads real pixels."
+    },
     "many_renderers_smoke": {
       "files": [],
       "repoFiles": [],

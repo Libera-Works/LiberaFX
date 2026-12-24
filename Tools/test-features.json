@@ -673,9 +673,11 @@
       "tests": {
         "dotnet": ["--game-io", "--world-fields", "--signal-timeline", "--editor-checks"],
         "ctest": ["liberafx_large_world_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxLargeWorldVerification.Run", "LiberaFx.Unity.Editor.LiberaFxLargeWorldVerification.RunMathDeterminism"],
-        "godot": ["far_origin_smoke", "math_determinism_smoke"],
-        "unreal": ["Libera.Runtime.LargeWorld.FarOriginPlacement", "Libera.Runtime.LargeWorld.GpuFarOriginPlacement", "Libera.Runtime.MathDeterminism"]
+        "unity": ["LiberaFx.Unity.Editor.LiberaFxLargeWorldVerification.Run", "LiberaFx.Unity.Editor.LiberaFxLargeWorldVerification.RunMathDeterminism",
+                  "LiberaFx.Unity.Editor.LiberaPlacedPicturesVerification.Run"],
+        "godot": ["far_origin_smoke", "math_determinism_smoke", "placed_pictures_smoke"],
+        "unreal": ["Libera.Runtime.LargeWorld.FarOriginPlacement", "Libera.Runtime.LargeWorld.GpuFarOriginPlacement", "Libera.Runtime.MathDeterminism",
+                   "Libera.Runtime.PlacedPictures"]
       },
       "smoke": {
         "ctest": ["liberafx_large_world_tests"]
@@ -781,7 +783,7 @@
         "Editor/ViewModels/Panels/NodePropertiesPaneViewModel.Effect.cs",
         "Tests/EffectNodeTests.cs",
         "Tests/EffectNodeEndTests.cs", "Tests/EffectNodePlayTests.cs", "Tests/InnerOnDestroyTests.cs", "Tests/InnerParticleSignalTests.cs", "Tests/RootDelayTests.cs",
-        "Tests/ScopeDrawsFixture.cs", "Tests/ScopeLifeFixture.cs", "Tests/ScopeFixtureTests.cs",
+        "Tests/PlacedPicturesFixture.cs", "Tests/ScopeDrawsFixture.cs", "Tests/ScopeLifeFixture.cs", "Tests/ScopeFixtureTests.cs",
         "Core/tests/Package/ScopeDrawsTests.cpp", "Core/tests/Package/ScopeLifeTests.cpp", "Core/tests/cmake/effect-node.cmake",
         "docs/design/effect-node.md",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaEffectNodeTests.cpp",
@@ -789,6 +791,9 @@
         "Plugins/Godot/Tests/effect_node_smoke.gd",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaScopeTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaScopeTestScene.h",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaPlacedPictureTests.cpp",
+        "Plugins/Unity/Editor/Tests/Host/LiberaPlacedPicturesVerification.cs",
+        "Plugins/Godot/Tests/placed_pictures_smoke.gd",
         "Plugins/Unity/Editor/Tests/Renderer/LiberaScopeDrawsVerification.cs",
         "Plugins/Godot/Tests/scope_draws_smoke.gd"
       ],
@@ -796,9 +801,9 @@
       "tests": {
         "dotnet": ["--effect-node", "--effect-node-plays", "--inner-on-destroy", "--inner-particle-signal", "--root-delay", "--wait-for-signal"],
         "ctest": ["liberafx_scope_draws_tests", "liberafx_scope_life_tests"],
-        "unreal": ["Libera.Runtime.EffectNode", "Libera.Runtime.ScopeDraws", "Libera.Runtime.ScopeLife"],
-        "godot": ["effect_node_smoke", "scope_draws_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEffectNodeVerification.Run", "LiberaFx.Unity.Editor.LiberaScopeDrawsVerification.Run"]
+        "unreal": ["Libera.Runtime.EffectNode", "Libera.Runtime.PlacedPictures", "Libera.Runtime.ScopeDraws", "Libera.Runtime.ScopeLife"],
+        "godot": ["effect_node_smoke", "placed_pictures_smoke", "scope_draws_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaEffectNodeVerification.Run", "LiberaFx.Unity.Editor.LiberaPlacedPicturesVerification.Run", "LiberaFx.Unity.Editor.LiberaScopeDrawsVerification.Run"]
       },
       "smoke": { "dotnet": ["--effect-node"] }
     },
