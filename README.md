@@ -23,8 +23,8 @@
 
 <h3 align="center">Hello, total control.</h3>
 <p align="center">
-  <a href="docs/images/gpu-kernel-update.png">
-    <img src="docs/images/gpu-kernel-update.png" width="1100" alt="LIBERA FX GPU Kernel Graph inside CPU > GPU Particle > update, showing connected math nodes, GPU palette, and attribute writes">
+  <a href="docs/site/images/editor/readme-gpu-kernel-en.png">
+    <img src="docs/site/images/editor/readme-gpu-kernel-en.png" width="1100" alt="The whole GPU kernel that moves and fades the glitter of the sample GpuFireworks: math nodes between the values of a particle and what is written back">
   </a>
 </p>
 <p align="center">
@@ -35,8 +35,8 @@
 
 <h3 align="center">Hello, pure creativity.</h3>
 <p align="center">
-  <a href="docs/images/burst-graph.png">
-    <img src="docs/images/burst-graph.png" width="900" alt="LIBERA FX Burst child graph showing particle instances, lifetimes, and vector math connections">
+  <a href="docs/site/images/editor/first-fire-update-en.png">
+    <img src="docs/site/images/editor/first-fire-update-en.png" width="1100" alt="How the flames of the sample ReferenceFire move: the reusable groups Drag, Noise Force, Color over Life and Size over Life, wired to one output">
   </a>
 </p>
 <p align="center">

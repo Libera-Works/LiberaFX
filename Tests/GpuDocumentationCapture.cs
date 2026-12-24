@@ -37,6 +37,10 @@ internal static class GpuDocumentationCapture
                 text.SelectedNodeLanguage = text.Languages.Single(item => item.Id == language);
                 CaptureLanguage(directory, language);
             }
+            text.SelectedLanguage = text.Languages.Single(item => item.Id == "en");
+            text.SelectedNodeLanguage = text.Languages.Single(item => item.Id == "en");
+            appearance.Apply(appearance.Current with { ColorScheme = "LiberaDark" });
+            CaptureReadme(directory);
         }
         finally
         {
@@ -95,6 +99,30 @@ internal static class GpuDocumentationCapture
         }
         CaptureMissingOperator(directory, language);
         CaptureCustomAttribute(directory, language);
+    }
+
+    /// <summary>The kernel of the README: a small one that is seen as a whole, Update of the glitter of GpuFireworks. English only.</summary>
+    private static void CaptureReadme(string directory)
+    {
+        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        workspace.InitializeFromSnapshot(LiberaFx.Services.Samples.ParticleSamples.Create("GpuFireworks"));
+        workspace.EnterLayer(GraphLayer.Effect);
+        var glitter = workspace.CreateSnapshot().Nodes.Single(node => node.Name == "Glitter");
+        var view = new GpuWorkspaceView();
+        var window = new Window { Content = view, Width = 1600, Height = 900, ShowActivated = false };
+        try
+        {
+            view.Open(workspace, glitter.Id);
+            window.Show();
+            Pump(window);
+            view.Workspace!.EnterKernel(GpuParticleEditorService.ReadProgram(glitter).Kernels.Single(kernel => kernel.Stage == KernelStage.Update).Id);
+            Pump(window);
+            typeof(GpuWorkspaceView).GetMethod("OnFrameAll", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+                .Invoke(view, [null, new Avalonia.Interactivity.RoutedEventArgs()]);
+            Pump(window);
+            Save(window, Path.Combine(directory, "readme-gpu-kernel-en.png"));
+        }
+        finally { window.Close(); }
     }
 
     /// <summary>#225: the Render Graph of a GPU Sprite Renderer whose colour is the named attribute Heat.</summary>
