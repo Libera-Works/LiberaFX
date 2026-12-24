@@ -1,7 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 // CPU and GPU Metaball Renderers (docs/design/metaball-renderer.md) from the compiler's fixtures
-// (CommentImageSmokeTests --metaball-fixture <dir>: cpu-metaball.lfxp, gpu-metaball.lfxp). Each plays
+// (CommentImageSmokeTests --metaball-fixture <dir>: cpu-metaball.lfxp, direct-metaball.lfxp, gpu-metaball.lfxp). Each plays
 // through the public effect component for a few frames, then is destroyed while its surface is live
 // (the CPU batch releases its upload arrays after the primitive; the GPU surface after its render command).
 
@@ -9,6 +9,7 @@
 #include "LiberaTestSkip.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaGpuEffectRuntime.h"
+#include "DynamicMeshBuilder.h"
 #include "DynamicRHI.h"
 #include "RenderingThread.h"
 #include "Engine/World.h"
@@ -93,6 +94,17 @@ bool FLiberaMetaballFixtureTest::RunTest(const FString&)
             TestEqual(TEXT("The GPU fixture has one metaball step"), steps, 1);
             TestTrue(TEXT("The GPU metaball surface has a whole-triangle vertex budget"), budget > 0 && budget % 3 == 0);
         }
+        else
+        {
+            // #492: the moving balls are meshed and sent each frame; the Direct one rests and keeps its surface.
+            auto objects = 0, primitives = 0, opaque = 0, batches = 0, live = 0, capacity = 0;
+            auto sent = uint64{};
+            component->GetNativeRenderSubmissionStats(objects, primitives, opaque, batches, live, capacity, sent);
+            TestEqual(FString::Printf(TEXT("%s has one surface"), name), primitives, 1);
+            const auto rests = FCString::Strstr(name, TEXT("direct")) != nullptr;
+            TestTrue(FString::Printf(TEXT("%s: %llu bytes sent in the last frame"), name, sent),
+                rests ? sent == 0 : sent > sizeof(FDynamicMeshVertex) * 3);
+        }
         // Destroy while the surface is live: no use-after-free of the CPU upload arrays or GPU surface.
         component->DestroyComponent();
         FlushRenderingCommands();
@@ -100,6 +112,7 @@ bool FLiberaMetaballFixtureTest::RunTest(const FString&)
         return true;
     };
     auto success = run(TEXT("cpu-metaball"), false);
+    success &= run(TEXT("direct-metaball"), false);
     if (GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5)
         LiberaTestSkip::Skip(*this, TEXT("rhi:sm5"), TEXT("the GPU metaball half needs a real SM5 GPU"));
     else

@@ -1,9 +1,13 @@
+#include "liberafx/engine/Renderer/LbMetaballMemory.h"
 #include "liberafx/engine/Renderer/LbMetaballMesher.h"
 
 #include "../../TestCheck.h"
+#include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <limits>
+#include <vector>
 
 // The GPU surface vertex budget every engine sizes its buffers with.
 static_assert(liberafx::metaball::GpuVertexBudget(8) == 49152u);
@@ -108,9 +112,69 @@ void TestNonFiniteSpheresAreSkipped() {
     LIBERAFX_CHECK(liberafx::metaball::BuildMesh(onlyBad, 2, settings).vertices.empty());
 }
 
+// #492: balls at rest keep their mesh; one changed bit of a ball, a setting or the place builds a new one.
+void TestSurfaceMemory() {
+    using namespace liberafx::metaball;
+    std::vector<Sphere> balls(3);
+    balls[1].position[0] = std::numeric_limits<float>::quiet_NaN();
+    Settings settings{0.5f, 0.1f, 32};
+    std::vector<double> place{1.0, 2.0, 3.0};
+    SurfaceMemory memory;
+    const auto must = [&] { return memory.mustBuild(balls.data(), balls.size(), settings, place.data(), place.size()); };
+    LIBERAFX_CHECK(must());
+    LIBERAFX_CHECK(must()); // not built: the host failed on the way
+    memory.built();
+    LIBERAFX_CHECK(!must() && !must());
+    const auto rebuilds = [&](auto change) {
+        change();
+        LIBERAFX_CHECK(must());
+        memory.built();
+        LIBERAFX_CHECK(!must());
+    };
+    const auto next = [](float& value) { value = std::nextafter(value, 1.0e9f); };
+    for (int lane = 0; lane < 3; ++lane) rebuilds([&] { next(balls[2].position[lane]); });
+    rebuilds([&] { next(balls[0].radius); });
+    rebuilds([&] { next(balls[2].weight); });
+    for (int lane = 0; lane < 4; ++lane) rebuilds([&] { next(balls[2].color[lane]); });
+    rebuilds([&] { next(settings.isoLevel); });
+    rebuilds([&] { next(settings.voxelSize); });
+    rebuilds([&] { ++settings.maxGridResolution; });
+    rebuilds([&] { place[2] = std::nextafter(place[2], 9.0); });
+    rebuilds([&] { place.clear(); });
+    rebuilds([&] { balls.pop_back(); });
+    rebuilds([&] { balls.clear(); });
+    rebuilds([&] { balls.resize(2); });
+}
+
+// What the question costs when the balls move: `--memory-cost`, no part of the test.
+void MeasureSurfaceMemory() {
+    using namespace liberafx::metaball;
+    for (const auto count : {30, 1000, 100000}) {
+        std::vector<Sphere> balls(static_cast<std::size_t>(count));
+        SurfaceMemory memory;
+        const auto rounds = 20000000 / count;
+        for (const auto which : {0, count - 1}) {
+            auto builds = 0;
+            const auto start = std::chrono::steady_clock::now();
+            for (auto round = 0; round < rounds; ++round) {
+                balls[static_cast<std::size_t>(which)].position[0] = static_cast<float>(round);
+                builds += memory.mustBuild(balls.data(), balls.size(), Settings{}, nullptr, 0);
+                memory.built();
+            }
+            const std::chrono::duration<double, std::micro> time = std::chrono::steady_clock::now() - start;
+            std::printf("%d balls, ball %d moves: %.3f us an update (%d builds)\n", count, which, time.count() / rounds, builds);
+        }
+    }
+}
+
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    if (argc > 1 && std::strcmp(argv[1], "--memory-cost") == 0) {
+        MeasureSurfaceMemory();
+        return 0;
+    }
+    TestSurfaceMemory();
     TestEmptyInput();
     TestSingleSphereOutwardNormalsAndColor();
     TestTwoSpheresBlendColors();

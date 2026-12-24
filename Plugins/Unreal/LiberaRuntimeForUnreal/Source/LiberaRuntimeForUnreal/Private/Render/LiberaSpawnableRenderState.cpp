@@ -491,6 +491,12 @@ void FLiberaSpawnableRenderState::GetNativeRenderSubmissionStats(int32& logicalR
                     allocatedInstanceCapacity += primitive->GetAllocatedInstanceCapacity();
                     submittedBytes += primitive->SubmittedBytes;
                 }
+                if (frameBatch.MetaballPrimitive)
+                {
+                    ++cpuParticleBatches;
+                    ++nativePrimitives;
+                    submittedBytes += frameBatch.MetaballPrimitive->SubmittedBytes;
+                }
             });
         }
         nativePrimitives += instance->Ribbons.Num();

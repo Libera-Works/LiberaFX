@@ -29,6 +29,17 @@ extern "C" {
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_metaball_build(
     const float* spheres, uint32_t count, float isoLevel, float voxelSize, int32_t maxGridResolution,
     float* vertices, uint32_t vertexCapacity, uint32_t* vertexCount);
+/* What a CPU metaball surface was last built from (#492): balls at rest keep the mesh they have. One handle for each
+   surface. must_build compares the balls (as in libera_metaball_build), the settings and place (placeCount doubles: what
+   else the host works into the vertices, such as its basis; may be null with 0) with the last ones by their bits, and
+   *mustBuild is 0 when all are the same and built was called for them. Call built once the host has the mesh. */
+typedef struct LiberaMetaballMemory* LiberaMetaballMemoryHandle;
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_metaball_memory_create(LiberaMetaballMemoryHandle* memory);
+LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_metaball_memory_destroy(LiberaMetaballMemoryHandle memory);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_metaball_memory_must_build(LiberaMetaballMemoryHandle memory,
+    const float* spheres, uint32_t count, float isoLevel, float voxelSize, int32_t maxGridResolution,
+    const double* place, uint32_t placeCount, uint32_t* mustBuild);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_metaball_memory_built(LiberaMetaballMemoryHandle memory);
 /* The Marching Cubes triangle table the GPU Metaball kernels read (TriTable buffer): 4096 int32
    (256 cases x 16 edge indices, -1 terminated). capacity is in int32s. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_metaball_tri_table(int32_t* table, uint32_t capacity);

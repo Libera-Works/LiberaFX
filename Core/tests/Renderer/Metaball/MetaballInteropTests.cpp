@@ -39,6 +39,24 @@ int main() {
     }
     LIBERAFX_CHECK(libera_metaball_build(nullptr, 0, 0.5f, 0.1f, 32, nullptr, 0, &written) == LIBERA_OK && written == 0);
     LIBERAFX_CHECK(libera_metaball_build(spheres, 1, 0.5f, 0.1f, 32, nullptr, 0, nullptr) == LIBERA_INVALID_ARGUMENT);
+    LiberaMetaballMemoryHandle memory = nullptr;
+    LIBERAFX_CHECK(libera_metaball_memory_create(nullptr) == LIBERA_INVALID_ARGUMENT);
+    LIBERAFX_CHECK(libera_metaball_memory_create(&memory) == LIBERA_OK && memory);
+    const double place[2]{1.0, 2.0};
+    uint32_t must = 7;
+    const auto ask = [&](const float* balls, uint32_t ballCount, float iso) {
+        LIBERAFX_CHECK(libera_metaball_memory_must_build(memory, balls, ballCount, iso, 0.1f, 32, place, 2, &must) == LIBERA_OK);
+        return must;
+    };
+    LIBERAFX_CHECK(ask(spheres, 2, 0.5f) == 1 && ask(spheres, 2, 0.5f) == 1); // the mesh never came to the host
+    LIBERAFX_CHECK(libera_metaball_memory_built(memory) == LIBERA_OK);
+    LIBERAFX_CHECK(ask(spheres, 2, 0.5f) == 0 && ask(spheres, 1, 0.5f) == 1);
+    LIBERAFX_CHECK(libera_metaball_memory_built(memory) == LIBERA_OK && ask(spheres, 1, 0.5f) == 0 && ask(spheres, 1, 0.6f) == 1);
+    LIBERAFX_CHECK(libera_metaball_memory_must_build(nullptr, spheres, 1, 0.5f, 0.1f, 32, nullptr, 0, &must) == LIBERA_INVALID_HANDLE);
+    LIBERAFX_CHECK(libera_metaball_memory_must_build(memory, nullptr, 1, 0.5f, 0.1f, 32, nullptr, 0, &must) == LIBERA_INVALID_ARGUMENT);
+    LIBERAFX_CHECK(libera_metaball_memory_built(nullptr) == LIBERA_INVALID_HANDLE);
+    libera_metaball_memory_destroy(memory);
+    libera_metaball_memory_destroy(nullptr);
     std::printf("MetaballInteropTests passed.\n");
     return 0;
 }

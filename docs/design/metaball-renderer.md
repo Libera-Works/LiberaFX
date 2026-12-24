@@ -62,6 +62,10 @@ For each active particle $i$ with center $c_i$, radius $r_i > 0$, weight $w_i > 
   3. Splat each sphere only into its local AABB of grid vertices, accumulating `density` and `density * color`.
   4. Run Marching Cubes over `(nx - 1) x (ny - 1) x (nz - 1)` cells, interpolating edge positions, central-difference normals, and blended vertex colors.
 - Output: flat vertex array (`position`, `normal`, `uv`, `color`) and triangle `indices` in effect space (transformed to host space by the engine glue).
+- Balls at rest keep their mesh (#492). `LbMetaballMemory.h` holds what a surface was last built from: the balls after the
+  Render Graph, the settings and what the host works into the vertices (its basis). Each engine asks `mustBuild` first and
+  neither builds nor uploads when every bit is the same. A Render Graph that reads the camera changes the balls, so such a
+  surface follows the camera as before. C ABI: `libera_metaball_memory_*`.
 - Covered by native `ctest` in `Core/tests/Renderer/Metaball/MetaballMesherTests.cpp`.
 
 ### 4.4 Shader SDK (GPU Metaball)

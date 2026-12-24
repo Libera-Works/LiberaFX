@@ -184,8 +184,6 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuMetaball(FInstance& instance, 
     }
 
     const liberafx::metaball::Settings settings{system.MetaballIsoLevel, system.MetaballVoxelSize, system.MetaballMaxGridResolution};
-    const auto mesh = liberafx::metaball::BuildMesh(spheres.GetData(), static_cast<std::size_t>(spheres.Num()), settings);
-
     if (!batch.MetaballPrimitive)
     {
         batch.MetaballPrimitive = MakeUnique<FLiberaNativeRibbonPrimitive>();
@@ -218,12 +216,33 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuMetaball(FInstance& instance, 
             instance.Procedural->BindMaterial(system.ProceduralMaterial, material);
     }
 
+    const auto* root = actor->GetRootComponent();
+    const auto shown = !actor->IsHidden() && !BudgetHidden() && (!root || root->IsVisible());
+    // #144 stage 5: vertices are relative to the instance origin O; the primitive sits at O (double).
+    const auto origin = FTransform(Owner.EffectOriginHost());
+    const FMatrix effectToHost = Owner.EffectToHostMatrix();
+    // #492: balls at rest keep their surface. Its vertices have the basis in them. A hidden one is not built.
+    if (!shown)
+    {
+        batch.MetaballPrimitive->SetVisible(false);
+        return true;
+    }
+    if (!batch.MetaballMemory.mustBuild(spheres.GetData(), static_cast<std::size_t>(spheres.Num()), settings,
+            &effectToHost.M[0][0], 16))
+    {
+        batch.MetaballPrimitive->SubmittedBytes = 0;
+        batch.MetaballPrimitive->MoveTo(origin);
+        batch.MetaballPrimitive->RefreshBounds();
+        batch.MetaballPrimitive->SetVisible(batch.bMetaballSurface);
+        return true;
+    }
+    const auto mesh = liberafx::metaball::BuildMesh(spheres.GetData(), static_cast<std::size_t>(spheres.Num()), settings);
+
     // The proxy swapped its previous arrays into these with the last upload; reuse them once it ran.
     batch.MetaballFence.Wait();
     batch.MetaballVertices.Reset(static_cast<int32>(mesh.vertices.size()));
     batch.MetaballIndices.Reset(static_cast<int32>(mesh.indices.size()));
 
-    const FMatrix effectToHost = Owner.EffectToHostMatrix();
     FBox box(ForceInit);
     for (const auto& v : mesh.vertices)
     {
@@ -238,15 +257,18 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuMetaball(FInstance& instance, 
     }
     batch.MetaballIndices.Append(reinterpret_cast<const uint32*>(mesh.indices.data()), static_cast<int32>(mesh.indices.size()));
 
-    const auto* root = actor->GetRootComponent();
-    const bool visible = !actor->IsHidden() && !BudgetHidden() && (!root || root->IsVisible()) && batch.MetaballIndices.Num() > 0;
-    if (visible)
+    batch.bMetaballSurface = batch.MetaballIndices.Num() > 0;
+    if (batch.bMetaballSurface)
     {
         batch.MetaballPrimitive->SetLocalBounds(FBoxSphereBounds(box));
-        // #144 stage 5: vertices are relative to the instance origin O; the primitive sits at O (double).
-        batch.MetaballPrimitive->SetGeometry(batch.MetaballVertices, batch.MetaballIndices, batch.MetaballFence,
-            FTransform(Owner.EffectOriginHost()));
+        if (batch.MetaballPrimitive->SetGeometry(batch.MetaballVertices, batch.MetaballIndices, batch.MetaballFence, origin))
+            batch.MetaballMemory.built();
     }
-    batch.MetaballPrimitive->SetVisible(visible);
+    else
+    {
+        batch.MetaballPrimitive->SubmittedBytes = 0;
+        batch.MetaballMemory.built();
+    }
+    batch.MetaballPrimitive->SetVisible(batch.bMetaballSurface);
     return true;
 }

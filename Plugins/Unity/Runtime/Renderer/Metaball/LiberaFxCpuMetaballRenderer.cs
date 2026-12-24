@@ -49,6 +49,8 @@ namespace LiberaFx.Unity
         private float[] coreVertices = new float[12 * 3 * 1024];
         private Vertex[] vertices = Array.Empty<Vertex>();
         private uint[] indices = Array.Empty<uint>();
+        private readonly LiberaFxMetaballMemory memory = new LiberaFxMetaballMemory();
+        private readonly double[] place = new double[16];
         private int meshVertexCapacity;
         private bool disposed;
 
@@ -149,12 +151,17 @@ namespace LiberaFx.Unity
                 }
             }
             ActiveParticles = total;
-            var vertexCount = sphereCount > 0 ? Build(sphereCount) : 0;
-            Upload(vertexCount, effectToWorld);
+            // #492: balls at rest keep their surface. Its vertices have the basis in them.
+            for (var lane = 0; lane < 16; ++lane) place[lane] = effectToWorld[lane];
+            if (memory.MustBuild(spheres, sphereCount, definition, place))
+            {
+                Upload(sphereCount > 0 ? Build(sphereCount) : 0, effectToWorld);
+                memory.Built();
+            }
             submission.layer = parent.gameObject.layer;
             submission.SetMatrix(Matrix4x4.identity);
             submission.effectToWorld = effectToWorld;
-            submission.enabled = vertexCount > 0;
+            submission.enabled = VertexCount > 0;
         }
 
         // Core's Marching Cubes surface of the first count spheres into coreVertices; returns its vertex count.
@@ -233,6 +240,7 @@ namespace LiberaFx.Unity
             disposed = true;
             submission?.Dispose();
             renderGraph?.Dispose();
+            memory.Dispose();
             material?.Dispose();
             if (mesh)
             {

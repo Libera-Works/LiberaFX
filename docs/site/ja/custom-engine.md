@@ -286,7 +286,7 @@ Core は描画コールを渡しません。渡すのは **データと規則** 
 | スプライト | 単位四角形 1 枚をインスタンス描画 | チャンネル 0〜3 が色、続いてフリップブックのデータ（`cur/next/blend`）。テクスチャはレンダラーではなく、必ずマテリアルから渡します。 |
 | モデル | エンジンのメッシュのインスタンス | Render Graph の色とカスタム値を、インスタンスごとのカスタムデータとして送ります（3 つのアダプターは、それぞれのエンジンのインスタンス別カスタムデータの枠を使っています）。 |
 | リボン | 三角形ストリップ | `libera_ribbon_generate` が点から作ります。`ribbon_adapter::HistoryScope` がインスタンスごとに点の履歴を持ちます。[独自ホストでのリボン形状](engine-integration.md#ribbon-geometry-in-a-custom-host) を参照。 |
-| メタボール | 表面のメッシュ | `libera_metaball_build`。 |
+| メタボール | 表面のメッシュ | `libera_metaball_build`。前のメッシュから何か変わったかは `libera_metaball_memory_must_build` で分かります。止まっている玉は、作り直さずにすみます。 |
 | Fluid、ポストプロセス、レンダーターゲット | テクスチャと全画面パス | 任意です。最初はなしで始めてください。 |
 
 **順番とカリング**：Core の描画順のキーとビューごとの規則（`LbRenderViews.h`、`LbDrawVisibility.h`、[Draw Order](draw-order.md)）を使います。見えない描画は、すべて描かずに表示判定の API で省けます。

@@ -269,10 +269,28 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
         }
     }
     const auto settings = liberafx::metaball::Settings{draw.metaballIsoLevel, draw.metaballVoxelSize, draw.metaballMaxGridResolution};
+    // bounds.md: the package box (Fixed) or the surface's own box grown by the padding (Auto), in the instance space.
+    const auto boundSurface = [&] {
+        renderable.cullBox = {}; // an empty surface is always built: it may appear anywhere
+        if (!renderable.bounds.present || renderable.metaballMesh->get_surface_count() == 0) return Result::Ok;
+        auto box = renderable.metaballMesh->get_aabb();
+        if (!bounds::resolve(renderable.bounds, owner_, surfacePlacement.instance, box, box)) return Result::NonFinite;
+        if (renderable.metaballMesh->get_custom_aabb() != box) renderable.metaballMesh->set_custom_aabb(box);
+        renderable.cullBox = box;
+        return Result::Ok;
+    };
+    // #492: balls at rest keep their surface. The vertices also have the shift of the sort anchor in them.
+    const double shift[] = {surfacePlacement.shift.x, surfacePlacement.shift.y, surfacePlacement.shift.z};
+    if (!renderable.metaballMemory.mustBuild(spheres.data(), spheres.size(), settings, shift, std::size(shift)))
+        return boundSurface();
     const auto mesh = liberafx::metaball::BuildMesh(spheres.data(), spheres.size(), settings);
+    ++renderable.metaballBuilds;
     renderable.metaballMesh->clear_surfaces();
-    renderable.cullBox = {}; // an empty surface is always built: it may appear anywhere
-    if (mesh.indices.empty() || mesh.indices.size() % 3 != 0) return Result::Ok;
+    if (mesh.indices.empty() || mesh.indices.size() % 3 != 0)
+    {
+        renderable.metaballMemory.built();
+        return boundSurface();
+    }
     if (mesh.vertices.size() > static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max())) return Result::InsufficientWork;
     const auto vertexCount = static_cast<std::int64_t>(mesh.vertices.size());
     auto positions = godot::PackedVector3Array{};
@@ -319,15 +337,8 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
     arrays[godot::Mesh::ARRAY_COLOR] = colors;
     arrays[godot::Mesh::ARRAY_INDEX] = indices;
     renderable.metaballMesh->add_surface_from_arrays(godot::Mesh::PRIMITIVE_TRIANGLES, arrays);
-    // bounds.md: the package box (Fixed) or the surface's own box grown by the padding (Auto), in the instance space.
-    auto box = renderable.metaballMesh->get_aabb();
-    if (renderable.bounds.present)
-    {
-        if (!bounds::resolve(renderable.bounds, owner_, surfacePlacement.instance, box, box)) return Result::NonFinite;
-        renderable.metaballMesh->set_custom_aabb(box);
-        renderable.cullBox = box;
-    }
-    return Result::Ok;
+    renderable.metaballMemory.built();
+    return boundSurface();
 }
 
 auto PackageRenderRenderer::metaballStats() const -> godot::Array
@@ -359,6 +370,7 @@ auto PackageRenderRenderer::metaballStats() const -> godot::Array
             }
         }
         entry["vertices"] = vertices;
+        entry["builds"] = renderable.metaballBuilds;
         entry["triangles"] = triangles;
         // Triangles wound as Godot front faces seen from outside (clockwise against their normals).
         entry["outward_triangles"] = outward;

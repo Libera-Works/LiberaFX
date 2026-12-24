@@ -75,6 +75,7 @@
 #include "Render/LiberaCameraProjection.h"
 #include "Render/LiberaDecalPool.h"
 #include "Transport/LiberaQualityContext.h"
+#include "liberafx/engine/Renderer/LbMetaballMemory.h"
 #include "liberafx/engine/Renderer/LbMetaballMesher.h"
 #include "liberafx/engine/Procedural/LbParticleMaterial.h"
 
@@ -136,6 +137,8 @@ struct FBatch
     FRenderCommandFence MetaballFence;
     TArray<FDynamicMeshVertex> MetaballVertices;
     TArray<uint32> MetaballIndices;
+    liberafx::metaball::SurfaceMemory MetaballMemory; // #492: what the primitive's surface was built from
+    bool bMetaballSurface = false;                    // it has triangles
     TStrongObjectPtr<UMaterialInterface> MetaballMaterial;
     TUniquePtr<FLiberaNativeRibbonPrimitive> MetaballPrimitive;
     // #171 CPU Decal Renderer: one engine decal per particle (LiberaSpawnableRenderCpuDecals.cpp).

@@ -97,11 +97,16 @@ namespace LiberaFx.Unity.Editor
                 {
                     var statistics = effect.RenderStatistics;
                     Require(statistics.activeSubmissions > 0, "The CPU metaball renderer has its submission.");
-                    Require(statistics.uploadedVertices > 0 && statistics.uploadedVertices % 3 == 0,
-                        "The CPU metaball surface mesh has whole triangles (" + statistics.uploadedVertices + " vertices uploaded).");
+                    // #492: the balls of the first sample move and are meshed each frame; the Direct one rests and is meshed once.
+                    if (phase == 0)
+                        Require(statistics.geometryUploads > 1 && statistics.uploadedVertices > 0 && statistics.uploadedVertices % 3 == 0,
+                            "The CPU metaball surface mesh has whole triangles (" + statistics.uploadedVertices + " vertices in " + statistics.geometryUploads + " uploads).");
+                    else
+                        Require(statistics.geometryUploads == 1,
+                            "A metaball at rest is uploaded once (" + statistics.geometryUploads + " uploads).");
                     var coverage = Coverage();
                     Require(coverage > 50, "The camera sees the CPU metaball surface (" + coverage + " pixels).");
-                    report += (phase == 0 ? "cpu" : "direct") + " uploadedVertices=" + statistics.uploadedVertices + " coverage=" + coverage + "\n";
+                    report += (phase == 0 ? "cpu" : "direct") + " uploadedVertices=" + statistics.uploadedVertices + " uploads=" + statistics.geometryUploads + " coverage=" + coverage + "\n";
                     effect.Stop();
                     Require(Coverage(true) < 10, "Stop clears the surface pixels.");
                     UnityEngine.Object.Destroy(effect.gameObject);

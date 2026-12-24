@@ -132,6 +132,15 @@ func run() -> void:
 	root.add_child(direct)
 	if not check(direct._play_package(FileAccess.get_file_as_bytes("res://direct-metaball.lfxp")) == 0, "Play Direct surface"):
 		return
+	# #492: a ball at rest is meshed once; the moving balls of the CPU sample are meshed again and again.
+	for frame in 20:
+		await process_frame
+	var resting: Array = direct.get_render_stats().get("cpu_metaballs", [])
+	if not check(resting.size() == 1 and resting[0]["triangles"] > 0 and resting[0]["builds"] == 1,
+			"A metaball at rest is meshed once: " + str(resting)):
+		return
+	if not check(surface["builds"] > 5, "Moving balls are meshed each time: " + str(surface["builds"])):
+		return
 	if not await capture_surface("direct", "res://direct-metaball.lfxp", direct):
 		return
 	if not check(FileAccess.file_exists(METABALL_INCLUDE), "Stage shaders/libera_metaball.gdshaderinc at " + METABALL_INCLUDE):

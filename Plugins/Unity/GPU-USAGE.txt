@@ -120,8 +120,9 @@ surface, uv0) already in Unity world space, so the object matrix is identity.
 The material is the card's Engine Material (its textures, parameters and, on
 the CPU, generated textures), its Procedural Material (Libera/Procedural), or
 the built-in default Libera/Metaball (opaque, lit, vertex colour). The CPU
-renderer builds the mesh with Core's mesher (libera_metaball_build) every
-frame. The GPU renderer runs the shader SDK kernels
+renderer builds the mesh with Core's mesher (libera_metaball_build) in every
+frame in which a ball, a setting or the coordinate basis changed; balls at rest
+keep their mesh. The GPU renderer runs the shader SDK kernels
 (Resources/LiberaGpuMetaball.compute) and the Unity glue
 (Resources/LiberaGpuMetaballMesh.compute) into a Mesh's raw vertex buffer and
 draws it with Graphics.RenderMeshIndirect; nothing is read back. Its vertex

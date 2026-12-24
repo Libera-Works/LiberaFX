@@ -4529,6 +4529,7 @@
         "Core/tests/cmake/metaball.cmake",
         "Core/Source/Renderer/Metaball/LbMetaballMesher.cpp",
         "Core/Source/Interop/LbInteropMetaball.cpp",
+        "Core/include/liberafx/engine/Renderer/LbMetaballMemory.h",
         "Core/include/liberafx/engine/Renderer/LbMetaballMesher.h",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/Metaball/LbUnrealMetaballMesher.cpp",
         "Core/Shared/Shaders/GpuMetaball/**",

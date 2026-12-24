@@ -134,6 +134,35 @@ namespace LiberaFx.Unity
     }
 
     // Core's metaball entry points (LiberaFX.h) for the CPU mesher and the GPU kernels' triangle table.
+    // What one CPU metaball surface was last built from, in Core (#492).
+    internal sealed class LiberaFxMetaballMemory : IDisposable
+    {
+        private IntPtr handle;
+
+        internal LiberaFxMetaballMemory() => Check(LiberaFxMetaballNative.libera_metaball_memory_create(out handle));
+
+        // place: what else is worked into the vertices.
+        internal bool MustBuild(float[] spheres, int count, LiberaFxPreparedCpuParticleRenderer definition, double[] place)
+        {
+            Check(LiberaFxMetaballNative.libera_metaball_memory_must_build(handle, spheres, (uint)count, definition.metaballIsoLevel,
+                definition.metaballVoxelSize, definition.metaballMaxGridResolution, place, (uint)place.Length, out var must));
+            return must != 0;
+        }
+
+        internal void Built() => Check(LiberaFxMetaballNative.libera_metaball_memory_built(handle));
+
+        public void Dispose()
+        {
+            LiberaFxMetaballNative.libera_metaball_memory_destroy(handle);
+            handle = IntPtr.Zero;
+        }
+
+        private static void Check(NativeResult result)
+        {
+            if (result != NativeResult.Ok) throw new InvalidOperationException("The memory of a CPU metaball surface failed: " + result);
+        }
+    }
+
     internal static class LiberaFxMetaballNative
     {
 #if UNITY_IOS && !UNITY_EDITOR
@@ -146,6 +175,15 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_metaball_build([In] float[] spheres, uint count, float isoLevel,
             float voxelSize, int maxGridResolution, [Out] float[] vertices, uint vertexCapacity, out uint vertexCount);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_metaball_memory_create(out IntPtr memory);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern void libera_metaball_memory_destroy(IntPtr memory);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_metaball_memory_must_build(IntPtr memory, [In] float[] spheres, uint count,
+            float isoLevel, float voxelSize, int maxGridResolution, [In] double[] place, uint placeCount, out uint mustBuild);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_metaball_memory_built(IntPtr memory);
         // 4096 int32: 256 Marching Cubes cases x 16 edge indices, -1 terminated.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_metaball_tri_table([Out] int[] table, uint capacity);

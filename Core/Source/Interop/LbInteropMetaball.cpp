@@ -1,4 +1,5 @@
 #include "liberafx/LiberaFX.h"
+#include "liberafx/engine/Renderer/LbMetaballMemory.h"
 #include "liberafx/engine/Renderer/LbMetaballMesher.h"
 
 #include <cstring>
@@ -46,6 +47,52 @@ LiberaResult LIBERA_INTEROP_CALL libera_metaball_build(
     {
         return LIBERA_INSUFFICIENT_WORK;
     }
+}
+
+struct LiberaMetaballMemory
+{
+    liberafx::metaball::SurfaceMemory memory;
+    std::vector<liberafx::metaball::Sphere> spheres;
+};
+
+LiberaResult LIBERA_INTEROP_CALL libera_metaball_memory_create(LiberaMetaballMemoryHandle* memory)
+{
+    if (!memory) return LIBERA_INVALID_ARGUMENT;
+    *memory = new (std::nothrow) LiberaMetaballMemory{};
+    return *memory ? LIBERA_OK : LIBERA_INSUFFICIENT_WORK;
+}
+
+void LIBERA_INTEROP_CALL libera_metaball_memory_destroy(LiberaMetaballMemoryHandle memory)
+{
+    delete memory;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_metaball_memory_must_build(LiberaMetaballMemoryHandle memory,
+    const float* spheres, uint32_t count, float isoLevel, float voxelSize, int32_t maxGridResolution,
+    const double* place, uint32_t placeCount, uint32_t* mustBuild)
+{
+    if (!memory) return LIBERA_INVALID_HANDLE;
+    if (!mustBuild || (count > 0 && !spheres) || (placeCount > 0 && !place)) return LIBERA_INVALID_ARGUMENT;
+    *mustBuild = 1;
+    try
+    {
+        auto& input = memory->spheres;
+        input.resize(count);
+        if (count > 0) std::memcpy(static_cast<void*>(input.data()), spheres, count * sizeof(liberafx::metaball::Sphere));
+        *mustBuild = memory->memory.mustBuild(input.data(), count, {isoLevel, voxelSize, maxGridResolution}, place, placeCount);
+        return LIBERA_OK;
+    }
+    catch (const std::bad_alloc&)
+    {
+        return LIBERA_INSUFFICIENT_WORK;
+    }
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_metaball_memory_built(LiberaMetaballMemoryHandle memory)
+{
+    if (!memory) return LIBERA_INVALID_HANDLE;
+    memory->memory.built();
+    return LIBERA_OK;
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_metaball_tri_table(int32_t* table, uint32_t capacity)

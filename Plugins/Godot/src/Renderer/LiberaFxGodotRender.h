@@ -14,6 +14,7 @@
 #include "LiberaFxGodotCpuSpriteBatches.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include "liberafx/engine/Renderer/LbLights.h"
+#include "liberafx/engine/Renderer/LbMetaballMemory.h"
 #include "Light/LiberaFxGodotFakeLights.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Renderer/LbParticleSprite.h"
@@ -263,6 +264,8 @@ private:
         OwnedRenderingRid mirrorMultiMesh;
         OwnedRenderingRid mirrorInstance;
         godot::Ref<godot::ArrayMesh> metaballMesh;
+        liberafx::metaball::SurfaceMemory metaballMemory; // #492: what metaballMesh was built from
+        std::int64_t metaballBuilds = 0;
         // A sprite under a Render Texture target: its entry in the slot registry (#131).
         std::unique_ptr<render_targets::Handle> renderTarget;
         // A model, metaball or Engine Material sprite under a Render Texture target: its layer (#132).

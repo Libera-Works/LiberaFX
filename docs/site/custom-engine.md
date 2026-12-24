@@ -280,7 +280,7 @@ Then draw by renderer kind:
 | Sprite | One unit quad, instanced | Channels 0-3 colour, then flipbook data (`cur/next/blend`); textures come through the material, never the renderer. |
 | Model | Instances of the engine mesh | Send the Render Graph colour and custom values as per-instance custom data (the three adapters use their engine's per-instance custom data slot). |
 | Ribbon | Triangle strips | `libera_ribbon_generate` builds them from points; `ribbon_adapter::HistoryScope` keeps point history per instance. See [Ribbon geometry in a custom host](engine-integration.md#ribbon-geometry-in-a-custom-host). |
-| Metaball | A surface mesh | `libera_metaball_build`. |
+| Metaball | A surface mesh | `libera_metaball_build`. `libera_metaball_memory_must_build` says whether anything changed since the last mesh, so balls at rest cost no new one. |
 | Fluid, post process, render targets | Textures and full-screen passes | Optional; start without them. |
 
 **Order and culling:** use the draw order keys and the per-view rules from Core (`LbRenderViews.h`, `LbDrawVisibility.h`, [Draw order](draw-order.md)). Unseen draws can be skipped with the visibility API instead of drawing everything.
