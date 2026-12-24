@@ -2,6 +2,7 @@
 
 // The arithmetic of the modifiers, for the geometry plan (Core/Source/GeometryPlan).
 #include "ProceduralModelInternal.h"
+#include "../Math/LbDeterministicMath.h"
 
 namespace liberafx::procedural_model {
 
@@ -59,6 +60,25 @@ void weldDisplacements(const Topology& topology, EvaluationWork& work, NormalAt 
     }
 }
 
+// How much a triangle counts for the smooth normal at its corners a, b and c: the angle it has there (#495), each divided by
+// the length of `face`, its cross product, so that a sum of face * weight adds unit normals. By area a square would pull the
+// normals toward its diagonal. All 0 for a triangle that is a line, as at the pole of a ball: what is left of its area is
+// rounding, and its direction with it.
+inline auto cornerWeights(Vec3 edgeA, Vec3 edgeB, Vec3 face) -> std::array<float, 3>
+{
+    const auto square = static_cast<double>(face.x) * face.x + static_cast<double>(face.y) * face.y +
+        static_cast<double>(face.z) * face.z;
+    const auto length = std::sqrt(square);
+    constexpr auto kLbLine = 1.e-5; // height of the triangle for each length
+    if (!(length > kLbLine * static_cast<double>(std::max(dot(edgeA, edgeA), dot(edgeB, edgeB))))) return {};
+    const auto far = edgeB - edgeA;
+    const auto a = math::deterministic::atan2Radians(length, static_cast<double>(dot(edgeA, edgeB)));
+    const auto b = math::deterministic::atan2Radians(length, -static_cast<double>(dot(edgeA, far)));
+    constexpr auto kLbStraight = 3.14159265358979323846;
+    return {static_cast<float>(a / length), static_cast<float>(b / length),
+        static_cast<float>(std::max(0.0, kLbStraight - a - b) / length)};
+}
+
 // Smooth normals and tangents from the triangles. `mesh` gives positionOf, uOf and vOf and takes store(i, normal,
 // tangent, sign); reversed(t) says whether triangle t is wound the other way than the topology has it.
 template<typename Mesh, typename Reversed>
@@ -86,10 +106,12 @@ void rebuildNormalsOf(const Topology& topology, EvaluationWork& work, bool tange
         const auto edgeA = mesh.positionOf(b) - mesh.positionOf(a);
         const auto edgeB = mesh.positionOf(c) - mesh.positionOf(a);
         const auto face = cross(edgeA, edgeB);
-        for (const auto vertex : {a, b, c})
+        const auto weights = cornerWeights(edgeA, edgeB, face);
+        const std::uint32_t corners[]{a, b, c};
+        for (auto corner = 0; corner < 3; ++corner)
         {
-            auto& sum = normalSums[groups[vertex]];
-            sum = sum + face;
+            auto& sum = normalSums[groups[corners[corner]]];
+            sum = sum + face * weights[corner];
         }
         if (!tangents)
         {

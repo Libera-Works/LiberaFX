@@ -694,7 +694,7 @@ static void sameBitsEverywhere()
         }
     }
     std::cout << "hash " << hash << '\n';
-    LIBERAFX_CHECK(hash == 17398935342491090492ull);
+    LIBERAFX_CHECK(hash == 2550476810173620452ull);
 }
 
 }

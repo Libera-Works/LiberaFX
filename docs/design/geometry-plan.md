@@ -148,6 +148,8 @@ anything is built.
 - **What it carries:** positions, triangles, normals, UV0, UV1, colour, the named columns, and for each triangle the number of its
   material slot. UV1 and colour are in the vertices of the view; `Instance::userColumn` and `Instance::sections` give the others. A
   copy and a new point in the middle of an edge get them too. A Shape beside it is white, with UV1 like UV0, in slot 0.
+- **Smooth normals:** a point adds the unit normal of each of its triangles times the angle the triangle has there (#495).
+  The size of a triangle and the diagonal of a flat square do not count. A triangle that is a line adds nothing.
 - **Normals:** those of the import stay while no step moves a point (Merge, Group, Keep and Subdivide do not). After a
   step that does, they are made from the triangles, and an edge that was hard in the import stays hard: vertices at the same place
   share a normal only when their imported normals were the same. Tangents are always made from UV0.

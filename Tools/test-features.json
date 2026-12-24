@@ -4766,7 +4766,7 @@
         "Core/include/liberafx/engine/Procedural/LbGeometryPlan.h",
         "Core/tests/Procedural/GeometryPlanTests.cpp",
         "Core/tests/Procedural/GeometryPlanPacketTests.cpp",
-        "Core/tests/Procedural/GeometryPlanSweepTests.cpp", "Core/tests/Procedural/GeometryPlanSweepCornerTests.cpp", "Core/tests/Procedural/GeometryPlanPointSetTests.cpp",
+        "Core/tests/Procedural/GeometryPlanSweepTests.cpp", "Core/tests/Procedural/GeometryPlanSweepCornerTests.cpp", "Core/tests/Procedural/GeometryPlanPointSetTests.cpp", "Core/tests/Procedural/GeometryPlanNormalTests.cpp",
         "Core/tests/Procedural/GeometryPlanPacketFixture.h",
         "Core/tests/Procedural/ModelPacket.h",
         "Core/Source/Procedural/ProceduralModel*",
@@ -4786,11 +4786,11 @@
       ],
       "dependsOn": ["runtime-host"],
       "tests": {
-        "ctest": ["liberafx_geometry_plan_tests", "liberafx_geometry_plan_packet_tests", "liberafx_geometry_plan_sweep_tests", "liberafx_geometry_plan_sweep_corner_tests", "liberafx_geometry_plan_point_set_tests"],
+        "ctest": ["liberafx_geometry_plan_tests", "liberafx_geometry_plan_packet_tests", "liberafx_geometry_plan_sweep_tests", "liberafx_geometry_plan_sweep_corner_tests", "liberafx_geometry_plan_point_set_tests", "liberafx_geometry_plan_normal_tests"],
         "dotnet": ["--geometry-plan-writer"]
       },
       "smoke": {
-        "ctest": ["liberafx_geometry_plan_tests", "liberafx_geometry_plan_packet_tests", "liberafx_geometry_plan_sweep_tests", "liberafx_geometry_plan_sweep_corner_tests", "liberafx_geometry_plan_point_set_tests"]
+        "ctest": ["liberafx_geometry_plan_tests", "liberafx_geometry_plan_packet_tests", "liberafx_geometry_plan_sweep_tests", "liberafx_geometry_plan_sweep_corner_tests", "liberafx_geometry_plan_point_set_tests", "liberafx_geometry_plan_normal_tests"]
       }
     },
     {
