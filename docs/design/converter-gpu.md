@@ -114,7 +114,7 @@ Fixed-interpreter export:
     must implement the same typed broadcast/math and host lifecycle as HLSL.
 
 Local focused validation from repository root:
-  dotnet run --project Converter\Gpu.Tests\LiberaFx.Converter.Gpu.Tests.csproj
+  dotnet run -c Release --project Converter\Gpu.Tests\LiberaFx.Converter.Gpu.Tests.csproj
   Optional "-- --export <dir>" writes canonical IR, metadata, LGPK packets and
     the noise/math reference data for the engine interpreter tests.
   No external uploads or GPU execution are part of these tests.

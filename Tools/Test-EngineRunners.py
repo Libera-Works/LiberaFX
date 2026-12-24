@@ -629,7 +629,7 @@ def gpu_canonical(root: Path) -> None:
     check(len(copied) >= 2 and len(named) >= 2 and not [(name, reference) for name, reference, there in named if not there.is_file()],
           f"GPU canonical: a project of the copy names a file that is not there: {[(name, reference) for name, reference, there in named if not there.is_file()]}")
     exported, compared = bench.call('--export'), bench.call('gpu_canonical.gd')
-    check(exported['words'] == ['dotnet', 'run', '--project', str(project), '--', '--export', str(output / 'godot-project')]
+    check(exported['words'] == ['dotnet', 'run', '-c', 'Release', '--project', str(project), '--', '--export', str(output / 'godot-project')]
           and exported['env']['LIBERAFX_DATA_ROOT'] == str(output / 'user-data/liberafx'), f'GPU canonical: the export {exported}')
     check(compared['words'][0] == str(godot) and compared['words'][compared['words'].index('--path') + 1] == str(output / 'godot-project'), f'GPU canonical: the comparison {compared}')
     check({'gpu_canonical.gd', 'LiberaGpuParticle.cpp', 'project.godot'} <= {file.name for file in (output / 'godot-project').iterdir()}, "GPU canonical: the Godot project's files")

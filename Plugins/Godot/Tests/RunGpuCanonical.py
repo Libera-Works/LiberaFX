@@ -97,7 +97,8 @@ def compare(artifact: Path, godot: Path | None) -> None:
     for file in (TESTS / 'gpu_canonical.gd', TESTS / 'gpu_particles.generated.gd', TESTS.parent / 'src/Gpu/Shaders/LiberaGpuParticle.cpp'):
         shutil.copy2(file, project)
     (project / 'project.godot').write_text(PROJECT, encoding='utf-8', newline='\n')
-    run("The export of Core's reference values", ['dotnet', 'run', '--project', str(tests), '--', '--export', str(project)], variables)
+    # Release: the checkout has that liberafx_native already; Debug would compile Core once more (#430).
+    run("The export of Core's reference values", ['dotnet', 'run', '-c', 'Release', '--project', str(tests), '--', '--export', str(project)], variables)
     if not godot:
         return
     with engine_lock.EngineLocks().held('godot', 'Godot GPU canonical comparison'):
