@@ -6539,7 +6539,7 @@
         "Editor/Services/Mcp/LiberaFxMcpTools.Catalog.cs",
         "Editor/Services/Mcp/LiberaFxMcpTools.Edits.cs",
         "Editor/Services/Mcp/LiberaFxMcpTools.Optimization.cs",
-        "Editor/Services/Mcp/McpArguments.cs",
+        "Editor/Services/Mcp/McpArguments.cs", "Editor/Services/Mcp/McpToolHelp.cs",
         "Editor/ViewModels/Graph/GraphPortMessages.cs",
         "Editor/Services/Mcp/McpHost.cs",
         "Editor/Services/Mcp/ProjectFileMcpTools.cs",
@@ -6550,7 +6550,7 @@
         "Tests/McpParameterTests.cs",
         "Tests/ProjectFileMcpTests.cs",
         "Tests/PreviewAssetMcpTests.cs",
-        "Tests/McpToolContractTests.cs",
+        "Tests/McpToolContractTests*.cs",
         "Tests/OperatorSkillTests.cs",
         "Tests/UnrealPeerMcpTests.cs"
       ],

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Gpu;
@@ -311,7 +312,8 @@ public sealed partial class LiberaFxMcpTools
         });
 
     [McpServerTool(Name = "libera_graph_list_node_types", ReadOnly = true, OpenWorld = false)]
-    [Description("Browse the active project's authoring types. Returns a sorted summary page by default. Without kinds, lists only the types that can be added to the active graph (its place: Effect Graph, Spawnable, CPU stage, CPU/GPU Render Graph, Custom Topology, ...); set usableHereOnly=false for every type. Each row has usableHere and places (the places where the type is usable, from its node definition). Set summaryOnly=false for descriptions, ports, parameters and explicit conversions. A project's own renderer card has renderer (the name its drawing code registers in the engine) and, when an effect with it cannot be converted, conversionProblem. Port arrays are empty when there are no pins; a pin with id=null is the default pin. Use libera_graph_describe_node_ports for effective instance pins. Sequence outputs then_0, then_1, etc. execute in order. Use the returned kind or qualifiedName to create nodes; libera_graph_create_node refuses a type that is not usable in the active graph.")]
+    [Description("Browse the node types, by default a sorted summary page of those that can be added to the active graph (usableHereOnly=false for every type). summaryOnly=false adds descriptions, ports, parameters and conversions: read it before setting values. Use the returned kind or qualifiedName to create nodes. A pin with id=null is the default pin. In the help: places, renderer cards of the project, Sequence outputs.")]
+    [McpToolHelp("Browse the active project's authoring types. Returns a sorted summary page by default. Without kinds, lists only the types that can be added to the active graph (its place: Effect Graph, Spawnable, CPU stage, CPU/GPU Render Graph, Custom Topology, ...); set usableHereOnly=false for every type. Each row has usableHere and places (the places where the type is usable, from its node definition). Set summaryOnly=false for descriptions, ports, parameters and explicit conversions. A project's own renderer card has renderer (the name its drawing code registers in the engine) and, when an effect with it cannot be converted, conversionProblem. Port arrays are empty when there are no pins; a pin with id=null is the default pin. Use libera_graph_describe_node_ports for effective instance pins. Sequence outputs then_0, then_1, etc. execute in order. Use the returned kind or qualifiedName to create nodes; libera_graph_create_node refuses a type that is not usable in the active graph.")]
     public static Task<string> ListNodeTypes(ActiveGraphProvider activeGraph,
         [Description("Optional substring of kind, type name, display name, qualified name, group or enum name.")] string? query = null,
         [Description("Optional exact catalog group (original or localized name).")] string? group = null,
@@ -478,28 +480,46 @@ public sealed partial class LiberaFxMcpTools
         type is not null && GraphEnumDefinition.TryGetTypeId(type, out var enumId)
             ? GraphEnumDefinition.All.GetValueOrDefault(enumId)?.QualifiedName : null;
 
-    private static JsonObject EncodeGraph(GraphSnapshot snapshot)
+    // #466: a value that is not set is left out, and a child graph is only named: most answers are read for the graph that is open.
+    private static JsonObject EncodeGraph(GraphSnapshot snapshot, bool childGraphs = false)
     {
-        var graph = JsonSerializer.SerializeToNode(snapshot, JsonOptions)!.AsObject();
-        AddTypes(snapshot, graph["nodes"]!.AsArray());
+        var graph = JsonSerializer.SerializeToNode(childGraphs ? snapshot : snapshot with { Nodes = [.. snapshot.Nodes.Select(WithoutChild)] }, GraphOptions)!.AsObject();
+        AddTypes(snapshot, graph["nodes"]!.AsArray(), childGraphs);
         return graph;
     }
 
     private static JsonObject EncodeNode(GraphNodeSnapshot snapshot)
     {
-        var node = JsonSerializer.SerializeToNode(snapshot, JsonOptions)!.AsObject();
-        AddType(snapshot, node);
+        var node = JsonSerializer.SerializeToNode(WithoutChild(snapshot), GraphOptions)!.AsObject();
+        AddType(snapshot, node, childGraphs: false);
         return node;
     }
 
-    private static void AddTypes(GraphSnapshot graph, JsonArray nodes)
+    private static GraphNodeSnapshot WithoutChild(GraphNodeSnapshot node) => node.ChildGraph is null ? node : node with { ChildGraph = null };
+
+    private static JsonObject ShortGraph(GraphSnapshot graph, bool isOutermost = true)
+    {
+        var nodes = new JsonArray();
+        foreach (var node in graph.Nodes)
+        {
+            var named = new JsonObject { ["id"] = node.Id, ["kind"] = node.Kind.Value };
+            var type = GraphNodeDefinition.TryFind(node.Kind.Value, out var definition) ? definition!.TypeName : node.Kind.Value;
+            if (type != node.Kind.Value) named["typeName"] = type;
+            named["name"] = node.Name;
+            if (node.ChildGraph is { } child) named["childGraph"] = ShortGraph(child, isOutermost: false);
+            nodes.Add(named);
+        }
+        return isOutermost ? new() { ["short"] = true, ["nodes"] = nodes } : new() { ["nodes"] = nodes };
+    }
+
+    private static void AddTypes(GraphSnapshot graph, JsonArray nodes, bool childGraphs)
     {
         var resolved = GraphPolymorphism.Resolve(graph);
         for (var index = 0; index < graph.Nodes.Count; index++)
         {
             var snapshot = graph.Nodes[index];
             var node = nodes[index]!.AsObject();
-            AddType(snapshot, node);
+            AddType(snapshot, node, childGraphs);
             AddRerouteType(snapshot, node, resolved);
         }
     }
@@ -516,7 +536,7 @@ public sealed partial class LiberaFxMcpTools
         node["effectivePortCategory"] = definition.PortCategory.ToString();
     }
 
-    private static void AddType(GraphNodeSnapshot snapshot, JsonObject node)
+    private static void AddType(GraphNodeSnapshot snapshot, JsonObject node, bool childGraphs)
     {
         node["typeName"] = GraphNodeDefinition.TryFind(snapshot.Kind.Value, out var definition)
             ? definition!.TypeName : snapshot.Kind.Value;
@@ -526,7 +546,8 @@ public sealed partial class LiberaFxMcpTools
                 node["parameters"]![index]!["value"] = $"({baked.Value.GetRawText().Length} characters of baked data, not shown)";
         if (snapshot.ChildGraph is { } child)
         {
-            AddTypes(child, node["childGraph"]!["nodes"]!.AsArray());
+            if (childGraphs) AddTypes(child, node["childGraph"]!["nodes"]!.AsArray(), childGraphs);
+            else node["childGraph"] = ShortGraph(child);
         }
     }
 }

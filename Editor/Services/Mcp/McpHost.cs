@@ -49,7 +49,8 @@ public sealed class McpHost
         builder.Services.AddSingleton<PreviewPictureHistory>();
         var mcp = builder.Services.AddMcpServer()
             .WithHttpTransport(options => options.Stateless = true)
-            .WithRequestFilters(filters => filters.AddCallToolFilter(McpArguments.Filter))
+            .WithRequestFilters(filters => filters.AddCallToolFilter(McpArguments.Filter).AddListToolsFilter(McpToolHelp.Filter))
+            .WithTools([typeof(McpToolHelp)])
             .WithTools<LiberaFxMcpTools>()
             .WithTools<GraphLayoutMcpTools>()
             .WithTools<DrawOrderMcpTools>()

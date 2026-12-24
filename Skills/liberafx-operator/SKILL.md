@@ -462,7 +462,11 @@ above.
 ## Inspect before editing
 
 Call `libera_graph_status` (document, breadcrumbs, problems, undo/redo state)
-and `libera_graph_read` before changing anything. Use
+and `libera_graph_read` before changing anything. The answers are short: a
+value that is null is left out, and a graph inside a node lists only its nodes
+(`childGraphs: true` reads all of it, or enter the node). A tool whose
+description ends in "Help: libera_tool_help." has more to say: call
+`libera_tool_help` with its name before you use it for the first time. Use
 `libera_graph_list_node_types` with `query` or `group` to find node types
 (`summaryOnly: false` for ports and parameters), `libera_graph_describe_node_ports`
 for the effective pins of an existing node, and `libera_graph_list_enums` for

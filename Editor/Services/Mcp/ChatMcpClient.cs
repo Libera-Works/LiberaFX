@@ -27,7 +27,7 @@ public sealed class ChatMcpClient : IDisposable
         "libera_missing_assets", "libera_missing_assets_reassign", "libera_dependencies",
         "libera_graph_apply_plan", "libera_graph_enter", "libera_graph_up",
         "libera_graph_preview_layout", "libera_graph_apply_layout", "libera_field_bake", "libera_point_file", "libera_vertex_animation",
-        "libera_docs_list", "libera_docs_search", "libera_docs_read"
+        "libera_docs_list", "libera_docs_search", "libera_docs_read", "libera_tool_help"
     };
 
     public static bool NeedsConfirmation(string name) => name is not
@@ -35,7 +35,7 @@ public sealed class ChatMcpClient : IDisposable
          "libera_graph_describe_group" or "libera_graph_describe_spawnable" or "libera_graph_preview_layout" or
          "libera_graph_particle_capabilities" or "libera_graph_read_particle_topology" or
          "libera_graph_inspect_particle_topology" or "libera_missing_assets" or "libera_dependencies" or
-         "libera_docs_list" or "libera_docs_search" or "libera_docs_read");
+         "libera_docs_list" or "libera_docs_search" or "libera_docs_read" or "libera_tool_help");
 
     public ChatMcpClient(string endpoint, string token)
     {

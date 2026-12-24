@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Reflection;
 using System.Text.Json;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
@@ -52,8 +53,8 @@ internal static class GlobalGameIoTests
     // An export with globals works (Package below), so the tool that assistants read must not say that it is refused.
     private static void ToolSaysWhatIsTrue()
     {
-        var text = typeof(LiberaFx.Services.Mcp.GlobalGameIoMcpTools).GetMethod("Globals")!.GetCustomAttributes(typeof(System.ComponentModel.DescriptionAttribute), false)
-            .Cast<System.ComponentModel.DescriptionAttribute>().Single().Description;
+        var tool = typeof(LiberaFx.Services.Mcp.GlobalGameIoMcpTools).GetMethod("Globals")!;
+        var text = tool.GetCustomAttribute<System.ComponentModel.DescriptionAttribute>()!.Description + tool.GetCustomAttribute<LiberaFx.Services.Mcp.McpToolHelpAttribute>()!.Text;
         Require(!text.Contains("refused", StringComparison.Ordinal) && text.Contains("LiberaFxConverter globals", StringComparison.Ordinal), "the tool does not call an export refused: " + text);
     }
 

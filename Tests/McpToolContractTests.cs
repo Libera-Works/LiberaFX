@@ -9,7 +9,7 @@ using ModelContextProtocol.Server;
 
 /// <summary>What every MCP tool owes its caller, asked over the real server: a wrong argument is answered with the reason, and every
 /// tool that the editor has or the guides name is in tools/list.</summary>
-internal static class McpToolContractTests
+internal static partial class McpToolContractTests
 {
     public static void Run() => GodotPackagePreviewTests.RunWithDispatcher(VerifyAsync(), TimeSpan.FromMinutes(2));
 
@@ -29,6 +29,7 @@ internal static class McpToolContractTests
             var tools = listed.RootElement.GetProperty("result").GetProperty("tools").EnumerateArray()
                 .ToDictionary(tool => tool.GetProperty("name").GetString()!, tool => tool.Clone());
             EveryToolIsListed(tools.Keys);
+            await ShortAnswers(client, listed.RootElement.GetProperty("result").GetProperty("tools"));
             await WrongArguments(client);
             await RightArguments(client);
             await RefusedEdits(client);

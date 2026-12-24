@@ -13,7 +13,8 @@ public sealed class RenderViewMcpTools
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     [McpServerTool(Name = "libera_render_view", ReadOnly = true, OpenWorld = false)]
-    [Description("Read the Render View of every package scope of the active effect: the effect root (scopeId null) and each Spawnable Group (scopeId = its node id). A scope's renderers draw into the view it names; the default is Game (the game camera). A scope draws only into cameras that draw its view: an untagged camera draws Game; a camera tagged with view names (Unreal: Libera Render Views component; Unity: LiberaFxRenderViews; Godot: group libera_view_<Name>) or mapped with SetCameraView draws those views. The project chooses the names; only Game has a meaning of its own. The engine logs a view no camera draws.")]
+    [Description("Read which Render View the effect root (scopeId null) and each Spawnable Group draw into; the default is Game, the game camera. Set it with libera_render_view_set. In the help: how a camera in each engine draws another view.")]
+    [McpToolHelp("Read the Render View of every package scope of the active effect: the effect root (scopeId null) and each Spawnable Group (scopeId = its node id). A scope's renderers draw into the view it names; the default is Game (the game camera). A scope draws only into cameras that draw its view: an untagged camera draws Game; a camera tagged with view names (Unreal: Libera Render Views component; Unity: LiberaFxRenderViews; Godot: group libera_view_<Name>) or mapped with SetCameraView draws those views. The project chooses the names; only Game has a meaning of its own. The engine logs a view no camera draws.")]
     public static Task<string> Read(ActiveGraphProvider graphs) => Execute(() => Describe(graphs.Graph));
 
     [McpServerTool(Name = "libera_render_view_set", Destructive = false, OpenWorld = false)]
