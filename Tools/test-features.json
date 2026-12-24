@@ -6315,6 +6315,8 @@
         "Editor/Services/Samples/ParticleSamples.WaterMagic.cs",
         "Editor/Services/Samples/ParticleSamples.NumberStage.cs",
         "Tests/WaterMagicTests.cs",
+        "Editor/Services/Samples/ParticleSamples.ToonSmoke.cs",
+        "Tests/ToonSmokeTests.cs",
         "Editor/Services/Samples/EffectSampleAuthoring.cs",
         "Editor/Services/Samples/GameEffectTemplates.cs",
         "Editor/Assets/Samples/**",

@@ -28,7 +28,7 @@
       "CameraSnowFollow": { "ground": true, "eye": [0, 1.7, 0], "look": [0, 1.9, 5], "note": "camera stands inside" },
       "CameraDustAhead": { "ground": true, "eye": [0, 1.7, 0], "look": [0, 1.9, 5], "note": "camera stands inside" } } },
     { "name": "Sparks, magic and others", "samples": {
-      "CpuWaterMagic": { "ground": true, "yaw": 0, "pitch": 3, "times": [1.3, 2.4, 4.1, 4.7] }, "CpuFountain": {}, "CpuRadial": {}, "ReferenceSparks": { "ground": true }, "CpuCollideSparks": {}, "SoundSignals": { "ground": true, "times": [0.1, 0.4, 1.0, 2.0] },
+      "CpuWaterMagic": { "ground": true, "yaw": 0, "pitch": 3, "times": [1.3, 2.4, 4.1, 4.7] }, "CpuToonSmoke": { "ground": true, "yaw": 0, "pitch": 5, "times": [0.2, 0.6, 1.8, 3.4] }, "CpuFountain": {}, "CpuRadial": {}, "ReferenceSparks": { "ground": true }, "CpuCollideSparks": {}, "SoundSignals": { "ground": true, "times": [0.1, 0.4, 1.0, 2.0] },
       "Fireworks": {}, "CpuOneByOne": {}, "CpuDroneShow": {}, "CpuDroneShowBreak": {},
       "ReferenceSplash": { "ground": true }, "ReferenceAura": { "ground": true }, "ReferenceMagicCircle": { "ground": true, "pitch": 35 }, "ReferencePortal": {},
       "DirectTornado": { "ground": true }, "DirectVine": { "times": [0.8, 1.8, 2.7, 4] }, "DirectPetals": {},

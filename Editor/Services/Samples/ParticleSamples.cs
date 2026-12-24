@@ -16,7 +16,7 @@ public static partial class ParticleSamples
     public static IReadOnlyList<string> Names { get; } =
         ["CpuRadial", "CpuFountain", "CpuMeshSurface", "CpuPointSetTopology", PointSetRingsName, SharedChandelierName, SharedChainsName, "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "FieldTethers", "FieldExplosion", "FieldPlasmaBall", "FieldActorSwarm", "FieldNoiseSphere", "FieldVortexPuff", "FieldSmokeSwirl", "FieldSdfCrawl", "FieldFluidCarry", "FieldParticleVortex", "FieldParentExplosion", "FluidSmoke", "FluidInk", "FluidWater", "FluidShallowWater", "FluidFire", "FluidWind", "Fireworks",
             "Fluid3DSmoke", "Fluid3DFire", "Fluid3DWater", "Fluid3DParticles", "Fluid3DWorldField", LitSmokeName, LitExplosionName, "CpuCurveSweep", "CpuPointAttributes", FireBreathName, LightningStrikeName, LightningStrikeToonName, LightningStrikeInkName, "CpuLogoMorph",
-            "CpuConstraintRope", "CpuConstraintCloth", ClothOnBallName, RubberBandName, WaterMagicName, "CpuMetaball", "GpuMetaball", "DirectMetaball", "HitFlash", PointFileName,
+            "CpuConstraintRope", "CpuConstraintCloth", ClothOnBallName, RubberBandName, WaterMagicName, "CpuMetaball", "GpuMetaball", "DirectMetaball", ToonSmokeName, "HitFlash", PointFileName,
             "DistortionShockwave", "DistortionTrailFade", CpuTrailLights, RibbonFacingName,
             PointSetFireworksName, "GpuFireworks",
             CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, TextBurstName, TextRevealName,
@@ -33,6 +33,7 @@ public static partial class ParticleSamples
     {
         if (!Names.Contains(name, StringComparer.Ordinal)) throw new ArgumentException("Unknown particle/fluid sample.", nameof(name));
         if (name == WaterMagicName) return WaterMagic(); // #489
+        if (name == ToonSmokeName) return ToonSmoke(); // #468
         if (name is "CpuMetaball" or "GpuMetaball" or "DirectMetaball") return Metaball(name);
         if (name == "HitFlash") return HitFlash();
         if (name == ElementHitsName) return ElementHits(); // #257

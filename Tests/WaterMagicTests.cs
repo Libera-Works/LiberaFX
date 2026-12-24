@@ -49,7 +49,10 @@ internal static class WaterMagicTests
     private static double Distance(float[] a, float[] b, double size, double right) =>
         Math.Sqrt(Math.Pow(a[X] * size + right - b[X], 2) + Math.Pow(a[X + 1] * size - b[X + 1], 2) + Math.Pow(a[X + 2] * size - b[X + 2], 2));
 
-    private static (float[][] Balls, double[] Signals) Play(nint library, GraphSnapshot graph, string system, double until, uint seed, double[]? owner = null)
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetProperty(ulong host, byte[] name, double[] value, uint count);
+
+    /// <summary>The particles of one system after a time, each with its snapshot, and the times at which the game heard a signal.</summary>
+    internal static (float[][] Balls, double[] Signals) Play(nint library, GraphSnapshot graph, string system, double until, uint seed, double[]? owner = null, (string Name, double Value)? property = null)
     {
         T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, "libera_spawnable_host_" + name));
         var package = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
@@ -61,6 +64,7 @@ internal static class WaterMagicTests
             // The first matrix fixes the origin that the places are told from; the next one moves the owner away from it.
             Check(Export<SetOwner>("set_owner_matrix")(host, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]));
             if (owner is not null) Check(Export<SetOwner>("set_owner_matrix")(host, owner));
+            if (property is { } set) Check(Export<SetProperty>("set_game_property")(host, System.Text.Encoding.UTF8.GetBytes(set.Name + "\0"), [set.Value], 1));
             var (advance, next, signals) = (Export<Advance>("advance"), Export<NextGameEvent>("next_game_io_event"), new List<double>());
             for (var frame = 0; frame / 60d <= until + 1e-9; frame++)
             {

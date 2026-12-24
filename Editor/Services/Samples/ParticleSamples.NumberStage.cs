@@ -82,6 +82,16 @@ public static partial class ParticleSamples
             }
         }
         protected void Set(string attribute, Pin value) => _between.Add((value, (at, port) => _stage.Set(attribute, at, port)));
+        private Pin? _told;
+        /// <summary>Sets a value of the material, a Vector 4, one after the other.</summary>
+        protected void Tell(string name, Pin value)
+        {
+            var from = _told ?? new(_stage.Out, "then");
+            var set = _stage.G.Add("CpuParticleSetMaterialVector4", "Tell the material: " + name, ("parameterName", "string", name));
+            _stage.G.Wire(from.Node, set, "signal", from.Port);
+            Connect(value, null, set, "value");
+            _told = new(set, "then");
+        }
         protected Pin Add(string name, object a, object b) => Make("Add", name, ("a", a), ("b", b));
         protected Pin Less(string name, object a, object b) => Make("Subtract", name, ("a", a), ("b", b));
         protected Pin Times(string name, object a, object b) => Make("Multiply", name, ("a", a), ("b", b));

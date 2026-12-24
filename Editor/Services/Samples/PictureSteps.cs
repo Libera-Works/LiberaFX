@@ -83,10 +83,10 @@ internal sealed class PictureSteps(byte look)
         curve: new() { Keys = [new(0, 0, Interpolation: 1), new(1, 1, Interpolation: 1)] });
 
     /// <summary>A value that the particle's Update gives to the material by this name (Set Material Param).</summary>
-    public uint ParticleValue(string name)
+    public uint ParticleValue(string name, int width = 1)
     {
         var value = Add(38, name, []);
-        operations[^1] = operations[^1] with { ParameterName = name };
+        operations[^1] = operations[^1] with { ParameterName = name, ParameterWidth = width };
         return value;
     }
 

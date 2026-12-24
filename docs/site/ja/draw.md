@@ -75,6 +75,19 @@ title: Renderer
 
 **コツ：** 遠くの小さなものは、Model より Sprite のほうが軽く、違いもほとんど分かりません。
 
+<a id="toon-smoke"></a>
+
+#### 手描き風の爆発の煙
+
+![Burning が 0、0.7、1 の CpuToonSmoke。軽い土ぼこり、燃える煙、重く黒い煙。上は出始め、下はちぎれる途中](../images/toon-smoke.jpg)
+
+`CpuToonSmoke.lfxproj` を開いてください。粒子ごとにでこぼこの玉を 1 つ描き、すべての玉が前後に並んで同じ道を進みます。だから、煙は 1 つのまとまりに見えます。
+
+* **燃え方：** ゲームが Input Property の **Burning** を変えます。0 は軽い土ぼこり、0.7 は燃える煙、1 は重く黒い煙です。
+* **手描き風の動き：** **Drawings a second** が 12 なので、2 枚の絵の間、煙は止まります。なめらかに動かすなら 60 にします。
+* **消え方：** 2.5 秒からは穴が開き、火に向いた側から先に消えます。切れ端は外へ流れます。数値は Update のグループ **Numbers of the end** にあります。
+* **見た目：** マテリアル **Tones of the smoke** が、面の向き（[Surface Normal](procedural.md#surface-normal)）で 4 色を塗り分けます。シーンのライトには合わせて動きません。
+
 ### Metaball
 
 近づいた粒がくっついて、1 つのなめらかなかたまりになります。

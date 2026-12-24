@@ -75,6 +75,19 @@ A solid model, with depth from every side.
 
 **Tip:** for small things far away take a Sprite. It is lighter, and you hardly see a difference.
 
+<a id="toon-smoke"></a>
+
+#### The smoke of a drawn explosion
+
+![CpuToonSmoke with Burning 0, 0.7 and 1, early and while it tears: light dust, burning smoke and heavy black smoke](images/toon-smoke.jpg)
+
+Open `CpuToonSmoke.lfxproj`. One lumpy ball is drawn for each particle, and all of them go the same way, one behind the other. So the smoke stays one body.
+
+* **How it burns:** the game sets the Input Property **Burning**. 0 is light dust, 0.7 is burning smoke, 1 is heavy black smoke.
+* **As if drawn by hand:** **Drawings a second** is 12, so the smoke stands still between two drawings. Take 60 for a smooth movement.
+* **How it goes:** after 2.5 seconds holes eat the lumps, the side towards the fire first. The shreds drift outward. The numbers are in the group **Numbers of the end** in Update.
+* **The look:** the material **Tones of the smoke** paints four tones by the side a point faces ([Surface Normal](procedural.md#surface-normal)). They do not follow the lights of the scene.
+
 ### Metaball
 
 Particles that come close melt into one smooth body.
