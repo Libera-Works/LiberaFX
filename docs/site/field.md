@@ -303,9 +303,9 @@ A flat fluid, like a moving picture on a sheet of glass: smoke and ink (named **
 | Setting (smoke) | Small | Large |
 | --- | --- | --- |
 | **Grid width**, **Grid height** | Soft and blurred; light | Fine edges and curls; heavy |
-| **Density dissipation** | The smoke stays long and fills the picture | Short wisps that vanish quickly |
-| **Density buoyancy** | The smoke hangs in the air | It shoots upward |
-| **Vorticity confinement** | Smooth, calm streams | Many lively curls |
+| **Density dissipation** | The smoke stays long, spreads and gets high | It is gone at once; only a small puff is left near the source |
+| **Density buoyancy** | It stays low and drifts sideways | It rises fast and high |
+| **Vorticity confinement** | Smooth edges, a calm stream | Frayed edges and small curls |
 
 **Tip:** find the motion with a small grid and make it finer at the end. The motion changes a little with the grid, so look at it once more.
 
@@ -322,7 +322,7 @@ A box full of smoke, fire or water. You can look at it from all sides, and the l
 | **Cells X**, **Y**, **Z** | Soft, simple shapes; light | More detail, but much heavier: twice as many on each side is eight times as many cells |
 | **Density dissipation** | Smoke that hangs for a long time | A puff that is soon gone |
 | **Vorticity confinement** | Smooth columns | Torn, rolling billows |
-| **Shadow strength** (when **Light on the smoke** is on) | Light passes through: thin mist | Dark, heavy smoke with a clear shadow side |
+| **Shadow strength** (when **Light on the smoke** is on) | Evenly bright all over; you hardly see its depth | The side away from the light gets dark, and you see its depth |
 
 **Tip:** for an explosion, set **Source stops after** to a short time. No more fuel comes in, and the smoke thins out by itself.
 
@@ -356,11 +356,11 @@ More: [Read a field in particles](fields.md#read-a-field-in-particles)
 
 | Domain | Example |
 | --- | --- |
-| [Particle](cpu-particles.md) | A Noise makes embers dance. The other way round, a swarm becomes a Particle Field and drags dust with it. |
-| [Attribute](point-sets.md) | A curve becomes a wind tunnel: Derived Field with **From** set to **Curve**. |
-| [Topology](particle-topology.md) | The lines of a web attract dust: Derived Field with **From** set to **Topology**. |
-| [Constraint](constraints.md) | A wind sways ropes and chains: choose it as the **Field** of [Constrain Points](constraints.md#point-sets-constrain-points). |
-| [Procedural](procedural-resources.md) | A material made of nodes gives the smoke its look, and four Fields give it its motion: sample `FieldSmokeSwirl`. |
+| [Particle](particle.md) | A Noise makes embers dance. The other way round, a swarm becomes a Particle Field and drags dust with it. |
+| [Attribute](attribute.md) | A curve becomes a wind tunnel: Derived Field with **From** set to **Curve**. |
+| [Topology](topology.md) | The lines of a web attract dust: Derived Field with **From** set to **Topology**. |
+| [Constraint](constraint.md) | A wind sways ropes and chains: choose it as the **Field** of [Constrain Points](constraints.md#point-sets-constrain-points). |
+| [Procedural](procedural.md) | A material made of nodes gives the smoke its look, and four Fields give it its motion: sample `FieldSmokeSwirl`. |
 | [Renderer](draw.md) | A ribbon wears the moving picture of a [Fluid 2D](fluid.md#draw-the-fluid-with-another-renderer). |
 
 ## Next steps

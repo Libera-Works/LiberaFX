@@ -58,7 +58,7 @@ Field の種類は、ほとんどがどちらのグラフにもあります。�
 | | World Field | Local Field |
 | --- | --- | --- |
 | 効く相手 | このエフェクトと、同じ **タグ**（自分で決める目印の名前）を探しているほかのエフェクト | このエフェクトだけ |
-| 向いているもの | レベル全体の風、ほかの煙も動かす爆風、ゲームから来るもの | 1 つの魔法の中の渦、フローマップ、フルイド |
+| 向いているもの | レベル全体の風、ほかの煙も動かす爆風、ゲームから来るもの | 1 つの魔法の中の渦、フローマップ、Fluid |
 | ここにしかないもの | **Scene Depth**、**Simulation Field**、ほかのエフェクトやゲームから集めるカード | **Fluid 2D**、**Fluid 3D**、**Flow Map Field** |
 
 **コツ：** 1 つのエフェクトでしか使わないなら、Local Field から始めます。ほかのエフェクトに影響しません。
@@ -288,24 +288,24 @@ World Field グラフに置くカードです。名前が **Collect** で始ま�
 
 詳しく：[ゲーム側からの Field](fields.md#fields-from-the-game)
 
-## フルイド（流体） {#fluids}
+## Fluid（流体） {#fluids}
 
-フルイドは、生きている Field です。煙は巻き、炎は揺らめき、水は波打ちます。フルイドそのものが見えるうえに、その流れで粒を運ぶこともできます。2 つのカードは、どちらも Local Field グラフに置きます。
+Fluid は、生きている Field です。煙は巻き、炎は揺らめき、水は波打ちます。Fluid そのものが見えるうえに、その流れで粒を運ぶこともできます。2 つのカードは、どちらも Local Field グラフに置きます。
 
 **シミュレーション方式／プリセット** で何を作るかを選び、いくつかの設定を変えます。動きを見るには、接続したエンジンで再生します。
 
 ### Fluid 2D {#fluid-2d}
 
-ガラス板の上で動く絵のような、平らなフルイドです。煙とインク（一覧では **Fluid2D** という名前）、横から見る水、上から見る水、炎があります。
+ガラス板の上で動く絵のような、平らな Fluid です。煙とインク（一覧では **Fluid2D** という名前）、横から見る水、上から見る水、炎があります。
 
 **使いどころ：** 一方向から見る煙や炎、インク、水たまり、リボンやスプライトに貼る動く絵。
 
 | 設定（煙） | 小さくすると | 大きくすると |
 | --- | --- | --- |
 | **格子の幅**・**格子の高さ** | ぼんやりとやわらかい。軽い | 縁や渦が細かく出る。重い |
-| **密度の毎秒減衰** | 煙が長く残り、画面を満たす | 短い筋になって、すぐ消える |
-| **密度による浮力** | その場に漂う | 勢いよく昇る |
-| **渦度強調** | なめらかで静かな流れになる | 小さな渦がたくさん出る |
+| **密度の毎秒減衰** | 煙が長く残り、広がりながら高く昇る | 出たそばから消え、出口の近くに小さな煙が残るだけ |
+| **密度による浮力** | 低い所に漂い、横へ流れる | 勢いよく、高く昇る |
+| **渦度強調** | 縁がなめらかで、静かに流れる | 縁がほつれて、小さな渦が出る |
 
 **コツ：** 粗い格子で動きを決めてから、最後に細かくします。格子を変えると動きも少し変わるので、もう一度確かめてください。
 
@@ -322,17 +322,17 @@ World Field グラフに置くカードです。名前が **Collect** で始ま�
 | **X・Y・Z のセル数** | やわらかく単純な形になる。軽い | 細かくなるが、とても重い。どの辺も 2 倍にすると、セルは 8 倍になる |
 | **密度の減衰** | 長く漂う煙になる | すぐに消える煙になる |
 | **渦の強調** | なめらかな柱になる | もくもくと荒れた煙になる |
-| **影の濃さ**（**煙に当たる光** を使うとき） | 光が通り抜ける、薄いもやになる | 影の側がはっきりした、暗く重い煙になる |
+| **影の濃さ**（**煙に当たる光** を使うとき） | 全体が同じ明るさで、厚みが分かりにくい | 光の当たらない側が暗くなり、厚みが見える |
 
 **コツ：** 爆発では、**ソースが止まるまでの時間** を短くします。新しい燃料が入らなくなり、煙はひとりでに薄れていきます。
 
 詳しく：[Fluid 3D](fluid.md#fluid-3d) · [光と影](fluid.md#light)
 
-### フルイドとほかのもの {#fluid-meets}
+### Fluid とほかのもの {#fluid-meets}
 
-- **風で煙をなびかせる。** ほかの Field で、フルイドを押せます。サンプル：`FluidWind`（[やり方](fluid.md#push-the-fluid-with-world-fields-wind)）
+- **風で煙をなびかせる。** ほかの Field で、Fluid を押せます。サンプル：`FluidWind`（[やり方](fluid.md#push-the-fluid-with-world-fields-wind)）
 - **煙で火花を運ぶ。** 同じエフェクトの GPU の粒は、流れに乗れます。サンプル：`GpuFluidVelocity`（[やり方](fluid.md#drive-another-gpu-particle-system)）
-- **煙でほかのエフェクトや CPU の粒を運ぶ。** フルイドの **World Field に書き込む** をオンにし、World Field グラフの **Collect Libera Fluids** で見つけます。流れが押す力は、このカードの **強さ** で決めます。サンプル：`FieldFluidCarry`（[やり方](fields.md#fluids-as-fields)）
+- **煙でほかのエフェクトや CPU の粒を運ぶ。** Fluid の **World Field に書き込む** をオンにし、World Field グラフの **Collect Libera Fluids** で見つけます。流れが押す力は、このカードの **強さ** で決めます。サンプル：`FieldFluidCarry`（[やり方](fields.md#fluids-as-fields)）
 
 ## 粒が読める値 {#read}
 
@@ -356,11 +356,11 @@ Field は、だれかが読むまで何もしません。1 つの Field を、�
 
 | ドメイン | 例 |
 | --- | --- |
-| [Particle](cpu-particles.md) | ノイズで火の粉を踊らせる。逆に、群れを Particle Field にして塵を引きずらせる。 |
-| [Attribute](point-sets.md) | 曲線を風のトンネルにする。Derived Field の **元** を **曲線** にする。 |
-| [Topology](particle-topology.md) | 網の線に塵を集める。Derived Field の **元** を **トポロジー** にする。 |
-| [Constraint](constraints.md) | 風でロープや鎖を揺らす。[点を拘束（Constrain Points）](constraints.md#point-sets-constrain-points)の **Field** に風を選ぶ。 |
-| [Procedural](procedural-resources.md) | ノードで作ったマテリアルが煙の見た目を、4 つの Field が動きを作る。サンプル `FieldSmokeSwirl`。 |
+| [Particle](particle.md) | ノイズで火の粉を踊らせる。逆に、群れを Particle Field にして塵を引きずらせる。 |
+| [Attribute](attribute.md) | 曲線を風のトンネルにする。Derived Field の **元** を **曲線** にする。 |
+| [Topology](topology.md) | 網の線に塵を集める。Derived Field の **元** を **トポロジー** にする。 |
+| [Constraint](constraint.md) | 風でロープや鎖を揺らす。[点を拘束（Constrain Points）](constraints.md#point-sets-constrain-points)の **Field** に風を選ぶ。 |
+| [Procedural](procedural.md) | ノードで作ったマテリアルが煙の見た目を、4 つの Field が動きを作る。サンプル `FieldSmokeSwirl`。 |
 | [Renderer](draw.md) | [Fluid 2D](fluid.md#draw-the-fluid-with-another-renderer) の動く絵をリボンに貼る。 |
 
 ## 次に進む
