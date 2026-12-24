@@ -26,6 +26,7 @@ namespace LiberaFx.Unity
         internal void Postpone(NativeInstance.NativeSpawnableHostBase host, byte[] containerId, ulong instanceId)
         {
             (postponedHost, postponedContainer, postponedInstance) = (host, containerId, instanceId);
+            lateViews.Clear();
             MarkPostponed(this);
         }
 
@@ -42,15 +43,25 @@ namespace LiberaFx.Unity
         {
             if (postponedHost == null) return;
             (postponedHost, postponedContainer) = (null, null);
+            lateViews.Clear();
             MarkPostponed(null);
         }
 
-        public void BuildPostponed()
+        private readonly LiberaFxLateViews lateViews = new LiberaFxLateViews();
+        private bool ReadsCamera => (definition.viewDependent & NativeDescriptions.ViewDependentPerCamera) != 0;
+
+        public bool NeedsBuild(Camera camera) =>
+            !lateViews.Built || lateViews.IsOther(camera, LiberaFxLodViews.IsBuiltFor(camera, definition.sort, parent));
+
+        public void BuildPostponed(Camera camera)
         {
             var (host, container, instance) = (postponedHost, postponedContainer, postponedInstance);
             ForgetPostponed();
             if (host == null || disposed || !parent || host.HandleOrZero == 0) return;
             Update(host, container, instance);
+            if (!ReadsCamera) return;
+            Postpone(host, container, instance); // another view of this frame builds it again
+            lateViews.Build(camera);
         }
 
         public void Update(NativeInstance.NativeSpawnableHostBase host, byte[] containerId = null, ulong instanceId = 0)
@@ -61,7 +72,7 @@ namespace LiberaFx.Unity
             // every camera: neither is split.
             var perCamera = (gpuSprites != null || modelRenderer?.Route == "expanded" || metaballRenderer != null) &&
                 string.IsNullOrEmpty(definition.sort.slot) &&
-                (definition.viewDependent & NativeDescriptions.ViewDependentPerCamera) != 0;
+                ReadsCamera;
             var groups = perCamera ? LiberaFxLodViews.CameraGroups(definition.sort, parent) : 1;
             while (viewCopies.Count > groups - 1)
             {

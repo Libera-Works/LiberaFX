@@ -212,8 +212,44 @@ namespace LiberaFx.Unity
     /// <summary>A card that built nothing in an update because no camera saw it (#485, #487).</summary>
     internal interface ILiberaPostponedCard
     {
-        /// <summary>Builds what that update left out: a camera is about to draw the card.</summary>
-        void BuildPostponed();
+        /// <summary>Whether camera, which is about to draw the card, needs it built: nobody built it yet, or it was built for another view.</summary>
+        bool NeedsBuild(Camera camera);
+        /// <summary>Builds what that update left out, for camera.</summary>
+        void BuildPostponed(Camera camera);
+    }
+
+    /// <summary>
+    /// The views a card that was built late (#485) was drawn for in this frame. A tool can render one camera twice in a frame
+    /// from two places, or a second camera that was not known yet; what the card shows depends on the view, so it is built again then.
+    /// </summary>
+    internal sealed class LiberaFxLateViews
+    {
+        private readonly List<(Camera camera, Matrix4x4 view, Matrix4x4 projection)> drawn = new List<(Camera, Matrix4x4, Matrix4x4)>();
+        private int frame = -1;
+
+        internal bool Built => frame >= 0;
+        internal void Clear()
+        {
+            drawn.Clear();
+            frame = -1;
+        }
+
+        internal void Build(Camera camera)
+        {
+            drawn.Clear();
+            frame = Time.frameCount;
+            drawn.Add((camera, camera.worldToCameraMatrix, camera.projectionMatrix));
+        }
+
+        /// <summary>known: the card was built for this camera too (or it follows another one).</summary>
+        internal bool IsOther(Camera camera, bool known)
+        {
+            if (frame != Time.frameCount) return false; // a card that stands still keeps the view of its last build, as one that was always seen
+            foreach (var item in drawn)
+                if (item.camera == camera) return item.view != camera.worldToCameraMatrix || item.projection != camera.projectionMatrix;
+            if (known) drawn.Add((camera, camera.worldToCameraMatrix, camera.projectionMatrix));
+            return !known;
+        }
     }
 
     /// <summary>
@@ -273,7 +309,7 @@ namespace LiberaFx.Unity
         internal LiberaFxDrawSort viewSort;
         // #135: a camera's frustum held CullBoundsFor(camera) since the renderer last asked (TakeSeen).
         internal bool seen;
-        // #485: the card that built nothing for this frame; the first camera that sees it builds it.
+        // #485: the card that built nothing for this frame; the first camera that sees it builds it, and again another view of the same frame.
         internal ILiberaPostponedCard postponed;
         internal Bounds worldBounds;
         internal Transform owner;
@@ -497,18 +533,25 @@ namespace LiberaFx.Unity
             returning.Clear();
             foreach (var submission in submissions)
                 if (submission.postponed != null && submission.enabled && submission.slotDraw == null && !returning.Contains(submission.postponed) &&
-                    IsVisibleTo(submission, camera) && GeometryUtility.TestPlanesAABB(frustum, submission.CullBoundsFor(camera)))
+                    submission.postponed.NeedsBuild(camera) && MayDraw(submission, camera) &&
+                    GeometryUtility.TestPlanesAABB(frustum, submission.CullBoundsFor(camera)))
                     returning.Add(submission.postponed);
             foreach (var card in returning)
             {
                 // The effect reports what is wrong with it in its next update; the other effects of the camera are still drawn.
-                try { card.BuildPostponed(); }
+                try { card.BuildPostponed(camera); }
                 catch (Exception error) { Debug.LogException(error); }
             }
             returning.Clear();
         }
 
-        private static bool IsVisibleTo(LiberaFxRenderSubmission submission, Camera camera)
+        private static bool IsVisibleTo(LiberaFxRenderSubmission submission, Camera camera) =>
+            // #285: render data built for one camera shows to that camera.
+            (submission.viewGroup < 0 || LiberaFxLodViews.GroupOf(camera, submission.viewSort ?? submission.sort,
+                submission.viewSort != null ? submission.viewOwner : submission.owner) == submission.viewGroup) && MayDraw(submission, camera);
+
+        // Whether the camera draws the card, whichever camera its render data was built for.
+        private static bool MayDraw(LiberaFxRenderSubmission submission, Camera camera)
         {
             if ((camera.cullingMask & (1 << submission.layer)) == 0)
             {
@@ -521,12 +564,6 @@ namespace LiberaFx.Unity
             }
             // #146/#185: a card limited by quality / LOD draws only in the cameras whose band includes it.
             if (!LiberaFxLodViews.Draws(camera, submission.sort, submission.owner))
-            {
-                return false;
-            }
-            // #285: render data built for one camera shows to that camera.
-            if (submission.viewGroup >= 0 && LiberaFxLodViews.GroupOf(camera, submission.viewSort ?? submission.sort,
-                    submission.viewSort != null ? submission.viewOwner : submission.owner) != submission.viewGroup)
             {
                 return false;
             }

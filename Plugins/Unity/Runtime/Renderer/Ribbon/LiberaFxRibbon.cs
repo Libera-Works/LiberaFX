@@ -355,12 +355,17 @@ namespace LiberaFx.Unity
         /// <summary>The strip that the adapter has just built, for the cameras that draw it.</summary>
         private void Show(int views, Matrix4x4 effectToWorld)
         {
-            values?.Begin();
             var read = NativeRibbonAdapter.libera_ribbon_adapter_geometry(adapter, out var nativeVertices, out var nativeIndices, out var counts);
             if (read != NativeResult.Ok)
             {
                 throw new InvalidOperationException("Ribbon geometry could not be read: " + read);
             }
+            Show(views, effectToWorld, nativeVertices, nativeIndices, counts, NativeRibbonValues.OwnStrip);
+        }
+
+        private void Show(int views, Matrix4x4 effectToWorld, SpriteVertex* nativeVertices, uint* nativeIndices, LiberaFxRibbonCounts counts, uint strip)
+        {
+            values?.Begin();
             if (counts.vertices == 0 || counts.indices == 0)
             {
                 shownVertices = 0;
@@ -368,7 +373,7 @@ namespace LiberaFx.Unity
                 EndViews(1, effectToWorld);
                 return;
             }
-            Fill(mesh, nativeVertices, nativeIndices, counts, NativeRibbonValues.OwnStrip);
+            Fill(mesh, nativeVertices, nativeIndices, counts, strip);
             submission.layer = parent.gameObject.layer;
             submission.SetMatrix(effectToWorld);
             submission.effectToWorld = effectToWorld;

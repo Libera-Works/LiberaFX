@@ -142,6 +142,9 @@ namespace LiberaFx.Unity
             return grouping.cameras[Mathf.Clamp(buildGroup, 0, grouping.cameras.Count - 1)];
         }
 
+        /// <summary>#485: whether the last build of the card, when it is split per camera, was for this camera too.</summary>
+        internal static bool IsBuiltFor(Camera camera, LiberaFxDrawSort sort, Transform owner) => CameraGroupOf(camera, sort, owner) != -1;
+
         // The camera's group of a card split per camera: its index, -1 when it does not draw the card; null when not split.
         static int? CameraGroupOf(Camera camera, LiberaFxDrawSort sort, Transform owner)
         {

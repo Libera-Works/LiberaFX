@@ -146,6 +146,10 @@ namespace LiberaFx.Unity.Editor
                 Require(forced.skipped == back.skipped && forced.built - back.built == 12, "switch off: always build.");
                 Object.DestroyImmediate(owner);
                 Ribbon(directory, camera, target);
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = Color.black;
+                var wrong = string.Join(" ", new[] { "draw-order.lfxp", "per-view-chain-ribbon.lfxp" }.Select(file => OneFrame(directory, file, camera, target)));
+                Require(string.IsNullOrWhiteSpace(wrong), wrong);
             }
             finally
             {
@@ -218,6 +222,74 @@ namespace LiberaFx.Unity.Editor
                 Require(drawn > 20, "ribbon: it is not in the picture.");
                 Require(other == 0, "ribbon: the first picture back in view is not the strip of this frame.");
             }
+        }
+
+        // #485: a card that no camera has seen for some frames is built for the first camera that draws it. A tool can render more
+        // than one view before the next update: the same camera moved elsewhere, or a second one rendered by hand. Each picture is
+        // the one of an effect that never skips and was updated for that view.
+        static string OneFrame(string directory, string file, Camera camera, RenderTexture target)
+        {
+            var bytes = File.ReadAllBytes(Path.Combine(directory, file));
+            var (above, side) = (new Vector3(0.5f, 7, -0.5f), new Vector3(2, 0.5f, -7));
+            void Place(Camera eye, Vector3 at)
+            {
+                eye.transform.position = at;
+                eye.transform.LookAt(Vector3.zero);
+            }
+            Color32[] Picture(Camera eye)
+            {
+                eye.targetTexture = target;
+                eye.Render();
+                eye.targetTexture = null;
+                var before = RenderTexture.active;
+                RenderTexture.active = target;
+                var picture = new Texture2D(target.width, target.height, TextureFormat.RGBA32, false);
+                picture.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
+                RenderTexture.active = before;
+                var pixels = picture.GetPixels32();
+                Object.DestroyImmediate(picture);
+                return pixels;
+            }
+            Color32[] Run(bool skip, Func<Color32[]> pictures)
+            {
+                var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
+                asset.SetPackageBytes(bytes);
+                var owner = new GameObject("Two views in one frame");
+                owner.SetActive(false);
+                var component = owner.AddComponent<LiberaFxEffect>();
+                Require(component.ConfigureForSession(asset, null, true) == NativeResult.Ok, file + ": configuration failed.");
+                component.Seed = 7;
+                component.SkipUnseenDraws = skip;
+                owner.SetActive(true);
+                Require(component.Play() == NativeResult.Ok, file + " does not play: " + component.LastError);
+                for (var index = 1; index <= 20; ++index)
+                    Require(component.AdvancePreview(index / 60d) == NativeResult.Ok, file + ": advance failed: " + component.LastError);
+                Require(component.InspectDrawVisibility().Any(entry => entry.StateText.StartsWith("skipped")) == skip, file + ": skipped before the first picture.");
+                var last = pictures();
+                Object.DestroyImmediate(owner);
+                Object.DestroyImmediate(asset);
+                return last;
+            }
+            var second = new GameObject("Second camera").AddComponent<Camera>();
+            second.CopyFrom(camera);
+            second.enabled = false;
+            try
+            {
+                Place(camera, side);
+                var right = Run(false, () => Picture(camera));
+                Place(camera, above);
+                var moved = Run(true, () => { Picture(camera); Place(camera, side); return Picture(camera); });
+                Place(camera, above);
+                Place(second, side);
+                var other = Run(true, () => { Picture(camera); return Picture(second); });
+                var drawn = right.Count(pixel => !pixel.Equals(right[0]));
+                int Differ(Color32[] picture) => Enumerable.Range(0, right.Length).Count(index => !right[index].Equals(picture[index]));
+                Debug.Log($"VISIBILITY two views in one frame, {file}: {drawn} pixels, {Differ(moved)} differ for the moved camera, {Differ(other)} for a second one");
+                Require(drawn > 20, file + ": it is not in the picture.");
+                return (Differ(moved) == 0 ? "" : file + ": a camera that moved in the frame draws the card as built for its first place. ") +
+                    (Differ(other) == 0 ? "" : file + ": a second camera of the frame draws the card as built for the first.");
+            }
+            finally { Object.DestroyImmediate(second.gameObject); }
         }
 
         static void Require(bool condition, string message)

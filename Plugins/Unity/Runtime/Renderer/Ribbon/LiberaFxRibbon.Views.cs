@@ -157,6 +157,7 @@ namespace LiberaFx.Unity
         private void Postpone(NativeInstance.NativeSpawnableHostBase host, bool root, byte[] container, ulong instance)
         {
             (postponedHost, postponedRoot, postponedContainer, postponedInstance) = (host, root, container, instance);
+            lateViews.Clear();
             MarkPostponed(this);
         }
 
@@ -170,11 +171,18 @@ namespace LiberaFx.Unity
         {
             if (postponedHost == null) return;
             (postponedHost, postponedContainer) = (null, null);
+            lateViews.Clear();
             MarkPostponed(null);
         }
 
-        public void BuildPostponed()
+        private readonly LiberaFxLateViews lateViews = new LiberaFxLateViews();
+
+        public bool NeedsBuild(Camera camera) =>
+            !lateViews.Built || lateViews.IsOther(camera, LiberaFxLodViews.IsBuiltFor(camera, definition.sort, parent));
+
+        public void BuildPostponed(Camera camera)
         {
+            var again = lateViews.Built;
             var (host, root, container, instance) = (postponedHost, postponedRoot, postponedContainer, postponedInstance);
             ForgetPostponed();
             if (host == null || disposed || !parent || host.HandleOrZero == 0) return;
@@ -182,10 +190,24 @@ namespace LiberaFx.Unity
             var views = BeginViews();
             var viewCamera = ViewCamera(0, views);
             if (!BuildsMesh || (definition.description.facing == 1 && !viewCamera)) return;
-            var camera = RibbonCamera(viewCamera, effectToWorld);
-            var scope = AdapterScope(root, container, instance);
-            NativeInstance.Check(NativeRibbonViews.libera_ribbon_adapter_build_pending(adapter, host.RuntimeHandle, ref scope, ref camera));
-            Show(views, effectToWorld);
+            var from = RibbonCamera(viewCamera, effectToWorld);
+            if (again)
+            {
+                // The strip is there; this view gets it as a further camera does (libera_ribbon_adapter_build_view).
+                const uint slot = NativeRibbonViews.MaxFurtherViews - 1;
+                NativeInstance.Check(NativeRibbonViews.libera_ribbon_adapter_build_view(adapter, slot, ref from,
+                    out var nativeVertices, out var nativeIndices, out var counts));
+                Show(views, effectToWorld, nativeVertices, nativeIndices, counts, slot);
+            }
+            else
+            {
+                var scope = AdapterScope(root, container, instance);
+                NativeInstance.Check(NativeRibbonViews.libera_ribbon_adapter_build_pending(adapter, host.RuntimeHandle, ref scope, ref from));
+                Show(views, effectToWorld);
+            }
+            if (definition.description.viewDependent == 0) return;
+            Postpone(host, root, container, instance); // another view of this frame builds it again
+            lateViews.Build(camera);
         }
 
         private void DisposeViews()
