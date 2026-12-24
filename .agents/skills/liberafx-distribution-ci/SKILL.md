@@ -121,6 +121,9 @@ Results and nodes that change in the next release (#389, #359, #192, #402 and pi
 - A CPU ribbon that faces the camera no longer stops the effect when there is no camera (#422).
 - Unreal and Unity: reading a place by name no longer adds the origin of the effect twice (#290). Take out a correction that a script made for it.
 - A Procedural Material on an Engine Model is refused at export for CPU Particles and Direct Draw too, as for GPU Particles (#375): no engine drew the pair.
+- **Smoothstep with Low above High gives a falling curve on the CPU too** (#395), from 1 down to 0. Before, it stopped the effect with an error there; GPU particles already had the falling curve. Equal Low and High are still an error on the CPU and 0 on the GPU.
+- **Smoothstep with Low and High more than about 8.0e37 apart** (#395) is an error on the CPU and 0 on the GPU, because some graphics cards cannot calculate it.
+- Shader kit: `LiberaGpuAbs`, `LiberaGpuCeil`, `LiberaGpuFrac`, `LiberaGpuSign`, `LiberaGpuSaturate` and `LiberaGpuSmoothstep` for floats moved from `GpuShared/GpuSupport.lsl` to `GpuShared/VmFormulas.generated.lsl` (#395). A shader of a project that uses them imports that file too, before `GpuSupport.lsl`.
 - Samples that left the list: `AfterimageGate`, `CpuCurveOrbit`, `CpuCurveRibbon`, `CpuEventFireworks`, `CpuPointSetMorph`, `CpuRibbonAlongGround`, `CpuRibbonFaceTarget`, `GpuDriftHome`, `GpuLogoMorph`, `GpuPointSetMorph` (#368). A project made from one is not affected.
 
 Interfaces that are gone in the next release (#371, #372; remove this list once released):
