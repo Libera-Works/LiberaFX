@@ -495,6 +495,27 @@ public sealed partial class LiberaFxMcpTools
         return node;
     }
 
+    // What a plan made: the caller knows the rest of the graph.
+    private static string EncodePlan(GraphSnapshot graph, IReadOnlySet<Guid> before, IReadOnlyDictionary<Guid, string> keys, IReadOnlySet<Guid> changed)
+    {
+        var added = graph.Nodes.Where(node => !before.Contains(node.Id)).Select(node => node.Id).ToHashSet();
+        var whole = EncodeGraph(graph)["nodes"]!.AsArray();
+        var nodes = new JsonArray();
+        for (var index = 0; index < graph.Nodes.Count; index++)
+        {
+            var id = graph.Nodes[index].Id;
+            if (!added.Contains(id) && !changed.Contains(id)) continue;
+            var node = whole[index]!.DeepClone();
+            if (keys.TryGetValue(id, out var key)) node["key"] = key;
+            nodes.Add(node);
+        }
+        return new JsonObject
+        {
+            ["nodes"] = nodes,
+            ["connections"] = JsonSerializer.SerializeToNode(graph.Connections.Where(wire => added.Contains(wire.SourceNodeId) || added.Contains(wire.TargetNodeId)), GraphOptions)
+        }.ToJsonString(JsonOptions);
+    }
+
     private static GraphNodeSnapshot WithoutChild(GraphNodeSnapshot node) => node.ChildGraph is null ? node : node with { ChildGraph = null };
 
     private static JsonObject ShortGraph(GraphSnapshot graph, bool isOutermost = true)

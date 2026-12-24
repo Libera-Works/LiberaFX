@@ -5982,7 +5982,7 @@
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Editing.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Layout.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Navigation.cs",
-        "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Plan.cs",
+        "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Plan.cs", "Editor/ViewModels/Graph/GraphWorkspaceViewModel.PlanValues.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Reparent.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Selection.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Snapshots.cs",

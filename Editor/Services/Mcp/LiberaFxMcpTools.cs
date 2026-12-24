@@ -16,7 +16,8 @@ using ModelContextProtocol.Server;
 namespace LiberaFx.Services.Mcp;
 
 public sealed record LiberaFxMcpPlanNode(string Key, string Kind, string Name, double? X = null, double? Y = null,
-    bool? IsPolymorphic = null, string? Block = null);
+    bool? IsPolymorphic = null, string? Block = null, IReadOnlyDictionary<string, JsonElement>? Parameters = null);
+public sealed record LiberaFxMcpPlanChange(string NodeId, IReadOnlyDictionary<string, JsonElement> Parameters);
 public sealed record LiberaFxMcpPlanBlock(string Key, string Title, string? Text = null);
 public sealed record LiberaFxMcpPlanConnection(
     string SourceKey, string TargetKey, string? TargetPortId = null, string? SourcePortId = null);
@@ -28,8 +29,8 @@ public sealed partial class LiberaFxMcpTools
     {
         Converters = { new JsonStringEnumConverter() }
     };
-
     private static readonly JsonSerializerOptions GraphOptions = new(JsonOptions) { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
+
     [McpServerTool(Name = "libera_preview_clients", ReadOnly = true, OpenWorld = false)]
     [Description("List the connected preview peers: engine, role, capabilities (a role does not imply one), latest telemetry metadata, statistics with the warnings that the editor shows for them, failures (an error that stopped the effect there, and its node) and sentSignals. Full samples: libera_preview_telemetry. In the help: the counters and the fields of a failure.")]
     [McpToolHelp("List connected preview peers, protocol, explicit engine/role/capabilities and latest telemetry metadata. A role does not imply capabilities. Read full samples with libera_preview_telemetry. statistics: the previewed effect's counters a peer with the statistics capability sent (signalValueRejects = valued signal firings dropped over the per-frame limit) and its limits (signalValuesPerFrame), and groups: each Spawnable Group that left new instances out, with rejected and the limit it reached (live instances, or bytes when memory is true); statisticsWarning is the warnings the editor shows for them, one line each. failures: an error that stopped the previewed effect there: result, error (divideByZero, nonFinite, overflow, invalidArgument, tooManySteps, ...), and the node of the active graph it came from: nodeId, path (the ids of the groups around it), name, exact (false: in that node or beside it). sentSignals: the effect's Output Signals sent since it started there, with nodeId and count.")]
@@ -737,13 +738,15 @@ public sealed partial class LiberaFxMcpTools
         });
 
     [McpServerTool(Name = "libera_graph_apply_plan", Destructive = false, OpenWorld = false)]
-    [Description("Add nodes and connections in one undoable edit. layout='flow' uses dependency order, node dimensions and ports without viewport wrapping; omit x/y for automatic positions. Explicit x/y pairs are fixed. compact is an explicit four-column alternative. Default manual requires x/y and preserves existing behavior. Existing nodes never move; connection keys refer only to this plan. Divide every graph of about 15 nodes or more into blocks, one task each: a block becomes a comment frame with a title and a text around its nodes, blocks stand from top to bottom in the given order, and values between blocks become Named Reroutes by themselves. A plan of 40 nodes or more without blocks is refused.")]
+    [Description("Add nodes with their values and wires, and change values of existing nodes, in one undoable edit: all of it, or nothing when one value or wire is wrong. layout='flow' places the nodes; the default manual needs x/y. From about 15 nodes on divide the graph into blocks, one task each (a plan of 40 nodes or more needs them). Existing nodes never move, and connections join only nodes of this plan. Returns the added nodes with key and new ID. In the help: layouts, and how blocks are drawn.")]
+    [McpToolHelp("All or nothing: nodes, values, wires and changes are one undoable edit, and a plan with a wrong value or wire changes nothing; the answer names every wrong value. layout='flow' uses dependency order, node dimensions and ports without viewport wrapping; omit x/y for automatic positions. Explicit x/y pairs are fixed. compact is an explicit four-column alternative. Default manual requires x/y and preserves existing behavior. Existing nodes never move; connection keys refer only to this plan. Divide every graph of about 15 nodes or more into blocks, one task each: a block becomes a comment frame with a title and a text around its nodes, blocks stand from top to bottom in the given order, and values between blocks become Named Reroutes by themselves. A plan of 40 nodes or more without blocks is refused. The answer has the added nodes with the key of the plan and their new IDs, the changed nodes and the wires of the added ones; libera_graph_read reads the whole graph.")]
     public static async Task<string> ApplyGraphPlan(
         ActiveGraphProvider activeGraph,
-        [Description("Nodes with unique keys, kind and name. Omit x/y for automatic flow/compact layout; provide both to fix a position.")] IReadOnlyList<LiberaFxMcpPlanNode> nodes,
+        [Description("Nodes with unique keys, kind and name, and their values in parameters (parameter ID to JSON value). Omit x/y for automatic flow/compact layout; provide both to fix a position.")] IReadOnlyList<LiberaFxMcpPlanNode> nodes,
         [Description("Connections between sourceKey and targetKey from this plan; use an empty array for none.")] IReadOnlyList<LiberaFxMcpPlanConnection> connections,
         [Description("manual, flow, or compact. Manual requires an explicit x/y pair for every node.")] string layout = "manual",
-        [Description("The blocks of the graph, in the order in which the effect shows them: key, title and a text of one or two lines that says what the block does. Every node then names its block and omits x/y; layout is not used.")] IReadOnlyList<LiberaFxMcpPlanBlock>? blocks = null) =>
+        [Description("The blocks of the graph, in the order in which the effect shows them: key, title and a text of one or two lines that says what the block does. Every node then names its block and omits x/y; layout is not used.")] IReadOnlyList<LiberaFxMcpPlanBlock>? blocks = null,
+        [Description("New values for nodes that the active graph has already: nodeId and parameters (parameter ID to JSON value). nodes may then be empty.")] IReadOnlyList<LiberaFxMcpPlanChange>? changes = null) =>
         await ChatMcpExecution.InvokeAsync(() =>
         {
             if (nodes is null || connections is null)
@@ -751,6 +754,8 @@ public sealed partial class LiberaFxMcpTools
             if (nodes.Any(node => node is null) || connections.Any(connection => connection is null))
                 throw new McpException("Plan arrays must not contain null entries.");
 
+            if (changes?.Any(change => change is null) == true) throw new McpException("Plan arrays must not contain null entries.");
+            var ids = nodes.Select(_ => Guid.NewGuid()).ToArray();
             var divided = blocks is { Count: > 0 };
             if (!divided && nodes.Count >= GraphPlanBlocks.Required)
                 throw new McpException($"A plan of {nodes.Count} nodes needs blocks: give blocks (key, title, text), one for each task, and the block key of every node. See the operator skill.");
@@ -760,7 +765,7 @@ public sealed partial class LiberaFxMcpTools
             try { mode = GraphFlowLayout.ParseMode(layout); }
             catch (ArgumentException ex) { throw new McpException(ex.Message); }
             var plan = new LiberaGraphEditPlan(
-                nodes.Select(node =>
+                nodes.Select((node, index) =>
                 {
                     var kind = ParseKind(node.Kind, activeGraph.Graph);
                     if (node.X.HasValue != node.Y.HasValue ||
@@ -768,18 +773,22 @@ public sealed partial class LiberaFxMcpTools
                         throw new McpException("Provide both x/y, or omit both with layout='flow' or 'compact'.");
                     return new LiberaGraphNodeSpec(node.Key, kind, node.Name, node.X ?? 0, node.Y ?? 0,
                         IsPolymorphic: node.IsPolymorphic ?? GraphPolymorphism.TryFamily(kind, out _),
-                        IsPositionFixed: node.X is not null, Block: node.Block);
+                        IsPositionFixed: node.X is not null, Block: node.Block, Id: ids[index]) { Values = node.Parameters };
                 }).ToArray(),
                 connections.Select(connection => new LiberaGraphConnectionSpec(
                     connection.SourceKey, connection.TargetKey, connection.TargetPortId, connection.SourcePortId)).ToArray(), divided ? GraphLayoutMode.Manual : mode,
                 blocks?.Select(block => block is null ? throw new McpException("Plan arrays must not contain null entries.")
-                    : new LiberaGraphBlockSpec(block.Key, block.Title, block.Text)).ToArray());
+                    : new LiberaGraphBlockSpec(block.Key, block.Title, block.Text)).ToArray(),
+                changes?.Select(change => new LiberaGraphNodeValues(FindNode(activeGraph.Graph, change.NodeId).Id,
+                    change.Parameters ?? throw new McpException("Each change needs parameters."))).ToArray());
             try
             {
                 var graph = activeGraph.Graph;
-                return JsonSerializer.Serialize(graph.ApplyPlan(plan), JsonOptions);
+                var before = graph.Nodes.Select(node => node.Id).ToHashSet();
+                return EncodePlan(graph.ApplyPlan(plan), before, nodes.Select((node, index) => (ids[index], node.Key)).ToDictionary(item => item.Item1, item => item.Key),
+                    plan.Changes?.Select(change => change.NodeId).ToHashSet() ?? []);
             }
-            catch (ArgumentException ex)
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or InvalidDataException)
             {
                 throw new McpException(ex.Message);
             }

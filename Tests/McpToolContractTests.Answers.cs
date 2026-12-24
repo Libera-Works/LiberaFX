@@ -2,7 +2,7 @@ using System.Text;
 using System.Text.Json;
 using LiberaFx.Services.Mcp;
 
-/// <summary>#466: what an AI client pays for reading (tools/list, a new node).</summary>
+/// <summary>#466: what an AI client pays for reading (tools/list, a new node), and values in a plan: all of them, or none.</summary>
 internal static partial class McpToolContractTests
 {
     // Bytes. A new tool may need more: then raise it knowingly, every conversation of every client pays for it.
@@ -44,4 +44,50 @@ internal static partial class McpToolContractTests
     }
 
     private static string Plain(JsonElement json) => JsonSerializer.Serialize(json, new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+
+    private static async Task PlanValues(LocalPreviewMcpClient client)
+    {
+        async Task<JsonElement> Call(string tool, object arguments) { using var answer = JsonDocument.Parse(await client.CallAsync(tool, arguments)); return answer.RootElement.Clone(); }
+        async Task<string> Graph() => Plain(await Call("libera_graph_read", new { childGraphs = true }));
+        var old = (await Call("libera_graph_create_node", new { kind = "Float" })).GetProperty("id").GetString()!;
+        var before = await Graph();
+        object Plan(object outputs, object x, object value) => new
+        {
+            nodes = new object[]
+            {
+                new { key = "start", kind = "OnStart", name = "Start" }, new { key = "steps", kind = "Sequence", name = "Steps", parameters = new { outputs } },
+                new { key = "last", kind = "Delay", name = "Last" }, new { key = "vector", kind = "FloatX3", name = "Vector", parameters = new { value = new[] { x, 2, 3 } } },
+                new { key = "times", kind = "Multiply", name = "Times", parameters = new { b = 2 } }
+            },
+            connections = new object[]
+            {
+                new { sourceKey = "steps", targetKey = "last", sourcePortId = "then_3" }, new { sourceKey = "vector", targetKey = "times", targetPortId = "a" }
+            },
+            changes = new object[] { new { nodeId = old, parameters = new { value } } }, layout = "flow"
+        };
+        // One wrong value among right ones, a parameter that does not exist.
+        await Refused(client, "libera_graph_apply_plan", Plan(5, 1, "warm"), "Nothing was changed.", "parameter 'value' (float), value \"warm\"");
+        await Refused(client, "libera_graph_apply_plan", Plan("many", "one", 7), "'steps', parameter 'outputs'", "'vector', parameter 'value'");
+        await Refused(client, "libera_graph_apply_plan", new { nodes = Array.Empty<object>(), connections = Array.Empty<object>(), changes = new object[] { new { nodeId = old, parameters = new { value = 3, speed = 1 } } } },
+            "has no parameter 'speed'. Its parameters: value");
+        Require(await Graph() == before, "A refused plan changes nothing, not even its right values.");
+
+        var made = await Call("libera_graph_apply_plan", Plan(5, 1, 7));
+        JsonElement Value(string key, string parameter) => made.GetProperty("nodes").EnumerateArray().Single(node => key == old ? node.GetProperty("id").GetString() == old : node.TryGetProperty("key", out var name) && name.GetString() == key)
+            .GetProperty("parameters").EnumerateArray().Single(item => item.GetProperty("id").GetString() == parameter).GetProperty("value");
+        Require(Value("steps", "outputs").GetInt32() == 5 && Value("vector", "value")[0].GetDouble() == 1 && Value("times", "b").GetDouble() == 2 && Value(old, "value").GetDouble() == 7,
+            "The answer has the nodes with their keys and values, and the changed node.");
+        Require(made.GetProperty("nodes").GetArrayLength() == 6 && made.GetProperty("connections").GetArrayLength() == 2, "The answer has what the plan made, not the whole graph.");
+        Require((await Call("libera_graph_undo", new { })).GetProperty("changed").GetBoolean() && await Graph() == before, "One undo takes the plan back.");
+        // With blocks: the frames and the named reroutes are part of the answer.
+        made = await Call("libera_graph_apply_plan", new
+        {
+            nodes = new object[] { new { key = "a", kind = "Float", name = "Speed", block = "in", parameters = new { value = 4 } }, new { key = "b", kind = "Multiply", name = "Twice", block = "out", parameters = new { b = 2 } } },
+            connections = new object[] { new { sourceKey = "a", targetKey = "b", targetPortId = "a" } },
+            blocks = new object[] { new { key = "in", title = "Values" }, new { key = "out", title = "Result" } }
+        });
+        Require(made.GetProperty("nodes").GetArrayLength() == 6 && Value("a", "value").GetDouble() == 4 && Value("b", "b").GetDouble() == 2, "Values and blocks in one plan.");
+        await client.CallAsync("libera_graph_undo", new { });
+        await client.CallAsync("libera_graph_delete_node", new { nodeId = old });
+    }
 }

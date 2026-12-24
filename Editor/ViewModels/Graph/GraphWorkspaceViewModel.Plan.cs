@@ -20,6 +20,7 @@ public sealed partial class GraphWorkspaceViewModel
         {
             throw new ArgumentException("Unknown graph layout mode.");
         }
+        if (plan.Changes is { Count: > 0 } || plan.Nodes.Any(node => node?.Values is { Count: > 0 })) return ApplyPlanWithValues(plan);
 
         if (plan.Nodes.Count == 0)
         {
@@ -160,7 +161,7 @@ public sealed partial class GraphWorkspaceViewModel
             throw new ArgumentException("Node positions must be finite numbers.");
         }
 
-        var plannedId = Guid.NewGuid();
+        var plannedId = specification.Id ?? Guid.NewGuid();
         return new GraphNodeViewModel(
             this,
             definition,

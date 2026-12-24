@@ -599,6 +599,10 @@ For groups and runtime mapping use `libera_graph_describe_group`,
 - For an additive batch, prefer `libera_graph_apply_plan`: it produces one
   undoable edit, and connection keys refer only to nodes declared in that plan.
   Use `layout: "flow"` and omit x/y for nodes that may be placed
+  Give each new node its values in `parameters`, and set values of nodes that
+  are there already with `changes` (`[{nodeId, parameters}]`), instead of many
+  calls of `libera_graph_set_parameter`. One wrong value and nothing changes;
+  the answer names every wrong one.
   automatically. Existing nodes never move.
 - **Always divide a graph into blocks.** A person must be able to read what you
   build. From about 15 nodes on, give `libera_graph_apply_plan` its `blocks`:

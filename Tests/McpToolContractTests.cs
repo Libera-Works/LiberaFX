@@ -30,6 +30,7 @@ internal static partial class McpToolContractTests
                 .ToDictionary(tool => tool.GetProperty("name").GetString()!, tool => tool.Clone());
             EveryToolIsListed(tools.Keys);
             await ShortAnswers(client, listed.RootElement.GetProperty("result").GetProperty("tools"));
+            await PlanValues(client);
             await WrongArguments(client);
             await RightArguments(client);
             await RefusedEdits(client);
