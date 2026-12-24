@@ -1318,7 +1318,7 @@
       "ui": ["--emission-ui", "--standard-modules-ui"],
       "tests": {
         "dotnet": ["--variables", "--particle-attributes", "--cpu-particles", "--emitter-input", "--emission-ui", "--emission-graphs", "--burst-signals", "--particle-dynamic-rate", "--standard-modules", "--standard-modules-ui", "--linked-standard-modules", "--procedural-program-bytes"],
-        "ctest": ["liberafx_cpu_particle_tests", "liberafx_cpu_particle_fixture_tests", "liberafx_cpu_particle_material_fixture_tests", "liberafx_cpu_particle_material_z_fixture_tests", "liberafx_cpu_particle_material_high_fixture_tests", "liberafx_cpu_particle_material_dynamic_fixture_tests", "liberafx_cpu_particle_batch_tests", "liberafx_cpu_particle_batch_logic_tests", "liberafx_cpu_particle_batch_event_tests", "liberafx_cpu_particle_batch_signal_tests", "liberafx_cpu_particle_phase_tests", "liberafx_cpu_particle_stage_time_tests"],
+        "ctest": ["liberafx_cpu_particle_tests", "liberafx_cpu_particle_fixture_tests", "liberafx_cpu_particle_material_fixture_tests", "liberafx_cpu_particle_material_z_fixture_tests", "liberafx_cpu_particle_material_high_fixture_tests", "liberafx_cpu_particle_material_dynamic_fixture_tests", "liberafx_cpu_particle_batch_tests", "liberafx_cpu_particle_batch_logic_tests", "liberafx_cpu_particle_batch_event_tests", "liberafx_cpu_particle_batch_signal_tests", "liberafx_cpu_particle_batch_group_tests", "liberafx_cpu_particle_phase_tests", "liberafx_cpu_particle_stage_time_tests"],
         "godot": ["cpu_render_submission_smoke", "sort_order_spike_smoke"],
         "unity": [
           "LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunCpuPackage",
