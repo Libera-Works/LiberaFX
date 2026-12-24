@@ -1531,6 +1531,7 @@
         "Tests/GpuParticleEditorTests.cs",
         "Tests/GpuParticleDragTests.cs",
         "Tests/GpuProgramExportTests.cs",
+        "Tests/CheckedInGpuProgramTests.cs",
         "Tests/EngineParityAuditTests.cs",
         "Tests/UnityGpuFixtureExport.cs",
         "Core/tests/Gpu/GpuContractParityTests.cpp",
@@ -1559,7 +1560,7 @@
       "dependsOn": ["runtime-host", "shader-sdk", "spawnable-package", "world-field", "point-sets"],
       "ui": ["--gpu-editor"],
       "tests": {
-        "dotnet": ["--gpu-editor", "--engine-parity", "--gpu-program-export", "--gpu-fast-math"],
+        "dotnet": ["--gpu-editor", "--engine-parity", "--gpu-program-export", "--checked-in-gpu-programs", "--gpu-fast-math"],
         "ctest": [
           "liberafx_gpu_contract_parity_tests",
           "liberafx_gpu_layout_generated",

@@ -1753,6 +1753,12 @@ internal static class Program
             LiberaFx.Tests.BoundsTests.WriteFixtures(boundsDirectory);
             return;
         }
+        if (args is ["--checked-in-gpu-programs"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.CheckedInGpuProgramTests.Run();
+            return;
+        }
         if (args is ["--gpu-program-export"])
         {
             InitializeIsolatedUi();
