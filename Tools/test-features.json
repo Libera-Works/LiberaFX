@@ -1835,6 +1835,7 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Samples/LiberaClipSample*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Content/Samples/Animations/*",
         "Tools/Write-UnrealClipSample.py",
+        "Tests/ShippedSampleTests.cs",
         "Tools/import-humanoid.py",
         "Tools/Write-AnimationSamples.py",
         "Tools/write-godot-animation-sample.gd",
@@ -1856,6 +1857,7 @@
       ],
       "dependsOn": ["finish", "game-api"],
       "tests": {
+        "dotnet": ["--shipped-samples"],
         "godot": ["clip_smoke", "animation_sample_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaClipVerification.Run", "LiberaFx.Unity.Editor.LiberaAnimationSampleVerification.Run"],
         "unreal": ["Libera.Runtime.Clips", "Libera.Runtime.ClipCases", "Libera.Runtime.ClipFrame", "Libera.Runtime.ClipPlayInEditor", "Libera.Editor.ClipPreview", "Libera.Runtime.ClipSampleShipped", "Libera.Runtime.SequencerTrack"]

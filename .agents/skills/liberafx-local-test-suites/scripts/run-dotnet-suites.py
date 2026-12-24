@@ -49,7 +49,7 @@ _WITH_OUTPUT = {
 # Programs and packages the suites load, built once before they start: name -> (the suites that need it, its project).
 _BUILDS = {
     'converter': ({'--effect-binary', '--resource-identity', '--project-settings', '--linked-standard-modules', '--global-game-io', '--project-shader', '--node-pack-sample',
-                   '--node-pack-handler-sample'}, 'Converter/Cli/LiberaFx.Converter.csproj'),
+                   '--node-pack-handler-sample', '--shipped-samples'}, 'Converter/Cli/LiberaFx.Converter.csproj'),
     'add-comment': ({'--extension-host'}, 'Samples/Extensions.AddComment/Extensions.AddComment.csproj'),
     'redmine-crash': ({'--crash-report-extension'}, 'Samples/Extensions.RedmineCrash/Extensions.RedmineCrash.csproj'),
     'inspector-rgb': ({'--inspector-plugins'}, 'Samples/Inspector.ColorRgb/Inspector.ColorRgb.csproj'),

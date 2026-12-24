@@ -441,6 +441,11 @@ internal static class Program
             NodePackCpuTests.Run();
             return;
         }
+        if (args is ["--shipped-samples"])
+        {
+            ShippedSampleTests.Run();
+            return;
+        }
         if (args is ["--node-pack-sample"] or ["--node-pack-sample", _])
         {
             InitializeIsolatedUi();

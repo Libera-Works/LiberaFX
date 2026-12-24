@@ -277,4 +277,6 @@ engine in the extras of `Humanoid.glb`.
 | Godot | `Tools/Write-AnimationSamples.py --engine godot` | `samples/animations` | tracks that an import script adds to the clips | `animation_sample_smoke` |
 
 The checks play what is shipped, at 60, 30 and 47 frames a second, and compare every landing and every cut with the table. Run
-the scripts again after a change of the figure, of the two sample effects or of the package format.
+the scripts again after a change of the figure, of the two sample effects or of the package format. When only the effects
+changed, a copy of the converted packages is enough for Godot and Unity. `--shipped-samples` converts the two projects again and
+fails when a plugin ships an older package.
