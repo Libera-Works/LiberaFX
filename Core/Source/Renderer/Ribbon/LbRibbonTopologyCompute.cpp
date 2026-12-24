@@ -415,8 +415,11 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_compute_complete(LiberaR
             return a.key[0] != b.key[0] ? a.key[0] < b.key[0] : a.key[1] < b.key[1];
         });
         topology->values = topology->nextValues; // #341: each point names its particle's row
+        // #451: a chain that does not hold every particle was cut by maxSegment.
+        const auto flags = rule == LIBERA_RIBBON_TOPOLOGY_CHAIN && (strips.size() > 1 || used < slots)
+            ? static_cast<std::uint32_t>(LIBERA_RIBBON_STRIP_TORN) : 0u;
         for (const auto& strip : strips) liberafx::ribbon_topology::
-            addStyledStrip(*topology, strip.points, strip.origin, 0, rule == LIBERA_RIBBON_TOPOLOGY_TRAIL ? nullptr : strip.ids.data());
+            addStyledStrip(*topology, strip.points, strip.origin, flags, rule == LIBERA_RIBBON_TOPOLOGY_TRAIL ? nullptr : strip.ids.data());
         if (rule == LIBERA_RIBBON_TOPOLOGY_TRAIL) state.historyValid = true;
         return LIBERA_OK;
     }

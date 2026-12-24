@@ -5,6 +5,7 @@
 #include "../../../Source/Renderer/Ribbon/LbRibbonTopologyInternal.h"
 #include "../../Topology/TopologyComputeEmulator.h"
 #include "../../TestCheck.h"
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstring>
@@ -280,7 +281,7 @@ struct Torn final {
     std::uint32_t looped = 0; // segments drawn with the renderer's Loop on
 };
 
-auto tear(std::uint32_t closed, float filter, const std::vector<std::uint64_t>& broken) -> Torn
+auto tear(std::uint32_t closed, float filter, const std::vector<std::uint64_t>& broken, float maxSegment = 0) -> Torn
 {
     auto desc = LiberaRibbonTopologyDesc{};
     desc.rule = closed ? LIBERA_RIBBON_TOPOLOGY_POINT_ORDER : LIBERA_RIBBON_TOPOLOGY_CHAIN;
@@ -289,6 +290,8 @@ auto tear(std::uint32_t closed, float filter, const std::vector<std::uint64_t>& 
     desc.tailWidth = desc.tailAlpha = 1;
     desc.subdivisions = 1;
     desc.filterLength = filter;
+    desc.maxSegment = maxSegment;
+    const auto cuts = (filter > 0 && filter < 3) || (maxSegment > 0 && maxSegment < 3);
     auto* topology = static_cast<LiberaRibbonTopologyHandle>(nullptr);
     LIBERAFX_CHECK(libera_ribbon_topology_create(&desc, &topology) == LIBERA_OK);
     // Points 1..8 along X, one apart but for 6 -> 7, which is 3.
@@ -301,7 +304,7 @@ auto tear(std::uint32_t closed, float filter, const std::vector<std::uint64_t>& 
     }
     LIBERAFX_CHECK(libera_ribbon_topology_set_broken_links(topology, broken.data(), static_cast<std::uint32_t>(broken.size() / 2)) == LIBERA_OK);
     LIBERAFX_CHECK(libera_ribbon_topology_update(topology, 0, particles.data(), 8) == LIBERA_OK);
-    LIBERAFX_CHECK(topology->links.size() == 7 + closed); // the Constraint still sees every pair
+    LIBERAFX_CHECK(topology->links.size() == 7 + closed - (maxSegment > 0 && maxSegment < 3 ? 1 : 0)); // the Constraint still sees every pair
     auto out = Torn{};
     for (auto strip = std::size_t{}; strip < topology->starts.size(); ++strip)
     {
@@ -323,7 +326,7 @@ auto tear(std::uint32_t closed, float filter, const std::vector<std::uint64_t>& 
     out.looped = counts.indices / 6;
     libera_ribbon_topology_reset(topology); // a reset mends
     LIBERAFX_CHECK(libera_ribbon_topology_update(topology, 0, particles.data(), 8) == LIBERA_OK);
-    LIBERAFX_CHECK(topology->starts.size() == (filter > 0 ? 2u : 1u));
+    LIBERAFX_CHECK(topology->starts.size() == (cuts ? 2u : 1u));
     libera_ribbon_topology_destroy(topology);
     return out;
 }
@@ -345,6 +348,64 @@ void brokenLinks()
     LIBERAFX_CHECK(ring.strips == Strips({{4, 5, 6, 7, 8, 1, 2, 3}}) && ring.flags[0] == torn && ring.looped == 7);
     LIBERAFX_CHECK(tear(1, 0, {8, 1}).strips == Strips({{1, 2, 3, 4, 5, 6, 7, 8}}));
     LIBERAFX_CHECK(tear(1, 0, {3, 4, 6, 7}).strips == Strips({{4, 5, 6}, {7, 8, 1, 2, 3}}));
+}
+
+// #451: a strip that the Filter or Max Segment cuts stays open with the renderer's Loop; so does one whose closing link the
+// Filter drops. A whole strip closes as before.
+void cutStripsStayOpen()
+{
+    using Strips = std::vector<std::vector<int>>;
+    constexpr auto torn = std::uint32_t{LIBERA_RIBBON_STRIP_TORN};
+    for (const auto& cut : {tear(0, 2, {}), tear(0, 0, {}, 2), tear(1, 2, {})})
+    {
+        LIBERAFX_CHECK(cut.strips == Strips({{1, 2, 3, 4, 5, 6}, {7, 8}}));
+        LIBERAFX_CHECK(cut.flags == std::vector<std::uint32_t>(2, torn) && cut.looped == 5 + 1);
+    }
+    const auto open = tear(0, 4, {}); // every link is short enough, the way back (9) is not
+    LIBERAFX_CHECK(open.strips.size() == 1 && open.flags[0] == torn && open.looped == 7);
+    const auto whole = tear(0, 10, {}, 5);
+    LIBERAFX_CHECK(whole.strips.size() == 1 && whole.flags[0] == 0 && whole.looped == 8);
+}
+
+// The same six points through the Build kernel of GPU particles: x 0, 1, 2, then 5, 6, 7.
+void gpuCutStripsStayOpen()
+{
+    using namespace lfx_topology_lsl;
+    struct Case final { float filter, maxSegment; std::uint32_t points, segments, dropped; bool closed; };
+    for (const auto& expected : {Case{0, 0, 7, 6, 0, true}, Case{10, 10, 7, 6, 0, true}, Case{2, 0, 6, 5, 1, false},
+             Case{4, 0, 6, 5, 0, false}, Case{0, 2, 6, 4, 0, false}})
+    {
+        auto c = Context{};
+        c.Capacity = 64;
+        c.Rule = 0; // Chain
+        c.PointCapacity = c.SegmentCapacity = 64;
+        c.Planes = 1u | 256u;
+        c.Tint = float4(1, 1, 1, 1);
+        c.Neighbors = float4(0, 0, 0, expected.filter);
+        c.MaxSegment = expected.maxSegment;
+        c.Particles.assign(c.Capacity, LiberaParticle{});
+        for (auto index = 0u; index < 6u; ++index)
+        {
+            auto& p = c.Particles[index];
+            LiberaParticleSetPosition(p, float3(static_cast<float>(index + (index > 2 ? 2 : 0)), 0, 0));
+            LiberaParticleSetAge(p, 10.0f - index);
+            LiberaParticleSetSize(p, float2(1, 1));
+            LiberaParticleSetColor(p, float4(1, 1, 1, 1));
+            LiberaParticleSetAlive(p, true);
+        }
+        c.PointRows = {float4(1, 0, 0, 0), float4(0, 1, 0, 0), float4(0, 0, 1, 0)};
+        c.Points.assign(c.PointCapacity * 3, float4{});
+        c.Segments.assign(c.SegmentCapacity, 0);
+        c.Counters.assign(16, 0);
+        c.Drawn = c.Particles;
+        g = &c;
+        for (auto thread = 0u; thread < c.Capacity; ++thread) BuildMain(uint3{thread, 0, 0});
+        g = nullptr;
+        LIBERAFX_CHECK(c.Counters[0] == expected.points && c.Counters[1] == expected.segments);
+        for (auto point = 0u; point < expected.points; ++point)
+            LIBERAFX_CHECK((asuint(c.Points[point * 3 + 2].z) >> 31 != 0) == expected.closed);
+        LIBERAFX_CHECK(std::count(c.Segments.begin(), c.Segments.begin() + expected.segments, 0xffffffffu) == static_cast<std::ptrdiff_t>(expected.dropped));
+    }
 }
 
 // GPU vs CPU: the gpu-topology Build kernel (GpuTopology.lsl through the C++ shim) with the Loop bit closes a Chain of
@@ -531,6 +592,8 @@ int main()
     ribbon_loop_tests::adapterLoop();
     ribbon_loop_tests::topologyRingStrip();
     ribbon_loop_tests::brokenLinks();
+    ribbon_loop_tests::cutStripsStayOpen();
+    ribbon_loop_tests::gpuCutStripsStayOpen();
     ribbon_loop_tests::gpuBuildParity();
     ribbon_loop_tests::gpuParticleValues();
     return 0;

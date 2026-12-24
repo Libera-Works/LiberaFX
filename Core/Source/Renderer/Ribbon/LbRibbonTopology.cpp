@@ -139,11 +139,15 @@ void ribbon_topology_detail::addFilteredStrip(LiberaRibbonTopology& topology, co
         if (index < input.size() || closed) longest = std::max(longest, distance(input[index - 1], input[index % input.size()]));
     if (!(topology.desc.filterLength > 0) || longest <= topology.desc.filterLength)
     {
+        // #451: the renderer's Loop would add a link from the last point to the first; the Filter drops that one too.
+        if (!closed && topology.desc.filterLength > 0 && input.size() >= 3 &&
+            distance(input.back(), input.front()) > topology.desc.filterLength)
+            flags |= LIBERA_RIBBON_STRIP_TORN;
         addStyledRun(topology, input, origin, flags);
         return;
     }
-    // A ring the Filter cuts is drawn as its open runs (#186).
-    flags &= ~static_cast<std::uint32_t>(LIBERA_RIBBON_STRIP_CLOSED);
+    // A strip the Filter cuts is drawn as its open runs, a ring (#186) and with the renderer's Loop (#451) too.
+    flags = LIBERA_RIBBON_STRIP_TORN;
     auto run = std::vector<LiberaRibbonStripPoint>{};
     auto runOrigin = origin; // a run's U origin is the length along the strip to its first point
     for (const auto& next : input)
@@ -214,12 +218,14 @@ void rebuildChain(LiberaRibbonTopology& topology, std::vector<LiberaCpuParticleS
     auto ids = std::vector<std::uint64_t>{};
     strip.reserve(ordered.size());
     ids.reserve(ordered.size());
+    auto flags = std::uint32_t{}; // #451: the strips of a chain that maxSegment cut stay open with the renderer's Loop
     for (auto index = std::size_t{}; index < ordered.size(); ++index)
     {
         const auto next = sourced(topology, ordered[index]);
         if (!strip.empty() && topology.desc.maxSegment > 0 && distance(strip.back(), next) > topology.desc.maxSegment)
         {
-            addStyledStrip(topology, strip, 0, 0, ids.data());
+            flags = LIBERA_RIBBON_STRIP_TORN;
+            addStyledStrip(topology, strip, 0, flags, ids.data());
             strip.clear();
             ids.clear();
         }
@@ -227,7 +233,7 @@ void rebuildChain(LiberaRibbonTopology& topology, std::vector<LiberaCpuParticleS
         strip.push_back(next);
         ids.push_back(ordered[index].id);
     }
-    addStyledStrip(topology, strip, 0, 0, ids.data());
+    addStyledStrip(topology, strip, 0, flags, ids.data());
 }
 
 // #183: two points closer than float rounding of their coordinates (a ring's seam is computed twice, at 0 and 2 pi).

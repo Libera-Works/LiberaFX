@@ -79,8 +79,8 @@ enum { LIBERA_RIBBON_HISTORY_HEAD = 1 };
    and color run on across the seam, and U runs over the full loop length (Stretch 0..1 over the loop; Tile repeats
    per loop length). A strip of fewer than three distinct points never closes and is drawn open. */
 enum { LIBERA_RIBBON_STRIP_CLOSED = 1, LIBERA_RIBBON_STRIP_FLAGS = 1 };
-/* #193, only among a topology's own flags (libera_ribbon_topology_strip_flags): a broken link cut this strip, so the
-   renderer's Loop does not close it. */
+/* #193, #451, only among a topology's own flags (libera_ribbon_topology_strip_flags): a broken link, filterLength or
+   maxSegment cut this strip, so the renderer's Loop does not close it. */
 enum { LIBERA_RIBBON_STRIP_TORN = 2 };
 
 /* Duplicate consecutive positions are collapsed. Fewer than two distinct

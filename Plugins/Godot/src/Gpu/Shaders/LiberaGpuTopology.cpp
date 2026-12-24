@@ -733,15 +733,20 @@ uint LiberaTopologyPreviousAlive(uint slot)
     return 0xffffffffu;
 }
 
-bool LiberaTopologyLinked(uint a, uint b)
+// Whether the chain goes on from a to b, however far apart they are.
+bool LiberaTopologyFollows(uint a, uint b)
 {
     if (a == 0xffffffffu || b == 0xffffffffu || a == b) return false;
     LiberaParticle pa = LiberaTopologyLoad(a);
     LiberaParticle pb = LiberaTopologyLoad(b);
-    bool younger = LiberaParticleGetAge(pb) < LiberaParticleGetAge(pa) || (LiberaParticleGetAge(pb) == LiberaParticleGetAge(pa) && b > a);
-    if (!younger) return false;
+    return LiberaParticleGetAge(pb) < LiberaParticleGetAge(pa) || (LiberaParticleGetAge(pb) == LiberaParticleGetAge(pa) && b > a);
+}
+
+bool LiberaTopologyLinked(uint a, uint b)
+{
+    if (!LiberaTopologyFollows(a, b)) return false;
     float limit = pc.MaxSegment;
-    return limit <= 0.0 || distance(LiberaParticleGetPosition(pa), LiberaParticleGetPosition(pb)) <= limit;
+    return limit <= 0.0 || distance(LiberaParticleGetPosition(LiberaTopologyLoad(a)), LiberaParticleGetPosition(LiberaTopologyLoad(b))) <= limit;
 }
 
 // #341 Planes bits 9-10: the value rows of a strip point, for a Procedural Material that reads particle values (0 none,
@@ -1017,11 +1022,11 @@ void LiberaTopologyBuildPairs(uint slot, uint rule)
         uint metric = LiberaTopologyMode(8u, 3u);
         uint best = 0xffffffffu;
         float bestReach = 0.0;
-        for (uint other = 0u; other < capacity; ++other)
+)LFX"
+R"LFX(        for (uint other = 0u; other < capacity; ++other)
         {
             if (other == slot || !LiberaTopologyAlive(other)) continue;
-)LFX"
-R"LFX(            float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
+            float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
             float before = LiberaTopologyReach(other);
             if (before < 0.0 || !LiberaTopologyEdge(slot, other, d)) continue;
             float candidate = before + (metric == 1u ? 1.0 : d);
@@ -1144,6 +1149,7 @@ void BuildMain(uvec3 id)
     }
     uvec4 meta = uvec4(0u, 0u, 0u, 0u);
     uint count = 0u;
+    bool torn = false; // #451: a strip that Max Segment or the Filter cut stays open with Loop
     if (rule == 1u)
     {
         meta = _Meta[slot];
@@ -1156,13 +1162,20 @@ void BuildMain(uvec3 id)
     else
     {
         // A chain starts where the previous live slot does not link to this one.
-        if (!LiberaTopologyAlive(slot) || LiberaTopologyLinked(LiberaTopologyPreviousAlive(slot), slot)) return;
+        if (!LiberaTopologyAlive(slot)) return;
+        uint before = LiberaTopologyPreviousAlive(slot);
+        if (LiberaTopologyLinked(before, slot)) return;
+        torn = LiberaTopologyFollows(before, slot);
         uint current = slot;
         count = 1u;
         for (uint guard = 0u; guard < pc.Capacity; ++guard)
         {
             uint next = LiberaTopologyNextAlive(current);
-            if (!LiberaTopologyLinked(current, next) || next == slot) break;
+            if (!LiberaTopologyLinked(current, next) || next == slot)
+            {
+                if (LiberaTopologyFollows(current, next)) torn = true;
+                break;
+            }
             current = next;
             count += 1u;
         }
@@ -1170,8 +1183,8 @@ void BuildMain(uvec3 id)
     if (count < 2u) return;
     // #186 Loop (Planes bit 8): a strip of three or more points is a ring. It gets one more point, the seam (the first
     // point again, U at the loop length), so its last segment closes the loop; bit 31 of the strip's first index marks it.
-    bool closed = (pc.Planes & 256u) != 0u && count >= 3u;
-    uint stored = closed ? count + 1u : count;
+    // The Filter (Neighbors.w) opens it (#451): a strip with a dropped link, the closing one too, is drawn as its open pieces.
+    float cut = pc.Neighbors.w;
     // Pass 1: the strip's length (u and the taper run along it), with the closing segment on a ring.
     float total = 0.0;
     LiberaTopologyPoint previous = LiberaTopologyStripPoint(slot, meta, 0u);
@@ -1186,12 +1199,17 @@ void BuildMain(uvec3 id)
             next = LiberaTopologyParticlePoint(chainSlot);
         }
         else next = LiberaTopologyStripPoint(slot, meta, j);
-        total += distance(previous.position, next.position);
+        float link = distance(previous.position, next.position);
+        if (cut > 0.0 && link > cut) torn = true;
+        total += link;
         previous = next;
     }
     // The taper runs along the open strip, as the CPU's topology applies it before the renderer's Loop.
     float openLength = total;
-    if (closed) total += distance(previous.position, opening.position);
+    float joining = distance(previous.position, opening.position);
+    bool closed = (pc.Planes & 256u) != 0u && count >= 3u && !torn && !(cut > 0.0 && joining > cut);
+    uint stored = closed ? count + 1u : count;
+    if (closed) total += joining;
     uint first = atomicAdd(_Counters[0u],stored);
     if (first + stored > pc.PointCapacity) return;
     uint segments = atomicAdd(_Counters[1u],stored - 1u);
@@ -1202,16 +1220,14 @@ void BuildMain(uvec3 id)
     float origin = rule == 1u && pc.UvMode == 4u ? _History[LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u].y : 0.0;
     chainSlot = slot;
     LiberaTopologyPoint strand = LiberaTopologyStripPoint(slot, meta, 0u);
-    float cut = pc.Neighbors.w;
     for (uint k = 0u; k < stored; ++k)
     {
         if (k == count)
         {
             // The seam of a ring: the first point again (as stored), with U at the loop length.
-            float closing = distance(strand.position, opening.position);
-            travelled += closing;
+            travelled += joining;
             if (segments + k - 1u < pc.SegmentCapacity)
-                _Segments[segments + k - 1u]=cut > 0.0 && closing > cut ? 0xffffffffu : first + k - 1u;
+                _Segments[segments + k - 1u]=first + k - 1u;
             float seamU = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, 1.0);
             uint seam = (first + k) * 3u;
             _Points[seam]=_Points[first * 3u];
@@ -1273,7 +1289,8 @@ void NeighborsMain(uvec3 id)
     for (uint other = 0u; alive && other < pc.Capacity; ++other)
     {
         if (other == slot || !LiberaTopologyAlive(other)) continue;
-        float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
+)LFX"
+R"LFX(        float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
         if (d > radius) continue;
         if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
         uint at = count < wanted ? count : wanted - 1u;
@@ -1286,8 +1303,7 @@ void NeighborsMain(uvec3 id)
             at -= 1u;
         }
         nearest[at] = d;
-)LFX"
-R"LFX(        slots[at] = other;
+        slots[at] = other;
     }
     uint base = LiberaTopologyHistoryBase(slot);
     for (uint q = 0u; q < 16u; ++q)
@@ -2128,15 +2144,20 @@ uint LiberaTopologyPreviousAlive(uint slot)
     return 0xffffffffu;
 }
 
-bool LiberaTopologyLinked(uint a, uint b)
+// Whether the chain goes on from a to b, however far apart they are.
+bool LiberaTopologyFollows(uint a, uint b)
 {
     if (a == 0xffffffffu || b == 0xffffffffu || a == b) return false;
     LiberaParticle pa = LiberaTopologyLoad(a);
     LiberaParticle pb = LiberaTopologyLoad(b);
-    bool younger = LiberaParticleGetAge(pb) < LiberaParticleGetAge(pa) || (LiberaParticleGetAge(pb) == LiberaParticleGetAge(pa) && b > a);
-    if (!younger) return false;
+    return LiberaParticleGetAge(pb) < LiberaParticleGetAge(pa) || (LiberaParticleGetAge(pb) == LiberaParticleGetAge(pa) && b > a);
+}
+
+bool LiberaTopologyLinked(uint a, uint b)
+{
+    if (!LiberaTopologyFollows(a, b)) return false;
     float limit = pc.MaxSegment;
-    return limit <= 0.0 || distance(LiberaParticleGetPosition(pa), LiberaParticleGetPosition(pb)) <= limit;
+    return limit <= 0.0 || distance(LiberaParticleGetPosition(LiberaTopologyLoad(a)), LiberaParticleGetPosition(LiberaTopologyLoad(b))) <= limit;
 }
 
 // #341 Planes bits 9-10: the value rows of a strip point, for a Procedural Material that reads particle values (0 none,
@@ -2412,11 +2433,11 @@ void LiberaTopologyBuildPairs(uint slot, uint rule)
         uint metric = LiberaTopologyMode(8u, 3u);
         uint best = 0xffffffffu;
         float bestReach = 0.0;
-        for (uint other = 0u; other < capacity; ++other)
+)LFX"
+R"LFX(        for (uint other = 0u; other < capacity; ++other)
         {
             if (other == slot || !LiberaTopologyAlive(other)) continue;
-)LFX"
-R"LFX(            float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
+            float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
             float before = LiberaTopologyReach(other);
             if (before < 0.0 || !LiberaTopologyEdge(slot, other, d)) continue;
             float candidate = before + (metric == 1u ? 1.0 : d);
@@ -2539,6 +2560,7 @@ void BuildMain(uvec3 id)
     }
     uvec4 meta = uvec4(0u, 0u, 0u, 0u);
     uint count = 0u;
+    bool torn = false; // #451: a strip that Max Segment or the Filter cut stays open with Loop
     if (rule == 1u)
     {
         meta = _Meta[slot];
@@ -2551,13 +2573,20 @@ void BuildMain(uvec3 id)
     else
     {
         // A chain starts where the previous live slot does not link to this one.
-        if (!LiberaTopologyAlive(slot) || LiberaTopologyLinked(LiberaTopologyPreviousAlive(slot), slot)) return;
+        if (!LiberaTopologyAlive(slot)) return;
+        uint before = LiberaTopologyPreviousAlive(slot);
+        if (LiberaTopologyLinked(before, slot)) return;
+        torn = LiberaTopologyFollows(before, slot);
         uint current = slot;
         count = 1u;
         for (uint guard = 0u; guard < pc.Capacity; ++guard)
         {
             uint next = LiberaTopologyNextAlive(current);
-            if (!LiberaTopologyLinked(current, next) || next == slot) break;
+            if (!LiberaTopologyLinked(current, next) || next == slot)
+            {
+                if (LiberaTopologyFollows(current, next)) torn = true;
+                break;
+            }
             current = next;
             count += 1u;
         }
@@ -2565,8 +2594,8 @@ void BuildMain(uvec3 id)
     if (count < 2u) return;
     // #186 Loop (Planes bit 8): a strip of three or more points is a ring. It gets one more point, the seam (the first
     // point again, U at the loop length), so its last segment closes the loop; bit 31 of the strip's first index marks it.
-    bool closed = (pc.Planes & 256u) != 0u && count >= 3u;
-    uint stored = closed ? count + 1u : count;
+    // The Filter (Neighbors.w) opens it (#451): a strip with a dropped link, the closing one too, is drawn as its open pieces.
+    float cut = pc.Neighbors.w;
     // Pass 1: the strip's length (u and the taper run along it), with the closing segment on a ring.
     float total = 0.0;
     LiberaTopologyPoint previous = LiberaTopologyStripPoint(slot, meta, 0u);
@@ -2581,12 +2610,17 @@ void BuildMain(uvec3 id)
             next = LiberaTopologyParticlePoint(chainSlot);
         }
         else next = LiberaTopologyStripPoint(slot, meta, j);
-        total += distance(previous.position, next.position);
+        float link = distance(previous.position, next.position);
+        if (cut > 0.0 && link > cut) torn = true;
+        total += link;
         previous = next;
     }
     // The taper runs along the open strip, as the CPU's topology applies it before the renderer's Loop.
     float openLength = total;
-    if (closed) total += distance(previous.position, opening.position);
+    float joining = distance(previous.position, opening.position);
+    bool closed = (pc.Planes & 256u) != 0u && count >= 3u && !torn && !(cut > 0.0 && joining > cut);
+    uint stored = closed ? count + 1u : count;
+    if (closed) total += joining;
     uint first = atomicAdd(_Counters[0u],stored);
     if (first + stored > pc.PointCapacity) return;
     uint segments = atomicAdd(_Counters[1u],stored - 1u);
@@ -2597,16 +2631,14 @@ void BuildMain(uvec3 id)
     float origin = rule == 1u && pc.UvMode == 4u ? _History[LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u].y : 0.0;
     chainSlot = slot;
     LiberaTopologyPoint strand = LiberaTopologyStripPoint(slot, meta, 0u);
-    float cut = pc.Neighbors.w;
     for (uint k = 0u; k < stored; ++k)
     {
         if (k == count)
         {
             // The seam of a ring: the first point again (as stored), with U at the loop length.
-            float closing = distance(strand.position, opening.position);
-            travelled += closing;
+            travelled += joining;
             if (segments + k - 1u < pc.SegmentCapacity)
-                _Segments[segments + k - 1u]=cut > 0.0 && closing > cut ? 0xffffffffu : first + k - 1u;
+                _Segments[segments + k - 1u]=first + k - 1u;
             float seamU = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, 1.0);
             uint seam = (first + k) * 3u;
             _Points[seam]=_Points[first * 3u];
@@ -2668,7 +2700,8 @@ void NeighborsMain(uvec3 id)
     for (uint other = 0u; alive && other < pc.Capacity; ++other)
     {
         if (other == slot || !LiberaTopologyAlive(other)) continue;
-        float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
+)LFX"
+R"LFX(        float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
         if (d > radius) continue;
         if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
         uint at = count < wanted ? count : wanted - 1u;
@@ -2681,8 +2714,7 @@ void NeighborsMain(uvec3 id)
             at -= 1u;
         }
         nearest[at] = d;
-)LFX"
-R"LFX(        slots[at] = other;
+        slots[at] = other;
     }
     uint base = LiberaTopologyHistoryBase(slot);
     for (uint q = 0u; q < 16u; ++q)
@@ -3523,15 +3555,20 @@ uint LiberaTopologyPreviousAlive(uint slot)
     return 0xffffffffu;
 }
 
-bool LiberaTopologyLinked(uint a, uint b)
+// Whether the chain goes on from a to b, however far apart they are.
+bool LiberaTopologyFollows(uint a, uint b)
 {
     if (a == 0xffffffffu || b == 0xffffffffu || a == b) return false;
     LiberaParticle pa = LiberaTopologyLoad(a);
     LiberaParticle pb = LiberaTopologyLoad(b);
-    bool younger = LiberaParticleGetAge(pb) < LiberaParticleGetAge(pa) || (LiberaParticleGetAge(pb) == LiberaParticleGetAge(pa) && b > a);
-    if (!younger) return false;
+    return LiberaParticleGetAge(pb) < LiberaParticleGetAge(pa) || (LiberaParticleGetAge(pb) == LiberaParticleGetAge(pa) && b > a);
+}
+
+bool LiberaTopologyLinked(uint a, uint b)
+{
+    if (!LiberaTopologyFollows(a, b)) return false;
     float limit = pc.MaxSegment;
-    return limit <= 0.0 || distance(LiberaParticleGetPosition(pa), LiberaParticleGetPosition(pb)) <= limit;
+    return limit <= 0.0 || distance(LiberaParticleGetPosition(LiberaTopologyLoad(a)), LiberaParticleGetPosition(LiberaTopologyLoad(b))) <= limit;
 }
 
 // #341 Planes bits 9-10: the value rows of a strip point, for a Procedural Material that reads particle values (0 none,
@@ -3807,11 +3844,11 @@ void LiberaTopologyBuildPairs(uint slot, uint rule)
         uint metric = LiberaTopologyMode(8u, 3u);
         uint best = 0xffffffffu;
         float bestReach = 0.0;
-        for (uint other = 0u; other < capacity; ++other)
+)LFX"
+R"LFX(        for (uint other = 0u; other < capacity; ++other)
         {
             if (other == slot || !LiberaTopologyAlive(other)) continue;
-)LFX"
-R"LFX(            float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
+            float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
             float before = LiberaTopologyReach(other);
             if (before < 0.0 || !LiberaTopologyEdge(slot, other, d)) continue;
             float candidate = before + (metric == 1u ? 1.0 : d);
@@ -3934,6 +3971,7 @@ void BuildMain(uvec3 id)
     }
     uvec4 meta = uvec4(0u, 0u, 0u, 0u);
     uint count = 0u;
+    bool torn = false; // #451: a strip that Max Segment or the Filter cut stays open with Loop
     if (rule == 1u)
     {
         meta = _Meta[slot];
@@ -3946,13 +3984,20 @@ void BuildMain(uvec3 id)
     else
     {
         // A chain starts where the previous live slot does not link to this one.
-        if (!LiberaTopologyAlive(slot) || LiberaTopologyLinked(LiberaTopologyPreviousAlive(slot), slot)) return;
+        if (!LiberaTopologyAlive(slot)) return;
+        uint before = LiberaTopologyPreviousAlive(slot);
+        if (LiberaTopologyLinked(before, slot)) return;
+        torn = LiberaTopologyFollows(before, slot);
         uint current = slot;
         count = 1u;
         for (uint guard = 0u; guard < pc.Capacity; ++guard)
         {
             uint next = LiberaTopologyNextAlive(current);
-            if (!LiberaTopologyLinked(current, next) || next == slot) break;
+            if (!LiberaTopologyLinked(current, next) || next == slot)
+            {
+                if (LiberaTopologyFollows(current, next)) torn = true;
+                break;
+            }
             current = next;
             count += 1u;
         }
@@ -3960,8 +4005,8 @@ void BuildMain(uvec3 id)
     if (count < 2u) return;
     // #186 Loop (Planes bit 8): a strip of three or more points is a ring. It gets one more point, the seam (the first
     // point again, U at the loop length), so its last segment closes the loop; bit 31 of the strip's first index marks it.
-    bool closed = (pc.Planes & 256u) != 0u && count >= 3u;
-    uint stored = closed ? count + 1u : count;
+    // The Filter (Neighbors.w) opens it (#451): a strip with a dropped link, the closing one too, is drawn as its open pieces.
+    float cut = pc.Neighbors.w;
     // Pass 1: the strip's length (u and the taper run along it), with the closing segment on a ring.
     float total = 0.0;
     LiberaTopologyPoint previous = LiberaTopologyStripPoint(slot, meta, 0u);
@@ -3976,12 +4021,17 @@ void BuildMain(uvec3 id)
             next = LiberaTopologyParticlePoint(chainSlot);
         }
         else next = LiberaTopologyStripPoint(slot, meta, j);
-        total += distance(previous.position, next.position);
+        float link = distance(previous.position, next.position);
+        if (cut > 0.0 && link > cut) torn = true;
+        total += link;
         previous = next;
     }
     // The taper runs along the open strip, as the CPU's topology applies it before the renderer's Loop.
     float openLength = total;
-    if (closed) total += distance(previous.position, opening.position);
+    float joining = distance(previous.position, opening.position);
+    bool closed = (pc.Planes & 256u) != 0u && count >= 3u && !torn && !(cut > 0.0 && joining > cut);
+    uint stored = closed ? count + 1u : count;
+    if (closed) total += joining;
     uint first = atomicAdd(_Counters[0u],stored);
     if (first + stored > pc.PointCapacity) return;
     uint segments = atomicAdd(_Counters[1u],stored - 1u);
@@ -3992,16 +4042,14 @@ void BuildMain(uvec3 id)
     float origin = rule == 1u && pc.UvMode == 4u ? _History[LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u].y : 0.0;
     chainSlot = slot;
     LiberaTopologyPoint strand = LiberaTopologyStripPoint(slot, meta, 0u);
-    float cut = pc.Neighbors.w;
     for (uint k = 0u; k < stored; ++k)
     {
         if (k == count)
         {
             // The seam of a ring: the first point again (as stored), with U at the loop length.
-            float closing = distance(strand.position, opening.position);
-            travelled += closing;
+            travelled += joining;
             if (segments + k - 1u < pc.SegmentCapacity)
-                _Segments[segments + k - 1u]=cut > 0.0 && closing > cut ? 0xffffffffu : first + k - 1u;
+                _Segments[segments + k - 1u]=first + k - 1u;
             float seamU = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, 1.0);
             uint seam = (first + k) * 3u;
             _Points[seam]=_Points[first * 3u];
@@ -4063,7 +4111,8 @@ void NeighborsMain(uvec3 id)
     for (uint other = 0u; alive && other < pc.Capacity; ++other)
     {
         if (other == slot || !LiberaTopologyAlive(other)) continue;
-        float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
+)LFX"
+R"LFX(        float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
         if (d > radius) continue;
         if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
         uint at = count < wanted ? count : wanted - 1u;
@@ -4076,8 +4125,7 @@ void NeighborsMain(uvec3 id)
             at -= 1u;
         }
         nearest[at] = d;
-)LFX"
-R"LFX(        slots[at] = other;
+        slots[at] = other;
     }
     uint base = LiberaTopologyHistoryBase(slot);
     for (uint q = 0u; q < 16u; ++q)
@@ -4918,15 +4966,20 @@ uint LiberaTopologyPreviousAlive(uint slot)
     return 0xffffffffu;
 }
 
-bool LiberaTopologyLinked(uint a, uint b)
+// Whether the chain goes on from a to b, however far apart they are.
+bool LiberaTopologyFollows(uint a, uint b)
 {
     if (a == 0xffffffffu || b == 0xffffffffu || a == b) return false;
     LiberaParticle pa = LiberaTopologyLoad(a);
     LiberaParticle pb = LiberaTopologyLoad(b);
-    bool younger = LiberaParticleGetAge(pb) < LiberaParticleGetAge(pa) || (LiberaParticleGetAge(pb) == LiberaParticleGetAge(pa) && b > a);
-    if (!younger) return false;
+    return LiberaParticleGetAge(pb) < LiberaParticleGetAge(pa) || (LiberaParticleGetAge(pb) == LiberaParticleGetAge(pa) && b > a);
+}
+
+bool LiberaTopologyLinked(uint a, uint b)
+{
+    if (!LiberaTopologyFollows(a, b)) return false;
     float limit = pc.MaxSegment;
-    return limit <= 0.0 || distance(LiberaParticleGetPosition(pa), LiberaParticleGetPosition(pb)) <= limit;
+    return limit <= 0.0 || distance(LiberaParticleGetPosition(LiberaTopologyLoad(a)), LiberaParticleGetPosition(LiberaTopologyLoad(b))) <= limit;
 }
 
 // #341 Planes bits 9-10: the value rows of a strip point, for a Procedural Material that reads particle values (0 none,
@@ -5202,11 +5255,11 @@ void LiberaTopologyBuildPairs(uint slot, uint rule)
         uint metric = LiberaTopologyMode(8u, 3u);
         uint best = 0xffffffffu;
         float bestReach = 0.0;
-        for (uint other = 0u; other < capacity; ++other)
+)LFX"
+R"LFX(        for (uint other = 0u; other < capacity; ++other)
         {
             if (other == slot || !LiberaTopologyAlive(other)) continue;
-)LFX"
-R"LFX(            float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
+            float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
             float before = LiberaTopologyReach(other);
             if (before < 0.0 || !LiberaTopologyEdge(slot, other, d)) continue;
             float candidate = before + (metric == 1u ? 1.0 : d);
@@ -5329,6 +5382,7 @@ void BuildMain(uvec3 id)
     }
     uvec4 meta = uvec4(0u, 0u, 0u, 0u);
     uint count = 0u;
+    bool torn = false; // #451: a strip that Max Segment or the Filter cut stays open with Loop
     if (rule == 1u)
     {
         meta = _Meta[slot];
@@ -5341,13 +5395,20 @@ void BuildMain(uvec3 id)
     else
     {
         // A chain starts where the previous live slot does not link to this one.
-        if (!LiberaTopologyAlive(slot) || LiberaTopologyLinked(LiberaTopologyPreviousAlive(slot), slot)) return;
+        if (!LiberaTopologyAlive(slot)) return;
+        uint before = LiberaTopologyPreviousAlive(slot);
+        if (LiberaTopologyLinked(before, slot)) return;
+        torn = LiberaTopologyFollows(before, slot);
         uint current = slot;
         count = 1u;
         for (uint guard = 0u; guard < pc.Capacity; ++guard)
         {
             uint next = LiberaTopologyNextAlive(current);
-            if (!LiberaTopologyLinked(current, next) || next == slot) break;
+            if (!LiberaTopologyLinked(current, next) || next == slot)
+            {
+                if (LiberaTopologyFollows(current, next)) torn = true;
+                break;
+            }
             current = next;
             count += 1u;
         }
@@ -5355,8 +5416,8 @@ void BuildMain(uvec3 id)
     if (count < 2u) return;
     // #186 Loop (Planes bit 8): a strip of three or more points is a ring. It gets one more point, the seam (the first
     // point again, U at the loop length), so its last segment closes the loop; bit 31 of the strip's first index marks it.
-    bool closed = (pc.Planes & 256u) != 0u && count >= 3u;
-    uint stored = closed ? count + 1u : count;
+    // The Filter (Neighbors.w) opens it (#451): a strip with a dropped link, the closing one too, is drawn as its open pieces.
+    float cut = pc.Neighbors.w;
     // Pass 1: the strip's length (u and the taper run along it), with the closing segment on a ring.
     float total = 0.0;
     LiberaTopologyPoint previous = LiberaTopologyStripPoint(slot, meta, 0u);
@@ -5371,12 +5432,17 @@ void BuildMain(uvec3 id)
             next = LiberaTopologyParticlePoint(chainSlot);
         }
         else next = LiberaTopologyStripPoint(slot, meta, j);
-        total += distance(previous.position, next.position);
+        float link = distance(previous.position, next.position);
+        if (cut > 0.0 && link > cut) torn = true;
+        total += link;
         previous = next;
     }
     // The taper runs along the open strip, as the CPU's topology applies it before the renderer's Loop.
     float openLength = total;
-    if (closed) total += distance(previous.position, opening.position);
+    float joining = distance(previous.position, opening.position);
+    bool closed = (pc.Planes & 256u) != 0u && count >= 3u && !torn && !(cut > 0.0 && joining > cut);
+    uint stored = closed ? count + 1u : count;
+    if (closed) total += joining;
     uint first = atomicAdd(_Counters[0u],stored);
     if (first + stored > pc.PointCapacity) return;
     uint segments = atomicAdd(_Counters[1u],stored - 1u);
@@ -5387,16 +5453,14 @@ void BuildMain(uvec3 id)
     float origin = rule == 1u && pc.UvMode == 4u ? _History[LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u].y : 0.0;
     chainSlot = slot;
     LiberaTopologyPoint strand = LiberaTopologyStripPoint(slot, meta, 0u);
-    float cut = pc.Neighbors.w;
     for (uint k = 0u; k < stored; ++k)
     {
         if (k == count)
         {
             // The seam of a ring: the first point again (as stored), with U at the loop length.
-            float closing = distance(strand.position, opening.position);
-            travelled += closing;
+            travelled += joining;
             if (segments + k - 1u < pc.SegmentCapacity)
-                _Segments[segments + k - 1u]=cut > 0.0 && closing > cut ? 0xffffffffu : first + k - 1u;
+                _Segments[segments + k - 1u]=first + k - 1u;
             float seamU = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, 1.0);
             uint seam = (first + k) * 3u;
             _Points[seam]=_Points[first * 3u];
@@ -5458,7 +5522,8 @@ void NeighborsMain(uvec3 id)
     for (uint other = 0u; alive && other < pc.Capacity; ++other)
     {
         if (other == slot || !LiberaTopologyAlive(other)) continue;
-        float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
+)LFX"
+R"LFX(        float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
         if (d > radius) continue;
         if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
         uint at = count < wanted ? count : wanted - 1u;
@@ -5471,8 +5536,7 @@ void NeighborsMain(uvec3 id)
             at -= 1u;
         }
         nearest[at] = d;
-)LFX"
-R"LFX(        slots[at] = other;
+        slots[at] = other;
     }
     uint base = LiberaTopologyHistoryBase(slot);
     for (uint q = 0u; q < 16u; ++q)
@@ -6313,15 +6377,20 @@ uint LiberaTopologyPreviousAlive(uint slot)
     return 0xffffffffu;
 }
 
-bool LiberaTopologyLinked(uint a, uint b)
+// Whether the chain goes on from a to b, however far apart they are.
+bool LiberaTopologyFollows(uint a, uint b)
 {
     if (a == 0xffffffffu || b == 0xffffffffu || a == b) return false;
     LiberaParticle pa = LiberaTopologyLoad(a);
     LiberaParticle pb = LiberaTopologyLoad(b);
-    bool younger = LiberaParticleGetAge(pb) < LiberaParticleGetAge(pa) || (LiberaParticleGetAge(pb) == LiberaParticleGetAge(pa) && b > a);
-    if (!younger) return false;
+    return LiberaParticleGetAge(pb) < LiberaParticleGetAge(pa) || (LiberaParticleGetAge(pb) == LiberaParticleGetAge(pa) && b > a);
+}
+
+bool LiberaTopologyLinked(uint a, uint b)
+{
+    if (!LiberaTopologyFollows(a, b)) return false;
     float limit = pc.MaxSegment;
-    return limit <= 0.0 || distance(LiberaParticleGetPosition(pa), LiberaParticleGetPosition(pb)) <= limit;
+    return limit <= 0.0 || distance(LiberaParticleGetPosition(LiberaTopologyLoad(a)), LiberaParticleGetPosition(LiberaTopologyLoad(b))) <= limit;
 }
 
 // #341 Planes bits 9-10: the value rows of a strip point, for a Procedural Material that reads particle values (0 none,
@@ -6597,11 +6666,11 @@ void LiberaTopologyBuildPairs(uint slot, uint rule)
         uint metric = LiberaTopologyMode(8u, 3u);
         uint best = 0xffffffffu;
         float bestReach = 0.0;
-        for (uint other = 0u; other < capacity; ++other)
+)LFX"
+R"LFX(        for (uint other = 0u; other < capacity; ++other)
         {
             if (other == slot || !LiberaTopologyAlive(other)) continue;
-)LFX"
-R"LFX(            float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
+            float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
             float before = LiberaTopologyReach(other);
             if (before < 0.0 || !LiberaTopologyEdge(slot, other, d)) continue;
             float candidate = before + (metric == 1u ? 1.0 : d);
@@ -6724,6 +6793,7 @@ void BuildMain(uvec3 id)
     }
     uvec4 meta = uvec4(0u, 0u, 0u, 0u);
     uint count = 0u;
+    bool torn = false; // #451: a strip that Max Segment or the Filter cut stays open with Loop
     if (rule == 1u)
     {
         meta = _Meta[slot];
@@ -6736,13 +6806,20 @@ void BuildMain(uvec3 id)
     else
     {
         // A chain starts where the previous live slot does not link to this one.
-        if (!LiberaTopologyAlive(slot) || LiberaTopologyLinked(LiberaTopologyPreviousAlive(slot), slot)) return;
+        if (!LiberaTopologyAlive(slot)) return;
+        uint before = LiberaTopologyPreviousAlive(slot);
+        if (LiberaTopologyLinked(before, slot)) return;
+        torn = LiberaTopologyFollows(before, slot);
         uint current = slot;
         count = 1u;
         for (uint guard = 0u; guard < pc.Capacity; ++guard)
         {
             uint next = LiberaTopologyNextAlive(current);
-            if (!LiberaTopologyLinked(current, next) || next == slot) break;
+            if (!LiberaTopologyLinked(current, next) || next == slot)
+            {
+                if (LiberaTopologyFollows(current, next)) torn = true;
+                break;
+            }
             current = next;
             count += 1u;
         }
@@ -6750,8 +6827,8 @@ void BuildMain(uvec3 id)
     if (count < 2u) return;
     // #186 Loop (Planes bit 8): a strip of three or more points is a ring. It gets one more point, the seam (the first
     // point again, U at the loop length), so its last segment closes the loop; bit 31 of the strip's first index marks it.
-    bool closed = (pc.Planes & 256u) != 0u && count >= 3u;
-    uint stored = closed ? count + 1u : count;
+    // The Filter (Neighbors.w) opens it (#451): a strip with a dropped link, the closing one too, is drawn as its open pieces.
+    float cut = pc.Neighbors.w;
     // Pass 1: the strip's length (u and the taper run along it), with the closing segment on a ring.
     float total = 0.0;
     LiberaTopologyPoint previous = LiberaTopologyStripPoint(slot, meta, 0u);
@@ -6766,12 +6843,17 @@ void BuildMain(uvec3 id)
             next = LiberaTopologyParticlePoint(chainSlot);
         }
         else next = LiberaTopologyStripPoint(slot, meta, j);
-        total += distance(previous.position, next.position);
+        float link = distance(previous.position, next.position);
+        if (cut > 0.0 && link > cut) torn = true;
+        total += link;
         previous = next;
     }
     // The taper runs along the open strip, as the CPU's topology applies it before the renderer's Loop.
     float openLength = total;
-    if (closed) total += distance(previous.position, opening.position);
+    float joining = distance(previous.position, opening.position);
+    bool closed = (pc.Planes & 256u) != 0u && count >= 3u && !torn && !(cut > 0.0 && joining > cut);
+    uint stored = closed ? count + 1u : count;
+    if (closed) total += joining;
     uint first = atomicAdd(_Counters[0u],stored);
     if (first + stored > pc.PointCapacity) return;
     uint segments = atomicAdd(_Counters[1u],stored - 1u);
@@ -6782,16 +6864,14 @@ void BuildMain(uvec3 id)
     float origin = rule == 1u && pc.UvMode == 4u ? _History[LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u].y : 0.0;
     chainSlot = slot;
     LiberaTopologyPoint strand = LiberaTopologyStripPoint(slot, meta, 0u);
-    float cut = pc.Neighbors.w;
     for (uint k = 0u; k < stored; ++k)
     {
         if (k == count)
         {
             // The seam of a ring: the first point again (as stored), with U at the loop length.
-            float closing = distance(strand.position, opening.position);
-            travelled += closing;
+            travelled += joining;
             if (segments + k - 1u < pc.SegmentCapacity)
-                _Segments[segments + k - 1u]=cut > 0.0 && closing > cut ? 0xffffffffu : first + k - 1u;
+                _Segments[segments + k - 1u]=first + k - 1u;
             float seamU = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, 1.0);
             uint seam = (first + k) * 3u;
             _Points[seam]=_Points[first * 3u];
@@ -6853,7 +6933,8 @@ void NeighborsMain(uvec3 id)
     for (uint other = 0u; alive && other < pc.Capacity; ++other)
     {
         if (other == slot || !LiberaTopologyAlive(other)) continue;
-        float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
+)LFX"
+R"LFX(        float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
         if (d > radius) continue;
         if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
         uint at = count < wanted ? count : wanted - 1u;
@@ -6866,8 +6947,7 @@ void NeighborsMain(uvec3 id)
             at -= 1u;
         }
         nearest[at] = d;
-)LFX"
-R"LFX(        slots[at] = other;
+        slots[at] = other;
     }
     uint base = LiberaTopologyHistoryBase(slot);
     for (uint q = 0u; q < 16u; ++q)
@@ -7708,15 +7788,20 @@ uint LiberaTopologyPreviousAlive(uint slot)
     return 0xffffffffu;
 }
 
-bool LiberaTopologyLinked(uint a, uint b)
+// Whether the chain goes on from a to b, however far apart they are.
+bool LiberaTopologyFollows(uint a, uint b)
 {
     if (a == 0xffffffffu || b == 0xffffffffu || a == b) return false;
     LiberaParticle pa = LiberaTopologyLoad(a);
     LiberaParticle pb = LiberaTopologyLoad(b);
-    bool younger = LiberaParticleGetAge(pb) < LiberaParticleGetAge(pa) || (LiberaParticleGetAge(pb) == LiberaParticleGetAge(pa) && b > a);
-    if (!younger) return false;
+    return LiberaParticleGetAge(pb) < LiberaParticleGetAge(pa) || (LiberaParticleGetAge(pb) == LiberaParticleGetAge(pa) && b > a);
+}
+
+bool LiberaTopologyLinked(uint a, uint b)
+{
+    if (!LiberaTopologyFollows(a, b)) return false;
     float limit = pc.MaxSegment;
-    return limit <= 0.0 || distance(LiberaParticleGetPosition(pa), LiberaParticleGetPosition(pb)) <= limit;
+    return limit <= 0.0 || distance(LiberaParticleGetPosition(LiberaTopologyLoad(a)), LiberaParticleGetPosition(LiberaTopologyLoad(b))) <= limit;
 }
 
 // #341 Planes bits 9-10: the value rows of a strip point, for a Procedural Material that reads particle values (0 none,
@@ -7992,11 +8077,11 @@ void LiberaTopologyBuildPairs(uint slot, uint rule)
         uint metric = LiberaTopologyMode(8u, 3u);
         uint best = 0xffffffffu;
         float bestReach = 0.0;
-        for (uint other = 0u; other < capacity; ++other)
+)LFX"
+R"LFX(        for (uint other = 0u; other < capacity; ++other)
         {
             if (other == slot || !LiberaTopologyAlive(other)) continue;
-)LFX"
-R"LFX(            float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
+            float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
             float before = LiberaTopologyReach(other);
             if (before < 0.0 || !LiberaTopologyEdge(slot, other, d)) continue;
             float candidate = before + (metric == 1u ? 1.0 : d);
@@ -8119,6 +8204,7 @@ void BuildMain(uvec3 id)
     }
     uvec4 meta = uvec4(0u, 0u, 0u, 0u);
     uint count = 0u;
+    bool torn = false; // #451: a strip that Max Segment or the Filter cut stays open with Loop
     if (rule == 1u)
     {
         meta = _Meta[slot];
@@ -8131,13 +8217,20 @@ void BuildMain(uvec3 id)
     else
     {
         // A chain starts where the previous live slot does not link to this one.
-        if (!LiberaTopologyAlive(slot) || LiberaTopologyLinked(LiberaTopologyPreviousAlive(slot), slot)) return;
+        if (!LiberaTopologyAlive(slot)) return;
+        uint before = LiberaTopologyPreviousAlive(slot);
+        if (LiberaTopologyLinked(before, slot)) return;
+        torn = LiberaTopologyFollows(before, slot);
         uint current = slot;
         count = 1u;
         for (uint guard = 0u; guard < pc.Capacity; ++guard)
         {
             uint next = LiberaTopologyNextAlive(current);
-            if (!LiberaTopologyLinked(current, next) || next == slot) break;
+            if (!LiberaTopologyLinked(current, next) || next == slot)
+            {
+                if (LiberaTopologyFollows(current, next)) torn = true;
+                break;
+            }
             current = next;
             count += 1u;
         }
@@ -8145,8 +8238,8 @@ void BuildMain(uvec3 id)
     if (count < 2u) return;
     // #186 Loop (Planes bit 8): a strip of three or more points is a ring. It gets one more point, the seam (the first
     // point again, U at the loop length), so its last segment closes the loop; bit 31 of the strip's first index marks it.
-    bool closed = (pc.Planes & 256u) != 0u && count >= 3u;
-    uint stored = closed ? count + 1u : count;
+    // The Filter (Neighbors.w) opens it (#451): a strip with a dropped link, the closing one too, is drawn as its open pieces.
+    float cut = pc.Neighbors.w;
     // Pass 1: the strip's length (u and the taper run along it), with the closing segment on a ring.
     float total = 0.0;
     LiberaTopologyPoint previous = LiberaTopologyStripPoint(slot, meta, 0u);
@@ -8161,12 +8254,17 @@ void BuildMain(uvec3 id)
             next = LiberaTopologyParticlePoint(chainSlot);
         }
         else next = LiberaTopologyStripPoint(slot, meta, j);
-        total += distance(previous.position, next.position);
+        float link = distance(previous.position, next.position);
+        if (cut > 0.0 && link > cut) torn = true;
+        total += link;
         previous = next;
     }
     // The taper runs along the open strip, as the CPU's topology applies it before the renderer's Loop.
     float openLength = total;
-    if (closed) total += distance(previous.position, opening.position);
+    float joining = distance(previous.position, opening.position);
+    bool closed = (pc.Planes & 256u) != 0u && count >= 3u && !torn && !(cut > 0.0 && joining > cut);
+    uint stored = closed ? count + 1u : count;
+    if (closed) total += joining;
     uint first = atomicAdd(_Counters[0u],stored);
     if (first + stored > pc.PointCapacity) return;
     uint segments = atomicAdd(_Counters[1u],stored - 1u);
@@ -8177,16 +8275,14 @@ void BuildMain(uvec3 id)
     float origin = rule == 1u && pc.UvMode == 4u ? _History[LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u].y : 0.0;
     chainSlot = slot;
     LiberaTopologyPoint strand = LiberaTopologyStripPoint(slot, meta, 0u);
-    float cut = pc.Neighbors.w;
     for (uint k = 0u; k < stored; ++k)
     {
         if (k == count)
         {
             // The seam of a ring: the first point again (as stored), with U at the loop length.
-            float closing = distance(strand.position, opening.position);
-            travelled += closing;
+            travelled += joining;
             if (segments + k - 1u < pc.SegmentCapacity)
-                _Segments[segments + k - 1u]=cut > 0.0 && closing > cut ? 0xffffffffu : first + k - 1u;
+                _Segments[segments + k - 1u]=first + k - 1u;
             float seamU = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, 1.0);
             uint seam = (first + k) * 3u;
             _Points[seam]=_Points[first * 3u];
@@ -8248,7 +8344,8 @@ void NeighborsMain(uvec3 id)
     for (uint other = 0u; alive && other < pc.Capacity; ++other)
     {
         if (other == slot || !LiberaTopologyAlive(other)) continue;
-        float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
+)LFX"
+R"LFX(        float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
         if (d > radius) continue;
         if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
         uint at = count < wanted ? count : wanted - 1u;
@@ -8261,8 +8358,7 @@ void NeighborsMain(uvec3 id)
             at -= 1u;
         }
         nearest[at] = d;
-)LFX"
-R"LFX(        slots[at] = other;
+        slots[at] = other;
     }
     uint base = LiberaTopologyHistoryBase(slot);
     for (uint q = 0u; q < 16u; ++q)

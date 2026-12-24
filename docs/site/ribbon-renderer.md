@@ -79,7 +79,7 @@ Turn on **Loop** to join each strip's last point back to its first, for a ring, 
 * Width, color, facing and twist run on across the join; there is no seam in the geometry.
 * U runs over the whole loop: Stretch goes 0 to 1 once round; Tile repeats per loop length, so pick a **Repeat length** that divides the loop for a seamless texture.
 * A strip with two points or fewer is drawn open. When the last point already sits on the first, it is the join, not an extra segment.
-* Loop applies to every strip the card draws: each strip of a topology closes on its own. A strip that **Filter** or **Break longer than** cuts is drawn as its open pieces.
+* Loop applies to every strip the card draws: each strip of a topology closes on its own. A strip that **Filter** or **Break longer than** cuts is drawn as its open pieces. When every link is short enough but the way from the last point back to the first is longer than the **Filter** allows, the strip stays open too.
 
 It works the same on CPU Ribbon, GPU Ribbon and Direct Ribbon Renderers, and on Point Lists, histories and ◆ topologies. On a trail it joins the head to the tail end, which is rarely what you want. A Render Graph that thins the ribbon by Normalized Age makes the join visible, because Age runs from the last point (0) round to the first (1).
 
