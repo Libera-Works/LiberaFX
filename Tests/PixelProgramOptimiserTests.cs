@@ -95,7 +95,7 @@ internal static class PixelProgramOptimiserTests
     {
         float[] numbers = [.5f, 1.5f, 2.5f, 3.5f, 6.5f, 12.5f, -.5f, -1.5f, -2.5f, .49999997f, 2.4999998f, 0, 7];
         (uint Kind, int Value)[] places = [.. new[] { ProceduralResourceSchema.NoiseKind, ProceduralResourceSchema.CurlNoiseKind, ProceduralResourceSchema.TilesKind }
-            .SelectMany(kind => new[] { (kind, 0), (kind, 1) }), (Kind("NormalMap"), 1)];
+            .SelectMany(kind => new[] { (kind, 0), (kind, 1) }), (Kind("NormalMap"), 1), (Kind("SpriteFlipbookUV"), 0)];
         static uint Kind(string name) => (uint)Array.IndexOf([.. ProceduralResourceSchema.PixelNames], name);
         foreach (var (kind, value) in places)
             for (var mode = 0; mode < (ProceduralResourceSchema.PixelMode(kind)?.Names.Length ?? 1); ++mode)

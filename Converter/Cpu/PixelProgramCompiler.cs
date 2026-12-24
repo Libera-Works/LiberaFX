@@ -368,7 +368,8 @@ internal sealed class PixelProgramCompiler
             case PictureKind.SpriteFlipbookUv:
             {
                 int Cell(int cell) => Step(PixelStepKind.SpriteFlipbookUv, In(0), variant: cell);
-                result = IsWired(node, 0) ? Step(PixelStepKind.Lerp, Cell(0), Cell(1), Splat(V(0))) : Cell(node.Values[0] >= .5f ? 1 : 0);
+                // One cell or the other: a place between two cells is in neither.
+                result = IsWired(node, 0) ? Step(PixelStepKind.Lerp, Cell(1), Cell(0), Step(PixelStepKind.Less, Splat(V(0)), Splat(.5f))) : Cell(node.Values[0] >= .5f ? 1 : 0);
                 break;
             }
             case PictureKind.SpriteTime: result = Step(PixelStepKind.Swizzle, Step(PixelStepKind.SpriteTime), Splat(V(0))); break;
