@@ -7,6 +7,8 @@ description: The product and design decisions made with the user for LIBERA FX, 
 
 These are decisions the user made, not suggestions. A design, an implementation, a review or a page that goes against one of them is wrong until the user changes the decision. Each line says what was decided, the issue or date, and a short reason, so the decision can be applied again without asking.
 
+The aim behind all of them, with six questions for every new feature: `docs/design/vision.md` (#78).
+
 ## Where to look
 
 | Area | Reference |

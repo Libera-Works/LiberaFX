@@ -139,3 +139,7 @@
 - **Values that come back from the GPU stay empty, never wrong**: World Fields of GPU particles or Fluid 3D, Fluid Fields, Particle Fields and Point Sets of GPU particles, Scene Depth. Core writes the one warning that names them and the effect's outputs. *Why:* a server must not lose a hit that decides the game without a word.
 - **Accepted and refused alike**: a package that is refused with graphics for its lifetime is refused without them too.
 - **A new value that comes back from the GPU** goes into `SpawnableHost::noGraphicsWarning` (`Core/Source/Host/LbSpawnableHostGraphics.cpp`).
+
+## Dropped until a real scene needs it (2026-12-24)
+
+- **Drawing only the living particles in Unreal and Unity** (#330, stage 3 of #309): at most 1.9 ms with 60 effects of 16,384 slots that are nearly empty, 0.1 ms or less with one. Godot does it (#295).
