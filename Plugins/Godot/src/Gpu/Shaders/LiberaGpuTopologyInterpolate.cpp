@@ -274,6 +274,14 @@ float LiberaTopologyStripAcross(float held, float reach, uint right)
     return right != 0u ? 0.5 + 0.5 * (held / reach) : 0.5 - 0.5 * (held / reach);
 }
 
+// Which edge of the picture a corner is (0: v = 0), as on a CPU ribbon (#511). A CPU strip takes its side in LIBERA's axes, a GPU strip in the
+// host's (x, y, z: LIBERA's axes there). Where the host's axes are LIBERA's in a mirror, as Godot's are, the cross product points the other
+// way. The second plane of a cross ribbon takes two of them, so it is right already.
+uint LiberaTopologyStripEdge(uint right, uint plane, vec3 x, vec3 y, vec3 z)
+{
+    return plane != 1u && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
+}
+
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
 // octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
 // float (a texture copy may canonicalize NaN bit patterns). 0 = no Normal: the strip keeps the draw's facing there.
@@ -476,7 +484,8 @@ vec3 LiberaInterpolateCurve(uint curve, vec3 p0, vec3 p1, vec3 p2, vec3 p3, floa
     vec3 b = p2 - p1;
     vec3 c = p3 - p1;
     if (curve == 2u) return p1 + b * t;
-    float t2 = t * t;
+)LFX"
+R"LFX(    float t2 = t * t;
     float t3 = t2 * t;
     if (curve == 0u)
         return p1 + 0.5 * (a * (2.0 * t2 - t - t3) + b * (t + 4.0 * t2 - 3.0 * t3) + c * (t3 - t2));
@@ -488,8 +497,7 @@ vec3 LiberaInterpolateCurve(uint curve, vec3 p0, vec3 p1, vec3 p2, vec3 p3, floa
 vec3 LiberaInterpolatePlace(uint i, uint first, uint last, bool closed, uint step)
 {
     uint curve = pc.Curve;
-)LFX"
-R"LFX(    // A ring's seam (its last point) is its first point again.
+    // A ring's seam (its last point) is its first point again.
     uint a = closed && i == last ? first : i;
     vec3 p1 = LiberaInterpolatePosition(a);
     if (step == 0u && curve != 1u) return p1;
@@ -885,6 +893,14 @@ float LiberaTopologyStripAcross(float held, float reach, uint right)
     return right != 0u ? 0.5 + 0.5 * (held / reach) : 0.5 - 0.5 * (held / reach);
 }
 
+// Which edge of the picture a corner is (0: v = 0), as on a CPU ribbon (#511). A CPU strip takes its side in LIBERA's axes, a GPU strip in the
+// host's (x, y, z: LIBERA's axes there). Where the host's axes are LIBERA's in a mirror, as Godot's are, the cross product points the other
+// way. The second plane of a cross ribbon takes two of them, so it is right already.
+uint LiberaTopologyStripEdge(uint right, uint plane, vec3 x, vec3 y, vec3 z)
+{
+    return plane != 1u && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
+}
+
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
 // octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
 // float (a texture copy may canonicalize NaN bit patterns). 0 = no Normal: the strip keeps the draw's facing there.
@@ -1087,7 +1103,8 @@ vec3 LiberaInterpolateCurve(uint curve, vec3 p0, vec3 p1, vec3 p2, vec3 p3, floa
     vec3 b = p2 - p1;
     vec3 c = p3 - p1;
     if (curve == 2u) return p1 + b * t;
-    float t2 = t * t;
+)LFX"
+R"LFX(    float t2 = t * t;
     float t3 = t2 * t;
     if (curve == 0u)
         return p1 + 0.5 * (a * (2.0 * t2 - t - t3) + b * (t + 4.0 * t2 - 3.0 * t3) + c * (t3 - t2));
@@ -1099,8 +1116,7 @@ vec3 LiberaInterpolateCurve(uint curve, vec3 p0, vec3 p1, vec3 p2, vec3 p3, floa
 vec3 LiberaInterpolatePlace(uint i, uint first, uint last, bool closed, uint step)
 {
     uint curve = pc.Curve;
-)LFX"
-R"LFX(    // A ring's seam (its last point) is its first point again.
+    // A ring's seam (its last point) is its first point again.
     uint a = closed && i == last ? first : i;
     vec3 p1 = LiberaInterpolatePosition(a);
     if (step == 0u && curve != 1u) return p1;
@@ -1496,6 +1512,14 @@ float LiberaTopologyStripAcross(float held, float reach, uint right)
     return right != 0u ? 0.5 + 0.5 * (held / reach) : 0.5 - 0.5 * (held / reach);
 }
 
+// Which edge of the picture a corner is (0: v = 0), as on a CPU ribbon (#511). A CPU strip takes its side in LIBERA's axes, a GPU strip in the
+// host's (x, y, z: LIBERA's axes there). Where the host's axes are LIBERA's in a mirror, as Godot's are, the cross product points the other
+// way. The second plane of a cross ribbon takes two of them, so it is right already.
+uint LiberaTopologyStripEdge(uint right, uint plane, vec3 x, vec3 y, vec3 z)
+{
+    return plane != 1u && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
+}
+
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
 // octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
 // float (a texture copy may canonicalize NaN bit patterns). 0 = no Normal: the strip keeps the draw's facing there.
@@ -1698,7 +1722,8 @@ vec3 LiberaInterpolateCurve(uint curve, vec3 p0, vec3 p1, vec3 p2, vec3 p3, floa
     vec3 b = p2 - p1;
     vec3 c = p3 - p1;
     if (curve == 2u) return p1 + b * t;
-    float t2 = t * t;
+)LFX"
+R"LFX(    float t2 = t * t;
     float t3 = t2 * t;
     if (curve == 0u)
         return p1 + 0.5 * (a * (2.0 * t2 - t - t3) + b * (t + 4.0 * t2 - 3.0 * t3) + c * (t3 - t2));
@@ -1710,8 +1735,7 @@ vec3 LiberaInterpolateCurve(uint curve, vec3 p0, vec3 p1, vec3 p2, vec3 p3, floa
 vec3 LiberaInterpolatePlace(uint i, uint first, uint last, bool closed, uint step)
 {
     uint curve = pc.Curve;
-)LFX"
-R"LFX(    // A ring's seam (its last point) is its first point again.
+    // A ring's seam (its last point) is its first point again.
     uint a = closed && i == last ? first : i;
     vec3 p1 = LiberaInterpolatePosition(a);
     if (step == 0u && curve != 1u) return p1;
@@ -2107,6 +2131,14 @@ float LiberaTopologyStripAcross(float held, float reach, uint right)
     return right != 0u ? 0.5 + 0.5 * (held / reach) : 0.5 - 0.5 * (held / reach);
 }
 
+// Which edge of the picture a corner is (0: v = 0), as on a CPU ribbon (#511). A CPU strip takes its side in LIBERA's axes, a GPU strip in the
+// host's (x, y, z: LIBERA's axes there). Where the host's axes are LIBERA's in a mirror, as Godot's are, the cross product points the other
+// way. The second plane of a cross ribbon takes two of them, so it is right already.
+uint LiberaTopologyStripEdge(uint right, uint plane, vec3 x, vec3 y, vec3 z)
+{
+    return plane != 1u && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
+}
+
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
 // octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
 // float (a texture copy may canonicalize NaN bit patterns). 0 = no Normal: the strip keeps the draw's facing there.
@@ -2309,7 +2341,8 @@ vec3 LiberaInterpolateCurve(uint curve, vec3 p0, vec3 p1, vec3 p2, vec3 p3, floa
     vec3 b = p2 - p1;
     vec3 c = p3 - p1;
     if (curve == 2u) return p1 + b * t;
-    float t2 = t * t;
+)LFX"
+R"LFX(    float t2 = t * t;
     float t3 = t2 * t;
     if (curve == 0u)
         return p1 + 0.5 * (a * (2.0 * t2 - t - t3) + b * (t + 4.0 * t2 - 3.0 * t3) + c * (t3 - t2));
@@ -2321,8 +2354,7 @@ vec3 LiberaInterpolateCurve(uint curve, vec3 p0, vec3 p1, vec3 p2, vec3 p3, floa
 vec3 LiberaInterpolatePlace(uint i, uint first, uint last, bool closed, uint step)
 {
     uint curve = pc.Curve;
-)LFX"
-R"LFX(    // A ring's seam (its last point) is its first point again.
+    // A ring's seam (its last point) is its first point again.
     uint a = closed && i == last ? first : i;
     vec3 p1 = LiberaInterpolatePosition(a);
     if (step == 0u && curve != 1u) return p1;

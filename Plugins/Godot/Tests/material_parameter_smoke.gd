@@ -182,6 +182,8 @@ func run() -> void:
 			await shape_model(renderer)
 	await uv_rows("cpu-sprite")
 	await uv_rows("direct-ribbon")
+	if not compatibility:
+		await ribbon_edges()
 	for engine in ["cpu", "gpu"]:
 		if compatibility and engine == "gpu":
 			continue
@@ -190,7 +192,8 @@ func run() -> void:
 		await ribbon_values(engine + "-trail")
 		await ribbon_tiles(engine + "-chain")
 		await ribbon_normal("normal-" + engine + "-chain", Vector3(0.6, 0, -0.8))
-		await ribbon_normal("bump-" + engine + "-chain", BUMP_CHAIN[engine])
+		await ribbon_normal("bump-" + engine + "-chain", BUMP_CHAIN)
+		await ribbon_normal("bumpmirror-" + engine + "-chain", BUMP_CHAIN)
 		for renderer in ["sprite", "model"]:
 			await ribbon_normal("bump-" + engine + "-" + renderer, BUMP_FLAT[renderer])
 		await ribbon_normal("normalcamera-" + engine + "-chain", Vector3(0.6, 0, 0.8)) # its Z looks at the viewer
@@ -613,10 +616,43 @@ func ribbon_values(ribbon: String) -> void:
 	await finish(players)
 
 
+# #511: an Engine Material on a rising ribbon, red where V < 0.5 and blue elsewhere: a GPU ribbon has its red edge on the side where the CPU ribbon has it.
+func ribbon_edges() -> void:
+	var sides := []
+	for engine in ["cpu", "gpu"]:
+		# What an Engine Material on a GPU ribbon has to do in Godot (docs/site/ribbon-renderer.md).
+		var fetch := "" if engine == "cpu" else "#include \"res://addons/liberafx/shaders/libera_metaball.gdshaderinc\"\nvoid vertex() { LIBERA_METABALL_VERTEX }\n"
+		var material := ShaderMaterial.new()
+		material.shader = Shader.new()
+		material.shader.code = "shader_type spatial;\nrender_mode unshaded, cull_disabled;\n" + fetch + "void fragment() { ALBEDO = vec3(step(UV.y, 0.5), 0.0, step(0.5, UV.y)); }"
+		var players: Array = await start("surface-" + engine + "-ribbon", material)
+		if players.is_empty():
+			return
+		await step(players, 90)
+		var seen := await picture("edges-" + engine + "-ribbon")
+		var middle := pixel(seen, PLACES[1], 0.0).x
+		var red := Vector2.ZERO # the sum of the columns, and how many
+		var blue := Vector2.ZERO
+		for y in range(0, seen.get_height(), 4):
+			for x in seen.get_width():
+				if absf(x - middle) > 0.6 * seen.get_height() / camera.size:
+					continue
+				var colour := seen.get_pixel(x, y)
+				if colour.r > 0.5:
+					red += Vector2(x, 1)
+				elif colour.b > 0.5:
+					blue += Vector2(x, 1)
+		if check(red.y > 20 and blue.y > 20, "edges-%s-ribbon: both halves are drawn (%d, %d)" % [engine, red.y, blue.y]):
+			sides.append(signf(blue.x / blue.y - red.x / red.y))
+		await finish(players)
+	print("OBS edges of the CPU and the GPU ribbon: ", sides)
+	check(sides.size() == 2 and sides[0] == sides[1], "V = 0 is on the same side of a CPU and a GPU ribbon (%s)" % [sides])
+
+
 # The normals of the bump-* effects: a picture in the Normal slot that leans by (0.28, -0.6) along U and V. On the strip U runs down, from
 # the oldest particle, and V along (0.8, 0, 0.6). Sprites and the flat model show it in the axes of the camera: U to the right, V down on a sprite and up on a Plane.
-# The V of a GPU ribbon runs the other way across the strip in Godot alone (its draw takes the side in Godot's mirrored axes), so its lean does too.
-const BUMP_CHAIN := {"cpu": Vector3(-0.03, -0.28, -0.9595), "gpu": Vector3(0.93, -0.28, -0.2395)}
+# bumpmirror-*: the same under a mirrored Draw Matrix (#511). The strip has the same places and the same UV.
+const BUMP_CHAIN := Vector3(-0.03, -0.28, -0.9595)
 const BUMP_FLAT := {"sprite": Vector3(0.28, 0.6, 0.7494), "model": Vector3(0.28, -0.6, 0.7494)}
 
 # #490: Surface Normal / 2 + 0.5 on a strip that faces (0.6, 0, -0.8) in LIBERA's axes, whose Z is Godot's -Z.

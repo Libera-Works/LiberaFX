@@ -1612,6 +1612,14 @@ float LiberaTopologyStripAcross(float held, float reach, uint right)
     return right != 0u ? 0.5 + 0.5 * (held / reach) : 0.5 - 0.5 * (held / reach);
 }
 
+// Which edge of the picture a corner is (0: v = 0), as on a CPU ribbon (#511). A CPU strip takes its side in LIBERA's axes, a GPU strip in the
+// host's (x, y, z: LIBERA's axes there). Where the host's axes are LIBERA's in a mirror, as Godot's are, the cross product points the other
+// way. The second plane of a cross ribbon takes two of them, so it is right already.
+uint LiberaTopologyStripEdge(uint right, uint plane, vec3 x, vec3 y, vec3 z)
+{
+    return plane != 1u && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
+}
+
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
 // octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
 // float (a texture copy may canonicalize NaN bit patterns). 0 = no Normal: the strip keeps the draw's facing there.
@@ -1743,7 +1751,8 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
         LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
             LiberaRibbonSpareTangent(j, first, last, closed, pieces)));
     if (turned <= last && closed)
-    {
+)LFX"
+R"LFX(    {
         // The seam is the first point again (#186).
         vec4 seam = _Points[last * 3u + 2u];
         _Points[last * 3u + 2u]=vec4(seam.x, _Points[first * 3u + 2u].y, seam.z, seam.w);
@@ -1754,8 +1763,7 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
         uint step = (i - first) % pieces;
         if (step == 0u) continue;
         LiberaRibbonSpareStore(i, LiberaTopologyStripSpare(asuint(_Points[(i - step) * 3u + 2u].y),
-)LFX"
-R"LFX(            asuint(_Points[(i - step + pieces) * 3u + 2u].y), float(step) / float(pieces)));
+            asuint(_Points[(i - step + pieces) * 3u + 2u].y), float(step) / float(pieces)));
     }
 }
 #endif
@@ -3619,6 +3627,14 @@ float LiberaTopologyStripAcross(float held, float reach, uint right)
     return right != 0u ? 0.5 + 0.5 * (held / reach) : 0.5 - 0.5 * (held / reach);
 }
 
+// Which edge of the picture a corner is (0: v = 0), as on a CPU ribbon (#511). A CPU strip takes its side in LIBERA's axes, a GPU strip in the
+// host's (x, y, z: LIBERA's axes there). Where the host's axes are LIBERA's in a mirror, as Godot's are, the cross product points the other
+// way. The second plane of a cross ribbon takes two of them, so it is right already.
+uint LiberaTopologyStripEdge(uint right, uint plane, vec3 x, vec3 y, vec3 z)
+{
+    return plane != 1u && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
+}
+
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
 // octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
 // float (a texture copy may canonicalize NaN bit patterns). 0 = no Normal: the strip keeps the draw's facing there.
@@ -3750,7 +3766,8 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
         LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
             LiberaRibbonSpareTangent(j, first, last, closed, pieces)));
     if (turned <= last && closed)
-    {
+)LFX"
+R"LFX(    {
         // The seam is the first point again (#186).
         vec4 seam = _Points[last * 3u + 2u];
         _Points[last * 3u + 2u]=vec4(seam.x, _Points[first * 3u + 2u].y, seam.z, seam.w);
@@ -3761,8 +3778,7 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
         uint step = (i - first) % pieces;
         if (step == 0u) continue;
         LiberaRibbonSpareStore(i, LiberaTopologyStripSpare(asuint(_Points[(i - step) * 3u + 2u].y),
-)LFX"
-R"LFX(            asuint(_Points[(i - step + pieces) * 3u + 2u].y), float(step) / float(pieces)));
+            asuint(_Points[(i - step + pieces) * 3u + 2u].y), float(step) / float(pieces)));
     }
 }
 #endif
@@ -5626,6 +5642,14 @@ float LiberaTopologyStripAcross(float held, float reach, uint right)
     return right != 0u ? 0.5 + 0.5 * (held / reach) : 0.5 - 0.5 * (held / reach);
 }
 
+// Which edge of the picture a corner is (0: v = 0), as on a CPU ribbon (#511). A CPU strip takes its side in LIBERA's axes, a GPU strip in the
+// host's (x, y, z: LIBERA's axes there). Where the host's axes are LIBERA's in a mirror, as Godot's are, the cross product points the other
+// way. The second plane of a cross ribbon takes two of them, so it is right already.
+uint LiberaTopologyStripEdge(uint right, uint plane, vec3 x, vec3 y, vec3 z)
+{
+    return plane != 1u && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
+}
+
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
 // octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
 // float (a texture copy may canonicalize NaN bit patterns). 0 = no Normal: the strip keeps the draw's facing there.
@@ -5757,7 +5781,8 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
         LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
             LiberaRibbonSpareTangent(j, first, last, closed, pieces)));
     if (turned <= last && closed)
-    {
+)LFX"
+R"LFX(    {
         // The seam is the first point again (#186).
         vec4 seam = _Points[last * 3u + 2u];
         _Points[last * 3u + 2u]=vec4(seam.x, _Points[first * 3u + 2u].y, seam.z, seam.w);
@@ -5768,8 +5793,7 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
         uint step = (i - first) % pieces;
         if (step == 0u) continue;
         LiberaRibbonSpareStore(i, LiberaTopologyStripSpare(asuint(_Points[(i - step) * 3u + 2u].y),
-)LFX"
-R"LFX(            asuint(_Points[(i - step + pieces) * 3u + 2u].y), float(step) / float(pieces)));
+            asuint(_Points[(i - step + pieces) * 3u + 2u].y), float(step) / float(pieces)));
     }
 }
 #endif

@@ -280,6 +280,14 @@ float LiberaTopologyStripAcross(float held, float reach, uint right)
     return right != 0u ? 0.5 + 0.5 * (held / reach) : 0.5 - 0.5 * (held / reach);
 }
 
+// Which edge of the picture a corner is (0: v = 0), as on a CPU ribbon (#511). A CPU strip takes its side in LIBERA's axes, a GPU strip in the
+// host's (x, y, z: LIBERA's axes there). Where the host's axes are LIBERA's in a mirror, as Godot's are, the cross product points the other
+// way. The second plane of a cross ribbon takes two of them, so it is right already.
+uint LiberaTopologyStripEdge(uint right, uint plane, vec3 x, vec3 y, vec3 z)
+{
+    return plane != 1u && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
+}
+
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
 // octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
 // float (a texture copy may canonicalize NaN bit patterns). 0 = no Normal: the strip keeps the draw's facing there.
@@ -429,7 +437,9 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
         !(isfinite(color.x) && isfinite(color.y) && isfinite(color.z) && isfinite(color.w))) return o;
     o.position = projected;
     o.color = vec4(color.rgb * pc.TargetLight, color.a);
-    o.uv = vec2(strip.x, LiberaTopologyStripAcross(held, halfWidth, right));
+    uint edge = LiberaTopologyStripEdge(right, plane, (pc.SimToHost*vec4(1.0, 0.0, 0.0, 0.0)).xyz,
+        (pc.SimToHost*vec4(0.0, 1.0, 0.0, 0.0)).xyz, (pc.SimToHost*vec4(0.0, 0.0, 1.0, 0.0)).xyz);
+    o.uv = vec2(strip.x, LiberaTopologyStripAcross(held, halfWidth, edge));
     o.valid = 1u;
     return o;
 }
@@ -731,6 +741,14 @@ float LiberaTopologyStripAcross(float held, float reach, uint right)
     return right != 0u ? 0.5 + 0.5 * (held / reach) : 0.5 - 0.5 * (held / reach);
 }
 
+// Which edge of the picture a corner is (0: v = 0), as on a CPU ribbon (#511). A CPU strip takes its side in LIBERA's axes, a GPU strip in the
+// host's (x, y, z: LIBERA's axes there). Where the host's axes are LIBERA's in a mirror, as Godot's are, the cross product points the other
+// way. The second plane of a cross ribbon takes two of them, so it is right already.
+uint LiberaTopologyStripEdge(uint right, uint plane, vec3 x, vec3 y, vec3 z)
+{
+    return plane != 1u && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
+}
+
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
 // octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
 // float (a texture copy may canonicalize NaN bit patterns). 0 = no Normal: the strip keeps the draw's facing there.
@@ -880,7 +898,9 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
         !(isfinite(color.x) && isfinite(color.y) && isfinite(color.z) && isfinite(color.w))) return o;
     o.position = projected;
     o.color = vec4(color.rgb * pc.TargetLight, color.a);
-    o.uv = vec2(strip.x, LiberaTopologyStripAcross(held, halfWidth, right));
+    uint edge = LiberaTopologyStripEdge(right, plane, (pc.SimToHost*vec4(1.0, 0.0, 0.0, 0.0)).xyz,
+        (pc.SimToHost*vec4(0.0, 1.0, 0.0, 0.0)).xyz, (pc.SimToHost*vec4(0.0, 0.0, 1.0, 0.0)).xyz);
+    o.uv = vec2(strip.x, LiberaTopologyStripAcross(held, halfWidth, edge));
     o.valid = 1u;
     return o;
 }

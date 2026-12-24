@@ -121,8 +121,10 @@ LiberaTopologySurfaceVertex LiberaTopologySurfaceCorner(uint quad, uint corner, 
     v.position = corner3;
     v.normal = float4(facing, 0.0);
     v.color = color;
+    uint edge = LiberaTopologyStripEdge(right, plane, LIBERA_TRANSFORM(SimToHost, float4(1.0, 0.0, 0.0, 0.0)).xyz,
+        LIBERA_TRANSFORM(SimToHost, float4(0.0, 1.0, 0.0, 0.0)).xyz, LIBERA_TRANSFORM(SimToHost, float4(0.0, 0.0, 1.0, 0.0)).xyz);
     // #341: z, w the segment's first point and the place along it, for the particle values of a Procedural Material.
-    v.uv0 = float4(strip.x, LiberaTopologyStripAcross(held, halfWidth, right), float(a), float(end));
+    v.uv0 = float4(strip.x, LiberaTopologyStripAcross(held, halfWidth, edge), float(a), float(end));
     return v;
 }
 

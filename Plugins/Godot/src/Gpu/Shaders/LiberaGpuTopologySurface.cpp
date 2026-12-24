@@ -281,6 +281,14 @@ float LiberaTopologyStripAcross(float held, float reach, uint right)
     return right != 0u ? 0.5 + 0.5 * (held / reach) : 0.5 - 0.5 * (held / reach);
 }
 
+// Which edge of the picture a corner is (0: v = 0), as on a CPU ribbon (#511). A CPU strip takes its side in LIBERA's axes, a GPU strip in the
+// host's (x, y, z: LIBERA's axes there). Where the host's axes are LIBERA's in a mirror, as Godot's are, the cross product points the other
+// way. The second plane of a cross ribbon takes two of them, so it is right already.
+uint LiberaTopologyStripEdge(uint right, uint plane, vec3 x, vec3 y, vec3 z)
+{
+    return plane != 1u && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
+}
+
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
 // octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
 // float (a texture copy may canonicalize NaN bit patterns). 0 = no Normal: the strip keeps the draw's facing there.
@@ -458,8 +466,10 @@ LiberaTopologySurfaceVertex LiberaTopologySurfaceCorner(uint quad, uint corner, 
     v.position = corner3;
     v.normal = vec4(facing, 0.0);
     v.color = color;
+    uint edge = LiberaTopologyStripEdge(right, plane, (pc.SimToHost*vec4(1.0, 0.0, 0.0, 0.0)).xyz,
+        (pc.SimToHost*vec4(0.0, 1.0, 0.0, 0.0)).xyz, (pc.SimToHost*vec4(0.0, 0.0, 1.0, 0.0)).xyz);
     // #341: z, w the segment's first point and the place along it, for the particle values of a Procedural Material.
-    v.uv0 = vec4(strip.x, LiberaTopologyStripAcross(held, halfWidth, right), float(a), float(end));
+    v.uv0 = vec4(strip.x, LiberaTopologyStripAcross(held, halfWidth, edge), float(a), float(end));
     return v;
 }
 
@@ -467,7 +477,8 @@ LiberaTopologySurfaceVertex LiberaTopologySurfaceCorner(uint quad, uint corner, 
 void ExpandMain(uvec3 id)
 {
     uint maxVertices = pc.MaxVertices - pc.MaxVertices % 6u;
-    uint quads = min(_Counters[1u], pc.SegmentCapacity) * max(pc.Planes, 1u);
+)LFX"
+R"LFX(    uint quads = min(_Counters[1u], pc.SegmentCapacity) * max(pc.Planes, 1u);
     if (id.x == 0u)
     {
         _DrawArgs[0u]=min(quads * 6u, maxVertices);
@@ -484,8 +495,7 @@ void ExpandMain(uvec3 id)
     LiberaTopologySurfaceVertex c5 = LiberaTopologySurfaceCorner(quad, 5u, valid);
     if (!valid)
     {
-)LFX"
-R"LFX(        // Not drawn: six coincident vertices (zero-area triangles).
+        // Not drawn: six coincident vertices (zero-area triangles).
         c0.position = vec4(0.0, 0.0, 0.0, 1.0);
         c0.color = vec4(0.0, 0.0, 0.0, 0.0);
         c1 = c0;

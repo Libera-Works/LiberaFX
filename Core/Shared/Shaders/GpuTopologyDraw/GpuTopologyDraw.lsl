@@ -85,7 +85,9 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
         !(isfinite(color.x) && isfinite(color.y) && isfinite(color.z) && isfinite(color.w))) return o;
     o.position = projected;
     o.color = float4(color.rgb * LIBERA_CONST(TargetLight), color.a);
-    o.uv = float2(strip.x, LiberaTopologyStripAcross(held, halfWidth, right));
+    uint edge = LiberaTopologyStripEdge(right, plane, LIBERA_TRANSFORM(SimToHost, float4(1.0, 0.0, 0.0, 0.0)).xyz,
+        LIBERA_TRANSFORM(SimToHost, float4(0.0, 1.0, 0.0, 0.0)).xyz, LIBERA_TRANSFORM(SimToHost, float4(0.0, 0.0, 1.0, 0.0)).xyz);
+    o.uv = float2(strip.x, LiberaTopologyStripAcross(held, halfWidth, edge));
     o.valid = 1u;
     return o;
 }

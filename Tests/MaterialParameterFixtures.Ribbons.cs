@@ -17,6 +17,7 @@ namespace LiberaFx.Tests;
 //                                 The strips do not turn to the camera: they face (0.6, 0, -0.8), to the right and to the front
 //   bump-{cpu,gpu}-{chain,sprite,model}.lfxp   the same with a picture in the material's Normal slot that leans by (0.28, -0.6) along U and V (#490). Sprites and
 //                                 the flat model show it in the axes of the camera
+//   bumpmirror-{cpu,gpu}-chain.lfxp   the strip of bump-* under a Draw Matrix that mirrors X (#511)
 internal static partial class MaterialParameterFixtures
 {
     private static void WriteRibbons(string directory)
@@ -32,6 +33,7 @@ internal static partial class MaterialParameterFixtures
             Save($"tile-{engine}-chain", RibbonGraph(engine, "TopologyChain", Pixel(0), Tile));
             Save($"normal-{engine}-chain", RibbonGraph(engine, "TopologyChain", Normal(false), Turned));
             Save($"bump-{engine}-chain", RibbonGraph(engine, "TopologyChain", Bumped(false), Turned));
+            Save($"bumpmirror-{engine}-chain", Mirrored(RibbonGraph(engine, "TopologyChain", Bumped(false), Turned)));
             foreach (var renderer in new[] { "sprite", "model" }) Save($"bump-{engine}-{renderer}", RendererGraph($"{engine}-{renderer}", Bumped(true)));
             Save($"normalcamera-{engine}-chain", RibbonGraph(engine, "TopologyChain", Normal(true), Turned));
         }
@@ -45,6 +47,19 @@ internal static partial class MaterialParameterFixtures
             ? Changed(node, RibbonRendererSchema.Is, card => Link(recipe, attribute.Contains(':') ? attribute : card.Kind == RibbonRendererSchema.GpuKind
                 ? GpuAttribute(new(attribute, LiberaFx.Converter.Gpu.GpuType.Float)) : ParticleAttributeFixtures.Pin(attribute), 0)(card)) : node)]
     };
+
+    // The owner's matrix with X the other way round.
+    private static GraphSnapshot Mirrored(GraphSnapshot graph)
+    {
+        var mirror = Node("Transform", Parameter("scale", "vector3", new[] { -1.0, 1, 1 }));
+        var placed = graph.Connections.Single(wire => wire.TargetPortId == "drawMatrix");
+        return graph with
+        {
+            Nodes = [.. graph.Nodes, mirror],
+            Connections = [.. graph.Connections.Where(wire => wire != placed), new(placed.SourceNodeId, mirror.Id, "parent", "value"),
+                new(mirror.Id, placed.TargetNodeId, "drawMatrix", "value")]
+        };
+    }
 
     private static NodeParameterSnapshot[] Tile =>
         [Parameter("uvMode", "enum:864fea49-8719-4c36-a7d1-1f3000000e01", 1), Parameter("repeatLength", "float", 0.25)];

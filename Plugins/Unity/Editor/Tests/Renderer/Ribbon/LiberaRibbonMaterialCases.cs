@@ -19,7 +19,8 @@ namespace LiberaFx.Unity.Editor
                 foreach (var package in new[] { "values-cpu-chain", "values-gpu-chain", "values-cpu-trail", "values-gpu-trail", "color-cpu-trail",
                     "color-gpu-trail", "tile-cpu-chain", "tile-gpu-chain", "tile-direct-ribbon",
                     "normal-cpu-chain", "normal-gpu-chain", "normalcamera-cpu-chain", "normalcamera-gpu-chain",
-                    "bump-cpu-chain", "bump-gpu-chain", "bump-cpu-sprite", "bump-gpu-sprite", "bump-cpu-model", "bump-gpu-model" })
+                    "bump-cpu-chain", "bump-gpu-chain", "bump-cpu-sprite", "bump-gpu-sprite", "bump-cpu-model", "bump-gpu-model",
+                    "bumpmirror-cpu-chain", "bumpmirror-gpu-chain" })
                     yield return new Case { name = (urp ? "URP, ribbon " : "Ribbon ") + package, package = package, shader = "Mesh", ribbon = true, urp = urp };
         }
 

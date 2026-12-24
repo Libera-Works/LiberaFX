@@ -25,6 +25,8 @@ internal static partial class MaterialParameterFixtures
 
     private static void WriteSurfaces(string directory)
     {
+        // #511: a CPU ribbon with the Engine Material, to see that the picture lies on a GPU ribbon the same way.
+        File.WriteAllBytes(Path.Combine(directory, "surface-cpu-ribbon.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Surface("cpu-ribbon", ""))));
         foreach (var renderer in Surfaces)
             foreach (var blend in new[] { "", "alpha", "additive", "opaque", "masked", "cut", "corner" })
             {
@@ -86,17 +88,17 @@ internal static partial class MaterialParameterFixtures
             materialPin = CpuParticleSchema.PortId(child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleInputMaterial").Id);
             system = Node("DirectDraw") with { ChildGraph = child };
         }
-        else if (renderer == "gpu-ribbon")
+        else if (renderer is "gpu-ribbon" or "cpu-ribbon")
         {
             // Short trails behind the particles.
-            (system, materialPin, var layer) = ParticleRibbon(true, Node("TopologyTrail", Parameter("points", "int", 16), Parameter("maxAge", "float", 0.5)), 0);
+            (system, materialPin, var layer) = ParticleRibbon(renderer == "gpu-ribbon", Node("TopologyTrail", Parameter("points", "int", 16), Parameter("maxAge", "float", 0.5)), 0);
             modelPin = null;
             nodes.Add(layer);
         }
         else
             (system, materialPin, modelPin) = renderer.StartsWith("gpu", StringComparison.Ordinal) ? Gpu(model, "", metaball: metaball) : Cpu(model, "", metaball: metaball);
         // The particles are black; a Procedural Material is multiplied by the colour after the Render Graph.
-        if (renderer.StartsWith("cpu", StringComparison.Ordinal)) system = Changed(system, CpuParticleSchema.IsRenderer, White);
+        if (renderer.StartsWith("cpu", StringComparison.Ordinal) && renderer != "cpu-ribbon") system = Changed(system, CpuParticleSchema.IsRenderer, White);
         else if (renderer.StartsWith("gpu", StringComparison.Ordinal) && renderer != "gpu-ribbon") system = Changed(system, GpuRenderGraph.IsRenderer, White);
         nodes.Add(system);
         edges.Add(new(owner.Id, system.Id, "drawMatrix", "value"));

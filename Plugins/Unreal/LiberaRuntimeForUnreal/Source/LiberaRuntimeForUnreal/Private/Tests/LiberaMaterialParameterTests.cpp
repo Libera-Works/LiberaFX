@@ -942,7 +942,8 @@ bool FLiberaRibbonMaterialPixelTest::RunTest(const FString&)
     for (const auto* package : {TEXT("values-cpu-chain"), TEXT("values-gpu-chain"), TEXT("values-cpu-trail"), TEXT("values-gpu-trail"),
              TEXT("color-cpu-trail"), TEXT("color-gpu-trail"), TEXT("tile-cpu-chain"), TEXT("tile-gpu-chain"), TEXT("tile-direct-ribbon"),
              TEXT("normal-cpu-chain"), TEXT("normal-gpu-chain"), TEXT("normalcamera-cpu-chain"), TEXT("normalcamera-gpu-chain"),
-             TEXT("bump-cpu-chain"), TEXT("bump-gpu-chain"), TEXT("bump-cpu-sprite"), TEXT("bump-gpu-sprite"), TEXT("bump-cpu-model"), TEXT("bump-gpu-model")})
+             TEXT("bump-cpu-chain"), TEXT("bump-gpu-chain"), TEXT("bump-cpu-sprite"), TEXT("bump-gpu-sprite"), TEXT("bump-cpu-model"), TEXT("bump-gpu-model"),
+             TEXT("bumpmirror-cpu-chain"), TEXT("bumpmirror-gpu-chain")})
     {
         auto shown = FShown{};
         const auto name = FString(TEXT("ribbon ")) + package;

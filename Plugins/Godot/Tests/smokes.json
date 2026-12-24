@@ -3570,6 +3570,10 @@
           "to": "surface-gpu-metaball-masked.lfxp"
         },
         {
+          "from": "material-parameters/surface-cpu-ribbon.lfxp",
+          "to": "surface-cpu-ribbon.lfxp"
+        },
+        {
           "from": "material-parameters/surface-gpu-ribbon.lfxp",
           "to": "surface-gpu-ribbon.lfxp"
         },
@@ -3758,6 +3762,10 @@
           "to": "bump-cpu-chain.lfxp"
         },
         {
+          "from": "material-parameters/bumpmirror-cpu-chain.lfxp",
+          "to": "bumpmirror-cpu-chain.lfxp"
+        },
+        {
           "from": "material-parameters/bump-cpu-sprite.lfxp",
           "to": "bump-cpu-sprite.lfxp"
         },
@@ -3768,6 +3776,10 @@
         {
           "from": "material-parameters/bump-gpu-chain.lfxp",
           "to": "bump-gpu-chain.lfxp"
+        },
+        {
+          "from": "material-parameters/bumpmirror-gpu-chain.lfxp",
+          "to": "bumpmirror-gpu-chain.lfxp"
         },
         {
           "from": "material-parameters/bump-gpu-sprite.lfxp",
