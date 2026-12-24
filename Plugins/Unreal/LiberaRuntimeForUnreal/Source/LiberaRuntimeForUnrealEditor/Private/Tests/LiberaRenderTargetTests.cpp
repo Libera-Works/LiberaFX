@@ -344,6 +344,7 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
         Save(flatBefore, FPaths::GetBaseFilename(file) + TEXT("-flat-before"));
         Save(scene, FPaths::GetBaseFilename(file) + TEXT("-flat"));
         Save(slot, FPaths::GetBaseFilename(file) + TEXT("-slot"));
+        LiberaTestCapture::Save(FPaths::GetBaseFilename(file) + TEXT("-slot"), slotTexture, slot);
         const auto sceneChanged = CountDifferent(scene, flatBefore, 2e-3f, largest);
         const auto covered = slotCoverage(slot, largestSlot);
         AddInfo(FString::Printf(TEXT("%s over a flat background: %d scene pixels changed (largest %f), %d slot pixels (largest |RG| %f)"),
