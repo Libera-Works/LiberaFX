@@ -415,7 +415,7 @@ internal static class EffectNodeTests
         Require(result.Ended == 2 && result.Finished, $"Both instances end by themselves ({result.Ended}, {result.Finished}).");
     }
 
-    /// <summary>The engine smokes' package: On Start spawns two Effect nodes of the bundled hit-impact sample, which
+    /// <summary>The engine smokes' package: On Start spawns two Effect nodes of an old hit effect, which
     /// share one body, at x = -offset and x = +offset. Both end by themselves, and then the effect ends.</summary>
     public static void WriteFixtures(string directory)
     {
@@ -461,10 +461,10 @@ internal static class EffectNodeTests
         return (graph, left, right);
     }
 
-    // A short burst: one CPU system that emits 8 particles at start, each living 0.5 s.
+    // A short burst that ends by itself. It draws models: Unreal's check counts the drawn models of each instance.
     private static GraphSnapshot Burst()
     {
-        var path = Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", "HitMarkBasic.lfxproj");
+        var path = Path.Combine(AppContext.BaseDirectory, "PastAssets", "ReferenceHitImpact", "ReferenceHitImpact.lfxproj");
         return EffectNodeAssets.Load(path).Root;
     }
 
