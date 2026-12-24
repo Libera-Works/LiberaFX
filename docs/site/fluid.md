@@ -104,6 +104,8 @@ Changing model loads its preset at the current grid; force nodes and World force
 
 Water is a grid simulation. Splashes are transported water fractions: no detached droplets or particle liquid. For top-down shallow water, a Fluid 2D is cheaper.
 
+![Two fluids of water on a floor: a thin jet falls into a clear pool, and a thicker one throws up spray](images/fluid-3d-water.jpg)
+
 The volume is drawn by ray marching the box. **Ray march steps** (8 to 512) trades quality for cost. The simulation runs in buffers; at the end of each frame its result is copied into two half-precision 3D textures (velocity and density; temperature, smoke and water fraction), and the ray march reads them with hardware trilinear filtering. GPU particles that read the fluid still read the simulation's buffer, so they match CPU particles.
 
 ![Fluid 3D architecture: 3D domain grid, forces, ray march volume, and Local/World Field outputs](images/diagrams/fluid-3d-architecture.png)
