@@ -310,7 +310,7 @@ auto bind(const std::uint8_t* package, std::size_t size, std::uint32_t slot, con
     out.assign(package, package + size);
     if (from == container.key) return Result::Ok;
     // The key is the first 16 bytes of a SHA-256: the package names it only in the slot's library entry and in the
-    // Point Set tables (table kind 13 + key). Every copy is replaced; the result must load with the new key in the slot.
+    // Point Set tables (table kind 17 + key). Every copy is replaced; the result must load with the new key in the slot.
     for (auto at = std::size_t{}; at + 16 <= out.size();)
     {
         if (std::equal(from.begin(), from.end(), out.begin() + static_cast<std::ptrdiff_t>(at)))

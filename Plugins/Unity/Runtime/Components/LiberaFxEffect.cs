@@ -769,7 +769,8 @@ namespace LiberaFx.Unity
                 // A handler stopped the effect or started it again: Play did what it was asked. Failed has told its error.
                 if (host != current) return host == null && failed ? NativeResult.InternalError : NativeResult.Ok;
                 if (result != NativeResult.Ok)
-                    return FailPlayback(result, "Native Spawnable initialization failed: " + result + ".", current);
+                    return FailPlayback(result, result == NativeResult.UnsupportedBinary ? "The effect was exported by another version of LIBERA FX. Export it again."
+                        : "Native Spawnable initialization failed: " + result + ".", current);
                 return NativeResult.Ok;
             }
             catch (Exception error)

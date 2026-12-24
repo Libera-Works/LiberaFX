@@ -1,6 +1,8 @@
+using System.Buffers.Binary;
 using System.Text;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Services.Bake;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Converter.Gpu;
 
@@ -8,8 +10,8 @@ namespace LiberaFx.Services.PointSets;
 
 /// <summary>
 /// #244 (shared-libraries.md §5.4): the attribute layout of a soft Point Set library. A .lfxpts file lists the columns its
-/// output gives (the built-in columns its source stores, then user columns: none today, as a library holds no Point
-/// Attributes card; the effect's own card makes them); a package
+/// output gives (the built-in columns its source stores, then the columns of its points: the Letter of a Text, the values of a
+/// Point File; a library holds no Point Attributes card, the effect's own card makes such columns); a package
 /// slot lists the columns of the library the effect reads. A library fits a slot when it gives every column the slot
 /// lists with the same type; extra columns are fine.
 /// Encoding: u8 count, then per column u8 width (1..4 floats), u8 name length (1..64), ASCII name.
@@ -39,9 +41,13 @@ public static class PointSetLibraryColumns
         _ => Mesh
     };
 
-    /// <summary>The built-in columns of the payload's source followed by the given user columns.</summary>
-    public static IReadOnlyList<PointAttributeColumns.Column> Of(byte[] payload, IReadOnlyList<PointAttributeColumns.Column>? user) =>
-        [.. BuiltIn(payload), .. user ?? []];
+    /// <summary>The built-in columns of the payload's source followed by the columns that its points bring (#447).</summary>
+    public static IReadOnlyList<PointAttributeColumns.Column> Of(byte[] payload) => [.. BuiltIn(payload), .. Own(payload)];
+
+    // Source 8: u8 8, u32 length, the LFBK, which names its columns.
+    private static IEnumerable<PointAttributeColumns.Column> Own(byte[] payload) => payload is not [8, _, _, _, _, ..] ? []
+        : BakeFile.Read(payload.AsSpan(5, BinaryPrimitives.ReadInt32LittleEndian(payload.AsSpan(1)))).Columns
+            .Select(column => new PointAttributeColumns.Column(column.Name, column.Width));
 
     public static void Write(BinaryWriter writer, IReadOnlyList<PointAttributeColumns.Column> columns)
     {

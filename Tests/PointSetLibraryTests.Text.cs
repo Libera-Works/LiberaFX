@@ -6,8 +6,8 @@ using LiberaFx.Tests;
 using System.Text.Json;
 
 // #116: a Text card in a Point Set library. As curves it is a source like a Procedural Spline: the particles stand where the
-// effect's own text puts them, hard and soft. As points it carries the columns Letter, Line and so on, whose numbers belong to
-// one effect, while a library is stored once for all: it is refused when it is saved, and not only at the build of an effect.
+// effect's own text puts them, hard and soft. As points it carries the columns Letter, Line and so on (#447): the library names
+// them, and each effect gives them its own places.
 internal static partial class PointSetLibraryTests
 {
     private static void TextCard()
@@ -21,11 +21,29 @@ internal static partial class PointSetLibraryTests
         Require(knots.All(knot => particles.Any(at => Enumerable.Range(0, 3).All(lane => Math.Abs(at[lane] - knot[lane]) < 1e-4))) &&
             particles.All(at => knots.Any(knot => Enumerable.Range(0, 3).All(lane => Math.Abs(at[lane] - knot[lane]) < 1e-4))), "The particles stand on the knots of the letters.");
 
+        // An effect that reads none of the attributes: all are in the library, and its slot asks for none.
         foreach (var points in new[] { "outline", "fill", "both" })
-            Throws(() => Library(WithText(graph, points), null, soft: false, out _), "Letter, Line");
-        // One that is there already, or is changed later, still ends in the same words at the build.
-        var changed = asset with { Graph = WithText(asset.Graph, "outline") };
-        Throws(() => SpawnableGroupPackage.Compile(PointSetLibrary.Resolve(hard, _ => changed)), "Letter, Line");
+        {
+            var plain = WithText(graph, points);
+            var from = Library(plain, null, soft: false, out var saved, "Letters");
+            Native(plain, from, saved, swap: false, everything: true);
+            var stored = SpawnableGroupPackage.Compile(from).PointSetLibraries.Single();
+            Require(TextPointSource.Columns.All(column => stored.Columns.Any(item => item == column)) && !stored.Reads.Any(column => column.Name == "Letter"),
+                "The library lists the attributes of the text, and an effect asks only for what it reads.");
+        }
+        // Two effects that read Letter and the others, where each has a place of its own for them.
+        var file = Array.Empty<byte>();
+        foreach (var name in new[] { "CpuTextBurst", "CpuTextReveal" })
+        {
+            var effect = ParticleSamples.Create(name);
+            var from = Library(effect, null, soft: false, out var saved, "Letters");
+            Require(Native(effect, from, saved, swap: false, everything: true).Length > 0, name + " plays from the library.");
+            var slot = SpawnableGroupPackage.Compile(from).PointSetLibraries.Single();
+            Require(slot.Reads.Any(column => column is { Name: "Letter", Width: 1 }) && slot.Reads.Any(column => column.Name is "LetterPlace" or "LetterCenter"),
+                "The slot asks for the attributes that the effect reads.");
+            file = PointSetLibrary.WriteContainer(saved.Id, saved.Name, slot.Output, saved.Revision, slot.Payload);
+            Require(PointSetLibrary.ReadContainer(file).Columns.Any(column => column is { Name: "LetterCenter", Width: 3 }), "The library file names the attributes.");
+        }
     }
 
     private static GraphSnapshot WithText(GraphSnapshot graph, string points) => Change(graph, TextPointSource.TextKind, "points", points);

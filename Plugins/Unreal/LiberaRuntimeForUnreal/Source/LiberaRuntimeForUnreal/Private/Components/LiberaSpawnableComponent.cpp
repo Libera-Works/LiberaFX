@@ -310,6 +310,8 @@ auto ULiberaSpawnableComponent::CreateHost() -> ELiberaRuntimeResult
         result=liberafx::SpawnableHost::create(MoveTemp(package),options,projectNodes.GetData(),projectNodes.Num(),ordinary);
         if (result==liberafx::Result::Ok) { host.reset(ordinary.release()); }
     }
+    if (result == liberafx::Result::UnsupportedBinary)
+        LastError = Package->GetName() + TEXT(": the effect was exported by another version of LIBERA FX. Export it again.");
     if (result == liberafx::Result::Ok) result = host->setCoordinateBasis(coordinates);
     if (result == liberafx::Result::Ok) result = host->setTimeScale(TimeScale);
     if (result == liberafx::Result::Ok && PlaySeed) result = host->setSeed(*PlaySeed); // #213: before the first advance

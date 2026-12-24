@@ -37,13 +37,44 @@ public sealed class BakedPoints(IReadOnlyList<PointAttributeColumns.Column> colu
         writer.Write(bytes.Length);
         writer.Write(bytes);
         writer.Write((byte)kept.Length);
+        foreach (var column in kept) writer.Write(Place(column, scope, set));
+    }
+
+    /// <summary>The value of the count byte that says: the LFBK names its columns, and the reader's table places them.</summary>
+    private const byte ByName = 255;
+
+    /// <summary>The source record of a Point Set library, the same for all its readers: all columns, by the names in the LFBK.</summary>
+    internal void WriteLibrary(BinaryWriter writer)
+    {
+        writer.Write((byte)8);
+        writer.Write(Bytes.Length);
+        writer.Write(Bytes);
+        writer.Write(ByName);
+    }
+
+    /// <summary>
+    /// What a reader's table says about a library's columns: u8 count, then for each one that it reads u8 length, the name in
+    /// ASCII and u8 the user column of the scope.
+    /// </summary>
+    internal static void WritePlaces(BinaryWriter writer, IReadOnlyList<PointAttributeColumns.Column> columns,
+        IReadOnlyList<PointAttributeColumns.Column> scope, IReadOnlySet<string> reads, string set)
+    {
+        var kept = columns.Where(column => reads.Contains(column.Name)).ToArray();
+        writer.Write((byte)kept.Length);
         foreach (var column in kept)
         {
-            var index = 0;
-            while (index < scope.Count && scope[index].Name != column.Name) index++;
-            if (index == scope.Count) throw new InvalidDataException($"Point Set '{set}': attribute '{column.Name}' is not in the scope's list.");
-            writer.Write((byte)index);
+            var name = System.Text.Encoding.ASCII.GetBytes(column.Name);
+            writer.Write((byte)name.Length);
+            writer.Write(name);
+            writer.Write(Place(column, scope, set));
         }
+    }
+
+    private static byte Place(PointAttributeColumns.Column column, IReadOnlyList<PointAttributeColumns.Column> scope, string set)
+    {
+        for (var index = 0; index < scope.Count; index++)
+            if (scope[index].Name == column.Name) return (byte)index;
+        throw new InvalidDataException($"Point Set '{set}': attribute '{column.Name}' is not in the scope's list.");
     }
 }
 

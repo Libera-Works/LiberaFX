@@ -244,7 +244,7 @@ constexpr auto seedSourceOf(std::uint32_t flags) noexcept -> PackageSeedSource
 // From the first 24 bytes alone; false when they are no package header. The rest of the package is not checked.
 LIBERA_RUNTIME_CORE_API bool readPackageSeedSource(const std::uint8_t* bytes, std::size_t byteCount, PackageSeedSource& out) noexcept;
 inline constexpr std::uint8_t kLbPackageLibrarySpriteAnimation = 1u;
-// #215: a Point Set table source (table kind 13 + key); flag kLbPackageLibrarySoft: no payload, the engine registers
+// #215: a Point Set table source (table kind 17 + key); flag kLbPackageLibrarySoft: no payload, the engine registers
 // the library's .lfxpts file (libera_library_register).
 inline constexpr std::uint8_t kLbPackageLibraryPointSet = 2u;
 inline constexpr std::uint8_t kLbPackageLibrarySoft = 1u;

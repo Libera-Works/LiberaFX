@@ -84,7 +84,7 @@ public static class PointSetLibrary
     public static void ValidateGraph(GraphSnapshot graph)
     {
         if (graph.Nodes.FirstOrDefault(node => InstanceKinds.Contains(node.Kind.Value)) is { } bad)
-            throw new InvalidDataException($"'{bad.Name}': a Point Set library holds sets every effect builds the same way (Procedural Model, Procedural Spline, Point File, Engine Mesh, and a Text as curves). Particles, topologies, game slots, skinned meshes and constraints stay in the effect.");
+            throw new InvalidDataException($"'{bad.Name}': a Point Set library holds sets every effect builds the same way (Procedural Model, Procedural Spline, Point File, Text, Engine Mesh). Particles, topologies, game slots, skinned meshes and constraints stay in the effect.");
         if (graph.Nodes.FirstOrDefault(node =>
                 node.ChildGraph is not null && !CardGraph.IsOwner(node.Kind) || GraphLayers.IsHidden(node.Kind)) is { } nested)
             throw new InvalidDataException($"'{nested.Name}': a Point Set library holds Attribute-graph cards only.");
@@ -314,19 +314,11 @@ public static class PointSetLibrary
                 .Select(edge => edge with { SourceNodeId = ids[edge.SourceNodeId], TargetNodeId = ids[edge.TargetNodeId] }).ToArray());
         var asset = New(assetName, graph);
         Validate(asset);
-        // A build refuses them too; whoever saves should hear it before a second effect uses the library.
+        // A letter without an outline or a damaged file: whoever saves should hear it before a second effect uses the library.
         foreach (var node in graph.Nodes)
             if (BakedPointSources.Find(node.Kind.Value) is { } source)
-                RefuseOwnAttributes(PointSetTable.OutputName(output), source.Points(node, PointSetTable.OutputName(output)));
+                if (source.Curve(node, PointSetTable.OutputName(output)) is null) _ = source.Points(node, PointSetTable.OutputName(output)).Bytes;
         return asset;
-    }
-
-    /// <summary>A library is stored once for all its readers, and each of them gives the columns of points other numbers.</summary>
-    internal static void RefuseOwnAttributes(string set, BakedPoints points)
-    {
-        if (points.Columns.Count != 0)
-            throw new InvalidDataException($"Point Set '{set}': a Point Set library cannot hold points with attributes of their own yet " +
-                $"({string.Join(", ", points.Columns.Select(column => column.Name))}). Keep the card in the effect; a Text can be in a library when its Points are Curves.");
     }
 
     // ---- the soft library file (.lfxpts, #244) ----
@@ -340,12 +332,11 @@ public static class PointSetLibrary
     /// A soft Point Set library output as its own file (shared-libraries.md §5.3): "LFPT", u32 format version 1, 16-byte
     /// library id, u32 + UTF-8 library name, u32 + UTF-8 output name, u8 kind 2, u8[3] 0, u64 revision, the attribute
     /// columns the output gives (<see cref="PointSetLibraryColumns"/>: the built-in columns its source stores, then
-    /// <paramref name="userColumns"/>), u32 + payload (the Point Set table source of that output).
+    /// the columns that its points bring), u32 + payload (the Point Set table source of that output).
     /// </summary>
-    public static byte[] WriteContainer(Guid id, string name, string output, long revision, byte[] payload,
-        IReadOnlyList<PointAttributeColumns.Column>? userColumns = null)
+    public static byte[] WriteContainer(Guid id, string name, string output, long revision, byte[] payload)
     {
-        var columns = PointSetLibraryColumns.Of(payload, userColumns);
+        var columns = PointSetLibraryColumns.Of(payload);
         using var stream = new MemoryStream();
         using (var writer = new BinaryWriter(stream, Encoding.UTF8, true))
         {
@@ -366,10 +357,9 @@ public static class PointSetLibrary
         return stream.ToArray();
     }
 
-    /// <summary>#244: the .lfxpts file of a compiled soft library output (its id, name, revision and user columns).</summary>
+    /// <summary>#244: the .lfxpts file of a compiled soft library output (its id, name and revision).</summary>
     public static byte[] WriteContainer(PointSetLibraryPayload item) =>
-        WriteContainer(item.Id, item.Name, item.Output, item.Revision, item.Payload,
-            item.Columns.Where(column => !PointAttributeColumns.IsBuiltIn(column.Name)).ToArray());
+        WriteContainer(item.Id, item.Name, item.Output, item.Revision, item.Payload);
 
     private static void WriteContainerName(BinaryWriter writer, string text)
     {

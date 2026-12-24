@@ -9,7 +9,7 @@ using LiberaFx.Services.Samples;
 using LiberaFx.Tests;
 
 // #215 (docs/design/shared-libraries.md §5.2/§5.3): Point Set libraries. The store and the fragment rules, External
-// Points with From = Library (resolution and lowering), the package library block (stored once, kind 13 in the table),
+// Points with From = Library (resolution and lowering), the package library block (stored once, kind 17 in the table),
 // dependency edges, the native hard path (same particles as the effect's own set) and the soft path (the instance does
 // not start until the engine registers the .lfxpts file).
 internal static partial class PointSetLibraryTests
@@ -128,7 +128,7 @@ internal static partial class PointSetLibraryTests
         Require(PointSetLibrary.ReadLink(References(resolved).Single())!.Revision == 7, "Resolution takes the latest revision.");
         Require(ReferenceEquals(PointSetLibrary.Resolve(hard, _ => null), hard), "Without the asset the copy stays.");
         Throws(() => PointSetLibrary.Resolve(hard, PointSetLibrary.Loader([Path.GetTempPath()])), "was not found");
-        // The package: the table names the source by key (kind 13) and the library block holds it once, however many read it.
+        // The package: the table names the source by key (kind 17) and the library block holds it once, however many read it.
         var twice = Twice(hard);
         var package = SpawnableGroupPackage.Compile(twice);
         Require(package.PointSetLibraries.Count == 1 && !package.PointSetLibraries[0].Soft && package.PointSetLibraries[0].Id == asset.Id,
@@ -234,7 +234,7 @@ internal static partial class PointSetLibraryTests
             entry.Strength == LiberaFx.Models.Dependencies.DependencyStrength.Soft), "A soft reader lists the library as a soft entry.");
     }
 
-    private static float[] Native(GraphSnapshot graph, GraphSnapshot hard, PointSetLibraryAsset asset, bool swap = true)
+    private static float[] Native(GraphSnapshot graph, GraphSnapshot hard, PointSetLibraryAsset asset, bool swap = true, bool everything = false)
     {
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         try
@@ -256,12 +256,13 @@ internal static partial class PointSetLibraryTests
                 try
                 {
                     Require(advance(host, 0, 0) == 0, "The host advances.");
+                    for (var step = 0; everything && step < 20; step++) Require(advance(host, (step + 1) * .05, .05) == 0, "The host advances by a step.");
                     Require(count(host, system, out var alive) == 0 && alive > 0, "The burst spawns.");
                     var values = new List<float>();
                     for (uint index = 0; index < alive; index++)
                     {
                         Require(particle(host, system, index, memory) == 0, "Particle read.");
-                        for (var lane = 0; lane < 3; lane++) values.Add((float)CpuParticleSnapshotLayout.Lane(memory, lane));
+                        for (var lane = 0; lane < (everything ? 9 : 3); lane++) values.Add((float)CpuParticleSnapshotLayout.Lane(memory, lane));
                     }
                     return [.. values];
                 }
@@ -271,6 +272,11 @@ internal static partial class PointSetLibraryTests
             var own = Positions(SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
             var fromLibrary = Positions(SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(hard)));
             Require(own.SequenceEqual(fromLibrary), "A hard library set gives the same particles as the effect's own set.");
+            // Before #447 the table said 13 and did not place the library's attributes: refused as old, never read as something else.
+            var older = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(hard));
+            byte[] named = [17, .. SpawnableGroupPackage.Compile(hard).PointSetLibraries[0].Key];
+            for (var at = older.AsSpan().IndexOf(named); at >= 0; at = older.AsSpan().IndexOf(named)) older[at] = 13;
+            Require(create(older, (ulong)older.Length, 32, 64 * 1024 * 1024, 4096, 10000, out _) == 3, "A package from before is refused as one to export again.");
             // Soft: NOT_READY (7) until the library file is registered; the same particles once it is.
             var soft = SpawnableGroupPackage.Compile(SetLoad(hard, "soft"));
             var softBytes = SpawnableGroupPackageBinary.Serialize(soft);

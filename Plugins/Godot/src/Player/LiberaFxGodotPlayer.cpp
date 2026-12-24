@@ -219,7 +219,8 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
         result = SpawnableHost::create(std::move(package), options, projectNodes.descriptors, projectNodes.count, ordinary);
         if (result == Result::Ok) { candidate->packageHost.reset(ordinary.release()); }
     }
-    if (result != Result::Ok) return refused(result, "The effect cannot be made from its package");
+    if (result != Result::Ok) return refused(result, result == Result::UnsupportedBinary
+        ? "The effect was exported by another version of LIBERA FX. Export it again" : "The effect cannot be made from its package");
     warnOfEmptyValues(*candidate->packageHost, package_.is_valid() ? package_->get_path() : String{}, get_name());
     if (result == Result::Ok) result = candidate->packageHost->setCoordinateBasis(coordinateBasis_);
     if (result == Result::Ok) result = candidate->packageHost->setTimeScale(timeScale_);

@@ -59,7 +59,7 @@ public sealed record PointSetDefinition(string Name, byte[] ProceduralModel, str
     public PointSetSortOrder? Sort { get; init; }
     // #193 Constrain Points between the source and the output: the Constraint owns the set's positions.
     public PointSetConstraint? Constraint { get; init; }
-    // #215: the set comes from a Point Set library; its table source goes into the package's library block (kind 13 +
+    // #215: the set comes from a Point Set library; its table source goes into the package's library block (kind 17 +
     // key in the table), or, soft, into the library's own .lfxpts file (#244: the package keeps a slot naming the output).
     public Services.PointSets.PointSetLibraryUse? Library { get; init; }
 }
@@ -138,7 +138,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
     // #107 user attribute columns of the scope, in first-declared order: column k is runtime attribute
     // PointAttributeColumns.FirstColumn + k on every set; a set whose Point Attributes do not declare it reads zeros.
     public IReadOnlyList<PointAttributeColumns.Column> Columns { get; init; } = [];
-    // #215: library sources the compilation wrote as table kind 13 (filled while the CPU programs are written).
+    // #215: library sources the compilation wrote as table kind 17 (filled while the CPU programs are written).
     public PointSetLibraryPayloads LibraryPayloads { get; init; } = new();
 
     // The runtime attribute number of a user column, or throws with a readable message.

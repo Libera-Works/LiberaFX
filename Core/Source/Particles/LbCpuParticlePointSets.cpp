@@ -237,8 +237,16 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
         }
     }
     // One table entry: its source body from (cursor, left), its suffix (tags, weighting, rule, sort, constraint) from
-    // (suffix, suffixLeft). They are the same stream except for #215 library sources (kind 13), whose body is the payload
-    // the package's library block or a registered library file holds.
+    // (suffix, suffixLeft). They are the same stream except for #215 library sources (kind 17), whose body is the payload
+    // the package's library block or a registered library file holds. A library names the columns of its points (#447);
+    // places says which user column of this scope each name that the effect reads has.
+    struct Place
+    {
+        std::string name;
+        std::uint8_t column = 0;
+    };
+    auto places = std::vector<Place>{};
+    constexpr auto kLbColumnsByName = std::uint8_t{255};
     auto readEntry = [&](std::uint8_t kind, const std::uint8_t*& at, std::size_t& rest, const std::uint8_t*& suffix,
                          std::size_t& suffixLeft) -> Result {
         if (kind == 9 || kind == 10) {
@@ -277,7 +285,8 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
         }
         if (kind == 8) {
             // #110 Baked Points: u32 length + a Point Set LFBK (bake.md §2.1), built once at load; then u8 count and one
-            // u8 user column of the scope for each named column of the LFBK, in its order (#116).
+            // u8 user column of the scope for each named column of the LFBK, in its order (#116). A library has
+            // kLbColumnsByName for the count and nothing after it.
             auto length = std::uint32_t{};
             if (!readU32(at, rest, length) || length == 0 || length > rest) return Result::InvalidBinary;
             auto data = bake::Data{};
@@ -292,13 +301,22 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
                     static_cast<std::uint32_t>(data.indices.size()), static_cast<std::uint8_t>(data.primitive), *built);
                 status != Result::Ok)
                 return status == Result::InsufficientWork ? status : Result::InvalidBinary;
-            if (rest < 1 || *at != data.columns.size() || rest - 1 < *at) return Result::InvalidBinary;
-            const auto named = std::size_t{*at};
+            if (rest < 1) return Result::InvalidBinary;
+            const auto byName = *at == kLbColumnsByName;
+            if (!byName && (*at != data.columns.size() || rest - 1 < *at)) return Result::InvalidBinary;
+            const auto named = byName ? std::size_t{} : std::size_t{*at};
             ++at;
             --rest;
             auto columns = std::vector<std::vector<float>>{};
-            for (auto c = std::size_t{}; c < named; ++c) {
-                const auto column = std::size_t{at[c]};
+            for (auto c = std::size_t{}; c < data.columns.size(); ++c) {
+                auto column = std::size_t{};
+                if (byName) {
+                    const auto place = std::find_if(places.begin(), places.end(), [&](const Place& item) { return item.name == data.columns[c].name; });
+                    if (place == places.end()) continue; // this effect does not read it
+                    column = place->column;
+                    places.erase(place);
+                }
+                else column = at[c];
                 if (column >= point_set::kLbMaxUserColumns) return Result::InvalidBinary;
                 if (columns.size() <= column) columns.resize(column + 1);
                 if (!columns[column].empty()) return Result::InvalidBinary; // two names for one column
@@ -309,7 +327,7 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
             }
             at += named;
             rest -= named;
-            if (named)
+            if (!columns.empty())
                 if (const auto status = built->setUserColumns(std::move(columns)); status != Result::Ok) return status;
             if (!readSuffix(suffix, suffixLeft, *source)) return Result::InvalidBinary;
             if (const auto status = source->adopt(std::move(built), textures()); status != Result::Ok) return status;
@@ -640,17 +658,31 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
         return Result::Ok;
         };
     for (auto index = 0u; index < count; ++index) {
-        if (left < 1 || *cursor > 16) return Result::InvalidBinary;
+        if (left < 1 || *cursor > 17) return Result::InvalidBinary;
         const auto kind = *cursor;
         ++cursor;
         --left;
-        if (kind == 13) {
+        if (kind == 13) return Result::UnsupportedBinary; // a library before #447: its effect has to be exported again
+        if (kind == 17) {
             // #215 Point Set library: the 16-byte content key of a kind 0 / 3 / 5 / 8 source (shared-libraries.md §5.2).
             if (left < 16) return Result::InvalidBinary;
             auto key = std::array<std::uint8_t, 16>{};
             std::copy_n(cursor, 16, key.begin());
             cursor += 16;
             left -= 16;
+            // Then u8 count and, for each column of its points that the effect reads, u8 length, the name and u8 the user column.
+            if (left < 1) return Result::InvalidBinary;
+            places.resize(*cursor);
+            ++cursor;
+            --left;
+            for (auto& place : places) {
+                const auto length = left < 1 ? std::size_t{} : std::size_t{*cursor};
+                if (length == 0 || left < length + 2) return Result::InvalidBinary;
+                place.name.assign(reinterpret_cast<const char*>(cursor + 1), length);
+                place.column = cursor[length + 1];
+                cursor += length + 2;
+                left -= length + 2;
+            }
             auto payload = package_libraries::find(key);
             // A soft library the engine has not registered yet: the world does not start.
             if (!payload) return Result::NotReady;
@@ -661,7 +693,7 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
             ++body;
             --bodyLeft;
             if (const auto status = readEntry(bodyKind, body, bodyLeft, cursor, left); status != Result::Ok) return status;
-            if (bodyLeft != 0) return Result::InvalidBinary;
+            if (bodyLeft != 0 || !places.empty()) return Result::InvalidBinary; // it has not all that the effect reads
             sources.back()->library = payload;
             continue;
         }

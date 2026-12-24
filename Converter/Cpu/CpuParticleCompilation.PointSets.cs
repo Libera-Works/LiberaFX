@@ -268,15 +268,16 @@ public static partial class CpuParticleCompilation
             foreach (var set in table.Sets)
             {
                 // #215: the set's source is written apart first; a library set's source goes into the package's library
-                // block (kind 13 + its 16-byte key here), so a library read by several sets or effects is stored once.
+                // block (kind 17 + its 16-byte key here), so a library read by several sets or effects is stored once.
                 using var sourceStream = new MemoryStream();
                 using (var source_ = new BinaryWriter(sourceStream, Encoding.UTF8, true))
                 {
                     if (set.Baked is { } baked)
                     {
                         // 8 Baked Points (#110, #116). A library is stored once for all its readers, whose columns have other numbers.
-                        if (set.Library is not null) Services.PointSets.PointSetLibrary.RefuseOwnAttributes(set.Name, baked);
-                        baked.Write(source_, set.Name, table.Columns, reads ??= Services.PointSets.PointSetLibraryColumns.Reads(scope));
+                        reads ??= Services.PointSets.PointSetLibraryColumns.Reads(scope);
+                        if (set.Library is not null) baked.WriteLibrary(source_);
+                        else baked.Write(source_, set.Name, table.Columns, reads);
                     }
                     else if (set.Curve is { } curve)
                     {
@@ -462,15 +463,16 @@ public static partial class CpuParticleCompilation
                         throw new InvalidDataException($"Point Set '{set.Name}': a Point Set library holds Procedural Models, Procedural Splines and Engine Meshes.");
                     var key = SpawnableGroupPackageBinary.LibraryKey(SpawnableGroupPackageBinary.LibraryPointSet, payload);
                     var pointKind = PointSetLibraryPayload.PointKindOf(payload);
-                    var columns = Services.PointSets.PointSetLibraryColumns.Of(payload, null);
+                    var columns = Services.PointSets.PointSetLibraryColumns.Of(payload);
                     reads ??= Services.PointSets.PointSetLibraryColumns.Reads(scope);
                     table.LibraryPayloads.Add(new PointSetLibraryPayload(library.Id, library.Name, library.Revision, library.Soft, key, payload)
                     {
                         Output = library.Output, PointKind = pointKind, Columns = columns,
                         Reads = Services.PointSets.PointSetLibraryColumns.Required(columns, reads)
                     });
-                    table_.Write((byte)13);
+                    table_.Write((byte)17);
                     table_.Write(key);
+                    BakedPoints.WritePlaces(table_, set.Baked?.Columns ?? [], table.Columns, reads, set.Name);
                 }
                 else table_.Write(sourceStream.GetBuffer(), 0, (int)sourceStream.Length);
                 WorldFieldTable.WriteTags(table_, publishes ? set.Tags : []);

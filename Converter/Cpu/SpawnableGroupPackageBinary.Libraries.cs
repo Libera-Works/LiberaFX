@@ -14,7 +14,7 @@ public static partial class SpawnableGroupPackageBinary
     // #215/#227: header flag: the library block follows the dependency table, before the seeds.
     private const uint HeaderLibraries = 64;
     internal const byte LibrarySpriteAnimation = 1;
-    // #215: a Point Set table source (table kind 13 + key). Soft: flag byte 1; the payload is the slot (#244: u8 point kind,
+    // #215: a Point Set table source (table kind 17 + key). Soft: flag byte 1; the payload is the slot (#244: u8 point kind,
     // u8[3] 0, 16-byte library id, u32 + UTF-8 library name, u32 + UTF-8 output name); the .lfxpts file holds the source.
     internal const byte LibraryPointSet = 2;
     // #351: the frames of a Vertex Animation: the bytes of its LFBK file. In the JSON they are {"base64":"..."}.

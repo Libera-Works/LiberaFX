@@ -35,7 +35,7 @@ auto expand(const std::vector<Entry>& entries, SpawnablePackage& package) -> boo
 // The same expansion over one JSON blob; used marks the entries it referenced.
 auto expandBlob(const std::vector<Entry>& entries, std::vector<std::uint8_t>& json, std::vector<bool>& used) -> bool;
 
-// #215 (shared-libraries.md §5.2/§5.3): the process library registry. A Point Set table entry of kind 13 names its
+// #215 (shared-libraries.md §5.2/§5.3): the process library registry. A Point Set table entry of kind 17 names its
 // source by key; the source is a package's hard entry (held while a package that carries it lives) or a soft library
 // the engine registered. Null when neither has it (the CPU world then refuses to start: NotReady).
 using Payload = std::shared_ptr<const std::vector<std::uint8_t>>;

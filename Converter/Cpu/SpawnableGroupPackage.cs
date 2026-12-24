@@ -98,7 +98,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     // #203: what the effect references, reads and publishes (dependency-graph.md §7; header flag 16 in the binary).
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public IReadOnlyList<PackageDependency> Dependencies { get; init; } = [];
-    // #215: the Point Set library sources the CPU programs name by key (table kind 13): in the library block, a soft one
+    // #215: the Point Set library sources the CPU programs name by key (table kind 17): in the library block, a soft one
     // by key only (its .lfxpts file holds the content; #244: the package keeps its slot).
     [JsonIgnore]
     public IReadOnlyList<PointSetLibraryPayload> PointSetLibraries { get; init; } = [];

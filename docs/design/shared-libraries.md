@@ -101,8 +101,10 @@ count × {
   overrides and every engine are unchanged. The byte sequence `{"$library":"` cannot occur inside a JSON string
   (quotes in strings are escaped), so a plain search over the compact JSON finds exactly the references. An unknown
   key, a kind mismatch or an unused entry is `InvalidBinary`.
-- A Point Set table entry whose source is a library writes source kind 13 + the 16-byte key; Core reads the entry's
-  payload as that source (§5.2).
+- A Point Set table entry whose source is a library writes source kind 17 + the 16-byte key; Core reads the entry's
+  payload as that source (§5.2). Then come the user columns that the effect reads from it: u8 count, and for each its
+  name (u8 length, ASCII) and u8 its place in the scope. The payload names the columns of its points (#447), so it is
+  the same for each effect, though the places are not.
 - The C# reader (`SpawnableGroupPackageBinary.Read`) expands the same way, so editor tools see full data.
 
 ## 4. Dependency graph (#203)
@@ -131,7 +133,7 @@ engine loads it with the effect; nothing to do in the engines. No soft option.
 
 - The library's Point Set definition is compiled into the reader's package like any Point Set, and the table source
   goes into the library block, so it is stored once in the package. A library holds a source (Procedural Model,
-  Procedural Spline, Point File, Text as curves, Engine Mesh by engine asset identity) and the Sort Points and Point Set Weight cards between it and
+  Procedural Spline, Point File, Text, Engine Mesh by engine asset identity) and the Sort Points and Point Set Weight cards between it and
   the output. Point Attributes (a card with its own graph), Use Frozen and Constrain Points are refused
   (`PointSetLibrary.ValidateGraph`; Save as library drops Use Frozen). So are baked points with columns of their own (Text as
   points, a Point File with picked values): the numbers of the columns belong to one effect, the library is stored once. The Sort and Weight cards compile into the
@@ -149,7 +151,7 @@ engine loads it with the effect; nothing to do in the engines. No soft option.
   attribute columns the output gives, the Point Set source payload). Columns: u8 count, per column u8 width (1..4
   floats), u8 name length, ASCII name; the built-in columns its source stores (Procedural Model / Engine Mesh:
   Position, Normal, Tangent, UV0, UV1, Color; Procedural Spline: those and Binormal, Scale; frozen points: Position,
-  Normal, UV0, Color), then user columns (none today: user columns come from the effect's own Point Attributes). Loose files are named `<Library>.<Output>.<engine>.lfxpts`. The effect package does not
+  Normal, UV0, Color), then the columns that its points bring (the Letter of a Text, the values of a Point File). Loose files are named `<Library>.<Output>.<engine>.lfxpts`. The effect package does not
   contain the source; its dependency table lists the library id as a soft entry.
 - **Slots.** Each soft entry of the package's library block is a *slot*: point kind (1 points: a model, mesh or frozen
   set; 2 a curve), the library id and name it was built with, the output name it reads, and the library's attribute
@@ -163,7 +165,7 @@ engine loads it with the effect; nothing to do in the engines. No soft option.
   slot's column, `LiberaLibraryColumn`). Another library with the same output — another rock, another ring — can be
   swapped in inside the engine; one that does not fit is refused when it is bound, with the reason ("frozen.lfxpts has
   no attribute 'Tangent' of type Float4; the effect reads it from the slot for …"). A swap changes the source points
-  and their built-in columns only: user columns, Sort and Weight stay the effect's.
+  and what the library stores for them: Point Attributes, Sort and Weight stay the effect's.
 - **No search, no "beside the effect".** An engine never looks for libraries by id or folder. Each engine keeps the
   binding on the effect asset: Unreal `ULiberaSpawnableAsset::SoftLibraries[i]` (`SetSoftLibrary` checks the fit),
   Unity the `.lfxp` importer's Soft Libraries (each bound path is a `DependsOnSourceAsset`; `LiberaFxEffectAsset`
@@ -283,7 +285,7 @@ engine loads it with the effect; nothing to do in the engines. No soft option.
 - [x] Stage 2, #215: `.lfxpoints`, External Points From = Library, hard path + resident cache, soft path and
   `.lfxlib` (renamed `.lfxpts` with per-output slots in #244, §5.3) in three engines, docs, tests.
   - `PointSetLibrary` store + validation; a library card is lowered into copies of the library's upstream nodes;
-    Point Set table kind 13 (content key) + package library entry kind 2 (soft flag 1 = key only); Core registry
+    Point Set table kind 17 (content key) + package library entry kind 2 (soft flag 1 = key only); Core registry
     (`LbPackageLibraries`, public `liberafx/engine/Package/LbLibraries.h`, C ABI `libera_library_read_info/register/unregister`,
     `LiberaPackageInfo.softLibraryCount/missingLibraryCount`); `.lfxlib` export beside the package;
     `library:points:<id>` dependency edges; editor Save as library / Use library / Make local; MCP
