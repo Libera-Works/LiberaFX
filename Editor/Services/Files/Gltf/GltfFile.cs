@@ -22,6 +22,7 @@ public sealed partial class GltfFile
     private readonly (string? Uri, long Length)[] _bufferSources;
     private readonly View[] _views;
     private readonly Accessor[] _accessors;
+    private readonly System.Numerics.Vector4[] _colors;
     private long _sideBytes;
 
     private readonly record struct View(int Buffer, long Offset, long Length, int Stride, string? Packed);
@@ -94,6 +95,7 @@ public sealed partial class GltfFile
         _buffers = new byte[]?[_bufferSources.Length];
         _views = [.. GltfJson.Items(Root, "bufferViews", "the file").Select(ReadView)];
         _accessors = [.. GltfJson.Items(Root, "accessors", "the file").Select(ReadAccessor)];
+        _colors = [.. GltfJson.Items(Root, "materials", "the file").Select(ReadColor)];
         Meshes = [.. GltfJson.Items(Root, "meshes", "the file").Select(ReadMesh)];
         Nodes = ReadNodes();
         SceneNodes = ReadScene();

@@ -110,9 +110,15 @@ internal static partial class VertexAnimationTests
         Require(Info() is { Clip: "Break", Clips: ["Break", "Hover"], Pieces: true, PieceCount: 8, Vertices: 192, Frames: 31, Loop: false } && Math.Abs(Info().Size[0] - 2.48f) < .01f, "the frames of the first animation: " + Info());
         using (var made = VertexAnimationFile.Read(VertexAnimationCard.Data(Shot())!, _library)) Require(made.Info.Frames == 31, "the card holds the file of the frames");
 
+        var text = LocalizationService.Shared;
         // Another animation, and the settings that the frames depend on, each in one undoable step.
         Set(VertexAnimationCard.ClipParameter, "Hover");
         Require(Info() is { Clip: "Hover", Frames: 30, Loop: true }, "a clip that ends as it began loops by itself");
+        // #454: who wants such a movement once is told where to say so.
+        Require(graph.VertexAnimationStatus(card).Contains(text.Get("VertexAnimation.LoopHint"), StringComparison.Ordinal), "a loop by itself names the setting");
+        Set(VertexAnimationCard.LoopParameter, "on");
+        Require(Info().Loop && !graph.VertexAnimationStatus(card).Contains(text.Get("VertexAnimation.LoopHint"), StringComparison.Ordinal), "a chosen loop needs no hint");
+        Set(VertexAnimationCard.LoopParameter, "auto");
         Set(VertexAnimationCard.LoopParameter, "off");
         Require(Info() is { Frames: 31, Loop: false }, "without a loop it stops at its end");
         Set(VertexAnimationCard.RateParameter, 10);
@@ -127,7 +133,6 @@ internal static partial class VertexAnimationTests
         await Refuse("Only .glb", () => { Set(VertexAnimationCard.FileParameter, "models/crate.obj"); return Task.CompletedTask; });
 
         // The file changes: the card says so and keeps its frames until it is told to read again.
-        var text = LocalizationService.Shared;
         Require(!graph.VertexAnimationStatus(card).Contains(text.Get("VertexAnimation.Changed"), StringComparison.Ordinal), "an unchanged file");
         File.WriteAllBytes(path, Crate(2));
         File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddMinutes(1));

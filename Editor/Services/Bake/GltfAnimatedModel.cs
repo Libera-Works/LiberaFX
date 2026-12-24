@@ -112,9 +112,10 @@ public static class GltfAnimatedModel
                 positions.AddRange(source.Select(vertex => own[vertex]));
                 normals.AddRange(upright);
                 uvs.AddRange(source.Select(vertex => uv is null ? Vector2.Zero : new(uv[vertex * 2], uv[vertex * 2 + 1])));
-                colors.AddRange(source.Select(vertex => color is null ? Vector4.One : tintWidth == 3
+                // The plain colour of a material becomes the colour of its vertices (#454), as the model is drawn with one material.
+                colors.AddRange(source.Select(vertex => primitive.Color * (color is null ? Vector4.One : tintWidth == 3
                     ? new(color[vertex * 3], color[vertex * 3 + 1], color[vertex * 3 + 2], 1)
-                    : new(color[vertex * 4], color[vertex * 4 + 1], color[vertex * 4 + 2], color[vertex * 4 + 3])));
+                    : new(color[vertex * 4], color[vertex * 4 + 1], color[vertex * 4 + 2], color[vertex * 4 + 3]))));
                 indices.AddRange(triangles.Select(vertex => start + vertex));
                 for (var shape = 0; shape < shapes.Length; shape++)
                 {

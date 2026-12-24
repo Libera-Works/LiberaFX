@@ -27,8 +27,14 @@ public sealed record GltfPose(double[] Translation, double[] Rotation, double[] 
 /// </summary>
 public sealed record GltfNode(int Index, string Name, int Parent, IReadOnlyList<int> Children, int? Mesh, int? Skin, GltfPose Pose, double[]? Matrix, float[] Weights);
 
-/// <summary>Attributes give accessors by their names in the file: POSITION, NORMAL, COLOR_0, JOINTS_0, own ones begin with "_".</summary>
-public sealed record GltfPrimitive(string Where, int Mode, IReadOnlyDictionary<string, int> Attributes, int? Indices, IReadOnlyList<IReadOnlyDictionary<string, int>> Targets);
+/// <summary>
+/// Attributes give accessors by their names in the file: POSITION, NORMAL, COLOR_0, JOINTS_0, own ones begin with "_".
+/// <see cref="Color"/> is the plain colour of its material, linear; white without a material.
+/// </summary>
+public sealed record GltfPrimitive(string Where, int Mode, IReadOnlyDictionary<string, int> Attributes, int? Indices, IReadOnlyList<IReadOnlyDictionary<string, int>> Targets)
+{
+    public System.Numerics.Vector4 Color { get; init; } = System.Numerics.Vector4.One;
+}
 
 public sealed record GltfMesh(string Name, IReadOnlyList<GltfPrimitive> Primitives, float[] Weights);
 
@@ -126,11 +132,22 @@ public sealed partial class GltfFile
         if (GltfJson.Object(value, "extensions", where) is { } extensions && extensions.TryGetProperty("KHR_draco_mesh_compression", out _) &&
             attributes.TryGetValue(Position, out var position) && At(position).View is null) throw Packed("KHR_draco_mesh_compression");
         var primitive = new GltfPrimitive(where, mode, attributes, GltfJson.OptionalIndex(value, "indices", where, _accessors.Length),
-            [.. GltfJson.Items(value, "targets", where).Select(target => Attributes(target.Value, target.Where))]);
+            [.. GltfJson.Items(value, "targets", where).Select(target => Attributes(target.Value, target.Where))])
+            { Color = GltfJson.OptionalIndex(value, "material", where, _colors.Length) is { } material ? _colors[material] : System.Numerics.Vector4.One };
         var count = VertexCount(primitive);
         foreach (var (name, accessor) in primitive.Attributes.Concat(primitive.Targets.SelectMany(target => target)))
             if (Count(accessor) != count) throw GltfJson.Fault(where, $"{GltfJson.Short(name)} has {Count(accessor)} items for {count} vertices.");
         return primitive;
+    }
+
+    // The factor of a material's base colour; its textures are not read. An opaque material has no use for its alpha.
+    private static System.Numerics.Vector4 ReadColor((JsonElement Value, string Where) item)
+    {
+        var (value, where) = item;
+        if (GltfJson.Object(value, "pbrMetallicRoughness", where) is not { } surface ||
+            GltfJson.Numbers(surface, "baseColorFactor", where + ".pbrMetallicRoughness", 4) is not { } factor) return System.Numerics.Vector4.One;
+        var opaque = GltfJson.Text(value, "alphaMode", where) is null or "OPAQUE";
+        return new((float)factor[0], (float)factor[1], (float)factor[2], opaque ? 1 : (float)factor[3]);
     }
 
     private Dictionary<string, int> Attributes(JsonElement value, string where)

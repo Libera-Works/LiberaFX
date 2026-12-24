@@ -54,6 +54,8 @@ public sealed partial class GraphWorkspaceViewModel
             info.Pieces ? text.Get("VertexAnimation.Pieces", info.PieceCount, info.Vertices, info.Triangles) : text.Get("VertexAnimation.Vertices", info.Vertices, info.Triangles),
             text.Get("VertexAnimation.Memory", info.Size[0], info.Size[1], info.Size[2], (info.TextureBytes + 1023) / 1024)
         };
+        // #454: one swing of a sword ends as it began, too. Who wants it once finds the setting here.
+        if (info.Loop && VertexAnimationCard.LoopsByItself(card)) lines.Add(text.Get("VertexAnimation.LoopHint"));
         bool? same = null;
         try { same = VertexAnimationSource.IsSame(PointFileCard.FullPath(file, ProjectFolder()), info.Hash); }
         catch (InvalidDataException) { } // a project that is not saved has no folder to look in

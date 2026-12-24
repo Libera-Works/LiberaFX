@@ -22,6 +22,7 @@ internal static partial class VertexAnimationTests
         Loops();
         Refused();
         Gltf();
+        PlainColours();
         GltfRefused();
         Bones();
         Humanoid(repository);
@@ -309,6 +310,32 @@ internal static partial class VertexAnimationTests
         var (places, _) = placed.At(placed.Clips[0], 0);
         Require(Vector3.Distance(Vector3.Transform(placed.Meshes[0].Positions[2], places[1]), new(-3, 7, 7)) < 1e-5f, "a matrix");
         Compare("glTF with a matrix", placed, true);
+    }
+
+    // #454: the plain colour of a material colours the vertices of its primitive; only a material that is not opaque has an alpha.
+    private static void PlainColours()
+    {
+        static GltfFileTests.Maker Painted(string? alphaMode, int material = 0, JsonArray? factor = null)
+        {
+            var make = Plate();
+            ((JsonObject)((JsonArray)((JsonObject)make.Meshes[0]!)["primitives"]!)[0]!)["material"] = material;
+            var paint = new JsonObject { ["pbrMetallicRoughness"] = new JsonObject { ["baseColorFactor"] = factor ?? new JsonArray(.5, 1, .25, .5) } };
+            if (alphaMode is not null) paint["alphaMode"] = alphaMode;
+            make.Root["materials"] = new JsonArray(paint, new JsonObject { ["name"] = "Bare" });
+            return make;
+        }
+        Vector4[] Colors(GltfFileTests.Maker make) => [.. GltfAnimatedModel.Read(make.Read()).Meshes[0].Colors.Distinct()];
+        Vector4[] file = [new(1, 0, 0, 1), new(0, 1, 0, 1), new(0, 0, 1, 1), new(1, 1, 1, 1)];
+        Require(Colors(Plate()).SequenceEqual(file), "no material changes nothing");
+        Require(Colors(Painted(null, material: 1)).SequenceEqual(file), "a material without a colour is white");
+        Require(Colors(Painted(null)).SequenceEqual(file.Select(color => color * new Vector4(.5f, 1, .25f, 1))), "an opaque material colours the vertices");
+        Require(Colors(Painted("BLEND")).SequenceEqual(file.Select(color => color * new Vector4(.5f, 1, .25f, .5f))), "a see-through one gives its alpha too");
+        foreach (var broken in new[] { Painted(null, material: 2), Painted(null, factor: new JsonArray(1, 1, 1)) })
+        {
+            try { GltfAnimatedModel.Read(broken.Read()); }
+            catch (InvalidDataException) { continue; }
+            throw new InvalidOperationException("a wrong material is not refused");
+        }
     }
 
     private static void GltfRefused()

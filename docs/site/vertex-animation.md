@@ -28,11 +28,11 @@ every device with compute shaders, and Godot in all three renderers. The table i
 2. Select it, press **Choose File…** and pick an animated `.glb`. The card shows a picture of the movement.
 3. Wire the node to the **Model** input of a **CPU Model Renderer** or of a **Direct Draw** with a Model Renderer.
 4. For the colours, wire a [Procedural Material](procedural-resources.md) to **Material**. It gets the UV, the normals and the
-   vertex colours of the file. Without one, the model is drawn in its plain colour.
+   vertex colours of the file, with the plain colours of its materials in them. Without one, the model is drawn in one colour.
 
 What is read: every mesh of the file, nodes that move, turn and change their size, bones (a skin), and shape keys (morph
 targets). Bones are only used to make the frames: the texture then holds the place of every vertex, so the game needs no
-skeleton. The textures and materials of the file are not read either. A `.glb` says its axes and its unit, so there is nothing
+skeleton. Of a material, its plain colour is read and becomes the colour of its vertices; textures are not read. A `.glb` says its axes and its unit, so there is nothing
 to set.
 
 ## Settings
@@ -40,7 +40,7 @@ to set.
 | Setting | What it does |
 | --- | --- |
 | **Animation** | Which animation of the file is played, when it has several. |
-| **Loop** | *As in the file*: it loops when it ends as it began. *On*, *Off*: as you say. |
+| **Loop** | *As in the file*: it loops when it ends as it began. *On*, *Off*: as you say. A single swing of a sword may end as it began, too: set it to *Off* to play it once. |
 | **Start** | With a loop. *Together*: all copies start at the first frame. *Random*: each particle starts at its own place. |
 | **Frames a second** | How many frames are stored for each second, 30 at first. The game blends between two frames, so slow movements need fewer. |
 

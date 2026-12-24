@@ -27,6 +27,9 @@ internal static class VertexAnimationCard
     /// <summary>Whether a change of this parameter needs the file again. Loop is one: a loop stores its first frame only once.</summary>
     public static bool IsSetting(string parameter) => parameter is FileParameter or ClipParameter or RateParameter or LoopParameter;
 
+    /// <summary>Whether the file decides if the animation is a loop: it is one when it ends as it began.</summary>
+    public static bool LoopsByItself(GraphNodeSnapshot node) => Text(node, LoopParameter) == "auto";
+
     public static string File(GraphNodeSnapshot node) => Text(node, FileParameter).Trim();
 
     public static VertexAnimationInfo? Info(GraphNodeSnapshot node)
