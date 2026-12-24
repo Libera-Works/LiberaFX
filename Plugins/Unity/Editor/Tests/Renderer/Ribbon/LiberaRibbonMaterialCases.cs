@@ -17,7 +17,8 @@ namespace LiberaFx.Unity.Editor
         {
             foreach (var urp in new[] { false, true })
                 foreach (var package in new[] { "values-cpu-chain", "values-gpu-chain", "values-cpu-trail", "values-gpu-trail", "color-cpu-trail",
-                    "color-gpu-trail", "tile-cpu-chain", "tile-gpu-chain", "tile-direct-ribbon" })
+                    "color-gpu-trail", "tile-cpu-chain", "tile-gpu-chain", "tile-direct-ribbon",
+                    "normal-cpu-chain", "normal-gpu-chain", "normalcamera-cpu-chain", "normalcamera-gpu-chain" })
                     yield return new Case { name = (urp ? "URP, ribbon " : "Ribbon ") + package, package = package, shader = "Mesh", ribbon = true, urp = urp };
         }
 
@@ -29,6 +30,13 @@ namespace LiberaFx.Unity.Editor
             if (item.package.StartsWith("color", StringComparison.Ordinal))
             {
                 Pixels(item, 0, (at, color) => Near(color, 1, 1, 1));
+                return;
+            }
+            if (item.package.StartsWith("normal", StringComparison.Ordinal))
+            {
+                // #490: Surface Normal / 2 + 0.5 on a strip that faces (0.6, 0, -0.8); the camera's Z looks at the viewer.
+                var front = item.package.StartsWith("normalcamera", StringComparison.Ordinal) ? .9f : .1f;
+                Pixels(item, 0, (at, color) => Math.Abs(color.r - .8f) < .005f && Math.Abs(color.g - .5f) < .005f && Math.Abs(color.b - front) < .005f);
                 return;
             }
             if (item.package.StartsWith("tile", StringComparison.Ordinal))

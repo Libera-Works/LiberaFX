@@ -189,6 +189,8 @@ func run() -> void:
 		await ribbon_values(engine + "-chain")
 		await ribbon_values(engine + "-trail")
 		await ribbon_tiles(engine + "-chain")
+		await ribbon_normal("normal-" + engine + "-chain", Vector3(0.6, 0, -0.8))
+		await ribbon_normal("normalcamera-" + engine + "-chain", Vector3(0.6, 0, 0.8)) # its Z looks at the viewer
 	await ribbon_tiles("direct-ribbon")
 	if not compatibility: # it blends in the screen's colour space, and draws no GPU particles
 		await surfaces()
@@ -605,6 +607,35 @@ func ribbon_values(ribbon: String) -> void:
 	for value_of: float in randoms.values():
 		own[roundi(value_of * 50.0)] = true
 	check(own.size() >= 2, "%s: each segment has the random value of a particle (%s)" % [what, randoms])
+	await finish(players)
+
+
+# #490: Surface Normal / 2 + 0.5 on a strip that faces (0.6, 0, -0.8) in LIBERA's axes, whose Z is Godot's -Z.
+func ribbon_normal(what: String, normal: Vector3) -> void:
+	var players: Array = await start(what, StandardMaterial3D.new())
+	if players.is_empty():
+		return
+	await step(players, 165)
+	var image := await picture(what)
+	var expected := normal * 0.5 + Vector3.ONE * 0.5
+	var lit := 0
+	var wrong := 0
+	var first := ""
+	for y in range(0, image.get_height(), 2):
+		for x in image.get_width():
+			var shown := image.get_pixel(x, y)
+			if shown.get_luminance() < 0.02:
+				continue
+			shown = shown.srgb_to_linear()
+			lit += 1
+			var difference := (Vector3(shown.r, shown.g, shown.b) - expected).abs()
+			if maxf(difference.x, maxf(difference.y, difference.z)) > 0.015:
+				wrong += 1
+				if first.is_empty():
+					first = str(shown)
+	print("OBS %s: %d lit pixels, %d wrong %s, expected %s" % [what, lit, wrong, first, expected])
+	check(lit > 400, "%s draws (%d pixels)" % [what, lit])
+	check(wrong == 0, "%s: every pixel shows the strip's normal (%d of %d do not, the first %s, expected %s)" % [what, wrong, lit, first, expected])
 	await finish(players)
 
 

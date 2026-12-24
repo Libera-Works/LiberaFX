@@ -470,7 +470,7 @@ Pixel kind 75, operation 1059, `PixelFresnel` in `PixelInterpreter.lsl`: `(1 - |
 |---|---|---|
 | Unreal | `Parameters.TangentToWorld[2]`, in the Custom node of the 24 `M_Procedural_*` masters | `Parameters.CameraVector` |
 | Unity | the mesh's, passed to the pixel in view space (`LiberaViewNormal`); a sprite's is that of its quad | `LiberaViewToward` |
-| Godot | `NORMAL`; a GPU ribbon's own varying | `LIBERA_SURFACE_ANGLE`, from `VERTEX` and `PROJECTION_MATRIX` |
+| Godot | `NORMAL`; a GPU ribbon's own varying; the plane of the triangle on a CPU or Direct ribbon, whose mesh has no normals, so a bent strip shows its pieces (#501) | `LIBERA_SURFACE_ANGLE`, from `VERTEX` and `PROJECTION_MATRIX` |
 | Core | a ball that fills the picture, for the preview | the view axis |
 
 **Tests:** `PixelProgramOperationTests.cpp`, `Fresnel` in `ProceduralResourceTests.cs`, and in each engine a ball that is red above 0.4 (`Tests/FresnelFixture.cs`): how
@@ -493,11 +493,13 @@ Pixel kind 76, operation 1060, `PixelSurfaceNormal` in `PixelInterpreter.lsl`: t
 | Unreal | world | constants: Y, Z, X | `ResolvedView`: `ViewRight`, `ViewUp`, `-ViewForward` | `Parameters.WorldPosition_CamRelative` in a pixel shader, else the seen side is that of the camera vector |
 | Unity | view | columns of `UNITY_MATRIX_V` (`LIBERA_SURFACE_AXES`) | those of view space | the pixel's view position |
 | Godot | view | columns of `VIEW_MATRIX`, the third one turned round (`LIBERA_SURFACE_ANGLE`) | those of view space | `VERTEX` |
+| Godot, a GPU ribbon | world | constants: X, Y, -Z | columns of `INV_VIEW_MATRIX` | `topology_view`, turned to the world. Each ribbon shader defines these values as `LIBERA_RIBBON_SURFACE` |
 | Core | the preview's ball | X right, Y up, Z away from the one who looks | right, up, towards the one who looks | the ball's normal |
 
 **Tests:** `PixelProgramOperationTests.cpp`, `SurfaceNormal` in `ProceduralResourceTests.cs`, and in each engine a ball that is red, green and blue where X, Y and Z are above 0.3
 (`SurfaceNormalBall`): the colour of every pixel follows from where its ray meets the ball, also with a turned and a mirrored owner, and from inside.
 `SurfaceNormalBallCamera` is the same with the axes of the camera; in Unreal and Unity two cameras also draw one frame.
+CPU and GPU ribbons: `normal-*` and `normalcamera-*` in `Tests/MaterialParameterFixtures.Ribbons.cs`, a strip that does not turn to the camera, in each engine's test of material parameters.
 
 ## 6. One source for the shader and the CPU
 

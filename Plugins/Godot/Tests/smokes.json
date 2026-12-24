@@ -3742,6 +3742,22 @@
           "to": "tile-gpu-chain.lfxp"
         },
         {
+          "from": "material-parameters/normal-cpu-chain.lfxp",
+          "to": "normal-cpu-chain.lfxp"
+        },
+        {
+          "from": "material-parameters/normal-gpu-chain.lfxp",
+          "to": "normal-gpu-chain.lfxp"
+        },
+        {
+          "from": "material-parameters/normalcamera-cpu-chain.lfxp",
+          "to": "normalcamera-cpu-chain.lfxp"
+        },
+        {
+          "from": "material-parameters/normalcamera-gpu-chain.lfxp",
+          "to": "normalcamera-gpu-chain.lfxp"
+        },
+        {
           "from": "material-parameters/tile-direct-ribbon.lfxp",
           "to": "tile-direct-ribbon.lfxp"
         },

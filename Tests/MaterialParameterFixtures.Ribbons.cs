@@ -13,6 +13,8 @@ namespace LiberaFx.Tests;
 //   color-{cpu,gpu}-trail.lfxp    its Particle Color: white, the strip's colour after the Render Graph (the particles are red)
 //   tile-{cpu,gpu}-chain.lfxp     its UV, (U, V, 0), with Tile every 0.25 m: U runs from 0 to 1 in every repeat
 //   tile-direct-ribbon.lfxp       the same on a Point List of one metre
+//   normal-{cpu,gpu}-chain.lfxp   its Surface Normal / 2 + 0.5 in the axes of the world (#490); normalcamera-*: in those of the camera.
+//                                 The strips do not turn to the camera: they face (0.6, 0, -0.8), to the right and to the front
 internal static partial class MaterialParameterFixtures
 {
     private static void WriteRibbons(string directory)
@@ -26,6 +28,8 @@ internal static partial class MaterialParameterFixtures
             Save($"values-{engine}-trail", Linked(RibbonGraph(engine, "TopologyTrail", values), values));
             Save($"color-{engine}-trail", RibbonGraph(engine, "TopologyTrail", Pixel(37)));
             Save($"tile-{engine}-chain", RibbonGraph(engine, "TopologyChain", Pixel(0), Tile));
+            Save($"normal-{engine}-chain", RibbonGraph(engine, "TopologyChain", Normal(false), Turned));
+            Save($"normalcamera-{engine}-chain", RibbonGraph(engine, "TopologyChain", Normal(true), Turned));
         }
         Save("tile-direct-ribbon", RibbonGraph("direct", "", Pixel(0), Tile));
     }
@@ -40,6 +44,22 @@ internal static partial class MaterialParameterFixtures
 
     private static NodeParameterSnapshot[] Tile =>
         [Parameter("uvMode", "enum:864fea49-8719-4c36-a7d1-1f3000000e01", 1), Parameter("repeatLength", "float", 0.25)];
+
+    private static NodeParameterSnapshot[] Turned =>
+        [Parameter("cameraFacing", "bool", false), Parameter("up", "vector3", new[] { .6, 0, -.8 })];
+
+    // n x 0.5 + 0.5, and opaque: the constant's alpha does the same to the node's 1.
+    private static ProceduralRecipe Normal(bool camera)
+    {
+        var half = ProceduralResourceSchema.CreatePixel(1, 0);
+        Array.Fill(half.Values, .5f, 0, 4);
+        return new()
+        {
+            Operations = [ProceduralResourceSchema.CreatePixel(ProceduralResourceSchema.SurfaceNormalKind, 0) with { Mode = camera ? 1 : 0 }, half,
+                ProceduralResourceSchema.CreatePixel(18, 1) with { InputB = 2 }, ProceduralResourceSchema.CreatePixel(17, 3) with { InputB = 2 }],
+            OutputRegister = 4
+        };
+    }
 
     internal static ProceduralRecipe Pixel(uint kind) => new() { Operations = [ProceduralResourceSchema.CreatePixel(kind, 0)], OutputRegister = 1 };
 

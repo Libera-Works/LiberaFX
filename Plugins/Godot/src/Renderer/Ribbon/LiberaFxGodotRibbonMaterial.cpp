@@ -38,11 +38,13 @@ float LiberaRibbonExtraRaw(int row, uint lane) {
 
 constexpr auto ribbonSource = R"(
 uniform float libera_ribbon_repeat = 0.0;
-vec4 LiberaRibbonProgram(vec2 uv, vec4 color, float row, float place, vec4 view, vec4 lod_fade, vec3 normal, vec3 toward) {
-    ParticleMaterialValues particle = ParticleMaterialValues(vec4(0.0), color, vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), row,
-        vec4(0.0), vec4(0.0), vec4(0.0), vec4(view.xyz, place), lod_fade, normal, toward);
+// Only in fragment(). LIBERA_RIBBON_SURFACE: the last members of ParticleMaterialValues, from the normal on, all in one space.
+#define LIBERA_RIBBON_PARTICLE(color, row, place, view_place) ParticleMaterialValues(vec4(0.0), color, vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), row, vec4(0.0), vec4(0.0), vec4(0.0), vec4((view_place).xyz, place), libera_lod_fade, LIBERA_RIBBON_SURFACE)
+vec4 LiberaRibbonProgram(vec2 uv, ParticleMaterialValues ribbon) {
+    ParticleMaterialValues particle = ribbon;
+    float place = ribbon.view.w;
 #if defined(LIBERA_RIBBON_VALUES)
-    int first = int(row);
+    int first = int(ribbon.index);
     int custom = libera_ribbon_layout.z;
     int customs = libera_ribbon_layout.w;
     particle.standard = LiberaRibbonStandard(LiberaRibbonValue(first, 0), LiberaRibbonValue(first + 1, 0), place);
@@ -53,11 +55,12 @@ vec4 LiberaRibbonProgram(vec2 uv, vec4 color, float row, float place, vec4 view,
 #endif
     vec4 value = vec4(1.0);
     if (pixel_count > 0) value = EvaluatePixel(vec2(LiberaRibbonRepeatU(uv.x, libera_ribbon_repeat), uv.y), particle) * vec4(vec3(pixel_emission), 1.0);
-    return value * color;
+    return value * ribbon.color;
 }
 )";
 
 constexpr auto cpuSource = R"(
+#define LIBERA_RIBBON_SURFACE LIBERA_SURFACE_ANGLE
 varying vec4 ribbon_color;
 varying flat float ribbon_row;
 varying float ribbon_place;
@@ -67,7 +70,10 @@ void vertex() {
     ribbon_place = UV2.y;
 }
 void fragment() {
-    vec4 value = LiberaRibbonProgram(UV, ribbon_color, ribbon_row, ribbon_place, LiberaSceneView(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX), libera_lod_fade, LIBERA_SURFACE_ANGLE);
+    // The mesh has no normals (#490): the plane of the strip here, on the side that is seen.
+    vec3 plane = cross(dFdx(VERTEX), dFdy(VERTEX));
+    NORMAL = plane * ((dot(plane, VERTEX) > 0.0 ? -1.0 : 1.0) / max(length(plane), 1e-20));
+    vec4 value = LiberaRibbonProgram(UV, LIBERA_RIBBON_PARTICLE(ribbon_color, ribbon_row, ribbon_place, LiberaSceneView(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX)));
     LIBERA_SURFACE(value.rgb, clamp(value.a, 0.0, 1.0))
 }
 )";

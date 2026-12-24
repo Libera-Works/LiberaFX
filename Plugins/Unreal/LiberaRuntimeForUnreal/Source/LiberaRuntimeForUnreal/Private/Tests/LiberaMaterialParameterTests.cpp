@@ -924,6 +924,7 @@ bool FLiberaParticleValuesPixelTest::RunTest(const FString&)
 // #341: a Procedural Material on a ribbon runs in the strip's pixels and reads the particles the ribbon joins: normalized age and
 // Custom 0 change evenly between two particles, the random value is one per segment, a trail keeps the values its points were laid
 // with, Particle Color is the strip's colour, and Tile shows U from 0 to 1 in every repeat. No texture is made for the material.
+// #490: Surface Normal on a strip that does not turn to the camera, in the axes of the world and in those of the camera.
 // Fixtures: Tests/MaterialParameterFixtures.Ribbons.cs.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaRibbonMaterialPixelTest, "Libera.Render.MaterialParameters.Ribbons",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -936,13 +937,14 @@ bool FLiberaRibbonMaterialPixelTest::RunTest(const FString&)
     const auto unused = TStrongObjectPtr<UMaterial>(NewMaterial());
     const auto extent = kLbDistance * FMath::Tan(FMath::DegreesToRadians(15.0));
     for (const auto* package : {TEXT("values-cpu-chain"), TEXT("values-gpu-chain"), TEXT("values-cpu-trail"), TEXT("values-gpu-trail"),
-             TEXT("color-cpu-trail"), TEXT("color-gpu-trail"), TEXT("tile-cpu-chain"), TEXT("tile-gpu-chain"), TEXT("tile-direct-ribbon")})
+             TEXT("color-cpu-trail"), TEXT("color-gpu-trail"), TEXT("tile-cpu-chain"), TEXT("tile-gpu-chain"), TEXT("tile-direct-ribbon"),
+             TEXT("normal-cpu-chain"), TEXT("normal-gpu-chain"), TEXT("normalcamera-cpu-chain"), TEXT("normalcamera-gpu-chain")})
     {
         auto shown = FShown{};
         const auto name = FString(TEXT("ribbon ")) + package;
         if (!Show(*this, FPaths::Combine(directory, FString(package) + TEXT(".lfxp")), unused.Get(), *name, shown, {}, 225)) continue; // three particles live
         TestEqual(*(name + TEXT(": no texture is made for the material")), shown.Textures, 0);
-        const auto color = name.Contains(TEXT("color")), tile = name.Contains(TEXT("tile"));
+        const auto color = name.Contains(TEXT("color")), tile = name.Contains(TEXT("tile")), normal = name.Contains(TEXT("normal"));
         const auto trail = name.Contains(TEXT("trail")), direct = name.Contains(TEXT("direct"));
         auto lit = 0, wrong = 0;
         auto first = FString{};
@@ -962,6 +964,8 @@ bool FLiberaRibbonMaterialPixelTest::RunTest(const FString&)
             const auto height = (up - kLbPlaces[effect].Z) / 100; // metres over the effect
             auto good = true;
             if (color) good = value.Equals(FVector(1, 1, 1), 0.004);
+            // #490: Surface Normal / 2 + 0.5 on a strip that faces (0.6, 0, -0.8) in LIBERA's axes; the camera's Z looks at the viewer.
+            else if (normal) good = value.Equals(FVector(0.8, 0.5, name.Contains(TEXT("normalcamera")) ? 0.9 : 0.1), 0.004);
             else if (tile)
             {
                 good = value.X > -0.001 && value.X < 1.001 && value.Y > -0.001 && value.Y < 1.001 && FMath::Abs(value.Z) < 0.005;
@@ -987,7 +991,7 @@ bool FLiberaRibbonMaterialPixelTest::RunTest(const FString&)
         AddInfo(FString::Printf(TEXT("%s: %d lit pixels, %d wrong"), *name, lit, wrong));
         TestTrue(*FString::Printf(TEXT("%s: the ribbons are drawn (%d pixels)"), *name, lit), lit > 300);
         TestEqual(*FString::Printf(TEXT("%s: every pixel shows its place's values (%s)"), *name, *first), wrong, 0);
-        if (!color && !tile)
+        if (!color && !tile && !normal)
         {
             auto distinct = TSet<int32>{};
             for (const auto& item : randoms) distinct.Add(FMath::RoundToInt32(item.Value * 500));
