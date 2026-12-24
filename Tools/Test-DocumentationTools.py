@@ -1,4 +1,4 @@
-"""Checks the documentation tools with made-up documents and stand-ins: the link check, Update-DocumentationScreenshots (no build, no
+"""Checks the documentation tools with made-up documents and stand-ins: the link check, the page of the samples, Update-DocumentationScreenshots (no build, no
 editor) and, on Windows, Capture-PrivateDocumentation (a small program plays the editor)."""
 import base64
 import contextlib
@@ -97,6 +97,35 @@ def anchors(root: Path) -> None:
     write(root, {'docs/site/ja/a.md': japanese, 'docs/site/b.md': '[a](a.md#third) [b](a.md#gone) [c](#x)\n\n## X\n\n## 5 {#5-five}\n', 'docs/site/ja/b.md': '[a](a.md#one)\n\n## X\n\n## 五\n'})
     found = doc_links.dead_anchors(root)
     check(len(found) == 2 and '#gone in a.md' in ' '.join(found) and '5-five} begins with a digit' in ' '.join(found), f'Anchors: links to sections: {found}')
+
+
+def gallery(root: Path) -> None:
+    """The page of the samples: a sample without a text or a picture, a picture that is too large, and a page that is not written again fail."""
+    entry = {'en': 'A dot.', 'ja': '点。', 'pages': ['a']}
+    kinds = [{'id': 'dots', 'en': 'Dots', 'ja': '点', 'samples': {'One': entry, 'Plain': {**entry, 'function': True}}}]
+    page = '# Samples\n\n<!-- samples:begin -->\n<!-- samples:end -->\n\nEnd.\n'
+    write(root, {'docs/site/samples.md': page, 'docs/site/ja/samples.md': page, 'docs/site/a.md': '# A\n',
+                 'docs/site/_data/navigation.json': json.dumps({'groups': [{'items': [{'path': 'a.html', 'en': 'Page A', 'ja': '頁'}]}]}),
+                 'docs/site/images/samples/One.jpg': 'x', 'docs/site/images/samples/Plain.jpg': 'x',
+                 'Editor/Assets/Samples/One.lfxproj': '{"Nodes": [{"Kind": "Group", "ChildGraph": {"Nodes": [{"Kind": "CpuParticle"}, {"Kind": "Fluid2D"}]}}]}',
+                 'Editor/Assets/Samples/Plain.lfxproj': '{"Nodes": []}'})
+
+    def result(kinds: list[dict], *arguments: str) -> tuple[int, str]:
+        write(root, {'Editor/Assets/Samples/Samples.json': json.dumps({'kinds': kinds})})
+        return run('Write-SampleGallery.py', root, root, *arguments)
+    check(result(kinds, '--check')[0] == 1, 'Gallery: a page that was not written is out of date')
+    check(result(kinds)[0] == 0 and result(kinds, '--check') == (0, ''), 'Gallery: written, it is up to date')
+    text = (root / 'docs/site/samples.md').read_text('utf-8')
+    check('CPU + GPU · [Page A](a.md)' in text and text.index('{#dots}') < text.index('{#function}') < text.index('No particles') and text.endswith('End.\n'), f'Gallery: the page: {text}')
+    check('](../images/samples/One.jpg)' in (root / 'docs/site/ja/samples.md').read_text('utf-8'), 'Gallery: the Japanese page finds the pictures')
+    for change, wanted in (({'One': entry}, 'Plain: has no entry'), ({**kinds[0]['samples'], 'Gone': entry}, 'Gone: is in Samples.json, but there is no such sample'),
+                           ({**kinds[0]['samples'], 'One': {**entry, 'ja': ''}}, 'One: has no text "ja"'), ({**kinds[0]['samples'], 'One': {**entry, 'pages': ['b']}}, 'One: there is no page b.md')):
+        code, said = result([{**kinds[0], 'samples': change}], '--check')
+        check(code == 1 and wanted in said, f'Gallery: {wanted}: {said}')
+    write(root, {'docs/site/images/samples/One.jpg': 'x' * 40_001, 'docs/site/images/samples/Old.jpg': 'x'})
+    (root / 'docs/site/images/samples/Plain.jpg').unlink()
+    code, said = result(kinds, '--check')
+    check(code == 1 and all(part in said for part in ('One: its picture has 40,001 bytes', 'Old.jpg: is a picture of no sample', 'Plain: has no picture')), f'Gallery: pictures: {said}')
 
 
 def engine_marks(_: Path) -> None:
@@ -262,7 +291,7 @@ def private_capture(root: Path) -> None:
 def main() -> int:
     root = Path(tempfile.mkdtemp(prefix='liberafx-documentation-', dir=paths.scratch_root()))
     try:
-        for case in (links, guides, anchors, engine_marks, screenshots, private_capture):
+        for case in (links, guides, anchors, gallery, engine_marks, screenshots, private_capture):
             (root / case.__name__ / 'x').mkdir(parents=True)
             case(root / case.__name__ / 'x')
     finally:
@@ -270,7 +299,7 @@ def main() -> int:
     for failure in failures:
         print(f'FAIL: {failure}')
     if not failures:
-        print('OK: the documentation links, guides, anchors, engine marks, screenshots' + (' and private capture' if processes.WINDOWS else '; the private capture runs on Windows only') + ', with stand-ins.')
+        print('OK: the documentation links, guides, anchors, sample gallery, engine marks, screenshots' + (' and private capture' if processes.WINDOWS else '; the private capture runs on Windows only') + ', with stand-ins.')
     return 1 if failures else 0
 
 

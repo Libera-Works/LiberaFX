@@ -122,13 +122,14 @@
     },
     "docs-links": {
       "tier": "Docs",
-      "title": "Local documentation links and images (README.md, docs/**/*.md); the feature graph page is up to date; native test registration stays per feature and a failed run cancels children waiting for engine locks; kept fixtures are never stale; the engine lock, also beside the old PowerShell module of older checkouts, the other shared Python tools and the suite runners (#315); the warmed Unity template logic (#238); committed Unreal assets are saved by the oldest supported Unreal (#248); the Unreal runner fails crashed or incomplete runs; the engine test capture folders and the engine image comparison (#279); the GPU operator name conversion tool (#294) and the GPU operator tables: operators.json against Operations.json, generated files up to date (#318)",
+      "title": "Local documentation links and images (README.md, docs/**/*.md); the feature graph page is up to date; every bundled sample has its text and picture on the page Samples (#368); native test registration stays per feature and a failed run cancels children waiting for engine locks; kept fixtures are never stale; the engine lock, also beside the old PowerShell module of older checkouts, the other shared Python tools and the suite runners (#315); the warmed Unity template logic (#238); committed Unreal assets are saved by the oldest supported Unreal (#248); the Unreal runner fails crashed or incomplete runs; the engine test capture folders and the engine image comparison (#279); the GPU operator name conversion tool (#294) and the GPU operator tables: operators.json against Operations.json, generated files up to date (#318)",
       "sideBySide": true,
       "steps": [
         { "run": ["{python}", "Tools/Test-DocumentationLinks.py"] },
         { "run": ["{python}", "Tools/Write-FeatureGraph.py", "--check"] },
         { "run": ["{python}", "Tools/Write-NodeAvailability.py", "--check"] },
         { "run": ["{python}", "Tools/Write-RendererTable.py", "--check"] },
+        { "run": ["{python}", "Tools/Write-SampleGallery.py", "--check"] },
         { "run": ["{python}", "Tools/Test-TestSelection.py"] },
         { "run": ["{python}", "Tools/Test-FixtureCache.py"] },
         { "run": ["{python}", "Tools/Test-EngineLock.py"] },
@@ -393,7 +394,7 @@
     {
       "name": "Authoring samples (sample fixtures feed the engines)",
       "globs": ["Editor/Assets/Samples/**", "Editor/Services/Samples/**"],
-      "suites": ["dotnet-smoke", "fixtures-regen", "@engines"]
+      "suites": ["docs-links", "dotnet-smoke", "fixtures-regen", "@engines"]
     },
     {
       "name": "Editor UI, settings, MCP and extensions",
@@ -567,7 +568,7 @@
     {
       "name": "Documentation site",
       "globs": [
-        "docs/site/**", "Tools/Stage-Documentation.py", "Tools/Generate-NodeReference.py", "Tools/Write-NodeAvailability.py", "Tools/Write-RendererTable.py",
+        "docs/site/**", "Tools/Stage-Documentation.py", "Tools/Generate-NodeReference.py", "Tools/Write-NodeAvailability.py", "Tools/Write-RendererTable.py", "Tools/Write-SampleGallery.py",
         "Tools/Stage-ReleaseNotes.py", "Tools/Stage-DocumentationVersion.py",
         "Tools/Test-RenderedDocumentation.py", ".github/workflows/pages.yml"
       ],

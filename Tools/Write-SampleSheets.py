@@ -1,10 +1,11 @@
 """Plays every bundled sample in Godot and saves four pictures of each, then lays the pictures out on sheets with the names of
-the samples, one sheet or more for each kind (Tools/sample-sheets.json), so that people can look through all of them. #368
+the samples, one sheet or more for each kind (Editor/Assets/Samples/Samples.json), so that people can look through all of them. #368
+Tools/Write-SampleGallery.py takes the pictures of the page Samples from here.
 
 All samples play for the same length. The camera stands as far away as it takes to have everything in the picture that the
 effect draws in that time; a sample that surrounds the camera has a fixed one. The four times are the same parts of the time in
 which the effect draws something, so a hit of half a second and a fire that burns on both show four different moments. What a
-game would give a sample (a Signal, a spline, moving points) comes from the list as well.
+game would give a sample (a Signal, a spline, moving points) comes from Tools/sample-sheets.json, as the fixed cameras do.
 
 Godot runs in short parts, each with the engine lock of its own, and only while the computer has enough free memory. A
 sample whose pictures exist is not played again: start the same command once more after a break, or with --again.
@@ -38,13 +39,14 @@ COLUMNS, ROWS = 2, 9    # of samples on one sheet: below 4000 pixels both ways
 
 
 def read_kinds(samples: Path) -> list[tuple[str, dict[str, dict]]]:
-    """Each kind with the scenes of its samples that are there; samples the list does not know come last."""
-    listed = json.loads((paths.REPOSITORY / 'Tools/sample-sheets.json').read_text('utf-8'))['kinds']
+    """Each kind with the scenes of its samples that are there; samples that Samples.json does not know come last."""
+    listed = json.loads((paths.REPOSITORY / 'Editor/Assets/Samples/Samples.json').read_text('utf-8'))['kinds']
+    scenes = json.loads((paths.REPOSITORY / 'Tools/sample-sheets.json').read_text('utf-8'))['scenes']
     there = {file.stem for file in samples.glob('*.lfxproj')}
-    kinds = [(kind['name'], {name: scene for name, scene in kind['samples'].items() if name in there}) for kind in listed]
+    kinds = [(kind['en'], {name: scenes.get(name, {}) for name in kind['samples'] if name in there}) for kind in listed]
     known = {name for _, scenes in kinds for name in scenes}
     if there - known:
-        kinds.append(('Not in Tools/sample-sheets.json yet', {name: {} for name in sorted(there - known)}))
+        kinds.append(('Not in Samples.json yet', {name: scenes.get(name, {}) for name in sorted(there - known)}))
     return [(name, scenes) for name, scenes in kinds if scenes]
 
 

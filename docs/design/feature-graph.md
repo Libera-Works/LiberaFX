@@ -2322,7 +2322,7 @@ Headless editor captures that render the screenshots used by the documentation, 
 
 - Depends on: `graph-editor`, `editor-shell`
 - Used by: nothing
-- Files: `Tests/*DocumentationCapture.cs`, `Tests/DocumentationCaptureTests.cs`, `Tools/Stage-Documentation.py`, `Tools/Generate-NodeReference.py`, `Tools/Stage-ReleaseNotes.py`, `Tools/Test-RenderedDocumentation.py`, `Tools/Stage-DocumentationVersion.py`, `Tools/Test-DocumentationLinks.py`, `Converter/README.md`, `Core/README.md`, `Editor/README.md`, `Plugins/README.md`, `SDK/README.md`, `Tests/README.md`, `Tools/README.md`, `Tools/Update-DocumentationScreenshots.py`, `Tools/Capture-PrivateDocumentation.py`, `Tools/Test-DocumentationTools.py`
+- Files: `Tests/*DocumentationCapture.cs`, `Tests/DocumentationCaptureTests.cs`, `Tools/Stage-Documentation.py`, `Tools/Generate-NodeReference.py`, `Tools/Stage-ReleaseNotes.py`, `Tools/Test-RenderedDocumentation.py`, `Tools/Stage-DocumentationVersion.py`, `Tools/Test-DocumentationLinks.py`, `Converter/README.md`, `Core/README.md`, `Editor/README.md`, `Plugins/README.md`, `SDK/README.md`, `Tests/README.md`, `Tools/README.md`, `Tools/Update-DocumentationScreenshots.py`, `Tools/Write-SampleGallery.py`, `Tools/Capture-PrivateDocumentation.py`, `Tools/Test-DocumentationTools.py`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |

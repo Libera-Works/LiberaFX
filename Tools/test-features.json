@@ -6773,6 +6773,7 @@
         "Tests/README.md",
         "Tools/README.md",
         "Tools/Update-DocumentationScreenshots.py",
+        "Tools/Write-SampleGallery.py",
         "Tools/Capture-PrivateDocumentation.py",
         "Tools/Test-DocumentationTools.py"
       ],

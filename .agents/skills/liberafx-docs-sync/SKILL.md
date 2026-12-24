@@ -25,7 +25,7 @@ Map what changed to everything that describes it, and update all of them:
 | A node (added, renamed, ports, parameters, defaults, limits) | `Editor/Assets/Nodes/*.json` help text and `Editor/Assets/Translations/*.{en,ja}.json`; supplemental text in `Tools/Generate-NodeReference.py` when needed; the feature page that uses it |
 | A feature, behavior or UI flow | Its feature page in `docs/site/` **and** `docs/site/ja/`; screenshots if the visible UI changed; `glossary.md` for new terms |
 | A new feature with no page | A new page (EN + JA) and an entry in `docs/site/_data/navigation.json`; link it from the related pages |
-| Samples | The pages and tutorials that name the sample; the sample list in `libera_create_particle_sample`'s description |
+| Samples | `Editor/Assets/Samples/Samples.json` (the text EN + JA, its pages, the picture), then the picture and the page Samples with `Tools/Write-SampleSheets.py` and `Tools/Write-SampleGallery.py` (its header has the commands; `--check` fails without); the pages and tutorials that name the sample; the sample list in `libera_create_particle_sample`'s description |
 | An MCP tool (added, changed, removed) | The tool's `[Description]` text; `Skills/liberafx-operator/SKILL.md`; `docs/site/mcp-guide.md` (EN + JA) |
 | Concepts an AI operator needs (layers, names between graphs, placement, rendering rules) | `Skills/liberafx-operator/SKILL.md` |
 | Engine-side behavior or setup | `engine-integration.md`, `production-workflow.md`, the adapter's `USAGE.txt` |

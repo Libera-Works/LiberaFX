@@ -29,6 +29,11 @@
           "path": "first-fire.html",
           "en": "Make a fire",
           "ja": "最初の火を作る"
+        },
+        {
+          "path": "samples.html",
+          "en": "Samples",
+          "ja": "サンプル一覧"
         }
       ]
     },
