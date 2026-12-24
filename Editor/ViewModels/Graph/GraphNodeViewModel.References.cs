@@ -25,7 +25,7 @@ public sealed partial class GraphNodeViewModel
 
     internal void SetReferences(IReadOnlyList<ReferencedResource> shown, bool openAtFirst)
     {
-        var had = HasReferences;
+        var (had, wasOpen) = (HasReferences, ReferencesOpen);
         if (shown.Count != References.Count || !shown.Zip(References).All(pair => pair.Second.Follow(pair.First)))
         {
             References = [.. shown.Select(resource => new CardReference(resource, isOwn: resource.Source?.Id == Id))];
@@ -37,7 +37,8 @@ public sealed partial class GraphNodeViewModel
             OnPropertyChanged(nameof(HasReferences));
             OnPropertyChanged(nameof(RenderedWidth));
         }
-        ReferencesFolded();
+        // This runs for every card after every edit; most of them did not change.
+        if (had != HasReferences || wasOpen != ReferencesOpen) ReferencesFolded();
     }
 
     internal void ReferencesFolded()
