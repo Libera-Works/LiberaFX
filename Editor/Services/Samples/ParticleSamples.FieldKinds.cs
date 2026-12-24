@@ -26,19 +26,19 @@ public static partial class ParticleSamples
     {
         var root = new Builder();
         var dust = root.AddChild("CpuParticle", "Dust", Drifting(NoiseSphereSwirl, "In a 2.5 m ball", [2.5, 2.5, 2.5], [0, 0, 0],
-                [.45, .9, 1, .9], 10, .06, .96, glowFromCapture: false),
+                [.45, 1.3, 1.6, .9], 10, .085, .96, glowFromCapture: false, stretch: 3),
             ("capacity", "int", 1024), ("burst", "int", 800), ("rate", "float", 0d));
         Material(root, dust);
         root.Comment("FieldNoiseSphere · Procedural Field × Primitive Field (Composite Field)\n" +
             "Noise is curl noise that flows with time. Masked multiplies it by Bounds' influence (Multiply), so it swirls only inside the 3.5 m ball; " +
-            "Swirl adds Bounds' gentle pull back (Add), so dust that strays drifts back in. The dust reads Swirl. No tags: these Fields stay in this effect.\n" +
+            "Swirl adds Bounds' gentle pull back (Add), so dust that strays drifts back in. The dust reads Swirl, and Stretch by Speed draws each particle as a streak along its way. No tags: these Fields stay in this effect.\n" +
             "Preview: 60 FPS, frames 0–600.\n" +
             "Noise は時間とともに流れるカール ノイズです。Masked が Bounds の影響度を掛け（Multiply）、半径 3.5 m の球の中だけで渦を巻きます。" +
-            "Swirl は Bounds の弱い引き寄せを足し（Add）、外へ出た砂ぼこりを戻します。タグが無いので、これらの Field はこのエフェクトの中だけで使われます。");
+            "Swirl は Bounds の弱い引き寄せを足し（Add）、外へ出た砂ぼこりを戻します。「速さで伸ばす」で、粒を動く向きの筋として描きます。タグが無いので、これらの Field はこのエフェクトの中だけで使われます。");
         var graph = GraphLayers.Ensure(root.Graph, GraphLayer.Field, out var fieldLayer);
         var fields = new Builder();
         var noise = fields.Add("WorldFieldProcedural", "Noise", ("fieldName", "string", "Noise"), ("mode", PatternEnum, 0),
-            ("strength", "float", 6d), ("frequency", "float", .6), ("octaves", "int", 2), ("speed", "float", .4));
+            ("strength", "float", 14d), ("frequency", "float", .6), ("octaves", "int", 2), ("speed", "float", .4));
         var bounds = fields.Add("WorldFieldPublishAttractor", "Bounds", ("fieldName", "string", "Bounds"), ("radius", "float", 3.5),
             ("strength", "float", 1.5), ("coreShape", ShapeEnum, 0), ("forceMode", PushEnum, 0), ("timeShape", TimeEnum, 0));
         var masked = fields.Add("WorldFieldComposite", "Masked", ("fieldName", "string", "Masked"), ("operation", OperationEnum, 1));
