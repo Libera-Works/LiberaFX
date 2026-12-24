@@ -334,6 +334,16 @@ public static class Fluid3DCompiler
             settings.Height / (double)settings.DomainHeight + settings.Depth / (double)settings.DomainDepth)));
     }
 
+    // As longestFluid3DStep (LbFluid3D.h, #477): a frame over the budget takes longer steps, up to one cell of the fastest water.
+    private static double LongestStep(Fluid3DSettings settings)
+    {
+        var step = MaximumStableStep(settings);
+        if (settings.Model != Fluid3DModel.Water) return step;
+        var cells = Math.Max(settings.Width / (double)settings.DomainWidth, Math.Max(settings.Height / (double)settings.DomainHeight,
+            settings.Depth / (double)settings.DomainDepth));
+        return Math.Min(settings.MaximumStep, Math.Max(step, 1 / (settings.MaximumWaterSpeed * cells)));
+    }
+
     // Matches kLbFluid2DStepTolerance / kLbFluid3DStepTolerance (liberafx/engine/Fields/LbFluid2D.h, LbFluid3D.h).
     private const double StepTolerance = 1e-6;
 
@@ -343,7 +353,7 @@ public static class Fluid3DCompiler
         if (!double.IsFinite(delta) || delta < 0) throw new ArgumentOutOfRangeException(nameof(delta));
         if (delta == 0) return new(0, 0, 0);
         var maximumStep = MaximumStableStep(settings);
-        var duration = Math.Min(delta, maximumStep * settings.MaximumSubsteps);
+        var duration = Math.Min(delta, LongestStep(settings) * settings.MaximumSubsteps);
         // #144 stage 5: a delta a tick above the maximum step (tick-grid frame times) does not add a substep.
         var substeps = (uint)Math.Clamp(Math.Ceiling(duration / maximumStep - StepTolerance), 1, settings.MaximumSubsteps);
         return new(substeps, (float)(duration / substeps), delta - duration);

@@ -7,6 +7,7 @@
 #include <iostream>
 #include <limits>
 #include <stdexcept>
+#include <string>
 
 // Fluid 3D (docs/design/fluid-3d.md): LbFluid3D.h on its own, and against the fixture the
 // C# compiler writes (Tests --fluid-3d-fixtures, LIBERAFX_FLUID3D_CONTRACT_FIXTURE).
@@ -98,6 +99,22 @@ auto verifyFluid3DContract(const char* fixture) -> void
     // #144 stage 5: a tick-grid frame delta one tick (1/705,600,000 s) above the maximum step is one substep.
     requireFluid3D(makeFluid3DFrame(settings, maximumStableFluid3DStep(settings) + 1.0 / 705600000.0, frame) &&
         frame.substeps == 1, "A delta one tick above the maximum step adds a substep.");
+    // #477: water loses no time while its steps can get longer. The 4 m/s cross 96 cells a metre (3 x 32), so the wanted step is
+    // 1.04 ms, and 16 of them are 16.7 ms.
+    auto pool = Fluid3DSettings{};
+    pool.model = 2;
+    pool.width = pool.height = pool.depth = 32;
+    pool.maximumSubsteps = 16;
+    for (const auto rate : {120, 60, 30, 20, 10})
+    {
+        const auto delta = 1.0 / rate;
+        requireFluid3D(makeFluid3DFrame(pool, delta, frame) && frame.discardedDelta == 0 && frame.substeps <= pool.maximumSubsteps &&
+            std::abs(frame.substeps * static_cast<double>(frame.stepDelta) - delta) < 1e-8, ("Water at " + std::to_string(rate) + " frames per second loses time.").c_str());
+        // Not longer than needed, and never more than one cell a step.
+        requireFluid3D(rate < 60 || frame.stepDelta <= maximumStableFluid3DStep(pool) * 1.000001, "Water steps are longer than the frame needs.");
+        requireFluid3D(frame.stepDelta * pool.maximumWaterSpeed * 32 <= 1.000001, "Water crosses more than a cell in one step.");
+    }
+    requireFluid3D(makeFluid3DFrame(pool, 1, frame) && std::abs(frame.discardedDelta - (1 - 16.0 / 128)) < 1e-6, "A hitch still has a budget.");
     if (fixture == nullptr || *fixture == '\0') return;
 
     auto stream = std::ifstream(fixture, std::ios::binary);

@@ -212,7 +212,7 @@ The engine draws this fluid alone, from the start of the effect. The files are P
 
 Each playing fluid owns its grids, about 144 bytes per cell: 9 MiB for a 256 × 256 Fluid 2D, 36 MiB for a 64³ Fluid 3D. To avoid a hitch the first time a large fluid plays, the game can create the grids while loading and reuse them; see [Preallocate fluid grids](engine-integration.md#preallocate-fluid-grids). The platform profile's `fluidMemoryMiB` caps fluid grid memory; a fluid that does not fit does not start, and the rest of the effect keeps playing.
 
-**Maximum step** and **substeps** limit the work per frame. If a frame takes too long, the extra time is dropped (and reported) instead of piling up. **Pressure iterations** affect smoke, water and fire. **Vorticity** adds swirl; 0 turns it off.
+**Maximum step** and **substeps** limit the work per frame. If a frame takes too long, the extra time is dropped (and reported) instead of piling up. The water of a Fluid 3D takes longer steps first, so it keeps its speed at 30 frames per second. **Pressure iterations** affect smoke, water and fire. **Vorticity** adds swirl; 0 turns it off.
 
 ## Solver steps (advanced)
 

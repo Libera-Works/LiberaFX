@@ -210,6 +210,17 @@ inline auto maximumStableFluid3DStep(const Fluid3DSettings& s) noexcept -> doubl
         s.height / static_cast<double>(s.domainHeight) + s.depth / static_cast<double>(s.domainDepth))));
 }
 
+// #477: water takes the step above while the frame's budget lasts. A longer frame takes longer steps instead of losing time, up to
+// the one in which the fastest water crosses one cell. The transport looks back along the flow, so it stays stable.
+inline auto longestFluid3DStep(const Fluid3DSettings& s) noexcept -> double
+{
+    const auto step = maximumStableFluid3DStep(s);
+    if (s.model != 2) return step;
+    const auto cells = std::max({s.width / static_cast<double>(s.domainWidth), s.height / static_cast<double>(s.domainHeight),
+        s.depth / static_cast<double>(s.domainDepth)});
+    return std::min(static_cast<double>(s.maximumStep), std::max(step, 1 / (s.maximumWaterSpeed * cells)));
+}
+
 // #144 stage 5: frame deltas are differences of tick-grid times, so one equal to the maximum step can come out a tick
 // (about 1.4 ns) above it; a relative excess below this does not add a substep.
 inline constexpr double kLbFluid3DStepTolerance = 1e-6;
@@ -221,7 +232,7 @@ inline auto makeFluid3DFrame(const Fluid3DSettings& settings, double delta, Flui
     if (delta > 0)
     {
         const auto step = maximumStableFluid3DStep(settings);
-        const auto duration = std::min(delta, step * settings.maximumSubsteps);
+        const auto duration = std::min(delta, longestFluid3DStep(settings) * settings.maximumSubsteps);
         frame.substeps = static_cast<std::uint32_t>(std::clamp(std::ceil(duration / step - kLbFluid3DStepTolerance), 1.0,
             static_cast<double>(settings.maximumSubsteps)));
         frame.stepDelta = static_cast<float>(duration / frame.substeps);

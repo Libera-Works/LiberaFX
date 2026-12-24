@@ -130,6 +130,10 @@ public static class Fluid3DTests
             Math.Abs(frame.DiscardedDelta + frame.StepDelta * frame.Substeps - 2) < 1e-6, "Frame budget.");
         var waterStep = Fluid3DCompiler.MaximumStableStep(Fluid3DPresets.Create(Fluid3DModel.Water));
         Require(waterStep < 1.0 / 60 && waterStep * 4 * (64 + 64 + 64) <= .4 + 1e-9, "Water CFL bound.");
+        // #477, as Fluid3DContractTests.cpp: over the budget the steps get longer before time is lost.
+        var pool = Fluid3DPresets.Create(Fluid3DModel.Water, 32);
+        Require(Fluid3DCompiler.Frame(pool, 1.0 / 30) is { Substeps: 16, DiscardedDelta: 0 }, "Water at 30 frames per second loses time.");
+        Require(Math.Abs(Fluid3DCompiler.Frame(pool, 1).DiscardedDelta - (1 - 16.0 / 128)) < 1e-6, "A hitch still has a budget.");
 
         // Layouts.
         var constants = Fluid3DCompiler.Constants(settings, .01f, 5);
