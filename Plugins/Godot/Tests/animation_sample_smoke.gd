@@ -4,7 +4,7 @@ extends SceneTree
 # user has it: imported by a real editor pass, then played for one round at 60, at 30 and at an uneven number of frames a second.
 # What has to happen when is the table in the figure's file (Humanoid.glb, written by Tools/HumanoidModel/events.py):
 # - every landing of a foot starts its dust once, in that frame, on the ground where the foot is then, and nothing else starts dust;
-# - every cut starts the trail once and ends it at its end; each frame in between adds one particle, in the middle of the blade as
+# - every cut starts the trail once and ends it at its end; each frame in between adds one particle, at the tip of the blade as
 #   it is drawn in that frame, and the way of the trail lies on the blade.
 # When the sample is out of date: Tools/Write-AnimationSamples.py.
 

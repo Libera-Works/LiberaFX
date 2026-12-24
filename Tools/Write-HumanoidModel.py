@@ -158,7 +158,8 @@ def build(path, library, fbx=None):
         movement, plan = sword_frames(maker, library, title, idle, RATE) if title in CLIPS else (frames(maker, title), {})
         measure(bones, shape, title, movement, maker.stretch)
         action(rig, bones, rest, title, movement)
-        notes[title] = events_of(title, movement, lambda pose, end: sole(bones, shape, pose, end))
+        tips = [places(bones, turned, hips)["weapon_tip_r"] for turned, hips, *_ in movement]
+        notes[title] = events_of(title, movement, lambda pose, end: sole(bones, shape, pose, end), tips, plan.get("hits", ()), RATE)
         if "travel" in plan:  # in the axes of the file: X to its left, Z to the front; the bone 'root' goes this way
             notes[title] |= {"travel": [round(plan["travel"][0], 4), 0.0, round(-plan["travel"][1], 4)], "hits": [round(hit, 4) for hit in plan["hits"]]}
     scene.frame_start, scene.frame_end = 0, RATE * 4

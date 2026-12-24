@@ -30,7 +30,7 @@ https://www.patreon.com/quaternius
 ## What happens when
 
 `events.py` holds the moments of the movements: the ranges in which the blade cuts, the landings of the feet, and the scene that the samples of all
-three engines play. The script writes them into the extras of `Humanoid.glb`, and works out the place of each landing from the model. Change them only there.
+three engines play. The script writes them into the extras of `Humanoid.glb`, and works out from the model the place of each landing and the range of each cut (as long as the tip moves with at least 15 % of its fastest speed in that cut). Change them only there.
 
 ## Writing the file again
 

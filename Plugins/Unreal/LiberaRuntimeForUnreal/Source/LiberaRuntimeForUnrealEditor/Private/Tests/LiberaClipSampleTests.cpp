@@ -29,7 +29,7 @@
 // #287, #449: the level for effects in animations that the plugin ships plays for one round, at 60, 30 and 47 frames a second. What has
 // to happen when is the table in the figure's file (Humanoid.glb, written by Tools/HumanoidModel/events.py):
 // - every landing of a foot starts its dust once, in that frame, on the ground where the foot is then, and nothing else starts dust;
-// - every cut starts the trail once and ends it at its end; each frame in between adds one particle, in the middle of the blade as
+// - every cut starts the trail once and ends it at its end; each frame in between adds one particle, at the tip of the blade as
 //   it is drawn in that frame, with the direction of the blade.
 // When the assets are out of date: Tools/Write-UnrealClipSample.py. Fixture: Humanoid.glb of `CommentImageSmokeTests
 // --particle-sample-fixtures <dir>`.
@@ -40,7 +40,6 @@ namespace LiberaClipSampleTests_detail
 {
 // "Blade" in Editor/Assets/Samples/SwordTrail.lfxproj, whose ids stay when it is written again.
 static const FGuid TrailParticles(0x605142ee, 0x72c543ad, 0x98e599b9, 0x5181203c);
-constexpr auto kLbHalfBlade = 45.0; // cm from the tip to the middle
 constexpr auto kLbBesideFoot = 16.0; // cm on the ground, from the dust to the middle of the foot's bones
 constexpr auto kLbWalk = 64 / 60.0; // seconds of one round of the walk
 
@@ -175,7 +174,7 @@ static bool play(FAutomationTestBase& test, const FLiberaHumanoidTable& table, c
                     if (old) continue;
                     ++born;
                     // Effect space is metres with Z ahead: Unreal's X, Y, Z are its Z, X, Y.
-                    worst = FMath::Max(worst, FVector::Dist(playback->EffectOriginHost() + FVector(particle.position[2], particle.position[0], particle.position[1]) * 100, tip - along * kLbHalfBlade));
+                    worst = FMath::Max(worst, FVector::Dist(playback->EffectOriginHost() + FVector(particle.position[2], particle.position[0], particle.position[1]) * 100, tip));
                     const auto direction = FVector(particle.color[2], particle.color[0], particle.color[1]).GetSafeNormal();
                     tilt = FMath::Max(tilt, FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(direction | along, -1.0, 1.0))));
                 }
@@ -190,7 +189,7 @@ static bool play(FAutomationTestBase& test, const FLiberaHumanoidTable& table, c
         if (!cuts.IsEmpty() && cuts.Last().Value < 0 && !cutting) cuts.Last().Value = now;
     }
 
-    test.AddInfo(name(FString::Printf(TEXT("%d landings, %d cuts; particles at most %.1f mm from the middle of the blade and %.1f degrees beside it"),
+    test.AddInfo(name(FString::Printf(TEXT("%d landings, %d cuts; particles at most %.1f mm from the tip of the blade and %.1f degrees beside it"),
         landed.Num(), cuts.Num(), worst * 10, tilt)));
     const auto step = 1.0 / rate + 0.001;
     test.TestTrue(name(TEXT("one round")), FMath::Abs(before - table.Length) < 0.05);

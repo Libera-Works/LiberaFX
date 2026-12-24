@@ -5,7 +5,6 @@ extends SceneTree
 const SAMPLE := "res://addons/liberafx/samples/animations/"
 const FEET := {"l": ["foot_l", "toes_l"], "r": ["foot_r", "toes_r"]}
 const PLAYING := 2
-const BLADE := 0.45 # the trail stands so far below the tip
 const NEAR := 0.16 # metres from the dust to the middle of the foot's bones, on the ground
 
 var failures := 0
@@ -77,7 +76,7 @@ func run() -> void:
 		before = now
 		frame += 1
 
-	print("%d frames, %d landings, %d cuts; particles at most %.1f mm from the middle of the blade and %.1f degrees beside it" % [frame, landed.size(), ranges.size(), worst * 1000, tilt])
+	print("%d frames, %d landings, %d cuts; particles at most %.1f mm from the tip of the blade and %.1f degrees beside it" % [frame, landed.size(), ranges.size(), worst * 1000, tilt])
 	check(absf(before - length) < 0.05, "one round of %.1f s: %.2f" % [length, before])
 	check(landed.size() == landings.size(), "%d landings, dust %d times: %s" % [landings.size(), landed.size(), landed])
 	for index in mini(landed.size(), landings.size()):
@@ -105,7 +104,7 @@ func run() -> void:
 	quit(mini(failures, 1))
 
 
-## Every new particle of the trail lies in the middle of the blade and keeps its direction (red, green and blue; an effect looks along -Z).
+## Every new particle of the trail lies at the tip of the blade and keeps its direction (red, green and blue; an effect looks along -Z).
 func look_at_trail() -> int:
 	var values: PackedFloat64Array = trail._test_read_cpu_particles(trail_id)
 	var origin: PackedFloat64Array = trail.get_effect_origin() # the positions are relative to it
@@ -120,7 +119,7 @@ func look_at_trail() -> int:
 		born += 1
 		var place := Vector3(values[at + 1] + origin[0], values[at + 2] + origin[1], origin[2] - values[at + 3])
 		var direction := Vector3(values[at + 4], values[at + 5], -values[at + 6])
-		worst = maxf(worst, place.distance_to(tip - along * BLADE))
+		worst = maxf(worst, place.distance_to(tip))
 		tilt = maxf(tilt, rad_to_deg(direction.angle_to(along)))
 	known = now
 	return born

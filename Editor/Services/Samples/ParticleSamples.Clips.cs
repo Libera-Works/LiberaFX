@@ -10,15 +10,19 @@ public static partial class ParticleSamples
     public const string SwordTrailName = "SwordTrail", FootstepDustName = "FootstepDust";
 
     private const string BladeTopology = "Blade";
-    private const double BladeLength = .9;
+    // The middle of the ribbon is the way of the tip, so the edge of the trail is as round as that way. The half beyond the tip stays empty.
+    // A ribbon stands square to its way, not exactly along the blade: as wide as the blade is long, it would fold at the hand in a tight bend.
+    private const double BladeLength = .9, RibbonWidth = 2 * .65;
+    // Metres a second of the tip: slower than the first there is no trail, from the second on it is as wide and bright as it can be.
+    private const double SlowTip = 10, FastTip = 60;
 
-    // 1 along the edge that the tip draws, falling off toward the hand, and gone at the oldest point: white, so it draws the particle's colour.
+    // 1 along the way of the tip (the middle), falling off toward the hand, nothing on the other side, and gone at the oldest point: white, so it draws the particle's colour.
     private static readonly ProceduralRecipe BladeMaterial = ProceduralResourceSchema.Default("ProceduralMaterial") with
     {
         Operations =
         [
-            Pixel(4, 0, 0, [0, -1, 1]), Pixel(27, 1, 0, [0, 0, 0, 0, 1, 1, 1, 1, .05f, .92f]), Pixel(23, 2, 0, [2.4f]),
-            Pixel(27, 1, 0, [1, 1, 1, 1, 0, 0, 0, 0, .8f, 1]), Pixel(18, 3, 4, []),
+            Pixel(4, 0, 0, [0, -2, 2]), Pixel(27, 1, 0, [0, 0, 0, 0, 1, 1, 1, 1, .02f, .9f]), Pixel(23, 2, 0, [1.6f]),
+            Pixel(27, 1, 0, [1, 1, 1, 1, 0, 0, 0, 0, .74f, 1]), Pixel(18, 3, 4, []),
             Pixel(4, 0, 0, [1, 0, 0]), Pixel(27, 6, 0, [0, 0, 0, 0, 1, 1, 1, 1, 0, .9f]), Pixel(23, 7, 0, [1.4f]), // 8: 1 at the blade
             Pixel(18, 5, 8, []), Pixel(24, 9, 0, []), Pixel(1, 0, 0, [1, 1, 1, 1]), Pixel(29, 11, 10, [])
         ],
@@ -28,10 +32,10 @@ public static partial class ParticleSamples
     private static GraphSnapshot SwordTrail()
     {
         var root = new Builder();
-        // One particle is born at the middle of the blade in each frame and stays there. Its size is the length of the blade.
+        // One particle is born at the tip of the blade in each frame and stays there. Its size is the width of the ribbon.
         var blade = AddLayer(root, new Layer("Blade")
         {
-            Capacity = 64, Rate = 240, Shape = EmitShape.Sphere, ShapeSize = [.0001], Life = (.24, .24), Size = [BladeLength, BladeLength],
+            Capacity = 64, Rate = 240, Shape = EmitShape.Sphere, ShapeSize = [.0001], ShapeCenter = [0, 0, BladeLength / 2], Life = (.24, .24), Size = [RibbonWidth, RibbonWidth],
             Alpha = [(0, 1), (.35, .75), (1, 0)]
         });
         AddLayer(root, new Layer("Sparks from the blade")
@@ -41,13 +45,14 @@ public static partial class ParticleSamples
             Alpha = [(0, 1), (.6, 1), (1, 0)], AlongVelocity = true
         });
         root.Comment("SwordTrail · for a range of an animation (Finish at its end)\nPut the effect at the middle of the blade, with the " +
-            "blade along its Z axis (the tip at 0.45 m). While it plays, a particle is born there in each frame (240 a second at most) and keeps the direction of the blade in its color; the Topology Graph joins them in birth order, Interpolate makes the line round " +
-            "between the frames, and a CPU Ribbon Renderer draws them as wide as the blade is long. Its Render Graph takes the direction out of the color again, lays the ribbon along the blade with it (Normal), and gives the ribbon its real color. " +
-            "So every swing fits, in any direction. At Finish nothing new is born and the trail runs out in 0.24 s.\n" +
-            "アニメーションの区間に置くエフェクトです（終わりで Finish）。刃の真ん中に、刃を Z 軸に合わせて付けます（先端は 0.45 m）。再生中はフレームごとに 1 粒がそこに生まれ（1 秒に最大 240 粒）、刃の向きを色に入れて持ちます。" +
-            "Topology Graph が生まれた順につなぎ、Interpolate がフレームの間の線を丸くし、CPU Ribbon Renderer が刃の長さの幅で描きます。Render Graph は色から向きを取り出し、リボンを刃に沿わせ（Normal）、本当の色を付けます。だから、どの向きの振りにも合います。" +
+            "blade along its Z axis (the tip at 0.45 m). While it plays, a particle is born at the tip in each frame (240 a second at most) and keeps the direction of the blade in its color; the Topology Graph joins them in birth order, Interpolate makes the line round " +
+            "between the frames, and a CPU Ribbon Renderer draws them with the way of the tip in its middle: the half toward the hand is up to 0.65 m wide, and the material leaves the other half empty. Its Render Graph takes the direction out of the color again, lays the ribbon along the blade with it (Normal), and gives the ribbon its real color. " +
+            "So every swing fits, in any direction.\nThe speed of the tip gives the width and the brightness: the trail begins and ends as nothing, always at the tip. For slower or faster swings, change Low and High of 'Strength of the trail' (metres a second). At Finish nothing new is born and the trail runs out in 0.24 s.\n" +
+            "アニメーションの区間に置くエフェクトです（終わりで Finish）。刃の真ん中に、刃を Z 軸に合わせて付けます（先端は 0.45 m）。再生中はフレームごとに 1 粒が先端に生まれ（1 秒に最大 240 粒）、刃の向きを色に入れて持ちます。" +
+            "Topology Graph が生まれた順につなぎ、Interpolate がフレームの間の線を丸くし、CPU Ribbon Renderer が剣先の道を真ん中にして描きます。手元側の半分は最大 0.65 m の幅で、反対側の半分はマテリアルが空にします。Render Graph は色から向きを取り出し、リボンを刃に沿わせ（Normal）、本当の色を付けます。だから、どの向きの振りにも合います。\n先端の速さが幅と明るさを決めます。軌跡は先端で無から始まり、無で終わります。もっと遅い振りや速い振りには、「Strength of the trail」の Low と High（毎秒何 m か）を変えてください。" +
             "Finish のあとは新しい粒が生まれず、軌跡は 0.24 秒で消えます。");
-        var graph = KeepingDirection(OneBirthPerFrame(WithoutSprite(root.Graph, blade), blade), blade);
+        var strength = StrengthOfTheTip(root);
+        var graph = WithStrength(KeepingDirection(OneBirthPerFrame(WithoutSprite(root.Graph, blade), blade), blade), blade, strength);
         var ribbon = new Builder();
         ribbon.Add(RibbonRendererSchema.CpuKindName, "Blade ribbon", (TopologyLayer.DrawParameter, "string", BladeTopology));
         var card = ribbon.Graph.Nodes.Single();
@@ -55,7 +60,7 @@ public static partial class ParticleSamples
         graph = WithRuleRibbon(graph, blade, BladeTopology, rules =>
         {
             var chain = rules.Add(TopologyLayer.ChainKind.Value, "Join in birth order");
-            var round = rules.Add(TopologyLayer.InterpolateKind.Value, "Round between the points", ("pieces", "int", 16));
+            var round = rules.Add(TopologyLayer.InterpolateKind.Value, "Round between the points", ("pieces", "int", 32));
             rules.Wire(chain, round, TopologyLayer.DrawPort);
             return round;
         }, card);
@@ -67,6 +72,72 @@ public static partial class ParticleSamples
         {
             Nodes = [.. graph.Nodes, .. material.Graph.Nodes],
             Connections = [.. graph.Connections, new(id, blade, CpuParticleSchema.PortId(pin), "value")]
+        };
+    }
+
+    // How fast the tip came from its place of the frame before, as 0 to 1. In the first frame there is no place before it: 0.
+    private static Guid StrengthOfTheTip(Builder root)
+    {
+        var tip = root.Add("TransformPoint", "Tip of the blade", ("point", "vector3", new[] { 0, 0, BladeLength / 2 }));
+        root.Wire(root.Add("OwnerMatrix", "Where the blade is"), tip, "matrix", "value");
+        var before = root.Add("PreviousValue", "Tip in the frame before", ("valueType", TemporalValueSchema.TypeParameter, Array.IndexOf(TemporalValueSchema.Types, "FloatX3")));
+        root.Wire(tip, before, "value", "value");
+        var way = root.Add("SubtractVector3", "Way of the tip");
+        root.Wire(tip, way, "a", "value");
+        root.Wire(before, way, "b", "value");
+        var length = root.Add("LengthVector3", "Length of the way");
+        root.Wire(way, length, "a");
+        var time = root.Add("Max", "Time of the frame", ("b", "float", .001));
+        root.Wire(root.Add("DeltaTime", "Delta Time"), time, "a", "value");
+        var speed = root.Add("Divide", "Speed of the tip");
+        root.Wire(length, speed, "a", "value");
+        root.Wire(time, speed, "b", "value");
+        var strength = root.Add("Smoothstep", "Strength of the trail", ("b", "float", SlowTip), ("c", "float", FastTip));
+        root.Wire(speed, strength, "a");
+        return strength;
+    }
+
+    // A particle keeps the strength of its birth in its size.
+    private static GraphSnapshot WithStrength(GraphSnapshot graph, Guid particleId, Guid strength)
+    {
+        var pin = Guid.Empty;
+        var flow = graph.Nodes.Single(node => node.Id == particleId).ChildGraph!;
+        flow = flow with { Nodes = [.. flow.Nodes.Select(stage => CpuParticleSchema.Name(stage.Kind) switch
+        {
+            "CpuParticleSpawn" => WithSize(stage, nodes =>
+            {
+                pin = nodes.Add("CpuParticleInputFloat", "Strength");
+                var width = nodes.Add("Multiply", "Width of the ribbon", ("b", "float", RibbonWidth));
+                nodes.Wire(pin, width, "a");
+                var size = nodes.Add("ComposeVector2", "Size");
+                nodes.Wire(width, size, "x");
+                nodes.Wire(width, size, "y");
+                return (size, "value");
+            }),
+            "CpuParticleUpdate" => WithSize(stage, nodes => (nodes.Add("CpuParticleAttributesInput", "Size of its birth"), "size")),
+            _ => stage
+        })] };
+        return graph with
+        {
+            Nodes = [.. graph.Nodes.Select(node => node.Id == particleId ? node with { ChildGraph = flow } : node)],
+            Connections = [.. graph.Connections, new(strength, particleId, CpuParticleSchema.PortId(pin), "value")]
+        };
+    }
+
+    private static GraphNodeSnapshot WithSize(GraphNodeSnapshot stage, Func<Builder, (Guid Node, string Port)> make)
+    {
+        var graph = stage.ChildGraph!;
+        var output = graph.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput").Id;
+        var nodes = new Builder();
+        var (size, port) = make(nodes);
+        nodes.Wire(size, output, "size", port);
+        return stage with
+        {
+            ChildGraph = graph with
+            {
+                Nodes = [.. graph.Nodes, .. nodes.Graph.Nodes.Select(node => node with { Y = node.Y + 1500 })],
+                Connections = [.. graph.Connections.Where(edge => !(edge.TargetNodeId == output && edge.TargetPortId == "size")), .. nodes.Graph.Connections]
+            }
         };
     }
 
@@ -129,7 +200,7 @@ public static partial class ParticleSamples
         return vector;
     }
 
-    // The Render Graph of the blade's ribbon. The ribbon is as wide as the blade is long and lies on it: its width runs along Tangent x Normal,
+    // The Render Graph of the blade's ribbon. At full strength the ribbon is as wide as the blade is long. It lies on the blade: its width runs along Tangent x Normal,
     // and with Normal = blade x Tangent that is the blade itself, as far as it stands across the way.
     private static GraphSnapshot AlongTheBlade(GraphNodeKind card)
     {
@@ -146,13 +217,20 @@ public static partial class ParticleSamples
         nodes.Wire(normal, output, "normal", "value");
         var left = nodes.Add("BreakVector4", "What is left");
         nodes.Wire(kept, left, "a");
+        var size = nodes.Add("BreakVector2", "Width");
+        nodes.Wire(particle, size, "a", "size");
+        var strength = nodes.Add("Divide", "Strength", ("b", "float", RibbonWidth));
+        nodes.Wire(size, strength, "a", "x");
+        var alpha = nodes.Add("Multiply", "Alpha");
+        nodes.Wire(left, alpha, "a", "w");
+        nodes.Wire(strength, alpha, "b");
         var tint = nodes.Add("LerpVector4", "Color of the trail", ("a", "vector4", new[] { .12, .35, 1.8, 1 }), ("b", "vector4", new[] { .7, 1.4, 3.4, 1 }));
         nodes.Wire(left, tint, "c", "w");
         var parts = nodes.Add("BreakVector4", "Red, green, blue");
         nodes.Wire(tint, parts, "a", "value");
         var color = nodes.Add("ComposeVector4", "Color and alpha");
         foreach (var (from, to) in new[] { ("x", "r"), ("y", "g"), ("z", "b") }) nodes.Wire(parts, color, to, from);
-        nodes.Wire(left, color, "a", "w");
+        nodes.Wire(alpha, color, "a");
         var drawn = nodes.Add("Vector4ToColor", "Color");
         nodes.Wire(color, drawn, "a", "value");
         nodes.Wire(drawn, output, "color");

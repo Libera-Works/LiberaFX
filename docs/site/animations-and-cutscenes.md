@@ -55,7 +55,7 @@ The two effects are also samples of the LIBERA FX editor, `SwordTrail` and `Foot
 
 The figure is a glTF file in the Godot sample and an FBX file in the Unity sample, because Unity does not import glTF without an extra package. The clips and their times are the same.
 
-To use `SwordTrail` on your own weapon, put it at the middle of the blade with the front of the effect toward the tip. The front is **-Z** in Godot, **+Z** in Unity and **+X** in Unreal Engine. The ribbon turns with the blade, so it fits a swing in any direction. It takes one point of the blade in each frame and draws a round line through them. A range of 4 to 6 frames at 60 frames a second is enough for a fast cut.
+To use `SwordTrail` on your own weapon, put it at the middle of the blade with the front of the effect toward the tip. The front is **-Z** in Godot, **+Z** in Unity and **+X** in Unreal Engine. The ribbon turns with the blade, so it fits a swing in any direction. It takes the tip of the blade in each frame and draws a round line through these points. Start the range when the swing gets fast, and end it when the blade has nearly stopped. If the range ends earlier, the trail stands still while the blade moves on. The speed of the tip gives the width and the brightness, so the trail begins and ends as nothing. For slower or faster swings, open the effect and change **Low** and **High** of the node `Strength of the trail` (10 and 60 metres a second).
 
 ## Godot
 

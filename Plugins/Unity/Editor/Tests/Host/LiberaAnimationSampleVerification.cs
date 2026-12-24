@@ -15,7 +15,7 @@ namespace LiberaFx.Unity.Editor
     /// #287, #449: the sample for effects in animations that the package ships plays for one round in Play Mode, at 60, 30 and 47 frames a
     /// second. What has to happen when is the table in the figure's file (Humanoid.glb, written by Tools/HumanoidModel/events.py):
     /// every landing of a foot starts its dust once, in that frame, on the ground where the foot is then, and nothing else starts dust;
-    /// every cut starts the trail once and ends it at its end; each frame in between adds one particle, in the middle of the blade as it
+    /// every cut starts the trail once and ends it at its end; each frame in between adds one particle, at the tip of the blade as it
     /// is drawn in that frame, with the direction of the blade. When the sample is out of date: Tools/Write-AnimationSamples.py.
     /// LIBERAFX_UNITY_SAMPLE_FIXTURES: the folder with Humanoid.glb.
     /// LIBERAFX_ANIMATION_FILM: a folder; every frame of the first two rates is saved there as a picture.
@@ -26,7 +26,7 @@ namespace LiberaFx.Unity.Editor
     {
         const string Key = "LiberaAnimationSampleVerification.Active";
         const string TrailParticles = "605142ee-72c5-43ad-98e5-99b95181203c"; // "Blade" in SwordTrail.lfxproj, whose ids stay when it is written again
-        const float HalfBlade = 0.45f, BesideFoot = 0.16f;
+        const float BesideFoot = 0.16f;
         static IEnumerator script;
         static int lastFrame;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "animation-sample-verification.txt");
@@ -161,7 +161,7 @@ namespace LiberaFx.Unity.Editor
                     if (known.Contains(particle.Id)) continue;
                     ++born;
                     var place = trail.EffectPositionToWorld(new Vector3(particle.PositionX, particle.PositionY, particle.PositionZ));
-                    worst = Mathf.Max(worst, Vector3.Distance(place, tip.position - along * HalfBlade));
+                    worst = Mathf.Max(worst, Vector3.Distance(place, tip.position));
                     tilt = Mathf.Max(tilt, Vector3.Angle(new Vector3(particle.ColorR, particle.ColorG, particle.ColorB), along));
                 }
                 known = there;
@@ -178,7 +178,7 @@ namespace LiberaFx.Unity.Editor
 
             internal string Compare()
             {
-                var told = $"{rate} frames a second: {landed.Count} landings, {cuts.Count} cuts; particles at most {worst * 1000:0.0} mm from the middle of the blade and {tilt:0.0} degrees beside it\n";
+                var told = $"{rate} frames a second: {landed.Count} landings, {cuts.Count} cuts; particles at most {worst * 1000:0.0} mm from the tip of the blade and {tilt:0.0} degrees beside it\n";
                 var step = 1.0 / rate + 0.001;
                 bool Soon(double time, double should) => time >= should - 0.001 && time <= should + step;
                 var landings = table.Landings().OrderBy(landing => landing.Time).ToArray();
