@@ -1,10 +1,10 @@
 ---
-title: Draw
+title: Renderer
 ---
 
 [Home](index.md) · [CPU particles](cpu-particles.md) · [GPU particles](gpu-particles.md) · [Direct Draw](direct-draw.md)
 
-# Draw
+# Renderer
 
 > **Audience:** Effect Artists & Designers — choose how an effect appears on screen: sprites, models, metaballs, ribbons and decals, their materials, placement, targets and order.
 

@@ -54,6 +54,104 @@ LIBERA FX は、リアルタイム VFX のための、ゲームエンジンか�
 </div>
 </div>
 
+## ドメイン
+
+エフェクトは、この 7 つの部品をつないで作ります。
+
+<div class="doc-card-grid" markdown="1">
+<div class="doc-card" markdown="1">
+
+[Particle](cpu-particles.md)
+{: .doc-card-title}
+
+粒を出して動かす。CPU は細かい制御、GPU は大量の粒に。
+{: .doc-card-desc}
+
+[CPU Particle](cpu-particles.md) ·
+[GPU Particle](gpu-particles.md) ·
+[Goal](particle-goals.md)
+{: .doc-card-links}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Attribute](point-sets.md)
+{: .doc-card-title}
+
+点とその値。メッシュ・スプライン・文字から点を取り、ほかのドメインへ渡す。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Field](field.md)
+{: .doc-card-title}
+
+空間に広がる力・流れ・濃さ。流体も Field の 1 つ。
+{: .doc-card-desc}
+
+[World Field](fields.md) ·
+[Local Field](local-field.md) ·
+[Fluid](fluid.md)
+{: .doc-card-links}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Topology](particle-topology.md)
+{: .doc-card-title}
+
+点と点をつないで線にする。軌跡・鎖・網・道筋。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Constraint](constraints.md)
+{: .doc-card-title}
+
+つないだ点の距離を保つ。ロープ・布・ちぎれる鎖。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Procedural](procedural-resources.md)
+{: .doc-card-title}
+
+メッシュ・テクスチャ・マテリアルをノードで作る。
+{: .doc-card-desc}
+
+[Procedural Resources](procedural-resources.md) ·
+[ノイズの一覧](noises.md) ·
+[ノードで炎を描く](flame-picture.md)
+{: .doc-card-links}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Renderer](draw.md)
+{: .doc-card-title}
+
+スプライト・モデル・リボン・デカール・ライトで見せる。
+{: .doc-card-desc}
+
+[Direct Draw](direct-draw.md) ·
+[Sprite Animation](sprite-animation.md) ·
+[Ribbon](ribbon-renderer.md) ·
+[Decal](decal-renderer.md) ·
+[Light](light-renderer.md) ·
+[Vertex Animation](vertex-animation.md) ·
+[Render Graph](render-graph.md) ·
+[Render Target](render-targets.md) ·
+[Material Parameters](material-parameters.md) ·
+[Draw Order](draw-order.md) ·
+[Quality and LOD](quality-lod.md)
+{: .doc-card-links}
+
+</div>
+</div>
+
 ## ほかのツールから移る
 
 <div class="doc-card-grid" markdown="1">
@@ -127,64 +225,37 @@ Signal・タイムラインのキー・フェーズで、処理の開始・順�
 </div>
 <div class="doc-card" markdown="1">
 
-[CPU パーティクル](cpu-particles.md)
+[ひとつずつ順番に動かす](one-by-one.md)
 {: .doc-card-title}
 
-放出・生成・更新を組み、スプライト・モデル・メタボール・リボンで描画します。
+文字・光・ロゴが、同じ動きを少しずつ遅れて行います。
 {: .doc-card-desc}
 
 </div>
 <div class="doc-card" markdown="1">
 
-[GPU パーティクル](gpu-particles.md)
+[Quality and LOD](quality-lod.md)
 {: .doc-card-title}
 
-大量のパーティクルを GPU で動かし、スプライト・モデル・メタボール・リボンで描きます。
+性能の低い機器や、カメラから遠いときに、何を描かないかを決めます。
 {: .doc-card-desc}
 
 </div>
 <div class="doc-card" markdown="1">
 
-[Point Set](point-sets.md)
+[Draw Order](draw-order.md)
 {: .doc-card-title}
 
-メッシュ・スプライン・曲線・別パーティクルの点群。放出に使い、Field や Topology にも渡します。
+煙・火花・閃光のどれを手前に描くか、どのエフェクトを手前に描くかを決めます。
 {: .doc-card-desc}
 
 </div>
 <div class="doc-card" markdown="1">
 
-[Goal](particle-goals.md)
+[アニメーションとカットシーンのエフェクト](animations-and-cutscenes.md)
 {: .doc-card-title}
 
-パーティクルごとに目標と帰る場所を持たせ、バネで戻したり、決めた時間ぴったりに到着させたりします。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[Constraint](constraints.md)
-{: .doc-card-title}
-
-Constraint Solver でつながった点を保ちます。固定したり、伸びすぎたら切ったりできます。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[Topology](particle-topology.md)
-{: .doc-card-title}
-
-パーティクルや点をトレイル・チェーン・網・経路でつなぎ、リボン・Constraint・Field が使う線に名前を付けます。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[プロシージャル素材](procedural-resources.md)
-{: .doc-card-title}
-
-グラフ内でメッシュ・テクスチャ・マテリアルをプロシージャル生成します。
+剣を振る間だけ軌跡を、足が着いた瞬間に砂ぼこりを出します。
 {: .doc-card-desc}
 
 </div>
@@ -199,15 +270,6 @@ Constraint Solver でつながった点を保ちます。固定したり、伸�
 </div>
 <div class="doc-card" markdown="1">
 
-[ノイズの一覧](noises.md)
-{: .doc-card-title}
-
-ノイズカードの全種類を、絵と使い道つきで見比べます。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
 [炎のブレスと落雷を作る](breath-and-lightning.md)
 {: .doc-card-title}
 
@@ -217,146 +279,10 @@ Constraint Solver でつながった点を保ちます。固定したり、伸�
 </div>
 <div class="doc-card" markdown="1">
 
-[MCP クライアントを接続](mcp-guide.md)
+[自分のノードを作る](node-packs.md)
 {: .doc-card-title}
 
-AI クライアントが MCP 経由でこのガイドを読み、グラフを編集し、プレビューを確かめる方法。
-{: .doc-card-desc}
-
-</div>
-</div>
-
-## 描画
-
-<div class="doc-card-grid" markdown="1">
-<div class="doc-card" markdown="1">
-
-[描画](draw.md)
-{: .doc-card-title}
-
-スプライト・モデル・メタボール・リボン・デカールで、エフェクトをどう見せるかを選びます。マテリアル・描き先・順番もここから。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[Direct Draw](direct-draw.md)
-{: .doc-card-title}
-
-パーティクルを使わず、スプライト・モデル・メタボール・リボン・デカールを 1 つ配置します。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[Sprite Animation](sprite-animation.md)
-{: .doc-card-title}
-
-アトラスをコマに切り分け、パーツを重ね、パーティクルごとに再生します。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[Ribbon](ribbon-renderer.md)
-{: .doc-card-title}
-
-点の並びに沿って帯を描きます。軌跡・ロープ・ビーム・剣の軌跡など。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[Decal](decal-renderer.md)
-{: .doc-card-title}
-
-地面や壁にデカールを投影します。パーティクルごとにも、1 つだけでも。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[頂点アニメーション](vertex-animation.md)
-{: .doc-card-title}
-
-アニメーション付きの .glb から、自分で動くモデルを再生します。旗や、こわれる箱など。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[Light](light-renderer.md)
-{: .doc-card-title}
-
-パーティクルで、まわりの地面や壁を照らします。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[Render Graph](render-graph.md)
-{: .doc-card-title}
-
-描画ごとに、各パーティクルの位置・向き・サイズ・半径・色をカメラ視点で決めます。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[Render Target](render-targets.md)
-{: .doc-card-title}
-
-歪みのように、ポストプロセスが読む画面バッファーへ描きます。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[マテリアルパラメーター](material-parameters.md)
-{: .doc-card-title}
-
-パーティクルごとの値を、エンジンのマテリアルへ名前で渡します。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[描画順](draw-order.md)
-{: .doc-card-title}
-
-エフェクトの中でどのレンダラーから描くかを決め、グループごとにほかのエフェクトと前後させます。
-{: .doc-card-desc}
-
-</div>
-</div>
-
-## Field とフルイド
-
-<div class="doc-card-grid" markdown="1">
-<div class="doc-card" markdown="1">
-
-[World Field](fields.md)
-{: .doc-card-title}
-
-タグ付きの速度場・密度場・ノイズ・カーブ場を作り、エフェクト同士を連動させます。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[Local Field](local-field.md)
-{: .doc-card-title}
-
-1 つのエフェクトが自分で作って読むフルイド・フローマップ・Field。スコープごとに見える範囲が決まります。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[Fluid](fluid.md)
-{: .doc-card-title}
-
-2D / 3D の格子で計算する煙・インク・炎・水。パーティクルやほかのエフェクトを運びます。
+テクニカルアーティスト向け。LIBERA FX にないノードを足して、プロジェクトのみんなで使います。
 {: .doc-card-desc}
 
 </div>
@@ -398,15 +324,6 @@ AI クライアントが MCP 経由でこのガイドを読み、グラフを編
 {: .doc-card-title}
 
 クォータニオン回転演算と、シードで再現できる乱数ノード。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[ひとつずつ順番に動かす](one-by-one.md)
-{: .doc-card-title}
-
-文字・光・ロゴが、同じ動きを少しずつ遅れて行います。
 {: .doc-card-desc}
 
 </div>

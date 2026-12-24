@@ -78,9 +78,9 @@ In Godot, call `LiberaFxQuality.set_fake_light_resolution(0.5)`. The value at th
 
 ## Limits of the engine
 
-Godot's Compatibility renderer cannot draw fake lights, and Mobile cannot while MSAA is on. There a fake light becomes an engine light, the log says so once, and **Engine lights at once** counts.
+With Compatibility as the engine's renderer, Godot cannot draw fake lights, and Mobile cannot while MSAA is on. There a fake light becomes an engine light, the log says so once, and **Engine lights at once** counts.
 
-Engine lights share the engine's own limits with the lights of your scene. In Godot the Mobile and Compatibility renderers light one mesh with at most 8 of these lights, and Compatibility shows 32 in a frame unless the project setting is raised; Forward+ takes 512 in view. Split a large floor into pieces if lights are missing on it.
+Engine lights share the engine's own limits with the lights of your scene. In Godot, Mobile and Compatibility as the engine's renderer light one mesh with at most 8 of these lights, and Compatibility shows 32 in a frame unless the project setting is raised; Forward+ takes 512 in view. Split a large floor into pieces if lights are missing on it.
 
 Engine lights have no shadows and are not part of baked light or fog.
 

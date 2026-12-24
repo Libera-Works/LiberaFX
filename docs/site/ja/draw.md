@@ -1,10 +1,10 @@
 ---
-title: 描画
+title: Renderer
 ---
 
 [ホーム](index.md) · [CPU パーティクル](cpu-particles.md) · [GPU パーティクル](gpu-particles.md) · [Direct Draw](direct-draw.md)
 
-# 描画
+# Renderer
 
 > **対象：** エフェクトアーティスト・デザイナー向け — エフェクトを画面にどう出すかを選びます。スプライト・モデル・メタボール・リボン・デカールと、そのマテリアル・置き方・描き先・順番です。
 

@@ -28,6 +28,173 @@
       ]
     },
     {
+      "en": "Particle",
+      "ja": "Particle",
+      "items": [
+        {
+          "path": "cpu-particles.html",
+          "en": "CPU Particle",
+          "ja": "CPU Particle"
+        },
+        {
+          "path": "gpu-particles.html",
+          "en": "GPU Particle",
+          "ja": "GPU Particle"
+        },
+        {
+          "path": "particle-goals.html",
+          "en": "Goal",
+          "ja": "Goal"
+        }
+      ]
+    },
+    {
+      "en": "Attribute",
+      "ja": "Attribute",
+      "items": [
+        {
+          "path": "point-sets.html",
+          "en": "Point Set",
+          "ja": "Point Set"
+        }
+      ]
+    },
+    {
+      "en": "Field",
+      "ja": "Field",
+      "items": [
+        {
+          "path": "field.html",
+          "en": "Overview",
+          "ja": "概要"
+        },
+        {
+          "path": "fields.html",
+          "en": "World Field",
+          "ja": "World Field"
+        },
+        {
+          "path": "local-field.html",
+          "en": "Local Field",
+          "ja": "Local Field"
+        },
+        {
+          "path": "fluid.html",
+          "en": "Fluid",
+          "ja": "Fluid"
+        }
+      ]
+    },
+    {
+      "en": "Topology",
+      "ja": "Topology",
+      "items": [
+        {
+          "path": "particle-topology.html",
+          "en": "Topology",
+          "ja": "Topology"
+        }
+      ]
+    },
+    {
+      "en": "Constraint",
+      "ja": "Constraint",
+      "items": [
+        {
+          "path": "constraints.html",
+          "en": "Constraint",
+          "ja": "Constraint"
+        }
+      ]
+    },
+    {
+      "en": "Procedural",
+      "ja": "Procedural",
+      "items": [
+        {
+          "path": "procedural-resources.html",
+          "en": "Procedural Resources",
+          "ja": "Procedural Resources"
+        },
+        {
+          "path": "noises.html",
+          "en": "All kinds of noise",
+          "ja": "ノイズの一覧"
+        },
+        {
+          "path": "flame-picture.html",
+          "en": "Draw a flame with nodes",
+          "ja": "ノードで炎を描く"
+        }
+      ]
+    },
+    {
+      "en": "Renderer",
+      "ja": "Renderer",
+      "items": [
+        {
+          "path": "draw.html",
+          "en": "Overview",
+          "ja": "概要"
+        },
+        {
+          "path": "direct-draw.html",
+          "en": "Direct Draw",
+          "ja": "Direct Draw"
+        },
+        {
+          "path": "sprite-animation.html",
+          "en": "Sprite Animation",
+          "ja": "Sprite Animation"
+        },
+        {
+          "path": "ribbon-renderer.html",
+          "en": "Ribbon",
+          "ja": "Ribbon"
+        },
+        {
+          "path": "decal-renderer.html",
+          "en": "Decal",
+          "ja": "Decal"
+        },
+        {
+          "path": "light-renderer.html",
+          "en": "Light",
+          "ja": "Light"
+        },
+        {
+          "path": "vertex-animation.html",
+          "en": "Vertex Animation",
+          "ja": "Vertex Animation"
+        },
+        {
+          "path": "render-graph.html",
+          "en": "Render Graph",
+          "ja": "Render Graph"
+        },
+        {
+          "path": "render-targets.html",
+          "en": "Render Target",
+          "ja": "Render Target"
+        },
+        {
+          "path": "material-parameters.html",
+          "en": "Material Parameters",
+          "ja": "Material Parameters"
+        },
+        {
+          "path": "draw-order.html",
+          "en": "Draw Order",
+          "ja": "Draw Order"
+        },
+        {
+          "path": "quality-lod.html",
+          "en": "Quality and LOD",
+          "ja": "Quality and LOD"
+        }
+      ]
+    },
+    {
       "en": "Coming from another tool",
       "ja": "ほかのツールから移る",
       "items": [
@@ -78,156 +245,24 @@
           "ja": "Graph Group と Spawnable Group"
         },
         {
-          "path": "cpu-particles.html",
-          "en": "CPU particles",
-          "ja": "CPU パーティクル"
-        },
-        {
-          "path": "gpu-particles.html",
-          "en": "GPU particles",
-          "ja": "GPU パーティクル"
-        },
-        {
           "path": "one-by-one.html",
           "en": "One after the other",
           "ja": "ひとつずつ順番に動かす"
         },
         {
-          "path": "node-packs.html",
-          "en": "Your own nodes",
-          "ja": "自分のノードを作る"
-        },
-        {
-          "path": "point-sets.html",
-          "en": "Point Sets",
-          "ja": "Point Set"
-        },
-        {
-          "path": "particle-goals.html",
-          "en": "Goals",
-          "ja": "Goal"
-        },
-        {
-          "path": "constraints.html",
-          "en": "Constraints",
-          "ja": "Constraint"
-        },
-        {
-          "path": "particle-topology.html",
-          "en": "Topology",
-          "ja": "Topology"
-        },
-        {
-          "path": "procedural-resources.html",
-          "en": "Procedural resources",
-          "ja": "プロシージャル素材"
-        },
-        {
-          "path": "flame-picture.html",
-          "en": "Draw a flame with nodes",
-          "ja": "ノードで炎を描く"
-        },
-        {
-          "path": "noises.html",
-          "en": "All kinds of noise",
-          "ja": "ノイズの一覧"
+          "path": "animations-and-cutscenes.html",
+          "en": "Effects in animations and cutscenes",
+          "ja": "アニメーションとカットシーンのエフェクト"
         },
         {
           "path": "breath-and-lightning.html",
           "en": "Make a fire breath and a lightning strike",
           "ja": "炎のブレスと落雷を作る"
-        }
-      ]
-    },
-    {
-      "en": "Draw",
-      "ja": "描画",
-      "items": [
-        {
-          "path": "draw.html",
-          "en": "Draw overview",
-          "ja": "描画の概要"
         },
         {
-          "path": "direct-draw.html",
-          "en": "Direct Draw",
-          "ja": "Direct Draw"
-        },
-        {
-          "path": "sprite-animation.html",
-          "en": "Sprite Animation",
-          "ja": "Sprite Animation"
-        },
-        {
-          "path": "ribbon-renderer.html",
-          "en": "Ribbon",
-          "ja": "Ribbon"
-        },
-        {
-          "path": "decal-renderer.html",
-          "en": "Decal",
-          "ja": "Decal"
-        },
-        {
-          "path": "light-renderer.html",
-          "en": "Light",
-          "ja": "Light"
-        },
-        {
-          "path": "render-graph.html",
-          "en": "Render Graph",
-          "ja": "Render Graph"
-        },
-        {
-          "path": "render-targets.html",
-          "en": "Render Target",
-          "ja": "Render Target"
-        },
-        {
-          "path": "vertex-animation.html",
-          "en": "Vertex Animation",
-          "ja": "頂点アニメーション"
-        },
-        {
-          "path": "material-parameters.html",
-          "en": "Material Parameters",
-          "ja": "マテリアルパラメーター"
-        },
-        {
-          "path": "draw-order.html",
-          "en": "Draw Order",
-          "ja": "描画順"
-        },
-        {
-          "path": "quality-lod.html",
-          "en": "Quality and LOD",
-          "ja": "品質とLOD"
-        }
-      ]
-    },
-    {
-      "en": "Field",
-      "ja": "Field",
-      "items": [
-        {
-          "path": "field.html",
-          "en": "Overview",
-          "ja": "概要"
-        },
-        {
-          "path": "fields.html",
-          "en": "World Fields",
-          "ja": "World Field"
-        },
-        {
-          "path": "local-field.html",
-          "en": "Local Field",
-          "ja": "Local Field"
-        },
-        {
-          "path": "fluid.html",
-          "en": "Fluid",
-          "ja": "Fluid"
+          "path": "node-packs.html",
+          "en": "Your own nodes",
+          "ja": "自分のノードを作る"
         }
       ]
     },
@@ -249,11 +284,6 @@
           "path": "game-tags.html",
           "en": "Game tags and time",
           "ja": "ゲームタグと時間"
-        },
-        {
-          "path": "animations-and-cutscenes.html",
-          "en": "Effects in animations and cutscenes",
-          "ja": "アニメーションとカットシーンのエフェクト"
         },
         {
           "path": "view-place.html",

@@ -18,8 +18,8 @@ Clock of Update, makes all of them slower or faster: 1 is the speed of a real bu
 
 ## Which engines draw it
 
-Unreal draws it in the Deferred renderer (Forward and Mobile are not tested yet), Unity in URP and in the Built-in pipeline, on
-every device with compute shaders, and Godot in all three renderers. The table is in
+Unreal draws it with Deferred as the engine's renderer (Forward and Mobile are not tested yet), Unity in URP and in the Built-in pipeline, on
+every device with compute shaders, and Godot with each of the engine's three renderers. The table is in
 [Engine differences](engine-differences.md).
 
 ## Make one
