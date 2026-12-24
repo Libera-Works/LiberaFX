@@ -24,4 +24,6 @@ FRDGTextureRef Begin(FRDGBuilder& graph, FIntPoint size);
 void End(FRDGBuilder& graph, FRDGTextureRef texture);
 /** Render thread, after the translucent things: no water any more. */
 void Clear(FRDGBuilder& graph);
+/** Render thread, when the module shuts down: lets go of the GPU texture while there is still a device. */
+void Shutdown();
 }

@@ -4,6 +4,7 @@
 #include "ShaderCore.h"
 #include "LiberaGpuDeferredRetirement.h"
 #include "LiberaProjectShaders.h"
+#include "Render/LiberaWaterExtent.h"
 #include "Misc/CoreDelegates.h"
 #include "RenderingThread.h"
 
@@ -31,6 +32,7 @@ public:
             {
                 FCoreDelegates::OnEndFrameRT.Remove(handle);
                 LiberaGpuPrivate::shutdownRetirements();
+                LiberaWaterExtent::Shutdown();
             });
         FlushRenderingCommands(); // Module callback lifetime only; NOT GPU completion.
     }

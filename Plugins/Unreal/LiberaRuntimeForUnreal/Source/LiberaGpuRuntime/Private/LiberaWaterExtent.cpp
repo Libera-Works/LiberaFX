@@ -38,6 +38,7 @@ void Share(UTextureRenderTarget2D* texture)
 
 UTextureRenderTarget2D* Texture()
 {
+    // At exit the engine ignores what a static of this kind releases (GExitPurge).
     static TStrongObjectPtr<UTextureRenderTarget2D> shipped;
     if (!shipped.IsValid())
         shipped.Reset(LoadObject<UTextureRenderTarget2D>(nullptr,
@@ -96,5 +97,12 @@ void Clear(FRDGBuilder& graph)
     graph.UseInternalAccessMode(texture);
     AddClearRenderTargetPass(graph, texture, FLinearColor(kLbNoWater, kLbNoWater, 0, 0));
     End(graph, texture);
+}
+
+void Shutdown()
+{
+    GLiberaWaterTarget.SafeRelease();
+    GLiberaWaterResource = nullptr;
+    GLiberaWaterWritten = false;
 }
 }
