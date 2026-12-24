@@ -69,7 +69,7 @@ inline auto defines(Blend blend) -> godot::String
 {
     return godot::String::utf8(color_include::include) + (blend == Blend::Masked ? "#define LIBERA_MASKED\n" : blend == Blend::Opaque ? "#define LIBERA_OPAQUE\n"
         : blend == kLbLight ? kLbLightDefines : blend == kLbSlot ? kLbSlotDefines : "") +
-        // #470: LIBERA_WATER, what the water in front of the pixel leaves of it.
-        (writesDepth(blend) ? "" : water_fade::kLbInclude);
+        // #470: LIBERA_WATER, what the water in front of the pixel leaves of it. writesDepth does not know kLbLight and kLbSlot.
+        (blend == Blend::Opaque || blend == Blend::Masked ? "" : water_fade::kLbInclude);
 }
 } // namespace liberafx::godot_adapter::surface
