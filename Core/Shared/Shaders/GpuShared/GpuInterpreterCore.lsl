@@ -220,9 +220,9 @@ bool LiberaGpuPureOperation(uint op, uint type, uint4 first, uint4 second,
             else if (op == 4u) r = x - y;
             else if (op == 5u) r = x * y;
             else if (op == 6u) r = LiberaGpuDiv(x, y);
-            else if (op == 9u) r = min(max(x, y), z);
-            else if (op == 10u) r = min(x, y);
-            else r = max(x, y);
+            else if (op == 9u) r = LiberaGpuClamp(x, y, z);
+            else if (op == 10u) r = LiberaGpuMin(x, y);
+            else r = LiberaGpuMax(x, y);
             result = asuint(r);
         }
     }

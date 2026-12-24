@@ -139,6 +139,40 @@ reference for tools. For the kernels:
 allowed inputs and the tolerance. `Tools/Write-VmFormulas.py` writes `LbVmFormulas.generated.h` and `VmFormulas.generated.lsl`. One C++ template
 (`LbVmFormulaNode.h`) makes the node and its batch loop from any formula. `FormulaReference.txt` has the recorded results.
 
+### Where stage 1 stands
+
+| Group | Operations | State |
+| --- | --- | --- |
+| Trial | Abs, Sign, Frac, Ceil, Smoothstep, Saturate | one source |
+| One number | Floor, Round, Sqrt, Min, Max, Clamp, Lerp | one source, all widths of their nodes |
+| Vectors | Dot, Cross, Length, Normalize, Distance | next |
+| Fast functions | FSin, FCos, FTan, FExp, FLog, FAtan2, FPow | open |
+| Pixel program | its copies of the above | open |
+| Pairs with a tolerance | Sin, Cos, Exp, Log, Pow, Ease, Mod, the noises | open |
+| Table operations | Add, Subtract, Multiply, Divide | open |
+| Constraints | contacts, friction, the step of a link | open, after the extension below |
+
+What the second group added to a description: `packet: x, size = 1.0` (the CPU's Floor has a step, the GPU's has not), `shared` (Lerp has one factor for all
+lanes), `error` (which error the CPU gives) and `terms` (a sum of two large numbers can be small, and a card that fuses a multiplication with an addition rounds once less; so
+the tolerance is measured against the terms, and the record holds their size after `~`).
+
+Clamp with swapped limits was an error on the CPU and gave the upper limit on the GPU. The formula gives the upper limit on both, as Smoothstep got its falling curve: no effect
+that works today changes, and the GPU needs no test for it.
+
+Measured, batch loops of 256 particles, MSVC, best of 5 runs of 25 rounds, ns for one particle; runs differ by about 3 % on a quiet machine and by up to 50 % while others build:
+
+| | before | after |
+| --- | --- | --- |
+| Floor | 1.32 | 0.46 |
+| Sqrt | 0.90 | 0.39 |
+| Min, Max | 0.36 | 0.16 |
+| Clamp | 0.79 | 0.25 |
+| Lerp | 0.31 | 0.31 |
+| Round | 0.35 | 0.47 |
+
+Round is 0.1 ns slower: the old loop used MSVC's own vector form of `std::round`, for which the shader language has no counterpart. The interpreters grow by 34 instructions
+(FXC, `cs_5_0`): Simulate 12,183 to 12,217, Render 5,451 to 5,485, Topology 5,580 to 5,614. They are the finite tests of Min, Max and Clamp.
+
 ### Formulas outside the VM (#174: more kinds of constraints)
 
 Read from the source, not tried. **The same generator can carry them, after an extension.** These exist twice today, in `LbCpuParticleConstraints.cpp` with

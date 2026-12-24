@@ -2,7 +2,7 @@
 
 // #395: the CPU VM's side of an operation from Core/Shared/Vm/Formulas.lsl, written once for all of them. The formula
 // itself is in LbVmFormulas.generated.h. The CPU's rule for errors: a number that is not finite, on either side, is
-// NonFinite; an input that the operation does not allow is InvalidArgument. (The GPU gives 0 for both.)
+// NonFinite; an input that the operation does not allow has the error that the formula names. (The GPU gives 0 for both.)
 #include "LbVmFormulas.generated.h"
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
 
@@ -13,14 +13,23 @@
 
 namespace liberafx::vm_formula
 {
+// Where a lane of an input stands among the numbers of a particle; a shared input has one number for all lanes.
+template <typename Formula> constexpr auto laneOf(std::size_t input, unsigned lane) noexcept -> unsigned
+{
+    return Formula::kShared && input + 1 == Formula::kInputs ? 0u : lane;
+}
+
+template <typename Formula, unsigned width>
+inline constexpr auto inputColumnCount = std::size_t{Formula::kShared ? (Formula::kInputs - 1) * width + 1 : Formula::kInputs * width};
+
 template <typename Formula, unsigned width, std::size_t... Input>
 auto evaluateLanes(CustomNodeInvocation& call, std::index_sequence<Input...>) noexcept -> Result
 {
     for (auto lane = 0u; lane < width; ++lane)
     {
-        if (!(LiberaFinite(call.inputs[Input * 4 + lane]) && ...)) return Result::NonFinite;
-        if (!Formula::allowed(call.inputs[Input * 4 + lane]...)) return Result::InvalidArgument;
-        const auto value = Formula::value(call.inputs[Input * 4 + lane]...);
+        if (!(LiberaFinite(call.inputs[Input * 4 + laneOf<Formula>(Input, lane)]) && ...)) return Result::NonFinite;
+        if (!Formula::allowed(call.inputs[Input * 4 + laneOf<Formula>(Input, lane)]...)) return Formula::kError;
+        const auto value = Formula::value(call.inputs[Input * 4 + laneOf<Formula>(Input, lane)]...);
         if (!LiberaFinite(value)) return Result::NonFinite;
         call.outputs[lane] = value;
     }
@@ -45,11 +54,10 @@ inline auto finiteColumn(std::size_t count, const float* column) noexcept -> boo
     return bad == 0;
 }
 
-// One lane of every particle; false when any particle has an error. finite: the batch plan knows that the inputs are finite (#270).
+// One lane of every particle, whose inputs are finite; false when any particle has an error.
 template <typename Formula, typename... Column>
-auto evaluateColumn(bool finite, std::size_t count, float* output, const Column*... input) noexcept -> bool
+auto evaluateColumn(std::size_t count, float* output, const Column*... input) noexcept -> bool
 {
-    if (!finite && !(finiteColumn(count, input) && ...)) return false;
     if constexpr (Formula::kLimited)
     {
         auto bad = 0u;
@@ -67,8 +75,11 @@ auto evaluateBatch(CustomNodeInvocation& call, std::size_t count, const float* c
     float* const* outputColumns, std::index_sequence<Input...> order) noexcept -> Result
 {
     auto valid = true;
+    // The batch plan may know that the inputs are finite (#270).
+    if (!call.inputsFinite)
+        for (auto column = std::size_t{}; column < inputColumnCount<Formula, width> && valid; ++column) valid = finiteColumn(count, inputColumns[column]);
     for (auto lane = 0u; lane < width && valid; ++lane)
-        valid = evaluateColumn<Formula>(call.inputsFinite, count, outputColumns[lane], inputColumns[Input * width + lane]...);
+        valid = evaluateColumn<Formula>(count, outputColumns[lane], inputColumns[Input * width + laneOf<Formula>(Input, lane)]...);
     if (valid) return Result::Ok;
     // Particle by particle, so the first error and its code are those of the scalar order.
     float inputs[Formula::kInputs * 4]{};
@@ -78,7 +89,7 @@ auto evaluateBatch(CustomNodeInvocation& call, std::size_t count, const float* c
     scalar.outputs = outputs;
     for (auto particle = std::size_t{}; particle < count; ++particle)
     {
-        for (auto lane = 0u; lane < width; ++lane) ((inputs[Input * 4 + lane] = inputColumns[Input * width + lane][particle]), ...);
+        for (auto lane = 0u; lane < width; ++lane) ((inputs[Input * 4 + lane] = inputColumns[Input * width + laneOf<Formula>(Input, lane)][particle]), ...);
         const auto status = evaluateLanes<Formula, width>(scalar, order);
         if (status != Result::Ok) return status;
         for (auto lane = 0u; lane < width; ++lane) outputColumns[lane][particle] = outputs[lane];
@@ -102,7 +113,8 @@ template <typename Formula, unsigned width = 1> auto descriptor(std::uint8_t id)
     result.typeId[15] = id;
     result.abiVersion = 1;
     result.inputCount = static_cast<std::uint8_t>(Formula::kInputs);
-    for (auto input = 0u; input < Formula::kInputs; ++input) result.inputTypes[input] = static_cast<std::uint8_t>(width);
+    for (auto input = 0u; input < Formula::kInputs; ++input)
+        result.inputTypes[input] = static_cast<std::uint8_t>(Formula::kShared && input + 1 == Formula::kInputs ? 1u : width);
     result.outputCount = 1;
     result.outputTypes[0] = static_cast<std::uint8_t>(width);
     result.function = evaluate<Formula, width>;

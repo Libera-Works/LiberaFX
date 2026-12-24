@@ -79,12 +79,10 @@ internal static class PackNodeLowering
                 case GpuOp.Min: return Wide("Min", Widen(v[0], width), Widen(v[1], width));
                 case GpuOp.Max: return Wide("Max", Widen(v[0], width), Widen(v[1], width));
                 case GpuOp.Div when v[1].Constant?.All(number => (float)number != 0) == true: return Wide("Divide", Widen(v[0], width), Widen(v[1], width));
-                // The CPU's Clamp refuses limits in the wrong order; the GPU's is these two.
+                // The Clamp node has one number only; its formula is these two (Core/Shared/Vm/Formulas.lsl).
                 case GpuOp.Clamp: return Wide("Min", Wide("Max", Widen(v[0], width), Widen(v[1], width)), Widen(v[2], width));
                 case GpuOp.Abs: return Wide("Abs", v[0]);
-                case GpuOp.Lerp:
-                    var from = Widen(v[0], width);
-                    return Add(from, Multiply(Subtract(Widen(v[1], width), from), Widen(v[2], width)));
+                case GpuOp.Lerp when v[2].Width == 1: return Lerp(width, Widen(v[0], width), Widen(v[1], width), v[2]);
                 case GpuOp.Compose: return Compose(v);
                 case GpuOp.Component: return Lane(v[0], item.ComponentIndex ?? 0);
                 case GpuOp.Normalize: return Node($"NormalizeVector{width}", width, ("a", v[0]));
@@ -117,7 +115,7 @@ internal static class PackNodeLowering
                 case GpuOp.Div: return Divide(v[0], v[1]);
                 case GpuOp.Mod: return NotByZero(v[1], by => Node("Modulo", 1, ("a", v[0]), ("b", by)));
                 case GpuOp.Floor: return Floor(v[0]);
-                case GpuOp.Round: return Round(v[0]);
+                case GpuOp.Lerp: return Lerp(1, v[0], v[1], v[2]);
                 case GpuOp.Sqrt: return Node("Sqrt", 1, ("a", Wide("Max", v[0], Number(0))));
                 case GpuOp.Log: return Logarithm("Log", v[0]);
                 case GpuOp.FLog: return Logarithm("FLog", v[0]);
@@ -142,7 +140,7 @@ internal static class PackNodeLowering
                     var ease = _builder.Node("Ease", Role(), ("type", "enum:74305ac1-91b2-4c33-8d44-00000000013a", EaseType(v[1].Constant![0])));
                     _builder.Wire(v[0].Source, ease, "t");
                     return new(new(ease, "value"), 1);
-                case GpuOp.Sin or GpuOp.Cos or GpuOp.Ceil or GpuOp.Sign or GpuOp.Saturate or GpuOp.FSin or GpuOp.FCos or GpuOp.FTan:
+                case GpuOp.Sin or GpuOp.Cos or GpuOp.Ceil or GpuOp.Round or GpuOp.Sign or GpuOp.Saturate or GpuOp.FSin or GpuOp.FCos or GpuOp.FTan:
                     return Node(op.ToString(), 1, ("a", v[0]));
                 case GpuOp.Frac: return Node("Fraction", 1, ("a", v[0]));
                 default: throw new InvalidDataException($"'{node.Name}' ({link.Name}): '{op}' has no node on the CPU.");
@@ -193,16 +191,8 @@ internal static class PackNodeLowering
             return b.Constant is null ? Add(power, Multiply(Not(NotZero(a)), Not(NotZero(b)))) : power;
         }
 
-        /// <summary>To the nearest whole number, a half to the even one; the CPU's Round takes a half away from 0.</summary>
-        private Value Round(Value a)
-        {
-            var size = Wide("Abs", a);
-            var below = Floor(size);
-            var rest = Subtract(size, below);
-            var odd = Subtract(below, Multiply(Number(2), Floor(Multiply(below, Number(0.5)))));
-            var up = Wide("Max", Greater(rest, Number(0.5)), Multiply(odd, Not(Greater(Number(0.5), rest))));
-            return Multiply(Add(below, up), Node("Sign", 1, ("a", a)));
-        }
+        private Value Lerp(int width, Value a, Value b, Value amount) =>
+            Node(width == 1 ? "Lerp" : $"LerpVector{width}", width, ("a", a), ("b", b), ("c", amount));
 
         private Value Floor(Value a) => Node("Floor", 1, ("a", a), ("b", Number(1)));
         private Value NotZero(Value a) => Wide("Abs", Node("Sign", 1, ("a", a)));

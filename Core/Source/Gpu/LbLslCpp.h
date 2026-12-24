@@ -177,6 +177,7 @@ inline float abs(float v) { return std::fabs(v); }
 inline int abs(int v) { return v < 0 ? -v : v; }
 inline float floor(float v) { return std::floor(v); }
 inline float ceil(float v) { return std::ceil(v); }
+inline float trunc(float v) { return std::trunc(v); }
 inline float sqrt(float v) { return std::sqrt(v); }
 inline float rsqrt(float v) { return 1.0f / std::sqrt(v); }
 inline float fmod(float a, float b) { return std::fmod(a, b); }

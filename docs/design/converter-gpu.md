@@ -191,7 +191,7 @@ New math policies:
   New Float math guards return zero per lane for nonfinite input/result.
   Dot/Cross/Distance reject the entire nonfinite input vector, return zero.
   Abs(Int MIN)=MIN (wrapping), Sign(Int/Float)=-1/0/1, Sign(UInt)=0/1.
-  Round is nearest, ties-to-even. Frac(a)=a-floor(a), including negative inputs.
+  Round is nearest, a half goes away from zero (#395). Frac(a)=a-floor(a), including negative inputs.
   Mod is remainder with dividend sign (not positive modulo); divisor0 ->0,
     Int MIN%-1 ->0. UInt values remain exact 32-bit integers.
   Pow negative base requires exact integer exponent, otherwise0; 0^0=1,

@@ -172,18 +172,18 @@ void errorsInBlocks(const CustomNodeDescriptor& node, const std::vector<Case>& c
     }
     LIBERAFX_CHECK(notFinite != 0);
     // Two errors: the first particle decides.
-    const auto first = std::find_if(cases.begin(), cases.end(), [](const Case& entry) { return entry.status == Result::InvalidArgument; });
-    const auto second = std::find_if(cases.begin(), cases.end(), [](const Case& entry) { return entry.status == Result::NonFinite; });
+    const auto first = std::find_if(cases.begin(), cases.end(), [&](const Case& entry) { return entry.status != Result::Ok && finiteInputs(node, entry); });
+    const auto second = std::find_if(cases.begin(), cases.end(), [&](const Case& entry) { return !finiteInputs(node, entry); });
     if (first == cases.end()) return;
     block[5] = *first, block[20] = *second;
-    LIBERAFX_CHECK(evaluateBatch(node, block, output) == Result::InvalidArgument);
+    LIBERAFX_CHECK(evaluateBatch(node, block, output) == first->status);
     std::swap(block[5], block[20]);
     LIBERAFX_CHECK(evaluateBatch(node, block, output) == Result::NonFinite);
 }
 
 // The loop does not look at the results of an operation with `result: finite`. So its promise is tested over all sizes of
-// numbers: the batch gives the scalar call's status and bits, and with finite inputs never NonFinite.
-void finiteResults(const CustomNodeDescriptor& node)
+// numbers: the batch gives the scalar call's status and bits, and finite inputs have a result or the operation's own error.
+void finiteResults(const LbVmFormulaInfo& formula, const CustomNodeDescriptor& node)
 {
     auto state = 3950u;
     auto output = std::vector<float>{};
@@ -199,7 +199,7 @@ void finiteResults(const CustomNodeDescriptor& node)
         LIBERAFX_CHECK(evaluateBatch(node, {entry}, output) == entry.status);
         if (entry.status == Result::Ok) LIBERAFX_CHECK(bitsOf(output[0]) == bitsOf(entry.value));
         if (!finiteInputs(node, entry)) continue;
-        LIBERAFX_CHECK(entry.status != Result::NonFinite);
+        LIBERAFX_CHECK(entry.status == Result::Ok || entry.status == formula.error || !formula.finite);
         LIBERAFX_CHECK(evaluateBatch(node, {entry}, output, 1, true) == entry.status);
     }
 }
@@ -214,7 +214,11 @@ auto lineOf(const LbVmFormulaInfo& formula, const Case& entry) -> std::string
         line += text;
     }
     std::snprintf(text, sizeof text, " = %08x", bitsOf(entry.value));
-    return line + (entry.status == Result::Ok ? text : entry.status == Result::NonFinite ? " = NonFinite" : " = InvalidArgument");
+    line += entry.status == Result::Ok ? text : entry.status == Result::NonFinite ? " = NonFinite"
+        : entry.status == Result::DivideByZero ? " = DivideByZero" : " = InvalidArgument";
+    // The engines measure the tolerance against it (FormulaReferenceCases.cs).
+    if (formula.terms != nullptr) std::snprintf(text, sizeof text, " ~ %08x", bitsOf(formula.terms(entry.inputs)) & 0x7fffffffu), line += text;
+    return line;
 }
 
 // A denormal number counts as 0: a graphics card may flush it, on the way in or out.
@@ -231,7 +235,7 @@ auto shaderValue(const LbVmFormulaInfo& formula, const Case& entry) -> float
 {
     const std::uint32_t instruction[8] = {formula.gpuInstruction, 0, 0, 1, 2, 3, 0, 0};
     std::uint32_t operands[16]{};
-    for (auto operand = 0u; operand < formula.inputCount; ++operand) operands[operand * 4] = bitsOf(entry.inputs[formula.packet[operand]]);
+    for (auto operand = 0u; operand < formula.operandCount; ++operand) operands[operand * 4] = bitsOf(entry.inputs[formula.packet[operand]]);
     std::uint32_t result[4]{};
     LIBERAFX_CHECK(libera_gpu_pure_operation(instruction, operands, nullptr, 0, result) == LIBERA_OK);
     return fromBits(result[0]);
@@ -239,6 +243,7 @@ auto shaderValue(const LbVmFormulaInfo& formula, const Case& entry) -> float
 
 auto compareShader(const LbVmFormulaInfo& formula, const Case& entry) -> bool
 {
+    if (formula.fixedInput != vm_formula::kLbVmNoInput && entry.inputs[formula.fixedInput] != formula.fixedValue) return true;
     const auto value = shaderValue(formula, entry);
     const auto difference = steps(value) - steps(entry.value);
     if (std::max(difference, -difference) <= static_cast<std::int64_t>(formula.gpuTolerance)) return true;
@@ -246,6 +251,49 @@ auto compareShader(const LbVmFormulaInfo& formula, const Case& entry) -> bool
     return false;
 }
 #endif
+
+// The nodes for vectors: the batch gives the bits of the scalar call in every lane (a shared input has one number for all lanes).
+void wideForms()
+{
+    auto count = std::size_t{};
+    const auto* nodes = builtinNodes(count);
+    auto state = 39u, tested = 0u;
+    for (auto index = std::size_t{}; index < count; ++index)
+    {
+        const auto& node = nodes[index];
+        if (std::memcmp(node.typeId, nodes[0].typeId, 15) != 0 || node.functionBatch == nullptr || node.outputTypes[0] < 2 || node.outputTypes[0] > 4) continue;
+        ++tested;
+        constexpr auto particles = std::size_t{37};
+        auto columns = std::vector<std::vector<float>>{};
+        auto results = std::vector<std::vector<float>>(node.outputTypes[0], std::vector<float>(particles));
+        const float* in[16]{};
+        float* out[4]{};
+        CustomValueSlot slots[4]{};
+        for (auto input = 0u; input < node.inputCount; ++input)
+        {
+            slots[input] = {1, 0, node.inputTypes[input], input * 4};
+            for (auto lane = 0u; lane < node.inputTypes[input]; ++lane)
+                for (auto& value : columns.emplace_back(particles)) state = state * 1664525u + 1013904223u, value = static_cast<float>(state >> 8) / 1048576.0f - 8.0f;
+        }
+        for (auto column = std::size_t{}; column < columns.size(); ++column) in[column] = columns[column].data();
+        for (auto lane = std::size_t{}; lane < results.size(); ++lane) out[lane] = results[lane].data();
+        auto outputSlot = CustomValueSlot{1, 0, node.outputTypes[0], 0};
+        auto invocation = CustomNodeInvocation{};
+        invocation.inputCount = node.inputCount, invocation.inputSlots = slots;
+        invocation.outputCount = 1, invocation.outputSlots = &outputSlot;
+        LIBERAFX_CHECK(node.functionBatch(invocation, particles, in, out) == Result::Ok);
+        for (auto particle = std::size_t{}; particle < particles; ++particle)
+        {
+            auto inputs = std::vector<float>(16), outputs = std::vector<float>(4);
+            auto column = std::size_t{};
+            for (auto input = 0u; input < node.inputCount; ++input)
+                for (auto lane = 0u; lane < node.inputTypes[input]; ++lane) inputs[input * 4 + lane] = columns[column++][particle];
+            LIBERAFX_CHECK(runtime_test_fixture::invokeCustom(node, inputs, outputs) == Result::Ok);
+            for (auto lane = 0u; lane < results.size(); ++lane) LIBERAFX_CHECK(bitsOf(outputs[lane]) == bitsOf(results[lane][particle]));
+        }
+    }
+    LIBERAFX_CHECK(tested >= 12);
+}
 
 void time()
 {
@@ -315,8 +363,9 @@ auto run(int argc, char** argv) -> int
         LIBERAFX_CHECK(evaluateBatch(node, valid, output) == Result::Ok);
         for (auto index = std::size_t{}; index < valid.size(); ++index) LIBERAFX_CHECK(bitsOf(output[index]) == bitsOf(valid[index].value));
         errorsInBlocks(node, cases, valid);
-        finiteResults(node);
+        finiteResults(formula, node);
     }
+    if (!writes) wideForms();
     if (writes)
     {
         auto file = std::ofstream{argv[1], std::ios::binary};

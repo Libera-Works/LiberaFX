@@ -78,7 +78,7 @@ func run_math(reference: Dictionary) -> void:
 		if not groups.has(id):
 			groups[id] = []
 		groups[id].append(item)
-	if cases.size() != 526 or groups.size() != 33:
+	if cases.size() != 1394 or groups.size() != 37:
 		fail("Unexpected canonical math coverage: %d cases / %d kernels" % [cases.size(), groups.size()])
 		return
 	for id in groups:

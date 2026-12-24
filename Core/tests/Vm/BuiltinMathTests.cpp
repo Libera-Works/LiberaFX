@@ -249,7 +249,8 @@ int main()
     input[0] = 1; input[5] = 1;
     LIBERAFX_CHECK(evaluate(registry[33], input, output) == Result::Ok && output[2] == 1);
     input = {}; input[0] = 4; input[4] = 2; input[8] = 1;
-    LIBERAFX_CHECK(evaluate(registry[19], input, output) == Result::InvalidArgument);
+    // #395: with the limits the other way round the upper one wins, as on the GPU.
+    LIBERAFX_CHECK(evaluate(registry[19], input, output) == Result::Ok && output[0] == 1);
     input = {}; input[0] = 2; input[1] = 4; input[4] = 6; input[5] = 8; input[8] = 0.25;
     LIBERAFX_CHECK(evaluate(registry[37], input, output) == Result::Ok && output[0] == 3 && output[1] == 5);
     input = {}; input[0] = 0.25; input[4] = 0.5; input[8] = 0.75; input[12] = 1;

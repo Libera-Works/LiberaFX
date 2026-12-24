@@ -83,7 +83,7 @@ int main()
     require(scalar(24u, 5.5f, 2.0f) == 1.5f && scalar(24u, 1.0f, 0.0f) == 0.0f, "Mod and its zero guard");
     require(scalar(6u, 3.0f, 0.0f) == 0.0f, "Div by zero is zero");
     require(scalar(30u, 2.0f, 6.0f, 0.25f) == 3.0f, "Lerp");
-    require(scalar(22u, 2.5f) == 2.0f && scalar(22u, 3.5f) == 4.0f && scalar(22u, -2.5f) == -2.0f, "Round half to even");
+    require(scalar(22u, 2.5f) == 3.0f && scalar(22u, 3.5f) == 4.0f && scalar(22u, -2.5f) == -3.0f, "Round takes a half away from 0");
     require(scalar(48u, 0.0f, 9.0f) == 0.0f && scalar(48u, 1.0f, 9.0f) == 1.0f, "Ease ends");
     for (const auto x : {0.25f, -3.0f, 100.0f, 1.0e30f})
     {

@@ -17,9 +17,10 @@ GPU_TARGET = ROOT / "Core" / "Shared" / "Shaders" / "GpuShared" / "VmFormulas.ge
 OPERATIONS = ROOT / "Editor" / "Assets" / "Vm" / "Operations.json"
 NOTE = "// Generated from Core/Shared/Vm/Formulas.lsl by Tools/Write-VmFormulas.py. DO NOT EDIT."
 MAX_INPUTS = 4
+ERRORS = ("InvalidArgument", "DivideByZero", "NonFinite")
 
 OPERATION = re.compile(r"^// operation (\w+): node (\d+)$")
-FIELD = re.compile(r"^// (packet|allowed|result|tolerance): (.+)$")
+FIELD = re.compile(r"^// (packet|shared|allowed|error|result|terms|tolerance): (.+)$")
 FUNCTION = re.compile(r"^float LiberaFormula(\w+)\(([^)]*)\)")
 FLOAT = re.compile(r"(?<![\w.])(\d+\.\d+(?:e[-+]?\d+)?)(?![\w.])")
 
@@ -76,59 +77,95 @@ def finish(operation: dict, parameters: str, gpu_numbers: dict[str, int]) -> dic
         inputs.append(parameter_name)
     if len(inputs) > MAX_INPUTS:
         raise Problem(f"{name}: at most {MAX_INPUTS} inputs")
-    packet = [item.strip() for item in operation.get("packet", ", ".join(inputs)).split(",")]
-    if sorted(packet) != sorted(inputs):
-        raise Problem(f"{name}: packet names {packet}, the function has {inputs}")
+    packet, fixed = [], {}
+    for item in operation.get("packet", ", ".join(inputs)).split(","):
+        parameter_name, equals, number = (part.strip() for part in item.partition("="))
+        if equals:
+            if not FLOAT.fullmatch(number):
+                raise Problem(f"{name}: packet: {number!r} is not a number like 1.0")
+            fixed[parameter_name] = number
+        else:
+            packet.append(parameter_name)
+    if sorted([*packet, *fixed]) != sorted(inputs) or len(fixed) > 1:
+        raise Problem(f"{name}: packet names {[*packet, *fixed]}, the function has {inputs}")
+    if operation.get("shared", inputs[-1]) != inputs[-1]:
+        raise Problem(f"{name}: shared must be the last parameter")
+    if operation.get("error", ERRORS[0]) not in ERRORS or "error" in operation and "allowed" not in operation:
+        raise Problem(f"{name}: error must be one of {', '.join(ERRORS)}, for inputs that `allowed` leaves out")
     if operation.get("result", "finite") != "finite":
         raise Problem(f"{name}: result can only be `finite`")
     if not operation.get("tolerance", "").isdigit():
         raise Problem(f"{name}: tolerance must be a whole number of float steps")
     if name not in gpu_numbers:
         raise Problem(f"{name}: no GPU instruction of that name in {OPERATIONS.name}")
-    return operation | {"inputs": inputs, "packet": packet, "gpu": gpu_numbers[name], "tolerance": int(operation["tolerance"])}
+    return operation | {"inputs": inputs, "packet": packet, "fixed": fixed, "gpu": gpu_numbers[name], "tolerance": int(operation["tolerance"])}
 
 
 def cpp(text: str) -> str:
     return FLOAT.sub(r"\1f", text)
 
 
+def signature(operation: dict, expression: str) -> str:
+    """The parameters of a C++ function that gives the expression; the ones it does not use have no name."""
+    return ", ".join(f"float {name}" if re.search(rf"\b{name}\b", expression) else "float" for name in operation["inputs"])
+
+
 def render_cpu(operations: list[dict]) -> str:
     lines = [NOTE, "// The CPU VM's nodes and batch loops call these; an input that is not allowed is their error.", "#pragma once", "",
-             '#include "../Math/LbFloatPolicy.h"', '#include "../Gpu/LbLslCpp.h"', "", "#include <cstdint>", "",
-             "namespace liberafx::vm_formula", "{", "using gpu_reference::abs;", "using gpu_reference::ceil;", "using gpu_reference::floor;", "",
+             '#include "../Math/LbFloatPolicy.h"', '#include "../Gpu/LbLslCpp.h"', '#include "liberafx/engine/Host/LbRuntimeResult.h"', "",
+             "#include <cstdint>", "",
+             "namespace liberafx::vm_formula", "{", "using gpu_reference::abs;", "using gpu_reference::ceil;", "using gpu_reference::floor;",
+             "using gpu_reference::sqrt;", "using gpu_reference::trunc;", "",
              "// Bits rather than std::isfinite: some MSVC toolsets call out for each element.",
              "inline bool LiberaFinite(float x) noexcept { return (gpu_reference::asuint(x) & 0x7f800000u) != 0x7f800000u; }"]
     for operation in operations:
         allowed = cpp(operation.get("allowed", "true"))
-        parameters = ", ".join(f"float {name}" if re.search(rf"\b{name}\b", allowed) else "float" for name in operation["inputs"])
+        numbers = ", ".join(f"inputs[{index}]" for index in range(len(operation["inputs"])))
         lines += ["", "inline " + cpp(operation["body"][0]), *map(cpp, operation["body"][1:]),
                   f"struct {operation['name']} final", "{", f"    static constexpr unsigned kInputs = {len(operation['inputs'])};",
                   f"    static constexpr bool kLimited = {'true' if 'allowed' in operation else 'false'};",
                   f"    static constexpr bool kFinite = {'true' if 'result' in operation else 'false'};",
-                  f"    static bool allowed({parameters}) noexcept {{ return {allowed}; }}",
+                  f"    static constexpr bool kShared = {'true' if 'shared' in operation else 'false'};",
+                  f"    static constexpr Result kError = Result::{operation.get('error', ERRORS[0])};",
+                  f"    static bool allowed({signature(operation, allowed)}) noexcept {{ return {allowed}; }}",
                   "    template <typename... Inputs> static float value(Inputs... inputs) noexcept "
-                  f"{{ return LiberaFormula{operation['name']}(inputs...); }}", "};"]
-    lines += ["", "// For the recorded reference (Core/tests/Vm/FormulaTests.cpp). packet: which input each GPU operand is.",
+                  f"{{ return LiberaFormula{operation['name']}(inputs...); }}"]
+        if "terms" in operation:
+            terms = cpp(operation["terms"])
+            lines += [f"    static float terms({signature(operation, terms)}) noexcept {{ return {terms}; }}",
+                      f"    static float termsOf(const float* inputs) noexcept {{ return terms({numbers}); }}"]
+        lines.append("};")
+    lines += ["", "// For the recorded reference (Core/tests/Vm/FormulaTests.cpp). packet: which input each GPU operand is. fixedInput: the input",
+              "// that has no operand (kLbVmNoInput: none), and the number that the GPU takes for it. terms: what gpuTolerance is measured",
+              "// against, if not the result.",
+              "inline constexpr std::uint8_t kLbVmNoInput = 255;",
               "struct LbVmFormulaInfo final", "{", "    const char* name;", "    std::uint8_t node;", "    std::uint16_t gpuInstruction;",
-              "    std::uint8_t inputCount;", f"    std::uint8_t packet[{MAX_INPUTS}];", "    std::uint32_t gpuTolerance;", "};",
+              "    std::uint8_t inputCount;", "    std::uint8_t operandCount;",
+              f"    std::uint8_t packet[{MAX_INPUTS}];", "    std::uint8_t fixedInput;", "    float fixedValue;", "    bool finite;", "    Result error;",
+              "    float (*terms)(const float* inputs) noexcept;", "    std::uint32_t gpuTolerance;", "};",
               f"inline constexpr LbVmFormulaInfo kLbVmFormulas[{len(operations)}] = {{"]
     for operation in operations:
         order = [str(operation["inputs"].index(name)) for name in operation["packet"]]
-        lines.append(f'    {{"{operation["name"]}", {operation["node"]}, {operation["gpu"]}, {len(order)}, {{{", ".join(order)}}}, {operation["tolerance"]}}},')
+        fixed = [(str(operation["inputs"].index(name)), cpp(number)) for name, number in operation["fixed"].items()] or [("kLbVmNoInput", "0.0f")]
+        lines.append(f'    {{"{operation["name"]}", {operation["node"]}, {operation["gpu"]}, {len(operation["inputs"])}, {len(order)}, {{{", ".join(order)}}}, '
+                     f'{fixed[0][0]}, {fixed[0][1]}, {"true" if "result" in operation else "false"}, '
+                     f'Result::{operation.get("error", ERRORS[0])}, {operation["name"] + "::termsOf" if "terms" in operation else "nullptr"}, {operation["tolerance"]}}},')
     return "\n".join(lines + ["};", "} // namespace liberafx::vm_formula", ""])
 
 
 def render_gpu(operations: list[dict]) -> str:
-    lines = [NOTE, "// LiberaGpuNAME is the GPU VM's rule for errors around the formula: 0 for an input that is not allowed.",
+    lines = [NOTE, "// LiberaGpuNAME is the GPU VM's rule for errors around the formula: 0 for an input that is not allowed and for a result that is not finite.",
              "// Portable Libera shader source: see docs/design/shader-sdk.md.", "",
              "bool LiberaFinite(float x) { return (asuint(x) & 0x7f800000u) != 0x7f800000u; }"]
     for operation in operations:
-        allowed = [f"LiberaFinite({name})" for name in operation["inputs"]]
+        allowed = [f"LiberaFinite({name})" for name in operation["packet"]]
         if "allowed" in operation:
             allowed.append(operation["allowed"])
         parameters = ", ".join(f"float {name}" for name in operation["packet"])
+        value = f"{' && '.join(allowed)} ? LiberaFormula{operation['name']}({', '.join(operation['inputs'])}) : 0.0;"
         lines += ["", *operation["body"], f"float LiberaGpu{operation['name']}({parameters})", "{",
-                  f"    return {' && '.join(allowed)} ? LiberaFormula{operation['name']}({', '.join(operation['inputs'])}) : 0.0;", "}"]
+                  *(f"    float {name} = {number};" for name, number in operation["fixed"].items())]
+        lines += [f"    return {value}", "}"] if "result" in operation else [f"    float value = {value}", "    return LiberaFinite(value) ? value : 0.0;", "}"]
     return "\n".join(lines + [""])
 
 

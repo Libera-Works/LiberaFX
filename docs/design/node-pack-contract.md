@@ -120,7 +120,7 @@ another order. `cpu` says how the CPU computes it:
   says that `"cpu": "graph"` is enough.
 - **The same value.** `PackNodeLowering` (`Converter/Cpu`) makes the built-in nodes just before the graph's types are resolved; no VM operation is new.
   Where a built-in CPU node and the GPU's function part, it adds nodes for the GPU's rule: something divided by 0 is 0, the root and the
-  logarithm of a negative number are 0, a half is rounded to the even number. `--node-pack-cpu` compares every function with the GPU reference.
+  logarithm of a negative number are 0, Clamp with swapped limits gives the upper one. `--node-pack-cpu` compares every function with the GPU reference.
 - **What still differs.** A result that is larger than a float is 0 on the GPU and stops a CPU effect with an error, as in every CPU graph. Sine and
   cosine of angles above about a million differ, as the built-in nodes do.
 - **Formulas the CPU does not take**, with a message at the place: Int and UInt maths, `random`, a noise seed or octave count or an ease type that

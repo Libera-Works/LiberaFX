@@ -14,9 +14,6 @@ constexpr auto pi = 3.14159265358979323846f;
 namespace det = liberafx::math::deterministic;
 enum class Op
 {
-    Floor,
-    Round,
-    Sqrt,
     Pow,
     Log,
     Log10,
@@ -29,10 +26,6 @@ enum class Op
     RadToDeg,
     NormalizeRad,
     NormalizeDeg,
-    Min,
-    Max,
-    Clamp,
-    Lerp,
     Mad,
     Pi,
     TwoPi,
@@ -43,27 +36,10 @@ enum class Op
     Compose
 };
 
-// One element-wise lane (Floor ... Mad): the scalar call and the column loop share it, so both give the same bits.
-// t is the third input's first word (Lerp's blend factor).
-template <Op op> inline auto laneValue(float x, float y, float z, float t, float& value) noexcept -> Result
+// One element-wise lane (Pow ... Mad): the scalar call and the column loop share it, so both give the same bits.
+template <Op op> inline auto laneValue(float x, float y, float z) noexcept -> float
 {
-    value = 0.0f;
-    if constexpr (op == Op::Floor)
-    {
-        if (y == 0)
-        {
-            return Result::DivideByZero;
-        }
-        value = std::floor(x / y) * y;
-    }
-    if constexpr (op == Op::Round)
-    {
-        value = std::round(x);
-    }
-    if constexpr (op == Op::Sqrt)
-    {
-        value = det::sqrt(x);
-    }
+    auto value = 0.0f;
     if constexpr (op == Op::Pow)
     {
         value = det::pow(x, y);
@@ -117,35 +93,14 @@ template <Op op> inline auto laneValue(float x, float y, float z, float t, float
             value += 2 * half;
         }
     }
-    if constexpr (op == Op::Min)
-    {
-        value = std::min(x, y);
-    }
-    if constexpr (op == Op::Max)
-    {
-        value = std::max(x, y);
-    }
-    if constexpr (op == Op::Clamp)
-    {
-        if (y > z)
-        {
-            return Result::InvalidArgument;
-        }
-        value = std::max(y, std::min(x, z));
-    }
-    if constexpr (op == Op::Lerp)
-    {
-        value = x * (1.0f - t) + y * t;
-    }
     if constexpr (op == Op::Mad)
     {
         value = x * y + z;
     }
-    return Result::Ok;
+    return value;
 }
 
-// Domain errors and non-finite inputs/results report NonFinite. Round ties go away
-// from zero; angles wrap to [-pi, pi) or [-180, 180). Zero vectors normalize to zero.
+// Domain errors and non-finite inputs/results report NonFinite. Angles wrap to [-pi, pi) or [-180, 180). Zero vectors normalize to zero.
 template <Op op, unsigned width> auto evaluate(CustomNodeInvocation& call) noexcept -> Result
 {
     for (auto input = 0u; input < call.inputCount; ++input)
@@ -219,10 +174,7 @@ template <Op op, unsigned width> auto evaluate(CustomNodeInvocation& call) noexc
     {
         for (auto lane = 0u; lane < width; ++lane)
         {
-            auto value = 0.0f;
-            const auto status = laneValue<op>(a[lane], b[lane], c[lane], c[0], value);
-            if (status != Result::Ok) return status;
-            call.outputs[lane] = value;
+            call.outputs[lane] = laneValue<op>(a[lane], b[lane], c[lane]);
         }
     }
     for (auto lane = 0u; lane < call.outputSlots[0].words; ++lane)
@@ -259,14 +211,12 @@ auto evaluateParticles(CustomNodeInvocation& call, std::size_t count, const floa
     return Result::Ok;
 }
 
-template <Op op> constexpr auto columnFastPath = op == Op::Compose || op == Op::Floor || op == Op::Round
-    || op == Op::Sqrt || op == Op::Pow || op == Op::Log || op == Op::Log10 || op == Op::Sin
+template <Op op> constexpr auto columnFastPath = op == Op::Compose || op == Op::Pow || op == Op::Log || op == Op::Log10 || op == Op::Sin
     || op == Op::Cos || op == Op::Tan || op == Op::ATan || op == Op::ATan2 || op == Op::DegToRad || op == Op::RadToDeg
-    || op == Op::NormalizeRad || op == Op::NormalizeDeg || op == Op::Min || op == Op::Max || op == Op::Clamp
-    || op == Op::Lerp || op == Op::Mad;
+    || op == Op::NormalizeRad || op == Op::NormalizeDeg || op == Op::Mad;
 
 // #151: the same per-element operations column by column, without copying each particle through an invocation.
-// Only the all-valid block runs here: any non-finite input or output, or a lane error, reruns the block per particle
+// Only the all-valid block runs here: any non-finite input or output reruns the block per particle
 // (evaluateParticles), so the first error and its code stay those of the scalar order.
 template <Op op, unsigned width>
 auto evaluateColumns(CustomNodeInvocation& call, std::size_t count, const float* const* inputColumns,
@@ -319,17 +269,9 @@ auto evaluateColumns(CustomNodeInvocation& call, std::size_t count, const float*
                 const auto* x = words[0][lane];
                 const auto* y = words[1][lane];
                 const auto* z = words[2][lane];
-                const auto* t = words[2][0];
                 auto* out = outputColumns[lane];
-                auto status = Result::Ok;
                 for (auto particle = std::size_t{}; particle < count; ++particle)
-                {
-                    auto value = 0.0f;
-                    const auto laneStatus = laneValue<op>(x[particle], y[particle], z[particle], t[particle], value);
-                    if (laneStatus != Result::Ok) status = laneStatus;
-                    out[particle] = value;
-                }
-                if (status != Result::Ok) return evaluateParticles<op, width>(call, count, inputColumns, outputColumns);
+                    out[particle] = laneValue<op>(x[particle], y[particle], z[particle]);
             }
         }
         for (auto lane = 0u; lane < outputWords; ++lane) valid &= finiteColumn(outputColumns[lane]);
@@ -338,8 +280,7 @@ auto evaluateColumns(CustomNodeInvocation& call, std::size_t count, const float*
 }
 
 template <Op op, unsigned width>
-auto makeDescriptor(unsigned id, unsigned inputCount, unsigned outputWidth, unsigned secondWidth = width,
-                    unsigned thirdWidth = width) noexcept -> CustomNodeDescriptor
+auto makeDescriptor(unsigned id, unsigned inputCount, unsigned outputWidth) noexcept -> CustomNodeDescriptor
 {
     auto descriptor = CustomNodeDescriptor{};
     const std::uint8_t prefix[] = {0x74, 0x30, 0x5a, 0xc1, 0x91, 0xb2, 0x4c, 0x33, 0x8d, 0x44};
@@ -351,8 +292,8 @@ auto makeDescriptor(unsigned id, unsigned inputCount, unsigned outputWidth, unsi
     descriptor.abiVersion = 1;
     descriptor.inputCount = static_cast<std::uint8_t>(inputCount);
     descriptor.inputTypes[0] = static_cast<std::uint8_t>(width);
-    descriptor.inputTypes[1] = static_cast<std::uint8_t>(secondWidth);
-    descriptor.inputTypes[2] = static_cast<std::uint8_t>(thirdWidth);
+    descriptor.inputTypes[1] = static_cast<std::uint8_t>(width);
+    descriptor.inputTypes[2] = static_cast<std::uint8_t>(width);
     descriptor.inputTypes[3] = static_cast<std::uint8_t>(width);
     descriptor.outputCount = 1;
     descriptor.outputTypes[0] = static_cast<std::uint8_t>(outputWidth);
@@ -365,29 +306,29 @@ auto arithmeticNodeDescriptors() noexcept -> const builtin_node_detail::Arithmet
 {
     static const auto descriptors = builtin_node_detail::ArithmeticNodeDescriptors{
 
-        vm_formula::descriptor<vm_formula::Abs, 1>(1),           makeDescriptor<Op::Floor, 1>(2, 2, 1),
-        makeDescriptor<Op::Round, 1>(3, 1, 1),         vm_formula::descriptor<vm_formula::Sign, 1>(4),
-        makeDescriptor<Op::Sqrt, 1>(5, 1, 1),          makeDescriptor<Op::Pow, 1>(6, 2, 1),
+        vm_formula::descriptor<vm_formula::Abs, 1>(1),           vm_formula::descriptor<vm_formula::Floor, 1>(2),
+        vm_formula::descriptor<vm_formula::Round, 1>(3),         vm_formula::descriptor<vm_formula::Sign, 1>(4),
+        vm_formula::descriptor<vm_formula::Sqrt, 1>(5),          makeDescriptor<Op::Pow, 1>(6, 2, 1),
         makeDescriptor<Op::Log, 1>(7, 1, 1),           makeDescriptor<Op::Log10, 1>(8, 1, 1),
         makeDescriptor<Op::Sin, 1>(9, 1, 1),           makeDescriptor<Op::Cos, 1>(10, 1, 1),
         makeDescriptor<Op::Tan, 1>(11, 1, 1),          makeDescriptor<Op::ATan, 1>(12, 1, 1),
         makeDescriptor<Op::ATan2, 1>(13, 2, 1),        makeDescriptor<Op::DegToRad, 1>(14, 1, 1),
         makeDescriptor<Op::RadToDeg, 1>(15, 1, 1),     makeDescriptor<Op::NormalizeRad, 1>(16, 1, 1),
-        makeDescriptor<Op::NormalizeDeg, 1>(17, 1, 1), makeDescriptor<Op::Min, 1>(18, 2, 1),
-        makeDescriptor<Op::Max, 1>(19, 2, 1),          makeDescriptor<Op::Clamp, 1>(20, 3, 1),
-        makeDescriptor<Op::Lerp, 1>(21, 3, 1, 1, 1),   makeDescriptor<Op::Mad, 1>(22, 3, 1),
+        makeDescriptor<Op::NormalizeDeg, 1>(17, 1, 1), vm_formula::descriptor<vm_formula::Min, 1>(18),
+        vm_formula::descriptor<vm_formula::Max, 1>(19),          vm_formula::descriptor<vm_formula::Clamp, 1>(20),
+        vm_formula::descriptor<vm_formula::Lerp, 1>(21),   makeDescriptor<Op::Mad, 1>(22, 3, 1),
         makeDescriptor<Op::Pi, 1>(23, 0, 1),           makeDescriptor<Op::TwoPi, 1>(24, 0, 1),
         makeDescriptor<Op::Length, 2>(25, 1, 1),       makeDescriptor<Op::Dot, 2>(26, 2, 1),
         makeDescriptor<Op::Normalize, 2>(27, 1, 2),    makeDescriptor<Op::Length, 3>(28, 1, 1),
         makeDescriptor<Op::Dot, 3>(29, 2, 1),          makeDescriptor<Op::Normalize, 3>(30, 1, 3),
         makeDescriptor<Op::Length, 4>(31, 1, 1),       makeDescriptor<Op::Dot, 4>(32, 2, 1),
         makeDescriptor<Op::Normalize, 4>(33, 1, 4),    makeDescriptor<Op::Cross, 3>(34, 2, 3),
-        vm_formula::descriptor<vm_formula::Abs, 2>(35),          makeDescriptor<Op::Min, 2>(36, 2, 2),
-        makeDescriptor<Op::Max, 2>(37, 2, 2),          makeDescriptor<Op::Lerp, 2>(38, 3, 2, 2, 1),
-        vm_formula::descriptor<vm_formula::Abs, 3>(39),          makeDescriptor<Op::Min, 3>(40, 2, 3),
-        makeDescriptor<Op::Max, 3>(41, 2, 3),          makeDescriptor<Op::Lerp, 3>(42, 3, 3, 3, 1),
-        vm_formula::descriptor<vm_formula::Abs, 4>(43),          makeDescriptor<Op::Min, 4>(44, 2, 4),
-        makeDescriptor<Op::Max, 4>(45, 2, 4),          makeDescriptor<Op::Lerp, 4>(46, 3, 4, 4, 1),
+        vm_formula::descriptor<vm_formula::Abs, 2>(35),          vm_formula::descriptor<vm_formula::Min, 2>(36),
+        vm_formula::descriptor<vm_formula::Max, 2>(37),          vm_formula::descriptor<vm_formula::Lerp, 2>(38),
+        vm_formula::descriptor<vm_formula::Abs, 3>(39),          vm_formula::descriptor<vm_formula::Min, 3>(40),
+        vm_formula::descriptor<vm_formula::Max, 3>(41),          vm_formula::descriptor<vm_formula::Lerp, 3>(42),
+        vm_formula::descriptor<vm_formula::Abs, 4>(43),          vm_formula::descriptor<vm_formula::Min, 4>(44),
+        vm_formula::descriptor<vm_formula::Max, 4>(45),          vm_formula::descriptor<vm_formula::Lerp, 4>(46),
         makeDescriptor<Op::Compose, 1>(47, 4, 4)};
     return descriptors;
 }

@@ -23,7 +23,7 @@ internal static partial class Program
             var p = LiberaFx.Converter.Gpu.GpuSamples.CreateMathProbe();
             Check(LiberaFx.Converter.Gpu.GpuCompiler.Validate(p).Count == 0, "Math fixture validates");
             var c = LiberaFx.Converter.Gpu.GpuCompiler.Compile(p);
-            Check(c.Kernels.Count == 18 + 2 + 7 + 5 + 1, "All common math extension operations, Sin, Cos, the seven Fast ops, the five Decompose Transform outputs and the edges of Smoothstep");
+            Check(c.Kernels.Count == 18 + 2 + 7 + 5 + 5, "All common math extension operations, Sin, Cos, the seven Fast ops, the five Decompose Transform outputs and the edges of five shared formulas");
             foreach (var op in LiberaFx.Converter.Gpu.GpuOperationRegistry.Operations.Keys.Where(o => (int)o >= 19 && o is not (LiberaFx.Converter.Gpu.GpuOp.ReadAttributeById or LiberaFx.Converter.Gpu.GpuOp.SampleField or LiberaFx.Converter.Gpu.GpuOp.WorldField or LiberaFx.Converter.Gpu.GpuOp.SceneDepth or LiberaFx.Converter.Gpu.GpuOp.SceneCollide or LiberaFx.Converter.Gpu.GpuOp.CollideShape or LiberaFx.Converter.Gpu.GpuOp.PointSetRead or LiberaFx.Converter.Gpu.GpuOp.DecomposeTransform or
                 LiberaFx.Converter.Gpu.GpuOp.Group or LiberaFx.Converter.Gpu.GpuOp.GroupOutput)))
             {
@@ -65,13 +65,15 @@ internal static partial class Program
             Check(CoreGpu.Scalar(GpuOp.Mod, -5, 2) == -1 && CoreGpu.Scalar(GpuOp.Mod, int.MinValue, -1) == 0, "Signed remainder and overflow guard");
             Check(CoreGpu.Scalar(GpuOp.Abs, int.MinValue) == int.MinValue, "Int abs wrapping minimum");
             Check(CoreGpu.Scalar(GpuOp.Sign, uint.MaxValue) == 1u && CoreGpu.Scalar(GpuOp.Mod, uint.MaxValue, 0u) == 0u, "Exact uint guards");
-            foreach (var (a, b) in new[] { (2.5f, 2f), (3.5f, 4f), (-2.5f, -2f), (-3.5f, -4f) })
-                Near(CoreGpu.Scalar(GpuOp.Round, a), b, 0, "Ties-to-even round");
+            foreach (var (a, b) in new[] { (2.5f, 3f), (3.5f, 4f), (-2.5f, -3f), (-3.5f, -4f), (0.49999997f, 0f) })
+                Near(CoreGpu.Scalar(GpuOp.Round, a), b, 0, "A half goes away from 0");
             Near(CoreGpu.Scalar(GpuOp.Frac, -1.25f), 0.75f, 0, "Frac is floor-relative");
             Near(CoreGpu.Scalar(GpuOp.Pow, -2f, 3f), -8, 1e-5f, "Negative integer power");
             Check(CoreGpu.Scalar(GpuOp.Pow, -2f, 0.5f) == 0 && CoreGpu.Scalar(GpuOp.Pow, 0f, 0f) == 1 && CoreGpu.Scalar(GpuOp.Pow, 0f, -1f) == 0, "Power domain");
             Check(CoreGpu.Scalar(GpuOp.Exp, 100f) == 0 && CoreGpu.Scalar(GpuOp.Sqrt, -1f) == 0 && CoreGpu.Scalar(GpuOp.Log, 0f) == 0, "Overflow/domain sanitization");
             Near(CoreGpu.Scalar(GpuOp.Lerp, 0f, 10f, 2f), 20, 0, "Lerp not clamped");
+            Check(CoreGpu.Scalar(GpuOp.Lerp, 1e8f, 1f, 1f) == 1f, "Lerp gives its second input exactly at 1");
+            Check(CoreGpu.Scalar(GpuOp.Clamp, 5f, 2f, 1f) == 1f && CoreGpu.Scalar(GpuOp.Min, float.NaN, 1f) == 0f && CoreGpu.Scalar(GpuOp.Max, 1f, float.PositiveInfinity) == 0f, "Clamp with swapped limits; a number that is not finite gives 0");
             Near(CoreGpu.Scalar(GpuOp.Smoothstep, 0f, 1f, 0.5f), 0.5f, 0, "Smoothstep midpoint");
             Check(CoreGpu.Scalar(GpuOp.Smoothstep, 1f, 1f, 1f) == 0, "Equal-edge smoothstep");
             Near(CoreGpu.Remap(3, new(0, 1), new(10, 20)), 40, 0, "Remap not clamped");

@@ -465,7 +465,7 @@ float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03
 #ifndef LIBERA_IMPORT_VMFORMULAS_GENERATED
 #define LIBERA_IMPORT_VMFORMULAS_GENERATED
 // Generated from Core/Shared/Vm/Formulas.lsl by Tools/Write-VmFormulas.py. DO NOT EDIT.
-// LiberaGpuNAME is the GPU VM's rule for errors around the formula: 0 for an input that is not allowed.
+// LiberaGpuNAME is the GPU VM's rule for errors around the formula: 0 for an input that is not allowed and for a result that is not finite.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
 bool LiberaFinite(float x) { return (asuint(x) & 0x7f800000u) != 0x7f800000u; }
@@ -480,6 +480,60 @@ float LiberaFormulaSign(float x) { return (x > 0.0 ? 1.0 : 0.0) - (x < 0.0 ? 1.0
 float LiberaGpuSign(float x)
 {
     return LiberaFinite(x) ? LiberaFormulaSign(x) : 0.0;
+}
+
+float LiberaFormulaFloor(float x, float size) { return floor(x / size) * size; }
+float LiberaGpuFloor(float x)
+{
+    float size = 1.0;
+    float value = LiberaFinite(x) && size != 0.0 ? LiberaFormulaFloor(x, size) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
+
+float LiberaFormulaRound(float x)
+{
+    float whole = trunc(x);
+    float rest = x - whole;
+    return whole + trunc(rest + rest);
+}
+float LiberaGpuRound(float x)
+{
+    return LiberaFinite(x) ? LiberaFormulaRound(x) : 0.0;
+}
+
+float LiberaFormulaSqrt(float x) { return sqrt(x); }
+float LiberaGpuSqrt(float x)
+{
+    return LiberaFinite(x) && x >= 0.0 ? LiberaFormulaSqrt(x) : 0.0;
+}
+
+float LiberaFormulaMin(float x, float y) { return y < x ? y : x; }
+float LiberaGpuMin(float x, float y)
+{
+    return LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaMin(x, y) : 0.0;
+}
+
+float LiberaFormulaMax(float x, float y) { return x < y ? y : x; }
+float LiberaGpuMax(float x, float y)
+{
+    return LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaMax(x, y) : 0.0;
+}
+
+float LiberaFormulaClamp(float x, float low, float high)
+{
+    x = low < x ? x : low;
+    return high < x ? high : x;
+}
+float LiberaGpuClamp(float x, float low, float high)
+{
+    return LiberaFinite(x) && LiberaFinite(low) && LiberaFinite(high) ? LiberaFormulaClamp(x, low, high) : 0.0;
+}
+
+float LiberaFormulaLerp(float x, float y, float t) { return x * (1.0 - t) + y * t; }
+float LiberaGpuLerp(float x, float y, float t)
+{
+    float value = LiberaFinite(x) && LiberaFinite(y) && LiberaFinite(t) ? LiberaFormulaLerp(x, y, t) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
 }
 
 float LiberaFormulaFrac(float x) { return x - floor(x); }
@@ -502,13 +556,14 @@ float LiberaFormulaSmoothstep(float x, float low, float high)
 }
 float LiberaGpuSmoothstep(float low, float high, float x)
 {
-    return LiberaFinite(x) && LiberaFinite(low) && LiberaFinite(high) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
+    return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
 }
 
 float LiberaFormulaSaturate(float x) { return x > 0.0 ? (x < 1.0 ? x : 1.0) : 0.0; }
 float LiberaGpuSaturate(float x)
 {
-    return LiberaFinite(x) ? LiberaFormulaSaturate(x) : 0.0;
+)LFX"
+R"LFX(    return LiberaFinite(x) ? LiberaFormulaSaturate(x) : 0.0;
 }
 #endif
 
@@ -530,8 +585,7 @@ int LiberaGpuDiv(int a, int b) { if (b == 0) return 0; if (a == (-2147483647 - 1
 uint LiberaGpuDiv(uint a, uint b) { return b == 0u ? 0u : a / b; }
 float LiberaGpuDiv(float a, float b) { return b == 0.0 ? 0.0 : a / b; }
 vec2 LiberaGpuDiv(vec2 a, vec2 b) { return vec2(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y)); }
-)LFX"
-R"LFX(vec3 LiberaGpuDiv(vec3 a, vec3 b) { return vec3(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z)); }
+vec3 LiberaGpuDiv(vec3 a, vec3 b) { return vec3(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z)); }
 vec4 LiberaGpuDiv(vec4 a, vec4 b) { return vec4(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z), LiberaGpuDiv(a.w, b.w)); }
 vec2 LiberaGpuNormalize(vec2 a)
 {
@@ -560,21 +614,18 @@ vec4 LiberaGpuNormalize(vec4 a)
 
 int LiberaGpuAbs(int a) { return a == (-2147483647 - 1) ? a : abs(a); }
 uint LiberaGpuAbs(uint a) { return a; }
-float LiberaGpuFloor(float a) { return LiberaGpuIsFinite(a) ? floor(a) : 0.0; }
 int LiberaGpuSign(int a) { return a > 0 ? 1 : (a < 0 ? -1 : 0); }
 uint LiberaGpuSign(uint a) { return a > 0u ? 1u : 0u; }
-float LiberaGpuRound(float a)
+// The interpreter runs these four lanes at once.
+vec4 LiberaGpuMin(vec4 a, vec4 b) { return vec4(LiberaGpuMin(a.x, b.x), LiberaGpuMin(a.y, b.y), LiberaGpuMin(a.z, b.z), LiberaGpuMin(a.w, b.w)); }
+vec4 LiberaGpuMax(vec4 a, vec4 b) { return vec4(LiberaGpuMax(a.x, b.x), LiberaGpuMax(a.y, b.y), LiberaGpuMax(a.z, b.z), LiberaGpuMax(a.w, b.w)); }
+vec4 LiberaGpuClamp(vec4 a, vec4 low, vec4 high)
 {
-    if (!LiberaGpuIsFinite(a)) return 0.0;
-    float b = floor(abs(a));
-    float f = abs(a) - b;
-    if (f > 0.5 || (f == 0.5 && fmod(b, 2.0) != 0.0)) b += 1.0;
-    return a < 0.0 ? -b : b;
+    return vec4(LiberaGpuClamp(a.x, low.x, high.x), LiberaGpuClamp(a.y, low.y, high.y), LiberaGpuClamp(a.z, low.z, high.z), LiberaGpuClamp(a.w, low.w, high.w));
 }
 int LiberaGpuMod(int a, int b) { if (b == 0 || (a == (-2147483647 - 1) && b == -1)) return 0; return a % b; }
 uint LiberaGpuMod(uint a, uint b) { return b == 0u ? 0u : a % b; }
 float LiberaGpuMod(float a, float b) { if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b) || b == 0.0) return 0.0; return LiberaGpuFiniteOrZero(fmod(a, b)); }
-float LiberaGpuSqrt(float a) { return LiberaGpuIsFinite(a) && a > 0.0 ? sqrt(a) : 0.0; }
 float LiberaGpuExp(float a) { return LiberaGpuIsFinite(a) ? LiberaGpuFiniteOrZero(LiberaMathExp(a)) : 0.0; }
 float LiberaGpuLog(float a) { return LiberaGpuIsFinite(a) && a > 0.0 ? LiberaMathLog(a) : 0.0; }
 float LiberaGpuPow(float a, float b)
@@ -584,11 +635,6 @@ float LiberaGpuPow(float a, float b)
     if (a < 0.0 && b != floor(b)) return 0.0;
     float v = LiberaGpuFiniteOrZero(LiberaMathPow(abs(a), b));
     return a < 0.0 && fmod(abs(b), 2.0) == 1.0 ? -v : v;
-}
-float LiberaGpuLerp(float a, float b, float amount)
-{
-    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b) || !LiberaGpuIsFinite(amount)) return 0.0;
-    return LiberaGpuFiniteOrZero(a + (b - a) * amount);
 }
 float LiberaGpuEaseOutBounce(float v)
 {
@@ -710,7 +756,8 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
     float weight = 0.0;
     vec3 gradient = vec3(0.0, 0.0, 0.0);
     for (int octave = 0; octave < octaves; octave++)
-    {
+)LFX"
+R"LFX(    {
         vec4 n = LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave)));
         value += amplitude * n.x;
         gradient += amplitude * frequency * n.yzw;
@@ -743,8 +790,7 @@ void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDeriv
 {
     uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
-)LFX"
-R"LFX(    vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
+    vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
     n.yzw += w * g + v * weightDerivatives;
@@ -928,7 +974,8 @@ void LiberaParticleSetColor(inout LiberaParticle p, vec4 value) { p.color = valu
 vec2 LiberaParticleGetSize(LiberaParticle p) { return p.sizeRotation.xy; }
 void LiberaParticleSetSize(inout LiberaParticle p, vec2 value) { p.sizeRotation.xy = value; }
 float LiberaParticleGetRotation(LiberaParticle p) { return p.sizeRotation.z; }
-void LiberaParticleSetRotation(inout LiberaParticle p, float value) { p.sizeRotation.z = value; }
+)LFX"
+R"LFX(void LiberaParticleSetRotation(inout LiberaParticle p, float value) { p.sizeRotation.z = value; }
 float LiberaParticleGetAge(LiberaParticle p) { return p.positionAge.w; }
 void LiberaParticleSetAge(inout LiberaParticle p, float value) { p.positionAge.w = value; }
 float LiberaParticleGetLifetime(LiberaParticle p) { return p.velocityLifetime.w; }
@@ -945,8 +992,7 @@ float LiberaParticleGetCustom1(LiberaParticle p) { return asfloat(p.seedAlive.z)
 void LiberaParticleSetCustom1(inout LiberaParticle p, float value) { p.seedAlive.z = asuint(value); }
 float LiberaParticleGetCustom2(LiberaParticle p) { return asfloat(p.seedAlive.w); }
 void LiberaParticleSetCustom2(inout LiberaParticle p, float value) { p.seedAlive.w = asuint(value); }
-)LFX"
-R"LFX(// All bytes zero: no particle.
+// All bytes zero: no particle.
 LiberaParticle LiberaParticleEmpty()
 {
     LiberaParticle p;
@@ -1172,7 +1218,8 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     uint aux = second.z;
     if ((op >= 3u && op <= 6u) || (op >= 9u && op <= 11u))
     {
-        if (type == 1u || type == 2u)
+)LFX"
+R"LFX(        if (type == 1u || type == 2u)
         {
             uint x = a.x;
             uint y = b.x;
@@ -1204,14 +1251,13 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             else if (op == 4u) r = x - y;
             else if (op == 5u) r = x * y;
             else if (op == 6u) r = LiberaGpuDiv(x, y);
-            else if (op == 9u) r = min(max(x, y), z);
-            else if (op == 10u) r = min(x, y);
-            else r = max(x, y);
+            else if (op == 9u) r = LiberaGpuClamp(x, y, z);
+            else if (op == 10u) r = LiberaGpuMin(x, y);
+            else r = LiberaGpuMax(x, y);
             result = asuint(r);
         }
     }
-)LFX"
-R"LFX(    else if (op == 7u) result = asuint(LiberaMathSin4(asfloat(a)));
+    else if (op == 7u) result = asuint(LiberaMathSin4(asfloat(a)));
     else if (op == 8u) result = asuint(LiberaMathCos4(asfloat(a)));
     else if (op == 12u || op == 13u)
     {
@@ -1417,7 +1463,8 @@ uvec4 LiberaTopologyStripLink(uint i, uint first, uint last, bool closed, uint p
         LiberaTopologyStripAfter(b, first, last, closed, pieces));
 }
 
-// #301: the strip direction at t without the curve's swing: a Catmull-Rom curve next to a turn first swings the other
+)LFX"
+R"LFX(// #301: the strip direction at t without the curve's swing: a Catmull-Rom curve next to a turn first swings the other
 // way, which can carry it through a reference parallel to the strip and turn the side over inside the link. Equal to
 // the curve's derivative at both ends.
 vec3 LiberaTopologyStripGuide(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t)
@@ -1442,8 +1489,7 @@ vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, uint plan
     }
     side = LiberaTopologyStripSafeNormal(side, vec3(0.0, 0.0, 1.0));
     if (plane == 1u) side = LiberaTopologyStripSafeNormal(cross(tangent, side), side);
-)LFX"
-R"LFX(    return side;
+    return side;
 }
 
 // The side at a point of a Catmull-Rom strip (#409) with the sign the guide direction (host space,
@@ -1657,7 +1703,8 @@ float LiberaRibbonLink(uint k)
 
 // Walks the strip [first, last] twice on one thread and puts each point's Age and Life into the first two floats of its
 // Outputs row (stride floats a point), where the point's own thread reads them before it writes its outputs. A walk by
-// every point would cost the square of the strip's length. #186: a ring's seam (its last point) is its first point again.
+)LFX"
+R"LFX(// every point would cost the square of the strip's length. #186: a ring's seam (its last point) is its first point again.
 void LiberaRibbonStoreLengths(uint first, uint last, bool closed, uint stride)
 {
     float total = 0.0;
@@ -1697,8 +1744,7 @@ bool LiberaRenderDistinct(vec3 a, vec3 b)
 // The strip direction at i (LbRibbonFrame tangentAt over distinct neighbours; runs of repeated points share it).
 // #186: on a ring (closed) the first point's previous is the point before the seam (the last point, which is the first
 // again); the last ring point's next is the seam, so it turns toward the first.
-)LFX"
-R"LFX(vec3 LiberaRenderTangent(uint i, uint first, uint last, bool closed, bool fromOutputs)
+vec3 LiberaRenderTangent(uint i, uint first, uint last, bool closed, bool fromOutputs)
 {
     vec3 p = LiberaRenderPosition(i, fromOutputs);
     uint run = i;
@@ -2356,7 +2402,7 @@ float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03
 #ifndef LIBERA_IMPORT_VMFORMULAS_GENERATED
 #define LIBERA_IMPORT_VMFORMULAS_GENERATED
 // Generated from Core/Shared/Vm/Formulas.lsl by Tools/Write-VmFormulas.py. DO NOT EDIT.
-// LiberaGpuNAME is the GPU VM's rule for errors around the formula: 0 for an input that is not allowed.
+// LiberaGpuNAME is the GPU VM's rule for errors around the formula: 0 for an input that is not allowed and for a result that is not finite.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
 bool LiberaFinite(float x) { return (asuint(x) & 0x7f800000u) != 0x7f800000u; }
@@ -2371,6 +2417,60 @@ float LiberaFormulaSign(float x) { return (x > 0.0 ? 1.0 : 0.0) - (x < 0.0 ? 1.0
 float LiberaGpuSign(float x)
 {
     return LiberaFinite(x) ? LiberaFormulaSign(x) : 0.0;
+}
+
+float LiberaFormulaFloor(float x, float size) { return floor(x / size) * size; }
+float LiberaGpuFloor(float x)
+{
+    float size = 1.0;
+    float value = LiberaFinite(x) && size != 0.0 ? LiberaFormulaFloor(x, size) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
+
+float LiberaFormulaRound(float x)
+{
+    float whole = trunc(x);
+    float rest = x - whole;
+    return whole + trunc(rest + rest);
+}
+float LiberaGpuRound(float x)
+{
+    return LiberaFinite(x) ? LiberaFormulaRound(x) : 0.0;
+}
+
+float LiberaFormulaSqrt(float x) { return sqrt(x); }
+float LiberaGpuSqrt(float x)
+{
+    return LiberaFinite(x) && x >= 0.0 ? LiberaFormulaSqrt(x) : 0.0;
+}
+
+float LiberaFormulaMin(float x, float y) { return y < x ? y : x; }
+float LiberaGpuMin(float x, float y)
+{
+    return LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaMin(x, y) : 0.0;
+}
+
+float LiberaFormulaMax(float x, float y) { return x < y ? y : x; }
+float LiberaGpuMax(float x, float y)
+{
+    return LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaMax(x, y) : 0.0;
+}
+
+float LiberaFormulaClamp(float x, float low, float high)
+{
+    x = low < x ? x : low;
+    return high < x ? high : x;
+}
+float LiberaGpuClamp(float x, float low, float high)
+{
+    return LiberaFinite(x) && LiberaFinite(low) && LiberaFinite(high) ? LiberaFormulaClamp(x, low, high) : 0.0;
+}
+
+float LiberaFormulaLerp(float x, float y, float t) { return x * (1.0 - t) + y * t; }
+float LiberaGpuLerp(float x, float y, float t)
+{
+    float value = LiberaFinite(x) && LiberaFinite(y) && LiberaFinite(t) ? LiberaFormulaLerp(x, y, t) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
 }
 
 float LiberaFormulaFrac(float x) { return x - floor(x); }
@@ -2393,13 +2493,14 @@ float LiberaFormulaSmoothstep(float x, float low, float high)
 }
 float LiberaGpuSmoothstep(float low, float high, float x)
 {
-    return LiberaFinite(x) && LiberaFinite(low) && LiberaFinite(high) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
+    return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
 }
 
 float LiberaFormulaSaturate(float x) { return x > 0.0 ? (x < 1.0 ? x : 1.0) : 0.0; }
 float LiberaGpuSaturate(float x)
 {
-    return LiberaFinite(x) ? LiberaFormulaSaturate(x) : 0.0;
+)LFX"
+R"LFX(    return LiberaFinite(x) ? LiberaFormulaSaturate(x) : 0.0;
 }
 #endif
 
@@ -2421,8 +2522,7 @@ int LiberaGpuDiv(int a, int b) { if (b == 0) return 0; if (a == (-2147483647 - 1
 uint LiberaGpuDiv(uint a, uint b) { return b == 0u ? 0u : a / b; }
 float LiberaGpuDiv(float a, float b) { return b == 0.0 ? 0.0 : a / b; }
 vec2 LiberaGpuDiv(vec2 a, vec2 b) { return vec2(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y)); }
-)LFX"
-R"LFX(vec3 LiberaGpuDiv(vec3 a, vec3 b) { return vec3(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z)); }
+vec3 LiberaGpuDiv(vec3 a, vec3 b) { return vec3(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z)); }
 vec4 LiberaGpuDiv(vec4 a, vec4 b) { return vec4(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z), LiberaGpuDiv(a.w, b.w)); }
 vec2 LiberaGpuNormalize(vec2 a)
 {
@@ -2451,21 +2551,18 @@ vec4 LiberaGpuNormalize(vec4 a)
 
 int LiberaGpuAbs(int a) { return a == (-2147483647 - 1) ? a : abs(a); }
 uint LiberaGpuAbs(uint a) { return a; }
-float LiberaGpuFloor(float a) { return LiberaGpuIsFinite(a) ? floor(a) : 0.0; }
 int LiberaGpuSign(int a) { return a > 0 ? 1 : (a < 0 ? -1 : 0); }
 uint LiberaGpuSign(uint a) { return a > 0u ? 1u : 0u; }
-float LiberaGpuRound(float a)
+// The interpreter runs these four lanes at once.
+vec4 LiberaGpuMin(vec4 a, vec4 b) { return vec4(LiberaGpuMin(a.x, b.x), LiberaGpuMin(a.y, b.y), LiberaGpuMin(a.z, b.z), LiberaGpuMin(a.w, b.w)); }
+vec4 LiberaGpuMax(vec4 a, vec4 b) { return vec4(LiberaGpuMax(a.x, b.x), LiberaGpuMax(a.y, b.y), LiberaGpuMax(a.z, b.z), LiberaGpuMax(a.w, b.w)); }
+vec4 LiberaGpuClamp(vec4 a, vec4 low, vec4 high)
 {
-    if (!LiberaGpuIsFinite(a)) return 0.0;
-    float b = floor(abs(a));
-    float f = abs(a) - b;
-    if (f > 0.5 || (f == 0.5 && fmod(b, 2.0) != 0.0)) b += 1.0;
-    return a < 0.0 ? -b : b;
+    return vec4(LiberaGpuClamp(a.x, low.x, high.x), LiberaGpuClamp(a.y, low.y, high.y), LiberaGpuClamp(a.z, low.z, high.z), LiberaGpuClamp(a.w, low.w, high.w));
 }
 int LiberaGpuMod(int a, int b) { if (b == 0 || (a == (-2147483647 - 1) && b == -1)) return 0; return a % b; }
 uint LiberaGpuMod(uint a, uint b) { return b == 0u ? 0u : a % b; }
 float LiberaGpuMod(float a, float b) { if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b) || b == 0.0) return 0.0; return LiberaGpuFiniteOrZero(fmod(a, b)); }
-float LiberaGpuSqrt(float a) { return LiberaGpuIsFinite(a) && a > 0.0 ? sqrt(a) : 0.0; }
 float LiberaGpuExp(float a) { return LiberaGpuIsFinite(a) ? LiberaGpuFiniteOrZero(LiberaMathExp(a)) : 0.0; }
 float LiberaGpuLog(float a) { return LiberaGpuIsFinite(a) && a > 0.0 ? LiberaMathLog(a) : 0.0; }
 float LiberaGpuPow(float a, float b)
@@ -2475,11 +2572,6 @@ float LiberaGpuPow(float a, float b)
     if (a < 0.0 && b != floor(b)) return 0.0;
     float v = LiberaGpuFiniteOrZero(LiberaMathPow(abs(a), b));
     return a < 0.0 && fmod(abs(b), 2.0) == 1.0 ? -v : v;
-}
-float LiberaGpuLerp(float a, float b, float amount)
-{
-    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b) || !LiberaGpuIsFinite(amount)) return 0.0;
-    return LiberaGpuFiniteOrZero(a + (b - a) * amount);
 }
 float LiberaGpuEaseOutBounce(float v)
 {
@@ -2601,7 +2693,8 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
     float weight = 0.0;
     vec3 gradient = vec3(0.0, 0.0, 0.0);
     for (int octave = 0; octave < octaves; octave++)
-    {
+)LFX"
+R"LFX(    {
         vec4 n = LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave)));
         value += amplitude * n.x;
         gradient += amplitude * frequency * n.yzw;
@@ -2634,8 +2727,7 @@ void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDeriv
 {
     uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
-)LFX"
-R"LFX(    vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
+    vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
     n.yzw += w * g + v * weightDerivatives;
@@ -2819,7 +2911,8 @@ void LiberaParticleSetColor(inout LiberaParticle p, vec4 value) { p.color = valu
 vec2 LiberaParticleGetSize(LiberaParticle p) { return p.sizeRotation.xy; }
 void LiberaParticleSetSize(inout LiberaParticle p, vec2 value) { p.sizeRotation.xy = value; }
 float LiberaParticleGetRotation(LiberaParticle p) { return p.sizeRotation.z; }
-void LiberaParticleSetRotation(inout LiberaParticle p, float value) { p.sizeRotation.z = value; }
+)LFX"
+R"LFX(void LiberaParticleSetRotation(inout LiberaParticle p, float value) { p.sizeRotation.z = value; }
 float LiberaParticleGetAge(LiberaParticle p) { return p.positionAge.w; }
 void LiberaParticleSetAge(inout LiberaParticle p, float value) { p.positionAge.w = value; }
 float LiberaParticleGetLifetime(LiberaParticle p) { return p.velocityLifetime.w; }
@@ -2836,8 +2929,7 @@ float LiberaParticleGetCustom1(LiberaParticle p) { return asfloat(p.seedAlive.z)
 void LiberaParticleSetCustom1(inout LiberaParticle p, float value) { p.seedAlive.z = asuint(value); }
 float LiberaParticleGetCustom2(LiberaParticle p) { return asfloat(p.seedAlive.w); }
 void LiberaParticleSetCustom2(inout LiberaParticle p, float value) { p.seedAlive.w = asuint(value); }
-)LFX"
-R"LFX(// All bytes zero: no particle.
+// All bytes zero: no particle.
 LiberaParticle LiberaParticleEmpty()
 {
     LiberaParticle p;
@@ -3063,7 +3155,8 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     uint aux = second.z;
     if ((op >= 3u && op <= 6u) || (op >= 9u && op <= 11u))
     {
-        if (type == 1u || type == 2u)
+)LFX"
+R"LFX(        if (type == 1u || type == 2u)
         {
             uint x = a.x;
             uint y = b.x;
@@ -3095,14 +3188,13 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             else if (op == 4u) r = x - y;
             else if (op == 5u) r = x * y;
             else if (op == 6u) r = LiberaGpuDiv(x, y);
-            else if (op == 9u) r = min(max(x, y), z);
-            else if (op == 10u) r = min(x, y);
-            else r = max(x, y);
+            else if (op == 9u) r = LiberaGpuClamp(x, y, z);
+            else if (op == 10u) r = LiberaGpuMin(x, y);
+            else r = LiberaGpuMax(x, y);
             result = asuint(r);
         }
     }
-)LFX"
-R"LFX(    else if (op == 7u) result = asuint(LiberaMathSin4(asfloat(a)));
+    else if (op == 7u) result = asuint(LiberaMathSin4(asfloat(a)));
     else if (op == 8u) result = asuint(LiberaMathCos4(asfloat(a)));
     else if (op == 12u || op == 13u)
     {
@@ -3308,7 +3400,8 @@ uvec4 LiberaTopologyStripLink(uint i, uint first, uint last, bool closed, uint p
         LiberaTopologyStripAfter(b, first, last, closed, pieces));
 }
 
-// #301: the strip direction at t without the curve's swing: a Catmull-Rom curve next to a turn first swings the other
+)LFX"
+R"LFX(// #301: the strip direction at t without the curve's swing: a Catmull-Rom curve next to a turn first swings the other
 // way, which can carry it through a reference parallel to the strip and turn the side over inside the link. Equal to
 // the curve's derivative at both ends.
 vec3 LiberaTopologyStripGuide(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t)
@@ -3333,8 +3426,7 @@ vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, uint plan
     }
     side = LiberaTopologyStripSafeNormal(side, vec3(0.0, 0.0, 1.0));
     if (plane == 1u) side = LiberaTopologyStripSafeNormal(cross(tangent, side), side);
-)LFX"
-R"LFX(    return side;
+    return side;
 }
 
 // The side at a point of a Catmull-Rom strip (#409) with the sign the guide direction (host space,
@@ -3548,7 +3640,8 @@ float LiberaRibbonLink(uint k)
 
 // Walks the strip [first, last] twice on one thread and puts each point's Age and Life into the first two floats of its
 // Outputs row (stride floats a point), where the point's own thread reads them before it writes its outputs. A walk by
-// every point would cost the square of the strip's length. #186: a ring's seam (its last point) is its first point again.
+)LFX"
+R"LFX(// every point would cost the square of the strip's length. #186: a ring's seam (its last point) is its first point again.
 void LiberaRibbonStoreLengths(uint first, uint last, bool closed, uint stride)
 {
     float total = 0.0;
@@ -3588,8 +3681,7 @@ bool LiberaRenderDistinct(vec3 a, vec3 b)
 // The strip direction at i (LbRibbonFrame tangentAt over distinct neighbours; runs of repeated points share it).
 // #186: on a ring (closed) the first point's previous is the point before the seam (the last point, which is the first
 // again); the last ring point's next is the seam, so it turns toward the first.
-)LFX"
-R"LFX(vec3 LiberaRenderTangent(uint i, uint first, uint last, bool closed, bool fromOutputs)
+vec3 LiberaRenderTangent(uint i, uint first, uint last, bool closed, bool fromOutputs)
 {
     vec3 p = LiberaRenderPosition(i, fromOutputs);
     uint run = i;
@@ -4247,7 +4339,7 @@ float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03
 #ifndef LIBERA_IMPORT_VMFORMULAS_GENERATED
 #define LIBERA_IMPORT_VMFORMULAS_GENERATED
 // Generated from Core/Shared/Vm/Formulas.lsl by Tools/Write-VmFormulas.py. DO NOT EDIT.
-// LiberaGpuNAME is the GPU VM's rule for errors around the formula: 0 for an input that is not allowed.
+// LiberaGpuNAME is the GPU VM's rule for errors around the formula: 0 for an input that is not allowed and for a result that is not finite.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
 bool LiberaFinite(float x) { return (asuint(x) & 0x7f800000u) != 0x7f800000u; }
@@ -4262,6 +4354,60 @@ float LiberaFormulaSign(float x) { return (x > 0.0 ? 1.0 : 0.0) - (x < 0.0 ? 1.0
 float LiberaGpuSign(float x)
 {
     return LiberaFinite(x) ? LiberaFormulaSign(x) : 0.0;
+}
+
+float LiberaFormulaFloor(float x, float size) { return floor(x / size) * size; }
+float LiberaGpuFloor(float x)
+{
+    float size = 1.0;
+    float value = LiberaFinite(x) && size != 0.0 ? LiberaFormulaFloor(x, size) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
+
+float LiberaFormulaRound(float x)
+{
+    float whole = trunc(x);
+    float rest = x - whole;
+    return whole + trunc(rest + rest);
+}
+float LiberaGpuRound(float x)
+{
+    return LiberaFinite(x) ? LiberaFormulaRound(x) : 0.0;
+}
+
+float LiberaFormulaSqrt(float x) { return sqrt(x); }
+float LiberaGpuSqrt(float x)
+{
+    return LiberaFinite(x) && x >= 0.0 ? LiberaFormulaSqrt(x) : 0.0;
+}
+
+float LiberaFormulaMin(float x, float y) { return y < x ? y : x; }
+float LiberaGpuMin(float x, float y)
+{
+    return LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaMin(x, y) : 0.0;
+}
+
+float LiberaFormulaMax(float x, float y) { return x < y ? y : x; }
+float LiberaGpuMax(float x, float y)
+{
+    return LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaMax(x, y) : 0.0;
+}
+
+float LiberaFormulaClamp(float x, float low, float high)
+{
+    x = low < x ? x : low;
+    return high < x ? high : x;
+}
+float LiberaGpuClamp(float x, float low, float high)
+{
+    return LiberaFinite(x) && LiberaFinite(low) && LiberaFinite(high) ? LiberaFormulaClamp(x, low, high) : 0.0;
+}
+
+float LiberaFormulaLerp(float x, float y, float t) { return x * (1.0 - t) + y * t; }
+float LiberaGpuLerp(float x, float y, float t)
+{
+    float value = LiberaFinite(x) && LiberaFinite(y) && LiberaFinite(t) ? LiberaFormulaLerp(x, y, t) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
 }
 
 float LiberaFormulaFrac(float x) { return x - floor(x); }
@@ -4284,13 +4430,14 @@ float LiberaFormulaSmoothstep(float x, float low, float high)
 }
 float LiberaGpuSmoothstep(float low, float high, float x)
 {
-    return LiberaFinite(x) && LiberaFinite(low) && LiberaFinite(high) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
+    return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
 }
 
 float LiberaFormulaSaturate(float x) { return x > 0.0 ? (x < 1.0 ? x : 1.0) : 0.0; }
 float LiberaGpuSaturate(float x)
 {
-    return LiberaFinite(x) ? LiberaFormulaSaturate(x) : 0.0;
+)LFX"
+R"LFX(    return LiberaFinite(x) ? LiberaFormulaSaturate(x) : 0.0;
 }
 #endif
 
@@ -4312,8 +4459,7 @@ int LiberaGpuDiv(int a, int b) { if (b == 0) return 0; if (a == (-2147483647 - 1
 uint LiberaGpuDiv(uint a, uint b) { return b == 0u ? 0u : a / b; }
 float LiberaGpuDiv(float a, float b) { return b == 0.0 ? 0.0 : a / b; }
 vec2 LiberaGpuDiv(vec2 a, vec2 b) { return vec2(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y)); }
-)LFX"
-R"LFX(vec3 LiberaGpuDiv(vec3 a, vec3 b) { return vec3(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z)); }
+vec3 LiberaGpuDiv(vec3 a, vec3 b) { return vec3(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z)); }
 vec4 LiberaGpuDiv(vec4 a, vec4 b) { return vec4(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z), LiberaGpuDiv(a.w, b.w)); }
 vec2 LiberaGpuNormalize(vec2 a)
 {
@@ -4342,21 +4488,18 @@ vec4 LiberaGpuNormalize(vec4 a)
 
 int LiberaGpuAbs(int a) { return a == (-2147483647 - 1) ? a : abs(a); }
 uint LiberaGpuAbs(uint a) { return a; }
-float LiberaGpuFloor(float a) { return LiberaGpuIsFinite(a) ? floor(a) : 0.0; }
 int LiberaGpuSign(int a) { return a > 0 ? 1 : (a < 0 ? -1 : 0); }
 uint LiberaGpuSign(uint a) { return a > 0u ? 1u : 0u; }
-float LiberaGpuRound(float a)
+// The interpreter runs these four lanes at once.
+vec4 LiberaGpuMin(vec4 a, vec4 b) { return vec4(LiberaGpuMin(a.x, b.x), LiberaGpuMin(a.y, b.y), LiberaGpuMin(a.z, b.z), LiberaGpuMin(a.w, b.w)); }
+vec4 LiberaGpuMax(vec4 a, vec4 b) { return vec4(LiberaGpuMax(a.x, b.x), LiberaGpuMax(a.y, b.y), LiberaGpuMax(a.z, b.z), LiberaGpuMax(a.w, b.w)); }
+vec4 LiberaGpuClamp(vec4 a, vec4 low, vec4 high)
 {
-    if (!LiberaGpuIsFinite(a)) return 0.0;
-    float b = floor(abs(a));
-    float f = abs(a) - b;
-    if (f > 0.5 || (f == 0.5 && fmod(b, 2.0) != 0.0)) b += 1.0;
-    return a < 0.0 ? -b : b;
+    return vec4(LiberaGpuClamp(a.x, low.x, high.x), LiberaGpuClamp(a.y, low.y, high.y), LiberaGpuClamp(a.z, low.z, high.z), LiberaGpuClamp(a.w, low.w, high.w));
 }
 int LiberaGpuMod(int a, int b) { if (b == 0 || (a == (-2147483647 - 1) && b == -1)) return 0; return a % b; }
 uint LiberaGpuMod(uint a, uint b) { return b == 0u ? 0u : a % b; }
 float LiberaGpuMod(float a, float b) { if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b) || b == 0.0) return 0.0; return LiberaGpuFiniteOrZero(fmod(a, b)); }
-float LiberaGpuSqrt(float a) { return LiberaGpuIsFinite(a) && a > 0.0 ? sqrt(a) : 0.0; }
 float LiberaGpuExp(float a) { return LiberaGpuIsFinite(a) ? LiberaGpuFiniteOrZero(LiberaMathExp(a)) : 0.0; }
 float LiberaGpuLog(float a) { return LiberaGpuIsFinite(a) && a > 0.0 ? LiberaMathLog(a) : 0.0; }
 float LiberaGpuPow(float a, float b)
@@ -4366,11 +4509,6 @@ float LiberaGpuPow(float a, float b)
     if (a < 0.0 && b != floor(b)) return 0.0;
     float v = LiberaGpuFiniteOrZero(LiberaMathPow(abs(a), b));
     return a < 0.0 && fmod(abs(b), 2.0) == 1.0 ? -v : v;
-}
-float LiberaGpuLerp(float a, float b, float amount)
-{
-    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b) || !LiberaGpuIsFinite(amount)) return 0.0;
-    return LiberaGpuFiniteOrZero(a + (b - a) * amount);
 }
 float LiberaGpuEaseOutBounce(float v)
 {
@@ -4492,7 +4630,8 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
     float weight = 0.0;
     vec3 gradient = vec3(0.0, 0.0, 0.0);
     for (int octave = 0; octave < octaves; octave++)
-    {
+)LFX"
+R"LFX(    {
         vec4 n = LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave)));
         value += amplitude * n.x;
         gradient += amplitude * frequency * n.yzw;
@@ -4525,8 +4664,7 @@ void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDeriv
 {
     uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
-)LFX"
-R"LFX(    vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
+    vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
     n.yzw += w * g + v * weightDerivatives;
@@ -4710,7 +4848,8 @@ void LiberaParticleSetColor(inout LiberaParticle p, vec4 value) { p.color = valu
 vec2 LiberaParticleGetSize(LiberaParticle p) { return p.sizeRotation.xy; }
 void LiberaParticleSetSize(inout LiberaParticle p, vec2 value) { p.sizeRotation.xy = value; }
 float LiberaParticleGetRotation(LiberaParticle p) { return p.sizeRotation.z; }
-void LiberaParticleSetRotation(inout LiberaParticle p, float value) { p.sizeRotation.z = value; }
+)LFX"
+R"LFX(void LiberaParticleSetRotation(inout LiberaParticle p, float value) { p.sizeRotation.z = value; }
 float LiberaParticleGetAge(LiberaParticle p) { return p.positionAge.w; }
 void LiberaParticleSetAge(inout LiberaParticle p, float value) { p.positionAge.w = value; }
 float LiberaParticleGetLifetime(LiberaParticle p) { return p.velocityLifetime.w; }
@@ -4727,8 +4866,7 @@ float LiberaParticleGetCustom1(LiberaParticle p) { return asfloat(p.seedAlive.z)
 void LiberaParticleSetCustom1(inout LiberaParticle p, float value) { p.seedAlive.z = asuint(value); }
 float LiberaParticleGetCustom2(LiberaParticle p) { return asfloat(p.seedAlive.w); }
 void LiberaParticleSetCustom2(inout LiberaParticle p, float value) { p.seedAlive.w = asuint(value); }
-)LFX"
-R"LFX(// All bytes zero: no particle.
+// All bytes zero: no particle.
 LiberaParticle LiberaParticleEmpty()
 {
     LiberaParticle p;
@@ -4954,7 +5092,8 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     uint aux = second.z;
     if ((op >= 3u && op <= 6u) || (op >= 9u && op <= 11u))
     {
-        if (type == 1u || type == 2u)
+)LFX"
+R"LFX(        if (type == 1u || type == 2u)
         {
             uint x = a.x;
             uint y = b.x;
@@ -4986,14 +5125,13 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             else if (op == 4u) r = x - y;
             else if (op == 5u) r = x * y;
             else if (op == 6u) r = LiberaGpuDiv(x, y);
-            else if (op == 9u) r = min(max(x, y), z);
-            else if (op == 10u) r = min(x, y);
-            else r = max(x, y);
+            else if (op == 9u) r = LiberaGpuClamp(x, y, z);
+            else if (op == 10u) r = LiberaGpuMin(x, y);
+            else r = LiberaGpuMax(x, y);
             result = asuint(r);
         }
     }
-)LFX"
-R"LFX(    else if (op == 7u) result = asuint(LiberaMathSin4(asfloat(a)));
+    else if (op == 7u) result = asuint(LiberaMathSin4(asfloat(a)));
     else if (op == 8u) result = asuint(LiberaMathCos4(asfloat(a)));
     else if (op == 12u || op == 13u)
     {
@@ -5199,7 +5337,8 @@ uvec4 LiberaTopologyStripLink(uint i, uint first, uint last, bool closed, uint p
         LiberaTopologyStripAfter(b, first, last, closed, pieces));
 }
 
-// #301: the strip direction at t without the curve's swing: a Catmull-Rom curve next to a turn first swings the other
+)LFX"
+R"LFX(// #301: the strip direction at t without the curve's swing: a Catmull-Rom curve next to a turn first swings the other
 // way, which can carry it through a reference parallel to the strip and turn the side over inside the link. Equal to
 // the curve's derivative at both ends.
 vec3 LiberaTopologyStripGuide(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t)
@@ -5224,8 +5363,7 @@ vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, uint plan
     }
     side = LiberaTopologyStripSafeNormal(side, vec3(0.0, 0.0, 1.0));
     if (plane == 1u) side = LiberaTopologyStripSafeNormal(cross(tangent, side), side);
-)LFX"
-R"LFX(    return side;
+    return side;
 }
 
 // The side at a point of a Catmull-Rom strip (#409) with the sign the guide direction (host space,
@@ -5439,7 +5577,8 @@ float LiberaRibbonLink(uint k)
 
 // Walks the strip [first, last] twice on one thread and puts each point's Age and Life into the first two floats of its
 // Outputs row (stride floats a point), where the point's own thread reads them before it writes its outputs. A walk by
-// every point would cost the square of the strip's length. #186: a ring's seam (its last point) is its first point again.
+)LFX"
+R"LFX(// every point would cost the square of the strip's length. #186: a ring's seam (its last point) is its first point again.
 void LiberaRibbonStoreLengths(uint first, uint last, bool closed, uint stride)
 {
     float total = 0.0;
@@ -5479,8 +5618,7 @@ bool LiberaRenderDistinct(vec3 a, vec3 b)
 // The strip direction at i (LbRibbonFrame tangentAt over distinct neighbours; runs of repeated points share it).
 // #186: on a ring (closed) the first point's previous is the point before the seam (the last point, which is the first
 // again); the last ring point's next is the seam, so it turns toward the first.
-)LFX"
-R"LFX(vec3 LiberaRenderTangent(uint i, uint first, uint last, bool closed, bool fromOutputs)
+vec3 LiberaRenderTangent(uint i, uint first, uint last, bool closed, bool fromOutputs)
 {
     vec3 p = LiberaRenderPosition(i, fromOutputs);
     uint run = i;
