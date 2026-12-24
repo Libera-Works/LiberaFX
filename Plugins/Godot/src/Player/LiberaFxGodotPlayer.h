@@ -14,6 +14,7 @@
 #include <optional>
 #include "liberafx/engine/Host/LbPreparedPlayback.h"
 #include "liberafx/engine/Host/LbAssetOverrides.h"
+#include "LiberaFxGodotGameValue.h"
 #include "LiberaFxGodotRender.h"
 #include "LiberaFxGodotGpu.h"
 #include "LiberaFxGodotDebugPlayback.h"
@@ -434,6 +435,7 @@ public:
     // An Input Property's value that holds now, or an Output Property's of the last step (null when there is none).
     godot::Variant get_property(const String& name) const;
     int clear_property(const String& name);
+    int clear_properties();
     // A Signal, with its value when it carries one (#196, docs/design/signal-values.md).
     int send_signal(const String& name, const godot::Variant& value = godot::Variant());
     // values in Godot coordinates of the given kind (0 position .. 5 transform).
@@ -866,6 +868,19 @@ private:
     bool drawsViews_ = false; // it plays and draws on the layer of a view besides Game (render_views::setPlaying)
     void applyPlaceSize(SpawnableHost& host) const;
     // #424: this node's values by name, as they were given, and the ports of the package they belong to.
+    // LiberaFxGodotPlayerGameValues.cpp
+    struct KeptValue final {
+        String name;
+        GameValue value;
+        int kind = -1;             // of set_property_spatial
+        std::uint64_t toldOf = 0; // the package that cannot take it, once the console says so
+    };
+    std::vector<KeptValue> gameValues_;
+    int keepGameValue(const String& name, const GameValue& value, int kind);
+    int refuseProperty(Result result, const String& problem) const;
+    bool giveScriptResult(const String& name, const godot::Variant& result);
+    void applyGameValues(SpawnableHost& host, const std::uint8_t* package, std::size_t count);
+
     Dictionary initialProperties_;
     void applyInitialProperties(SpawnableHost& host) const;
     const std::vector<PackageGameIoPort>& packagePorts() const;

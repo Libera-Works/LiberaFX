@@ -349,7 +349,7 @@ while the graph Delta Time input receives Unity's frame delta unchanged.
 Setting it to zero or pausing Unity time holds lifecycle and GPU scope
 time. Explicit Stop retires scopes without natural Destroy. Host callbacks and
 render updates run on Unity's main thread. Emitted game-I/O events include
-their port name. `SendSignal`, `SetProperty`, `TryGetProperty`, `ClearProperty`,
+their port name. `SendSignal`, `SetProperty`, `TryGetProperty`, `ClearProperty`, `ClearProperties`,
 `SetOwnerMatrix` and `Finish` are available on the component. Its Inspector lists the
 Input Properties with the value each starts with; a changed one counts for this object
 only (`SetInitialProperty`, `ClearInitialProperty`). `Play()` starts from 0,

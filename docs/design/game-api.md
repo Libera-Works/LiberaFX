@@ -3,7 +3,7 @@
 Status, 2026-12-25. Built: **Finish** (§6), the six defect fixes (§1.6), **A1** (§7), **A2** (one object per engine, its states and the names
 of §3), hearing a Signal by name (§8, §9), the global scope in the engines (**G3**), the clips (**C1** to **C4**) and **R4**.
 Built from **A3**: the initial values on each component, and the ports before Play (#424); the Finished event, "when finished" and
-the error event in Godot (§10). Not built from it: a World Position or a Matrix on the component, starting late, spawn helpers in Unity and Godot, hiding or freezing one effect by itself. **A4** is not built:
+the error event in Godot (§10); setting a property before Play (§11). Not built from it: starting late, spawn helpers in Unity and Godot, hiding or freezing one effect by itself. **A4** is not built:
 advancing by hand is in Core and the C ABI only. Of **S**, the page is written (`docs/site/control-from-the-game.md`).
 
 **§0.1 and §1 describe the engines before A2** and stay as the reason for the names of §3. What an engine has today is in the
@@ -1104,3 +1104,23 @@ Reasons, with the words of the State Signal and the same numbers everywhere: **E
 7. While the scene tree is paused in Godot, the effects have no frame: the event waits for it.
 
 Tests, the same rows in each engine: `Libera.Runtime.FinishedEvent`, `finished_event_smoke`, `LiberaGameApiVerification`.
+
+## 11. Set Property at any time (A3, built 2026-12-25; the user's answer 4a of 2026-12-19)
+
+1. **Two layers for each Input Property of an object.** The *start value* (#424) belongs to the designer and is saved with the object.
+   The *game's value* comes from `SetProperty` and is never saved. The game's value goes first; `ClearProperty` drops it.
+2. **At any time.** A playing effect reads it in its next step. Before Play and while Loading it is kept and given before the start
+   step, so what is born at time 0 has it. In the last frames after `Finish` it goes to the play that ends and to the next one.
+3. **It stays until `ClearProperty`**: over Restart, over Stop and Play, and after an effect that ran out. Before, it ended with the play.
+   `ClearProperties` drops all of them, for a game that pools its own objects.
+4. **A World Position and a Matrix too.** They are kept in the engine's coordinates and converted when a play begins.
+5. **Wrong names and types** are refused at once when the package is known. Without a package the value is taken; at Play a warning
+   names the property, its type and the type that was given.
+6. **Another package** on the same object takes the values it has by name; each other one is told once.
+7. A Signal before Play stays `NotReady`, and so does reading. The answer of a script action belongs to one play.
+
+The layer is in the engines, as the object outlives its host. A native host that goes back to a pool keeps nothing of the game, so no
+other object meets the values. The C ABI has no object that outlives a play: `libera_spawnable_host_set_game_property` before the first
+advance is the same thing there.
+
+Tests: `Libera.Runtime.GameValues`, `game_values_smoke`, `LiberaGameApiVerification` (GameValues); the fixture `BornWith.lfxp`.

@@ -85,7 +85,9 @@ namespace LiberaFx.Unity
 
         // ---- Properties ----
 
-        /// <summary>Sets an Input Property to 1, 2, 3, 4 or 16 numbers as they are; the next step reads it.</summary>
+        /// <summary>Sets an Input Property to 1, 2, 3, 4 or 16 numbers as they are. The playing effect reads it in its next step; one
+        /// that does not play yet starts with it. The value stays over Stop, Restart and Play until <see cref="ClearProperty"/>;
+        /// it is not saved with the object.</summary>
         public NativeResult SetProperty(string name, double[] values) => SetPropertyValue(name, values, null);
 
         public NativeResult SetProperty(string name, bool value) => SetProperty(name, new double[] { value ? 1 : 0 });
@@ -108,10 +110,19 @@ namespace LiberaFx.Unity
         private NativeResult SetPropertyValue(string name, double[] values, SpatialValueKind? kind)
         {
             if (WrongThread(nameof(SetProperty))) return NativeResult.Busy;
-            if (host == null) return NativeResult.NotReady;
-            var result = kind.HasValue ? host.SetGameSpatialProperty(name, kind.Value, values) : host.SetGameProperty(name, values);
-            return result == NativeResult.Ok ? result : Report(result, "Setting the property failed: " + result + ".");
+            var problem = string.Empty;
+            var result = TakesProperties ? GiveProperty(host, name, values, kind) : CheckGameValue(name, values, kind, out problem);
+            if (result != NativeResult.Ok)
+            {
+                if (problem.Length == 0 && CheckGameValue(name, values, kind, out problem) == NativeResult.Ok)
+                    problem = "Setting the property " + name + " failed: " + result + ".";
+                return Report(result, problem);
+            }
+            KeepGameValue(name, values, kind);
+            return result;
         }
+
+        // LiberaFxEffect.GameValues.cs has the rest of them.
 
         // ---- What this effect gives its Input Properties to start with (#424) ----
 
@@ -125,8 +136,8 @@ namespace LiberaFx.Unity
         [SerializeField, HideInInspector] private List<InitialProperty> initialProperties = new List<InitialProperty>();
 
         /// <summary>#424: what this effect gives an Input Property to start with, in place of the package's Initial value: 1 to 4
-        /// numbers as they are. It can be set before Play and stays over Stop and Play; SetProperty replaces it while the effect
-        /// plays, ClearProperty goes back to it. A World Position and a Matrix have none.</summary>
+        /// numbers as they are. It is saved with the object. The value of SetProperty goes before it, and
+        /// ClearProperty goes back to it. A World Position and a Matrix have none.</summary>
         public NativeResult SetInitialProperty(string name, double[] values)
         {
             if (WrongThread(nameof(SetInitialProperty))) return NativeResult.Busy;
@@ -177,12 +188,26 @@ namespace LiberaFx.Unity
                 if (port.InitialValue != null) host.SetStartGameProperty(port.Name, initialProperties.Find(item => item.name == port.Name).values);
         }
 
-        /// <summary>Puts an Input Property back to what it started with (<see cref="SetInitialProperty(string, double[])"/>, else the
+        /// <summary>Drops the value of <see cref="SetProperty(string, double[])"/>. The Input Property is back to what the object gives it (<see cref="SetInitialProperty(string, double[])"/>, else the
         /// package's Initial value); the next step reads it.</summary>
         public NativeResult ClearProperty(string name)
         {
             if (WrongThread(nameof(ClearProperty))) return NativeResult.Busy;
-            return host == null ? NativeResult.NotReady : host.ClearGameProperty(name);
+            if (gameValues.Remove(name) && !TakesProperties) return NativeResult.Ok;
+            if (TakesProperties) return host.ClearGameProperty(name);
+            var ports = GetGameIoPorts();
+            return ports.Count == 0 || InputProperty(ports, name).HasValue ? NativeResult.Ok : NativeResult.NodeNotFound;
+        }
+
+        /// <summary>Drops every value of <see cref="SetProperty(string, double[])"/>, for example when an object goes back to a pool
+        /// of the game.</summary>
+        public NativeResult ClearProperties()
+        {
+            if (WrongThread(nameof(ClearProperties))) return NativeResult.Busy;
+            if (TakesProperties)
+                foreach (var name in gameValues.Keys) host.ClearGameProperty(name);
+            gameValues.Clear();
+            return NativeResult.Ok;
         }
 
         /// <summary>Reads a property as the numbers the effect has. An Output Property gives the last completed step, an Input

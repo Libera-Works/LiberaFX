@@ -194,6 +194,8 @@ Named Game I/O is available for packages:
   send_signal(name, value = null) use a bool, number, Vector2, Vector3, Vector4,
   Color or Transform3D; an array of numbers is taken as it is. A Vector3 for a
   World Position and a Transform3D for a Matrix are places in the Godot world.
+  set_property works before play() too, and its value stays over stop() and play()
+  until clear_property(name) or clear_properties().
   The node feeds the package's Owner Matrix every
   frame from its global transform (plus the preview
   offset); set_owner_matrix(PackedFloat64Array) can still override it.

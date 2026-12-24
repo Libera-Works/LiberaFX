@@ -11,17 +11,6 @@
 
 namespace liberafx::godot_adapter {
 
-int LiberaFxEffect::set_property_spatial(const String& name, int kind, const PackedFloat64Array& values)
-{
-    if (wrongThread("set_property_spatial")) return code(Result::Busy);
-    if (!playback_ || !playback_->packageHost) return code(Result::NotReady);
-    if (kind < 0 || !validSpatialWidth(static_cast<SpatialValueKind>(kind), static_cast<std::size_t>(values.size()))) return code(Result::InvalidArgument);
-    auto source = std::array<double, 16>{};
-    for (auto i = 0; i < values.size(); i++) source[i] = values[i];
-    return code(playback_->packageHost->setGameSpatialProperty(name.utf8().get_data(),
-        static_cast<SpatialValueKind>(kind), source.data(), static_cast<std::size_t>(values.size())));
-}
-
 bool readGameValue(const godot::Variant& value, GameValue& out)
 {
     const auto put = [&out](std::initializer_list<double> lanes) {
@@ -59,28 +48,6 @@ bool readGameValue(const godot::Variant& value, GameValue& out)
     }
     default: return false;
     }
-}
-
-// The declared kind of a port's value: a World Position, a Matrix, or numbers without coordinates.
-static auto spatialKindOf(const NamedIoPort* port) -> std::optional<SpatialValueKind>
-{
-    if (port && port->width == 16) return SpatialValueKind::Transform;
-    if (port && port->width == 3 && port->isWorld) return SpatialValueKind::Position;
-    return std::nullopt;
-}
-
-int LiberaFxEffect::set_property(const String& name, const godot::Variant& value)
-{
-    if (wrongThread("set_property")) return code(Result::Busy);
-    if (!playback_ || !playback_->packageHost) return code(Result::NotReady);
-    auto given = GameValue{};
-    if (!readGameValue(value, given)) return code(Result::InvalidValueType);
-    auto& host = *playback_->packageHost;
-    const auto utf8Name = name.utf8();
-    const auto kind = spatialKindOf(host.gameValuePort(utf8Name.get_data()));
-    return code(given.spatial && kind
-        ? host.setGameSpatialProperty(utf8Name.get_data(), *kind, given.lanes.data(), given.width)
-        : host.setGameProperty(utf8Name.get_data(), given.lanes.data(), given.width));
 }
 
 // #125: only an effect that asks for it, with an Input Property of two numbers and this name.
@@ -130,13 +97,6 @@ godot::Variant LiberaFxEffect::propertyVariant(std::array<double, 16> values, st
             values[9], values[10]), godot::Vector3(values[3], values[7], values[11]));
     default: return {};
     }
-}
-
-int LiberaFxEffect::clear_property(const String& name)
-{
-    if (wrongThread("clear_property")) return code(Result::Busy);
-    if (!playback_ || !playback_->packageHost) return code(Result::NotReady);
-    return code(playback_->packageHost->clearGameProperty(name.utf8().get_data()));
 }
 
 int LiberaFxEffect::send_signal(const String& name, const godot::Variant& value)
@@ -373,7 +333,7 @@ bool LiberaFxEffect::invokeScriptAction(const String& name, const Ref<LiberaFxGa
     if (generation != playbackGeneration_) return false;
     if (resultProperty.is_empty()) return true;
     if (result.get_type() != godot::Variant::PACKED_FLOAT64_ARRAY ||
-        set_property(resultProperty, result) != code(Result::Ok))
+        !giveScriptResult(resultProperty, result))
     {
         godot::UtilityFunctions::push_warning(String("Invalid LIBERA FX script action result: ") + name);
     }

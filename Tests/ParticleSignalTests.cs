@@ -14,7 +14,7 @@ internal static class ParticleSignalTests
     public static void Run()
     {
         var failures = new List<Exception>();
-        foreach (var part in new Action[] { EachHasItsOwnValues, ManyWithoutAReader, ThePinsKeepTheStepsValue, IntoTwoCards, IntoAVariable, InGroups, StartsGroups, IntoARunningGroup, InAPlacedEffect, TheLastStep, TheSample })
+        foreach (var part in new Action[] { EachHasItsOwnValues, ManyWithoutAReader, ThePinsKeepTheStepsValue, IntoTwoCards, IntoAVariable, InGroups, StartsGroups, IntoARunningGroup, InAPlacedEffect, TheLastStep, BornWithAProperty, TheSample })
             try { part(); }
             catch (Exception error) { failures.Add(error); }
         if (failures.Count != 0) throw new AggregateException(failures);
@@ -295,6 +295,54 @@ internal static class ParticleSignalTests
         Directory.CreateDirectory(folder);
         File.WriteAllBytes(Path.Combine(folder, "ParticleSignals.lfxp"),
             SpawnableGroupPackageBinary.Serialize(Compile(Sparks(3, life: 0.001).Heard() with { AutoDestroyWhenIdle = false })));
+        File.WriteAllBytes(Path.Combine(folder, "BornWith.lfxp"), SpawnableGroupPackageBinary.Serialize(Compile(BornWith())));
+    }
+
+    // Three particles, born in a burst at time 0, live for as long as the Input Property Power (4) says then, and send that as Hit
+    // in every step: a value that the game gives before Play must be there already.
+    private static GraphSnapshot BornWith()
+    {
+        var sparks = Sparks(3);
+        var (power, input, life, card) = (Node("InputProperty", ("name", "Power"), ("valueType", 0), ("initialValue", 4.0)), Node("CpuParticleInputFloat"),
+            Node("CpuParticleLife"), Node("OutputSignal", ("name", "Hit"), ("valueType", 1)));
+        var child = sparks.System.ChildGraph!;
+        var system = sparks.System with
+        {
+            ChildGraph = child with
+            {
+                Nodes = [.. child.Nodes.Select(node => CpuParticleSchema.Name(node.Kind) switch
+                {
+                    "CpuParticleSpawn" => Add(node, input, new(input.Id, node.ChildGraph!.Nodes.Single(item => item.Kind.Value == "CpuParticleSetLife").Id, "value")),
+                    "CpuParticleUpdate" => Add(node, life, new(life.Id, node.ChildGraph!.Nodes.Single(item => item.Kind.Value == "CpuParticleOutputFloat").Id, null, "value")),
+                    _ => node
+                })]
+            }
+        };
+        return new GraphSnapshot([power, system, card],
+            [new(power.Id, system.Id, CpuParticleSchema.PortId(input.Id), "value"), new(system.Id, card.Id, "signal", sparks.Hit), new(system.Id, card.Id, "value", sparks.Strength)])
+            { AutoDestroyWhenIdle = false };
+
+        // The new node takes the place of what was wired to that pin.
+        static GraphNodeSnapshot Add(GraphNodeSnapshot stage, GraphNodeSnapshot node, GraphConnectionSnapshot edge)
+        {
+            var graph = stage.ChildGraph!;
+            return stage with
+            {
+                ChildGraph = graph with
+                {
+                    Nodes = [.. graph.Nodes, node],
+                    Connections = [.. graph.Connections.Where(item => item.TargetNodeId != edge.TargetNodeId || item.TargetPortId != edge.TargetPortId), edge]
+                }
+            };
+        }
+    }
+
+    private static void BornWithAProperty()
+    {
+        using var host = new Host(Compile(BornWith()));
+        host.Advance(1);
+        Heard[] heard = [.. host.Events().Where(item => item.IsSignal)];
+        Require(heard.Length == 3 && heard.All(item => item.Values[0] == 4), "born with the value of a property: " + Say(heard));
     }
 
     // ---- Helpers ----

@@ -3,6 +3,12 @@
 #include <godot_cpp/variant/variant.hpp>
 #include <array>
 #include <cstddef>
+#include <optional>
+
+namespace liberafx {
+struct NamedIoPort;
+enum class SpatialValueKind : unsigned;
+}
 
 namespace liberafx::godot_adapter {
 
@@ -14,5 +20,7 @@ struct GameValue final {
 };
 // False: not a type that a value can have.
 bool readGameValue(const godot::Variant& value, GameValue& out); // LiberaFxGodotPlayerGameIo.cpp
+// The declared kind of a port's value: a World Position, a Matrix, or numbers without coordinates.
+std::optional<SpatialValueKind> spatialKindOf(const NamedIoPort* port); // LiberaFxGodotPlayerGameValues.cpp
 
 } // namespace liberafx::godot_adapter

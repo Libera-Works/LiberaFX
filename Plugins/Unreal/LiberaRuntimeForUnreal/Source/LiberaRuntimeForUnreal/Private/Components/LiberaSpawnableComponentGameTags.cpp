@@ -70,6 +70,7 @@ liberafx::Result ULiberaSpawnableComponent::ApplyInstanceOptions(liberafx::Spawn
     // #424. A value for a property that this package does not have, or has with another type, waits for a package that does.
     for (const auto& item : InitialProperties)
         static_cast<void>(host.setStartGameProperty(FTCHARToUTF8(*item.Name).Get(), item.Values.GetData(), static_cast<std::size_t>(item.Values.Num())));
+    ApplyGameValues(host);
     const auto tags = LiberaGameTagsDetail::FUtf8Strings(GameTags);
     return host.setGameTags(tags.Pointers.data(), tags.Pointers.size());
 }

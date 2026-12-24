@@ -111,13 +111,6 @@ auto ULiberaEffectComponent::GetPropertyTransform(const FString& name, FTransfor
     return result;
 }
 
-auto ULiberaEffectComponent::ClearProperty(const FString& name) -> ELiberaRuntimeResult
-{
-    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
-    if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
-    return LastResult = PackagePlayback->ClearProperty(name);
-}
-
 auto ULiberaEffectComponent::GetGameIoPorts() const -> TArray<FLiberaGameIoPort>
 {
     auto ports = TArray<FLiberaGameIoPort>{};
@@ -316,36 +309,6 @@ void ULiberaEffectComponent::SetCameraView(const FString& View, UCameraComponent
 {
     LIBERA_GAME_THREAD_OR();
     if (auto* playback = EnsurePackagePlayback()) playback->SetCameraView(View, Camera);
-}
-
-auto ULiberaEffectComponent::SetPropertyValues(const FString& name, const TArray<double>& values) -> ELiberaRuntimeResult
-{
-    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
-    if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
-    return LastResult = PackagePlayback->SetPropertyValues(name, values);
-}
-
-auto ULiberaEffectComponent::SetPropertySpatial(const FString& name, ELiberaSpatialValueKind kind,
-    const TArray<double>& values) -> ELiberaRuntimeResult
-{
-    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
-    if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
-    return LastResult = PackagePlayback->SetPropertySpatial(name, kind, values);
-}
-
-auto ULiberaEffectComponent::SetPropertyLocation(const FString& name, FVector location) -> ELiberaRuntimeResult
-{
-    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
-    if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
-    return LastResult = PackagePlayback->SetPropertyLocation(name, location);
-}
-
-auto ULiberaEffectComponent::SetPropertyTransform(const FString& name, const FTransform& transform)
-    -> ELiberaRuntimeResult
-{
-    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
-    if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
-    return LastResult = PackagePlayback->SetPropertyTransform(name, transform);
 }
 
 auto ULiberaEffectComponent::ConvertEffectToWorld(ELiberaSpatialValueKind kind, const TArray<double>& effectValues,

@@ -5,6 +5,7 @@
 #include "Components/SceneComponent.h"
 #include "LiberaRuntimeTypes.h"
 #include "LiberaTopologySettings.h"
+#include "UObject/ObjectKey.h"
 #include <memory>
 #include <cstddef>
 #include <cstdint>
@@ -13,7 +14,16 @@
 #include "LiberaSpawnableComponent.generated.h"
 
 namespace liberafx { namespace post_process { struct Entry; } }
-namespace liberafx { enum class Result : std::uint8_t; enum class FieldSourceKind : std::uint8_t; class SpawnableHost; struct SpawnableHostOptions; enum class StatisticsCounter : std::uint32_t; class SpawnableHostPool; struct SpawnableScope; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct EffectFinishState; struct SpawnablePackage; struct RenderParticle; namespace point_set { class PointSet; } namespace host { struct ParameterDeltaUpdate; class FrameInputs; } namespace ribbon_adapter { struct Definition; } }
+namespace liberafx { enum class Result : std::uint8_t; enum class FieldSourceKind : std::uint8_t; class SpawnableHost; struct SpawnableHostOptions; enum class StatisticsCounter : std::uint32_t; class SpawnableHostPool; struct SpawnableScope; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct EffectFinishState; struct SpawnablePackage; struct PackageGameIoPort; struct RenderParticle; namespace point_set { class PointSet; } namespace host { struct ParameterDeltaUpdate; class FrameInputs; } namespace ribbon_adapter { struct Definition; } }
+// #290 (docs/design/game-api.md §11): what the game gave an Input Property of an effect component. The component and its playback
+// share the list.
+struct FLiberaGameValue
+{
+    FString Name;
+    TArray<double> Values;
+    TOptional<ELiberaSpatialValueKind> Kind; // in Unreal's world: converted when it is given to a play
+    FObjectKey ToldOf;                       // the package that cannot take it, once the log says so
+};
 class ULiberaSpawnableAsset;
 class ULiberaLibraryAsset;
 struct FStreamableHandle;
@@ -372,6 +382,9 @@ public:
     // #424: of the effect component; a playing effect follows a change that comes through SetInitialProperties.
     TArray<FLiberaInitialProperty> InitialProperties;
     void SetInitialProperties(const TArray<FLiberaInitialProperty>& Values);
+    TSharedPtr<TArray<FLiberaGameValue>> GameValues; // of the effect component
+    void ApplyGameValues(liberafx::SpawnableHost& host); // LiberaEffectGameValues.cpp
+    static TArray<double> TransformValues(const FTransform& Transform); // row-major, as the calls with values take it
 
     /** #289 time source: advance by the world's real (undilated) delta instead of the game delta (Global Time
         Dilation x the owner's Custom Time Dilation), and keep advancing while the game is paused (the component then

@@ -35,8 +35,8 @@ Prepare the object once in your engine's own way: a prefab, a Blueprint actor or
 ```csharp
 // Unity. hitPrefab is a LiberaFxEffect in a prefab, with Play On Enable off
 var fx = Instantiate(hitPrefab, point, Quaternion.identity);
-fx.SetInitialProperty("Power", 2f);
-fx.SetInitialProperty("Tint", Color.cyan);
+fx.SetProperty("Power", 2f);
+fx.SetProperty("Tint", Color.cyan);
 fx.Play();
 ```
 
@@ -44,36 +44,37 @@ fx.Play();
 // Unreal. Attached to a component of an actor; the last argument turns Auto Play off
 auto* Effect = ULiberaEffectComponent::SpawnEffectAttached(HitPackage, Mesh, TEXT("hand_r"),
     FVector::ZeroVector, FRotator::ZeroRotator, false);
-Effect->SetInitialPropertyFloat(TEXT("Power"), 2.0);
-Effect->SetInitialPropertyColor(TEXT("Tint"), FLinearColor(0, 1, 1));
+Effect->SetPropertyFloat(TEXT("Power"), 2.0);
+Effect->SetPropertyColor(TEXT("Tint"), FLinearColor(0, 1, 1));
 Effect->Play();
 ```
 
 ```gdscript
 # Godot. hit.tscn is a LiberaFxEffect with Autoplay off
 var fx: LiberaFxEffect = preload("res://fx/hit.tscn").instantiate()
-fx.set_initial_property("Power", 2.0)
-fx.set_initial_property("Tint", Color.CYAN)
+fx.set_property("Power", 2.0)
+fx.set_property("Tint", Color.CYAN)
 add_child(fx)
 fx.global_position = point
 fx.play()
 ```
 
-**In Blueprint:** **Spawn Libera Effect Attached** with **Auto Play Effect** off, then **Set Initial Property Float**, **Bool** or **Color** for each value (**Values** for the other types), then **Play**. For an effect at a place in the level, make a Blueprint actor with a Libera Effect component and use **Spawn Actor from Class**.
+**In Blueprint:** **Spawn Libera Effect Attached** with **Auto Play Effect** off, then **Set Property Float**, **Bool** or **Color** for each value, then **Play**. For an effect at a place in the level, make a Blueprint actor with a Libera Effect component and use **Spawn Actor from Class**.
 
 A game with many hits need not create an object for each: [one effect can answer many Signals](emit-without-new-effects.md).
 
 ## Give it values {#values}
 
-There are two ways to set an Input Property. The moment decides which one you need.
+**Set Property** gives an Input Property its value, at any time:
 
-| | Before **Play** | While it plays |
-| --- | --- | --- |
-| Use | **Set Initial Property** (Unreal: **Set Initial Property Float**, **Bool**, **Color** or **Values**) | **Set Property** |
-| The effect sees it | from its first moment, so a burst at the start has it too | from its next step |
-| It stays | for every later play of this object | until the effect stops, or until **Clear Property** |
+- **Before Play**, the effect starts with it, so a burst at the start has it too.
+- **While it plays**, the effect sees it from its next step.
 
-A place in the world or a transform (World Position, Matrix) has no initial value. Put the object at that place before Play, or send the place along with a Signal.
+The value stays with the object, also when it stops and plays again, until you call **Clear Property**. Then the start value counts again.
+
+The **start value** is what the designer chose: the Initial value of the effect, or [another one for this object](game-io.md#start-values) in the Inspector or the Details panel.
+
+A game that keeps its own pool of objects calls **Clear Properties** when it puts one back. Otherwise the next user meets the values of the last one.
 
 ```csharp
 // Unity
@@ -193,7 +194,7 @@ Most calls return a result. *Ok* (`0` in Godot) means that the call was taken.
 
 | The result or the state | What to do |
 | --- | --- |
-| *NotReady* | The effect does not play yet. Send Signals and set properties after Play; use the initial values before it. |
+| *NotReady* | The effect does not play yet. Send Signals after Play. |
 | *NodeNotFound* | The effect has no input of this name. Capital letters count. `GetGameIoPorts()` (Godot: `get_game_io_ports()`) lists the names; export the effect again after a rename. |
 | *InvalidValueType* | The value has the wrong number of parts, for example one number for a colour. |
 | *Busy* | The call came from another thread. Call from the engine's main thread. |

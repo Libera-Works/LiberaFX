@@ -76,6 +76,12 @@
 				The Input Property starts with the package's Initial value again.
 			</description>
 		</method>
+		<method name="clear_properties">
+			<return type="int" />
+			<description>
+				Clears every value of [method set_property], for example when a node goes back to a pool of the game.
+			</description>
+		</method>
 		<method name="clear_property">
 			<return type="int" />
 			<param index="0" name="name" type="String" />
@@ -436,7 +442,7 @@
 			<param index="0" name="name" type="String" />
 			<param index="1" name="value" type="Variant" />
 			<description>
-				Sets the Input Property [param name] from the next step on. [param value] is a bool, a number, a [Vector2], [Vector3], [Vector4], [Color] or [Transform3D], or an array of numbers. A [Vector3] for a World Position and a [Transform3D] for a Matrix are places in the Godot world; everything else, and every array of numbers, is in effect space.
+				Sets the Input Property [param name]. The playing effect reads it in its next step; one that does not play yet starts with it. The value stays over [method stop], [method restart] and [method play] until [method clear_property]; it is not saved with the scene. [param value] is a bool, a number, a [Vector2], [Vector3], [Vector4], [Color] or [Transform3D], or an array of numbers. A [Vector3] for a World Position and a [Transform3D] for a Matrix are places in the Godot world; everything else, and every array of numbers, is in effect space.
 			</description>
 		</method>
 		<method name="set_property_spatial">

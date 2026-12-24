@@ -35,8 +35,8 @@ title: ゲームからエフェクトを操作する
 ```csharp
 // Unity。hitPrefab はプレハブの LiberaFxEffect。Play On Enable はオフ
 var fx = Instantiate(hitPrefab, point, Quaternion.identity);
-fx.SetInitialProperty("Power", 2f);
-fx.SetInitialProperty("Tint", Color.cyan);
+fx.SetProperty("Power", 2f);
+fx.SetProperty("Tint", Color.cyan);
 fx.Play();
 ```
 
@@ -44,36 +44,37 @@ fx.Play();
 // Unreal。アクターのコンポーネントに取り付ける。最後の引数で Auto Play をオフにする
 auto* Effect = ULiberaEffectComponent::SpawnEffectAttached(HitPackage, Mesh, TEXT("hand_r"),
     FVector::ZeroVector, FRotator::ZeroRotator, false);
-Effect->SetInitialPropertyFloat(TEXT("Power"), 2.0);
-Effect->SetInitialPropertyColor(TEXT("Tint"), FLinearColor(0, 1, 1));
+Effect->SetPropertyFloat(TEXT("Power"), 2.0);
+Effect->SetPropertyColor(TEXT("Tint"), FLinearColor(0, 1, 1));
 Effect->Play();
 ```
 
 ```gdscript
 # Godot。hit.tscn は LiberaFxEffect のシーン。Autoplay はオフ
 var fx: LiberaFxEffect = preload("res://fx/hit.tscn").instantiate()
-fx.set_initial_property("Power", 2.0)
-fx.set_initial_property("Tint", Color.CYAN)
+fx.set_property("Power", 2.0)
+fx.set_property("Tint", Color.CYAN)
 add_child(fx)
 fx.global_position = point
 fx.play()
 ```
 
-**Blueprint では：** **Spawn Libera Effect Attached** を **Auto Play Effect** オフで呼び、値ごとに **Set Initial Property Float**、**Bool**、**Color**（ほかの型は **Values**）、最後に **Play** を呼びます。レベルの中の場所に出すときは、Libera Effect コンポーネントを持つ Blueprint アクターを作り、**Spawn Actor from Class** で出します。
+**Blueprint では：** **Spawn Libera Effect Attached** を **Auto Play Effect** オフで呼び、値ごとに **Set Property Float**、**Bool**、**Color**、最後に **Play** を呼びます。レベルの中の場所に出すときは、Libera Effect コンポーネントを持つ Blueprint アクターを作り、**Spawn Actor from Class** で出します。
 
 ヒットの多いゲームでは、1 回ごとにオブジェクトを作らなくてもかまいません。[1 つのエフェクトが、たくさんの Signal に応えられます](emit-without-new-effects.md)。
 
 ## 値を渡す {#values}
 
-入力プロパティの設定方法は 2 つあります。どちらを使うかは、いつ渡すかで決まります。
+入力プロパティの値は **Set Property** で渡します。いつ呼んでもかまいません。
 
-| | **Play** の前 | 再生中 |
-| --- | --- | --- |
-| 使うもの | **Set Initial Property**（Unreal は **Set Initial Property Float**、**Bool**、**Color**、**Values**） | **Set Property** |
-| エフェクトに届くとき | 最初の瞬間から。始まりのバーストにも効きます | 次のステップから |
-| 続く期間 | このオブジェクトの、これからのすべての再生 | エフェクトが止まるか、**Clear Property** を呼ぶまで |
+- **Play の前**に渡すと、エフェクトはその値で始まります。始まりのバーストにも効きます。
+- **再生中**に渡すと、次のステップから効きます。
 
-ワールドの中の場所と変換（World Position、Matrix）には、始まりの値がありません。Play の前にオブジェクトをその場所へ置くか、場所を Signal と一緒に送ります。
+値はオブジェクトに残ります。止めてもう一度再生しても同じ値です。**Clear Property** を呼ぶと、始まりの値に戻ります。
+
+**始まりの値**は、デザイナーが決めた値です。エフェクトの Initial value か、インスペクターや詳細パネルで[このオブジェクトだけに決めた値](game-io.md#start-values)です。
+
+ゲームが自分でオブジェクトを使い回すときは、戻すときに **Clear Properties** を呼びます。呼ばないと、次に使う人が前の値を受け取ってしまいます。
 
 ```csharp
 // Unity
@@ -193,7 +194,7 @@ fx.finished.connect(func(reason: int): print(reason)) # REASON_ENDED、REASON_ST
 
 | 結果や状態 | すること |
 | --- | --- |
-| *NotReady* | エフェクトがまだ再生されていません。Signal とプロパティは Play のあとに渡します。Play の前は、始まりの値を使います。 |
+| *NotReady* | エフェクトがまだ再生されていません。Signal は Play のあとに送ります。 |
 | *NodeNotFound* | その名前の入力がありません。大文字と小文字は区別されます。`GetGameIoPorts()`（Godot は `get_game_io_ports()`）で名前の一覧が見られます。名前を変えたあとは、エフェクトを書き出し直します。 |
 | *InvalidValueType* | 値の数が合っていません。色に数値を 1 つだけ渡した場合などです。 |
 | *Busy* | 別のスレッドから呼ばれました。エンジンのメインスレッドから呼びます。 |

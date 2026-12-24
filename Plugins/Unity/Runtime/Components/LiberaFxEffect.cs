@@ -706,6 +706,7 @@ namespace LiberaFx.Unity
                     if (placed != NativeResult.Ok && placed != NativeResult.NotReady)
                         throw new InvalidOperationException("Invalid effect origin: " + placed);
                 }
+                ApplyGameValues(candidate); // #290
                 SupplyPointSetMeshes(candidate);
                 var plan = Preflight(candidate, packageBytes, overridden);
 

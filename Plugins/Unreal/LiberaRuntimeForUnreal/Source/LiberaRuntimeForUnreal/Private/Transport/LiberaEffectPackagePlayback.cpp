@@ -99,6 +99,7 @@ auto ULiberaEffectComponent::StartPackage() -> ELiberaRuntimeResult
     playback->Seed = Seed;
     playback->GameTags = GameTags;
     playback->InitialProperties = InitialProperties;
+    playback->GameValues = GameValues;
     playback->bUseRealTime = bUseRealTime;
     if (bUseRealTime) SetTickableWhenPaused(true); // this component ticks the playback, also through the game's pause
     playback->TopologyBackend = TopologyBackend;

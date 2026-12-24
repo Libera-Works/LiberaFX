@@ -115,7 +115,7 @@ Unreal では **Send Signal Location**（cm を 1 回だけ変換）、**Send Si
 | --- | --- | --- |
 | インスペクターの **Input Properties**。`SetInitialProperty(name, value)`、`ClearInitialProperty(name)` | 詳細パネルの **Libera Input Properties**。**Set Initial Property Float**、**Bool**、**Color**、**Values** と **Clear Initial Property** | インスペクターの **Properties**。`set_initial_property(name, value)`、`clear_initial_property(name)` |
 
-再生中にゲームが値を入れると、その値に変わります。プロパティをクリアすると、ここで決めた値に戻ります。World Position と Matrix は一覧に出ません。ワールドの中の場所なので、ゲームが入れます。
+Play の前でも再生中でも、ゲームが入れた値が優先されます。その値は、止めてもう一度再生しても残ります。**Clear Property** でここで決めた値に戻り、**Clear Properties** ですべて戻ります。World Position と Matrix は一覧に出ません。ワールドの中の場所なので、ゲームが入れます。
 
 ```csharp
 // Unity
@@ -137,7 +137,7 @@ $LiberaFxEffect.set_property("Charge", 0.8)
 $LiberaFxEffect.send_signal("Impact")
 ```
 
-どの呼び出しも結果を返します。OK 以外のときは何も反映されていません。存在しない名前は *NodeNotFound*、値の個数違いは *InvalidValueType*、再生していないエフェクトは *NotReady* です。例外が 1 つあります。値のない Signal で *QueueRejected* が返ったときは、エフェクトのイベントキューがいっぱいです。Signal は受け付けられていて、残りの処理は次のフレームで終わるので、送り直さないでください。イベントはエフェクトが進むときに、エンジンのメイン（ゲーム）スレッドで届きます。Godot では、入力 Signal の結果のイベントは次の更新で届きます。
+どの呼び出しも結果を返します。OK 以外のときは何も反映されていません。存在しない名前は *NodeNotFound*、値の個数違いは *InvalidValueType*、再生していないエフェクトへの Signal は *NotReady* です。例外が 1 つあります。値のない Signal で *QueueRejected* が返ったときは、エフェクトのイベントキューがいっぱいです。Signal は受け付けられていて、残りの処理は次のフレームで終わるので、送り直さないでください。イベントはエフェクトが進むときに、エンジンのメイン（ゲーム）スレッドで届きます。Godot では、入力 Signal の結果のイベントは次の更新で届きます。
 
 **出力プロパティ** は、最初に評価されたときと値が変わったときにだけイベントを送ります。毎フレームではありません。
 

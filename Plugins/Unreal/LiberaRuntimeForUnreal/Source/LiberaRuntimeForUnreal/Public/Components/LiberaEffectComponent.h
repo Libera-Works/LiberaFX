@@ -148,8 +148,8 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime|Input Properties")
     TArray<FLiberaInitialProperty> InitialProperties;
 
-    /** #424: what this component gives an Input Property to start with: 1 to 4 values as they are. It can be set before Play and
-        stays over Stop and Play; Set Property replaces it while the effect plays, Clear Property goes back to it. A World
+    /** #424: what this component gives an Input Property to start with: 1 to 4 values as they are. It is saved with the component.
+        The value of Set Property goes before it, and Clear Property goes back to it. A World
         Position and a Matrix have none. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
     ELiberaRuntimeResult SetInitialPropertyValues(const FString& Name, const TArray<double>& Values);
@@ -378,7 +378,9 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
     ELiberaRuntimeResult UnbindSignal(const FString& Name, const FLiberaSignalHandler& Handler);
 
-    /** Sets an Input Property from the next step on: 1, 2, 3, 4 or 16 values as they are (effect space, colours, numbers). */
+    /** Sets an Input Property to 1, 2, 3, 4 or 16 values as they are (effect space, colours, numbers). The playing effect reads it in
+        its next step; one that does not play yet starts with it. The value stays over Stop, Restart and Play until Clear
+        Property. It is not saved with the component. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
     ELiberaRuntimeResult SetPropertyValues(const FString& name, const TArray<double>& values);
 
@@ -419,6 +421,10 @@ public:
         the game had never set it. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
     ELiberaRuntimeResult ClearProperty(const FString& name);
+
+    /** #290 clears every property that the game set, for example when an actor goes back to a pool of the game. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult ClearProperties();
 
     /** #290 the Signals and Properties of Package, also when nothing plays. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
@@ -612,6 +618,14 @@ private:
     TObjectPtr<ULiberaSpawnableComponent> PackagePlayback;
     UPROPERTY(Transient)
     TObjectPtr<ULiberaGpuEffectRuntime> GpuPlayback;
+    // LiberaEffectGameValues.cpp
+    bool TakesProperties() const;
+    ELiberaRuntimeResult CheckGameValue(const FString& Name, const TArray<double>& Values, const TOptional<ELiberaSpatialValueKind>& Kind,
+        FString& Problem) const;
+    ELiberaRuntimeResult KeepGameValue(const FString& Name, const TArray<double>& Values, TOptional<ELiberaSpatialValueKind> Kind);
+    ELiberaRuntimeResult RefuseProperty(ELiberaRuntimeResult Result, const FString& Problem);
+    TSharedRef<TArray<FLiberaGameValue>> GameValues = MakeShared<TArray<FLiberaGameValue>>();
+
     // LiberaEffectFinished.cpp
     void OpenPlay();
     void ClosePlay(ELiberaFinishReason reason);

@@ -237,6 +237,7 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
         if (placed != Result::NotReady) result = placed;
     }
     if (result == Result::Ok) applyInitialProperties(*candidate->packageHost); // #424
+    if (result == Result::Ok) applyGameValues(*candidate->packageHost, played.bytes, played.count);
     if (result == Result::Ok) applyPlaceSize(*candidate->packageHost); // #125: the first step already reads it
     if (result == Result::Ok) result = supplyPointSetMeshes(*candidate->packageHost);
     if (result == Result::Ok) {

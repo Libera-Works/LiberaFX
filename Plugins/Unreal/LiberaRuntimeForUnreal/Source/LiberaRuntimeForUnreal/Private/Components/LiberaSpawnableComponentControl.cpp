@@ -91,13 +91,18 @@ auto ULiberaSpawnableComponent::SetPropertyTransform(const FString& name, const 
     -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
+    return SetPropertySpatial(name, ELiberaSpatialValueKind::Transform, TransformValues(transform));
+}
+
+auto ULiberaSpawnableComponent::TransformValues(const FTransform& transform) -> TArray<double>
+{
     // FMatrix composes row vectors; Core stores row-major for column vectors (translation in the last column).
     const auto matrix = transform.ToMatrixWithScale();
     auto values = TArray<double>{};
     values.SetNumUninitialized(16);
     for (auto row = 0; row < 4; ++row)
         for (auto column = 0; column < 4; ++column) values[row * 4 + column] = matrix.M[column][row];
-    return SetPropertySpatial(name, ELiberaSpatialValueKind::Transform, values);
+    return values;
 }
 
 auto ULiberaSpawnableComponent::ConvertEffectToWorld(ELiberaSpatialValueKind kind, const TArray<double>& effectValues,
@@ -649,13 +654,7 @@ auto ULiberaSpawnableComponent::SendSignalTransform(const FString& name, const F
     -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    // FMatrix composes row vectors; Core stores row-major for column vectors (translation in the last column).
-    const auto matrix = transform.ToMatrixWithScale();
-    auto values = TArray<double>{};
-    values.SetNumUninitialized(16);
-    for (auto row = 0; row < 4; ++row)
-        for (auto column = 0; column < 4; ++column) values[row * 4 + column] = matrix.M[column][row];
-    return SendValuedSignal(name, values, static_cast<int32>(ELiberaSpatialValueKind::Transform));
+    return SendValuedSignal(name, TransformValues(transform), static_cast<int32>(ELiberaSpatialValueKind::Transform));
 }
 
 auto ULiberaSpawnableComponent::SendSignalSpatial(const FString& name, ELiberaSpatialValueKind kind,

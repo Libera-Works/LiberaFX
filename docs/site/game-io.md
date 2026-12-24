@@ -115,7 +115,7 @@ The component of each engine lists the Input Properties of its effect, each with
 | --- | --- | --- |
 | **Input Properties** in the Inspector; `SetInitialProperty(name, value)`, `ClearInitialProperty(name)` | **Libera Input Properties** in the Details; **Set Initial Property Float**, **Bool**, **Color** or **Values**, **Clear Initial Property** | **Properties** in the Inspector; `set_initial_property(name, value)`, `clear_initial_property(name)` |
 
-A value that the game sets while the effect plays replaces it; clearing the property brings it back. World Position and Matrix are not in the list: they are places in the world, which the game sets.
+A value that the game sets, before Play or while the effect plays, goes before it and stays over Stop and Play; **Clear Property** brings the start value back, and **Clear Properties** does it for all. World Position and Matrix are not in the list: they are places in the world, which the game sets.
 
 ```csharp
 // Unity
@@ -137,7 +137,7 @@ $LiberaFxEffect.set_property("Charge", 0.8)
 $LiberaFxEffect.send_signal("Impact")
 ```
 
-Each call returns a result. Anything other than OK means nothing was applied: an unknown name returns *NodeNotFound*, a wrong number of values *InvalidValueType*, and an effect that is not playing *NotReady*. One exception: *QueueRejected* for a signal without a value means that the effect's event queue is full. The signal was taken, and the rest of its work finishes in the next frame, so do not fire it again. Events are delivered on the engine's main/game thread while the effect advances. In Godot, the events that an input signal causes arrive on the next advance.
+Each call returns a result. Anything other than OK means nothing was applied: an unknown name returns *NodeNotFound*, a wrong number of values *InvalidValueType*, and a Signal to an effect that is not playing *NotReady*. One exception: *QueueRejected* for a signal without a value means that the effect's event queue is full. The signal was taken, and the rest of its work finishes in the next frame, so do not fire it again. Events are delivered on the engine's main/game thread while the effect advances. In Godot, the events that an input signal causes arrive on the next advance.
 
 An **Output Property** sends an event the first time it is evaluated and then whenever its value changes, not every frame.
 

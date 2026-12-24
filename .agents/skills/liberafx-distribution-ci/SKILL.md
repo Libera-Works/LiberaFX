@@ -128,6 +128,7 @@ Results and nodes that change in the next release (#389, #359, #192, #402 and pi
 - Unreal and Unity: reading a place by name no longer adds the origin of the effect twice (#290). Take out a correction that a script made for it.
 - A Procedural Material on an Engine Model is refused at export for CPU Particles and Direct Draw too, as for GPU Particles (#375): no engine drew the pair.
 - **An Input Property has one start value, its Initial value** (#424): the preview and the game start with it, and each engine's component can give one object its own. The Preview Value is gone; a number that was typed there is not taken over, so enter it again.
+- **Set Property works before Play, and its value stays until Clear Property** (#290, results change): over Stop, Restart and a new Play. Before, a value set by the game was forgotten when the play ended. A script that counted on that calls Clear Property; a game that pools its own objects calls Clear Properties when one goes back.
 - Writing pictures of a Procedural Texture or a fluid asks for the folder each time (#450). For AI clients `libera_write_pictures` needs the folder.
 - **Smoothstep with Low above High gives a falling curve on the CPU too** (#395), from 1 down to 0. Before, it stopped the effect with an error there; GPU particles already had the falling curve. Equal Low and High are still an error on the CPU and 0 on the GPU.
 - **Smoothstep with Low and High more than about 8.0e37 apart** (#395) is an error on the CPU and 0 on the GPU, because some graphics cards cannot calculate it.
