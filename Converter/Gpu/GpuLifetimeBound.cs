@@ -166,6 +166,8 @@ public static class GpuLifetimeBound
             [GpuOp.Sign] = Circular, [GpuOp.Normalize] = Circular,
             // The elastic and back curves leave 0 to 1 by less than 0.5; t is clamped.
             [GpuOp.Ease] = Fixed(-1, 2),
+            // Smoothstep, and each speed by at most 4 / 27 (Formulas.lsl).
+            [GpuOp.EaseSpeeds] = Each(x => Sum(Sum(Range.Unit, Multiply(x(1), new(0, 4 / 27d))), Multiply(x(2), new(-4 / 27d, 0)))),
             [GpuOp.PointSetCount] = NotNegative,
             [GpuOp.Add] = Each(x => new(x(0).Low + x(1).Low, x(0).High + x(1).High)),
             [GpuOp.Sub] = Each(x => new(x(0).Low - x(1).High, x(0).High - x(1).Low)),

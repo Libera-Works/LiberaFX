@@ -461,6 +461,13 @@
                         </ItemsControl>
                     </Border>
                 </viewsControls:LazyPart>
+                <viewsControls:LazyPart Grid.Row="5" When="{Binding HasEaseCurve}">
+                    <Border Margin="8,0,8,8" Height="76" CornerRadius="3" ClipToBounds="True"
+                            BorderThickness="1" BorderBrush="{DynamicResource EffectBorderBrush}"
+                            ToolTip.Tip="{DynamicResource Text.ScalarMath.EaseCurve}">
+                        <viewsGraph:EaseCurveView AutomationProperties.Name="{DynamicResource Text.ScalarMath.EaseCurve}" />
+                    </Border>
+                </viewsControls:LazyPart>
                 <viewsControls:LazyPart Grid.Row="5" When="{Binding HasPicture}">
                     <StackPanel Margin="8,0,8,8" Spacing="3">
                         <Border HorizontalAlignment="Center" Width="96" Height="96" CornerRadius="3" ClipToBounds="True"

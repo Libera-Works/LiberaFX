@@ -254,7 +254,7 @@ public sealed partial class VfxProgram
         // #101 Point Set Count: its set index and domain travel as one constant Vector4 input.
         if ((byte)opcode == 40 && definition.Kind.Value == "PointSetCount")
             inputTypes = [GraphValueType.Vector4];
-        if ((byte)opcode == 40 && definition.Kind.Value == "Ease")
+        if ((byte)opcode == 40 && EaseSchema.Is(definition.Kind) && !EaseSchema.HasSpeeds(node.Parameters))
             inputTypes = [.. inputTypes, GraphValueType.Float];
         if (inputTypes.Length > 16)
             throw new InvalidDataException($"Node '{node.Name}' has too many numeric inputs.");

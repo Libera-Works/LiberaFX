@@ -580,11 +580,16 @@
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.MathPrecision.cs",
         "Editor/ViewModels/Main/MainViewModel.MathPrecision.cs",
         "Editor/ViewModels/Main/ProjectMathSettings.cs",
-        "Tests/MathPrecisionTests.cs"
+        "Tests/MathPrecisionTests.cs",
+        "Editor/Models/Graph/EaseSchema.cs",
+        "Editor/Models/Graph/CoreEase.cs",
+        "Editor/Views/Graph/EaseCurveView.cs",
+        "Editor/Assets/Enums/EasingType.json",
+        "Tests/EaseSpeedsTests.cs"
       ],
       "dependsOn": ["vfx-program"],
       "tests": {
-        "dotnet": ["--quaternion-random", "--noise-nodes", "--math-precision"],
+        "dotnet": ["--quaternion-random", "--noise-nodes", "--math-precision", "--ease-speeds"],
         "ctest": ["liberafx_builtin_math_tests", "liberafx_vector_math_tests", "liberafx_quaternion_random_tests", "liberafx_noise_node_tests"],
         "unreal": ["Libera.GPU.Compute.ExtendedMathCanonicalReferences", "Libera.GPU.Compute.NoiseCanonicalReferencesAndCurlDivergence"],
         "unity": ["LiberaFx.Unity.Editor.LiberaGpuMathNoiseVerification.Run"]
@@ -3157,7 +3162,7 @@
       "id": "fluid-pictures",
       "title": "Written pictures",
       "group": "fields",
-      "summary": "Writes a fluid (drawn alone by the connected engine, #400) or a Procedural Texture (drawn by the editor, #425) as PNG files or one sheet of tiles, puts them into the project of the connected engine (#450) and opens the sheet in the sprite editor.",
+      "summary": "Writes a fluid (drawn alone by the connected engine, #400) or a Procedural Texture (drawn by the editor, #425) as PNG files or one sheet of tiles into the folder that the user chooses each time (#450), and opens the sheet in the sprite editor.",
       "paths": [
         "Editor/Services/Preview/PreviewAssetStore.PictureSequence.cs",
         "Plugins/Godot/Tests/written_picture_smoke.gd",

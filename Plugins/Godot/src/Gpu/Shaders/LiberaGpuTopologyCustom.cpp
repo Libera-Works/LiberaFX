@@ -593,6 +593,18 @@ float LiberaGpuSmoothstep(float low, float high, float x)
     return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
 }
 
+float LiberaFormulaEaseSpeeds(float t, float start, float end)
+{
+    t = t > 0.0 ? (t < 1.0 ? t : 1.0) : 0.0;
+    float rest = 1.0 - t;
+    return t * t * (3.0 - 2.0 * t) + start * (t * rest * rest) - end * (t * t * rest);
+}
+float LiberaGpuEaseSpeeds(float t, float start, float end)
+{
+    float value = LiberaFinite(t) && LiberaFinite(start) && LiberaFinite(end) ? LiberaFormulaEaseSpeeds(t, start, end) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
+
 float LiberaFormulaSaturate(float x) { return x > 0.0 ? (x < 1.0 ? x : 1.0) : 0.0; }
 float LiberaGpuSaturate(float x)
 {
@@ -700,12 +712,13 @@ float LiberaFormulaEase(float t, float type)
     float x = t;
     x = clamp(x, 0.0, 1.0);
     float kind = LiberaFormulaRound(type);
-    kind = clamp(kind, 0.0, 31.0);
+    kind = clamp(kind, 0.0, 32.0);
     int k = int(kind);
     float pi = 3.14159265358979323846;
     bool first = x < 0.5;
     float back = -2.0 * x + 2.0;
-    if (k == 0 || k == 31) return x;
+    if (k == 0 || k == 32) return x;
+    if (k == 31) return x * x * (3.0 - 2.0 * x);
     if (k == 2) return LiberaMathSin((x * pi) * 0.5);
     if (k < 4)
     {
@@ -819,7 +832,8 @@ vec4 LiberaGpuGradientNoiseDerivative3D(vec3 p, uint seed)
         value += w * v;
         gradient += w * g + v * vec3(derivatives.x * weights.y * weights.z, weights.x * derivatives.y * weights.z, weights.x * weights.y * derivatives.z);
     }
-    return vec4(value, gradient);
+)LFX"
+R"LFX(    return vec4(value, gradient);
 }
 float LiberaGpuGradientNoise3D(vec3 p, uint seed) { return clamp(LiberaGpuGradientNoiseDerivative3D(p, seed).x, -1.0, 1.0); }
 bool LiberaGpuFractalDomain(vec3 p, int octaves, float gain)
@@ -828,8 +842,7 @@ bool LiberaGpuFractalDomain(vec3 p, int octaves, float gain)
     float highestFrequency = float(1u << uint(octaves - 1));
     return max(max(abs(p.x), abs(p.y)), abs(p.z)) <= 1048576.0 / highestFrequency;
 }
-)LFX"
-R"LFX(vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
+vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
 {
     if (!LiberaGpuFractalDomain(p, octaves, gain)) return vec4(0.0, 0.0, 0.0, 0.0);
     float value = 0.0;
@@ -1030,7 +1043,8 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
     float shear = 1.0 / 4096.0;
     if (abs((a0.x * a1.x + a0.y * a1.y) + a0.z * a1.z) > shear || abs((a0.x * a2.x + a0.y * a2.y) + a0.z * a2.z) > shear ||
         abs((a1.x * a2.x + a1.y * a2.y) + a1.z * a2.z) > shear) return failure;
-    float determinant = (a0.x * (a1.y * a2.z - a2.y * a1.z) - a1.x * (a0.y * a2.z - a2.y * a0.z)) +
+)LFX"
+R"LFX(    float determinant = (a0.x * (a1.y * a2.z - a2.y * a1.z) - a1.x * (a0.y * a2.z - a2.y * a0.z)) +
         a2.x * (a0.y * a1.z - a1.y * a0.z);
     if (abs(abs(determinant) - 1.0) > 4.0 * shear) return failure;
     if (determinant < 0.0)
@@ -1041,8 +1055,7 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
     float sinPitch = clamp(a0.z, -1.0, 1.0);
     float cosPitch = sqrt(a0.x * a0.x + a0.y * a0.y);
     vec3 rotation = vec3(0.0, sinPitch < 0.0 ? -90.0 : 90.0, LiberaGpuWrapDegrees(LiberaMathAtan2(-a1.x, a1.y)));
-)LFX"
-R"LFX(    if (cosPitch > shear)
+    if (cosPitch > shear)
         rotation = vec3(LiberaGpuWrapDegrees(LiberaMathAtan2(-a1.z, a2.z)), LiberaMathAtan2(sinPitch, cosPitch) * 57.29577951308232,
             LiberaGpuWrapDegrees(LiberaMathAtan2(a0.y, a0.x)));
     vec3 scale = vec3(m0, m1, m2) * up;
@@ -1260,7 +1273,8 @@ uvec4 LiberaGpuLoadOperand(uint operand, uint stride, uint particle)
     return v;
 }
 
-// Each thread reads only the words it wrote itself, so program order is enough (no barrier).
+)LFX"
+R"LFX(// Each thread reads only the words it wrote itself, so program order is enough (no barrier).
 void LiberaGpuStoreResult(uint destination, uint type, uint stride, uint particle, uvec4 v)
 {
     if (destination == 0xffffffffu) return;
@@ -1268,8 +1282,7 @@ void LiberaGpuStoreResult(uint destination, uint type, uint stride, uint particl
     _Registers[destination * stride + particle]=v.x;
     if (lanes > 1u) _Registers[(destination + 1u) * stride + particle]=v.y;
     if (lanes > 2u) _Registers[(destination + 2u) * stride + particle]=v.z;
-)LFX"
-R"LFX(    if (lanes > 3u) _Registers[(destination + 3u) * stride + particle]=v.w;
+    if (lanes > 3u) _Registers[(destination + 3u) * stride + particle]=v.w;
 }
 
 // A float operand; a scalar widens to every lane of a vector result.
@@ -1298,6 +1311,7 @@ float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRan
     if (op == 31u) return LiberaGpuSmoothstep(a, b, c);
     if (op == 32u) return LiberaGpuRemap(a, sourceRange, targetRange);
     if (op == 48u) return LiberaGpuEase(a, b);
+    if (op == 88u) return LiberaGpuEaseSpeeds(a, b, c);
     // #144 Fast math (FSin family): the guarded policy of the float operations above, nonfinite in or out is zero.
     if (op >= 70u && op <= 76u)
     {
@@ -1384,7 +1398,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     else if (op == 15u) result = a.x != 0u ? b : c;
     else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(a.x, b.x, c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
     else if (op == 17u) result = uvec4(a[aux], 0u, 0u, 0u);
-    else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u))
+    else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u) || op == 88u)
     {
         if (type == 1u)
         {
@@ -1408,11 +1422,11 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             vec4 x = asfloat(a);
             vec4 y = asfloat(b);
             vec4 z = asfloat(c);
-            if (op == 24u || op == 26u || op == 30u || op == 31u || op == 48u || op == 75u || op == 76u)
+            if (op == 24u || op == 26u || op == 30u || op == 31u || op == 48u || op == 75u || op == 76u || op == 88u)
             {
                 x = LiberaGpuFloatInput(a, first.z, type);
                 y = LiberaGpuFloatInput(b, first.w, type);
-                if (op == 30u || op == 31u) z = LiberaGpuFloatInput(c, second.x, type);
+                if (op == 30u || op == 31u || op == 88u) z = LiberaGpuFloatInput(c, second.x, type);
             }
             vec2 sourceRange = asfloat(b).xy;
             vec2 targetRange = asfloat(c).xy;
@@ -1516,7 +1530,8 @@ LiberaParticle LiberaCustomLoad(uint slot)
 // #277: the particle as a built point shows it (gpu-topology's Drawn); ranks, rule outputs and links use the last step.
 LiberaParticle LiberaCustomDrawn(uint slot)
 {
-    return LiberaCustomPlace(_Drawn[slot]);
+)LFX"
+R"LFX(    return LiberaCustomPlace(_Drawn[slot]);
 }
 
 bool LiberaCustomAlive(uint slot)
@@ -1539,8 +1554,7 @@ void RankMain(uvec3 id)
         _Ranks[i]=0xffffffffu;
         return;
     }
-)LFX"
-R"LFX(    float age = LiberaParticleGetAge(LiberaCustomLoad(i));
+    float age = LiberaParticleGetAge(LiberaCustomLoad(i));
     uint rank = 0u;
     uint count = 0u;
     for (uint j = 0u; j < capacity; ++j)
@@ -2299,6 +2313,18 @@ float LiberaGpuSmoothstep(float low, float high, float x)
     return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
 }
 
+float LiberaFormulaEaseSpeeds(float t, float start, float end)
+{
+    t = t > 0.0 ? (t < 1.0 ? t : 1.0) : 0.0;
+    float rest = 1.0 - t;
+    return t * t * (3.0 - 2.0 * t) + start * (t * rest * rest) - end * (t * t * rest);
+}
+float LiberaGpuEaseSpeeds(float t, float start, float end)
+{
+    float value = LiberaFinite(t) && LiberaFinite(start) && LiberaFinite(end) ? LiberaFormulaEaseSpeeds(t, start, end) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
+
 float LiberaFormulaSaturate(float x) { return x > 0.0 ? (x < 1.0 ? x : 1.0) : 0.0; }
 float LiberaGpuSaturate(float x)
 {
@@ -2406,12 +2432,13 @@ float LiberaFormulaEase(float t, float type)
     float x = t;
     x = clamp(x, 0.0, 1.0);
     float kind = LiberaFormulaRound(type);
-    kind = clamp(kind, 0.0, 31.0);
+    kind = clamp(kind, 0.0, 32.0);
     int k = int(kind);
     float pi = 3.14159265358979323846;
     bool first = x < 0.5;
     float back = -2.0 * x + 2.0;
-    if (k == 0 || k == 31) return x;
+    if (k == 0 || k == 32) return x;
+    if (k == 31) return x * x * (3.0 - 2.0 * x);
     if (k == 2) return LiberaMathSin((x * pi) * 0.5);
     if (k < 4)
     {
@@ -2525,7 +2552,8 @@ vec4 LiberaGpuGradientNoiseDerivative3D(vec3 p, uint seed)
         value += w * v;
         gradient += w * g + v * vec3(derivatives.x * weights.y * weights.z, weights.x * derivatives.y * weights.z, weights.x * weights.y * derivatives.z);
     }
-    return vec4(value, gradient);
+)LFX"
+R"LFX(    return vec4(value, gradient);
 }
 float LiberaGpuGradientNoise3D(vec3 p, uint seed) { return clamp(LiberaGpuGradientNoiseDerivative3D(p, seed).x, -1.0, 1.0); }
 bool LiberaGpuFractalDomain(vec3 p, int octaves, float gain)
@@ -2534,8 +2562,7 @@ bool LiberaGpuFractalDomain(vec3 p, int octaves, float gain)
     float highestFrequency = float(1u << uint(octaves - 1));
     return max(max(abs(p.x), abs(p.y)), abs(p.z)) <= 1048576.0 / highestFrequency;
 }
-)LFX"
-R"LFX(vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
+vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
 {
     if (!LiberaGpuFractalDomain(p, octaves, gain)) return vec4(0.0, 0.0, 0.0, 0.0);
     float value = 0.0;
@@ -2736,7 +2763,8 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
     float shear = 1.0 / 4096.0;
     if (abs((a0.x * a1.x + a0.y * a1.y) + a0.z * a1.z) > shear || abs((a0.x * a2.x + a0.y * a2.y) + a0.z * a2.z) > shear ||
         abs((a1.x * a2.x + a1.y * a2.y) + a1.z * a2.z) > shear) return failure;
-    float determinant = (a0.x * (a1.y * a2.z - a2.y * a1.z) - a1.x * (a0.y * a2.z - a2.y * a0.z)) +
+)LFX"
+R"LFX(    float determinant = (a0.x * (a1.y * a2.z - a2.y * a1.z) - a1.x * (a0.y * a2.z - a2.y * a0.z)) +
         a2.x * (a0.y * a1.z - a1.y * a0.z);
     if (abs(abs(determinant) - 1.0) > 4.0 * shear) return failure;
     if (determinant < 0.0)
@@ -2747,8 +2775,7 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
     float sinPitch = clamp(a0.z, -1.0, 1.0);
     float cosPitch = sqrt(a0.x * a0.x + a0.y * a0.y);
     vec3 rotation = vec3(0.0, sinPitch < 0.0 ? -90.0 : 90.0, LiberaGpuWrapDegrees(LiberaMathAtan2(-a1.x, a1.y)));
-)LFX"
-R"LFX(    if (cosPitch > shear)
+    if (cosPitch > shear)
         rotation = vec3(LiberaGpuWrapDegrees(LiberaMathAtan2(-a1.z, a2.z)), LiberaMathAtan2(sinPitch, cosPitch) * 57.29577951308232,
             LiberaGpuWrapDegrees(LiberaMathAtan2(a0.y, a0.x)));
     vec3 scale = vec3(m0, m1, m2) * up;
@@ -2966,7 +2993,8 @@ uvec4 LiberaGpuLoadOperand(uint operand, uint stride, uint particle)
     return v;
 }
 
-// Each thread reads only the words it wrote itself, so program order is enough (no barrier).
+)LFX"
+R"LFX(// Each thread reads only the words it wrote itself, so program order is enough (no barrier).
 void LiberaGpuStoreResult(uint destination, uint type, uint stride, uint particle, uvec4 v)
 {
     if (destination == 0xffffffffu) return;
@@ -2974,8 +3002,7 @@ void LiberaGpuStoreResult(uint destination, uint type, uint stride, uint particl
     _Registers[destination * stride + particle]=v.x;
     if (lanes > 1u) _Registers[(destination + 1u) * stride + particle]=v.y;
     if (lanes > 2u) _Registers[(destination + 2u) * stride + particle]=v.z;
-)LFX"
-R"LFX(    if (lanes > 3u) _Registers[(destination + 3u) * stride + particle]=v.w;
+    if (lanes > 3u) _Registers[(destination + 3u) * stride + particle]=v.w;
 }
 
 // A float operand; a scalar widens to every lane of a vector result.
@@ -3004,6 +3031,7 @@ float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRan
     if (op == 31u) return LiberaGpuSmoothstep(a, b, c);
     if (op == 32u) return LiberaGpuRemap(a, sourceRange, targetRange);
     if (op == 48u) return LiberaGpuEase(a, b);
+    if (op == 88u) return LiberaGpuEaseSpeeds(a, b, c);
     // #144 Fast math (FSin family): the guarded policy of the float operations above, nonfinite in or out is zero.
     if (op >= 70u && op <= 76u)
     {
@@ -3090,7 +3118,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     else if (op == 15u) result = a.x != 0u ? b : c;
     else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(a.x, b.x, c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
     else if (op == 17u) result = uvec4(a[aux], 0u, 0u, 0u);
-    else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u))
+    else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u) || op == 88u)
     {
         if (type == 1u)
         {
@@ -3114,11 +3142,11 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             vec4 x = asfloat(a);
             vec4 y = asfloat(b);
             vec4 z = asfloat(c);
-            if (op == 24u || op == 26u || op == 30u || op == 31u || op == 48u || op == 75u || op == 76u)
+            if (op == 24u || op == 26u || op == 30u || op == 31u || op == 48u || op == 75u || op == 76u || op == 88u)
             {
                 x = LiberaGpuFloatInput(a, first.z, type);
                 y = LiberaGpuFloatInput(b, first.w, type);
-                if (op == 30u || op == 31u) z = LiberaGpuFloatInput(c, second.x, type);
+                if (op == 30u || op == 31u || op == 88u) z = LiberaGpuFloatInput(c, second.x, type);
             }
             vec2 sourceRange = asfloat(b).xy;
             vec2 targetRange = asfloat(c).xy;
@@ -3222,7 +3250,8 @@ LiberaParticle LiberaCustomLoad(uint slot)
 // #277: the particle as a built point shows it (gpu-topology's Drawn); ranks, rule outputs and links use the last step.
 LiberaParticle LiberaCustomDrawn(uint slot)
 {
-    return LiberaCustomPlace(_Drawn[slot]);
+)LFX"
+R"LFX(    return LiberaCustomPlace(_Drawn[slot]);
 }
 
 bool LiberaCustomAlive(uint slot)
@@ -3245,8 +3274,7 @@ void RankMain(uvec3 id)
         _Ranks[i]=0xffffffffu;
         return;
     }
-)LFX"
-R"LFX(    float age = LiberaParticleGetAge(LiberaCustomLoad(i));
+    float age = LiberaParticleGetAge(LiberaCustomLoad(i));
     uint rank = 0u;
     uint count = 0u;
     for (uint j = 0u; j < capacity; ++j)
@@ -4005,6 +4033,18 @@ float LiberaGpuSmoothstep(float low, float high, float x)
     return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
 }
 
+float LiberaFormulaEaseSpeeds(float t, float start, float end)
+{
+    t = t > 0.0 ? (t < 1.0 ? t : 1.0) : 0.0;
+    float rest = 1.0 - t;
+    return t * t * (3.0 - 2.0 * t) + start * (t * rest * rest) - end * (t * t * rest);
+}
+float LiberaGpuEaseSpeeds(float t, float start, float end)
+{
+    float value = LiberaFinite(t) && LiberaFinite(start) && LiberaFinite(end) ? LiberaFormulaEaseSpeeds(t, start, end) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
+
 float LiberaFormulaSaturate(float x) { return x > 0.0 ? (x < 1.0 ? x : 1.0) : 0.0; }
 float LiberaGpuSaturate(float x)
 {
@@ -4112,12 +4152,13 @@ float LiberaFormulaEase(float t, float type)
     float x = t;
     x = clamp(x, 0.0, 1.0);
     float kind = LiberaFormulaRound(type);
-    kind = clamp(kind, 0.0, 31.0);
+    kind = clamp(kind, 0.0, 32.0);
     int k = int(kind);
     float pi = 3.14159265358979323846;
     bool first = x < 0.5;
     float back = -2.0 * x + 2.0;
-    if (k == 0 || k == 31) return x;
+    if (k == 0 || k == 32) return x;
+    if (k == 31) return x * x * (3.0 - 2.0 * x);
     if (k == 2) return LiberaMathSin((x * pi) * 0.5);
     if (k < 4)
     {
@@ -4231,7 +4272,8 @@ vec4 LiberaGpuGradientNoiseDerivative3D(vec3 p, uint seed)
         value += w * v;
         gradient += w * g + v * vec3(derivatives.x * weights.y * weights.z, weights.x * derivatives.y * weights.z, weights.x * weights.y * derivatives.z);
     }
-    return vec4(value, gradient);
+)LFX"
+R"LFX(    return vec4(value, gradient);
 }
 float LiberaGpuGradientNoise3D(vec3 p, uint seed) { return clamp(LiberaGpuGradientNoiseDerivative3D(p, seed).x, -1.0, 1.0); }
 bool LiberaGpuFractalDomain(vec3 p, int octaves, float gain)
@@ -4240,8 +4282,7 @@ bool LiberaGpuFractalDomain(vec3 p, int octaves, float gain)
     float highestFrequency = float(1u << uint(octaves - 1));
     return max(max(abs(p.x), abs(p.y)), abs(p.z)) <= 1048576.0 / highestFrequency;
 }
-)LFX"
-R"LFX(vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
+vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
 {
     if (!LiberaGpuFractalDomain(p, octaves, gain)) return vec4(0.0, 0.0, 0.0, 0.0);
     float value = 0.0;
@@ -4442,7 +4483,8 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
     float shear = 1.0 / 4096.0;
     if (abs((a0.x * a1.x + a0.y * a1.y) + a0.z * a1.z) > shear || abs((a0.x * a2.x + a0.y * a2.y) + a0.z * a2.z) > shear ||
         abs((a1.x * a2.x + a1.y * a2.y) + a1.z * a2.z) > shear) return failure;
-    float determinant = (a0.x * (a1.y * a2.z - a2.y * a1.z) - a1.x * (a0.y * a2.z - a2.y * a0.z)) +
+)LFX"
+R"LFX(    float determinant = (a0.x * (a1.y * a2.z - a2.y * a1.z) - a1.x * (a0.y * a2.z - a2.y * a0.z)) +
         a2.x * (a0.y * a1.z - a1.y * a0.z);
     if (abs(abs(determinant) - 1.0) > 4.0 * shear) return failure;
     if (determinant < 0.0)
@@ -4453,8 +4495,7 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
     float sinPitch = clamp(a0.z, -1.0, 1.0);
     float cosPitch = sqrt(a0.x * a0.x + a0.y * a0.y);
     vec3 rotation = vec3(0.0, sinPitch < 0.0 ? -90.0 : 90.0, LiberaGpuWrapDegrees(LiberaMathAtan2(-a1.x, a1.y)));
-)LFX"
-R"LFX(    if (cosPitch > shear)
+    if (cosPitch > shear)
         rotation = vec3(LiberaGpuWrapDegrees(LiberaMathAtan2(-a1.z, a2.z)), LiberaMathAtan2(sinPitch, cosPitch) * 57.29577951308232,
             LiberaGpuWrapDegrees(LiberaMathAtan2(a0.y, a0.x)));
     vec3 scale = vec3(m0, m1, m2) * up;
@@ -4672,7 +4713,8 @@ uvec4 LiberaGpuLoadOperand(uint operand, uint stride, uint particle)
     return v;
 }
 
-// Each thread reads only the words it wrote itself, so program order is enough (no barrier).
+)LFX"
+R"LFX(// Each thread reads only the words it wrote itself, so program order is enough (no barrier).
 void LiberaGpuStoreResult(uint destination, uint type, uint stride, uint particle, uvec4 v)
 {
     if (destination == 0xffffffffu) return;
@@ -4680,8 +4722,7 @@ void LiberaGpuStoreResult(uint destination, uint type, uint stride, uint particl
     _Registers[destination * stride + particle]=v.x;
     if (lanes > 1u) _Registers[(destination + 1u) * stride + particle]=v.y;
     if (lanes > 2u) _Registers[(destination + 2u) * stride + particle]=v.z;
-)LFX"
-R"LFX(    if (lanes > 3u) _Registers[(destination + 3u) * stride + particle]=v.w;
+    if (lanes > 3u) _Registers[(destination + 3u) * stride + particle]=v.w;
 }
 
 // A float operand; a scalar widens to every lane of a vector result.
@@ -4710,6 +4751,7 @@ float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRan
     if (op == 31u) return LiberaGpuSmoothstep(a, b, c);
     if (op == 32u) return LiberaGpuRemap(a, sourceRange, targetRange);
     if (op == 48u) return LiberaGpuEase(a, b);
+    if (op == 88u) return LiberaGpuEaseSpeeds(a, b, c);
     // #144 Fast math (FSin family): the guarded policy of the float operations above, nonfinite in or out is zero.
     if (op >= 70u && op <= 76u)
     {
@@ -4796,7 +4838,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     else if (op == 15u) result = a.x != 0u ? b : c;
     else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(a.x, b.x, c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
     else if (op == 17u) result = uvec4(a[aux], 0u, 0u, 0u);
-    else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u))
+    else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u) || op == 88u)
     {
         if (type == 1u)
         {
@@ -4820,11 +4862,11 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             vec4 x = asfloat(a);
             vec4 y = asfloat(b);
             vec4 z = asfloat(c);
-            if (op == 24u || op == 26u || op == 30u || op == 31u || op == 48u || op == 75u || op == 76u)
+            if (op == 24u || op == 26u || op == 30u || op == 31u || op == 48u || op == 75u || op == 76u || op == 88u)
             {
                 x = LiberaGpuFloatInput(a, first.z, type);
                 y = LiberaGpuFloatInput(b, first.w, type);
-                if (op == 30u || op == 31u) z = LiberaGpuFloatInput(c, second.x, type);
+                if (op == 30u || op == 31u || op == 88u) z = LiberaGpuFloatInput(c, second.x, type);
             }
             vec2 sourceRange = asfloat(b).xy;
             vec2 targetRange = asfloat(c).xy;
@@ -4928,7 +4970,8 @@ LiberaParticle LiberaCustomLoad(uint slot)
 // #277: the particle as a built point shows it (gpu-topology's Drawn); ranks, rule outputs and links use the last step.
 LiberaParticle LiberaCustomDrawn(uint slot)
 {
-    return LiberaCustomPlace(_Drawn[slot]);
+)LFX"
+R"LFX(    return LiberaCustomPlace(_Drawn[slot]);
 }
 
 bool LiberaCustomAlive(uint slot)
@@ -4951,8 +4994,7 @@ void RankMain(uvec3 id)
         _Ranks[i]=0xffffffffu;
         return;
     }
-)LFX"
-R"LFX(    float age = LiberaParticleGetAge(LiberaCustomLoad(i));
+    float age = LiberaParticleGetAge(LiberaCustomLoad(i));
     uint rank = 0u;
     uint count = 0u;
     for (uint j = 0u; j < capacity; ++j)

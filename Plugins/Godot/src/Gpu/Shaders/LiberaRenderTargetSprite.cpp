@@ -575,6 +575,18 @@ float LiberaGpuSmoothstep(float low, float high, float x)
     return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
 }
 
+float LiberaFormulaEaseSpeeds(float t, float start, float end)
+{
+    t = t > 0.0 ? (t < 1.0 ? t : 1.0) : 0.0;
+    float rest = 1.0 - t;
+    return t * t * (3.0 - 2.0 * t) + start * (t * rest * rest) - end * (t * t * rest);
+}
+float LiberaGpuEaseSpeeds(float t, float start, float end)
+{
+    float value = LiberaFinite(t) && LiberaFinite(start) && LiberaFinite(end) ? LiberaFormulaEaseSpeeds(t, start, end) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
+
 float LiberaFormulaSaturate(float x) { return x > 0.0 ? (x < 1.0 ? x : 1.0) : 0.0; }
 float LiberaGpuSaturate(float x)
 {
@@ -682,12 +694,13 @@ float LiberaFormulaEase(float t, float type)
     float x = t;
     x = clamp(x, 0.0, 1.0);
     float kind = LiberaFormulaRound(type);
-    kind = clamp(kind, 0.0, 31.0);
+    kind = clamp(kind, 0.0, 32.0);
     int k = int(kind);
     float pi = 3.14159265358979323846;
     bool first = x < 0.5;
     float back = -2.0 * x + 2.0;
-    if (k == 0 || k == 31) return x;
+    if (k == 0 || k == 32) return x;
+    if (k == 31) return x * x * (3.0 - 2.0 * x);
     if (k == 2) return LiberaMathSin((x * pi) * 0.5);
     if (k < 4)
     {
@@ -817,7 +830,8 @@ vec2 LiberaDistortionOffset(vec2 quadUv, vec2 screenRight, vec2 screenUp, vec2 n
         local = LiberaDistortionRing(quadUv, ringRadius, ringWidth);
     }
     return (right * local.x + up * local.y) * (strength * saturate(alpha));
-}
+)LFX"
+R"LFX(}
 #endif
 
 #ifndef LIBERA_IMPORT_EXPOSURE
@@ -825,8 +839,7 @@ vec2 LiberaDistortionOffset(vec2 quadUv, vec2 screenRight, vec2 screenUp, vec2 n
 // Light that does not depend on the camera's exposure (#284, docs/design/fluid-3d.md, "exposure compensation"): the one formula of every
 // exposure compensation in a material. light x a mix of 1 and 1 / exposure, by compensation: 0 follows the exposure, 1 looks the same
 // at every exposure. exposure is what the engine multiplies this view's light by; 0 or less is a view that has none, as 1.
-)LFX"
-R"LFX(// Portable Libera shader source: see docs/design/shader-sdk.md.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
 vec3 LiberaExposureCompensation(vec3 light, float exposure, float compensation)
 {
     float cancel = exposure > 0.0 ? 1.0 / exposure : 1.0;
@@ -1088,7 +1101,8 @@ vec4 LiberaNoise(vec2 uv, uint kind, vec2 scale, uint seed, uint metric, uint oc
 
 // Tiles: 0 Hexagons, 1 Bricks, 2 Triangles, 3 Rhombuses. repeat.x is the number of tiles in a row, repeat.y the number of rows.
 
-// How far the middle of a tile is from its nearest edge, in the picture's width: the distance that counts as 1.
+)LFX"
+R"LFX(// How far the middle of a tile is from its nearest edge, in the picture's width: the distance that counts as 1.
 float LiberaTileRadius(uint kind, vec2 repeat)
 {
     if (kind == 1u) return 0.5 / max(repeat.x, repeat.y);
@@ -1097,8 +1111,7 @@ float LiberaTileRadius(uint kind, vec2 repeat)
     return 0.5 / max(repeat.x, length(vec2(repeat.x * 0.5, repeat.y * 0.75)));
 }
 // Whole rows with an odd number are shifted by `shift` tiles.
-)LFX"
-R"LFX(float LiberaTileShift(float row, float shift) { return row - floor(row * 0.5) * 2.0 >= 0.5 ? shift : 0.0; }
+float LiberaTileShift(float row, float shift) { return row - floor(row * 0.5) * 2.0 >= 0.5 ? shift : 0.0; }
 
 // (distance to the edge: 0 at the edge, 1 in the middle; the tile's random value; its middle in UV, not wrapped).
 // shift: how far every second row of bricks is moved, in bricks. turned: the rows run upwards.
@@ -1305,14 +1318,14 @@ vec4 LiberaSphereTiles(vec2 uv, float parts, uint seed)
     column = column - floor(column / period) * period;
     if (low) ring = 3.0 * parts - ring;
     float value = LiberaNoiseUnit(LiberaNoiseHash(vec2(column, ring), vec2(10.0 * parts, 4.0 * parts), seed ^ 0x68bc21ebu));
-    // The middle: the arcs of the grid's point back to a direction.
+)LFX"
+R"LFX(    // The middle: the arcs of the grid's point back to a direction.
     vec3 arcs = whole * (1.10714872 / parts);
     vec3 middle = first * LiberaMathSin(arcs.x) + second * LiberaMathSin(arcs.y) + third * LiberaMathSin(arcs.z);
     float outward = length(vec2(middle.x, middle.z));
     float middleU = (sector + 0.5) * 0.2 - (low ? 0.1 : 0.0);
     if (outward > 0.00001) middleU = middleU + side * LiberaMathAtan2(middle.z, middle.x) * 0.159154943;
-)LFX"
-R"LFX(    float middleV = LiberaMathAtan2(outward, -middle.y) * 0.318309886;
+    float middleV = LiberaMathAtan2(outward, -middle.y) * 0.318309886;
     if (low) middleV = 1.0 - middleV;
     middleU = middleU - floor(middleU - uv.x + 0.5);
     return vec4(saturate(edge), value, middleU, middleV);
@@ -1596,7 +1609,8 @@ vec4 PixelMaths(uint op, vec4 a, vec4 b, vec4 c, vec4 d)
 
 // ---- Rows and tables
 vec4 PixelRow(uint row) { return LiberaRenderTargetSpriteReadRow(row); }
-// The constant row that an input names; an input that is not there is 0.
+)LFX"
+R"LFX(// The constant row that an input names; an input that is not there is 0.
 vec4 PixelConstant(int source, uint firstConstant)
 {
     if (source >= 0) return vec4(0.0, 0.0, 0.0, 0.0);
@@ -1881,7 +1895,8 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
         vec2 move = (b.xy - c.z) * (c.x * d.x);
         if (variant == 0u) move = PixelDirection(c.y) * move.x;
         v = vec4(a.xy + move, a.z, a.w);
-        break;
+)LFX"
+R"LFX(        break;
     }
     case 1028u:
     {
@@ -2119,7 +2134,8 @@ vec4 SpritePixelMain(SpriteVaryings varyings)
     {
         // The slot sits in the world: a fragment behind the scene depth is discarded.
         vec4 map = pc.DepthMap;
-        float sceneDepth = textureLod(_SceneDepth,varyings.position.xy * map.xy + map.zw,float(0)).x;
+)LFX"
+R"LFX(        float sceneDepth = textureLod(_SceneDepth,varyings.position.xy * map.xy + map.zw,float(0)).x;
         if ((varyings.position.z - sceneDepth) * pc.Options.z < 0.0) ;
     }
     vec4 color = LiberaRenderTargetSpriteShade(varyings);
@@ -2768,6 +2784,18 @@ float LiberaGpuSmoothstep(float low, float high, float x)
     return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
 }
 
+float LiberaFormulaEaseSpeeds(float t, float start, float end)
+{
+    t = t > 0.0 ? (t < 1.0 ? t : 1.0) : 0.0;
+    float rest = 1.0 - t;
+    return t * t * (3.0 - 2.0 * t) + start * (t * rest * rest) - end * (t * t * rest);
+}
+float LiberaGpuEaseSpeeds(float t, float start, float end)
+{
+    float value = LiberaFinite(t) && LiberaFinite(start) && LiberaFinite(end) ? LiberaFormulaEaseSpeeds(t, start, end) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
+
 float LiberaFormulaSaturate(float x) { return x > 0.0 ? (x < 1.0 ? x : 1.0) : 0.0; }
 float LiberaGpuSaturate(float x)
 {
@@ -2875,12 +2903,13 @@ float LiberaFormulaEase(float t, float type)
     float x = t;
     x = clamp(x, 0.0, 1.0);
     float kind = LiberaFormulaRound(type);
-    kind = clamp(kind, 0.0, 31.0);
+    kind = clamp(kind, 0.0, 32.0);
     int k = int(kind);
     float pi = 3.14159265358979323846;
     bool first = x < 0.5;
     float back = -2.0 * x + 2.0;
-    if (k == 0 || k == 31) return x;
+    if (k == 0 || k == 32) return x;
+    if (k == 31) return x * x * (3.0 - 2.0 * x);
     if (k == 2) return LiberaMathSin((x * pi) * 0.5);
     if (k < 4)
     {
@@ -3010,7 +3039,8 @@ vec2 LiberaDistortionOffset(vec2 quadUv, vec2 screenRight, vec2 screenUp, vec2 n
         local = LiberaDistortionRing(quadUv, ringRadius, ringWidth);
     }
     return (right * local.x + up * local.y) * (strength * saturate(alpha));
-}
+)LFX"
+R"LFX(}
 #endif
 
 #ifndef LIBERA_IMPORT_EXPOSURE
@@ -3018,8 +3048,7 @@ vec2 LiberaDistortionOffset(vec2 quadUv, vec2 screenRight, vec2 screenUp, vec2 n
 // Light that does not depend on the camera's exposure (#284, docs/design/fluid-3d.md, "exposure compensation"): the one formula of every
 // exposure compensation in a material. light x a mix of 1 and 1 / exposure, by compensation: 0 follows the exposure, 1 looks the same
 // at every exposure. exposure is what the engine multiplies this view's light by; 0 or less is a view that has none, as 1.
-)LFX"
-R"LFX(// Portable Libera shader source: see docs/design/shader-sdk.md.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
 vec3 LiberaExposureCompensation(vec3 light, float exposure, float compensation)
 {
     float cancel = exposure > 0.0 ? 1.0 / exposure : 1.0;
@@ -3281,7 +3310,8 @@ vec4 LiberaNoise(vec2 uv, uint kind, vec2 scale, uint seed, uint metric, uint oc
 
 // Tiles: 0 Hexagons, 1 Bricks, 2 Triangles, 3 Rhombuses. repeat.x is the number of tiles in a row, repeat.y the number of rows.
 
-// How far the middle of a tile is from its nearest edge, in the picture's width: the distance that counts as 1.
+)LFX"
+R"LFX(// How far the middle of a tile is from its nearest edge, in the picture's width: the distance that counts as 1.
 float LiberaTileRadius(uint kind, vec2 repeat)
 {
     if (kind == 1u) return 0.5 / max(repeat.x, repeat.y);
@@ -3290,8 +3320,7 @@ float LiberaTileRadius(uint kind, vec2 repeat)
     return 0.5 / max(repeat.x, length(vec2(repeat.x * 0.5, repeat.y * 0.75)));
 }
 // Whole rows with an odd number are shifted by `shift` tiles.
-)LFX"
-R"LFX(float LiberaTileShift(float row, float shift) { return row - floor(row * 0.5) * 2.0 >= 0.5 ? shift : 0.0; }
+float LiberaTileShift(float row, float shift) { return row - floor(row * 0.5) * 2.0 >= 0.5 ? shift : 0.0; }
 
 // (distance to the edge: 0 at the edge, 1 in the middle; the tile's random value; its middle in UV, not wrapped).
 // shift: how far every second row of bricks is moved, in bricks. turned: the rows run upwards.
@@ -3498,14 +3527,14 @@ vec4 LiberaSphereTiles(vec2 uv, float parts, uint seed)
     column = column - floor(column / period) * period;
     if (low) ring = 3.0 * parts - ring;
     float value = LiberaNoiseUnit(LiberaNoiseHash(vec2(column, ring), vec2(10.0 * parts, 4.0 * parts), seed ^ 0x68bc21ebu));
-    // The middle: the arcs of the grid's point back to a direction.
+)LFX"
+R"LFX(    // The middle: the arcs of the grid's point back to a direction.
     vec3 arcs = whole * (1.10714872 / parts);
     vec3 middle = first * LiberaMathSin(arcs.x) + second * LiberaMathSin(arcs.y) + third * LiberaMathSin(arcs.z);
     float outward = length(vec2(middle.x, middle.z));
     float middleU = (sector + 0.5) * 0.2 - (low ? 0.1 : 0.0);
     if (outward > 0.00001) middleU = middleU + side * LiberaMathAtan2(middle.z, middle.x) * 0.159154943;
-)LFX"
-R"LFX(    float middleV = LiberaMathAtan2(outward, -middle.y) * 0.318309886;
+    float middleV = LiberaMathAtan2(outward, -middle.y) * 0.318309886;
     if (low) middleV = 1.0 - middleV;
     middleU = middleU - floor(middleU - uv.x + 0.5);
     return vec4(saturate(edge), value, middleU, middleV);
@@ -3789,7 +3818,8 @@ vec4 PixelMaths(uint op, vec4 a, vec4 b, vec4 c, vec4 d)
 
 // ---- Rows and tables
 vec4 PixelRow(uint row) { return LiberaRenderTargetSpriteReadRow(row); }
-// The constant row that an input names; an input that is not there is 0.
+)LFX"
+R"LFX(// The constant row that an input names; an input that is not there is 0.
 vec4 PixelConstant(int source, uint firstConstant)
 {
     if (source >= 0) return vec4(0.0, 0.0, 0.0, 0.0);
@@ -4074,7 +4104,8 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
         vec2 move = (b.xy - c.z) * (c.x * d.x);
         if (variant == 0u) move = PixelDirection(c.y) * move.x;
         v = vec4(a.xy + move, a.z, a.w);
-        break;
+)LFX"
+R"LFX(        break;
     }
     case 1028u:
     {
@@ -4312,7 +4343,8 @@ vec4 SpritePixelMain(SpriteVaryings varyings)
     {
         // The slot sits in the world: a fragment behind the scene depth is discarded.
         vec4 map = pc.DepthMap;
-        float sceneDepth = textureLod(_SceneDepth,varyings.position.xy * map.xy + map.zw,float(0)).x;
+)LFX"
+R"LFX(        float sceneDepth = textureLod(_SceneDepth,varyings.position.xy * map.xy + map.zw,float(0)).x;
         if ((varyings.position.z - sceneDepth) * pc.Options.z < 0.0) discard;
     }
     vec4 color = LiberaRenderTargetSpriteShade(varyings);

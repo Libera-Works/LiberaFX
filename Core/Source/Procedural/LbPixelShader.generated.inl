@@ -444,6 +444,18 @@ float LiberaGpuSmoothstep(float low, float high, float x)
     return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37f ? LiberaFormulaSmoothstep(x, low, high) : 0.0f;
 }
 
+float LiberaFormulaEaseSpeeds(float t, float start, float end)
+{
+    t = t > 0.0f ? (t < 1.0f ? t : 1.0f) : 0.0f;
+    float rest = 1.0f - t;
+    return t * t * (3.0f - 2.0f * t) + start * (t * rest * rest) - end * (t * t * rest);
+}
+float LiberaGpuEaseSpeeds(float t, float start, float end)
+{
+    float value = LiberaFinite(t) && LiberaFinite(start) && LiberaFinite(end) ? LiberaFormulaEaseSpeeds(t, start, end) : 0.0f;
+    return LiberaFinite(value) ? value : 0.0f;
+}
+
 float LiberaFormulaSaturate(float x) { return x > 0.0f ? (x < 1.0f ? x : 1.0f) : 0.0f; }
 float LiberaGpuSaturate(float x)
 {
@@ -551,12 +563,13 @@ float LiberaFormulaEase(float t, float type)
     float x = t;
     x = clamp(x, 0.0f, 1.0f);
     float kind = LiberaFormulaRound(type);
-    kind = clamp(kind, 0.0f, 31.0f);
+    kind = clamp(kind, 0.0f, 32.0f);
     int k = int(kind);
     float pi = 3.14159265358979323846f;
     bool first = x < 0.5f;
     float back = -2.0f * x + 2.0f;
-    if (k == 0 || k == 31) return x;
+    if (k == 0 || k == 32) return x;
+    if (k == 31) return x * x * (3.0f - 2.0f * x);
     if (k == 2) return LiberaMathSin((x * pi) * 0.5f);
     if (k < 4)
     {

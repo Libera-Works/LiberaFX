@@ -203,7 +203,7 @@
     },
     {
       "file": "Editor/Assets/Samples/CpuButterflies.lfxproj",
-      "node": "126d157b-4a0d-49a3-9891-965b489d5701",
+      "node": "e8eb16cf-bd4c-4042-868b-de680d088269",
       "kind": "ProceduralMaterial",
       "program": "fc3297c38fcb4539"
     },
@@ -527,7 +527,7 @@
     },
     {
       "file": "Editor/Assets/Samples/CpuTextReveal.lfxproj",
-      "node": "91dc3bed-a665-4bf4-a4df-a9bcb2728d98",
+      "node": "8b5413d0-7da4-45ed-a14d-0cb33d7396b2",
       "kind": "ProceduralMaterial",
       "program": "ad5a292a60c950b7"
     },

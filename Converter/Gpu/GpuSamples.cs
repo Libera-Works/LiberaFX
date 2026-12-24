@@ -185,7 +185,8 @@ public static class GpuSamples
         // #395: every input comes from the particle, for the recorded cases.
         foreach (var (name, arguments) in new[] { ("smoothstep", "@Position.y, @Position.z, @Position.x"), ("clamp", "@Position.x, @Position.y, @Position.z"),
             ("lerp", "@Position.x, @Position.y, @Position.z"), ("min", "@Position.x, @Position.y"), ("max", "@Position.x, @Position.y"),
-            ("mod", "@Position.x, @Position.y"), ("pow", "@Position.x, @Position.y"), ("ease", "@Position.x, @Position.y") })
+            ("mod", "@Position.x, @Position.y"), ("pow", "@Position.x, @Position.y"), ("ease", "@Position.x, @Position.y"),
+            ("easespeeds", "@Position.x, @Position.y, @Position.z") })
             kernels.Add(GpuDsl.Compile($"@Rotation = {name}({arguments}); @Age = 0; @Lifetime = 100;", name + "Edges", KernelStage.Update));
         kernels.Add(GpuDsl.Compile("@Rotation = remap(@Position.x, float2(@Position.y, @Position.z), float2(@Velocity.x, @Velocity.y)); @Age = 0; @Lifetime = 100;", "remapEdges", KernelStage.Update));
         // Those without an instruction; Floor has one, for whole numbers.

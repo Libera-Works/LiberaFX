@@ -558,6 +558,19 @@ float LiberaGpuSmoothstep(float low, float high, float x)
     return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
 }
 
+float LiberaFormulaEaseSpeeds(float t, float start, float end)
+{
+    t = t > 0.0 ? (t < 1.0 ? t : 1.0) : 0.0;
+    float rest = 1.0 - t;
+    return t * t * (3.0 - 2.0 * t) + start * (t * rest * rest) - end * (t * t * rest);
+}
+float LiberaGpuEaseSpeeds(float t, float start, float end)
+{
+)LFX"
+R"LFX(    float value = LiberaFinite(t) && LiberaFinite(start) && LiberaFinite(end) ? LiberaFormulaEaseSpeeds(t, start, end) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
+
 float LiberaFormulaSaturate(float x) { return x > 0.0 ? (x < 1.0 ? x : 1.0) : 0.0; }
 float LiberaGpuSaturate(float x)
 {
@@ -567,8 +580,7 @@ float LiberaGpuSaturate(float x)
 float LiberaFormulaDot(vec4 x, vec4 y) { return dot(x, y); }
 float LiberaGpuDot(vec4 x, vec4 y)
 {
-)LFX"
-R"LFX(    float value = LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaDot(x, y) : 0.0;
+    float value = LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaDot(x, y) : 0.0;
     return LiberaFinite(value) ? value : 0.0;
 }
 
@@ -666,12 +678,13 @@ float LiberaFormulaEase(float t, float type)
     float x = t;
     x = clamp(x, 0.0, 1.0);
     float kind = LiberaFormulaRound(type);
-    kind = clamp(kind, 0.0, 31.0);
+    kind = clamp(kind, 0.0, 32.0);
     int k = int(kind);
     float pi = 3.14159265358979323846;
     bool first = x < 0.5;
     float back = -2.0 * x + 2.0;
-    if (k == 0 || k == 31) return x;
+    if (k == 0 || k == 32) return x;
+    if (k == 31) return x * x * (3.0 - 2.0 * x);
     if (k == 2) return LiberaMathSin((x * pi) * 0.5);
     if (k < 4)
     {
@@ -830,7 +843,8 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
     }
     return clamp(value / weight, 0.0, 1.0);
 }
-// #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
+)LFX"
+R"LFX(// #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
 void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
@@ -839,8 +853,7 @@ void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDeriv
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
-)LFX"
-R"LFX(    n.yzw += w * g + v * weightDerivatives;
+    n.yzw += w * g + v * weightDerivatives;
 }
 // #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 // the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
@@ -1031,15 +1044,15 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
         !(d1.x <= allowed.x) || !(d1.y <= allowed.y) || !(d1.z <= allowed.z) ||
         !(d2.x <= allowed.x) || !(d2.y <= allowed.y) || !(d2.z <= allowed.z)) return failure;
     if (selector == 0u) return vec4(row0.w, row1.w, row2.w, 0.0);
-    if (selector == 1u) return vec4(rotation, 0.0);
+)LFX"
+R"LFX(    if (selector == 1u) return vec4(rotation, 0.0);
     if (selector == 2u) return vec4(scale, 0.0);
     if (selector == 3u) return vec4(1.0, 0.0, 0.0, 0.0);
     vec3 halfAngles = rotation * (0.5 * 0.017453292519943295);
     vec4 qx = vec4(LiberaMathSin(-halfAngles.x), 0.0, 0.0, LiberaMathCos(-halfAngles.x));
     vec4 qy = vec4(0.0, LiberaMathSin(-halfAngles.y), 0.0, LiberaMathCos(-halfAngles.y));
     vec4 qz = vec4(0.0, 0.0, LiberaMathSin(halfAngles.z), LiberaMathCos(halfAngles.z));
-)LFX"
-R"LFX(    return LiberaGpuQuaternionMultiply(qz, LiberaGpuQuaternionMultiply(qy, qx));
+    return LiberaGpuQuaternionMultiply(qz, LiberaGpuQuaternionMultiply(qy, qx));
 }
 #endif
 
@@ -1263,10 +1276,12 @@ float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRan
     if (op == 31u) return LiberaGpuSmoothstep(a, b, c);
     if (op == 32u) return LiberaGpuRemap(a, sourceRange, targetRange);
     if (op == 48u) return LiberaGpuEase(a, b);
+    if (op == 88u) return LiberaGpuEaseSpeeds(a, b, c);
     // #144 Fast math (FSin family): the guarded policy of the float operations above, nonfinite in or out is zero.
     if (op >= 70u && op <= 76u)
     {
-        if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b)) return 0.0;
+)LFX"
+R"LFX(        if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b)) return 0.0;
         float r = 0.0;
         if (op == 70u) r = LiberaMathFSin(a);
         else if (op == 71u) r = LiberaMathFCos(a);
@@ -1280,8 +1295,7 @@ float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRan
     return LiberaGpuSaturate(a);
 }
 
-)LFX"
-R"LFX(// LiberaGpuExtendedScalar runs a lane at a time from one call site: four inlined copies of it made FXC (Unity)
+// LiberaGpuExtendedScalar runs a lane at a time from one call site: four inlined copies of it made FXC (Unity)
 // several times slower on every shader that runs programs. Only the lanes the instruction stores are computed; the rest
 // read zero. No dynamic index: SM5 cannot write a temporary's lanes that way in a loop.
 float LiberaGpuLane(vec4 v, uint lane)
@@ -1350,7 +1364,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     else if (op == 15u) result = a.x != 0u ? b : c;
     else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(a.x, b.x, c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
     else if (op == 17u) result = uvec4(a[aux], 0u, 0u, 0u);
-    else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u))
+    else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u) || op == 88u)
     {
         if (type == 1u)
         {
@@ -1374,11 +1388,11 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             vec4 x = asfloat(a);
             vec4 y = asfloat(b);
             vec4 z = asfloat(c);
-            if (op == 24u || op == 26u || op == 30u || op == 31u || op == 48u || op == 75u || op == 76u)
+            if (op == 24u || op == 26u || op == 30u || op == 31u || op == 48u || op == 75u || op == 76u || op == 88u)
             {
                 x = LiberaGpuFloatInput(a, first.z, type);
                 y = LiberaGpuFloatInput(b, first.w, type);
-                if (op == 30u || op == 31u) z = LiberaGpuFloatInput(c, second.x, type);
+                if (op == 30u || op == 31u || op == 88u) z = LiberaGpuFloatInput(c, second.x, type);
             }
             vec2 sourceRange = asfloat(b).xy;
             vec2 targetRange = asfloat(c).xy;
@@ -1508,7 +1522,8 @@ void RenderMain(uvec3 id)
     uint i = id.x;
     if (i >= pc.Capacity) return;
     LiberaGpuRenderEvaluate(i, pc.ParticleBase + i, pc.Rows[0], pc.Rows[1], pc.Rows[2], pc.Rows[3],
-        pc.Rows[4], pc.Rows[5], pc.Rows[6], pc.Rows[7],
+)LFX"
+R"LFX(        pc.Rows[4], pc.Rows[5], pc.Rows[6], pc.Rows[7],
         pc.SizeScale, pc.QualityTier, vec2(pc.FinishTime, pc.FinishProgress),
         pc.Time);
 }

@@ -46,6 +46,7 @@ public static class DynamicPinSchema
         if (definition.Kind.Value == RenderGraphSchema.OutputKind) return RenderGraphSchema.SchemaKey(definition, parameters);
         if (PointAttributeReadSchema.IsNode(definition.Kind)) return PointAttributeReadSchema.SchemaKey(parameters);
         if (RenderParticleCustomSchema.Is(definition.Kind)) return RenderParticleCustomSchema.SchemaKey(parameters);
+        if (EaseSchema.Is(definition.Kind)) return EaseSchema.HasSpeeds(parameters) ? "speeds" : "";
         if (VariableSchema.Is(definition.Kind)) return VariableSchema.SchemaKey(parameters);
         if (ParticleAttributeSchema.IsStageCard(definition.Kind) || ParticleAttributeSchema.IsUse(definition.Kind)) return ParticleAttributeSchema.SchemaKey(definition.Kind, parameters);
         if (definition.DynamicPins is not { Count: > 0 } groups) return string.Empty;
@@ -57,7 +58,7 @@ public static class DynamicPinSchema
     {
         definition = RenderParticleCustomSchema.Effective(PointAttributeReadSchema.Effective(
             RenderGraphSchema.Effective(TemporalValueSchema.Effective(definition, parameters), parameters), parameters), parameters);
-        definition = ParticleAttributeSchema.Effective(VariableSchema.Effective(definition, parameters), parameters);
+        definition = EaseSchema.Effective(ParticleAttributeSchema.Effective(VariableSchema.Effective(definition, parameters), parameters), parameters);
         if (definition.DynamicPins is not { Count: > 0 } groups) return definition;
         var inputs = definition.InputPorts?.ToList();
         var outputs = definition.OutputPorts?.ToList();

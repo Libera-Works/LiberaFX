@@ -116,7 +116,9 @@ public static partial class GpuRenderGraph
             Add(Constant(2 * Math.PI), "TwoPI");
             // #395: Core/Shared/Vm/Formulas.lsl says what these are, for the CPU and here.
             foreach (var name in (string[])["DegToRad", "RadToDeg", "Tan", "Truncate", "InverseLerp", "Step", "Exp2", "Log10", "Floor", "Mad"]) Add(VmFormula, name);
-            Add(t => t.Output(t.Emit(GpuType.Float, GpuOp.Ease, t.Input("t", GpuType.Float), t.Scalar(t.Default("type", 1)[0]))), "Ease");
+            Add(t => t.Output(t.Default("type", 1)[0] == EaseSchema.Speeds
+                ? t.Emit(GpuType.Float, GpuOp.EaseSpeeds, t.Input("t", GpuType.Float), t.Input(EaseSchema.StartSpeed, GpuType.Float), t.Input(EaseSchema.EndSpeed, GpuType.Float))
+                : t.Emit(GpuType.Float, GpuOp.Ease, t.Input("t", GpuType.Float), t.Scalar(t.Default("type", 1)[0]))), "Ease");
 
             Add(Curve, "FloatFCurve");
             AddKernelNodes(Add);

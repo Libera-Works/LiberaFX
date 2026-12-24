@@ -152,6 +152,7 @@ float LiberaGpuExtendedScalar(uint op, float a, float b, float c, float2 sourceR
     if (op == 31u) return LiberaGpuSmoothstep(a, b, c);
     if (op == 32u) return LiberaGpuRemap(a, sourceRange, targetRange);
     if (op == 48u) return LiberaGpuEase(a, b);
+    if (op == 88u) return LiberaGpuEaseSpeeds(a, b, c);
     // #144 Fast math (FSin family): the guarded policy of the float operations above, nonfinite in or out is zero.
     if (op >= 70u && op <= 76u)
     {
@@ -238,7 +239,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uint4 first, uint4 second,
     else if (op == 15u) result = a.x != 0u ? b : c;
     else if (op == 16u) result = uint4(asuint(LiberaRandomUnit(a.x, b.x, c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
     else if (op == 17u) result = uint4(a[aux], 0u, 0u, 0u);
-    else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u))
+    else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u) || op == 88u)
     {
         if (type == 1u)
         {
@@ -262,11 +263,11 @@ bool LiberaGpuPureOperation(uint op, uint type, uint4 first, uint4 second,
             float4 x = asfloat(a);
             float4 y = asfloat(b);
             float4 z = asfloat(c);
-            if (op == 24u || op == 26u || op == 30u || op == 31u || op == 48u || op == 75u || op == 76u)
+            if (op == 24u || op == 26u || op == 30u || op == 31u || op == 48u || op == 75u || op == 76u || op == 88u)
             {
                 x = LiberaGpuFloatInput(a, first.z, type);
                 y = LiberaGpuFloatInput(b, first.w, type);
-                if (op == 30u || op == 31u) z = LiberaGpuFloatInput(c, second.x, type);
+                if (op == 30u || op == 31u || op == 88u) z = LiberaGpuFloatInput(c, second.x, type);
             }
             float2 sourceRange = asfloat(b).xy;
             float2 targetRange = asfloat(c).xy;

@@ -118,6 +118,18 @@ float LiberaFormulaSmoothstep(float x, float low, float high)
     return t * t * (3.0 - 2.0 * t);
 }
 
+// Ease with chosen speeds (#448): from 0 to 1, and how fast it goes at both ends; 1 is the speed of a straight line. With 0 and 0 it is
+// Smoothstep. Exactly 0 at 0 and exactly 1 at 1. Speeds above 3 can take it past an end.
+// operation EaseSpeeds: node 66
+// terms: 1.0 + abs(start) + abs(end)
+// tolerance: 4
+float LiberaFormulaEaseSpeeds(float t, float start, float end)
+{
+    t = t > 0.0 ? (t < 1.0 ? t : 1.0) : 0.0;
+    float rest = 1.0 - t;
+    return t * t * (3.0 - 2.0 * t) + start * (t * rest * rest) - end * (t * t * rest);
+}
+
 // operation Saturate: node 55
 // result: finite
 // tolerance: 0
@@ -220,7 +232,8 @@ float LiberaFormulaLog(float x) { return LiberaMathLog(x); }
 float LiberaFormulaPow(float x, float y) { return LiberaMathPow(x, y); }
 
 // The curves of Editor/Assets/Enums (Ease): 0 linear, then In, Out and InOut of 1 sine, 4 to 13 the powers 2 to 5, 16 exponential,
-// 19 circle, 22 back, 25 elastic, 28 bounce. Each kind of function stands here once, because a card's compiler writes out every call.
+// 19 circle, 22 back, 25 elastic, 28 bounce, 31 speeds: as EaseSpeeds with the speeds 0 and 0
+// (#448). Each kind of function stands here once, because a card's compiler writes out every call.
 // operation Ease: node 58
 // precision: double
 // result: finite
@@ -231,12 +244,13 @@ float LiberaFormulaEase(float t, float type)
     float x = t;
     x = clamp(x, 0.0, 1.0);
     float kind = LiberaFormulaRound(type);
-    kind = clamp(kind, 0.0, 31.0);
+    kind = clamp(kind, 0.0, 32.0);
     int k = int(kind);
     float pi = 3.14159265358979323846;
     bool first = x < 0.5;
     float back = -2.0 * x + 2.0;
-    if (k == 0 || k == 31) return x;
+    if (k == 0 || k == 32) return x;
+    if (k == 31) return x * x * (3.0 - 2.0 * x);
     if (k == 2) return LiberaMathSin((x * pi) * 0.5);
     if (k < 4)
     {

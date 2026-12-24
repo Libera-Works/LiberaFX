@@ -19,7 +19,7 @@ public static class BuiltinMathCompilationTests
                 ? Node(definition, new NodeParameterSnapshot(MathPrecision.ParameterId, "string", JsonSerializer.SerializeToElement(MathPrecision.Exact))) : Node(definition)], []));
             var instruction = program.CustomInstructions.Single();
             Require(instruction.TypeId == definition.TypeId &&
-                    instruction.Inputs.Length == definition.Parameters.Count(item => item.Id != MathPrecision.ParameterId),
+                    instruction.Inputs.Length == EaseSchema.Effective(definition, null).Parameters.Count(item => item.Id != MathPrecision.ParameterId), // #448: the speeds only with their shape
                 $"{definition.Kind} must compile to a matching instruction (one input per parameter, enum selectors included).");
             var bytes = program.ToBinary();
             definition.TypeId.TryWriteBytes(typeId, bigEndian: true, out _);

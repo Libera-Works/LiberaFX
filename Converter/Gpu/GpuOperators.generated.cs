@@ -118,6 +118,8 @@ public enum GpuOp
     Group = 86,
     /// <summary>#360: one output pin of a Graph Group: Attribute names the pin. It is drawn on the card of its group.</summary>
     GroupOutput = 87,
+    /// <summary>#448: the shape Speeds of the Ease node.</summary>
+    EaseSpeeds = 88,
 }
 
 public static partial class GpuOperationRegistry
@@ -221,6 +223,8 @@ public static partial class GpuOperationRegistry
             [In("id", GpuType.Float, 0)], [new("result", GpuType.Bool)]),
         Op(GpuOp.Ease, "libera.nodes.gpu/Ease", "Ease", "ease", 2, 2, TypePolicy.FloatBroadcast,
             [In("t", GpuType.Float, 0), In("type", GpuType.Float, 0)], []),
+        Op(GpuOp.EaseSpeeds, "libera.nodes.gpu/EaseSpeeds", "Ease with Speeds", "easespeeds", 3, 3, TypePolicy.FloatBroadcast,
+            [In("t", GpuType.Float, 0), In("startSpeed", GpuType.Float, 0), In("endSpeed", GpuType.Float, 0)], []),
         Op(GpuOp.FSin, "libera.nodes.gpu/FSin", "FSin", "fsin", 1, 1, TypePolicy.FloatUnary,
             [In("value", GpuType.Float, 0)], []),
         Op(GpuOp.FCos, "libera.nodes.gpu/FCos", "FCos", "fcos", 1, 1, TypePolicy.FloatUnary,
@@ -342,7 +346,8 @@ public static partial class GpuOperationRegistry
         GpuOp.FExp or
         GpuOp.FLog or
         GpuOp.FAtan2 or
-        GpuOp.FPow;
+        GpuOp.FPow or
+        GpuOp.EaseSpeeds;
 
     /// <summary>The nodes of a GPU Render Graph that are one operator: kind, operator, the input ports it takes.</summary>
     public static (string Node, GpuOp Op, string[] Inputs)[] RenderNodes() =>

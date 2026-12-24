@@ -14,7 +14,7 @@ auto builtinNodes(std::size_t& count) noexcept -> const CustomNodeDescriptor*
     static const auto descriptors = []
     {
         auto nodes = std::array<CustomNodeDescriptor, builtin_node_detail::kLbBuiltinNodeCount + 2 +
-                                       scalar_node_detail::kLbFastMathNodeCount>{};
+                                       scalar_node_detail::kLbFastMathNodeCount + 1>{};
         auto offset = std::size_t{0};
         auto append = [&](const auto& source)
         {
@@ -48,6 +48,8 @@ auto builtinNodes(std::size_t& count) noexcept -> const CustomNodeDescriptor*
         append(collide_node_detail::collideNodeDescriptors());
         // #144 Fast math nodes (FSin family).
         append(scalar_node_detail::fastMathNodeDescriptors());
+        // #448 Ease with chosen speeds at its start and end.
+        nodes[offset++] = vm_formula::descriptor<vm_formula::EaseSpeeds>(66);
         return nodes;
     }();
     count = descriptors.size();

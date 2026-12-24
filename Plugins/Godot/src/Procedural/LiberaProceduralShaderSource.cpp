@@ -548,6 +548,19 @@ float LiberaGpuSmoothstep(float low, float high, float x)
     return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
 }
 
+float LiberaFormulaEaseSpeeds(float t, float start, float end)
+{
+    t = t > 0.0 ? (t < 1.0 ? t : 1.0) : 0.0;
+    float rest = 1.0 - t;
+    return t * t * (3.0 - 2.0 * t) + start * (t * rest * rest) - end * (t * t * rest);
+}
+float LiberaGpuEaseSpeeds(float t, float start, float end)
+{
+    float value = LiberaFinite(t) && LiberaFinite(start) && LiberaFinite(end) ? LiberaFormulaEaseSpeeds(t, start, end) : 0.0;
+)LFX"
+R"LFX(    return LiberaFinite(value) ? value : 0.0;
+}
+
 float LiberaFormulaSaturate(float x) { return x > 0.0 ? (x < 1.0 ? x : 1.0) : 0.0; }
 float LiberaGpuSaturate(float x)
 {
@@ -561,8 +574,7 @@ float LiberaGpuDot(vec4 x, vec4 y)
     return LiberaFinite(value) ? value : 0.0;
 }
 
-)LFX"
-R"LFX(vec3 LiberaFormulaCross(vec3 x, vec3 y) { return cross(x, y); }
+vec3 LiberaFormulaCross(vec3 x, vec3 y) { return cross(x, y); }
 vec3 LiberaGpuCross(vec3 x, vec3 y)
 {
     vec3 value = LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaCross(x, y) : vec3(0.0, 0.0, 0.0);
@@ -656,12 +668,13 @@ float LiberaFormulaEase(float t, float type)
     float x = t;
     x = clamp(x, 0.0, 1.0);
     float kind = LiberaFormulaRound(type);
-    kind = clamp(kind, 0.0, 31.0);
+    kind = clamp(kind, 0.0, 32.0);
     int k = int(kind);
     float pi = 3.14159265358979323846;
     bool first = x < 0.5;
     float back = -2.0 * x + 2.0;
-    if (k == 0 || k == 31) return x;
+    if (k == 0 || k == 32) return x;
+    if (k == 31) return x * x * (3.0 - 2.0 * x);
     if (k == 2) return LiberaMathSin((x * pi) * 0.5);
     if (k < 4)
     {
@@ -815,7 +828,8 @@ vec3 LiberaExposureCompensation(vec3 light, float exposure, float compensation)
 // Distances of the Worley kinds: 0 Euclidean, 1 Manhattan, 2 Chebyshev. Voronoi borders are always Euclidean.
 
 // A cell is given as whole floats. The half keeps the floor right on GPUs whose division is not exact.
-uint LiberaNoiseHash(vec2 cell, vec2 period, uint seed)
+)LFX"
+R"LFX(uint LiberaNoiseHash(vec2 cell, vec2 period, uint seed)
 {
     vec2 wrapped = cell - floor((cell + 0.5) / period) * period;
     return LiberaGpuHash((uint(wrapped.x) * 0x8da6b343u) ^ (uint(wrapped.y) * 0xd8163841u) ^ (seed * 0x9e3779b9u));
@@ -823,8 +837,7 @@ uint LiberaNoiseHash(vec2 cell, vec2 period, uint seed)
 float LiberaNoiseUnit(uint h) { return float(h >> 8u) / 16777216.0; }
 vec2 LiberaNoisePair(uint h) { return vec2(float(h & 65535u), float(h >> 16u)) / 65536.0; }
 vec2 LiberaNoiseFade(vec2 t) { return t * t * t * (t * (t * 6.0 - 15.0) + 10.0); }
-)LFX"
-R"LFX(// offset along a direction of any angle: half a turn from the upper bits, the other half by the sign.
+// offset along a direction of any angle: half a turn from the upper bits, the other half by the sign.
 float LiberaNoiseGradient(uint h, vec2 offset)
 {
     float angle = (float(h >> 8u) / 16777216.0 - 0.5) * 3.14159265;
@@ -1088,7 +1101,8 @@ vec4 LiberaTiles(vec2 uv, uint kind, vec2 repeat, uint seed, float shift, bool t
         float moved = LiberaTileShift(row, shift);
         float column = floor(p.x - moved);
         middle = vec2(column + moved + 0.5, row + 0.5);
-        cell = vec2(column * 2.0, row);
+)LFX"
+R"LFX(        cell = vec2(column * 2.0, row);
         vec2 away = vec2(abs(p.x - middle.x), abs(p.y - middle.y));
         edge = min((0.5 - away.x) / repeat.x, (0.5 - away.y) / repeat.y);
     }
@@ -1100,8 +1114,7 @@ vec4 LiberaTiles(vec2 uv, uint kind, vec2 repeat, uint seed, float shift, bool t
         float skewed = p.x - moved - up * 0.5;
         float column = floor(skewed);
         float right = skewed - column;
-)LFX"
-R"LFX(        // The three edges as parts of the tile's height above each of them.
+        // The three edges as parts of the tile's height above each of them.
         bool down = right + up >= 1.0;
         vec3 heights = down ? vec3(1.0 - up, 1.0 - right, right + up - 1.0) : vec3(up, right, 1.0 - right - up);
         float slope = length(vec2(repeat.x, repeat.y * 0.5));
@@ -1302,7 +1315,8 @@ vec2 LiberaSpherePolar(vec2 uv, vec2 middle, float turn, float scale, bool asPla
     float reachB = LiberaMathSin(b);
     float heightA = LiberaMathCos(a);
     float heightB = LiberaMathCos(b);
-    float ahead = LiberaMathCos(around);
+)LFX"
+R"LFX(    float ahead = LiberaMathCos(around);
     vec2 to = vec2(reachA * LiberaMathSin(around), reachA * heightB * ahead - heightA * reachB);
     float sideways = length(to);
     float away = LiberaMathAtan2(sideways, heightA * heightB + reachA * reachB * ahead) * 0.318309886 * scale;
@@ -1310,8 +1324,7 @@ vec2 LiberaSpherePolar(vec2 uv, vec2 middle, float turn, float scale, bool asPla
     float part = (sideways == 0.0 ? 0.0 : LiberaMathAtan2(to.x, -to.y)) * 0.159154943 - turn;
     return vec2(part - floor(part), away);
 }
-)LFX"
-R"LFX(#endif
+#endif
 
 #ifndef LIBERA_IMPORT_PIXELINTERPRETER
 #define LIBERA_IMPORT_PIXELINTERPRETER
@@ -1617,7 +1630,8 @@ float PixelCurveAt(float position, vec4 range, vec4 levels, uint firstConstant)
     uint index = min(steps / 256u, uint(levels.x) - 2u);
     float fraction = float(steps - index * 256u);
     uint first = firstConstant + uint(levels.y);
-    vec4 row = PixelRow(first + index / 4u);
+)LFX"
+R"LFX(    vec4 row = PixelRow(first + index / 4u);
     float low = PixelLane(row, index % 4u);
     if (index % 4u == 3u) row = PixelRow(first + (index + 1u) / 4u);
     float high = PixelLane(row, (index + 1u) % 4u);
@@ -1893,7 +1907,8 @@ R"LFX(        if (variant == 0u) move = PixelDirection(c.y) * move.x;
     }
     case 1045u:
     {
-        vec4 lanes = PixelRow(firstConstant + table);
+)LFX"
+R"LFX(        vec4 lanes = PixelRow(firstConstant + table);
         v = PixelRow(firstConstant + table + 1u);
         v = vec4(lanes.x < 0.0 ? v.x : PixelLane(a, uint(max(lanes.x, 0.0))), lanes.y < 0.0 ? v.y : PixelLane(b, uint(max(lanes.y, 0.0))),
             lanes.z < 0.0 ? v.z : PixelLane(c, uint(max(lanes.z, 0.0))), lanes.w < 0.0 ? v.w : PixelLane(d, uint(max(lanes.w, 0.0))));

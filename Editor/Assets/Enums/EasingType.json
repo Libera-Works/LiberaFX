@@ -34,6 +34,7 @@
     { "value": 27, "name": "InOutElastic" },
     { "value": 28, "name": "InBounce" },
     { "value": 29, "name": "OutBounce" },
-    { "value": 30, "name": "InOutBounce" }
+    { "value": 30, "name": "InOutBounce" },
+    { "value": 31, "name": "Speeds" }
   ]
 }

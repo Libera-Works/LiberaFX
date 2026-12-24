@@ -138,6 +138,12 @@ internal static class PackNodeLowering
                     var ease = _builder.Node("Ease", Role(), ("type", "enum:74305ac1-91b2-4c33-8d44-00000000013a", EaseType(v[1].Constant![0])));
                     _builder.Wire(v[0].Source, ease, "t");
                     return new(new(ease, "value"), 1);
+                case GpuOp.EaseSpeeds:
+                    var speeds = _builder.Node("Ease", Role(), ("type", "enum:74305ac1-91b2-4c33-8d44-00000000013a", EaseSchema.Speeds));
+                    _builder.Wire(v[0].Source, speeds, "t");
+                    _builder.Wire(v[1].Source, speeds, EaseSchema.StartSpeed);
+                    _builder.Wire(v[2].Source, speeds, EaseSchema.EndSpeed);
+                    return new(new(speeds, "value"), 1);
                 case GpuOp.Sin or GpuOp.Cos or GpuOp.Ceil or GpuOp.Round or GpuOp.Sign or GpuOp.Saturate:
                     return Node(op.ToString(), 1, ("a", v[0]));
                 case GpuOp.FSin or GpuOp.FCos or GpuOp.FTan:
@@ -152,7 +158,7 @@ internal static class PackNodeLowering
             Make(new() { Op = op, Type = op is GpuOp.LessThan or GpuOp.GreaterThan ? GpuType.Bool : GpuType.Float, Value = [number] }, values));
 
         /// <summary>A number that is no type is Linear, on both sides.</summary>
-        private static int EaseType(double type) => Math.Round(type, MidpointRounding.AwayFromZero) is >= 0 and <= 30 and var known ? (int)known : 0;
+        private static int EaseType(double type) => Math.Round(type, MidpointRounding.AwayFromZero) is >= 0 and <= EaseSchema.Speeds and var known ? (int)known : 0;
 
         private Value Divide(Value a, Value b) => NotByZero(b, by => Node("Divide", 1, ("a", a), ("b", by)));
 

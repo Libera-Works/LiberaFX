@@ -592,6 +592,18 @@ float LiberaGpuSmoothstep(float low, float high, float x)
     return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
 }
 
+float LiberaFormulaEaseSpeeds(float t, float start, float end)
+{
+    t = t > 0.0 ? (t < 1.0 ? t : 1.0) : 0.0;
+    float rest = 1.0 - t;
+    return t * t * (3.0 - 2.0 * t) + start * (t * rest * rest) - end * (t * t * rest);
+}
+float LiberaGpuEaseSpeeds(float t, float start, float end)
+{
+    float value = LiberaFinite(t) && LiberaFinite(start) && LiberaFinite(end) ? LiberaFormulaEaseSpeeds(t, start, end) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
+
 float LiberaFormulaSaturate(float x) { return x > 0.0 ? (x < 1.0 ? x : 1.0) : 0.0; }
 float LiberaGpuSaturate(float x)
 {
@@ -699,12 +711,13 @@ float LiberaFormulaEase(float t, float type)
     float x = t;
     x = clamp(x, 0.0, 1.0);
     float kind = LiberaFormulaRound(type);
-    kind = clamp(kind, 0.0, 31.0);
+    kind = clamp(kind, 0.0, 32.0);
     int k = int(kind);
     float pi = 3.14159265358979323846;
     bool first = x < 0.5;
     float back = -2.0 * x + 2.0;
-    if (k == 0 || k == 31) return x;
+    if (k == 0 || k == 32) return x;
+    if (k == 31) return x * x * (3.0 - 2.0 * x);
     if (k == 2) return LiberaMathSin((x * pi) * 0.5);
     if (k < 4)
     {
@@ -805,14 +818,14 @@ vec2 LiberaDistortionRing(vec2 quadUv, float ringRadius, float ringWidth)
 
 // The UV offset (fraction of the view's width and height, signed) of one fragment of a distortion quad,
 // added into the distortion target (additive blending, cleared to 0 each view).
-//   quadUv       0..1 across the quad with a top-left origin, as sprite UVs: u along Right, v against Up.
+)LFX"
+R"LFX(//   quadUv       0..1 across the quad with a top-left origin, as sprite UVs: u along Right, v against Up.
 //   screenRight  the quad's Right axis projected to screen UV (any length; normalized here).
 //   screenUp     the quad's Up axis projected to screen UV (screen v grows downwards, so a world-up axis
 //                usually has a negative y here).
 //   normalRG     the RG of the material's Normal texture as stored (0..1; 0.5, 0.5 is flat). Engines whose
 //                normal-map sampling already returns -1..1 pass rg * 0.5 + 0.5.
-)LFX"
-R"LFX(//   hasNormal    true when the card's Engine Material has a Normal texture; false draws the built-in
+//   hasNormal    true when the card's Engine Material has a Normal texture; false draws the built-in
 //                shock-wave ring.
 //   strength     the card's Strength (UV units) and alpha the Render Graph colour's alpha.
 //   ringRadius   the ring's radius as a fraction of the quad's half size (0..1) and ringWidth its half
@@ -1061,7 +1074,8 @@ float LiberaNoiseOctaves(vec2 p, vec2 period, uint seed, uint octaves, float gai
 
 // A noise at uv, 0 to 1 in x. The Worley kinds and borders also give the cell's value in y and its point in UV in zw;
 // the others repeat x. scale is whole and 1 or more; Simplex raises an odd scale to the next even one.
-vec4 LiberaNoise(vec2 uv, uint kind, vec2 scale, uint seed, uint metric, uint octaves, float gain, vec3 shape)
+)LFX"
+R"LFX(vec4 LiberaNoise(vec2 uv, uint kind, vec2 scale, uint seed, uint metric, uint octaves, float gain, vec3 shape)
 {
     vec2 period = scale;
     if (kind == 3u && floor(period.y * 0.5) * 2.0 != period.y)
@@ -1075,8 +1089,7 @@ vec4 LiberaNoise(vec2 uv, uint kind, vec2 scale, uint seed, uint metric, uint oc
     {
         result = LiberaNoiseCells(p, period, seed, kind == 7u ? 0u : metric, kind - 4u);
         float size = kind == 7u ? 2.0 : kind == 5u ? 0.75 : 1.0;
-)LFX"
-R"LFX(        if (metric == 1u && kind != 7u) size = size * 0.75;
+        if (metric == 1u && kind != 7u) size = size * 0.75;
         result = vec4(saturate(result.x * size), result.y, result.z / period.x, result.w / period.y);
     }
     else
@@ -1294,7 +1307,8 @@ vec4 LiberaSphereTiles(vec2 uv, float parts, uint seed)
         if (pointsUp)
         {
             weights = vec3(0.5 * place.x + place.y + 0.363271264 * place.z, 0.809016994 * place.x - 0.618033989 * place.y - 0.587785252 * place.z,
-                0.951056516 * place.z - 0.309016994 * place.x - 0.618033989 * place.y);
+)LFX"
+R"LFX(                0.951056516 * place.z - 0.309016994 * place.x - 0.618033989 * place.y);
             first = second;
             second = third;
             third = vec3(0.276393202, -0.447213595, 0.850650808);
@@ -1303,8 +1317,7 @@ vec4 LiberaSphereTiles(vec2 uv, float parts, uint seed)
     // Arcs instead of straight lengths: the cells are nearly of one size.
     weights = vec3(LiberaSphereArc(weights.x), LiberaSphereArc(weights.y), LiberaSphereArc(weights.z));
     weights = weights * (parts / (weights.x + weights.y + weights.z));
-)LFX"
-R"LFX(    // The nearest point of the grid: whole numbers whose sum is parts. The one that was rounded most makes up the sum.
+    // The nearest point of the grid: whole numbers whose sum is parts. The one that was rounded most makes up the sum.
     vec3 whole = floor(weights + 0.5);
     vec3 rounded = abs(whole - weights);
     float left = parts - whole.x - whole.y - whole.z;
@@ -1579,7 +1592,8 @@ float PixelScalar(uint op, float a, float b, float c)
     if (op == 42u) return a > b ? 1.0 : 0.0;
     return a < b ? 1.0 : 0.0; // 43
 }
-// What a step writes is limited to the range of half-float storage.
+)LFX"
+R"LFX(// What a step writes is limited to the range of half-float storage.
 vec4 PixelLimit(vec4 v) { return clamp(v, vec4(-65504.0), vec4(65504.0)); }
 vec4 PixelMaths(uint op, vec4 a, vec4 b, vec4 c, vec4 d)
 {
@@ -1852,7 +1866,8 @@ R"LFX(    // Beside the picture: from its border on, the distance grows as the w
                     outer = min(outer, nearest.x * fall * fall);
                 }
             }
-            bool odd = PixelLineCrosses(p, left.xy, left.zw) != PixelLineCrosses(p, right.xy, right.zw);
+)LFX"
+R"LFX(            bool odd = PixelLineCrosses(p, left.xy, left.zw) != PixelLineCrosses(p, right.xy, right.zw);
             bool across = PixelLineCrosses(p, left.xy, right.xy) != PixelLineCrosses(p, left.zw, right.zw);
             within = within || odd != across;
             ready = entry % 2u == 1u;
@@ -2090,7 +2105,8 @@ float LiberaSurfaceOpacity(float opacity, float surface) { return surface > -1.5
 // segment, and t, 0 to 1 along it; the pixel reads rows row and row + 1 and mixes them here, in every engine. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
-// Random is the older particle's (the segment's first point) over the whole segment, as it is no quantity to mix.
+)LFX"
+R"LFX(// Random is the older particle's (the segment's first point) over the whole segment, as it is no quantity to mix.
 vec4 LiberaRibbonStandard(vec4 a, vec4 b, float t) { return vec4(mix(a.xyz, b.xyz, t), a.w); }
 vec4 LiberaRibbonCustom(vec4 a, vec4 b, float t) { return mix(a, b, t); }
 // U in a repeat of Tile and Tile (World): the material sees 0 to 1 in each. repeatU 0: the other modes, as it is.

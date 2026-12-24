@@ -562,6 +562,18 @@ float LiberaGpuSmoothstep(float low, float high, float x)
 R"LFX(    return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
 }
 
+float LiberaFormulaEaseSpeeds(float t, float start, float end)
+{
+    t = t > 0.0 ? (t < 1.0 ? t : 1.0) : 0.0;
+    float rest = 1.0 - t;
+    return t * t * (3.0 - 2.0 * t) + start * (t * rest * rest) - end * (t * t * rest);
+}
+float LiberaGpuEaseSpeeds(float t, float start, float end)
+{
+    float value = LiberaFinite(t) && LiberaFinite(start) && LiberaFinite(end) ? LiberaFormulaEaseSpeeds(t, start, end) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
+
 float LiberaFormulaSaturate(float x) { return x > 0.0 ? (x < 1.0 ? x : 1.0) : 0.0; }
 float LiberaGpuSaturate(float x)
 {
@@ -669,12 +681,13 @@ float LiberaFormulaEase(float t, float type)
     float x = t;
     x = clamp(x, 0.0, 1.0);
     float kind = LiberaFormulaRound(type);
-    kind = clamp(kind, 0.0, 31.0);
+    kind = clamp(kind, 0.0, 32.0);
     int k = int(kind);
     float pi = 3.14159265358979323846;
     bool first = x < 0.5;
     float back = -2.0 * x + 2.0;
-    if (k == 0 || k == 31) return x;
+    if (k == 0 || k == 32) return x;
+    if (k == 31) return x * x * (3.0 - 2.0 * x);
     if (k == 2) return LiberaMathSin((x * pi) * 0.5);
     if (k < 4)
     {
@@ -821,7 +834,8 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 {
     if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
     float value = 0.0;
-    float amplitude = 1.0;
+)LFX"
+R"LFX(    float amplitude = 1.0;
     float frequency = 1.0;
     float weight = 0.0;
     for (int octave = 0; octave < octaves; octave++)
@@ -834,8 +848,7 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
     return clamp(value / weight, 0.0, 1.0);
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
-)LFX"
-R"LFX(// LiberaGpuLatticeGradient word), the same expressions in the same order.
+// LiberaGpuLatticeGradient word), the same expressions in the same order.
 void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
@@ -1027,7 +1040,8 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
     vec3 r1 = vec3(sy * cp, (sy * sp) * sr + cy * cr, (-sy * sp) * cr + cy * sr) * scale;
     vec3 r2 = vec3(sp, -cp * sr, cp * cr) * scale;
     vec3 allowed = shear * abs(scale);
-    vec3 d0 = abs(r0 - row0.xyz);
+)LFX"
+R"LFX(    vec3 d0 = abs(r0 - row0.xyz);
     vec3 d1 = abs(r1 - row1.xyz);
     vec3 d2 = abs(r2 - row2.xyz);
     if (!(d0.x <= allowed.x) || !(d0.y <= allowed.y) || !(d0.z <= allowed.z) ||
@@ -1036,8 +1050,7 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
     if (selector == 0u) return vec4(row0.w, row1.w, row2.w, 0.0);
     if (selector == 1u) return vec4(rotation, 0.0);
     if (selector == 2u) return vec4(scale, 0.0);
-)LFX"
-R"LFX(    if (selector == 3u) return vec4(1.0, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(1.0, 0.0, 0.0, 0.0);
     vec3 halfAngles = rotation * (0.5 * 0.017453292519943295);
     vec4 qx = vec4(LiberaMathSin(-halfAngles.x), 0.0, 0.0, LiberaMathCos(-halfAngles.x));
     vec4 qy = vec4(0.0, LiberaMathSin(-halfAngles.y), 0.0, LiberaMathCos(-halfAngles.y));
@@ -1262,18 +1275,19 @@ float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRan
     if (op == 27u) return LiberaGpuSqrt(a);
     if (op == 28u) return LiberaGpuExp(a);
     if (op == 29u) return LiberaGpuLog(a);
-    if (op == 30u) return LiberaGpuLerp(a, b, c);
+)LFX"
+R"LFX(    if (op == 30u) return LiberaGpuLerp(a, b, c);
     if (op == 31u) return LiberaGpuSmoothstep(a, b, c);
     if (op == 32u) return LiberaGpuRemap(a, sourceRange, targetRange);
     if (op == 48u) return LiberaGpuEase(a, b);
+    if (op == 88u) return LiberaGpuEaseSpeeds(a, b, c);
     // #144 Fast math (FSin family): the guarded policy of the float operations above, nonfinite in or out is zero.
     if (op >= 70u && op <= 76u)
     {
         if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b)) return 0.0;
         float r = 0.0;
         if (op == 70u) r = LiberaMathFSin(a);
-)LFX"
-R"LFX(        else if (op == 71u) r = LiberaMathFCos(a);
+        else if (op == 71u) r = LiberaMathFCos(a);
         else if (op == 72u) r = LiberaMathFTan(a);
         else if (op == 73u) r = LiberaMathFExp(a);
         else if (op == 74u) r = a > 0.0 ? LiberaMathFLog(a) : 0.0;
@@ -1353,7 +1367,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     else if (op == 15u) result = a.x != 0u ? b : c;
     else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(a.x, b.x, c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
     else if (op == 17u) result = uvec4(a[aux], 0u, 0u, 0u);
-    else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u))
+    else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u) || op == 88u)
     {
         if (type == 1u)
         {
@@ -1377,11 +1391,11 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             vec4 x = asfloat(a);
             vec4 y = asfloat(b);
             vec4 z = asfloat(c);
-            if (op == 24u || op == 26u || op == 30u || op == 31u || op == 48u || op == 75u || op == 76u)
+            if (op == 24u || op == 26u || op == 30u || op == 31u || op == 48u || op == 75u || op == 76u || op == 88u)
             {
                 x = LiberaGpuFloatInput(a, first.z, type);
                 y = LiberaGpuFloatInput(b, first.w, type);
-                if (op == 30u || op == 31u) z = LiberaGpuFloatInput(c, second.x, type);
+                if (op == 30u || op == 31u || op == 88u) z = LiberaGpuFloatInput(c, second.x, type);
             }
             vec2 sourceRange = asfloat(b).xy;
             vec2 targetRange = asfloat(c).xy;
@@ -1509,15 +1523,15 @@ bool LiberaTopologyStripParallel(vec3 tangent, vec3 reference)
     return !(dot(side, side) > 0.0000000001 * dot(reference, reference));
 }
 
-// #301: the spare direction at a point with the unit tangent, after a point with the unit tangent before and the spare
+)LFX"
+R"LFX(// #301: the spare direction at a point with the unit tangent, after a point with the unit tangent before and the spare
 // direction carried: where the strip came from, made perpendicular to its direction here; without a turn, the carried
 // one (so a straight run keeps the turn before it). 0 when neither gives one. side = spare x reference then has the sign
 // of the neighbour's own side (its tangent x reference) for any reference parallel to the tangent.
 vec3 LiberaTopologyStripSpareStep(vec3 carried, vec3 before, vec3 tangent)
 {
     vec3 turn = before - tangent * dot(before, tangent);
-)LFX"
-R"LFX(    if (length(turn) <= 0.00001) turn = carried - tangent * dot(carried, tangent);
+    if (length(turn) <= 0.00001) turn = carried - tangent * dot(carried, tangent);
     return length(turn) > 0.00001 ? turn / length(turn) : vec3(0.0, 0.0, 0.0);
 }
 
@@ -1749,7 +1763,8 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
     // A strip that never turns has nothing to give the points before the turn.
     for (uint j = first; turned <= last && j < turned; j += pieces)
         LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
-            LiberaRibbonSpareTangent(j, first, last, closed, pieces)));
+)LFX"
+R"LFX(            LiberaRibbonSpareTangent(j, first, last, closed, pieces)));
     if (turned <= last && closed)
 )LFX"
 R"LFX(    {
@@ -2577,6 +2592,18 @@ float LiberaGpuSmoothstep(float low, float high, float x)
 R"LFX(    return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
 }
 
+float LiberaFormulaEaseSpeeds(float t, float start, float end)
+{
+    t = t > 0.0 ? (t < 1.0 ? t : 1.0) : 0.0;
+    float rest = 1.0 - t;
+    return t * t * (3.0 - 2.0 * t) + start * (t * rest * rest) - end * (t * t * rest);
+}
+float LiberaGpuEaseSpeeds(float t, float start, float end)
+{
+    float value = LiberaFinite(t) && LiberaFinite(start) && LiberaFinite(end) ? LiberaFormulaEaseSpeeds(t, start, end) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
+
 float LiberaFormulaSaturate(float x) { return x > 0.0 ? (x < 1.0 ? x : 1.0) : 0.0; }
 float LiberaGpuSaturate(float x)
 {
@@ -2684,12 +2711,13 @@ float LiberaFormulaEase(float t, float type)
     float x = t;
     x = clamp(x, 0.0, 1.0);
     float kind = LiberaFormulaRound(type);
-    kind = clamp(kind, 0.0, 31.0);
+    kind = clamp(kind, 0.0, 32.0);
     int k = int(kind);
     float pi = 3.14159265358979323846;
     bool first = x < 0.5;
     float back = -2.0 * x + 2.0;
-    if (k == 0 || k == 31) return x;
+    if (k == 0 || k == 32) return x;
+    if (k == 31) return x * x * (3.0 - 2.0 * x);
     if (k == 2) return LiberaMathSin((x * pi) * 0.5);
     if (k < 4)
     {
@@ -2836,7 +2864,8 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 {
     if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
     float value = 0.0;
-    float amplitude = 1.0;
+)LFX"
+R"LFX(    float amplitude = 1.0;
     float frequency = 1.0;
     float weight = 0.0;
     for (int octave = 0; octave < octaves; octave++)
@@ -2849,8 +2878,7 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
     return clamp(value / weight, 0.0, 1.0);
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
-)LFX"
-R"LFX(// LiberaGpuLatticeGradient word), the same expressions in the same order.
+// LiberaGpuLatticeGradient word), the same expressions in the same order.
 void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
@@ -3042,7 +3070,8 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
     vec3 r1 = vec3(sy * cp, (sy * sp) * sr + cy * cr, (-sy * sp) * cr + cy * sr) * scale;
     vec3 r2 = vec3(sp, -cp * sr, cp * cr) * scale;
     vec3 allowed = shear * abs(scale);
-    vec3 d0 = abs(r0 - row0.xyz);
+)LFX"
+R"LFX(    vec3 d0 = abs(r0 - row0.xyz);
     vec3 d1 = abs(r1 - row1.xyz);
     vec3 d2 = abs(r2 - row2.xyz);
     if (!(d0.x <= allowed.x) || !(d0.y <= allowed.y) || !(d0.z <= allowed.z) ||
@@ -3051,8 +3080,7 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
     if (selector == 0u) return vec4(row0.w, row1.w, row2.w, 0.0);
     if (selector == 1u) return vec4(rotation, 0.0);
     if (selector == 2u) return vec4(scale, 0.0);
-)LFX"
-R"LFX(    if (selector == 3u) return vec4(1.0, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(1.0, 0.0, 0.0, 0.0);
     vec3 halfAngles = rotation * (0.5 * 0.017453292519943295);
     vec4 qx = vec4(LiberaMathSin(-halfAngles.x), 0.0, 0.0, LiberaMathCos(-halfAngles.x));
     vec4 qy = vec4(0.0, LiberaMathSin(-halfAngles.y), 0.0, LiberaMathCos(-halfAngles.y));
@@ -3277,18 +3305,19 @@ float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRan
     if (op == 27u) return LiberaGpuSqrt(a);
     if (op == 28u) return LiberaGpuExp(a);
     if (op == 29u) return LiberaGpuLog(a);
-    if (op == 30u) return LiberaGpuLerp(a, b, c);
+)LFX"
+R"LFX(    if (op == 30u) return LiberaGpuLerp(a, b, c);
     if (op == 31u) return LiberaGpuSmoothstep(a, b, c);
     if (op == 32u) return LiberaGpuRemap(a, sourceRange, targetRange);
     if (op == 48u) return LiberaGpuEase(a, b);
+    if (op == 88u) return LiberaGpuEaseSpeeds(a, b, c);
     // #144 Fast math (FSin family): the guarded policy of the float operations above, nonfinite in or out is zero.
     if (op >= 70u && op <= 76u)
     {
         if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b)) return 0.0;
         float r = 0.0;
         if (op == 70u) r = LiberaMathFSin(a);
-)LFX"
-R"LFX(        else if (op == 71u) r = LiberaMathFCos(a);
+        else if (op == 71u) r = LiberaMathFCos(a);
         else if (op == 72u) r = LiberaMathFTan(a);
         else if (op == 73u) r = LiberaMathFExp(a);
         else if (op == 74u) r = a > 0.0 ? LiberaMathFLog(a) : 0.0;
@@ -3368,7 +3397,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     else if (op == 15u) result = a.x != 0u ? b : c;
     else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(a.x, b.x, c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
     else if (op == 17u) result = uvec4(a[aux], 0u, 0u, 0u);
-    else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u))
+    else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u) || op == 88u)
     {
         if (type == 1u)
         {
@@ -3392,11 +3421,11 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             vec4 x = asfloat(a);
             vec4 y = asfloat(b);
             vec4 z = asfloat(c);
-            if (op == 24u || op == 26u || op == 30u || op == 31u || op == 48u || op == 75u || op == 76u)
+            if (op == 24u || op == 26u || op == 30u || op == 31u || op == 48u || op == 75u || op == 76u || op == 88u)
             {
                 x = LiberaGpuFloatInput(a, first.z, type);
                 y = LiberaGpuFloatInput(b, first.w, type);
-                if (op == 30u || op == 31u) z = LiberaGpuFloatInput(c, second.x, type);
+                if (op == 30u || op == 31u || op == 88u) z = LiberaGpuFloatInput(c, second.x, type);
             }
             vec2 sourceRange = asfloat(b).xy;
             vec2 targetRange = asfloat(c).xy;
@@ -3524,15 +3553,15 @@ bool LiberaTopologyStripParallel(vec3 tangent, vec3 reference)
     return !(dot(side, side) > 0.0000000001 * dot(reference, reference));
 }
 
-// #301: the spare direction at a point with the unit tangent, after a point with the unit tangent before and the spare
+)LFX"
+R"LFX(// #301: the spare direction at a point with the unit tangent, after a point with the unit tangent before and the spare
 // direction carried: where the strip came from, made perpendicular to its direction here; without a turn, the carried
 // one (so a straight run keeps the turn before it). 0 when neither gives one. side = spare x reference then has the sign
 // of the neighbour's own side (its tangent x reference) for any reference parallel to the tangent.
 vec3 LiberaTopologyStripSpareStep(vec3 carried, vec3 before, vec3 tangent)
 {
     vec3 turn = before - tangent * dot(before, tangent);
-)LFX"
-R"LFX(    if (length(turn) <= 0.00001) turn = carried - tangent * dot(carried, tangent);
+    if (length(turn) <= 0.00001) turn = carried - tangent * dot(carried, tangent);
     return length(turn) > 0.00001 ? turn / length(turn) : vec3(0.0, 0.0, 0.0);
 }
 
@@ -3764,7 +3793,8 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
     // A strip that never turns has nothing to give the points before the turn.
     for (uint j = first; turned <= last && j < turned; j += pieces)
         LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
-            LiberaRibbonSpareTangent(j, first, last, closed, pieces)));
+)LFX"
+R"LFX(            LiberaRibbonSpareTangent(j, first, last, closed, pieces)));
     if (turned <= last && closed)
 )LFX"
 R"LFX(    {
@@ -4592,6 +4622,18 @@ float LiberaGpuSmoothstep(float low, float high, float x)
 R"LFX(    return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
 }
 
+float LiberaFormulaEaseSpeeds(float t, float start, float end)
+{
+    t = t > 0.0 ? (t < 1.0 ? t : 1.0) : 0.0;
+    float rest = 1.0 - t;
+    return t * t * (3.0 - 2.0 * t) + start * (t * rest * rest) - end * (t * t * rest);
+}
+float LiberaGpuEaseSpeeds(float t, float start, float end)
+{
+    float value = LiberaFinite(t) && LiberaFinite(start) && LiberaFinite(end) ? LiberaFormulaEaseSpeeds(t, start, end) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
+
 float LiberaFormulaSaturate(float x) { return x > 0.0 ? (x < 1.0 ? x : 1.0) : 0.0; }
 float LiberaGpuSaturate(float x)
 {
@@ -4699,12 +4741,13 @@ float LiberaFormulaEase(float t, float type)
     float x = t;
     x = clamp(x, 0.0, 1.0);
     float kind = LiberaFormulaRound(type);
-    kind = clamp(kind, 0.0, 31.0);
+    kind = clamp(kind, 0.0, 32.0);
     int k = int(kind);
     float pi = 3.14159265358979323846;
     bool first = x < 0.5;
     float back = -2.0 * x + 2.0;
-    if (k == 0 || k == 31) return x;
+    if (k == 0 || k == 32) return x;
+    if (k == 31) return x * x * (3.0 - 2.0 * x);
     if (k == 2) return LiberaMathSin((x * pi) * 0.5);
     if (k < 4)
     {
@@ -4851,7 +4894,8 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 {
     if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
     float value = 0.0;
-    float amplitude = 1.0;
+)LFX"
+R"LFX(    float amplitude = 1.0;
     float frequency = 1.0;
     float weight = 0.0;
     for (int octave = 0; octave < octaves; octave++)
@@ -4864,8 +4908,7 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
     return clamp(value / weight, 0.0, 1.0);
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
-)LFX"
-R"LFX(// LiberaGpuLatticeGradient word), the same expressions in the same order.
+// LiberaGpuLatticeGradient word), the same expressions in the same order.
 void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
@@ -5057,7 +5100,8 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
     vec3 r1 = vec3(sy * cp, (sy * sp) * sr + cy * cr, (-sy * sp) * cr + cy * sr) * scale;
     vec3 r2 = vec3(sp, -cp * sr, cp * cr) * scale;
     vec3 allowed = shear * abs(scale);
-    vec3 d0 = abs(r0 - row0.xyz);
+)LFX"
+R"LFX(    vec3 d0 = abs(r0 - row0.xyz);
     vec3 d1 = abs(r1 - row1.xyz);
     vec3 d2 = abs(r2 - row2.xyz);
     if (!(d0.x <= allowed.x) || !(d0.y <= allowed.y) || !(d0.z <= allowed.z) ||
@@ -5066,8 +5110,7 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
     if (selector == 0u) return vec4(row0.w, row1.w, row2.w, 0.0);
     if (selector == 1u) return vec4(rotation, 0.0);
     if (selector == 2u) return vec4(scale, 0.0);
-)LFX"
-R"LFX(    if (selector == 3u) return vec4(1.0, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(1.0, 0.0, 0.0, 0.0);
     vec3 halfAngles = rotation * (0.5 * 0.017453292519943295);
     vec4 qx = vec4(LiberaMathSin(-halfAngles.x), 0.0, 0.0, LiberaMathCos(-halfAngles.x));
     vec4 qy = vec4(0.0, LiberaMathSin(-halfAngles.y), 0.0, LiberaMathCos(-halfAngles.y));
@@ -5292,18 +5335,19 @@ float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRan
     if (op == 27u) return LiberaGpuSqrt(a);
     if (op == 28u) return LiberaGpuExp(a);
     if (op == 29u) return LiberaGpuLog(a);
-    if (op == 30u) return LiberaGpuLerp(a, b, c);
+)LFX"
+R"LFX(    if (op == 30u) return LiberaGpuLerp(a, b, c);
     if (op == 31u) return LiberaGpuSmoothstep(a, b, c);
     if (op == 32u) return LiberaGpuRemap(a, sourceRange, targetRange);
     if (op == 48u) return LiberaGpuEase(a, b);
+    if (op == 88u) return LiberaGpuEaseSpeeds(a, b, c);
     // #144 Fast math (FSin family): the guarded policy of the float operations above, nonfinite in or out is zero.
     if (op >= 70u && op <= 76u)
     {
         if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b)) return 0.0;
         float r = 0.0;
         if (op == 70u) r = LiberaMathFSin(a);
-)LFX"
-R"LFX(        else if (op == 71u) r = LiberaMathFCos(a);
+        else if (op == 71u) r = LiberaMathFCos(a);
         else if (op == 72u) r = LiberaMathFTan(a);
         else if (op == 73u) r = LiberaMathFExp(a);
         else if (op == 74u) r = a > 0.0 ? LiberaMathFLog(a) : 0.0;
@@ -5383,7 +5427,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     else if (op == 15u) result = a.x != 0u ? b : c;
     else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(a.x, b.x, c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
     else if (op == 17u) result = uvec4(a[aux], 0u, 0u, 0u);
-    else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u))
+    else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u) || op == 88u)
     {
         if (type == 1u)
         {
@@ -5407,11 +5451,11 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             vec4 x = asfloat(a);
             vec4 y = asfloat(b);
             vec4 z = asfloat(c);
-            if (op == 24u || op == 26u || op == 30u || op == 31u || op == 48u || op == 75u || op == 76u)
+            if (op == 24u || op == 26u || op == 30u || op == 31u || op == 48u || op == 75u || op == 76u || op == 88u)
             {
                 x = LiberaGpuFloatInput(a, first.z, type);
                 y = LiberaGpuFloatInput(b, first.w, type);
-                if (op == 30u || op == 31u) z = LiberaGpuFloatInput(c, second.x, type);
+                if (op == 30u || op == 31u || op == 88u) z = LiberaGpuFloatInput(c, second.x, type);
             }
             vec2 sourceRange = asfloat(b).xy;
             vec2 targetRange = asfloat(c).xy;
@@ -5539,15 +5583,15 @@ bool LiberaTopologyStripParallel(vec3 tangent, vec3 reference)
     return !(dot(side, side) > 0.0000000001 * dot(reference, reference));
 }
 
-// #301: the spare direction at a point with the unit tangent, after a point with the unit tangent before and the spare
+)LFX"
+R"LFX(// #301: the spare direction at a point with the unit tangent, after a point with the unit tangent before and the spare
 // direction carried: where the strip came from, made perpendicular to its direction here; without a turn, the carried
 // one (so a straight run keeps the turn before it). 0 when neither gives one. side = spare x reference then has the sign
 // of the neighbour's own side (its tangent x reference) for any reference parallel to the tangent.
 vec3 LiberaTopologyStripSpareStep(vec3 carried, vec3 before, vec3 tangent)
 {
     vec3 turn = before - tangent * dot(before, tangent);
-)LFX"
-R"LFX(    if (length(turn) <= 0.00001) turn = carried - tangent * dot(carried, tangent);
+    if (length(turn) <= 0.00001) turn = carried - tangent * dot(carried, tangent);
     return length(turn) > 0.00001 ? turn / length(turn) : vec3(0.0, 0.0, 0.0);
 }
 
@@ -5779,7 +5823,8 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
     // A strip that never turns has nothing to give the points before the turn.
     for (uint j = first; turned <= last && j < turned; j += pieces)
         LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
-            LiberaRibbonSpareTangent(j, first, last, closed, pieces)));
+)LFX"
+R"LFX(            LiberaRibbonSpareTangent(j, first, last, closed, pieces)));
     if (turned <= last && closed)
 )LFX"
 R"LFX(    {

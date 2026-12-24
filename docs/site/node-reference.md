@@ -887,14 +887,16 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 <span id="node-ease"></span>
 ##### Ease
 
-`Ease` — Apply an easings.net easing curve to a 0..1 progress value.
+`Ease` — Apply an easings.net easing curve to a 0..1 progress value. The type Speeds is a curve of its own: choose how fast it goes at the start and at the end. 0 is at rest, 1 is as fast as Linear. Two movements join without a jerk when the first ends as fast as the second starts.
 
-- **Inputs:** Time (0..1) `t`: `Float`
+- **Inputs:** Time (0..1) `t`: `Float`, Speed at the Start `startSpeed`: `Float`, Speed at the End `endSpeed`: `Float`
 - **Outputs:** Value `value`: `Float`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Time (0..1) `t` (`float`): `0.0`
-  - Type `type` (`EasingType`): Linear (0) — Options: Linear / InSine / OutSine / InOutSine / InQuad / OutQuad / InOutQuad / InCubic / OutCubic / InOutCubic / InQuart / OutQuart / InOutQuart / InQuint / OutQuint / InOutQuint / InExpo / OutExpo / InOutExpo / InCirc / OutCirc / InOutCirc / InBack / OutBack / InOutBack / InElastic / OutElastic / InOutElastic / InBounce / OutBounce / InOutBounce
+  - Type `type` (`EasingType`): Linear (0) — Options: Linear / InSine / OutSine / InOutSine / InQuad / OutQuad / InOutQuad / InCubic / OutCubic / InOutCubic / InQuart / OutQuart / InOutQuart / InQuint / OutQuint / InOutQuint / InExpo / OutExpo / InOutExpo / InCirc / OutCirc / InOutCirc / InBack / OutBack / InOutBack / InElastic / OutElastic / InOutElastic / InBounce / OutBounce / InOutBounce / Speeds
+  - Speed at the Start `startSpeed` (`float`): `0.0`
+  - Speed at the End `endSpeed` (`float`): `0.0`
 
 <span id="node-exp"></span>
 ##### Exponential
@@ -3161,7 +3163,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 - **Usable in:** CPU stage
 - **Settings and defaults:**
   - Arrival Time `arrivalTime` (`float`): `1`
-  - Easing `ease` (`EasingType`): Linear (0) — Options: Linear / InSine / OutSine / InOutSine / InQuad / OutQuad / InOutQuad / InCubic / OutCubic / InOutCubic / InQuart / OutQuart / InOutQuart / InQuint / OutQuint / InOutQuint / InExpo / OutExpo / InOutExpo / InCirc / OutCirc / InOutCirc / InBack / OutBack / InOutBack / InElastic / OutElastic / InOutElastic / InBounce / OutBounce / InOutBounce
+  - Easing `ease` (`EasingType`): Linear (0) — Options: Linear / InSine / OutSine / InOutSine / InQuad / OutQuad / InOutQuad / InCubic / OutCubic / InOutCubic / InQuart / OutQuart / InOutQuart / InQuint / OutQuint / InOutQuint / InExpo / OutExpo / InOutExpo / InCirc / OutCirc / InOutCirc / InBack / OutBack / InOutBack / InElastic / OutElastic / InOutElastic / InBounce / OutBounce / InOutBounce / Speeds
   - Time `timeMode` (`ArriveTimeMode`): Age (seconds) (0) — Options: Age (seconds) / Normalized Age
 
 <span id="node-cpuparticleattributesinput"></span>

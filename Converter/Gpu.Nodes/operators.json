@@ -159,6 +159,11 @@
     },
     { "id": "Ease", "typePolicy": "FloatBroadcast", "renderGraph": true, "inputs": [{ "id": "t", "type": "Float" }, { "id": "type", "type": "Float" }] },
     {
+      "id": "EaseSpeeds", "displayName": "Ease with Speeds", "typePolicy": "FloatBroadcast", "renderGraph": true,
+      "inputs": [{ "id": "t", "type": "Float" }, { "id": "startSpeed", "type": "Float" }, { "id": "endSpeed", "type": "Float" }],
+      "comment": "#448: the shape Speeds of the Ease node."
+    },
+    {
       "id": "FSin", "typePolicy": "FloatUnary", "renderGraph": true,
       "renderNodes": ["MathRuntimeFastSin"],
       "inputs": [{ "id": "value", "type": "Float" }],

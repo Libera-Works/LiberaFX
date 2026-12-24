@@ -887,14 +887,16 @@ title: 標準ノード図鑑
 <span id="node-ease"></span>
 ##### イージング
 
-`Ease` — 0〜1の進行度に対して easings.net 準拠のイージング補間を適用します。
+`Ease` — 0〜1の進行度に対して easings.net 準拠のイージング補間を適用します。種別 Speeds は、始まりと終わりの速さを自分で決めるカーブです。0 は止まった状態、1 は Linear と同じ速さです。前の動きの終わりと次の動きの始まりを同じ速さにすると、なめらかにつながります。
 
-- **入力:** Time (0..1) `t`: `Float`
-- **出力:** Value `value`: `Float`
+- **入力:** 進行度 (0〜1) `t`: `Float`, 始まりの速さ `startSpeed`: `Float`, 終わりの速さ `endSpeed`: `Float`
+- **出力:** 値 `value`: `Float`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - 進行度 (0〜1) `t` (`float`): `0.0`
-  - イージング種別 `type` (`EasingType`): Linear (0) — 選択肢: Linear / InSine / OutSine / InOutSine / InQuad / OutQuad / InOutQuad / InCubic / OutCubic / InOutCubic / InQuart / OutQuart / InOutQuart / InQuint / OutQuint / InOutQuint / InExpo / OutExpo / InOutExpo / InCirc / OutCirc / InOutCirc / InBack / OutBack / InOutBack / InElastic / OutElastic / InOutElastic / InBounce / OutBounce / InOutBounce
+  - イージング種別 `type` (`EasingType`): Linear (0) — 選択肢: Linear / InSine / OutSine / InOutSine / InQuad / OutQuad / InOutQuad / InCubic / OutCubic / InOutCubic / InQuart / OutQuart / InOutQuart / InQuint / OutQuint / InOutQuint / InExpo / OutExpo / InOutExpo / InCirc / OutCirc / InOutCirc / InBack / OutBack / InOutBack / InElastic / OutElastic / InOutElastic / InBounce / OutBounce / InOutBounce / Speeds
+  - 始まりの速さ `startSpeed` (`float`): `0.0`
+  - 終わりの速さ `endSpeed` (`float`): `0.0`
 
 <span id="node-exp"></span>
 ##### 指数関数
@@ -3161,7 +3163,7 @@ title: 標準ノード図鑑
 - **使える場所:** CPU ステージ
 - **設定と既定値:**
   - Arrival Time `arrivalTime` (`float`): `1`
-  - イージング `ease` (`EasingType`): Linear (0) — 選択肢: Linear / InSine / OutSine / InOutSine / InQuad / OutQuad / InOutQuad / InCubic / OutCubic / InOutCubic / InQuart / OutQuart / InOutQuart / InQuint / OutQuint / InOutQuint / InExpo / OutExpo / InOutExpo / InCirc / OutCirc / InOutCirc / InBack / OutBack / InOutBack / InElastic / OutElastic / InOutElastic / InBounce / OutBounce / InOutBounce
+  - イージング `ease` (`EasingType`): Linear (0) — 選択肢: Linear / InSine / OutSine / InOutSine / InQuad / OutQuad / InOutQuad / InCubic / OutCubic / InOutCubic / InQuart / OutQuart / InOutQuart / InQuint / OutQuint / InOutQuint / InExpo / OutExpo / InOutExpo / InCirc / OutCirc / InOutCirc / InBack / OutBack / InOutBack / InElastic / OutElastic / InOutElastic / InBounce / OutBounce / InOutBounce / Speeds
   - 時間 `timeMode` (`ArriveTimeMode`): Age（秒） (0) — 選択肢: Age（秒） / 正規化経過時間
 
 <span id="node-cpuparticleattributesinput"></span>

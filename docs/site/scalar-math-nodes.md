@@ -21,13 +21,13 @@ All of the nodes below work in CPU graphs, CPU [Render Graphs](render-graph.md),
 | Inverse Lerp | Straight line passing through `0` at Start and `1` at End (unclamped) | `(Value - Start) / (End - Start)`. Equal endpoints fail; reversed endpoints are allowed. |
 | Saturate | Diagonal `y = x` clamped flat at `0` and `1` | Value clamped to `[0, 1]`. |
 | Step | Instant hard switch from `0` to `1` at `Edge` | `0` below Edge, otherwise `1`, including at Edge. |
-| Ease | 31 animation curves over `[0, 1]` | Applies one of 31 easing curves (Linear, plus In/Out/InOut for Sine, Quad, Cubic, Quart, Quint, Expo, Circ, Back, Elastic and Bounce) to **Time (0..1)** clamped to `[0, 1]`. |
+| Ease | 32 animation curves over `[0, 1]` | Applies one of 31 easing curves (Linear, plus In/Out/InOut for Sine, Quad, Cubic, Quart, Quint, Expo, Circ, Back, Elastic and Bounce), or a curve with [speeds of your own](#ease-speeds), to **Time (0..1)** clamped to `[0, 1]`. |
 
 ![Scalar math node response curves: Modulo, Fraction, Ceil, Truncate, Exp, Exp2, Smoothstep, Inverse Lerp, Saturate, and Step](images/math/scalar-math-curves.png)
 
 ## Easing curves (`Ease`)
 
-Choose one of the 31 curves in **Type** to shape how an animation starts, accelerates, and settles:
+Choose one of the curves in **Type** to shape how an animation starts, accelerates, and settles. The card shows the curve.
 
 ![31 easing curves of the Ease node grouped by family](images/math/easing-curves.png)
 
@@ -35,6 +35,23 @@ Choose one of the 31 curves in **Type** to shape how an animation starts, accele
 - **Out** (orange): starts fast and settles gently — most natural for UI, fades, and particles coming to rest.
 - **InOut** (green): smooth at both ends — good for looping or camera/position transitions.
 - **Back** and **Elastic** overshoot outside `[0, 1]` (pulling back before `0` or springing past `1`); **Bounce** rebounds at the end.
+
+### Join two movements without a jerk {#ease-speeds}
+
+The type **Speeds** asks for two more numbers: **Speed at the Start** and **Speed at the End**. 0 is at rest, 1 is as fast as Linear. Both can come in by a wire and may change while the effect plays.
+
+![Left: three curves of the type Speeds. Right: two movements that go on smoothly at the join, and the same two that stop there](images/math/ease-speeds.png)
+
+A particle that goes 1 m in half a second and then another metre in 1.5 seconds passes the join smoothly when both sides have the same speed there. Choose that speed in metres a second, then give each Ease
+
+**speed × seconds of this movement ÷ metres of this movement**.
+
+For 1 m/s that is 1 × 0.5 ÷ 1 = 0.5 at the end of the first, and 1 × 1.5 ÷ 1 = 1.5 at the start of the second. When the length of a movement changes while the effect plays, wire the same calculation: the join stays smooth.
+
+- With 0 and 0 it is the same curve as **Smoothstep**.
+- A speed above 3 can take the curve past 0 or 1, and a speed below 0 goes backwards first.
+- The **Easing** of Arrive has this type too, without the two numbers: it starts and ends at rest.
+- In a GPU particle kernel the node is **Ease with Speeds**, in a formula `easespeeds(t, start, end)`.
 
 ## Wave {#wave}
 

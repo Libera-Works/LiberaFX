@@ -25,7 +25,7 @@ internal static class NodePackCpuTests
         ("a + b", 2), ("a - b", 2), ("a * b", 2), ("a / b", 2), ("a / 4", 1), ("a / 0", 1), ("-a", 1), ("min(a, b)", 2), ("max(a, 0.5)", 1),
         ("clamp(a, b, c)", 3), ("sin(a)", 1), ("cos(a)", 1), ("abs(a)", 1), ("floor(a)", 1), ("ceil(a)", 1), ("round(a)", 1), ("frac(a)", 1),
         ("mod(a, b)", 2), ("mod(a, 0.7)", 1), ("sign(a)", 1), ("pow(a, b)", 2), ("pow(a, 2)", 1), ("pow(a, 0.5)", 1), ("pow(a, 0)", 1), ("pow(a, -1)", 1), ("pow(a, -0.5)", 1),
-        ("sqrt(a)", 1), ("exp(a)", 1), ("log(a)", 1), ("lerp(a, b, c)", 3), ("smoothstep(a, b, c)", 3), ("smoothstep(0.1, 0.9, a)", 1), ("smoothstep(0.9, 0.1, a)", 1),
+        ("sqrt(a)", 1), ("exp(a)", 1), ("log(a)", 1), ("lerp(a, b, c)", 3), ("smoothstep(a, b, c)", 3), ("easespeeds(a, b, c)", 3), ("easespeeds(a, 0, 2.5)", 1), ("smoothstep(0.1, 0.9, a)", 1), ("smoothstep(0.9, 0.1, a)", 1),
         ("saturate(a)", 1), ("remap(a, float2(1, 3), float2(-2, 5))", 1), ("remap(a, float2(1, 1), float2(-2, 5))", 1), ("remap(a, float2(0.5, 3), float2(5, -2))", 1), ("ease(a, 9)", 1), ("ease(a, 29)", 1), ("ease(a, 99)", 1),
         ("fsin(a)", 1), ("fcos(a)", 1), ("ftan(a)", 1), ("fexp(a)", 1), ("flog(a)", 1), ("fatan2(a, b)", 2), ("fpow(a, b)", 2)
     ];
@@ -171,7 +171,7 @@ internal static class NodePackCpuTests
             if (given.TryGetValue(id, out var start)) return start;
             if (values.TryGetValue((id, port), out var known)) return known;
             var node = graph.Nodes.Single(item => item.Id == id);
-            var definition = GraphNodeDefinition.Find(node.Kind)!;
+            var definition = EaseSchema.Runtime(GraphNodeDefinition.Find(node.Kind)!, node.Parameters);
             float[] Input(string? name, int width)
             {
                 var edge = graph.Connections.SingleOrDefault(item => item.TargetNodeId == id && item.TargetPortId == name);
@@ -189,7 +189,7 @@ internal static class NodePackCpuTests
             else if (definition.Runtime is not null)
             {
                 var inputs = definition.InputPorts!.SelectMany(item => Input(item.Id, 0)).ToList();
-                if (kind == "Ease") inputs.Add(Input("type", 1)[0]);
+                if (kind == "Ease" && !EaseSchema.HasSpeeds(node.Parameters)) inputs.Add(Input("type", 1)[0]);
                 made = CoreValues.Node(definition.TypeId.ToByteArray(bigEndian: true), definition.GetOutputPortType(definition.OutputPorts?[0].Id) is var type && type![^1] is >= '2' and <= '4' and var lanes ? lanes - '0' : 1, [.. inputs]);
             }
             else

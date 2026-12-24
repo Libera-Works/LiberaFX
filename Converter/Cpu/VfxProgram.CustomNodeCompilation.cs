@@ -194,7 +194,7 @@ public sealed partial class VfxProgram
                     Runtime = new GraphRuntimeDefinition("custom", 1, "signal"),
                     InputPorts = [new GraphInputPortDefinition("signal", "Signal", "Signal", GraphPortCategory.Signal)],
                     OutputPorts = [new GraphOutputPortDefinition("then", "Then", "Signal", GraphPortCategory.Signal)] };
-            return definition;
+            return EaseSchema.Runtime(definition, node.Parameters);
         });
 
         // Event-derived values may change after the ordinary parameter pass.
@@ -597,7 +597,7 @@ public sealed partial class VfxProgram
                     var domain = (node.Parameters?.FirstOrDefault(p => p.Id == "domain")?.Value)?.GetString() switch { "surface" => 1, "events" => 2, _ => 0 };
                     customInputs = [new VfxCustomInput(-1, 0, 0, false, [set, domain, 0, 0])];
                 }
-                if (definition.Kind.Value == "Ease")
+                if (EaseSchema.Is(definition.Kind) && !EaseSchema.HasSpeeds(node.Parameters))
                 {
                     var typeParam = definition.Parameters.First(p => p.Id == "type");
                     var typeVal = (node.Parameters?.FirstOrDefault(p => p.Id == "type")?.Value ?? typeParam.DefaultValue).GetDouble();

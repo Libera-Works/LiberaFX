@@ -445,6 +445,12 @@ internal static class Program
             ProjectShaderTests.Run();
             return;
         }
+        if (args is ["--ease-speeds", .. var easePictures])
+        {
+            InitializeIsolatedUi();
+            EaseSpeedsTests.Run(easePictures is [var easeFolder] ? easeFolder : null);
+            return;
+        }
         if (args is ["--node-pack-cpu"])
         {
             InitializeIsolatedUi();

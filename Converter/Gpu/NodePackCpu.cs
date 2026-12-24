@@ -82,7 +82,7 @@ internal static class NodePackCpu
         return node.Op is GpuOp.Add or GpuOp.Sub or GpuOp.Mul or GpuOp.Div or GpuOp.Min or GpuOp.Max or GpuOp.Clamp or GpuOp.Sin or GpuOp.Cos or
             GpuOp.Normalize or GpuOp.Length or GpuOp.Compose or GpuOp.Select or GpuOp.Component or GpuOp.Abs or GpuOp.Floor or GpuOp.Ceil or
             GpuOp.Round or GpuOp.Frac or GpuOp.Mod or GpuOp.Sign or GpuOp.Pow or GpuOp.Sqrt or GpuOp.Exp or GpuOp.Log or GpuOp.Lerp or
-            GpuOp.Smoothstep or GpuOp.Remap or GpuOp.Dot or GpuOp.Cross or GpuOp.Distance or GpuOp.Saturate or GpuOp.GreaterThan or
+            GpuOp.Smoothstep or GpuOp.EaseSpeeds or GpuOp.Remap or GpuOp.Dot or GpuOp.Cross or GpuOp.Distance or GpuOp.Saturate or GpuOp.GreaterThan or
             GpuOp.LessThan or GpuOp.FSin or GpuOp.FCos or GpuOp.FTan or GpuOp.FExp or GpuOp.FLog or GpuOp.FAtan2 or GpuOp.FPow ? null
             : $"the CPU's nodes have no '{name}'.";
     }

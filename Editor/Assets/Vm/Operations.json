@@ -601,6 +601,10 @@
         "id": "CurveLut",
         "operator": false,
         "comment": "#270 F-Curve table: a = time, immediate = (time min, steps per second, unit, bias); Aux = the kernel's table index, which the packet encoder turns into the first word of the table's samples in the constant pool; Integer0 = samples | bits << 16 | steps << 24 (step markers follow the levels)."
+      },
+      {
+        "op": 88,
+        "id": "EaseSpeeds"
       }
     ],
     "withoutInstruction": [

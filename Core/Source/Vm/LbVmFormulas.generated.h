@@ -202,6 +202,26 @@ struct Smoothstep final
     template <typename... Inputs> static float value(Inputs... inputs) noexcept { return LiberaFormulaSmoothstep(inputs...); }
 };
 
+inline float LiberaFormulaEaseSpeeds(float t, float start, float end)
+{
+    t = t > 0.0f ? (t < 1.0f ? t : 1.0f) : 0.0f;
+    float rest = 1.0f - t;
+    return t * t * (3.0f - 2.0f * t) + start * (t * rest * rest) - end * (t * t * rest);
+}
+struct EaseSpeeds final
+{
+    static constexpr unsigned kInputs = 3;
+    static constexpr bool kLimited = false;
+    static constexpr bool kFinite = false;
+    static constexpr bool kVector = false;
+    static constexpr bool kShared = false;
+    static constexpr Result kError = Result::InvalidArgument;
+    static bool allowed(float, float, float) noexcept { return true; }
+    template <typename... Inputs> static float value(Inputs... inputs) noexcept { return LiberaFormulaEaseSpeeds(inputs...); }
+    static float terms(float, float start, float end) noexcept { return 1.0f + abs(start) + abs(end); }
+    static float termsOf(const float* inputs) noexcept { return terms(inputs[0], inputs[1], inputs[2]); }
+};
+
 inline float LiberaFormulaSaturate(float x) { return x > 0.0f ? (x < 1.0f ? x : 1.0f) : 0.0f; }
 struct Saturate final
 {
@@ -391,12 +411,13 @@ inline auto LiberaFormulaEase(float t, float type)
     double x = t;
     x = std::clamp(x, 0.0, 1.0);
     double kind = LiberaFormulaRound(type);
-    kind = std::clamp(kind, 0.0, 31.0);
+    kind = std::clamp(kind, 0.0, 32.0);
     int k = int(kind);
     double pi = 3.14159265358979323846;
     bool first = x < 0.5;
     double back = -2.0 * x + 2.0;
-    if (k == 0 || k == 31) return x;
+    if (k == 0 || k == 32) return x;
+    if (k == 31) return x * x * (3.0 - 2.0 * x);
     if (k == 2) return math::deterministic::sin((x * pi) * 0.5);
     if (k < 4)
     {
@@ -687,7 +708,7 @@ struct LbVmFormulaInfo final
     float (*terms)(const float* inputs) noexcept;
     std::uint32_t gpuTolerance;
 };
-inline constexpr LbVmFormulaInfo kLbVmFormulas[38] = {
+inline constexpr LbVmFormulaInfo kLbVmFormulas[39] = {
     {"Abs", 1, 19, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
     {"Sign", 4, 25, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
     {"Floor", 2, 20, 1, 1, {0, 0}, 2, 1, {0}, {1}, 1, 1.0f, false, Result::DivideByZero, nullptr, 0},
@@ -700,6 +721,7 @@ inline constexpr LbVmFormulaInfo kLbVmFormulas[38] = {
     {"Frac", 49, 23, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 1},
     {"Ceil", 50, 21, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
     {"Smoothstep", 53, 31, 1, 1, {0, 0}, 3, 3, {1, 2, 0}, {1, 1, 1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 8},
+    {"EaseSpeeds", 66, 88, 1, 1, {0, 0}, 3, 3, {0, 1, 2}, {1, 1, 1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, EaseSpeeds::termsOf, 4},
     {"Saturate", 55, 36, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
     {"Dot", 32, 33, 4, 1, {26, 29}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, Dot::termsOf, 4},
     {"Cross", 34, 34, 3, 3, {0, 0}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, Cross::termsOf, 4},

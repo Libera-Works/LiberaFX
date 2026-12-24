@@ -431,8 +431,8 @@ public sealed partial class GraphWorkspaceViewModel
                     !valid.Contains(connection.SourcePortId ?? string.Empty)).Select(connection =>
                 (IUndoableCommand)new RemoveGraphConnectionCommand(this, connection)));
         }
-        else if (node.BaseDefinition.DynamicPins is { Count: > 0 } dynamicPins &&
-                 dynamicPins.Any(group => group.ParameterId == id))
+        else if (EaseSchema.Is(node.BaseDefinition.Kind) && id == EaseSchema.TypeParameter ||
+                 node.BaseDefinition.DynamicPins is { Count: > 0 } dynamicPins && dynamicPins.Any(group => group.ParameterId == id))
         {
             var next = DynamicPinSchema.Effective(node.BaseDefinition, parameters);
             var validInputs = next.InputPorts?.Select(port => port.Id).ToHashSet(StringComparer.Ordinal) ?? [];

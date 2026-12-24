@@ -103,6 +103,12 @@
 - **The nodes marked old are removed before the RC, without a stand-in** (#361, 2026-12-24): Emitter Burst (→ Emission Burst) and Emitter Delta Row 0-3 (→ Emitter Input, Delta Matrix). The rows stay as what Delta Matrix lowers to (`CpuParticleEmitterRuntimeDeltaRow0`-`3`), with the same type ids, so packages do not change.
 - **What a package says about a project's shader functions** (user, 2026-12-22, #326; `docs/design/shared-contracts.md` §8.8): for each node pack whose shader functions it uses, the id, the version, a hash of how the used operators are called, and a hash of the shader files (`source`). Other inputs, a missing operator or a missing pack: refused, with the name. Changed maths: the effect plays with the new functions, and one normal log line for each pack and the effect's statistics say so. Never a warning or an error (*why:* a change must reach every effect that uses the operator, U4), and versions are told, never compared.
 
+## Ease with chosen speeds (#448, 2026-12-24)
+
+- One more shape of the Ease node, **Speeds**, with two inputs that only this shape has: the speed at the start and at the end, 1 = as fast as Linear, 0 and 0 = Smoothstep. *Why:* two movements join without a jerk, also when their lengths change while the effect plays; before, an author built it from three F-Curves.
+- The formula stands once, in `Core/Shared/Vm/Formulas.lsl` (EaseSpeeds), for both VMs. In programs it is an operation of its own, so the other shapes cost what they did.
+- Every Ease card shows its curve, drawn from Core's own nodes.
+
 ## Input Property: one start value (#424, 2026-12-24)
 
 - An Input Property has an **Initial value** and no Preview Value: preview and game start with the same value. It counts for a placed effect too when nothing is wired.

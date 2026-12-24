@@ -43,7 +43,8 @@ public sealed class GpuParticleMcpTools
             spring = "spring(position, velocity, target, stiffness, dampingRatio) -> Float3 acceleration (implicit damped spring; ratio 1 = critical). " +
                 "Add acceleration * deltaTime to Velocity with other forces (World Field, Local Field), then integrate Position.",
             arrive = "arrive(start, target, time, arrivalTime, ease) -> Float3 position reaching target exactly at arrivalTime; writing it to Position overrides forces. " +
-                "arriveProgress(time, arrivalTime, ease) -> eased 0..1. ease is an EasingType value (0 Linear .. 30 InOutBounce).",
+                "arriveProgress(time, arrivalTime, ease) -> eased 0..1. ease is an EasingType value (0 Linear .. 30 InOutBounce; 31 Speeds starts and ends at rest here). " +
+                "easespeeds(t, startSpeed, endSpeed) -> 0..1 with chosen speeds at both ends, 1 = as fast as a straight line (#448).",
             arriveColor = "#102 arriveColor(startColor, targetColor, time, arrivalTime, ease) -> Float4 lerp(start, target, saturate(eased progress)): the morph colour " +
                 "(SourceColor -> TargetColor); progress is clamped so overshooting easings keep colours in range. Morph colours from textures: a Point Texture node " +
                 "inside a Point Attributes card writes the texture colour at each point's UV into the set's Color, which pointSetRead(\"Color\", location) reads.",

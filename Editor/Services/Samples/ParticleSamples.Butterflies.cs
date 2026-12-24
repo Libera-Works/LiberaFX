@@ -117,7 +117,7 @@ public static partial class ParticleSamples
         private Pin Make(string kind, string name, params (string Input, object Value)[] inputs)
         {
             static (string, string, object) Typed(string id, object value) =>
-                (id, value switch { double[] { Length: 3 } => "vector3", double[] => "vector4", int => "int", _ => "float" }, value);
+                (id, value switch { double[] { Length: 3 } => "vector3", double[] => "vector4", int when id == EaseSchema.TypeParameter => EaseSchema.PortType, int => "int", _ => "float" }, value);
             var node = G.Add(kind, name, [.. inputs.Where(input => input.Value is not Pin).Select(input => Typed(input.Input, input.Value))]);
             foreach (var (input, value) in inputs) if (value is Pin from) G.Wire(from.Node, node, input, from.Port);
             return new(node, GraphNodeDefinition.Find(G.Node(node).Kind)!.OutputPorts?.Any(port => port.Id == "value") == true ? "value" : null);
@@ -262,12 +262,12 @@ public static partial class ParticleSamples
             // A curve over a part of the round whose length changes: part from 0 to 1, and its length for speeds a second.
             (Pin Part, Pin Seconds) Rest(string name, Pin from) =>
                 (Make("InverseLerp", name + ": part", ("a", second), ("b", from), ("c", end)), Less(name + ": seconds", end, from));
-            FCurveKey[] soft = [Key(0, 0), Key(1, 1)], arrives = [Key(0, 0), Key(1, 0, 1)];
+            FCurveKey[] arrives = [Key(0, 0), Key(1, 0, 1)];
 
             G.Block("Way", "Past the goal with the first beats, then on to the next one.\n最初の羽ばたきで目標を過ぎ、そのまま次の目標へ向かいます。");
             var passed = Curve("Towards the goal", at, EachRound((rises, _) => [Key(0, 0, 0, 1.2), Key(rises + 1.2 * Beat, 1)]));
             var away = Rest("Towards the next", Less("One beat before the turn", up, Math.Round(Beat, 4)));
-            var gone = Mad("How far to the next", Times("Speed at the end", away.Seconds, 1.2), Curve("Fast at the end", away.Part, arrives), Curve("Soft start", away.Part, soft));
+            var gone = Make("Ease", "How far to the next", ("t", away.Part), (EaseSchema.TypeParameter, EaseSchema.Speeds), (EaseSchema.EndSpeed, Times("Speed at the end", away.Seconds, 1.2)));
             var near = Make("LerpVector3", "To the goal", ("a", last), ("b", goal), ("c", Mad("From the middle", passed, .5, .5)));
             var bend = Make("MultiplyVector3", "And away from it", ("a", Make("SubtractVector3", "Goal to next", ("a", next), ("b", goal))),
                 ("b", Make("ScalarToVector3", "To the middle", ("a", Times("Half of it", gone, .5)))));

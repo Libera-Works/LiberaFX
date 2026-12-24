@@ -143,20 +143,24 @@ internal static class ScalabilityTests
             destroy(graph);
         }
         // Ease's easing type is one more constant input; its value-type record must list it or the graph does not load.
-        var eased = RenderGraphCompilation.Compile(EasedRenderer(GraphNodeDefinition.All.Single(d => d.Namespace == "LiberaFx" && d.TypeName == "CpuParticleSpriteDraw").Kind));
-        var easedSize = eased.Outputs.Single(output => output.Id == "size").Offset;
-        var easedCreated = create(eased.Binary, (ulong)eased.Binary.Length, out var easedGraph);
-        if (easedCreated != 0) throw new Exception($"A Render Graph with Ease did not load ({easedCreated}).");
-        try
+        // #448: the shape Speeds is a node of its own there, with the two speeds instead of the type.
+        foreach (var (type, endSpeed, wanted) in new[] { (0, 0.0, 0.25), (EaseSchema.Speeds, 0.0, 0.15625), (EaseSchema.Speeds, 2.0, 0.0625) })
         {
-            var particle = new byte[160];
-            var output = new double[eased.Stride];
-            if (evaluate(easedGraph, particle, 1, IntPtr.Zero, 0, output) != 0 || Math.Abs(output[easedSize] - 0.25) > 1e-9)
-                throw new Exception($"Linear Ease of 0.25 must give 0.25 ({output[easedSize]}).");
-        }
-        finally
-        {
-            destroy(easedGraph);
+            var eased = RenderGraphCompilation.Compile(EasedRenderer(GraphNodeDefinition.All.Single(d => d.Namespace == "LiberaFx" && d.TypeName == "CpuParticleSpriteDraw").Kind, type, endSpeed));
+            var easedSize = eased.Outputs.Single(output => output.Id == "size").Offset;
+            var easedCreated = create(eased.Binary, (ulong)eased.Binary.Length, out var easedGraph);
+            if (easedCreated != 0) throw new Exception($"A Render Graph with Ease {type} did not load ({easedCreated}).");
+            try
+            {
+                var particle = new byte[160];
+                var output = new double[eased.Stride];
+                if (evaluate(easedGraph, particle, 1, IntPtr.Zero, 0, output) != 0 || Math.Abs(output[easedSize] - wanted) > 1e-7)
+                    throw new Exception($"Ease {type} of 0.25 must give {wanted} ({output[easedSize]}).");
+            }
+            finally
+            {
+                destroy(easedGraph);
+            }
         }
 
         var gpu = GpuRenderGraph.Compile(ScalableRenderer(GpuRenderGraph.SpriteRendererKind), new GpuEditorState());
@@ -167,8 +171,8 @@ internal static class ScalabilityTests
         if (reads != 1) throw new Exception("A GPU Render Graph Scalability must read render uniform 22 once.");
     }
 
-    /// <summary>A renderer whose Render Graph sizes sprites by a linear Ease of 0.25.</summary>
-    private static GraphNodeSnapshot EasedRenderer(GraphNodeKind kind)
+    /// <summary>A renderer whose Render Graph sizes sprites by an Ease of 0.25.</summary>
+    internal static GraphNodeSnapshot EasedRenderer(GraphNodeKind kind, int type, double endSpeed)
     {
         var definition = GraphNodeDefinition.Find(kind)!;
         var graph = RenderGraphSchema.CreateDefault(kind);
@@ -177,7 +181,8 @@ internal static class ScalabilityTests
         var vectorDefinition = GraphNodeDefinition.All.Single(d => d.Namespace == "LiberaFx" && d.TypeName == "ScalarToVector2");
         var ease = new GraphNodeSnapshot(Guid.NewGuid(), easeDefinition.Kind, easeDefinition.Name, 0, 0, easeDefinition.PortType, easeDefinition.PortCategory,
             Parameters: [new NodeParameterSnapshot("t", "float", JsonSerializer.SerializeToElement(0.25)),
-                new NodeParameterSnapshot("type", easeDefinition.Parameters.Single(p => p.Id == "type").Type, JsonSerializer.SerializeToElement(0))]);
+                new NodeParameterSnapshot("type", easeDefinition.Parameters.Single(p => p.Id == "type").Type, JsonSerializer.SerializeToElement(type)),
+                .. type == EaseSchema.Speeds ? [new NodeParameterSnapshot(EaseSchema.EndSpeed, "float", JsonSerializer.SerializeToElement(endSpeed))] : Array.Empty<NodeParameterSnapshot>()]);
         var vector = new GraphNodeSnapshot(Guid.NewGuid(), vectorDefinition.Kind, vectorDefinition.Name, 0, 0, vectorDefinition.PortType, vectorDefinition.PortCategory);
         var child = graph with
         {

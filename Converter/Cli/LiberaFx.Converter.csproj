@@ -120,6 +120,7 @@
     <Compile Include="..\Cpu\SpawnableGroupPackageBinary.Globals.cs" Link="Services\SpawnableGroupPackageBinary.Globals.cs" />
     <Compile Include="..\Cpu\SpawnableGroupPackageBinary.ValueRoutes.cs" Link="Services\SpawnableGroupPackageBinary.ValueRoutes.cs" />
     <Compile Include="..\..\Editor\Models\Graph\SequenceSchema.cs" Link="Models\SequenceSchema.cs" />
+    <Compile Include="..\..\Editor\Models\Graph\EaseSchema.cs" Link="Models\EaseSchema.cs" />
     <Compile Include="..\..\Editor\Models\Graph\DynamicPinSchema.cs" Link="Models\DynamicPinSchema.cs" />
     <Compile Include="..\..\Editor\Models\Graph\GroupExposedItem.cs" Link="Models\GroupExposedItem.cs" />
     <Compile Include="..\..\Editor\Models\Graph\GraphNodeDefinition.cs" Link="Models\GraphNodeDefinition.cs" />
