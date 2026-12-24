@@ -140,7 +140,7 @@ To let go, stop writing the position and keep Velocity: the particle then flies 
 | Bones | Reference skeleton | Transforms under the root | Bones of the skeleton |
 | Sockets | Sockets of the mesh and the skeleton | Any child Transform | `BoneAttachment3D` and `Node3D` below the skeleton, by node name (a bone with the same name goes first) |
 | Transform | `GetSocketTransform` (bones and sockets) | `localToWorldMatrix` | `get_bone_global_pose`, or the node's global transform |
-| Read | After the mesh component's tick (a tick prerequisite) | In the shared step in `LateUpdate`, order 32000, after the Animator | In the effect's process, priority last |
+| Read | After the mesh component's tick (a tick prerequisite) | In the shared step in `LateUpdate`, order 32000, after the Animator | When the effects step together: after every other node of the frame, so also after an `AnimationPlayer` below the effect in the tree |
 | Known limit | A mesh that is not drawn may not update its pose; this is the engine's setting | *Optimize Game Objects* removes the Transforms: only exposed ones are found, and the message says so | `get_bone_global_pose` does not have what a `SkeletonModifier3D` (IK) does; a `BoneAttachment3D` has it. Measured with a bone that a modifier lifts by 5: the bone reads 2.8, the attachment 7.8 (`bone_slot_smoke`). How late the attachment is in a moving pose is not measured |
 
 **Axes and units:** the engine gives a 3 x 4 matrix in the space of the owner, in its own axes and units. Core converts it once with the effect's basis as a `Transform`, as it does for skin poses and the Owner Matrix. No conversion in an engine or in the graph.

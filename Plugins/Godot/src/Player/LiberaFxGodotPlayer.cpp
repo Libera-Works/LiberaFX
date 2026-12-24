@@ -732,23 +732,18 @@ void LiberaFxEffect::_process(double delta)
     const auto started = startStepPending_ ? runStartStep() : code(Result::Ok); // before this frame's delta, shared or not
     if (started == code(Result::Ok) && playback_ && playback_->packageHost && playback_->packageHost->supportsSharedExecution())
     {
+        // The world reads the camera, the owner and the bones when it steps, after every other node of the frame: an
+        // AnimationPlayer below this effect in the tree has not moved the character yet.
         const auto time = playback_->elapsed + delta;
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
-        auto inputSpan = std::optional<SpanTimer>(SpanTimer{spanTimes().process});
-#endif
-        const auto input = updateCurrentCamera(*playback_->packageHost);
-#ifdef LIBERAFX_GODOT_TEST_HOOKS
-        inputSpan.reset();
         auto queueSpan = SpanTimer{spanTimes().queue};
 #endif
-        if (input == Result::Ok && std::isfinite(time) && delta >= 0 &&
+        if (std::isfinite(time) && delta >= 0 &&
             shared_world()->queue(*this, playbackGeneration_, time, delta)) { return; }
-        repeatFrame_ = input == Result::Ok; // advance() publishes this frame again (#128, #139)
     }
     const auto self = static_cast<std::uint64_t>(get_instance_id());
     const auto result = started == code(Result::Ok) ? advance(delta) : started;
     if (!alive(self)) return;
-    repeatFrame_ = false;
     if (cpuPlayback && result != code(Result::Ok)) {
         godot::UtilityFunctions::push_error(
             String("Libera FX CPU package advance failed: ") + String::num_int64(result));
@@ -761,7 +756,7 @@ void LiberaFxEffect::_process(double delta)
 // set_owner_matrix is overwritten.
 Result LiberaFxEffect::updateCurrentCamera(SpawnableHost& host) const
 {
-    if (!repeatFrame_) frameInputs_.beginFrame();
+    frameInputs_.beginFrame();
     frameInputs_.settings.cameraCutDistance = cameraCutDistance_;
     frameInputs_.settings.teleportDistance = teleportDistance_;
     frameInputs_.settings.detectReattach = detectReattach_;

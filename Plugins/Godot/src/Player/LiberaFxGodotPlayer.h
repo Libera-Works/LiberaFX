@@ -100,7 +100,7 @@ void reportPackageDependencies(const SpawnablePackage& package, const std::uint8
 godot::PackedStringArray checkPackageDependencies(const SpawnablePackage& package);
 class LiberaSharedEffectWorld final : public Node {
     GDCLASS(LiberaSharedEffectWorld, Node)
-    struct Pending { uint64_t player = 0, generation = 0; double time = 0, delta = 0; uint64_t revision = 0; };
+    struct Pending { uint64_t player = 0, generation = 0; double time = 0, delta = 0; uint64_t revision = 0; Result input = Result::Ok; };
     std::unique_ptr<EffectWorld> world_;
     std::shared_ptr<GlobalGameIo> globals_;
     bool ensure_world();
@@ -675,13 +675,11 @@ private:
     // The camera the Game view and the renderers use: camera_path, else the viewport's current Camera3D.
     Camera3D* gameCamera() const;
     // #139: camera views, the Owner Matrix and owner discontinuities are decided by Core (liberafx/engine/Host/LbFrameInputs.h)
-    // from what updateCurrentCamera samples. One frame per _process (or script advance); when the shared queue refuses
-    // a frame, advance() publishes the same frame again (repeatFrame_), cuts and discontinuities included.
+    // from what updateCurrentCamera samples. One frame per step of the shared world, or per advance().
     mutable host::FrameInputs frameInputs_;
     // #257: updateCurrentCamera's camera views, read once per package (cameraViewsPackage_).
     mutable std::vector<std::string> cameraViews_cache_;
     mutable const SpawnablePackage* cameraViewsPackage_ = nullptr;
-    bool repeatFrame_ = false;
     void resetDiscontinuity();
     // The host quality before every advance, shared or not (Godot has no single built-in tier: quality_tier_override).
     Result publishHostQuality(SpawnableHost& host) const;

@@ -118,12 +118,18 @@ void LiberaSharedEffectWorld::_process(double)
     queuePass_ = ++nextQueuePass_;
     auto count = std::size_t{};
     for (auto entry = std::size_t{}; entry < ready_.size(); ++entry) {
-        const auto& next = ready_[entry];
+        auto& next = ready_[entry];
         frameIndices_[entry] = SIZE_MAX;
         auto* player = godot::Object::cast_to<LiberaFxEffect>(godot::ObjectDB::get_instance(next.player));
         // Paused after it was queued: this frame has not run, so the pause drops it.
         auto* host = player && !player->get_paused() && player->is_inside_tree() ? player->shared_host(next.generation, next.revision) : nullptr;
         if (host) {
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+            auto inputSpan = SpanTimer{spanTimes().process};
+#endif
+            next.input = player->updateCurrentCamera(*host);
+        }
+        if (host && next.input == Result::Ok) {
             if (count == 0) basis_ = player->coordinate_basis();
             else if (!mixedBasisWarned_ && !sameCoordinateBasis(basis_, player->coordinate_basis())) {
                 // #162: Fields, queries and physics events of the world use the first effect's basis.
@@ -178,6 +184,7 @@ void LiberaSharedEffectWorld::_process(double)
             player->apply_budget_visibility(host->displayHidden()); // #233, #289
             player->complete_shared_frame(next.generation, next.time, result);
         }
+        else if (host && next.input != Result::Ok) player->complete_shared_frame(next.generation, next.time, next.input);
     }
     (void)gpu_runtime_detail::endGpuWorldBatch();
     collect.reset();
