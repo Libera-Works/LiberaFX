@@ -24,7 +24,8 @@ def make(build: core_compile.Build, compiler: str, output: Path, jobs: int) -> l
     with open(log, 'wb') as out:
         code = 0
         for command in (core_compile.configure(paths.REPOSITORY, build, compiler, folder), core_compile.build_command(build, folder, jobs)):
-            code = code or subprocess.run(command, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL).returncode
+            code = code or subprocess.run(command, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                                          env=core_compile.environment(compiler)).returncode
     text = log.read_text(encoding='utf-8', errors='replace')
     faults = core_compile.failures(text)
     lines = [f'{"OK" if not code else "FAIL"}: {build.name}, {time.monotonic() - begin:.0f} s, {compiler}']
@@ -36,12 +37,12 @@ def make(build: core_compile.Build, compiler: str, output: Path, jobs: int) -> l
     return [f'{build.name}: {name}' for name, _ in faults] or ([f'{build.name}: exit {code}'] if code else [])
 
 
-def test(build: core_compile.Build, output: Path, jobs: int) -> list[str]:
+def test(build: core_compile.Build, compiler: str, output: Path, jobs: int) -> list[str]:
     for name, reason in core_compile.LEFT_OUT.items():
         print(f'  not run with {build.name}: {name} ({reason})')
     begin = time.monotonic()
     done = subprocess.run(core_compile.test_command(output / build.name, jobs), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                          encoding='utf-8', errors='replace')
+                          encoding='utf-8', errors='replace', env=core_compile.environment(compiler))
     if done.returncode:
         print(done.stdout)
     print(f'{"FAIL" if done.returncode else "OK"}: the tests with {build.name}, {time.monotonic() - begin:.0f} s', flush=True)
@@ -79,7 +80,7 @@ def main() -> int:
             # Also after a fault, so that one run tells everything.
             for build in builds:
                 if build.tests:
-                    faults += test(build, output, min(options.jobs, 16))
+                    faults += test(build, compilers[build.compiler], output, min(options.jobs, 16))
     for skip in skips:
         print(f'LIBERA-SKIP [{skip.test}] {{{skip.condition}}} {skip.reason}')
     refused = unallowed_skips('core', skips)

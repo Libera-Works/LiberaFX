@@ -47,6 +47,9 @@ check([name for name, _ in found] == ['CMakeFiles/one.dir/b.obj', 'd.exe', 'e.ex
 check([len(reasons) for _, reasons in found] == [2, 2, 1] and 'Werror' not in str(found) and 'after the end' not in str(found), f'The reasons are {found}.')
 check(core_compile.failures('[1/1] Linking error.exe\n') == [], 'A build without a fault has one.')
 
+searched = core_compile.environment(str(Path('some') / 'bin' / 'g++'))['PATH'].split(os.pathsep)
+check(searched == [str(Path('some') / 'bin'), *os.environ['PATH'].split(os.pathsep)], f'The folder of the compiler is not the first in the PATH: {searched[:3]}')
+
 # A name in LEFT_OUT that no test has any more would hide nothing and tell a lie.
 registered = ''.join(file.read_text(encoding='utf-8') for file in (paths.REPOSITORY / 'Core/tests/cmake').glob('*.cmake'))
 for name, reason in core_compile.LEFT_OUT.items():

@@ -67,6 +67,12 @@ def find_compiler(name: str) -> str:
     return (visual_studio_clang() if processes.WINDOWS and name == 'clang++' else '') or shutil.which(name) or ''
 
 
+def environment(compiler: str) -> dict[str, str]:
+    """The environment for a build and its tests: the compiler's own folder comes first in the PATH. GCC on Windows starts programs of its
+    own that look for their DLLs there. With another MinGW program earlier in the PATH they take its older DLLs and end with 1, silently."""
+    return {**os.environ, 'PATH': str(Path(compiler).parent) + os.pathsep + os.environ.get('PATH', '')}
+
+
 def missing(name: str) -> Skip:
     how = {'g++': ('gcc', 'LIBERAFX_GCC', 'MinGW-w64'), 'clang++': ('clang', 'LIBERAFX_CLANG', 'the Clang tools of Visual Studio')}[name]
     hint = f' On Windows: {how[2]}.' if processes.WINDOWS else ''
