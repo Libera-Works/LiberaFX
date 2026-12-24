@@ -37,6 +37,7 @@ namespace LiberaFx.Unity
         public fixed byte burstCountNode[16], burstValueNode[16];
         public uint pointSetPublishCount, nodePackCount; // #140, #327
         public uint eventSpawnSet, eventSpawnPerEvent; // #212
+        public uint constraintCount, reserved; // #469
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -113,6 +114,7 @@ namespace LiberaFx.Unity
         public uint viewDependent; // #285 LIBERA_VIEW_DEPENDENT_* bits; 0 = evaluate once, share between cameras
         public float exposureCompensation; // without a material: 0 follows the camera's exposure, 1 cancels it
         public uint curve, renderStride; // #409 Interpolate: LIBERA_RIBBON_CURVE_*; #494 the Render Graph's output row in floats
+        public uint constraint, group; // #469 a link topology: the Constraint it feeds, the Constraints before it
     }
 
     // #140 (docs/design/gpu-point-set-sources.md §3): one Point Set this program publishes; topology 0xffffffff = particles.
@@ -283,7 +285,7 @@ namespace LiberaFx.Unity
         internal const uint OutputNone = 0, OutputDye = 1, OutputColor = 2, OutputField = 3;
         internal const uint RendererSprite = 0, RendererModel = 1, RendererMetaball = 2, RendererDecal = 3;
         internal const uint ProducerFluid2D = 0, ProducerFluid3D = 1;
-        internal const uint ProgramHasSpawnRate = 1u << 0, ProgramDynamicSpawnRate = 1u << 1, ProgramHasConstraints = 1u << 2,
+        internal const uint ProgramHasSpawnRate = 1u << 0, ProgramDynamicSpawnRate = 1u << 1,
             ProgramHasFieldSource = 1u << 3, ProgramHasDrawMatrix = 1u << 4, ProgramHasEmitterMatrix = 1u << 5,
             ProgramHasDiscontinuity = 1u << 6, ProgramHasBurstTrigger = 1u << 7,
             ProgramHasEventSpawn = 1u << 8; // #212
@@ -346,7 +348,7 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_gpu_payload_program(IntPtr payload, uint program, ref NativeGpuProgramInfo info);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern int libera_gpu_payload_constraints(IntPtr payload, uint program, ref NativeGpuConstraints constraints);
+        internal static extern int libera_gpu_payload_constraints(IntPtr payload, uint program, uint constraint, ref NativeGpuConstraints constraints);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_gpu_payload_kernel(IntPtr payload, uint program, uint stage, ref NativeGpuKernelInfo info);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -463,9 +465,9 @@ namespace LiberaFx.Unity
         internal static void ValidateLayout()
         {
             if (layoutChecked) return;
-            Check<NativeGpuPayloadInfo>(100); Check<NativeGpuProgramInfo>(368); Check<NativeGpuConstraints>(332);
+            Check<NativeGpuPayloadInfo>(100); Check<NativeGpuProgramInfo>(376); Check<NativeGpuConstraints>(332);
             Check<NativeGpuKernelInfo>(24); Check<NativeGpuResourceInfo>(40); Check<NativeGpuRendererInfo>(296);
-            Check<NativeGpuTopologyInfo>(392); Check<NativeGpuParticleField>(64); Check<NativeGpuPointSetPublish>(36); Check<NativeGpuFluid2DSettings>(540);
+            Check<NativeGpuTopologyInfo>(400); Check<NativeGpuParticleField>(64); Check<NativeGpuPointSetPublish>(36); Check<NativeGpuFluid2DSettings>(540);
             Check<NativeGpuFluid3DSettings>(664); Check<NativeGpuFluidInfo>(248); Check<NativeGpuGeneratedDrawBinding>(56);
             Check<NativeGpuAncestorProducer>(44); Check<NativeRenderDescriptionInfo>(76); Check<NativeDrawInfo>(376);
             Check<NativeDrawInput>(88); Check<NativeDrawResource>(16); Check<NativeDrawRibbon>(296);

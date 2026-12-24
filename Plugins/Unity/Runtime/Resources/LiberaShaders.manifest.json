@@ -674,7 +674,7 @@
     },
     {
       "module": "gpu-constraint",
-      "moduleVersion": 3,
+      "moduleVersion": 4,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuConstraint.compute",
       "bindings": [
@@ -854,8 +854,28 @@
           "slot": -1
         },
         {
+          "name": "FirstNew",
+          "engineName": "_FirstNew",
+          "slot": -1
+        },
+        {
+          "name": "Further",
+          "engineName": "_Further",
+          "slot": -1
+        },
+        {
           "name": "Reserved1",
           "engineName": "_Reserved1",
+          "slot": -1
+        },
+        {
+          "name": "Reserved2",
+          "engineName": "_Reserved2",
+          "slot": -1
+        },
+        {
+          "name": "Reserved3",
+          "engineName": "_Reserved3",
           "slot": -1
         }
       ]

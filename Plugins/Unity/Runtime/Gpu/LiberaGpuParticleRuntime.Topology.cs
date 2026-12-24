@@ -82,7 +82,7 @@ namespace LiberaFx.Unity
             if (stage == LiberaGpuTopologyStage.Step) // #277: what joins what; the frame decides the views and draws
             {
                 foreach (var topology in topologies)
-                    topology.Build(state.particles, program.capacity, time, drawRows, null, effectToWorld, qualityTier, finish, stage);
+                    if (topology.Links == 0) topology.Build(state.particles, program.capacity, time, drawRows, null, effectToWorld, qualityTier, finish, stage);
                 return;
             }
             // #128: a Ribbon renderer's Render Graph runs once per build, for the step's camera (else Camera.main), with the
@@ -91,6 +91,7 @@ namespace LiberaFx.Unity
             // #92: topologies are built in effect world: each Ribbon renderer's Draw Matrix x this system's.
             foreach (var topology in topologies)
             {
+                if (topology.Links != 0) continue; // built by the step, before their Constraint (LinkConstraint)
                 if (topology.PublishOnly && stage == LiberaGpuTopologyStage.Frame) continue; // whole after its step
                 var ownView = view;
                 // #285: a ribbon whose Render Graph reads the camera gets a copy of its built points per further camera

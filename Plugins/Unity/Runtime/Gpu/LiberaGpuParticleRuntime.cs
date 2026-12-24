@@ -502,8 +502,6 @@ namespace LiberaFx.Unity
             DispatchSimulation(state, deltaTime, spawnStart, spawnCount, spawnTotal);
             spawnTotal += spawnCount;
             BuildTopologies(state, elapsed, camera, BlendsRender ? LiberaGpuTopologyStage.Step : LiberaGpuTopologyStage.All);
-            // #193: the link topologies just built become the link slots the next step solves with.
-            constraintPasses?.Link(state.particles, state.custom, EventsBinding, constraintSpawnTotal, topologies);
             ReduceFieldSource(state);
             GatherParticleFields(state); // #120
             StepDecals(state, camera); // #175
@@ -608,7 +606,7 @@ namespace LiberaFx.Unity
 
         // All simulation payload bindings come from the supplied owner. The
         // normal path supplies the active owner; inactive recording never selects it.
-        // #108: with constraints, Begin runs between Spawn and Update and Solve x passes + Finish after Update.
+        // #108: with constraints, Begin and the first links run between Spawn and Update, the Constraints after Update.
         void DispatchSimulation(LiberaGpuParticleResources state, float deltaTime, uint spawnStart, uint spawnCount,
             uint bornBefore, bool countDiagnostics = true, bool traced = false)
         {
@@ -646,7 +644,11 @@ namespace LiberaFx.Unity
             var spawnTotal = constraints != null ? AdvanceConstraintSpawnTotal(spawnStart, spawnCount) : 0u;
             for (var stage = 0; stage < 2; ++stage)
             {
-                if (stage == 1) constraints?.Begin(state.particles, state.custom, EventsBinding, spawnTotal);
+                if (stage == 1 && constraints != null)
+                {
+                    constraints.Begin(state.particles, state.custom, EventsBinding, BreakEvents, spawnTotal, spawnCount, deltaTime);
+                    LinkConstraint(state, 0);
+                }
                 if (traced)
                 {
                     if (state.executionPasses == uint.MaxValue)
@@ -664,7 +666,7 @@ namespace LiberaFx.Unity
                 simulate.Dispatch(simulateKernel, groups, 1, 1);
                 LiberaGpuPool.SimulationDispatches++;
                 LiberaGpuPool.SimulationGroups += groups;
-                if (stage == 1) constraints?.Solve(state.particles, state.custom, EventsBinding, BreakEvents, spawnTotal, deltaTime);
+                if (stage == 1 && constraints != null) RunConstraints(state);
             }
         }
 

@@ -23,8 +23,8 @@ namespace LiberaFx.Unity
         public bool hasSpawnRate, dynamicSpawnRate;
         public float spawnRate;
         public LiberaGpuResourceMetadata[] resources = Array.Empty<LiberaGpuResourceMetadata>();
-        // #108: the GPU constraint solver after Update (LiberaGpuConstraints.cs); null when absent.
-        public LiberaGpuConstraintMetadata constraints;
+        // #108, #469: the Constraints after Update, in the order they run (LiberaGpuConstraints.cs).
+        public LiberaGpuConstraintMetadata[] constraints = Array.Empty<LiberaGpuConstraintMetadata>();
         // #274 / #278: why this program cannot run with others (Core LIBERA_GPU_BATCH_FALLBACK_*; 0 = it can, so its
         // systems live in the shared GPU pools, LiberaGpuPool.cs). Programs not read from a payload never join.
         internal uint batchFallback = 2;
@@ -118,14 +118,15 @@ namespace LiberaFx.Unity
                     path = payload.String(NativeDescriptions.StringResourcePath, index, slot)
                 };
             }
-            if ((info.flags & NativeDescriptions.ProgramHasConstraints) != 0)
+            metadata.constraints = new LiberaGpuConstraintMetadata[info.constraintCount];
+            for (uint constraint = 0; constraint < info.constraintCount; ++constraint)
             {
                 var c = new NativeGpuConstraints { structSize = (uint)sizeof(NativeGpuConstraints) };
-                NativeDescriptions.Require(NativeDescriptions.libera_gpu_payload_constraints(payload.Handle, index, ref c),
+                NativeDescriptions.Require(NativeDescriptions.libera_gpu_payload_constraints(payload.Handle, index, constraint, ref c),
                     "libera_gpu_payload_constraints");
                 var shapes = new Vector4[c.shapeCount * 2];
                 for (var lane = 0; lane < shapes.Length * 4; ++lane) shapes[lane / 4][lane % 4] = c.shapes[lane];
-                metadata.constraints = new LiberaGpuConstraintMetadata
+                metadata.constraints[constraint] = new LiberaGpuConstraintMetadata
                 {
                     iterations = (int)c.iterations, substeps = (int)c.substeps, compliance = c.compliance,
                     bendCompliance = c.bendCompliance, damping = c.damping, breakStretch = c.breakStretch,

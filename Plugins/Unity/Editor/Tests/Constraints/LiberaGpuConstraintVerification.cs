@@ -14,13 +14,15 @@ namespace LiberaFx.Unity.Editor
     ///                         the free ends hang below -0.3 and the strands stay apart.
     ///   gpu-constraint-cloth: 8 x 8 Custom Topology grid with bend in the XY plane, top row pinned; links within 12% after 120 steps
     ///                         (the pinned row's vertical links included: every engine spawns on Play, #224).
-    ///   gpu-constraint-break: 4 pairs, the second of each pushed +X; the link (from step 2) breaks in step 3 and after 11 steps the pushed
+    ///   gpu-constraint-break: 4 pairs, the second of each pushed +X; the link (from the first step) breaks in step 3 and after 11 steps the pushed
     ///                         particle is at x = 1.0.
     ///   gpu-constraint-rules: a rope of 4 pinned at particle 0 with 4 substeps (links within 8%), and particle 4
     ///                         without a live link (InvMass 0, drifting +X at 1 m/s, Damping 0.5): after 30 steps its
     ///                         velocity is still (1, 0, 0), as the CPU solver leaves it.
     ///   gpu-constraint-ball:  a rope of 8 pinned at particle 0 falls over a Sphere shape (0.2, -0.3, 0), radius 0.15, with
     ///                         Collide radius 0.02: after 120 steps it lies on it and links stay within 8%.
+    ///   gpu-constraint-two:   the rope of -ball with a second Topology and Constraint below the first, whose Plane shape is a floor at
+    ///                         y = -0.4: after 120 steps the end lies on it, and links stay within 10%.
     /// The managed twin in Converter/Gpu.Tests/ConstraintTests.cs computes the same numbers.
     /// Fixtures: CommentImageSmokeTests --gpu-constraint-fixtures DIR; set LIBERAFX_UNITY_GPU_CONSTRAINT_FIXTURES=DIR.
     /// Run LiberaFx.Unity.Editor.LiberaGpuConstraintVerification.Run in a dedicated project (no -quit); it exits the
@@ -54,7 +56,8 @@ namespace LiberaFx.Unity.Editor
                     VerifyCloth(Play(directory, "gpu-constraint-cloth", 120, 64)) +
                     VerifyBreak(Play(directory, "gpu-constraint-break", 11, 8)) +
                     VerifyRules(Play(directory, "gpu-constraint-rules", 30, 5)) +
-                    VerifyBall(Play(directory, "gpu-constraint-ball", 120, 8));
+                    VerifyBall(Play(directory, "gpu-constraint-ball", 120, 8)) +
+                    VerifyTwo(Play(directory, "gpu-constraint-two", 120, 8));
                 File.WriteAllText(ResultPath, report + "PASS: Unity GPU constraints match Unreal\n");
                 Finish(null);
             }
@@ -186,6 +189,21 @@ namespace LiberaFx.Unity.Editor
             Require(Vector3.Distance(Position(particles, 0), Vector3.zero) < 1e-4f, "Ball pin stays put: " + report);
             Require(nearest > -1e-3f && nearest < 1e-2f, "The rope lies on the ball: " + report);
             Require(worst < 0.08f, "Links over the ball stay within 8% of rest: " + report);
+            return report;
+        }
+
+        static string VerifyTwo(LiberaGpuParticle[] particles)
+        {
+            float worst = 0f, lowest = 0f;
+            for (var index = 1; index < 8; ++index)
+            {
+                lowest = Mathf.Min(lowest, Position(particles, index).y);
+                worst = Mathf.Max(worst, Stretch(particles, index - 1, index));
+            }
+            var report = $"two: lowest {lowest:F5}, worst link {worst * 100:F3}%, end {Position(particles, 7)}\n";
+            Require(Vector3.Distance(Position(particles, 0), Vector3.zero) < 1e-4f, "The pin of two Constraints stays put: " + report);
+            Require(lowest > -0.4005f && Position(particles, 7).y < -0.39f, "The floor of the lower Constraint holds the end: " + report);
+            Require(worst < 0.1f, "Links of two Constraints stay within 10% of rest: " + report);
             return report;
         }
 

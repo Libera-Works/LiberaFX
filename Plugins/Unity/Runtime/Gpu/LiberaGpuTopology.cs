@@ -30,6 +30,7 @@ namespace LiberaFx.Unity
         public bool publishOnly;
         // #193: a Constraint Solver link topology (publish-only): 1 Stretch, 2 Bend; built with the identify bit.
         public uint links;
+        public uint constraint, group; // #469: of one, the Constraint it feeds, and the Constraints that run before it is built
         // #89: LIBERA_RIBBON_UV_* (0 stretch, 1 tile, 2 3-Slice Length, 3 3-Slice Ratio) and the shader's Uv
         // constant (GpuShared/GpuRibbonUv.lsl): Tile (repeat length, 0, 0, 0); 3-Slice (head, tail, head U, tail U).
         public uint uvMode;
@@ -395,6 +396,8 @@ namespace LiberaFx.Unity
         internal float SizeScale => draw.sizeScale;
         internal bool PublishOnly => draw.publishOnly;
         internal uint Links => draw.links;
+        internal int Constraint => (int)draw.constraint;
+        internal int Group => (int)draw.group;
         /// <summary>#254: no camera's band draws this ribbon this step (set before Build).</summary>
         internal bool DrawSkipped { get; set; }
         // #140: the last build's buffers, read by the Topology Points snapshot (LiberaGpuPointSetPublish).
