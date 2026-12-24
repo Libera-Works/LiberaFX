@@ -133,7 +133,7 @@ LIBERA FX は、リアルタイム VFX のための、ゲームエンジンか�
 
 [Procedural Resources](procedural-resources.md) ·
 [ノイズの一覧](noises.md) ·
-[ノードで炎を描く](flame-picture.md)
+[光の玉から炎を作る](simple-flame.md) · [ノードで炎を描く](flame-picture.md)
 {: .doc-card-links}
 
 </div>

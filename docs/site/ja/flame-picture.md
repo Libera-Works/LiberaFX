@@ -96,6 +96,7 @@ title: ノードで炎を描く
 
 ## 次に進む
 
+- 同じ考え方を半分のノードで作るなら、[光の玉から炎を作る](simple-flame.md)。
 - 飛びながらちぎれる炎は、[炎のブレスと落雷を作る](breath-and-lightning.md)。
 - [画像の処理と上限を調べる](procedural-resources.md#shape-a-picture)。
 - [シーンと交わる所をぼかす](procedural-resources.md#soft-particles)。*Flame material* もこの方法を使っています。

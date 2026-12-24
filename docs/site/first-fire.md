@@ -86,6 +86,7 @@ An [AI client](mcp-guide.md) can append this fire with the tool `libera_create_p
 
 ## Next steps
 
+- [Make a flame from a glow](simple-flame.md), for a torch or a candle out of one small material.
 - [Draw a flame with nodes](flame-picture.md), for one large flame with a shape of its own.
 - [Make a fire breath and a lightning strike](breath-and-lightning.md).
 - [All stages of a CPU particle](cpu-particles.md).

@@ -152,6 +152,11 @@
           "ja": "ノイズの一覧"
         },
         {
+          "path": "simple-flame.html",
+          "en": "Make a flame from a glow",
+          "ja": "光の玉から炎を作る"
+        },
+        {
           "path": "flame-picture.html",
           "en": "Draw a flame with nodes",
           "ja": "ノードで炎を描く"

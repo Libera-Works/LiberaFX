@@ -86,6 +86,7 @@ title: 最初の火を作る
 
 ## 次に読む
 
+- [光の玉から炎を作る](simple-flame.md)：たいまつやろうそくを、小さなマテリアル 1 つで作ります。
 - [ノードで炎を描く](flame-picture.md)：形のある大きな炎を 1 つ作ります。
 - [炎のブレスと落雷を作る](breath-and-lightning.md)
 - [CPU パーティクルの全ステージ](cpu-particles.md)

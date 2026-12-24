@@ -133,7 +133,7 @@ Make meshes, textures and materials with nodes.
 
 [Procedural Resources](procedural-resources.md) ·
 [All kinds of noise](noises.md) ·
-[Draw a flame with nodes](flame-picture.md)
+[Make a flame from a glow](simple-flame.md) · [Draw a flame with nodes](flame-picture.md)
 {: .doc-card-links}
 
 </div>
