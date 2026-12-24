@@ -116,7 +116,7 @@ Bundled samples build the classic effects with the Effect Graph and simple shape
 | `ReferenceExplosion.lfxproj` | Explosion (one shot): flash, fireball, debris sparks, smoke, a shock ring and a scorch mark. |
 | `HitMarkBasic.lfxproj` | Hit mark (one shot): a white core, uneven spikes and sparks. |
 | `ReferenceMuzzleFlash.lfxproj` | Muzzle flash (one shot): core, cone along +Z and smoke. |
-| `ReferenceMagicCircle.lfxproj` | Magic circle: two turning Direct Draw circles, a glow decal on the ground and rising motes. |
+| `ReferenceMagicCircle.lfxproj` | Magic circle: two turning Direct Draw circles, a soft glow on the ground and rising motes. |
 | `ReferencePortal.lfxproj` | Portal: an upright turning rim and swirl, with motes pulled into the centre. |
 | `ReferenceTrail.lfxproj` | Trail: a glowing head circles and bobs, leaving a 3 m trail with a world-pinned texture, a head glow and sparks. |
 | `ReferenceLandingDust.lfxproj` | Landing dust (one shot): a dust ring pushed out along the ground and pebbles that bounce (Collide Plane). |

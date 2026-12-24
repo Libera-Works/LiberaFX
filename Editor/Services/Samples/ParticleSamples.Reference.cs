@@ -225,9 +225,10 @@ public static partial class ParticleSamples
                     "マズルフラッシュ。エミッターの +Z（前）へ出ます。銃口の行列を Emitter Matrix につなぎます。");
                 break;
             case "ReferenceMagicCircle":
-                AddCircle(root, "Outer circle", shape: 20, radius: 1.6, color: [.6, 1.4, 3], degreesPerSecond: 25);
-                AddCircle(root, "Inner circle", shape: 4, radius: 1.0, color: [1.2, 2, 3.5], degreesPerSecond: -45);
-                AddDecal(root, "Ground glow", size: [3.6, 1, 3.6], color: [.5, 1.1, 2.4], fadeSeconds: 1e6);
+                var circleOwner = root.Add(OwnerMatrixLowering.KindName, "Owner Matrix");
+                AddCircle(root, "Outer circle", shape: 20, radius: 1.6, color: [.6, 1.4, 3], degreesPerSecond: 25, owner: circleOwner);
+                AddCircle(root, "Inner circle", shape: 4, radius: 1.0, color: [1.2, 2, 3.5], degreesPerSecond: -45, owner: circleOwner);
+                AddGroundDisk(root, "Ground glow", radius: 1.8, color: [.5, 1.1, 2.4], DiskGlowMaterial, owner: circleOwner);
                 AddLayer(root, new Layer("Rising motes")
                 {
                     Rate = 40, Shape = EmitShape.GroundCircle, ShapeSize = [1.5], ShapeCenter = [0, .05, 0], Velocity = [0, .9, 0], VelocitySpread = [.05, .3, .05],
@@ -235,8 +236,8 @@ public static partial class ParticleSamples
                     ColorStart = [1.5, 2.4, 4, 1], ColorEnd = [.6, 1, 3, 1], Alpha = [(0, 0), (.2, 1), (1, 0)]
                 });
                 root.Comment("Reference · Magic circle (looping)\nTwo ground-aligned procedural rings (Direct Draw) turning in " +
-                    "opposite directions by Effect Age, a glow projected on the ground (Direct Decal Renderer) and motes rising from the rim.\n" +
-                    "魔法陣。地面に沿った 2 つのリングが逆向きに回り、地面に光を投影し（デカール）、縁から光の粒が上がります。");
+                    "opposite directions by Effect Age, a soft round glow just above the ground and motes rising from the rim.\n" +
+                    "魔法陣。地面に沿った 2 つのリングが逆向きに回り、地面のすぐ上にやわらかい丸い光があり、縁から光の粒が上がります。");
                 break;
             case "ReferencePortal":
                 AddCircle(root, "Portal rim", shape: 20, radius: 1.4, color: [2.2, .6, 3.5], degreesPerSecond: 60, upright: true);
@@ -690,32 +691,12 @@ public static partial class ParticleSamples
         }, color, placement, duration);
     }
 
-    // #171 a decal projected down onto the ground at the effect origin: a Direct Decal Renderer whose box is size metres
-    // (width, depth, length) and whose color fades out over fadeSeconds. No material: the engine's default decal look.
-    private static void AddDecal(Builder root, string name, double[] size, double[] color, double fadeSeconds)
-    {
-        var child = DirectDrawSchema.CreateDecalChild(out var card, out _);
-        var render = child.Nodes.Single(node => node.Id == card).ChildGraph!;
-        var output = render.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
-        var sizeDefinition = GraphNodeDefinition.All.Single(item => item.Kind.Value == "FloatX3");
-        var sizeNode = new GraphNodeSnapshot(Guid.NewGuid(), sizeDefinition.Kind, name + " size", 600, 300,
-            sizeDefinition.PortType, sizeDefinition.PortCategory,
-            Parameters: [new("value", "vector3", JsonSerializer.SerializeToElement(size))]);
-        render = render with
-        {
-            Nodes = [.. render.Nodes, sizeNode],
-            Connections = [.. render.Connections.Where(edge => !(edge.TargetNodeId == output.Id && edge.TargetPortId == "size")),
-                new(sizeNode.Id, output.Id, "size")]
-        };
-        child = child with { Nodes = child.Nodes.Select(node => node.Id == card ? node with { ChildGraph = render } : node).ToArray() };
-        var draw = root.AddChild(DirectDrawSchema.KindName, name, child);
-        root.Replace(draw, DirectDrawAuthoring.WithFade(root.Node(draw), fadeSeconds, color));
-    }
-
     // A flat square 1 cm above the ground whose material draws something round: a glow, a scorch mark.
-    private static void AddGroundDisk(Builder root, string name, double radius, double[] color, ProceduralRecipe material, double fadeSeconds = 1e6)
+    private static void AddGroundDisk(Builder root, string name, double radius, double[] color, ProceduralRecipe material, double fadeSeconds = 1e6,
+        Guid? owner = null)
     {
         var placement = root.Add("Transform", name + " placement", ("position", "vector3", new[] { 0, .01, 0 }), ("rotation", "vector3", new[] { 90d, 0, 0 }), ("scale", "vector3", new[] { radius, radius, 1 }));
+        if (owner is { } at) root.Wire(at, placement, "parent", "value");
         AddDirectModel(root, name, new ProceduralRecipe { Shape = 14, SegmentsU = 1, SegmentsV = 1, Size = [2, 2, 1] }, color, placement, fadeSeconds, material);
     }
 
@@ -728,7 +709,7 @@ public static partial class ParticleSamples
 
     // A ring-like model turning about its axis by degreesPerSecond; upright stands it on the XY plane.
     private static void AddCircle(Builder root, string name, int shape, double radius, double[] color, double degreesPerSecond,
-        bool upright = false)
+        bool upright = false, Guid? owner = null)
     {
         var age = root.Add("EffectAge", name + " age");
         var degrees = root.Add("Multiply", name + " degrees", ("b", "float", degreesPerSecond));
@@ -743,6 +724,7 @@ public static partial class ParticleSamples
         root.Wire(axis, turn, "rotation");
         var stand = root.Add("Transform", name + " placement", ("position", "vector3", upright ? new[] { 0, 1.6, 0 } : new[] { 0, .02, 0 }),
             ("rotation", "vector3", upright && !stands ? new[] { 90d, 0, 0 } : new[] { 0d, 0, 0 }), ("scale", "vector3", new[] { radius, radius, radius }));
+        if (owner is { } at) root.Wire(at, stand, "parent", "value");
         root.Wire(stand, turn, "parent", "value");
         AddDirectModel(root, name, new ProceduralRecipe
         {

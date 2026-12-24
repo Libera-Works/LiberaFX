@@ -605,8 +605,8 @@ CPU
 ReferenceMagicCircle
 {: .doc-card-title}
 
-地面に描く魔法陣。Decal Renderer を使います。  
-CPU · [Decal](decal-renderer.md)
+地面に描く魔法陣。回る輪と、その下のやわらかい光、上がる光の粒。  
+CPU · [Direct Draw](direct-draw.md)
 {: .doc-card-desc}
 
 </div>

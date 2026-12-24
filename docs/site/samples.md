@@ -605,8 +605,8 @@ CPU
 ReferenceMagicCircle
 {: .doc-card-title}
 
-A magic circle that lies on the ground: the Decal Renderer.  
-CPU · [Decal](decal-renderer.md)
+A magic circle that lies on the ground: rings that turn, a soft glow under them and rising motes.  
+CPU · [Direct Draw](direct-draw.md)
 {: .doc-card-desc}
 
 </div>

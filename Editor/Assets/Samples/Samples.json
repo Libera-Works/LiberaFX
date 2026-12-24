@@ -56,7 +56,7 @@
       "CpuDroneShowBreak": { "en": "Lights that never die fly from shape to shape. They make way for a visitor, and those it hits fall.", "ja": "消えない光が、形から形へ飛びます。近づくものをよけ、当たった光は落ちます。", "pages": ["particle-goals"], "picture": 3 },
       "ReferenceSplash": { "en": "Drops, mist and a ring of waves where something falls into water.", "ja": "物が水に落ちた所の、しずく、霧、波の輪。", "pages": [], "picture": 1 },
       "ReferenceAura": { "en": "A ring at the feet and light that rises around a character.", "ja": "足もとの輪と、キャラクターのまわりに立ちのぼる光。", "pages": [], "picture": 2 },
-      "ReferenceMagicCircle": { "en": "A magic circle that lies on the ground: the Decal Renderer.", "ja": "地面に描く魔法陣。Decal Renderer を使います。", "pages": ["decal-renderer"], "picture": 2 },
+      "ReferenceMagicCircle": { "en": "A magic circle that lies on the ground: rings that turn, a soft glow under them and rising motes.", "ja": "地面に描く魔法陣。回る輪と、その下のやわらかい光、上がる光の粒。", "pages": ["direct-draw"], "picture": 2 },
       "ReferencePortal": { "en": "A portal with a turning spiral and a ragged rim.", "ja": "うずが回り、ふちがゆれるポータル。", "pages": [], "picture": 2 },
       "DirectTornado": { "en": "A tornado without particles: models made by Sweep that turn around each other.", "ja": "粒子を使わない竜巻。Sweep で作ったモデルが回ります。", "pages": ["procedural-resources"], "picture": 1 },
       "DirectVine": { "en": "A vine that grows, and leaves that open behind its tip.", "ja": "伸びていくつると、あとから開く葉。", "pages": ["procedural-resources"], "picture": 3 },

@@ -578,6 +578,12 @@
     },
     {
       "file": "Editor/Assets/Samples/ReferenceMagicCircle.lfxproj",
+      "node": "8ded0143-2146-4493-9485-61d66eeacbf1",
+      "kind": "ProceduralModel",
+      "program": "1bfe9af38db1b90e"
+    },
+    {
+      "file": "Editor/Assets/Samples/ReferenceMagicCircle.lfxproj",
       "node": "20e9ddb4-9033-478a-9536-06f9af506d2b",
       "kind": "ProceduralModel",
       "program": "cad7c7fb4806832b"

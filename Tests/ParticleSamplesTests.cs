@@ -49,13 +49,35 @@ internal static class ParticleSamplesTests
         return parameter with { Value = JsonSerializer.SerializeToElement(state) };
     }
 
+    // #503: without an Engine Material, which no bundled sample can bring, a decal is a flat square in every engine.
+    private static void RequireNoBareDecal(string name, GraphSnapshot graph)
+    {
+        foreach (var node in graph.Nodes)
+        {
+            if (DecalRenderer.Is(node.Kind)) throw new InvalidOperationException($"{name}: the decal '{node.Name}' shows as a square.");
+            if (node.ChildGraph is { } child) RequireNoBareDecal(name, child);
+        }
+    }
+
+    // #503: all of the magic circle stands where its owner stands, and goes with it.
+    private static void RequireAtOwner(string name, GraphSnapshot graph)
+    {
+        bool FromOwner(Guid id) => graph.Nodes.Any(node => node.Id == id && OwnerMatrixLowering.IsNode(node.Kind)) ||
+            graph.Connections.Any(edge => edge.TargetNodeId == id && FromOwner(edge.SourceNodeId));
+        foreach (var draw in graph.Nodes.Where(node => DirectDrawSchema.IsNode(node.Kind)))
+            if (!graph.Connections.Any(edge => edge.TargetNodeId == draw.Id && edge.TargetPortId == "drawMatrix" && FromOwner(edge.SourceNodeId)))
+                throw new InvalidOperationException($"{name}: '{draw.Name}' does not follow the owner.");
+    }
+
     public static void Run()
     {
+        RequireAtOwner("ReferenceMagicCircle", ParticleSamples.Create("ReferenceMagicCircle"));
         foreach (var name in ParticleSamples.Names)
         {
             Console.WriteLine("Validating particle sample: " + name);
             var graph = ParticleSamples.Create(name);
             GraphValidator.ValidateDocument(graph);
+            RequireNoBareDecal(name, graph);
             using var saved = new MemoryStream();
             ParticleSamples.SaveAsync(saved, name).GetAwaiter().GetResult();
             if (JsonSerializer.Deserialize<LiberaFx.Models.Project.LiberaFxProjectDocument>(saved.ToArray(),

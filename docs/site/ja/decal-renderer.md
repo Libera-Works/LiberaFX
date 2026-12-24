@@ -34,7 +34,7 @@ title: Decal
 4. Direct Draw のそのカードの Material ピンに **Engine Material** をつなぎます。つながないとエンジンの既定の見た目になります（下記）。
 5. 消していくには Render Graph の **Color** のアルファを下げます。たとえばパーティクルの年齢で下げます。
 
-Engine Material の無いデカールは、ただの四角です。Engine Material を使わずに、やわらかい縁やちぎれた縁の跡を付けるときは、デカールの代わりに、平らな Procedural Model と Procedural Material を平らな地面の少し上に置きます。参照サンプルの **ReferenceExplosion** の焦げ跡は、この作り方です。デカールと違って、地面のでこぼこには沿いません。本物のデカールを使う同梱サンプルは **ReferenceMagicCircle**（魔法陣の下の光）と **GpuDecalLights** です。
+Engine Material の無いデカールは、ただの四角です。Engine Material を使わずに、やわらかい縁やちぎれた縁の跡を付けるときは、デカールの代わりに、平らな Procedural Model と Procedural Material を平らな地面の少し上に置きます。参照サンプルの **ReferenceExplosion** の焦げ跡と **ReferenceMagicCircle** の光は、この作り方です。デカールと違って、地面のでこぼこには沿いません。本物のデカールを使う同梱サンプルは **GpuDecalLights** です。
 
 ## 箱
 
