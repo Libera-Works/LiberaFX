@@ -81,6 +81,16 @@ void checkAccurateTolerance()
     require(lfx_lsl::LiberaMathSin(0.0f) == 0.0f && std::isnan(lfx_lsl::LiberaMathLog(-1.0f)), "accurate special values");
     require(lfx_lsl::LiberaMathPow(-2.0f, 3.0f) == -8.0f && lfx_lsl::LiberaMathPow(0.0f, 0.0f) == 1.0f, "accurate pow signs");
 }
+// a * b + c with one rounding. The fmaf of MinGW's library rounds ties wrong (13.0: 47,401 of 200,000 of the values below), so
+// there it is computed in double: the product of two floats is exact in it, and so are the sums here.
+float fusedMultiplyAdd(float a, float b, float c)
+{
+#if defined(__MINGW32__)
+    return static_cast<float>(static_cast<double>(a) * static_cast<double>(b) + static_cast<double>(c));
+#else
+    return std::fmaf(a, b, c);
+#endif
+}
 // The 2 pi wrap of huge angles must not depend on whether a GPU compiler fuses its multiply-subtract: the same wrap
 // with every multiply-subtract as one fmaf must give the same bits for any finite float beyond 65536.
 void checkWrapFusionProof()
@@ -105,7 +115,7 @@ void checkWrapFusionProof()
                 bitsValue &= 0xffff0000u;
                 auto m = 0.0f;
                 std::memcpy(&m, &bitsValue, sizeof(m));
-                fused = std::fmaf(-m, -1.7817598e-05f, std::fmaf(-m, 6.283203125f, fused));
+                fused = fusedMultiplyAdd(-m, -1.7817598e-05f, fusedMultiplyAdd(-m, 6.283203125f, fused));
             }
         }
         const auto plain = lfx_lsl::LiberaMathWrapTwoPi(x);

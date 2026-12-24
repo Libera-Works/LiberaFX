@@ -1,8 +1,6 @@
-// The pixel program of a Procedural Texture or Material (LbPixelProgram.h) on the CPU: the check of a program, and one pixel
-// of it. The operations are not written here: LbPixelShader.generated.inl is the text of the engines' shaders as C++
-// (PixelShaderCpp.cmake), so the editor's preview, Point Textures and tests see what the GPU computes.
+// The pixel program of a Procedural Texture or Material (LbPixelProgram.h) on the CPU: the check of a program, and the C
+// functions. LbPixelInterpreter.cpp runs it.
 #include "../Math/LbFloatPolicy.h"
-#include "../Gpu/LbLslCpp.h"
 #include "LbPixelInterpreter.h"
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Procedural/LbPixelProgram.h"
@@ -11,13 +9,6 @@
 #include <bitset>
 #include <cmath>
 #include <cstring>
-
-// The CPU runs textures too, so it has the registers of a bake.
-#define LIBERA_PIXEL_FORM liberafx::pixel_shader
-#define LIBERA_PIXEL_ARRAY 128
-#define LIBERA_PIXEL_BAKE 1
-#include "LbPixelShaderForm.inl"
-#undef LIBERA_PIXEL_BAKE
 
 namespace liberafx::procedural_pixel_detail
 {
@@ -306,13 +297,6 @@ auto stepWork(const Program& program, const Step& step) -> std::uint64_t
 // The work of one dispatch, pixels times plain steps: some tens of milliseconds on a slow GPU, far below the two seconds
 // after which Windows resets the driver.
 constexpr auto kLbBakeWork = std::uint64_t{1} << 27;
-
-auto interpret(const LiberaProceduralPixelProgram& program, const float* rows, std::uint32_t rowCount, float u, float v, float time,
-    LiberaProceduralPixelSampleTexture sampler, void* user, const LiberaParticleMaterialValues* particle, const float* extraCustom,
-    std::uint32_t extraCount, float rgba[4]) -> LiberaResult
-{
-    return pixel_shader::run(program, rows, rowCount, u, v, time, sampler, user, particle, extraCustom, extraCount, rgba);
-}
 } // namespace liberafx::procedural_pixel_detail
 
 extern "C" LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_validate(

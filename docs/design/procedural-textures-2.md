@@ -496,7 +496,8 @@ Pixel kind 76, operation 1060, `PixelSurfaceNormal` in `PixelInterpreter.lsl`: t
 ## 6. One source for the shader and the CPU
 
 `Core/Source/Gpu/GpuReference.cmake` already compiles shader text as C++. The interpreter and the noises go the same way.
-`LbProceduralPixel.cpp` keeps the check of a program and the entry points; its copy of every operation goes. Editor preview,
+`LbProceduralPixel.cpp` keeps the check of a program and the entry points; its copy of every operation goes, and `LbPixelInterpreter.cpp` runs the
+shader's text. Editor preview,
 Point Texture and tests then run the shader's own text. An engine SDK has no `.lsl` files, so the generated C++ is shipped with it.
 
 ## 7. Stages

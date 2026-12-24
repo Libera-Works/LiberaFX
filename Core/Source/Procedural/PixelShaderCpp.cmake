@@ -1,5 +1,5 @@
 # Writes LbPixelShader.generated.inl: the pixel program's shader sources as C++ (../Gpu/LslToCpp.cmake), which
-# LbProceduralPixel.cpp compiles. So the CPU runs the shader's own text. The file is checked in, because an engine SDK holds
+# LbPixelInterpreter.cpp compiles. So the CPU runs the shader's own text. The file is checked in, because an engine SDK holds
 # no .lsl files and Unreal builds Core without CMake. After a change of one of these sources run, from the repository:
 #   cmake -P Core/Source/Procedural/PixelShaderCpp.cmake
 # With -DCHECK=1 it writes nothing and fails when the file is old (test liberafx_pixel_shader_current).
