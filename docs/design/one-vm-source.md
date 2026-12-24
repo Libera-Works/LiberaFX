@@ -54,7 +54,7 @@ For the Curve table a test proves equal bits, and the fast functions had such a 
 - *Accurate functions.* Core computes in double and rounds once. `LiberaMath.lsl` has float only; the difference is 6e-8 to 8.5e-6.
 - *Formulas.* Lerp: `x*(1-t) + y*t` against `a + (b-a)*t`. Round at .5: away from zero against to even. Normalize: division by a root against `rsqrt`.
   Length: scaled by the largest component against plain. Noise: the same
-  algorithm, but Core has its own form with SSE2 and NEON; tested within 2e-6. It exists three times: `LbFieldNoise.h`, `GpuSupport.lsl`, `WorldField.lsl`.
+  algorithm, but Core has its own form with SSE2 and NEON; tested within 2e-6. It existed three times: `LbFieldNoise.h`, `GpuSupport.lsl`, `WorldField.lsl` (the last two are `GradientNoise.lsl` now).
 
 What this costs is visible in `PackNodeLowering.cs` (#328): to give the GPU's value on the CPU it has to put nodes around Div, Mod, Sqrt, Log, Round and others.
 
@@ -150,7 +150,7 @@ allowed inputs and the tolerance. `Tools/Write-VmFormulas.py` writes `LbVmFormul
 | Pixel program | Round, Sign, Sqrt, Lerp, Smoothstep | one source |
 | Double on the CPU | Sin, Cos, Exp, Log, Pow, Ease | one source, two precisions; also in the pixel program |
 | Whole numbers | Mod | one source, exact; also in the pixel program |
-| Noises | Gradient Noise, FBM, Turbulence, Curl | open: two copies in the shaders and one in Core |
+| Noises | Gradient Noise, FBM, Turbulence, Curl | one text for all shaders (`GradientNoise.lsl`); Core keeps its own form for four numbers at a time, a pair within 2e-6 (`liberafx_gpu_reference_tests`) |
 | Table operations | Add, Subtract, Multiply, Divide | open |
 | Constraints | contacts, friction, the step of a link | open, after the extension below |
 

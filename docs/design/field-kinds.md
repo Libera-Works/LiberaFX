@@ -51,7 +51,7 @@
 - **Noise**: q = (p − Offset) × 周波数 + 流れる速さ × 時間 ×(1,1,1)。Force = カール ノイズ(q, seed, オクターブ, gain 0.5) × Strength（カール ノイズの RMS の大きさは約 0.5 なので、Strength はおよそ典型的な押す強さの 2 倍）、Influence = (FBM(q, hash(seed ^ 0x5bd1e995)) + 1) / 2。Inside = 1、Distance = 0。
 - **Gradient**: t = clamp(dot(p − Offset, End) / |End|², 0, 1)。Influence = Along = t、Force = End の向き × Strength × t、Tangent = End の向き、最寄り点 = Offset + End × t、Inside = 生の t が 0〜1 のとき 1。
 - **Radial**: d = |p − Offset|、Influence = (1 − d / Radius)^Falloff（d < Radius）、Force = 外向き × Strength × Influence。
-- ノイズは GpuSupport.lsl の勾配ノイズ / FBM / カール ノイズと同じ式。Fluid のシェーダーは WorldField.lsl だけを import するので、WorldField.lsl に `LiberaWorldField` 接頭辞で複製した。CPU は `Core/Source/Fields/LbFieldNoise.h`（float で同じ計算）。
+- ノイズは `Core/Shared/Shaders/GpuShared/GradientNoise.lsl` の勾配ノイズ / FBM / カール ノイズ。GPU VM のノイズ命令と同じファイルを使う（#395）。CPU は `Core/Source/Fields/LbFieldNoise.h`（float で同じ計算）。
 - GPU パック: 1 語目 = パターン、3 = 半径、4〜6 = End、8〜10 = 原点、11 = 周波数、12 = オクターブ、13 = シード、14 = 速さ、15 = Falloff、17 = 時間、19 = 強さ。
 
 ## 6. Derived Field（完了 2026-12-09）

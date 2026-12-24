@@ -10,7 +10,7 @@
   "version": 4,
   "prefix": "LiberaGpuRenderBatch",
   "source": "GpuRenderGraphBatch.lsl",
-  "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/VmFormulas.generated.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../GpuRenderGraph/GpuRenderGraphEval.lsl" ],
+  "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/VmFormulas.generated.lsl", "../GpuShared/GradientNoise.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../GpuRenderGraph/GpuRenderGraphEval.lsl" ],
   "resources": [
     { "name": "Particles", "kind": "buffer", "type": "LiberaParticle" },
     { "name": "CustomData", "kind": "buffer", "type": "uint" },

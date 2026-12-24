@@ -707,44 +707,12 @@ float LiberaGpuEase(float t, float type)
 }
 #endif
 
-#ifndef LIBERA_IMPORT_GPUSUPPORT
-#define LIBERA_IMPORT_GPUSUPPORT
-// GPU particle math and noise support (stable ABI: the CPU interpreter and the editor preview
-// compute the same values; Converter/Gpu.Tests holds the canonical references).
-// Original engine-neutral algorithms, no bindings. Imported by the GPU particle modules, after Random.lsl and
-// VmFormulas.generated.lsl, which has the operations that the CPU VM shares (#395).
+#ifndef LIBERA_IMPORT_GRADIENTNOISE
+#define LIBERA_IMPORT_GRADIENTNOISE
+// The 3D gradient noise of LIBERA FX in the shaders, once for all of them (#395): the noise instructions of the GPU VM and the noise of
+// World Fields, in particles and in fluids. Core has the same algorithm for four numbers at a time (Core/Source/Fields/LbFieldNoise.h,
+// for its speed); liberafx_gpu_reference_tests holds the two together. Imported after Random.lsl. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
-
-bool LiberaGpuIsFinite(float a) { return (asuint(a) & 0x7f800000u) != 0x7f800000u; }
-bool LiberaGpuIsFinite(float2 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y); }
-bool LiberaGpuIsFinite(float3 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z); }
-bool LiberaGpuIsFinite(float4 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z) && LiberaGpuIsFinite(a.w); }
-float LiberaGpuFiniteOrZero(float a) { return LiberaGpuIsFinite(a) ? a : 0.0; }
-int LiberaGpuDiv(int a, int b) { if (b == 0) return 0; if (a == (-2147483647 - 1) && b == -1) return (-2147483647 - 1); return a / b; }
-uint LiberaGpuDiv(uint a, uint b) { return b == 0u ? 0u : a / b; }
-float LiberaGpuDiv(float a, float b) { return b == 0.0 ? 0.0 : a / b; }
-float2 LiberaGpuDiv(float2 a, float2 b) { return float2(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y)); }
-float3 LiberaGpuDiv(float3 a, float3 b) { return float3(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z)); }
-float4 LiberaGpuDiv(float4 a, float4 b) { return float4(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z), LiberaGpuDiv(a.w, b.w)); }
-int LiberaGpuAbs(int a) { return a == (-2147483647 - 1) ? a : abs(a); }
-uint LiberaGpuAbs(uint a) { return a; }
-int LiberaGpuSign(int a) { return a > 0 ? 1 : (a < 0 ? -1 : 0); }
-uint LiberaGpuSign(uint a) { return a > 0u ? 1u : 0u; }
-// The interpreter runs these four lanes at once.
-float4 LiberaGpuMin(float4 a, float4 b) { return float4(LiberaGpuMin(a.x, b.x), LiberaGpuMin(a.y, b.y), LiberaGpuMin(a.z, b.z), LiberaGpuMin(a.w, b.w)); }
-float4 LiberaGpuMax(float4 a, float4 b) { return float4(LiberaGpuMax(a.x, b.x), LiberaGpuMax(a.y, b.y), LiberaGpuMax(a.z, b.z), LiberaGpuMax(a.w, b.w)); }
-float4 LiberaGpuClamp(float4 a, float4 low, float4 high)
-{
-    return float4(LiberaGpuClamp(a.x, low.x, high.x), LiberaGpuClamp(a.y, low.y, high.y), LiberaGpuClamp(a.z, low.z, high.z), LiberaGpuClamp(a.w, low.w, high.w));
-}
-int LiberaGpuMod(int a, int b) { if (b == 0 || (a == (-2147483647 - 1) && b == -1)) return 0; return a % b; }
-uint LiberaGpuMod(uint a, uint b) { return b == 0u ? 0u : a % b; }
-float LiberaGpuRemap(float a, float2 sourceRange, float2 targetRange)
-{
-    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(sourceRange) || !LiberaGpuIsFinite(targetRange) || sourceRange.x == sourceRange.y) return 0.0;
-    float t = LiberaGpuDiv(a - sourceRange.x, sourceRange.y - sourceRange.x);
-    return LiberaGpuFiniteOrZero(targetRange.x + t * (targetRange.y - targetRange.x));
-}
 
 // Gradient lattice uses six unit axis directions; convex interpolation bounds value to [-1,1].
 // Quintic interpolation and its exact derivative give a C2 scalar potential. Octave loops stay
@@ -758,7 +726,8 @@ float3 LiberaGpuLatticeGradient(int3 cell, uint seed)
     if (direction < 4u) return float3(0.0, signValue, 0.0);
     return float3(0.0, 0.0, signValue);
 }
-bool LiberaGpuNoiseDomain(float3 p) { return LiberaGpuIsFinite(p) && max(max(abs(p.x), abs(p.y)), abs(p.z)) <= 1048576.0; }
+// NaN fails every comparison, and infinity is beyond the bound.
+bool LiberaGpuNoiseDomain(float3 p) { return abs(p.x) <= 1048576.0 && abs(p.y) <= 1048576.0 && abs(p.z) <= 1048576.0; }
 float4 LiberaGpuGradientNoiseDerivative3D(float3 p, uint seed)
 {
     if (!LiberaGpuNoiseDomain(p)) return float4(0.0, 0.0, 0.0, 0.0);
@@ -785,7 +754,7 @@ float4 LiberaGpuGradientNoiseDerivative3D(float3 p, uint seed)
 float LiberaGpuGradientNoise3D(float3 p, uint seed) { return clamp(LiberaGpuGradientNoiseDerivative3D(p, seed).x, -1.0, 1.0); }
 bool LiberaGpuFractalDomain(float3 p, int octaves, float gain)
 {
-    if (octaves < 1 || octaves > 8 || !LiberaGpuIsFinite(gain) || gain < 0.0 || gain > 1.0 || !LiberaGpuNoiseDomain(p)) return false;
+    if (octaves < 1 || octaves > 8 || !(gain >= 0.0) || gain > 1.0 || !LiberaGpuNoiseDomain(p)) return false;
     float highestFrequency = float(1u << uint(octaves - 1));
     return max(max(abs(p.x), abs(p.y)), abs(p.z)) <= 1048576.0 / highestFrequency;
 }
@@ -906,6 +875,46 @@ float3 LiberaGpuCurlNoise(float3 p, uint seed, int octaves, float gain)
     // Dividing by that keeps the RMS magnitude near 0.5 (components rarely beyond 1.2) for every octave count and
     // gain. The scale depends only on the parameters, so div(curl) = 0 is preserved.
     return float3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
+}
+#endif
+
+#ifndef LIBERA_IMPORT_GPUSUPPORT
+#define LIBERA_IMPORT_GPUSUPPORT
+// GPU particle math support (stable ABI: the CPU interpreter and the editor preview
+// compute the same values; Converter/Gpu.Tests holds the canonical references).
+// Original engine-neutral algorithms, no bindings. Imported by the GPU particle modules, after Random.lsl and
+// VmFormulas.generated.lsl, which has the operations that the CPU VM shares (#395).
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+bool LiberaGpuIsFinite(float a) { return (asuint(a) & 0x7f800000u) != 0x7f800000u; }
+bool LiberaGpuIsFinite(float2 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y); }
+bool LiberaGpuIsFinite(float3 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z); }
+bool LiberaGpuIsFinite(float4 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z) && LiberaGpuIsFinite(a.w); }
+float LiberaGpuFiniteOrZero(float a) { return LiberaGpuIsFinite(a) ? a : 0.0; }
+int LiberaGpuDiv(int a, int b) { if (b == 0) return 0; if (a == (-2147483647 - 1) && b == -1) return (-2147483647 - 1); return a / b; }
+uint LiberaGpuDiv(uint a, uint b) { return b == 0u ? 0u : a / b; }
+float LiberaGpuDiv(float a, float b) { return b == 0.0 ? 0.0 : a / b; }
+float2 LiberaGpuDiv(float2 a, float2 b) { return float2(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y)); }
+float3 LiberaGpuDiv(float3 a, float3 b) { return float3(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z)); }
+float4 LiberaGpuDiv(float4 a, float4 b) { return float4(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z), LiberaGpuDiv(a.w, b.w)); }
+int LiberaGpuAbs(int a) { return a == (-2147483647 - 1) ? a : abs(a); }
+uint LiberaGpuAbs(uint a) { return a; }
+int LiberaGpuSign(int a) { return a > 0 ? 1 : (a < 0 ? -1 : 0); }
+uint LiberaGpuSign(uint a) { return a > 0u ? 1u : 0u; }
+// The interpreter runs these four lanes at once.
+float4 LiberaGpuMin(float4 a, float4 b) { return float4(LiberaGpuMin(a.x, b.x), LiberaGpuMin(a.y, b.y), LiberaGpuMin(a.z, b.z), LiberaGpuMin(a.w, b.w)); }
+float4 LiberaGpuMax(float4 a, float4 b) { return float4(LiberaGpuMax(a.x, b.x), LiberaGpuMax(a.y, b.y), LiberaGpuMax(a.z, b.z), LiberaGpuMax(a.w, b.w)); }
+float4 LiberaGpuClamp(float4 a, float4 low, float4 high)
+{
+    return float4(LiberaGpuClamp(a.x, low.x, high.x), LiberaGpuClamp(a.y, low.y, high.y), LiberaGpuClamp(a.z, low.z, high.z), LiberaGpuClamp(a.w, low.w, high.w));
+}
+int LiberaGpuMod(int a, int b) { if (b == 0 || (a == (-2147483647 - 1) && b == -1)) return 0; return a % b; }
+uint LiberaGpuMod(uint a, uint b) { return b == 0u ? 0u : a % b; }
+float LiberaGpuRemap(float a, float2 sourceRange, float2 targetRange)
+{
+    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(sourceRange) || !LiberaGpuIsFinite(targetRange) || sourceRange.x == sourceRange.y) return 0.0;
+    float t = LiberaGpuDiv(a - sourceRange.x, sourceRange.y - sourceRange.x);
+    return LiberaGpuFiniteOrZero(targetRange.x + t * (targetRange.y - targetRange.x));
 }
 
 // #182 Decompose Transform (interpreter opcode 66): the CPU Decompose Transform (Core/Source/Math/LbTypedRotation.cpp

@@ -1,5 +1,5 @@
 // #291: the GPU interpreter's operand-only operations, compiled from the shader sources (GpuShared/LiberaMath.lsl,
-// Random.lsl, GpuSupport.lsl, GpuInterpreterCore.lsl; see GpuReference.cmake and LbLslCpp.h), behind the C ABI
+// Random.lsl, GradientNoise.lsl, GpuSupport.lsl, GpuInterpreterCore.lsl; see GpuReference.cmake and LbLslCpp.h), behind the C ABI
 // libera_gpu_pure_operation. The converter's tests and the engine GPU reference cases read the GPU's values here, so
 // no hand-written copy of the shader maths exists (decision 2 of docs/design/shared-contracts.md).
 #include "../Math/LbFloatPolicy.h"
@@ -39,6 +39,7 @@ inline void storeRegisters(uint, uint) noexcept {}
 #include "LiberaMath.lsl.inl"
 #include "Random.lsl.inl"
 #include "VmFormulas.generated.lsl.inl"
+#include "GradientNoise.lsl.inl"
 #include "GpuSupport.lsl.inl"
 #include "GpuLayout.generated.lsl.inl"
 #include "GpuInterpreterCore.lsl.inl"

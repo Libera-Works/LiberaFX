@@ -177,15 +177,9 @@ float3 LiberaShallowHll(float3 left, float3 right, int axis)
         plus * minus * (right - left)) / max(plus - minus, 0.000001);
 }
 
-uint LiberaFluidNoiseHash(uint value)
-{
-    value ^= value >> 16u; value *= 0x7feb352du;
-    value ^= value >> 15u; value *= 0x846ca68bu;
-    return value ^ (value >> 16u);
-}
 float LiberaFluidNoiseCorner(int2 cell, uint seed)
 {
-    uint value = LiberaFluidNoiseHash(uint(cell.x) ^ LiberaFluidNoiseHash(uint(cell.y)) ^ LiberaFluidNoiseHash(seed));
+    uint value = LiberaGpuHash(uint(cell.x) ^ LiberaGpuHash(uint(cell.y)) ^ LiberaGpuHash(seed));
     return float(value & 0x00ffffffu) / 8388607.5 - 1.0;
 }
 float3 LiberaFluidNoiseDerivative(float2 position, uint seed)
@@ -247,7 +241,7 @@ float2 LiberaFluidAuthoredForce(int2 cell, float density, float temperature)
             LIBERA_LOOP for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z)) break;
-                uint seed = LiberaFluidNoiseHash(uint(noise.y) ^ uint(octave));
+                uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 float3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
                 if (kind == 2) force += amplitude * frequency * float2(n.z, -n.y);
                 else force += amplitude * float2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);

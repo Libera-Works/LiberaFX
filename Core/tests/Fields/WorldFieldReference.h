@@ -122,7 +122,7 @@ inline float gradient(const Float3 &p, std::uint32_t seed) noexcept
     return std::clamp(gradientDerivative(p, seed)[0], -1.0f, 1.0f);
 }
 
-// Weighted absolute gradient noise, 0..1 (GpuSupport.lsl LiberaGpuTurbulence).
+// Weighted absolute gradient noise, 0..1 (GradientNoise.lsl LiberaGpuTurbulence).
 inline float turbulence(const Float3 &p, std::uint32_t seed, std::int32_t octaves, float gain) noexcept
 {
     if (!fractalDomain(p, octaves, gain)) return 0.0f;
@@ -232,7 +232,7 @@ inline Float3 curl(const Float3 &p, std::uint32_t seed, std::int32_t octaves, fl
         amplitude *= gain;
         frequency *= 2.0f;
     }
-    // RMS near 0.5 for every octave count and gain (see GpuSupport.lsl LiberaGpuCurlNoise).
+    // RMS near 0.5 for every octave count and gain (see GradientNoise.lsl LiberaGpuCurlNoise).
     const auto scale = 0.4f * weight / std::sqrt(frequencyWeight);
     // dx.yzw = gradient: [1]=x, [2]=y, [3]=z.
     return {(dz[2] - dy[3]) * scale, (dx[3] - dz[1]) * scale, (dy[1] - dx[2]) * scale};

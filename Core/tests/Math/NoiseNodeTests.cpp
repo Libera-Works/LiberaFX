@@ -1,4 +1,4 @@
-// #166 CPU noise nodes: the GPU formulas (values recorded from the GPU noise of GpuSupport.lsl),
+// #166 CPU noise nodes: the GPU formulas (values recorded from the GPU noise of GradientNoise.lsl),
 // determinism, the curl magnitude, domain guards and registration as built-in nodes.
 #include "../../Source/Fields/LbFieldNoise.h"
 #include "../../Source/Math/LbNoiseNodes.h"

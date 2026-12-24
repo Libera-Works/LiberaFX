@@ -14,8 +14,7 @@
 #endif
 
 // Procedural Field noise (docs/design/field-kinds.md) and the CPU noise nodes (#166): the CPU twin of the gradient, FBM and curl noise in
-// Core/Shared/Shaders/WorldField/WorldField.lsl (itself a copy of GpuSupport.lsl's, so Fluid shaders that
-// import WorldField.lsl without GpuSupport.lsl have it too). Float arithmetic, as on the GPU.
+// Core/Shared/Shaders/GpuShared/GradientNoise.lsl, for four numbers at a time. Float arithmetic, as on the GPU.
 namespace liberafx::world_field::noise
 {
 using Float3 = std::array<float, 3>;
@@ -51,7 +50,7 @@ inline bool domain(const Float3 &p) noexcept
 // of six axis directions, so its dot product with the offset is one of six signed offsets (looked up), and its other two
 // gradient lanes are zero. Leaving out the products with those zeros can only change the sign of a zero term, and no
 // sum sees that: each starts at +0 and adding a zero of either sign never turns it into -0. Every other operation and
-// its order is that of WorldField.lsl, so the bits are too. This needs no fused multiply-add (LbFloatPolicy.h).
+// its order is that of GradientNoise.lsl, so the bits are too. This needs no fused multiply-add (LbFloatPolicy.h).
 struct Lattice final
 {
     // Per corner: the hash of its position, the six signed offsets, and {weight, its derivative in x, y, z}.
@@ -211,7 +210,7 @@ inline float gradient(const Float3 &p, std::uint32_t seed) noexcept
     return std::clamp(latticeValue(at, seed), -1.0f, 1.0f);
 }
 
-// Weighted absolute gradient noise, 0..1 (GpuSupport.lsl LiberaGpuTurbulence).
+// Weighted absolute gradient noise, 0..1 (GradientNoise.lsl LiberaGpuTurbulence).
 inline float turbulence(const Float3 &p, std::uint32_t seed, std::int32_t octaves, float gain) noexcept
 {
     if (!fractalDomain(p, octaves, gain)) return 0.0f;
@@ -279,7 +278,7 @@ inline Float3 curl(const Float3 &p, std::uint32_t seed, std::int32_t octaves, fl
         amplitude *= gain;
         frequency *= 2.0f;
     }
-    // RMS near 0.5 for every octave count and gain (see GpuSupport.lsl LiberaGpuCurlNoise).
+    // RMS near 0.5 for every octave count and gain (see GradientNoise.lsl LiberaGpuCurlNoise).
     const auto scale = 0.4f * weight / std::sqrt(frequencyWeight);
     // dx.yzw = gradient: [1]=x, [2]=y, [3]=z.
     return {(dz[2] - dy[3]) * scale, (dx[3] - dz[1]) * scale, (dy[1] - dx[2]) * scale};

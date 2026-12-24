@@ -9,7 +9,7 @@
   "prefix": "LiberaFluid",
   "source": "Fluid2D.lsl",
   // World forces (world-layers.md §4.6) read the packed World Field bindings of W6-1.
-  "imports": [ "../GpuShared/LiberaMath.lsl", "../WorldField/WorldField.lsl" ],
+  "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/GradientNoise.lsl", "../WorldField/WorldField.lsl" ],
   "resources": [
     { "name": "Read0", "kind": "buffer", "type": "float4" },
     { "name": "Read1", "kind": "buffer", "type": "float4" },

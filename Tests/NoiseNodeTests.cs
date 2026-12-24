@@ -9,7 +9,7 @@ using LiberaFx.Services.Samples;
 
 // #166 CPU noise nodes and the Noise Force module, on the native runtime: a CPU particle whose Update sets
 // Position = Curl Noise(Position) moves every particle to exactly the GPU reference value (GpuNoise, the C# twin of
-// GpuSupport.lsl); the Noise Force module compiles, swirls a fountain and is deterministic.
+// GradientNoise.lsl); the Noise Force module compiles, swirls a fountain and is deterministic.
 internal static class NoiseNodeTests
 {
     public static void Run()
