@@ -537,7 +537,8 @@ class Geometry final {
         }
         const auto* normals = normals_.empty() ? nullptr : normals_.data();
         result = libera_ribbon_topology_generate_strips(topology_.get(), points, pointCount, normals, &options, mode,
-            loopFlags, widthScale, color, nullptr, 0, nullptr, 0, &counts_);
+            loopFlags, widthScale, color, vertices_.data(), static_cast<std::uint32_t>(vertices_.size()), indices_.data(),
+            static_cast<std::uint32_t>(indices_.size()), &counts_);
         if (result == LIBERA_INSUFFICIENT_WORK)
         {
             if (vertices_.size() < counts_.vertices) vertices_.resize(counts_.vertices);

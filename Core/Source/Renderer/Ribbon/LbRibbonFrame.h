@@ -23,7 +23,7 @@ inline auto normalized(Vec3 value) -> Vec3
     return {value.x / magnitude, value.y / magnitude, value.z / magnitude};
 }
 
-struct Frame { Vec3 tangent, side; };
+struct Frame { Vec3 tangent, side, reference; };
 inline auto frameDot(Vec3 a, Vec3 b) -> double { return a.x * b.x + a.y * b.y + a.z * b.z; }
 
 // The strip direction at current (unit, or zero for a strip of one distinct point). previous/current/next are
@@ -131,7 +131,7 @@ inline auto frame(const LiberaRibbonPoint* points, uint32_t previous, uint32_t c
     {
         side = {-side.x, -side.y, -side.z};
     }
-    return {tangent, side};
+    return {tangent, side, reference};
 }
 
 }

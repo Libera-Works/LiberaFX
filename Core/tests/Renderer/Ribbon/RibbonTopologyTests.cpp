@@ -2,6 +2,7 @@
 #include "../../TestCheck.h"
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <limits>
 #include <unordered_set>
 #include <vector>
@@ -402,9 +403,98 @@ void uniqueIds()
     libera_ribbon_topology_destroy(topology);
 }
 
+// #487: the mesh of all strips is that of libera_ribbon_generate_strip for each of them, bit for bit: strips of two points, smooth ones
+// with bends, rings, both modes, every facing. A corner that overflows in the second strip changes nothing in the caller's storage.
+void stripsAreThoseOfOneStrip()
+{
+    auto links = LiberaRibbonTopologyDesc{LIBERA_RIBBON_TOPOLOGY_SPATIAL, 0, 0, 0, 512, 1, 1, 0, 1};
+    links.radius = 1.4f;
+    links.maxNeighbors = 5;
+    auto smooth = LiberaRibbonTopologyDesc{LIBERA_RIBBON_TOPOLOGY_CHAIN, 0, 0, 1.2f, 512, 0.25f, 1, 0, 6};
+    smooth.curve = 1;
+    auto state = std::uint64_t{487};
+    const auto next = [&state] {
+        state = state * 6364136223846793005ull + 1442695040888963407ull;
+        return static_cast<double>(state >> 40) / 16777216.0;
+    };
+    auto compared = std::size_t{};
+    for (const auto& desc : {links, smooth})
+    {
+        auto topology = LiberaRibbonTopologyHandle{};
+        LIBERAFX_CHECK(libera_ribbon_topology_create(&desc, &topology) == LIBERA_OK);
+        auto list = std::vector<LiberaCpuParticleSnapshot>{};
+        for (auto index = 0u; index < 120; ++index)
+        {
+            auto entry = particle(index + 1, next() * 6, next() * 6, 0.05 + next());
+            entry.position[2] = next();
+            list.push_back(entry);
+        }
+        LIBERAFX_CHECK(libera_ribbon_topology_update(topology, 0, list.data(), static_cast<std::uint32_t>(list.size())) == LIBERA_OK);
+        const LiberaRibbonPoint* points = nullptr;
+        const std::uint32_t* starts = nullptr;
+        auto pointCount = 0u, stripCount = 0u;
+        LIBERAFX_CHECK(libera_ribbon_topology_strips(topology, &points, &pointCount, &starts, &stripCount) == LIBERA_OK && stripCount > 1);
+        const std::uint32_t* own = nullptr;
+        auto ownCount = 0u;
+        LIBERAFX_CHECK(libera_ribbon_topology_strip_flags(topology, &own, &ownCount) == LIBERA_OK && ownCount == stripCount);
+        const float tint[4] = {1, 1, 1, 1};
+        for (auto facing = 0u; facing < 3; ++facing)
+        for (auto mode = 0u; mode < 2; ++mode)
+        for (const auto flags : {0u, static_cast<std::uint32_t>(LIBERA_RIBBON_STRIP_CLOSED)})
+        {
+            auto options = LiberaRibbonOptions{facing, 0, 0, 0, 1, 0, 2, 3, 9};
+            auto counts = LiberaRibbonCounts{};
+            LIBERAFX_CHECK(libera_ribbon_topology_generate_strips(topology, nullptr, 0, nullptr, &options, mode, flags, 1, tint, nullptr, 0,
+                nullptr, 0, &counts) == LIBERA_INSUFFICIENT_WORK);
+            auto mesh = Mesh{std::vector<LiberaSpriteVertex>(counts.vertices), std::vector<uint32_t>(counts.indices)};
+            LIBERAFX_CHECK(libera_ribbon_topology_generate_strips(topology, nullptr, 0, nullptr, &options, mode, flags, 1, tint,
+                mesh.vertices.data(), counts.vertices, mesh.indices.data(), counts.indices, &counts) == LIBERA_OK);
+            auto vertex = 0u, index = 0u;
+            for (auto strip = 0u; strip < stripCount; ++strip)
+            {
+                const auto end = strip + 1 < stripCount ? starts[strip + 1] : pointCount;
+                auto part = LiberaRibbonCounts{};
+                auto one = Mesh{std::vector<LiberaSpriteVertex>((end - starts[strip] + 1) * 4), std::vector<uint32_t>((end - starts[strip] + 1) * 12)};
+                LIBERAFX_CHECK(libera_ribbon_generate_strip(points + starts[strip], end - starts[strip], nullptr, &options, mode,
+                    (own[strip] & LIBERA_RIBBON_STRIP_TORN) != 0 ? 0u : own[strip] | flags, // a cut strip takes no Loop (#451)
+                    one.vertices.data(), static_cast<std::uint32_t>(one.vertices.size()), one.indices.data(),
+                    static_cast<std::uint32_t>(one.indices.size()), &part) == LIBERA_OK);
+                LIBERAFX_CHECK(vertex + part.vertices <= counts.vertices && index + part.indices <= counts.indices);
+                LIBERAFX_CHECK(std::memcmp(mesh.vertices.data() + vertex, one.vertices.data(), part.vertices * sizeof(LiberaSpriteVertex)) == 0);
+                for (auto at = 0u; at < part.indices; ++at) LIBERAFX_CHECK(mesh.indices[index + at] == one.indices[at] + vertex);
+                vertex += part.vertices;
+                index += part.indices;
+                ++compared;
+            }
+            LIBERAFX_CHECK(vertex == counts.vertices && index == counts.indices);
+        }
+        libera_ribbon_topology_destroy(topology);
+    }
+    LIBERAFX_CHECK(compared > 1000);
+
+    auto desc = LiberaRibbonTopologyDesc{LIBERA_RIBBON_TOPOLOGY_CHAIN, 0, 0, 2.0f, 16, 1, 1, 0, 1};
+    auto topology = LiberaRibbonTopologyHandle{};
+    LIBERAFX_CHECK(libera_ribbon_topology_create(&desc, &topology) == LIBERA_OK);
+    const LiberaCpuParticleSnapshot far[] = {particle(1, 0), particle(2, 1), particle(3, 10, 0, 3e38), particle(4, 11, 0, 3e38)};
+    LIBERAFX_CHECK(libera_ribbon_topology_update(topology, 0, far, 4) == LIBERA_OK);
+    const auto options = LiberaRibbonOptions{0, 0, 0, 0, 1, 0, 0, 0, 1};
+    const float tint[4] = {1, 1, 1, 1};
+    auto points = std::vector<LiberaRibbonPoint>{{0, 0, 0, 1, 1, 1, 1, 1}, {1, 0, 0, 1, 1, 1, 1, 1}, {0, 3e38f, 0, 3e38f, 1, 1, 1, 1},
+        {1e38f, 3e38f, 0, 3e38f, 1, 1, 1, 1}};
+    auto vertices = std::vector<LiberaSpriteVertex>(16);
+    auto indices = std::vector<uint32_t>(48, 77u);
+    vertices[0].x = 123;
+    auto counts = LiberaRibbonCounts{};
+    LIBERAFX_CHECK(libera_ribbon_topology_generate_strips(topology, points.data(), 4, nullptr, &options, 0, 0, 1, tint, vertices.data(), 16,
+        indices.data(), 48, &counts) == LIBERA_ARITHMETIC_OVERFLOW);
+    LIBERAFX_CHECK(vertices[0].x == 123 && indices[0] == 77u && counts.vertices == 0 && counts.indices == 0);
+    libera_ribbon_topology_destroy(topology);
+}
+
 int main()
 {
     chain();
+    stripsAreThoseOfOneStrip();
     uniqueIds();
     trail();
     style();

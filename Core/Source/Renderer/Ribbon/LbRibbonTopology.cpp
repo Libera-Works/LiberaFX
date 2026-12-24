@@ -1016,42 +1016,36 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_generate_strips(
             scaled[index] = {p.x, p.y, p.z, static_cast<float>(values[0]), static_cast<float>(values[1]),
                 static_cast<float>(values[2]), static_cast<float>(values[3]), static_cast<float>(values[4])};
         }
-        // Pass 1 sizes and validates every strip; pass 2 writes only when everything fits.
+        // One pass over every strip, into the topology's own storage (#487): the length of a strip bounds what it needs.
         const auto strips = topology->starts.size();
-        auto total = std::uint64_t{}, totalIndices = std::uint64_t{};
+        const auto planes = ribbonMode == 1 ? std::size_t{2} : std::size_t{1};
+        const auto most = (scaled.size() + strips) * planes;
+        if (topology->meshVertices.size() < most * 2) topology->meshVertices.resize(most * 2);
+        if (topology->meshIndices.size() < most * 6) topology->meshIndices.resize(most * 6);
+        auto total = std::size_t{}, totalIndices = std::size_t{};
         for (auto strip = std::size_t{}; strip < strips; ++strip)
         {
             const auto first = topology->starts[strip];
             const auto end = strip + 1 < strips ? topology->starts[strip + 1] : static_cast<std::uint32_t>(scaled.size());
             auto part = LiberaRibbonCounts{};
-            const auto stripOptions = optionsOf(*topology, *options, strip);
-            const auto result = libera_ribbon_generate_strip(scaled.data() + first, end - first,
-                normals ? normals + first * 3 : nullptr, &stripOptions, ribbonMode,
-                liberafx::ribbon_topology::drawnFlags(stripFlags, liberafx::ribbon_topology::stripFlags(*topology, strip)), nullptr, 0, nullptr, 0, &part);
-            if (result != LIBERA_OK && result != LIBERA_INSUFFICIENT_WORK) return result;
+            auto* made = topology->meshIndices.data() + totalIndices;
+            const auto result = liberafx::ribbon::writeStrip(scaled.data() + first, end - first,
+                normals ? normals + std::size_t{first} * 3 : nullptr, optionsOf(*topology, *options, strip), ribbonMode,
+                liberafx::ribbon_topology::drawnFlags(stripFlags, liberafx::ribbon_topology::stripFlags(*topology, strip)),
+                topology->meshVertices.data() + total, made, part);
+            if (result != LIBERA_OK) return result;
+            const auto offset = static_cast<std::uint32_t>(total);
+            for (auto index = 0u; index < part.indices; ++index) made[index] += offset;
             total += part.vertices;
             totalIndices += part.indices;
+            if (total > UINT32_MAX || totalIndices > UINT32_MAX) return LIBERA_ARITHMETIC_OVERFLOW;
         }
-        if (total > UINT32_MAX || totalIndices > UINT32_MAX) return LIBERA_ARITHMETIC_OVERFLOW;
         counts->vertices = static_cast<std::uint32_t>(total);
         counts->indices = static_cast<std::uint32_t>(totalIndices);
         if (total == 0) return LIBERA_OK;
         if (!vertices || !indices || vertexCapacity < total || indexCapacity < totalIndices) return LIBERA_INSUFFICIENT_WORK;
-        auto vertexOffset = 0u, indexOffset = 0u;
-        for (auto strip = std::size_t{}; strip < strips; ++strip)
-        {
-            const auto first = topology->starts[strip];
-            const auto end = strip + 1 < strips ? topology->starts[strip + 1] : static_cast<std::uint32_t>(scaled.size());
-            auto part = LiberaRibbonCounts{};
-            const auto stripOptions = optionsOf(*topology, *options, strip);
-            const auto result = libera_ribbon_generate_strip(scaled.data() + first, end - first,
-                normals ? normals + first * 3 : nullptr, &stripOptions, ribbonMode,
-                liberafx::ribbon_topology::drawnFlags(stripFlags, liberafx::ribbon_topology::stripFlags(*topology, strip)), vertices + vertexOffset, vertexCapacity - vertexOffset, indices + indexOffset, indexCapacity - indexOffset, &part);
-            if (result != LIBERA_OK) return LIBERA_INTERNAL_ERROR; // pass 1 accepted this strip
-            for (auto index = 0u; index < part.indices; ++index) indices[indexOffset + index] += vertexOffset;
-            vertexOffset += part.vertices;
-            indexOffset += part.indices;
-        }
+        std::copy_n(topology->meshVertices.data(), total, vertices);
+        std::copy_n(topology->meshIndices.data(), totalIndices, indices);
         return LIBERA_OK;
     }
     catch (const std::bad_alloc&)
