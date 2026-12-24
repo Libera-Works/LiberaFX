@@ -51,6 +51,7 @@ void LiberaFxEffect::_exit_tree()
 
 void LiberaFxEffect::_enter_tree()
 {
+    findBoneAttachments();
     if (!outOfTree_) return;
     outOfTree_ = false;
     // Left while the frame was being drawn, or taken to another tree, whose shared world does not know it.

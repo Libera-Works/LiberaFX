@@ -792,6 +792,7 @@ Result LiberaFxEffect::updateCurrentCamera(SpawnableHost& host) const
     // #128: a camera an effect maps to a view draws that view (its cull mask gets the view's layer).
     for (const auto& [view, path] : cameraViews_)
         render_views::map(String::utf8(view.c_str()), godot::Object::cast_to<Camera3D>(get_node_or_null(path)));
+    followBones();
     frameInputs_.setOwner(hostTransform(ownerHostTransform()), ownerParentIdentity());
     result = frameInputs_.publish(host);
     if (result == Result::Ok) result = publishHostQuality(host);

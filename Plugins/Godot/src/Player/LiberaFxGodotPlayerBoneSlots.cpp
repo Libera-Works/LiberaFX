@@ -94,6 +94,32 @@ void putBoneSlotMatrix(const godot::Transform3D& value, float* out)
 }
 }
 
+// This node leaves and enters the tree with everything above it, so the list stays right until then.
+void LiberaFxEffect::findBoneAttachments()
+{
+    boneAttachments_.clear();
+    for (auto* at = get_parent(); at; at = at->get_parent())
+        if (godot::Object::cast_to<godot::BoneAttachment3D>(at)) boneAttachments_.insert(boneAttachments_.begin(), godot::ObjectID(at->get_instance_id()));
+}
+
+// A BoneAttachment3D follows its bone only at the end of the frame, after every _process: an effect on it would always step
+// one frame behind the skeleton that is drawn, far from the hand in a fast swing (#287). So it follows here already. With a
+// SkeletonModifier3D the pose of this frame is not complete yet, and the attachment keeps the last one.
+void LiberaFxEffect::followBones() const
+{
+    for (const auto id : boneAttachments_) {
+        auto* attachment = godot::Object::cast_to<godot::BoneAttachment3D>(godot::ObjectDB::get_instance(id));
+        auto* skeleton = attachment ? attachment->get_skeleton() : nullptr;
+        if (!skeleton || attachment->get_override_pose()) continue;
+        auto modified = false;
+        for (auto child = 0; child < skeleton->get_child_count() && !modified; ++child) {
+            const auto* node = skeleton->get_child(child);
+            modified = node->is_class("SkeletonModifier3D") && static_cast<bool>(node->get("active"));
+        }
+        if (!modified) attachment->on_skeleton_update();
+    }
+}
+
 void LiberaFxEffect::set_bone_slot(const String& slot, const String& bones, const godot::NodePath& skeleton)
 {
     // Not into the Dictionary that the caller of set_bone_slots may still hold.

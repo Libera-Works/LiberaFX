@@ -621,6 +621,9 @@ private:
     static String ioKindName(std::uint8_t kind);
 
     Result updateCurrentCamera(SpawnableHost& host) const;
+    void findBoneAttachments();
+    void followBones() const;
+    std::vector<godot::ObjectID> boneAttachments_; // above this node, the outermost first
     // #103: gives the host every Engine Mesh its Point Sets need, from the mesh bindings.
     Result supplyPointSetMeshes(SpawnableHost& host) const;
     Result supplyPointSetTextures(SpawnableHost& host) const;

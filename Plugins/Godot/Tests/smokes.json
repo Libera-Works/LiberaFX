@@ -5365,6 +5365,21 @@
       "timeoutSeconds": 300,
       "$comment": "The CPU way of the texture import, for the Compatibility renderer: every still texture of the bundled samples, drawn by the CPU and by the GPU, texel by texel."
     },
+    "animation_sample_smoke": {
+      "files": [],
+      "repoFiles": [],
+      "renderers": [
+        "mobile"
+      ],
+      "window": false,
+      "env": {},
+      "args": [
+        "{repo}",
+        "{artifacts}"
+      ],
+      "timeoutSeconds": 300,
+      "$comment": "#287 the shipped sample for effects in animations, in a project with the add-on alone: every landing has its dust and every cut its trail, on the blade, at 60, 30 and 47 frames a second."
+    },
     "library_bundle_move_smoke": {
       "files": [
         {

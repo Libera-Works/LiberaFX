@@ -1,0 +1,110 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://addons/liberafx/samples/animations/Humanoid.glb" id="1_usotx"]
+[ext_resource type="Resource" path="res://addons/liberafx/samples/animations/SwordTrail.lfxp" id="2_ki3k2"]
+[ext_resource type="Resource" path="res://addons/liberafx/samples/animations/FootstepDust.lfxp" id="3_ejmuy"]
+
+[sub_resource type="Animation" id="Animation_3swee"]
+length = 7.6
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Figure:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 3.2, 3.325, 3.45, 7.6),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector3(0, 0, -3.6), Vector3(0, 0, 0), Vector3(0, 0, 0.105), Vector3(0, 0, 0.14), Vector3(0, 0, 0.14)]
+}
+tracks/1/type = "method"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Figure/Humanoid/AnimationPlayer")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 3.2, 3.9),
+"transitions": PackedFloat32Array(1, 1, 1),
+"values": [{
+"args": [&"Walk", 0.0],
+"method": &"play"
+}, {
+"args": [&"Idle", 0.25],
+"method": &"play"
+}, {
+"args": [&"SwordCombo", 0.10000000000000009],
+"method": &"play"
+}]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_mwyth"]
+_data = {
+&"show": SubResource("Animation_3swee")
+}
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_47h58"]
+albedo_color = Color(0.15170372, 0.13816993, 0.12315822, 1)
+metallic_specular = 0.0
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_586o2"]
+material = SubResource("StandardMaterial3D_47h58")
+size = Vector2(400, 400)
+
+[sub_resource type="Environment" id="Environment_52a6x"]
+background_mode = 1
+background_color = Color(0.11207495, 0.12315822, 0.1428257, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.5, 0.55, 0.65, 1)
+ambient_light_energy = 0.25
+
+[node name="EffectsInAnimations" type="Node3D" unique_id=1210091367]
+
+[node name="Figure" type="Node3D" parent="." unique_id=1823276497]
+
+[node name="Humanoid" type="Node3D" parent="Figure" unique_id=2024365689 instance=ExtResource("1_usotx")]
+
+[node name="Blade" type="BoneAttachment3D" parent="Figure" unique_id=2055849017]
+bone_name = "weapon_r"
+bone_idx = 23
+use_external_skeleton = true
+external_skeleton = NodePath("../Humanoid/Humanoid/Skeleton3D")
+
+[node name="Trail" type="LiberaFxEffect" parent="Figure/Blade" unique_id=271597912]
+package = ExtResource("2_ki3k2")
+autoplay = false
+clip_player = NodePath("../../Humanoid/AnimationPlayer")
+transform = Transform3D(1, 2.9141376e-07, 2.9141376e-07, 2.9141376e-07, 0, -1, -2.9141376e-07, 1, 0, -1.3987868e-07, 0.48000032, -1.5381849e-08)
+
+[node name="DustLeft" type="LiberaFxEffect" parent="Figure" unique_id=1997204694]
+package = ExtResource("3_ejmuy")
+autoplay = false
+
+[node name="DustRight" type="LiberaFxEffect" parent="Figure" unique_id=491928021]
+package = ExtResource("3_ejmuy")
+autoplay = false
+
+[node name="Show" type="AnimationPlayer" parent="." unique_id=2039750112]
+libraries/ = SubResource("AnimationLibrary_mwyth")
+autoplay = &"show"
+
+[node name="Ground" type="MeshInstance3D" parent="." unique_id=1345929054]
+mesh = SubResource("PlaneMesh_586o2")
+
+[node name="Camera" type="Camera3D" parent="." unique_id=1486568569]
+transform = Transform3D(0.41158673, -0.09987028, 0.90588206, 0, 0.9939777, 0.10958251, -0.9113706, -0.045102708, 0.40910804, 6.2, 1.8, 3.4)
+fov = 38.0
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1307579668]
+transform = Transform3D(0.57346237, -0.6513273, 0.49690396, 0, 0.6065486, 0.7950464, -0.81923187, -0.4559292, 0.3478328, 0, 4, 0)
+light_energy = 1.6
+shadow_enabled = true
+
+[node name="Fill" type="DirectionalLight3D" parent="." unique_id=444140317]
+transform = Transform3D(-0.95782626, -0.124115415, 0.25916058, 0, 0.9019051, 0.43193424, -0.28734794, 0.41371796, -0.8638684, 0, 4, 0)
+light_energy = 0.45
+
+[node name="World" type="WorldEnvironment" parent="." unique_id=605773184]
+environment = SubResource("Environment_52a6x")
