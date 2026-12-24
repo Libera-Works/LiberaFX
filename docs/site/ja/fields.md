@@ -35,7 +35,7 @@ translation_url: /fields/
 
 | ノード（World Field グラフ） | すること |
 |---|---|
-| **Collect Libera Particles** | タグが合うすべてのエフェクトのパーティクルを毎フレーム集めます。**Radius** は影響が届く距離です。**Shape** を 1 にすると、システムごとのパーティクルをトレイルのようにリボンでつなぎます（[例](#glow-near-a-stream)）。**入ったものを覚える** をオンにすると、**中心（Offset）** から Radius 以内に入ったパーティクルを、いつ・何番目に入ったかとともに記録します。外に出て **忘れるまで** の秒数が過ぎたものは忘れます。 |
+| **Collect Libera Particles** | タグが合うすべてのエフェクトのパーティクルを毎フレーム集めます。**Radius** は影響が届く距離です。**形状**（Shape）を 1 にすると、システムごとのパーティクルをトレイルのようにリボンでつなぎます（[例](#glow-near-a-stream)）。**入ったものを覚える** をオンにすると、**中心（Offset）** から Radius 以内に入ったパーティクルを、いつ・何番目に入ったかとともに記録します。外に出て **忘れるまで** の秒数が過ぎたものは忘れます。 |
 | **Primitive Field** | 近くのものを押す形（球・箱・カプセル）の Field を、選んだタグ付きで世界に置きます。[Field を公開する](#publish-a-field)を参照してください。 |
 | **Collect Libera Fields** | ほかのエフェクトが公開した、タグが合う Field を集めます。**合成**で複数の Field の混ぜ方を選びます。**足す**は力を足し合わせ（Influence は最も強いもの）、**最も強いもの**・**最も弱いもの**はそれだけを使います。どのエフェクトが先に公開しても結果は同じです。 |
 | **Collect External Shapes** | ゲーム側が **Libera Field Source** で登録した形（球、カプセル、箱。タグ、速度、強さ、4 つの Channels つき）を集めます。**Push** の **外へ** は一番近い形から外へ押し（Strength を負にすると引き寄せます）、**まわりを回る** は形の上向きの軸のまわりを回します。[ゲーム側からの Field](#fields-from-the-game)を参照してください。 |
@@ -79,7 +79,7 @@ translation_url: /fields/
 
 | 設定 | すること |
 |---|---|
-| **形** | **点**（半径の球）、**半分の大きさ**で決まる**箱**、**カプセル**（エフェクトの Y に沿った線分。半分の長さ = 半分の大きさの Y）です。箱とカプセルはエフェクトと一緒に回ります。 |
+| **形状** | **点**（半径の球）、**半分の大きさ**で決まる**箱**、**カプセル**（エフェクトの Y に沿った線分。半分の長さ = 半分の大きさの Y）です。箱とカプセルはエフェクトと一緒に回ります。 |
 | **半径**・**強さ** | 押す強さは芯（点、または箱の内側）で**強さ**、芯の外へ**半径**離れると 0 になります。強さを負にすると逆向きに押します。 |
 | **押し方** | **引き寄せ**は中心へ引き、**風**は **Direction** の向きに吹き、**渦**は Direction を軸に渦を巻きます。 |
 | **時間** | **ずっと**、**一瞬**は **Duration** 秒だけ、**弱まる**は Duration 秒かけて強さから 0 へ弱まります。時間はエフェクトの開始から数えます。公開するだけのエフェクトは、Field が続いている間は終わりません。 |
@@ -122,11 +122,11 @@ Fluid 2D・Fluid 3D は、**World Field に書き込む** をオンにすると 
 | ノード | はたらき |
 |---|---|
 | **Composite Field** | **A** と **B** につないだ 2 つの Field を合成します（Field ノードの出力をワイヤでつなぎます）。**Add** は力を足し、**Multiply** は A に B の影響度を掛けるマスク、**Blend** は **混ぜ具合**、または **重み** につないだ Field の影響度で A から B へ混ぜ、**Max** / **Min** は影響度が強い方 / 弱い方を選びます。もっと多くを合成するときは、Composite を次の Composite の A につなぎます（最大 8 段）。 |
-| **Procedural Field** | 位置の式で作る、端の無い Field です。**Noise**: カール ノイズ（たまらずに渦を巻く流れ）で、**周波数**、**オクターブ**、**流れる速さ**、**シード** を持ち、影響度は 0〜1 のノイズです。**Gradient**: **Offset** で 0、Offset + **終点** で 1 になり、終点の向きに押します。**Radial**: Offset から外へ押し、**半径** で 0 になるまで **弱まり方** の累乗で弱まります。 |
-| **Derived Field** | エフェクトがすでに持っている線から作る Field です。CPU パーティクル システムの粒を生まれた順につないだ線（**Ribbon**）、トポロジーの線（**Topology**）、または曲線の Point Set（**Curve**：Procedural Spline か Engine Spline）。**半径** の中で、いちばん近い線までの Distance、Direction、Along、Tangent と、そこへ引き寄せる **Force**（Direction × 強さ × 影響度）を返します。曲線では **流れ** が線に沿って押し（Tangent × 流れ）、**渦** が線のまわりを回します（(Tangent × Direction) × 渦）。 読むのは 4,096 点までです（Trail では、粒の数 × Trail の点の数 × [補間](particle-topology.md#interpolate) の **1 つなぎの分割数**）。超えた分は読まずに数えます（`fieldTruncations`）。 |
+| **Procedural Field** | 位置の式で作る、端の無い Field です。**Noise**: カールノイズ（たまらずに渦を巻く流れ）で、**周波数**、**オクターブ数**、**流れる速さ**、**シード** を持ち、影響度は 0〜1 のノイズです。**Gradient**: **Offset** で 0、Offset + **終点** で 1 になり、終点の向きに押します。**Radial**: Offset から外へ押し、**半径** で 0 になるまで **弱まり方** の累乗で弱まります。 |
+| **Derived Field** | エフェクトがすでに持っている線から作る Field です。CPU パーティクルシステムの粒を生まれた順につないだ線（**Ribbon**）、トポロジーの線（**Topology**）、または曲線の Point Set（**Curve**：Procedural Spline か Engine Spline）。**半径** の中で、いちばん近い線までの Distance、Direction、Along、Tangent と、そこへ引き寄せる **Force**（Direction × 強さ × 影響度）を返します。曲線では **流れ** が線に沿って押し（Tangent × 流れ）、**渦** が線のまわりを回します（(Tangent × Direction) × 渦）。 読むのは 4,096 点までです（Trail では、粒の数 × Trail の点の数 × [補間](particle-topology.md#interpolate) の **1 つなぎの分割数**）。超えた分は読まずに数えます（`fieldTruncations`）。 |
 | **Line Velocity Field** | トポロジーの線が動く速さです。**半径** の中で、いちばん近い線のいちばん近い場所の **Velocity** と、**Force** = Velocity × 強さ を返します。Trail の点は、先頭がその点を置いたときの速度を覚えています。ほかの線の点は、いまの速度を返します。引き寄せる力はなく、離れても弱くなりません。同じトポロジーの Derived Field と [合成します](#carried-by-a-ribbon)。 |
 | **Simulation Field** | 自分で動く空気です。**Offset** のまわりの箱（**半分の大きさ**）を **セルの大きさ** で分けた格子を、**Source** につないだ Field が毎フレーム押します。空気は自分の流れに乗って運ばれ、**拡散** で広がり、**減衰** の秒数で弱まります。**Fluid** は空気がたまらないようにするので、押した空気が渦や渦の輪になります。読む側は **Velocity** と、**Force** = Velocity × 強さ を受け取ります。 |
-| **Particle Field** | 1 つのパーティクル システムの粒から作る Field です。**パーティクル システム** に、同じスコープ（World Field グラフならルート）の CPU か GPU のパーティクル システムの名前を入れます。毎フレーム、粒を格子（**Offset** のまわりの箱の **半分の大きさ**、**セルの大きさ**。1 軸 64 セル、全部で 32768 セル、粒は 65536 個まで）に集めます。**集めるもの Density**: 力は混み合ったセルから押しのけます。**Velocity**: Velocity は粒の平均の速度で、力 = Velocity × 強さ。**Attribute**: カスタム属性の平均（**属性** にその名前を入れます。Vector 4 と Color は最初の 3 つの値）。影響度 = セルの粒の数 ÷ **満杯の密度**（1 まで）。CPU のシステムはフレーム開始時の粒を読みます（1 フレーム遅れ。自分の Field を自分が読むときも同じ）。GPU のシステムは GPU で集めて読み戻します（2〜3 フレーム遅れ。ノードに 1 フレームのバイト数と一緒に表示）。CPU と GPU はビット単位で同じ格子を作ります。 |
+| **Particle Field** | 1 つのパーティクルシステムの粒から作る Field です。**パーティクルシステム** に、同じスコープ（World Field グラフならルート）の CPU か GPU のパーティクルシステムの名前を入れます。毎フレーム、粒を格子（**Offset** のまわりの箱の **半分の大きさ**、**セルの大きさ**。1 軸 64 セル、全部で 32768 セル、粒は 65536 個まで）に集めます。**集めるもの Density**: 力は混み合ったセルから押しのけます。**Velocity**: Velocity は粒の平均の速度で、力 = Velocity × 強さ。**Attribute**: カスタム属性の平均（**属性** にその名前を入れます。Vector 4 と Color は最初の 3 つの値）。影響度 = セルの粒の数 ÷ **満杯の密度**（1 まで）。CPU のシステムはフレーム開始時の粒を読みます（1 フレーム遅れ。自分の Field を自分が読むときも同じ）。GPU のシステムは GPU で集めて読み戻します（2〜3 フレーム遅れ。ノードに 1 フレームのバイト数と一緒に表示）。CPU と GPU はビット単位で同じ格子を作ります。 |
 
 **Primitive Field** もエフェクトの Field として読めます。出力を Composite につなぐか、World Field ノードで読みます（タグ不要）。
 
@@ -274,7 +274,7 @@ CPU と GPU のパーティクルは同じ値を読みます。Local Field は�
 - `FieldPlasmaBall.lfxproj`：ガラス玉の表面を火花が走り、火花の Topology Graph が中心から各火花へ放電の線を引きます（**Radial**）。**補間**が線の途中に点を足し、リボンの Render Graph がその点を **Curl Noise** で動かします。ノイズは両端で 0 なので、線は揺れても火花の所で終わります。プレイヤーの手に `Libera.Hand` タグの **Libera Field Source** を付けると、押す強さを負にした **Collect External Shapes** が火花と線を手へ引き寄せます。プレビューには手がありません。
 - `FieldParticleVortex.lfxproj`：**Spin** が青い **Swarm** を +Y のまわりに回します。**Stream** は Swarm の速度の Particle Field で、オレンジの **Dust** は Stream だけを読むので、近くの火の粉といっしょに回り、火の粉が通らないところでは止まったままです。どちらも速いほど長く描くので、回っている粒は線に、止まっている粒は点に見えます。
 - `FieldParentExplosion.lfxproj`：ルートの **Blast** の火の粉から作る Local の Particle Field **Wake** を、Spawnable Group の **Debris** が読みます。親の爆発の火の粉が通ったところだけ、この土ぼこりの輪が外へ押し流されます。
-- `FieldNoiseSphere.lfxproj`：**Swirl** = (**Noise** × **Bounds**) + **Bounds**。半径 3.5 m の Primitive の球の中だけでカール ノイズが渦を巻き、外へ出た粒は引き戻されます。
+- `FieldNoiseSphere.lfxproj`：**Swirl** = (**Noise** × **Bounds**) + **Bounds**。半径 3.5 m の Primitive の球の中だけでカールノイズが渦を巻き、外へ出た粒は引き戻されます。
 - `FieldVortexPuff.lfxproj`：**Jet** × **Nozzle**（0.4 秒だけの球）が Fluid の Simulation Field **Air** を押し、煙が渦の輪になって +X へ進みます。
 - `FieldSmokeSwirl.lfxproj`：**Flow** = **Pull** + **Swirl** + **Curl** + **Push**。トゥーンの煙が穴へ渦を巻き、2.5 秒に、真ん中から広がる輪の Push が吹き払います（[作り方](#smoke-swirl)）。
 - `CpuPointSetTopology.lfxproj`：トポロジー **Web** から作る Derived Field **Pull** が、ちりを球の線に集めます。Field **Seeds** は輪の点を覚えます（[Point Set](point-sets.md)）。

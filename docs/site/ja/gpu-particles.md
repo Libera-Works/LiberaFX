@@ -8,17 +8,17 @@ title: GPU パーティクル制作
 
 > **対象：** エフェクトアーティスト・デザイナー向け — 大量のパーティクルを GPU 上で高速にシミュレーションします。
 
-大量のパーティクルを動かすには **GPU パーティクル** を使います。ダブルクリックすると Flow が開き、CPU Particle と同じ **Emission → Spawn → Update → Topology → 描画** の順に編集します。
+大量のパーティクルを動かすには **GPU パーティクル** を使います。ダブルクリックすると Flow が開き、CPU Particle と同じ **Emission → Spawn → Update → トポロジー → 描画** の順に編集します。
 
 - **Emission**：CPU Particle と共通のグラフです。[Emission](cpu-particles.md#emission-host-graph) を参照してください。
 - **Spawn / Update**：パーティクルごとの値を計算するカーネルです。カーネルの中では、**パーティクルステージ入力** が各パーティクルの値を、**Emitter State Input** が `DeltaTime`・`Time`・Emitter の位置と行列を出します。ノード検索（`Space` キー、または右クリックの **GPUノードを追加…**）で、計算ノードと **Ease**（31 種類のカーブ）を追加できます。つないでいない入力は既定値を使います。
-- **Topology**：パーティクルの ◆ トポロジーを一覧します。**グラフを編集** で [Topology グラフ](particle-topology.md)を開き、トレイル・チェーン・放射でパーティクルをつなぎます。
+- **トポロジー**：パーティクルの ◆ トポロジーを一覧します。**グラフを編集** で [Topology グラフ](particle-topology.md)を開き、トレイル・チェーン・放射でパーティクルをつなぎます。
 - **描画**：**+ 描画 (Renderer) を追加** で **GPU Sprite Renderer**・**GPU Model Renderer**・**GPU Metaball Renderer**・**GPU Ribbon Renderer**・**GPU Decal Renderer**（[デカールのレンダラー](decal-renderer.md#gpu-particles)）を追加できます（CPU Particle と同じ選択肢）。Sprite・Model・Metaball のカードの **グラフを編集** で、その [Render Graph](render-graph.md) が開きます。CPU Particle と同じく、描画のカードごとに GPU Particle のピン（*レンダラー名: Material*、Model のカードには *レンダラー名: Model* も）があります。どの Material ピンにも Engine Material と Procedural Material のどちらもつなげ、Model ピンには Engine Model か Procedural Model をつなぎます。カード自身はマテリアル・モデル・テクスチャの設定を持たず、テクスチャはマテリアルを通してだけ届きます。カードごとの描き方は [GPU のレンダラーとマテリアル](#gpu-renderers-and-materials) を参照してください。Engine Material の入力をグラフの値につなぐと、毎フレーム更新されます。Model や Metaball のカードの **モデルとマテリアル** を押すとレンダラーが選ばれ、インスペクターで設定を選べます。Render Graph の色は、Model ではインスタンスごとのカスタムデータとして、Metaball では生成メッシュの頂点カラーとして渡ります。Ribbon のカードは **インスペクター** を押して ◆ トポロジーを選びます。最初は何も選ばれていません。GPU パーティクルのリボンには、パーティクル上限 1〜65,536 が必要です。トレイルでは「上限 × トレイルの点数」が 2,097,152 以下、近傍・最短経路・伝搬・カスタムトポロジーでは上限 8,192 までです。
 - **ターゲット**：CPU Particle と同じく、描画のカードは Target カードの下に並びます。先頭が **ターゲット: フレームバッファー**（削除でき、ターゲットがなければ何も描きません）、続いて使っている Render Texture スロットです。**+ ターゲットを追加** でフレームバッファーや **Distortion** などのスロットの下にレンダラーを置きます。Target カードごとの **+ 描画 (Renderer) を追加** は、どのターゲットの下でも Sprite・Model・Metaball・Ribbon を出し、Decal はフレームバッファーの下だけに出します。[Render Target](render-targets.md)を参照してください。
 
 Flow の先頭には、このパーティクルが読める Field を一覧する **Local Field** カードもあります。[Local Field](local-field.md) を参照してください。
 
-メイングラフの **GPU パーティクル** には、**発生位置（既定値）**・**Emitter の行列**（Spawn の放出形状を動かす）・**描画行列**（描くパーティクルを置く）のピンと、描画のカードごとの *レンダラー名: Material* ピン（Model Renderer には *レンダラー名: Model* も）があります。行列をつながないとワールド原点です。エフェクトを再生するオブジェクトに合わせるには **親の行列**（Owner Matrix）をつなぎます（[エフェクトをワールドに置く](authoring.md#world-placement)）。インスペクターの **World Field に書き込む** をオンにすると、ほかのエフェクトの World Field グラフがこのパーティクルを集められます。エフェクトごとに独自のシェーダーを用意する必要はありません。
+メイングラフの **GPU パーティクル** には、**発生位置（既定値）**・**Emitter 行列**（Spawn の放出形状を動かす）・**描画行列**（描くパーティクルを置く）のピンと、描画のカードごとの *レンダラー名: Material* ピン（Model Renderer には *レンダラー名: Model* も）があります。行列をつながないとワールド原点です。エフェクトを再生するオブジェクトに合わせるには **親の行列**（Owner Matrix）をつなぎます（[エフェクトをワールドに置く](authoring.md#world-placement)）。インスペクターの **World Field に書き込む** をオンにすると、ほかのエフェクトの World Field グラフがこのパーティクルを集められます。エフェクトごとに独自のシェーダーを用意する必要はありません。
 
 [![GPU Sprite Renderer と ◆ Trail を描く Ribbon で終わる GPU パーティクルの Flow](../images/editor/gpu-flow-ja.png)](../images/editor/gpu-flow-ja.png)
 
@@ -52,15 +52,15 @@ Flow の先頭には、このパーティクルが読める Field を一覧す�
 1. **ファイル → 開く** で `Assets/Samples/GpuCurlTurbulence.lfxproj` を開き、
    **Save As** で作業用のコピーを保存します。`GpuCurlTurbulence` をダブルクリックします。
 2. Flow の **Spawn**・**Update**・**GPU Sprite Renderer** は、それぞれ生成時の設定、
-   生きている間の動き、見た目を担当します。**最大パーティクル数** は `4096`、
+   生きている間の動き、見た目を担当します。**パーティクル上限** は `4096`、
    毎秒 `320` 個生まれます。半径 `1.5` の球の中に、青いパーティクルが生まれます。
 3. プレビューを接続し、FPS を `60`、再生範囲を `0–1200` にして再生します。
-   青いパーティクルが徐々に増えて漂います。最大パーティクル数は上限なので、
+   青いパーティクルが徐々に増えて漂います。これは上限なので、
    最初からその数が表示されるわけではありません。発生と1秒のフェードインを待ちます。
 4. **Spawn → グラフを編集** で **カーネルグラフ** を開きます。**ステージ出力** の Lifetime
    につながる `Constant : Float` を探し、値を `12` から `6` に変えます（ノード上でもインスペクターでも変えられます）。
    寿命は生成時に決まるため、先頭から再生し直すと違いを比べやすくなります。
-   同様に `サイズ (Size)` につながる `Constant : Float2` を選び、
+   同様に `サイズ` につながる `Constant : Float2` を選び、
    `0.08, 0.08` を `0.16, 0.16` にすると、新しく生まれるパーティクルが大きくなります。
 5. **フローへ**で戻り、**Update → グラフを編集** を選びます。ノードが多い場合は
    **全体を表示**や拡大・移動を使い、`Curl Noise : Float3` の出力から
@@ -115,7 +115,7 @@ Flow の先頭には、このパーティクルが読める Field を一覧す�
 <a id="bounce-off-planes-spheres-and-boxes"></a>
 ### 平面・球・箱で跳ね返す
 
-Spawn か Update の **Collide Shape** は、Field もシーンの深度も使わずに、パーティクルを平面・球・箱で跳ね返します。Inspector で **形**（平面、球、箱、球の中、箱の中）と **出力**（position、velocity、hit）を選びます。出力ごとに 1 つのノードを使い、入力は同じものをつなぎます：動いたあとの **position**、**velocity**、**settings**（半径, Bounce, Friction）、**center**（平面の点か形の中心）、**size**（平面の法線、（球の半径, 0, 0）、箱の半分の大きさ）。カーネルのテキストでは `collideShape("box inside:velocity", next, @Velocity, float3(0.05, 0.5, 0.1), center, halfSize)` と書きます。CPU の [平面に衝突・球に衝突・箱に衝突](cpu-particles.md#collide-with-planes-spheres-and-boxes) と同じ結果になり、普通の GPU の計算になるので、どのエンジンでも動きます。`GpuCollideDebris` を開いてみてください。
+Spawn か Update の **Collide Shape** は、Field もシーンの深度も使わずに、パーティクルを平面・球・箱で跳ね返します。Inspector で **形状**（平面、球、箱、球の中、箱の中）と **出力**（position、velocity、hit）を選びます。出力ごとに 1 つのノードを使い、入力は同じものをつなぎます：動いたあとの **position**、**velocity**、**settings**（半径, Bounce, Friction）、**center**（平面の点か形の中心）、**size**（平面の法線、（球の半径, 0, 0）、箱の半分の大きさ）。カーネルのテキストでは `collideShape("box inside:velocity", next, @Velocity, float3(0.05, 0.5, 0.1), center, halfSize)` と書きます。CPU の [平面に衝突・球に衝突・箱に衝突](cpu-particles.md#collide-with-planes-spheres-and-boxes) と同じ結果になり、普通の GPU の計算になるので、どのエンジンでも動きます。`GpuCollideDebris` を開いてみてください。
 
 Inspector の **サイズから半径** をオンにすると、settings の最初の数の代わりに、パーティクルの Size × **サイズの倍率** から半径を決めます。Bounce と Friction は settings のままです。決まりは [CPU のノードと同じ](cpu-particles.md#radius-from-the-size)です。1 つの衝突の出力には、すべて同じ倍率を使ってください。カーネルのテキストでは、出力のあとに `:size` か `:size 1.5` を付けます：`collideShape("plane:position:size 1.5", …)`。Scene Depth や SDF の Field を使う **Collide** にも同じ設定があります。
 
@@ -157,20 +157,20 @@ Update の後、描画の前に動くので、レンダラーやトポロジー�
    **カスタムトポロジー** です。Spatial、Shortest Path、Neighbor Propagation も使えます。Trail と Radial は
    ペアを作りません。Merge はすべての枝をつなぎます。
 2. **コンストレイントを追加** を押します。同時に `InvMass` 属性も宣言されます。
-3. **Stretch links（伸びのつながり）** にトポロジー名を入力します。必要なら **Bend links（曲げのつながり）**
-   にも別の名前を入れます（**曲げのコンプライアンス** でつなぎ、折れ曲がりにくくします）。両方にある
+3. **伸びのつながり**（Stretch links）にトポロジー名を入力します。必要なら **曲げのつながり**（Bend links）
+   にも別の名前を入れます（**曲げの柔らかさ** でつなぎ、折れ曲がりにくくします）。両方にある
    ペアは Stretch のリンクです。
 4. Spawn で `InvMass` を書くとパーティクルを固定できます。0 で固定、1（既定）で自由に動きます。負の値や有限でない値も固定になります。
    力に `@InvMass` を掛けておくと、固定したパーティクルは押されません（たとえば計算ノードで `min(mod(Particle ID, 8), 1)` を組むと、8 個ごとの先頭を固定できます）。
 
 5. ソルバーを調整します。
-   * **反復回数**（1–32）と **サブステップ**（1–8）: 大きいほど、Compliance で決めた硬さにリンクが近づき、負荷も増えます。
-   * **コンプライアンス:** 0 で伸びません。大きくするとリンクが伸びます。
+   * **反復回数**（1–32）と **サブステップ**（1–8）: 大きいほど、**伸びやすさ** で決めた硬さにリンクが近づき、負荷も増えます。
+   * **伸びやすさ:** 0 で伸びません。大きくするとリンクが伸びます。
    * **減衰**（0–1）: 毎ステップ、速度をこの割合だけ減らします。
    * **切れる伸び率:** 0 なら切れません。1 より大きいと、自然長 × その値より長くなったリンクが
      切れ、元に戻りません。
    * **形を追加:** [Constraint Shape](constraints.md#constraint-shapes)（平面・球・箱、8 つまで）が、つながった
-     パーティクルを外側か内側に保ちます。**Collide radius** と **Collide friction** はすべての形に効きます。
+     パーティクルを外側か内側に保ちます。**衝突の半径** と **衝突の摩擦** はすべての形に効きます。
 
 ステップの終わりに作られたトポロジーが、次のステップをつなぎます。リンクはトポロジーが与えている間は
 自然長を保ち、両端がそろって生きている最初のステップに、その Update 後の位置から自然長を決めます。
@@ -201,7 +201,7 @@ Update の後、描画の前に動くので、レンダラーやトポロジー�
 
 Spawn カードの **Spawn の放出形状** で、新しいパーティクルの出る場所を選びます。**点** か、Attribute Graph の形状です。**新規: 球**・**新規: 箱**・**新規: 円** を選ぶと、形状をその場で作ります。続けて、大きさと **選び方**（内側・表面・縁・点）を決めます。形状に合わない選び方はグレーになり、理由が出ます。[形状から放出](point-sets.md#emit-from-shape)を参照してください。形状は Spawn で書く Position（書いていなければ Emitter の位置）にランダムなずれを加えます。
 
-**最大パーティクル数** はプログラム全体のパーティクル容量です。チェックマークで変更を適用します。
+**パーティクル上限** はプログラム全体のパーティクル容量です。チェックマークで変更を適用します。
 パーティクルの保持数に関わる設定で、発生頻度ではありません。
 
 <a id="gpu-renderers-and-materials"></a>
@@ -314,7 +314,7 @@ GPU と CPU のパーティクルは、同じ乱数を引きます。パーテ�
 
 **Emitter State Input** は **Emitter 行列**（Emitter Matrix）と **Delta Matrix** を行列のピンで出します。名前も値も CPU の Emitter Input と同じです。Delta Matrix は前のステップからの Emitter Matrix の変化（最初のステップは単位行列）で、**Emitter Delta Position** はその移動量です。不連続のピンには Owner Discontinuity の **Delta Matrix** もあります。行列のピンをつなげるのは次の演算だけです。
 
-* **Transform を分解**（Decompose Transform）: 出力をインスペクターで選びます。**Position**・**Rotation（度）**（X ロール、Y ピッチ、Z ヨー）・**Scale**（鏡像は X が負）・**Valid**・**Rotation（Quaternion XYZW）**。CPU のノードと同じ値になります。移動・回転・拡大縮小で表せない行列（せん断や透視）では 0、単位 Quaternion、Valid 0 になります。
+* **Transform を分解**（Decompose Transform）: 出力をインスペクターで選びます。**位置**・**回転（度）**（X ロール、Y ピッチ、Z ヨー）・**拡大縮小**（鏡像は X が負）・**有効**・**Rotation（Quaternion XYZW）**。CPU のノードと同じ値になります。移動・回転・拡大縮小で表せない行列（せん断や透視）では 0、単位 Quaternion、「有効」は 0 になります。
 * **座標を変換**（Transform Point）（行列全体で点を動かす）と **方向を変換**（Transform Direction）（回転と拡大縮小だけ）。
 
 つないでいない行列の入力は単位行列です。テキストでは `decompose("quaternion", emitterMatrix)`、`transformPoint(emitterDeltaMatrix, @Position)`、`matrix(16 個の数, 行の順)` と書きます。同じ Decompose Transform は GPU レンダラーの [Render Graph](render-graph.md) でも使えます。
