@@ -335,7 +335,9 @@ internal sealed class PixelProgramCompiler
             {
                 var heights = new int[4];
                 var distance = Math.Clamp(node.Values[1] > 0 ? node.Values[1] : DefaultStep, SmallestStep, LargestStep);
-                var wired = IsWired(node, 1) ? Step(PixelStepKind.Clamp, Splat(V(1)), Splat(SmallestStep), Splat(LargestStep)) : PixelProgramValues.None;
+                // 0 or less means the default distance, wired or not.
+                var wired = !IsWired(node, 1) ? PixelProgramValues.None : Step(PixelStepKind.Lerp, Splat(DefaultStep),
+                    Step(PixelStepKind.Clamp, Splat(V(1)), Splat(SmallestStep), Splat(LargestStep)), Step(PixelStepKind.Less, Splat(0), Splat(V(1))));
                 for (var side = 0; side < 4; ++side)
                 {
                     var sign = side % 2 == 0 ? -1f : 1f;
