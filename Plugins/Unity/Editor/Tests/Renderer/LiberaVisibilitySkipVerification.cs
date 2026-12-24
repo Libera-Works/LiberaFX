@@ -13,7 +13,7 @@ namespace LiberaFx.Unity.Editor
     /// (LIBERAFX_DRAW_ORDER_FIXTURES) has two Direct Draw sprites (CPU sprite cards). Each frame advances the effect and
     /// renders the camera; the camera hook marks a card seen when its culling box is in the frustum. Looking at the
     /// owner the cards build every frame; looking away they are "skipped (not visible)" after 2 frames and the skip
-    /// count grows; looking back they build again; SkipUnseenDraws = false always builds. Exits the Editor (0 = pass).
+    /// count grows; looking back they build again, and the first picture has them at their new place (#485); SkipUnseenDraws = false always builds. Exits the Editor (0 = pass).
     /// </summary>
     public static class LiberaVisibilitySkipVerification
     {
@@ -87,6 +87,57 @@ namespace LiberaFx.Unity.Editor
                 var back = Counts();
                 Debug.Log($"VISIBILITY back in view: built {back.built}, skipped {back.skipped} ({States()})");
                 Require(back.skipping == 0 && back.built - away.built >= 4, "back in view: the cards must build again.");
+
+                // #485: the first picture after the camera is back shows the cards where they are now, also when the effect stands still.
+                Vector2 Middle()
+                {
+                    camera.targetTexture = target;
+                    camera.Render();
+                    camera.targetTexture = null;
+                    var before = RenderTexture.active;
+                    RenderTexture.active = target;
+                    var picture = new Texture2D(target.width, target.height, TextureFormat.RGBA32, false);
+                    picture.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
+                    RenderTexture.active = before;
+                    var (sum, count) = (Vector2.zero, 0);
+                    var pixels = picture.GetPixels32();
+                    for (var index = 0; index < pixels.Length; ++index)
+                    {
+                        // The green quad: the camera's own background is not green.
+                        if (pixels[index].g < 128 || pixels[index].r > 100 || pixels[index].b > 100) continue;
+                        sum += new Vector2(index % target.width, index / target.width);
+                        ++count;
+                    }
+                    Object.DestroyImmediate(picture);
+                    Require(count > 8, "the green card is not in the picture.");
+                    return sum / count;
+                }
+                foreach (var still in new[] { false, true })
+                {
+                    owner.transform.position = Vector3.zero;
+                    Frames(3);
+                    var old = Middle();
+                    cameraObject.transform.LookAt(new Vector3(0, 0.3f, -20));
+                    Frames(4);
+                    owner.transform.position = new Vector3(0.6f, 0, 0);
+                    if (still) Frames(1); // the last step of an effect that is paused then: no step comes before the next picture
+                    Require(States().Contains("skipped (not visible)"), "the cards must be skipped before the camera turns back.");
+                    cameraObject.transform.LookAt(Vector3.zero);
+                    if (!still)
+                    {
+                        time += 1 / 60d;
+                        Require(component.AdvancePreview(time) == NativeResult.Ok, "advance failed: " + component.LastError);
+                    }
+                    var first = Middle();
+                    Frames(3);
+                    var right = Middle();
+                    Debug.Log($"VISIBILITY first picture back in view (still: {still}): green card at {first}, then {right}, before {old}");
+                    Require((right - old).magnitude > 1, "the effect must have moved in the picture.");
+                    Require((first - right).magnitude < 0.25f, "the first picture back in view shows the card at an old place.");
+                }
+                owner.transform.position = Vector3.zero;
+                Frames(3);
+                back = Counts();
 
                 component.SkipUnseenDraws = false;
                 cameraObject.transform.LookAt(new Vector3(0, 0.3f, -20));

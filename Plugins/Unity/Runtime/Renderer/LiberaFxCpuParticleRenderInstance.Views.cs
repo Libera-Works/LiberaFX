@@ -16,8 +16,46 @@ namespace LiberaFx.Unity
         private float metresPerUnit = 1f;
         private readonly List<LiberaFxCpuParticleRenderInstance> viewCopies = new List<LiberaFxCpuParticleRenderInstance>();
 
+        // #485: a card that built nothing in this frame, because no camera saw it, and what it would have been built from. The
+        // first camera that sees it builds it before it draws (LiberaFxRenderSubmission.DrawForCamera), also while the effect is paused.
+        private NativeInstance.NativeSpawnableHostBase postponedHost;
+        private byte[] postponedContainer;
+        private ulong postponedInstance;
+        internal bool Postponed => postponedHost != null;
+
+        internal void Postpone(NativeInstance.NativeSpawnableHostBase host, byte[] containerId, ulong instanceId)
+        {
+            (postponedHost, postponedContainer, postponedInstance) = (host, containerId, instanceId);
+            MarkPostponed(this);
+        }
+
+        // On every submission that can bring the card into view; a further camera's copies bring back the whole card.
+        private void MarkPostponed(LiberaFxCpuParticleRenderInstance card)
+        {
+            if (modelRenderer != null) foreach (var item in modelRenderer.Submissions) item.postponed = card;
+            else if (metaballRenderer != null) { if (metaballRenderer.Submission != null) metaballRenderer.Submission.postponed = card; }
+            else if (submission != null) submission.postponed = card;
+            foreach (var copy in viewCopies) copy.MarkPostponed(card);
+        }
+
+        internal void ForgetPostponed()
+        {
+            if (postponedHost == null) return;
+            (postponedHost, postponedContainer) = (null, null);
+            MarkPostponed(null);
+        }
+
+        internal void BuildPostponed()
+        {
+            var (host, container, instance) = (postponedHost, postponedContainer, postponedInstance);
+            ForgetPostponed();
+            if (host == null || disposed || !parent || host.HandleOrZero == 0) return;
+            Update(host, container, instance);
+        }
+
         public void Update(NativeInstance.NativeSpawnableHostBase host, byte[] containerId = null, ulong instanceId = 0)
         {
+            ForgetPostponed();
             // A sprite or model on the GPU chain runs each copy's Render Graph and sort there; a metaball evaluates its
             // graph and builds its surface again for each camera. Decals are scene objects and a slot is one texture for
             // every camera: neither is split.

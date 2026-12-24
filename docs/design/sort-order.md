@@ -154,7 +154,7 @@ build and upload). Simulation keeps running; whether to slow it is Scalability's
 on/off per renderer card is the entry point. This changes no package shape, so it is a separate after-RC issue.
 
 Done (#135, 2026-12-11): see `visibility-skip.md`. A card is skipped after 2 unseen frames, builds again in the frame it
-is seen (one frame shows the last built data), and still builds one frame in 8 while skipping so its bounds follow the
+is seen (in Unreal one frame shows the last built data), and still builds one frame in 8 while skipping so its bounds follow the
 particles.
 
 ## 5. Engine checks before freezing

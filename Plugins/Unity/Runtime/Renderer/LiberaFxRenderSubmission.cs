@@ -266,6 +266,8 @@ namespace LiberaFx.Unity
         internal LiberaFxDrawSort viewSort;
         // #135: a camera's frustum held CullBoundsFor(camera) since the renderer last asked (TakeSeen).
         internal bool seen;
+        // #485: the card that built nothing for this frame; the first camera that sees it builds it.
+        internal LiberaFxCpuParticleRenderInstance postponed;
         internal Bounds worldBounds;
         internal Transform owner;
         internal bool useMeshRendererLighting;
@@ -437,6 +439,7 @@ namespace LiberaFx.Unity
             }
             LiberaFxLodViews.NoteRendering(camera); // #285 the cameras per-camera cards build for
             GeometryUtility.CalculateFrustumPlanes(camera, frustum);
+            BuildPostponed(camera);
             foreach (var submission in submissions)
             {
                 if (submission.slotDraw == null && submission.enabled && submission.mesh && submission.material &&
@@ -476,6 +479,26 @@ namespace LiberaFx.Unity
             {
                 ordered.Clear();
             }
+        }
+
+        private static readonly List<LiberaFxCpuParticleRenderInstance> returning = new List<LiberaFxCpuParticleRenderInstance>();
+
+        // #485: the cards that come into this camera's view with data of an earlier frame are built now, before the camera draws them.
+        // Building can add and remove submissions, so the cards are collected first.
+        private static void BuildPostponed(Camera camera)
+        {
+            returning.Clear();
+            foreach (var submission in submissions)
+                if (submission.postponed != null && submission.enabled && submission.slotDraw == null && !returning.Contains(submission.postponed) &&
+                    IsVisibleTo(submission, camera) && GeometryUtility.TestPlanesAABB(frustum, submission.CullBoundsFor(camera)))
+                    returning.Add(submission.postponed);
+            foreach (var card in returning)
+            {
+                // The effect reports what is wrong with it in its next update; the other effects of the camera are still drawn.
+                try { card.BuildPostponed(); }
+                catch (Exception error) { Debug.LogException(error); }
+            }
+            returning.Clear();
         }
 
         private static bool IsVisibleTo(LiberaFxRenderSubmission submission, Camera camera)

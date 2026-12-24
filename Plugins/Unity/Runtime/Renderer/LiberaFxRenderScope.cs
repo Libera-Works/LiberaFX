@@ -398,11 +398,15 @@ namespace LiberaFx.Unity
                 if (!cpuParticleRenderer.IsDecal && !LiberaFxLodViews.Builds(cpuParticleRenderer.Sort, scopeObject ? scopeObject.transform : owner)) // #262 the instance anchor
                 {
                     visibility?.MarkOff(visibilityKey, cpuParticleRenderer.VisibilityKind, cpuParticleRenderer.NodeId);
+                    cpuParticleRenderer.ForgetPostponed();
                     continue;
                 }
                 if (visibility != null && !visibility.Build(visibilityKey, seen, skipUnseenDraws, cpuParticleRenderer.VisibilityKind,
                         cpuParticleRenderer.NodeId))
+                {
+                    cpuParticleRenderer.Postpone(host, rootScope ? null : containerId, instanceId); // #485
                     continue;
+                }
                 cpuParticleRenderer.Update(host, rootScope ? null : containerId, instanceId);
             }
             foreach (var draw in debugDraws)

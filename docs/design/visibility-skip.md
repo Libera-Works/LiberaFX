@@ -11,8 +11,9 @@ per-frame render data of cards that were not. The simulation never stops; whethe
   Sprite / Model / Metaball) per effect or Spawnable instance.
 - **Grace before skipping:** a card is skipped after **2** consecutive frames the engine reports as not drawn. One
   unseen frame (a camera cut, a card created this frame) never skips.
-- **Resume:** a card reported as drawn builds again in the same frame. The report is about the previous frame, so a
-  card that comes back into view shows its last built data for one frame (data up to 8 frames old, see thinning) and is
+- **Resume:** a card reported as drawn builds again in the same frame. Godot tests the frustum of the camera as it is now, and Unity
+  builds a card when the first camera that sees it is about to draw (#485), so there it is never old. In Unreal the report is about the
+  previous frame: a card that comes back into view shows its last built data for one frame (data up to 8 frames old, see thinning) and is
   current from the next frame. The engine object and its bounds stay registered while skipping, so the engine can find
   the card visible again.
 - **Thinning:** while skipping, one frame in **8** still builds (a refresh build). Bounds measured from the particles
@@ -44,7 +45,7 @@ totals / forget`. Tests: ctest `liberafx_draw_visibility_tests`, .NET `--visibil
 | --- | --- | --- |
 | Unreal | The renderer stamps a primitive it draws in a view with the view's world time (`FPrimitiveSceneInfo::LastRenderTime` after frustum and occlusion culling; the component data's on-screen time where occlusion was definite). A card is seen when any of its primitives carries the previous frame's world time. Paused worlds (time unchanged) never skip. | `StageUpdate` per CPU system (`LiberaSpawnableRenderVisibility.cpp`), `WriteGpuModels` per GPU card. Switch `bSkipUnseenDraws`; `GetDrawVisibility`, and `Visibility` / `BuiltFrames` / `SkippedFrames` in `GetNativePrimitiveSortInfo`. |
 | Godot | Draws are RenderingServer instances and Godot reports no drawn flag: the card's culling box (the AABB Godot culls with, kept by the adapter) against the frustum of the camera current in the player's viewport; only when that one does not see it, against those of the other drawing viewports of the same world (#386, `LiberaFxGodotViewports.h`: one list per process frame, shared with the LOD and per-camera cameras of #146 / #285; with one viewport nothing is added). | `updateCpuParticles` per draw, `PackageGpuRenderer::advance` per emitter (`LiberaFxGodotDrawVisibility.cpp`, `LiberaFxGodotGpuVisibility.cpp`). Property `skip_unseen_draws`; `get_draw_visibility()`; `draw_builds` / `draw_skips` / `draws_skipping` and `gpu_draw_*` in `get_render_stats()`. |
-| Unity | `Graphics.*` draws have no drawn flag: the per-camera submission hook tests each submission's culling box (`CullBounds`, what Unity culls with) against the camera frustum and marks it seen. | `LiberaFxRenderScope.Apply` per CPU card; `LiberaGpuParticleRuntime` per step (a camera that sees a skipped GPU card still evaluates it for itself, since Unity evaluates GPU cards per camera). Switch `SkipUnseenDraws`; `InspectDrawVisibility()` and `GetDrawVisibility` on the component and the GPU runtime. |
+| Unity | `Graphics.*` draws have no drawn flag: the per-camera submission hook tests each submission's culling box (`CullBounds`, what Unity culls with) against the camera frustum and marks it seen. | `LiberaFxRenderScope.Apply` per CPU card; `LiberaGpuParticleRuntime` per step (a camera that sees a skipped GPU card still evaluates it for itself, since Unity evaluates GPU cards per camera). A skipped CPU card is kept with what it is built from; `LiberaFxRenderSubmission.DrawForCamera` builds it before the first camera that sees it draws (#485), also while the effect is paused. Switch `SkipUnseenDraws`; `InspectDrawVisibility()` and `GetDrawVisibility` on the component and the GPU runtime. |
 
 GPU cards without a Fixed box (older packages) cover the world and are never culled, so they are never skipped.
 
@@ -55,4 +56,4 @@ GPU cards without a Fixed box (older packages) cover the world and are never cul
 - Unreal: `Libera.Runtime.VisibilitySkip` (`-LiberaDrawOrderFixtures`): a scene capture looks at, away from and back at
   two CPU sprite cards; real RHI.
 - Godot: `visibility_skip_smoke` (headless): camera turned away and back. `second_view_smoke`: two viewports of one world, the player's camera looks away and the other one sees it.
-- Unity: `LiberaVisibilitySkipVerification.Run` (built-in pipeline): camera turned away and back.
+- Unity: `LiberaVisibilitySkipVerification.Run` (built-in pipeline): camera turned away and back; the first frame back shows the particles of now.
