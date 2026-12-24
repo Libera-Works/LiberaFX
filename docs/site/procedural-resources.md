@@ -378,6 +378,9 @@ from 0 to 1: 0 where the surface faces the camera, 1 where it is seen from the s
 3. **Exponent** sets how thin the rim is: 1 is wide, 3 is the start, 8 is a thin line. It can be a pin.
 4. **Glow** set to **Middle** turns it round: 1 in the middle and 0 at the rim.
 
+The sample `ProceduralEnergyBall` is a ball that is only its glowing rim: one sphere, **Fresnel** and a **Curve**. The curve puts the bright line a little inside
+the edge and is 0 at the edge itself. So the light fades softly on both sides, and the edge of the model does not show.
+
 - Both sides of a surface give the same, and it works with a perspective and an orthographic camera.
 - It follows the normals of the mesh, so a hard edge of a model stays hard.
 - A sprite that faces the camera and a flat ribbon have no rim: the value is 0 nearly everywhere. In a render target there is no camera, and it is 0 there too.

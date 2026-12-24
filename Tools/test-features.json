@@ -4802,6 +4802,9 @@
         "Editor/Services/Samples/ParticleSamples.Tornado.cs",
         "Editor/Services/Samples/ParticleSamples.Slash.cs",
         "Editor/Services/Samples/ParticleSamples.Shockwave.cs",
+        "Editor/Services/Samples/ParticleSamples.EnergyBall.cs",
+        "Editor/Assets/Samples/ProceduralEnergyBall.lfxproj",
+        "Tests/EnergyBallTests.cs",
         "Editor/Services/Samples/ParticleSamples.OneShot.cs",
         "Editor/Services/Samples/ParticleSamples.Fluids2D.cs",
         "Editor/Services/Samples/ParticleSamples.Vine.cs",
@@ -4875,7 +4878,7 @@
       "dependsOn": ["geometry-plan", "runtime-host", "shader-sdk", "engine-resources"],
       "ui": ["--procedural-local-preview", "--procedural-resources", "--picture-node-controls", "--picture-nodes"],
       "tests": {
-        "dotnet": ["--procedural-resources", "--procedural-local-preview", "--picture-node-controls", "--picture-nodes", "--reference-pictures", "--noise-card", "--tile-card", "--distance-to-lines", "--procedural-program-bytes", "--pixel-programs", "--procedural-graphs"],
+        "dotnet": ["--procedural-resources", "--energy-ball", "--procedural-local-preview", "--picture-node-controls", "--picture-nodes", "--reference-pictures", "--noise-card", "--tile-card", "--distance-to-lines", "--procedural-program-bytes", "--pixel-programs", "--procedural-graphs"],
         "ctest": ["liberafx_procedural_tests", "liberafx_pixel_noise_tests", "liberafx_pixel_tile_tests", "liberafx_pixel_program_packet_tests", "liberafx_pixel_program_operation_tests", "liberafx_pixel_shader_current", "liberafx_draw_description_tests", "liberafx_interop_adapters_tests"],
         "unreal": ["Libera.Runtime.Procedural.RealRhi", "Libera.Runtime.SceneColour"],
         "godot": ["procedural_resources_smoke", "exposure_smoke", "light_color_smoke"],

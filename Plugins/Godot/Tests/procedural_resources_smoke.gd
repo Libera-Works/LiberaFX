@@ -197,7 +197,7 @@ func run() -> void:
 	camera.current = true
 	# #192: a fixed and a connected model, particles on a model's points drawn as models, and a model with
 	# branches (Merge, Copy to Points), also with the points of a Point Set.
-	for sample in ["Slash", "Shockwave", "Beam", "FixedModel", "ConnectedModel", "PointModels", "Petals", "PointSetPetals", "Tornado", "Vine"]:
+	for sample in ["Slash", "Shockwave", "Beam", "FixedModel", "ConnectedModel", "PointModels", "Petals", "PointSetPetals", "Tornado", "Vine", "EnergyBall"]:
 		var owner := Node3D.new()
 		viewport.add_child(owner)
 		var player: Variant = ClassDB.instantiate("LiberaFxEffect")

@@ -826,7 +826,7 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
     // #192: FixedModel and ConnectedModel are a fixed and a connected model; PointModels is particles on a model's points
     // drawn as models; Petals is a model with branches (Merge, Copy to Points); PointSetPetals copies to a Point Set; Vine also sweeps along one.
     for (const auto* sample : {TEXT("ModelOnly"), TEXT("Slash"), TEXT("Shockwave"), TEXT("Beam"), TEXT("FixedModel"),
-             TEXT("ConnectedModel"), TEXT("PointModels"), TEXT("Petals"), TEXT("PointSetPetals"), TEXT("Tornado"), TEXT("Vine")})
+             TEXT("ConnectedModel"), TEXT("PointModels"), TEXT("Petals"), TEXT("PointSetPetals"), TEXT("Tornado"), TEXT("Vine"), TEXT("EnergyBall")})
     {
         auto bytes = TArray<uint8>{};
         if (!TestTrue(TEXT("Compiler-produced procedural package loads"), FFileHelper::LoadFileToArray(bytes,

@@ -629,6 +629,12 @@ internal static class Program
             ProceduralDocumentationCapture.Capture(proceduralDocumentationDirectory);
             return;
         }
+        if (args is ["--energy-ball"] or ["--energy-ball", _])
+        {
+            InitializeIsolatedUi();
+            EnergyBallTests.Run(args.Length > 1 ? args[1] : null);
+            return;
+        }
         if (args is ["--noise-documentation", var noiseDocumentationDirectory])
         {
             InitializeIsolatedUi();

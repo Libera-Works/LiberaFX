@@ -16,7 +16,7 @@ namespace LiberaFx.Unity.Editor
     {
         // #192: a fixed and a connected model, particles on a model's points drawn as models, and a model with branches
         // (Merge, Copy to Points), also with the points of a Point Set.
-        private static readonly string[] Samples = { "Slash", "Shockwave", "Beam", "FixedModel", "ConnectedModel", "PointModels", "Petals", "PointSetPetals", "Tornado", "Vine" };
+        private static readonly string[] Samples = { "Slash", "Shockwave", "Beam", "FixedModel", "ConnectedModel", "PointModels", "Petals", "PointSetPetals", "Tornado", "Vine", "EnergyBall" };
         // #192: a model on the points of a spline that the game adds after Play, drawn by the CPU and by the GPU.
         private static readonly string[] SplineSamples = { "SplinePetals", "GpuSplinePetals" };
         // #192: five Sweeps in one model; the mesh has the vertices of Core.
