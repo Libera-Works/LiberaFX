@@ -225,6 +225,10 @@ public sealed class TeamProfilesService : ObservableObject
     public bool SaveUndoHistory(Guid id, SavedUndoHistory? choice) =>
         SaveProjectSettings(id, settings => settings with { UndoHistory = choice }, "Messages.ProjectHistorySaved");
 
+    /// <summary>#361: the formula that Sin, Pow and the like use in a project's effects.</summary>
+    public bool SaveMathPrecision(Guid id, string precision) =>
+        SaveProjectSettings(id, settings => settings with { MathPrecision = precision }, "Messages.MathPrecisionSaved");
+
     /// <summary>#391: changes the renderers the project is made for. The file is read again first, so another person's choice of other renderers stays.</summary>
     public bool SaveTargetRenderers(Guid id, Func<IReadOnlyList<TargetRenderer>, IReadOnlyList<TargetRenderer>> change) => SaveProjectSettings(id, settings =>
     {
@@ -406,6 +410,7 @@ public sealed class TeamProfilesService : ObservableObject
         QualityLevels.Presets = Active.Settings.EffectiveLodPresets;
         QualityLevels.BudgetGroups = Active.Settings.EffectiveBudgetGroups;
         Models.Commands.UndoHistoryPreferences.ProjectMaximumSavedEntries = Active.Settings.UndoHistory?.MaximumSavedEntries;
+        MathPrecision.Current = Active.Settings.EffectiveMathPrecision;
         TargetRenderers.Current = Active.Settings.EffectiveTargetRenderers;
     }
 

@@ -97,6 +97,7 @@ internal static class Converter
             if (projectSettings is not null && !File.Exists(projectSettings)) throw new FileNotFoundException($"The project settings file {projectSettings} does not exist.");
             var settings = projectSettings is null ? null : ProjectSettingsFile.Load(projectSettings);
             if (settings is not null) GlobalGameIo.Current = GlobalGameIo.RequireIds(settings.EffectiveGlobalGameIo, projectSettings!);
+            if (settings is not null) MathPrecision.Current = settings.EffectiveMathPrecision;
             ProjectNodePacks.Use(nodeFolders, settings?.Owner, settings?.NodePacksOff, trusted);
             PackNodes.Load(written, out var unmade);
             if (unmade.Count != 0) throw new InvalidDataException(string.Join(Environment.NewLine, unmade));

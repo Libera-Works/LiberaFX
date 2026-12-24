@@ -1,12 +1,10 @@
 {
   "schemaVersion": 1,
-  "typeId": "74305ac1-91b2-4c33-8d44-00000000003d",
+  "typeId": "74305ac1-91b2-4c33-8d44-00000000003e",
   "namespace": "LiberaFx",
-  "kind": "FTan",
-  "name": "FTan",
-  "displayNameKey": "ScalarMath.Node.FTan",
-  "descriptionKey": "ScalarMath.Help.FTan",
-  "group": "Math",
+  "kind": "MathRuntimeFastExp",
+  "name": "MathRuntimeFastExp",
+  "group": "Math Runtime",
   "portType": "Float",
   "portCategory": "Parameter",
   "places": {

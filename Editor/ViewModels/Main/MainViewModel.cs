@@ -45,6 +45,7 @@ public partial class MainViewModel : ViewModelBase
     public EditorLog Log { get; } = new();
     public UndoHistorySettingsService HistorySettings { get; } = UndoHistorySettingsService.Shared;
     public ProjectHistorySettings ProjectHistory { get; }
+    public ProjectMathSettings ProjectMath { get; }
     public NodePictureSettingsService NodePictureSettings { get; } = NodePictureSettingsService.Shared;
     public PreviewTelemetryStore PreviewTelemetry { get; } = new();
     public PreviewAssetStore PreviewAssets { get; }
@@ -317,12 +318,14 @@ public partial class MainViewModel : ViewModelBase
         _ = InspectorPluginService.Shared;
         PreviewAssets = new PreviewAssetStore(PreviewTelemetry);
         ProjectHistory = new ProjectHistorySettings(TeamProfiles);
+        ProjectMath = new ProjectMathSettings(TeamProfiles);
         GroupAssets = new GroupAssetCatalog(TeamProfiles);
         NodeDefinitions = new NodeDefinitionCatalog(TeamProfiles);
         NodeDefinitions.PacksChanged += OnNodePacksChanged;
         Tags = new TagCatalog(TeamProfiles);
         TeamProfiles.Changed += OnGlobalGameIoListChanged;
         TeamProfiles.Changed += OnSharedPointNamesChanged;
+        TeamProfiles.Changed += OnMathPrecisionChanged;
         TeamProfiles.Changed += (_, _) => { RefreshNotDrawn(); QualityView.RefreshLevels(); };
         QualityView.Changed += OnQualityViewChanged;
         Log.Add("Application", LocalizationService.Shared.Get("Messages.EditorStarted"));

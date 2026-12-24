@@ -395,6 +395,13 @@
                                               AutomationProperties.Name="{DynamicResource Text.Editor.RemoveProject}" />
                         </StackPanel>
                     </Border>
+                    <TextBlock Classes="editor-title" Text="{DynamicResource Text.ScalarMath.Precision.Settings}" />
+                    <ComboBox x:Name="ProjectMathBox" MinWidth="260" SelectedIndex="{Binding ProjectMath.Choice, Mode=TwoWay}"
+                              AutomationProperties.Name="{DynamicResource Text.ScalarMath.Precision.Settings}">
+                        <ComboBoxItem Content="{DynamicResource Text.ScalarMath.Precision.Fast}" />
+                        <ComboBoxItem Content="{DynamicResource Text.ScalarMath.Precision.Exact}" />
+                    </ComboBox>
+                    <TextBlock Text="{DynamicResource Text.ScalarMath.Precision.SettingsHelp}" TextWrapping="Wrap" />
                     <TextBlock Classes="editor-label" Text="{Binding TeamProfiles.Status}" TextWrapping="Wrap" />
                 </StackPanel>
                 </ScrollViewer>

@@ -735,6 +735,12 @@ internal static class Program
             LiberaFx.Tests.MorphColorTests.WriteFixtures(morphColorDirectory);
             return;
         }
+        if (args is ["--math-precision"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.MathPrecisionTests.Run();
+            return;
+        }
         if (args is ["--gpu-fast-math"])
         {
             InitializeIsolatedUi();

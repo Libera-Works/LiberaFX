@@ -160,16 +160,16 @@
     { "id": "Ease", "typePolicy": "FloatBroadcast", "renderGraph": true, "inputs": [{ "id": "t", "type": "Float" }, { "id": "type", "type": "Float" }] },
     {
       "id": "FSin", "typePolicy": "FloatUnary", "renderGraph": true,
-      "renderNodes": ["FSin"],
+      "renderNodes": ["MathRuntimeFastSin"],
       "inputs": [{ "id": "value", "type": "Float" }],
       "comment": "#144 Fast math (FSin to FPow; LiberaMath.lsl LiberaMathF*, Core LbFastMath): less accurate, faster, deterministic. Float lanes; a nonfinite input or result gives zero, as Exp, Log and Pow."
     },
-    { "id": "FCos", "typePolicy": "FloatUnary", "renderGraph": true, "renderNodes": ["FCos"], "inputs": [{ "id": "value", "type": "Float" }] },
-    { "id": "FTan", "typePolicy": "FloatUnary", "renderGraph": true, "renderNodes": ["FTan"], "inputs": [{ "id": "value", "type": "Float" }] },
-    { "id": "FExp", "typePolicy": "FloatUnary", "renderGraph": true, "renderNodes": ["FExp"], "inputs": [{ "id": "value", "type": "Float" }] },
-    { "id": "FLog", "typePolicy": "FloatUnary", "renderGraph": true, "renderNodes": ["FLog"], "inputs": [{ "id": "value", "type": "Float" }] },
-    { "id": "FAtan2", "typePolicy": "FloatBroadcast", "renderGraph": true, "renderNodes": ["FAtan2"], "inputs": [{ "id": "y", "type": "Float" }, { "id": "x", "type": "Float", "default": 1 }] },
-    { "id": "FPow", "typePolicy": "FloatBroadcast", "renderGraph": true, "renderNodes": ["FPow"], "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }] },
+    { "id": "FCos", "typePolicy": "FloatUnary", "renderGraph": true, "renderNodes": ["MathRuntimeFastCos"], "inputs": [{ "id": "value", "type": "Float" }] },
+    { "id": "FTan", "typePolicy": "FloatUnary", "renderGraph": true, "renderNodes": ["MathRuntimeFastTan"], "inputs": [{ "id": "value", "type": "Float" }] },
+    { "id": "FExp", "typePolicy": "FloatUnary", "renderGraph": true, "renderNodes": ["MathRuntimeFastExp"], "inputs": [{ "id": "value", "type": "Float" }] },
+    { "id": "FLog", "typePolicy": "FloatUnary", "renderGraph": true, "renderNodes": ["MathRuntimeFastLog"], "inputs": [{ "id": "value", "type": "Float" }] },
+    { "id": "FAtan2", "typePolicy": "FloatBroadcast", "renderGraph": true, "renderNodes": ["MathRuntimeFastATan2", "ATan2"], "inputs": [{ "id": "y", "type": "Float" }, { "id": "x", "type": "Float", "default": 1 }] },
+    { "id": "FPow", "typePolicy": "FloatBroadcast", "renderGraph": true, "renderNodes": ["MathRuntimeFastPow"], "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }] },
     {
       "id": "SampleField", "displayName": "Sample Field", "dslName": "sampleField", "typePolicy": "FieldSample",
       "inputs": [{ "id": "position", "type": "Float3" }],

@@ -205,6 +205,7 @@
   "Messages.Error.PackageUnsupported": "「{0}」を {1} 用に書き出しませんでした。ランタイムがこのパッケージを読み込めません（ランタイムの知らないバージョンか内容が入っています）。エフェクトではなく LIBERA FX の不具合です。プロジェクトファイルを添えて報告してください。",
   "Messages.ProjectDependencyIssue": "{0}: {1}",
   "Messages.EngineMeshBasisMismatch": "{0} がメッシュ {1} を、エンジン定義の座標の基準（{3}）と違う基準（{2}）で送りました。メッシュはエンジンが送った基準で表示します。アダプターかエンジン定義を直してください。",
+  "Messages.MathPrecisionSaved": "{0} の計算の精度を保存しました。",
   "Messages.ProjectHistorySaved": "{0} の履歴の保存設定を保存しました。",
   "Messages.ProjectHistoryUnreadable": "{0}：Undo履歴を読めませんでした。エフェクト本体は無事です。Undoはここから新しく始まります。",
   "Messages.ProjectHistoryOldForm": "{0}：このファイルのUndo履歴は以前の版の形なので除きました。エフェクト本体は無事です。保存するまで、ファイルには残っています。",

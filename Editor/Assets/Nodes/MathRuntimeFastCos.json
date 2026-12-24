@@ -1,12 +1,10 @@
 {
   "schemaVersion": 1,
-  "typeId": "74305ac1-91b2-4c33-8d44-00000000003f",
+  "typeId": "74305ac1-91b2-4c33-8d44-00000000003c",
   "namespace": "LiberaFx",
-  "kind": "FLog",
-  "name": "FLog",
-  "displayNameKey": "ScalarMath.Node.FLog",
-  "descriptionKey": "ScalarMath.Help.FLog",
-  "group": "Math",
+  "kind": "MathRuntimeFastCos",
+  "name": "MathRuntimeFastCos",
+  "group": "Math Runtime",
   "portType": "Float",
   "portCategory": "Parameter",
   "places": {
@@ -39,7 +37,7 @@
       "id": "a",
       "name": "A",
       "type": "float",
-      "defaultValue": 1.0
+      "defaultValue": 0.0
     }
   ]
 }

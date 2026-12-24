@@ -523,8 +523,8 @@
         "Editor/Assets/Nodes/CrossVector3.json",
         "Editor/Assets/Nodes/DegToRad.json",
         "Editor/Assets/Nodes/Ease.json",
-        "Editor/Assets/Nodes/FSin.json", "Editor/Assets/Nodes/FCos.json", "Editor/Assets/Nodes/FTan.json", "Editor/Assets/Nodes/FExp.json", "Editor/Assets/Nodes/FLog.json",
-        "Editor/Assets/Nodes/FAtan2.json", "Editor/Assets/Nodes/FPow.json",
+        "Editor/Assets/Nodes/MathRuntimeFastSin.json", "Editor/Assets/Nodes/MathRuntimeFastCos.json", "Editor/Assets/Nodes/MathRuntimeFastTan.json", "Editor/Assets/Nodes/MathRuntimeFastExp.json", "Editor/Assets/Nodes/MathRuntimeFastLog.json",
+        "Editor/Assets/Nodes/MathRuntimeFastATan2.json", "Editor/Assets/Nodes/MathRuntimeFastPow.json",
         "Editor/Assets/Nodes/Exp.json",
         "Editor/Assets/Nodes/Exp2.json",
         "Editor/Assets/Nodes/Float.json",
@@ -556,11 +556,16 @@
         "Editor/Assets/Nodes/Vector2ToVector4.json",
         "Editor/Assets/Nodes/Vector3ToVector2.json",
         "Editor/Assets/Nodes/Vector3ToVector4.json",
-        "Editor/Models/Graph/ParticleRandomLowering.cs"
+        "Editor/Models/Graph/ParticleRandomLowering.cs",
+        "Editor/Models/Graph/MathPrecision.cs",
+        "Editor/ViewModels/Graph/GraphWorkspaceViewModel.MathPrecision.cs",
+        "Editor/ViewModels/Main/MainViewModel.MathPrecision.cs",
+        "Editor/ViewModels/Main/ProjectMathSettings.cs",
+        "Tests/MathPrecisionTests.cs"
       ],
       "dependsOn": ["vfx-program"],
       "tests": {
-        "dotnet": ["--quaternion-random", "--noise-nodes"],
+        "dotnet": ["--quaternion-random", "--noise-nodes", "--math-precision"],
         "ctest": ["liberafx_builtin_math_tests", "liberafx_vector_math_tests", "liberafx_quaternion_random_tests", "liberafx_noise_node_tests"],
         "unreal": ["Libera.GPU.Compute.ExtendedMathCanonicalReferences", "Libera.GPU.Compute.NoiseCanonicalReferencesAndCurlDivergence"],
         "unity": ["LiberaFx.Unity.Editor.LiberaGpuMathNoiseVerification.Run"]

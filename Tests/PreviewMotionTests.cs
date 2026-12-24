@@ -30,8 +30,8 @@ internal static class PreviewMotionTests
             "Stationary stays at the origin.");
         var circle = new PreviewMotion { Kind = PreviewMotionKind.Circle, Radius = 2, Speed = Math.PI / 2 };
         var quarter = PreviewMotionEvaluator.Offset(circle, 1, null);
-        // The runtime calculates in 32-bit floats.
-        Require(Near(quarter[0], 0, 1e-6) && Near(quarter[1], 0, 1e-6) && Near(quarter[2], 2, 1e-6), $"A circle turns speed × time radians ({string.Join(", ", quarter)}).");
+        // The runtime calculates in 32-bit floats, with the fast sine: about 1e-6 of the radius off.
+        Require(Near(quarter[0], 0, 2e-6) && Near(quarter[1], 0, 1e-6) && Near(quarter[2], 2, 2e-6), $"A circle turns speed × time radians ({string.Join(", ", quarter)}).");
         var drag = new PreviewMotion { Kind = PreviewMotionKind.Drag };
         Require(PreviewMotionEvaluator.Offset(drag, 7, new PreviewPoint(1, 2, 3)).SequenceEqual(new double[] { 1, 2, 3 }) &&
                 PreviewMotionEvaluator.Offset(drag, 7, null).SequenceEqual(new double[] { 0, 0, 0 }),

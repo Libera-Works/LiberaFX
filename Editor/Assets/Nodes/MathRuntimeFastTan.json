@@ -1,12 +1,10 @@
 {
   "schemaVersion": 1,
-  "typeId": "74305ac1-91b2-4c33-8d44-00000000003b",
+  "typeId": "74305ac1-91b2-4c33-8d44-00000000003d",
   "namespace": "LiberaFx",
-  "kind": "FSin",
-  "name": "FSin",
-  "displayNameKey": "ScalarMath.Node.FSin",
-  "descriptionKey": "ScalarMath.Help.FSin",
-  "group": "Math",
+  "kind": "MathRuntimeFastTan",
+  "name": "MathRuntimeFastTan",
+  "group": "Math Runtime",
   "portType": "Float",
   "portCategory": "Parameter",
   "places": {

@@ -15,10 +15,11 @@ public static class BuiltinMathCompilationTests
         var typeId = new byte[16];
         foreach (var definition in math)
         {
-            var program = VfxProgram.Compile(new GraphSnapshot([Node(definition)], []));
+            var program = VfxProgram.Compile(new GraphSnapshot([MathPrecision.IsNode(definition.Kind)
+                ? Node(definition, new NodeParameterSnapshot(MathPrecision.ParameterId, "string", JsonSerializer.SerializeToElement(MathPrecision.Exact))) : Node(definition)], []));
             var instruction = program.CustomInstructions.Single();
             Require(instruction.TypeId == definition.TypeId &&
-                    instruction.Inputs.Length == definition.Parameters.Count,
+                    instruction.Inputs.Length == definition.Parameters.Count(item => item.Id != MathPrecision.ParameterId),
                 $"{definition.Kind} must compile to a matching instruction (one input per parameter, enum selectors included).");
             var bytes = program.ToBinary();
             definition.TypeId.TryWriteBytes(typeId, bigEndian: true, out _);

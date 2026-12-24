@@ -4,10 +4,14 @@
   "namespace": "LiberaFx",
   "kind": "Tan",
   "name": "Tan",
+  "descriptionKey": "ScalarMath.Help.Tan",
   "group": "Math",
   "portType": "Float",
   "portCategory": "Parameter",
-  "places": { "default": "usable", "gpuRender": "usable" },
+  "places": {
+    "default": "usable",
+    "gpuRender": "usable"
+  },
   "runtime": {
     "kind": "custom",
     "abiVersion": 1,
@@ -35,6 +39,22 @@
       "name": "A",
       "type": "float",
       "defaultValue": 0.0
+    },
+    {
+      "id": "precision",
+      "name": "Precision",
+      "displayNameKey": "ScalarMath.Precision",
+      "type": "string",
+      "defaultValue": "",
+      "advanced": true,
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          { "value": "", "name": "Project setting", "displayNameKey": "ScalarMath.Precision.Project" },
+          { "value": "fast", "name": "Fast", "displayNameKey": "ScalarMath.Precision.Fast" },
+          { "value": "exact", "name": "Exact", "displayNameKey": "ScalarMath.Precision.Exact" }
+        ]
+      }
     }
   ]
 }

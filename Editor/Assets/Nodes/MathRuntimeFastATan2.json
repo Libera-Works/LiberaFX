@@ -1,12 +1,10 @@
 {
   "schemaVersion": 1,
-  "typeId": "74305ac1-91b2-4c33-8d44-000000000041",
+  "typeId": "74305ac1-91b2-4c33-8d44-000000000040",
   "namespace": "LiberaFx",
-  "kind": "FPow",
-  "name": "FPow",
-  "displayNameKey": "ScalarMath.Node.FPow",
-  "descriptionKey": "ScalarMath.Help.FPow",
-  "group": "Math",
+  "kind": "MathRuntimeFastATan2",
+  "name": "MathRuntimeFastATan2",
+  "group": "Math Runtime",
   "portType": "Float",
   "portCategory": "Parameter",
   "places": {
@@ -21,13 +19,13 @@
   "inputPorts": [
     {
       "id": "a",
-      "name": "A",
+      "name": "Y",
       "portType": "Float",
       "category": "Parameter"
     },
     {
       "id": "b",
-      "name": "B",
+      "name": "X",
       "portType": "Float",
       "category": "Parameter"
     }
@@ -43,15 +41,15 @@
   "parameters": [
     {
       "id": "a",
-      "name": "A",
+      "name": "Y",
       "type": "float",
       "defaultValue": 0.0
     },
     {
       "id": "b",
-      "name": "B",
+      "name": "X",
       "type": "float",
-      "defaultValue": 1.0
+      "defaultValue": 0.0
     }
   ]
 }

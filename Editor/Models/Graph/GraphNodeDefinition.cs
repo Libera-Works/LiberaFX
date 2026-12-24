@@ -405,13 +405,13 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("74305ac1-91b2-4c33-8d44-000000000038")] = "Step",
         [Guid.Parse("74305ac1-91b2-4c33-8d44-000000000039")] = "Truncate",
         [Guid.Parse("74305ac1-91b2-4c33-8d44-00000000003a")] = "Ease",
-        [Guid.Parse("74305ac1-91b2-4c33-8d44-00000000003b")] = "FSin",
-        [Guid.Parse("74305ac1-91b2-4c33-8d44-00000000003c")] = "FCos",
-        [Guid.Parse("74305ac1-91b2-4c33-8d44-00000000003d")] = "FTan",
-        [Guid.Parse("74305ac1-91b2-4c33-8d44-00000000003e")] = "FExp",
-        [Guid.Parse("74305ac1-91b2-4c33-8d44-00000000003f")] = "FLog",
-        [Guid.Parse("74305ac1-91b2-4c33-8d44-000000000040")] = "FAtan2",
-        [Guid.Parse("74305ac1-91b2-4c33-8d44-000000000041")] = "FPow",
+        [Guid.Parse("74305ac1-91b2-4c33-8d44-00000000003b")] = "MathRuntimeFastSin",
+        [Guid.Parse("74305ac1-91b2-4c33-8d44-00000000003c")] = "MathRuntimeFastCos",
+        [Guid.Parse("74305ac1-91b2-4c33-8d44-00000000003d")] = "MathRuntimeFastTan",
+        [Guid.Parse("74305ac1-91b2-4c33-8d44-00000000003e")] = "MathRuntimeFastExp",
+        [Guid.Parse("74305ac1-91b2-4c33-8d44-00000000003f")] = "MathRuntimeFastLog",
+        [Guid.Parse("74305ac1-91b2-4c33-8d44-000000000040")] = "MathRuntimeFastATan2",
+        [Guid.Parse("74305ac1-91b2-4c33-8d44-000000000041")] = "MathRuntimeFastPow",
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-000000000101")] = "MatrixCompose",
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-000000000102")] = "MatrixBreak",
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-000000000103")] = "Transform",
@@ -487,6 +487,7 @@ public sealed record GraphNodeDefinition(
          TypeName.StartsWith("LifecycleRuntime", StringComparison.Ordinal) ||
          TypeName.StartsWith("LogicRuntime", StringComparison.Ordinal) ||
          TypeName.StartsWith("VariableRuntime", StringComparison.Ordinal) ||
+         TypeName.StartsWith(MathPrecision.FastPrefix, StringComparison.Ordinal) ||
          TypeName is "RuntimeEffectAge" or "RealEffectAge" or "RealInstanceAge" or "RealDeltaTime" ||
          TypeName is "FinishStateActive" or "FinishStateTime" or "FinishStateProgress" ||
          TypeName is "CpuParticleNeighborScalar" or "CpuParticleNeighborVec3" or "CpuParticleNeighborBool" ||

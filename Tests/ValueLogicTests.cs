@@ -259,9 +259,9 @@ internal static class ValueLogicTests
             " | no longer different: " + string.Join("; ", KnownDifferences.Except(differences)));
     }
 
-    private static bool IsInternal(GraphNodeDefinition node) => node.TypeName.StartsWith("Matrix", StringComparison.Ordinal);
+    private static bool IsInternal(GraphNodeDefinition node) => node.IsInternalRuntime || node.TypeName.StartsWith("Matrix", StringComparison.Ordinal);
 
-    // The names that differed before #359. (Greater Than and Less Than of a kernel are the CPU node Compare; no Render Graph has Compare.)
+    // The names that differed before #359, and ATan2, whose one formula on the GPU is the fast one (#361). (Greater Than and Less Than of a kernel are the CPU node Compare; no Render Graph has Compare.)
     private static readonly string[] KnownDifferences =
-        ["Divide = Div", "Fraction = Frac", "Modulo = Mod", "Multiply = Mul", "Subtract = Sub"];
+        ["ATan2 = FAtan2", "Divide = Div", "Fraction = Frac", "Modulo = Mod", "Multiply = Mul", "Subtract = Sub"];
 }

@@ -1,12 +1,10 @@
 {
   "schemaVersion": 1,
-  "typeId": "74305ac1-91b2-4c33-8d44-000000000040",
+  "typeId": "74305ac1-91b2-4c33-8d44-00000000003f",
   "namespace": "LiberaFx",
-  "kind": "FAtan2",
-  "name": "FAtan2",
-  "displayNameKey": "ScalarMath.Node.FAtan2",
-  "descriptionKey": "ScalarMath.Help.FAtan2",
-  "group": "Math",
+  "kind": "MathRuntimeFastLog",
+  "name": "MathRuntimeFastLog",
+  "group": "Math Runtime",
   "portType": "Float",
   "portCategory": "Parameter",
   "places": {
@@ -21,13 +19,7 @@
   "inputPorts": [
     {
       "id": "a",
-      "name": "Y",
-      "portType": "Float",
-      "category": "Parameter"
-    },
-    {
-      "id": "b",
-      "name": "X",
+      "name": "A",
       "portType": "Float",
       "category": "Parameter"
     }
@@ -43,13 +35,7 @@
   "parameters": [
     {
       "id": "a",
-      "name": "Y",
-      "type": "float",
-      "defaultValue": 0.0
-    },
-    {
-      "id": "b",
-      "name": "X",
+      "name": "A",
       "type": "float",
       "defaultValue": 1.0
     }

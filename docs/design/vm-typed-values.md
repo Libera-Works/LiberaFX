@@ -1149,10 +1149,11 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
     Real GPUs add their own division and subnormal behaviour. The engine math probe covers that part: Sin, Cos and
     the seven Fast ops joined `CreateMathProbe` and `math.reference.json`, at 2e-4 absolute and 1e-4 relative.
   - **Fast math: the FSin family. "F" means Fast: less accurate, still deterministic, faster.**
-    - Nodes: FSin, FCos, FTan, FExp, FLog, FAtan2 and FPow, built-in type ids `0x3b`-`0x41`. They are
-      separate nodes rather than a "Fast" option on Sin. Each node stays one pure table operation with one batch
-      entry. A per-node option would be an Enum input, which keeps a stage off the batched path and makes the
-      accuracy invisible on the canvas.
+    - Operations: FSin, FCos, FTan, FExp, FLog, FAtan2 and FPow, built-in type ids `0x3b`-`0x41`. An author has one
+      node, Sin (#361): the project's setting or the node's own `precision` says Fast or Exact, and the converter settles
+      it on the authored document (`MathPrecision.Lower`, called by `FixedChoiceLowering`): the fast formula is the
+      converter's own node `MathRuntimeFastSin`. So each operation stays one pure table operation with one batch entry, and
+      nothing is decided at runtime. Nodes that later lowerings add are exact unless they name the fast one.
     - Implementation:
       - One text for the CPU and the GPU: `LiberaMath.lsl` (`LiberaMathF*`). `LbFastMath.cpp` compiles it as C++ (#395), float-only. Bits are identical on x64 and ARM64.
         - FSin, FCos, FTan: one float reduction by π (`n = floor(x/π + 0.5)`, `r = (x - n·3.140625) - n·9.6765e-4`,
@@ -1164,7 +1165,7 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
       - GPU: opcodes 70-76, `LiberaMathF*`.
       - Tools: `libera_gpu_pure_operation` (the `.lsl` compiled into Core, #291).
       - Render Graph: lowering to the same GPU ops.
-    - Every place that offers Sin offers the F nodes too (`places` as Sin).
+    - Every place that offers Sin takes both formulas. The GPU has no exact ATan2: there the node is always fast.
     - The Fast algorithms have one text, so no test compares copies of them:
       - `liberafx_fast_math_current`: the checked-in C++ is the one of the present `.lsl`.
       - The determinism check (`libera_math_determinism_check`) covers them. Its golden digests were re-recorded once
@@ -1179,7 +1180,7 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
       | FExp | 2.1e-7 (3 ulp) |
       | FLog | 9.4e-8 (2 ulp) |
       | FAtan2 | 5e-7 |
-      | FPow | 4.5e-6 to 6e-6 (grows with |y log x|) |
+      | FPow | 2.2e-6 relative while |y log x| <= 10, 4.1e-6 to 20, 1.5e-5 to 80 |
 
       Angles beyond 65,536 radians are wrapped by 2π in float with exact products (see "GPU math"). This is deterministic and bounded, but coarser.
     - Speed, in ns per call on the 16-core Windows x64 machine. Core's accurate functions against the Fast ones,
@@ -1206,7 +1207,8 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
       instead of a switch. log's mantissa split is forced inline. ns per call, before → after: sin 20.4 → 9.1,
       cos 19.8 → 9.0, tan 16.4 → 8.4, log 9.8 → 9.1, pow 26.7 → 25.2. Every existing effect that uses Sin/Cos (and
       Matrix Euler, Quaternion and Point Set paths through them) gains without a value change. The Fast table above
-      compares against the accurate timings from before this change.
+      compares against the accurate timings from before this change; after it (#361, 2026-12-25, a busy machine): sin 3.0x,
+      cos 2.5x, tan 2.2x, exp 2.3x, log 1.6x, pow 2.3x, atan2 2.5x.
     - No FSqrt or FRsqrt. IEEE sqrt and division are correctly rounded, so the plain Sqrt node already gives the same
       bits on every CPU, and the hardware `sqrtss` is faster than any polynomial. On the GPU, Sqrt is still the
       hardware `sqrt` (`LiberaGpuSqrt`): the graphics APIs allow it a few ulp, inside the probe tolerance. A

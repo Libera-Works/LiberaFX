@@ -205,6 +205,7 @@
   "Messages.Error.PackageUnsupported": "'{0}' was not exported for {1}: the runtime cannot load the package. It has a version or a part that the runtime does not know. This is a fault in LIBERA FX, not in the effect. Please report it with the project file.",
   "Messages.ProjectDependencyIssue": "{0}: {1}",
   "Messages.EngineMeshBasisMismatch": "{0} sent the mesh {1} in another coordinate basis ({2}) than its engine definition ({3}). The mesh uses the basis the engine sent; fix the adapter or the engine definition.",
+  "Messages.MathPrecisionSaved": "Saved the maths precision of {0}.",
   "Messages.ProjectHistorySaved": "Saved the undo history choice of {0}.",
   "Messages.ProjectHistoryUnreadable": "{0}: the undo history could not be read. The effect itself is complete; undo starts anew from here.",
   "Messages.ProjectHistoryOldForm": "{0}: The undo steps in this file are in the form of an earlier version and were left out. The effect itself is complete. The file keeps them until you save it.",

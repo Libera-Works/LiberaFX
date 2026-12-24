@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 505 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 498 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -29,8 +29,8 @@ This reference covers 505 built-in authoring definitions. Some typed variants ar
   - [Emission (5)](#family-group-emission)
 - [Values and math](#category-values)
   - [Parameter nodes (9)](#family-13)
-  - [Math (54)](#family-9)
-    - [Scalar operations (36)](#family-9-scalars)
+  - [Math (47)](#family-9)
+    - [Scalar operations (29)](#family-9-scalars)
     - [Angles and trigonometry (11)](#family-9-angles)
     - [Integers and conversions (6)](#family-9-integers)
     - [Time (1)](#family-9-time)
@@ -899,13 +899,14 @@ This reference covers 505 built-in authoring definitions. Some typed variants ar
 <span id="node-exp"></span>
 ##### Exponential
 
-`Exp` — Calculate e raised to Value.
+`Exp` — Calculate e raised to Value. Fast: about 2e-7 off (relative).
 
 - **Inputs:** Value `a`: `Float`
 - **Outputs:** Value `value`: `Float`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Value `a` (`float`): `0.0`
+  - Precision `precision` (`string`): `""`
 
 <span id="node-exp2"></span>
 ##### Power of Two
@@ -917,51 +918,6 @@ This reference covers 505 built-in authoring definitions. Some typed variants ar
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Value `a` (`float`): `0.0`
-
-<span id="node-fatan2"></span>
-##### FAtan2
-
-`FAtan2` — Angle of (X, Y) in radians, Fast: about 5e-7, deterministic, faster than ATan2.
-
-- **Inputs:** Y `a`: `Float`, X `b`: `Float`
-- **Outputs:** Value `value`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
-- **Settings and defaults:**
-  - Y `a` (`float`): `0.0`
-  - X `b` (`float`): `1.0`
-
-<span id="node-fcos"></span>
-##### FCos
-
-`FCos` — Cosine, Fast: less accurate (about 3e-7), deterministic, about 7x faster than Cos. Radians.
-
-- **Inputs:** A `a`: `Float`
-- **Outputs:** Value `value`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
-- **Settings and defaults:**
-  - A `a` (`float`): `0.0`
-
-<span id="node-fexp"></span>
-##### FExp
-
-`FExp` — e to the power A, Fast: about 3 ulp, deterministic, faster than Exp.
-
-- **Inputs:** A `a`: `Float`
-- **Outputs:** Value `value`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
-- **Settings and defaults:**
-  - A `a` (`float`): `0.0`
-
-<span id="node-flog"></span>
-##### FLog
-
-`FLog` — Natural logarithm, Fast: about 2 ulp, deterministic, faster than Log.
-
-- **Inputs:** A `a`: `Float`
-- **Outputs:** Value `value`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
-- **Settings and defaults:**
-  - A `a` (`float`): `1.0`
 
 <span id="node-floor"></span>
 ##### Floor
@@ -975,18 +931,6 @@ This reference covers 505 built-in authoring definitions. Some typed variants ar
   - Src `a` (`float`): `0.0`
   - Multiple `b` (`float`): `1.0`
 
-<span id="node-fpow"></span>
-##### FPow
-
-`FPow` — A to the power B, Fast: error grows with |B log A| (about 6e-6 at 1.7^150), deterministic, faster than Pow.
-
-- **Inputs:** A `a`: `Float`, B `b`: `Float`
-- **Outputs:** Value `value`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
-- **Settings and defaults:**
-  - A `a` (`float`): `0.0`
-  - B `b` (`float`): `1.0`
-
 <span id="node-fraction"></span>
 ##### Fraction
 
@@ -997,28 +941,6 @@ This reference covers 505 built-in authoring definitions. Some typed variants ar
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Value `a` (`float`): `0.0`
-
-<span id="node-fsin"></span>
-##### FSin
-
-`FSin` — Sine, Fast: less accurate (about 1e-6), deterministic, about 7x faster than Sin. Radians.
-
-- **Inputs:** A `a`: `Float`
-- **Outputs:** Value `value`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
-- **Settings and defaults:**
-  - A `a` (`float`): `0.0`
-
-<span id="node-ftan"></span>
-##### FTan
-
-`FTan` — Tangent, Fast: less accurate (about 3e-6), deterministic, about 4x faster than Tan. Radians.
-
-- **Inputs:** A `a`: `Float`
-- **Outputs:** Value `value`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
-- **Settings and defaults:**
-  - A `a` (`float`): `0.0`
 
 <span id="node-inverselerp"></span>
 ##### Inverse Lerp
@@ -1049,13 +971,14 @@ This reference covers 505 built-in authoring definitions. Some typed variants ar
 <span id="node-log"></span>
 ##### Log
 
-`Log` — Natural logarithm.
+`Log` — Natural logarithm of A. Fast: about 1e-7 off (relative).
 
 - **Inputs:** A `a`: `Float`
 - **Outputs:** Value `value`: `Float`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - A `a` (`float`): `1.0`
+  - Precision `precision` (`string`): `""`
 
 <span id="node-log10"></span>
 ##### Log10
@@ -1132,7 +1055,7 @@ This reference covers 505 built-in authoring definitions. Some typed variants ar
 <span id="node-pow"></span>
 ##### Pow
 
-`Pow` — Raise a base to the supplied exponent.
+`Pow` — A to the power B. Fast: about 2e-6 off (relative) for results from 0.0001 to 10,000, and at most 2e-5.
 
 - **Inputs:** A `a`: `Float`, B `b`: `Float`
 - **Outputs:** Value `value`: `Float`
@@ -1140,6 +1063,7 @@ This reference covers 505 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - A `a` (`float`): `0.0`
   - B `b` (`float`): `1.0`
+  - Precision `precision` (`string`): `""`
 
 <span id="node-round"></span>
 ##### Round
@@ -1250,25 +1174,27 @@ This reference covers 505 built-in authoring definitions. Some typed variants ar
 <span id="node-atan2"></span>
 ##### ATan2
 
-`ATan2` — Angle of the supplied Y and X coordinates in radians.
+`ATan2` — The angle in radians, from -π to π, of the direction (X, Y). Y is the first input. Fast: about 5e-7 off; on the GPU it is always Fast.
 
 - **Inputs:** Y `a`: `Float`, X `b`: `Float`
 - **Outputs:** Value `value`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Y `a` (`float`): `0.0`
   - X `b` (`float`): `0.0`
+  - Precision `precision` (`string`): `""`
 
 <span id="node-cos"></span>
 ##### Cos
 
-`Cos` — Cosine of an angle in radians.
+`Cos` — Cosine of an angle in radians. Fast: about 3e-7 off, for angles up to 65,536.
 
 - **Inputs:** A `a`: `Float`
 - **Outputs:** Value `value`: `Float`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - A `a` (`float`): `0.0`
+  - Precision `precision` (`string`): `""`
 
 <span id="node-degtorad"></span>
 ##### DegToRad
@@ -1326,24 +1252,26 @@ This reference covers 505 built-in authoring definitions. Some typed variants ar
 <span id="node-sin"></span>
 ##### Sin
 
-`Sin` — Sine of an angle in radians.
+`Sin` — Sine of an angle in radians. Fast: about 1e-6 off, for angles up to 65,536.
 
 - **Inputs:** A `a`: `Float`
 - **Outputs:** Value `value`: `Float`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - A `a` (`float`): `0.0`
+  - Precision `precision` (`string`): `""`
 
 <span id="node-tan"></span>
 ##### Tan
 
-`Tan` — Tangent of an angle in radians.
+`Tan` — Tangent of an angle in radians. Fast: about 3e-6 off (relative), for angles up to 65,536.
 
 - **Inputs:** A `a`: `Float`
 - **Outputs:** Value `value`: `Float`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - A `a` (`float`): `0.0`
+  - Precision `precision` (`string`): `""`
 
 <span id="node-twopi"></span>
 ##### TwoPI

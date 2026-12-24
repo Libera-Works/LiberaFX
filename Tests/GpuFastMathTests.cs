@@ -92,7 +92,7 @@ internal static class GpuFastMathTests
         return new GraphSnapshot([node], []);
     }
 
-    // A GPU sprite whose size is FPow(FAtan2(FLog(FExp(FTan(FCos(FSin(normalized age))))), 1), 1) as (s, s): the
+    // A GPU sprite whose size is Pow(ATan2(Log(Exp(Tan(Cos(Sin(normalized age))))), 1), 1) as (s, s), fast as a project starts: the
     // particle input keeps the chain from folding to a constant.
     private static GraphNodeSnapshot Renderer(string step)
     {
@@ -100,7 +100,7 @@ internal static class GpuFastMathTests
         var graph = RenderGraphSchema.CreateDefault(definition.Kind);
         var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
         var particle = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.ParticleKind);
-        var chain = new[] { "FSin", "FCos", "FTan", "FExp", "FLog", "FAtan2", "FPow" }
+        var chain = new[] { "Sin", "Cos", "Tan", "Exp", "Log", "ATan2", "Pow" }
             .Select(kind => Node(kind, kind, ("a", "float", 0.5), ("b", "float", 1.0))).ToArray();
         var widen = Node("ScalarToVector2", "size");
         var edges = graph.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId != "size").ToList();

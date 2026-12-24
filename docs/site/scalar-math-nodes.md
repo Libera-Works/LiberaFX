@@ -59,23 +59,28 @@ Only the chosen shape is in the finished effect, so the others cost nothing. To 
 
 After a long time, a Float holds the time less exactly: in steps of about 1/4,000 second after one hour and 1/128 second after a day. A wave of a few turns per second still looks smooth after an hour. For an effect that plays for days, use the particle's age.
 
-## Fast math nodes (FSin, FCos, FTan, FExp, FLog, FAtan2, FPow)
+## Precision of Sin, Cos, Tan, ATan2, Pow, Exponential and Log {#precision}
 
-The **F** in these names means **Fast**: less accurate, still deterministic, and faster than the node without the F. Each one computes the same thing as Sin, Cos, Tan, Exponential, Log, ATan2 or Pow.
+These seven nodes have two formulas, **Fast** and **Exact**. A project starts with Fast. Choose under **Settings ▸ Project ▸ Projects and Folders**, *Precision of Sin, Pow and the like*; the choice is in the Project settings file, so everyone in the project has it, and a change reaches finished effects at their next conversion.
 
-| Node | Error | Speed on the CPU |
+A node can say otherwise: open its **Advanced** settings and set **Precision**. Its card says which formula it uses, with a dot (●) when the node itself decides.
+
+| Node | How far Fast is off | Speed of Fast on the CPU |
 |---|---|---|
-| FSin, FCos | about 1e-6 (FSin), 3e-7 (FCos), absolute | about 7x faster than Sin, Cos |
-| FTan | about 3e-6 (relative) | about 4x faster than Tan |
-| FExp, FLog | 2–3 ulp | 1.6–2.3x faster |
-| FAtan2 | about 5e-7 | about 1.4x faster |
-| FPow | about 6e-6, more for large exponents | about 2.3x faster |
+| Sin, Cos | about 1e-6 (Sin), 3e-7 (Cos) | 2.5 to 3 times |
+| Tan | about 3e-6 (relative) | about 2 times |
+| Exponential, Log | about 2e-7 (relative) | 1.6 to 2.3 times |
+| ATan2 | about 5e-7 | about 2.4 times |
+| Pow | about 2e-6 (relative) for results from 0.0001 to 10,000, at most 2e-5 | about 2.2 times |
 
-- Use them for motion, wobble and noise-like shapes where 1e-6 makes no visible difference.
-- Use the accurate nodes for values that accumulate over many frames.
-- The F nodes give the same bits on every CPU (x64 and ARM64) and in every graph kind that offers Sin.
-- Angles beyond 65,536 radians are still deterministic, but less accurate.
-- There is no FSqrt: **Sqrt** is already exact and fast.
+- Nobody sees a difference of 1e-6 in motion, wobble or a shape. Set a node to Exact when its value adds up over many frames, or when your game compares it with a number of its own.
+- Both formulas give the same bits on every CPU (x64 and ARM64) and in every graph.
+- Fast angles go up to 65,536 radians. Beyond that they are less accurate, but still the same everywhere.
+- On the GPU, ATan2 is always Fast.
+- **ATan2** takes Y first, then X.
+- **Sqrt** needs no such choice: it is exact and fast.
+
+A node inside a [Graph Group](groups.md) follows the project too. The command line converter reads the choice with [`--project`](batch-conversion.md); without it, it uses Fast.
 
 ## Range remapping & error rules
 

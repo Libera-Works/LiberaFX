@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 505 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 498 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -29,8 +29,8 @@ title: 標準ノード図鑑
   - [Emission (5)](#family-group-emission)
 - [値と演算](#category-values)
   - [パラメーターノード (9)](#family-13)
-  - [算術 (54)](#family-9)
-    - [スカラー演算 (36)](#family-9-scalars)
+  - [算術 (47)](#family-9)
+    - [スカラー演算 (29)](#family-9-scalars)
     - [角度と三角関数 (11)](#family-9-angles)
     - [整数と型変換 (6)](#family-9-integers)
     - [時間 (1)](#family-9-time)
@@ -899,13 +899,14 @@ title: 標準ノード図鑑
 <span id="node-exp"></span>
 ##### 指数関数
 
-`Exp` — e の値乗を計算します。
+`Exp` — e の Value 乗を計算します。「高速」の相対誤差は約2e-7。
 
 - **入力:** Value `a`: `Float`
 - **出力:** Value `value`: `Float`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - 値 `a` (`float`): `0.0`
+  - 精度 `precision` (`string`): `""`
 
 <span id="node-exp2"></span>
 ##### 2の累乗
@@ -917,51 +918,6 @@ title: 標準ノード図鑑
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - 値 `a` (`float`): `0.0`
-
-<span id="node-fatan2"></span>
-##### FAtan2
-
-`FAtan2` — (X, Y) の角度（ラジアン、Fast）：約5e-7・決定的・ATan2 より高速。
-
-- **入力:** Y `a`: `Float`, X `b`: `Float`
-- **出力:** Value `value`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
-- **設定と既定値:**
-  - Y `a` (`float`): `0.0`
-  - X `b` (`float`): `1.0`
-
-<span id="node-fcos"></span>
-##### FCos
-
-`FCos` — コサイン（Fast）：Cos より低精度（約3e-7）・決定的・約7倍高速。ラジアン。
-
-- **入力:** A `a`: `Float`
-- **出力:** Value `value`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
-- **設定と既定値:**
-  - A `a` (`float`): `0.0`
-
-<span id="node-fexp"></span>
-##### FExp
-
-`FExp` — e の A 乗（Fast）：約3 ulp・決定的・Exp より高速。
-
-- **入力:** A `a`: `Float`
-- **出力:** Value `value`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
-- **設定と既定値:**
-  - A `a` (`float`): `0.0`
-
-<span id="node-flog"></span>
-##### FLog
-
-`FLog` — 自然対数（Fast）：約2 ulp・決定的・Log より高速。
-
-- **入力:** A `a`: `Float`
-- **出力:** Value `value`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
-- **設定と既定値:**
-  - A `a` (`float`): `1.0`
 
 <span id="node-floor"></span>
 ##### Floor
@@ -975,18 +931,6 @@ title: 標準ノード図鑑
   - Src `a` (`float`): `0.0`
   - Multiple `b` (`float`): `1.0`
 
-<span id="node-fpow"></span>
-##### FPow
-
-`FPow` — A の B 乗（Fast）：誤差は |B log A| に比例（1.7^150 で約6e-6）・決定的・Pow より高速。
-
-- **入力:** A `a`: `Float`, B `b`: `Float`
-- **出力:** Value `value`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
-- **設定と既定値:**
-  - A `a` (`float`): `0.0`
-  - B `b` (`float`): `1.0`
-
 <span id="node-fraction"></span>
 ##### 小数部分
 
@@ -997,28 +941,6 @@ title: 標準ノード図鑑
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - 値 `a` (`float`): `0.0`
-
-<span id="node-fsin"></span>
-##### FSin
-
-`FSin` — サイン（Fast）：Sin より低精度（約1e-6）・決定的・約7倍高速。ラジアン。
-
-- **入力:** A `a`: `Float`
-- **出力:** Value `value`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
-- **設定と既定値:**
-  - A `a` (`float`): `0.0`
-
-<span id="node-ftan"></span>
-##### FTan
-
-`FTan` — タンジェント（Fast）：Tan より低精度（約3e-6）・決定的・約4倍高速。ラジアン。
-
-- **入力:** A `a`: `Float`
-- **出力:** Value `value`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
-- **設定と既定値:**
-  - A `a` (`float`): `0.0`
 
 <span id="node-inverselerp"></span>
 ##### 逆線形補間
@@ -1049,13 +971,14 @@ title: 標準ノード図鑑
 <span id="node-log"></span>
 ##### Log
 
-`Log` — 自然対数を求めます。
+`Log` — A の自然対数。「高速」の相対誤差は約1e-7。
 
 - **入力:** A `a`: `Float`
 - **出力:** Value `value`: `Float`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - A `a` (`float`): `1.0`
+  - 精度 `precision` (`string`): `""`
 
 <span id="node-log10"></span>
 ##### Log10
@@ -1132,7 +1055,7 @@ title: 標準ノード図鑑
 <span id="node-pow"></span>
 ##### Pow
 
-`Pow` — 底を指定の指数でべき乗します。
+`Pow` — A の B 乗。「高速」の相対誤差は、結果が 0.0001〜10,000 なら約2e-6、最大でも 2e-5。
 
 - **入力:** A `a`: `Float`, B `b`: `Float`
 - **出力:** Value `value`: `Float`
@@ -1140,6 +1063,7 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - A `a` (`float`): `0.0`
   - B `b` (`float`): `1.0`
+  - 精度 `precision` (`string`): `""`
 
 <span id="node-round"></span>
 ##### Round
@@ -1250,25 +1174,27 @@ title: 標準ノード図鑑
 <span id="node-atan2"></span>
 ##### ATan2
 
-`ATan2` — Y と X 座標が表す角度をラジアンで求めます。
+`ATan2` — 向き (X, Y) の角度（ラジアン、-π〜π）。最初の入力が Y です。「高速」の誤差は約5e-7。GPU ではいつも「高速」。
 
 - **入力:** Y `a`: `Float`, X `b`: `Float`
 - **出力:** Value `value`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - Y `a` (`float`): `0.0`
   - X `b` (`float`): `0.0`
+  - 精度 `precision` (`string`): `""`
 
 <span id="node-cos"></span>
 ##### Cos
 
-`Cos` — ラジアンで指定した角度の余弦を求めます。
+`Cos` — 角度（ラジアン）のコサイン。「高速」の誤差は約3e-7（角度は 65,536 まで）。
 
 - **入力:** A `a`: `Float`
 - **出力:** Value `value`: `Float`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - A `a` (`float`): `0.0`
+  - 精度 `precision` (`string`): `""`
 
 <span id="node-degtorad"></span>
 ##### DegToRad
@@ -1326,24 +1252,26 @@ title: 標準ノード図鑑
 <span id="node-sin"></span>
 ##### Sin
 
-`Sin` — ラジアンで指定した角度の正弦を求めます。
+`Sin` — 角度（ラジアン）のサイン。「高速」の誤差は約1e-6（角度は 65,536 まで）。
 
 - **入力:** A `a`: `Float`
 - **出力:** Value `value`: `Float`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - A `a` (`float`): `0.0`
+  - 精度 `precision` (`string`): `""`
 
 <span id="node-tan"></span>
 ##### Tan
 
-`Tan` — ラジアンで指定した角度の正接を求めます。
+`Tan` — 角度（ラジアン）のタンジェント。「高速」の相対誤差は約3e-6（角度は 65,536 まで）。
 
 - **入力:** A `a`: `Float`
 - **出力:** Value `value`: `Float`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - A `a` (`float`): `0.0`
+  - 精度 `precision` (`string`): `""`
 
 <span id="node-twopi"></span>
 ##### TwoPI

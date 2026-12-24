@@ -25,7 +25,7 @@ public static partial class CpuParticleModuleLibrary
         b.Block("Sine", "sin(2π p)");
         var angle = b.Node("Multiply", "Angle", ("b", "float", 2 * Math.PI));
         b.Connect(part, angle, "a");
-        var sine = b.Unary("FSin", angle, "Sine");
+        var sine = b.Unary("Sin", angle, "Sine");
 
         b.Block("Triangle", "1 − 4 |fraction(turns + 1/4) − 1/2|");
         var shifted = b.Node("Add", "A Quarter Later", ("b", "float", 0.25));

@@ -118,12 +118,12 @@ internal static class PackNodeLowering
                 case GpuOp.Lerp: return Lerp(1, v[0], v[1], v[2]);
                 case GpuOp.Sqrt: return Node("Sqrt", 1, ("a", Wide("Max", v[0], Number(0))));
                 case GpuOp.Log: return Logarithm("Log", v[0]);
-                case GpuOp.FLog: return Logarithm("FLog", v[0]);
+                case GpuOp.FLog: return Logarithm(MathPrecision.FastPrefix + "Log", v[0]);
                 case GpuOp.Exp: return Exponential("Exp", v[0]);
-                case GpuOp.FExp: return Exponential("FExp", v[0]);
+                case GpuOp.FExp: return Exponential(MathPrecision.FastPrefix + "Exp", v[0]);
                 case GpuOp.Pow: return Power("Pow", v[0], v[1]);
-                case GpuOp.FPow: return Power("FPow", v[0], v[1]);
-                case GpuOp.FAtan2: return Node("FAtan2", 1, ("a", v[0]), ("b", v[1]));
+                case GpuOp.FPow: return Power(MathPrecision.FastPrefix + "Pow", v[0], v[1]);
+                case GpuOp.FAtan2: return Node(MathPrecision.FastPrefix + "ATan2", 1, ("a", v[0]), ("b", v[1]));
                 case GpuOp.Smoothstep:
                     if (v[0].Constant is [var low] && v[1].Constant is [var high] && (float)low != (float)high)
                         return Node("Smoothstep", 1, ("a", v[2]), ("b", v[0]), ("c", v[1]));
@@ -138,8 +138,10 @@ internal static class PackNodeLowering
                     var ease = _builder.Node("Ease", Role(), ("type", "enum:74305ac1-91b2-4c33-8d44-00000000013a", EaseType(v[1].Constant![0])));
                     _builder.Wire(v[0].Source, ease, "t");
                     return new(new(ease, "value"), 1);
-                case GpuOp.Sin or GpuOp.Cos or GpuOp.Ceil or GpuOp.Round or GpuOp.Sign or GpuOp.Saturate or GpuOp.FSin or GpuOp.FCos or GpuOp.FTan:
+                case GpuOp.Sin or GpuOp.Cos or GpuOp.Ceil or GpuOp.Round or GpuOp.Sign or GpuOp.Saturate:
                     return Node(op.ToString(), 1, ("a", v[0]));
+                case GpuOp.FSin or GpuOp.FCos or GpuOp.FTan:
+                    return Node(MathPrecision.FastPrefix + op.ToString()[1..], 1, ("a", v[0]));
                 case GpuOp.Frac: return Node("Fraction", 1, ("a", v[0]));
                 default: throw new InvalidDataException($"'{node.Name}' ({link.Name}): '{op}' has no node on the CPU.");
             }

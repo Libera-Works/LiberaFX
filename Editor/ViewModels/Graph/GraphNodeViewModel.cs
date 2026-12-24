@@ -580,7 +580,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
                 connection.Target == this && Definition.IsAdvancedInput(connection.TargetPortId) ||
                 connection.Source == this && Definition.IsAdvancedOutput(connection.SourcePortId));
             var errors = _advancedEditorErrors.Keys.Select(editor => editor.Id).Distinct(StringComparer.Ordinal).Count();
-            return LocalizationService.Shared.Get("Panels.AdvancedSummary", changed, connected, errors) +
+            return (MathPrecisionSummary() ?? LocalizationService.Shared.Get("Panels.AdvancedSummary", changed, connected, errors)) +
                 (HasDiagnostics ? " " + LocalizationService.Shared.Get("Panels.AdvancedNodeDiagnostic") : "");
         }
     }

@@ -29,8 +29,8 @@ DEFAULT_PLACES = ("effect", "spawnable", "emission", "cpuSpawn", "cpuUpdate", "c
 STAGES = {"cpuStage": ("cpuSpawn", "cpuUpdate"), "gpuStage": ("gpuSpawn", "gpuUpdate")}
 USES = ("usable", "lowered", "unusable")
 # Graph plumbing that is usable everywhere; the pages say so once instead of listing it.
-# "Logic Runtime" nodes are made by a compile (#359); no menu offers them.
-PLUMBING_GROUPS = {"Group boundary", "Logic Runtime"}
+# "Logic Runtime" (#359) and "Math Runtime" (#361) nodes are made by a compile; no menu offers them.
+PLUMBING_GROUPS = {"Group boundary", "Logic Runtime", "Math Runtime"}
 PLUMBING_KINDS = {"Comment", "GraphGroup", "Reroute", "NamedRerouteDeclaration", "NamedRerouteUsage"}
 BLOCK = re.compile(r"(<!-- node-availability:(?P<place>\w+):begin -->\n)(?P<body>.*?)(<!-- node-availability:(?P=place):end -->)",
                    re.S)

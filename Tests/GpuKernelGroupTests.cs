@@ -300,8 +300,9 @@ internal static class GpuKernelGroupTests
                 Require(result.Op == op && kernel.Nodes.Single(one => one.Id == result.Inputs[0]) is { Op: GpuOp.ReadAttribute, Attribute: "Age" }, $"{label}: {op} of Age, not {result.Op}.");
             }
             GraphNodeSnapshot Resolved(GraphNodeSnapshot node) => new GroupCompilationResolver([library]).Resolve(new([node], [])).Nodes.Single();
-            Holds(particle, GpuOp.Sin, "The group as it is placed");
-            Holds(Resolved(particle), GpuOp.Sin, "The converter, same revision");
+            // #361: a group in a kernel follows the project, and a project starts with the fast formulas.
+            Holds(particle, GpuOp.FSin, "The group as it is placed");
+            Holds(Resolved(particle), GpuOp.FSin, "The converter, same revision");
 
             using var catalog = new GroupAssetCatalog(profiles);
             var graph = new GraphWorkspaceViewModel(new UndoRedoManager(), catalog);
@@ -310,9 +311,9 @@ internal static class GpuKernelGroupTests
             library.Save(asset.Id, asset.Revision, asset.Name, asset.Graph with
                 { Nodes = asset.Graph.Nodes.Select(node => node.Kind == Kind("Sin") ? node with { Kind = cosine, Name = "Cos" } : node).ToArray() });
             catalog.Refresh();
-            Holds(Resolved(particle), GpuOp.Cos, "The converter, a newer revision");
+            Holds(Resolved(particle), GpuOp.FCos, "The converter, a newer revision");
             Require(graph.FindGroupUpdates() is [{ HasLocalChanges: false }] updates && graph.ApplyGroupUpdates(updates) == 1, "The editor finds the update of a group in a kernel.");
-            Holds(graph.CreateSnapshot().Nodes.Single(), GpuOp.Cos, "The editor after the update");
+            Holds(graph.CreateSnapshot().Nodes.Single(), GpuOp.FCos, "The editor after the update");
         }
         finally { if (System.IO.Directory.Exists(root)) System.IO.Directory.Delete(root, true); }
     }
@@ -419,7 +420,7 @@ internal static class GpuKernelGroupTests
                 : child with { Nodes = [.. child.Nodes.Select(Copy)], Connections = [.. child.Connections.Select(edge => edge with { SourceNodeId = ids[edge.SourceNodeId], TargetNodeId = ids[edge.TargetNodeId],
                     SourcePortId = Mapped(edge.SourcePortId), TargetPortId = Mapped(edge.TargetPortId) })] } };
             string? Mapped(string? port) => port;
-            Require(Expanded(Copy(twin)).Program.Kernels.Single(kernel => kernel.Id == "update").Nodes.Any(node => node.Op == GpuOp.Sin), "A copied GPU Particle finds its copied groups.");
+            Require(Expanded(Copy(twin)).Program.Kernels.Single(kernel => kernel.Id == "update").Nodes.Any(node => node.Op == GpuOp.FSin), "A copied GPU Particle finds its copied groups.");
 
             // A pin that goes away stays on the card while a wire uses it.
             inside.DeleteNode(inside.GetNode(input.Id));

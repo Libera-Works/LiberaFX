@@ -1,12 +1,10 @@
 {
   "schemaVersion": 1,
-  "typeId": "74305ac1-91b2-4c33-8d44-00000000003e",
+  "typeId": "74305ac1-91b2-4c33-8d44-00000000003b",
   "namespace": "LiberaFx",
-  "kind": "FExp",
-  "name": "FExp",
-  "displayNameKey": "ScalarMath.Node.FExp",
-  "descriptionKey": "ScalarMath.Help.FExp",
-  "group": "Math",
+  "kind": "MathRuntimeFastSin",
+  "name": "MathRuntimeFastSin",
+  "group": "Math Runtime",
   "portType": "Float",
   "portCategory": "Parameter",
   "places": {

@@ -102,7 +102,7 @@ Source/Curl.lfxproj
 | `--groups <directory>` | 複数指定可。参照 Group を指定ライブラリの最新版へ解決します。不足・競合は保存済みコピーへ黙って戻さず失敗します。 |
 | `--embedded-groups` | 保存された埋め込みリビジョンへ意図的に固定します。再現ビルド用の選択であり、エラー時の自動代替ではありません。 |
 | `--nodes <directory>` | 複数指定可。プロジェクト固有の JSON 定義を読み込み、不正定義は拒否します。未実装の native Node やエンジン登録コードを作る機能ではありません。 |
-| `--project <file>` | プロジェクト設定ファイル（`project.lfxsettings`）。`--nodes` のフォルダーにあるノードパックのうち、プロジェクトで使うものを決めます（[自分の GPU ノード](node-packs.md#own-gpu-nodes)）。 |
+| `--project <file>` | プロジェクト設定ファイル（`project.lfxsettings`）。`--nodes` のフォルダーにあるノードパックのうち、プロジェクトで使うものを決めます（[自分の GPU ノード](node-packs.md#own-gpu-nodes)）。[Sin や Pow などの精度](scalar-math-nodes.md#precision)も、ここから読みます。 |
 | `--trust-pack <パックの id>=<sha256>` | 複数指定可。ノードパックの DLL を、内容の SHA-256 が一致するときだけ実行します（[C# のコードで作るノード](node-packs.md#own-code-nodes)）。DLL はプログラムです。指定がなければ動かず、内容が違うときはコマンドが止まります。 |
 | `--force` | 既存出力の上書き許可。古い不要ファイルの削除・差分ビルドをする機能ではありません。 |
 

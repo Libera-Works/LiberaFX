@@ -1,12 +1,10 @@
 {
   "schemaVersion": 1,
-  "typeId": "74305ac1-91b2-4c33-8d44-00000000003c",
+  "typeId": "74305ac1-91b2-4c33-8d44-000000000041",
   "namespace": "LiberaFx",
-  "kind": "FCos",
-  "name": "FCos",
-  "displayNameKey": "ScalarMath.Node.FCos",
-  "descriptionKey": "ScalarMath.Help.FCos",
-  "group": "Math",
+  "kind": "MathRuntimeFastPow",
+  "name": "MathRuntimeFastPow",
+  "group": "Math Runtime",
   "portType": "Float",
   "portCategory": "Parameter",
   "places": {
@@ -22,6 +20,12 @@
     {
       "id": "a",
       "name": "A",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "b",
+      "name": "B",
       "portType": "Float",
       "category": "Parameter"
     }
@@ -40,6 +44,12 @@
       "name": "A",
       "type": "float",
       "defaultValue": 0.0
+    },
+    {
+      "id": "b",
+      "name": "B",
+      "type": "float",
+      "defaultValue": 1.0
     }
   ]
 }
