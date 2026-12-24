@@ -717,8 +717,8 @@ a Vulkan device): write the fixtures with
 `dotnet run --project Tests -- --gpu-constraint-fixtures <new dir>`, copy
 `gpu-constraint-rope.lfxp`, `gpu-constraint-cloth.lfxp`,
 `gpu-constraint-break.lfxp`, `gpu-constraint-rules.lfxp`,
-`gpu-constraint-ball.lfxp` and `Tests\gpu_constraint_smoke.gd` to the scratch
-project, and run:
+`gpu-constraint-ball.lfxp`, `gpu-constraint-two.lfxp` and
+`Tests\gpu_constraint_smoke.gd` to the scratch project, and run:
 
   --path C:\LiberaBuild\Smoke --rendering-method forward_plus --rendering-driver vulkan --script res://gpu_constraint_smoke.gd --quit-after 600
 
@@ -727,8 +727,9 @@ It steps each fixture manually at 1/60 s and reads the particles back: rope
 0.1, strands apart), cloth (120 steps: top row pinned, links within 12%) and
 break (10 steps: pins put, pushed particles at x = 1.0), the numbers of
 Unreal's Libera.Runtime.GpuConstraints. A package with `metadata.constraints`
-records Begin before the Update interpreter pass and Solve x passes + Finish
-after it (src/Gpu/LiberaFxGodotGpuConstraints.cpp); the verification copies
+records Begin and the links of the first Constraint before the Update
+interpreter pass and each Constraint (Solve x passes + Finish) after it, a further
+one behind its own links (src/Gpu/LiberaFxGodotGpuConstraints.cpp); the verification copies
 (recorded/selected/inactive frames) do not run the solver.
 
 Godot RID migration verification

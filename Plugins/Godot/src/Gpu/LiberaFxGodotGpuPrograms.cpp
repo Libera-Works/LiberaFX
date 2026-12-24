@@ -49,7 +49,7 @@ auto PackageGpuRenderer::Impl::createPrograms(bool fixedStep, String& error) -> 
         result = topologyPipelines.create(*device, error);
     if (result == Result::Ok && any([](const EmitterConfig& config) { return config.metaball; }))
         result = metaballPipelines.create(*device, error);
-    if (result == Result::Ok && any([](const EmitterConfig& config) { return config.constraints.enabled; }))
+    if (result == Result::Ok && any([](const EmitterConfig& config) { return !config.constraints.empty(); }))
         result = constraintPipelines.create(*device, error);
     if (result == Result::Ok && any([](const EmitterConfig& config) { return config.sortMode != 0; })) // #168
         result = sortPipelines.create(*device, error);

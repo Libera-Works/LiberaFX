@@ -228,7 +228,7 @@ auto setupTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipeli
 
 auto recordTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipelines, std::uint32_t capacity,
     float time, const GpuTopologyRenderFrame& frame, const std::vector<GpuTopologyDraw>& draws,
-    std::vector<GpuTopologyResources>& resources, TopologyStage requested) -> bool
+    std::vector<GpuTopologyResources>& resources, TopologyStage requested, int linkGroup) -> bool
 {
     if (resources.empty()) return true;
     if (resources.size() != draws.size() || !pipelines.ready()) return false;
@@ -239,6 +239,7 @@ auto recordTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipel
     {
         const auto& draw = draws[index];
         auto& topology = resources[index];
+        if ((draw.links != 0 ? static_cast<int>(draw.group) : -1) != linkGroup) continue; // #469
         // #277: a publish-only topology is whole after its step; nothing of it is drawn.
         if (draw.publishOnly && requested == TopologyStage::Frame) continue;
         const auto stage = draw.publishOnly ? TopologyStage::All : requested;

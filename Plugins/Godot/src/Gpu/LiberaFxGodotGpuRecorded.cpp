@@ -389,7 +389,7 @@ auto PackageGpuRenderer::Impl::recordInactiveFrame(const Emitter& source, const 
             return fail(error, "Could not allocate inactive particle uniforms", Result::InsufficientWork);
         }
         uniforms.fill(0);
-        const auto list = device->compute_list_begin();
+        auto list = device->compute_list_begin();
         if (list < 0)
         {
             return fail(error, "Could not begin inactive particle compute", Result::NotReady);

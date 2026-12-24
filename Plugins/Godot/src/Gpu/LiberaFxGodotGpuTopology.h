@@ -66,6 +66,7 @@ struct GpuTopologyDraw {
     bool publishOnly = false;
     // #193: a Constraint Solver link topology (publish-only): 1 Stretch, 2 Bend; built with the identify bit.
     std::uint32_t links = 0;
+    std::uint32_t constraint = 0, group = 0; // #469: of one, the Constraint it feeds, and the Constraints that run before it is built
     // #181: the Ribbon renderer's Material pin as Core describes it and, once the player resolved it, the choice:
     // none (white strip), a Procedural Material (it runs in the strip's pixels, bindProceduralMaterials) or an Engine
     // Material, which draws the strips as a surface (LiberaFxGodotGpuTopologySurface.cpp) of surfaceVertices.
@@ -291,10 +292,11 @@ auto setupTopologies(godot::RenderingDevice& device, const GpuTopologyPipelines&
     godot::String& error) -> Result;
 
 // Records Trail / Neighbors / Seed / Relax (by rule), Build, the ribbon Render Graph (#128), Args and Publish after the
-// simulation wrote this step's particles; stage: the part of it (TopologyStage).
+// simulation wrote this step's particles; stage: the part of it (TopologyStage). linkGroup: the link topologies that are built behind
+// that many Constraints, inside the step (#469, recordConstraintLinks); -1: all the other topologies.
 auto recordTopologies(godot::RenderingDevice& device, const GpuTopologyPipelines& pipelines, std::uint32_t capacity,
     float time, const GpuTopologyRenderFrame& frame, const std::vector<GpuTopologyDraw>& draws,
-    std::vector<GpuTopologyResources>& resources, TopologyStage stage) -> bool;
+    std::vector<GpuTopologyResources>& resources, TopologyStage stage, int linkGroup = -1) -> bool;
 
 // Adds one MultiMeshInstance3D per draw (main thread). topLevel matches the billboards' node.
 void attachTopologies(godot::Node3D& root, bool topLevel, const std::vector<GpuTopologyDraw>& draws,

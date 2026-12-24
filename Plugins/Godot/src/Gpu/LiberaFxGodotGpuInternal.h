@@ -117,8 +117,8 @@ struct EmitterConfig {
     // back and placed as Decal nodes (LiberaFxGodotGpuDecals.cpp); Max angle in degrees.
     bool decal = false;
     double decalMaxAngle = 180;
-    // GPU constraint solver (#108, metadata.constraints); disabled = no solver passes.
-    GpuConstraintConfig constraints;
+    // GPU constraint solver (#108, #469, metadata.constraints): the Constraints in the order they run; none = no solver passes.
+    std::vector<GpuConstraintConfig> constraints;
     draw::Model modelSource;
     // #181: a Procedural Model on the Model pin (its scope's mesh, bound by bindProceduralMaterials), drawn with
     // proceduralMaterial or white, or with modelMaterial (#380, an Engine Material: the node's override).

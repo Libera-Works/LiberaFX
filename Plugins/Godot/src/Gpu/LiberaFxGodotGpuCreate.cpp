@@ -252,9 +252,9 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
                     result = setupMetaball(*impl->device, impl->metaballPipelines, emitter.drawParticles(), emitter.renderOutputs,
                         emitter.metaballMaxGridResolution, emitter.metaballSurface, error);
                 }
-                if (result == Result::Ok && emitter.constraints.enabled) {
+                if (result == Result::Ok && !emitter.constraints.empty()) {
                     result = setupConstraints(*impl->device, impl->constraintPipelines, emitter.particles, emitter.customStorage,
-                        emitter.events, emitter.eventCopies, emitter.capacity, emitter.constraints.shapes, emitter.constraintSolver, error);
+                        emitter.events, emitter.eventCopies, emitter.capacity, emitter.constraints, emitter.constraintSolver, error);
                 }
                 if (result == Result::Ok) {
                     result = setupFieldReadback(*impl->device, impl->fieldReducePipeline, emitter.particles,

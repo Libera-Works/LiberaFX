@@ -114,6 +114,8 @@ auto topologyDraw(const payload::TopologyDraw& in, std::uint32_t capacity, const
     out.viewDependent = in.viewDependent; // #285
     out.publishOnly = in.publishOnly;
     out.links = in.links;
+    out.constraint = in.constraint;
+    out.group = in.group;
     if (in.custom)
     {
         out.customPacket = bytes(in.custom->packet);
@@ -171,13 +173,10 @@ auto emitter(const payload::Program& program, const Textures& textures, const St
         out.kernels[stage].id = String::utf8(program.kernels[stage].id.c_str());
         out.kernels[stage].packet = bytes(program.kernels[stage].packet);
     }
-    if (program.constraints)
-    {
-        const auto& c = *program.constraints;
-        out.constraints = GpuConstraintConfig{true, c.iterations, c.substeps, c.compliance, c.bendCompliance, c.damping,
+    for (const auto& c : program.constraints)
+        out.constraints.push_back(GpuConstraintConfig{c.iterations, c.substeps, c.compliance, c.bendCompliance, c.damping,
             c.breakStretch, c.idOffset, c.prevOffset, c.restOffset, c.invMassOffset, c.linkOffset, c.restScaleOffset,
-            c.tensionOffset, c.collideRadius, c.collideFriction, {c.shapes.begin(), c.shapes.begin() + c.shapeCount * 8}};
-    }
+            c.tensionOffset, c.collideRadius, c.collideFriction, {c.shapes.begin(), c.shapes.begin() + c.shapeCount * 8}});
     if (renderer.kind != payload::RendererKind::Sprite && renderer.kind != payload::RendererKind::Model &&
         renderer.kind != payload::RendererKind::Metaball && renderer.kind != payload::RendererKind::Decal)
         return fail(error, "Unknown GPU renderer kind " + String::num_int64(static_cast<std::int64_t>(renderer.kind)),

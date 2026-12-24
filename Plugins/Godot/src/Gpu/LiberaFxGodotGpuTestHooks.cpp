@@ -375,7 +375,7 @@ auto PackageGpuRenderer::testReadParticleState(std::size_t emitterIndex,
                 return Result::InsufficientWork;
             }
             replay.fill(0);
-            const auto list = device.compute_list_begin();
+            auto list = device.compute_list_begin();
             if (list < 0)
             {
                 return Result::NotReady;

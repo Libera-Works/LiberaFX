@@ -869,18 +869,18 @@ auto prepareParticleStep(Emitter& emitter, double elapsed, double delta, double 
     ++emitter.frame;
     emitter.spawnTotal += count;
     emitter.cursor = (emitter.cursor + count) % emitter.capacity;
-    if (emitter.constraints.enabled)
+    if (!emitter.constraints.empty())
     {
         emitter.constraintSpawnTotal = gpuConstraintSpawnTotal(emitter.constraintSpawnTotal, out.spawnStart, count, emitter.capacity);
     }
     return true;
 }
 
-auto recordParticleSimulation(RenderingDevice& device, std::int64_t list, Emitter& emitter,
+auto recordParticleSimulation(RenderingDevice& device, std::int64_t& list, Emitter& emitter,
     EmitterResources& resourceOwner, PackedByteArray& uniforms, double elapsed, double delta,
     double spawnPerSecond, void (*beforeSimulation)(void*, std::uint32_t),
     void* prepareContext, bool recordEmptyStep, const GpuConstraintPipelines* constraints,
-    const RID& interpreterPipeline, const GpuEventSpawnPipeline* eventSpawnPipeline) -> bool
+    const GpuTopologyPipelines* topologies, const RID& interpreterPipeline, const GpuEventSpawnPipeline* eventSpawnPipeline) -> bool
 {
     if (resourceOwner.writeSealed)
     {
@@ -909,10 +909,16 @@ auto recordParticleSimulation(RenderingDevice& device, std::int64_t list, Emitte
     putWord(parameters + 28, resourceOwner.worldFieldWords);
     putWord(parameters + 40, emitter.qualityTier);
     putWord(parameters + 44, resourceOwner.particleBase); // #278: ParticleBase, the pool slot's first particle
-    const auto solve = constraints && constraints->ready() && emitter.constraints.enabled &&
+    const auto solve = constraints && constraints->ready() && topologies && !emitter.constraints.empty() &&
         resourceOwner.constraintSolver.ready() && interpreterPipeline.is_valid();
     const auto constraintStep = GpuConstraintStep{emitter.capacity, emitter.customFloatStride, emitter.constraintSpawnTotal,
-        static_cast<float>(localDelta)};
+        count, static_cast<float>(localDelta)};
+    const auto linkConstraint = [&](std::size_t constraint)
+    {
+        return recordConstraintLinks(device, list, *constraints, *topologies, emitter.constraints, constraint, resourceOwner.constraintSolver,
+            constraintStep, static_cast<float>(elapsed), resourceOwner.particles, resourceOwner.customStorage, emitter.topologyDraws,
+            resourceOwner.topologies);
+    };
     if (beforeSimulation)
     {
         beforeSimulation(prepareContext, count);
@@ -954,8 +960,10 @@ auto recordParticleSimulation(RenderingDevice& device, std::int64_t list, Emitte
     }
     if (solve)
     {
-        // #108: Begin binds this step's spawns to their spawn ids and stores the step-start positions.
+        // #108: Begin binds this step's spawns to their spawn ids and stores the step-start positions; the first Constraint's
+        // links are made there, where new particles stand at their birth (#469).
         recordConstraintBegin(device, list, *constraints, emitter.constraints, resourceOwner.constraintSolver, constraintStep);
+        if (!linkConstraint(0)) return false;
         device.compute_list_bind_compute_pipeline(list, interpreterPipeline);
     }
     device.compute_list_bind_uniform_set(list, resourceOwner.kernelResources[1].uniforms, 0);
@@ -965,8 +973,12 @@ auto recordParticleSimulation(RenderingDevice& device, std::int64_t list, Emitte
     device.compute_list_add_barrier(list);
     if (solve)
     {
-        // Solve x (Substeps * Iterations) and Finish, so every later pass sees the constrained particles.
-        recordConstraintSolve(device, list, *constraints, emitter.constraints, resourceOwner.constraintSolver, constraintStep);
+        // Each Constraint, a further one behind its links, so every later pass sees the constrained particles.
+        for (auto constraint = std::size_t{}; constraint < emitter.constraints.size(); ++constraint)
+        {
+            if (constraint > 0 && !linkConstraint(constraint)) return false;
+            recordConstraintSolve(device, list, *constraints, emitter.constraints, constraint, resourceOwner.constraintSolver, constraintStep);
+        }
         device.compute_list_bind_compute_pipeline(list, interpreterPipeline);
     }
     return true;

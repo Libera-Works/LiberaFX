@@ -742,7 +742,7 @@
     },
     {
       "module": "gpu-constraint",
-      "moduleVersion": 3,
+      "moduleVersion": 4,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuConstraint.h",
       "sources": [
@@ -925,8 +925,28 @@
           "slot": -1
         },
         {
+          "name": "FirstNew",
+          "engineName": "pc.FirstNew",
+          "slot": -1
+        },
+        {
+          "name": "Further",
+          "engineName": "pc.Further",
+          "slot": -1
+        },
+        {
           "name": "Reserved1",
           "engineName": "pc.Reserved1",
+          "slot": -1
+        },
+        {
+          "name": "Reserved2",
+          "engineName": "pc.Reserved2",
+          "slot": -1
+        },
+        {
+          "name": "Reserved3",
+          "engineName": "pc.Reserved3",
           "slot": -1
         }
       ]

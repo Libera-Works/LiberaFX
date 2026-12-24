@@ -170,7 +170,7 @@ auto canJoinGpuBatch(const Emitter& emitter) noexcept -> bool
     return gpuBatching() && owner.pooled() &&
         emitter.batchFallback == static_cast<std::uint8_t>(liberafx::gpu_batch::Fallback::None) &&
         !emitter.qualityStopped && !owner.writeSealed && !owner.executionTrace.is_valid() &&
-        owner.worldFieldWords == 0 && !emitter.constraints.enabled && emitter.eventSpawnPerEvent == 0 &&
+        owner.worldFieldWords == 0 && emitter.constraints.empty() && emitter.eventSpawnPerEvent == 0 &&
         emitter.capacity > 0 && owner.kernelResources[0].storage.is_valid() && owner.kernelResources[1].storage.is_valid();
 }
 

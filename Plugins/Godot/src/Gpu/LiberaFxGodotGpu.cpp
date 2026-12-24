@@ -372,9 +372,9 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
                     if (topologies == Result::Ok && emitter.metaball)
                         topologies = setupMetaball(*impl_->device, impl_->metaballPipelines, emitter.drawParticles(), emitter.renderOutputs,
                             emitter.metaballMaxGridResolution, emitter.metaballSurface, error);
-                    if (topologies == Result::Ok && emitter.constraints.enabled)
+                    if (topologies == Result::Ok && !emitter.constraints.empty())
                         topologies = setupConstraints(*impl_->device, impl_->constraintPipelines, emitter.particles,
-                            emitter.customStorage, emitter.events, emitter.eventCopies, emitter.capacity, emitter.constraints.shapes,
+                            emitter.customStorage, emitter.events, emitter.eventCopies, emitter.capacity, emitter.constraints,
                             emitter.constraintSolver, error);
                     if (topologies == Result::Ok)
                         topologies = setupFieldReadback(*impl_->device, impl_->fieldReducePipeline,
@@ -853,7 +853,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         for (auto index = std::size_t{}; index < impl_->emitters.size() && !ownSteps; ++index)
             ownSteps = !impl_->emitters[index].qualityStopped && !impl_->batchedEmitters[index];
         if (!ownSteps) return Result::Ok; // the rest runs after the world's pools (endGpuWorldBatch)
-        const auto list = device.compute_list_begin();
+        auto list = device.compute_list_begin(); // a system with Constraints ends it and begins another (recordConstraintLinks)
         if (list < 0) {
             return fail(error, "Godot could not begin LGPK compute", Result::NotReady);
         }
@@ -866,10 +866,11 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             if (emitter.qualityStopped) continue; // #231: cleared above, not simulated
             if (impl_->batchedEmitters[index]) continue; // #274: stepped in its template's pool
             if (!recordParticleSimulation(device, list, emitter, resourceOwner, impl_->parameters, elapsed, delta, spawnPerSecond,
-                    nullptr, nullptr, false, &impl_->constraintPipelines, impl_->pipeline, &impl_->eventSpawnPipeline))
+                    nullptr, nullptr, false, &impl_->constraintPipelines, &impl_->topologyPipelines, impl_->pipeline, &impl_->eventSpawnPipeline))
             {
-                device.compute_list_end();
-                return fail(error, "Cannot mutate a sealed or retired GPU generation", Result::NotReady);
+                if (list >= 0) device.compute_list_end();
+                return fail(error, "Cannot record the GPU simulation: its generation is sealed or retired, or its Constraint links failed",
+                    Result::NotReady);
             }
         }
         device.compute_list_end();
@@ -897,14 +898,6 @@ auto PackageGpuRenderer::finishAdvanceOnRenderThread(double elapsed,
                 emitter.renderBlend ? TopologyStage::Step : TopologyStage::All)) // #277
         {
             return fail(error, "Could not build GPU topologies", Result::NotReady);
-        }
-        // #193: the link topologies just built become the link slots the next step solves with.
-        auto& owner = emitter.particleResources();
-        const auto linkStep = GpuConstraintStep{emitter.capacity, emitter.customFloatStride, emitter.constraintSpawnTotal, 0.0f};
-        if (!recordConstraintLinks(device, impl_->constraintPipelines, emitter.constraints, owner.constraintSolver, linkStep,
-                owner.particles, owner.customStorage, emitter.topologyDraws, owner.topologies))
-        {
-            return fail(error, "Could not gather GPU constraint links", Result::NotReady);
         }
         if (emitter.fieldReadback && !recordFieldReadback(device, impl_->fieldReducePipeline, emitter.capacity, emitter.fieldReadback))
         {

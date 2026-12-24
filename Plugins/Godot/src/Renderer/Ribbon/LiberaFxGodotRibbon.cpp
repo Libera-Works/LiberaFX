@@ -481,7 +481,7 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
         : ribbon_adapter::ReadParticles{};
     // #193: the links a Constraint broke in those particles or that Point Set; the ribbon tears there.
     const auto readBrokenLinks = [this, &host, &readScope](std::vector<std::uint64_t>& pairs) -> LiberaResult {
-        return static_cast<LiberaResult>(host.cpuBrokenLinks(readScope, definition_.source.data(), definition_.field, pairs));
+        return static_cast<LiberaResult>(host.cpuBrokenLinks(readScope, definition_.source.data(), definition_.field, definition_.tear, pairs));
     };
     const auto readValues = definition_.valueFloats() != 0 // the material's (#341) and the Render Graph's (#494)
         ? ribbon_adapter::ReadParticleValues([this, &host, &readScope](std::uint32_t first, float* output, std::uint32_t capacity,
