@@ -93,6 +93,8 @@ the facts behind the missing information:
   empty reference on to `NotifyEnd`. The class overrides the branching functions and keeps the payload.
 - **A branching point can miss its end:** after a jump out of the range with a pause, and when the mesh or the actor goes.
   The subsystem looks for such plays in its tick. Backwards, the engine begins the range twice; the second one is ignored.
+- **A branching point whose range ends exactly on the end of a section** makes the engine forget the next section: it plays
+  on into the one behind it, so a loop is over after one round (#456). A queued notify does not do this.
 - **Two branching points at the same time:** the engine triggers only one of them and writes a warning.
 
 ### How the reason is found

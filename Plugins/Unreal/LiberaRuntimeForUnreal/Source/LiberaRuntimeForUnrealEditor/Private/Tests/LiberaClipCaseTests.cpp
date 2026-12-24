@@ -327,6 +327,93 @@ private:
 };
 }
 
+namespace LiberaClipTest
+{
+struct FLoopRow
+{
+    const TCHAR* Name;
+    FRange Range;
+    float Frame; // how long one frame is, in seconds
+};
+
+// #456: a range on an animation that loops, with long frames that jump over its start, its end or both, and over the end of the
+// loop. One begin and one end in each round, never two at once.
+static void loopRows(FStage& scene)
+{
+    // The montage loops its first second. The sequence is made as long as that.
+    constexpr FLoopRow rows[] = {
+        {TEXT("a range inside, short frames"), {0.4f, 0.6f}, kLbStep},
+        {TEXT("frames over the start or the end"), {0.4f, 0.7f}, 0.23f},
+        {TEXT("frames over the whole range"), {0.45f, 0.5f}, 0.23f},
+        {TEXT("a range to the end of the loop"), {0.7f, 1.0f}, 0.23f},
+        {TEXT("a range to the end of the loop, short frames"), {0.7f, 1.0f}, kLbStep},
+        {TEXT("a range from the start of the loop"), {0.0f, 0.3f}, 0.23f}};
+    constexpr FLoopRow over[] = {
+        {TEXT("a range over the end of the section"), {0.7f, 1.3f}, kLbStep},
+        {TEXT("a range over the end of the section, long frames"), {0.7f, 1.3f}, 0.23f}};
+    constexpr auto kLbRounds = 4;
+    const auto& log = FStage::Log();
+    const auto play = [&](const FLoopRow& row, const TCHAR* kind, int32 way)
+    {
+        scene.Row = FString::Printf(TEXT("%s, %s"), kind, row.Name);
+        scene.Place();
+        scene.MakeSequence();
+        auto range = row.Range;
+        range.bBranchingPoint = way == 2;
+        if (way == 0)
+        {
+            auto& controller = scene.Sequence->GetController();
+            controller.SetNumberOfFrames(30, false);
+            scene.AddRange(scene.Sequence, range);
+            scene.Body->PlayAnimation(scene.Sequence, true);
+        }
+        else
+        {
+            auto* montage = scene.MakeMontage();
+            montage->CompositeSections[0].NextSectionName = TEXT("A");
+            scene.AddRange(montage, range);
+            scene.Player()->Montage_Play(montage);
+        }
+        auto most = 0;
+        auto time = 0.0f;
+        // Into the last round, before its range: the ends of the rounds before have come. A range from the start has begun again.
+        while (time < kLbRounds + FMath::Max(0.0f, row.Range.From - 2 * row.Frame))
+        {
+            scene.Step(1, row.Frame);
+            time += row.Frame;
+            most = FMath::Max(most, log.Begins - log.Ends.Num());
+        }
+        // A branching point stops the montage at its time. On the end of a section the engine then forgets the next section and
+        // plays on into the one behind it, so the loop is over after one round.
+        const auto leaves = way == 2 && row.Range.To == 1.0f;
+        const auto begins = leaves ? 1 : FMath::FloorToInt32(time - row.Range.From) + 1;
+        scene.Check(leaves == (way > 0 && !scene.Player()->GetActiveMontageInstance()), TEXT("only the engine's own case leaves the loop"));
+        scene.Test.AddInfo(FString::Printf(TEXT("%s: %.2f s: %s"), *scene.Row, time, *scene.Told()));
+        scene.Check(log.Begins == begins && begins - log.Ends.Num() <= 1 && most <= 1, FString::Printf(
+            TEXT("wanted %d begins, each with its end, one at a time; got %s, at most %d at once"), begins, *scene.Told(), most));
+        scene.Check(!log.Ends.ContainsByPredicate([](const FLiberaClipEnd& end) { return end.Reason != EReason::ReachedEnd && end.Reason != EReason::Jumped; }),
+            TEXT("the ends are told: ") + scene.Told());
+        if (way == 0) scene.Body->SetAnimation(nullptr);
+        else scene.Player()->Montage_Stop(0);
+        scene.StepUntil([&] { return log.Ends.Num() == log.Begins; }, 10);
+        scene.Check(log.Ends.Num() == log.Begins, TEXT("nothing plays on: ") + scene.Told());
+        scene.Clear();
+    };
+    for (const auto& row : rows)
+    {
+        play(row, TEXT("looping sequence"), 0);
+        play(row, TEXT("looping montage, queued"), 1);
+        play(row, TEXT("looping montage, branching point"), 2);
+    }
+    for (const auto& row : over)
+    {
+        play(row, TEXT("looping montage, queued"), 1);
+        play(row, TEXT("looping montage, branching point"), 2);
+    }
+    scene.MakeSequence();
+}
+}
+
 bool FLiberaClipCaseTest::RunTest(const FString&)
 {
     using namespace LiberaClipTest;
@@ -334,6 +421,7 @@ bool FLiberaClipCaseTest::RunTest(const FString&)
     if (!scene.Open()) return false;
     stateMachineRows(scene);
     blendSpaceRows(scene);
+    loopRows(scene);
     for (const auto branching : {false, true})
     {
         updateRows(scene, branching);
