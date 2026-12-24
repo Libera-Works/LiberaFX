@@ -93,11 +93,80 @@ internal static class EffectBinaryConverterTests
             File.WriteAllText(list, "input/effect.lfxproj\tsame.lfxp\ninput/gpu-spawnable.lfxproj\tsame.lfxp\n");
             Invoke(executable, ["batch-list", list, listed], expectedSuccess: false);
             Require(Directory.GetFiles(listed, "same*").Length == 0, "Duplicate list outputs must be rejected before any conversion.");
+            Batches(executable, directory, input, effect);
+            LinkedGroups(executable, directory);
         }
         finally
         {
             Directory.Delete(directory, recursive: true);
         }
+    }
+
+    // #74: one broken project of a folder does not stop the others, and the exit status still tells of it.
+    private static void Batches(string executable, string directory, string project, IReadOnlyList<EnginePackageExport.EnginePackage> effect)
+    {
+        var source = Path.Combine(directory, "folder");
+        var output = Path.Combine(directory, "folder-output");
+        var below = Path.Combine(source, "below", "deeper");
+        Directory.CreateDirectory(below);
+        File.Copy(project, Path.Combine(source, "effect.lfxproj"));
+        File.Copy(project, Path.Combine(below, "effect.lfxproj"));
+        Invoke(executable, ["batch", source, output], expectedSuccess: true);
+        RequireExport(output, effect, "A folder converts its own projects.");
+        RequireExport(Path.Combine(output, "below", "deeper"), effect, "A folder converts the projects of the folders below it, into the same folders.");
+
+        var written = Directory.GetFiles(output, "*.lfxp", SearchOption.AllDirectories);
+        foreach (var file in written) File.WriteAllText(file, "old");
+        Invoke(executable, ["batch", source, output], expectedSuccess: false);
+        Require(written.All(file => File.ReadAllText(file) == "old"), "Without --force no file that exists is replaced.");
+        // "a" comes first, so what follows it shows that the batch went on.
+        var whole = File.ReadAllBytes(project);
+        File.WriteAllBytes(Path.Combine(source, "a-half.lfxproj"), whole[..(whole.Length / 2)]);
+        File.WriteAllText(Path.Combine(source, "a-text.lfxproj"), "not a project");
+        Invoke(executable, ["batch", source, output, "--force"], expectedSuccess: false);
+        RequireExport(output, effect, "A broken project must not stop the ones after it.");
+        RequireExport(Path.Combine(output, "below", "deeper"), effect, "--force replaces what is there.");
+        Require(Directory.GetFiles(output, "*", SearchOption.AllDirectories).Length == written.Length, "A broken project leaves no file, not even a part of one.");
+        Invoke(executable, ["batch", Path.Combine(directory, "nowhere"), output], expectedSuccess: false);
+        Invoke(executable, ["batch", source, output, "--unknown"], expectedSuccess: false);
+    }
+
+    // A linked group is never quietly converted from the old copy in the project.
+    private static void LinkedGroups(string executable, string directory)
+    {
+        var folder = Path.Combine(directory, "groups");
+        var library = new GroupAssetLibrary(folder);
+        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var group = workspace.CreateNode(GraphNodeKind.SpawnableGroup);
+        Require(workspace.EnterGraph(group), "Cannot enter the linked group.");
+        GpuParticleEditorService.Create(workspace);
+        workspace.NavigateToGraph(0);
+        var saved = workspace.CreateSnapshot();
+        var child = saved.Nodes.Single().ChildGraph!;
+        var asset = library.Create("Linked", child);
+        var linked = saved with { Nodes = [saved.Nodes.Single() with { GroupAsset = new(asset.Id, asset.Revision, false) }] };
+        library.Save(asset.Id, asset.Revision, "Emptied", new GraphSnapshot([], []));
+        var project = new GraphWorkspaceViewModel(new UndoRedoManager());
+        project.InitializeFromSnapshot(linked);
+        var input = Path.Combine(directory, "linked.lfxproj");
+        using (var stream = new MemoryStream())
+        {
+            new ProjectFileService().SaveAsync(stream, project).GetAwaiter().GetResult();
+            File.WriteAllBytes(input, stream.ToArray());
+        }
+        IReadOnlyList<EnginePackageExport.EnginePackage> Expected(GroupCompilationResolver resolver) =>
+            EnginePackageExport.Compile(resolver.Resolve(project.CreateSnapshot(), input), "linked");
+        var latest = Expected(new([library]));
+        var frozen = Expected(new([], useEmbedded: true));
+        Require(!latest[0].Bytes.SequenceEqual(frozen[0].Bytes), "The two versions of the group make different packages.");
+        string Output(string name) => Path.Combine(directory, name, "linked.lfxp");
+        Invoke(executable, ["convert", input, Output("no-library")], expectedSuccess: false);
+        Require(!Directory.Exists(Path.Combine(directory, "no-library")) || Directory.GetFiles(Path.Combine(directory, "no-library")).Length == 0,
+            "A missing group library writes nothing.");
+        Invoke(executable, ["convert", input, Output("latest"), "--groups", folder], expectedSuccess: true);
+        RequireExport(Path.Combine(directory, "latest"), latest, "--groups takes the version of the library.");
+        Invoke(executable, ["convert", input, Output("frozen"), "--embedded-groups"], expectedSuccess: true);
+        RequireExport(Path.Combine(directory, "frozen"), frozen, "--embedded-groups takes the copy in the project.");
     }
 
     private static void RequireExport(string directory, IReadOnlyList<EnginePackageExport.EnginePackage> expected, string message)
