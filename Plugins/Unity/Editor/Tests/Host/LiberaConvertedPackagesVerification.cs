@@ -65,14 +65,16 @@ namespace LiberaFx.Unity.Editor
         {
             var one = Cases[at];
             camera.transform.position = new Vector3(0, one.Height, -one.Distance);
-            File.Copy(Path.Combine(directory, one.Name + ".unity.lfxp"), AssetPath, true);
+            var file = Path.Combine(directory, one.Name + ".unity.lfxp");
+            File.Copy(file, AssetPath, true);
             AssetDatabase.ImportAsset(AssetPath, ImportAssetOptions.ForceSynchronousImport);
             var asset = AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>(AssetPath);
             Require(asset, one.Name + " did not import.");
             var owner = new GameObject(one.Name);
             owner.SetActive(false);
             effect = owner.AddComponent<LiberaFxEffect>();
-            Require(effect.ConfigureForSession(asset, ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>()) == NativeResult.Ok,
+            // A user fills in this asset by hand: one entry for each GPU program (docs/site/engine-integration.md).
+            Require(effect.ConfigureForSession(asset, LiberaPerViewVerification.GpuBindings(File.ReadAllBytes(file))) == NativeResult.Ok,
                 "Configure " + one.Name + ": " + effect.LastError);
             effect.SkipUnseenDraws = false;
             owner.SetActive(true);

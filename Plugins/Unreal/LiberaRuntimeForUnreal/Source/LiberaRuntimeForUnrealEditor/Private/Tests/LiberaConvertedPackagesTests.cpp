@@ -59,7 +59,7 @@ bool Play(FAutomationTestBase& test, const FString& directory, const FCase& one)
         const auto label = FString::Printf(TEXT("%s-%s"), one.Name, when);
         if (!stage.Take(scene, *label, pixels)) return false;
         lit = 0;
-        for (const auto& pixel : pixels) lit += FLinearColor(pixel).GetMax() > .02f;
+        for (const auto& pixel : pixels) lit += FMath::Max3(pixel.R.GetFloat(), pixel.G.GetFloat(), pixel.B.GetFloat()) > .02f;
         test.AddInfo(FString::Printf(TEXT("%s: %d pixels lit"), *label, lit));
         return test.TestTrue(*FString::Printf(TEXT("%s runs without an error: %s"), *label, *scene.Effect->LastError), scene.Effect->LastError.IsEmpty());
     };
