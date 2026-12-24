@@ -15,6 +15,25 @@ namespace LiberaFx.Unity
         {
             new Vector4(1, 0, 0, 0), new Vector4(0, 1, 0, 0), new Vector4(0, 0, 1, 0), new Vector4(0, 0, 0, 1), Vector4.zero
         };
+        // #437: how the next step's births are spread along the way of the Emitter Matrix (LiberaGpuBirthRow() in
+        // GpuParticle.lsl; libera_spawnable_host_gpu_birth_spread gives the rows). All zero: they are not.
+        internal const int BirthRow = EmitterDeltaRow + EmitterDeltaRowCount;
+        internal const int BirthRowCount = 8;
+        readonly Vector4[] birthRows = new Vector4[BirthRowCount];
+
+        internal unsafe void SetBirthSpread(float* rows)
+        {
+            for (var row = 0; row < BirthRowCount; ++row)
+            {
+                var next = new Vector4(rows[row * 4], rows[row * 4 + 1], rows[row * 4 + 2], rows[row * 4 + 3]);
+                if (birthRows[row].Equals(next)) continue;
+                RejectSelectedMutation();
+                resources?.InvalidateScope();
+                birthRows[row] = next;
+                effectValuesDirty = true;
+            }
+        }
+
         readonly Vector4[] emitterDeltaRows = (Vector4[])DefaultEmitterDelta.Clone();
         // Scratch of each step (no allocation per step: LiberaGpuVerification checks a steady step allocates nothing).
         readonly Vector4[] emitterDeltaNext = new Vector4[EmitterDeltaRowCount];

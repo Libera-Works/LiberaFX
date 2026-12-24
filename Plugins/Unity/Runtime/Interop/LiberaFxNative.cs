@@ -557,6 +557,15 @@ namespace LiberaFx.Unity
                         return Native.libera_spawnable_host_fixed_step_value(Alive, container, instance, node, step, out value);
                 }
 
+                // #437: 32 floats, the birth rows of a GPU system for a step of the last advance (all zero: not spread).
+                internal NativeResult ReadGpuBirthSpread(byte[] containerId, ulong instance, byte[] systemId, uint step, float* rows)
+                {
+                    if (systemId == null || systemId.Length != 16 || (containerId != null && containerId.Length != 16)) return NativeResult.InvalidArgument;
+                    fixed (byte* container = containerId)
+                    fixed (byte* system = systemId)
+                        return Native.libera_spawnable_host_gpu_birth_spread(Alive, container, instance, system, step, rows, out _);
+                }
+
                 public NativeResult SetGameSpatialProperty(string name, SpatialValueKind kind, double[] values)
                 {
                     if (name == null || values == null) return NativeResult.InvalidArgument;

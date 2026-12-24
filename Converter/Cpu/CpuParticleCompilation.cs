@@ -202,8 +202,18 @@ public static partial class CpuParticleCompilation
                 writer.Write(component);
             }
             // 0 / 1: whether emission can continue; 2: a Direct Draw item that never holds its scope's end.
-            writer.Write(system.Parameters?.Any(p => p.Id == DirectDrawSchema.DirectDrawParameter) == true ? (byte)2
-                : (system.Parameters?.SingleOrDefault(p => p.Id == "liberafxEmissionCanContinue")?.Value.GetBoolean() ?? true) ? (byte)1 : (byte)0);
+            // + 4 (#437): births are spread along the way of the Emitter Matrix; the Emitter Rates they come from follow.
+            var direct = system.Parameters?.Any(p => p.Id == DirectDrawSchema.DirectDrawParameter) == true;
+            var spread = !direct && emitterRows[system.Id].Length != 0 && BirthSpreadSetting.Of(system);
+            var rates = spread && emission is not null ? BirthSpreadLowering.Rates(graph, emission.SourceNodeId) : [];
+            spread &= emission is null || rates.Count != 0;
+            writer.Write((byte)((direct ? 2
+                : (system.Parameters?.SingleOrDefault(p => p.Id == "liberafxEmissionCanContinue")?.Value.GetBoolean() ?? true) ? 1 : 0) + (spread ? 4 : 0)));
+            if (spread)
+            {
+                writer.Write(rates.Count);
+                foreach (var node in rates) GuidId(writer, node);
+            }
             foreach (var (stage, stageGraph, entry, loweredAttrs) in stageEntries)
             {
                 var io = new List<Io>();

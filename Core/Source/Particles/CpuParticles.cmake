@@ -11,6 +11,8 @@ target_sources(liberafx_runtime PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}/LbCpuParticleBatchCommands.cpp
     ${CMAKE_CURRENT_LIST_DIR}/LbCpuParticleBatchSpawn.cpp
     ${CMAKE_CURRENT_LIST_DIR}/LbCpuParticleBatchUpdate.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/LbCpuParticleBirths.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/LbBirthSpread.cpp
     ${CMAKE_CURRENT_LIST_DIR}/LbCpuParticleParallel.cpp
     ${CMAKE_CURRENT_LIST_DIR}/LbCpuParticleSlots.cpp
     ${CMAKE_CURRENT_LIST_DIR}/LbCpuParticleRenderBlend.cpp

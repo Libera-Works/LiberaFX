@@ -892,6 +892,18 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
             [&](const BatchUniform& entry) { return entry.column == cached.second; });
         if (!uniform) constantColumns.push_back(cached.second);
     }
+    // #437: which columns a spread birth fills for itself.
+    for (const auto& io : stage.io)
+    {
+        if (io.kind != 0 || io.emitterRow == Io::kLbNoEmitterRow) continue;
+        auto index = 0u;
+        while (index < view.nodeCount && std::memcmp(view.nodeId(index), io.node.data(), 16) != 0) ++index;
+        auto parameter = ParameterRecord{};
+        if (index == view.nodeCount || !view.findParameter(index, 0, parameter)) return F::GameIo;
+        for (auto& uniform : plan.uniforms)
+            if (uniform.word >= parameter.offset && uniform.word < parameter.offset + io.width)
+                uniform.emitterEntry = io.emitterRow * 4 + io.component + uniform.word - parameter.offset;
+    }
     if (plan.extras) plan.extras->publishes = plan.extras->outputs.size() + plan.extras->signalOutputs.size();
     plan.fusedLifetimeColors = fuseLifetimeColor(plan, constantColumns);
     gatherSharedSteps(plan);

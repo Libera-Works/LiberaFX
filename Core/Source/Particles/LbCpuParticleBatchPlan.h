@@ -92,6 +92,9 @@ struct BatchOutput final {
 struct BatchUniform final {
     std::uint32_t column = 0;
     std::uint32_t word = 0;
+    // #437: the entry of the Emitter Matrix (row * 4 + column) it holds, or kLbNoEmitterEntry.
+    static constexpr std::uint32_t kLbNoEmitterEntry = 16;
+    std::uint32_t emitterEntry = kLbNoEmitterEntry;
 };
 
 // #151: a Logical node whose state changes while Signals run (And, Or, Signal to Number, Quality Branch). The Gate step

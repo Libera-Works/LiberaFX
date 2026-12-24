@@ -449,6 +449,8 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_fixed_step_value(ulong host, byte* containerId, ulong instance, byte* nodeId, uint step, out NativeValue value);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_spawnable_host_gpu_birth_spread(ulong host, byte* containerId, ulong instance, byte* systemId, uint step, float* rows, out int spread);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_set_game_spatial_property(ulong host, byte* name, uint kind, double* values, uint width);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_finish(ulong host, double seconds);

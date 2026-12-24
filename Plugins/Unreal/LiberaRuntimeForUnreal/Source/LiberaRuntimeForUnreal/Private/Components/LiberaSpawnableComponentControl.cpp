@@ -577,6 +577,25 @@ auto ULiberaSpawnableComponent::ReadFixedStepValue(FGuid containerId, int64 inst
     return ELiberaRuntimeResult::Ok;
 }
 
+auto ULiberaSpawnableComponent::ReadGpuBirthSpread(FGuid containerId, int64 instanceId, FGuid systemId, int32 step,
+    float rows[32]) const -> bool
+{
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
+    check(IsInGameThread());
+    if (!NativeHost || DebugJobPending() || !systemId.IsValid() || step < 0) return false;
+    auto scope = liberafx::SpawnableScope{};
+    if (containerId.IsValid())
+    {
+        if (instanceId <= 0) return false;
+        scope.kind = liberafx::SpawnableScopeKind::Instance;
+        LiberaNodeIdBytes(containerId, scope.containerId);
+        scope.instanceId = static_cast<liberafx::GeneratorInstanceId>(instanceId);
+    }
+    uint8 system[16]{};
+    LiberaNodeIdBytes(systemId, system);
+    return NativeHost->gpuBirthSpread(scope, system, static_cast<uint32>(step), rows);
+}
+
 // #196 (docs/design/signal-values.md): signals that carry a value per firing.
 auto ULiberaSpawnableComponent::SendValuedSignal(const FString& name, const TArray<double>& values, int32 kind)
     -> ELiberaRuntimeResult

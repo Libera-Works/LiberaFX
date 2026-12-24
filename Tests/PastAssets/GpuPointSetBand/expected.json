@@ -14,6 +14,7 @@
     "gameIoPorts": 1,
     "warmupTime": 0,
     "render": {
+      "gpuBirthSpread": 1,
       "gpuBurstTriggers": 1,
       "gpuEmitterTransforms": 1,
       "proceduralResources": 1,
@@ -21,8 +22,8 @@
     }
   },
   "info": {
-    "packageBytes": 331857,
-    "packageSha256": "cacf9bde45fbc551704e7371212131ee1156b2a9608378a4e126941b962e738a"
+    "packageBytes": 324903,
+    "packageSha256": "466683168fcd9ea9024a0c4e044da6dafa66296fc40fddc66d84204027796be3"
   },
   "play": {
     "step": "1/60",

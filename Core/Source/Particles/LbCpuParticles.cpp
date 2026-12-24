@@ -359,6 +359,8 @@ Result CpuParticleWorld::fieldGrid(std::size_t field, std::uint32_t dims[3], dou
 
 const std::vector<std::uint32_t>& CpuParticleWorld::gpuFieldData() const noexcept { return impl_->gpuFieldData; }
 
+void CpuParticleWorld::useEmitterJump(const bool* jumped) noexcept { impl_->emitterJumped = jumped; }
+
 void CpuParticleWorld::usePointSetMeshes(const std::shared_ptr<const PointSetMeshes>* slot, PointSetMessages* messages) noexcept
 {
     impl_->messages = messages;
@@ -669,7 +671,7 @@ auto CpuParticleWorld::advance(Instance& root, double time, bool emitting, const
         system->realTime = root.realEffectTime();
         system->ownerRealAge = root.realInstanceAge();
         system->realDelta = root.realFrameDelta();
-        auto result = system->tick(root, time, emitting, quality);
+        auto result = system->tick(root, time, emitting, impl_->emitterJumped && *impl_->emitterJumped, quality);
         if (result != Result::Ok)
         {
             system->failure = result;
@@ -1110,6 +1112,7 @@ auto cpu_particle_detail::System::holdStopped(Instance& root, double time) noexc
         eventPoints.clear();
         qualityStopped = true;
     }
+    if (birthSpread) birthSpread->track.started = false;
     // The clock and the emission total move on, so the first step after the stop is one frame long, not the stop.
     lastTime = time;
     if (nonzero(emissionSource))
@@ -1184,6 +1187,7 @@ Result CpuParticleWorld::resetForPoolReuse() noexcept
         }
         system.burst=system.initialBurst;
         if (system.emitterMotion) *system.emitterMotion={};
+        if (system.birthSpread) { auto rates=std::move(system.birthSpread->rates); *system.birthSpread={}; system.birthSpread->rates=std::move(rates); }
         system.remainder=system.lastTotal=0; system.lastTime=-1; system.qualityStopped=false;
         system.stepDelta=system.frameDelta=system.realTime=system.realDelta=system.ownerRealAge=0;
         system.nextId=1; system.setCurrent(UINT32_MAX); system.failure=Result::Ok;

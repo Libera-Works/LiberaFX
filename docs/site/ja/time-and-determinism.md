@@ -100,9 +100,9 @@ Delay、寿命のどれも同じです。
   または Owner Matrix に持ち主を読まない行列を掛けたもの（Owner Matrix を **Parent** につないだ
   Matrix Multiply や Transform）のレンダラーは、毎フレーム持ち主の今の姿勢で描かれ、その中で粒子は
   ステップの間を混ぜたまま動きます。持ち主の一部（位置だけなど）から作った Draw Matrix は最後の
-  ステップの姿勢のままです。持ち主の位置からワールド空間に **放出** した粒子はステップごとに 1 回
-  置かれるので、速い持ち主ではステップの間に隙間ができます（補間の有無によりません）。持ち主の空間で
-  描くか、刻みを上げてください。
+  ステップの姿勢のままです。持ち主の位置からワールド空間に **放出** した粒子は、
+  [動いた道に沿って](cpu-particles.md#births-along-the-way) 並びます。1 フレームで何ステップも進む
+  ときも同じです。ステップごとに 1 回だけ置かれるのは **Burst** です。
 * ゲームはエフェクトごとに補間を切って、最後のステップを描けます。Unreal は
   `ULiberaEffectComponent::SetRenderInterpolation(false)`（C++）、Unity は
   `LiberaFxEffect.RenderInterpolation = false`、Godot は

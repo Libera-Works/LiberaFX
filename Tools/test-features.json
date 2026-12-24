@@ -2031,6 +2031,44 @@
       }
     },
     {
+      "id": "spread-births",
+      "title": "Births along the way of a moving emitter",
+      "group": "particles",
+      "summary": "#437 (docs/design/spread-births.md): the births of an Emitter Rate in one step are spread along the way of the Emitter Matrix, each with its own matrix in Spawn and its own age; bursts, the first step and teleports are not. On by default, with a switch on the CPU and GPU Particle cards. Core works out the way once; the GPU reads it from FieldMappings rows 27-34.",
+      "paths": [
+        "Core/Source/Particles/LbBirthSpread.h",
+        "Core/Source/Particles/LbBirthSpread.cpp",
+        "Core/Source/Particles/LbCpuParticleBirths.cpp",
+        "Core/Source/Host/LbSpawnableHostBirthSpread.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Particles/LbUnrealBirthSpread.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Particles/LbUnrealCpuParticleBirths.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostBirthSpread.cpp",
+        "Editor/Models/Graph/BirthSpreadSetting.cs",
+        "Converter/Cpu/BirthSpreadLowering.cs",
+        "Core/tests/Particles/SpreadBirthsTests.cpp",
+        "Core/tests/cmake/spread-births.cmake",
+        "Tests/SpreadBirthsFixtures.cs",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaSpreadBirthsTests.cpp",
+        "Plugins/Godot/Tests/spread_births_smoke.gd",
+        "Plugins/Unity/Editor/Tests/Host/LiberaSpreadBirthsVerification.cs"
+      ],
+      "dependsOn": ["spawn-timing", "fixed-step-engines"],
+      "tests": {
+        "dotnet": ["--spread-births"],
+        "ctest": ["liberafx_spread_births_tests"],
+        "unreal": ["Libera.Runtime.SpreadBirths"],
+        "godot": ["spread_births_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaSpreadBirthsVerification.Run"]
+      },
+      "smoke": {
+        "dotnet": ["--spread-births"],
+        "ctest": ["liberafx_spread_births_tests"],
+        "unreal": ["Libera.Runtime.SpreadBirths"],
+        "godot": ["spread_births_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaSpreadBirthsVerification.Run"]
+      }
+    },
+    {
       "id": "fixed-step-engines",
       "title": "Fixed step in the engines (GPU per step)",
       "group": "particles",

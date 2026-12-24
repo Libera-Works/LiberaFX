@@ -176,6 +176,24 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fixed_step_value(LiberaSp
         return toLiberaResult(result);
     });
 }
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_birth_spread(LiberaSpawnableHostHandle host,
+    const uint8_t* containerId, uint64_t instance, const uint8_t systemId[16], uint32_t step, float outRows[32], int32_t* outSpread) {
+    if (!systemId || !outRows || !outSpread) return LIBERA_INVALID_ARGUMENT;
+    *outSpread = 0;
+    std::memset(outRows, 0, sizeof(float) * 32);
+    return guardedSpawnable(host, [&]() -> LiberaResult {
+        const auto native = findSpawnableHost(host);
+        if (!native) return LIBERA_INVALID_HANDLE;
+        auto scope = liberafx::SpawnableScope{};
+        if (containerId) {
+            scope.kind = liberafx::SpawnableScopeKind::Instance;
+            std::memcpy(scope.containerId, containerId, 16);
+            scope.instanceId = instance;
+        }
+        *outSpread = native->gpuBirthSpread(scope, systemId, step, outRows) ? 1 : 0;
+        return LIBERA_OK;
+    });
+}
 
 // #262 (docs/design/instance-matrix.md): a Spawnable instance's Instance Matrix (effect coordinates, O added) and its
 // position in host coordinates.

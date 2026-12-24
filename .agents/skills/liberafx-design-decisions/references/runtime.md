@@ -57,6 +57,7 @@
 ## Time steps (#250, #283)
 
 - Fixed-step simulation with **render interpolation on by default** (2026-12-17).
+- **Births are spread along the way of a moving emitter, on by default** (user, 2026-12-24, #437; `docs/design/spread-births.md`), with a switch on the CPU and GPU Particle cards. Each birth of a rate has the Emitter Matrix, the age and the Emitter Delta of its own moment; a burst stays together; the first step and an owner jump spread nothing. Changed looks of samples were accepted. *Why on:* a clumped trail is never what somebody wants, and an emitter that stands still costs and changes nothing.
 - **Draws attached to the owner are drawn at the owner's present pose** between steps (#283): Core corrects the owner-derived Draw Matrix rows at draw-time reads; the simulation is untouched.
 - **GPU ribbons between two steps**: links and trail history from the last step, values from the drawn particles, one Build kernel, built once per drawn frame (#277, 2026-12-23). Published ribbons stay simulation data, built after each step. Differences from CPU ribbons that stay are listed in `docs/design/time-determinism.md`.
 - Camera cuts and owner switches (teleport, bone change) are a **generic owner-discontinuity signal** from Game I/O, handled by ordinary graph nodes (kill, offset by delta, prefill), not a per-effect policy enum (#128, 2026-12-11).

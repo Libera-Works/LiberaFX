@@ -472,6 +472,7 @@ namespace LiberaFx.Unity
                 gpu.SkipUnseenDraws = skipUnseenDraws; // #135
                 gpu.SetEmitterTransform(ReadDrawTransform(host, rootScope, containerId, instanceId,
                     gpuDrawTransforms[gpu].emitterMatrixRowNodeBytes));
+                SpreadBirths(host, gpu, 0);
                 // #128: the Owner Discontinuity rows of this frame (_FieldMappings rows 16-21), read like the Emitter Matrix rows.
                 if (gpuDrawTransforms[gpu].discontinuityRowNodeBytes is { } discontinuityRows)
                     gpu.SetDiscontinuityValues(ReadEffectRows(host, rootScope, containerId, instanceId, discontinuityRows,
@@ -600,6 +601,7 @@ namespace LiberaFx.Unity
                     var prep = gpuDrawTransforms[gpu];
                     gpu.SetEmitterTransform(ReadDrawTransform(host, rootScope, containerId, instanceId,
                         prep.emitterMatrixRowNodeBytes, step));
+                    SpreadBirths(host, gpu, step);
                     if (prep.discontinuityRowNodeBytes is { } discontinuityRows)
                         gpu.SetDiscontinuityValues(ReadEffectRows(host, rootScope, containerId, instanceId, discontinuityRows,
                             discontinuityValues ??= new Vector4[LiberaGpuParticleRuntime.EffectValueRowCount], step));
@@ -655,6 +657,17 @@ namespace LiberaFx.Unity
         Vector4[] discontinuityValues;
 
         // #128: FloatX4 effect values (each finite) read into rows, as ReadDrawTransform reads a Matrix row.
+        // #437: how the births of this step are spread along the way of the Emitter Matrix.
+        private unsafe void SpreadBirths(NativeInstance.NativeSpawnableHostBase host, LiberaGpuParticleRuntime gpu, int step)
+        {
+            if (gpuDrawTransforms[gpu].emitterMatrixRowNodeBytes == null) return;
+            var rows = stackalloc float[LiberaGpuParticleRuntime.BirthRowCount * 4];
+            var result = host.ReadGpuBirthSpread(rootScope ? null : containerId, rootScope ? 0ul : instanceId, gpuDrawTransforms[gpu].nodeIdBytes,
+                (uint)Math.Max(step, 0), rows);
+            if (result != NativeResult.Ok) throw new InvalidOperationException("The births of GPU particles could not be read: " + result);
+            gpu.SetBirthSpread(rows);
+        }
+
         static Vector4[] ReadEffectRows(NativeInstance.NativeSpawnableHostBase host, bool root, byte[] container, ulong instance,
             byte[][] nodes, Vector4[] rows, int step = -1)
         {

@@ -38,13 +38,16 @@ inline constexpr std::uint32_t kLbGpuMaxFlowBytes = 32u * 1024u * 1024u;
 inline constexpr std::uint32_t kLbGpuFlowHeaderBytes = kLbGpuMaxFlowResources * 16u;
 // FieldMappings: four float4 rows per texture slot, then the six #128 Owner Discontinuity rows
 // (LiberaGpuDiscontinuityRow() in GpuParticle.lsl), then the five #182 Emitter Delta rows: the Delta Matrix rows
-// and (Delta Position, 0) (LiberaGpuEmitterDeltaRow(); the host computes them each step, LbGpuEmitterDelta.h).
+// and (Delta Position, 0) (LiberaGpuEmitterDeltaRow(); the host computes them each step, LbGpuEmitterDelta.h), then the eight
+// #437 rows of births along the emitter's way (LiberaGpuBirthRow(); SpawnableHost::gpuBirthSpread gives them).
 inline constexpr std::uint32_t kLbGpuFieldMappingRowsPerSlot = 4u;
 inline constexpr std::uint32_t kLbGpuDiscontinuityRow = kLbGpuMaxFlowResources * kLbGpuFieldMappingRowsPerSlot;
 inline constexpr std::uint32_t kLbGpuDiscontinuityRowCount = 6u;
 inline constexpr std::uint32_t kLbGpuEmitterDeltaRow = kLbGpuDiscontinuityRow + kLbGpuDiscontinuityRowCount;
 inline constexpr std::uint32_t kLbGpuEmitterDeltaRowCount = 5u;
-inline constexpr std::uint32_t kLbGpuFieldMappingRowCount = kLbGpuEmitterDeltaRow + kLbGpuEmitterDeltaRowCount;
+inline constexpr std::uint32_t kLbGpuBirthRow = kLbGpuEmitterDeltaRow + kLbGpuEmitterDeltaRowCount;
+inline constexpr std::uint32_t kLbGpuBirthRowCount = 8u;
+inline constexpr std::uint32_t kLbGpuFieldMappingRowCount = kLbGpuBirthRow + kLbGpuBirthRowCount;
 inline constexpr std::uint32_t kLbGpuPacketVersion = formatVersions::kLbGpuPacket;
 inline constexpr std::uint32_t kLbGpuMetadataVersion = formatVersions::kLbGpuMetadata;
 inline constexpr double kLbGpuMaxSpawnRate = 1'000'000.0;

@@ -657,6 +657,9 @@ public:
     ELiberaRuntimeResult ReadFixedStepTime(int32 step, double& time) const;
     ELiberaRuntimeResult ReadFixedStepValue(FGuid containerId, int64 instanceId, FGuid nodeId, int32 step, FVector4& value,
         int32& componentCount) const;
+    // #437: how the births of a GPU system in a step of the last advance are spread along the way of its Emitter Matrix
+    // (FLiberaGpuEffectValues::Births). False when they are not.
+    bool ReadGpuBirthSpread(FGuid containerId, int64 instanceId, FGuid systemId, int32 step, float rows[32]) const;
     // #250: the alpha a fixed-step effect that interpolates draws its GPU particles by (between the step before the last
     // and the last step), or -1: draw the last step (no fixed step, interpolation off, no host).
     float ReadRenderBlend() const;

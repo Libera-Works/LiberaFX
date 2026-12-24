@@ -134,6 +134,7 @@ public static class RenderProgramBindings
         var gpuBurstTriggers = new List<object>();
         var gpuSpawnRates = new List<object>();
         var gpuDiscontinuity = new List<object>();
+        var gpuBirthSpread = new List<object>();
         foreach (var node in nodes.Values.Where(node => GpuParticleEditorService.IsGpu(node.Kind)))
         {
             if (options?.HiddenPreviewNodeIds?.Contains(node.Id) == true) continue;
@@ -161,8 +162,13 @@ public static class RenderProgramBindings
             if (emitterBindings.Length != 0)
             {
                 if (emitterBindings.Length != 4) throw new InvalidDataException("Emitter Matrix requires four rows.");
-                gpuEmitterTransforms.Add(new { nodeId = node.Id, rowNodeIds = Enumerable.Range(0, 4)
-                    .Select(row => emitterBindings.Single(edge => edge.TargetPortId == $"emitterRow{row}").SourceNodeId).ToArray() });
+                var rows = Enumerable.Range(0, 4)
+                    .Select(row => emitterBindings.Single(edge => edge.TargetPortId == $"emitterRow{row}").SourceNodeId).ToArray();
+                gpuEmitterTransforms.Add(new { nodeId = node.Id, rowNodeIds = rows });
+                // #437: the runtime spreads the births of these Emitter Rates along the way of the matrix.
+                if (burstCounter is not null && !GpuParticleEditorService.ReadState(node).IsFluid && BirthSpreadSetting.Of(node) &&
+                    BirthSpreadLowering.Rates(nodes, connections, burstCounter.SourceNodeId) is { Count: > 0 } rates)
+                    gpuBirthSpread.Add(new { node = node.Id, rows, rates });
             }
             // #128: the Owner Discontinuity rows (GpuDiscontinuityLowering.ComposeRows): six FloatX4 values the engine
             // writes to the GPU Particle's FieldMappings rows 16-21 every frame.
@@ -245,6 +251,12 @@ public static class RenderProgramBindings
             {
                 var document = JsonNode.Parse(bytes)!;
                 document["gpuDiscontinuity"] = JsonSerializer.SerializeToNode(gpuDiscontinuity, JsonOptions);
+                bytes = JsonSerializer.SerializeToUtf8Bytes(document, JsonOptions);
+            }
+            if (gpuBirthSpread.Count != 0)
+            {
+                var document = JsonNode.Parse(bytes)!;
+                document["gpuBirthSpread"] = JsonSerializer.SerializeToNode(gpuBirthSpread, JsonOptions);
                 bytes = JsonSerializer.SerializeToUtf8Bytes(document, JsonOptions);
             }
             if (gpuSpawnRates.Count != 0)

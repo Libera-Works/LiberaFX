@@ -597,6 +597,7 @@ auto SpawnableHost::setBoneOwner(const double* matrix, bool jumped) noexcept -> 
     if (!matrix) return Result::InvalidArgument;
     if (impl_->operationActive) return Result::Busy;
     impl_->boneOwnerJumped = jumped;
+    impl_->ownerJumped = impl_->ownerJumped || jumped;
     return convertCoordinates(impl_->coordinateBasis, SpatialValueKind::Transform, false, matrix, 16, impl_->boneOwner.data());
 }
 

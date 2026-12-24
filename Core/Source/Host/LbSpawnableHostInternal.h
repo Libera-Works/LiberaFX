@@ -5,6 +5,7 @@
 #include "LbNamedIoEventRing.h"
 #include "LbSpawnableHostCursors.h"
 #include "../Fields/LbWorldField.h"
+#include "../Particles/LbBirthSpread.h"
 #include "liberafx/engine/Host/LbBuiltinSignals.h"
 #include "liberafx/engine/Host/LbEffectLifecycle.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
@@ -46,6 +47,9 @@ inline auto nextHostGeneration(std::uint64_t& out) noexcept -> Result {
   return Result::Ok;
 }
 inline constexpr auto kLbBytecodeHeaderBytes = std::size_t{32};
+
+// A node's id as the render configuration writes it (LbSpawnableHostBirthSpread.cpp).
+auto readNodeId(const json::Value &value, std::array<std::uint8_t, 16> &out) -> bool;
 
 inline auto isNonzero(const std::uint8_t id[16]) noexcept -> bool {
   for (auto index = 0u; index < 16; ++index) {
@@ -295,6 +299,51 @@ struct SpawnableHost::Impl final {
     std::unique_ptr<CpuParticleWorld> world_;
     bool pending_ = false;
   };
+  // #437 (docs/design/spread-births.md): a GPU particle system whose births are spread, of a scope's render configuration
+  // ("gpuBirthSpread"), and what an instance of the scope keeps for it.
+  struct GpuBirthSystem final {
+    std::array<std::uint8_t, 16> node{};
+    std::array<std::array<std::uint8_t, 16>, 4> rows{};
+    std::vector<std::array<std::uint8_t, 16>> rates;
+    birth_spread::Rates found; // the rates in the scope's program, the same for all its instances
+  };
+  // The rows of one system for one step of the last advance; none when its births are not spread.
+  struct GpuBirthRows final {
+    std::array<std::uint8_t, 16> node{};
+    std::uint64_t instance = 0; // 0: the effect
+    std::uint32_t step = 0;
+    birth_spread::GpuRows rows{};
+  };
+  std::vector<GpuBirthSystem> rootGpuBirths;
+  std::vector<birth_spread::Track> rootGpuBirthTracks;
+  std::vector<GpuBirthRows> gpuBirthRows;
+  bool spreadsGpuBirths = false; // some scope has such a system
+  static auto loadGpuBirths(const json::Value &render, std::vector<GpuBirthSystem> &systems) -> Result;
+  void recordGpuBirths(std::uint32_t step) noexcept;
+  // The effect stood still in this frame: where its owner went meanwhile is no way for births.
+  void noteStillOwner() noexcept { ownerJumped = ownerJumped || (started && readsOwner() && ownerMatrix != passedOwner); }
+  // The owner's way in an advance that is cut into several boundaries (fixed steps, Delays, ends of lives): each reads the
+  // owner at its own time of the way since the last boundary, the last one the owner itself.
+  struct OwnerWay final {
+    Impl &host;
+    std::array<double, 16> owner; // what the game gave
+    birth_spread::Way way;
+    double from = 0, to = 0; // effect seconds
+    bool moved = false, made = false;
+    explicit OwnerWay(Impl &value);
+    ~OwnerWay();
+    OwnerWay(const OwnerWay &) = delete;
+    OwnerWay &operator=(const OwnerWay &) = delete;
+    void put(const std::array<double, 16> &matrix) noexcept;
+    // Before the boundary at `at`.
+    void place(double at) noexcept;
+  };
+  OwnerWay *ownerWay = nullptr; // of the running advance
+  std::array<double, 16> passedOwner{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}; // the owner at the last boundary
+  void attachWorld(CpuParticleWorld &world) noexcept {
+    world.usePointSetMeshes(&pointSetMeshes, &pointSetMessages);
+    world.useEmitterJump(&ownerJumped);
+  }
   struct InstanceInfo final : spawnable_host_detail::ScopeRecord {
     GeneratorInstanceId id = 0;
     GuardedCpuWorld cpuParticles;
@@ -321,6 +370,7 @@ struct SpawnableHost::Impl final {
     // typed seed.
     std::uint32_t seed = 0;
     std::uint32_t seedBelow = 0;
+    std::vector<birth_spread::Track> gpuBirths; // #437
   };
   struct TemplateState final {
     const SpawnablePackageTemplate *data = nullptr;
@@ -362,6 +412,7 @@ struct SpawnableHost::Impl final {
     bool leadsOn = false;
     bool ownsTemplates = false; // a Spawnable Group sits in its graph
     bool draws = false;         // it has a renderer (see lifetimeless)
+    std::vector<GpuBirthSystem> gpuBirths; // #437
     // #369: the live inputs whose source is the value of a Signal, and their values for the delivery that runs.
     std::vector<SpawnablePackageCapture> signalValueInputs;
     std::vector<GeneratorCapture> signalValues;
@@ -507,6 +558,7 @@ struct SpawnableHost::Impl final {
   std::vector<bone_points::Slot> boneSlots; // #165: External Points slots that bones fill (setPointSetBones)
   std::array<double, 16> boneOwner{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}; // #165: the owner in the world, metres
   bool boneOwnerJumped = false;
+  bool ownerJumped = false; // #437: until a step has run; read by every CPU world (useEmitterJump)
   std::vector<shared_points::Read> sharedPointReads; // #201: what the package reads, gathered once by initialize
   PointSetMessages pointSetMessages; // #192
   std::unique_ptr<NamedIo> gameIo;
@@ -557,7 +609,7 @@ struct SpawnableHost::Impl final {
   std::vector<std::array<std::array<std::uint8_t, 16>, 4>> ownerDrawRows;
   std::array<double, 16> stepOwnerMatrix{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
   std::array<double, 16> ownerCorrection{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-  auto loadOwnerDrawRows(const std::vector<std::uint8_t> &renderConfiguration, bool &draws) -> Result;
+  auto loadOwnerDrawRows(const std::vector<std::uint8_t> &renderConfiguration, bool &draws, std::vector<GpuBirthSystem> &births) -> Result;
   void updateOwnerCorrection() noexcept;
   // Applies the correction to a value read of nodeId (width 4) when it is an owner-following Draw Matrix row; read
   // gives the uncorrected rows of the same scope.

@@ -148,7 +148,7 @@ auto System::run(std::uint32_t slot, std::uint32_t stageIndex, double time, cons
     }
     return result;
 }
-auto System::tick(Instance& root, double time, bool emitting, const HostQualitySnapshot& quality) noexcept -> Result
+auto System::tick(Instance& root, double time, bool emitting, bool jumped, const HostQualitySnapshot& quality) noexcept -> Result
 {
     phase_timers::Scope tickPhase{phase_timers::Phase::SystemTick};
     phase_timers::Scope inputsPhase{phase_timers::Phase::Inputs};
@@ -375,6 +375,7 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
     updatePhase.stop();
     phase_timers::Scope emissionPhase{phase_timers::Phase::Emission};
     auto requested = double{};
+    auto plain = double{};
     if (emitting)
     {
         if (nonzero(emissionSource))
@@ -397,12 +398,13 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
         else
         {
             remainder += rate * stepDelta;
-            requested = std::floor(remainder);
+            requested = plain = std::floor(remainder);
             remainder -= requested;
         }
         requested += burst;
         burst = 0;
     }
+    if (birthSpread) spreadStep(root, emitting, jumped, plain);
     if (!std::isfinite(requested) || requested < 0 || requested > 4294967295.0 - static_cast<double>(nextId) + 1)
     {
         return Result::InsufficientWork;
@@ -472,25 +474,14 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
                 return result;
             }
         }
-        auto savedDelta = stepDelta;
-        stepDelta = 0;
-        auto result = run(slot, 0, time, quality);
-        if (result == Result::Ok && particleData.life[slot] > 0)
-        {
-            result = run(slot, 1, time, quality);
-        }
+        const auto savedDelta = std::exchange(stepDelta, 0.0);
+        const auto result = bear(slot, time, quality);
         stepDelta = savedDelta;
         if (result != Result::Ok)
         {
             return result;
         }
-        if (pathIndex) pathIndex->noteBirth(slot, particleData.id[slot]);
-        if (particleData.life[slot] <= 0)
-        {
-            recordEventPoint(kLbEventDeath, slot);
-        }
-        particleData.active[slot] = particleData.life[slot] > 0;
-        live += particleData.active[slot] ? 1 : 0;
+        finishBirth(slot);
         --remaining;
     }
     spawnPhase.stop();

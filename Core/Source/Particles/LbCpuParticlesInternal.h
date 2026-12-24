@@ -14,6 +14,7 @@
 #include "../Host/LbTicks.h"
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include "liberafx/engine/Procedural/LbProceduralAdapter.h"
+#include "LbBirthSpread.h"
 #include "LbCpuParticleSignals.h"
 #include "../Math/LbRandomMath.h"
 #include <algorithm>
@@ -502,6 +503,19 @@ struct EmitterMotion final {
     std::array<double, 3> deltaPosition{};
     bool started = false;
 };
+// #437 (docs/design/spread-births.md): the births of this step along the way of the Emitter Matrix.
+struct BirthSpread final {
+    birth_spread::Rates rates;
+    birth_spread::Track track;
+    birth_spread::Way way;
+    birth_spread::Births births;
+    std::uint64_t firstId = 1; // of the step
+    double step = 0;           // its seconds
+    bool active = false;       // this step's births are spread
+    bool updating = false;     // their first Update runs now
+    auto part(std::uint64_t id) const noexcept -> double { return births.part(id - firstId); }
+    auto lived(std::uint64_t id) const noexcept -> double { return (1 - part(id)) * step; }
+};
 struct DrawRows final {
     world_field::Matrix matrix = world_field::kLbIdentity;
     std::array<ValueSource, 4> sources{}; // where the scope's program has the rows, looked up once
@@ -541,6 +555,21 @@ struct System final : ProgramTraits {
     vfx_runtime_detail::OwnerPhase ownerPhase{};
     std::uint32_t initialBurst = 0;
     std::unique_ptr<EmitterMotion> emitterMotion; // usesEmitterMotion
+    std::unique_ptr<BirthSpread> birthSpread;     // #437: SystemTables::spreadBirths and a Spawn that reads the matrix
+    // Whether the particles whose Update runs now are births of a spread step: each has its own delta (deltaOf).
+    auto updatesSpreadBirths() const noexcept -> bool { return birthSpread && birthSpread->updating; }
+    auto deltaOf(std::uint32_t slot) const noexcept -> double
+    {
+        return updatesSpreadBirths() ? birthSpread->lived(particleData.id[slot]) : stepDelta;
+    }
+    // LbCpuParticleBirths.cpp. spreadStep: decides about this step's births, `plain` of them from the plain rate.
+    // fillBirths: the emitter's columns of a Spawn block. born: starts a new particle's age, false when it is over already.
+    void spreadStep(Instance& root, bool emitting, bool jumped, double plain) noexcept;
+    void fillBirths(BatchWork& work, const std::uint32_t* particles, std::size_t size) noexcept;
+    auto born(std::uint32_t slot) noexcept -> bool;
+    // A particle's Spawn and first Update in the interpreter, and what follows a birth on either path.
+    Result bear(std::uint32_t slot, double time, const HostQualitySnapshot& quality) noexcept;
+    void finishBirth(std::uint32_t slot) noexcept;
     // #231: bit t = stopped at quality tier t (CpuParticleWorld::setQualityStops); qualityStopped: stopped last advance.
     std::uint8_t stoppedTiers = 0;
     bool qualityStopped = false;
@@ -695,7 +724,7 @@ struct System final : ProgramTraits {
     Result buildTables(const CustomNodeDescriptor* registry, std::size_t registryCount);
     // #153: after the stage programs are loaded, keeps only the descriptors and callbacks they use (buildTables).
     void compactBindings();
-    Result tick(Instance& root, double time, bool emitting, const HostQualitySnapshot& quality) noexcept;
+    Result tick(Instance& root, double time, bool emitting, bool jumped, const HostQualitySnapshot& quality) noexcept;
     Result run(std::uint32_t slot, std::uint32_t stage, double time, const HostQualitySnapshot& quality) noexcept;
     void buildBatches();
     void buildBatch(std::uint32_t stageIndex);
@@ -783,6 +812,17 @@ struct System final : ProgramTraits {
     static ParticleOperation particleOperation(std::uint32_t operation) noexcept;
     static Result observe(void* context, const std::uint8_t nodeId[16]) noexcept;
 };
+// #437: while it lives, the Update that runs is the first one of this step's births.
+struct SpreadUpdate final {
+    BirthSpread* spread;
+    explicit SpreadUpdate(System& system) noexcept : spread(system.birthSpread && system.birthSpread->active ? system.birthSpread.get() : nullptr)
+    {
+        if (spread) spread->updating = true;
+    }
+    ~SpreadUpdate() { if (spread) spread->updating = false; }
+    SpreadUpdate(const SpreadUpdate&) = delete;
+    SpreadUpdate& operator=(const SpreadUpdate&) = delete;
+};
 // Particle Field (LbCpuParticleGather.cpp): the values this system's captured points give the Particle Fields it feeds.
 void captureGatherValues(const System& system, const std::vector<liberafx::world_field::Definition>& fields,
     liberafx::world_field::Frame& frame);
@@ -826,6 +866,7 @@ struct CpuParticleWorld::Impl final {
     std::vector<std::uint8_t> burstSent;          // §4.6: a Burst with physics sent its impulse
     // The rows of the Fields that were too large to linger this frame, and of those that were told of.
     std::vector<std::uint32_t> tooLargeToLinger, toldTooLarge;
+    const bool* emitterJumped = nullptr;          // #437: the host's (useEmitterJump)
     PointSetMessages* messages = nullptr;         // the host's, for what the Fields tell their author
     void tellTooLargeToLinger();
     double lastCaptureTime = 0;

@@ -65,7 +65,7 @@ its own ring `i % Capacity`; the per-step values come from the slot's 8 rows of 
 | 1 | DeltaTime, Time, QualityTier (uint bits), 0 |
 | 2 | EmitterPosition |
 | 3-6 | Emitter Matrix rows |
-| 7 | x: the slot's first FieldMappings row (slot × 27, uint bits); y: its first thread of a Spawn over the spawn ranges only (#309, `gpu-live-particles.md` §6) |
+| 7 | x: the slot's first FieldMappings row (slot × 35, uint bits); y: its first thread of a Spawn over the spawn ranges only (#309, `gpu-live-particles.md` §6) |
 
 Particle and custom-data indices are global (contiguous slices); the register stride is `slots × Capacity`. The
 spawn range wraps the ring in one dispatch (`(local − start) mod Capacity`), so a step's Spawn Index and particle ids
@@ -73,7 +73,7 @@ run on across the wrap; the one-system path spawns the same way now (one pass in
 other SpawnCount the shader reads its constants as before; one system binds a stand-in for `Instances`.
 
 The Spawn and Update passes of a round read two tables: the Spawn rows carry each slot's range, the Update rows
-range 0 / count 0. One FieldMappings upload holds every slot's 27 rows.
+range 0 / count 0. One FieldMappings upload holds every slot's 35 rows.
 
 ## 5. Systems that still run alone (current limits, to be extended)
 

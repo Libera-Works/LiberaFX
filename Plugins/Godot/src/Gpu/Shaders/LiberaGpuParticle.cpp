@@ -2861,10 +2861,18 @@ uint LiberaGpuDiscontinuityRow()
 }
 
 // #182: the five Emitter Delta rows after the discontinuity rows: +0..+3 the Emitter Delta Matrix rows,
-// +4 (Delta Position, 0). The host computes them from the Emitter Matrix each sim. FieldMappings holds 27 rows.
+// +4 (Delta Position, 0). The host computes them from the Emitter Matrix each sim.
 uint LiberaGpuEmitterDeltaRow()
 {
     return 22u;
+}
+
+// #437 (docs/design/spread-births.md): the eight rows of births spread along the way of the Emitter Matrix, all zero when
+// they are not: +0 (births to spread, fraction at the start, 1 / amount, angle), +1..+3 the matrix at the start, +4..+6 at
+// the end turned back by the angle, +7 (axis, 0). Core birth_spread::pack makes them. FieldMappings holds 35 rows.
+uint LiberaGpuBirthRow()
+{
+    return 27u;
 }
 
 uint LiberaGpuCustomCount()
@@ -3043,12 +3051,12 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
     if (!(center.z > 1e-4)) return hit;
     // Normal from the neighbours on the side with the smaller depth step (keeps silhouettes sharp).
     vec3 left = LiberaGpuScenePoint(aux, projection, texel, uv - vec2(texel.x, 0.0));
-    vec3 right = LiberaGpuScenePoint(aux, projection, texel, uv + vec2(texel.x, 0.0));
+)LFX"
+R"LFX(    vec3 right = LiberaGpuScenePoint(aux, projection, texel, uv + vec2(texel.x, 0.0));
     vec3 up = LiberaGpuScenePoint(aux, projection, texel, uv - vec2(0.0, texel.y));
     vec3 down = LiberaGpuScenePoint(aux, projection, texel, uv + vec2(0.0, texel.y));
     vec3 du = abs(right.z - center.z) < abs(center.z - left.z) ? right - center : center - left;
-)LFX"
-R"LFX(    vec3 dv = abs(down.z - center.z) < abs(center.z - up.z) ? down - center : center - up;
+    vec3 dv = abs(down.z - center.z) < abs(center.z - up.z) ? down - center : center - up;
     vec3 normal = cross(du, dv);
     float lengthSquared = dot(normal, normal);
     normal = lengthSquared > 1e-20 ? normal * inversesqrt(lengthSquared) : vec3(0.0, 0.0, -1.0);
@@ -3130,7 +3138,7 @@ void LiberaGpuRecordEvent(uint index, LiberaParticle p)
 // instances of one template run together (SpawnCount 0xfffffffe, SpawnStart = the number of slots) read them from
 // their slot's 8 Instances rows: (SpawnStart, SpawnCount, SpawnTotal, EmitterSeed), (DeltaTime, Time, QualityTier, active),
 // EmitterPosition, the 4 Emitter rows, (FieldMappings row base, first spawn thread (#309), 0, 0). Slot s owns particles
-// [s * Capacity, (s + 1) * Capacity) and FieldMappings rows [27 s, 27 s + 27); register words are strided by the
+// [s * Capacity, (s + 1) * Capacity) and FieldMappings rows [35 s, 35 s + 35); register words are strided by the
 // dispatch's thread count. #278: the slots of a dispatch are a range of one pool; a slot whose row says not active (another
 // system's slot, or a system without a step in this round) is left as it is.
 struct LiberaGpuStep
@@ -3229,6 +3237,57 @@ uint LiberaGpuRangeBornBefore(LiberaGpuStep sim)
     return LiberaGpuRangeFromState() ? _SpawnState[3u] - _SpawnState[2u] : sim.spawnTotal;
 }
 
+// #437: where in the step this step's birth `birth` comes, 1 at its end, or -1 when it is not spread. With a range that the
+// GPU decided, the host does not know which births are its own, so none is.
+float LiberaGpuBirthPart(LiberaGpuStep sim, uint birth)
+{
+    vec4 head = _FieldMappings[sim.mapBase + LiberaGpuBirthRow()];
+    if (LiberaGpuRangeFromState() || float(birth) >= head.x) return -1.0;
+    return clamp((float(birth) + 1.0 - head.y) * head.z, 0.0, 1.0);
+}
+// A column of the matrix turned about a unit axis.
+vec3 LiberaGpuBirthTurn(vec3 v, vec3 axis, float sine, float cosine)
+{
+    return v * cosine + cross(axis, v) * sine + axis * (dot(axis, v) * (1.0 - cosine));
+}
+// The Emitter Matrix at `part` of its way (Core birth_spread::Way::at). Not the Emitter Position: a Spawn writes its Position in
+// the emitter's space, and the matrix is applied to it afterwards.
+void LiberaGpuPlaceBirth(inout LiberaGpuStep sim, float part)
+{
+    uint row = sim.mapBase + LiberaGpuBirthRow();
+    vec4 r0 = mix(_FieldMappings[row + 1u], _FieldMappings[row + 4u], part);
+    vec4 r1 = mix(_FieldMappings[row + 2u], _FieldMappings[row + 5u], part);
+    vec4 r2 = mix(_FieldMappings[row + 3u], _FieldMappings[row + 6u], part);
+    vec3 axis = _FieldMappings[row + 7u].xyz;
+    float turn = _FieldMappings[row].w * part;
+    float sine = LiberaMathSin(turn);
+    float cosine = LiberaMathCos(turn);
+    vec3 x = LiberaGpuBirthTurn(vec3(r0.x, r1.x, r2.x), axis, sine, cosine);
+    vec3 y = LiberaGpuBirthTurn(vec3(r0.y, r1.y, r2.y), axis, sine, cosine);
+    vec3 z = LiberaGpuBirthTurn(vec3(r0.z, r1.z, r2.z), axis, sine, cosine);
+    sim.emitterRow0 = vec4(x.x, y.x, z.x, r0.w);
+    sim.emitterRow1 = vec4(x.y, y.y, z.y, r1.w);
+    sim.emitterRow2 = vec4(x.z, y.z, z.z, r2.w);
+}
+// The Emitter Delta rows (0-3 the matrix, 4 the position) of a spread birth's first Update: what is left of the way from its
+// place (Core birth_spread::Way::rest).
+vec4 LiberaGpuBirthDelta(LiberaGpuStep sim, float part, uint row)
+{
+    LiberaGpuStep from = sim;
+    LiberaGpuPlaceBirth(from, part);
+    vec3 start = vec3(from.emitterRow0.w, from.emitterRow1.w, from.emitterRow2.w);
+    if (row == 4u) return vec4(sim.emitterRow0.w - start.x, sim.emitterRow1.w - start.y, sim.emitterRow2.w - start.z, 0.0);
+    if (row == 3u) return vec4(0.0, 0.0, 0.0, 1.0);
+    vec3 x = vec3(from.emitterRow0.x, from.emitterRow1.x, from.emitterRow2.x);
+    vec3 y = vec3(from.emitterRow0.y, from.emitterRow1.y, from.emitterRow2.y);
+    vec3 z = vec3(from.emitterRow0.z, from.emitterRow1.z, from.emitterRow2.z);
+    float volume = dot(x, cross(y, z));
+    if (volume == 0.0) return vec4(row == 0u ? 1.0 : 0.0, row == 1u ? 1.0 : 0.0, row == 2u ? 1.0 : 0.0, 0.0);
+    vec4 end = row == 0u ? sim.emitterRow0 : row == 1u ? sim.emitterRow1 : sim.emitterRow2;
+    vec3 left = (cross(y, z) * end.x + cross(z, x) * end.y + cross(x, y) * end.z) / volume;
+    return vec4(left, end.w - dot(left, start));
+}
+
 // i: the thread (its register words); at = ParticleBase + i its particle in Particles (and CustomData, #278 pools);
 // sim.local its index in its own ring.
 void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
@@ -3239,12 +3298,17 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
     uint at = pc.ParticleBase + i;
     LiberaParticle p = _Particles[at];
     float deltaTime = sim.deltaTime;
+    uint birth = (local + capacity - LiberaGpuRangeStart(sim)) % capacity;
+    bool bornNow = birth < LiberaGpuRangeCount(sim);
+    float part = bornNow ? LiberaGpuBirthPart(sim, birth) : -1.0;
     // Packet stage (header word 5): 0 Spawn, 1 Update.
     if (_Instructions[1u].y == 0u)
     {
         // The spawn range [SpawnStart, SpawnStart + SpawnCount) wraps around the ring.
-        if ((local + capacity - LiberaGpuRangeStart(sim)) % capacity >= LiberaGpuRangeCount(sim) || LiberaParticleGetAlive(p)) return;
+        if (!bornNow || LiberaParticleGetAlive(p)) return;
         if (tracing) LiberaGpuTraceBirth(i, capacity);
+)LFX"
+R"LFX(        if (part >= 0.0) LiberaGpuPlaceBirth(sim, part);
         p = LiberaParticleEmpty();
         LiberaParticleSetAlive(p, true);
         LiberaParticleSetPosition(p, sim.emitterPosition.xyz);
@@ -3254,7 +3318,6 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
         // #213: the CPU's particle Seed: the system Seed (packet header word 15) and the particle's id, the 1-based
         // order of its birth (SpawnTotal = particles born before this frame, then the place in this frame's range;
         // #212: with the GPU-decided range, SpawnState's births before this step).
-        uint birth = (local + capacity - LiberaGpuRangeStart(sim)) % capacity;
         uint systemSeed = LiberaInstanceSystemSeed(_Instructions[3u].w, sim.seed);
         LiberaParticleSetSeed(p, LiberaParticleSeed(systemSeed, LiberaGpuRangeBornBefore(sim) + birth + 1u));
         uint customCount = LiberaGpuCustomCount();
@@ -3271,6 +3334,11 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
             if (LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(capacity + i, p);
             return;
         }
+        // #437: a spread birth has lived only from its place on the way. Its Seed tells it from a particle that kept the slot.
+        if (part >= 0.0 && LiberaParticleGetSeed(p) != LiberaParticleSeed(
+                LiberaInstanceSystemSeed(_Instructions[3u].w, sim.seed), LiberaGpuRangeBornBefore(sim) + birth + 1u))
+            part = -1.0;
+        if (part >= 0.0) deltaTime = deltaTime * (1.0 - part);
         // Header word 12: Update ages particles by DeltaTime before the packet runs.
         if (_Instructions[3u].x != 0u)
             LiberaParticleSetAge(p, LiberaParticleGetAge(p) + (LiberaGpuIsFinite(deltaTime) ? max(deltaTime, 0.0) : 0.0));
@@ -3301,11 +3369,12 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
             else if (aux == 13u)
                 result = asuint(vec4(_Instructions[1u].y == 0u ? float((local + capacity - LiberaGpuRangeStart(sim)) % capacity) : -1.0, 0.0, 0.0, 0.0));
             // #109: QualityTier is tier + 1; 0 (not provided) reads as High.
-)LFX"
-R"LFX(            else if (aux == 22u) result = asuint(vec4(sim.qualityTier == 0u ? 2.0 : float(min(sim.qualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
+            else if (aux == 22u) result = asuint(vec4(sim.qualityTier == 0u ? 2.0 : float(min(sim.qualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
             else if (aux >= 3u && aux <= 6u) result = asuint(aux == 3u ? sim.emitterRow0 :
                 aux == 4u ? sim.emitterRow1 : aux == 5u ? sim.emitterRow2 : sim.emitterRow3);
             // #182 Emitter Delta Matrix rows (7-10, Float4) and Delta Position (11, Float3), FieldMappings rows 22-26.
+            else if (aux >= 7u && aux <= 11u && part >= 0.0 && _Instructions[1u].y != 0u)
+                result = asuint(LiberaGpuBirthDelta(sim, part, aux - 7u)); // #437
             else if (aux >= 7u && aux <= 11u) result = asuint(_FieldMappings[sim.mapBase + LiberaGpuEmitterDeltaRow() + aux - 7u]);
             // #128 Owner Discontinuity (FieldMappings rows LiberaGpuDiscontinuityRow() + 0..5): 24 Happened, 25 Kind,
             // 26 Distance (row 0 lanes), 27 Offset (row 1), 28-31 the Delta Matrix rows (rows 2-5).
@@ -6286,10 +6355,18 @@ uint LiberaGpuDiscontinuityRow()
 }
 
 // #182: the five Emitter Delta rows after the discontinuity rows: +0..+3 the Emitter Delta Matrix rows,
-// +4 (Delta Position, 0). The host computes them from the Emitter Matrix each sim. FieldMappings holds 27 rows.
+// +4 (Delta Position, 0). The host computes them from the Emitter Matrix each sim.
 uint LiberaGpuEmitterDeltaRow()
 {
     return 22u;
+}
+
+// #437 (docs/design/spread-births.md): the eight rows of births spread along the way of the Emitter Matrix, all zero when
+// they are not: +0 (births to spread, fraction at the start, 1 / amount, angle), +1..+3 the matrix at the start, +4..+6 at
+// the end turned back by the angle, +7 (axis, 0). Core birth_spread::pack makes them. FieldMappings holds 35 rows.
+uint LiberaGpuBirthRow()
+{
+    return 27u;
 }
 
 uint LiberaGpuCustomCount()
@@ -6468,12 +6545,12 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
     if (!(center.z > 1e-4)) return hit;
     // Normal from the neighbours on the side with the smaller depth step (keeps silhouettes sharp).
     vec3 left = LiberaGpuScenePoint(aux, projection, texel, uv - vec2(texel.x, 0.0));
-    vec3 right = LiberaGpuScenePoint(aux, projection, texel, uv + vec2(texel.x, 0.0));
+)LFX"
+R"LFX(    vec3 right = LiberaGpuScenePoint(aux, projection, texel, uv + vec2(texel.x, 0.0));
     vec3 up = LiberaGpuScenePoint(aux, projection, texel, uv - vec2(0.0, texel.y));
     vec3 down = LiberaGpuScenePoint(aux, projection, texel, uv + vec2(0.0, texel.y));
     vec3 du = abs(right.z - center.z) < abs(center.z - left.z) ? right - center : center - left;
-)LFX"
-R"LFX(    vec3 dv = abs(down.z - center.z) < abs(center.z - up.z) ? down - center : center - up;
+    vec3 dv = abs(down.z - center.z) < abs(center.z - up.z) ? down - center : center - up;
     vec3 normal = cross(du, dv);
     float lengthSquared = dot(normal, normal);
     normal = lengthSquared > 1e-20 ? normal * inversesqrt(lengthSquared) : vec3(0.0, 0.0, -1.0);
@@ -6555,7 +6632,7 @@ void LiberaGpuRecordEvent(uint index, LiberaParticle p)
 // instances of one template run together (SpawnCount 0xfffffffe, SpawnStart = the number of slots) read them from
 // their slot's 8 Instances rows: (SpawnStart, SpawnCount, SpawnTotal, EmitterSeed), (DeltaTime, Time, QualityTier, active),
 // EmitterPosition, the 4 Emitter rows, (FieldMappings row base, first spawn thread (#309), 0, 0). Slot s owns particles
-// [s * Capacity, (s + 1) * Capacity) and FieldMappings rows [27 s, 27 s + 27); register words are strided by the
+// [s * Capacity, (s + 1) * Capacity) and FieldMappings rows [35 s, 35 s + 35); register words are strided by the
 // dispatch's thread count. #278: the slots of a dispatch are a range of one pool; a slot whose row says not active (another
 // system's slot, or a system without a step in this round) is left as it is.
 struct LiberaGpuStep
@@ -6654,6 +6731,57 @@ uint LiberaGpuRangeBornBefore(LiberaGpuStep sim)
     return LiberaGpuRangeFromState() ? _SpawnState[3u] - _SpawnState[2u] : sim.spawnTotal;
 }
 
+// #437: where in the step this step's birth `birth` comes, 1 at its end, or -1 when it is not spread. With a range that the
+// GPU decided, the host does not know which births are its own, so none is.
+float LiberaGpuBirthPart(LiberaGpuStep sim, uint birth)
+{
+    vec4 head = _FieldMappings[sim.mapBase + LiberaGpuBirthRow()];
+    if (LiberaGpuRangeFromState() || float(birth) >= head.x) return -1.0;
+    return clamp((float(birth) + 1.0 - head.y) * head.z, 0.0, 1.0);
+}
+// A column of the matrix turned about a unit axis.
+vec3 LiberaGpuBirthTurn(vec3 v, vec3 axis, float sine, float cosine)
+{
+    return v * cosine + cross(axis, v) * sine + axis * (dot(axis, v) * (1.0 - cosine));
+}
+// The Emitter Matrix at `part` of its way (Core birth_spread::Way::at). Not the Emitter Position: a Spawn writes its Position in
+// the emitter's space, and the matrix is applied to it afterwards.
+void LiberaGpuPlaceBirth(inout LiberaGpuStep sim, float part)
+{
+    uint row = sim.mapBase + LiberaGpuBirthRow();
+    vec4 r0 = mix(_FieldMappings[row + 1u], _FieldMappings[row + 4u], part);
+    vec4 r1 = mix(_FieldMappings[row + 2u], _FieldMappings[row + 5u], part);
+    vec4 r2 = mix(_FieldMappings[row + 3u], _FieldMappings[row + 6u], part);
+    vec3 axis = _FieldMappings[row + 7u].xyz;
+    float turn = _FieldMappings[row].w * part;
+    float sine = LiberaMathSin(turn);
+    float cosine = LiberaMathCos(turn);
+    vec3 x = LiberaGpuBirthTurn(vec3(r0.x, r1.x, r2.x), axis, sine, cosine);
+    vec3 y = LiberaGpuBirthTurn(vec3(r0.y, r1.y, r2.y), axis, sine, cosine);
+    vec3 z = LiberaGpuBirthTurn(vec3(r0.z, r1.z, r2.z), axis, sine, cosine);
+    sim.emitterRow0 = vec4(x.x, y.x, z.x, r0.w);
+    sim.emitterRow1 = vec4(x.y, y.y, z.y, r1.w);
+    sim.emitterRow2 = vec4(x.z, y.z, z.z, r2.w);
+}
+// The Emitter Delta rows (0-3 the matrix, 4 the position) of a spread birth's first Update: what is left of the way from its
+// place (Core birth_spread::Way::rest).
+vec4 LiberaGpuBirthDelta(LiberaGpuStep sim, float part, uint row)
+{
+    LiberaGpuStep from = sim;
+    LiberaGpuPlaceBirth(from, part);
+    vec3 start = vec3(from.emitterRow0.w, from.emitterRow1.w, from.emitterRow2.w);
+    if (row == 4u) return vec4(sim.emitterRow0.w - start.x, sim.emitterRow1.w - start.y, sim.emitterRow2.w - start.z, 0.0);
+    if (row == 3u) return vec4(0.0, 0.0, 0.0, 1.0);
+    vec3 x = vec3(from.emitterRow0.x, from.emitterRow1.x, from.emitterRow2.x);
+    vec3 y = vec3(from.emitterRow0.y, from.emitterRow1.y, from.emitterRow2.y);
+    vec3 z = vec3(from.emitterRow0.z, from.emitterRow1.z, from.emitterRow2.z);
+    float volume = dot(x, cross(y, z));
+    if (volume == 0.0) return vec4(row == 0u ? 1.0 : 0.0, row == 1u ? 1.0 : 0.0, row == 2u ? 1.0 : 0.0, 0.0);
+    vec4 end = row == 0u ? sim.emitterRow0 : row == 1u ? sim.emitterRow1 : sim.emitterRow2;
+    vec3 left = (cross(y, z) * end.x + cross(z, x) * end.y + cross(x, y) * end.z) / volume;
+    return vec4(left, end.w - dot(left, start));
+}
+
 // i: the thread (its register words); at = ParticleBase + i its particle in Particles (and CustomData, #278 pools);
 // sim.local its index in its own ring.
 void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
@@ -6664,12 +6792,17 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
     uint at = pc.ParticleBase + i;
     LiberaParticle p = _Particles[at];
     float deltaTime = sim.deltaTime;
+    uint birth = (local + capacity - LiberaGpuRangeStart(sim)) % capacity;
+    bool bornNow = birth < LiberaGpuRangeCount(sim);
+    float part = bornNow ? LiberaGpuBirthPart(sim, birth) : -1.0;
     // Packet stage (header word 5): 0 Spawn, 1 Update.
     if (_Instructions[1u].y == 0u)
     {
         // The spawn range [SpawnStart, SpawnStart + SpawnCount) wraps around the ring.
-        if ((local + capacity - LiberaGpuRangeStart(sim)) % capacity >= LiberaGpuRangeCount(sim) || LiberaParticleGetAlive(p)) return;
+        if (!bornNow || LiberaParticleGetAlive(p)) return;
         if (tracing) LiberaGpuTraceBirth(i, capacity);
+)LFX"
+R"LFX(        if (part >= 0.0) LiberaGpuPlaceBirth(sim, part);
         p = LiberaParticleEmpty();
         LiberaParticleSetAlive(p, true);
         LiberaParticleSetPosition(p, sim.emitterPosition.xyz);
@@ -6679,7 +6812,6 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
         // #213: the CPU's particle Seed: the system Seed (packet header word 15) and the particle's id, the 1-based
         // order of its birth (SpawnTotal = particles born before this frame, then the place in this frame's range;
         // #212: with the GPU-decided range, SpawnState's births before this step).
-        uint birth = (local + capacity - LiberaGpuRangeStart(sim)) % capacity;
         uint systemSeed = LiberaInstanceSystemSeed(_Instructions[3u].w, sim.seed);
         LiberaParticleSetSeed(p, LiberaParticleSeed(systemSeed, LiberaGpuRangeBornBefore(sim) + birth + 1u));
         uint customCount = LiberaGpuCustomCount();
@@ -6696,6 +6828,11 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
             if (LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(capacity + i, p);
             return;
         }
+        // #437: a spread birth has lived only from its place on the way. Its Seed tells it from a particle that kept the slot.
+        if (part >= 0.0 && LiberaParticleGetSeed(p) != LiberaParticleSeed(
+                LiberaInstanceSystemSeed(_Instructions[3u].w, sim.seed), LiberaGpuRangeBornBefore(sim) + birth + 1u))
+            part = -1.0;
+        if (part >= 0.0) deltaTime = deltaTime * (1.0 - part);
         // Header word 12: Update ages particles by DeltaTime before the packet runs.
         if (_Instructions[3u].x != 0u)
             LiberaParticleSetAge(p, LiberaParticleGetAge(p) + (LiberaGpuIsFinite(deltaTime) ? max(deltaTime, 0.0) : 0.0));
@@ -6726,11 +6863,12 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
             else if (aux == 13u)
                 result = asuint(vec4(_Instructions[1u].y == 0u ? float((local + capacity - LiberaGpuRangeStart(sim)) % capacity) : -1.0, 0.0, 0.0, 0.0));
             // #109: QualityTier is tier + 1; 0 (not provided) reads as High.
-)LFX"
-R"LFX(            else if (aux == 22u) result = asuint(vec4(sim.qualityTier == 0u ? 2.0 : float(min(sim.qualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
+            else if (aux == 22u) result = asuint(vec4(sim.qualityTier == 0u ? 2.0 : float(min(sim.qualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
             else if (aux >= 3u && aux <= 6u) result = asuint(aux == 3u ? sim.emitterRow0 :
                 aux == 4u ? sim.emitterRow1 : aux == 5u ? sim.emitterRow2 : sim.emitterRow3);
             // #182 Emitter Delta Matrix rows (7-10, Float4) and Delta Position (11, Float3), FieldMappings rows 22-26.
+            else if (aux >= 7u && aux <= 11u && part >= 0.0 && _Instructions[1u].y != 0u)
+                result = asuint(LiberaGpuBirthDelta(sim, part, aux - 7u)); // #437
             else if (aux >= 7u && aux <= 11u) result = asuint(_FieldMappings[sim.mapBase + LiberaGpuEmitterDeltaRow() + aux - 7u]);
             // #128 Owner Discontinuity (FieldMappings rows LiberaGpuDiscontinuityRow() + 0..5): 24 Happened, 25 Kind,
             // 26 Distance (row 0 lanes), 27 Offset (row 1), 28-31 the Delta Matrix rows (rows 2-5).
@@ -9711,10 +9849,18 @@ uint LiberaGpuDiscontinuityRow()
 }
 
 // #182: the five Emitter Delta rows after the discontinuity rows: +0..+3 the Emitter Delta Matrix rows,
-// +4 (Delta Position, 0). The host computes them from the Emitter Matrix each sim. FieldMappings holds 27 rows.
+// +4 (Delta Position, 0). The host computes them from the Emitter Matrix each sim.
 uint LiberaGpuEmitterDeltaRow()
 {
     return 22u;
+}
+
+// #437 (docs/design/spread-births.md): the eight rows of births spread along the way of the Emitter Matrix, all zero when
+// they are not: +0 (births to spread, fraction at the start, 1 / amount, angle), +1..+3 the matrix at the start, +4..+6 at
+// the end turned back by the angle, +7 (axis, 0). Core birth_spread::pack makes them. FieldMappings holds 35 rows.
+uint LiberaGpuBirthRow()
+{
+    return 27u;
 }
 
 uint LiberaGpuCustomCount()
@@ -9893,12 +10039,12 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
     if (!(center.z > 1e-4)) return hit;
     // Normal from the neighbours on the side with the smaller depth step (keeps silhouettes sharp).
     vec3 left = LiberaGpuScenePoint(aux, projection, texel, uv - vec2(texel.x, 0.0));
-    vec3 right = LiberaGpuScenePoint(aux, projection, texel, uv + vec2(texel.x, 0.0));
+)LFX"
+R"LFX(    vec3 right = LiberaGpuScenePoint(aux, projection, texel, uv + vec2(texel.x, 0.0));
     vec3 up = LiberaGpuScenePoint(aux, projection, texel, uv - vec2(0.0, texel.y));
     vec3 down = LiberaGpuScenePoint(aux, projection, texel, uv + vec2(0.0, texel.y));
     vec3 du = abs(right.z - center.z) < abs(center.z - left.z) ? right - center : center - left;
-)LFX"
-R"LFX(    vec3 dv = abs(down.z - center.z) < abs(center.z - up.z) ? down - center : center - up;
+    vec3 dv = abs(down.z - center.z) < abs(center.z - up.z) ? down - center : center - up;
     vec3 normal = cross(du, dv);
     float lengthSquared = dot(normal, normal);
     normal = lengthSquared > 1e-20 ? normal * inversesqrt(lengthSquared) : vec3(0.0, 0.0, -1.0);
@@ -9980,7 +10126,7 @@ void LiberaGpuRecordEvent(uint index, LiberaParticle p)
 // instances of one template run together (SpawnCount 0xfffffffe, SpawnStart = the number of slots) read them from
 // their slot's 8 Instances rows: (SpawnStart, SpawnCount, SpawnTotal, EmitterSeed), (DeltaTime, Time, QualityTier, active),
 // EmitterPosition, the 4 Emitter rows, (FieldMappings row base, first spawn thread (#309), 0, 0). Slot s owns particles
-// [s * Capacity, (s + 1) * Capacity) and FieldMappings rows [27 s, 27 s + 27); register words are strided by the
+// [s * Capacity, (s + 1) * Capacity) and FieldMappings rows [35 s, 35 s + 35); register words are strided by the
 // dispatch's thread count. #278: the slots of a dispatch are a range of one pool; a slot whose row says not active (another
 // system's slot, or a system without a step in this round) is left as it is.
 struct LiberaGpuStep
@@ -10079,6 +10225,57 @@ uint LiberaGpuRangeBornBefore(LiberaGpuStep sim)
     return LiberaGpuRangeFromState() ? _SpawnState[3u] - _SpawnState[2u] : sim.spawnTotal;
 }
 
+// #437: where in the step this step's birth `birth` comes, 1 at its end, or -1 when it is not spread. With a range that the
+// GPU decided, the host does not know which births are its own, so none is.
+float LiberaGpuBirthPart(LiberaGpuStep sim, uint birth)
+{
+    vec4 head = _FieldMappings[sim.mapBase + LiberaGpuBirthRow()];
+    if (LiberaGpuRangeFromState() || float(birth) >= head.x) return -1.0;
+    return clamp((float(birth) + 1.0 - head.y) * head.z, 0.0, 1.0);
+}
+// A column of the matrix turned about a unit axis.
+vec3 LiberaGpuBirthTurn(vec3 v, vec3 axis, float sine, float cosine)
+{
+    return v * cosine + cross(axis, v) * sine + axis * (dot(axis, v) * (1.0 - cosine));
+}
+// The Emitter Matrix at `part` of its way (Core birth_spread::Way::at). Not the Emitter Position: a Spawn writes its Position in
+// the emitter's space, and the matrix is applied to it afterwards.
+void LiberaGpuPlaceBirth(inout LiberaGpuStep sim, float part)
+{
+    uint row = sim.mapBase + LiberaGpuBirthRow();
+    vec4 r0 = mix(_FieldMappings[row + 1u], _FieldMappings[row + 4u], part);
+    vec4 r1 = mix(_FieldMappings[row + 2u], _FieldMappings[row + 5u], part);
+    vec4 r2 = mix(_FieldMappings[row + 3u], _FieldMappings[row + 6u], part);
+    vec3 axis = _FieldMappings[row + 7u].xyz;
+    float turn = _FieldMappings[row].w * part;
+    float sine = LiberaMathSin(turn);
+    float cosine = LiberaMathCos(turn);
+    vec3 x = LiberaGpuBirthTurn(vec3(r0.x, r1.x, r2.x), axis, sine, cosine);
+    vec3 y = LiberaGpuBirthTurn(vec3(r0.y, r1.y, r2.y), axis, sine, cosine);
+    vec3 z = LiberaGpuBirthTurn(vec3(r0.z, r1.z, r2.z), axis, sine, cosine);
+    sim.emitterRow0 = vec4(x.x, y.x, z.x, r0.w);
+    sim.emitterRow1 = vec4(x.y, y.y, z.y, r1.w);
+    sim.emitterRow2 = vec4(x.z, y.z, z.z, r2.w);
+}
+// The Emitter Delta rows (0-3 the matrix, 4 the position) of a spread birth's first Update: what is left of the way from its
+// place (Core birth_spread::Way::rest).
+vec4 LiberaGpuBirthDelta(LiberaGpuStep sim, float part, uint row)
+{
+    LiberaGpuStep from = sim;
+    LiberaGpuPlaceBirth(from, part);
+    vec3 start = vec3(from.emitterRow0.w, from.emitterRow1.w, from.emitterRow2.w);
+    if (row == 4u) return vec4(sim.emitterRow0.w - start.x, sim.emitterRow1.w - start.y, sim.emitterRow2.w - start.z, 0.0);
+    if (row == 3u) return vec4(0.0, 0.0, 0.0, 1.0);
+    vec3 x = vec3(from.emitterRow0.x, from.emitterRow1.x, from.emitterRow2.x);
+    vec3 y = vec3(from.emitterRow0.y, from.emitterRow1.y, from.emitterRow2.y);
+    vec3 z = vec3(from.emitterRow0.z, from.emitterRow1.z, from.emitterRow2.z);
+    float volume = dot(x, cross(y, z));
+    if (volume == 0.0) return vec4(row == 0u ? 1.0 : 0.0, row == 1u ? 1.0 : 0.0, row == 2u ? 1.0 : 0.0, 0.0);
+    vec4 end = row == 0u ? sim.emitterRow0 : row == 1u ? sim.emitterRow1 : sim.emitterRow2;
+    vec3 left = (cross(y, z) * end.x + cross(z, x) * end.y + cross(x, y) * end.z) / volume;
+    return vec4(left, end.w - dot(left, start));
+}
+
 // i: the thread (its register words); at = ParticleBase + i its particle in Particles (and CustomData, #278 pools);
 // sim.local its index in its own ring.
 void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
@@ -10089,12 +10286,17 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
     uint at = pc.ParticleBase + i;
     LiberaParticle p = _Particles[at];
     float deltaTime = sim.deltaTime;
+    uint birth = (local + capacity - LiberaGpuRangeStart(sim)) % capacity;
+    bool bornNow = birth < LiberaGpuRangeCount(sim);
+    float part = bornNow ? LiberaGpuBirthPart(sim, birth) : -1.0;
     // Packet stage (header word 5): 0 Spawn, 1 Update.
     if (_Instructions[1u].y == 0u)
     {
         // The spawn range [SpawnStart, SpawnStart + SpawnCount) wraps around the ring.
-        if ((local + capacity - LiberaGpuRangeStart(sim)) % capacity >= LiberaGpuRangeCount(sim) || LiberaParticleGetAlive(p)) return;
+        if (!bornNow || LiberaParticleGetAlive(p)) return;
         if (tracing) LiberaGpuTraceBirth(i, capacity);
+)LFX"
+R"LFX(        if (part >= 0.0) LiberaGpuPlaceBirth(sim, part);
         p = LiberaParticleEmpty();
         LiberaParticleSetAlive(p, true);
         LiberaParticleSetPosition(p, sim.emitterPosition.xyz);
@@ -10104,7 +10306,6 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
         // #213: the CPU's particle Seed: the system Seed (packet header word 15) and the particle's id, the 1-based
         // order of its birth (SpawnTotal = particles born before this frame, then the place in this frame's range;
         // #212: with the GPU-decided range, SpawnState's births before this step).
-        uint birth = (local + capacity - LiberaGpuRangeStart(sim)) % capacity;
         uint systemSeed = LiberaInstanceSystemSeed(_Instructions[3u].w, sim.seed);
         LiberaParticleSetSeed(p, LiberaParticleSeed(systemSeed, LiberaGpuRangeBornBefore(sim) + birth + 1u));
         uint customCount = LiberaGpuCustomCount();
@@ -10121,6 +10322,11 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
             if (LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(capacity + i, p);
             return;
         }
+        // #437: a spread birth has lived only from its place on the way. Its Seed tells it from a particle that kept the slot.
+        if (part >= 0.0 && LiberaParticleGetSeed(p) != LiberaParticleSeed(
+                LiberaInstanceSystemSeed(_Instructions[3u].w, sim.seed), LiberaGpuRangeBornBefore(sim) + birth + 1u))
+            part = -1.0;
+        if (part >= 0.0) deltaTime = deltaTime * (1.0 - part);
         // Header word 12: Update ages particles by DeltaTime before the packet runs.
         if (_Instructions[3u].x != 0u)
             LiberaParticleSetAge(p, LiberaParticleGetAge(p) + (LiberaGpuIsFinite(deltaTime) ? max(deltaTime, 0.0) : 0.0));
@@ -10151,11 +10357,12 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
             else if (aux == 13u)
                 result = asuint(vec4(_Instructions[1u].y == 0u ? float((local + capacity - LiberaGpuRangeStart(sim)) % capacity) : -1.0, 0.0, 0.0, 0.0));
             // #109: QualityTier is tier + 1; 0 (not provided) reads as High.
-)LFX"
-R"LFX(            else if (aux == 22u) result = asuint(vec4(sim.qualityTier == 0u ? 2.0 : float(min(sim.qualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
+            else if (aux == 22u) result = asuint(vec4(sim.qualityTier == 0u ? 2.0 : float(min(sim.qualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
             else if (aux >= 3u && aux <= 6u) result = asuint(aux == 3u ? sim.emitterRow0 :
                 aux == 4u ? sim.emitterRow1 : aux == 5u ? sim.emitterRow2 : sim.emitterRow3);
             // #182 Emitter Delta Matrix rows (7-10, Float4) and Delta Position (11, Float3), FieldMappings rows 22-26.
+            else if (aux >= 7u && aux <= 11u && part >= 0.0 && _Instructions[1u].y != 0u)
+                result = asuint(LiberaGpuBirthDelta(sim, part, aux - 7u)); // #437
             else if (aux >= 7u && aux <= 11u) result = asuint(_FieldMappings[sim.mapBase + LiberaGpuEmitterDeltaRow() + aux - 7u]);
             // #128 Owner Discontinuity (FieldMappings rows LiberaGpuDiscontinuityRow() + 0..5): 24 Happened, 25 Kind,
             // 26 Distance (row 0 lanes), 27 Offset (row 1), 28-31 the Delta Matrix rows (rows 2-5).

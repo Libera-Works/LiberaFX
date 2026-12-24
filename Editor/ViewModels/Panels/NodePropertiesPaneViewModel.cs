@@ -743,7 +743,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
                 : graph.IsCurrentInspectorTarget(selectedNode));
         foreach (var definition in _node.Definition.Parameters.Where(parameter =>
                      !parameter.Hidden && !SharedPointCard.HasNoField(_node.Definition.Kind, parameter.Id) &&
-                     (!_node.IsGpuParticle || parameter.Id == SystemSeedSetting.ParameterId) && // its others are on the card
+                     (!_node.IsGpuParticle || parameter.Id is SystemSeedSetting.ParameterId or BirthSpreadSetting.ParameterId) && // its others are on the card
                      (!RenderNodeSchema.IsRenderNode(_node.Definition) ||
                          parameter.Id is not ("materialSchema" or "spriteData" or "compositionData"))))
         {

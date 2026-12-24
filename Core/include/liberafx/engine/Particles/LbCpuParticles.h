@@ -162,6 +162,8 @@ public:
         const double* positions, std::size_t count, double* out);
     // #103: the host's Engine Mesh slot, read at each step, and where its Point Sets tell why one is empty (both must outlive this world).
     void usePointSetMeshes(const std::shared_ptr<const PointSetMeshes>* slot, PointSetMessages* messages = nullptr) noexcept;
+    // #437: where the host says that the owner jumped, so this step's births are not spread along its way (must outlive this world).
+    void useEmitterJump(const bool* jumped) noexcept;
     // Asset identities of this world's Engine Mesh Point Sets, in table order.
     std::vector<std::string> pointSetMeshIdentities() const;
     // #102 the Engine Texture identities the Point Sets' Point Attributes read.

@@ -1,4 +1,5 @@
 {
+  "Births.Spread": "Spread births when moving",
   "Cpu.SpriteTopology.Title": "Experimental CPU Sprite alpha topology",
   "Cpu.SpriteTopology.Help": "Unverified, private Unreal package only. Explicitly apply all choices to replace Sprite instance alpha with the Chain relation 1 aggregation of particle alpha. Requires one root CPU system, one Sprite Draw, capacity 1–256, warmup 0, builtin:white and no stage I/O or nested systems. Export can reject further unsupported settings. Not normal export or GPU. Material opacity is not guaranteed. Legacy events reject multiple events; opt-in PullBatch blocks advance, stop and restart while pending. Notifications are polling hints; teardown can lose events. CPU events and GPU rendering are not atomic.",
   "Cpu.SpriteTopology.Enabled": "Enabled: Sprite instance alpha is replaced on private export.",

@@ -32,7 +32,7 @@ LIBERA_RUNTIME_CORE_API auto programFallback(const gpu_payload::Program& program
 
 // The Instances rows of one slot (GpuParticle.shader.json): 8 float4 rows per slot; FieldMappings rows per slot.
 inline constexpr std::uint32_t kLbInstanceRows = 8;
-inline constexpr std::uint32_t kLbFieldMappingRows = 27;
+inline constexpr std::uint32_t kLbFieldMappingRows = 35;
 // SpawnCount of a batched dispatch (SpawnStart then holds the number of slots).
 inline constexpr std::uint32_t kLbBatchedSpawnCount = 0xfffffffeu;
 

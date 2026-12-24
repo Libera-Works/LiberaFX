@@ -79,7 +79,7 @@ Editor UI maths (colour wheel, timeline, viewport, preview motion pad) is not a 
 
 | Copy | Holds |
 |---|---|
-| `Core/include/liberafx/engine/Gpu/LbGpuParticleLayout.h` | stride 80, uniform 48 B, packet header 64 B, instruction 32 B, register and flow limits, FieldMappings rows (16, 22, 27), attribute types, uniform names and offsets |
+| `Core/include/liberafx/engine/Gpu/LbGpuParticleLayout.h` | stride 80, uniform 48 B, packet header 64 B, instruction 32 B, register and flow limits, FieldMappings rows (16, 22, 27, 35), attribute types, uniform names and offsets |
 | `Core/include/liberafx/Gpu.h` | the C view of the same constants (`LiberaGpuParticleLayout`) |
 | `Converter/Gpu/Model.cs` (`Stride = 80`), `CompiledGpuProgram.cs` (`ParticleStride = 80`), `Editor/Services/Preview/GpuBatchReport.cs` (`* 80`) | stride |
 | `Plugins/Unity/Runtime/**/*.cs` | 35 literal `80`s (ComputeBuffer strides, byte counts) |

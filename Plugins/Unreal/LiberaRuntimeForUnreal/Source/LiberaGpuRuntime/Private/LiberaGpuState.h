@@ -498,7 +498,7 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     auto DispatchParticles(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& frame,
         const TSharedRef<FLiberaGpuParticleResources, ESPMode::ThreadSafe> resourceOwner,
         const FLiberaGpuParticleResources* copySource = nullptr) -> bool;
-    // The step's 27 FieldMappings rows and the textures of the four slots (one system and every slot of a batch).
+    // The step's 35 FieldMappings rows and the textures of the four slots (one system and every slot of a batch).
     void PrepareSimulationInputs(const FLiberaGpuFrame& frame, FVector4f* rows, FRHITexture** textures);
 
 };

@@ -62,13 +62,21 @@ struct FLiberaGpuEffectValues
     static constexpr int32 FieldMappingsRow = 16; // liberafx::gpu::kLbGpuDiscontinuityRow (static_assert in LiberaGpuShaders.h)
     // #182: then the five Emitter Delta rows (Delta Matrix rows, (Delta Position, 0)), computed by the runtime each step.
     static constexpr int32 EmitterDeltaRowCount = 5;
-    static constexpr int32 FieldMappingsRowCount = FieldMappingsRow + RowCount + EmitterDeltaRowCount;
+    // #437: then how the step's births are spread along the way of the Emitter Matrix (Core SpawnableHost::gpuBirthSpread;
+    // all zero: they are not).
+    static constexpr int32 BirthRow = FieldMappingsRow + RowCount + EmitterDeltaRowCount;
+    static constexpr int32 BirthRowCount = 8;
+    static constexpr int32 FieldMappingsRowCount = BirthRow + BirthRowCount;
+    FVector4f Births[BirthRowCount] = {FVector4f(0, 0, 0, 0), FVector4f(0, 0, 0, 0), FVector4f(0, 0, 0, 0), FVector4f(0, 0, 0, 0),
+        FVector4f(0, 0, 0, 0), FVector4f(0, 0, 0, 0), FVector4f(0, 0, 0, 0), FVector4f(0, 0, 0, 0)};
     FVector4f Rows[RowCount] = {FVector4f(0, 0, 0, 0), FVector4f(0, 0, 0, 0), FVector4f(1, 0, 0, 0),
         FVector4f(0, 1, 0, 0), FVector4f(0, 0, 1, 0), FVector4f(0, 0, 0, 1)};
     bool operator==(const FLiberaGpuEffectValues& other) const
     {
         for (auto row = 0; row < RowCount; ++row)
             if (Rows[row] != other.Rows[row]) return false;
+        for (auto row = 0; row < BirthRowCount; ++row)
+            if (Births[row] != other.Births[row]) return false;
         return true;
     }
     bool operator!=(const FLiberaGpuEffectValues& other) const { return !(*this == other); }

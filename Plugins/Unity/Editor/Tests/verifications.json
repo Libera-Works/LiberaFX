@@ -428,6 +428,15 @@
       "timeoutSeconds": 1800,
       "$comment": "#327: the same on Direct3D 12, where the project's particle shader is compiled with DXC, in seconds. The shipped shader it is compared with is compiled with FXC, and so is the file of an older export, which takes minutes once."
     },
+    "LiberaFx.Unity.Editor.LiberaSpreadBirthsVerification.Run": {
+      "group": true,
+      "env": {
+        "LIBERAFX_UNITY_SPREAD_BIRTHS_FIXTURES": "{fixtures}/spread-births"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "$comment": "#437: the births of a frame are spread along the way of the owner, and the GPU has each where the CPU has it."
+    },
     "LiberaFx.Unity.Editor.LiberaOwnerFollowVerification.Run": {
       "group": true,
       "env": {

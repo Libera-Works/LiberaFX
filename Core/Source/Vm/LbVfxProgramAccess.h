@@ -81,6 +81,7 @@ struct ProgramAccess final {
 // What an update of an Instance would give its nodes, for batched evaluation of the same program over many lanes
 // (#151: RenderGraph/LbRenderGraphBatch.cpp).
 struct InstanceAccess final {
+    static auto program(const Instance& instance) noexcept -> const Program* { return instance.program_; }
     // The state bytes of node `index` (a custom or Logical node with state) of an initialized instance.
     static auto state(Instance& instance, std::uint32_t index) noexcept -> void*
     {

@@ -3226,6 +3226,7 @@ This reference covers 505 built-in authoring definitions. Some typed variants ar
   - Particle capacity `capacity` (`int`): `1024`
   - Seed `seed` (`float`): `1`
   - Random from `seedFrom` (`SystemSeedSource`): Effect (0) — Options: Effect / Always the same (its Seed) / Truly Random
+  - Spread births when moving `spreadBirths` (`bool`): `true`
   - Signal queue size `queueCapacity` (`int`): `4096`
 
 <span id="node-cpuparticleage"></span>
@@ -3946,6 +3947,7 @@ This reference covers 505 built-in authoring definitions. Some typed variants ar
 - **Usable in:** Effect Graph, Spawnable Group
 - **Settings and defaults:**
   - Random from `seedFrom` (`SystemSeedSource`): Effect (0) — Options: Effect / Always the same (its Seed) / Truly Random
+  - Spread births when moving `spreadBirths` (`bool`): `true`
   - Source name `sourceName` (`string`): `""`
   - Write to World Field `fieldWrite` (`bool`): `false`
   - Field readback cell `fieldCell` (`float`): `0.5`

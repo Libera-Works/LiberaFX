@@ -100,8 +100,8 @@ Built 2026-12-14.
     moving, against 0.0015-0.0019 / 0.0015-0.0020 / 0.0019-0.0021 before #283: within the run-to-run noise. No new API: the engines' existing reads draw
     it. Not covered: a Draw Matrix built from part of the owner
     (only its position, say) or from an Effect node's own Matrix input, Ribbon renderer copies made by Merge, GPU
-    ribbons' own Draw Matrices, and world-space emission (particles emitted at the owner are placed once per step, so
-    a fast owner leaves gaps at any interpolation setting: use local space or a higher step rate).
+    ribbons' own Draw Matrices, and world-space bursts (placed once per step; the births of
+    a rate are spread along the owner's way, `spread-births.md`).
   - *Tests.* `liberafx_fixed_step_tests` (CPU readers mix at 144 fps, turning it off gives the never-interpolated
     particles, capture is before the last step, `render_blend` equals alpha); the engine fixed-step checks run their
     30/60/144 fps comparison with interpolation off and add a 144 fps run with it on that must simulate the same

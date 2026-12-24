@@ -1,4 +1,5 @@
 {
+  "Births.Spread": "動いた道に沿って発生させる",
   "Cpu.SpriteTopology.Title": "実験的 CPU Sprite アルファの Topology",
   "Cpu.SpriteTopology.Help": "未検証・非公開 Unreal パッケージ専用。すべてを選択して適用すると、Chain relation 1 のパーティクルアルファ集約値で Sprite インスタンスのアルファを置換します。ルート CPU システム1つ、Sprite Draw 1つ、容量1～256、暖機0、builtin:white、ステージ I/O と入れ子なしが必要です。その他の未対応設定も出力時に拒否されます。通常出力・GPU は未対応。マテリアルの不透明度への反映は保証されません。従来イベントは複数件を拒否し、明示 opt-in の PullBatch は未取得中の進行・停止・再開始をブロックします。通知はポーリングのヒントで、破棄時にはイベントを失う可能性があります。CPU イベントと GPU 描画の公開は原子的ではありません。",
   "Cpu.SpriteTopology.Enabled": "有効：非公開出力で Sprite インスタンスのアルファを置換します。",

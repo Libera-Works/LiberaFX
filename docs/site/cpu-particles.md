@@ -93,6 +93,20 @@ Other nodes for this graph:
 - **Previous Value**: remembers a value from the previous simulation step.
 - **Group Input**: a Group Input placed here becomes an input pin on the outer CPU or GPU Particle. Use a Group Input Signal and a **Burst** to fire bursts from the parent graph.
 
+<a id="births-along-the-way"></a>
+
+### Births along the way of a moving emitter
+
+A fast sword or projectile moves far in one frame. Particles of an **Emitter Rate** are born one after the other along that way, so the trail is even at every frame rate. Each particle gets the place and the direction that the **Emitter Matrix** had when it was born, and it has moved and aged since then.
+
+* A **Burst** belongs to one moment: its particles stay together.
+* Nothing is spread in the first step and in a frame in which the owner teleports.
+* The births follow the **Emitter Matrix** pin. When it is not connected, or Spawn does not use it, they stay as they are.
+* The place goes straight from frame to frame and the rotation turns evenly. When a graph moves the matrix with a jump (a curve that starts over, for example), the births lie on the way of that jump.
+* The youngest particle lies up to one birth (1 / Rate seconds) behind the emitter. A ribbon drawn through the births ends there. When it must reach the blade, use a high Rate, or one birth a frame with the setting off, as the sample **SwordTrail** does.
+
+To switch it off, select the **CPU Particle** or **GPU Particle** and clear **Spread births when moving** in the Inspector. All births of a frame are then at the place where the emitter is at its end.
+
 <a id="continuous-or-burst"></a>
 
 ### Continuous, one-shot or on a Signal

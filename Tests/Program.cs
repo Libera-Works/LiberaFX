@@ -1031,6 +1031,16 @@ internal static class Program
             LiberaFx.Tests.SpawnTimingFixtures.Write(spawnTimingDirectory);
             return;
         }
+        if (args is ["--spread-births-fixtures", var spreadBirthsDirectory])
+        {
+            LiberaFx.Tests.SpreadBirthsFixtures.Write(spreadBirthsDirectory);
+            return;
+        }
+        if (args is ["--spread-births"])
+        {
+            LiberaFx.Tests.SpreadBirthsFixtures.Run();
+            return;
+        }
         if (args is ["--fixed-step-fixtures", var fixedStepDirectory])
         {
             LiberaFx.Tests.FixedStepFixtures.Write(fixedStepDirectory);

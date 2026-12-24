@@ -14,14 +14,15 @@
     "gameIoPorts": 8,
     "warmupTime": 0,
     "render": {
+      "gpuBirthSpread": 1,
       "gpuBurstTriggers": 1,
       "gpuDiscontinuity": 1,
       "gpuEmitterTransforms": 1
     }
   },
   "info": {
-    "packageBytes": 84478,
-    "packageSha256": "4438be239177f523dcdcc4165e13b95ddecd1b226d42269e657790a4d1dacbe7"
+    "packageBytes": 82856,
+    "packageSha256": "fb9acd78dfbcfe10e0ec21c43b1f2e44afd0f1f1b694f0d5dcfd08f9f4c60ed7"
   },
   "play": {
     "step": "1/60",

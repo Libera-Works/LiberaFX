@@ -602,8 +602,13 @@ auto System::ParticleOps::deltaEmitterMatrixRow(System& system, const Callback& 
 {
     auto& particleData = system.particleData;
     const auto operation = context.operation;
-    (void)particleData; (void)operation; (void)particle;
     const auto row = static_cast<std::size_t>(operation - 0x5c);
+    if (system.updatesSpreadBirths()) // #437: the emitter has moved on only since the birth
+    {
+        const auto rest = system.birthSpread->way.rest(system.birthSpread->part(particleData.id[particle]));
+        for (auto lane = 0u; lane < 4; ++lane) call.outputs[lane] = static_cast<float>(rest[row * 4 + lane]);
+        return Result::Ok;
+    }
     for (auto lane = 0u; lane < 4; ++lane) call.outputs[lane] = static_cast<float>(system.emitterMotion->delta[row * 4 + lane]);
     return Result::Ok;
 }
@@ -612,7 +617,14 @@ auto System::ParticleOps::deltaEmitterPosition(System& system, const Callback& c
 {
     auto& particleData = system.particleData;
     const auto operation = context.operation;
-    (void)particleData; (void)operation; (void)particle;
+    (void)operation;
+    if (system.updatesSpreadBirths())
+    {
+        const auto& way = system.birthSpread->way;
+        const auto start = way.at(system.birthSpread->part(particleData.id[particle]));
+        for (auto lane = 0u; lane < 3; ++lane) call.outputs[lane] = static_cast<float>(way.end[lane * 4 + 3] - start[lane * 4 + 3]);
+        return Result::Ok;
+    }
     std::transform(system.emitterMotion->deltaPosition.begin(), system.emitterMotion->deltaPosition.end(), call.outputs, [](double v) { return static_cast<float>(v); });
     return Result::Ok;
 }
@@ -762,7 +774,7 @@ auto System::ParticleOps::readAttribute(System& system, const Callback& context,
     case 0x15: call.outputs[0] = particleData.age[particle]; break;
     case 0x16: call.outputs[0] = static_cast<double>(particleData.id[particle]); break;
     case 0x17: call.outputs[0] = particleSeed(system.seed, particleData.id[particle]); break;
-    case 0x18: call.outputs[0] = system.stepDelta; break;
+    case 0x18: call.outputs[0] = system.deltaOf(particle); break;
     default: return Result::InvalidArgument;
     }
     return Result::Ok;
@@ -962,7 +974,7 @@ auto System::ParticleOps::setAttribute(System& system, const Callback& context, 
     }
     else
     {
-        const auto moved = moveParticle(particleData, particle, call.inputs, static_cast<float>(system.stepDelta));
+        const auto moved = moveParticle(particleData, particle, call.inputs, static_cast<float>(system.deltaOf(particle)));
         if (moved != Result::Ok) return moved;
     }
     call.selectedBranch = 0;
@@ -1083,9 +1095,7 @@ auto System::observe(void*, const std::uint8_t nodeId[16]) noexcept -> Result
     return Result::Ok;
 }
 
-struct EmitterState final {
-    double total = 0, previousTime = -1, previousTrigger = 0;
-};
+using birth_spread::EmitterState;
 auto rate(CustomNodeInvocation& call) noexcept -> Result
 {
     auto& state = *static_cast<EmitterState*>(call.state);

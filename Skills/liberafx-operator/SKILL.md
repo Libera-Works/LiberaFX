@@ -1120,6 +1120,11 @@ and refreshes the graph context before the next shared message.
   the system's particles or Signals varies too. A Random node's
   **Node Seed** (0-65535, `nodeSeed`) gives that node its own sequence; there is
   no per-node "ignore instance seed". See gpu-particles.md#random.
+- **Spread births when moving** (#437, node parameter `spreadBirths` of a CPU or GPU
+  Particle, on by default): the births of an Emitter Rate are spread along the way that
+  the Emitter Matrix took in the step, so a fast blade or projectile leaves an even
+  trail. Bursts stay together. Turn it off when a graph makes the Emitter Matrix jump by
+  itself (a curve that starts over); a jump that the game reports is never spread.
 - Play runs a **start step** (time 0, delta 0) in every engine: a burst at time
   0 is born at Play on CPU and GPU and has not moved yet; frame N after Play
   shows N frame deltas of motion (Unreal, Unity and Godot alike, #224). When a

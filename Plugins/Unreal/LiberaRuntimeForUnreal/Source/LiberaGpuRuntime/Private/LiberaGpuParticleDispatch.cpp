@@ -443,7 +443,9 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
         }
         else
         {
-            dispatch(0, 0, frame.SpawnTotal);
+            // #437: Update knows this step's births by the same range as Spawn; a range that the GPU decided spreads none.
+            const auto count = eventSpawn ? 0u : FMath::Min(frame.SpawnCount, uint32(Capacity));
+            dispatch(count ? frame.SpawnStart % uint32(Capacity) : 0u, count, frame.SpawnTotal);
             AddLiberaGpuConstraintSolvePasses(graph, Constraints, particles, customData, constraintBuffers, uint32(Capacity),
                 CustomFloatStride, spawnTotal, frame.Delta, *ProfileName);
         }
@@ -508,6 +510,8 @@ void FLiberaGpuState::PrepareSimulationInputs(const FLiberaGpuFrame& frame, FVec
         rows[FLiberaGpuEffectValues::FieldMappingsRow + row] = frame.EffectValues.Rows[row];
     for (auto row = 0; row < FLiberaGpuEffectValues::EmitterDeltaRowCount; ++row) // #182
         rows[FLiberaGpuEffectValues::FieldMappingsRow + FLiberaGpuEffectValues::RowCount + row] = frame.EmitterDelta[row];
+    for (auto row = 0; row < FLiberaGpuEffectValues::BirthRowCount; ++row) // #437
+        rows[FLiberaGpuEffectValues::BirthRow + row] = frame.EffectValues.Births[row];
     for (auto textureIndex = 0; textureIndex < kLbLiberaGpuFlowMapTextureCount; ++textureIndex)
     {
         auto texture = textureIndex < Textures.Num() ? Textures[textureIndex].GetTexture() : nullptr;

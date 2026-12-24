@@ -33,7 +33,8 @@ inline bool Validate(const TSharedPtr<FJsonObject>& scene, FString& error)
             continue;
         }
         // #130 Sort Groups and #112 render target slots: read with the renderer entries (ReadDraws).
-        if (field.Key == TEXT("sortGroups") || field.Key == TEXT("renderTargetSlots"))
+        if (field.Key == TEXT("sortGroups") || field.Key == TEXT("renderTargetSlots") ||
+            field.Key == TEXT("gpuBirthSpread")) // #437: Core reads it
         {
             continue;
         }

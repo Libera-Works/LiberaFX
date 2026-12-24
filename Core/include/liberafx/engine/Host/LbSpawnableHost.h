@@ -219,6 +219,10 @@ public:
     Result fixedStepTime(std::uint32_t step, double& time) const;
     Result fixedStepValue(const SpawnableScope& scope, const std::uint8_t nodeId[16], std::uint32_t step, double out[4],
                           std::uint8_t& width) const;
+    // #437 (docs/design/spread-births.md): the 8 rows of 4 floats that a GPU particle kernel reads from FieldMappings (row
+    // kLbGpuBirthRow on) to spread the births of `step` of the last advance (0 without a fixed step) along the way of their
+    // emitter. `system`: the GPU program's node id. False, and all zero, when they are not spread.
+    bool gpuBirthSpread(const SpawnableScope& scope, const std::uint8_t system[16], std::uint32_t step, float out[32]) const noexcept;
     Result dispatchSignal(const std::uint8_t nodeId[16]);
     Result fireGameSignal(const char* name);
     // #196: fires an Input Signal that carries a value (width = its type's: 1, 2, 3, 4 or 16), in effect

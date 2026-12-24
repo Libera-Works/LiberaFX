@@ -111,6 +111,7 @@ auto SpawnableHost::Impl::advanceFrames(double at) -> Result {
     if (next <= host.rootScope.age) {
       break;
     }
+    if (host.ownerWay) host.ownerWay->place(next); // #437
     result = host.advanceFrameBoundary(next);
     if (result != Result::Ok || next >= at) {
       break;
@@ -175,6 +176,7 @@ auto SpawnableHost::holdForEffectWorld() noexcept -> Result {
   host.fixedStepValues.clear();
   host.fixedStepTimes.clear();
   host.updateOwnerCorrection();
+  host.noteStillOwner();
   return Result::Ok;
 }
 
@@ -263,9 +265,18 @@ auto SpawnableHost::advanceFrameImpl(double at, double delta, bool effectWorld, 
     const auto seconds = now > before ? ticks::secondsFromTicks(now - before) * impl_->timeScale : 0.0;
     if (const auto moved = moveBonePoints(seconds); moved != Result::Ok) return moved;
   }
-  const auto result = impl_->packageData.fixedStepRate != 0 ? advanceFixedImpl(at, delta, effectWorld, allSteps)
-                                                            : advanceStepImpl(at, delta, effectWorld);
+  const auto fixed = impl_->packageData.fixedStepRate != 0;
+  impl_->gpuBirthRows.clear(); // #437
+  const auto still = impl_->timeScale == 0;
+  if (still) impl_->noteStillOwner();
+  const auto result = [&] {
+    auto ownerWay = Impl::OwnerWay{*impl_};
+    return fixed ? advanceFixedImpl(at, delta, effectWorld, allSteps) : advanceStepImpl(at, delta, effectWorld);
+  }();
   impl_->endCpuGroupFrame();
+  if (!fixed && result == Result::Ok) impl_->recordGpuBirths(0);
+  // A jump of the owner counts for the steps of one advance; without a step it waits for the next.
+  if (result == Result::Ok && !still && (!fixed || impl_->fixedStepsLast != 0)) impl_->ownerJumped = false;
   return result;
 }
 
@@ -329,6 +340,11 @@ auto SpawnableHost::advanceFixedImpl(double at, double delta, bool effectWorld, 
     const auto result = advanceStepImpl(ticks::secondsFromTicks(host.realTicks), 0, effectWorld);
     if (result != Result::Ok) return result;
   }
+  // #437: the steps of one advance share the owner's way since the last one.
+  if (host.ownerWay) {
+    host.ownerWay->from = host.rootScope.age;
+    host.ownerWay->to = host.rootScope.age + ticks::secondsFromTicks(steps * stepTicks);
+  }
   for (auto step = std::uint64_t{}; step < steps; ++step) {
     // #250: what the particles draw before the last step is the "previous step" render readers mix from.
     if (step + 1 == steps && host.renderInterpolation) host.captureRenderPrevious();
@@ -336,6 +352,7 @@ auto SpawnableHost::advanceFixedImpl(double at, double delta, bool effectWorld, 
     if (result == Result::Ok || result == Result::QueueRejected) {
       host.fixedPendingTicks -= stepTicks; // the step's clock moved; queued work finishes on the next advance
       host.recordFixedStepValues(host.fixedStepsLast);
+      host.recordGpuBirths(host.fixedStepsLast);
       ++host.fixedStepsLast;
       host.stepOwnerMatrix = host.ownerMatrix; // #283: the owner this step read
     }
@@ -498,6 +515,10 @@ auto SpawnableHost::advanceStepImpl(double at, double delta, bool effectWorld) -
         }, &context);
         if (result != Result::Ok) return result;
       }
+    }
+    if (host.ownerWay && host.packageData.fixedStepRate == 0) {
+      host.ownerWay->from = host.rootScope.age;
+      host.ownerWay->to = at;
     }
     result = host.advanceFrames(at);
     if (result == Result::Ok) {

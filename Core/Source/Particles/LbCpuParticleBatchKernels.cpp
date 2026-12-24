@@ -584,6 +584,10 @@ auto System::runBatchValues(BatchWork& work, const std::uint32_t* particles, std
 {
     const auto& plan = *work.plan;
     const auto shared = plan.constantSteps + plan.frameSteps;
+    // #437: spread births have an Emitter Matrix each, so nothing is shared (a constant that only a shared step reads is in
+    // the first row alone).
+    if (shared != 0 && plan.spawnStage && birthSpread && birthSpread->active)
+        return runBatchSteps(work, 0, plan.values.size(), particles, size, time, quality);
     if (shared != 0)
     {
         // #270: what every particle shares, once (see ParticleBatchPlan::constantSteps). An error there fails the block,
@@ -724,7 +728,10 @@ auto System::runBatchSteps(BatchWork& work, std::size_t firstStep, std::size_t l
             case 0x17:
                 for (auto p = std::size_t{}; p < size; ++p) out[p] = static_cast<float>(particleSeed(seed, data.id[particles[p]]));
                 break;
-            case 0x18: for (auto p = std::size_t{}; p < size; ++p) out[p] = static_cast<float>(stepDelta); break;
+            case 0x18:
+                if (updatesSpreadBirths()) for (auto p = std::size_t{}; p < size; ++p) out[p] = static_cast<float>(deltaOf(particles[p]));
+                else std::fill_n(out, size, static_cast<float>(stepDelta));
+                break;
             default: return Result::InvalidArgument;
             }
             const auto count = step.op <= 0x11 ? 3u : step.op == 0x12 ? 4u : step.op == 0x13 ? 2u : 1u;

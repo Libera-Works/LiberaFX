@@ -116,6 +116,7 @@ add_library(liberafx_runtime STATIC
     Source/Host/LbSpawnableHostAdvance.cpp
     Source/Host/LbSpawnableHostInputs.cpp
     Source/Host/LbSpawnableHostFixedStep.cpp
+    Source/Host/LbSpawnableHostBirthSpread.cpp
     Source/Host/LbSpawnableHostPool.cpp
     Source/Host/LbSpawnableHostParticleFields.cpp
     Source/Host/LbSpawnableHostStatistics.cpp

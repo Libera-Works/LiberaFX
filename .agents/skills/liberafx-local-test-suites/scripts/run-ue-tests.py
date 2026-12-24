@@ -74,6 +74,7 @@ FIXTURES = {
     'LiberaSpawnTimingFixtures': 'spawn-timing',
     'LiberaFinishFixtures': 'finish',
     'LiberaFixedStepFixtures': 'fixed-step',
+    'LiberaSpreadBirthsFixtures': 'spread-births',
     'LiberaSharedChandelierFixtures': 'shared-chandelier',
     'LiberaSharedChainsFixtures': 'shared-chains',
     'LiberaEngineContentFixtures': 'engine-content',

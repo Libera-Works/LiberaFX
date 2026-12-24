@@ -1,0 +1,380 @@
+// #437 (docs/design/spread-births.md): the births of a step are spread along the way of a moving emitter. The owner flies
+// straight and turns evenly, so a particle born at time b must be where an owner at b would have put it, at every frame rate.
+// Fixture: `CommentImageSmokeTests --spread-births-fixtures <root>/spread-births`. Without it the fixture tests skip (77).
+#include "liberafx/LiberaFX.h"
+#include "../../Source/Particles/LbBirthSpread.h"
+#include "../TestCheck.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <iterator>
+#include <string>
+#include <vector>
+
+namespace {
+using Id = std::array<std::uint8_t, 16>;
+using Matrix = std::array<double, 16>;
+constexpr auto kLbRate = 600; // SpreadBirthsFixtures.Rate
+constexpr auto kLbSpeed = 20.0;
+constexpr auto kLbTurn = 3.141592653589793; // radians a second
+constexpr auto kLbNear = 2e-4;
+constexpr std::uint8_t kLbRoot[16]{};
+const std::array<double, 3> kLbStart{3, 2, 1};
+
+struct Particle final {
+    std::uint64_t id = 0;
+    std::array<double, 3> position{};
+    double age = 0;
+};
+
+Id readId(const std::filesystem::path& file, const std::string& role)
+{
+    auto input = std::ifstream(file);
+    auto name = std::string{}, text = std::string{};
+    while (input >> name >> text) {
+        if (name != role) continue;
+        text.erase(std::remove(text.begin(), text.end(), '-'), text.end());
+        LIBERAFX_CHECK(text.size() == 32);
+        auto id = Id{};
+        for (auto index = 0u; index < 16; ++index) id[index] = static_cast<std::uint8_t>(std::stoul(text.substr(index * 2, 2), nullptr, 16));
+        return id;
+    }
+    LIBERAFX_CHECK(false);
+    return {};
+}
+
+// The owner `t` seconds on its way: a turn about (1, 1, 1), and a straight flight along X.
+Matrix ownerAt(double t, double speed = kLbSpeed, double turn = kLbTurn)
+{
+    const auto c = std::cos(turn * t), s = std::sin(turn * t), k = (1 - c) / 3, a = 1 / std::sqrt(3.0);
+    return {c + k, k - a * s, k + a * s, kLbStart[0] + speed * t, k + a * s, c + k, k - a * s, kLbStart[1],
+        k - a * s, k + a * s, c + k, kLbStart[2], 0, 0, 0, 1};
+}
+
+// Where a particle born by `owner` is `age` seconds later, from the effect's origin (the first place of the owner).
+std::array<double, 3> placed(const Matrix& owner, double age)
+{
+    auto out = std::array<double, 3>{};
+    for (auto r = 0u; r < 3; ++r) out[r] = owner[r * 4 + 1] + owner[r * 4 + 3] - kLbStart[r] + owner[r * 4 + 2] * 2 * age;
+    return out;
+}
+
+bool near(const std::array<double, 3>& a, const std::array<double, 3>& b, double tolerance = kLbNear)
+{
+    return std::fabs(a[0] - b[0]) < tolerance && std::fabs(a[1] - b[1]) < tolerance && std::fabs(a[2] - b[2]) < tolerance;
+}
+
+class Player final {
+public:
+    explicit Player(const std::vector<std::uint8_t>& bytes)
+    {
+        LIBERAFX_CHECK(libera_spawnable_host_create(bytes.data(), bytes.size(), 32, 64 * 1024 * 1024, 4096, 10000, &host) == LIBERA_OK);
+        LIBERAFX_CHECK(libera_frame_inputs_create(&inputs) == LIBERA_OK);
+    }
+    ~Player()
+    {
+        libera_frame_inputs_destroy(inputs);
+        libera_spawnable_host_release(host);
+    }
+    Player(const Player&) = delete;
+    Player& operator=(const Player&) = delete;
+
+    void advance(double time, double delta, const Matrix& owner, bool teleport = false)
+    {
+        LIBERAFX_CHECK(libera_frame_inputs_begin_frame(inputs) == LIBERA_OK);
+        LIBERAFX_CHECK(libera_frame_inputs_set_owner(inputs, owner.data(), 1) == LIBERA_OK);
+        if (teleport) LIBERAFX_CHECK(libera_frame_inputs_report_discontinuity(inputs, LIBERA_DISCONTINUITY_TELEPORT) == LIBERA_OK);
+        LIBERAFX_CHECK(libera_frame_inputs_advance(inputs, host, time, delta, nullptr, nullptr) == LIBERA_OK);
+    }
+    // Plays `frames` frames of 1 / fps with the owner on its way.
+    void fly(int fps, int frames, double speed = kLbSpeed, double turn = kLbTurn)
+    {
+        advance(0, 0, ownerAt(0, speed, turn));
+        for (auto frame = 1; frame <= frames; ++frame) advance(static_cast<double>(frame) / fps, 1.0 / fps, ownerAt(static_cast<double>(frame) / fps, speed, turn));
+    }
+    void drawLastStep() { LIBERAFX_CHECK(libera_spawnable_host_set_render_interpolation(host, 0) == LIBERA_OK); }
+    void freeze(bool on) { LIBERAFX_CHECK(libera_spawnable_host_set_frozen(host, on ? 1 : 0) == LIBERA_OK); }
+    std::vector<Particle> read(const Id& system) const
+    {
+        auto out = std::vector<Particle>{};
+        for (;;) {
+            LiberaCpuParticleSnapshot snapshots[256]{};
+            LiberaCpuParticleTiming timings[256]{};
+            auto written = 0u;
+            LIBERAFX_CHECK(libera_spawnable_host_scoped_cpu_particle_read(host, kLbRoot, 0, system.data(),
+                static_cast<std::uint32_t>(out.size()), snapshots, timings, 256, &written) == LIBERA_OK);
+            for (auto index = 0u; index < written; ++index)
+                out.push_back({snapshots[index].id, {snapshots[index].position[0], snapshots[index].position[1], snapshots[index].position[2]}, timings[index].age});
+            if (written < 256) break;
+        }
+        std::sort(out.begin(), out.end(), [](const Particle& a, const Particle& b) { return a.id < b.id; });
+        return out;
+    }
+    // Row 0 .. 7 of the GPU system's births of `step`; false when they are not spread.
+    bool gpu(const Id& system, std::uint32_t step, std::array<float, 32>& rows) const
+    {
+        auto spread = std::int32_t{};
+        LIBERAFX_CHECK(libera_spawnable_host_gpu_birth_spread(host, nullptr, 0, system.data(), step, rows.data(), &spread) == LIBERA_OK);
+        return spread != 0;
+    }
+
+private:
+    LiberaSpawnableHostHandle host{};
+    LiberaFrameInputsHandle inputs = nullptr;
+};
+
+struct Fixture final {
+    std::vector<std::uint8_t> free, fixed;
+    Id cpu{}, gpu{}, mixed{}, brief{}, off{}, follow{};
+};
+
+std::vector<std::uint8_t> readFile(const std::filesystem::path& path)
+{
+    auto file = std::ifstream(path, std::ios::binary);
+    LIBERAFX_CHECK(file.good());
+    return {std::istreambuf_iterator<char>(file), {}};
+}
+
+// Every particle is where its own moment of birth puts it, with the age it has, whatever the frame rate.
+void even(const Fixture& fixture)
+{
+    for (const auto fps : {30, 60, 120}) {
+        auto player = Player(fixture.free);
+        player.fly(fps, fps / 2);
+        const auto particles = player.read(fixture.cpu);
+        LIBERAFX_CHECK(particles.size() + 1 >= kLbRate / 2 && particles.size() <= kLbRate / 2);
+        for (const auto& particle : particles) {
+            const auto born = static_cast<double>(particle.id) / kLbRate;
+            LIBERAFX_CHECK(std::fabs(particle.age - (0.5 - born)) < 1e-6);
+            LIBERAFX_CHECK(near(particle.position, placed(ownerAt(born), 0.5 - born)));
+        }
+        // The switch off: all births of a frame at its end.
+        auto clumped = 0;
+        const auto off = player.read(fixture.off);
+        LIBERAFX_CHECK(off.size() == particles.size());
+        for (auto index = 1u; index < off.size(); ++index) clumped += near(off[index].position, off[index - 1].position, 1e-6);
+        LIBERAFX_CHECK(clumped >= static_cast<int>(off.size()) - fps / 2 - 1);
+    }
+    std::cout << "PASS: births lie evenly on the way at 30, 60 and 120 frames a second; off keeps them together\n";
+}
+
+void teleport(const Fixture& fixture)
+{
+    constexpr auto kLbFps = 30;
+    auto player = Player(fixture.free);
+    player.fly(kLbFps, 5);
+    const auto before = player.read(fixture.cpu).size();
+    auto far = ownerAt(6.0 / kLbFps);
+    far[3] += 500;
+    player.advance(6.0 / kLbFps, 1.0 / kLbFps, far, true);
+    auto rows = std::array<float, 32>{};
+    LIBERAFX_CHECK(!player.gpu(fixture.gpu, 0, rows));
+    LIBERAFX_CHECK(std::all_of(rows.begin(), rows.end(), [](float value) { return value == 0; }));
+    const auto particles = player.read(fixture.cpu);
+    LIBERAFX_CHECK(particles.size() > before);
+    for (auto index = before; index < particles.size(); ++index)
+        LIBERAFX_CHECK(near(particles[index].position, placed(far, 0)) && particles[index].age == 0);
+    // The next frame goes on from the new place.
+    auto next = ownerAt(7.0 / kLbFps);
+    next[3] += 500;
+    player.advance(7.0 / kLbFps, 1.0 / kLbFps, next);
+    const auto after = player.read(fixture.cpu);
+    LIBERAFX_CHECK(after.size() > particles.size());
+    for (auto index = particles.size(); index < after.size(); ++index) {
+        const auto born = static_cast<double>(after[index].id) / kLbRate;
+        auto owner = ownerAt(born);
+        owner[3] += 500;
+        LIBERAFX_CHECK(near(after[index].position, placed(owner, 7.0 / kLbFps - born)));
+    }
+    std::cout << "PASS: a teleport spreads nothing, and the next frame starts at the new place\n";
+}
+
+void moments(const Fixture& fixture)
+{
+    // The first step has no way: a host that starts late has all births at its owner.
+    {
+        auto player = Player(fixture.free);
+        player.advance(1.0 / 30, 1.0 / 30, ownerAt(0));
+        const auto particles = player.read(fixture.cpu);
+        LIBERAFX_CHECK(!particles.empty());
+        for (const auto& particle : particles) LIBERAFX_CHECK(near(particle.position, placed(ownerAt(0), 0)) && particle.age == 0);
+    }
+    // A burst stays together, among births that are spread. Its Delay ends inside a frame, which cuts the frame in two: the
+    // owner is at its place of that time, and the births on both sides of the cut are as even as ever.
+    {
+        constexpr auto kLbFps = 30;
+        const auto now = 16.0 / kLbFps;
+        auto player = Player(fixture.free);
+        player.fly(kLbFps, 16);
+        auto together = 0, spread = 0;
+        for (const auto& particle : player.read(fixture.mixed)) {
+            LIBERAFX_CHECK(near(particle.position, placed(ownerAt(now - particle.age), particle.age)));
+            if (particle.age < 1e-6) ++together;
+            else if (particle.age < 1.0 / kLbFps - 1e-6) ++spread;
+        }
+        LIBERAFX_CHECK(together == 6 && spread >= 19 && spread <= 20); // the last birth of the rate comes at the end of the frame too
+    }
+    // While the effect stands still its owner goes elsewhere: that is no way for births.
+    {
+        auto player = Player(fixture.free);
+        player.fly(30, 6);
+        const auto before = player.read(fixture.cpu).size();
+        auto far = ownerAt(0.2);
+        far[3] += 50;
+        player.freeze(true);
+        player.advance(7.0 / 30, 1.0 / 30, far);
+        player.freeze(false);
+        player.advance(8.0 / 30, 1.0 / 30, far);
+        const auto particles = player.read(fixture.cpu);
+        LIBERAFX_CHECK(particles.size() > before);
+        for (auto index = before; index < particles.size(); ++index) LIBERAFX_CHECK(near(particles[index].position, placed(far, 0)));
+    }
+    // A life that ends inside the step of its birth: only those young enough are left.
+    {
+        auto player = Player(fixture.free);
+        player.fly(30, 6);
+        const auto particles = player.read(fixture.brief);
+        LIBERAFX_CHECK(particles.size() >= 5 && particles.size() <= 7);
+        for (const auto& particle : particles) LIBERAFX_CHECK(particle.age < 0.01);
+    }
+    // A particle that follows the emitter by its Delta Matrix gets only the way since its birth, so it is at the owner.
+    {
+        auto player = Player(fixture.free);
+        player.fly(30, 6);
+        const auto particles = player.read(fixture.follow);
+        LIBERAFX_CHECK(particles.size() > 100);
+        for (const auto& particle : particles) LIBERAFX_CHECK(near(particle.position, placed(ownerAt(0.2), 0), 1e-3));
+    }
+    // Standing still: nothing changes, births are whole steps as ever.
+    {
+        auto player = Player(fixture.free);
+        player.fly(30, 6, 0, 0);
+        const auto on = player.read(fixture.cpu), off = player.read(fixture.off);
+        LIBERAFX_CHECK(!on.empty() && on.size() == off.size());
+        for (auto index = 0u; index < on.size(); ++index) LIBERAFX_CHECK(on[index].position == off[index].position && on[index].age == off[index].age);
+        auto rows = std::array<float, 32>{};
+        LIBERAFX_CHECK(!player.gpu(fixture.gpu, 0, rows));
+    }
+    std::cout << "PASS: the first step, a burst, a short life and an emitter that stands still\n";
+}
+
+// Fixed steps of 1 / 60 s in frames of 1 / 30 s: each step has its own part of the owner's way.
+void fixedStep(const Fixture& fixture)
+{
+    for (const auto fps : {30, 60}) {
+        auto player = Player(fixture.fixed);
+        player.drawLastStep();
+        player.fly(fps, fps / 2);
+        const auto particles = player.read(fixture.cpu);
+        LIBERAFX_CHECK(particles.size() > kLbRate / 2 - 2 * kLbRate / 60);
+        const auto now = 0.5;
+        for (const auto& particle : particles) {
+            const auto born = static_cast<double>(particle.id) / kLbRate;
+            // The owner of a frame is known at its end: up to one step of time may lie between the two.
+            const auto shift = particle.age - (now - born);
+            LIBERAFX_CHECK(std::fabs(shift) < 1.0 / 60 + 1e-6);
+        }
+        auto largest = 0.0, smallest = 1e9;
+        for (auto index = 1u; index < particles.size(); ++index) {
+            const auto gap = std::fabs(particles[index].position[0] - particles[index - 1].position[0]);
+            largest = std::max(largest, gap);
+            smallest = std::min(smallest, gap);
+        }
+        LIBERAFX_CHECK(smallest > 0.01 && largest < 0.06); // 20 m/s at 600 a second: 0.033 m, and the particles' own speed
+        auto rows = std::array<float, 32>{};
+        LIBERAFX_CHECK(player.gpu(fixture.gpu, 0, rows) && (fps == 60 || player.gpu(fixture.gpu, 1, rows)));
+    }
+    std::cout << "PASS: every fixed step of a frame has its part of the way\n";
+}
+
+// The rows a GPU kernel reads say the same as the way itself; the last births of the CPU system are the check.
+void gpuRows(const Fixture& fixture)
+{
+    constexpr auto kLbFps = 30;
+    auto player = Player(fixture.free);
+    player.fly(kLbFps, 10);
+    auto rows = std::array<float, 32>{};
+    LIBERAFX_CHECK(player.gpu(fixture.gpu, 0, rows));
+    const auto particles = player.read(fixture.cpu);
+    const auto count = static_cast<std::size_t>(rows[0]);
+    LIBERAFX_CHECK(count >= 19 && count <= 21 && particles.size() > count);
+    for (auto birth = std::size_t{0}; birth < count; ++birth) {
+        const auto part = std::min(1.0, (static_cast<double>(birth) + 1 - rows[1]) * rows[2]);
+        const auto& particle = particles[particles.size() - count + birth];
+        LIBERAFX_CHECK(std::fabs(particle.age - (1 - part) / kLbFps) < 1e-5);
+        // The matrix at `part`, as LiberaGpuPlaceBirth makes it.
+        const auto turn = rows[3] * part, c = std::cos(turn), s = std::sin(turn);
+        auto matrix = Matrix{};
+        for (auto column = 0u; column < 4; ++column) {
+            auto v = std::array<double, 3>{};
+            for (auto r = 0u; r < 3; ++r) v[r] = rows[4 + r * 4 + column] + (rows[16 + r * 4 + column] - rows[4 + r * 4 + column]) * part;
+            const auto along = (rows[28] * v[0] + rows[29] * v[1] + rows[30] * v[2]) * (1 - c);
+            for (auto r = 0u; r < 3; ++r)
+                matrix[r * 4 + column] = column == 3 ? v[r] + kLbStart[r]
+                    : v[r] * c + (rows[28 + (r + 1) % 3] * v[(r + 2) % 3] - rows[28 + (r + 2) % 3] * v[(r + 1) % 3]) * s + rows[28 + r] * along;
+        }
+        LIBERAFX_CHECK(near(particle.position, placed(matrix, particle.age)));
+    }
+    std::cout << "PASS: the GPU rows put each birth where the CPU puts it\n";
+}
+
+// The way itself: exact ends, scale, half a turn, matrices that cannot be inverted or are mirrored.
+void way()
+{
+    using namespace liberafx::birth_spread;
+    const auto from = ownerAt(0.1);
+    auto to = ownerAt(0.4);
+    for (auto r = 0u; r < 3; ++r)
+        for (auto c = 0u; c < 3; ++c) to[r * 4 + c] *= 3; // 3 times as large
+    const auto path = makeWay(from, to);
+    const auto start = path.at(0), middle = path.at(0.5), end = path.at(1);
+    for (auto index = 0u; index < 12; ++index) LIBERAFX_CHECK(std::fabs(start[index] - from[index]) < 1e-12 && end[index] == to[index]);
+    const auto rest = path.rest(0.5); // middle, then the rest, is the end
+    for (auto r = 0u; r < 3; ++r)
+        for (auto c = 0u; c < 4; ++c)
+            LIBERAFX_CHECK(std::fabs(rest[r * 4] * middle[c] + rest[r * 4 + 1] * middle[4 + c] + rest[r * 4 + 2] * middle[8 + c] +
+                (c == 3 ? rest[r * 4 + 3] : 0) - end[r * 4 + c]) < 1e-9);
+    const auto turned = ownerAt(0.25);
+    for (auto index = 0u; index < 12; ++index)
+        LIBERAFX_CHECK(std::fabs(middle[index] - turned[index] * (index % 4 == 3 ? 1 : 2)) < 1e-9);
+    auto flat = to;
+    for (auto c = 0u; c < 3; ++c) flat[c] = 0;
+    auto mirrored = from;
+    for (auto r = 0u; r < 3; ++r) mirrored[r * 4] = -mirrored[r * 4];
+    for (const auto& other : {flat, mirrored}) {
+        const auto even = makeWay(from, other);
+        LIBERAFX_CHECK(even.angle == 0);
+        const auto half = even.at(0.5);
+        for (auto index = 0u; index < 12; ++index) LIBERAFX_CHECK(std::fabs(half[index] - 0.5 * (from[index] + other[index])) < 1e-12);
+    }
+    const auto half = makeWay(ownerAt(0), ownerAt(1)).at(0.5); // half a turn: either way round, still a rotation
+    for (auto c = 0u; c < 3; ++c)
+        LIBERAFX_CHECK(std::fabs(half[c] * half[c] + half[4 + c] * half[4 + c] + half[8 + c] * half[8 + c] - 1) < 1e-6);
+    std::cout << "PASS: the way between two matrices\n";
+}
+} // namespace
+
+int main(int argc, char** argv)
+{
+    way();
+    const auto directory = argc > 1 ? std::filesystem::path(argv[1]) : std::filesystem::path{};
+    if (directory.empty() || !std::filesystem::exists(directory / "spread-births.txt")) {
+        std::cout << "SKIP: no spread births fixtures\n";
+        return 77;
+    }
+    const auto ids = directory / "spread-births.txt";
+    const auto fixture = Fixture{readFile(directory / "spread-births.lfxp"), readFile(directory / "spread-births-fixed.lfxp"),
+        readId(ids, "cpu"), readId(ids, "gpu"), readId(ids, "mixed"), readId(ids, "short"), readId(ids, "off"), readId(ids, "follow")};
+    even(fixture);
+    teleport(fixture);
+    moments(fixture);
+    fixedStep(fixture);
+    gpuRows(fixture);
+    return 0;
+}

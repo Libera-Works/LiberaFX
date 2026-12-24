@@ -1242,6 +1242,27 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
+    "spread_births_smoke": {
+      "files": [
+        {
+          "from": "spread-births/spread-births.lfxp",
+          "to": "spread-births.lfxp"
+        },
+        {
+          "from": "spread-births/spread-births.txt",
+          "to": "spread-births.txt"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
     "fixed_step_smoke": {
       "files": [
         {

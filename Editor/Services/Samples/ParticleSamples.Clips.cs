@@ -242,10 +242,12 @@ public static partial class ParticleSamples
     }
 
     // In a game slower than the rate, several particles would be born where the blade is in that frame, and the ribbon would fold there.
+    // The one of each frame stands at the blade itself and not on its way there, or the ribbon would end behind it (#437).
     private static GraphSnapshot OneBirthPerFrame(GraphSnapshot graph, Guid particleId) => graph with
     {
         Nodes = [.. graph.Nodes.Select(node => node.Id != particleId ? node : node with
         {
+            Parameters = [.. node.Parameters?.Where(value => value.Id != BirthSpreadSetting.ParameterId) ?? [], new(BirthSpreadSetting.ParameterId, "bool", System.Text.Json.JsonSerializer.SerializeToElement(false))],
             ChildGraph = node.ChildGraph! with { Nodes = [.. node.ChildGraph.Nodes.Select(stage => ParticleEmission.IsStage(stage.Kind) ? Limited(stage) : stage)] }
         })]
     };

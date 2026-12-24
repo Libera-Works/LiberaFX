@@ -709,9 +709,13 @@ auto SpawnableHost::create(std::shared_ptr<const SpawnablePackage> package,
     }
     impl->configureExecutionSafety();
     // #283: the Draw Matrix rows that follow the owner, from every scope's render configuration; and whether it draws.
-    result = impl->loadOwnerDrawRows(impl->packageData.rootRenderConfiguration, impl->rootDraws);
+    result = impl->loadOwnerDrawRows(impl->packageData.rootRenderConfiguration, impl->rootDraws, impl->rootGpuBirths);
     for (const auto &state : impl->templates)
-      if (result == Result::Ok) result = impl->loadOwnerDrawRows(state->data->renderConfiguration, state->draws);
+      if (result == Result::Ok) result = impl->loadOwnerDrawRows(state->data->renderConfiguration, state->draws, state->gpuBirths);
+    // #437: a frame of the effect itself allocates nothing.
+    impl->rootGpuBirthTracks.reserve(impl->rootGpuBirths.size());
+    impl->gpuBirthRows.reserve(impl->rootGpuBirths.size() *
+        (impl->packageData.fixedStepRate ? std::max(1u, static_cast<unsigned>(impl->packageData.fixedStepMaxSteps)) : 1u));
     for (const auto &port : impl->packageData.gameIoPorts)
       impl->rootDraws = impl->rootDraws || port.kind == static_cast<std::uint8_t>(NamedIoKind::PostProcess);
     if (result != Result::Ok) return result;

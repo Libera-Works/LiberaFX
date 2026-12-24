@@ -335,6 +335,8 @@ GPU and CPU particles draw the same random numbers. A particle's **Seed** comes 
 
 ### Matrices
 
+**Births on a moving emitter:** particles that an **Emitter Rate** gives in one frame lie along the way of the Emitter Matrix, as those of a CPU Particle do. Switch it off with **Spread births when moving** in the Inspector. Births of a burst or of an event stay together. See [Births along the way of a moving emitter](cpu-particles.md#births-along-the-way).
+
 **Emitter State Input** gives **Emitter Matrix** and **Delta Matrix** as Matrix pins, with the same names and values as the CPU Emitter Input: Delta Matrix is the change of the Emitter Matrix since the previous step (the identity on the first step), and **Emitter Delta Position** its move. The Owner Discontinuity **Delta Matrix** is among the Discontinuity pins. A Matrix pin connects only to these operations:
 
 * **Decompose Transform**: pick the output in the Inspector: **Position**, **Rotation (degrees)** (X roll, Y pitch, Z yaw), **Scale** (a mirror shows as a negative X), **Valid** or **Rotation (Quaternion XYZW)**. It gives the same values as the CPU node. A matrix that is not move, rotate and scale (a shear or a perspective) gives zeros, the identity quaternion and Valid 0.

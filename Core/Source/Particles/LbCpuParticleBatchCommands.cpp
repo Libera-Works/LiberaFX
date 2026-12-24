@@ -36,7 +36,7 @@ auto System::runBatchCommand(const BatchWork& work, const BatchCommand& command,
     case 0x25:
     {
         const float acceleration[3] = {in(0, 0), in(0, 1), in(0, 2)};
-        return moveParticle(data, slot, acceleration, static_cast<float>(stepDelta));
+        return moveParticle(data, slot, acceleration, static_cast<float>(deltaOf(slot)));
     }
     case 0x26:
         if (!std::isfinite(in(0, 0)) || in(0, 0) < 0) return Result::InvalidArgument;
@@ -295,7 +295,7 @@ auto System::runBatchCommands(BatchWork& work, const std::uint32_t* particles, s
     if (plan.masks.empty() && plan.gates.empty()) keepValues(work, particles, first, size);
     const auto begin = plan.masks.empty() && plan.gates.empty() ? std::size_t{}
         : runCompareCommands(work, particles, first, size, blockEvents);
-    if (begin == plan.generated && !plan.entryMasked &&
+    if (begin == plan.generated && !plan.entryMasked && !updatesSpreadBirths() &&
         runColumnCommands(work, particles + first, size, first, deaths, blockEvents))
     {
         if (blockEvents && !plan.extra().outputs.empty()) keepOutputs(work, particles, first, size, *blockEvents);

@@ -15,6 +15,7 @@
     "warmupTime": 0,
     "render": {
       "cpuParticles": 1,
+      "gpuBirthSpread": 1,
       "gpuBurstTriggers": 1,
       "gpuEmitterTransforms": 1,
       "proceduralResources": 2,
@@ -22,8 +23,8 @@
     }
   },
   "info": {
-    "packageBytes": 78125,
-    "packageSha256": "590277c43e316abd5176a44a67c8c82d6320c759bac79df724cd9e7c2dea36ad"
+    "packageBytes": 75340,
+    "packageSha256": "bd217a44b4ad0a165974e6cd35728f14d7423caaea93bd4c8d3d1567dd4c1f97"
   },
   "play": {
     "step": "1/60",

@@ -71,6 +71,7 @@ flowchart LR
     gpu_emitter_delta["GPU Emitter Delta Matrix"]
     particle_goal["Particle Goal"]
     spawn_timing["Spawn timing (start step)"]
+    spread_births["Births along the way of a moving emitter"]
     fixed_step_engines["Fixed step in the engines (GPU per step)"]
     point_set_ribbons["Point Set Ribbons"]
     morph_colors["Morph Colours"]
@@ -212,6 +213,8 @@ flowchart LR
   instance_groups --> runtime_host
   instance_groups --> thread_provider
   instance_groups --> emit_patterns
+  spread_births --> spawn_timing
+  spread_births --> fixed_step_engines
   fixed_step_engines --> spawn_timing
   fixed_step_engines --> lifecycle_signals
   text_points --> point_sets
@@ -1078,7 +1081,7 @@ Goal-seeking particle behaviour (arrive at targets) for CPU and GPU particles.
 Play runs Core's start step: the t = 0 burst is born at Play on CPU and GPU in every engine, and each frame then advances by its delta.
 
 - Depends on: `cpu-particles`, `gpu-particles`
-- Used by: `fixed-step-engines`
+- Used by: `fixed-step-engines`, `spread-births`
 - Files: `Core/tests/cmake/spawn-timing.cmake`, `Tests/SpawnTimingFixtures.cs`, `Core/tests/Host/SpawnTimingTests.cpp`, `Plugins/Godot/src/Player/LiberaFxGodotPlayer.cpp`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuFrameInputs.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaSpawnTimingTests.cpp`, `Plugins/Unity/Editor/Tests/Host/LiberaSpawnTimingVerification.cs`, `Plugins/Godot/Tests/spawn_timing_smoke.gd`
 
 | Layer | Kind | Tests |
@@ -1089,12 +1092,28 @@ Play runs Core's start step: the t = 0 burst is born at Play on CPU and GPU in e
 | Engine | Godot | `spawn_timing_smoke` (smoke) |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaSpawnTimingVerification.Run` (smoke) |
 
+#### Births along the way of a moving emitter (`spread-births`)
+
+#437 (docs/design/spread-births.md): the births of an Emitter Rate in one step are spread along the way of the Emitter Matrix, each with its own matrix in Spawn and its own age; bursts, the first step and teleports are not. On by default, with a switch on the CPU and GPU Particle cards. Core works out the way once; the GPU reads it from FieldMappings rows 27-34.
+
+- Depends on: `spawn-timing`, `fixed-step-engines`
+- Used by: nothing
+- Files: `Core/Source/Particles/LbBirthSpread.h`, `Core/Source/Particles/LbBirthSpread.cpp`, `Core/Source/Particles/LbCpuParticleBirths.cpp`, `Core/Source/Host/LbSpawnableHostBirthSpread.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Particles/LbUnrealBirthSpread.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Particles/LbUnrealCpuParticleBirths.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostBirthSpread.cpp`, `Editor/Models/Graph/BirthSpreadSetting.cs`, `Converter/Cpu/BirthSpreadLowering.cs`, `Core/tests/Particles/SpreadBirthsTests.cpp`, `Core/tests/cmake/spread-births.cmake`, `Tests/SpreadBirthsFixtures.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaSpreadBirthsTests.cpp`, `Plugins/Godot/Tests/spread_births_smoke.gd`, `Plugins/Unity/Editor/Tests/Host/LiberaSpreadBirthsVerification.cs`
+
+| Layer | Kind | Tests |
+| --- | --- | --- |
+| Logic | .NET | `--spread-births` (smoke) |
+| Native | ctest | `liberafx_spread_births_tests` (smoke) |
+| Engine | Unreal | `Libera.Runtime.SpreadBirths` (smoke) |
+| Engine | Godot | `spread_births_smoke` (smoke) |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaSpreadBirthsVerification.Run` (smoke) |
+
 #### Fixed step in the engines (GPU per step) (`fixed-step-engines`)
 
 #147: Core records the GPU inputs after every fixed step (watchFixedStepValue / fixedStepValue / fixedStepTime, C ABI); the engines run each GPU program once per step with that step's inputs, so CPU and GPU results are bit-identical at 30, 60 and 144 fps. Also the editor preview's Game FPS. #250: render interpolation between the last two steps (CPU render readers, GPU draw-side copy mixed by the shader SDK gpu-particle-blend kernel, C ABI switch). #283: owner-attached Draw Matrices (compiler ownerDrawRows) are drawn at the owner's present pose between steps (Core owner correction in the value reads). #277: GPU ribbons are built once per drawn frame from the drawn particles, with the links of the last step.
 
 - Depends on: `spawn-timing`, `lifecycle-signals`
-- Used by: `game-api`
+- Used by: `game-api`, `spread-births`
 - Files: `Core/Source/Host/LbSpawnableHostFixedStep.cpp`, `Converter/Cpu/OwnerDrawRows.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaOwnerFollowTests.cpp`, `Plugins/Godot/Tests/owner_follow_smoke.gd`, `Plugins/Unity/Editor/Tests/Host/LiberaOwnerFollowVerification.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostFixedStep.cpp`, `Core/Source/Particles/LbCpuParticleRenderBlend.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Particles/LbUnrealCpuParticleRenderBlend.cpp`, `Core/Shared/Shaders/GpuParticleBlend/**`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuParticleBlend.usf`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuParticleBlend.cpp`, `Plugins/Godot/src/Gpu/Shaders/LiberaGpuParticleBlend.*`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuBlend.*`, `Plugins/Unity/Runtime/Resources/LiberaGpuParticleBlend.compute`, `Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Blend.cs`, `Tests/FixedStepFixtures.cs`, `Tests/FixedStepRibbonFixtures.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaFixedStepRibbonTests.cpp`, `Plugins/Godot/Tests/fixed_step_ribbon_smoke.gd`, `Plugins/Unity/Editor/Tests/Host/LiberaFixedStepRibbonVerification.cs`, `Core/tests/Host/FixedStepTests.cpp`, `Core/tests/cmake/fixed-step-engines.cmake`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderFixedStep.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaFixedStepTests.cpp`, `Plugins/Godot/Tests/fixed_step_smoke.gd`, `Plugins/Unity/Runtime/Components/LiberaFxEffect.FixedStep.cs`, `Plugins/Unity/Editor/Tests/Host/LiberaFixedStepVerification.cs`
 
 | Layer | Kind | Tests |

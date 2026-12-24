@@ -377,7 +377,17 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
         {
             // 0 / 1: whether emission can continue; 2: a Direct Draw item (no further emission, persistent).
             auto active = std::uint8_t{};
-            if (!reader.u8(active) || active > 2) return Result::InvalidBinary;
+            // + 4 (#437): births are spread along the emitter's way; the Emitter Rates whose births these are follow.
+            constexpr auto kLbSpread = std::uint8_t{4};
+            constexpr auto kLbMaxRates = 256u;
+            if (!reader.u8(active) || active > 2 + kLbSpread) return Result::InvalidBinary;
+            tables.spreadBirths = (active & kLbSpread) != 0;
+            active &= static_cast<std::uint8_t>(~kLbSpread);
+            auto rates = std::uint32_t{};
+            if (active > 2 || (tables.spreadBirths && (!reader.u32(rates) || rates > kLbMaxRates))) return Result::InvalidBinary;
+            tables.rateNodes.resize(rates);
+            for (auto& node : tables.rateNodes)
+                if (!reader.id(node) || !nonzero(node)) return Result::InvalidBinary;
             system->emissionCanContinue = active == 1;
             system->persistent = active == 2;
         }
@@ -615,6 +625,10 @@ auto System::buildTables(const CustomNodeDescriptor* registry, std::size_t regis
     auto inputSignalCount = std::size_t{};
     for (auto& stage : stageTables)
     {
+        for (auto& io : stage.io)
+            if (io.input != UINT32_MAX)
+                io.emitterRow = static_cast<std::uint32_t>(std::find(tables->emitterRowIds.begin(), tables->emitterRowIds.end(), io.root) -
+                    tables->emitterRowIds.begin());
         inputSignalCount += std::count_if(stage.io.begin(), stage.io.end(), [](const auto& io) { return io.kind == 2; });
     }
     constexpr std::size_t kBuiltinCallbackReserve = 64;
@@ -843,6 +857,14 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     // Only a Field uses them: one that gathers this system, or one that it reads (the scene depth too).
     if (tables->hasDrawRows && (usesWorldField || !tables->tags.empty())) drawRows = std::make_unique<DrawRows>();
     if (usesEmitterMotion) emitterMotion = std::make_unique<EmitterMotion>();
+    // #437: only a Spawn that reads the Emitter Matrix can spread its births.
+    const auto& spawnInputs = tables->stages[0].io;
+    if (tables->spreadBirths && std::any_of(spawnInputs.begin(), spawnInputs.end(),
+            [](const Io& io) { return io.emitterRow != Io::kLbNoEmitterRow; }))
+    {
+        birthSpread = std::make_unique<BirthSpread>();
+        birthSpread->rates.indices.reserve(tables->rateNodes.size()); // a frame allocates nothing
+    }
     if (usesWorldField) fieldSpace = std::make_unique<FieldSpace>();
     // Nearby Particles snapshot: four position/id lanes plus up to four lazily
     // built grid levels (bucket starts at about four slots each and an order).

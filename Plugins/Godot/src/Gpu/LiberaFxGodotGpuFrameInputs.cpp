@@ -13,19 +13,24 @@ namespace liberafx::godot_adapter::gpu_detail {
 
 using namespace godot;
 
+static auto scopeOf(const Emitter& emitter) -> SpawnableScope
+{
+    auto scope = SpawnableScope{};
+    if (emitter.instanceId != 0)
+    {
+        scope.kind = SpawnableScopeKind::Instance;
+        std::copy(emitter.containerId.begin(), emitter.containerId.end(), scope.containerId);
+        scope.instanceId = emitter.instanceId;
+    }
+    return scope;
+}
+
 auto readEmitterValue(const Emitter& emitter, SpawnableHost& host, const NodeId& node, std::array<double, 4>& values,
     std::uint8_t& width) -> Result
 {
     if (emitter.inputStep >= 0)
     {
-        auto scope = SpawnableScope{};
-        if (emitter.instanceId != 0)
-        {
-            scope.kind = SpawnableScopeKind::Instance;
-            std::copy(emitter.containerId.begin(), emitter.containerId.end(), scope.containerId);
-            scope.instanceId = emitter.instanceId;
-        }
-        return host.fixedStepValue(scope, node.data(), static_cast<std::uint32_t>(emitter.inputStep), values.data(), width);
+        return host.fixedStepValue(scopeOf(emitter), node.data(), static_cast<std::uint32_t>(emitter.inputStep), values.data(), width);
     }
     return emitter.instanceId == 0 ? host.rootValue(node.data(), values.data(), width)
         : host.childValue(emitter.containerId.data(), emitter.instanceId, node.data(), values.data(), width);
@@ -94,6 +99,8 @@ auto readFrameInputs(Emitter& emitter, SpawnableHost& host, String& error) -> Re
     }
     // #182: the Emitter Delta Matrix / Position of this step (identity and zero on the first step).
     emitter.emitterDelta.advance(emitter.emitterTransform.data());
+    (void)host.gpuBirthSpread(scopeOf(emitter), emitter.nodeId.data(), static_cast<std::uint32_t>(std::max(emitter.inputStep, 0)),
+        emitter.birthRows.data()); // #437
     // #128 Owner Discontinuity: six FloatX4 rows, uploaded as they are (row 0 lane 3 and row 1 lane 3 unused).
     if (emitter.hasDiscontinuity) {
         for (auto row = 0u; row < 6u; ++row) {
@@ -120,6 +127,8 @@ auto writeEffectValues(Emitter& emitter) -> bool
         putFloat(bytes.ptrw() + kLbDiscontinuityRow * 16u + lane * 4u, emitter.effectValueRows[lane]);
     for (auto lane = 0u; lane < emitter.emitterDelta.rows.size(); ++lane)
         putFloat(bytes.ptrw() + liberafx::gpu::kLbGpuEmitterDeltaRow * 16u + lane * 4u, emitter.emitterDelta.rows[lane]);
+    for (auto lane = 0u; lane < emitter.birthRows.size(); ++lane)
+        putFloat(bytes.ptrw() + liberafx::gpu::kLbGpuBirthRow * 16u + lane * 4u, emitter.birthRows[lane]);
     return true;
 }
 

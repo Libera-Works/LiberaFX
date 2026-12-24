@@ -3226,6 +3226,7 @@ title: 標準ノード図鑑
   - パーティクル上限 `capacity` (`int`): `1024`
   - シード `seed` (`float`): `1`
   - 乱数の元 `seedFrom` (`SystemSeedSource`): エフェクト (0) — 選択肢: エフェクト / いつも同じ（自分のシード） / 完全にランダム
+  - 動いた道に沿って発生させる `spreadBirths` (`bool`): `true`
   - Signal キューのサイズ `queueCapacity` (`int`): `4096`
 
 <span id="node-cpuparticleage"></span>
@@ -3946,6 +3947,7 @@ title: 標準ノード図鑑
 - **使える場所:** Effect Graph、Spawnable Group
 - **設定と既定値:**
   - 乱数の元 `seedFrom` (`SystemSeedSource`): エフェクト (0) — 選択肢: エフェクト / いつも同じ（自分のシード） / 完全にランダム
+  - 動いた道に沿って発生させる `spreadBirths` (`bool`): `true`
   - ソース名 `sourceName` (`string`): `""`
   - World Field に書き込む `fieldWrite` (`bool`): `false`
   - Field 読み戻しのセル `fieldCell` (`float`): `0.5`

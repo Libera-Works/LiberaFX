@@ -115,7 +115,7 @@ Result SpawnableHost::Impl::resetUserInputsForPoolReuse() noexcept
     host.fluidFieldSources.clear();
     host.particleFieldSources.clear();
     host.ownerMatrix = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-    host.stepOwnerMatrix = host.ownerMatrix; // #283
+    host.stepOwnerMatrix = host.passedOwner = host.ownerMatrix; // #283, #437
     host.ownerCorrectionActive = false;
     // #233: a reused host is a new instance for the budget (new serial, Run, the package's priority).
     host.budgetPriorityOverridden = false;
@@ -132,6 +132,9 @@ Result SpawnableHost::Impl::resetUserInputsForPoolReuse() noexcept
     host.boneSlots.clear(); // #165
     host.boneOwner = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     host.boneOwnerJumped = false;
+    host.ownerJumped = false;
+    host.rootGpuBirthTracks.clear();
+    host.gpuBirthRows.clear();
     if (!host.pointSetMeshes->sets.empty())
     {
         try

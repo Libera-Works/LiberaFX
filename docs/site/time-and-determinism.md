@@ -111,9 +111,9 @@ with the MCP tool `libera_fixed_step`.
   Owner Matrix in **Parent**), is drawn at the owner's present pose every
   frame, with its particles still mixed between steps inside it. A Draw Matrix
   built from part of the owner (its position only, say) keeps the pose of the
-  last step. Particles **emitted** at the owner in world space are placed once
-  per step, so a fast owner leaves gaps between steps with interpolation on or
-  off: draw them in the owner's space or raise the step rate.
+  last step. Particles **emitted** at the owner in world space are
+  [spread along its way](cpu-particles.md#births-along-the-way), also when one
+  frame runs several steps; only a **Burst** is placed once per step.
 * A game can turn interpolation off per effect, to draw the last step:
   Unreal `ULiberaEffectComponent::SetRenderInterpolation(false)` (C++),
   Unity `LiberaFxEffect.RenderInterpolation = false`, Godot

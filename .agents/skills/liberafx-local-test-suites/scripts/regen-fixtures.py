@@ -31,6 +31,7 @@ WRITERS = [
     ['--spawn-timing-fixtures', 'spawn-timing'],
     ['--finish-fixtures', 'finish'],
     ['--fixed-step-fixtures', 'fixed-step'],
+    ['--spread-births-fixtures', 'spread-births'],
     ['--morph-color-fixtures', 'morph'],
     ['--constraint-fixtures', 'constraint'],
     ['--procedural-fixtures', 'procedural'],

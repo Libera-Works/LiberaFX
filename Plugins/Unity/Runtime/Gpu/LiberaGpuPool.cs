@@ -92,7 +92,7 @@ namespace LiberaFx.Unity
             internal int ParticleBase => index * chunk.pool.capacity;
         }
 
-        // One queued step: the slot's 8 Instances rows and its 27 Field Mapping rows.
+        // One queued step: the slot's 8 Instances rows and its 35 Field Mapping rows.
         internal struct Step
         {
             internal Slot slot;

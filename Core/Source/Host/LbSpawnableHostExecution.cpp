@@ -318,7 +318,7 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
                                               projectDescriptors.data(), projectDescriptors.size(),
                                               made, options.cpuParticleBatching, state.cpuDescriptorWorld.get());
             instance->cpuParticles = std::move(made);
-            if (result == Result::Ok) instance->cpuParticles->usePointSetMeshes(&pointSetMeshes, &pointSetMessages);
+            if (result == Result::Ok) attachWorld(*instance->cpuParticles);
             if (result == Result::Ok && options.recycleInstanceWorlds && ++state.madeCpuWorlds > state.idleCpuWorlds.capacity())
             {
                 // #257: room in the bank for every world made, now (this spawn allocates anyway), so returning one

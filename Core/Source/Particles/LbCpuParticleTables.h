@@ -61,6 +61,9 @@ struct Io final {
     // a Signal holds its values (SentSignals).
     std::uint32_t pin = UINT32_MAX, lane = 0;
     std::uint32_t stage = 0; // 0 Spawn, 1 Update
+    // #437 A bound input that is a row of the Emitter Matrix: which one, or kLbNoEmitterRow.
+    static constexpr std::uint32_t kLbNoEmitterRow = 4;
+    std::uint32_t emitterRow = kLbNoEmitterRow;
 };
 // #152 Event Points (docs/design/event-points.md): the kinds a particle event can be (bit mask of a source), and the
 // most events one system keeps per advance (the rest are dropped and counted).
@@ -270,6 +273,9 @@ struct SystemTables final {
     // #92: the rows of the Draw Matrix, when connected; and those of the Emitter Matrix.
     bool hasDrawRows = false;
     std::array<Id, 4> drawRowIds{}, emitterRowIds{};
+    // #437 (docs/design/spread-births.md): births are spread along the emitter's way; the Emitter Rates of the emission.
+    bool spreadBirths = false;
+    std::vector<Id> rateNodes;
     std::uint32_t inputCount = 0; // bound inputs of both stages (Io::input)
     std::uint32_t pinCount = 0;   // output Properties of both stages that the graph reads (Io::pin)
     std::vector<CustomNodeDescriptor> descriptors;

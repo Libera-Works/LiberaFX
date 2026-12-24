@@ -1,0 +1,82 @@
+# Births spread along the way of the emitter (#437)
+
+Status: decided 2026-12-24 (user): **on by default**, with a switch on the card. Built 2026-12-24, CPU and GPU particles.
+
+## The problem
+
+All particles born in one step started where the emitter was at the end of that step. At 30 frames a second a rate of 60
+put two particles on one spot, and a fast blade or projectile left clumps with gaps between them.
+
+## What moves
+
+The **Emitter Matrix** of the particle system, whatever makes it: the owner, a socket, a curve, a Spawn input. The way of a
+step goes from the matrix of the step before to the matrix of this step. A system whose Emitter Matrix is not connected,
+or whose Spawn does not read it, has no way: there (local space) the drawing moves, not the birth place.
+
+## What a particle gets
+
+| | |
+|---|---|
+| When | Birth `j` of an Emitter Rate comes when its exact total passes `j`. The runtime keeps the total with its fraction, so births are even across steps too, not only inside one. `part` = where in the step that is, above 0 and up to 1. |
+| Place, rotation, velocity | Spawn runs with the Emitter Matrix at `part` of the way, for each particle its own. So all that Spawn makes from the matrix is right by itself: the place, the direction of the velocity, an orientation. |
+| Age | It has lived `(1 - part) x step` when the step ends. Its first Update runs with this time: age, movement and forces. |
+| Emitter Delta | Its first Update reads what the emitter moved since the birth (`current x at(part)^-1`), so a particle that follows the emitter by the Delta Matrix is where the emitter is. |
+
+**Between the two matrices**: the place goes on a straight line. The linear part `L = current x previous^-1` is cut into a
+rotation and a stretch (polar decomposition); the rotation turns evenly about its axis, the stretch goes evenly. Any affine
+matrix works, both ends are exact, and a shape that turns with a blade is spread over an arc. A turn of more than half a
+circle in one step takes the shorter way. If a matrix cannot be inverted (scale 0) or is mirrored, its numbers go evenly.
+
+## Rates and bursts
+
+- **Emitter Rate** is spread, also behind Add nodes and in modules (Spawn per Unit Distance), and the plain rate of a system.
+- **A burst belongs to one moment** and stays together, at the end of the step as before. Everything the compiler does not
+  know as a rate counts as a burst: totals from other nodes look as before.
+- The rates' births of a step come first, then the bursts. So ids, and ribbons made of them, stay in the order of time.
+- Several Emitter Rates in one Emission share one clock, the sum of their totals.
+- **A ribbon made of births** has its points evenly on the way, and ends at the youngest one, up to 1 / rate seconds behind the
+  emitter. The sample SwordTrail must reach its blade: it has one birth a frame and the switch off.
+
+## When nothing is spread
+
+- the first step of a scope, and the first after its system was stopped (quality tier, budget);
+- a step in which the owner jumped: the game reported a discontinuity, a new parent, or the teleport distance
+  (`FrameInputs`, handed on by `SpawnableHost::setBoneOwner`). It counts for every system of the effect. A jump in a frame
+  without a fixed step counts for the next step;
+- the emitter did not move: one comparison of 16 numbers for each system and step, and then the same code as before;
+- the switch **Spread births when moving** (`spreadBirths`) is off;
+- the GPU itself decides how many are born (children of GPU events): the host does not know which birth is which. They come from
+  a parent particle and not from the emitter, so their place does not change.
+
+A matrix that a graph moves at once (a curve that starts over) is a way like any other: the runtime cannot know that it is
+a jump. Switch it off there.
+
+## An advance of several parts
+
+An advance is cut where a Delay or a life ends, and an advance of several fixed steps runs them one after the other. Every part
+read the same owner, so the first part had the whole way and the others none. Now each part reads the owner at its own time of the
+way since the last part (`OwnerWay` in `LbSpawnableHostInternal.h`), unless it jumped; the last part reads the owner itself, as
+before. An advance of one part changes nothing.
+
+While an effect stands still (frozen, a time scale of 0, held by its budget) its owner may go elsewhere: the first step after it
+spreads nothing.
+
+## One implementation
+
+- `Core/Source/Particles/LbBirthSpread.h/.cpp`: the way, the matrix at a part of it, the births' parts.
+- **CPU**: `System::spreadStep`, `fillBirths`. The batched Spawn fills the columns of the matrix rows for each particle
+  instead of one value for all; what is computed from them runs for each particle in those steps only.
+- **GPU** (the Emitter Position stays as it is: Spawn writes in the emitter's space and the matrix comes after it): the host works out the way after every step (`LbSpawnableHostBirthSpread.cpp`) for the systems listed in the render
+  configuration (`gpuBirthSpread`: rows of the matrix, Emitter Rates). The engines only copy its 8 rows into
+  `FieldMappings` (rows 27-34), next to the Emitter Delta: `SpawnableHost::gpuBirthSpread`, C
+  `libera_spawnable_host_gpu_birth_spread`. The kernel turns them into the matrix of each birth (`LiberaGpuBirth...`). Row 0 =
+  (births to spread, fraction at the start, 1 / amount, angle), 1-3 the start, 4-6 the end turned back, 7 the axis.
+  A particle's first Update on the GPU gives it a whole step when nothing is spread (as before); a spread one gets the time it lived.
+- **Package**: the value 4 in the CPU system's emission byte, then the ids of the Emitter Rates.
+
+## Not chosen
+
+- *Moving finished particles* by the matrix at `part` x current^-1: wrong for a Spawn that uses the matrix only partly.
+- *Several smaller steps when the emitter is fast*: costs all particles, and changes what the forces do.
+- *A curved way through more than two places*: needs places of the socket inside the frame. An engine can add it later.
+- *Spreading the births of an emitter that stands still over time*: would change every effect.

@@ -92,7 +92,7 @@ void DispatchRange(FRHICommandListImmediate& commandList, const FLiberaGpuPool& 
     for (const auto& member : members) maximumRegisters = FMath::Max(maximumRegisters, member.State->MaximumRegisters);
     auto registers = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4,
         FMath::Max(1u, count * capacity * maximumRegisters)), TEXT("LiberaGpu.BatchRegisters"));
-    // Spawn rows (this step's range) and Update rows (no range); FieldMappings rows of every slot, once.
+    // Spawn rows and Update rows (both with this step's range); FieldMappings rows of every slot, once.
     auto spawnRows = TArray<FVector4f>{}, updateRows = TArray<FVector4f>{}, mappings = TArray<FVector4f>{};
     spawnRows.SetNumZeroed(count * liberafx::gpu_batch::kLbInstanceRows);
     updateRows.SetNumZeroed(count * liberafx::gpu_batch::kLbInstanceRows);
@@ -105,7 +105,9 @@ void DispatchRange(FRHICommandListImmediate& commandList, const FLiberaGpuPool& 
         const auto spawnCount = FMath::Min(frame.SpawnCount, capacity);
         WriteInstanceRows(spawnRows.GetData(), slot, spawnCount ? frame.SpawnStart % capacity : 0u, spawnCount,
             frame.SpawnTotal, frame);
-        WriteInstanceRows(updateRows.GetData(), slot, 0u, 0u, frame.SpawnTotal, frame);
+        // #437: Update knows this step's births by the same range.
+        WriteInstanceRows(updateRows.GetData(), slot, spawnCount ? frame.SpawnStart % capacity : 0u, spawnCount,
+            frame.SpawnTotal, frame);
         FMemory::Memcpy(mappings.GetData() + slot * liberafx::gpu_batch::kLbFieldMappingRows,
             memberMappings.GetData() + index * liberafx::gpu_batch::kLbFieldMappingRows,
             sizeof(FVector4f) * liberafx::gpu_batch::kLbFieldMappingRows);

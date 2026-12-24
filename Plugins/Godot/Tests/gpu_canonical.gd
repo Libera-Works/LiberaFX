@@ -153,10 +153,11 @@ func dispatch(packet_name: String, cases: Array) -> PackedByteArray:
 		data.encode_u32(at + GpuParticles.OFFSETS.Seed, int(item.get("seed", 0)))
 		data.encode_u32(at + GpuParticles.OFFSETS.Alive, 1)
 	var zero := PackedByteArray()
-	zero.resize(432)
+	zero.resize(560)
 	zero.fill(0)
 	# FieldMappings: 4 x 4 texture-slot rows, then the #128 Owner Discontinuity rows 16-21 (none: identity Delta Matrix)
-	# and the #182 Emitter Delta rows 22-26 (none: identity Delta Matrix, zero Delta Position).
+	# and the #182 Emitter Delta rows 22-26 (none: identity Delta Matrix, zero Delta Position), then the #437 birth rows
+	# 27-34 (zero: births are not spread).
 	var mappings := zero.duplicate()
 	for row in 4:
 		mappings.encode_float((18 + row) * 16 + row * 4, 1.0)

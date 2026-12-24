@@ -43,13 +43,7 @@ auto System::spawnBatches(std::uint32_t count, double time, const HostQualitySna
         const auto& sent = spawnEvents.published;
         for (; spawnSent < sentEnd && sent[spawnSent].slot == slot; ++spawnSent) publishBatched(sent[spawnSent]);
         for (; updateSent < sent.size() && sent[updateSent].slot == slot; ++updateSent) publishBatched(sent[updateSent]);
-        if (pathIndex) pathIndex->noteBirth(slot, particleData.id[slot]);
-        if (particleData.life[slot] <= 0)
-        {
-            recordEventPoint(kLbEventDeath, slot);
-        }
-        particleData.active[slot] = particleData.life[slot] > 0;
-        live += particleData.active[slot] ? 1 : 0;
+        finishBirth(slot);
     };
     while (count != 0)
     {
@@ -64,6 +58,7 @@ auto System::spawnBatches(std::uint32_t count, double time, const HostQualitySna
         }
         if (size == 0) return Result::InsufficientWork;
         spawnEvents.clear();
+        fillBirths(*spawnWork, particles.data(), size);
         auto status = evaluateBatch(*spawnWork, particles.data(), size, time, quality, nullptr, nullptr, nullptr, &spawnEvents);
         spawned = 0;
         spawnEnd = updated = spawnEvents.points.size();
@@ -73,7 +68,8 @@ auto System::spawnBatches(std::uint32_t count, double time, const HostQualitySna
         {
             auto updateCount = std::size_t{};
             for (auto p = 0u; p < size; ++p)
-                if (particleData.life[particles[p]] > 0) updating[updateCount++] = particles[p];
+                if (born(particles[p])) updating[updateCount++] = particles[p];
+            const auto spreading = SpreadUpdate{*this};
             if (updateCount != 0) status = evaluateBatch(*updateWork, updating.data(), updateCount, time, quality,
                 nullptr, nullptr, nullptr, &spawnEvents);
             if (status == Result::Ok)
@@ -96,8 +92,7 @@ auto System::spawnBatches(std::uint32_t count, double time, const HostQualitySna
             {
                 const auto slot = particles[p];
                 particleData.reset(slot, nextId++);
-                status = run(slot, 0, time, quality);
-                if (status == Result::Ok && particleData.life[slot] > 0) status = run(slot, 1, time, quality);
+                status = bear(slot, time, quality);
                 if (status != Result::Ok) return status;
                 commit(slot);
             }

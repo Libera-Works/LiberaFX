@@ -66,6 +66,7 @@
       "defaultValue": 1
     },
     { "id": "seedFrom", "name": "Random from", "displayNameKey": "Seed.From", "type": "enum:4160416a-5eed-4b3f-9a52-000000000416", "defaultValue": 0 },
+    { "id": "spreadBirths", "name": "Spread births when moving", "displayNameKey": "Births.Spread", "type": "bool", "defaultValue": true },
     {
       "id": "rate",
       "name": "Default particles / second",

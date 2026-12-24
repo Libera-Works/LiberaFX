@@ -273,7 +273,7 @@ void batchFallbackAndDeathTests()
     auto system = makeSystem();
     auto invalidValue = BatchStep{}; // Table operation 0 is not an operation: the block replays in the interpreter.
     system->tables->stages[0].plans[0].values.push_back(invalidValue);
-    LIBERAFX_CHECK(system->tick(root, 0, true, {}) == Result::Ok);
+    LIBERAFX_CHECK(system->tick(root, 0, true, false, {}) == Result::Ok);
     LIBERAFX_CHECK(!system->stages[0].batched && liveIds(*system) == std::vector<std::uint64_t>({1, 2, 3}));
 
     const auto addCommand = [](ParticleBatchPlan& plan, std::uint8_t operation, float value) {
@@ -283,28 +283,28 @@ void batchFallbackAndDeathTests()
     };
     system = makeSystem();
     addCommand(system->tables->stages[0].plans[0], 0x24, 0); // Set Lifetime 0
-    LIBERAFX_CHECK(system->tick(root, 0, true, {}) == Result::Ok && system->live == 0);
+    LIBERAFX_CHECK(system->tick(root, 0, true, false, {}) == Result::Ok && system->live == 0);
     LIBERAFX_CHECK(system->stages[0].batched && system->nextId == 4 && liveIds(*system).empty());
 
     system = makeSystem();
     addCommand(system->tables->stages[1].plans[0], 0x24, 0);
-    LIBERAFX_CHECK(system->tick(root, 0, true, {}) == Result::Ok && system->live == 0);
+    LIBERAFX_CHECK(system->tick(root, 0, true, false, {}) == Result::Ok && system->live == 0);
     LIBERAFX_CHECK(system->stages[1].batched && system->nextId == 4 && liveIds(*system).empty());
 
     system = makeSystem();
     system->stages[0].batched = false;
-    LIBERAFX_CHECK(system->tick(root, 0, true, {}) == Result::Ok && system->live == 3);
+    LIBERAFX_CHECK(system->tick(root, 0, true, false, {}) == Result::Ok && system->live == 3);
     addCommand(system->tables->stages[1].plans[0], 0x26, 2); // Set Age 2
-    LIBERAFX_CHECK(system->tick(root, 1, false, {}) == Result::Ok && system->live == 0);
+    LIBERAFX_CHECK(system->tick(root, 1, false, false, {}) == Result::Ok && system->live == 0);
     LIBERAFX_CHECK(system->stages[1].batched && liveIds(*system).empty());
 
     system = makeSystem();
-    LIBERAFX_CHECK(system->tick(root, 0, true, {}) == Result::Ok);
+    LIBERAFX_CHECK(system->tick(root, 0, true, false, {}) == Result::Ok);
     system->particleData.life[0] = 0.5;
     system->tables->stages[1].plans[0].values.push_back(invalidValue);
-    LIBERAFX_CHECK(system->tick(root, 1, false, {}) == Result::Ok && !system->stages[1].batched);
+    LIBERAFX_CHECK(system->tick(root, 1, false, false, {}) == Result::Ok && !system->stages[1].batched);
     LIBERAFX_CHECK(liveIds(*system) == std::vector<std::uint64_t>({2, 3}));
-    LIBERAFX_CHECK(system->tick(root, 2, false, {}) == Result::Ok && system->live == 0);
+    LIBERAFX_CHECK(system->tick(root, 2, false, false, {}) == Result::Ok && system->live == 0);
     LIBERAFX_CHECK(liveIds(*system).empty());
 }
 
@@ -378,11 +378,11 @@ void mixedDeathTests()
     auto scalar = makeSystem(false);
     auto batch = makeSystem(true);
     const auto advance = [&](System& system) {
-        LIBERAFX_CHECK(system.tick(root, 0, true, {}) == Result::Ok && system.live == 3);
+        LIBERAFX_CHECK(system.tick(root, 0, true, false, {}) == Result::Ok && system.live == 3);
         system.particleData.life[0] = 3;   // Dies in the Update command.
         system.particleData.life[1] = 0.5; // Dies during the age gather.
         system.particleData.life[2] = 3;   // Dies in the Update command.
-        LIBERAFX_CHECK(system.tick(root, 1, true, {}) == Result::Ok && system.live == 1);
+        LIBERAFX_CHECK(system.tick(root, 1, true, false, {}) == Result::Ok && system.live == 1);
         // Only the particle born in this step is left: 1, 2 and 3 are dead.
         LIBERAFX_CHECK(liveIds(system) == std::vector<std::uint64_t>({4}));
     };
@@ -1163,7 +1163,7 @@ void customNodeTimeTests()
         {
             seen = {};
             LIBERAFX_CHECK(root.updateAsync(time, inlineJob, nullptr) == Result::Ok);
-            LIBERAFX_CHECK(system.tick(root, time, true, {}) == Result::Ok && !seen.times.empty());
+            LIBERAFX_CHECK(system.tick(root, time, true, false, {}) == Result::Ok && !seen.times.empty());
             LIBERAFX_CHECK(std::all_of(seen.times.begin(), seen.times.end(), [&](double value) { return value == time; }));
         }
         // The particles are 0, 1, 2 and 3 seconds old: the node's own clock still is the age.

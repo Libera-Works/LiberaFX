@@ -487,6 +487,8 @@ struct EmitterFrame {
     std::array<float, 24> effectValueRows{0,0,0,0, 0,0,0,0, 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
     // #182: the Emitter Delta Matrix rows and (Delta Position, 0) of this step (FieldMappings rows 22-26).
     liberafx::gpu::LbGpuEmitterDelta emitterDelta;
+    // #437: how this step's births are spread along the emitter's way (FieldMappings rows 27-34); zero: they are not.
+    std::array<float, liberafx::gpu::kLbGpuBirthRowCount * 4> birthRows{};
     // Render Graph inputs of the latest frame: view rows (camera in effect world space), then draw
     // rows (simulation to effect world space), row-major; and the effect time.
     std::array<float, 32> renderRows{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1, 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};

@@ -46,6 +46,7 @@
     <Compile Include="..\..\Editor\Services\Gpu\GpuKernelGroups.cs" Link="Services\GpuKernelGroups.cs" />
     <Compile Include="..\Cpu\CpuEmitterMatrixLowering.cs" Link="Services\CpuEmitterMatrixLowering.cs" />
     <Compile Include="..\Cpu\ConstraintMatrixLowering.cs" Link="Services\ConstraintMatrixLowering.cs" />
+    <Compile Include="..\Cpu\BirthSpreadLowering.cs" Link="Services\BirthSpreadLowering.cs" />
     <Compile Include="..\Cpu\OwnerDrawRows.cs" Link="Services\OwnerDrawRows.cs" />
     <Compile Include="..\..\Editor\Models\Graph\OwnerMatrixLowering.cs" Link="Models\OwnerMatrixLowering.cs" />
     <Compile Include="..\..\Editor\Models\Graph\InstanceMatrixLowering.cs" Link="Models\InstanceMatrixLowering.cs" />
@@ -217,6 +218,7 @@
     <Compile Include="..\..\Editor\Models\Graph\FixedStepSettings.cs" Link="Models\FixedStepSettings.cs" />
     <Compile Include="..\..\Editor\Models\Graph\SeedSetting.cs" Link="Models\SeedSetting.cs" />
     <Compile Include="..\..\Editor\Models\Graph\SystemSeedSetting.cs" Link="Models\SystemSeedSetting.cs" />
+    <Compile Include="..\..\Editor\Models\Graph\BirthSpreadSetting.cs" Link="Models\BirthSpreadSetting.cs" />
     <Compile Include="..\..\Editor\Models\Graph\PreviewTimeRange.cs" Link="Models\PreviewTimeRange.cs" />
     <Compile Include="..\..\Editor\Models\Graph\PreviewMotion.cs" Link="Models\PreviewMotion.cs" />
     <Compile Include="..\..\Editor\Models\Graph\PreviewMotionGraph.cs" Link="Models\PreviewMotionGraph.cs" />

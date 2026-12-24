@@ -23,6 +23,7 @@ namespace LiberaFx.Unity
             // #128: the Owner Discontinuity rows after the field rows (LiberaGpuParticleRuntime.Discontinuity.cs).
             Array.Copy(effectValueRows, 0, fieldMappings, DiscontinuityRow, EffectValueRowCount);
             Array.Copy(emitterDeltaRows, 0, fieldMappings, EmitterDeltaRow, EmitterDeltaRowCount); // #182
+            Array.Copy(birthRows, 0, fieldMappings, BirthRow, BirthRowCount); // #437
             effectValuesDirty = false;
             var consumerToWorld = effectToWorld * drawRows;
             if (sceneDepthSlots != null) LiberaFxSceneDepth.Want();
