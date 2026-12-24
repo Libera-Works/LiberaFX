@@ -13,8 +13,18 @@
     <NativePreviewLibraryPath Condition="!$([MSBuild]::IsOSPlatform('Windows'))">$(NativeRuntimeBuildDir)\$(NativePreviewLibraryFileName)</NativePreviewLibraryPath>
   </PropertyGroup>
 
+  <!-- #430: LiberaFxNative names a finished library, as the test suites do with the one they have just built: nothing is compiled
+       here. It has to exist, no other one is taken for it, and it replaces the copy beside the program even when that is newer. -->
+  <Target Name="UseFinishedNativeRuntime" BeforeTargets="AssignTargetPaths" Condition="'$(LiberaFxNative)' != '' and '$(DesignTimeBuild)' != 'true'">
+    <Error Text="LiberaFxNative names a library that does not exist: $(LiberaFxNative)" Condition="!Exists('$(LiberaFxNative)')" />
+    <Message Importance="High" Text="liberafx_native is not built here, it is $(LiberaFxNative)" />
+    <ItemGroup>
+      <None Include="$(LiberaFxNative)" Link="$(NativePreviewLibraryFileName)" CopyToOutputDirectory="Always" CopyToPublishDirectory="Always" />
+    </ItemGroup>
+  </Target>
+
   <Target Name="BuildNativePreviewRuntime" BeforeTargets="AssignTargetPaths"
-          Condition="'$(SkipNativeRuntimeBuild)' != 'true' and '$(DesignTimeBuild)' != 'true' and '$(NativePreviewLibraryPath)' != ''">
+          Condition="'$(LiberaFxNative)' == '' and '$(SkipNativeRuntimeBuild)' != 'true' and '$(DesignTimeBuild)' != 'true' and '$(NativePreviewLibraryPath)' != ''">
     <!-- #145: CMake's incremental build runs on every build (a no-op when nothing changed), so an edited native runtime
          is rebuilt even when the library already exists. Without CMake an existing library is used as it is. -->
     <Exec Command="cmake --version" IgnoreExitCode="true" StandardOutputImportance="Low" StandardErrorImportance="Low">
@@ -28,7 +38,8 @@
           Condition="'$(CmakeCheckExitCode)' == '0'" />
     <ItemGroup Condition="Exists('$(NativePreviewLibraryPath)')">
       <None Remove="$(NativePreviewLibraryPath);$(NativeRuntimeSourceDir)\build-native\Release\liberafx_native.dll;$(NativeRuntimeSourceDir)\build-native\Debug\liberafx_native.dll;$(NativeRuntimeSourceDir)\build-native\libliberafx_native.so;$(NativeRuntimeSourceDir)\build-native\libliberafx_native.dylib" />
-      <None Include="$(NativePreviewLibraryPath)" Link="$(NativePreviewLibraryFileName)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+      <!-- Always, as above: a finished library that lies there may be newer than this one. -->
+      <None Include="$(NativePreviewLibraryPath)" Link="$(NativePreviewLibraryFileName)" CopyToOutputDirectory="Always" CopyToPublishDirectory="Always" />
     </ItemGroup>
   </Target>
 </Project>

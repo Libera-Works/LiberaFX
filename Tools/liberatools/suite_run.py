@@ -256,7 +256,7 @@ class SuiteRun:
             wanted = entries if 'all' in chosen else [part for name in chosen for part in unity_groups.split_sequence(name)]
             if any(name not in entries or entries[name].get('driver') for name in wanted):
                 names = [drivers['setup']]
-        return unique([*names, *definition.get('setup', [])])
+        return test_selection.setup_order(self.impact.setup, [*names, *definition.get('setup', [])])
 
     def all_steps(self, suite: str) -> list[dict]:
         return [step for name in self.setup_of(suite) for step in self.impact.setup[name]['steps']] + self.suites[suite]['steps']
@@ -286,6 +286,15 @@ class SuiteRun:
                 for step in self.impact.setup[name]['steps']:
                     self.step(step, f'setup-{name}')
                 self.done_setup.add(name)
+                if '{nativeBuild}' in json.dumps(self.impact.setup[name]):
+                    self.tell_library()
+
+    def tell_library(self) -> None:
+        """Which library this run built, of which commit; the test programs name the one they loaded in the same way (#430)."""
+        library = Path(self.values['native'])
+        if library.is_file():
+            commit = (test_selection.git_lines(self.selection.repository, 'rev-parse', '--short=10', 'HEAD') or ['unknown'])[0]
+            say(f'    liberafx_native of commit {commit}: {slashes(library)}, SHA-256 {hashlib.sha256(library.read_bytes()).hexdigest()[:12].upper()}')
 
     # --- One suite ---------------------------------------------------------------------------------------------------
     def add(self, suite: str, status: str, seconds: float = 0, waits: dict[str, float] | None = None, detail: str = '') -> bool:
@@ -482,7 +491,7 @@ class SuiteRun:
     @contextlib.contextmanager
     def build_locks(self):
         """One run at a time per checkout and per work folder. The .NET builds share the checkout's obj folders and its
-        Core/build-native (LiberaFx.csproj builds liberafx_native there on every build), and the setup builds <work>/native:
+        Core/build-native (LiberaFx.csproj builds liberafx_native there when nobody names a finished one), and the setup builds <work>/native:
         two CMake builds of one build folder at once fail with "Cannot restore timestamp ... generate.stamp: access denied"
         and leave targets unbuilt. Runs in different worktrees still run side by side."""
         locks = engine_lock.EngineLocks()

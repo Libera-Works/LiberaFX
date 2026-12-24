@@ -44,6 +44,15 @@ internal static class Program
         task.GetAwaiter().GetResult();
     }
 
+    /// <summary>#430: which liberafx_native this run loaded, so that a stale one is seen (Tools/liberatools/suite_run.py says which one it built).</summary>
+    private static void TellNativeLibrary()
+    {
+        using var process = System.Diagnostics.Process.GetCurrentProcess();
+        foreach (System.Diagnostics.ProcessModule module in process.Modules)
+            if (Path.GetFileNameWithoutExtension(module.FileName).EndsWith("liberafx_native", StringComparison.OrdinalIgnoreCase))
+                Console.WriteLine($"liberafx_native loaded: {module.FileName}, SHA-256 {Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(module.FileName)))[..12]}");
+    }
+
     [STAThread]
     private static void Main(string[] args)
     {
@@ -59,7 +68,7 @@ internal static class Program
         LiberaFx.Models.Graph.SharedPointNames.Current = LiberaFx.Services.Samples.ParticleSamples.AllSharedNames;
         try { MainCore(args); }
         catch (Exception ex) { Console.Error.WriteLine(ex); Environment.ExitCode = 1; }
-        finally { CompleteTestApplication(); }
+        finally { TellNativeLibrary(); CompleteTestApplication(); }
     }
 
     private static void CompleteTestApplication()

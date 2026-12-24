@@ -76,6 +76,11 @@ class ImpactMap:
         return found
 
 
+def setup_order(setup: dict[str, dict], names: list[str]) -> list[str]:
+    """These parts of the setup, each after those it requires."""
+    return unique([part for name in names for part in [*setup_order(setup, setup[name].get('requires', [])), name]])
+
+
 @dataclasses.dataclass
 class UiTests:
     tests: list[str]

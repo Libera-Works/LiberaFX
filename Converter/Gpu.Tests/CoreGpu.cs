@@ -16,6 +16,8 @@ internal static class CoreGpu
     // Value types of an operand reference (bits 24-27) and of an instruction (GpuInterpreterCore.lsl).
     public const uint FloatType = 0, IntType = 1, UintType = 2, Float2Type = 4, Float3Type = 5, Float4Type = 6;
 
+    private static IntPtr _library;
+
     [ModuleInitializer]
     internal static void Register() => NativeLibrary.SetDllImportResolver(typeof(CoreGpu).Assembly, Resolve);
 
@@ -23,9 +25,19 @@ internal static class CoreGpu
     {
         if (name != "liberafx_native") return IntPtr.Zero;
         foreach (var variable in new[] { "LIBERAFX_NATIVE_TEST_LIBRARY", "LIBERAFX_PREVIEW_NATIVE_LIBRARY" })
-            if (Environment.GetEnvironmentVariable(variable) is { Length: > 0 } file && NativeLibrary.TryLoad(file, out var handle))
-                return handle;
-        return IntPtr.Zero;
+            if (Environment.GetEnvironmentVariable(variable) is { Length: > 0 } file)
+                return Load(file);   // no other one is taken for it
+        return Load(Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "liberafx_native.dll"
+            : OperatingSystem.IsMacOS() ? "libliberafx_native.dylib" : "libliberafx_native.so"));
+    }
+
+    /// <summary>Says which library it is, so that a stale one is seen (#430; Tools/liberatools/suite_run.py says which one it built).</summary>
+    private static IntPtr Load(string file)
+    {
+        if (_library != IntPtr.Zero) return _library;   // the runtime asks once for each function
+        _library = NativeLibrary.Load(file);
+        Console.WriteLine($"liberafx_native loaded: {file}, SHA-256 {Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(file)))[..12]}");
+        return _library;
     }
 
     [StructLayout(LayoutKind.Sequential)]

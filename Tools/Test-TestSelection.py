@@ -448,6 +448,7 @@ SUITES = {
     'variables': {'tier': 'A', 'title': 'variables', 'steps': [
         python("import os; open(os.environ['LIBERAFX_DATA_ROOT'] + '/made', 'w'); print('é data', os.environ['X'], flush=True)",
                env={'LIBERAFX_DATA_ROOT': '{data}', 'X': '{ctestRegex}'}, expect=['{data}/made'], passPattern='^é data \\.$')]},
+    'based': {'tier': 'A', 'title': 'based', 'setup': ['above', 'once'], 'steps': [python("print('based ran')")]},
     'skips': {'tier': 'A', 'title': 'skips', 'steps': [python("print('LIBERA-SKIP [part] {editor:7} not here'); import sys; sys.exit(77)")]},
     'skips-part': {'tier': 'A', 'title': 'skips a part', 'steps': [python("print('LIBERA-SKIP {gpu:x} not here')")]},
     'exits': {'tier': 'B', 'title': 'exits', 'steps': [python('import sys; sys.exit(3)')]},
@@ -481,7 +482,8 @@ class Bench:
     def run(self, suites: str, *arguments) -> tuple[int, str, dict[str, dict], dict]:
         """A --run whose changed file selects the suites. Gives the exit code, the output, the rows and the failed tests."""
         tiers = [{'id': tier, 'name': tier} for tier in 'ABC']
-        self.map.write_text(json.dumps({'tiers': tiers, 'setup': {'once': {'title': 'once', 'steps': [python("print('setup ran')")]}}, 'suites': SUITES,
+        self.map.write_text(json.dumps({'tiers': tiers, 'setup': {'once': {'title': 'once', 'steps': [python("print('setup ran')")]},
+                                                                          'above': {'title': 'above', 'requires': ['once'], 'steps': [python("print('above ran')")]}}, 'suites': SUITES,
                                         'rules': [
             {'name': 'All', 'globs': ['**'], 'suites': suites.split()}, {'name': 'Not this file', 'globs': ['*'], 'exclude': ['readme.*'], 'suites': ['exits']}]}),
             encoding='utf-8')
@@ -509,6 +511,12 @@ def runs(folder: Path) -> None:
                                    '[second] look at')
     check(output.count('\nsetup ran') == 1, f'The setup two suites share ran {output.count(chr(10) + "setup ran")} times.')
     check(rows.get('first', {}).get('LockWait') == 1.5 and rows['first']['MemoryWait'] == 2.5 and '1.5s waiting for engine locks, 2.5s waiting for memory' in output and rows.get('second', {}).get('LockWait') == 0, f'The waits of each suite: {rows}')
+    # #430: a setup that needs another one comes after it, however the suite names them, and each runs once.
+    output, _, _ = bench.expect('based', '', 0, 'based=PASS', 'based ran')
+    check(output.count('\nsetup ran') == output.count('\nabove ran') == 1 and output.index('\nsetup ran') < output.index('\nabove ran'), f'The setup below another one:\n{output}')
+    real = test_selection.setup_order(impact.setup, ['dotnet-bin'])
+    check(real == ['native-library', 'dotnet-bin'] and impact.suites['fixtures-regen']['steps'][0]['env'].get('LiberaFxNative') == '{native}' and '{native' not in json.dumps(impact.suites['gpu-core']) and 'gpu-core' in Selection(paths.REPOSITORY, impact, graph, Request(paths=['Core/Source/Vm/a.cpp'])).selected,
+          f'The .NET program gets the library built just before it, and gpu-core runs one with the flags of the shipped one for every change of Core: {real}')
     # #305: --only-suite runs every named suite and nothing else, and refuses a name it does not know.
     bench.expect('', '--only-suite first,second', 0, 'first=PASS second=PASS', 'first ran', 'second ran')
     bench.expect('first', '--only-suite second', 0, 'second=PASS', '-first ran', '\ncovered')

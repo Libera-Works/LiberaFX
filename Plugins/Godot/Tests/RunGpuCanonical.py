@@ -83,8 +83,9 @@ def run(what: str, command: list[str], variables: dict[str, str]) -> None:
         raise engine_run.RunError(f'{what} failed ({ended.text()}).')
 
 
-def compare(artifact: Path, godot: Path | None) -> None:
-    """godot None: only the copy, its build and the export, which fail minutes before an engine would start."""
+def compare(artifact: Path, godot: Path | None, native: Path | None = None) -> None:
+    """native: a finished liberafx_native; without it the checkout's own is built.
+    godot None: only the copy, its build and the export, which fail minutes before an engine would start."""
     if godot and not godot.is_file():
         raise engine_run.RunError(f'There is no Godot executable {godot}.')
     project = artifact / 'godot-project'
@@ -97,6 +98,8 @@ def compare(artifact: Path, godot: Path | None) -> None:
     for file in (TESTS / 'gpu_canonical.gd', TESTS / 'gpu_particles.generated.gd', TESTS.parent / 'src/Gpu/Shaders/LiberaGpuParticle.cpp'):
         shutil.copy2(file, project)
     (project / 'project.godot').write_text(PROJECT, encoding='utf-8', newline='\n')
+    if native:
+        variables |= {'LiberaFxNative': str(native), 'LIBERAFX_NATIVE_TEST_LIBRARY': str(native)}
     # Release: the checkout has that liberafx_native already; Debug would compile Core once more (#430).
     run("The export of Core's reference values", ['dotnet', 'run', '-c', 'Release', '--project', str(tests), '--', '--export', str(project)], variables)
     if not godot:
@@ -113,10 +116,11 @@ def main() -> int:
     engine = parser.add_mutually_exclusive_group(required=True)
     engine.add_argument('--godot-executable', type=files.full_path)
     engine.add_argument('--export-only', action='store_true', help='without the comparison in Godot')
+    parser.add_argument('--native', type=files.full_path, help='a finished liberafx_native, so that none is built')
     options = parser.parse_args()
     engine_run.open_output()
     try:
-        compare(options.artifact_directory, options.godot_executable)
+        compare(options.artifact_directory, options.godot_executable, options.native)
     except (engine_run.RunError, engine_lock.LockTimeout) as error:
         print(f'FAIL: {error}', file=sys.stderr)
         return 1

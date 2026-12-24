@@ -183,7 +183,7 @@ def show_selection(selection: Selection, options: argparse.Namespace) -> None:
             for why, items in selection.reasons[suite].items():
                 say(f"      because {why}{': ' + some(items, 3) if items else ''}", 'grey')
             if options.show_commands:
-                for step in [step for setup in definition.get('setup', []) for step in impact.setup[setup]['steps']]:
+                for step in [step for setup in test_selection.setup_order(impact.setup, definition.get('setup', [])) for step in impact.setup[setup]['steps']]:
                     say(f'      setup> {steps.show(step, suite)}')
                 for step in definition['steps']:
                     say(f'      > {steps.show(step, suite)}')

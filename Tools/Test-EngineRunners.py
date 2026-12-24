@@ -33,7 +33,7 @@ from pathlib import Path
 folder, words = Path(sys.argv[1]), sys.argv[2:]
 call = folder / f'call-{time.time_ns()}-{os.getpid()}.json'
 with open(call.with_suffix('.part'), 'w', encoding='utf-8') as file:
-    json.dump({'words': words, 'env': {k: v for k, v in os.environ.items() if k.startswith(('LIBERAFX_', 'MSBUILD'))}}, file)
+    json.dump({'words': words, 'env': {k: v for k, v in os.environ.items() if k.upper().startswith(('LIBERAFX', 'MSBUILD'))}}, file)
 call.with_suffix('.part').rename(call)   # whole or not there: a time limit may stop this program at any moment
 case = next((case for case in json.loads((folder / 'cases.json').read_text()) if re.search(case['when'], ' '.join(words))), {})
 log = next((words[i + 1] for i, word in enumerate(words) if word == '-logFile'), None)
@@ -660,6 +660,12 @@ def gpu_canonical(root: Path) -> None:
     alone = Bench(root / 'alone', GODOT_TESTS / 'RunGpuCanonical.py', [])
     code, text = alone.run('--artifact-directory', root / 'export', '--export-only')
     check(code == 0 and [call['words'][0] for call in alone.calls()] == ['dotnet'] and 'engine lock' not in text.lower(), f'GPU canonical: the export alone starts no Godot and takes no lock: {code} {text} {alone.calls()}')
+    # #430: a finished library is used, by the build and by the program; without one, the checkout's own is built.
+    check('LIBERAFXNATIVE' not in map(str.upper, alone.call('--export')['env']), f"GPU canonical: a library that nobody named: {alone.call('--export')}")
+    made = Bench(root / 'made', GODOT_TESTS / 'RunGpuCanonical.py', [])
+    code, text = made.run('--artifact-directory', root / 'export', '--export-only', '--native', root / 'made.dll')
+    given = {name.upper(): value for name, value in made.call('--export')['env'].items()}   # Windows writes them so
+    check(code == 0 and given.get('LIBERAFXNATIVE') == given.get('LIBERAFX_NATIVE_TEST_LIBRARY') == str(root / 'made.dll'), f'GPU canonical: the finished library: {code} {text} {given}')
     alone.play([{'when': '--export', 'exit': 7}])
     check(alone.run('--artifact-directory', root / 'export', '--export-only')[0] == 1, 'GPU canonical: the export alone tells its failure')
 

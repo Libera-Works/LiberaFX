@@ -19,16 +19,18 @@
   "setup": {
     "dotnet-bin": {
       "title": "Build the .NET test binary",
+      "$comment": "requires: with the library of native-library, which is always built first (#430). A library with the flags of the shipped one, without the guard of the tests (LIBERAFX_PENDING_CPU_GUARD), is built and run by gpu-core.",
+      "requires": ["native-library"],
       "steps": [
         { "run": ["dotnet", "build", "Tests/CommentImageSmokeTests.csproj", "-c", "Release", "-o", "{bin}"],
-          "$comment": "It builds a liberafx_native of its own in Core/build-native. The two variables are MSBuild properties: the C++ files of one project compile side by side, together no more than the machine has processors.",
-          "env": { "UseMultiToolTask": "true", "EnforceProcessCountAcrossBuilds": "true" } },
+          "$comment": "The variable is an MSBuild property (Tools/Packaging/Native/LiberaFxNative.targets).",
+          "env": { "LiberaFxNative": "{native}" } },
         { "run": ["dotnet", "restore", "Converter/Cli/LiberaFx.Converter.csproj"] }
       ]
     },
     "native-library": {
       "title": "Build the liberafx_native interop library",
-      "$comment": "Same folder and same options as native-build, without the native tests. For every suite that only loads the library.",
+      "$comment": "Same folder and same options as native-build, without the native tests. For every suite that only loads the library. The two variables are MSBuild properties: the C++ files of one project compile side by side, together no more than the machine has processors.",
       "steps": [
         { "run": ["cmake", "-S", "Core", "-B", "{nativeBuild}", "-DLIBERAFX_BUILD_TESTS=ON", "-DLIBERAFX_BUILD_INTEROP=ON"] },
         { "run": ["cmake", "--build", "{nativeBuild}", "--config", "Release", "--parallel", "--target", "liberafx_native"], "env": { "UseMultiToolTask": "true", "EnforceProcessCountAcrossBuilds": "true" } }
@@ -73,6 +75,7 @@
     "gpu-core": {
       "tier": "L0",
       "title": "LiberaFx.Converter.Gpu and Unreal export contract tests",
+      "$comment": "Builds Core/build-native, whose flags are those of the shipped library, and runs it (#430): every change of Core selects this suite.",
       "steps": [
         { "run": ["dotnet", "run", "--project", "Converter/Gpu.Tests/LiberaFx.Converter.Gpu.Tests.csproj", "-c", "Release"] },
         { "run": ["{python}", "Plugins/Godot/Tests/RunGpuCanonical.py", "--artifact-directory", "{work}/godot-export", "--export-only"] },
@@ -194,7 +197,7 @@
       "steps": [
         {
           "run": ["{python}", ".agents/skills/liberafx-local-test-suites/scripts/regen-fixtures.py", "{fixtures}"],
-          "env": { "LIBERAFX_TEST_BIN": "{bin}", "LIBERAFX_DATA_ROOT": "{data}", "LIBERAFX_PREVIEW_NATIVE_LIBRARY": "{native}", "LIBERAFX_NATIVE_TEST_LIBRARY": "{native}" },
+          "env": { "LIBERAFX_TEST_BIN": "{bin}", "LiberaFxNative": "{native}", "LIBERAFX_DATA_ROOT": "{data}", "LIBERAFX_PREVIEW_NATIVE_LIBRARY": "{native}", "LIBERAFX_NATIVE_TEST_LIBRARY": "{native}" },
           "expect": [
             "{fixtures}/particle-sprite", "{fixtures}/rhi", "{fixtures}/cpu", "{fixtures}/procedural", "{fixtures}/topo",
             "{fixtures}/sd", "{fixtures}/wf", "{fixtures}/f2d", "{fixtures}/model-draw", "{fixtures}/gpu-model.lfxp",
@@ -320,7 +323,7 @@
           "run": ["{python}", "Tools/Invoke-WithEngineLock.py", "--engine", "godot", "--purpose", "Godot shader compile check (Select-Tests)",
                   "--", "{bin}/CommentImageSmokeTests.exe", "--shader-sdk-godot", "{godotExe}"]
         },
-        { "run": ["{python}", "Plugins/Godot/Tests/RunGpuCanonical.py", "--artifact-directory", "{work}/godot-canonical", "--godot-executable", "{godotExe}"] },
+        { "run": ["{python}", "Plugins/Godot/Tests/RunGpuCanonical.py", "--artifact-directory", "{work}/godot-canonical", "--godot-executable", "{godotExe}", "--native", "{native}"] },
         { "run": ["{python}", ".agents/skills/liberafx-local-test-suites/scripts/run-godot-smokes.py", "--godot-exe", "{godotExe}", "--build-dir", "{godotBuildDir}", "--fixtures", "{fixtures}", "--output", "{work}/godot", "--smokes", "{godotSmokes}", "--test-bin", "{bin}"] }
       ]
     },
