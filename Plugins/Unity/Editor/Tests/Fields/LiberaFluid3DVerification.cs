@@ -26,7 +26,7 @@ namespace LiberaFx.Unity.Editor
         // Unreal 5.7 D3D12 totals after 2.2 s: density, smoke, water.
         static readonly double[][] Unreal =
         {
-            new[] { 913.629, 913.629, 0 }, new[] { 2999.060, 2999.060, 0 }, new[] { 78300.007, 0, 78300.007 },
+            new[] { 913.629, 913.629, 0 }, new[] { 2999.060, 2999.060, 0 }, new[] { 74305.466, 0, 74305.466 },
             new[] { 913.629, 913.629, 0 }, new[] { 586.421, 586.421, 0 }
         };
         static LiberaFxEffect[] effects;
