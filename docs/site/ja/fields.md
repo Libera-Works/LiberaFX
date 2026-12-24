@@ -238,7 +238,7 @@ CPU Particle の生成・更新ステージに **World Field** を置き、Field
 | **Along**・**Tangent** | リボン形の Field で、リボンに沿った 0〜1 の位置とその向き。 |
 | **Captured**・**Time Since Captured**・**Capture Order** | 覚える Field で、一番近いパーティクルが捕まったか、何秒前か、何番目か（0 が最初）。 |
 
-**World Field (Scalar)** と **World Field (Vector3)** は、出力を 1 つだけ値として読みます。GPU パーティクルはカーネルの中で同じ出力を読めます。Fluid 2D と Fluid 3D は、フィールドで押せます（**Pushed by**）。[GPU Particle](gpu-particles.md)・[Fluid](fluid.md#push-the-fluid-with-world-fields-wind) を参照してください。
+**World Field (Scalar)** と **World Field (Vector3)** は、出力を 1 つだけ値として読みます。GPU パーティクルはカーネルの中で同じ出力を読めます。Fluid 2D と Fluid 3D は、Field で押せます（**Pushed by**）。[GPU Particle](gpu-particles.md)・[Fluid](fluid.md#push-the-fluid-with-world-fields-wind) を参照してください。
 
 <span id="surfaces-sdf-field"></span>
 

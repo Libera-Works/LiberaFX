@@ -91,6 +91,9 @@ void sampling()
     const double first[3] = {9.5, 0.5, 0.5};
     sample = wf::sample(*view, 0, first);
     LIBERAFX_CHECK(near(sample.velocity[1], 1) && near(sample.influence, 0.5));
+    // On the face, also when a turned fluid rounds the point out by a hair: inside.
+    const double face[3] = {9.5, 0.5, -1e-6};
+    LIBERAFX_CHECK(near(wf::sample(*view, 0, face).velocity[1], 1));
     // Outside the box: nothing.
     const double outside[3] = {9.5, 3, 0.5};
     sample = wf::sample(*view, 0, outside);

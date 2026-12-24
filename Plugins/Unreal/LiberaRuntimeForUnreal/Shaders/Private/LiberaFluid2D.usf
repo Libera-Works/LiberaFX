@@ -691,7 +691,10 @@ float4 LiberaWorldFieldFluid(uint header, float3 p, inout float temperature)
     float3 g = float3(dot(r0, h), dot(r1, h), dot(r2, h));
     float3 size = float3(dims);
     float4 sum = float4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return float4(0.0, 0.0, 0.0, -1.0);
+    // A point on the face counts as inside, also when the turn of the fluid rounds it out (kLbFluidFaceCells).
+    float3 low = g + 0.01;
+    float3 high = size + 0.01 - g;
+    if (!(low.x >= 0.0 && low.y >= 0.0 && low.z >= 0.0 && high.x >= 0.0 && high.y >= 0.0 && high.z >= 0.0)) return float4(0.0, 0.0, 0.0, -1.0);
     if (cells == 0u) return sum;
     float3 u = clamp(g - 0.5, float3(0.0, 0.0, 0.0), size - 1.0);
     int3 i0 = min(int3(floor(u)), dims - 1);

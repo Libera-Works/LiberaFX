@@ -82,7 +82,7 @@ public static class GpuBuiltInPack
 {
     public const string Id = "libera.nodes.gpu";
     public const uint Numbers = 1024;
-    public const uint TableHash = 0xca0ebb69u;
+    public const uint TableHash = 0xf0852f24u;
 
     /// <summary>The full name of every instruction, by number; empty where there is none.</summary>
     internal static readonly string[] InstructionNames =

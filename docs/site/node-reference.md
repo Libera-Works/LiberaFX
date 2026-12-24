@@ -3707,6 +3707,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 - **Inputs:** None
 - **Outputs:** Field `field`: `Field`
 - **Usable in:** Local Field
+- **Needs from the engine:** Fluids ([what each renderer can draw](engine-differences.md#renderers))
 - **Settings and defaults:**
   - Texture `assetPath` (`string`): `""`
   - U axis (0 X, 1 Y, 2 Z) `axisU` (`int`): `0`

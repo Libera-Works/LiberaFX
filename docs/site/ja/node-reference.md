@@ -3707,6 +3707,7 @@ title: 標準ノード図鑑
 - **入力:** なし
 - **出力:** Field `field`: `Field`
 - **使える場所:** Local Field
+- **エンジンに必要な機能:** 流体（[レンダラーごとの表](engine-differences.md#renderers)）
 - **設定と既定値:**
   - テクスチャ `assetPath` (`string`): `""`
   - U 軸（0 X、1 Y、2 Z） `axisU` (`int`): `0`

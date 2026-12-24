@@ -751,7 +751,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    // A point on the face counts as inside, also when the turn of the fluid rounds it out (kLbFluidFaceCells).
+    vec3 low = g + 0.01;
+    vec3 high = size + 0.01 - g;
+    if (!(low.x >= 0.0 && low.y >= 0.0 && low.z >= 0.0 && high.x >= 0.0 && high.y >= 0.0 && high.z >= 0.0)) return vec4(0.0, 0.0, 0.0, -1.0);
     if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
@@ -788,13 +791,13 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
-    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+)LFX"
+R"LFX(    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
     {
         float ring = length(vec2(p.x, p.z)) - size.x;
         return length(vec2(ring, p.y)) - size.y;
-)LFX"
-R"LFX(    }
+    }
     return p.y;
 }
 
@@ -1053,12 +1056,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
-            vec3 core = at;
+)LFX"
+R"LFX(            vec3 core = at;
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
-)LFX"
-R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
+                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
@@ -1291,13 +1294,13 @@ R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) 
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
-        distanceOut = signedDistance;
+)LFX"
+R"LFX(        distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
         vec3 push = vec3(0.0, 0.0, 0.0);
-)LFX"
-R"LFX(        if (mode == 0u) push = normal;
+        if (mode == 0u) push = normal;
         else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
         else if (mode == 2u)
         {
@@ -1548,7 +1551,8 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     if (cell.x < 0 || cell.x >= int(pc.Grid.x))
     {
-        velocity.x = -velocity.x;
+)LFX"
+R"LFX(        velocity.x = -velocity.x;
     }
     if (cell.y < 0 || cell.y >= int(pc.Grid.y))
     {
@@ -1558,8 +1562,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
 {
-)LFX"
-R"LFX(    if (int(pc.Model.x + 0.5) == 1)
+    if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
         if (cell.y == int(pc.Grid.y) - 1) velocity.y = 0.0;
@@ -1811,7 +1814,8 @@ void AdvectVelocityMain(uvec3 id)
     }
     else advected = LiberaFluidSample0(previous).xy;
     advected *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
-    _Write0[index]=vec4(LiberaFluidBoundary(advected, cell), 0, 0);
+)LFX"
+R"LFX(    _Write0[index]=vec4(LiberaFluidBoundary(advected, cell), 0, 0);
 }
 
 void ApplyForcesMain(uvec3 id)
@@ -1819,8 +1823,7 @@ void ApplyForcesMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
-)LFX"
-R"LFX(    vec2 velocity = LiberaFluidLoad0(cell).xy;
+    vec2 velocity = LiberaFluidLoad0(cell).xy;
     float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
@@ -2085,11 +2088,11 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
 
 // liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.
 void FieldGridMain(uvec3 id) { LiberaFluidReduce(id, 64, 32768); }
-void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
+)LFX"
+R"LFX(void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
 
 // Model 4, a Flow Map: red and green (0.5 = no flow) are the velocity along the two axes, Force.xy what full means; Source.w is
-)LFX"
-R"LFX(// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
+// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
 void FlowMapMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -2893,7 +2896,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    // A point on the face counts as inside, also when the turn of the fluid rounds it out (kLbFluidFaceCells).
+    vec3 low = g + 0.01;
+    vec3 high = size + 0.01 - g;
+    if (!(low.x >= 0.0 && low.y >= 0.0 && low.z >= 0.0 && high.x >= 0.0 && high.y >= 0.0 && high.z >= 0.0)) return vec4(0.0, 0.0, 0.0, -1.0);
     if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
@@ -2930,13 +2936,13 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
-    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+)LFX"
+R"LFX(    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
     {
         float ring = length(vec2(p.x, p.z)) - size.x;
         return length(vec2(ring, p.y)) - size.y;
-)LFX"
-R"LFX(    }
+    }
     return p.y;
 }
 
@@ -3195,12 +3201,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
-            vec3 core = at;
+)LFX"
+R"LFX(            vec3 core = at;
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
-)LFX"
-R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
+                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
@@ -3433,13 +3439,13 @@ R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) 
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
-        distanceOut = signedDistance;
+)LFX"
+R"LFX(        distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
         vec3 push = vec3(0.0, 0.0, 0.0);
-)LFX"
-R"LFX(        if (mode == 0u) push = normal;
+        if (mode == 0u) push = normal;
         else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
         else if (mode == 2u)
         {
@@ -3690,7 +3696,8 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     if (cell.x < 0 || cell.x >= int(pc.Grid.x))
     {
-        velocity.x = -velocity.x;
+)LFX"
+R"LFX(        velocity.x = -velocity.x;
     }
     if (cell.y < 0 || cell.y >= int(pc.Grid.y))
     {
@@ -3700,8 +3707,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
 {
-)LFX"
-R"LFX(    if (int(pc.Model.x + 0.5) == 1)
+    if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
         if (cell.y == int(pc.Grid.y) - 1) velocity.y = 0.0;
@@ -3953,7 +3959,8 @@ void AdvectVelocityMain(uvec3 id)
     }
     else advected = LiberaFluidSample0(previous).xy;
     advected *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
-    _Write0[index]=vec4(LiberaFluidBoundary(advected, cell), 0, 0);
+)LFX"
+R"LFX(    _Write0[index]=vec4(LiberaFluidBoundary(advected, cell), 0, 0);
 }
 
 void ApplyForcesMain(uvec3 id)
@@ -3961,8 +3968,7 @@ void ApplyForcesMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
-)LFX"
-R"LFX(    vec2 velocity = LiberaFluidLoad0(cell).xy;
+    vec2 velocity = LiberaFluidLoad0(cell).xy;
     float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
@@ -4227,11 +4233,11 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
 
 // liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.
 void FieldGridMain(uvec3 id) { LiberaFluidReduce(id, 64, 32768); }
-void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
+)LFX"
+R"LFX(void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
 
 // Model 4, a Flow Map: red and green (0.5 = no flow) are the velocity along the two axes, Force.xy what full means; Source.w is
-)LFX"
-R"LFX(// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
+// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
 void FlowMapMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -5035,7 +5041,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    // A point on the face counts as inside, also when the turn of the fluid rounds it out (kLbFluidFaceCells).
+    vec3 low = g + 0.01;
+    vec3 high = size + 0.01 - g;
+    if (!(low.x >= 0.0 && low.y >= 0.0 && low.z >= 0.0 && high.x >= 0.0 && high.y >= 0.0 && high.z >= 0.0)) return vec4(0.0, 0.0, 0.0, -1.0);
     if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
@@ -5072,13 +5081,13 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
-    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+)LFX"
+R"LFX(    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
     {
         float ring = length(vec2(p.x, p.z)) - size.x;
         return length(vec2(ring, p.y)) - size.y;
-)LFX"
-R"LFX(    }
+    }
     return p.y;
 }
 
@@ -5337,12 +5346,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
-            vec3 core = at;
+)LFX"
+R"LFX(            vec3 core = at;
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
-)LFX"
-R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
+                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
@@ -5575,13 +5584,13 @@ R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) 
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
-        distanceOut = signedDistance;
+)LFX"
+R"LFX(        distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
         vec3 push = vec3(0.0, 0.0, 0.0);
-)LFX"
-R"LFX(        if (mode == 0u) push = normal;
+        if (mode == 0u) push = normal;
         else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
         else if (mode == 2u)
         {
@@ -5832,7 +5841,8 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     if (cell.x < 0 || cell.x >= int(pc.Grid.x))
     {
-        velocity.x = -velocity.x;
+)LFX"
+R"LFX(        velocity.x = -velocity.x;
     }
     if (cell.y < 0 || cell.y >= int(pc.Grid.y))
     {
@@ -5842,8 +5852,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
 {
-)LFX"
-R"LFX(    if (int(pc.Model.x + 0.5) == 1)
+    if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
         if (cell.y == int(pc.Grid.y) - 1) velocity.y = 0.0;
@@ -6095,7 +6104,8 @@ void AdvectVelocityMain(uvec3 id)
     }
     else advected = LiberaFluidSample0(previous).xy;
     advected *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
-    _Write0[index]=vec4(LiberaFluidBoundary(advected, cell), 0, 0);
+)LFX"
+R"LFX(    _Write0[index]=vec4(LiberaFluidBoundary(advected, cell), 0, 0);
 }
 
 void ApplyForcesMain(uvec3 id)
@@ -6103,8 +6113,7 @@ void ApplyForcesMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
-)LFX"
-R"LFX(    vec2 velocity = LiberaFluidLoad0(cell).xy;
+    vec2 velocity = LiberaFluidLoad0(cell).xy;
     float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
@@ -6369,11 +6378,11 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
 
 // liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.
 void FieldGridMain(uvec3 id) { LiberaFluidReduce(id, 64, 32768); }
-void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
+)LFX"
+R"LFX(void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
 
 // Model 4, a Flow Map: red and green (0.5 = no flow) are the velocity along the two axes, Force.xy what full means; Source.w is
-)LFX"
-R"LFX(// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
+// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
 void FlowMapMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -7177,7 +7186,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    // A point on the face counts as inside, also when the turn of the fluid rounds it out (kLbFluidFaceCells).
+    vec3 low = g + 0.01;
+    vec3 high = size + 0.01 - g;
+    if (!(low.x >= 0.0 && low.y >= 0.0 && low.z >= 0.0 && high.x >= 0.0 && high.y >= 0.0 && high.z >= 0.0)) return vec4(0.0, 0.0, 0.0, -1.0);
     if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
@@ -7214,13 +7226,13 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
-    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+)LFX"
+R"LFX(    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
     {
         float ring = length(vec2(p.x, p.z)) - size.x;
         return length(vec2(ring, p.y)) - size.y;
-)LFX"
-R"LFX(    }
+    }
     return p.y;
 }
 
@@ -7479,12 +7491,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
-            vec3 core = at;
+)LFX"
+R"LFX(            vec3 core = at;
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
-)LFX"
-R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
+                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
@@ -7717,13 +7729,13 @@ R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) 
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
-        distanceOut = signedDistance;
+)LFX"
+R"LFX(        distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
         vec3 push = vec3(0.0, 0.0, 0.0);
-)LFX"
-R"LFX(        if (mode == 0u) push = normal;
+        if (mode == 0u) push = normal;
         else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
         else if (mode == 2u)
         {
@@ -7974,7 +7986,8 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     if (cell.x < 0 || cell.x >= int(pc.Grid.x))
     {
-        velocity.x = -velocity.x;
+)LFX"
+R"LFX(        velocity.x = -velocity.x;
     }
     if (cell.y < 0 || cell.y >= int(pc.Grid.y))
     {
@@ -7984,8 +7997,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
 {
-)LFX"
-R"LFX(    if (int(pc.Model.x + 0.5) == 1)
+    if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
         if (cell.y == int(pc.Grid.y) - 1) velocity.y = 0.0;
@@ -8237,7 +8249,8 @@ void AdvectVelocityMain(uvec3 id)
     }
     else advected = LiberaFluidSample0(previous).xy;
     advected *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
-    _Write0[index]=vec4(LiberaFluidBoundary(advected, cell), 0, 0);
+)LFX"
+R"LFX(    _Write0[index]=vec4(LiberaFluidBoundary(advected, cell), 0, 0);
 }
 
 void ApplyForcesMain(uvec3 id)
@@ -8245,8 +8258,7 @@ void ApplyForcesMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
-)LFX"
-R"LFX(    vec2 velocity = LiberaFluidLoad0(cell).xy;
+    vec2 velocity = LiberaFluidLoad0(cell).xy;
     float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
@@ -8511,11 +8523,11 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
 
 // liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.
 void FieldGridMain(uvec3 id) { LiberaFluidReduce(id, 64, 32768); }
-void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
+)LFX"
+R"LFX(void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
 
 // Model 4, a Flow Map: red and green (0.5 = no flow) are the velocity along the two axes, Force.xy what full means; Source.w is
-)LFX"
-R"LFX(// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
+// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
 void FlowMapMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -9319,7 +9331,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    // A point on the face counts as inside, also when the turn of the fluid rounds it out (kLbFluidFaceCells).
+    vec3 low = g + 0.01;
+    vec3 high = size + 0.01 - g;
+    if (!(low.x >= 0.0 && low.y >= 0.0 && low.z >= 0.0 && high.x >= 0.0 && high.y >= 0.0 && high.z >= 0.0)) return vec4(0.0, 0.0, 0.0, -1.0);
     if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
@@ -9356,13 +9371,13 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
-    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+)LFX"
+R"LFX(    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
     {
         float ring = length(vec2(p.x, p.z)) - size.x;
         return length(vec2(ring, p.y)) - size.y;
-)LFX"
-R"LFX(    }
+    }
     return p.y;
 }
 
@@ -9621,12 +9636,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
-            vec3 core = at;
+)LFX"
+R"LFX(            vec3 core = at;
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
-)LFX"
-R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
+                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
@@ -9859,13 +9874,13 @@ R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) 
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
-        distanceOut = signedDistance;
+)LFX"
+R"LFX(        distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
         vec3 push = vec3(0.0, 0.0, 0.0);
-)LFX"
-R"LFX(        if (mode == 0u) push = normal;
+        if (mode == 0u) push = normal;
         else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
         else if (mode == 2u)
         {
@@ -10116,7 +10131,8 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     if (cell.x < 0 || cell.x >= int(pc.Grid.x))
     {
-        velocity.x = -velocity.x;
+)LFX"
+R"LFX(        velocity.x = -velocity.x;
     }
     if (cell.y < 0 || cell.y >= int(pc.Grid.y))
     {
@@ -10126,8 +10142,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
 {
-)LFX"
-R"LFX(    if (int(pc.Model.x + 0.5) == 1)
+    if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
         if (cell.y == int(pc.Grid.y) - 1) velocity.y = 0.0;
@@ -10379,7 +10394,8 @@ void AdvectVelocityMain(uvec3 id)
     }
     else advected = LiberaFluidSample0(previous).xy;
     advected *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
-    _Write0[index]=vec4(LiberaFluidBoundary(advected, cell), 0, 0);
+)LFX"
+R"LFX(    _Write0[index]=vec4(LiberaFluidBoundary(advected, cell), 0, 0);
 }
 
 void ApplyForcesMain(uvec3 id)
@@ -10387,8 +10403,7 @@ void ApplyForcesMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
-)LFX"
-R"LFX(    vec2 velocity = LiberaFluidLoad0(cell).xy;
+    vec2 velocity = LiberaFluidLoad0(cell).xy;
     float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
@@ -10653,11 +10668,11 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
 
 // liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.
 void FieldGridMain(uvec3 id) { LiberaFluidReduce(id, 64, 32768); }
-void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
+)LFX"
+R"LFX(void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
 
 // Model 4, a Flow Map: red and green (0.5 = no flow) are the velocity along the two axes, Force.xy what full means; Source.w is
-)LFX"
-R"LFX(// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
+// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
 void FlowMapMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -11461,7 +11476,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    // A point on the face counts as inside, also when the turn of the fluid rounds it out (kLbFluidFaceCells).
+    vec3 low = g + 0.01;
+    vec3 high = size + 0.01 - g;
+    if (!(low.x >= 0.0 && low.y >= 0.0 && low.z >= 0.0 && high.x >= 0.0 && high.y >= 0.0 && high.z >= 0.0)) return vec4(0.0, 0.0, 0.0, -1.0);
     if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
@@ -11498,13 +11516,13 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
-    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+)LFX"
+R"LFX(    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
     {
         float ring = length(vec2(p.x, p.z)) - size.x;
         return length(vec2(ring, p.y)) - size.y;
-)LFX"
-R"LFX(    }
+    }
     return p.y;
 }
 
@@ -11763,12 +11781,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
-            vec3 core = at;
+)LFX"
+R"LFX(            vec3 core = at;
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
-)LFX"
-R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
+                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
@@ -12001,13 +12019,13 @@ R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) 
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
-        distanceOut = signedDistance;
+)LFX"
+R"LFX(        distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
         vec3 push = vec3(0.0, 0.0, 0.0);
-)LFX"
-R"LFX(        if (mode == 0u) push = normal;
+        if (mode == 0u) push = normal;
         else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
         else if (mode == 2u)
         {
@@ -12258,7 +12276,8 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     if (cell.x < 0 || cell.x >= int(pc.Grid.x))
     {
-        velocity.x = -velocity.x;
+)LFX"
+R"LFX(        velocity.x = -velocity.x;
     }
     if (cell.y < 0 || cell.y >= int(pc.Grid.y))
     {
@@ -12268,8 +12287,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
 {
-)LFX"
-R"LFX(    if (int(pc.Model.x + 0.5) == 1)
+    if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
         if (cell.y == int(pc.Grid.y) - 1) velocity.y = 0.0;
@@ -12521,7 +12539,8 @@ void AdvectVelocityMain(uvec3 id)
     }
     else advected = LiberaFluidSample0(previous).xy;
     advected *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
-    _Write0[index]=vec4(LiberaFluidBoundary(advected, cell), 0, 0);
+)LFX"
+R"LFX(    _Write0[index]=vec4(LiberaFluidBoundary(advected, cell), 0, 0);
 }
 
 void ApplyForcesMain(uvec3 id)
@@ -12529,8 +12548,7 @@ void ApplyForcesMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
-)LFX"
-R"LFX(    vec2 velocity = LiberaFluidLoad0(cell).xy;
+    vec2 velocity = LiberaFluidLoad0(cell).xy;
     float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
@@ -12795,11 +12813,11 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
 
 // liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.
 void FieldGridMain(uvec3 id) { LiberaFluidReduce(id, 64, 32768); }
-void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
+)LFX"
+R"LFX(void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
 
 // Model 4, a Flow Map: red and green (0.5 = no flow) are the velocity along the two axes, Force.xy what full means; Source.w is
-)LFX"
-R"LFX(// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
+// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
 void FlowMapMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -13603,7 +13621,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    // A point on the face counts as inside, also when the turn of the fluid rounds it out (kLbFluidFaceCells).
+    vec3 low = g + 0.01;
+    vec3 high = size + 0.01 - g;
+    if (!(low.x >= 0.0 && low.y >= 0.0 && low.z >= 0.0 && high.x >= 0.0 && high.y >= 0.0 && high.z >= 0.0)) return vec4(0.0, 0.0, 0.0, -1.0);
     if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
@@ -13640,13 +13661,13 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
-    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+)LFX"
+R"LFX(    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
     {
         float ring = length(vec2(p.x, p.z)) - size.x;
         return length(vec2(ring, p.y)) - size.y;
-)LFX"
-R"LFX(    }
+    }
     return p.y;
 }
 
@@ -13905,12 +13926,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
-            vec3 core = at;
+)LFX"
+R"LFX(            vec3 core = at;
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
-)LFX"
-R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
+                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
@@ -14143,13 +14164,13 @@ R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) 
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
-        distanceOut = signedDistance;
+)LFX"
+R"LFX(        distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
         vec3 push = vec3(0.0, 0.0, 0.0);
-)LFX"
-R"LFX(        if (mode == 0u) push = normal;
+        if (mode == 0u) push = normal;
         else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
         else if (mode == 2u)
         {
@@ -14400,7 +14421,8 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     if (cell.x < 0 || cell.x >= int(pc.Grid.x))
     {
-        velocity.x = -velocity.x;
+)LFX"
+R"LFX(        velocity.x = -velocity.x;
     }
     if (cell.y < 0 || cell.y >= int(pc.Grid.y))
     {
@@ -14410,8 +14432,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
 {
-)LFX"
-R"LFX(    if (int(pc.Model.x + 0.5) == 1)
+    if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
         if (cell.y == int(pc.Grid.y) - 1) velocity.y = 0.0;
@@ -14663,7 +14684,8 @@ void AdvectVelocityMain(uvec3 id)
     }
     else advected = LiberaFluidSample0(previous).xy;
     advected *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
-    _Write0[index]=vec4(LiberaFluidBoundary(advected, cell), 0, 0);
+)LFX"
+R"LFX(    _Write0[index]=vec4(LiberaFluidBoundary(advected, cell), 0, 0);
 }
 
 void ApplyForcesMain(uvec3 id)
@@ -14671,8 +14693,7 @@ void ApplyForcesMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
-)LFX"
-R"LFX(    vec2 velocity = LiberaFluidLoad0(cell).xy;
+    vec2 velocity = LiberaFluidLoad0(cell).xy;
     float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
@@ -14937,11 +14958,11 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
 
 // liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.
 void FieldGridMain(uvec3 id) { LiberaFluidReduce(id, 64, 32768); }
-void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
+)LFX"
+R"LFX(void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
 
 // Model 4, a Flow Map: red and green (0.5 = no flow) are the velocity along the two axes, Force.xy what full means; Source.w is
-)LFX"
-R"LFX(// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
+// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
 void FlowMapMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -15745,7 +15766,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    // A point on the face counts as inside, also when the turn of the fluid rounds it out (kLbFluidFaceCells).
+    vec3 low = g + 0.01;
+    vec3 high = size + 0.01 - g;
+    if (!(low.x >= 0.0 && low.y >= 0.0 && low.z >= 0.0 && high.x >= 0.0 && high.y >= 0.0 && high.z >= 0.0)) return vec4(0.0, 0.0, 0.0, -1.0);
     if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
@@ -15782,13 +15806,13 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
-    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+)LFX"
+R"LFX(    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
     {
         float ring = length(vec2(p.x, p.z)) - size.x;
         return length(vec2(ring, p.y)) - size.y;
-)LFX"
-R"LFX(    }
+    }
     return p.y;
 }
 
@@ -16047,12 +16071,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
-            vec3 core = at;
+)LFX"
+R"LFX(            vec3 core = at;
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
-)LFX"
-R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
+                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
@@ -16285,13 +16309,13 @@ R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) 
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
-        distanceOut = signedDistance;
+)LFX"
+R"LFX(        distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
         vec3 push = vec3(0.0, 0.0, 0.0);
-)LFX"
-R"LFX(        if (mode == 0u) push = normal;
+        if (mode == 0u) push = normal;
         else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
         else if (mode == 2u)
         {
@@ -16542,7 +16566,8 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     if (cell.x < 0 || cell.x >= int(pc.Grid.x))
     {
-        velocity.x = -velocity.x;
+)LFX"
+R"LFX(        velocity.x = -velocity.x;
     }
     if (cell.y < 0 || cell.y >= int(pc.Grid.y))
     {
@@ -16552,8 +16577,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
 {
-)LFX"
-R"LFX(    if (int(pc.Model.x + 0.5) == 1)
+    if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
         if (cell.y == int(pc.Grid.y) - 1) velocity.y = 0.0;
@@ -16805,7 +16829,8 @@ void AdvectVelocityMain(uvec3 id)
     }
     else advected = LiberaFluidSample0(previous).xy;
     advected *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
-    _Write0[index]=vec4(LiberaFluidBoundary(advected, cell), 0, 0);
+)LFX"
+R"LFX(    _Write0[index]=vec4(LiberaFluidBoundary(advected, cell), 0, 0);
 }
 
 void ApplyForcesMain(uvec3 id)
@@ -16813,8 +16838,7 @@ void ApplyForcesMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
-)LFX"
-R"LFX(    vec2 velocity = LiberaFluidLoad0(cell).xy;
+    vec2 velocity = LiberaFluidLoad0(cell).xy;
     float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
@@ -17079,11 +17103,11 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
 
 // liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.
 void FieldGridMain(uvec3 id) { LiberaFluidReduce(id, 64, 32768); }
-void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
+)LFX"
+R"LFX(void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
 
 // Model 4, a Flow Map: red and green (0.5 = no flow) are the velocity along the two axes, Force.xy what full means; Source.w is
-)LFX"
-R"LFX(// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
+// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
 void FlowMapMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -17887,7 +17911,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    // A point on the face counts as inside, also when the turn of the fluid rounds it out (kLbFluidFaceCells).
+    vec3 low = g + 0.01;
+    vec3 high = size + 0.01 - g;
+    if (!(low.x >= 0.0 && low.y >= 0.0 && low.z >= 0.0 && high.x >= 0.0 && high.y >= 0.0 && high.z >= 0.0)) return vec4(0.0, 0.0, 0.0, -1.0);
     if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
@@ -17924,13 +17951,13 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
-    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+)LFX"
+R"LFX(    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
     {
         float ring = length(vec2(p.x, p.z)) - size.x;
         return length(vec2(ring, p.y)) - size.y;
-)LFX"
-R"LFX(    }
+    }
     return p.y;
 }
 
@@ -18189,12 +18216,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
-            vec3 core = at;
+)LFX"
+R"LFX(            vec3 core = at;
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
-)LFX"
-R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
+                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
@@ -18427,13 +18454,13 @@ R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) 
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
-        distanceOut = signedDistance;
+)LFX"
+R"LFX(        distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
         vec3 push = vec3(0.0, 0.0, 0.0);
-)LFX"
-R"LFX(        if (mode == 0u) push = normal;
+        if (mode == 0u) push = normal;
         else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
         else if (mode == 2u)
         {
@@ -18684,7 +18711,8 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     if (cell.x < 0 || cell.x >= int(pc.Grid.x))
     {
-        velocity.x = -velocity.x;
+)LFX"
+R"LFX(        velocity.x = -velocity.x;
     }
     if (cell.y < 0 || cell.y >= int(pc.Grid.y))
     {
@@ -18694,8 +18722,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
 {
-)LFX"
-R"LFX(    if (int(pc.Model.x + 0.5) == 1)
+    if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
         if (cell.y == int(pc.Grid.y) - 1) velocity.y = 0.0;
@@ -18947,7 +18974,8 @@ void AdvectVelocityMain(uvec3 id)
     }
     else advected = LiberaFluidSample0(previous).xy;
     advected *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
-    _Write0[index]=vec4(LiberaFluidBoundary(advected, cell), 0, 0);
+)LFX"
+R"LFX(    _Write0[index]=vec4(LiberaFluidBoundary(advected, cell), 0, 0);
 }
 
 void ApplyForcesMain(uvec3 id)
@@ -18955,8 +18983,7 @@ void ApplyForcesMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
-)LFX"
-R"LFX(    vec2 velocity = LiberaFluidLoad0(cell).xy;
+    vec2 velocity = LiberaFluidLoad0(cell).xy;
     float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
@@ -19221,11 +19248,11 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
 
 // liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.
 void FieldGridMain(uvec3 id) { LiberaFluidReduce(id, 64, 32768); }
-void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
+)LFX"
+R"LFX(void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
 
 // Model 4, a Flow Map: red and green (0.5 = no flow) are the velocity along the two axes, Force.xy what full means; Source.w is
-)LFX"
-R"LFX(// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
+// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
 void FlowMapMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -20029,7 +20056,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    // A point on the face counts as inside, also when the turn of the fluid rounds it out (kLbFluidFaceCells).
+    vec3 low = g + 0.01;
+    vec3 high = size + 0.01 - g;
+    if (!(low.x >= 0.0 && low.y >= 0.0 && low.z >= 0.0 && high.x >= 0.0 && high.y >= 0.0 && high.z >= 0.0)) return vec4(0.0, 0.0, 0.0, -1.0);
     if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
@@ -20066,13 +20096,13 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
-    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+)LFX"
+R"LFX(    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
     {
         float ring = length(vec2(p.x, p.z)) - size.x;
         return length(vec2(ring, p.y)) - size.y;
-)LFX"
-R"LFX(    }
+    }
     return p.y;
 }
 
@@ -20331,12 +20361,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
-            vec3 core = at;
+)LFX"
+R"LFX(            vec3 core = at;
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
-)LFX"
-R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
+                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
@@ -20569,13 +20599,13 @@ R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) 
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
-        distanceOut = signedDistance;
+)LFX"
+R"LFX(        distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
         vec3 push = vec3(0.0, 0.0, 0.0);
-)LFX"
-R"LFX(        if (mode == 0u) push = normal;
+        if (mode == 0u) push = normal;
         else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
         else if (mode == 2u)
         {
@@ -20826,7 +20856,8 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     if (cell.x < 0 || cell.x >= int(pc.Grid.x))
     {
-        velocity.x = -velocity.x;
+)LFX"
+R"LFX(        velocity.x = -velocity.x;
     }
     if (cell.y < 0 || cell.y >= int(pc.Grid.y))
     {
@@ -20836,8 +20867,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
 {
-)LFX"
-R"LFX(    if (int(pc.Model.x + 0.5) == 1)
+    if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
         if (cell.y == int(pc.Grid.y) - 1) velocity.y = 0.0;
@@ -21089,7 +21119,8 @@ void AdvectVelocityMain(uvec3 id)
     }
     else advected = LiberaFluidSample0(previous).xy;
     advected *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
-    _Write0[index]=vec4(LiberaFluidBoundary(advected, cell), 0, 0);
+)LFX"
+R"LFX(    _Write0[index]=vec4(LiberaFluidBoundary(advected, cell), 0, 0);
 }
 
 void ApplyForcesMain(uvec3 id)
@@ -21097,8 +21128,7 @@ void ApplyForcesMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
-)LFX"
-R"LFX(    vec2 velocity = LiberaFluidLoad0(cell).xy;
+    vec2 velocity = LiberaFluidLoad0(cell).xy;
     float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
@@ -21363,11 +21393,11 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
 
 // liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.
 void FieldGridMain(uvec3 id) { LiberaFluidReduce(id, 64, 32768); }
-void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
+)LFX"
+R"LFX(void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
 
 // Model 4, a Flow Map: red and green (0.5 = no flow) are the velocity along the two axes, Force.xy what full means; Source.w is
-)LFX"
-R"LFX(// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
+// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
 void FlowMapMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -22171,7 +22201,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    // A point on the face counts as inside, also when the turn of the fluid rounds it out (kLbFluidFaceCells).
+    vec3 low = g + 0.01;
+    vec3 high = size + 0.01 - g;
+    if (!(low.x >= 0.0 && low.y >= 0.0 && low.z >= 0.0 && high.x >= 0.0 && high.y >= 0.0 && high.z >= 0.0)) return vec4(0.0, 0.0, 0.0, -1.0);
     if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
@@ -22208,13 +22241,13 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
-    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+)LFX"
+R"LFX(    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
     {
         float ring = length(vec2(p.x, p.z)) - size.x;
         return length(vec2(ring, p.y)) - size.y;
-)LFX"
-R"LFX(    }
+    }
     return p.y;
 }
 
@@ -22473,12 +22506,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
-            vec3 core = at;
+)LFX"
+R"LFX(            vec3 core = at;
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
-)LFX"
-R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
+                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
@@ -22711,13 +22744,13 @@ R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) 
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
-        distanceOut = signedDistance;
+)LFX"
+R"LFX(        distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
         vec3 push = vec3(0.0, 0.0, 0.0);
-)LFX"
-R"LFX(        if (mode == 0u) push = normal;
+        if (mode == 0u) push = normal;
         else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
         else if (mode == 2u)
         {
@@ -22968,7 +23001,8 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     if (cell.x < 0 || cell.x >= int(pc.Grid.x))
     {
-        velocity.x = -velocity.x;
+)LFX"
+R"LFX(        velocity.x = -velocity.x;
     }
     if (cell.y < 0 || cell.y >= int(pc.Grid.y))
     {
@@ -22978,8 +23012,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
 {
-)LFX"
-R"LFX(    if (int(pc.Model.x + 0.5) == 1)
+    if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
         if (cell.y == int(pc.Grid.y) - 1) velocity.y = 0.0;
@@ -23231,7 +23264,8 @@ void AdvectVelocityMain(uvec3 id)
     }
     else advected = LiberaFluidSample0(previous).xy;
     advected *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
-    _Write0[index]=vec4(LiberaFluidBoundary(advected, cell), 0, 0);
+)LFX"
+R"LFX(    _Write0[index]=vec4(LiberaFluidBoundary(advected, cell), 0, 0);
 }
 
 void ApplyForcesMain(uvec3 id)
@@ -23239,8 +23273,7 @@ void ApplyForcesMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
-)LFX"
-R"LFX(    vec2 velocity = LiberaFluidLoad0(cell).xy;
+    vec2 velocity = LiberaFluidLoad0(cell).xy;
     float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
@@ -23505,11 +23538,11 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
 
 // liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.
 void FieldGridMain(uvec3 id) { LiberaFluidReduce(id, 64, 32768); }
-void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
+)LFX"
+R"LFX(void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
 
 // Model 4, a Flow Map: red and green (0.5 = no flow) are the velocity along the two axes, Force.xy what full means; Source.w is
-)LFX"
-R"LFX(// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
+// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
 void FlowMapMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -24313,7 +24346,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    // A point on the face counts as inside, also when the turn of the fluid rounds it out (kLbFluidFaceCells).
+    vec3 low = g + 0.01;
+    vec3 high = size + 0.01 - g;
+    if (!(low.x >= 0.0 && low.y >= 0.0 && low.z >= 0.0 && high.x >= 0.0 && high.y >= 0.0 && high.z >= 0.0)) return vec4(0.0, 0.0, 0.0, -1.0);
     if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
@@ -24350,13 +24386,13 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
-    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+)LFX"
+R"LFX(    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
     {
         float ring = length(vec2(p.x, p.z)) - size.x;
         return length(vec2(ring, p.y)) - size.y;
-)LFX"
-R"LFX(    }
+    }
     return p.y;
 }
 
@@ -24615,12 +24651,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
-            vec3 core = at;
+)LFX"
+R"LFX(            vec3 core = at;
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
-)LFX"
-R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
+                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
@@ -24853,13 +24889,13 @@ R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) 
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
-        distanceOut = signedDistance;
+)LFX"
+R"LFX(        distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
         vec3 push = vec3(0.0, 0.0, 0.0);
-)LFX"
-R"LFX(        if (mode == 0u) push = normal;
+        if (mode == 0u) push = normal;
         else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
         else if (mode == 2u)
         {
@@ -25110,7 +25146,8 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     if (cell.x < 0 || cell.x >= int(pc.Grid.x))
     {
-        velocity.x = -velocity.x;
+)LFX"
+R"LFX(        velocity.x = -velocity.x;
     }
     if (cell.y < 0 || cell.y >= int(pc.Grid.y))
     {
@@ -25120,8 +25157,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
 {
-)LFX"
-R"LFX(    if (int(pc.Model.x + 0.5) == 1)
+    if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
         if (cell.y == int(pc.Grid.y) - 1) velocity.y = 0.0;
@@ -25373,7 +25409,8 @@ void AdvectVelocityMain(uvec3 id)
     }
     else advected = LiberaFluidSample0(previous).xy;
     advected *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
-    _Write0[index]=vec4(LiberaFluidBoundary(advected, cell), 0, 0);
+)LFX"
+R"LFX(    _Write0[index]=vec4(LiberaFluidBoundary(advected, cell), 0, 0);
 }
 
 void ApplyForcesMain(uvec3 id)
@@ -25381,8 +25418,7 @@ void ApplyForcesMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
-)LFX"
-R"LFX(    vec2 velocity = LiberaFluidLoad0(cell).xy;
+    vec2 velocity = LiberaFluidLoad0(cell).xy;
     float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
@@ -25647,11 +25683,11 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
 
 // liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.
 void FieldGridMain(uvec3 id) { LiberaFluidReduce(id, 64, 32768); }
-void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
+)LFX"
+R"LFX(void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
 
 // Model 4, a Flow Map: red and green (0.5 = no flow) are the velocity along the two axes, Force.xy what full means; Source.w is
-)LFX"
-R"LFX(// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
+// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
 void FlowMapMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -26455,7 +26491,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    // A point on the face counts as inside, also when the turn of the fluid rounds it out (kLbFluidFaceCells).
+    vec3 low = g + 0.01;
+    vec3 high = size + 0.01 - g;
+    if (!(low.x >= 0.0 && low.y >= 0.0 && low.z >= 0.0 && high.x >= 0.0 && high.y >= 0.0 && high.z >= 0.0)) return vec4(0.0, 0.0, 0.0, -1.0);
     if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
@@ -26492,13 +26531,13 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
-    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+)LFX"
+R"LFX(    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
     {
         float ring = length(vec2(p.x, p.z)) - size.x;
         return length(vec2(ring, p.y)) - size.y;
-)LFX"
-R"LFX(    }
+    }
     return p.y;
 }
 
@@ -26757,12 +26796,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
-            vec3 core = at;
+)LFX"
+R"LFX(            vec3 core = at;
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
-)LFX"
-R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
+                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
@@ -26995,13 +27034,13 @@ R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) 
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
-        distanceOut = signedDistance;
+)LFX"
+R"LFX(        distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
         vec3 push = vec3(0.0, 0.0, 0.0);
-)LFX"
-R"LFX(        if (mode == 0u) push = normal;
+        if (mode == 0u) push = normal;
         else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
         else if (mode == 2u)
         {
@@ -27252,7 +27291,8 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     if (cell.x < 0 || cell.x >= int(pc.Grid.x))
     {
-        velocity.x = -velocity.x;
+)LFX"
+R"LFX(        velocity.x = -velocity.x;
     }
     if (cell.y < 0 || cell.y >= int(pc.Grid.y))
     {
@@ -27262,8 +27302,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
 {
-)LFX"
-R"LFX(    if (int(pc.Model.x + 0.5) == 1)
+    if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
         if (cell.y == int(pc.Grid.y) - 1) velocity.y = 0.0;
@@ -27515,7 +27554,8 @@ void AdvectVelocityMain(uvec3 id)
     }
     else advected = LiberaFluidSample0(previous).xy;
     advected *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
-    _Write0[index]=vec4(LiberaFluidBoundary(advected, cell), 0, 0);
+)LFX"
+R"LFX(    _Write0[index]=vec4(LiberaFluidBoundary(advected, cell), 0, 0);
 }
 
 void ApplyForcesMain(uvec3 id)
@@ -27523,8 +27563,7 @@ void ApplyForcesMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
-)LFX"
-R"LFX(    vec2 velocity = LiberaFluidLoad0(cell).xy;
+    vec2 velocity = LiberaFluidLoad0(cell).xy;
     float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
@@ -27789,11 +27828,11 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
 
 // liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.
 void FieldGridMain(uvec3 id) { LiberaFluidReduce(id, 64, 32768); }
-void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
+)LFX"
+R"LFX(void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
 
 // Model 4, a Flow Map: red and green (0.5 = no flow) are the velocity along the two axes, Force.xy what full means; Source.w is
-)LFX"
-R"LFX(// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
+// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
 void FlowMapMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -28597,7 +28636,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    // A point on the face counts as inside, also when the turn of the fluid rounds it out (kLbFluidFaceCells).
+    vec3 low = g + 0.01;
+    vec3 high = size + 0.01 - g;
+    if (!(low.x >= 0.0 && low.y >= 0.0 && low.z >= 0.0 && high.x >= 0.0 && high.y >= 0.0 && high.z >= 0.0)) return vec4(0.0, 0.0, 0.0, -1.0);
     if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
@@ -28634,13 +28676,13 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
-    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+)LFX"
+R"LFX(    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
     {
         float ring = length(vec2(p.x, p.z)) - size.x;
         return length(vec2(ring, p.y)) - size.y;
-)LFX"
-R"LFX(    }
+    }
     return p.y;
 }
 
@@ -28899,12 +28941,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
-            vec3 core = at;
+)LFX"
+R"LFX(            vec3 core = at;
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
-)LFX"
-R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
+                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
@@ -29137,13 +29179,13 @@ R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) 
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
-        distanceOut = signedDistance;
+)LFX"
+R"LFX(        distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
         vec3 push = vec3(0.0, 0.0, 0.0);
-)LFX"
-R"LFX(        if (mode == 0u) push = normal;
+        if (mode == 0u) push = normal;
         else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
         else if (mode == 2u)
         {
@@ -29394,7 +29436,8 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     if (cell.x < 0 || cell.x >= int(pc.Grid.x))
     {
-        velocity.x = -velocity.x;
+)LFX"
+R"LFX(        velocity.x = -velocity.x;
     }
     if (cell.y < 0 || cell.y >= int(pc.Grid.y))
     {
@@ -29404,8 +29447,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
 {
-)LFX"
-R"LFX(    if (int(pc.Model.x + 0.5) == 1)
+    if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
         if (cell.y == int(pc.Grid.y) - 1) velocity.y = 0.0;
@@ -29657,7 +29699,8 @@ void AdvectVelocityMain(uvec3 id)
     }
     else advected = LiberaFluidSample0(previous).xy;
     advected *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
-    _Write0[index]=vec4(LiberaFluidBoundary(advected, cell), 0, 0);
+)LFX"
+R"LFX(    _Write0[index]=vec4(LiberaFluidBoundary(advected, cell), 0, 0);
 }
 
 void ApplyForcesMain(uvec3 id)
@@ -29665,8 +29708,7 @@ void ApplyForcesMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
-)LFX"
-R"LFX(    vec2 velocity = LiberaFluidLoad0(cell).xy;
+    vec2 velocity = LiberaFluidLoad0(cell).xy;
     float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
@@ -29931,11 +29973,11 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
 
 // liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.
 void FieldGridMain(uvec3 id) { LiberaFluidReduce(id, 64, 32768); }
-void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
+)LFX"
+R"LFX(void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
 
 // Model 4, a Flow Map: red and green (0.5 = no flow) are the velocity along the two axes, Force.xy what full means; Source.w is
-)LFX"
-R"LFX(// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
+// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
 void FlowMapMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -30739,7 +30781,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    // A point on the face counts as inside, also when the turn of the fluid rounds it out (kLbFluidFaceCells).
+    vec3 low = g + 0.01;
+    vec3 high = size + 0.01 - g;
+    if (!(low.x >= 0.0 && low.y >= 0.0 && low.z >= 0.0 && high.x >= 0.0 && high.y >= 0.0 && high.z >= 0.0)) return vec4(0.0, 0.0, 0.0, -1.0);
     if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
@@ -30776,13 +30821,13 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
-    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+)LFX"
+R"LFX(    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
     {
         float ring = length(vec2(p.x, p.z)) - size.x;
         return length(vec2(ring, p.y)) - size.y;
-)LFX"
-R"LFX(    }
+    }
     return p.y;
 }
 
@@ -31041,12 +31086,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
-            vec3 core = at;
+)LFX"
+R"LFX(            vec3 core = at;
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
-)LFX"
-R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
+                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
@@ -31279,13 +31324,13 @@ R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) 
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
-        distanceOut = signedDistance;
+)LFX"
+R"LFX(        distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
         vec3 push = vec3(0.0, 0.0, 0.0);
-)LFX"
-R"LFX(        if (mode == 0u) push = normal;
+        if (mode == 0u) push = normal;
         else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
         else if (mode == 2u)
         {
@@ -31536,7 +31581,8 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     if (cell.x < 0 || cell.x >= int(pc.Grid.x))
     {
-        velocity.x = -velocity.x;
+)LFX"
+R"LFX(        velocity.x = -velocity.x;
     }
     if (cell.y < 0 || cell.y >= int(pc.Grid.y))
     {
@@ -31546,8 +31592,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
 {
-)LFX"
-R"LFX(    if (int(pc.Model.x + 0.5) == 1)
+    if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
         if (cell.y == int(pc.Grid.y) - 1) velocity.y = 0.0;
@@ -31799,7 +31844,8 @@ void AdvectVelocityMain(uvec3 id)
     }
     else advected = LiberaFluidSample0(previous).xy;
     advected *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
-    _Write0[index]=vec4(LiberaFluidBoundary(advected, cell), 0, 0);
+)LFX"
+R"LFX(    _Write0[index]=vec4(LiberaFluidBoundary(advected, cell), 0, 0);
 }
 
 void ApplyForcesMain(uvec3 id)
@@ -31807,8 +31853,7 @@ void ApplyForcesMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
-)LFX"
-R"LFX(    vec2 velocity = LiberaFluidLoad0(cell).xy;
+    vec2 velocity = LiberaFluidLoad0(cell).xy;
     float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
@@ -32073,11 +32118,11 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
 
 // liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.
 void FieldGridMain(uvec3 id) { LiberaFluidReduce(id, 64, 32768); }
-void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
+)LFX"
+R"LFX(void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
 
 // Model 4, a Flow Map: red and green (0.5 = no flow) are the velocity along the two axes, Force.xy what full means; Source.w is
-)LFX"
-R"LFX(// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
+// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
 void FlowMapMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -32881,7 +32926,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    // A point on the face counts as inside, also when the turn of the fluid rounds it out (kLbFluidFaceCells).
+    vec3 low = g + 0.01;
+    vec3 high = size + 0.01 - g;
+    if (!(low.x >= 0.0 && low.y >= 0.0 && low.z >= 0.0 && high.x >= 0.0 && high.y >= 0.0 && high.z >= 0.0)) return vec4(0.0, 0.0, 0.0, -1.0);
     if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
@@ -32918,13 +32966,13 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
-    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+)LFX"
+R"LFX(    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
     {
         float ring = length(vec2(p.x, p.z)) - size.x;
         return length(vec2(ring, p.y)) - size.y;
-)LFX"
-R"LFX(    }
+    }
     return p.y;
 }
 
@@ -33183,12 +33231,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
-            vec3 core = at;
+)LFX"
+R"LFX(            vec3 core = at;
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
-)LFX"
-R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
+                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
@@ -33421,13 +33469,13 @@ R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) 
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
-        distanceOut = signedDistance;
+)LFX"
+R"LFX(        distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
         vec3 push = vec3(0.0, 0.0, 0.0);
-)LFX"
-R"LFX(        if (mode == 0u) push = normal;
+        if (mode == 0u) push = normal;
         else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
         else if (mode == 2u)
         {
@@ -33678,7 +33726,8 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     if (cell.x < 0 || cell.x >= int(pc.Grid.x))
     {
-        velocity.x = -velocity.x;
+)LFX"
+R"LFX(        velocity.x = -velocity.x;
     }
     if (cell.y < 0 || cell.y >= int(pc.Grid.y))
     {
@@ -33688,8 +33737,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
 {
-)LFX"
-R"LFX(    if (int(pc.Model.x + 0.5) == 1)
+    if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
         if (cell.y == int(pc.Grid.y) - 1) velocity.y = 0.0;
@@ -33941,7 +33989,8 @@ void AdvectVelocityMain(uvec3 id)
     }
     else advected = LiberaFluidSample0(previous).xy;
     advected *= LiberaMathExp(-pc.Domain.z * pc.Grid.z);
-    _Write0[index]=vec4(LiberaFluidBoundary(advected, cell), 0, 0);
+)LFX"
+R"LFX(    _Write0[index]=vec4(LiberaFluidBoundary(advected, cell), 0, 0);
 }
 
 void ApplyForcesMain(uvec3 id)
@@ -33949,8 +33998,7 @@ void ApplyForcesMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
-)LFX"
-R"LFX(    vec2 velocity = LiberaFluidLoad0(cell).xy;
+    vec2 velocity = LiberaFluidLoad0(cell).xy;
     float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
@@ -34215,11 +34263,11 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
 
 // liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.
 void FieldGridMain(uvec3 id) { LiberaFluidReduce(id, 64, 32768); }
-void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
+)LFX"
+R"LFX(void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
 
 // Model 4, a Flow Map: red and green (0.5 = no flow) are the velocity along the two axes, Force.xy what full means; Source.w is
-)LFX"
-R"LFX(// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
+// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
 void FlowMapMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;

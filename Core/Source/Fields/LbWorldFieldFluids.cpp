@@ -13,6 +13,9 @@ namespace liberafx::world_field::detail
 {
 namespace world_field_fluids_detail
 {
+// A point on the face of a fluid counts as inside, also when a turn rounds it out: this part of a cell (WorldField.lsl).
+constexpr auto kLbFluidFaceCells = .01;
+
 std::uint32_t floatBits(double value) noexcept
 {
     const auto f = static_cast<float>(value);
@@ -150,7 +153,8 @@ void sampleFluids(const Binding &binding, const double p[3], Sample &result, dou
         double g[3];
         transformPoint(fluid->worldToGrid, p, g);
         auto contained = true;
-        for (auto k = 0; k < 3 && contained; ++k) contained = g[k] >= 0 && g[k] <= static_cast<double>(fluid->dims[k]);
+        for (auto k = 0; k < 3 && contained; ++k)
+            contained = g[k] >= -kLbFluidFaceCells && g[k] <= static_cast<double>(fluid->dims[k]) + kLbFluidFaceCells;
         if (!contained) continue;
         double v[3], d = 0, t = 0;
         lookup(*fluid, g, v, d, t);

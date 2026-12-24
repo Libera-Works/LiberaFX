@@ -75,8 +75,8 @@ inline constexpr std::uint32_t kLbGpuInstructionLimit = 89;
 // #294: the pack these operators belong to by name, the first number of other packs, and this table's hash.
 inline constexpr char kLbGpuBuiltInPack[] = "libera.nodes.gpu";
 inline constexpr std::uint32_t kLbGpuPackNumbers = 1024;
-inline constexpr std::uint32_t kLbGpuBuiltInTableHash = 0xca0ebb69u;
-inline constexpr std::uint32_t kLbGpuBuiltInPacketHash = 0x2ca636d8u; // LGPK header word 6
+inline constexpr std::uint32_t kLbGpuBuiltInTableHash = 0xf0852f24u;
+inline constexpr std::uint32_t kLbGpuBuiltInPacketHash = 0x4b9eaf53u; // LGPK header word 6
 inline constexpr std::uint32_t kLbGpuTableInstructionBytes = 32;
 inline constexpr std::uint32_t kLbGpuTableParticleStride = 80;
 

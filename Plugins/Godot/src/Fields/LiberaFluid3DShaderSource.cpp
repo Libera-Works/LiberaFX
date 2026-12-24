@@ -760,7 +760,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    // A point on the face counts as inside, also when the turn of the fluid rounds it out (kLbFluidFaceCells).
+    vec3 low = g + 0.01;
+    vec3 high = size + 0.01 - g;
+    if (!(low.x >= 0.0 && low.y >= 0.0 && low.z >= 0.0 && high.x >= 0.0 && high.y >= 0.0 && high.z >= 0.0)) return vec4(0.0, 0.0, 0.0, -1.0);
     if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
@@ -788,12 +791,12 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+)LFX"
+R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
-)LFX"
-R"LFX(    if (primitive == 1u)
+    if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
@@ -1055,12 +1058,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
-)LFX"
-R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
@@ -1293,12 +1296,12 @@ R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+)LFX"
+R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-)LFX"
-R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -1547,7 +1550,8 @@ uint LiberaFluid3DIndex(ivec3 cell)
 
 vec3 LiberaFluid3DCellSize()
 {
-    return pc.Domain.xyz / pc.Grid.xyz;
+)LFX"
+R"LFX(    return pc.Domain.xyz / pc.Grid.xyz;
 }
 
 // Cell centre in domain metres.
@@ -1561,8 +1565,7 @@ vec4 LiberaFluid3DLoad0(ivec3 cell)
     return _Read0[LiberaFluid3DIndex(cell)];
 }
 
-)LFX"
-R"LFX(vec4 LiberaFluid3DLoad1(ivec3 cell)
+vec4 LiberaFluid3DLoad1(ivec3 cell)
 {
     return _Read1[LiberaFluid3DIndex(cell)];
 }
@@ -1840,7 +1843,8 @@ void ApplyForcesMain(uvec3 id)
     float confinement = pc.Domain.w;
     if (confinement > 0.0)
     {
-        vec3 h = LiberaFluid3DCellSize();
+)LFX"
+R"LFX(        vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
@@ -1850,8 +1854,7 @@ void ApplyForcesMain(uvec3 id)
         if (magnitude > 0.00001)
         {
             vec3 n = gradient / magnitude;
-)LFX"
-R"LFX(            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
+            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
     acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
@@ -2075,7 +2078,8 @@ void CollectMain(uvec3 id)
     vec3 scaled = position / pc.Cell;
     vec3 floored = floor(scaled);
     vec3 grid = floored + 512.0;
-    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
+)LFX"
+R"LFX(    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
     {
         atomicAdd(_Cells[1u],1u);
         return;
@@ -2096,8 +2100,7 @@ void CollectMain(uvec3 id)
             atomicAdd(_Cells[base + 1u],1u);
             atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
-)LFX"
-R"LFX(            atomicAdd(_Cells[base + 4u],offset.z);
+            atomicAdd(_Cells[base + 4u],offset.z);
             return;
         }
     }
@@ -2868,7 +2871,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    // A point on the face counts as inside, also when the turn of the fluid rounds it out (kLbFluidFaceCells).
+    vec3 low = g + 0.01;
+    vec3 high = size + 0.01 - g;
+    if (!(low.x >= 0.0 && low.y >= 0.0 && low.z >= 0.0 && high.x >= 0.0 && high.y >= 0.0 && high.z >= 0.0)) return vec4(0.0, 0.0, 0.0, -1.0);
     if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
@@ -2896,12 +2902,12 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+)LFX"
+R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
-)LFX"
-R"LFX(    if (primitive == 1u)
+    if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
@@ -3163,12 +3169,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
-)LFX"
-R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
@@ -3401,12 +3407,12 @@ R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+)LFX"
+R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-)LFX"
-R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -3655,7 +3661,8 @@ uint LiberaFluid3DIndex(ivec3 cell)
 
 vec3 LiberaFluid3DCellSize()
 {
-    return pc.Domain.xyz / pc.Grid.xyz;
+)LFX"
+R"LFX(    return pc.Domain.xyz / pc.Grid.xyz;
 }
 
 // Cell centre in domain metres.
@@ -3669,8 +3676,7 @@ vec4 LiberaFluid3DLoad0(ivec3 cell)
     return _Read0[LiberaFluid3DIndex(cell)];
 }
 
-)LFX"
-R"LFX(vec4 LiberaFluid3DLoad1(ivec3 cell)
+vec4 LiberaFluid3DLoad1(ivec3 cell)
 {
     return _Read1[LiberaFluid3DIndex(cell)];
 }
@@ -3948,7 +3954,8 @@ void ApplyForcesMain(uvec3 id)
     float confinement = pc.Domain.w;
     if (confinement > 0.0)
     {
-        vec3 h = LiberaFluid3DCellSize();
+)LFX"
+R"LFX(        vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
@@ -3958,8 +3965,7 @@ void ApplyForcesMain(uvec3 id)
         if (magnitude > 0.00001)
         {
             vec3 n = gradient / magnitude;
-)LFX"
-R"LFX(            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
+            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
     acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
@@ -4183,7 +4189,8 @@ void CollectMain(uvec3 id)
     vec3 scaled = position / pc.Cell;
     vec3 floored = floor(scaled);
     vec3 grid = floored + 512.0;
-    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
+)LFX"
+R"LFX(    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
     {
         atomicAdd(_Cells[1u],1u);
         return;
@@ -4204,8 +4211,7 @@ void CollectMain(uvec3 id)
             atomicAdd(_Cells[base + 1u],1u);
             atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
-)LFX"
-R"LFX(            atomicAdd(_Cells[base + 4u],offset.z);
+            atomicAdd(_Cells[base + 4u],offset.z);
             return;
         }
     }
@@ -4976,7 +4982,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    // A point on the face counts as inside, also when the turn of the fluid rounds it out (kLbFluidFaceCells).
+    vec3 low = g + 0.01;
+    vec3 high = size + 0.01 - g;
+    if (!(low.x >= 0.0 && low.y >= 0.0 && low.z >= 0.0 && high.x >= 0.0 && high.y >= 0.0 && high.z >= 0.0)) return vec4(0.0, 0.0, 0.0, -1.0);
     if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
@@ -5004,12 +5013,12 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+)LFX"
+R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
-)LFX"
-R"LFX(    if (primitive == 1u)
+    if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
@@ -5271,12 +5280,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
-)LFX"
-R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
@@ -5509,12 +5518,12 @@ R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+)LFX"
+R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-)LFX"
-R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -5763,7 +5772,8 @@ uint LiberaFluid3DIndex(ivec3 cell)
 
 vec3 LiberaFluid3DCellSize()
 {
-    return pc.Domain.xyz / pc.Grid.xyz;
+)LFX"
+R"LFX(    return pc.Domain.xyz / pc.Grid.xyz;
 }
 
 // Cell centre in domain metres.
@@ -5777,8 +5787,7 @@ vec4 LiberaFluid3DLoad0(ivec3 cell)
     return _Read0[LiberaFluid3DIndex(cell)];
 }
 
-)LFX"
-R"LFX(vec4 LiberaFluid3DLoad1(ivec3 cell)
+vec4 LiberaFluid3DLoad1(ivec3 cell)
 {
     return _Read1[LiberaFluid3DIndex(cell)];
 }
@@ -6056,7 +6065,8 @@ void ApplyForcesMain(uvec3 id)
     float confinement = pc.Domain.w;
     if (confinement > 0.0)
     {
-        vec3 h = LiberaFluid3DCellSize();
+)LFX"
+R"LFX(        vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
@@ -6066,8 +6076,7 @@ void ApplyForcesMain(uvec3 id)
         if (magnitude > 0.00001)
         {
             vec3 n = gradient / magnitude;
-)LFX"
-R"LFX(            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
+            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
     acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
@@ -6291,7 +6300,8 @@ void CollectMain(uvec3 id)
     vec3 scaled = position / pc.Cell;
     vec3 floored = floor(scaled);
     vec3 grid = floored + 512.0;
-    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
+)LFX"
+R"LFX(    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
     {
         atomicAdd(_Cells[1u],1u);
         return;
@@ -6312,8 +6322,7 @@ void CollectMain(uvec3 id)
             atomicAdd(_Cells[base + 1u],1u);
             atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
-)LFX"
-R"LFX(            atomicAdd(_Cells[base + 4u],offset.z);
+            atomicAdd(_Cells[base + 4u],offset.z);
             return;
         }
     }
@@ -7084,7 +7093,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    // A point on the face counts as inside, also when the turn of the fluid rounds it out (kLbFluidFaceCells).
+    vec3 low = g + 0.01;
+    vec3 high = size + 0.01 - g;
+    if (!(low.x >= 0.0 && low.y >= 0.0 && low.z >= 0.0 && high.x >= 0.0 && high.y >= 0.0 && high.z >= 0.0)) return vec4(0.0, 0.0, 0.0, -1.0);
     if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
@@ -7112,12 +7124,12 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+)LFX"
+R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
-)LFX"
-R"LFX(    if (primitive == 1u)
+    if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
@@ -7379,12 +7391,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
-)LFX"
-R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
@@ -7617,12 +7629,12 @@ R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+)LFX"
+R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-)LFX"
-R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -7871,7 +7883,8 @@ uint LiberaFluid3DIndex(ivec3 cell)
 
 vec3 LiberaFluid3DCellSize()
 {
-    return pc.Domain.xyz / pc.Grid.xyz;
+)LFX"
+R"LFX(    return pc.Domain.xyz / pc.Grid.xyz;
 }
 
 // Cell centre in domain metres.
@@ -7885,8 +7898,7 @@ vec4 LiberaFluid3DLoad0(ivec3 cell)
     return _Read0[LiberaFluid3DIndex(cell)];
 }
 
-)LFX"
-R"LFX(vec4 LiberaFluid3DLoad1(ivec3 cell)
+vec4 LiberaFluid3DLoad1(ivec3 cell)
 {
     return _Read1[LiberaFluid3DIndex(cell)];
 }
@@ -8164,7 +8176,8 @@ void ApplyForcesMain(uvec3 id)
     float confinement = pc.Domain.w;
     if (confinement > 0.0)
     {
-        vec3 h = LiberaFluid3DCellSize();
+)LFX"
+R"LFX(        vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
@@ -8174,8 +8187,7 @@ void ApplyForcesMain(uvec3 id)
         if (magnitude > 0.00001)
         {
             vec3 n = gradient / magnitude;
-)LFX"
-R"LFX(            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
+            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
     acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
@@ -8399,7 +8411,8 @@ void CollectMain(uvec3 id)
     vec3 scaled = position / pc.Cell;
     vec3 floored = floor(scaled);
     vec3 grid = floored + 512.0;
-    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
+)LFX"
+R"LFX(    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
     {
         atomicAdd(_Cells[1u],1u);
         return;
@@ -8420,8 +8433,7 @@ void CollectMain(uvec3 id)
             atomicAdd(_Cells[base + 1u],1u);
             atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
-)LFX"
-R"LFX(            atomicAdd(_Cells[base + 4u],offset.z);
+            atomicAdd(_Cells[base + 4u],offset.z);
             return;
         }
     }
@@ -9192,7 +9204,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    // A point on the face counts as inside, also when the turn of the fluid rounds it out (kLbFluidFaceCells).
+    vec3 low = g + 0.01;
+    vec3 high = size + 0.01 - g;
+    if (!(low.x >= 0.0 && low.y >= 0.0 && low.z >= 0.0 && high.x >= 0.0 && high.y >= 0.0 && high.z >= 0.0)) return vec4(0.0, 0.0, 0.0, -1.0);
     if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
@@ -9220,12 +9235,12 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+)LFX"
+R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
-)LFX"
-R"LFX(    if (primitive == 1u)
+    if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
@@ -9487,12 +9502,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
-)LFX"
-R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
@@ -9725,12 +9740,12 @@ R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+)LFX"
+R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-)LFX"
-R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -9979,7 +9994,8 @@ uint LiberaFluid3DIndex(ivec3 cell)
 
 vec3 LiberaFluid3DCellSize()
 {
-    return pc.Domain.xyz / pc.Grid.xyz;
+)LFX"
+R"LFX(    return pc.Domain.xyz / pc.Grid.xyz;
 }
 
 // Cell centre in domain metres.
@@ -9993,8 +10009,7 @@ vec4 LiberaFluid3DLoad0(ivec3 cell)
     return _Read0[LiberaFluid3DIndex(cell)];
 }
 
-)LFX"
-R"LFX(vec4 LiberaFluid3DLoad1(ivec3 cell)
+vec4 LiberaFluid3DLoad1(ivec3 cell)
 {
     return _Read1[LiberaFluid3DIndex(cell)];
 }
@@ -10272,7 +10287,8 @@ void ApplyForcesMain(uvec3 id)
     float confinement = pc.Domain.w;
     if (confinement > 0.0)
     {
-        vec3 h = LiberaFluid3DCellSize();
+)LFX"
+R"LFX(        vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
@@ -10282,8 +10298,7 @@ void ApplyForcesMain(uvec3 id)
         if (magnitude > 0.00001)
         {
             vec3 n = gradient / magnitude;
-)LFX"
-R"LFX(            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
+            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
     acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
@@ -10507,7 +10522,8 @@ void CollectMain(uvec3 id)
     vec3 scaled = position / pc.Cell;
     vec3 floored = floor(scaled);
     vec3 grid = floored + 512.0;
-    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
+)LFX"
+R"LFX(    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
     {
         atomicAdd(_Cells[1u],1u);
         return;
@@ -10528,8 +10544,7 @@ void CollectMain(uvec3 id)
             atomicAdd(_Cells[base + 1u],1u);
             atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
-)LFX"
-R"LFX(            atomicAdd(_Cells[base + 4u],offset.z);
+            atomicAdd(_Cells[base + 4u],offset.z);
             return;
         }
     }
@@ -11300,7 +11315,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    // A point on the face counts as inside, also when the turn of the fluid rounds it out (kLbFluidFaceCells).
+    vec3 low = g + 0.01;
+    vec3 high = size + 0.01 - g;
+    if (!(low.x >= 0.0 && low.y >= 0.0 && low.z >= 0.0 && high.x >= 0.0 && high.y >= 0.0 && high.z >= 0.0)) return vec4(0.0, 0.0, 0.0, -1.0);
     if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
@@ -11328,12 +11346,12 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+)LFX"
+R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
-)LFX"
-R"LFX(    if (primitive == 1u)
+    if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
@@ -11595,12 +11613,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
-)LFX"
-R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
@@ -11833,12 +11851,12 @@ R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+)LFX"
+R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-)LFX"
-R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -12087,7 +12105,8 @@ uint LiberaFluid3DIndex(ivec3 cell)
 
 vec3 LiberaFluid3DCellSize()
 {
-    return pc.Domain.xyz / pc.Grid.xyz;
+)LFX"
+R"LFX(    return pc.Domain.xyz / pc.Grid.xyz;
 }
 
 // Cell centre in domain metres.
@@ -12101,8 +12120,7 @@ vec4 LiberaFluid3DLoad0(ivec3 cell)
     return _Read0[LiberaFluid3DIndex(cell)];
 }
 
-)LFX"
-R"LFX(vec4 LiberaFluid3DLoad1(ivec3 cell)
+vec4 LiberaFluid3DLoad1(ivec3 cell)
 {
     return _Read1[LiberaFluid3DIndex(cell)];
 }
@@ -12380,7 +12398,8 @@ void ApplyForcesMain(uvec3 id)
     float confinement = pc.Domain.w;
     if (confinement > 0.0)
     {
-        vec3 h = LiberaFluid3DCellSize();
+)LFX"
+R"LFX(        vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
@@ -12390,8 +12409,7 @@ void ApplyForcesMain(uvec3 id)
         if (magnitude > 0.00001)
         {
             vec3 n = gradient / magnitude;
-)LFX"
-R"LFX(            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
+            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
     acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
@@ -12615,7 +12633,8 @@ void CollectMain(uvec3 id)
     vec3 scaled = position / pc.Cell;
     vec3 floored = floor(scaled);
     vec3 grid = floored + 512.0;
-    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
+)LFX"
+R"LFX(    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
     {
         atomicAdd(_Cells[1u],1u);
         return;
@@ -12636,8 +12655,7 @@ void CollectMain(uvec3 id)
             atomicAdd(_Cells[base + 1u],1u);
             atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
-)LFX"
-R"LFX(            atomicAdd(_Cells[base + 4u],offset.z);
+            atomicAdd(_Cells[base + 4u],offset.z);
             return;
         }
     }
@@ -13408,7 +13426,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    // A point on the face counts as inside, also when the turn of the fluid rounds it out (kLbFluidFaceCells).
+    vec3 low = g + 0.01;
+    vec3 high = size + 0.01 - g;
+    if (!(low.x >= 0.0 && low.y >= 0.0 && low.z >= 0.0 && high.x >= 0.0 && high.y >= 0.0 && high.z >= 0.0)) return vec4(0.0, 0.0, 0.0, -1.0);
     if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
@@ -13436,12 +13457,12 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+)LFX"
+R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
-)LFX"
-R"LFX(    if (primitive == 1u)
+    if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
@@ -13703,12 +13724,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
-)LFX"
-R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
@@ -13941,12 +13962,12 @@ R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+)LFX"
+R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-)LFX"
-R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -14195,7 +14216,8 @@ uint LiberaFluid3DIndex(ivec3 cell)
 
 vec3 LiberaFluid3DCellSize()
 {
-    return pc.Domain.xyz / pc.Grid.xyz;
+)LFX"
+R"LFX(    return pc.Domain.xyz / pc.Grid.xyz;
 }
 
 // Cell centre in domain metres.
@@ -14209,8 +14231,7 @@ vec4 LiberaFluid3DLoad0(ivec3 cell)
     return _Read0[LiberaFluid3DIndex(cell)];
 }
 
-)LFX"
-R"LFX(vec4 LiberaFluid3DLoad1(ivec3 cell)
+vec4 LiberaFluid3DLoad1(ivec3 cell)
 {
     return _Read1[LiberaFluid3DIndex(cell)];
 }
@@ -14488,7 +14509,8 @@ void ApplyForcesMain(uvec3 id)
     float confinement = pc.Domain.w;
     if (confinement > 0.0)
     {
-        vec3 h = LiberaFluid3DCellSize();
+)LFX"
+R"LFX(        vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
@@ -14498,8 +14520,7 @@ void ApplyForcesMain(uvec3 id)
         if (magnitude > 0.00001)
         {
             vec3 n = gradient / magnitude;
-)LFX"
-R"LFX(            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
+            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
     acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
@@ -14723,7 +14744,8 @@ void CollectMain(uvec3 id)
     vec3 scaled = position / pc.Cell;
     vec3 floored = floor(scaled);
     vec3 grid = floored + 512.0;
-    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
+)LFX"
+R"LFX(    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
     {
         atomicAdd(_Cells[1u],1u);
         return;
@@ -14744,8 +14766,7 @@ void CollectMain(uvec3 id)
             atomicAdd(_Cells[base + 1u],1u);
             atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
-)LFX"
-R"LFX(            atomicAdd(_Cells[base + 4u],offset.z);
+            atomicAdd(_Cells[base + 4u],offset.z);
             return;
         }
     }
@@ -15516,7 +15537,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    // A point on the face counts as inside, also when the turn of the fluid rounds it out (kLbFluidFaceCells).
+    vec3 low = g + 0.01;
+    vec3 high = size + 0.01 - g;
+    if (!(low.x >= 0.0 && low.y >= 0.0 && low.z >= 0.0 && high.x >= 0.0 && high.y >= 0.0 && high.z >= 0.0)) return vec4(0.0, 0.0, 0.0, -1.0);
     if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
@@ -15544,12 +15568,12 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+)LFX"
+R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
-)LFX"
-R"LFX(    if (primitive == 1u)
+    if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
@@ -15811,12 +15835,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
-)LFX"
-R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
@@ -16049,12 +16073,12 @@ R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+)LFX"
+R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-)LFX"
-R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -16303,7 +16327,8 @@ uint LiberaFluid3DIndex(ivec3 cell)
 
 vec3 LiberaFluid3DCellSize()
 {
-    return pc.Domain.xyz / pc.Grid.xyz;
+)LFX"
+R"LFX(    return pc.Domain.xyz / pc.Grid.xyz;
 }
 
 // Cell centre in domain metres.
@@ -16317,8 +16342,7 @@ vec4 LiberaFluid3DLoad0(ivec3 cell)
     return _Read0[LiberaFluid3DIndex(cell)];
 }
 
-)LFX"
-R"LFX(vec4 LiberaFluid3DLoad1(ivec3 cell)
+vec4 LiberaFluid3DLoad1(ivec3 cell)
 {
     return _Read1[LiberaFluid3DIndex(cell)];
 }
@@ -16596,7 +16620,8 @@ void ApplyForcesMain(uvec3 id)
     float confinement = pc.Domain.w;
     if (confinement > 0.0)
     {
-        vec3 h = LiberaFluid3DCellSize();
+)LFX"
+R"LFX(        vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
@@ -16606,8 +16631,7 @@ void ApplyForcesMain(uvec3 id)
         if (magnitude > 0.00001)
         {
             vec3 n = gradient / magnitude;
-)LFX"
-R"LFX(            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
+            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
     acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
@@ -16831,7 +16855,8 @@ void CollectMain(uvec3 id)
     vec3 scaled = position / pc.Cell;
     vec3 floored = floor(scaled);
     vec3 grid = floored + 512.0;
-    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
+)LFX"
+R"LFX(    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
     {
         atomicAdd(_Cells[1u],1u);
         return;
@@ -16852,8 +16877,7 @@ void CollectMain(uvec3 id)
             atomicAdd(_Cells[base + 1u],1u);
             atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
-)LFX"
-R"LFX(            atomicAdd(_Cells[base + 4u],offset.z);
+            atomicAdd(_Cells[base + 4u],offset.z);
             return;
         }
     }
@@ -17624,7 +17648,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    // A point on the face counts as inside, also when the turn of the fluid rounds it out (kLbFluidFaceCells).
+    vec3 low = g + 0.01;
+    vec3 high = size + 0.01 - g;
+    if (!(low.x >= 0.0 && low.y >= 0.0 && low.z >= 0.0 && high.x >= 0.0 && high.y >= 0.0 && high.z >= 0.0)) return vec4(0.0, 0.0, 0.0, -1.0);
     if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
@@ -17652,12 +17679,12 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+)LFX"
+R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
-)LFX"
-R"LFX(    if (primitive == 1u)
+    if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
@@ -17919,12 +17946,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
-)LFX"
-R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
@@ -18157,12 +18184,12 @@ R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+)LFX"
+R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-)LFX"
-R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -18411,7 +18438,8 @@ uint LiberaFluid3DIndex(ivec3 cell)
 
 vec3 LiberaFluid3DCellSize()
 {
-    return pc.Domain.xyz / pc.Grid.xyz;
+)LFX"
+R"LFX(    return pc.Domain.xyz / pc.Grid.xyz;
 }
 
 // Cell centre in domain metres.
@@ -18425,8 +18453,7 @@ vec4 LiberaFluid3DLoad0(ivec3 cell)
     return _Read0[LiberaFluid3DIndex(cell)];
 }
 
-)LFX"
-R"LFX(vec4 LiberaFluid3DLoad1(ivec3 cell)
+vec4 LiberaFluid3DLoad1(ivec3 cell)
 {
     return _Read1[LiberaFluid3DIndex(cell)];
 }
@@ -18704,7 +18731,8 @@ void ApplyForcesMain(uvec3 id)
     float confinement = pc.Domain.w;
     if (confinement > 0.0)
     {
-        vec3 h = LiberaFluid3DCellSize();
+)LFX"
+R"LFX(        vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
@@ -18714,8 +18742,7 @@ void ApplyForcesMain(uvec3 id)
         if (magnitude > 0.00001)
         {
             vec3 n = gradient / magnitude;
-)LFX"
-R"LFX(            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
+            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
     acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
@@ -18939,7 +18966,8 @@ void CollectMain(uvec3 id)
     vec3 scaled = position / pc.Cell;
     vec3 floored = floor(scaled);
     vec3 grid = floored + 512.0;
-    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
+)LFX"
+R"LFX(    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
     {
         atomicAdd(_Cells[1u],1u);
         return;
@@ -18960,8 +18988,7 @@ void CollectMain(uvec3 id)
             atomicAdd(_Cells[base + 1u],1u);
             atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
-)LFX"
-R"LFX(            atomicAdd(_Cells[base + 4u],offset.z);
+            atomicAdd(_Cells[base + 4u],offset.z);
             return;
         }
     }
@@ -19732,7 +19759,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    // A point on the face counts as inside, also when the turn of the fluid rounds it out (kLbFluidFaceCells).
+    vec3 low = g + 0.01;
+    vec3 high = size + 0.01 - g;
+    if (!(low.x >= 0.0 && low.y >= 0.0 && low.z >= 0.0 && high.x >= 0.0 && high.y >= 0.0 && high.z >= 0.0)) return vec4(0.0, 0.0, 0.0, -1.0);
     if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
@@ -19760,12 +19790,12 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+)LFX"
+R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
-)LFX"
-R"LFX(    if (primitive == 1u)
+    if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
@@ -20027,12 +20057,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
-)LFX"
-R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
@@ -20265,12 +20295,12 @@ R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+)LFX"
+R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-)LFX"
-R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -20519,7 +20549,8 @@ uint LiberaFluid3DIndex(ivec3 cell)
 
 vec3 LiberaFluid3DCellSize()
 {
-    return pc.Domain.xyz / pc.Grid.xyz;
+)LFX"
+R"LFX(    return pc.Domain.xyz / pc.Grid.xyz;
 }
 
 // Cell centre in domain metres.
@@ -20533,8 +20564,7 @@ vec4 LiberaFluid3DLoad0(ivec3 cell)
     return _Read0[LiberaFluid3DIndex(cell)];
 }
 
-)LFX"
-R"LFX(vec4 LiberaFluid3DLoad1(ivec3 cell)
+vec4 LiberaFluid3DLoad1(ivec3 cell)
 {
     return _Read1[LiberaFluid3DIndex(cell)];
 }
@@ -20812,7 +20842,8 @@ void ApplyForcesMain(uvec3 id)
     float confinement = pc.Domain.w;
     if (confinement > 0.0)
     {
-        vec3 h = LiberaFluid3DCellSize();
+)LFX"
+R"LFX(        vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
@@ -20822,8 +20853,7 @@ void ApplyForcesMain(uvec3 id)
         if (magnitude > 0.00001)
         {
             vec3 n = gradient / magnitude;
-)LFX"
-R"LFX(            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
+            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
     acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
@@ -21047,7 +21077,8 @@ void CollectMain(uvec3 id)
     vec3 scaled = position / pc.Cell;
     vec3 floored = floor(scaled);
     vec3 grid = floored + 512.0;
-    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
+)LFX"
+R"LFX(    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
     {
         atomicAdd(_Cells[1u],1u);
         return;
@@ -21068,8 +21099,7 @@ void CollectMain(uvec3 id)
             atomicAdd(_Cells[base + 1u],1u);
             atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
-)LFX"
-R"LFX(            atomicAdd(_Cells[base + 4u],offset.z);
+            atomicAdd(_Cells[base + 4u],offset.z);
             return;
         }
     }
@@ -21840,7 +21870,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    // A point on the face counts as inside, also when the turn of the fluid rounds it out (kLbFluidFaceCells).
+    vec3 low = g + 0.01;
+    vec3 high = size + 0.01 - g;
+    if (!(low.x >= 0.0 && low.y >= 0.0 && low.z >= 0.0 && high.x >= 0.0 && high.y >= 0.0 && high.z >= 0.0)) return vec4(0.0, 0.0, 0.0, -1.0);
     if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
@@ -21868,12 +21901,12 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+)LFX"
+R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
-)LFX"
-R"LFX(    if (primitive == 1u)
+    if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
@@ -22135,12 +22168,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
-)LFX"
-R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
@@ -22373,12 +22406,12 @@ R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+)LFX"
+R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-)LFX"
-R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -22627,7 +22660,8 @@ uint LiberaFluid3DIndex(ivec3 cell)
 
 vec3 LiberaFluid3DCellSize()
 {
-    return pc.Domain.xyz / pc.Grid.xyz;
+)LFX"
+R"LFX(    return pc.Domain.xyz / pc.Grid.xyz;
 }
 
 // Cell centre in domain metres.
@@ -22641,8 +22675,7 @@ vec4 LiberaFluid3DLoad0(ivec3 cell)
     return _Read0[LiberaFluid3DIndex(cell)];
 }
 
-)LFX"
-R"LFX(vec4 LiberaFluid3DLoad1(ivec3 cell)
+vec4 LiberaFluid3DLoad1(ivec3 cell)
 {
     return _Read1[LiberaFluid3DIndex(cell)];
 }
@@ -22920,7 +22953,8 @@ void ApplyForcesMain(uvec3 id)
     float confinement = pc.Domain.w;
     if (confinement > 0.0)
     {
-        vec3 h = LiberaFluid3DCellSize();
+)LFX"
+R"LFX(        vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
@@ -22930,8 +22964,7 @@ void ApplyForcesMain(uvec3 id)
         if (magnitude > 0.00001)
         {
             vec3 n = gradient / magnitude;
-)LFX"
-R"LFX(            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
+            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
     acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
@@ -23155,7 +23188,8 @@ void CollectMain(uvec3 id)
     vec3 scaled = position / pc.Cell;
     vec3 floored = floor(scaled);
     vec3 grid = floored + 512.0;
-    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
+)LFX"
+R"LFX(    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
     {
         atomicAdd(_Cells[1u],1u);
         return;
@@ -23176,8 +23210,7 @@ void CollectMain(uvec3 id)
             atomicAdd(_Cells[base + 1u],1u);
             atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
-)LFX"
-R"LFX(            atomicAdd(_Cells[base + 4u],offset.z);
+            atomicAdd(_Cells[base + 4u],offset.z);
             return;
         }
     }
@@ -23948,7 +23981,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    // A point on the face counts as inside, also when the turn of the fluid rounds it out (kLbFluidFaceCells).
+    vec3 low = g + 0.01;
+    vec3 high = size + 0.01 - g;
+    if (!(low.x >= 0.0 && low.y >= 0.0 && low.z >= 0.0 && high.x >= 0.0 && high.y >= 0.0 && high.z >= 0.0)) return vec4(0.0, 0.0, 0.0, -1.0);
     if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
@@ -23976,12 +24012,12 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+)LFX"
+R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
-)LFX"
-R"LFX(    if (primitive == 1u)
+    if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
@@ -24243,12 +24279,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
-)LFX"
-R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
@@ -24481,12 +24517,12 @@ R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+)LFX"
+R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-)LFX"
-R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -24735,7 +24771,8 @@ uint LiberaFluid3DIndex(ivec3 cell)
 
 vec3 LiberaFluid3DCellSize()
 {
-    return pc.Domain.xyz / pc.Grid.xyz;
+)LFX"
+R"LFX(    return pc.Domain.xyz / pc.Grid.xyz;
 }
 
 // Cell centre in domain metres.
@@ -24749,8 +24786,7 @@ vec4 LiberaFluid3DLoad0(ivec3 cell)
     return _Read0[LiberaFluid3DIndex(cell)];
 }
 
-)LFX"
-R"LFX(vec4 LiberaFluid3DLoad1(ivec3 cell)
+vec4 LiberaFluid3DLoad1(ivec3 cell)
 {
     return _Read1[LiberaFluid3DIndex(cell)];
 }
@@ -25028,7 +25064,8 @@ void ApplyForcesMain(uvec3 id)
     float confinement = pc.Domain.w;
     if (confinement > 0.0)
     {
-        vec3 h = LiberaFluid3DCellSize();
+)LFX"
+R"LFX(        vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
@@ -25038,8 +25075,7 @@ void ApplyForcesMain(uvec3 id)
         if (magnitude > 0.00001)
         {
             vec3 n = gradient / magnitude;
-)LFX"
-R"LFX(            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
+            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
     acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
@@ -25263,7 +25299,8 @@ void CollectMain(uvec3 id)
     vec3 scaled = position / pc.Cell;
     vec3 floored = floor(scaled);
     vec3 grid = floored + 512.0;
-    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
+)LFX"
+R"LFX(    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
     {
         atomicAdd(_Cells[1u],1u);
         return;
@@ -25284,8 +25321,7 @@ void CollectMain(uvec3 id)
             atomicAdd(_Cells[base + 1u],1u);
             atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
-)LFX"
-R"LFX(            atomicAdd(_Cells[base + 4u],offset.z);
+            atomicAdd(_Cells[base + 4u],offset.z);
             return;
         }
     }
@@ -26056,7 +26092,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    // A point on the face counts as inside, also when the turn of the fluid rounds it out (kLbFluidFaceCells).
+    vec3 low = g + 0.01;
+    vec3 high = size + 0.01 - g;
+    if (!(low.x >= 0.0 && low.y >= 0.0 && low.z >= 0.0 && high.x >= 0.0 && high.y >= 0.0 && high.z >= 0.0)) return vec4(0.0, 0.0, 0.0, -1.0);
     if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
@@ -26084,12 +26123,12 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+)LFX"
+R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
-)LFX"
-R"LFX(    if (primitive == 1u)
+    if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
@@ -26351,12 +26390,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
-)LFX"
-R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
@@ -26589,12 +26628,12 @@ R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+)LFX"
+R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-)LFX"
-R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -26843,7 +26882,8 @@ uint LiberaFluid3DIndex(ivec3 cell)
 
 vec3 LiberaFluid3DCellSize()
 {
-    return pc.Domain.xyz / pc.Grid.xyz;
+)LFX"
+R"LFX(    return pc.Domain.xyz / pc.Grid.xyz;
 }
 
 // Cell centre in domain metres.
@@ -26857,8 +26897,7 @@ vec4 LiberaFluid3DLoad0(ivec3 cell)
     return _Read0[LiberaFluid3DIndex(cell)];
 }
 
-)LFX"
-R"LFX(vec4 LiberaFluid3DLoad1(ivec3 cell)
+vec4 LiberaFluid3DLoad1(ivec3 cell)
 {
     return _Read1[LiberaFluid3DIndex(cell)];
 }
@@ -27136,7 +27175,8 @@ void ApplyForcesMain(uvec3 id)
     float confinement = pc.Domain.w;
     if (confinement > 0.0)
     {
-        vec3 h = LiberaFluid3DCellSize();
+)LFX"
+R"LFX(        vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
@@ -27146,8 +27186,7 @@ void ApplyForcesMain(uvec3 id)
         if (magnitude > 0.00001)
         {
             vec3 n = gradient / magnitude;
-)LFX"
-R"LFX(            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
+            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
     acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
@@ -27371,7 +27410,8 @@ void CollectMain(uvec3 id)
     vec3 scaled = position / pc.Cell;
     vec3 floored = floor(scaled);
     vec3 grid = floored + 512.0;
-    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
+)LFX"
+R"LFX(    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
     {
         atomicAdd(_Cells[1u],1u);
         return;
@@ -27392,8 +27432,7 @@ void CollectMain(uvec3 id)
             atomicAdd(_Cells[base + 1u],1u);
             atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
-)LFX"
-R"LFX(            atomicAdd(_Cells[base + 4u],offset.z);
+            atomicAdd(_Cells[base + 4u],offset.z);
             return;
         }
     }
