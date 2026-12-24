@@ -31,6 +31,8 @@ translation_url: /fields/
 
 どのエフェクトも、フレーム開始時の世界を読みます。そのため、エフェクトの更新順で結果は変わりません。
 
+<span id="collect-and-publish"></span>
+
 ## 集める・公開する
 
 | ノード（World Field グラフ） | すること |
@@ -212,6 +214,8 @@ Force も同じ決まりです。Velocity を持つ Field は、Line Velocity、
 
 **Simulation Field の焼き込み。** ノードを選び、ノードプロパティの **焼き込み** を押します。エディタはエフェクトを 0 秒から 1/60 秒刻みで **焼き込み秒数** だけ実行し、1 秒に **焼き込みフレームレート** 回（1〜60、60 の約数）格子を記録してノードに保存し、**焼き込みを再生** をオンにします。オンの間、Field はシミュレーションせずに記録を再生します（フレーム間は補間し、最後のフレームのあとはそれを保ちます。**焼き込みをループ** なら最初に戻ります）。シミュレーションのコストがかからず、どのエンジンでも同じ結果になります。焼き込み中は、エフェクトの何かがこの Field を読んでいる必要があります。焼き込み後にグラフや焼き込み設定が変わると、ノードプロパティに「古い」と表示されるので焼き直してください。**焼き込みを消去** はデータを消してライブに戻します。「焼き込みを再生」をオフにすると、データは残したままライブで動きます。コマンドラインからも同じ焼き込みができます（[一括変換・ビルド連携](batch-conversion.md)）。
 
+<span id="read-a-field-in-particles"></span>
+
 ## パーティクルでフィールドを読む
 
 CPU Particle の生成・更新ステージに **World Field** を置き、フィールドを選びます。出力は次のとおりです。
@@ -229,6 +233,8 @@ CPU Particle の生成・更新ステージに **World Field** を置き、フ�
 | **Captured**・**Time Since Captured**・**Capture Order** | 覚えるフィールドで、一番近いパーティクルが捕まったか、何秒前か、何番目か（0 が最初）。 |
 
 **World Field (Scalar)** と **World Field (Vector3)** は、出力を 1 つだけ値として読みます。GPU パーティクルはカーネルの中で同じ出力を読めます。Fluid 2D と Fluid 3D では World の力として使えます。[GPU パーティクル](gpu-particles.md)・[Fluid](fluid.md#push-the-fluid-with-world-fields-wind) を参照してください。
+
+<span id="surfaces-sdf-field"></span>
 
 ## 表面を使う：SDF Field
 

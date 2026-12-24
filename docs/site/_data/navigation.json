@@ -206,9 +206,14 @@
       ]
     },
     {
-      "en": "Fields and fluids",
-      "ja": "Field とフルイド",
+      "en": "Field",
+      "ja": "Field",
       "items": [
+        {
+          "path": "field.html",
+          "en": "Overview",
+          "ja": "概要"
+        },
         {
           "path": "fields.html",
           "en": "World Fields",
