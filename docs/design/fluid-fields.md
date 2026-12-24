@@ -1,6 +1,6 @@
 # Fluids and Flow Maps as ordinary Fields (#455)
 
-Status, 2026-12-24: design. A small trial ran in Core and Godot (section 9); it is not landed. The questions of section 11 are open.
+Status, 2026-12-24: design. A small trial ran in Core and Godot (section 9); it is not landed. The user answered the questions of section 11 on the same day.
 
 Decided by the user on 2026-12-24:
 
@@ -124,7 +124,7 @@ Composite chains become a short **list of readings** instead of "first and folds
 | What | Limit |
 |---|---|
 | Grid for the CPU | as today: 64 cells an axis, 32768 in all, 512 KB for velocity and density |
-| Grid for the GPU | question 2 |
+| Grid for the GPU | 64 x 64 x 64 for Fluid 3D, 256 x 256 for Fluid 2D |
 | Temperature | a second block of 4 numbers a cell, only when somebody reads it |
 | Fluids in a Collect | 8, as today |
 | Steps in a chain | 8, as today; a Carry counts as one |
@@ -173,8 +173,8 @@ One implementation is left: a grid block in the World Field data, one function i
 |---|---|
 | `sampleField`, `fieldInside`, `GpuProgram.Fields`, the slot kind Field2D and the field mapping in three engines | gone; `worldField("Smoke:velocity", p)` |
 | `FlowMapFieldLowering` | gone; the Flow Map is a grid that is filled once |
-| `sampleFlowMap` on a texture of a particle | question 4 |
-| World forces, a list in the fluid | question 3 |
+| `sampleFlowMap` on a texture of a particle | gone with stage 5; Flow Map Field does the same |
+| World forces, a list in the fluid | one input pin, **Pushed by** |
 | Collect Libera Fluids, CPU cells packed and uploaded for GPU readers | stays; GPU readers get the copy |
 | The error "Fields and fluids do not connect by wires" | gone |
 
@@ -189,7 +189,9 @@ One implementation is left: a grid block in the World Field data, one function i
 
 Stage 1 helps effects that exist now and proves the way in Unreal and Unity. Stages 2 and 3 together are the first that a user sees.
 
-## 11. Questions
+## 11. Questions, all answered as recommended (2026-12-24)
+
+The user decided 1 to 5 as recommended; 6 follows from the rule that there are no shims.
 
 1. **Carry as a card of its own, or a pin "Moved by" on every Field card?** Recommended: a card of its own. It follows "small Field nodes, combined", works for every Field at once, and no card gets a pin that is mostly empty.
 2. **How fine is the grid that GPU readers see?** Recommended: a limit of its own, 64 x 64 x 64 for Fluid 3D and 256 x 256 for Fluid 2D, so that most fluids are read at full size; the CPU keeps the smaller one. Such a 3D grid is 4 MB for each reading system. The other choice is the CPU's grid for all: less memory, but water edges and small swirls get soft.

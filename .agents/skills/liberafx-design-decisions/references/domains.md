@@ -62,3 +62,6 @@ The general rules for domains (one job each, connected only through explicit dat
 - **One wire carries everything**: the card that receives it chooses what it uses (velocity, density, temperature of a fluid). So a card normally keeps one output pin.
 - **More outputs only where things really part** (points that meet a condition, points that do not), each with a name; no fixed number, and none added by the user.
 - **Inputs grow only on cards that gather** (Merge, Composite): a new input with each wire.
+- **Fluids and Flow Maps as Fields** (docs/design/fluid-fields.md, all as recommended): **Carry Field** is a card of its own, no pin on every card. GPU readers get a
+  finer grid (64 x 64 x 64, 2D 256 x 256) than the CPU. What pushes a fluid is one input pin **Pushed by**, no list. Fluid 2D has **Depth**, 0 = any distance.
+  `sampleFlowMap` goes; Flow Map Field does the same for CPU and GPU.
