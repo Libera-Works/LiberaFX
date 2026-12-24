@@ -51,7 +51,7 @@ internal static class EffectNodePlayTests
             var name = Path.GetFileNameWithoutExtension(path);
             if (Environment.GetEnvironmentVariable("LIBERAFX_EFFECT_NODE_ONLY") is { Length: > 0 } only && !name.Contains(only, StringComparison.Ordinal)) continue;
             var effect = EffectNodeAssets.Load(path);
-            effect = effect with { Root = (effect.Root with { WarmupTime = 0 }).Alike() };
+            effect = effect with { Root = WithoutChance(effect.Root with { WarmupTime = 0 }).Alike() };
             GraphSnapshot once, twice, nested, far, farFromOwner, nestedFar;
             bool fields;
             try
@@ -137,6 +137,16 @@ internal static class EffectNodePlayTests
                 }
         }
     }
+
+    // A Random node of the effect itself (the angle of CpuWaterMagic and CpuToonSmoke), or in a group of a particle's stage, draws its
+    // number from its id too, and a placed effect has ids of its own, so that two copies differ. Here these give their lower end.
+    private static GraphSnapshot WithoutChance(GraphSnapshot graph, bool own = true) => graph with
+    {
+        Nodes = [.. graph.Nodes.Select(node =>
+            node.ChildGraph is { } child ? node with { ChildGraph = WithoutChance(child, node.Kind == GraphNodeKind.GraphGroup) }
+            : own && node.Kind.Value == "RandomFloat" && node.Parameters?.FirstOrDefault(value => value.Id == "min") is { } low
+                ? node with { Parameters = [.. node.Parameters.Select(value => value.Id == "max" ? value with { Value = low.Value } : value)] } : node)]
+    };
 
     // Every bundled effect without the wires of its Draw and Emitter Matrices: what compiles alone also compiles in an Effect
     // node, and in one of a placed effect. So this does not hang on how the samples happen to be wired today.
