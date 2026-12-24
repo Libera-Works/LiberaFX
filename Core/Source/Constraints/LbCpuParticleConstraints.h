@@ -8,6 +8,7 @@
 #include "../Collision/LbCollideNodes.h"
 #include "../Fields/LbWorldField.h"
 #include "../Particles/LbCpuParticleTables.h"
+#include "liberafx/engine/Particles/LbCpuParticles.h"
 #include "liberafx/engine/PointSets/LbPointSet.h"
 #include <array>
 #include <cmath>
@@ -84,6 +85,7 @@ struct ConstraintCore final {
     // What a point's RestScale counts as, on GPU too (GpuConstraint.lsl): a negative one is 0, a non-finite one unwritten.
     static double restScaleOf(double value) noexcept { return !std::isfinite(value) ? 1 : value > 0 ? value : 0; }
     std::vector<std::uint8_t> bound;
+    std::vector<std::uint8_t> born; // per point (resize sets 0): 1 = born in this step (measureBorn)
     // Adjacency (CSR): point p's links are first[p] .. first[p + 1]: the other point and the link's state index.
     std::vector<std::uint32_t> first, other, link;
     std::vector<double> lambda;
@@ -108,41 +110,56 @@ struct ConstraintCore final {
     // Merges the links into the state, captures rest lengths from the end positions, solves and fills read
     // (positions), velocity, bound and tension. dt <= 0 only binds links.
     void step(double dt) noexcept;
+    // The rest length of the links of the points born in this step: the distance that the step leaves.
+    void measureBorn() noexcept;
     void recordBreak(const ConstraintLinkState& item, double rest) noexcept;
     // The links that are broken now (both ends still there), by id pair: two ids a link. May throw std::bad_alloc.
     void brokenLinks(std::vector<std::uint64_t>& pairs) const;
 };
-// The last byte of the solver's node type when the particles have a RestScale channel (0xC1 otherwise).
-inline constexpr std::uint8_t kLbScaledConstraintNode = 0xC2;
+// One Constraint of a particle's stage Connect (#469, constraint-domain.md §13). The scope's Point Set table has hidden
+// Topology Points entries for the ◆ topologies the Constraints link with, one a merged branch.
+struct ParticleConstraint final {
+    static constexpr std::uint32_t kNoSource = UINT32_MAX;
+    // The entries it links with, consecutive ones: Stretch and Bend.
+    std::uint32_t stretchSource = kNoSource, bendSource = kNoSource, stretchCount = 0, bendCount = 0;
+    // The entries of the Topology cards between the Constraint above and this one: they run just before it.
+    std::vector<std::uint32_t> topologies;
+    ConstraintCore core; // its settings and shapes, and the links it keeps
+};
+// The Constraints of one particle system, run from top to bottom after Update.
 struct ConstraintSolver final {
     // PrevPosition 3, InvMass 1, Tension 1: the last five custom channels. With `scaled`, RestScale 1 is before them.
     static constexpr std::uint32_t channels = 5;
-    static constexpr std::uint32_t kNoSource = UINT32_MAX;
-    bool scaled = false;    // ... of the node type whose particles have a RestScale (channel base - 1)
-    bool requested = false; // a particle reached it in this step
+    bool scaled = false;    // the particles have a RestScale (channel base - 1)
     std::uint32_t base = 0; // first reserved channel (customCount - channels)
-    // The scope's Point Set table entries (hidden Topology Points) whose links the solver reads: Stretch and Bend.
-    // Each is `count` consecutive sets (one a merged branch of the ◆ topology).
-    std::uint32_t stretchSource = kNoSource, bendSource = kNoSource, stretchCount = 0, bendCount = 0;
-    ConstraintCore core;
+    std::vector<ParticleConstraint> cards;
     std::vector<std::uint32_t> order; // active slots, slot order
+    // The live particles as a topology takes them, and those of the start of the step with their slots. Slot order.
+    std::vector<CpuParticleSnapshot> linkInput, startInput;
+    std::vector<std::uint32_t> startSlots;
 
+    // The package's record: u8 `scaled`, u32 count, then for each Constraint u32 stretch source, stretch count, bend source
+    // (UINT32_MAX none), bend count, iterations and substeps, f64 compliance, bend compliance, damping, break stretch,
+    // collide radius and friction, u32 count and the topologies, and the shapes (readConstraintShapes).
+    bool read(const std::uint8_t* cursor, std::size_t left);
     // May throw std::bad_alloc; called only while creating the system.
     void reserve(std::size_t capacity);
-    // Reserves the channels and their start values. InvalidBinary when the package has too few channels.
-    auto bind(ParticleStorage& storage, std::uint32_t customCount) noexcept -> Result;
-    // Op 0xC1: {stretch source, bend source (-1 none), stretch sets + 256 × bend sets, base}, {iterations, substeps, compliance, bendCompliance},
-    // {damping, breakStretch, 0, 0}, {collide radius, collide friction, 0, 0}. Records the settings for this step's solve: the last
-    // particle's count. read checks the records alone (several lanes may), apply records them.
-    auto configure(const double* inputs) noexcept -> Result;
-    auto read(const double* inputs, ConstraintRequest& out) const noexcept -> Result;
-    void apply(const ConstraintRequest& request) noexcept;
+    // Reserves the channels and their start values, and takes the topologies out of the pass that runs after the Constraints.
+    // InvalidBinary when the package has too few channels or an entry that does not join this system.
+    auto bind(ParticleStorage& storage, std::uint32_t customCount, const Id& system, PointSetLibrary* library) noexcept -> Result;
     // Start of a step, before Update: PrevPosition = Position of every active particle.
-    void begin(ParticleStorage& storage, std::size_t capacity) noexcept;
-    // After Update and Spawn: reads the links (`library`, may be null), solves, then rewrites positions, velocities
-    // and Tension. Particles with id >= firstNew were born in this step (PrevPosition = their spawn position).
-    auto solve(ParticleStorage& storage, std::size_t capacity, double dt, std::uint64_t firstNew,
-        const PointSetLibrary* library) noexcept -> Result;
+    auto begin(ParticleStorage& storage, std::size_t capacity) noexcept -> Result;
+    // After Update and Spawn: each Constraint's topologies, then its solve. Particles with id >= firstNew were born in this
+    // step (PrevPosition = their spawn position). `time` is the time the rules read.
+    auto run(ParticleStorage& storage, std::size_t capacity, double time, double dt, std::uint64_t firstNew, PointSetLibrary* library) noexcept -> Result;
+    // The topologies of Constraint `card`. A topology joins the particles where the last Constraint left them: for the first
+    // one where they were at the start of the step (Update's motion is not corrected yet, and a rule by distance would drop
+    // the links it overstretches), with new particles at their birth place.
+    auto linkTopologies(std::size_t card, const ParticleStorage& storage, std::size_t capacity, double time, std::uint64_t firstNew, PointSetLibrary& library) noexcept -> Result;
+    // Reads the links of `card` (`library`, may be null), solves, then rewrites positions, velocities and Tension.
+    auto solve(std::size_t card, ParticleStorage& storage, std::size_t capacity, double dt, std::uint64_t firstNew, const PointSetLibrary* library) noexcept -> Result;
+    // The links that the Constraints of the mask broke (CpuParticleWorld::readBrokenLinks). May throw std::bad_alloc.
+    void brokenLinks(std::uint32_t constraints, std::vector<std::uint64_t>& pairs) const;
 };
 // #193 Constrain Points (constraint-domain.md §4): a Point Set whose points the Constraint owns. It keeps a position and
 // a velocity a point, moves them by Gravity, solves the links its ◆ topologies give (built over this set at the end of

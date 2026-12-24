@@ -93,6 +93,8 @@ auto topologyDraw(Reader& reader, const json::Value& entry, const std::string& w
     if (const auto* problem = draw::detail::viewDependenceBits(entry, true, draw.viewDependent)) // #285
         return reader.fail(where + ".viewDependent", problem);
     if (entry.has("links") && !whole("links", 2, draw.links)) return reader.fail(where + ".links", "expected 0, 1 (Stretch) or 2 (Bend)");
+    if ((entry.has("constraint") && !whole("constraint", 7, draw.constraint)) || (entry.has("group") && !whole("group", 7, draw.group)))
+        return reader.fail(where + ".constraint", "expected the index of a Constraint and the number of Constraints that run before");
 
     if (entry.has("texture")) return reader.fail(where + ".texture", "a ribbon takes its texture through its material");
     draw.material = std::string(entry["material"].string());
@@ -254,7 +256,7 @@ auto eventSpawn(Reader& reader, const json::Value& delivery, const std::string& 
     if (!entry.isObject() || !reader.whole(entry["set"], 0, 63, set) ||
         !reader.whole(entry["perEvent"], 1, gpu::event_spawn::kLbEventSpawnMaxPerEvent, perEvent))
         return reader.fail(where, "needs a set below 64 and 1..1024 children per event");
-    if (program.constraints) return reader.fail(where, "GPU constraints count births on the host: no event spawn with constraints");
+    if (!program.constraints.empty()) return reader.fail(where, "GPU constraints count births on the host: no event spawn with constraints");
     program.eventSpawn = EventSpawn{static_cast<std::uint32_t>(set), static_cast<std::uint32_t>(perEvent)};
     return true;
 }

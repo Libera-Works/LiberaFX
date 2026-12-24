@@ -79,10 +79,7 @@ auto topology(Reader& reader, const json::Value& plane, const std::string& path,
     real("filterLength", desc.filterLength, false);
     real("maxLength", desc.maxLength, false); // #149 Trail
     count("closed", desc.closed, false);      // #183 Point Order
-    auto tear = std::uint32_t{};
-    count("tear", tear, false); // #193: the strips end at the links the source's Constraint broke
-    ok = ok && tear <= 1;
-    out.torn = tear != 0;
+    count("tear", out.tear, false); // #193: the strips end at the links these Constraints of the source broke
     if (!ok) return reader.fail(where, "bad topology settings");
     out.program.clear();
     const auto program = value["program"].string();

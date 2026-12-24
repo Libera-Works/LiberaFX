@@ -27,12 +27,8 @@ auto generatedOutput(std::string_view name) noexcept -> GeneratedOutput
         : name == "FieldOutput" ? GeneratedOutput::Field : GeneratedOutput::None;
 }
 
-auto constraints(Reader& reader, const json::Value& metadata, const std::string& where, std::uint32_t customStride,
-    std::optional<Constraints>& out) -> bool
+auto constraint(Reader& reader, const json::Value& values, const std::string& where, std::uint32_t customStride, Constraints& out) -> bool
 {
-    out.reset();
-    const auto& values = metadata["constraints"];
-    if (values.isNull()) return true;
     if (!values.isObject()) return reader.fail(where, "expected an object");
     auto c = Constraints{};
     const auto whole = [&](const char* name, double minimum, double maximum, std::uint32_t& value) {
@@ -90,30 +86,64 @@ auto constraints(Reader& reader, const json::Value& metadata, const std::string&
     return true;
 }
 
-// #193: a program with a Constraint Solver has Stretch link topologies (and Bend ones when it names a Bend topology);
-// link topologies belong to a program with constraints only, and none of them is also a Point Set publish.
+// metadata.constraints: the system's Constraints from top to bottom. Each has link words of its own; the rest is the particle's.
+auto constraints(Reader& reader, const json::Value& metadata, const std::string& where, std::uint32_t customStride,
+    std::vector<Constraints>& out) -> bool
+{
+    out.clear();
+    const auto& list = metadata["constraints"];
+    if (list.isNull()) return true;
+    if (!list.isArray() || list.size() == 0 || list.size() > kLbMaxTopologyDraws)
+        return reader.fail(where, "expected 1..8 Constraints");
+    for (auto index = std::size_t{}; index < list.size(); ++index)
+    {
+        auto c = Constraints{};
+        const auto entry = path(where, index);
+        if (!constraint(reader, list.at(index), entry, customStride, c)) return false;
+        const auto apart = [](std::uint32_t x, std::uint32_t y) { return x + 8 <= y || y + 8 <= x; };
+        auto own = apart(c.linkOffset, c.restOffset);
+        for (const auto& other : out)
+            own = own && apart(c.linkOffset, other.linkOffset) && apart(c.linkOffset, other.restOffset) &&
+                apart(c.restOffset, other.linkOffset) && apart(c.restOffset, other.restOffset) && c.idOffset == other.idOffset &&
+                c.prevOffset == other.prevOffset && c.invMassOffset == other.invMassOffset &&
+                c.restScaleOffset == other.restScaleOffset && c.tensionOffset == other.tensionOffset;
+        if (!own) return reader.fail(entry, "every Constraint has link words of its own and shares the particle's other words");
+        out.push_back(c);
+    }
+    return true;
+}
+
+// #193: every Constraint has Stretch link topologies (Bend ones are optional); link topologies belong to a program with
+// constraints only, and none of them is also a Point Set publish.
 auto constraintLinks(Reader& reader, const std::string& where, const Program& program) -> bool
 {
-    auto stretch = false, bend = false;
+    auto stretch = std::vector<bool>(program.constraints.size());
     for (const auto& draw : program.topologyDraws)
     {
-        stretch = stretch || draw.links == 1;
-        bend = bend || draw.links == 2;
+        if (draw.links == 0)
+        {
+            if (draw.constraint != 0 || draw.group != 0) return reader.fail(where + ".topologyDraws", "only a link topology names a Constraint");
+            continue;
+        }
+        if (program.constraints.empty()) return reader.fail(where + ".topologyDraws", "link topologies need constraints");
+        if (draw.constraint >= program.constraints.size() || draw.group > draw.constraint)
+            return reader.fail(where + ".topologyDraws", "a link topology is built before the Constraint that it feeds");
+        if (draw.links == 1) stretch[draw.constraint] = true;
         // Built only for the solver: never drawn, no Filter and no Loop (links are the rule's pairs, recorded before
         // the Filter cuts strips); Trail and Radial join no pairs.
-        if (draw.links != 0 && (!draw.publishOnly || draw.loop || draw.filterLength != 0 || draw.rule == TopologyRule::Trail ||
-                draw.rule == TopologyRule::Radial))
+        if (!draw.publishOnly || draw.loop || draw.filterLength != 0 || draw.rule == TopologyRule::Trail || draw.rule == TopologyRule::Radial)
             return reader.fail(where + ".topologyDraws", "a link topology is publish-only, without Loop or Filter, and not a Trail or Radial");
     }
+    const auto breaks = std::any_of(program.constraints.begin(), program.constraints.end(), [](const Constraints& c) { return c.breakStretch > 0; });
     for (const auto& publish : program.pointSetPublishes)
-        if (publish.events == gpu_point_set::kLbEventLinks && (!program.constraints || !(program.constraints->breakStretch > 0)))
+    {
+        if (publish.events == gpu_point_set::kLbEventLinks && !breaks)
             return reader.fail(where + ".pointSetPublishes", "broken links need constraints with a breakStretch");
-    if (!program.constraints) return stretch || bend ? reader.fail(where + ".topologyDraws", "link topologies need constraints") : true;
-    if (!stretch) return reader.fail(where + ".topologyDraws", "the constraint solver needs a Stretch link topology");
-    for (const auto& publish : program.pointSetPublishes)
         if (publish.topology != kLbNoTopologyDraw && program.topologyDraws[publish.topology].links != 0)
             return reader.fail(where + ".pointSetPublishes", "a link topology is not a Point Set");
-    (void)bend; // Bend links are optional
+    }
+    if (std::find(stretch.begin(), stretch.end(), false) != stretch.end())
+        return reader.fail(where + ".topologyDraws", "every Constraint needs a Stretch link topology");
     return true;
 }
 

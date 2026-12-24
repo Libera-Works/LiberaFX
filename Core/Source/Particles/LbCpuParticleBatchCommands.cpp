@@ -48,7 +48,6 @@ auto System::runBatchCommand(const BatchWork& work, const BatchCommand& command,
     case kLbPublishSignal:
         if (blockEvents) blockEvents->publish(slot, data.id[slot], *plan.extra().signalOutputs[command.firstInput], {});
         return Result::Ok;
-    case 0xC1: return readConstraint(work, command, slot, lane, blockEvents);
     case 0x27:
         if (command.attribute != kLbNoOwnAttribute)
         {
@@ -118,7 +117,6 @@ auto System::runColumnCommands(BatchWork& work, const std::uint32_t* particles, 
         const auto& command = *entry;
         if (command.operation < 0x20 || command.operation > 0x26)
         {
-            if (command.operation == 0xC1 && checkConstraints(work, command, particles, size, first)) continue;
             if (command.operation == 0x27 && command.attribute != kLbNoOwnAttribute &&
                 finiteWords(work.column(plan.inputs[command.firstInput + 1]) + first, 1, size))
             {
@@ -201,7 +199,6 @@ auto System::runColumnCommands(BatchWork& work, const std::uint32_t* particles, 
             }
             break;
         case 0x26: for (auto p = std::size_t{}; p < size; ++p) data.age[particles[p]] = in[p]; break;
-        case 0xC1: static_cast<void>(readConstraint(work, command, particles[size - 1], first + size - 1, blockEvents)); break;
         default: break;
         }
     }

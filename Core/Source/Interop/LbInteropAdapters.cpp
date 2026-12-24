@@ -157,7 +157,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_update(LiberaRibbonAdapte
               })
             : liberafx::ribbon_adapter::ReadParticleValues{};
         const auto readBrokenLinks = [&](std::vector<std::uint64_t>& pairs) -> LiberaResult {
-            return toLiberaResult(native.cpuBrokenLinks(readFrom, definition.source.data(), definition.field, pairs));
+            return toLiberaResult(native.cpuBrokenLinks(readFrom, definition.source.data(), definition.field, definition.tear, pairs));
         };
         adapter->geometry.setMaterialRows(adapter->particleValues);
         adapter->geometry.setQuality(native.hostQuality());

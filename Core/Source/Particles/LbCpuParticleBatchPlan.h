@@ -68,7 +68,7 @@ struct BatchStep final {
 
 // Signal commands, in dispatch order: first those Compare nodes send, then the stage entry's. #151: one with a `mask`
 // column runs for the particles whose mask is not 0. Operations are the particle Signal operations (0x20 position .. 0x27
-// own attribute, 0x28 Emit Event, 0x98 location write, 0xC1 the Constraint Solver's settings).
+// own attribute, 0x28 Emit Event, 0x98 location write).
 struct BatchCommand final {
     std::uint8_t operation = 0;
     std::uint32_t node = 0;

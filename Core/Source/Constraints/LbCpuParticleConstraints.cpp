@@ -3,7 +3,7 @@
 // iterations, and links that break past a stretch ratio. Substeps re-predict positions from the free-motion velocity;
 // each substep runs Jacobi iterations on the owner side with an accumulated Lagrange multiplier per link end: every
 // point computes its own correction from the previous iteration's positions, so the result does not depend on the
-// order of the points. ConstraintSolver binds the core to a CPU particle system (positions written back).
+// order of the points. ConstraintSolver runs the Constraints of a CPU particle system (positions written back).
 #include "../Particles/LbCpuParticlesInternal.h"
 #include "LbConstraintShapes.h"
 #include "../Renderer/Ribbon/LbRibbonTopologyInternal.h"
@@ -75,6 +75,7 @@ void ConstraintCore::reserve(std::size_t points, std::size_t links)
     restScale.reserve(points);
     tension.reserve(points);
     bound.reserve(points);
+    born.reserve(points);
     first.reserve(points + 1);
     other.reserve(links * 2);
     link.reserve(links * 2);
@@ -116,6 +117,7 @@ auto ConstraintCore::resize(std::size_t points) noexcept -> bool
     restScale.assign(points, 1.0);
     tension.resize(points);
     bound.resize(points);
+    born.assign(points, 0);
     first.resize(points + 1);
     return true;
 }
@@ -164,13 +166,16 @@ void ConstraintCore::step(double dt) noexcept
     for (; old != state.end(); ++old)
         if (old->broken && alive(old->a, old->b)) keep(*old);
     std::swap(state, merged);
-    // Capture rest lengths from the free-motion positions, then count each point's live links (kMaxLinksPerPoint;
+    // Capture rest lengths (the distance where the points stand before the solve), then count each point's live links (kMaxLinksPerPoint;
     // the links past it are left out, in id-pair order, and counted).
     std::fill(first.begin(), first.end(), 0u);
     for (auto& item : state)
     {
         if (item.broken) continue;
         const auto a = static_cast<std::size_t>(find(item.a)), b = static_cast<std::size_t>(find(item.b));
+        // A point born in this step has a speed but has not moved with it: a solve would take the speed away. Its links
+        // hold from its first motion, the next step; their rest length is the distance after this step (measureBorn).
+        if (born[a] || born[b]) continue;
         if (item.rest < 0)
         {
             const auto x = end[0][a] - end[0][b], y = end[1][a] - end[1][b], z = end[2][a] - end[2][b];
@@ -225,7 +230,11 @@ void ConstraintCore::step(double dt) noexcept
             read[axis][p] = end[axis][p];
             velocity[axis][p] = 0;
         }
-    if (!(dt > 0) || !std::isfinite(dt) || !constraint_solver_detail::finiteSettings(settings)) return;
+    if (!(dt > 0) || !std::isfinite(dt) || !constraint_solver_detail::finiteSettings(settings))
+    {
+        measureBorn();
+        return;
+    }
     const auto substeps = settings.substeps, iterations = settings.iterations;
     const auto h = dt / substeps;
     const auto stretchAlpha = settings.compliance / (h * h);
@@ -341,6 +350,24 @@ void ConstraintCore::step(double dt) noexcept
             if (std::isfinite(stretch)) tension[p] = std::max(tension[p], stretch);
         }
     }
+    measureBorn();
+}
+
+void ConstraintCore::measureBorn() noexcept
+{
+    if (std::find(born.begin(), born.end(), 1) == born.end()) return;
+    const auto point = [&](std::uint64_t id) noexcept { // ids is sorted, and both ends are in it
+        return std::lower_bound(ids.begin(), ids.end(), std::pair<std::uint64_t, std::uint32_t>{id, 0})->second;
+    };
+    for (auto& item : state)
+    {
+        if (item.broken || item.rest != kUncaptured) continue;
+        const auto a = point(item.a), b = point(item.b);
+        if (!born[a] && !born[b]) continue;
+        const auto x = read[0][a] - read[0][b], y = read[1][a] - read[1][b], z = read[2][a] - read[2][b];
+        const auto captured = std::sqrt(x * x + y * y + z * z);
+        if (std::isfinite(captured)) item.rest = captured;
+    }
 }
 
 void ConstraintCore::brokenLinks(std::vector<std::uint64_t>& pairs) const
@@ -402,86 +429,143 @@ bool makeBreakEvent(const ConstraintBreak& broken, const double* color, std::uin
     return finite && std::isfinite(out.vertex.uv[0]);
 }
 
+bool ConstraintSolver::read(const std::uint8_t* cursor, std::size_t left)
+{
+    const auto take = [&](auto& value) noexcept {
+        if (left < sizeof(value)) return false;
+        std::memcpy(&value, cursor, sizeof(value));
+        cursor += sizeof(value);
+        left -= sizeof(value);
+        return true;
+    };
+    constexpr auto kLbMostSets = std::uint32_t{64}; // merged branches of one ◆ (CpuParticleCompilation.MaximumConstraintBranches)
+    auto flag = std::uint8_t{};
+    auto count = std::uint32_t{};
+    if (!take(flag) || flag > 1 || !take(count) || count == 0 || count > left) return false;
+    scaled = flag == 1;
+    cards.resize(count);
+    for (auto& card : cards)
+    {
+        auto& s = card.core.settings;
+        auto sets = std::uint32_t{};
+        if (!take(card.stretchSource) || !take(card.stretchCount) || !take(card.bendSource) || !take(card.bendCount) ||
+            !take(s.iterations) || !take(s.substeps) || !take(s.compliance) || !take(s.bendCompliance) || !take(s.damping) ||
+            !take(s.breakStretch) || !take(s.collideRadius) || !take(s.collideFriction) || !take(sets) || sets > left / 4) return false;
+        card.topologies.resize(sets);
+        for (auto& set : card.topologies)
+            if (!take(set)) return false;
+        if (card.stretchCount == 0 || card.stretchCount > kLbMostSets || card.bendCount > kLbMostSets ||
+            (card.bendCount == 0) != (card.bendSource == ParticleConstraint::kNoSource) ||
+            !constraint_solver_detail::finiteSettings(s) || !readConstraintShapes(cursor, left, card.core.shapes)) return false;
+    }
+    return left == 0;
+}
+
 void ConstraintSolver::reserve(std::size_t capacity)
 {
     order.resize(capacity);
-    core.reserve(capacity, capacity * 8);
+    for (auto& card : cards) card.core.reserve(capacity, capacity * 8);
 }
 
-auto ConstraintSolver::bind(ParticleStorage& storage, std::uint32_t customCount) noexcept -> Result
+auto ConstraintSolver::bind(ParticleStorage& storage, std::uint32_t customCount, const Id& system, PointSetLibrary* library) noexcept -> Result
 {
     if (customCount < channels + (scaled ? 1 : 0) || storage.customDefaults.size() != customCount) return Result::InvalidBinary;
     base = customCount - channels;
     storage.customDefaults[base + 3] = 1;
     storage.customDefaults[base + 4] = 0;
     if (scaled) storage.customDefaults[base - 1] = 1;
-    requested = false;
-    return Result::Ok;
-}
-
-auto ConstraintSolver::configure(const double* inputs) noexcept -> Result
-{
-    auto request = ConstraintRequest{};
-    const auto status = read(inputs, request);
-    if (status == Result::Ok) apply(request);
-    return status;
-}
-
-void ConstraintSolver::apply(const ConstraintRequest& request) noexcept
-{
-    core.settings = request.settings;
-    stretchSource = request.stretchSource;
-    bendSource = request.bendSource;
-    stretchCount = request.stretchCount;
-    bendCount = request.bendCount;
-    requested = true;
-}
-
-auto ConstraintSolver::read(const double* inputs, ConstraintRequest& out) const noexcept -> Result
-{
-    using constraint_solver_detail::whole;
-    // Four four-lane records: layout, solve, response, collide.
-    const auto sources = whole(inputs[0], 0, 0xFFFFFFFE) && (inputs[1] == -1 || whole(inputs[1], 0, 0xFFFFFFFE)) &&
-        whole(inputs[2], 1, 64 + 256 * 64);
-    if (!sources || !whole(inputs[3], base, base) || !whole(inputs[4], 1, 32) || !whole(inputs[5], 1, 8))
-        return Result::InvalidArgument;
-    const auto counts = static_cast<std::uint32_t>(inputs[2]);
-    if (counts % 256 == 0 || counts % 256 > 64 || (inputs[1] < 0) != (counts / 256 == 0)) return Result::InvalidArgument;
-    auto settings = ConstraintSettings{};
-    settings.iterations = static_cast<std::uint32_t>(inputs[4]);
-    settings.substeps = static_cast<std::uint32_t>(inputs[5]);
-    settings.compliance = inputs[6];
-    settings.bendCompliance = inputs[7];
-    settings.damping = inputs[8];
-    settings.breakStretch = inputs[9];
-    settings.collideRadius = inputs[12];
-    settings.collideFriction = inputs[13];
-    if (!constraint_solver_detail::finiteSettings(settings)) return Result::InvalidArgument;
-    out.settings = settings;
-    out.stretchSource = static_cast<std::uint32_t>(inputs[0]);
-    out.bendSource = inputs[1] < 0 ? kNoSource : static_cast<std::uint32_t>(inputs[1]);
-    out.stretchCount = counts % 256;
-    out.bendCount = counts / 256;
-    return Result::Ok;
-}
-
-void ConstraintSolver::begin(ParticleStorage& storage, std::size_t capacity) noexcept
-{
-    requested = false;
-    for (auto slot = std::size_t{}; slot < capacity; ++slot)
+    if (!library) return Result::Ok; // a system without its world (a test): no links; CpuParticleWorld refuses such a package
+    const auto links = [&](std::uint32_t first, std::uint32_t sets) noexcept {
+        return sets == 0 || (first < library->sources.size() && sets <= library->sources.size() - first);
+    };
+    for (const auto& card : cards)
     {
-        if (!storage.active[slot]) continue;
-        for (auto axis = 0u; axis < 3; ++axis) storage.custom[base + axis][slot] = storage.position[axis][slot];
+        if (!links(card.stretchSource, card.stretchCount) || !links(card.bendSource, card.bendCount)) return Result::InvalidBinary;
+        for (const auto set : card.topologies)
+        {
+            if (!links(set, 1)) return Result::InvalidBinary;
+            auto& source = *library->sources[set];
+            if (!source.topology || source.topologyKind != 0 || source.system != system) return Result::InvalidBinary;
+            source.linksOnly = true;
+        }
     }
+    return Result::Ok;
 }
 
-auto ConstraintSolver::solve(ParticleStorage& storage, std::size_t capacity, double dt, std::uint64_t firstNew,
+auto ConstraintSolver::begin(ParticleStorage& storage, std::size_t capacity) noexcept -> Result
+{
+    const auto joins = !cards.front().topologies.empty();
+    try
+    {
+        startInput.clear();
+        startSlots.clear();
+        for (auto slot = std::size_t{}; slot < capacity; ++slot)
+        {
+            if (!storage.active[slot]) continue;
+            for (auto axis = 0u; axis < 3; ++axis) storage.custom[base + axis][slot] = storage.position[axis][slot];
+            if (!joins) continue;
+            startInput.push_back(storage.snapshot(static_cast<std::uint32_t>(slot)));
+            startSlots.push_back(static_cast<std::uint32_t>(slot));
+        }
+    }
+    catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+    return Result::Ok;
+}
+
+auto ConstraintSolver::run(ParticleStorage& storage, std::size_t capacity, double time, double dt, std::uint64_t firstNew,
+    PointSetLibrary* library) noexcept -> Result
+{
+    for (auto card = std::size_t{}; card < cards.size(); ++card)
+    {
+        if (library && !cards[card].topologies.empty())
+            if (const auto linked = linkTopologies(card, storage, capacity, time, firstNew, *library); linked != Result::Ok) return linked;
+        if (const auto solved = solve(card, storage, capacity, dt, firstNew, library); solved != Result::Ok) return solved;
+    }
+    return Result::Ok;
+}
+
+auto ConstraintSolver::linkTopologies(std::size_t card, const ParticleStorage& storage, std::size_t capacity, double time,
+    std::uint64_t firstNew, PointSetLibrary& library) noexcept -> Result
+{
+    try
+    {
+        linkInput.clear();
+        auto start = std::size_t{};
+        for (auto slot = std::size_t{}; slot < capacity; ++slot)
+        {
+            if (!storage.active[slot]) continue;
+            if (card == 0 && storage.id[slot] < firstNew)
+            {
+                while (start < startSlots.size() && startSlots[start] < slot) ++start; // one that Update ended
+                if (start < startSlots.size() && startSlots[start] == slot)
+                {
+                    linkInput.push_back(startInput[start++]);
+                    continue;
+                }
+            }
+            linkInput.push_back(storage.snapshot(static_cast<std::uint32_t>(slot)));
+        }
+    }
+    catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+    for (const auto set : cards[card].topologies)
+    {
+        auto& source = *library.sources[set];
+        // More particles than the rule takes: it keeps the first ones, as the topologies after the Constraints do.
+        const auto count = std::min(linkInput.size(), std::size_t{source.topologyMax});
+        const auto status = libera_ribbon_topology_update(source.topology, time,
+            reinterpret_cast<const LiberaCpuParticleSnapshot*>(linkInput.data()), static_cast<std::uint32_t>(count));
+        if (status != LIBERA_OK) return status == LIBERA_INSUFFICIENT_WORK ? Result::InsufficientWork : static_cast<Result>(status);
+    }
+    return Result::Ok;
+}
+
+auto ConstraintSolver::solve(std::size_t card, ParticleStorage& storage, std::size_t capacity, double dt, std::uint64_t firstNew,
     const PointSetLibrary* library) noexcept -> Result
 {
-    requested = false;
+    auto& constraint = cards[card];
+    auto& core = constraint.core;
     auto& position = storage.position;
     auto& custom = storage.custom;
-    // The topology's links as of the end of the previous advance (constraint-domain.md §2).
     core.clearLinks();
     const auto add = [&](std::uint32_t source, std::uint32_t sets, bool bend) noexcept {
         for (auto set = std::size_t{source}; library && set < std::size_t{source} + sets && set < library->sources.size(); ++set)
@@ -491,11 +575,8 @@ auto ConstraintSolver::solve(ParticleStorage& storage, std::size_t capacity, dou
             core.setLinks(links.data(), links.size(), bend);
         }
     };
-    add(stretchSource, stretchCount, false);
-    core.shapes.clear();
-    if (library && stretchSource < library->sources.size())
-        core.shapes = library->sources[stretchSource]->solverShapes; // reserved: no allocation
-    if (bendSource != kNoSource) add(bendSource, bendCount, true);
+    add(constraint.stretchSource, constraint.stretchCount, false);
+    add(constraint.bendSource, constraint.bendCount, true);
     auto count = std::size_t{};
     for (auto slot = std::size_t{}; slot < capacity; ++slot)
         if (storage.active[slot]) order[count++] = static_cast<std::uint32_t>(slot);
@@ -506,7 +587,10 @@ auto ConstraintSolver::solve(ParticleStorage& storage, std::size_t capacity, dou
         core.ids[p] = {storage.id[slot], static_cast<std::uint32_t>(p)};
         // A particle born in this step starts the step where Spawn placed it.
         if (storage.id[slot] >= firstNew)
-            for (auto axis = 0u; axis < 3; ++axis) custom[base + axis][slot] = position[axis][slot];
+        {
+            core.born[p] = 1;
+            for (auto axis = 0u; card == 0 && axis < 3; ++axis) custom[base + axis][slot] = position[axis][slot];
+        }
         const auto mass = custom[base + 3][slot];
         core.weight[p] = std::isfinite(mass) && mass > 0 ? mass : 0;
         if (scaled) core.restScale[p] = ConstraintCore::restScaleOf(custom[base - 1][slot]);
@@ -518,13 +602,14 @@ auto ConstraintSolver::solve(ParticleStorage& storage, std::size_t capacity, dou
     }
     core.step(dt);
     if (!(dt > 0) || !std::isfinite(dt)) return Result::Ok;
-    // Every particle with a bound link takes the solved position (a non-finite one keeps the Update position) and
-    // the last substep's velocity, as on GPU. Tension is written for every particle (0 without links).
+    // Every particle with a bound link takes the solved position (a non-finite one keeps the position it came with) and
+    // the last substep's velocity, as on GPU. Tension is the largest of all Constraints, 0 without links.
     const auto keep = 1 - core.settings.damping;
     for (auto p = std::size_t{}; p < count; ++p)
     {
         const auto slot = order[p];
-        custom[base + 4][slot] = core.tension[p];
+        auto& tension = custom[base + 4][slot];
+        tension = card == 0 ? core.tension[p] : std::max<double>(tension, core.tension[p]);
         if (!core.bound[p]) continue;
         const auto finite = std::isfinite(core.read[0][p]) && std::isfinite(core.read[1][p]) && std::isfinite(core.read[2][p]);
         for (auto axis = 0u; axis < 3; ++axis)
@@ -537,45 +622,15 @@ auto ConstraintSolver::solve(ParticleStorage& storage, std::size_t capacity, dou
     return Result::Ok;
 }
 
-// The solver's settings on the batch path (#151). Here and not beside the other commands, whose loops get slower code with
-// this in them.
-// The Constraint Solver's settings from one particle: checked here, kept for the caller (the last particle's count).
-auto System::readConstraint(const BatchWork& work, const BatchCommand& command, std::uint32_t slot, std::size_t lane,
-    BatchEvents* blockEvents) const noexcept -> Result
+void ConstraintSolver::brokenLinks(std::uint32_t constraints, std::vector<std::uint64_t>& pairs) const
 {
-    const auto& plan = *work.plan;
-    double records[16];
-    for (auto input = 0u; input < 4; ++input)
-        for (auto word = 0u; word < 4; ++word)
-            records[input * 4 + word] = work.column(plan.inputs[command.firstInput + input] + word)[lane];
-    auto request = ConstraintRequest{};
-    const auto status = constraints->read(records, request);
-    // A Spawn block's births send theirs before their first Update's, block by block: keep the slot order.
-    if (status == Result::Ok && blockEvents && (blockEvents->constraintSlot == UINT32_MAX || slot >= blockEvents->constraintSlot))
+    pairs.clear();
+    auto more = std::vector<std::uint64_t>{};
+    for (auto card = std::size_t{}; card < cards.size(); ++card)
     {
-        blockEvents->constraint = request;
-        blockEvents->constraintSlot = slot;
+        if ((constraints >> std::min<std::size_t>(card, 31) & 1u) == 0) continue;
+        cards[card].core.brokenLinks(more);
+        pairs.insert(pairs.end(), more.begin(), more.end());
     }
-    return status;
-}
-
-// Whether the settings of particles[0, size) (lanes from `first`) are all valid. They are the same for every particle as a
-// rule, so only a value that differs from the one before is read again.
-auto System::checkConstraints(const BatchWork& work, const BatchCommand& command, const std::uint32_t* particles,
-    std::size_t size, std::size_t first) const noexcept -> bool
-{
-    const auto& plan = *work.plan;
-    const auto same = [&](std::size_t p) noexcept {
-        for (auto input = 0u; input < 4; ++input)
-            for (auto word = 0u; word < 4; ++word)
-            {
-                const auto* column = work.column(plan.inputs[command.firstInput + input] + word) + first;
-                if (std::memcmp(column + p, column + p - 1, sizeof(float)) != 0) return false;
-            }
-        return true;
-    };
-    for (auto p = std::size_t{}; p < size; ++p)
-        if ((p == 0 || !same(p)) && readConstraint(work, command, particles[p], first + p, nullptr) != Result::Ok) return false;
-    return true;
 }
 }

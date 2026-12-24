@@ -1,6 +1,7 @@
 // GPU constraint solver kernels (#108, #193 stage C): Begin, Solve (one Jacobi XPBD iteration with accumulated
 // Lagrange multipliers; substeps re-predict positions), Finish, and the link kernels Reset, Gather and Link that turn
-// the link topologies built this step into each particle's link slots for the next step.
+// the link topologies into each particle's link slots. A step (#469): Begin, the links of the first Constraint, Update,
+// Solve, Finish; then for each further Constraint its links, Solve and Finish. A Constraint has link words of its own.
 // The C# twin in Converter/Gpu.Tests/ConstraintTests.cs runs the same steps. Portable Libera shader source.
 LIBERA_DECLARATIONS
 
@@ -210,7 +211,7 @@ void LiberaConstraintRecordBreak(uint i, uint j, uint idI, uint idJ, float3 xi, 
 LIBERA_KERNELS
 
 // Before Update: a live particle not bound yet (custom words zeroed by Spawn) takes the spawn id of its
-// slot's latest spawn (the newest id <= SpawnTotal - 1 that is congruent to the slot) and empty link slots;
+// slot's latest spawn (the newest id <= SpawnTotal - 1 that is congruent to the slot; its link words are 0, no links);
 // every live bound particle stores its step-start position.
 void BeginMain(uint3 id)
 {
@@ -225,11 +226,6 @@ void BeginMain(uint3 id)
         if (total == 0u || i > total - 1u) return;
         uint k = total - 1u - ((total - 1u - i) % capacity);
         LiberaConstraintStoreWord(i, LIBERA_CONST(IdOffset), k + 1u);
-        for (uint link = 0u; link < 8u; ++link)
-        {
-            LiberaConstraintStoreWord(i, LIBERA_CONST(LinkOffset) + link, 0u);
-            LiberaConstraintStoreWord(i, LIBERA_CONST(RestOffset) + link, asuint(-1.0));
-        }
     }
     LiberaConstraintStoreWord(i, LIBERA_CONST(PrevOffset), asuint(LiberaParticleGetPosition(p).x));
     LiberaConstraintStoreWord(i, LIBERA_CONST(PrevOffset) + 1u, asuint(LiberaParticleGetPosition(p).y));
@@ -244,8 +240,8 @@ void BeginMain(uint3 id)
 // changes only how fast an iteration converges, not the solution (C + alpha~ * lambda = 0). Multipliers restart at
 // each substep. Positions update only in the other half (order-independent).
 // Link slots, as on CPU (LbCpuParticleConstraints.cpp): a slot whose partner no longer holds its slot is skipped (Link
-// drops it after the step); a link captures its rest length the first step both ends are alive in it, from both ends'
-// positions after that step's Update (so both ends capture the same value). A link breaks for good when stretched past
+// drops it in the next step); a link of two older particles captures its rest length here, where this Constraint starts from
+// (after Update, or where the Constraint above left them; both ends capture the same value), one of a new particle in Link. A link breaks for good when stretched past
 // rest * BreakStretch (both ends see the same positions, so both break it in the same pass). The Constraint Shapes hold
 // every linked particle that can move inside the same pass, after the links; Collide friction acts once a substep, after
 // its last iteration. Pass 0 records in row 4's w whether the particle has a
@@ -295,7 +291,7 @@ void SolveMain(uint3 id)
         if (rest < -1.5) continue;
         uint partner = (word & 2147483647u) - 1u;
         uint j = partner % capacity;
-        // The partner died (or its slot holds another particle): Link drops the slot after the step.
+        // The partner died in Update: Link drops the slot in the next step.
         if (!LiberaConstraintHolds(j, partner + 1u)) continue;
         if (rest < -0.5)
         {
@@ -363,7 +359,8 @@ void SolveMain(uint3 id)
 // position drops the step's corrections (the Update position stays, v = (x - x0) / dt * (1 - Damping)).
 // Particles without a live link (unlinked, all links broken or partners gone) keep their Update position and
 // velocity, like particles of a system without constraints. Tension (when the program has it, in a step that solves):
-// the largest |length / rest - 1| over the particle's live links after the step, 0 without one.
+// the largest |length / rest - 1| over the particle's live links after the solve, 0 without one; the largest of all Constraints
+// (Further: a Constraint above has written it in this step).
 void FinishMain(uint3 id)
 {
     uint capacity = LIBERA_CONST(Capacity);
@@ -374,7 +371,7 @@ void FinishMain(uint3 id)
     if (!LiberaParticleGetAlive(p) || LiberaConstraintWord(i, LIBERA_CONST(IdOffset)) == 0u) return;
     if (passIndex == 0u || !LiberaConstraintSolving()) return;
     bool tension = LIBERA_CONST(TensionOffset) != 0xffffffffu;
-    if (tension) LiberaConstraintStoreWord(i, LIBERA_CONST(TensionOffset), asuint(0.0));
+    if (tension && LIBERA_CONST(Further) == 0u) LiberaConstraintStoreWord(i, LIBERA_CONST(TensionOffset), asuint(0.0));
     float4 startRow = LIBERA_LOAD(Positions, LiberaConstraintRow(4u, i));
     if (!(startRow.w > 0.5)) return;
     uint last = (passIndex - 1u) & 1u;
@@ -396,7 +393,7 @@ void FinishMain(uint3 id)
     LiberaParticleSetPosition(p, x);
     LIBERA_STORE(Particles, i, p);
     if (!tension) return;
-    float most = 0.0;
+    float most = asfloat(LiberaConstraintWord(i, LIBERA_CONST(TensionOffset)));
     float scaleI = LiberaConstraintRestScale(i);
     LIBERA_LOOP for (uint link = 0u; link < 8u; ++link)
     {
@@ -413,7 +410,7 @@ void FinishMain(uint3 id)
     LiberaConstraintStoreWord(i, LIBERA_CONST(TensionOffset), asuint(most));
 }
 
-// After the step's topology builds, before Gather: empties every slot's gathered row and the degree bits.
+// After the topologies of a Constraint are built, before Gather: empties every slot's gathered row and the degree bits.
 void ResetMain(uint3 id)
 {
     uint i = id.x;
@@ -449,13 +446,15 @@ void GatherMain(uint3 id)
 // table does: a link the topology gives keeps its rest length and broken state (or waits to capture a rest); a link
 // it no longer gives is forgotten unless broken; a broken link stays while both ends live; a link whose partner is
 // gone is dropped. A pair given as Stretch and Bend is Stretch. At most 8 links, the lowest partner spawn ids first,
-// stored in partner order. Sets bit (live links) of Links[0] for the next step's relaxation.
+// stored in partner order. A link of a particle born in this step (from id + 1 = FirstNew on) rests at the distance of the birth
+// places, before the particle moves. Sets bit (live links) of Links[0] for the relaxation.
 void LinkMain(uint3 id)
 {
     uint capacity = LIBERA_CONST(Capacity);
     uint i = id.x;
     if (i >= capacity || !LiberaConstraintAlive(i)) return;
-    if (LiberaConstraintWord(i, LIBERA_CONST(IdOffset)) == 0u) return;
+    uint boundId = LiberaConstraintWord(i, LIBERA_CONST(IdOffset));
+    if (boundId == 0u) return;
     uint row = LiberaConstraintLinkRow(i);
     uint gathered = min(LIBERA_LOAD(Links, row), 8u);
     uint fresh[8];
@@ -516,6 +515,11 @@ void LinkMain(uint3 id)
                     if (!given) bend = oldWord[m] >> 31;
                 }
             word = best | (bend << 31);
+            if (rest < -0.5 && rest > -1.5 && max(best, boundId) >= LIBERA_CONST(FirstNew))
+            {
+                float born = length(LiberaConstraintStepStart(i) - LiberaConstraintStepStart((best - 1u) % capacity));
+                if (isfinite(born)) rest = born;
+            }
             if (rest > -1.5) degree += 1u;
             previous = best;
         }

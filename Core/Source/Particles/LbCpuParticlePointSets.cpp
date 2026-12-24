@@ -131,16 +131,14 @@ auto readSuffix(const std::uint8_t*& cursor, std::size_t& left, PointSetSource& 
         if (!source.rule) return false;
     }
     if (!readSort(cursor, left, source)) return false;
-    // #193 after the sort: u8 0, u8 1 and the Constrain Points settings (ConstrainedPoints::read), or u8 2 and the shapes of
-    // the Constraint Solver whose first Stretch links this set is (readConstraintShapes); u8 3 is 1 with a Field.
-    if (left < 1 || *cursor > 3) return false;
+    // #193 after the sort: u8 0, or u8 1 and the Constrain Points settings (ConstrainedPoints::read); u8 2 is 1 with a Field.
+    if (left < 1 || *cursor > 2) return false;
     const auto constrained = *cursor;
     ++cursor;
     --left;
     if (constrained == 0) return true;
-    if (constrained == 2) return readConstraintShapes(cursor, left, source.solverShapes);
     source.constrained = std::make_unique<ConstrainedPoints>();
-    return source.constrained->read(cursor, left, constrained == 3);
+    return source.constrained->read(cursor, left, constrained == 2);
 }
 
 auto readWeighting(const std::uint8_t*& cursor, std::size_t& left, PointSetSource& source) -> bool {
@@ -213,7 +211,7 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
     hasParticles = false;
     hasTopologies = false;
     placed = false;
-    movingShapes = false;
+    movingShapes.clear();
     lastTime = shapeTime = -1;
     if (table.empty()) return Result::Ok;
     const auto* cursor = table.data();
@@ -514,14 +512,15 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
         }
         if (kind == 2) {
             auto source = std::make_unique<PointSetSource>();
-            // #193: 0x80 = its ◆ links a Constraint that can break; only particles and Point Sets have one.
+            // #193: 0x80 = its ◆ links Constraints that can break, u32 which (readBrokenLinks); only particles and Point Sets have one.
             // #350: 0x40 = a Line Velocity Field reads the velocities of its points.
             if (rest < 1 || (*at & 0x3f) > 2 || (*at & 0xbf) == 0x81) return Result::InvalidBinary;
             source->topologyKind = *at & 0x3f;
             if ((*at & 0x40) != 0) source->lineVelocity = std::make_unique<topology::LineVelocity>();
-            source->torn = (*at & 0x80) != 0;
+            const auto torn = (*at & 0x80) != 0;
             ++at;
             --rest;
+            if (torn && (!readU32(at, rest, source->tear) || source->tear == 0)) return Result::InvalidBinary;
             if (source->topologyKind == 0) {
                 if (rest < 16) return Result::InvalidBinary;
                 std::copy_n(at, 16, source->system.begin());
@@ -701,8 +700,7 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
     }
     for (const auto& source : sources) {
         hasConstrained = hasConstrained || source->constrained != nullptr;
-        for (const auto* shapes : {&source->solverShapes, source->constrained ? &source->constrained->core.shapes : nullptr})
-            if (shapes && std::any_of(shapes->begin(), shapes->end(), [](const ConstraintShape& shape) { return shape.matrix; })) movingShapes = true;
+        if (source->constrained) addMovingShapes(source->constrained->core.shapes);
         if (source->brokenOf != UINT32_MAX) {
             if (source->brokenOf >= sources.size() || !sources[source->brokenOf]->constrained) return Result::InvalidBinary;
             sources[source->brokenOf]->constrained->core.recordBreaks = true;
@@ -975,7 +973,7 @@ auto CpuParticleWorld::Impl::buildPointSetTopologies(const CpuParticleWorld& wor
     constexpr auto page = std::size_t{1024};
     for (auto& source : pointSets->sources)
     {
-        if (!source->topology) continue;
+        if (!source->topology || source->linksOnly) continue;
         auto& input = source->topologyInput;
         input.clear();
         // More sources than the rule takes: it keeps the first maxParticles.
@@ -994,10 +992,10 @@ auto CpuParticleWorld::Impl::buildPointSetTopologies(const CpuParticleWorld& wor
             input.resize(first);
             if (written < want) break;
         }
-        if (source->torn)
+        if (source->tear != 0)
         {
             const auto read = world.readBrokenLinks(source->system.data(), source->topologyKind == 2
-                ? static_cast<std::int64_t>(kLbPointSetTopologySource + source->topologyIndex) : -1, source->tornPairs);
+                ? static_cast<std::int64_t>(kLbPointSetTopologySource + source->topologyIndex) : -1, source->tear, source->tornPairs);
             if (read != Result::Ok) return read;
             if (libera_ribbon_topology_set_broken_links(source->topology, source->tornPairs.data(),
                     static_cast<std::uint32_t>(source->tornPairs.size() / 2)) != LIBERA_OK) return Result::InsufficientWork;
@@ -1173,17 +1171,19 @@ void System::recordBatchEvent(const EventPoint& event) noexcept
 
 void System::recordBrokenLinks() noexcept
 {
-    const auto& core = constraints->core;
     const auto& data = particleData;
-    for (const auto& broken : core.breaks)
+    for (const auto& card : constraints->cards)
     {
-        const auto a = constraints->order[broken.pointA], b = constraints->order[broken.pointB];
-        double color[4];
-        for (auto lane = 0u; lane < 4; ++lane) color[lane] = .5 * (static_cast<double>(data.color[lane][a]) + data.color[lane][b]);
-        auto event = EventPoint{};
-        if (makeBreakEvent(broken, color, seed, static_cast<float>(broken.a), static_cast<float>(broken.b), event)) recordBatchEvent(event);
+        for (const auto& broken : card.core.breaks)
+        {
+            const auto a = constraints->order[broken.pointA], b = constraints->order[broken.pointB];
+            double color[4];
+            for (auto lane = 0u; lane < 4; ++lane) color[lane] = .5 * (static_cast<double>(data.color[lane][a]) + data.color[lane][b]);
+            auto event = EventPoint{};
+            if (makeBreakEvent(broken, color, seed, static_cast<float>(broken.a), static_cast<float>(broken.b), event)) recordBatchEvent(event);
+        }
+        droppedEvents += card.core.droppedBreaks;
     }
-    droppedEvents += core.droppedBreaks;
 }
 
 bool System::makeEventPoint(std::uint8_t kind, std::uint32_t slot, EventPoint& event) const noexcept

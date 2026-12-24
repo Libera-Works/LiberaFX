@@ -343,16 +343,17 @@ struct PointSetSource final {
     // (its index) whose links are meant instead of a system's.
     std::uint32_t endColumns[2] = {};
     std::uint32_t brokenOf = UINT32_MAX;
-    // #193 Topology Points of a ◆ a Constraint links with: their lines end at the links it broke.
-    bool torn = false;
+    // #193 Topology Points of a ◆ Constraints link with: their lines end at the links these broke (readBrokenLinks' mask).
+    std::uint32_t tear = 0;
     std::vector<std::uint64_t> tornPairs;
-    // #193 the hidden Stretch links of a Constraint Solver: the solver's shapes.
-    std::vector<ConstraintShape> solverShapes;
     std::array<std::uint8_t, 16> system{};
     // Topology Points (#103): the strips of a topology rule over a CPU particle system
     // (topologyKind 0, `system`), a remembering Field (1) or another Point Set (2, topologyIndex),
     // rebuilt after every advance as a line set (segments are the primitives).
     LiberaRibbonTopology* topology = nullptr;
+    // #469: a particle's Constraint runs this topology (ParticleConstraint::topologies). Only its links are read, so no line
+    // set is built and the pass after the Constraints leaves it out.
+    bool linksOnly = false;
     std::uint8_t topologyKind = 0;
     std::uint32_t topologyIndex = 0;
     std::uint32_t topologyMax = 0;
@@ -471,7 +472,9 @@ struct PointSetLibrary final {
     Result constrain(double time) noexcept;
     // #461 the Constraint Shapes with a Matrix: reads where they are at `time`, before anything steps to it. Where they were at
     // the step before gives their speed; the first step of a life has none.
-    bool movingShapes = false;
+    // The lists that hold one: of the sources here, and of the systems' Constraints, which add theirs when they are bound.
+    std::vector<std::vector<ConstraintShape>*> movingShapes;
+    void addMovingShapes(std::vector<ConstraintShape>& shapes); // may throw std::bad_alloc
     double shapeTime = -1;
     void moveShapes(Instance& root, double time) noexcept;
     // Pool reuse: every set, topology, constraint and count as load left them. Meshes and points of the host stay.
@@ -594,7 +597,7 @@ struct System final : ProgramTraits {
     std::unique_ptr<ParticleSnapshot> readSnapshot;
     std::unique_ptr<NeighborIndex> neighborIndex;
     std::unique_ptr<PathIndex> pathIndex;
-    // Constraint Solver (#108): when the Update program holds op 0xC1.
+    // The Constraints of its stage Connect (#469); null without one.
     std::unique_ptr<ConstraintSolver> constraints;
     // Ribbon Field (#82): another system's particles, joined in birth order,
     // form a polyline this system samples. Every system's polyline is rebuilt
@@ -788,10 +791,6 @@ struct System final : ProgramTraits {
         std::size_t size, double time, const HostQualitySnapshot& quality) noexcept;
     Result runBatchCommand(const BatchWork& work, const BatchCommand& command, std::uint32_t slot,
         std::size_t lane, BatchEvents* blockEvents) noexcept;
-    Result readConstraint(const BatchWork& work, const BatchCommand& command, std::uint32_t slot, std::size_t lane,
-        BatchEvents* blockEvents) const noexcept;
-    bool checkConstraints(const BatchWork& work, const BatchCommand& command, const std::uint32_t* particles,
-        std::size_t size, std::size_t first) const noexcept;
     void writeOwnAttributes(const BatchWork& work, const std::uint32_t* particles, std::size_t size, std::size_t first) noexcept;
     bool runColumnCommands(BatchWork& work, const std::uint32_t* particles, std::size_t size,
         std::size_t first, std::vector<std::uint32_t>* deaths, BatchEvents* blockEvents) noexcept;

@@ -244,7 +244,8 @@ void CpuParticleWorld::bindWorldFields(world_field::Frame* frame, world_field::E
         space.worldView = &space.ownView;
     }
 }
-Result CpuParticleWorld::readBrokenLinks(const std::uint8_t system[16], std::int64_t field, std::vector<std::uint64_t>& pairs) const noexcept
+Result CpuParticleWorld::readBrokenLinks(const std::uint8_t system[16], std::int64_t field, std::uint32_t constraints,
+    std::vector<std::uint64_t>& pairs) const noexcept
 {
     pairs.clear();
     try
@@ -260,7 +261,7 @@ Result CpuParticleWorld::readBrokenLinks(const std::uint8_t system[16], std::int
         for (const auto& item : impl_->systems)
             if (std::equal(item->id.begin(), item->id.end(), system))
             {
-                if (item->constraints) item->constraints->core.brokenLinks(pairs);
+                if (item->constraints) item->constraints->brokenLinks(constraints, pairs);
                 return Result::Ok;
             }
         return Result::InvalidHandle;
@@ -514,6 +515,7 @@ auto CpuParticleWorld::create(const std::uint8_t* payload, std::size_t bytes,
         for (auto& system : impl->systems)
         {
             if (impl->hasPointSets) system->pointSets = impl->pointSets;
+            else if (system->constraints) return Result::InvalidBinary; // its links are sets of the package
             const auto index = static_cast<std::size_t>(&system - impl->systems.data());
             const auto grouped = group && index < group->impl_->systems.size();
             auto result = system->initialize(registry, registryCount, enableBatching,
@@ -654,7 +656,7 @@ auto CpuParticleWorld::advance(Instance& root, double time, bool emitting, const
     // #231: the quality tier a Stop row is decided by (not provided: High, as the Scalability nodes read it).
     const auto tier = quality.availability == HostQualityAvailability::Known
         ? std::min<std::uint32_t>(static_cast<std::uint32_t>(quality.tier), 4u) : 2u;
-    if (impl_->pointSets->movingShapes) impl_->pointSets->moveShapes(root, time);
+    if (!impl_->pointSets->movingShapes.empty()) impl_->pointSets->moveShapes(root, time);
     for (auto& system : impl_->systems)
     {
         if (impl_->budgetStopped || ((system->stoppedTiers >> tier) & 1u))
@@ -1198,8 +1200,7 @@ Result CpuParticleWorld::resetForPoolReuse() noexcept
         if (system.pathIndex) system.pathIndex->resetLineage();
         // Constraint links name spawn ids, which restart too: a new particle 2 has no link of the old one.
         if (system.constraints) {
-            system.constraints->requested=false;
-            system.constraints->core.restart();
+            for (auto& card : system.constraints->cards) card.core.restart();
         }
         for (auto stage=0u;stage<2;++stage) system.stages[stage].batched=system.plan(stage).enabled;
     }

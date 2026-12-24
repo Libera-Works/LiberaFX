@@ -76,16 +76,12 @@ struct EventPoint final {
     std::uint8_t kind = 0;
     float ends[2] = {}; // kLbEventBroken: the two points (PointA, PointB)
 };
-// The Constraint Solver's settings (constraint-domain.md) and, for a particle system, the Point Sets its links come from.
+// A Constraint Solver's settings (constraint-domain.md).
 struct ConstraintSettings final {
     std::uint32_t iterations = 8, substeps = 1;
     double compliance = 0, bendCompliance = 0.001, damping = 0.01, breakStretch = 0;
     // For all its shapes: how far a point's surface is from its middle (metres), and the share of its sliding it loses a step.
     double collideRadius = 0, collideFriction = 0;
-};
-struct ConstraintRequest final {
-    ConstraintSettings settings;
-    std::uint32_t stretchSource = UINT32_MAX, bendSource = UINT32_MAX, stretchCount = 0, bendCount = 0;
 };
 // #151: what a block emits and publishes, in slot order, kept until the caller records it in the interpreter's order.
 struct BatchEvents final {
@@ -133,16 +129,11 @@ struct BatchEvents final {
         signalSlot = UINT32_MAX;
         std::fill(newest.begin(), newest.end(), Newest{});
     }
-    // The Constraint Solver's settings (op 0xC1) from the last particle, in slot order, that reached it; the caller hands
-    // them to the solver after the lanes before this one.
-    ConstraintRequest constraint;
-    std::uint32_t constraintSlot = UINT32_MAX; // UINT32_MAX: no particle did
     void clear() noexcept
     {
         points.clear();
         clearPublished();
         extra = 0;
-        constraintSlot = UINT32_MAX;
     }
 };
 // #151 part 3 (LbCpuParticleBatchUpdate.cpp): one lane's slot range of the batched Update.
@@ -173,7 +164,6 @@ struct ProgramTraits {
     bool usesReadById = false, usesNeighbors = false, usesPath = false;
     bool usesWorldField = false, usesSceneDepth = false;
     bool usesEmitterMotion = false;                      // ops 0x5c - 0x60
-    bool solvesConstraints = false, scaledConstraints = false; // op 0xC1, and its node type with a RestScale
     // #264: a stage binds a project custom node (its type id): the world may not advance beside another one.
     bool projectNode = false;
     Id projectNodeType{};

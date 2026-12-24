@@ -88,7 +88,7 @@ enum { LIBERA_GPU_PRODUCER_FLUID2D = 0, LIBERA_GPU_PRODUCER_FLUID3D = 1 };
 enum {
     LIBERA_GPU_PROGRAM_HAS_SPAWN_RATE = 1u << 0,
     LIBERA_GPU_PROGRAM_DYNAMIC_SPAWN_RATE = 1u << 1,
-    LIBERA_GPU_PROGRAM_HAS_CONSTRAINTS = 1u << 2,
+    /* 1u << 2 is free */
     LIBERA_GPU_PROGRAM_HAS_FIELD_SOURCE = 1u << 3,
     LIBERA_GPU_PROGRAM_HAS_DRAW_MATRIX = 1u << 4,
     LIBERA_GPU_PROGRAM_HAS_EMITTER_MATRIX = 1u << 5,
@@ -221,6 +221,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuProgramInfo {
     /* #212 indirect GPU spawn (docs/design/gpu-event-spawn.md): K children per event of the Event Points set at scope
        index eventSpawnSet. The engine creates SpawnState (16 words) and runs PrepareSpawn before the Spawn packet. */
     uint32_t eventSpawnSet, eventSpawnPerEvent;
+    uint32_t constraintCount, reserved; /* libera_gpu_payload_constraints, in the order they run */
 } LiberaGpuProgramInfo;
 
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuKernelInfo {
@@ -305,6 +306,8 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuTopologyInfo {
     /* #409 Interpolate: LIBERA_RIBBON_CURVE_* of the points between two points (subdivisions pieces a link). */
     uint32_t curve;
     uint32_t renderStride; /* floats of a point's Render Graph output row: 12, or 15 with a Width Direction (#494) */
+    /* #469 a link topology: the Constraint it feeds, and how many Constraints run before it is built (0: before Update). */
+    uint32_t constraint, group;
 } LiberaGpuTopologyInfo;
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuParticleField {

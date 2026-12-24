@@ -132,6 +132,7 @@ inline auto cpuParticlePayload() -> std::vector<std::uint8_t>
     bytes.push_back(0); // No Draw Matrix rows.
     append32(0xffffffffu); // No Rotation channel (#127).
     append32(0xffffffffu); // No Orientation channel (#127).
+    append32(0); // No Constraint (#469).
     append32(0); // No Fields.
     append32(0); // No Point Set table.
     append32(0); // No Local Fields (#120).

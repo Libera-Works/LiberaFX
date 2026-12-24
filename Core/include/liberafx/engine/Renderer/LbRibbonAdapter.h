@@ -528,7 +528,7 @@ class Geometry final {
             : LiberaResult{LIBERA_OK};
         if (result != LIBERA_OK) return result;
         pending_.placed = false;
-        if (definition.torn)
+        if (definition.tear != 0)
         {
             if (!readBrokenLinks) return LIBERA_INVALID_ARGUMENT;
             result = readBrokenLinks(brokenLinks_);

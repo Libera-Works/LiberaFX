@@ -177,8 +177,6 @@ auto System::updateBatches(double time, const HostQualitySnapshot& quality) noex
         auto& lane = job.lane(index);
         stages[1].batchedRuns += lane.batched;
         std::sort(lane.deaths.begin(), lane.deaths.end());
-        // The lanes and any replay below run in slot order, so the last particle's solver settings stay.
-        if (lane.events.constraintSlot != UINT32_MAX) constraints->apply(lane.events.constraint);
         if (lane.status == Result::Ok)
         {
             recordLane(lane, UINT32_MAX);

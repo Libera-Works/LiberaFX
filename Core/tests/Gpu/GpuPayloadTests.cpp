@@ -606,10 +606,12 @@ void rules()
     rejects(withPrograms(renderOperators, replace(renderOperators, "\"id\":\"libera.nodes.gpu\"", "\"id\":\"studio.nodes.fx\"")),
         "node pack 'studio.nodes.fx' needs its version, table and source");
     // Constraints: solver words inside the custom attributes (the stride is 0 here).
-    rejects(withPrograms(R"("resources":[]})", R"("resources":[],"constraints":{"stretchTopology":"Links","bendTopology":"",)"
+    rejects(withPrograms(R"("resources":[]})", R"("resources":[],"constraints":[{"stretchTopology":"Links","bendTopology":"",)"
         R"("iterations":8,"substeps":1,"compliance":0,"bendCompliance":0,"damping":0,"breakStretch":0,"plane":[0,0,0,0],"idOffset":0,)"
         R"("prevOffset":0,"linkOffset":0,"restOffset":0,"invMassOffset":0,"restScaleOffset":-1,"tensionOffset":-1,)"
-        R"("scratchFloat4PerParticle":5,"linkWordsPerParticle":9}})"), "solver words");
+        R"("scratchFloat4PerParticle":5,"linkWordsPerParticle":9}]})"), "solver words");
+    for (const auto* wrong : {"{}", "[]", "[1]"})
+        rejects(withPrograms(R"("resources":[]})", std::string(R"("resources":[],"constraints":)") + wrong + "}"), "expected");
     // The Emitter Position binding is gone (the Emitter Matrix replaced it): any entry rejects the scope.
     rejects(withRender(R"("gpuBurstTriggers")", R"("gpuEmitterPositions":[{"nodeId":")" + program1 + R"(","sourceNodeId":")" +
         row1 + R"("}],"gpuBurstTriggers")"), "Emitter Position");
@@ -645,7 +647,7 @@ void standalone()
         require(program.topologyDraws[0].builtCapacity(100) == 900 && program.topologyDraws[0].pointCapacity(100) == 57600 &&
             program.topologyDraws[0].curvePieces() == 64);
         require(read(pieces(R"(4,"curve":1)")) == Result::Ok && program.topologyDraws[0].curve == 1 && program.topologyDraws[0].curvePieces() == 1);
-        for (const auto* wrong : {"65", "0", R"(4,"curve":3)", R"(1,"curve":1)", R"(4,"links":1)"})
+        for (const auto* wrong : {"65", "0", R"(4,"curve":3)", R"(1,"curve":1)", R"(4,"links":1)", R"(1,"group":1)", R"(1,"links":1)"})
             require(read(pieces(wrong)) == Result::InvalidBinary);
         // 100 x (164 + 1) x 64 = 1,056,000 points.
         require(read(replace(pieces("64"), R"("trailPoints":8)", R"("trailPoints":164)")) == Result::InvalidBinary &&

@@ -306,11 +306,9 @@ auto System::tick(Instance& root, double time, bool emitting, bool jumped, const
             return captured;
         }
     }
-    // Constraint Solver: the start-of-step positions, for the velocity it rewrites after the solve.
+    // The start-of-step positions, for the first links and the velocity that a Constraint rewrites after the solve.
     if (constraints)
-    {
-        constraints->begin(particleData, slots);
-    }
+        if (const auto begun = constraints->begin(particleData, slots); begun != Result::Ok) return begun;
     inputsPhase.stop();
     phase_timers::Scope updatePhase{phase_timers::Phase::Update};
     // Plans contain only isolated numeric work and a linear local mutation chain. A time context or quality the
@@ -490,12 +488,13 @@ auto System::tick(Instance& root, double time, bool emitting, bool jumped, const
     spawnPhase.stop();
     phase_timers::Scope finishPhase{phase_timers::Phase::Finish};
     setCurrent(UINT32_MAX);
-    // Constraint Solver: after every Update (and the newborns' Spawn and Update), before the step ends.
-    if (constraints && constraints->requested)
+    // The Constraints: after every Update (and the newborns' Spawn and Update), before the step ends.
+    if (constraints)
     {
-        const auto solved = constraints->solve(particleData, particleData.slots, stepDelta, spawnFirstId, pointSets);
+        const auto solved = constraints->run(particleData, particleData.slots, vfx_runtime_detail::InstanceAccess::time(root),
+            stepDelta, spawnFirstId, pointSets);
         if (solved != Result::Ok) return solved;
-        if (constraints->core.recordBreaks) recordBrokenLinks();
+        recordBrokenLinks();
     }
     incomingCount = 0;
     auto activeIndex = std::size_t{};

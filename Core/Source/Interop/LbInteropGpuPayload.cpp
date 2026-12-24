@@ -327,7 +327,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_program(LiberaGpuPayloadHand
     full.structSize = sizeof(full);
     full.flags = (item->spawnRate ? LIBERA_GPU_PROGRAM_HAS_SPAWN_RATE : 0u) |
         (item->dynamicSpawnRate ? LIBERA_GPU_PROGRAM_DYNAMIC_SPAWN_RATE : 0u) |
-        (item->constraints ? LIBERA_GPU_PROGRAM_HAS_CONSTRAINTS : 0u) | (item->fieldSource ? LIBERA_GPU_PROGRAM_HAS_FIELD_SOURCE : 0u) |
+        (item->fieldSource ? LIBERA_GPU_PROGRAM_HAS_FIELD_SOURCE : 0u) |
         (item->drawMatrix ? LIBERA_GPU_PROGRAM_HAS_DRAW_MATRIX : 0u) | (item->emitterMatrix ? LIBERA_GPU_PROGRAM_HAS_EMITTER_MATRIX : 0u) |
         (item->discontinuity ? LIBERA_GPU_PROGRAM_HAS_DISCONTINUITY : 0u) | (item->burstTrigger ? LIBERA_GPU_PROGRAM_HAS_BURST_TRIGGER : 0u) |
         (item->eventSpawn ? LIBERA_GPU_PROGRAM_HAS_EVENT_SPAWN : 0u);
@@ -344,6 +344,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_program(LiberaGpuPayloadHand
     full.particleFieldCount = static_cast<std::uint32_t>(item->particleFields.size());
     full.pointSetPublishCount = static_cast<std::uint32_t>(item->pointSetPublishes.size());
     full.nodePackCount = static_cast<std::uint32_t>(item->nodePacks.size());
+    full.constraintCount = static_cast<std::uint32_t>(item->constraints.size());
     if (item->eventSpawn)
     {
         full.eventSpawnSet = item->eventSpawn->set;
@@ -367,11 +368,11 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_program(LiberaGpuPayloadHand
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_constraints(
-    LiberaGpuPayloadHandle payload, uint32_t index, LiberaGpuConstraints* constraints)
+    LiberaGpuPayloadHandle payload, uint32_t index, uint32_t constraint, LiberaGpuConstraints* constraints)
 {
     const auto* item = program(payload, index);
-    if (!item || !item->constraints) return missing(payload);
-    const auto& c = *item->constraints;
+    if (!item || constraint >= item->constraints.size()) return missing(payload);
+    const auto& c = item->constraints[constraint];
     auto full = LiberaGpuConstraints{sizeof(LiberaGpuConstraints), c.iterations, c.substeps, c.compliance, c.bendCompliance,
         c.damping, c.breakStretch, c.collideRadius, c.collideFriction, c.shapeCount, {}, c.idOffset, c.prevOffset, c.linkOffset,
         c.restOffset, c.invMassOffset, c.restScaleOffset, c.tensionOffset, c.scratchFloat4PerParticle, c.linkWordsPerParticle};
@@ -524,6 +525,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_topology(
     full.trailPoints = draw->trailPoints;
     full.subdivisions = draw->subdivisions;
     full.curve = draw->curve;
+    full.constraint = draw->constraint;
+    full.group = draw->group;
     full.maxNeighbors = draw->maxNeighbors;
     full.metric = draw->metric;
     full.falloff = draw->falloff;

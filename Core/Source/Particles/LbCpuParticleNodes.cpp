@@ -430,7 +430,6 @@ struct System::ParticleOps final
     static auto readByIdFound(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
     static auto readById(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
     static auto writeLocation(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
-    static auto configureConstraints(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
     static auto emitEvent(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
     static auto setCustom(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
     static auto setAttribute(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
@@ -905,18 +904,6 @@ auto System::ParticleOps::writeLocation(System& system, const Callback& context,
     return Result::Ok;
 }
 
-auto System::ParticleOps::configureConstraints(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
-{
-    auto& particleData = system.particleData;
-    const auto operation = context.operation;
-    (void)particleData; (void)operation; (void)particle;
-    double records[16];
-    std::copy_n(call.inputs, 16, records);
-    if (const auto status = system.constraints->configure(records); status != Result::Ok) return status;
-    call.selectedBranch = 0;
-    return Result::Ok;
-}
-
 // #152 Emit Event: the particle as it is now becomes an event point (Event Points with Emitted events read it).
 auto System::ParticleOps::emitEvent(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
 {
@@ -1057,7 +1044,6 @@ auto System::particleOperation(std::uint32_t operation) noexcept -> ParticleOper
     if (operation == 0x6A) return &ParticleOps::readByIdFound;
     if (operation >= 0x1A && operation <= 0x1D) return &ParticleOps::readById;
     if (operation == 0x98) return &ParticleOps::writeLocation;
-    if (operation == 0xC1) return &ParticleOps::configureConstraints;
     if (operation == 0x28) return &ParticleOps::emitEvent;
     if (operation == 0x27) return &ParticleOps::setCustom;
     if (operation >= 0x20 && operation <= 0x26) return &ParticleOps::setAttribute;

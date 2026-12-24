@@ -89,7 +89,7 @@ auto fallbackName(Fallback value) noexcept -> const char*
 auto programFallback(const gpu_payload::Program& program) noexcept -> Fallback
 {
     if (!program.topologyDraws.empty()) return Fallback::Topology;
-    if (program.constraints) return Fallback::Constraints;
+    if (!program.constraints.empty()) return Fallback::Constraints;
     auto events = program.eventSpawn.has_value();
     auto world = false;
     for (const auto& kernel : program.kernels) world = readsWorldOrEvents(kernel.packet, events) || world;

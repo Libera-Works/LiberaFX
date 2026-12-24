@@ -166,17 +166,17 @@ auto SpawnableHost::cpuFieldRead(const SpawnableScope& scope, std::size_t field,
 }
 
 auto SpawnableHost::cpuBrokenLinks(const SpawnableScope& scope, const std::uint8_t system[16], std::int64_t field,
-    std::vector<std::uint64_t>& pairs) const noexcept -> Result
+    std::uint32_t constraints, std::vector<std::uint64_t>& pairs) const noexcept -> Result
 {
     pairs.clear();
     if (!spawnable_host_detail::validScope(scope)) return Result::InvalidArgument;
     if (impl_->operationActive) return Result::Busy;
     if (impl_->failure != Result::Ok) return impl_->failure;
     if (scope.kind == SpawnableScopeKind::Effect)
-        return impl_->cpuParticles ? impl_->cpuParticles->readBrokenLinks(system, field, pairs) : Result::InvalidHandle;
+        return impl_->cpuParticles ? impl_->cpuParticles->readBrokenLinks(system, field, constraints, pairs) : Result::InvalidHandle;
     const auto state = impl_->findTemplate(scope.containerId);
     const auto instance = state ? impl_->findInstance(*state, scope.instanceId) : nullptr;
-    return instance && instance->cpuParticles ? instance->cpuParticles->readBrokenLinks(system, field, pairs) : Result::InvalidHandle;
+    return instance && instance->cpuParticles ? instance->cpuParticles->readBrokenLinks(system, field, constraints, pairs) : Result::InvalidHandle;
 }
 
 auto SpawnableHost::worldFieldGpuData(const SpawnableScope& scope, const std::uint32_t*& data, std::size_t& words) const noexcept -> Result

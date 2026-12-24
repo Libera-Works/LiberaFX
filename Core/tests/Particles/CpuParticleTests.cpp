@@ -70,6 +70,7 @@ auto payload(std::uint32_t capacity, std::uint32_t burst, double rate) -> Bytes
     bytes.push_back(0); // No Draw Matrix rows.
     u32(bytes, 0xffffffffu); // No Rotation channel (#127).
     u32(bytes, 0xffffffffu); // No Orientation channel (#127).
+    u32(bytes, 0); // No Constraint (#469).
     u32(bytes, 0); // No Fields.
     u32(bytes, 0); // No Point Set table.
     u32(bytes, 0); // No Local Fields (#120).
@@ -79,6 +80,32 @@ auto inlineJob(void*, Job job, void* context) noexcept -> bool
 {
     job(context);
     return true;
+}
+// #469: a Constraint links with the topologies of its package, so a package without any Point Set or topology is refused.
+void constraintWithoutSetsTest()
+{
+    const auto plain = payload(8, 3, 0);
+    auto list = Bytes{0}; // no RestScale channel
+    for (const auto value : {1u, 0u, 1u, 0xffffffffu, 0u, 8u, 1u}) u32(list, value); // one Constraint: Stretch = set 0, no Bend, 8 iterations, 1 substep
+    for (const auto value : {0.0, 0.0, 0.0, 0.0, 0.0, 0.0}) number(list, value);
+    u32(list, 0); // no topology of the step
+    u32(list, 0); // no Constraint Shape
+    auto parsed = cpu_particle_detail::ConstraintSolver{};
+    LIBERAFX_CHECK(parsed.read(list.data(), list.size()));
+    auto bytes = plain;
+    bytes[76] = cpu_particle_detail::ConstraintSolver::channels; // the system's custom channels
+    auto blob = Bytes{};
+    u32(blob, static_cast<std::uint32_t>(list.size()));
+    blob.insert(blob.end(), list.begin(), list.end());
+    bytes.erase(bytes.end() - 16, bytes.end() - 12);
+    bytes.insert(bytes.end() - 12, blob.begin(), blob.end());
+    auto systems = std::vector<std::unique_ptr<cpu_particle_detail::System>>{};
+    LIBERAFX_CHECK(cpu_particle_detail::parse(bytes.data(), bytes.size(), systems) == Result::Ok && systems.front()->constraints);
+    auto world = std::unique_ptr<CpuParticleWorld>{};
+    LIBERAFX_CHECK(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world) == Result::InvalidBinary);
+    bytes = plain;
+    bytes[76] = cpu_particle_detail::ConstraintSolver::channels;
+    LIBERAFX_CHECK(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world) == Result::Ok); // the same system without it
 }
 void poolTests()
 {
@@ -1127,6 +1154,7 @@ auto pathWorldPayload(std::uint32_t capacity, std::uint32_t burst, double rate, 
     bytes.push_back(0); // No Draw Matrix rows.
     u32(bytes, 0xffffffffu); // No Rotation channel (#127).
     u32(bytes, 0xffffffffu); // No Orientation channel (#127).
+    u32(bytes, 0); // No Constraint (#469).
     u32(bytes, 0); // No Fields.
     u32(bytes, 0); // No Point Set table.
     u32(bytes, 0); // No Local Fields (#120).
@@ -1708,6 +1736,7 @@ void neighborIndexTests()
 auto main(int argc, char** argv) -> int
 {
     liberafx::cpu_particle_tests::poolTests();
+    liberafx::cpu_particle_tests::constraintWithoutSetsTest();
     liberafx::cpu_particle_tests::smallStorageTests();
     liberafx::cpu_particle_tests::sharedWorkTests();
     liberafx::cpu_particle_tests::stepWidthTests();

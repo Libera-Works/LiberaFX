@@ -76,8 +76,9 @@ struct Definition {
     // set's points as they are (in the set's space) and only when they change; the Draw Matrix (drawRows x
     // sourceDrawRows) then moves the finished strips every update.
     bool pointSet = false;
-    // #193: the topology links a Constraint of the source: its strips end at the links it broke (ReadBrokenLinks).
-    bool torn = false;
+    // #193: the topology links Constraints of the source: its strips end at the links they broke (ReadBrokenLinks). Which
+    // ones: CpuParticleWorld::readBrokenLinks; 0 none.
+    std::uint32_t tear = 0;
     LiberaRibbonTopologyDesc topology{};
     // What libera_ribbon_topology_create takes: the rule, told of this ribbon's Loop (#409: added points round the join).
     auto topologyDesc() const noexcept -> LiberaRibbonTopologyDesc
@@ -165,7 +166,7 @@ using Read = std::function<LiberaResult(const Id&, double*, std::uint8_t&)>;
 // Reads live particles of the definition's system from first (any order); written < capacity ends the read.
 using ReadParticles = std::function<LiberaResult(std::uint32_t first, LiberaCpuParticleSnapshot* output,
     std::uint32_t capacity, std::uint32_t& written)>;
-// #193: fills the ids of the source's broken links, two a link (SpawnableHost::cpuBrokenLinks). Asked when torn.
+// #193: fills the ids of the source's broken links, two a link (SpawnableHost::cpuBrokenLinks). Asked when `tear` is not 0.
 using ReadBrokenLinks = std::function<LiberaResult(std::vector<std::uint64_t>& pairs)>;
 
 // #341, #494: those particles' rows of Definition::valueFloats() floats, for the same first and capacity (then

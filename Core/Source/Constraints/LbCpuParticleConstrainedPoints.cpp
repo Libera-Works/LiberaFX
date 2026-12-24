@@ -277,8 +277,8 @@ void PointSetLibrary::moveShapes(Instance& root, double time) noexcept
     const auto first = shapeTime < 0 || time < shapeTime;
     const auto next = time > shapeTime;
     shapeTime = time;
-    const auto move = [&](std::vector<ConstraintShape>& shapes) noexcept {
-        for (auto& shape : shapes)
+    for (auto* shapes : movingShapes)
+        for (auto& shape : *shapes)
         {
             if (!shape.matrix) continue;
             auto matrix = world_field::kLbIdentity;
@@ -299,12 +299,11 @@ void PointSetLibrary::moveShapes(Instance& root, double time) noexcept
             if (valid) shape.to = matrix;
             if (first) shape.from = shape.to;
         }
-    };
-    for (auto& source : sources)
-    {
-        move(source->solverShapes);
-        if (source->constrained) move(source->constrained->core.shapes);
-    }
+}
+
+void PointSetLibrary::addMovingShapes(std::vector<ConstraintShape>& shapes)
+{
+    if (std::any_of(shapes.begin(), shapes.end(), [](const ConstraintShape& shape) { return shape.matrix; })) movingShapes.push_back(&shapes);
 }
 
 auto PointSetLibrary::constrain(double time) noexcept -> Result

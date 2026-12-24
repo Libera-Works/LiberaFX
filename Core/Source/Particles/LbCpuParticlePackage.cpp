@@ -462,6 +462,16 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
                     system->customCount - system->orientationChannel < 4)))
                 return Result::InvalidBinary;
         }
+        // #469: the Constraints of the stage Connect, top to bottom (length 0: none).
+        {
+            auto record = std::vector<std::uint8_t>{};
+            if (!reader.blob(record)) return Result::InvalidBinary;
+            if (!record.empty())
+            {
+                system->constraints = std::make_unique<ConstraintSolver>();
+                if (!system->constraints->read(record.data(), record.size())) return Result::InvalidBinary;
+            }
+        }
         systems.push_back(std::move(system));
     }
     auto fields = std::vector<world_field::Definition>{};
@@ -727,12 +737,6 @@ auto System::buildTables(const CustomNodeDescriptor* registry, std::size_t regis
     descriptors.back().outputCount = 3;
     descriptors.back().outputTypes[1] = 3;
     descriptors.back().outputTypes[2] = 1;
-    // #108 Constraint Solver {pattern, size, bend, base}, {iterations, substeps, compliance, bendCompliance}, {damping, breakStretch}.
-    add(0xC1, 0, true, {4, 4, 4, 4}, false);
-    // The same operation for a system whose particles have a RestScale: its own node type, so that the channel gets its
-    // start value before the first particle (ConstraintSolver::bind).
-    add(kLbScaledConstraintNode, 0, true, {4, 4, 4, 4}, false);
-    callbacks.back().operation = 0xC1;
     for (auto stageIndex = 0u; stageIndex < 2; ++stageIndex)
     {
         for (auto& io : stageTables[stageIndex].io)
@@ -811,13 +815,6 @@ auto System::buildTables(const CustomNodeDescriptor* registry, std::size_t regis
                         return Result::UnsupportedBinary;
                     }
                     traits.usesPath = true;
-                }
-                if (callback->operation == 0xC1)
-                {
-                    // The solve runs after every particle's Update: never from Spawn.
-                    if (stageIndex == 0) return Result::UnsupportedBinary;
-                    traits.solvesConstraints = true;
-                    traits.scaledConstraints = binding.descriptor->typeId[15] == kLbScaledConstraintNode;
                 }
                 if (callback->operation == 0x70 || callback->operation == 0x72 || callback->operation == 0x75)
                 {
@@ -898,13 +895,15 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
         }
         totalMemory += pathBytesPerSlot * capacity;
     }
-    // Constraint Solver per slot: order, id/point pair, six position buffers, velocity, weight, tension, bound,
+    // A Constraint per slot: order, id/point pair, six position buffers, velocity, weight, tension, bound,
     // adjacency start, and eight links (incoming, state twice, two adjacency entries with a multiplier each).
-    constexpr std::size_t constraintBytesPerSlot = sizeof(std::uint32_t) + sizeof(std::pair<std::uint64_t, std::uint32_t>) +
+    constexpr std::size_t constraintBytes = sizeof(std::uint32_t) + sizeof(std::pair<std::uint64_t, std::uint32_t>) +
         20 * sizeof(double) + 1 + sizeof(std::uint32_t) +
         8 * (sizeof(ConstraintLink) + 2 * sizeof(ConstraintLinkState) + 2 * (2 * sizeof(std::uint32_t) + sizeof(double)));
-    if (solvesConstraints)
+    if (constraints)
     {
+        // And the particles at the start of the step and as a topology takes them.
+        const auto constraintBytesPerSlot = constraintBytes * constraints->cards.size() + 2 * sizeof(CpuParticleSnapshot) + sizeof(std::uint32_t);
         if (totalMemory > kLbMaxCpuSystemBytes || constraintBytesPerSlot > (kLbMaxCpuSystemBytes - totalMemory) / capacity)
         {
             return Result::InsufficientWork;
@@ -945,13 +944,13 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     particleData.initialize(0, customCount);
     // #127: a new particle's Orientation is the identity quaternion (w = 1).
     if (orientationChannel != kNoRenderChannel) particleData.customDefaults[orientationChannel + 3] = 1;
-    if (solvesConstraints)
+    if (constraints)
     {
-        constraints = std::make_unique<ConstraintSolver>();
-        constraints->scaled = scaledConstraints;
-        if (const auto bound = constraints->bind(particleData, customCount); bound != Result::Ok) return bound;
-        constraints->core.recordBreaks = (eventPointKinds & kLbEventBroken) != 0;
+        if (const auto bound = constraints->bind(particleData, customCount, id, pointSets); bound != Result::Ok) return bound;
+        for (auto& card : constraints->cards) card.core.recordBreaks = (eventPointKinds & kLbEventBroken) != 0;
         constraints->reserve(capacity);
+        if (pointSets)
+            for (auto& card : constraints->cards) pointSets->addMovingShapes(card.core.shapes);
     }
     if (usesReadById) readSnapshot = std::make_unique<ParticleSnapshot>();
     if (usesNeighbors)

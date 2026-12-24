@@ -83,6 +83,7 @@ auto built(std::uint32_t capacity, std::uint32_t burst, double rate) -> Effect
     bytes.push_back(0);
     u32(bytes, 0xffffffffu);
     u32(bytes, 0xffffffffu);
+    u32(bytes, 0); // No Constraint (#469).
     u32(bytes, 0);
     u32(bytes, 0);
     u32(bytes, 0);

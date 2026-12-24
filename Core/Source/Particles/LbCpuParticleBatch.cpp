@@ -44,11 +44,11 @@ inline auto singleThreadOperation(std::uint32_t operation) noexcept -> bool
     return operation >= 0x67 && operation <= 0x69;
 }
 
-// Particle Signal operations the batch runs as commands: the attribute setters, Particle Move, Set Custom, Emit Event,
-// the Location write and the Constraint Solver's settings. The entry (operation 5) only starts the chain.
+// Particle Signal operations the batch runs as commands: the attribute setters, Particle Move, Set Custom, Emit Event
+// and the Location write. The entry (operation 5) only starts the chain.
 inline auto commandOperation(std::uint32_t operation) noexcept -> bool
 {
-    return (operation >= 0x20 && operation <= 0x28) || operation == 0x98 || operation == 0xC1;
+    return (operation >= 0x20 && operation <= 0x28) || operation == 0x98;
 }
 
 auto particleCallback(const CustomNodeDescriptor* descriptor) noexcept -> const Callback*

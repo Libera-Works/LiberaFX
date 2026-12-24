@@ -75,9 +75,10 @@ struct Resource final {
     std::uint32_t stages = 0; // bit 0 Spawn, bit 1 Update: the kernels whose instructions read this slot
 };
 
-// metadata.constraints (#108, #193): the constraint solver's settings; offsets lie inside the custom float stride
+// One entry of metadata.constraints (#108, #193, #469): a Constraint of the system, in the order they run. Offsets lie inside the custom float stride
 // (restScaleOffset and tensionOffset are kLbNoConstraintOffset when the program has no RestScale or Tension). Its links
-// come from the program's link topology draws (TopologyDraw::links).
+// come from the program's link topology draws (TopologyDraw::links, constraint). linkOffset and restOffset are its own words, the others
+// belong to the particle and are the same for all.
 inline constexpr std::uint32_t kLbNoConstraintOffset = 0xffffffffu;
 struct Constraints final {
     std::uint32_t iterations = 8, substeps = 1;
@@ -187,6 +188,8 @@ struct TopologyDraw final {
     bool publishOnly = false;
     // #193: a Constraint Solver's link topology (publish-only, never drawn): 0 none, 1 Stretch links, 2 Bend links.
     std::uint32_t links = 0;
+    // #469: of a link topology, the Constraint it feeds, and how many Constraints run before it is built (0: before Update; at most `constraint`).
+    std::uint32_t constraint = 0, group = 0;
     // #186 Loop: every strip of three or more points is closed (one more segment, last -> first; GpuTopology's Build
     // marks the strip closed in its points and adds a seam point).
     bool loop = false;
@@ -311,7 +314,7 @@ struct Program final {
     std::uint32_t spawnRateComponent = 0;
     std::array<Kernel, 2> kernels; // indexed by Stage
     std::vector<Resource> resources;
-    std::optional<Constraints> constraints;
+    std::vector<Constraints> constraints; // in the order they run (#469)
     std::vector<Renderer> renderers;
     std::vector<TopologyDraw> topologyDraws;
     std::optional<FieldSource> fieldSource;

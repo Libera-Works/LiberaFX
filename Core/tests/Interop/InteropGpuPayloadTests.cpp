@@ -70,8 +70,8 @@ auto walk(LiberaGpuPayloadHandle handle) -> std::uint32_t
         require(!text(handle, LIBERA_GPU_STRING_CANONICAL_JSON, p, 0, 0).empty());
         auto constraints = LiberaGpuConstraints{};
         constraints.structSize = sizeof(constraints);
-        require(libera_gpu_payload_constraints(handle, p, &constraints) ==
-            ((program.flags & LIBERA_GPU_PROGRAM_HAS_CONSTRAINTS) ? LIBERA_OK : LIBERA_INVALID_ARGUMENT));
+        for (auto c = 0u; c <= program.constraintCount; ++c)
+            require(libera_gpu_payload_constraints(handle, p, c, &constraints) == (c < program.constraintCount ? LIBERA_OK : LIBERA_INVALID_ARGUMENT));
         for (auto stage = 0u; stage < 2u; ++stage)
         {
             auto kernel = LiberaGpuKernelInfo{};
