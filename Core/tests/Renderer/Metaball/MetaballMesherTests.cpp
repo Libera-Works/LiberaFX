@@ -25,6 +25,15 @@ void TestEmptyInput() {
     LIBERAFX_CHECK(mesh.indices.empty());
 }
 
+// Everything would lie inside a level of 0 or less: there is no surface then, not one along the edges of what was calculated.
+void TestLevelNotAboveZero() {
+    liberafx::metaball::Sphere sphere{{0.0f, 0.0f, 0.0f}, 0.5f, 1.0f, {1.0f, 1.0f, 1.0f, 1.0f}};
+    for (const float level : {0.0f, -0.0f, -0.5f, std::numeric_limits<float>::quiet_NaN()}) {
+        const auto mesh = liberafx::metaball::BuildMesh(&sphere, 1, {level, 0.1f, 32});
+        LIBERAFX_CHECK(mesh.vertices.empty() && mesh.indices.empty());
+    }
+}
+
 void TestSingleSphereOutwardNormalsAndColor() {
     liberafx::metaball::Sphere sphere{
         {0.0f, 0.0f, 0.0f},
@@ -176,6 +185,7 @@ int main(int argc, char** argv) {
     }
     TestSurfaceMemory();
     TestEmptyInput();
+    TestLevelNotAboveZero();
     TestSingleSphereOutwardNormalsAndColor();
     TestTwoSpheresBlendColors();
     TestGridClamping();
