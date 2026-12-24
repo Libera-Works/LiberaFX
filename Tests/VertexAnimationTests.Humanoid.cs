@@ -38,6 +38,11 @@ internal static partial class VertexAnimationTests
             var frames = VertexAnimationSampler.Sample(model, clip);
             using var baked = VertexAnimationFile.Read(VertexAnimationFile.Make(frames, new byte[32], _library), _library);
             Require(baked.Info.Frames == frames.Frames && baked.Info.Frames > 1 && !baked.Info.Pieces, $"Humanoid {name}: the baked file");
+
+            // #463: a cut of 0.1 s is three frames at 30 a second and six at 60.
+            Require(name != "SwordSwing" || VertexAnimationSampler.Sample(model, clip, 60) is { Frames: 85, FrameRate: > 59.9f and < 60.1f }, "Humanoid SwordSwing at 60 frames a second");
+            // Cast ends in the pose in which it began, as Idle does, so by itself it is a loop. Off plays it once, to its last frame.
+            Require(name != "Cast" || frames.Loop && VertexAnimationSampler.Sample(model, clip, loop: false) is { Loop: false } once && once.Frames == frames.Frames + 1, "Humanoid Cast with Loop off");
         }
     }
 

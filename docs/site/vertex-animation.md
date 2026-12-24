@@ -42,7 +42,7 @@ to set.
 | **Animation** | Which animation of the file is played, when it has several. |
 | **Loop** | *As in the file*: it loops when it ends as it began. *On*, *Off*: as you say. A single swing of a sword may end as it began, too: set it to *Off* to play it once. |
 | **Start** | With a loop. *Together*: all copies start at the first frame. *Random*: each particle starts at its own place. |
-| **Frames a second** | How many frames are stored for each second, 30 at first. The game blends between two frames, so slow movements need fewer. |
+| **Frames a second** | How many frames are stored for each second, 30 at first. The game blends between two frames, so slow movements need fewer. A cut of a sword takes about 0.1 s, which is only three frames: use 60 for it. Twice the frames need twice the memory. |
 
 **Read Again** takes the file once more after you saved it in the other tool. The state line shows the number of frames, the size in
 metres and the memory of the texture. The file itself is not needed any more once it is read: neither in the game nor on another PC.
