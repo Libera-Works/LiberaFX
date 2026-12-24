@@ -517,6 +517,14 @@ ParticleMaterialValues MakeParticle()
                         " return LiberaFluid2DShade(float4(1, 1, 1, 1), float4(s, 0, 0), 1u, 0.5, normalize(n), float3(0, 0, 1), float3(0, 1, 0)); }\n";
                     variants.Add(("material", text + entry, "Main", "ps_6_0"));
                 }
+                else if (shader.Module.Id == "water-fade")
+                {
+                    // #470: Unity's file also reads the picture of the water, with the camera's constant that the engine declares.
+                    var unity = shader.Backend.Id == "unity";
+                    var entry = "float4 Main(float2 water : TEXCOORD0, float3 view : TEXCOORD1) : SV_Target { return LiberaWaterFade(water, view.z, 1.0, 0.01)" +
+                        (unity ? " * LiberaWaterRead(water, view, 1.0)" : "") + "; }\n";
+                    variants.Add(("material", (unity ? "float4 unity_OrthoParams;\n" : "") + text + entry, "Main", "ps_6_0"));
+                }
                 else if (shader.Backend.Id == "unity")
                 {
                     variants.Add(("material", text + materialEntry + "float4 Main(float2 uv : TEXCOORD0) : SV_Target { return EvaluatePixel(uv,MakeParticle()); }\n", "Main", "ps_6_0"));

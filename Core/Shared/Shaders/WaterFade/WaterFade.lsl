@@ -7,5 +7,9 @@ float LiberaWaterFade(float2 water, float depth, float slant, float metres)
 {
     // 9 cm of water take half. The first 3 cm do not count: spray and foam lie on the surface, which the grid knows only roughly.
     float through = (min(depth, water.y) - water.x) * slant * metres - 0.03;
-    return exp(-8.0 * clamp(through, 0.0, 4.0));
+    // Within 0.003 of exp(-8 t). Shared shaders do not call exp, and a material may already hold LiberaMath.
+    float t = clamp(through, 0.0, 4.0);
+    float root = 1.0 + t * (1.96 + 2.6 * t);
+    float square = root * root;
+    return 1.0 / (square * square);
 }
