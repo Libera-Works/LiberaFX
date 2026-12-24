@@ -2101,7 +2101,7 @@ title: 標準ノード図鑑
 
 - **入力:** Row 0 `row0`: `FloatX4`, Row 1 `row1`: `FloatX4`, Row 2 `row2`: `FloatX4`, Row 3 `row3`: `FloatX4`
 - **出力:** Matrix `value`: `Matrix`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Attribute、Local Field、パーティクルの Constraint、プレビューの動きのグラフ
 - **設定と既定値:**
   - 行 0 `row0` (`vector4`): `[1, 0, 0, 0]`
   - 行 1 `row1` (`vector4`): `[0, 1, 0, 0]`
@@ -2125,7 +2125,7 @@ title: 標準ノード図鑑
 
 - **入力:** Parent `parent`: `Matrix`, Local `local`: `Matrix`
 - **出力:** Matrix `value`: `Matrix`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Attribute、Local Field、パーティクルの Constraint、プレビューの動きのグラフ
 
 <span id="node-rotatepoint"></span>
 #### 座標を回転
@@ -2173,7 +2173,7 @@ title: 標準ノード図鑑
 
 - **入力:** Position `position`: `FloatX3`, Rotation `rotation`: `FloatX3`, Scale `scale`: `FloatX3`, 親 `parent`: `Matrix3x4`
 - **出力:** Matrix `value`: `Matrix3x4`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、Local Field、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、Attribute、Local Field、パーティクルの Constraint、プレビューの動きのグラフ
 - **検索でも見つかる語:** `Make Transform`, `TRS`, `SRT`, `Position Rotation Scale`
 - **設定と既定値:**
   - 位置 `position` (`vector3`): `[0, 0, 0]`
@@ -2856,7 +2856,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Matrix`
 - **出力:** Matrix `value`: `Matrix3x4`
-- **使える場所:** Effect Graph、Spawnable Group、Local Field
+- **使える場所:** Effect Graph、Spawnable Group、Attribute、Local Field、パーティクルの Constraint
 
 
 <span id="category-visuals"></span>
@@ -3280,9 +3280,9 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleconstraintshape"></span>
 #### 拘束の形
 
-`CpuParticleConstraintShape` — このシステムの Constraint Solver のパーティクルを押さえる形を 1 つ置きます。平面、球、箱から選びます。パーティクルの Constraint の中で、Constraint Solver の上に置き、上から下へつなぎます。形ごとにカードを 1 枚置き、最大 8 枚です。形はソルバーの毎回の反復の中で、つながりのあとに上のカードから順に働くので、つながりに引かれて粒が突き抜けることはありません。2 つの形が食い違うときは最後の形が勝ちます。平面: 粒は法線の向く側に残ります。オフセットは法線に沿った距離（m）です。球と箱: 粒は外に残り、「内側」をオンにすると中に残ります。箱は軸に沿っています。値はパーティクルの空間で、単位は m です。固定した粒と、つながりのない粒は押さえません。Constraint Solver の「衝突の半径」と「衝突の摩擦」は、すべての形に効きます。つながっていないパーティクルを跳ね返すには Collide ノードを使います。例: ロープの下に球を置くと、ロープが球に掛かります。
+`CpuParticleConstraintShape` — このシステムの Constraint Solver のパーティクルを押さえる形を 1 つ置きます。平面、球、箱から選びます。パーティクルの Constraint の中で、Constraint Solver の上に置き、上から下へつなぎます。形ごとにカードを 1 枚置き、最大 8 枚です。形はソルバーの毎回の反復の中で、つながりのあとに上のカードから順に働くので、つながりに引かれて粒が突き抜けることはありません。2 つの形が食い違うときは最後の形が勝ちます。平面: 粒は法線の向く側に残ります。オフセットは法線に沿った距離（m）です。球と箱: 粒は外に残り、「内側」をオンにすると中に残ります。箱は軸に沿っています。値はパーティクルの空間で、単位は m です。「行列」（任意）は形の置き場所です。位置と回転で動いて回り、拡大縮小で大きさが変わります（球はいちばん大きい値を使います）。行列で動く形は自分の速さで押し、「衝突の摩擦」があれば上に乗ったものを一緒に運びます。この中に置いた「親の行列」「位置・回転・スケール」「行列を作成」「行列の積」からつなぎます。「親の行列」をつなぐと、形はエフェクトの持ち主に付いていきます。固定した粒と、つながりのない粒は押さえません。Constraint Solver の「衝突の半径」と「衝突の摩擦」は、すべての形に効きます。つながっていないパーティクルを跳ね返すには Collide ノードを使います。例: ロープの下に球を置くと、ロープが球に掛かります。
 
-- **入力:** 形 `shapes`: `Constraint`
+- **入力:** 形 `shapes`: `Constraint`, 行列 `matrix`: `Matrix3x4`
 - **出力:** 定義上の既定ピン: `Constraint`
 - **使える場所:** パーティクルの Constraint
 - **設定と既定値:**
@@ -4600,9 +4600,9 @@ title: 標準ノード図鑑
 <span id="node-pointsetconstraintshape"></span>
 #### 拘束の形
 
-`PointSetConstraintShape` — この Point Set の Constraint の点を押さえる形を 1 つ置きます。平面、球、箱から選びます。Constrain Points と同じ並びの中で、その前でも後ろでもかまいません。形ごとにカードを 1 枚置き、最大 8 枚です。形は毎回の反復の中で、つながりのあとに、ソース側からカードの順に働くので、つながりに引かれて点が突き抜けることはありません。2 つの形が食い違うときは最後の形が勝ちます。平面: 点は法線の向く側に残ります。オフセットは法線に沿った距離（m）です。球と箱: 点は外に残り、「内側」をオンにすると中に残ります。箱は軸に沿っています。値は点の空間で、単位は m です。固定した点と、つながりのない点は押さえません。Constrain Points の「衝突の半径」と「衝突の摩擦」は、すべての形に効きます。つながっていないパーティクルを跳ね返すには Collide ノードを使います。例: 布の下に球を置き、「衝突の摩擦」を 0.5 にすると、布が球に掛かったまま残ります。
+`PointSetConstraintShape` — この Point Set の Constraint の点を押さえる形を 1 つ置きます。平面、球、箱から選びます。Constrain Points と同じ並びの中で、その前でも後ろでもかまいません。形ごとにカードを 1 枚置き、最大 8 枚です。形は毎回の反復の中で、つながりのあとに、ソース側からカードの順に働くので、つながりに引かれて点が突き抜けることはありません。2 つの形が食い違うときは最後の形が勝ちます。平面: 点は法線の向く側に残ります。オフセットは法線に沿った距離（m）です。球と箱: 点は外に残り、「内側」をオンにすると中に残ります。箱は軸に沿っています。値は点の空間で、単位は m です。「行列」（任意）は形の置き場所です。位置と回転で動いて回り、拡大縮小で大きさが変わります（球はいちばん大きい値を使います）。行列で動く形は自分の速さで押し、「衝突の摩擦」があれば上に乗ったものを一緒に運びます。この中に置いた「親の行列」「位置・回転・スケール」「行列を作成」「行列の積」からつなぎます。固定した点と、つながりのない点は押さえません。Constrain Points の「衝突の半径」と「衝突の摩擦」は、すべての形に効きます。つながっていないパーティクルを跳ね返すには Collide ノードを使います。例: 布の下に球を置き、「衝突の摩擦」を 0.5 にすると、布が球に掛かったまま残ります。
 
-- **入力:** ソース `value`: `Model`
+- **入力:** ソース `value`: `Model`, 行列 `matrix`: `Matrix3x4`
 - **出力:** 点 `points`: `Model`
 - **使える場所:** Attribute
 - **設定と既定値:**

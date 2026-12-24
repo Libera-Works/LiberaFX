@@ -183,6 +183,14 @@ void verifyBasis(const EngineTreeSpec& spec) {
         LIBERAFX_CHECK(set->read({0, point_set::Domain::Point, 1, 0, 0}, 0, p) == Result::Ok && near3(p, 0, 1, 0));
     }
 
+    // A mesh without points is an empty set, not an error: an engine may have no vertices yet, and then it has no array either.
+    LIBERAFX_CHECK(host->setPointSetMesh("mesh:empty", nullptr, 0, nullptr, 0) == Result::Ok);
+    {
+        auto set = SpawnableHostTestAccess::mesh(*host, "mesh:empty");
+        LIBERAFX_CHECK(set != nullptr);
+        LIBERAFX_CHECK(set->count(point_set::Domain::Point) == 0);
+    }
+
     // Engine Spline: two knots 2 m apart along the host's right, the second with a 0.5 m leave handle, up = the host's
     // forward. In effect space: along +X, handle 0.5 m, the frame's normal = +Z (the up, perpendicular to travel).
     {

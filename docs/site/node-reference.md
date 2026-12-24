@@ -2101,7 +2101,7 @@ This reference covers 503 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Row 0 `row0`: `FloatX4`, Row 1 `row1`: `FloatX4`, Row 2 `row2`: `FloatX4`, Row 3 `row3`: `FloatX4`
 - **Outputs:** Matrix `value`: `Matrix`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Attribute, Local Field, particle's Constraint, Motion graph of the preview
 - **Settings and defaults:**
   - Row 0 `row0` (`vector4`): `[1, 0, 0, 0]`
   - Row 1 `row1` (`vector4`): `[0, 1, 0, 0]`
@@ -2125,7 +2125,7 @@ This reference covers 503 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Parent `parent`: `Matrix`, Local `local`: `Matrix`
 - **Outputs:** Matrix `value`: `Matrix`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Attribute, Local Field, particle's Constraint, Motion graph of the preview
 
 <span id="node-rotatepoint"></span>
 #### Rotate Point
@@ -2173,7 +2173,7 @@ This reference covers 503 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Position `position`: `FloatX3`, Rotation `rotation`: `FloatX3`, Scale `scale`: `FloatX3`, Parent `parent`: `Matrix3x4`
 - **Outputs:** Matrix `value`: `Matrix3x4`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Local Field, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Attribute, Local Field, particle's Constraint, Motion graph of the preview
 - **Also found by:** `Make Transform`, `TRS`, `SRT`, `Position Rotation Scale`
 - **Settings and defaults:**
   - Position `position` (`vector3`): `[0, 0, 0]`
@@ -2856,7 +2856,7 @@ This reference covers 503 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Matrix`
 - **Outputs:** Matrix `value`: `Matrix3x4`
-- **Usable in:** Effect Graph, Spawnable Group, Local Field
+- **Usable in:** Effect Graph, Spawnable Group, Attribute, Local Field, particle's Constraint
 
 
 <span id="category-visuals"></span>
@@ -3280,9 +3280,9 @@ This reference covers 503 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticleconstraintshape"></span>
 #### Constraint Shape
 
-`CpuParticleConstraintShape` — One shape that holds the particles of this system's Constraint Solver: a Plane, a Sphere or a Box. Put it above the Constraint Solver in the particle's Constraint and connect the cards downwards. Add a card for each shape, at most 8. The shapes work inside every iteration of the solver, after the links and from the top card down, so a link cannot pull a particle through them; where two disagree, the last one wins. Plane: particles stay on the side the Normal points to, Offset metres along it. Sphere and Box: particles stay out of it, or in it with Inside. A Box lies along the axes. Values are in the particles' space, in metres. Pinned particles and particles without a link are not held. Collide radius and Collide friction on the Constraint Solver count for all its shapes. To bounce loose particles, use the Collide nodes instead. Example: a Sphere below a rope, and the rope lies over the ball.
+`CpuParticleConstraintShape` — One shape that holds the particles of this system's Constraint Solver: a Plane, a Sphere or a Box. Put it above the Constraint Solver in the particle's Constraint and connect the cards downwards. Add a card for each shape, at most 8. The shapes work inside every iteration of the solver, after the links and from the top card down, so a link cannot pull a particle through them; where two disagree, the last one wins. Plane: particles stay on the side the Normal points to, Offset metres along it. Sphere and Box: particles stay out of it, or in it with Inside. A Box lies along the axes. Values are in the particles' space, in metres. Matrix (optional) places the shape: its position and rotation move and turn it, its scale changes its size (a Sphere takes the largest one). A shape that its Matrix moves pushes with its own speed, and with Collide friction it carries along what lies on it. Feed it from Owner Matrix, Transform, Compose Matrix or Matrix Multiply in this graph; Owner Matrix makes the shape follow the owner of the effect. Pinned particles and particles without a link are not held. Collide radius and Collide friction on the Constraint Solver count for all its shapes. To bounce loose particles, use the Collide nodes instead. Example: a Sphere below a rope, and the rope lies over the ball.
 
-- **Inputs:** Shapes `shapes`: `Constraint`
+- **Inputs:** Shapes `shapes`: `Constraint`, Matrix `matrix`: `Matrix3x4`
 - **Outputs:** Implicit definition port: `Constraint`
 - **Usable in:** particle's Constraint
 - **Settings and defaults:**
@@ -4600,9 +4600,9 @@ This reference covers 503 built-in authoring definitions. Some typed variants ar
 <span id="node-pointsetconstraintshape"></span>
 #### Constraint Shape
 
-`PointSetConstraintShape` — One shape that holds the points of this Point Set's Constraint: a Plane, a Sphere or a Box. Put it into the same chain as Constrain Points, before or after it; add a card for each shape, at most 8. The shapes work inside every iteration, after the links and in the order of the cards from the source on, so a link cannot pull a point through them; where two disagree, the last one wins. Plane: points stay on the side the Normal points to, Offset metres along it. Sphere and Box: points stay out of it, or in it with Inside. A Box lies along the axes. Values are in the points' space, in metres. Pinned points and points without a link are not held. Collide radius and Collide friction on Constrain Points count for all its shapes. To bounce loose particles, use the Collide nodes instead. Example: a Sphere under a cloth, with Collide friction 0.5, lets the cloth hang over the ball.
+`PointSetConstraintShape` — One shape that holds the points of this Point Set's Constraint: a Plane, a Sphere or a Box. Put it into the same chain as Constrain Points, before or after it; add a card for each shape, at most 8. The shapes work inside every iteration, after the links and in the order of the cards from the source on, so a link cannot pull a point through them; where two disagree, the last one wins. Plane: points stay on the side the Normal points to, Offset metres along it. Sphere and Box: points stay out of it, or in it with Inside. A Box lies along the axes. Values are in the points' space, in metres. Matrix (optional) places the shape: its position and rotation move and turn it, its scale changes its size (a Sphere takes the largest one). A shape that its Matrix moves pushes with its own speed, and with Collide friction it carries along what lies on it. Feed it from Owner Matrix, Transform, Compose Matrix or Matrix Multiply in this graph. Pinned points and points without a link are not held. Collide radius and Collide friction on Constrain Points count for all its shapes. To bounce loose particles, use the Collide nodes instead. Example: a Sphere under a cloth, with Collide friction 0.5, lets the cloth hang over the ball.
 
-- **Inputs:** Source `value`: `Model`
+- **Inputs:** Source `value`: `Model`, Matrix `matrix`: `Matrix3x4`
 - **Outputs:** Points `points`: `Model`
 - **Usable in:** Attribute
 - **Settings and defaults:**
