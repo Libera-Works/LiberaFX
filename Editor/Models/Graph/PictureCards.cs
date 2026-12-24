@@ -53,7 +53,7 @@ public static class TileCard
     /// <summary>The tiles in a row and the rows that are drawn: whole, and even where every second row is shifted.</summary>
     public static (int InRow, int Rows) Drawn(int tiles, float inRow, float rows, bool stretch)
     {
-        static float Round(float value) => MathF.Max(1, MathF.Round(value, MidpointRounding.ToEven));
+        static float Round(float value) => MathF.Max(1, NoiseCard.Rounded(value));
         // Around the middle of a sphere, and the rings from pole to pole without the two cells at the poles.
         if (tiles == Sphere) return ((int)MathF.Min(5 * Round(inRow * .2f), 4095), (int)MathF.Min(3 * Round(inRow * .2f), 2457));
         var (form, across) = (Form(tiles), Round(inRow));

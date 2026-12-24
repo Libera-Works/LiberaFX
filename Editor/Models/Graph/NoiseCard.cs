@@ -25,10 +25,13 @@ public static class NoiseCard
         _ => true
     };
 
+    /// <summary>A half goes away from 0, as in the program (LiberaFormulaRound): a value and a wire with the same number draw the same.</summary>
+    public static float Rounded(float value) => MathF.Round(value, MidpointRounding.AwayFromZero);
+
     /// <summary>The Scale that is drawn: whole, 1 or more, and what the kind needs to tile.</summary>
     public static (int Across, int Up) DrawnScale(ProceduralPixelOperation op)
     {
-        static int Whole(float value) => (int)Math.Clamp(MathF.Round(value, MidpointRounding.ToEven), 1, 4096);
+        static int Whole(float value) => (int)Math.Clamp(Rounded(value), 1, 4096);
         var (across, up) = (Whole(op.Values[0]), Whole(op.Values[op.Stretch ? 1 : 0]));
         if (op.Kind != ProceduralResourceSchema.NoiseKind) return (across, up);
         // The rows of Simplex are half a corner apart, so an odd number of them does not meet.

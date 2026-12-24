@@ -57,6 +57,7 @@ internal static class PixelProgramOptimiserTests
                 ++fitting;
             }
             Again(sample);
+            Folds(sample);
             Console.WriteLine($"Pixel program optimiser passed: {before} steps of the assets are {fewer}, {fitting} wild graphs have the same numbers.");
         }
         finally { NativeLibrary.Free(library); }
@@ -86,6 +87,26 @@ internal static class PixelProgramOptimiserTests
         Makes("read twice", [a, b, Two(PictureKind.Multiply, 1, 2), Two(PictureKind.Add, 3, 1), Two(PictureKind.Max, 3, 4)], "Noise", "Noise", "Multiply", "Add", "Max");
         Makes("a large constant", [a, Number(1e6f), Two(PictureKind.Multiply, 1, 2), Two(PictureKind.Add, 3, 1)], "Noise", "Multiply", "Add");
         Makes("a wire", [a, Number(3) with { Wired = [15] }, Two(PictureKind.Multiply, 1, 2), Two(PictureKind.Add, 3, 1)], "Noise", "Multiply", "Add");
+    }
+
+    // #395: a scale or a number of tiles and a wire that brings the same number draw the same picture. The compiler rounds the first, the program the
+    // second. Halves, below 0 too, are where two ways to round differ.
+    private static void Folds(Sample sample)
+    {
+        float[] numbers = [.5f, 1.5f, 2.5f, 3.5f, 6.5f, 12.5f, -.5f, -1.5f, -2.5f, .49999997f, 2.4999998f, 0, 7];
+        foreach (var kind in new[] { ProceduralResourceSchema.NoiseKind, ProceduralResourceSchema.CurlNoiseKind, ProceduralResourceSchema.TilesKind })
+            foreach (var value in new[] { 0, 1 })
+                for (var mode = 0; mode < (ProceduralResourceSchema.PixelMode(kind)?.Names.Length ?? 1); ++mode)
+                    foreach (var number in numbers)
+                    {
+                        var made = ProceduralResourceSchema.CreatePixel(kind, 0);
+                        var values = (float[])made.Values.Clone();
+                        values[value] = number;
+                        var recipe = new ProceduralRecipe { Operations = [made with { Values = values, Mode = mode, Stretch = value == 1 }], OutputRegister = 1 };
+                        var node = new GraphNodeSnapshot(Guid.NewGuid(), new GraphNodeKind(ProceduralResourceSchema.MaterialId), "", 0, 0, "", default);
+                        PixelProgram Compiled(uint wired) => PixelProgramCompiler.Compile("ProceduralMaterial", recipe, node, (_, block) => block == 0 ? wired : 0);
+                        Same(sample, $"{ProceduralResourceSchema.PixelNames[(int)kind]}, mode {mode}, value {value} = {number:R}", Compiled(0), Compiled(1u << value));
+                    }
     }
 
     /// <summary>A small graph of maths with numbers that no picture has, some of them wired.</summary>

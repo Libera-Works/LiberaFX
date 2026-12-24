@@ -251,7 +251,7 @@ internal sealed class PixelProgramCompiler
                     Step(PixelStepKind.Round, Row(V(0), V(up))), Splat(1 / side)), Splat((side - 1) / side))), Splat(1));
             else
             {
-                float Pictures(int index) => BlueNoise.Grains((int)Math.Clamp(MathF.Round(node.Values[index], MidpointRounding.ToEven), 1, 4096)) / side;
+                float Pictures(int index) => BlueNoise.Grains((int)Math.Clamp(NoiseCard.Rounded(node.Values[index]), 1, 4096)) / side;
                 pictures = Row(Pictures(0), Pictures(up));
             }
             var hash = unchecked((node.Seed ^ node.Seed >> 15) * 0x2c1b3c6du);
@@ -401,7 +401,7 @@ internal sealed class PixelProgramCompiler
                 if (IsWired(node, 2) || IsWired(node, 3) || IsWired(node, 11) || node.Values[11] != 0 && (node.Values[2] != 0 || node.Values[3] != 0))
                     place = Step(PixelStepKind.ScrollUv, place, Row(V(2), V(3), V(11)));
                 // A scale is whole and 1 or more, so that every noise tiles.
-                Lane Whole(int index) => IsWired(node, index) ? V(index) : MathF.Max(1, MathF.Round(node.Values[index], MidpointRounding.ToEven));
+                Lane Whole(int index) => IsWired(node, index) ? V(index) : MathF.Max(1, NoiseCard.Rounded(node.Values[index]));
                 var up = node.Stretch ? 1 : 0;
                 var seeded = node.Inputs.Length > 1 && node.Inputs[1] > 0;
                 // A noise without cells has one number, and the whole picture is its cell.
