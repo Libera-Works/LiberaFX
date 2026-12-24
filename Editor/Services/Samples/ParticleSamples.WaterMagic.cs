@@ -200,22 +200,20 @@ public static partial class ParticleSamples
         var kind = GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleMetaballRenderer").Kind;
         var pins = new List<Guid>(); var models = new List<Guid>();
         var ball = starts > 0 ? particle.Add("CpuParticleInputModel", "Ball") : default;
-        if (starts > 0) foreach (var (what, slot, order) in new[] { ("Drops bend the picture", DistortionSlot, 0), ("Drops", (string?)null, 1) })
+        if (starts > 0) foreach (var (what, slot, order) in new[] { ("Drops bending", DistortionSlot, 0), ("Drops", (string?)null, 1) })
         {
             var draw = particle.Add("CpuParticleModelDraw", what);
             particle.Replace(draw, AsDrops(particle.Node(draw)));
             particle.Replace(draw, slot is null ? OrderOnly(particle.Node(draw), order) : SlotRenderer(particle.Node(draw), slot, null, order));
             var pin = particle.Add("CpuParticleInputMaterial", what); particle.Wire(pin, draw, "material", "value"); particle.Wire(ball, draw, "model", "value"); models.Add(pin);
         }
-        foreach (var (what, slot, order) in new[] { ("Bends the picture", DistortionSlot, 0), ("Water", (string?)null, 1) })
+        foreach (var (what, slot, order) in new[] { ("Bending", DistortionSlot, 0), ("Water", (string?)null, 1) })
         {
             var edit = new RenderEdit(RenderGraphSchema.CreateDefault(kind));
             var split = edit.Add("BreakVector2", "Reach and weight"); edit.Wire(edit.Particle, split, "a", "size");
             edit.Feed(split, "radius", "x");
             edit.Feed(split, "weight", "y");
-            var large = WaterLarge(edit);
-            var colour = edit.Add("ComposeVector4", "Alpha: how large", ("r", "float", 1d), ("g", "float", 1d), ("b", "float", 1d)); edit.Wire(large, colour, "a");
-            var asColour = edit.Add("Vector4ToColor", "As a colour"); edit.Wire(colour, asColour, "a", "value"); edit.Feed(asColour, "color");
+            WaterColour(edit);
             var pin = particle.Add("CpuParticleInputMaterial", what);
             var draw = particle.AddChild(kind.Value, what, edit.Graph, ("voxelSize", "float", .012), ("maxGridResolution", "int", 64));
             particle.Replace(draw, slot is null ? OrderOnly(particle.Node(draw), order) : SlotRenderer(particle.Node(draw), slot, null, order));
@@ -242,6 +240,14 @@ public static partial class ParticleSamples
         return large;
     }
 
+    // The colour tells the material how large the water is there, in alpha: the water fades with it.
+    private static void WaterColour(RenderEdit edit)
+    {
+        var large = WaterLarge(edit);
+        var colour = edit.Add("ComposeVector4", "Alpha: how large", ("r", "float", 1d), ("g", "float", 1d), ("b", "float", 1d)); edit.Wire(large, colour, "a");
+        var asColour = edit.Add("Vector4ToColor", "As a colour"); edit.Wire(colour, asColour, "a", "value"); edit.Feed(asColour, "color");
+    }
+
     // The reach of a ball, or 0: threads are metaballs, and a drop that has come loose is a ball of its own.
     private static Guid WhenTorn(RenderEdit edit, Guid split, bool torn)
     {
@@ -255,9 +261,7 @@ public static partial class ParticleSamples
         var edit = new RenderEdit(renderer.ChildGraph!);
         var split = edit.Add("BreakVector2", "Reach and weight"); edit.Wire(edit.Particle, split, "a", "size");
         var scale = edit.Add("ScalarToVector3", "As large as the metaball was"); edit.Wire(WhenTorn(edit, split, true), scale, "a"); edit.Feed(scale, "scale");
-        var large = WaterLarge(edit);
-        var colour = edit.Add("ComposeVector4", "Alpha: how large", ("r", "float", 1d), ("g", "float", 1d), ("b", "float", 1d)); edit.Wire(large, colour, "a");
-        var asColour = edit.Add("Vector4ToColor", "As a colour"); edit.Wire(colour, asColour, "a", "value"); edit.Feed(asColour, "color");
+        WaterColour(edit);
         return renderer with { ChildGraph = edit.Graph };
     }
 
@@ -298,7 +302,9 @@ public static partial class ParticleSamples
         var still = steps.Add(25, "Not on the glint", [steps.Add(26, "Glint", [WaterFacing(steps, "Glint", faces, -.262f, .437f, .860f)], [.975f, .995f])]);
         var held = steps.Add(18, "Held", [still, steps.Add(26, "Not on the rim", [steps.Add(ProceduralResourceSchema.FresnelKind, "Middle", [], [1], "middle")], [.10f, .55f])]);
         // A thin thread shifts the picture less than a thick band, or one would see its neighbours in it.
-        held = steps.Add(18, "Less where it is thin", [held, steps.Add(26, "Thick enough", [steps.Add(28, "How large", [steps.Add(37, "Colour", [])], [3])], [.05f, .85f])]);
+        // The slot adds the shift as it is, whatever its alpha.
+        var large = steps.Add(28, "How large", [steps.Add(37, "Colour", [])], [3]);
+        held = steps.Add(18, "Less where it is thin", [held, steps.Add(18, "How thick", [large, steps.Add(26, "Thick enough", [large], [.05f, .85f])])]);
         var shift = steps.Add(18, "Not there", [steps.Add(18, "Shift", [faces, steps.Add(1, "How far", [], [.085f, -.11f, 0, 0])]), held]);
         return Shift(steps, steps.Add(17, "All of it", [shift, steps.Add(1, "Alpha 1", [], [0, 0, 0, 1])]));
     }

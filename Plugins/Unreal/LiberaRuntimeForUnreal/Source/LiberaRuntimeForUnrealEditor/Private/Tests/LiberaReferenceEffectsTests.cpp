@@ -88,8 +88,9 @@ bool FLiberaReferenceEffectsTest::RunTest(const FString &)
     TArray<FString> files;
     IFileManager::Get().FindFiles(files, *FPaths::Combine(directory, TEXT("Reference*.lfxp")), true, false);
     files.Append({TEXT("SimpleFlame.lfxp"), TEXT("CandleFlame.lfxp")}); // a material that reads a random number which Spawn gave to it
+    files.Add(TEXT("CpuWaterMagic.lfxp")); // #489: metaballs that burst after 3.95 s, then drops out of models as well
     files.Sort();
-    if (!TestTrue(FString::Printf(TEXT("The 14 reference packages are present (found %d)"), files.Num()), files.Num() >= 14))
+    if (!TestTrue(FString::Printf(TEXT("The 15 packages are present (found %d)"), files.Num()), files.Num() >= 15))
         return false;
     auto init = UWorld::InitializationValues()
                     .AllowAudioPlayback(false)
@@ -136,7 +137,8 @@ bool FLiberaReferenceEffectsTest::RunTest(const FString &)
         int64 peak = 0;
         auto ribbons = 0;
         auto advanced = true;
-        for (auto frame = 0; frame < 60; ++frame)
+        const auto frames = file.Contains(TEXT("Water")) ? 270 : 60; // the water until after its burst
+        for (auto frame = 0; frame < frames; ++frame)
         {
             effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
