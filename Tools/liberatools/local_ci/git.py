@@ -305,6 +305,28 @@ def make_candidate(ci: Ci, base: str, requests: list[dict], again: bool = False)
     return make_candidate(ci, base, requests, True) if lost and not again else candidate
 
 
+def for_trial(ci: Ci, commit: str) -> tuple[str, str]:
+    """The commit that a try run tests, and what to say of it: the commits of its branch on the newest batch branch, as a landing puts
+    them (#430). So little differs from what the CI built last, and the answer holds for the batch. As it was handed in when that
+    does not go: nobody can repair a conflict here."""
+    names = run(ci, 'for-each-ref', '--sort=-version:refname', '--format=%(refname:short)', 'refs/heads').lines
+    branch = next((name for name in names if may_land_on(ci, name)), '')
+    if not branch:
+        return commit, f'{short(commit)} as handed in: there is no batch branch'
+    head = resolve(ci, f'refs/heads/{branch}')
+    where = f'{branch} ({short(head)})'
+    # What is below it and has landed is in the branch, perhaps with other hashes. What has not landed is tested with it.
+    landed = [other for other in stacked_on(ci, commit, work_of(ci, branch)) if other['state'] == 'landed']
+    own = own_commits(ci, commit, head, landed)
+    if not own:
+        return commit, f'{short(commit)} as handed in: it has nothing that is not in {where}'
+    onto, refused, files, said = put_on(ci, head, own)
+    if refused or said:
+        why = f"{short(refused)} conflicts in {', '.join(files[:4])}" if refused else said
+        return commit, f'{short(commit)} as handed in, NOT on {where}: {why}'
+    return onto, f"{short(onto)}, that is {len(own)} commit(s) up to {short(commit)} on {where}"
+
+
 @dataclasses.dataclass
 class Tip:
     commit: str

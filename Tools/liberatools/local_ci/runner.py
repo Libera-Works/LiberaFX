@@ -235,8 +235,10 @@ def _single(ci: Ci, request: dict) -> None:
 
 def _try(ci: Ci, request: dict, folder: RunFolder) -> None:
     name, wanted = request['id'], store.listed(request['tests'])
-    result = tests.run_tests(ci, request['commit'], wanted, folder.step('try'), f'try run {name}')
-    more: dict = {'run': folder.name, 'logs': str(result.log)}
+    commit, tested = (request['commit'], f"{git.short(request['commit'])} as handed in (--as-is)") if request.get('asIs') else git.for_trial(ci, request['commit'])
+    ci.log(f'try run {name} tests {tested}')
+    result = tests.run_tests(ci, commit, wanted, folder.step('try'), f'try run {name}')
+    more: dict = {'run': folder.name, 'logs': str(result.log), 'tested': tested, 'testedCommit': commit}
     if (result.log / 'captures').is_dir():
         more['captures'] = str(result.log / 'captures')
     if result.failed:

@@ -183,8 +183,8 @@ def try_run(ci: Ci, options: argparse.Namespace) -> None:
     commit, tests, _ = read_hand_in(ci, options)
     if not 1 <= len(tests) <= 3 or any(test.endswith(':*') for test in tests):
         raise Refused('A try run is one to three tests by name: --tests godot:<smoke>. Hand in the change to run more.')
-    name = add(ci, options, 'try', commit, tests=tests)
-    print(f"Try run {name}: {', '.join(tests)} on {git.short(commit)}")
+    name = add(ci, options, 'try', commit, tests=tests, asIs=options.as_is)
+    print(f"Try run {name}: {', '.join(tests)} on {git.short(commit)}{'' if options.as_is else ', put on the newest batch branch when it fits'}")
     show_runner(ci)
 
 
@@ -373,7 +373,7 @@ def read_options() -> argparse.Namespace:
     submitting = command('submit', submit, hand_in)
     submitting.add_argument('--batch', required=True, help='the branch to land on, for example batch/12')
     submitting.add_argument('--repairs', nargs='+', default=[], help='tests that are red now and pass with this change; comma separated')
-    command('try', try_run, hand_in)
+    command('try', try_run, hand_in).add_argument('--as-is', action='store_true', help='test exactly this commit, not its changes on the newest batch branch')
     command('measure', measure, hand_in).set_defaults(**timed)
     waiting = command('wait', wait, with_id=True)
     waiting.add_argument('--until', choices=['green', 'landed'], default='green')

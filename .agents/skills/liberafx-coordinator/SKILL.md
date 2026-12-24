@@ -153,7 +153,8 @@ Engine tests go through the local CI; do not start engines or take engine locks 
 4. Meanwhile go on: independent work from batch/<N>, work on the same files on top of your handed-in commit.
    After landing run the "git rebase --onto" line of the result.
 5. Failed: fix it and hand in the new commit (a new request). "Not from any request" in a green result is not your failure; report it.
-One short engine test without landing: python Tools/LocalCi.py try --commit HEAD --tests godot:<smoke>, then wait.
+One short engine test without landing: python Tools/LocalCi.py try --commit HEAD --tests godot:<smoke>, then wait. It runs on the newest batch branch when it fits there
+   (the result says which commit was tested); --as-is tests exactly the commit.
 A timing: python Tools/LocalCi.py measure --commit HEAD --prepare <build command> --run <command>, then wait; it runs alone.
    Both are argument lists and come last (no quotes around a whole command, no shell).
    Smokes and verifications marked "manual": true are timings: run them this way, not with submit.

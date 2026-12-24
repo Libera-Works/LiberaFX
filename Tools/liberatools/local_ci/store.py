@@ -326,7 +326,7 @@ def format_result(result: dict) -> str:
         lines.extend(f"  {entry['test']}{' without ' + ', '.join(entry['but']) if entry['but'] else ''}: passed on {entry['commit'][:9]}, run {entry['run']}" for entry in kept)
     if excerpt := listed(result.get('excerpt')):
         lines += ['', *(f'  | {line}' for line in excerpt)]
-    for name, title in (('retest', '\nRetest'), ('tests', 'Tests'), ('logs', 'Logs'), ('captures', 'Captures'),
+    for name, title in (('retest', '\nRetest'), ('tested', 'Tested commit'), ('tests', 'Tests'), ('logs', 'Logs'), ('captures', 'Captures'),
                         ('rebase', 'Work stacked on this commit')):
         if result.get(name):
             lines.append(f'{title}: {result[name]}')

@@ -1122,6 +1122,41 @@ def collecting_and_try_runs(world: World) -> None:
     runner.wait(PATIENCE)
 
 
+def a_try_on_the_batch(world: World) -> None:
+    """#430: a try tests the changes of its branch on the newest batch branch, and says which commit that was."""
+    def tried(name: str, *more: str) -> tuple[str, str]:
+        before = len(world.calls())
+        attempt = re.search(r'Try run (\d+)', world.good('try', '--commit', name, '--tests', 'godot:a', *more))[1]
+        world.run_once()
+        world.is_state(passed=attempt)
+        commit, ran = world.result(attempt)['testedCommit'], world.calls()[before].split()[0]   # a waiting landing runs after it
+        said = (world.root / f'requests/{attempt}/result.txt').read_text(encoding='utf-8')
+        check(commit.startswith(ran) and f'Tested commit: {commit[:7]}' in said, f'{name}: the result names the commit that ran, {ran}: {said}')
+        return commit, world.result(attempt)['tested']
+    old = world.head()
+    mine, clash = world.change('mine', {'features/a.txt': BETTER}), world.change('clash', {'features/b.txt': 'mine\n'})
+    landing = world.submit('mine')
+    world.change('above', {'features/c.txt': BETTER}, start='mine')
+    commit, text = tried('above')
+    check(commit == world.git('rev-parse', 'above'), f'what already sits on the batch branch is tested as it is, with the open request below it: {text}')
+    head = world.move_batch({'features/b.txt': BETTER})
+    commit, text = tried('mine')
+    check(commit != mine and world.git('rev-parse', f'{commit}^') == head and world.git('show', f'{commit}:features/a.txt') == BETTER.strip() and head[:7] in text and mine[:7] in text,
+          f'the change is tested on the new batch head: {commit} {text}')
+    commit, text = tried('above')
+    check(world.git('rev-list', '--count', f'{head}..{commit}') == '2', f'the open request below it comes along: {text}')
+    check(tried('mine', '--as-is')[0] == mine, '--as-is tests exactly the commit')
+    commit, text = tried('clash')
+    check(commit == clash and 'NOT on' in text and 'features/b.txt' in text, f'one that does not fit is tested as it was handed in, and says so: {text}')
+    commit, text = tried(old)
+    check(commit == old and 'nothing that is not in' in text, f'an old commit of the batch is tested itself: {text}')
+    world.review(landing)
+    world.run_once()
+    world.is_state(landed=landing)
+    commit, text = tried('above')
+    check(world.git('rev-list', '--count', f'{world.head()}..{commit}') == '1', f'what landed with another hash is not put there twice: {text}')
+
+
 def no_runner_held_timing(world: World) -> None:
     world.config(noRunnerMinutes=0.03)
     world.change('one', {'features/a.txt': 'NORESULT\n'})
@@ -1478,7 +1513,7 @@ SCENARIOS = {function.__name__.replace('_', ' '): function for function in (
     a_gap_that_shows_late, retest_affected_only, a_repair_after_a_stop, a_repair_during_the_run, a_repair_during_the_search, a_repair_that_is_none, a_repair_of_one_of_two, a_suite_beside_a_single_test, a_held_run, the_same_requests_again, a_chain_of_repairs, a_stopped_run, nothing_is_kept_in_doubt, another_batch_head, two_bad_ones_two_suites, clash_and_new_test, older_failure, broken_before_every_test,
     a_fixture_step_that_fails_once,
     an_engine_suite_without_tests, pre_release_suites_are_refused, logs_of_the_compile_suites, a_skip_fails_alone_too, unreal_run_to_its_end, intermittent_failure, intermittent_beside_a_bad_one, crash_in_the_middle, half_done_run_starts_again,
-    batch_moved_meanwhile, taken_back_after_green, handed_in_again_after_green, stacked_work, collecting_and_try_runs, no_runner_held_timing, withdrawn_while_it_waits_for_a_lock, a_timing_waits_for_landings,
+    batch_moved_meanwhile, taken_back_after_green, handed_in_again_after_green, stacked_work, collecting_and_try_runs, a_try_on_the_batch, no_runner_held_timing, withdrawn_while_it_waits_for_a_lock, a_timing_waits_for_landings,
     a_replay_is_remembered, generated_page, generated_page_beside_a_conflict, generator_that_fails,
     two_pages_of_one_script, real_generators, the_queue_is_free_during_a_replay,
     a_busy_queue, stale_build, a_commit_from_before_an_ignore_rule, the_worktree_is_not_clean, build_nodes_of_its_own, its_compiles_come_first, out_of_memory, a_folder_in_use, links_into_other_checkouts, start_lets_the_caller_go, the_scripts_change)}
@@ -1554,6 +1589,8 @@ MUTATIONS = [
     ('runner', "ci.give_up = ci.file(name, 'cancel')", "ci.give_up = None", withdrawn_while_it_waits_for_a_lock, 'a cancel waits for the end of the job'),
     ('runner', "request['kind'] == 'measure' and not land]", "request['kind'] == 'measure']", a_timing_waits_for_landings, 'a timing goes before a landing'),
     ('runner', "early = next((item", "early = None and next((item", broken_before_every_test, 'a try does not say that nothing was tested'),
+    ('runner', "git.for_trial(ci, request['commit'])", "(request['commit'], '')", a_try_on_the_batch, 'a try stays on its old base'),
+    ('git', "return commit, f'{short(commit)} as handed in, NOT on", "return onto, f'{short(commit)} as handed in, NOT on", a_try_on_the_batch, 'a conflict loses the change'),
     ('store', "if gone:", "if False:", one_of_three_is_bad, 'stacked work lands without its base'),
     ('build', "or os.path.islink(os.path.join(folder, name)) or os.path.isjunction(os.path.join(folder, name))", "", links_into_other_checkouts, 'the copied project brings a link along'),
     ('tests', "if engines or _engine_suite(ci, tests):", "if engines:", an_engine_suite_without_tests, 'the suite is skipped for want of an engine'),

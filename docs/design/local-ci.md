@@ -14,7 +14,7 @@ caused a failure*. Choosing tests, building and running them stays in `Tools/Sel
 | Command | Who | What |
 |---|---|---|
 | `submit --commit <ref> --batch batch/<N> [--tests a,b] [--repairs a,b] [--note ..]` | agent | Hand in a change for landing. Tries the merge first, then runs `Select-Tests --check` on the queue with the change on top: on a conflict or a file in no feature nothing is queued and it exits 1. `--repairs` names tests that are red now and pass with this change; see *After red*. |
-| `try --commit <ref> --tests godot:<smoke>` | agent | One short engine test on a commit. Never landed. |
+| `try --commit <ref> --tests godot:<smoke> [--as-is]` | agent | One short engine test, never landed. The commits of the branch that have not landed are put on the newest batch branch first, as a landing does, so that little differs from the last build (#430). When they do not fit there, the commit is tested as it was handed in. The result's line `Tested commit` says which commit ran and why. `--as-is` always tests the commit itself. |
 | `measure --commit <ref> [--prepare <build command>] --run <command>` | agent | A timing, alone, under the `measure` lock. `--prepare` runs before the lock. Both are argument lists, not a shell text, and come last: everything after them belongs to them. |
 | `wait --id <id> [--until green\|landed] [--timeout-minutes <n>]` | agent | Ends when the result is there: exit 0 good, 1 not good, 2 `--timeout-minutes` is over, 3 no runner was alive for `noRunnerMinutes` (10). |
 | `status [--id <id>]` | all | Queue, runner, results. |
