@@ -154,6 +154,15 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
     ELiberaRuntimeResult SetInitialPropertyValues(const FString& Name, const TArray<double>& Values);
 
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult SetInitialPropertyFloat(const FString& Name, double Value);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult SetInitialPropertyBool(const FString& Name, bool Value);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult SetInitialPropertyColor(const FString& Name, FLinearColor Color);
+
     /** #424: the Input Property starts with the package's Initial value again. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
     ELiberaRuntimeResult ClearInitialProperty(const FString& Name);

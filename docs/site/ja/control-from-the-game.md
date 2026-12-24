@@ -44,8 +44,8 @@ fx.Play();
 // Unreal。アクターのコンポーネントに取り付ける。最後の引数で Auto Play をオフにする
 auto* Effect = ULiberaEffectComponent::SpawnEffectAttached(HitPackage, Mesh, TEXT("hand_r"),
     FVector::ZeroVector, FRotator::ZeroRotator, false);
-Effect->SetInitialPropertyValues(TEXT("Power"), {2.0});
-Effect->SetInitialPropertyValues(TEXT("Tint"), {0.0, 1.0, 1.0, 1.0});
+Effect->SetInitialPropertyFloat(TEXT("Power"), 2.0);
+Effect->SetInitialPropertyColor(TEXT("Tint"), FLinearColor(0, 1, 1));
 Effect->Play();
 ```
 
@@ -59,7 +59,7 @@ fx.global_position = point
 fx.play()
 ```
 
-**Blueprint では：** **Spawn Libera Effect Attached** を **Auto Play Effect** オフで呼び、値ごとに **Set Initial Property Values**、最後に **Play** を呼びます。レベルの中の場所に出すときは、Libera Effect コンポーネントを持つ Blueprint アクターを作り、**Spawn Actor from Class** で出します。
+**Blueprint では：** **Spawn Libera Effect Attached** を **Auto Play Effect** オフで呼び、値ごとに **Set Initial Property Float**、**Bool**、**Color**（ほかの型は **Values**）、最後に **Play** を呼びます。レベルの中の場所に出すときは、Libera Effect コンポーネントを持つ Blueprint アクターを作り、**Spawn Actor from Class** で出します。
 
 ヒットの多いゲームでは、1 回ごとにオブジェクトを作らなくてもかまいません。[1 つのエフェクトが、たくさんの Signal に応えられます](emit-without-new-effects.md)。
 
@@ -69,7 +69,7 @@ fx.play()
 
 | | **Play** の前 | 再生中 |
 | --- | --- | --- |
-| 使うもの | **Set Initial Property**（Unreal は **Set Initial Property Values**） | **Set Property** |
+| 使うもの | **Set Initial Property**（Unreal は **Set Initial Property Float**、**Bool**、**Color**、**Values**） | **Set Property** |
 | エフェクトに届くとき | 最初の瞬間から。始まりのバーストにも効きます | 次のステップから |
 | 続く期間 | このオブジェクトの、これからのすべての再生 | エフェクトが止まるか、**Clear Property** を呼ぶまで |
 

@@ -176,6 +176,21 @@ auto ULiberaEffectComponent::SetInitialPropertyValues(const FString& Name, const
     return LastResult = ELiberaRuntimeResult::Ok;
 }
 
+auto ULiberaEffectComponent::SetInitialPropertyFloat(const FString& Name, double Value) -> ELiberaRuntimeResult
+{
+    return SetInitialPropertyValues(Name, {Value});
+}
+
+auto ULiberaEffectComponent::SetInitialPropertyBool(const FString& Name, bool Value) -> ELiberaRuntimeResult
+{
+    return SetInitialPropertyValues(Name, {Value ? 1.0 : 0.0});
+}
+
+auto ULiberaEffectComponent::SetInitialPropertyColor(const FString& Name, FLinearColor Color) -> ELiberaRuntimeResult
+{
+    return SetInitialPropertyValues(Name, {Color.R, Color.G, Color.B, Color.A});
+}
+
 auto ULiberaEffectComponent::ClearInitialProperty(const FString& Name) -> ELiberaRuntimeResult
 {
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);

@@ -113,7 +113,7 @@ Unreal では **Send Signal Location**（cm を 1 回だけ変換）、**Send Si
 
 | Unity | Unreal | Godot |
 | --- | --- | --- |
-| インスペクターの **Input Properties**。`SetInitialProperty(name, value)`、`ClearInitialProperty(name)` | 詳細パネルの **Libera Input Properties**。**Set Initial Property Values**、**Clear Initial Property** | インスペクターの **Properties**。`set_initial_property(name, value)`、`clear_initial_property(name)` |
+| インスペクターの **Input Properties**。`SetInitialProperty(name, value)`、`ClearInitialProperty(name)` | 詳細パネルの **Libera Input Properties**。**Set Initial Property Float**、**Bool**、**Color**、**Values** と **Clear Initial Property** | インスペクターの **Properties**。`set_initial_property(name, value)`、`clear_initial_property(name)` |
 
 再生中にゲームが値を入れると、その値に変わります。プロパティをクリアすると、ここで決めた値に戻ります。World Position と Matrix は一覧に出ません。ワールドの中の場所なので、ゲームが入れます。
 

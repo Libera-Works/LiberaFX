@@ -44,8 +44,8 @@ fx.Play();
 // Unreal. Attached to a component of an actor; the last argument turns Auto Play off
 auto* Effect = ULiberaEffectComponent::SpawnEffectAttached(HitPackage, Mesh, TEXT("hand_r"),
     FVector::ZeroVector, FRotator::ZeroRotator, false);
-Effect->SetInitialPropertyValues(TEXT("Power"), {2.0});
-Effect->SetInitialPropertyValues(TEXT("Tint"), {0.0, 1.0, 1.0, 1.0});
+Effect->SetInitialPropertyFloat(TEXT("Power"), 2.0);
+Effect->SetInitialPropertyColor(TEXT("Tint"), FLinearColor(0, 1, 1));
 Effect->Play();
 ```
 
@@ -59,7 +59,7 @@ fx.global_position = point
 fx.play()
 ```
 
-**In Blueprint:** **Spawn Libera Effect Attached** with **Auto Play Effect** off, then **Set Initial Property Values** for each value, then **Play**. For an effect at a place in the level, make a Blueprint actor with a Libera Effect component and use **Spawn Actor from Class**.
+**In Blueprint:** **Spawn Libera Effect Attached** with **Auto Play Effect** off, then **Set Initial Property Float**, **Bool** or **Color** for each value (**Values** for the other types), then **Play**. For an effect at a place in the level, make a Blueprint actor with a Libera Effect component and use **Spawn Actor from Class**.
 
 A game with many hits need not create an object for each: [one effect can answer many Signals](emit-without-new-effects.md).
 
@@ -69,7 +69,7 @@ There are two ways to set an Input Property. The moment decides which one you ne
 
 | | Before **Play** | While it plays |
 | --- | --- | --- |
-| Use | **Set Initial Property** (Unreal: **Set Initial Property Values**) | **Set Property** |
+| Use | **Set Initial Property** (Unreal: **Set Initial Property Float**, **Bool**, **Color** or **Values**) | **Set Property** |
 | The effect sees it | from its first moment, so a burst at the start has it too | from its next step |
 | It stays | for every later play of this object | until the effect stops, or until **Clear Property** |
 

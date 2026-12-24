@@ -62,6 +62,17 @@ static void Plays(FGameScene& scene, ULiberaSpawnableAsset* asset)
     scene.Step();
     scene.Check(Number(*effect, TEXT("Heard")) == 0.25, TEXT("The package's Initial value again"));
     effect->Stop();
+
+    scene.Check(effect->SetInitialPropertyFloat(TEXT("Rate"), 0.5) == kLbOk && effect->SetInitialPropertyBool(TEXT("Lit"), false) == kLbOk &&
+            effect->SetInitialPropertyColor(TEXT("Tint"), FLinearColor(0.25f, 0.5f, 0.75f, 1)) == kLbOk &&
+            effect->SetInitialPropertyColor(TEXT("Rate"), FLinearColor::White) == ELiberaRuntimeResult::InvalidValueType,
+        TEXT("A number, a Bool and a colour"));
+    if (!scene.Play()) return;
+    scene.Step();
+    TArray<double> tint;
+    scene.Check(Number(*effect, TEXT("Rate")) == 0.5 && Number(*effect, TEXT("Lit")) == 0 && effect->GetPropertyValues(TEXT("Tint"), tint) == kLbOk &&
+            tint == TArray<double>{0.25, 0.5, 0.75, 1}, TEXT("The effect starts with them"));
+    effect->Stop();
 }
 
 static void Rows(const TArray<TSharedRef<IDetailTreeNode>>& nodes, TArray<TSharedRef<IDetailTreeNode>>& found)

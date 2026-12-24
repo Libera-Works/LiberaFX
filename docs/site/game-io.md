@@ -113,7 +113,7 @@ The component of each engine lists the Input Properties of its effect, each with
 
 | Unity | Unreal | Godot |
 | --- | --- | --- |
-| **Input Properties** in the Inspector; `SetInitialProperty(name, value)`, `ClearInitialProperty(name)` | **Libera Input Properties** in the Details; **Set Initial Property Values**, **Clear Initial Property** | **Properties** in the Inspector; `set_initial_property(name, value)`, `clear_initial_property(name)` |
+| **Input Properties** in the Inspector; `SetInitialProperty(name, value)`, `ClearInitialProperty(name)` | **Libera Input Properties** in the Details; **Set Initial Property Float**, **Bool**, **Color** or **Values**, **Clear Initial Property** | **Properties** in the Inspector; `set_initial_property(name, value)`, `clear_initial_property(name)` |
 
 A value that the game sets while the effect plays replaces it; clearing the property brings it back. World Position and Matrix are not in the list: they are places in the world, which the game sets.
 
