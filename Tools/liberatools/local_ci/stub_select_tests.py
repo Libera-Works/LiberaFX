@@ -1,10 +1,10 @@
 """Stands in for Tools/Select-Tests.py in the throw-away repositories of Tools/Test-LocalCi.py: the same arguments and result files,
 no engines. Every features/<name>.txt is a feature with one test, godot:<name> (dotnet:--<name> for a name starting with "net");
 its text decides what the test does:
-  BROKEN fails    FLAKY fails the first time only    SUITE fails without naming the test    SLEEP <s> takes that long
+  BROKEN fails    FLAKY fails the first time only    SUITE fails without naming the test
   everything.txt selects every godot test at once (godot:*), and a file under files/ that no rule knows, both kinds.
   GATE its n-th run waits for the file stub-state/go-<n>
-  LINGER <s> the run goes on that long after the last suite has ended
+  LINGER the run goes on after the last suite has ended, until it is stopped
   CLASH fails when another feature says CLASH too    NORESULT ends without a result file    LOCK the engine lock was busy
   skips.txt selects the suite unity-compile, which then skips something. As in the real one that fails where no skip is allowed:
   with LIBERAFX_REQUIRE_NO_SKIPS=1, which --include-engines sets.
@@ -108,8 +108,6 @@ class Suites:
                 print(f"LIBERAFX_COMPILES_FIRST={os.environ.get('LIBERAFX_COMPILES_FIRST')} LIBERAFX_ENGINE_SLOTS={os.environ.get('LIBERAFX_ENGINE_SLOTS')}", flush=True)
             if 'NODES' in text:
                 print(*(f'{name}={os.environ.get(name)}' for name in ('MSBUILDDISABLENODEREUSE', 'DOTNET_CLI_USE_MSBUILD_SERVER')))
-            if nap := re.search(r'SLEEP (\d+)', text):
-                time.sleep(int(nap[1]))
             if 'GATE' in text:
                 number = next(number for number in range(1, 99) if first_time(self.state / f'{name}-run-{number}'))
                 deadline = time.monotonic() + 900
@@ -184,8 +182,8 @@ def run(options: argparse.Namespace) -> int:
             strict = options.include_engines or os.environ.get('LIBERAFX_REQUIRE_NO_SKIPS') == '1'
             suites.whole(suite, skipped=bool(known[suite].get('engine')) and not options.include_engines,
                          fails=suite == 'unity-compile' and strict and (REPOSITORY / 'skips.txt').is_file())
-    if naps := [int(nap[1]) for file in (REPOSITORY / 'features').glob('*.txt') if (nap := re.search(r'LINGER (\d+)', text_of(file)))]:
-        time.sleep(max(naps))
+    if any('LINGER' in text_of(file) for file in (REPOSITORY / 'features').glob('*.txt')):
+        time.sleep(900)
     (work / 'test-timing.json').write_text(json.dumps({'commit': commit, 'suites': suites.rows, 'failedTests': suites.failed}), encoding='utf-8')
     return int(any(row['Status'] == 'FAIL' for row in suites.rows))
 

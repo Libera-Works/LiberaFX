@@ -125,14 +125,16 @@ def one_of_three_is_bad(world: World) -> None:
 def rejected_during_the_search(world: World) -> None:
     world.config(collectMinutes=0, retest='all')
     world.change('one', {'features/a.txt': BETTER})
-    world.change('two', {'features/b.txt': 'BROKEN SLEEP 4\n'})
+    world.change('two', {'features/b.txt': 'BROKEN GATE\n'})
     world.change('three', {'features/c.txt': 'FLAKY\n'})
     world.change('four', {'features/d.txt': BETTER})
     world.change('above', {'features/e.txt': BETTER}, 'two')
     a, b, c, d, e = map(world.submit, ('one', 'two', 'three', 'four', 'above'))
+    go(world, 1)
     runner = world.start_runner()
-    wait_until(lambda: any((world.root / 'runs').glob('*/*-rerun')), 'the search for the cause starts')
+    wait_until(lambda: 'rerun' in steps_of(world), 'the search for the cause starts')
     world.good('reject', '--id', b, '--note', 'the reviewer saw it first')
+    go(world, 2)
     wait_until(lambda: world.state(a) == 'green', 'the others are green without it')
     world.stop_runner(runner)
     world.is_state(rejected=b, blocked=e, green=(a, c, d))
@@ -144,7 +146,7 @@ def rejected_during_the_search(world: World) -> None:
 
 def a_failure_shows_while_the_run_goes_on(world: World) -> None:
     world.config(collectMinutes=0)
-    world.change('one', {'features/net-a.txt': BETTER, 'features/b.txt': 'BROKEN LINGER 60\n'})
+    world.change('one', {'features/net-a.txt': BETTER, 'features/b.txt': 'BROKEN LINGER\n'})
     a = world.submit('one')
     runner = world.start_runner()
     told = 'FAILED [godot] after 1s: godot:b'
@@ -162,18 +164,17 @@ def two_rejected_and_a_restart(world: World) -> None:
     """The coordinator knows the reasons already: nothing more is searched, the rest is tested again without them."""
     world.config(collectMinutes=0, retest='all')
     world.change('one', {'features/a.txt': BETTER})
-    world.change('two', {'features/b.txt': 'BROKEN SLEEP 12\n'})
+    world.change('two', {'features/b.txt': 'BROKEN GATE\n'})
     world.change('three', {'features/c.txt': 'BROKEN\n'})
     a, b, c = map(world.submit, ('one', 'two', 'three'))
+    go(world, 1)
     runner = world.start_runner()
-    wait_until(lambda: any((world.root / 'runs').glob('*/*-rerun')), 'the search for the cause starts')
+    wait_until(lambda: 'rerun' in steps_of(world), 'the search for the cause starts')
     waiting = subprocess.Popen(world.command('wait', '--id', a), env=engine_run.environment(world.variables), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     for name in (b, c):
         world.good('reject', '--id', name, '--note', 'the reason is clear')
-    begin = time.monotonic()
     world.good('stop', '--now')
-    runner.wait(PATIENCE)
-    check(time.monotonic() - begin < 11, 'stop --now does not wait for the test')
+    runner.wait(PATIENCE)   # the test of the search never ends by itself, so --now does not wait for it
     time.sleep(3)   # a restart that takes some seconds
     runner = world.start_runner()
     told = waiting.communicate(timeout=PATIENCE)[0]
@@ -342,9 +343,10 @@ def a_red_one(world: World) -> tuple[str, str]:
 def a_repair_after_a_stop(world: World) -> None:
     # Everything ran, b failed, and the runner is stopped before it knows why. The repair comes as a request of its own.
     world.config(collectMinutes=0)
-    world.change('one', {'everything.txt': BETTER, 'features/net1.txt': BETTER, 'features/b.txt': 'BROKEN SLEEP 2\n', 'features/d.txt': 'FLAKY\n'})
+    world.change('one', {'everything.txt': BETTER, 'features/net1.txt': BETTER, 'features/b.txt': 'BROKEN GATE\n', 'features/d.txt': 'FLAKY\n'})
+    go(world, 1)
     a, runner = world.submit('one'), world.start_runner()
-    wait_until(lambda: any('-rerun' in path.name for path in world.root.glob('runs/*/*')), 'the rerun starts')
+    wait_until(lambda: 'rerun' in steps_of(world), 'the rerun starts')
     world.stop_runner(runner)
     tested = world.calls()[0].split()[0]
     world.change('two', {'features/b.txt': 'fine again\n', 'features/c.txt': BETTER}, 'one')
@@ -536,12 +538,13 @@ def a_chain_of_repairs(world: World) -> None:
 def a_stopped_run(world: World) -> None:
     # The .NET suite had ended; the godot one had not, so nothing of it counts.
     world.config(collectMinutes=0)
-    world.change('one', {'features/net1.txt': BETTER, 'features/a.txt': 'SLEEP 5\n'})
+    world.change('one', {'features/net1.txt': BETTER, 'features/a.txt': 'GATE\n'})
     a, runner = world.submit('one'), world.start_runner()
     wait_until(lambda: (world.root / 'work/progress.jsonl').exists(), 'the first suite ends')
     world.stop_runner(runner)
     world.is_state(waiting=a)
     before = len(world.calls())
+    go(world, 2)
     world.run_once()
     world.is_state(green=a)
     check([names_of(call) for call in world.calls()[before:]] == [{'godot:a'}], f'only what had not ended runs: {world.calls()[before:]}')
@@ -751,7 +754,7 @@ def intermittent_beside_a_bad_one(world: World) -> None:
 
 
 def crash_in_the_middle(world: World) -> None:
-    world.change('one', {'features/a.txt': 'SLEEP 40\n'})
+    world.change('one', {'features/a.txt': 'GATE\n'})
     world.config(collectMinutes=0)
     a, runner = world.submit('one'), world.start_runner()
     wait_until(lambda: len(world.calls()) == 1, 'the run starts')
@@ -759,7 +762,6 @@ def crash_in_the_middle(world: World) -> None:
     runner.kill()
     runner.wait()
     world.is_state(testing=a)
-    # The same request would pass in no time now, so only a new run can make it green.
     check(store.is_process(child['pid'], child['started']), 'the test process outlives the runner')
     world.change('fast', {'features/a.txt': 'fine again\n'})
     world.good('cancel', '--id', a)
@@ -983,11 +985,10 @@ def the_queue_is_free_during_a_replay(world: World) -> None:
         return process, place / 'go'
     slow, go = hand_in('slow', {'shared.txt': 'slow\ntwo\nthree\n', 'features/b.txt': BETTER})
     try:
-        started = time.monotonic()
         world.review(one)
         rival = world.submit('rival')
         world.good('cancel', '--id', gone)
-        check(slow.poll() is None and time.monotonic() - started < 60, 'review, submit and cancel do not wait for the replay of another')
+        check(slow.poll() is None, 'review, submit and cancel do not wait for the replay of another')
     finally:
         go.touch()
         text = slow.communicate(timeout=PATIENCE)[0]
@@ -1087,9 +1088,15 @@ def stacked_work(world: World) -> None:
     check(world.git('rev-list', '--count', f'main..{BATCH}') == '5', 'only the new commit was added')
 
 
+def end_collecting(world: World, name: str) -> None:
+    """The request was handed in long ago now, so its collecting is over: the test says when, not the speed of the machine."""
+    file = world.root / f'requests/{name}/request.json'
+    store.write_json(file, {**world.json(f'requests/{name}/request.json'), 'submitted': '2001-01-01T00:00:00+00:00'})
+
+
 def collecting_and_try_runs(world: World) -> None:
-    world.config(collectMinutes=0.12)
-    world.change('one', {'features/a.txt': 'SLEEP 4\n'})
+    world.config(collectMinutes=60)
+    world.change('one', {'features/a.txt': 'GATE\n'})
     world.change('two', {'features/b.txt': BETTER})
     world.change('three', {'features/c.txt': BETTER})
     runner = world.start_runner()
@@ -1098,12 +1105,16 @@ def collecting_and_try_runs(world: World) -> None:
     check(second.code and 'already working' in second.text, f'a second runner is refused: {second.text}')
     check(runner.poll() is None, 'the first one goes on')
     a, b, attempt = world.submit('one'), world.submit('two'), world.try_run('three', 'godot:c')
-    wait_until(lambda: world.state(a) == 'testing', 'the collected run starts')
-    check(world.state(b) == 'testing', 'it collected both')
+    wait_until(lambda: world.state(attempt) == 'passed', 'the try does not wait for the collecting')
+    world.is_state(waiting=(a, b))
+    end_collecting(world, a)
+    wait_until(lambda: len(world.calls()) == 2, 'the collected run starts')
+    world.is_state(testing=(a, b))
     c = world.submit('three')
-    world.is_state(waiting=c)
+    world.is_state(waiting=c, testing=(a, b))
+    end_collecting(world, c)
+    go(world, 1)
     wait_until(lambda: world.state(c) == 'green', 'the next run takes the request that came during the first')
-    world.is_state(passed=attempt)
     ran = [call.split()[1] for call in world.calls()]
     check(ran == ['godot:c', 'godot:a,godot:b', 'godot:c'], f'the try ran in between, not inside: {ran}')
     check(world.head() == world.git('rev-parse', 'main'), 'a try run never lands')
@@ -1178,13 +1189,16 @@ def withdrawn_while_it_waits_for_a_lock(world: World) -> None:
 
 
 def a_timing_waits_for_landings(world: World) -> None:
-    world.config(collectMinutes=0.1)
+    world.config(collectMinutes=60)
     world.change('one', {'features/a.txt': BETTER})
     timing = re.search(r'Timing (\d+)', world.good('measure', '--commit', BATCH, '--run', sys.executable, '-c', 'print(1)'))[1]
     a, attempt = world.submit('one'), world.try_run('one', 'godot:a')
     runner = world.start_runner()
+    wait_until(lambda: world.state(attempt) == 'passed', 'the try runs')
+    world.is_state(waiting=(a, timing))
+    end_collecting(world, a)
     wait_until(lambda: world.state(timing) == 'passed', 'the timing runs in the end')
-    world.is_state(green=a, passed=attempt)
+    world.is_state(green=a)
     world.stop_runner(runner)
     order = sorted((world.json(f'requests/{name}/state.json')['run'], name) for name in (a, attempt, timing))
     check([name for _, name in order] == [attempt, a, timing], f'the try, the landing, then the timing that was handed in first: {order}')
@@ -1193,7 +1207,7 @@ def a_timing_waits_for_landings(world: World) -> None:
 def a_busy_queue(world: World) -> None:
     """Somebody keeps the queue for longer than a command waits: the runner loses no result and does not end."""
     world.config(lockMinutes=0.02)
-    world.change('one', {'features/a.txt': 'SLEEP 2'})
+    world.change('one', {'features/a.txt': 'GATE\n'})
     world.change('two', {'features/b.txt': BETTER})
     waits, runner = world.submit('two'), None
 
@@ -1216,6 +1230,8 @@ def a_busy_queue(world: World) -> None:
             wait_until(lambda: taken(held), 'the queue to be free for a moment')
             if case == 'the loop':
                 (world.root / 'requests' / waits / 'cancel').touch()
+            else:
+                go(world, 1)   # the test ends only now that the queue is taken
             wait_until(lambda: told() >= before + 2, f'the runner to wait in {case}')
             check(runner.poll() is None, f'the runner is alive in {case}')
             refused = world.ci('cancel', '--id', waits)
