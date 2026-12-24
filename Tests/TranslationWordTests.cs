@@ -25,6 +25,8 @@ internal static class TranslationWordTests
         if (problems.Count > 0)
             throw new InvalidOperationException($"{problems.Count} translation(s) to repair (#426):\n" + string.Join("\n", problems));
         VerifySearch();
+        if (Unused(english, japanese, allowed) is { Length: > 0 } unused)
+            Console.WriteLine("Note: these can leave translation-words.json: " + string.Join("; ", unused));
         Console.WriteLine($"One Japanese text per English text passed: {english.Count} texts, {allowed.Count} words with several meanings.");
     }
 
@@ -49,12 +51,16 @@ internal static class TranslationWordTests
         foreach (var (word, entry) in allowed)
         {
             if (string.IsNullOrWhiteSpace(entry.Reason)) problems.Add($"'{word}' in translation-words.json has no reason.");
-            var used = words.GetValueOrDefault(word)?.Select(text => text.Key).ToArray() ?? [];
-            if (used.Length < 2) problems.Add($"'{word}' has one Japanese text now: remove it from translation-words.json.");
-            else if (entry.Japanese.Except(used).ToArray() is { Length: > 0 } old)
-                problems.Add($"'{word}' is no longer '{string.Join("', '", old)}': remove that from translation-words.json.");
         }
         return problems;
+    }
+
+    /// <summary>Texts of the list that the editor no longer has. Only a note: two changes that are right alone must not fail together.</summary>
+    private static string[] Unused(IReadOnlyDictionary<string, string> english, IReadOnlyDictionary<string, string> japanese,
+        IReadOnlyDictionary<string, Allowed> allowed)
+    {
+        var used = english.Where(entry => japanese.ContainsKey(entry.Key)).Select(entry => (entry.Value, japanese[entry.Key])).ToHashSet();
+        return [.. allowed.SelectMany(entry => entry.Value.Japanese.Where(text => !used.Contains((entry.Key, text))).Select(text => $"'{entry.Key}': '{text}'"))];
     }
 
     /// <summary>"Damping（減衰）" or "減衰 (Damping)" for Damping.</summary>
@@ -73,7 +79,9 @@ internal static class TranslationWordTests
         Require(Problems(english, japanese, allowed).Count == 0, "one text per name, and an allowed word, pass");
         Require(Problems(english, japanese, new Dictionary<string, Allowed>()).Count == 1, "two texts without a reason are reported");
         Require(Problems(english, new Dictionary<string, string>(japanese) { ["B"] = "たね" }, allowed).Count == 1, "a second text is reported");
-        Require(Problems(english, new Dictionary<string, string>(japanese) { ["D"] = "上方向" }, allowed).Count == 2, "a third text of an allowed word is reported, and the one that is gone");
+        var third = new Dictionary<string, string>(japanese) { ["D"] = "上方向" };
+        Require(Problems(english, third, allowed).Count == 1, "a third text of an allowed word is reported");
+        Require(Unused(english, third, allowed) is ["'Up': '上へ'"] && Unused(english, japanese, allowed).Length == 0, "a text that is gone is named");
         foreach (var both in new[] { "Damping（減衰）", "減衰 (Damping)", "減衰（Damping）" })
             Require(Problems(english, new Dictionary<string, string>(japanese) { ["E"] = both }, allowed).Count == 1, $"'{both}' is reported");
     }
