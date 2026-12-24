@@ -16,6 +16,8 @@ using LiberaFx.ViewModels.Graph;
 /// </summary>
 internal static class PastAssetFreeze
 {
+    private static readonly string[] HandBuilt = ["FeatureRenderTargets", "FeatureDrawOrder", "FeatureBounds", "FeatureScopeDraws", "FeatureScopeLife", "FeatureEffectNodes"];
+
     public static void Run(string pastAssets, string samples, string commit, string? only = null)
     {
         Directory.CreateDirectory(pastAssets);
@@ -60,7 +62,7 @@ internal static class PastAssetFreeze
         return [.. SharedPointNames.Current.Where(name => read.Contains(name) || members.Contains(name.Id))];
     }
 
-    /// <summary>#471: one name freezes one asset, and a sample that reads shared names can be played from its folder alone.</summary>
+    /// <summary>#471: one name freezes one asset, and a sample that reads shared names can be played from its folder alone. #497: every hand-built document can be frozen.</summary>
     public static void Verify(string samples, Func<string, IReadOnlyList<string>> problems)
     {
         var folder = Path.Combine(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")!, "past-assets-freeze");
@@ -73,6 +75,11 @@ internal static class PastAssetFreeze
         var made = Directory.GetDirectories(folder).Select(Path.GetFileName).ToArray();
         if (made is not [Name]) throw new InvalidOperationException("One name freezes one asset, not: " + string.Join(", ", made));
         if (problems(Path.Combine(folder, Name)) is { Count: > 0 } wrong) throw new InvalidOperationException($"{Name}, frozen just now: " + string.Join("; ", wrong));
+        foreach (var document in HandBuilt)
+        {
+            Run(folder, samples, "test", document);
+            if (problems(Path.Combine(folder, document)) is { Count: > 0 } faults) throw new InvalidOperationException($"{document}, frozen just now: " + string.Join("; ", faults));
+        }
         try { Run(folder, samples, "test", "NoSuchSample"); }
         catch (ArgumentException) { return; }
         throw new InvalidOperationException("A name that is no sample is refused.");

@@ -41,8 +41,8 @@ public static class RenderTargetTests
         Parameters = [.. (node.Parameters ?? []).Where(p => p.Id != RenderTargets.ParameterId), TargetParameter(slot)]
     };
 
-    /// <summary>A Procedural Material with the builtin:distortion-ring recipe.</summary>
-    public static GraphNodeSnapshot RingMaterial() => ProceduralPixelGraph.WithRecipe(Node("ProceduralMaterial", 0, 300), ProceduralResourceSchema.MaterialPreset(ProceduralResourceSchema.DistortionRingPreset));
+    /// <summary>A Procedural Material with the builtin:distortion-ring recipe. Its stages have ids of their own, so that a document can hold several.</summary>
+    public static GraphNodeSnapshot RingMaterial() => ProceduralPixelGraph.WithRecipe(Node("ProceduralMaterial", 0, 300), ProceduralResourceSchema.MaterialPreset(ProceduralResourceSchema.DistortionRingPreset), ownStages: false);
 
     // #343: (0.2, 0.2, 0) where the opacity, which rises with U, is 0.25 or more.
     private static GraphNodeSnapshot MaskedMaterial()
