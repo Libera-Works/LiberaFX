@@ -373,6 +373,7 @@ public static class GpuProgramDeliveryService
     {
         foreach (var node in graph.Nodes)
         {
+            if (node.Kind.Value == WorldFieldTable.FluidRowKind) continue; // the Field of a fluid (#455): it has the fluid's id, and draws nothing
             yield return node;
             if (node.Kind != GraphNodeKind.SpawnableGroup && !GpuParticleEditorService.IsGpu(node.Kind) &&
                 !CpuParticleSchema.HasChild(node.Kind) && node.ChildGraph is { } child)
