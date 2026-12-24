@@ -502,5 +502,10 @@
   "Editor.Option.SignalValueNone": "なし",
   "Editor.Parameter.SignalValueType": "値の型",
   "Editor.Parameter.PreviewValue": "プレビューの値",
-  "Editor.Parameter.PreviewValueHelp": "エディターのプレビューでの値です。ゲームが値を入れるまで使われます。書き出しには入りません。"
+  "Editor.Parameter.PreviewValueHelp": "エディターのプレビューでの値です。ゲームが値を入れるまで使われます。書き出しには入りません。",
+  "Editor.ExportArchiveTitle": "アーカイブに書き出す",
+  "Editor.ExportArchiveHistory": "Undo履歴も入れる（{0}件）",
+  "Editor.ExportArchiveHistoryHelp": "Undo履歴には、エフェクトの以前の状態が入っています。アーカイブをほかの人に渡すときや、ファイルを小さくしたいときは外してください。開いているプロジェクトの履歴はそのまま残ります。",
+  "Editor.ExportArchiveNoHistory": "設定で、プロジェクトにUndo履歴を保存しないことになっています。",
+  "Editor.ExportArchiveChoose": "フォルダーを選ぶ..."
 }

@@ -201,7 +201,9 @@ still opens. **File → Export Archive...** gathers the project, its group asset
 (`groups/`, a group library holding each linked group with the revisions the project links) and its custom node
 definition files (`nodes/`; two files with the same name keep both, one under a name with its node type id) into
 one empty folder with `archive.json`, which lists the dependencies and what could not be
-collected (engine assets stay in the engine project; standard groups ship with the editor). To use an archive on
+collected (engine assets stay in the engine project; standard groups ship with the editor). Before you choose the
+folder, **Include the undo history** decides whether the earlier states of the effect go with it. Leave them out when
+others get the archive, or for a small file; your own project keeps its history. To use an archive on
 another machine, point a team profile's node folder at `nodes/` and its group
 folder at `groups/`, then open the project. `groups/` also holds a copy of the project's
 Project settings file as `project.lfxsettings` (render target slots and shared names). A node whose definition is still

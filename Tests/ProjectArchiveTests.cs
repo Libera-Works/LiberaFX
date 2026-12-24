@@ -7,6 +7,7 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Project;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
+using LiberaFx.ViewModels.Main;
 
 // #117 / #145 Export Archive: custom node files that share a name both survive, and a linked group's older revision
 // travels with it so the archive compiles on another machine.
@@ -17,6 +18,7 @@ internal static class ProjectArchiveTests
         var root = Path.Combine(AppDataDirectory.Root, "project-archive-tests", Guid.NewGuid().ToString("N"));
         SameNamedNodeFiles(root);
         OlderGroupRevision(root);
+        GodotPackagePreviewTests.RunWithDispatcher(UndoHistory(root), TimeSpan.FromMinutes(1));
         Console.WriteLine("Project archive checks passed.");
     }
 
@@ -93,6 +95,29 @@ internal static class ProjectArchiveTests
         var resolved = new GroupCompilationResolver([archived]).Resolve(linked);
         Require(resolved.Nodes.Single(node => node.Id == group.Id).GroupAsset!.Revision == 2,
             "The archived project must compile against the archived group.");
+    }
+
+    // #466: the archive has the undo history, or not, as the user chooses; the open project keeps it.
+    private static async Task UndoHistory(string root)
+    {
+        var model = new MainViewModel();
+        try
+        {
+            var graph = model.ActiveDocument!.Workspace;
+            for (var index = 0; index < 5; index++) graph.CreateNode(GraphNodeKind.FloatX3, index * 300, 900);
+            foreach (var withHistory in new[] { true, false })
+            {
+                var folder = Path.Combine(root, "archive-history-" + withHistory);
+                await model.ExportArchiveAsync(graph, folder, "Steps", withHistory);
+                var file = File.ReadAllBytes(Path.Combine(folder, "Steps.lfxproj"));
+                using var json = JsonDocument.Parse(file);
+                Require((json.RootElement.TryGetProperty("History", out var history) && history.ValueKind == JsonValueKind.Object) == withHistory, $"Archive with history {withHistory}: the file says otherwise.");
+                var loaded = await ProjectDocumentReader.LoadAsync(new MemoryStream(file), withHistory: true);
+                Require(loaded.Graph.Nodes.Count == graph.CreateSnapshot().Nodes.Count, "The archived effect is complete.");
+            }
+            Require(graph.History.Undo(), "The open project keeps its undo history.");
+        }
+        finally { model.DisposeStorageFiles(); }
     }
 
     private static JsonObject Definition(string space) => new()

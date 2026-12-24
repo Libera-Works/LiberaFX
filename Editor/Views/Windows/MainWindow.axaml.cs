@@ -74,6 +74,7 @@ public partial class MainWindow : Window
         RememberNormalWindowBounds();
         model.WindowLayouts.CaptureMainWindow = CaptureWindowBounds;
         model.OpenSettings = OpenSettings;
+        model.ChooseArchiveHistory = workspace => new ExportArchiveWindow(Math.Max(0, workspace.History.GetStats().TotalEntries - 1)).ShowDialog<bool?>(this);
         model.WindowLayouts.ClampFloatingWindow = ClampLayoutBounds;
         model.WindowLayouts.RestoreMainWindow = bounds =>
         {

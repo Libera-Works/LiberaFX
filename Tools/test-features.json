@@ -6209,7 +6209,7 @@
         "Editor/Services/Project/GraphComparisonFile.cs",
         "Editor/Services/Project/GraphConversionPresentation.cs",
         "Editor/Services/Project/GraphRevisionDiff.cs",
-        "Editor/Services/Project/ProjectArchive.cs",
+        "Editor/Services/Project/ProjectArchive.cs", "Editor/Views/Windows/ExportArchiveWindow*",
         "Editor/Services/Project/ProjectAssetRoot.cs",
         "Editor/Services/Project/ProjectDependencyCollector.cs",
         "Editor/Services/Project/ProjectDocumentReader.cs",

@@ -45,7 +45,8 @@ internal static class EditorAppearanceAudit
                 ("AnythingSearch", () => new AnythingSearchWindow(main)),
                 ("GroupUpdates", () => new GroupUpdatesWindow()),
                 ("GroupParameters", () => new GroupExposedEditorWindow()),
-                ("UnsavedChanges", () => new UnsavedChangesWindow())
+                ("UnsavedChanges", () => new UnsavedChangesWindow()),
+                ("ExportArchive", () => new ExportArchiveWindow(128))
             ];
             string[] panes = ["Content", "SpriteEditor", "LocalProjects", "Log", "Mcp", "PreviewConnections",
                 "PreviewProfiler", "Problems", "RevisionHistory", "LayoutPresets", "Chat", "LiveGame"];
@@ -95,10 +96,10 @@ internal static class EditorAppearanceAudit
                         }
                         var tool = factory.Tools.Single(tool => tool.Id == pane);
                         var host = factory.FindRoot(tool)?.Window?.Host as Window;
-                        Snapshot(host ?? workspace, pane);
                         Dispatcher.UIThread.RunJobs();
                         // The dock is lower than this pane: its settings button would be cut.
                         if (pane == "Mcp") (host ?? workspace).GetVisualDescendants().OfType<McpWindow>().First().FindControl<Button>("CopySettingsButton")!.BringIntoView();
+                        Snapshot(host ?? workspace, pane);
                     }
                     foreach (var (name, create) in windows)
                     {

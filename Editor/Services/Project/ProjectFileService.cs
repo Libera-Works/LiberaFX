@@ -24,7 +24,8 @@ public sealed class ProjectFileService
 
     /// <param name="targetPath">#184: the file being written, when known. Effect node paths are relative to the
     /// project's folder, so saving to another folder (or an unsaved project for the first time) rewrites them.</param>
-    public async Task<SavedLiberaFxProject> SaveAsync(Stream stream, GraphWorkspaceViewModel workspace, string? targetPath = null)
+    /// <param name="withHistory">#466: false leaves the undo history out, also where the settings save it.</param>
+    public async Task<SavedLiberaFxProject> SaveAsync(Stream stream, GraphWorkspaceViewModel workspace, string? targetPath = null, bool withHistory = true)
     {
         ArgumentNullException.ThrowIfNull(stream);
         ArgumentNullException.ThrowIfNull(workspace);
@@ -45,7 +46,7 @@ public sealed class ProjectFileService
         GraphValidator.ValidateDocument(snapshot);
         if (snapshot.ResourceIdentities is { } resourceIdentities)
             ResourceIdentityStore.Validate(resourceIdentities);
-        var written = UndoHistoryPreferences.EffectiveMaximumSavedEntries != UndoHistoryPreferences.SaveNone;
+        var written = withHistory && UndoHistoryPreferences.EffectiveMaximumSavedEntries != UndoHistoryPreferences.SaveNone;
         var document = new LiberaFxProjectDocument
         {
             FormatVersion = CurrentFormatVersion,
