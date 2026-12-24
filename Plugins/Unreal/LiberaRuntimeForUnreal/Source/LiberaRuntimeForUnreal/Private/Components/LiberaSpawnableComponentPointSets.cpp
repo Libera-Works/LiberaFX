@@ -310,6 +310,7 @@ bool ULiberaSpawnableComponent::SupplySkeletalPointSet(const FString& identity, 
         return false;
     }
     PointSetSkins.Add({identity, component, use->BoneCount, morphCount});
+    FollowBonePose(*component); // the pose of the same frame
     return PublishPointSetPoses(*NativeHost) == liberafx::Result::Ok;
 }
 

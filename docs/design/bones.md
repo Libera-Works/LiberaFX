@@ -30,7 +30,7 @@ Other branches: none has bones as points. The branch `feat/367-375-380-land` (#3
 
 Found on the way:
 
-- **Unreal, Skeletal Mesh Point Set and Source, on a placed `ULiberaEffectComponent`:** the component that ticks is the placed one, and its playback component has its own tick off. The later tick group (`LiberaSpawnableComponent.cpp:350`) and the wait for the mesh (`LiberaSkeletalPoseRuntime.cpp:220`) are set on the playback component. So they have no effect there. With default settings the mesh ticks before physics and the placed component during physics, so the pose should still be the one of the same frame. It can be late when the mesh ticks later or when physics moves its bones. Read in the code, not measured; `Libera.Runtime.BoneSlotFrames` prints it (its `OBS` lines) and has not run yet. Bone slots make the component that ticks wait.
+- **Unreal, Skeletal Mesh Point Set, on a placed `ULiberaEffectComponent`:** the component that ticks is the placed one, but the wait for the mesh was set on its playback component, whose tick is off. The points were one frame late. Repaired: the component that ticks waits, as with bone slots. `Libera.Runtime.BoneSlotFrames` checks both.
 - **Topology over points with `Alive` 0:** `CpuParticleWorld::readField` leaves absent points out only when a Constraint owns the set. A plain line through a Point Source with a missing socket still goes to its place.
 
 ## 2. From the skeleton to points
