@@ -116,7 +116,8 @@ per view. It is a Shader SDK module, so all three engines run the same code.
 
 - `builtin:distortion-composite` (the existing PostProcess module): after translucency, before tone mapping and
   bloom, the scene colour is resampled at `uv − offset × distortionScale` (clamped to the screen);
-  `distortionScale` is Screen parameter 15 + 1.
+  `distortionScale` is Screen parameter 15 + 1. V grows down the screen in every engine; Unity's textures start
+  with the bottom row, so its composite turns V (Options.z = 1, #489).
 - A new screen effect = a new slot + a new post-process material. Renderer cards, Target cards, the package format
   and the Screen ABI do not change.
 

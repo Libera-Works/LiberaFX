@@ -422,11 +422,13 @@ void CompositeMain(uvec3 id)
     vec2 viewSize = vec2(float(size.x), float(size.y));
     vec2 uv = (vec2(id.xy) + vec2(0.5, 0.5)) / viewSize;
 
-    // Distortion: the buffer holds the UV offset to sample from (additive draws), scaled by parameter 15.
+    // Distortion: the buffer holds the UV offset to sample from (additive draws), scaled by parameter 15. Its V grows
+    // down the screen in every engine; where the texels run from the bottom row up, V is turned here.
     if (options.y != 0.0)
     {
         vec2 distortionTexel = (vec2(id.xy) + vec2(0.5, 0.5) + vec2(float(size.z), float(size.w))) * pc.InverseSize.zw;
         vec2 offset = textureLod(_Distortion,distortionTexel,float(0)).rg;
+        offset.y *= 1.0 - 2.0 * options.z;
         uv = saturate(uv - offset * (1.0 + block3.w));
     }
 

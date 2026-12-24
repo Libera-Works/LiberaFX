@@ -141,14 +141,14 @@ namespace LiberaFx.Unity
 
         // The composite's constant rows for a merged block: Block0..Block3 and Options.
         // The block's blur centre is in screen UV from the top left; the composite's UV runs from the bottom
-        // left in Unity textures, so V is flipped here.
+        // left in Unity textures, so V is flipped here, and Options.z has the composite turn the V of the distortion offsets.
         public static void Constants(float[] block, bool distortion, Vector4[] rows)
         {
             rows[0] = new Vector4(block[0], block[1], block[2], block[3]);
             rows[1] = new Vector4(block[4], block[5], block[6], block[7]);
             rows[2] = new Vector4(block[8], block[9], block[10], block[11]);
             rows[3] = new Vector4(block[12], 1 - block[13], block[14], block[15]);
-            rows[4] = new Vector4(1, distortion ? 1 : 0, 0, 0);
+            rows[4] = new Vector4(1, distortion ? 1 : 0, 1, 0);
         }
 
         public static bool TryGetComposite(out ComputeShader shader, out int kernel)

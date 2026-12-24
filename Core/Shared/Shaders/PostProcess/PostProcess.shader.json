@@ -30,7 +30,8 @@
     { "name": "Block3", "type": "float4" },
     // x = 1: apply the colour part (exposure, saturation, contrast, tint, vignette, aberration, flash);
     //     0 when the engine applies those through its own post-process settings (Unreal).
-    // y = 1: a distortion buffer is bound. z, w unused.
+    // y = 1: a distortion buffer is bound.
+    // z = 1: the first row of the textures is the bottom of the picture (Unity). w unused.
     { "name": "Options", "type": "float4" }
   ],
   "kernels": [

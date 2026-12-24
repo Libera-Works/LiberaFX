@@ -283,6 +283,31 @@ namespace LiberaFx.Unity.Editor
             Check(drawnIntoScene == 0, "Sprites under a Render Texture target never draw into the scene: " + line);
             Check(bent > 20, "The distortion composite bends the stripes behind the ring: " + line);
             Check(name != "gpu-distortion" || gpu.Length == 1, "The GPU particle runs: " + line);
+            if (name == "direct-masked-distortion") CheckDownwards(label);
+        }
+
+        // The offset (0.2, 0.2) moves what is behind the sprite to the right and down in every engine (#489): red above, blue below
+        // the middle of the view, so red comes below the middle, and no blue above it.
+        static void CheckDownwards(string label)
+        {
+            var shader = Shader.Find(GraphicsSettings.currentRenderPipeline != null ? "Universal Render Pipeline/Unlit" : "Unlit/Color");
+            var walls = new List<GameObject>();
+            foreach (var side in new[] { 1, -1 })
+            {
+                var wall = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                Object.DestroyImmediate(wall.GetComponent<Collider>());
+                wall.transform.position = new Vector3(camera.transform.position.x, camera.transform.position.y + 5 * side, 9);
+                wall.transform.localScale = new Vector3(20, 10, 1);
+                wall.GetComponent<Renderer>().sharedMaterial = new Material(shader) { color = side > 0 ? Color.red : Color.blue };
+                walls.Add(wall);
+            }
+            var pixels = Render(label + "-downwards");
+            foreach (var wall in walls) Object.DestroyImmediate(wall);
+            int redBelow = 0, blueAbove = 0;
+            for (var index = 0; index < pixels.Length; ++index) // rows bottom first
+                if (index / Size < Size / 2 - 1) redBelow += pixels[index].r > pixels[index].b ? 1 : 0;
+                else if (index / Size > Size / 2) blueAbove += pixels[index].b > pixels[index].r ? 1 : 0;
+            Check(redBelow > 20 && blueAbove == 0, label + ": a positive G moves the picture down: red below the middle " + redBelow + ", blue above it " + blueAbove);
         }
 
         // Black and white vertical stripes, a quarter unit wide (x -4..6), behind the effects (z = 10).

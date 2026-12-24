@@ -363,11 +363,13 @@ void CompositeMain(uint3 id)
     float2 viewSize = float2(float(size.x), float(size.y));
     float2 uv = (float2(id.xy) + float2(0.5, 0.5)) / viewSize;
 
-    // Distortion: the buffer holds the UV offset to sample from (additive draws), scaled by parameter 15.
+    // Distortion: the buffer holds the UV offset to sample from (additive draws), scaled by parameter 15. Its V grows
+    // down the screen in every engine; where the texels run from the bottom row up, V is turned here.
     if (options.y != 0.0)
     {
         float2 distortionTexel = (float2(id.xy) + float2(0.5, 0.5) + float2(float(size.z), float(size.w))) * _InverseSize.zw;
         float2 offset = _Distortion.SampleLevel(sampler_linear_clamp,distortionTexel,0).rg;
+        offset.y *= 1.0 - 2.0 * options.z;
         uv = saturate(uv - offset * (1.0 + block3.w));
     }
 
