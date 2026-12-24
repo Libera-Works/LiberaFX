@@ -271,7 +271,7 @@ namespace LiberaFx.Unity.Editor
             }
         }
 
-        /// <summary>The editor's side of the pipe: one command and its answer. 0 reads the state, 1 attaches, 4 pauses before the next node, 5 goes on to the next one, 6 goes on.</summary>
+        /// <summary>The editor's side of the pipe: one command and its answer. 0 reads the state, 1 attaches, 4 pauses before the next node, 5 runs one node and pauses again, 6 goes on.</summary>
         internal static byte[] Exchange(NamedPipeServerStream pipe, ulong hash, byte operation, CancellationToken token) =>
             Task.Run(async () =>
             {

@@ -43,7 +43,8 @@ struct FController
     {
         return Until([&] { return ConnectNamedPipe(Pipe, nullptr) || GetLastError() == ERROR_PIPE_CONNECTED; });
     }
-    // 0 reads the state, 1 attaches, 4 pauses before the next node, 5 goes on (LbExecutionDebugProtocol.h).
+    // 0 reads the state, 1 attaches, 4 pauses before the next node, 5 runs one node and pauses again,
+    // 6 goes on (LbExecutionDebugProtocol.h).
     bool Exchange(uint8 operation)
     {
         auto command = std::array<uint8, 32>{};
