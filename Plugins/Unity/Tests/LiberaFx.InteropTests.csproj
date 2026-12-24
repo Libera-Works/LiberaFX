@@ -11,6 +11,7 @@
     <Compile Include="UnityFreeInterop.cs" />
     <Compile Include="..\Runtime\Interop\LiberaFxNative.cs" />
     <Compile Include="..\Runtime\Interop\LiberaFxNativeTypes.cs" />
+    <Compile Include="..\Runtime\Interop\LiberaFxNativeFluidField.cs" />
     <Compile Include="..\Runtime\Interop\LiberaFxPreparedRuntime.cs" />
     <Compile Include="..\Runtime\Interop\LiberaFxCoordinates.cs" />
     <Compile Include="..\Runtime\Interop\LiberaFxExecutionDebugger.cs" />
