@@ -10,7 +10,7 @@ stage needs is a [variable](variables.md).
 | Particle Stage Output | an input pin for each; a wire writes it in every step |
 | Particle Custom Attribute | reads the one chosen on the card |
 | Set Particle Custom Attribute | writes the one chosen on the card when its Signal comes |
-| Render Particle Custom | reads one in a Render Graph; a Bool is 1 or 0 there |
+| Render Particle Custom | reads one in a Render Graph; a Bool is 1 or 0 there. On a Ribbon card see [ribbon-materials.md](ribbon-materials.md), section 4 |
 | Particle values → Material | links one to a material parameter; without a link a parameter takes the attribute of its name and width |
 | Particle Field, Gather Attribute | the mean of one; a Vector 4 or Color gives its first three values |
 

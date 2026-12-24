@@ -28,6 +28,10 @@ public static class RibbonRendererSchema
     /// Matrix once; a particle ◆ reaches it in the producer's simulation space, without the producer's Draw Matrix.
     /// </summary>
     public const string DirectParameter = "liberafxDirectRibbon";
+    /// <summary>#494: compile-time, the particle a card was lifted out of: only its points have the attributes the card names.</summary>
+    public const string OwnerParameter = "liberafxRibbonOwner";
+    public static Guid? Owner(GraphNodeSnapshot card) =>
+        card.Parameters?.FirstOrDefault(parameter => parameter.Id == OwnerParameter)?.Value.GetString() is { } id ? Guid.Parse(id) : null;
 
     public static bool IsDirect(GraphNodeSnapshot card) =>
         card.Parameters?.FirstOrDefault(parameter => parameter.Id == DirectParameter) is { } flag &&
@@ -125,7 +129,8 @@ public static class RibbonRendererSchema
                         Parameters = direct
                             ? [.. (card.Parameters ?? []).Where(parameter => parameter.Id != DirectParameter),
                                 new(DirectParameter, "bool", System.Text.Json.JsonSerializer.SerializeToElement(true))]
-                            : card.Parameters
+                            : [.. (card.Parameters ?? []).Where(parameter => parameter.Id != OwnerParameter),
+                                new(OwnerParameter, "string", System.Text.Json.JsonSerializer.SerializeToElement(node.Id.ToString("D")))]
                     });
                     foreach (var feed in feeds.Where(edge => edge.TargetNodeId == card.Id))
                     {

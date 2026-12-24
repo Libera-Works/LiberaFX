@@ -712,7 +712,7 @@ public:
     ELiberaRuntimeResult ReadFieldOrigin(FGuid containerId, int64 instanceId, double (&origin)[3]) const;
     ELiberaRuntimeResult ReadCpuFieldBatch(FGuid containerId, int64 instanceId, int32 field,
         SIZE_T first, liberafx::CpuParticleSnapshot* snapshots, SIZE_T capacity, SIZE_T& written) const;
-    // #341: the rows of particle values a CPU ribbon's Procedural Material reads (ribbon_adapter::readRibbonParticleValues).
+    // #341: the rows of particle values a CPU ribbon's Procedural Material and Render Graph read (ribbon_adapter::readRibbonParticleValues).
     ELiberaRuntimeResult ReadRibbonParticleValues(FGuid containerId, int64 instanceId, const liberafx::ribbon_adapter::Definition& ribbon,
         uint32 first, float* rows, uint32 capacity, uint32& written) const;
     // #193: the links the Constraint of a CPU system (field -1) or of a Point Set (its field source) broke: two ids a link.

@@ -25,6 +25,7 @@ struct RenderGraphProgram::Impl final {
     std::vector<RenderGraphOutputBinding> outputs;
     std::uint32_t stride = 0;
     std::uint32_t customSlots = 0;
+    std::vector<std::uint32_t> customReads; // ascending, each once
     std::uint32_t particleMask = 0;
     bool view = false;
     bool time = false; // a Time node

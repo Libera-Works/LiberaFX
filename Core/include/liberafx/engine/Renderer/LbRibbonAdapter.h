@@ -66,10 +66,13 @@ class Geometry final {
     // #341: rows of the last update; particleRows_ as read, pointValues_ per strip point, the rest scratch.
     MaterialRows material_;
     std::vector<float> particleRows_, pointValues_;
+    std::vector<double> graphValues_; // #494: what the Render Graph reads of pointValues_, a row of customSlotCount per strip point
     std::vector<std::uint32_t> rings_;
     std::vector<LiberaSpriteVertex> quads_;
     std::vector<std::uint32_t> quadIndices_;
-    std::uint32_t valueFloats_ = 0; // of the last update; 0: no values
+    std::uint32_t valueFloats_ = 0;    // of the last update; 0: no values
+    std::uint32_t materialFloats_ = 0; // of them, the material's; 0: no material rows
+    bool materialRows_ = true, pointValuesRead_ = false;
 
     // #341: the values of the particles just read, to the topology its next update builds.
     auto readValues(const ReadParticleValues& read, std::uint32_t count) -> LiberaResult
@@ -89,6 +92,38 @@ class Geometry final {
         return libera_ribbon_topology_set_values(topology_.get(), particleRows_.data(), count, valueFloats_);
     }
 
+    // pointValues_: the values at each of the topology's count strip points, once an update.
+    auto readPointValues(std::uint32_t count) -> LiberaResult
+    {
+        if (pointValuesRead_) return LIBERA_OK;
+        pointValues_.resize(static_cast<std::size_t>(count) * valueFloats_);
+        auto floats = 0u;
+        const auto result = libera_ribbon_topology_point_values(topology_.get(), pointValues_.data(),
+            static_cast<std::uint32_t>(pointValues_.size()), &floats);
+        if (result != LIBERA_OK) return result;
+        if (floats != pointValues_.size()) return LIBERA_INTERNAL_ERROR;
+        pointValuesRead_ = true;
+        return LIBERA_OK;
+    }
+
+    // #494: graphValues_ for the count points that the Render Graph is about to read.
+    auto readGraphValues(const Definition& definition, std::uint32_t count) -> LiberaResult
+    {
+        graphValues_.clear();
+        if (definition.graphSlots.empty()) return LIBERA_OK;
+        const auto result = readPointValues(count);
+        if (result != LIBERA_OK) return result;
+        const auto stride = static_cast<std::size_t>(definition.renderGraph->customSlotCount());
+        graphValues_.resize(count * stride, 0.0);
+        for (auto point = std::size_t{}; point < count; ++point)
+        {
+            const auto* row = pointValues_.data() + point * valueFloats_ + definition.graphOffset();
+            for (auto index = std::size_t{}; index < definition.graphSlots.size(); ++index)
+                graphValues_[point * stride + definition.graphSlots[index]] = row[index];
+        }
+        return LIBERA_OK;
+    }
+
     // What a strip of the topology is drawn with: its own flags and the renderer's Loop, which a cut strip does not take (#451).
     static auto drawnFlags(std::uint32_t loopFlags, std::uint32_t own) noexcept -> std::uint32_t
     {
@@ -106,19 +141,16 @@ class Geometry final {
         const LiberaRibbonPoint* own = nullptr;
         const std::uint32_t* starts = nullptr;
         const std::uint32_t* flags = nullptr;
-        auto pointCount = 0u, stripCount = 0u, flagCount = 0u, floats = 0u;
+        auto pointCount = 0u, stripCount = 0u, flagCount = 0u;
         auto result = libera_ribbon_topology_strips(topology_.get(), &own, &pointCount, &starts, &stripCount);
         if (result == LIBERA_OK) result = libera_ribbon_topology_strip_flags(topology_.get(), &flags, &flagCount);
         if (result != LIBERA_OK) return result;
         if (!points) points = own;
         else if (count != pointCount) return LIBERA_INTERNAL_ERROR;
         if (flagCount != stripCount) return LIBERA_INTERNAL_ERROR;
-        pointValues_.resize(static_cast<std::size_t>(pointCount) * valueFloats_);
-        result = libera_ribbon_topology_point_values(topology_.get(), pointValues_.data(),
-            static_cast<std::uint32_t>(pointValues_.size()), &floats);
+        result = readPointValues(pointCount);
         if (result != LIBERA_OK) return result;
-        if (floats != pointValues_.size()) return LIBERA_INTERNAL_ERROR;
-        out.extraCount = valueFloats_ - kLbMaterialValueFloats;
+        out.extraCount = materialFloats_ - kLbMaterialValueFloats;
         quads_.clear();
         quadIndices_.clear();
         const auto planes = mode == 1 ? 2u : 1u;
@@ -140,7 +172,7 @@ class Geometry final {
                 const auto* row = pointValues_.data() + static_cast<std::size_t>(first + rings_[ring]) * valueFloats_;
                 auto& values = out.values.emplace_back();
                 std::memcpy(&values, row, sizeof values);
-                out.extra.insert(out.extra.end(), row + kLbMaterialValueFloats, row + valueFloats_);
+                out.extra.insert(out.extra.end(), row + kLbMaterialValueFloats, row + materialFloats_);
             }
             for (auto plane = 0u; plane < planes; ++plane)
                 for (auto ring = 0u; ring + 1 < rings; ++ring)
@@ -307,9 +339,11 @@ class Geometry final {
             particle.id = index;
             for (auto lane = 0u; lane < 3u; ++lane) particle.tangent[lane] = tangents_[static_cast<std::size_t>(index) * 3 + lane];
         }
+        if (const auto result = readGraphValues(definition, count); result != LIBERA_OK) return result;
         renderOutputs_.resize(static_cast<std::size_t>(count) * program.stride());
         auto groups = RenderParticleGroups{};
-        if (evaluator_->evaluate(renderParticles_.data(), count, nullptr, 0, renderOutputs_.data(), groups_.get(groups)) != Result::Ok)
+        if (evaluator_->evaluate(renderParticles_.data(), count, graphValues_.data(), program.customSlotCount(), renderOutputs_.data(),
+                groups_.get(groups)) != Result::Ok)
             return LIBERA_NON_FINITE;
         return applyOutputs(program, renderOutputs_, points, count, normals_);
     }
@@ -463,8 +497,11 @@ class Geometry final {
             count += written;
             if (written < want) break;
         }
+        if (!definition.graphSlots.empty() && !readParticleValues) return LIBERA_INVALID_ARGUMENT;
         // #341: a Point Set's points are no particles and have no such values.
-        valueFloats_ = readParticleValues && !definition.pointSet ? definition.valueFloats() : 0u;
+        materialFloats_ = readParticleValues && materialRows_ && !definition.pointSet ? definition.materialFloats() : 0u;
+        valueFloats_ = materialFloats_ || !definition.graphSlots.empty() ? definition.valueFloats() : 0u;
+        pointValuesRead_ = false;
         material_.clear();
         auto result = valueFloats_ ? readValues(readParticleValues, count)
             : definition.valueFloats() ? libera_ribbon_topology_set_values(topology_.get(), nullptr, 0, 0)
@@ -576,7 +613,7 @@ class Geometry final {
                 loopFlags, widthScale, color, vertices_.data(), static_cast<std::uint32_t>(vertices_.size()), indices_.data(),
                 static_cast<std::uint32_t>(indices_.size()), &counts_);
         }
-        if (result == LIBERA_OK && valueFloats_)
+        if (result == LIBERA_OK && materialFloats_)
             result = buildMaterialRows(points, pointCount, mode, loopFlags, vertices_, indices_, counts_, material_);
         if (result != LIBERA_OK) counts_ = {};
         else last_ = {true, true, definition.renderGraph != nullptr, options, definition.options.facing, mode, loopFlags,
@@ -646,6 +683,9 @@ public:
     // #254: false = the next updates keep Trail history and the topology running but build no mesh (counts are 0), for a
     // ribbon no view draws at its quality tier and LOD band. True again builds from the next update on.
     void setBuildMesh(bool build) noexcept { buildMesh_ = build; }
+    // Whether the next updates give materialRows() for a material that reads particle values. An engine that draws such a material
+    // without them turns them off; the Render Graph reads its own values either way (#494).
+    void setMaterialRows(bool rows) noexcept { materialRows_ = rows; }
     static auto valid(const Camera& camera) noexcept -> bool
     {
         return std::all_of(camera.position, camera.position + 3, finiteFloat) &&
@@ -811,7 +851,8 @@ public:
             auto groups = RenderParticleGroups{};
             // The next update sets its own view again.
             if (evaluator_->setView(view, camera.projection) != Result::Ok ||
-                evaluator_->evaluate(renderParticles_.data(), last_.count, nullptr, 0, variantOutputs_.data(), groups_.get(groups)) != Result::Ok)
+                evaluator_->evaluate(renderParticles_.data(), last_.count, graphValues_.data(), program.customSlotCount(),
+                    variantOutputs_.data(), groups_.get(groups)) != Result::Ok)
                 return LIBERA_NON_FINITE;
             variantPoints_.resize(last_.count);
             result = applyOutputs(program, variantOutputs_, variantPoints_.data(), last_.count, variantNormals_);
@@ -842,7 +883,7 @@ public:
             result = generate(out.vertices.data(), static_cast<std::uint32_t>(out.vertices.size()), out.indices.data(),
                 static_cast<std::uint32_t>(out.indices.size()));
         }
-        if (result == LIBERA_OK && last_.topology && valueFloats_)
+        if (result == LIBERA_OK && last_.topology && materialFloats_)
             result = buildMaterialRows(points, last_.count, last_.mode, last_.loopFlags, out.vertices, out.indices, out.counts,
                 out.material);
         if (result != LIBERA_OK) out.counts = {};

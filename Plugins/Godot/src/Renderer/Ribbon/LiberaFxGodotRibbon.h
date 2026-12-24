@@ -97,7 +97,7 @@ private:
     explicit RibbonRenderer(const ribbon_adapter::Definition& definition);
     void reserve(std::uint32_t vertices, std::uint32_t indices);
     // #341: the vertices carry the row their segment starts at and the place along it (UV2), and values_ has the rows.
-    auto valued() const -> bool { return definition_.valueFloats() != 0; }
+    auto valued() const -> bool { return definition_.materialFloats() != 0; }
     auto initializeSurface(godot::String& error) -> bool;
     auto updateSurface(godot::AABB& bounds, godot::String& error) -> bool;
     // #285 per-camera evaluation (camera-views.md) and #254 (LiberaFxGodotRibbonViews.cpp). beginViews: before the strip is

@@ -21,6 +21,16 @@ add_test(NAME liberafx_ribbon_adapter_tests COMMAND liberafx_ribbon_adapter_test
 add_executable(liberafx_ribbon_topology_draw_matrix_tests tests/Renderer/Ribbon/RibbonTopologyDrawMatrixTests.cpp)
 target_link_libraries(liberafx_ribbon_topology_draw_matrix_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_ribbon_topology_draw_matrix_tests COMMAND liberafx_ribbon_topology_draw_matrix_tests)
+# #494: a ribbon's Render Graph reads custom attributes; the graph is a compiler fixture (#255).
+add_executable(liberafx_ribbon_custom_tests tests/Renderer/Ribbon/RibbonCustomTests.cpp)
+target_link_libraries(liberafx_ribbon_custom_tests PRIVATE liberafx_runtime)
+if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
+    add_test(NAME liberafx_ribbon_custom_tests COMMAND liberafx_ribbon_custom_tests "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/render-graph")
+else()
+    add_test(NAME liberafx_ribbon_custom_tests COMMAND liberafx_ribbon_custom_tests)
+endif()
+set_tests_properties(liberafx_ribbon_custom_tests PROPERTIES SKIP_RETURN_CODE 77)
+liberafx_fixture_tests(liberafx_ribbon_custom_tests)
 # #301: hard ribbon geometry (a strip parallel or nearly parallel to the view, through or behind the camera, repeated
 # and folded points, widths 0 to huge) on the CPU strip (libera_ribbon_generate_strip) and on the GPU strip geometry,
 # compiled from GpuTopologyStrip.lsl itself as GpuReference.cmake does (tools-only: skipped without the .lsl sources).

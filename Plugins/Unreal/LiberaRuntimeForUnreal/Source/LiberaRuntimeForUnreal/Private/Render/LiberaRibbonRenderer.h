@@ -147,7 +147,7 @@ private:
         // Returns the row the strip's own rows start at.
         int32 Add(const liberafx::ribbon_adapter::MaterialRows& rows);
     } values_;
-    bool Valued() const { return definition_.native.valueFloats() != 0; }
+    bool Valued() const { return definition_.native.materialFloats() != 0; }
     bool keepLast_ = false, hasStrip_ = false;
     struct FVariant
     {

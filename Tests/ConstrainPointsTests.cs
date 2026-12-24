@@ -171,7 +171,7 @@ internal static class ConstrainPointsTests
     }
 
     // Plays the package at 60 FPS on the native runtime and hands over each frame's ribbon (frame, vertices, counts).
-    private static void Frames(SpawnableGroupPackage package, int frames, Action<int, IntPtr, Counts> each)
+    internal static void Frames(SpawnableGroupPackage package, int frames, Action<int, IntPtr, Counts> each)
     {
         var bytes = SpawnableGroupPackageBinary.Serialize(package);
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
@@ -272,7 +272,7 @@ internal static class ConstrainPointsTests
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct Counts { public uint Vertices, Indices; }
+    internal struct Counts { public uint Vertices, Indices; }
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Advance(ulong host, double time, double delta);

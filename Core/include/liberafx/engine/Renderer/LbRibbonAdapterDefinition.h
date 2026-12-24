@@ -111,33 +111,49 @@ struct Definition {
     // custom lane when the links moved them (16 or more; the ones past 16 are the table's extra floats), else empty.
     bool particleValues = false;
     std::vector<std::int32_t> materialSlots;
-    // Floats of one particle's row: a LiberaParticleMaterialValues and the extra floats; 0 without values.
+    // #494: the particle Custom slots that the Render Graph reads, ascending (loadRenderGraph). Only a ribbon of a CPU particle
+    // system has any.
+    std::vector<std::uint32_t> graphSlots;
     auto extraValues() const noexcept -> std::uint32_t
     {
         return materialSlots.size() > 16 ? static_cast<std::uint32_t>(materialSlots.size() - 16) : 0u;
     }
-    auto valueFloats() const noexcept -> std::uint32_t { return particleValues ? kLbMaterialValueFloats + extraValues() : 0u; }
+    // What the material takes of a particle's row, at its start: a LiberaParticleMaterialValues and the extra floats.
+    auto materialFloats() const noexcept -> std::uint32_t { return particleValues ? kLbMaterialValueFloats + extraValues() : 0u; }
+    // Where the graphSlots are in the row: behind the material's floats, and never in the first four, as the topology does not
+    // mix lane 3 (Particle Random) between two particles.
+    auto graphOffset() const noexcept -> std::uint32_t { return particleValues ? materialFloats() : 4u; }
+    // Floats of one particle's row; 0 when nothing reads the particles' values.
+    auto valueFloats() const noexcept -> std::uint32_t
+    {
+        return graphSlots.empty() ? materialFloats() : graphOffset() + static_cast<std::uint32_t>(graphSlots.size());
+    }
 };
 
 inline auto decodeBase64(const std::string& text, std::vector<std::uint8_t>& out) -> bool;
 
 // Loads the payload's base64 "renderGraph" (empty text: none). A ribbon Render Graph declares
-// position (3), size (2) and color (4), optionally normal (3, #127), and reads no custom particle data.
+// position (3), size (2) and color (4), optionally normal (3, #127). Custom attributes (#494) are read only where the points are
+// a CPU particle system's: a list, a Field and a Point Set have none.
 inline auto loadRenderGraph(const std::string& base64, Definition& definition) -> bool
 {
     definition.renderGraph.reset();
+    definition.graphSlots.clear();
     if (base64.empty()) return true;
     auto bytes = std::vector<std::uint8_t>{};
     auto program = std::shared_ptr<const RenderGraphProgram>{};
     if (!decodeBase64(base64, bytes) ||
-        RenderGraphProgram::load(bytes.data(), bytes.size(), program) != Result::Ok || program->customSlotCount() != 0)
+        RenderGraphProgram::load(bytes.data(), bytes.size(), program) != Result::Ok)
         return false;
+    const auto ofParticles = definition.particles && !definition.pointSet && definition.field < 0;
+    if (!program->customSlots().empty() && !ofParticles) return false;
     const auto has = [&program](const char* id, std::uint8_t width) {
         const auto index = program->find(id);
         return index >= 0 && program->output(static_cast<std::size_t>(index))->width == width;
     };
     if (!has("position", 3) || !has("size", 2) || !has("color", 4) || program->find("normal") >= 0 && !has("normal", 3))
         return false;
+    definition.graphSlots = program->customSlots();
     definition.renderGraph = std::move(program);
     return true;
 }
@@ -150,8 +166,8 @@ using ReadParticles = std::function<LiberaResult(std::uint32_t first, LiberaCpuP
 // #193: fills the ids of the source's broken links, two a link (SpawnableHost::cpuBrokenLinks). Asked when torn.
 using ReadBrokenLinks = std::function<LiberaResult(std::vector<std::uint64_t>& pairs)>;
 
-// #341: those particles' rows of Definition::valueFloats() floats, for the same first and capacity (then written is
-// equal). Core's is readRibbonParticleValues (liberafx/engine/Renderer/LbRibbonParticleValues.h).
+// #341, #494: those particles' rows of Definition::valueFloats() floats, for the same first and capacity (then
+// written is equal). A ribbon whose Render Graph has graphSlots needs it. Core's is readRibbonParticleValues (liberafx/engine/Renderer/LbRibbonParticleValues.h).
 using ReadParticleValues = std::function<LiberaResult(std::uint32_t first, float* output, std::uint32_t capacity,
     std::uint32_t& written)>;
 

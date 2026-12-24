@@ -109,6 +109,19 @@ Core builds the table, the engines upload it:
   A Trail whose material reads particle values is built on the CPU (fallback `ParticleValues`, in the status), because the
   readback carries no recorded values.
 
+**The Render Graph's custom attributes (#494).** The Render Graph of a CPU particle's Ribbon card reads Render Particle Custom from
+the same rows. `Definition::graphSlots` has the slots it reads (`RenderGraphProgram::customSlots`), and their values stand behind
+the material's floats in the row, so they pass Trail, Filter, Subdivisions and the length cut with the material's. When only the
+graph reads values, a row is four unused floats (the topology does not mix lane 3, Particle Random) and the slots.
+
+- The four vertices per quad and `materialRows()` hang on the material alone (`Definition::materialFloats`). A graph that reads
+  attributes keeps the shared strip.
+- An engine always passes `ReadParticleValues` when `valueFloats()` is not 0; without it such a ribbon is an error, not a ribbon
+  of zeros. In C the graph's values need no call: `libera_ribbon_adapter_set_particle_values` is about the material.
+- The slots are places in the card's own particle. A card that draws the points of a list, a history, a Field, a Point Set or
+  another particle is refused by the converter (`RibbonRendererSchema.Owner`).
+- A ribbon of GPU particles does not read them yet (#507).
+
 ### GPU ribbons
 
 In Unity and Unreal a ribbon with a Procedural Material takes the path its Engine Material takes today: `GpuTopologySurface`

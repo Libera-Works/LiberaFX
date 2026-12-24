@@ -423,6 +423,11 @@ public static class RibbonRendererCompiler
                 node.ChildGraph is null ? node with { ChildGraph = DefaultRenderGraph(node) } : node, resources);
             renderGraph = Convert.ToBase64String(compiled.Binary);
             renderGraphInputs = compiled.Inputs;
+            // #494: the slots are places in the card's own particle, so no other points have them.
+            if (compiled.Inputs.Any(input => input.Source == RenderGraphInputSource.ParticleCustom) &&
+                (particles is null || particles.System == Guid.Empty || particles.System != RibbonRendererSchema.Owner(node)))
+                throw new InvalidDataException($"The Render Graph of ribbon renderer '{node.Name}' reads custom attributes, but the ribbon does not join the " +
+                    "particles of the CPU Particle that the card is in. Put the Ribbon card into the CPU Particle whose particles it joins.");
         }
         if ((renderGraph is not null || particles is not null) && hasDrawMatrix) drawMatrixRowNodeIds = drawRows;
         // #92: a particle topology is built in effect world: the producer CPU system's Draw Matrix rows (bound by

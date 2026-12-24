@@ -258,6 +258,12 @@ Life は帯の長さなので、Normalized Age はいちばん新しい点で 0�
 ゼロならリボンの Facing 設定のままです。幅は Vector2 スロットの X です。
 GPU パーティクルのリボンは、トポロジーを作ったあと、作った帯の点ごとに GPU でグラフを評価します。点は Position、Size（幅, 幅）、Color、Tangent をエフェクトのワールドで持つ Render Particle です。ノードは GPU の Render Graph で使えるものに限られ、Render Particle の ID と Seed、Render Particle Custom は使えません。既定のグラフは評価しません。
 
+**CPU パーティクル** の Ribbon カードでは、**描画パーティクルのカスタム属性**（Render Particle Custom）で、
+そのパーティクルのカスタム属性を読めます。たとえば、パーティクルごとに持たせた幅や向きを使えます。
+つながった 2 つのパーティクルの間では、値がなめらかに変わります。軌跡の点は、色と同じように、置かれたときの値を持ち続けます。
+リボンは、カードが入っている CPU パーティクルの粒をつなぐものにしてください。点リスト、点履歴、Field、Point Set、
+ほかのパーティクルをつなぐリボンにはこの値がなく、書き出すときにエラーで知らせます。
+
 <a id="ribbon-orientation"></a>
 
 ### リボンの向き

@@ -307,6 +307,8 @@ internal static class RenderGraphTests
         File.WriteAllBytes(Path.Combine(directory, "ModelOrientation.lfrg"), RenderGraphCompilation.Compile(ModelRenderer()).Binary);
         // #127: a ribbon whose Render Graph writes Normal = (0, 1, 0) (the ribbon twists to lie in the XZ plane).
         File.WriteAllBytes(Path.Combine(directory, "RibbonNormal.lfrg"), RenderGraphCompilation.Compile(TwistedRibbon()).Binary);
+        // #494: Normal = (0, slot 2, 0) and Size = slot 5 of the particles a ribbon joins.
+        File.WriteAllBytes(Path.Combine(directory, "RibbonCustom.lfrg"), RenderGraphCompilation.Compile(CustomRibbon()).Binary);
         // #128: Ribbon Facing toward the camera, and along a fixed axis (0, 0, 1) twisted a quarter turn around the Tangent.
         File.WriteAllBytes(Path.Combine(directory, "RibbonFacingCamera.lfrg"),
             RenderGraphCompilation.Compile(RenderGraphOrientationTests.RibbonFacing(RenderGraphOrientationLowering.RibbonCamera)).Binary);
@@ -409,6 +411,20 @@ internal static class RenderGraphTests
         var normal = Node("FloatX3", ("value", (object)new double[] { 0, 1, 0 }));
         return new GraphNodeSnapshot(Guid.NewGuid(), renderer.Kind, "Ribbon", 0, 0, renderer.PortType, renderer.PortCategory,
             ChildGraph: graph with { Nodes = [.. graph.Nodes, normal], Connections = [.. graph.Connections, new(normal.Id, output.Id, "normal", null)] });
+    }
+
+    internal static GraphNodeSnapshot CustomRibbon()
+    {
+        var renderer = Definition(RibbonRendererSchema.CpuKindName);
+        var graph = RenderGraphSchema.CreateDefault(renderer.Kind);
+        var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+        var (up, width) = (Node("RenderParticleCustom", ("slot", (object)2)), Node("RenderParticleCustom", ("slot", (object)5)));
+        var (normal, size) = (Node("ComposeVector3"), Node("ScalarToVector2"));
+        return new GraphNodeSnapshot(Guid.NewGuid(), renderer.Kind, "Ribbon", 0, 0, renderer.PortType, renderer.PortCategory,
+            ChildGraph: graph with { Nodes = [.. graph.Nodes, up, width, normal, size],
+                Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId != "size"),
+                    new(up.Id, normal.Id, "y", null), new(normal.Id, output.Id, "normal", "value"),
+                    new(width.Id, size.Id, "a", null), new(size.Id, output.Id, "size", null)] });
     }
 
     /// <summary>#127: the default sprite graph with its Facing node set to a mode.</summary>

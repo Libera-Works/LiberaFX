@@ -149,7 +149,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_update(LiberaRibbonAdapte
                   return toLiberaResult(result);
               })
             : liberafx::ribbon_adapter::ReadParticles{};
-        const auto readValues = adapter->particleValues && definition.particleValues
+        const auto readValues = definition.valueFloats()
             ? liberafx::ribbon_adapter::ReadParticleValues([&](std::uint32_t first, float* output, std::uint32_t capacity,
                   std::uint32_t& written) -> LiberaResult {
                   return toLiberaResult(liberafx::ribbon_adapter::readRibbonParticleValues(native, readFrom, definition, first,
@@ -159,6 +159,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_update(LiberaRibbonAdapte
         const auto readBrokenLinks = [&](std::vector<std::uint64_t>& pairs) -> LiberaResult {
             return toLiberaResult(native.cpuBrokenLinks(readFrom, definition.source.data(), definition.field, pairs));
         };
+        adapter->geometry.setMaterialRows(adapter->particleValues);
         adapter->geometry.setQuality(native.hostQuality());
         adapter->geometry.setTopologyBackend(static_cast<std::uint32_t>(native.topologyBackend()));
         adapter->history.beginUpdate();

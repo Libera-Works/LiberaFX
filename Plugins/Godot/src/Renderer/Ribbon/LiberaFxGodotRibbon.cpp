@@ -471,7 +471,7 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
     const auto readBrokenLinks = [this, &host, &readScope](std::vector<std::uint64_t>& pairs) -> LiberaResult {
         return static_cast<LiberaResult>(host.cpuBrokenLinks(readScope, definition_.source.data(), definition_.field, pairs));
     };
-    const auto readValues = valued()
+    const auto readValues = definition_.valueFloats() != 0 // the material's (#341) and the Render Graph's (#494)
         ? ribbon_adapter::ReadParticleValues([this, &host, &readScope](std::uint32_t first, float* output, std::uint32_t capacity,
               std::uint32_t& written) -> LiberaResult {
               return static_cast<LiberaResult>(ribbon_adapter::readRibbonParticleValues(host, readScope, definition_, first, output, capacity, written));

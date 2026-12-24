@@ -320,7 +320,7 @@ bool FLiberaRibbonRenderer::Update(double time, const FTransform& worldTransform
         ? liberafx::ribbon_adapter::ReadParticles([&readParticles](std::uint32_t first, LiberaCpuParticleSnapshot* output,
             std::uint32_t capacity, std::uint32_t& written) -> LiberaResult { return readParticles(first, output, capacity, written); })
         : liberafx::ribbon_adapter::ReadParticles{};
-    const auto valueReader = Valued() && readValues
+    const auto valueReader = definition_.native.valueFloats() != 0 && readValues // the material's (#341) and the Render Graph's (#494)
         ? liberafx::ribbon_adapter::ReadParticleValues([&readValues](std::uint32_t first, float* output,
             std::uint32_t capacity, std::uint32_t& written) -> LiberaResult { return readValues(first, output, capacity, written); })
         : liberafx::ribbon_adapter::ReadParticleValues{};

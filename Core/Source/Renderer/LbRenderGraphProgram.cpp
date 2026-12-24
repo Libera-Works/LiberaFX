@@ -111,6 +111,7 @@ auto RenderGraphProgram::load(const void* bytes, std::size_t size,
         case RenderGraphInputSource::ParticleCustom:
             if (input.width != 1 || input.index > 1000000) return Result::InvalidBinary;
             impl->customSlots = std::max(impl->customSlots, input.index + 1);
+            impl->customReads.push_back(input.index);
             break;
         case RenderGraphInputSource::ViewRow:
         case RenderGraphInputSource::DrawRow: {
@@ -127,6 +128,9 @@ auto RenderGraphProgram::load(const void* bytes, std::size_t size,
             break;
         }
     }
+    auto& reads = impl->customReads;
+    std::sort(reads.begin(), reads.end());
+    reads.erase(std::unique(reads.begin(), reads.end()), reads.end());
     // A matrix context is always sampled as all four rows (possibly several nodes).
     if ((viewRows != 0 && viewRows != 15) || (drawRows != 0 && drawRows != 15)) return Result::InvalidBinary;
 
@@ -181,6 +185,7 @@ auto RenderGraphProgram::find(const char* id) const noexcept -> std::ptrdiff_t
 }
 auto RenderGraphProgram::stride() const noexcept -> std::uint32_t { return impl_->stride; }
 auto RenderGraphProgram::customSlotCount() const noexcept -> std::uint32_t { return impl_->customSlots; }
+auto RenderGraphProgram::customSlots() const noexcept -> const std::vector<std::uint32_t>& { return impl_->customReads; }
 auto RenderGraphProgram::readsParticleAttribute(RenderParticleAttribute attribute) const noexcept -> bool
 {
     return (impl_->particleMask >> static_cast<unsigned>(attribute)) & 1u;

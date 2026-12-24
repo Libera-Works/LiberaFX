@@ -30,6 +30,7 @@ internal static class ParticleAttributeTests
     {
         VerifyValues();
         VerifyRender();
+        VerifyRibbon();
         VerifyErrors();
         VerifyAuthoring();
         VerifyList();
@@ -136,6 +137,65 @@ internal static class ParticleAttributeTests
         var read = RenderGraphCompilation.Compile(card).Inputs.Where(input => input.Source == RenderGraphInputSource.ParticleCustom).Select(input => (int)input.Index).Order();
         Require(read.SequenceEqual([3, 4, 5, 6]), "A Render Graph reads the four channels of the Color: " + string.Join(", ", read));
         Fails("A Render Graph that names nothing known", "which 'CPU Particle' does not have", Rendered("Gone", "Color", ("Glow", "Color")));
+    }
+
+    // #494: three still particles in a row, joined by a Chain; each writes its number into Side's Z when it is born, and the Ribbon card's
+    // Render Graph makes that the width. `owner`: the particle that has the card (1) or another one (2).
+    private static GraphSnapshot Ribbon(int owner)
+    {
+        GraphNodeSnapshot Row(string name, bool draws)
+        {
+            var system = ScopeDrawsFixture.Cpu(name, "CpuParticleSpriteDraw", 0, 3, .5, 0);
+            var sprite = system.ChildGraph!.Nodes.Single(node => CpuParticleSchema.IsRenderer(node.Kind));
+            var feeds = system.ChildGraph.Connections.Where(edge => edge.TargetNodeId == sprite.Id).Select(edge => edge.SourceNodeId).ToHashSet();
+            var child = ParticleGoalTests.Edit(new([system], []), spawn: stage =>
+            {
+                var (id, side) = (stage.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleId"), Node("ComposeVector3"));
+                return stage with { Nodes = [.. stage.Nodes, side], Connections = [.. stage.Connections, new(id.Id, side.Id, "z", "value"),
+                    new(side.Id, Of(stage, "CpuParticleAttributesOutput").Id, ParticleAttributeFixtures.Pin("Side"), "value")] };
+            }).Nodes[0].ChildGraph!;
+            var (nodes, edges) = (child.Nodes.Where(node => node.Id != sprite.Id && !feeds.Contains(node.Id)).ToList(),
+                child.Connections.Where(edge => edge.TargetNodeId != sprite.Id && !feeds.Contains(edge.TargetNodeId)).ToList());
+            if (draws)
+            {
+                var card = RenderGraphSchema.WithDefault(Node(RibbonRendererSchema.CpuKindName, (TopologyLayer.DrawParameter, "string", "Line")));
+                var (read, parts, size) = (Card(RenderGraphSchema.ParticleCustomKind, "FloatX3", "Side"), Node("BreakVector3"), Node("ScalarToVector2"));
+                var inside = card.ChildGraph!;
+                var output = inside.Nodes.Single(item => item.Kind.Value == RenderGraphSchema.OutputKind);
+                card = card with { ChildGraph = new([.. inside.Nodes, read, parts, size],
+                    [.. inside.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId != "size"),
+                        new(read.Id, parts.Id, "a", "value"), new(parts.Id, size.Id, "a", "z"), new(size.Id, output.Id, "size")]) };
+                var (inputs, wires) = RendererInputs.Create(card);
+                nodes.AddRange([card, .. inputs]);
+                edges.AddRange(wires);
+            }
+            return ParticleAttributeFixtures.With(system with
+            {
+                ChildGraph = new(nodes, edges),
+                Parameters = [.. system.Parameters!, new(TopologyLayer.ProducerParameter, "string", JsonSerializer.SerializeToElement(name))]
+            }, ("Before", "FloatX2"), ("Side", "FloatX3"));
+        }
+        var source = Node("TopologySource", (TopologyLayer.SourceParameter, "string", "Row 1"));
+        var (chain, line) = (Node("TopologyChain"), Node("TopologyOutput", (TopologyLayer.OutputParameter, "string", "Line")));
+        var layer = GraphNodeDefinition.Find(GraphLayers.TopologyKind)!;
+        return new([Row("Row 1", owner == 1), .. owner == 1 ? Array.Empty<GraphNodeSnapshot>() : [Row("Row 2", true)],
+            new GraphNodeSnapshot(Guid.NewGuid(), layer.Kind, layer.Name, 0, 0, layer.PortType, layer.PortCategory, ChildGraph: new([source, chain, line],
+                [new(source.Id, chain.Id, TopologyLayer.DrawPort), new(chain.Id, line.Id, TopologyLayer.DrawPort)]))], []);
+    }
+
+    private static void VerifyRibbon()
+    {
+        var seen = 0;
+        ConstrainPointsTests.Frames(SpawnableGroupPackage.Compile(Ribbon(1)), 3, (frame, vertices, counts) =>
+        {
+            for (var vertex = 0; vertex < counts.Vertices; vertex++, seen++)
+            {
+                var (x, y) = (Marshal.PtrToStructure<float>(vertices + vertex * 36), Marshal.PtrToStructure<float>(vertices + vertex * 36 + 4));
+                Require(Math.Abs(Math.Abs(y) - (x + 2)) < 1e-3, $"Frame {frame}: the ribbon at {x:0.###} is as wide as its particle's number ({2 * Math.Abs(y):0.###}).");
+            }
+        });
+        Require(seen >= 6, "The ribbon of three particles is drawn.");
+        Fails("A Ribbon card that draws another particle's line", "does not join the particles of the CPU Particle that the card is in", Ribbon(2));
     }
 
     private static void Fails(string label, string part, GraphSnapshot graph, Guid? at = null)

@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <vector>
 
 // Render Graph (#94). A renderer's Render Graph is an ordinary VFX VM program
 // with a host-sampled input table and a declared output table ("LFRG" binary).
@@ -98,6 +99,8 @@ public:
     std::uint32_t stride() const noexcept;
     // Highest custom attribute slot read plus one (0 when none is read).
     std::uint32_t customSlotCount() const noexcept;
+    // The custom attribute slots that are read, ascending, each once.
+    const std::vector<std::uint32_t>& customSlots() const noexcept;
     bool readsParticleAttribute(RenderParticleAttribute attribute) const noexcept;
     bool readsView() const noexcept;
     // A Time node is in the graph: the engine gives the evaluator the time (setTime). Others need no time at all.

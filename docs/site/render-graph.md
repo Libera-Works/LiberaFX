@@ -261,6 +261,14 @@ point is a Render Particle with Position, Size (width, width), Color and
 Tangent in effect world; the nodes must be usable in GPU Render Graphs; Render Particle ID and Seed and Render
 Particle Custom are not available. The default graph is not evaluated at all.
 
+The Ribbon card of a **CPU Particle** can read that particle's custom attributes
+with **Render Particle Custom**, for example a width or a direction that each
+particle keeps. Between two joined particles the value changes evenly from one to
+the other. On a trail, a point keeps the value its particle had when the point was
+laid, like its color. The ribbon must join the particles of the CPU Particle that
+the card is in: a ribbon of a point list, a history, a Field, a Point Set or
+another particle has no such values, and the export says so.
+
 <a id="ribbon-orientation"></a>
 
 ### Ribbon orientation
