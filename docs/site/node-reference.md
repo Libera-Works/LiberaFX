@@ -3033,7 +3033,7 @@ This reference covers 503 built-in authoring definitions. Some typed variants ar
 <span id="node-vertexanimation"></span>
 #### Vertex Animation
 
-`VertexAnimation` — A model that moves by itself, from an animated .glb: a waving flag, a box that breaks. The editor reads the file once and keeps every frame in the project, so neither the game nor another PC needs the file. Nothing is simulated in the game, and every copy can be at another time. Parts that move, turn and shrink, and shapes that blend (morph targets), are read; bones are not. Connect it to the Model input of a Model Renderer. It runs by itself at the speed of the file: a loop goes on, anything else stops at its end. A particle uses its age, Direct Draw the time of the effect. To drive it yourself, wire 0 to 1 to Animation on the Render Output of the renderer. Example: Vertex Animation "flag.glb" → Model Renderer; every flag waves.
+`VertexAnimation` — A model that moves by itself, from an animated .glb: a waving flag, a box that breaks. The editor reads the file once and keeps every frame in the project, so neither the game nor another PC needs the file. Nothing is simulated in the game, and every copy can be at another time. Parts that move, turn and shrink, shapes that blend (morph targets), bones and the plain colours of materials are read; textures are not. Connect it to the Model input of a Model Renderer. It runs by itself at the speed of the file: a loop goes on, anything else stops at its end. A particle uses its age, Direct Draw the time of the effect. To drive it yourself, wire 0 to 1 to Animation on the Render Output of the renderer. Example: Vertex Animation "flag.glb" → Model Renderer; every flag waves.
 
 - **Inputs:** None
 - **Outputs:** Model `value`: `Model`
