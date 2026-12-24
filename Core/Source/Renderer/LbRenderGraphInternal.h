@@ -38,5 +38,21 @@ constexpr std::size_t kLbMaximumInputs = 256;
 constexpr std::size_t kLbMaximumOutputs = 16;
 constexpr std::size_t kLbAttributeCount = 13;
 constexpr std::uint8_t kLbAttributeWidths[kLbAttributeCount]{3, 3, 3, 4, 2, 1, 1, 1, 1, 1, 1, 4, 3};
+
+// #487: the attributes that all particles of a group have in common (RenderParticleGroups).
+constexpr auto sharedByGroup(RenderParticleAttribute attribute) noexcept -> bool
+{
+    switch (attribute) {
+    case RenderParticleAttribute::Age:
+    case RenderParticleAttribute::Life:
+    case RenderParticleAttribute::NormalizedAge:
+    case RenderParticleAttribute::Id:
+    case RenderParticleAttribute::Seed:
+    case RenderParticleAttribute::Tangent:
+        return false;
+    default:
+        return true;
+    }
+}
 }
 }

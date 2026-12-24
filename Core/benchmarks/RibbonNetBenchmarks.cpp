@@ -247,6 +247,15 @@ int main(int argc, char** argv)
     for (auto& draw : description.draws)
         if (draw.ribbon) change(*draw.ribbon, argc > 7 ? argv[7] : nullptr);
     auto* sums = argc > 5 ? std::fopen(argv[5], "wb") : nullptr;
+    for (const auto& draw : description.draws)
+    {
+        const auto& graph = draw.ribbon ? draw.ribbon->renderGraph : draw.renderGraph;
+        auto evaluator = std::unique_ptr<RenderGraphEvaluator>{};
+        if (!graph || RenderGraphEvaluator::create(graph, evaluator) != Result::Ok) continue;
+        const auto steps = evaluator->stepCounts();
+        std::printf("%s: %u steps once a call, %u once a point, %u for each %s, blocks: %s\n", draw.ribbon ? "ribbon" : "other draw", steps.once,
+            steps.group, steps.particle, draw.ribbon ? "line end" : "particle", renderGraphBatchFallbackName(evaluator->batchFallback()));
+    }
     double best[kLbPartCount];
     std::fill_n(best, kLbPartCount, 1e300);
     for (auto round = 0; round < rounds; ++round) play(package, description, first, frames, best, round == 0 ? sums : nullptr);

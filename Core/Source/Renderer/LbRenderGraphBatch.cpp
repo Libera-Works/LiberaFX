@@ -19,6 +19,7 @@ using cpu_particle_detail::BatchStepKind;
 using cpu_particle_detail::BatchWork;
 using cpu_particle_detail::ParticleBatchPlan;
 using Fallback = RenderGraphBatchFallback;
+using render_graph_detail::sharedByGroup;
 
 auto findNode(const ProgramView& view, const std::uint8_t* id, std::uint32_t& index) noexcept -> bool
 {
@@ -111,6 +112,63 @@ auto decodeNodes(const ProgramView& view, ColumnMap& map, ParticleBatchPlan& pla
     return Fallback::None;
 }
 
+// The words a step writes and those its input reads.
+auto stepOutputWords(const ParticleBatchPlan& plan, const BatchStep& step) noexcept -> std::uint32_t
+{
+    switch (step.kind)
+    {
+    case BatchStepKind::Table: return vm::kLbVmOperations[step.op].resultWords;
+    case BatchStepKind::Call:
+    case BatchStepKind::CallBatch: return cpu_particle_batch_detail::outputWords(*plan.bindings[step.node].descriptor);
+    default: return 1;
+    }
+}
+
+// #487: a step's class is the most frequent of its inputs. A call of a node that is not one of Core's own may give another value
+// each time, so it stays with the particles.
+void splitSteps(const RenderGraphProgram::Impl& source, RenderGraphBatch& batch)
+{
+    enum : std::uint8_t { kLbOnce, kLbShared, kLbEach };
+    const auto& plan = batch.plan;
+    auto& split = batch.split;
+    auto classes = std::vector<std::uint8_t>(plan.columns, kLbOnce);
+    for (const auto& input : batch.particleInputs)
+    {
+        const auto& binding = source.inputs[input.input];
+        const auto shared = binding.source == RenderGraphInputSource::Particle &&
+            sharedByGroup(static_cast<RenderParticleAttribute>(binding.index));
+        (shared ? split.sharedInputs : split.eachInputs).push_back(input);
+        for (auto lane = input.firstLane; lane < input.endLane; ++lane)
+            classes[batch.lanes[lane].column] = shared ? kLbShared : kLbEach;
+    }
+    auto carried = std::vector<bool>(plan.columns, false);
+    const auto carry = [&](std::uint32_t column, std::uint32_t words) {
+        for (auto word = 0u; word < words; ++word)
+        {
+            if (classes[column + word] != kLbShared || carried[column + word]) continue;
+            carried[column + word] = true;
+            split.carried.push_back(column + word);
+        }
+    };
+    for (const auto& step : plan.values)
+    {
+        auto level = std::uint8_t{kLbOnce};
+        if ((step.kind == BatchStepKind::Call || step.kind == BatchStepKind::CallBatch) &&
+            !isLatePureBuiltin(plan.bindings[step.node].descriptor))
+            level = kLbEach;
+        for (auto input = 0u; input < step.inputCount; ++input)
+            for (auto word = 0u; word < vmTypeWords(plan.inputTypes[step.firstInput + input]); ++word)
+                level = std::max(level, classes[plan.inputs[step.firstInput + input] + word]);
+        for (auto word = 0u; word < stepOutputWords(plan, step); ++word) classes[step.output + word] = level;
+        if (level == kLbEach)
+            for (auto input = 0u; input < step.inputCount; ++input)
+                carry(plan.inputs[step.firstInput + input], vmTypeWords(plan.inputTypes[step.firstInput + input]));
+        (level == kLbOnce ? split.once : level == kLbShared ? split.shared : split.each).push_back(step);
+        if (level != kLbOnce) split.most.push_back(step);
+    }
+    for (const auto& output : batch.outputs) carry(output.column, output.width);
+}
+
 auto decode(const RenderGraphProgram::Impl& source, RenderGraphBatch& out) -> RenderGraphBatchFallback
 {
     const auto view = ProgramAccess::view(source.program);
@@ -170,6 +228,7 @@ auto decode(const RenderGraphProgram::Impl& source, RenderGraphBatch& out) -> Re
         while (entry.endLane < batch.lanes.size() && batch.lanes[entry.endLane].input == range.input) ++entry.endLane;
         batch.particleInputs.push_back(entry);
     }
+    splitSteps(source, batch);
     out = std::move(batch);
     return Fallback::None;
 }
@@ -256,11 +315,11 @@ auto call(BatchWork& work, const BatchStep& step, const Instance& instance, std:
     return Result::Ok;
 }
 
-auto run(RenderGraphBatch& batch, const Instance& instance, float time, std::size_t size) noexcept -> Result
+auto run(RenderGraphBatch& batch, const std::vector<BatchStep>& steps, const Instance& instance, float time, std::size_t size) noexcept -> Result
 {
     const auto& plan = batch.plan;
     auto& work = batch.work;
-    for (const auto& step : plan.values)
+    for (const auto& step : steps)
     {
         auto* out = work.column(step.output);
         auto status = Result::Ok;

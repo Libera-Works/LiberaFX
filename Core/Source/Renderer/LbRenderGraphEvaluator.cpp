@@ -125,8 +125,12 @@ struct RenderGraphEvaluator::Impl final {
     bool batching = true;
 
     auto evaluateParticle(const RenderParticle& particle, const double* customRow, double* target) noexcept -> Result;
+    std::vector<float> carried; // #487: per group, the columns that its particles read
     auto evaluateBlocks(const RenderParticle* particles, std::size_t count, const double* custom, std::size_t customStride,
-        double* out) noexcept -> Result;
+        double* out, const RenderParticleGroups* groups) noexcept -> Result;
+    auto evaluateGroups(const RenderParticle* particles, const RenderParticleGroups& groups) noexcept -> bool;
+    auto load(const std::vector<render_graph_batch_detail::ParticleInput>& from, std::size_t place, const RenderParticle& particle,
+        const double* customRow) noexcept -> bool;
 
     auto set(const Input& input, const double* values) noexcept -> Result
     {
@@ -276,36 +280,84 @@ auto RenderGraphEvaluator::Impl::evaluateParticle(const RenderParticle& particle
     return Result::Ok;
 }
 
+// The input columns of one particle, at `place` of the block. False when Instance::setParameter would refuse a value.
+auto RenderGraphEvaluator::Impl::load(const std::vector<render_graph_batch_detail::ParticleInput>& from, std::size_t place,
+    const RenderParticle& particle, const double* customRow) noexcept -> bool
+{
+    auto valid = true;
+    for (const auto& particleInput : from) {
+        const auto& input = program->impl().inputs[particleInput.input];
+        double values[4]{};
+        particleValues(input, particle, customRow, draw, drawScale, values);
+        for (auto component = 0u; component < input.width; ++component)
+            valid &= std::isfinite(values[component]) && std::isfinite(static_cast<float>(values[component]));
+        for (auto lane = particleInput.firstLane; lane < particleInput.endLane; ++lane)
+            batch.work.column(batch.lanes[lane].column)[place] = static_cast<float>(values[batch.lanes[lane].component]);
+    }
+    return valid;
+}
+
+// #487: the steps that a group shares, for one particle of each group, and what the others read of them into `carried`. False:
+// a value or a step failed, or there is no memory; the caller then evaluates every particle on its own.
+auto RenderGraphEvaluator::Impl::evaluateGroups(const RenderParticle* particles, const RenderParticleGroups& groups) noexcept -> bool
+{
+    constexpr auto lanes = cpu_particle_detail::kLbBatchLanes;
+    const auto& split = batch.split;
+    const auto words = split.carried.size();
+    try {
+        if (carried.size() < groups.count * words) carried.resize(groups.count * words);
+    } catch (const std::bad_alloc&) {
+        return false;
+    }
+    for (auto first = std::size_t{}; first < groups.count; first += lanes) {
+        const auto size = std::min(lanes, groups.count - first);
+        auto valid = true;
+        for (auto place = std::size_t{}; place < size; ++place)
+            valid &= load(split.sharedInputs, place, particles[groups.first[first + place]], nullptr);
+        if (!valid || render_graph_batch_detail::run(batch, split.shared, instance, time, size) != Result::Ok) return false;
+        for (auto word = std::size_t{}; word < words; ++word) {
+            const auto* column = batch.work.column(split.carried[word]);
+            for (auto place = std::size_t{}; place < size; ++place) carried[(first + place) * words + word] = column[place];
+        }
+    }
+    return true;
+}
+
 // Blocks of kLbBatchLanes particles through the decoded steps. A block whose inputs Instance::setParameter would
 // refuse, or whose steps fail, runs again one particle at a time: that reports the same first error and leaves the
 // same outputs written.
 auto RenderGraphEvaluator::Impl::evaluateBlocks(const RenderParticle* particles, std::size_t count, const double* custom,
-    std::size_t customStride, double* out) noexcept -> Result
+    std::size_t customStride, double* out, const RenderParticleGroups* groups) noexcept -> Result
 {
     constexpr auto lanes = cpu_particle_detail::kLbBatchLanes;
     const auto& source = program->impl();
     const auto& plan = batch.plan;
+    const auto& split = batch.split;
     auto& columns = batch.work;
     columns.plan = &plan;
     const auto* constants = vfx_runtime_detail::InstanceAccess::constants(instance);
     for (const auto& uniform : plan.uniforms)
         std::fill_n(columns.column(uniform.column), lanes, constants[uniform.word]);
+    // #487: what depends on no particle runs once, for every lane that a block uses. When it fails, every particle reports it in its turn.
+    const auto usable = render_graph_batch_detail::run(batch, split.once, instance, time, std::min(lanes, count)) == Result::Ok;
+    // A step costs about as much as eight carried words.
+    const auto words = split.carried.size();
+    const auto grouped = usable && groups && groups->group && groups->first && groups->count != 0 && groups->count < count &&
+        (count - groups->count) * split.shared.size() * 8 > count * words && evaluateGroups(particles, *groups);
+    const auto& steps = grouped ? split.each : split.most;
+    const auto& loaded = grouped ? split.eachInputs : batch.particleInputs;
     for (auto first = std::size_t{}; first < count; first += lanes) {
         const auto size = std::min(lanes, count - first);
-        auto valid = true;
-        for (const auto& particleInput : batch.particleInputs) {
-            const auto& input = source.inputs[particleInput.input];
-            for (auto p = std::size_t{}; p < size; ++p) {
-                double values[4]{};
-                particleValues(input, particles[first + p], custom ? custom + (first + p) * customStride : nullptr, draw,
-                    drawScale, values);
-                for (auto component = 0u; component < input.width; ++component)
-                    valid &= std::isfinite(values[component]) && std::isfinite(static_cast<float>(values[component]));
-                for (auto lane = particleInput.firstLane; lane < particleInput.endLane; ++lane)
-                    columns.column(batch.lanes[lane].column)[p] = static_cast<float>(values[batch.lanes[lane].component]);
+        auto valid = usable;
+        for (auto p = std::size_t{}; valid && p < size; ++p)
+            valid &= load(loaded, p, particles[first + p], custom ? custom + (first + p) * customStride : nullptr);
+        if (grouped && valid) {
+            for (auto word = std::size_t{}; word < words; ++word) {
+                auto* column = columns.column(split.carried[word]);
+                for (auto p = std::size_t{}; p < size; ++p) column[p] = carried[groups->group[first + p] * words + word];
             }
         }
-        if (!valid || render_graph_batch_detail::run(batch, instance, time, size) != Result::Ok) {
+        if (!valid || render_graph_batch_detail::run(batch, steps, instance, time, size) != Result::Ok) {
             for (auto p = std::size_t{}; p < size; ++p) {
                 const auto index = first + p;
                 const auto status = evaluateParticle(particles[index], custom ? custom + index * customStride : nullptr,
@@ -331,7 +383,7 @@ auto RenderGraphEvaluator::Impl::evaluateBlocks(const RenderParticle* particles,
 }
 
 auto RenderGraphEvaluator::evaluate(const RenderParticle* particles, std::size_t count,
-    const double* custom, std::size_t customStride, double* out) noexcept -> Result
+    const double* custom, std::size_t customStride, double* out, const RenderParticleGroups* groups) noexcept -> Result
 {
     auto& impl = *impl_;
     const auto& source = impl.program->impl();
@@ -340,7 +392,7 @@ auto RenderGraphEvaluator::evaluate(const RenderParticle* particles, std::size_t
         return Result::InvalidArgument;
     if (impl.batching && impl.batchFallback == RenderGraphBatchFallback::None &&
         vfx_runtime_detail::InstanceAccess::plain(impl.instance))
-        return impl.evaluateBlocks(particles, count, custom, customStride, out);
+        return impl.evaluateBlocks(particles, count, custom, customStride, out, groups);
     for (auto index = std::size_t{}; index < count; ++index) {
         const auto status = impl.evaluateParticle(particles[index], custom ? custom + index * customStride : nullptr,
             out + index * source.stride);
@@ -359,6 +411,13 @@ auto RenderGraphEvaluator::batchFallback() const noexcept -> RenderGraphBatchFal
 }
 
 void RenderGraphEvaluator::setBatching(bool enabled) noexcept { impl_->batching = enabled; }
+
+auto RenderGraphEvaluator::stepCounts() const noexcept -> RenderGraphStepCounts
+{
+    const auto& split = impl_->batch.split;
+    return {static_cast<std::uint32_t>(split.once.size()), static_cast<std::uint32_t>(split.shared.size()),
+        static_cast<std::uint32_t>(split.each.size())};
+}
 
 const char* renderGraphBatchFallbackName(RenderGraphBatchFallback reason) noexcept
 {

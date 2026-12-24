@@ -231,6 +231,34 @@ Engines, template fountain (~15.8k live), ms per frame:
 | Unreal, whole system with view (DrawTiming) | 15.9–16.3 (view adds 12.6–13.4) | 6.9–8.3 (view adds 5.9–6.9) |
 | Godot 4.8 Forward+, effect over empty, with view | 8.5–11.0 (batch/1 build) | 3.3–3.4 |
 
+### Once a call, once a point (#487)
+
+The lines of a net meet in its points: a point with twelve lines is in twelve strips, and the Render Graph ran for each of the
+twelve line ends. Each step now runs as often as its result can change. `splitSteps` (`LbRenderGraphBatch.cpp`) decides it when
+the graph is decoded, from the inputs of each step:
+
+- **once a call:** nothing of a particle goes in (Time, the view, constants);
+- **once a group:** only values that the particles of a group have in common go in: position, velocity, colour, size, rotation,
+  orientation;
+- **once a particle:** all others, so those that read Age, Life, Id, Seed, Tangent or a particle's own values, and custom nodes that
+  may give another value at each call.
+
+The caller of `RenderGraphEvaluator::evaluate` names the groups (`RenderParticleGroups`). The ribbon makes them in
+`LbRibbonPointGroups.h`: two points are the same when all their bits are, so +0 and -0 stay apart. It looks at the first 256 points and
+stops when they hardly repeat, as in a trail; a single strip is not looked at. A Point Set that rests keeps its groups. The groups are
+used only when they save more steps than it costs to carry the results to the particles.
+
+The results are bit for bit the same. When a step that is not run for each particle fails, the call runs as if there were no groups, so the
+first error and the outputs written before it are those of today. `RenderGraphTests` compares every fixture graph with and without
+groups, also with a value that is not finite.
+
+`liberafx_ribbon_net_benchmarks <package.lfxp>` times this without an engine. The sample CpuScanDome (3,500 links, 7,000 line ends;
+24 steps once a call, 47 once a point, 43 for each line end), its ribbon update in ms, on a PC with other work (only the ratio counts):
+
+| Before | Strips computed once instead of four times | And the split |
+| --- | --- | --- |
+| 6.7 | 4.8 | 2.7 |
+
 ### Fix 2b: CPU sprites through the GPU sprite path
 
 Decision (2026-12-16, the user): CPU sprites are drawn through each engine's GPU sprite path, in all three engines.

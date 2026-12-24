@@ -298,6 +298,66 @@ void verifyRibbonFacing(const std::filesystem::path& folder)
         "Ribbon Facing Twist turns the Normal around the Tangent.");
 }
 
+// #487: a net's Render Graph runs once for each point where it can. The groups of a Point Set that rests are kept, and they are those
+// of its own points: after an update that places all of them in one spot, the next one draws what a new ribbon draws.
+void verifyRibbonNet(const std::filesystem::path& folder)
+{
+    using namespace liberafx::ribbon_adapter;
+    const auto points = std::vector<LiberaRibbonPoint>{{0, 0, 0, 1, 1, 1, 1, 1}, {-0.0f, 0, 0, 1, 1, 1, 1, 1}, {0, 0, 0, 1, 1, 1, 1, 1},
+        {0, 0, 0, 1, 1, 1, 1, 0.5f}, {-0.0f, 0, 0, 1, 1, 1, 1, 1}};
+    auto same = PointGroups{};
+    auto found = RenderParticleGroups{};
+    require(same.build(points.data(), 5) && same.get(found) && found.count == 3 && found.group[0] == found.group[2] &&
+        found.group[1] == found.group[4] && found.group[0] != found.group[1] && found.group[3] == 2 && found.first[2] == 3,
+        "Points are the same only when all their bits are.");
+    auto trail = std::vector<LiberaRibbonPoint>(2000, points[0]);
+    for (auto index = 0u; index < trail.size(); ++index) trail[index].x = static_cast<float>(index);
+    require(!same.build(trail.data(), 2000) && !same.get(found), "Points that do not repeat make no groups.");
+
+    auto definition = Definition{};
+    definition.source[15] = 9;
+    definition.particles = definition.pointSet = true;
+    definition.topology = {LIBERA_RIBBON_TOPOLOGY_SPATIAL, 0, 0, 0, 300, 1, 1, 0, 3};
+    definition.topology.radius = 1.5f;
+    definition.topology.maxNeighbors = 6;
+    definition.options = {0, 0, 0, 0, 1, 0, 0, 0, 1};
+    definition.inputs = {{"width", {}, {1, 0, 0, 0}, 1, 0, false}, {"tint", {}, {1, 1, 1, 1}, 4, 0, false}};
+    definition.hasDrawRows = true;
+    for (auto row = 0u; row < 4u; ++row) definition.drawRows[row][15] = static_cast<std::uint8_t>(20 + row);
+    auto live = std::vector<LiberaCpuParticleSnapshot>(100);
+    for (auto index = 0u; index < live.size(); ++index) {
+        live[index].id = index + 1;
+        live[index].position[0] = index % 10 + 0.3 * std::sin(index);
+        live[index].position[1] = index / 10 + 0.3 * std::cos(index * 3.0);
+        live[index].size[0] = 0.1 + 0.001 * index;
+        for (auto lane = 0u; lane < 4u; ++lane) live[index].color[lane] = 1;
+    }
+    const auto readLive = ReadParticles{[&](std::uint32_t first, LiberaCpuParticleSnapshot* output, std::uint32_t capacity,
+        std::uint32_t& written) -> LiberaResult {
+        written = static_cast<std::uint32_t>(std::min<std::size_t>(capacity, live.size() - std::min<std::size_t>(first, live.size())));
+        std::copy_n(live.begin() + first, written, output);
+        return LIBERA_OK;
+    }};
+    auto scale = 0.0;
+    const auto readRows = Read{[&](const Id& id, double* output, std::uint8_t& width) -> LiberaResult {
+        for (auto lane = 0u; lane < 4u; ++lane) output[lane] = lane + 20u == id[15] ? (lane < 3 ? scale : 1) : 0;
+        width = 4;
+        return LIBERA_OK;
+    }};
+    definition.renderGraph = load(read(folder / "RibbonFacingCamera.lfrg"));
+    require(validate(definition), "The net's definition is valid.");
+    auto rests = Geometry(definition), fresh = Geometry(definition);
+    auto one = HistoryScope{}, two = HistoryScope{};
+    require(rests.update(definition, one, readRows, 0, cameraAt(0, 5, 5), readLive) == LIBERA_OK, "All points in one spot.");
+    scale = 1;
+    require(rests.update(definition, one, readRows, 0.1, cameraAt(0, 5, 5), readLive) == LIBERA_OK &&
+        fresh.update(definition, two, readRows, 0.1, cameraAt(0, 5, 5), readLive) == LIBERA_OK, "The net is placed.");
+    const auto counts = fresh.counts();
+    require(counts.vertices > 500 && rests.counts().vertices == counts.vertices &&
+        std::memcmp(rests.vertices().data(), fresh.vertices().data(), counts.vertices * sizeof(LiberaSpriteVertex)) == 0,
+        "A net that rested draws what a new one draws.");
+}
+
 // #127: a CPU stage that writes Rotation and Orientation stores them in compiler-assigned channels, and the render
 // read hands them to the Render Graph as they were written (the evaluator normalizes Orientation).
 void verifyCpuRenderAttributes(const std::filesystem::path& folder)
@@ -768,7 +828,7 @@ void verifyBatchMatchesInterpreter(const std::filesystem::path& folder)
         value.orientation[0] = std::sin(t); value.orientation[3] = (index % 4 == 0) ? 0 : std::cos(t);
         value.tangent[0] = (index % 6 == 0) ? 0 : 1; value.tangent[2] = std::sin(t * 1.3);
     }
-    auto checked = 0, batched = 0;
+    auto checked = 0, batched = 0, shared = 0;
     for (const auto& entry : std::filesystem::directory_iterator(folder)) {
         if (entry.path().extension() != ".lfrg") continue;
         const auto bytes = read(entry.path());
@@ -805,12 +865,37 @@ void verifyBatchMatchesInterpreter(const std::filesystem::path& folder)
         require(blockStatus == singleStatus, name + ": a non-finite input fails differently in blocks.");
         require(std::memcmp(blockOut.data(), singleOut.data(), blockOut.size() * sizeof(double)) == 0,
             name + ": a failing block leaves different outputs.");
+        // #487: groups change no bit. 20 different particles, each several times with an age, life, id, tangent and custom values of its
+        // own; then a bad value in one group, and a step count that says the groups were there to use.
+        auto met = particles;
+        auto group = std::vector<std::uint32_t>(met.size()), firsts = std::vector<std::uint32_t>(20);
+        for (auto index = 0u; index < met.size(); ++index) {
+            group[index] = (index * 7) % 20;
+            const auto& common = particles[group[index]];
+            auto own = met[index];
+            met[index] = common;
+            met[index].age = own.age; met[index].life = own.life; met[index].id = own.id;
+            std::copy_n(own.tangent, 3, met[index].tangent);
+        }
+        for (auto index = static_cast<std::uint32_t>(met.size()); index-- > 0;) firsts[group[index]] = index;
+        const auto groups = RenderParticleGroups{group.data(), firsts.data(), firsts.size()};
+        for (const auto bad : {0.0, 1e30, static_cast<double>(NAN)}) { // 1e30: squared, a step fails and not the input
+            for (auto index = 0u; bad != 0 && index < met.size(); ++index)
+                if (group[index] == 11) met[index].position[1] = bad;
+            auto groupOut = std::vector<double>(program->stride() * met.size(), -12345.0);
+            const auto groupStatus = blocks->evaluate(met.data(), met.size(), custom.data(), slots, groupOut.data(), &groups);
+            singleOut = run(*single, met, singleStatus);
+            require(groupStatus == singleStatus, name + ": groups give another result.");
+            require(std::memcmp(groupOut.data(), singleOut.data(), groupOut.size() * sizeof(double)) == 0, name + ": groups are not bit-identical.");
+        }
+        shared += blocks->stepCounts().group > 2 ? 1 : 0;
         const auto reason = blocks->batchFallback();
         std::cout << "  " << name << ": " << renderGraphBatchFallbackName(reason) << '\n';
         ++checked;
         batched += reason == RenderGraphBatchFallback::None ? 1 : 0;
     }
     require(checked > 0, "No Render Graph fixture was compared.");
+    require(shared > 0, "No Render Graph fixture has steps that a group shares.");
     std::unique_ptr<RenderGraphEvaluator> billboard;
     require(RenderGraphEvaluator::create(load(read(folder / "SpriteBillboard.lfrg")), billboard) == Result::Ok &&
         billboard->batchFallback() == RenderGraphBatchFallback::None, "The billboard sprite graph runs in blocks.");
@@ -838,6 +923,7 @@ auto main(int argc, char** argv) -> int
         verifyCpuSpriteGpuBounds();
         verifyRibbonNormal(folder);
         verifyRibbonFacing(folder);
+        verifyRibbonNet(folder);
         verifyScalability(folder);
         verifyProjection(folder);
         verifyTime(folder);

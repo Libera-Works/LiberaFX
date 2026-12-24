@@ -64,6 +64,20 @@ struct RenderParticle final {
 };
 static_assert(sizeof(RenderParticle) == 184, "RenderParticle ABI size must match LiberaRenderParticle.");
 
+// #487: particles that agree, bit for bit, in everything but age, life, id, tangent and their custom values, as the line ends that meet
+// at one point do. What a graph makes only from the common values is then computed once for each group. particle -> group
+// (0..count - 1) and group -> one of its particles.
+struct RenderParticleGroups final {
+    const std::uint32_t* group = nullptr;
+    const std::uint32_t* first = nullptr;
+    std::size_t count = 0;
+};
+
+// How many steps of a graph run once a call, once a group and once a particle (all 0 when it does not run in blocks).
+struct RenderGraphStepCounts final {
+    std::uint32_t once = 0, group = 0, particle = 0;
+};
+
 struct RenderGraphOutput final {
     char id[64]{};
     std::uint8_t width = 0;
@@ -141,13 +155,16 @@ public:
     // Evaluates count particles. custom holds customStride doubles per particle
     // (customStride >= program().customSlotCount(); may be null when 0).
     // out receives count * program().stride() doubles in effect space.
+    // groups (may be null) saves work and never changes a result.
     Result evaluate(const RenderParticle* particles, std::size_t count,
-                    const double* custom, std::size_t customStride, double* out) noexcept;
+                    const double* custom, std::size_t customStride, double* out,
+                    const RenderParticleGroups* groups = nullptr) noexcept;
     // #151: evaluate runs blocks of 32 particles when the graph allows it, with the same bits as one at a time.
     // batchFallback says why it does not (InstanceState is decided per evaluate call). setBatching(false) forces
     // one particle at a time (tests and benchmarks compare the two).
     RenderGraphBatchFallback batchFallback() const noexcept;
     void setBatching(bool enabled) noexcept;
+    RenderGraphStepCounts stepCounts() const noexcept;
 
     struct Impl;
 

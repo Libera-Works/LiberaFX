@@ -1,6 +1,7 @@
 #pragma once
 
 #include "liberafx/engine/Renderer/LbRibbonAdapterDefinition.h"
+#include "liberafx/engine/Renderer/LbRibbonPointGroups.h"
 
 namespace liberafx::ribbon_adapter {
 
@@ -29,6 +30,8 @@ class Geometry final {
     std::unique_ptr<RenderGraphEvaluator> evaluator_;
     HostQualitySnapshot quality_{};
     std::vector<RenderParticle> renderParticles_;
+    PointGroups groups_;                         // #487: which of renderParticles_ are the same point
+    bool grouped_ = false;                       // groups_ belongs to the topology as last built (a Point Set's only)
     std::vector<double> renderOutputs_;
     std::vector<float> normals_;                 // #127: 3 per point when the graph writes a normal
     std::vector<LiberaRibbonPoint> stripPoints_; // #127: a topology's strip points, then the graph's outputs
@@ -261,17 +264,19 @@ class Geometry final {
         {
             const auto first = starts ? starts[strip] : 0u;
             const auto end = starts && strip + 1 < stripCount ? starts[strip + 1] : count;
-            auto total = 0.0;
-            for (auto index = first + 1; index < end; ++index)
-                total += liberafx::ribbon_adapter::pointDistance(points[index - 1], points[index]);
+            auto total = 0.0; // #487: one walk; the way up to each point waits in its Age
+            for (auto index = first; index < end; ++index)
+            {
+                if (index > first) total += liberafx::ribbon_adapter::pointDistance(points[index - 1], points[index]);
+                alongs_[static_cast<std::size_t>(index) * 2] = total;
+            }
             const auto closing = flags && (flags[strip] & LIBERA_RIBBON_STRIP_CLOSED) && end - first >= 3
                 ? liberafx::ribbon_adapter::pointDistance(points[end - 1], points[first]) : 0.0;
             total += closing;
-            auto before = 0.0;
+            const auto span = end - first > 1 ? static_cast<double>(end - 1 - first) : 0.0;
             for (auto index = first; index < end; ++index)
             {
-                if (index > first) before += liberafx::ribbon_adapter::pointDistance(points[index - 1], points[index]);
-                const auto span = end - first > 1 ? static_cast<double>(end - 1 - first) : 0.0;
+                const auto before = alongs_[static_cast<std::size_t>(index) * 2];
                 alongs_[index * 2] = total > 0 ? total - before : span > 0 ? 1.0 - (index - first) / span : 0.0;
                 alongs_[index * 2 + 1] = total > 0 ? total : 1.0;
             }
@@ -291,7 +296,8 @@ class Geometry final {
             for (auto lane = 0u; lane < 3u; ++lane) particle.tangent[lane] = tangents_[static_cast<std::size_t>(index) * 3 + lane];
         }
         renderOutputs_.resize(static_cast<std::size_t>(count) * program.stride());
-        if (evaluator_->evaluate(renderParticles_.data(), count, nullptr, 0, renderOutputs_.data()) != Result::Ok)
+        auto groups = RenderParticleGroups{};
+        if (evaluator_->evaluate(renderParticles_.data(), count, nullptr, 0, renderOutputs_.data(), groups_.get(groups)) != Result::Ok)
             return LIBERA_NON_FINITE;
         return applyOutputs(program, renderOutputs_, points, count, normals_);
     }
@@ -467,6 +473,7 @@ class Geometry final {
             // #183: build only when the set changed; place the finished strips every update.
             if (!samePointSet(definition, count))
             {
+                grouped_ = false;
                 result = updateTopology(time, count);
                 built_ = result == LIBERA_OK;
                 if (built_) builtBroken_ = brokenLinks_;
@@ -514,6 +521,14 @@ class Geometry final {
             stripFlags_.resize(stripCount);
             for (auto strip = 0u; strip < stripCount; ++strip)
                 stripFlags_[strip] = (flags[strip] & LIBERA_RIBBON_STRIP_TORN) != 0 ? 0u : flags[strip] | loopFlags;
+            // #487: from the topology's own points. Placement, width and tint change them all alike, so what is one point there is
+            // one point here, also after a scale of 0; while the topology rests the groups stay. A graph without steps to share needs none.
+            if (!grouped_)
+            {
+                if (stripCount > 1 && (!evaluator_ || evaluator_->stepCounts().group != 0)) groups_.build(strips, pointCount);
+                else groups_.clear();
+                grouped_ = definition.pointSet;
+            }
             if (!placedStrips) stripPoints_.assign(strips, strips + pointCount);
             for (auto& p : stripPoints_)
             {
@@ -597,7 +612,7 @@ public:
     void reset()
     {
         if (topology_) libera_ribbon_topology_reset(topology_.get());
-        built_ = false;
+        built_ = grouped_ = false;
         builtInput_.clear();
     }
     // Camera facing under an orthographic camera faces every point along the view direction (facing 2).
@@ -752,9 +767,10 @@ public:
             double view[16];
             viewMatrix(camera, view);
             variantOutputs_.resize(static_cast<std::size_t>(last_.count) * program.stride());
+            auto groups = RenderParticleGroups{};
             // The next update sets its own view again.
             if (evaluator_->setView(view, camera.projection) != Result::Ok ||
-                evaluator_->evaluate(renderParticles_.data(), last_.count, nullptr, 0, variantOutputs_.data()) != Result::Ok)
+                evaluator_->evaluate(renderParticles_.data(), last_.count, nullptr, 0, variantOutputs_.data(), groups_.get(groups)) != Result::Ok)
                 return LIBERA_NON_FINITE;
             variantPoints_.resize(last_.count);
             result = applyOutputs(program, variantOutputs_, variantPoints_.data(), last_.count, variantNormals_);

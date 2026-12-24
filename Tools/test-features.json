@@ -4350,6 +4350,7 @@
         "Core/include/liberafx/engine/Topology/LbTopologyRibbon.h",
         "Core/include/liberafx/engine/Renderer/LbRibbonAdapter.h",
         "Core/include/liberafx/engine/Renderer/LbRibbonAdapterDefinition.h",
+        "Core/include/liberafx/engine/Renderer/LbRibbonPointGroups.h",
         "Core/include/liberafx/engine/Renderer/LbRibbonParticleValues.h",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/Ribbon/LbUnrealRibbonDraw.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/Ribbon/LbUnrealRibbonProfile.cpp",
