@@ -4,12 +4,17 @@
 // surfaces) is registered with a new material, drawn while that compiles, and drawn again after.
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "LiberaNativeRenderRhiTestSupport.h"
+#include "LiberaSpawnableAsset.h"
 #include "LiberaTestSkip.h"
 #include "MaterialShared.h"
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
 
-namespace LiberaCompilingMaterials
+namespace LiberaCompilingMaterialTests
 {
 // Green, with source text no shader cache has seen: its shaders are compiled now, whatever ran before.
 UMaterial* NewMaterial(EBlendMode blend)
@@ -49,7 +54,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaCompilingMaterialTest, "Libera.Render.Co
 
 bool FLiberaCompilingMaterialTest::RunTest(const FString&)
 {
-    using namespace LiberaCompilingMaterials;
+    using namespace LiberaCompilingMaterialTests;
     using namespace LiberaNativeRenderRhiTests;
     if (GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5)
     {
@@ -146,6 +151,90 @@ bool FLiberaCompilingMaterialTest::RunTest(const FString&)
     if (!TestTrue(TEXT("Drawn after removal"), CapturePixels(*world, capture, pixels))) return false;
     for (auto index = 0; index < count; ++index)
         TestFalse(*FString::Printf(TEXT("%s: removed"), cases[index].Name), isGreen(index));
+    return true;
+}
+
+// #493: an effect whose material still compiles says so in its statistics and, once a material, in the log; and no more when
+// the shaders are there. Fixture: material-parameters/plain-cpu-sprite.lfxp, a CPU sprite with an Engine Material.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaCompilingMaterialToldTest, "Libera.Render.CompilingMaterialTold",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaCompilingMaterialToldTest::RunTest(const FString&)
+{
+    using namespace LiberaCompilingMaterialTests;
+    using namespace LiberaNativeRenderRhiTests;
+    auto directory = FString{};
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaMaterialParameterFixtures="), directory))
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaMaterialParameterFixtures"));
+    if (GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5)
+        return LiberaTestSkip::Skip(*this, TEXT("gpu:sm5"), TEXT("needs a real SM5 RHI"));
+    auto* world = CreateWorld(*this, TEXT("LiberaCompilingToldWorld"));
+    if (!world) return false;
+    ON_SCOPE_EXIT
+    {
+        DestroyWorld(world);
+        FlushRenderingCommands();
+    };
+    auto bytes = TArray<uint8>{};
+    const TStrongObjectPtr<ULiberaSpawnableAsset> package(NewObject<ULiberaSpawnableAsset>());
+    if (!TestTrue(TEXT("Read plain-cpu-sprite.lfxp"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("plain-cpu-sprite.lfxp")))) ||
+        !TestEqual(TEXT("Accept the package"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
+    GShaderCompilingManager->FinishAllCompilation();
+    const TStrongObjectPtr<UMaterial> material(NewMaterial(BLEND_Translucent));
+    auto* actor = world->SpawnActor<AActor>();
+    auto* root = NewObject<USceneComponent>(actor);
+    actor->SetRootComponent(root);
+    root->RegisterComponent();
+    auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+    effect->bAutoPlay = false;
+    effect->bUseSharedSimulation = false; // its own tick is the whole frame
+    effect->Package = package.Get();
+    effect->AssetBindings.Add({TEXT("/Game/LiberaTests/M_Parameters"), material.Get()});
+    actor->AddInstanceComponent(effect);
+    effect->RegisterComponent();
+    const auto played = effect->Play();
+    if (!TestEqual(*(TEXT("Plays: ") + effect->LastError), played, ELiberaRuntimeResult::Ok)) return false;
+
+    struct FHeard final : FOutputDevice
+    {
+        explicit FHeard(const FString& name) : Name(name) { GLog->AddOutputDevice(this); }
+        ~FHeard() { GLog->RemoveOutputDevice(this); }
+        virtual void Serialize(const TCHAR* text, ELogVerbosity::Type, const FName&) override
+        {
+            const auto line = FString(text);
+            if (!line.Contains(TEXT("LIBERA FX")) || !line.Contains(Name)) return;
+            Compiles += line.Contains(TEXT("still compiles"));
+            Ready += line.Contains(TEXT("LIBERA FX: the shaders of")); // the first line speaks of "ready" too
+        }
+        FString Name;
+        int32 Compiles = 0, Ready = 0;
+    };
+    FHeard heard(material->GetPathName());
+    const auto told = [&]
+    {
+        auto statistics = FLiberaEffectStatistics{};
+        return effect->GetStatistics(statistics) ? statistics.CompilingMaterials : TArray<FString>{TEXT("no statistics")};
+    };
+    const auto step = [&]
+    {
+        FPlatformProcess::Sleep(0.3f); // it looks four times a second
+        effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
+        GLog->Flush();
+    };
+    // The engine compiles on demand: the first picture asks for the shaders.
+    auto capture = CreateCapture(*world, FVector::ZeroVector, 400.0);
+    auto pixels = TArray<FColor>{};
+    if (!TestTrue(TEXT("Drawn while the material compiles"), CapturePixels(*world, capture, pixels))) return false;
+    TestTrue(TEXT("The material still compiles when the test looks"), material->IsCompiling());
+    TestTrue(TEXT("The statistics name the material"), told() == TArray<FString>{material->GetPathName()});
+    step();
+    TestTrue(TEXT("The log names it once"), heard.Compiles == 1 && heard.Ready == 0);
+    GShaderCompilingManager->FinishAllCompilation();
+    TestTrue(TEXT("Nothing is left in the statistics"), told().IsEmpty());
+    step();
+    step();
+    TestTrue(*FString::Printf(TEXT("The log says once that it is ready (%d, %d)"), heard.Compiles, heard.Ready), heard.Compiles == 1 && heard.Ready == 1);
+    effect->Stop();
     return true;
 }
 #endif

@@ -597,6 +597,8 @@ Unreal のこの経路はタスクとシーンへの反映の検証で、配布�
 
 再生中のエフェクトは、CPU 時間、CPU パーティクル、メモリ、落とした・切り詰めた・省いた処理のカウンターを、原因の制限と一緒に報告します。Unreal は `Get Statistics` と `stat LiberaFX`、Unity は `Statistics` と **Window → LIBERA FX → Statistics**、Godot は `get_statistics()` と `liberafx_statistics_overlay.gd` です。独自ホストは `liberafx/Statistics.h` の C ABI を使います。[制限とコスト](limits-and-costs.md) を見てください。
 
+Unreal エディターでは、シェーダーがまだできていないマテリアルの名前が `CompilingMaterials` に出ます。できるまで、そのマテリアルで描くものは見えません。
+
 同じテンプレートのエフェクトは、いくつ出してもマテリアル 1 つを共有します。共有できないレンダラーは、統計に理由付きで出ます（`Unmerged`、Godot は `unmerged`）。プロセス全体で共有しているマテリアルの数も出ます（`SharedMaterials`、Godot は `shared_materials`）。[まとめて描けないレンダラー](limits-and-costs.md#unmerged-draws) を見てください。
 
 ## エンジンのマテリアル {#engine-materials}

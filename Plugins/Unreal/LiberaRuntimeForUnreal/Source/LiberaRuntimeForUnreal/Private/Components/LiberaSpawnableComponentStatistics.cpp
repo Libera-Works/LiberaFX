@@ -6,6 +6,7 @@
 #include "Transport/LiberaSharedEffectWorld.h"
 #include "LiberaSpawnableComponentPrivate.h"
 #include "LiberaSpawnableAsset.h"
+#include "Render/LiberaCompilingMaterials.h"
 #include "Render/LiberaSharedMaterials.h"
 
 #include "Stats/Stats.h"
@@ -23,6 +24,8 @@ DECLARE_DWORD_COUNTER_STAT(TEXT("GPU particle slots"), STAT_LiberaFxGpuCapacity,
 DECLARE_DWORD_COUNTER_STAT(TEXT("GPU particle KiB"), STAT_LiberaFxGpuKiB, STATGROUP_LiberaFX);
 DECLARE_DWORD_COUNTER_STAT(TEXT("Instances submitted"), STAT_LiberaFxInstances, STATGROUP_LiberaFX);
 DECLARE_DWORD_COUNTER_STAT(TEXT("Work dropped or skipped"), STAT_LiberaFxDrops, STATGROUP_LiberaFX);
+// #493: set, not summed: the materials of every effect.
+DECLARE_DWORD_COUNTER_STAT(TEXT("Materials still compiling"), STAT_LiberaFxCompiling, STATGROUP_LiberaFX);
 // #153: the world's prepared pools (set, not summed: every component reports the same world).
 DECLARE_DWORD_COUNTER_STAT(TEXT("Prepared hosts"), STAT_LiberaFxPreparedHosts, STATGROUP_LiberaFX);
 DECLARE_DWORD_COUNTER_STAT(TEXT("Prepared hosts idle"), STAT_LiberaFxPreparedIdle, STATGROUP_LiberaFX);
@@ -96,6 +99,20 @@ void ULiberaSpawnableComponent::ReportStatistics(liberafx::SpawnableHost& host)
     if (visibilitySkips < ReportedVisibilitySkips) ReportedVisibilitySkips = 0;
     static_cast<void>(host.addEngineCount(liberafx::StatisticsCounter::VisibilitySkips, visibilitySkips - ReportedVisibilitySkips));
     ReportedVisibilitySkips = visibilitySkips;
+
+#if WITH_EDITOR
+    // #493: nothing is drawn with a material whose shaders are not there yet: say it. Four times a second is enough.
+    constexpr auto kLbCompilingSeconds = 0.25;
+    if (const auto now = FPlatformTime::Seconds(); RenderState && now - CompilingChecked >= kLbCompilingSeconds)
+    {
+        CompilingChecked = now;
+        auto materials = TArray<UMaterialInterface*>{};
+        RenderState->GetCompilingMaterials(materials);
+        LiberaCompilingMaterials::Report(materials, *this);
+        [[maybe_unused]] const auto compiling = LiberaCompilingMaterials::Update();
+        SET_DWORD_STAT(STAT_LiberaFxCompiling, uint32(compiling));
+    }
+#endif
 
     // #192: why a Point Set is empty, once for each effect asset until it is imported again.
     for (auto text = std::string{}; host.nextPointSetMessage(text);)
@@ -231,6 +248,12 @@ bool ULiberaSpawnableComponent::GetStatistics(FLiberaEffectStatistics& Out) cons
     Out.RenderBytes = int64(statistics.engine.renderBytes);
     if (RenderState) RenderState->GetNotDrawn(Out.NotDrawn); // #285
     if (RenderState) RenderState->GetUnmerged(Out.Unmerged); // #300
+    if (RenderState) // #493
+    {
+        auto materials = TArray<UMaterialInterface*>{};
+        RenderState->GetCompilingMaterials(materials);
+        for (const auto* material : materials) Out.CompilingMaterials.Add(material->GetPathName());
+    }
     if (RenderState) RenderState->GetMissingRenderers(Out.MissingRenderers); // #302
     Out.SharedMaterials = LiberaSharedMaterials::Count();
     ReadGroupLimits(Out.GroupLimits); // #376

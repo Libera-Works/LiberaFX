@@ -1,5 +1,6 @@
 #include "LiberaSpawnableRenderState.h"
 #include "LiberaSpawnableRenderStateImpl.h"
+#include "LiberaCompilingMaterials.h"
 #include "LiberaSceneLight.h"
 #include "LiberaGraphics.h"
 
@@ -562,6 +563,35 @@ void FLiberaSpawnableRenderState::GetNativeDraws(TArray<FLiberaNativeDrawInfo>& 
                     (batch.GpuSpritePrimitive.IsValid() && batch.GpuSpritePrimitive->HasSceneProxy());
                 draw.Route = batch.ModelRoute;
             }
+        }
+    }
+}
+
+void FLiberaSpawnableRenderState::GetCompilingMaterials(TArray<UMaterialInterface*>& materials) const
+{
+    materials.Reset();
+    const auto add = [&](const TStrongObjectPtr<UMaterialInterface>& material)
+    {
+        if (LiberaCompilingMaterials::IsCompiling(material.Get())) materials.AddUnique(material.Get());
+    };
+    const auto addDraw = [&](const FCpuParticleDraw& draw)
+    {
+        add(draw.Material);
+        for (const auto& material : draw.SpriteMaterial.Materials) add(material);
+        for (const auto& material : draw.ModelDraw.Materials) add(material);
+    };
+    auto seen = TSet<const FDefinition*>{};
+    for (const auto& instance : Impl->Instances)
+    {
+        auto known = false;
+        seen.Add(instance->Definition, &known);
+        if (known) continue;
+        for (const auto& draw : instance->Definition->CpuParticles) addDraw(draw);
+        for (const auto& ribbon : instance->Definition->Ribbons) add(ribbon.Material);
+        for (const auto& model : instance->Definition->GpuModels)
+        {
+            addDraw(model.Sprite);
+            for (const auto& material : model.Draw.Materials) add(material);
         }
     }
 }

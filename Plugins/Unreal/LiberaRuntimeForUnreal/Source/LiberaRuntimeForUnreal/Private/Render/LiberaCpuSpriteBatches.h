@@ -11,6 +11,8 @@
 #include "UObject/StrongObjectPtr.h"
 #include "LiberaDrawPlacement.h"
 #include "liberafx/LiberaFX.h"
+#include "UObject/WeakObjectPtr.h"
+#include "UObject/WeakObjectPtrTemplates.h"
 
 class FLiberaGpuCpuSprites;
 class FLiberaNativeInstancedMeshPrimitive;

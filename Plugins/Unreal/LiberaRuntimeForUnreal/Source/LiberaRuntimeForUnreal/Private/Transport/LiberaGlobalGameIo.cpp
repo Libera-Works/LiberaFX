@@ -8,6 +8,7 @@
 #include "LiberaEffectComponent.h"
 #include "LiberaNativeState.h"
 #include "LiberaSharedEffectWorld.h"
+#include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/FileHelper.h"

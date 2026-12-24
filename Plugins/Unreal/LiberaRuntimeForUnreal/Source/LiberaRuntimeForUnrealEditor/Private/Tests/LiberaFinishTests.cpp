@@ -20,6 +20,7 @@
 #include "Misc/Paths.h"
 #include "RenderingThread.h"
 #include "RHIGlobals.h"
+#include "ShaderCompiler.h"
 #include "UObject/UObjectHash.h"
 
 // #290 Finish (docs/design/game-api.md §6), the same checks as Godot's finish_smoke and Unity's LiberaFinishVerification.
@@ -172,6 +173,14 @@ struct FScene
     // The brightest pixel of the left half (CPU) and of the right half (GPU).
     FVector2D Brightness()
     {
+        // #493: a pass that is drawn for the first time asks for its shaders then, and shows nothing until they are there.
+        for (auto round = 0; round < 4 && GShaderCompilingManager && GShaderCompilingManager->IsCompiling(); ++round)
+        {
+            GShaderCompilingManager->FinishAllCompilation();
+            World->SendAllEndOfFrameUpdates();
+            View->CaptureScene();
+            FlushRenderingCommands();
+        }
         TArray<FFloat16Color> pixels;
         auto result = FVector2D::ZeroVector;
         if (!Target->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(pixels) || pixels.Num() != kLbImage * kLbImage) return result;

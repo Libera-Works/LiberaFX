@@ -18,6 +18,8 @@ Prepared/shared simulation
   effect plays. The game-world
   service joins bounded UE tasks after actor ticks, then publishes rendering.
   See source SDK docs/runtime-shared-simulation.md for eligibility and lifetimes.
+- While the editor compiles the shaders of a material, nothing is drawn with it. The Output Log and
+  CompilingMaterials in Get Statistics name it; the game does not wait.
 
 Scope
   Engine-independent CPU bytecode evaluation, project-native nodes, bound values

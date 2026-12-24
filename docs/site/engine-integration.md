@@ -667,6 +667,9 @@ of dropped, truncated and skipped work, each with the limit behind it: Unreal
 `liberafx_statistics_overlay.gd`. A custom host uses the C ABI in
 `liberafx/Statistics.h`. See [Limits and costs](limits-and-costs.md).
 
+In the Unreal editor, `CompilingMaterials` names the materials whose shaders are not
+ready yet. Until then you do not see what the effect draws with them.
+
 Effects of one template share one material, whatever their number. The statistics
 name each renderer that cannot, with the reason (`Unmerged`; Godot `unmerged`), and
 count the shared materials of the whole process (`SharedMaterials`; Godot

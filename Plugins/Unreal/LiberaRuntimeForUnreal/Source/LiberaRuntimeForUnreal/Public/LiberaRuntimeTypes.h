@@ -434,6 +434,11 @@ struct FLiberaEffectStatistics
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
     TArray<FString> NotDrawn;
 
+    /** #493: materials whose shaders the editor still compiles. What the effect draws with them is not seen until they are
+        ready; the game does not wait for them. Always empty in a cooked game. */
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    TArray<FString> CompilingMaterials;
+
     /** #300: renderers whose material is this effect's own, so their draws do not merge with the same effect's other
         instances, and why (an engine material parameter animated by the graph). */
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")

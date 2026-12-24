@@ -3931,6 +3931,7 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaNativeRenderPrimitivesShared.h",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaNativeRibbonPrimitive.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaCompiledMaterialRefresh.*",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaCompilingMaterials.*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderDraws.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderSpawn.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderState*",
@@ -3978,6 +3979,7 @@
           "Libera.Runtime.Rendering.OpaqueBatchCompatibility",
           "Libera.Runtime.Rendering.RealRhiAcceptance",
           "Libera.Render.CompilingMaterial",
+          "Libera.Render.CompilingMaterialTold",
           "Libera.Runtime.Spawnable.GeneratedDrawFramebuffer"
         ],
         "godot": ["real_graphics_render_smoke"],

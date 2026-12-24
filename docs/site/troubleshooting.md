@@ -14,6 +14,9 @@ replay the same short range. Find panels in [Windows and panels](editor-referenc
 1. Check the engine preview connection. The graph timeline can run without a renderer. An engine on another computer connects only after you [allow it in the settings](production-workflow.md#other-computer).
 2. Check the engine viewport, camera position and effect scale, not just a connection badge.
 3. Open **Log** and resolve the first compilation, shader or missing-resource error.
+   Unreal compiles the shaders of a material the first time you use it. Until they are ready, the effect does not
+   show, or its models are grey. This can take minutes on a busy computer. The Output Log names the material, and
+   `stat LiberaFX` shows **Materials still compiling**. Wait; you do not need to play the effect again.
 4. Check particle capacity, emission rate/burst and lifetime. A zero rate with no burst emits nothing.
 5. Check texture/material bindings. A local image preview does not import the image into an engine.
 6. Check that the effect is where the camera looks. An unconnected **Emitter Matrix** or **Draw Matrix** is the world origin, not the actor's position.
