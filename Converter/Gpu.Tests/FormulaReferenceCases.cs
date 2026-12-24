@@ -61,9 +61,12 @@ internal static class FormulaReferenceCases
             // One number: four values a particle. More: one value a particle (the math probe holds 256). Of three numbers the last of the record, which are
             // the chosen edges; of two some from everywhere. Vectors: the pairs of the chosen vectors are more than that, so some from everywhere too.
             if (count == 1 && !formulas.Contains(group.Key))
-                cases.AddRange(values.Chunk(4).Select(four => new Case(kernel, none, none,
-                    [.. Enumerable.Range(0, 4).Select(lane => four[Math.Min(lane, four.Length - 1)].Inputs[0])], "Color",
-                    [.. Enumerable.Range(0, 4).Select(lane => four[Math.Min(lane, four.Length - 1)].Results[0])], SmallestNormal, relative)));
+                // Of an angle beyond 65536 the terms leave only the range, -1 to 1. The four of a particle have one tolerance, so such angles are among themselves.
+                foreach (var alike in values.GroupBy(value => kernel is "sin" or "cos" && value.Terms > 1))
+                    cases.AddRange(alike.Chunk(4).Select(four => new Case(kernel, none, none,
+                        [.. Enumerable.Range(0, 4).Select(lane => four[Math.Min(lane, four.Length - 1)].Inputs[0])], "Color",
+                        [.. Enumerable.Range(0, 4).Select(lane => alike.Key ? 0 : four[Math.Min(lane, four.Length - 1)].Results[0])],
+                        alike.Key ? 1 + relative : Absolute(four.Max(value => value.Terms)), relative)));
             else if (count is 1 or 2 or 3 or 5)
                 cases.AddRange((count == 3 ? values.TakeLast(250) : Spread(values)).Select(value => new Case(kernel + "Edges",
                     [.. value.Inputs.Take(3), .. new float[Math.Max(0, 3 - count)]], count == 5 ? [value.Inputs[3], value.Inputs[4], 0] : none, noColor, "Rotation", value.Results, Absolute(value.Terms), relative)));

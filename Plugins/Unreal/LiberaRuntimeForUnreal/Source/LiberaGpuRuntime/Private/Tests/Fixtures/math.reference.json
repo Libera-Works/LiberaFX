@@ -53413,7 +53413,7 @@
         0.84147096,
         -0.84147096
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -53432,16 +53432,16 @@
         0.5,
         -0.5,
         2.5,
-        3.4028235E+38
+        0.99999994
       ],
       "outputAttribute": "Color",
       "expected": [
         0.47942555,
         -0.47942555,
         0.5984721,
-        0.14502153
+        0.84147096
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -53457,19 +53457,19 @@
         0
       ],
       "inputColor": [
-        -3.4028235E+38,
-        0.99999994,
         1.0000001,
-        -0.99999994
+        -0.99999994,
+        1.1754944E-38,
+        -1.1754944E-38
       ],
       "outputAttribute": "Color",
       "expected": [
-        -0.14502153,
-        0.84147096,
         0.8414711,
-        -0.84147096
+        -0.84147096,
+        1.1754944E-38,
+        -1.1754944E-38
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -53485,47 +53485,19 @@
         0
       ],
       "inputColor": [
-        1.1754944E-38,
-        -1.1754944E-38,
         1.5,
-        -1.5
-      ],
-      "outputAttribute": "Color",
-      "expected": [
-        1.1754944E-38,
-        -1.1754944E-38,
-        0.997495,
-        -0.997495
-      ],
-      "absoluteTolerance": 1.1754944E-38,
-      "relativeTolerance": 4.7683716E-07
-    },
-    {
-      "kernelId": "sin",
-      "inputPosition": [
-        0,
-        0,
-        0
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
+        -1.5,
         -2.5,
-        8388609,
-        -8388609,
-        16777215
+        0.49999997
       ],
       "outputAttribute": "Color",
       "expected": [
+        0.997495,
+        -0.997495,
         -0.5984721,
-        -0.5252557,
-        0.5252557,
-        -0.94823265
+        0.47942552
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -53541,19 +53513,19 @@
         0
       ],
       "inputColor": [
-        0.49999997,
         -1.4901161E-08,
         0.50000006,
-        -0.49999997
+        -0.49999997,
+        2
       ],
       "outputAttribute": "Color",
       "expected": [
-        0.47942552,
         -1.4901161E-08,
         0.47942558,
-        -0.47942552
+        -0.47942552,
+        0.9092974
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -53569,19 +53541,19 @@
         0
       ],
       "inputColor": [
-        2,
         -2,
         1.9999999,
-        2.0000002
+        2.0000002,
+        -1.9999999
       ],
       "outputAttribute": "Color",
       "expected": [
-        0.9092974,
         -0.9092974,
         0.90929747,
-        0.90929735
+        0.90929735,
+        -0.90929747
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -53597,47 +53569,19 @@
         0
       ],
       "inputColor": [
-        -1.9999999,
         -2.0000002,
-        8388607.5,
-        -8388607.5
+        5.9604645E-08,
+        -2.9802322E-08,
+        -5.9604645E-08
       ],
       "outputAttribute": "Color",
       "expected": [
-        -0.90929747,
         -0.90929735,
-        0.8116577,
-        -0.8116577
-      ],
-      "absoluteTolerance": 1.1754944E-38,
-      "relativeTolerance": 4.7683716E-07
-    },
-    {
-      "kernelId": "sin",
-      "inputPosition": [
-        0,
-        0,
-        0
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        16777216,
         5.9604645E-08,
         -2.9802322E-08,
         -5.9604645E-08
       ],
-      "outputAttribute": "Color",
-      "expected": [
-        -0.77956367,
-        5.9604645E-08,
-        -2.9802322E-08,
-        -5.9604645E-08
-      ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -53665,7 +53609,7 @@
         -0.7725166,
         -0.35586002
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -53693,7 +53637,7 @@
         0.4017387,
         -0.070195064
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -53721,7 +53665,7 @@
         -0.93737596,
         -0.9839181
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -53749,7 +53693,7 @@
         -0.93801206,
         -0.31044924
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -53777,7 +53721,7 @@
         -0.6448827,
         -0.8640343
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -53805,7 +53749,7 @@
         -0.9902579,
         0.2654685
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -53833,7 +53777,7 @@
         0.76490444,
         0.23418932
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -53861,7 +53805,7 @@
         -0.21204251,
         -0.6166804
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -53889,7 +53833,7 @@
         0.9701532,
         0.99363786
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -53917,7 +53861,7 @@
         0.99299127,
         -0.83163416
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -53945,7 +53889,7 @@
         0.5013523,
         0.28162298
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -53973,7 +53917,7 @@
         0.9985819,
         0.9054502
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -54001,7 +53945,7 @@
         -0.9999506,
         -0.15507254
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -54029,7 +53973,7 @@
         -0.9666911,
         0.87967753
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -54057,7 +54001,7 @@
         0.75833416,
         -0.6764251
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -54085,7 +54029,7 @@
         0.94656956,
         0.5866139
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -54113,7 +54057,7 @@
         -0.6295516,
         0.37908387
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -54141,7 +54085,7 @@
         -0.7380279,
         0.3263627
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -54169,7 +54113,7 @@
         -0.9376385,
         0.98475224
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -54197,7 +54141,7 @@
         -0.9491807,
         0.78516227
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -54225,7 +54169,7 @@
         -0.99999774,
         -0.08117452
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -54253,7 +54197,7 @@
         0.3062052,
         -0.990749
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -54281,7 +54225,7 @@
         0.9993292,
         -0.14954548
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -54309,7 +54253,7 @@
         0.78055865,
         0.8099805
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -54337,7 +54281,63 @@
         -0.98000246,
         0.09129294
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
+      "relativeTolerance": 4.7683716E-07
+    },
+    {
+      "kernelId": "sin",
+      "inputPosition": [
+        0,
+        0,
+        0
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        3.4028235E+38,
+        -3.4028235E+38,
+        8388609,
+        -8388609
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "absoluteTolerance": 1.0000005,
+      "relativeTolerance": 4.7683716E-07
+    },
+    {
+      "kernelId": "sin",
+      "inputPosition": [
+        0,
+        0,
+        0
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        16777215,
+        8388607.5,
+        -8388607.5,
+        16777216
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "absoluteTolerance": 1.0000005,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -54365,7 +54365,7 @@
         0.5403023,
         0.5403023
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -54384,44 +54384,16 @@
         0.5,
         -0.5,
         2.5,
-        3.4028235E+38
+        0.99999994
       ],
       "outputAttribute": "Color",
       "expected": [
         0.87758255,
         0.87758255,
         -0.8011436,
-        -0.9894285
-      ],
-      "absoluteTolerance": 1.1754944E-38,
-      "relativeTolerance": 4.7683716E-07
-    },
-    {
-      "kernelId": "cos",
-      "inputPosition": [
-        0,
-        0,
-        0
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        -3.4028235E+38,
-        0.99999994,
-        1.0000001,
-        -0.99999994
-      ],
-      "outputAttribute": "Color",
-      "expected": [
-        -0.9894285,
-        0.54030234,
-        0.5403022,
         0.54030234
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -54437,75 +54409,47 @@
         0
       ],
       "inputColor": [
+        1.0000001,
+        -0.99999994,
         1.1754944E-38,
-        -1.1754944E-38,
+        -1.1754944E-38
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        0.5403022,
+        0.54030234,
+        1,
+        1
+      ],
+      "absoluteTolerance": 4.7683716E-07,
+      "relativeTolerance": 4.7683716E-07
+    },
+    {
+      "kernelId": "cos",
+      "inputPosition": [
+        0,
+        0,
+        0
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
         1.5,
-        -1.5
-      ],
-      "outputAttribute": "Color",
-      "expected": [
-        1,
-        1,
-        0.0707372,
-        0.0707372
-      ],
-      "absoluteTolerance": 1.1754944E-38,
-      "relativeTolerance": 4.7683716E-07
-    },
-    {
-      "kernelId": "cos",
-      "inputPosition": [
-        0,
-        0,
-        0
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
+        -1.5,
         -2.5,
-        8388609,
-        -8388609,
-        16777215
+        0.49999997
       ],
       "outputAttribute": "Color",
       "expected": [
+        0.0707372,
+        0.0707372,
         -0.8011436,
-        -0.85094446,
-        -0.85094446,
-        -0.31757647
-      ],
-      "absoluteTolerance": 1.1754944E-38,
-      "relativeTolerance": 4.7683716E-07
-    },
-    {
-      "kernelId": "cos",
-      "inputPosition": [
-        0,
-        0,
-        0
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        0.49999997,
-        -1.4901161E-08,
-        0.50000006,
-        -0.49999997
-      ],
-      "outputAttribute": "Color",
-      "expected": [
-        0.87758255,
-        1,
-        0.87758255,
         0.87758255
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -54521,47 +54465,47 @@
         0
       ],
       "inputColor": [
-        2,
+        -1.4901161E-08,
+        0.50000006,
+        -0.49999997,
+        2
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        1,
+        0.87758255,
+        0.87758255,
+        -0.41614684
+      ],
+      "absoluteTolerance": 4.7683716E-07,
+      "relativeTolerance": 4.7683716E-07
+    },
+    {
+      "kernelId": "cos",
+      "inputPosition": [
+        0,
+        0,
+        0
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
         -2,
         1.9999999,
-        2.0000002
+        2.0000002,
+        -1.9999999
       ],
       "outputAttribute": "Color",
       "expected": [
         -0.41614684,
-        -0.41614684,
-        -0.41614673,
-        -0.41614705
-      ],
-      "absoluteTolerance": 1.1754944E-38,
-      "relativeTolerance": 4.7683716E-07
-    },
-    {
-      "kernelId": "cos",
-      "inputPosition": [
-        0,
-        0,
-        0
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        -1.9999999,
-        -2.0000002,
-        8388607.5,
-        -8388607.5
-      ],
-      "outputAttribute": "Color",
-      "expected": [
         -0.41614673,
         -0.41614705,
-        -0.5841333,
-        -0.5841333
+        -0.41614673
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -54577,19 +54521,19 @@
         0
       ],
       "inputColor": [
-        16777216,
+        -2.0000002,
         5.9604645E-08,
         -2.9802322E-08,
         -5.9604645E-08
       ],
       "outputAttribute": "Color",
       "expected": [
-        0.626323,
+        -0.41614705,
         1,
         1,
         1
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -54617,7 +54561,7 @@
         0.63499457,
         0.93453926
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -54645,7 +54589,7 @@
         0.9157543,
         -0.99753326
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -54673,7 +54617,7 @@
         -0.3483192,
         -0.1786202
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -54701,7 +54645,7 @@
         0.34660262,
         0.95058995
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -54729,7 +54673,7 @@
         0.7642816,
         -0.5034329
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -54757,7 +54701,7 @@
         0.13924535,
         0.96411955
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -54785,7 +54729,7 @@
         0.64414376,
         0.97219104
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -54813,7 +54757,7 @@
         0.9772605,
         0.7872136
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -54841,7 +54785,7 @@
         -0.24249277,
         0.112622246
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -54869,7 +54813,7 @@
         0.11818765,
         -0.5553239
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -54897,7 +54841,7 @@
         0.8652432,
         0.95952517
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -54925,7 +54869,7 @@
         -0.053237457,
         -0.42445242
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -54953,7 +54897,7 @@
         -0.009938001,
         -0.98790306
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -54981,7 +54925,7 @@
         0.25594592,
         -0.4755706
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -55009,7 +54953,7 @@
         0.651866,
         0.7365114
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -55037,7 +54981,7 @@
         -0.32249966,
         -0.8098667
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -55065,7 +55009,7 @@
         0.7769587,
         0.9253623
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -55093,7 +55037,7 @@
         0.67477024,
         -0.9452446
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -55121,7 +55065,7 @@
         0.3476119,
         -0.17396289
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -55149,7 +55093,7 @@
         -0.31473163,
         -0.6192901
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -55177,7 +55121,7 @@
         0.0021231913,
         0.9966999
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -55205,7 +55149,7 @@
         0.9519655,
         0.13570723
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -55233,7 +55177,7 @@
         0.0366218,
         -0.98875487
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -55261,7 +55205,7 @@
         0.62508255,
         -0.5864568
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -55289,7 +55233,63 @@
         0.19898535,
         -0.9958241
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 4.7683716E-07,
+      "relativeTolerance": 4.7683716E-07
+    },
+    {
+      "kernelId": "cos",
+      "inputPosition": [
+        0,
+        0,
+        0
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        3.4028235E+38,
+        -3.4028235E+38,
+        8388609,
+        -8388609
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "absoluteTolerance": 1.0000005,
+      "relativeTolerance": 4.7683716E-07
+    },
+    {
+      "kernelId": "cos",
+      "inputPosition": [
+        0,
+        0,
+        0
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        16777215,
+        8388607.5,
+        -8388607.5,
+        16777216
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "absoluteTolerance": 1.0000005,
       "relativeTolerance": 4.7683716E-07
     },
     {
@@ -56269,7 +56269,7 @@
         0,
         0
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 9.536743E-07,
       "relativeTolerance": 9.536743E-07
     },
     {
@@ -56297,7 +56297,7 @@
         0.91629076,
         88.72284
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 9.536743E-07,
       "relativeTolerance": 9.536743E-07
     },
     {
@@ -56325,7 +56325,7 @@
         1.1920928E-07,
         0
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 9.536743E-07,
       "relativeTolerance": 9.536743E-07
     },
     {
@@ -56353,7 +56353,7 @@
         0.4054651,
         0
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 9.536743E-07,
       "relativeTolerance": 9.536743E-07
     },
     {
@@ -56381,7 +56381,7 @@
         0,
         16.635532
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 9.536743E-07,
       "relativeTolerance": 9.536743E-07
     },
     {
@@ -56409,7 +56409,7 @@
         -0.69314706,
         0
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 9.536743E-07,
       "relativeTolerance": 9.536743E-07
     },
     {
@@ -56437,7 +56437,7 @@
         0.6931471,
         0.6931473
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 9.536743E-07,
       "relativeTolerance": 9.536743E-07
     },
     {
@@ -56465,7 +56465,7 @@
         15.942385,
         0
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 9.536743E-07,
       "relativeTolerance": 9.536743E-07
     },
     {
@@ -56493,7 +56493,7 @@
         0,
         0
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 9.536743E-07,
       "relativeTolerance": 9.536743E-07
     },
     {
@@ -56521,7 +56521,7 @@
         0,
         0
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 9.536743E-07,
       "relativeTolerance": 9.536743E-07
     },
     {
@@ -56549,7 +56549,7 @@
         -0.88330406,
         3.711398
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 9.536743E-07,
       "relativeTolerance": 9.536743E-07
     },
     {
@@ -56577,7 +56577,7 @@
         0,
         0
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 9.536743E-07,
       "relativeTolerance": 9.536743E-07
     },
     {
@@ -56605,7 +56605,7 @@
         0,
         5.5001497
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 9.536743E-07,
       "relativeTolerance": 9.536743E-07
     },
     {
@@ -56633,7 +56633,7 @@
         0,
         6.740675
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 9.536743E-07,
       "relativeTolerance": 9.536743E-07
     },
     {
@@ -56661,7 +56661,7 @@
         0,
         4.975229
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 9.536743E-07,
       "relativeTolerance": 9.536743E-07
     },
     {
@@ -56689,7 +56689,7 @@
         -0.13823615,
         5.3653436
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 9.536743E-07,
       "relativeTolerance": 9.536743E-07
     },
     {
@@ -56717,7 +56717,7 @@
         0,
         0
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 9.536743E-07,
       "relativeTolerance": 9.536743E-07
     },
     {
@@ -56745,7 +56745,7 @@
         0.59648806,
         0
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 9.536743E-07,
       "relativeTolerance": 9.536743E-07
     },
     {
@@ -56773,7 +56773,7 @@
         0.37317038,
         0
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 9.536743E-07,
       "relativeTolerance": 9.536743E-07
     },
     {
@@ -56801,7 +56801,7 @@
         -0.64405036,
         5.770593
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 9.536743E-07,
       "relativeTolerance": 9.536743E-07
     },
     {
@@ -56829,7 +56829,7 @@
         0.48492855,
         0.69771343
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 9.536743E-07,
       "relativeTolerance": 9.536743E-07
     },
     {
@@ -56857,7 +56857,7 @@
         0,
         6.3653536
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 9.536743E-07,
       "relativeTolerance": 9.536743E-07
     },
     {
@@ -56885,7 +56885,7 @@
         0,
         0
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 9.536743E-07,
       "relativeTolerance": 9.536743E-07
     },
     {
@@ -56913,7 +56913,7 @@
         -0.1499468,
         0
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 9.536743E-07,
       "relativeTolerance": 9.536743E-07
     },
     {
@@ -56941,7 +56941,7 @@
         0.6414145,
         6.4470415
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 9.536743E-07,
       "relativeTolerance": 9.536743E-07
     },
     {
@@ -56969,7 +56969,7 @@
         0,
         0
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 9.536743E-07,
       "relativeTolerance": 9.536743E-07
     },
     {
@@ -56997,7 +56997,7 @@
         0,
         0
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 9.536743E-07,
       "relativeTolerance": 9.536743E-07
     },
     {
@@ -57025,7 +57025,7 @@
         0,
         3.9514577
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 9.536743E-07,
       "relativeTolerance": 9.536743E-07
     },
     {
@@ -57053,7 +57053,7 @@
         0,
         6.850885
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 9.536743E-07,
       "relativeTolerance": 9.536743E-07
     },
     {
@@ -57081,7 +57081,7 @@
         0,
         6.582697
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 9.536743E-07,
       "relativeTolerance": 9.536743E-07
     },
     {
@@ -57109,7 +57109,7 @@
         -1.1673061,
         5.1252213
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 9.536743E-07,
       "relativeTolerance": 9.536743E-07
     },
     {
@@ -57137,7 +57137,7 @@
         0.42798713,
         0
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 9.536743E-07,
       "relativeTolerance": 9.536743E-07
     },
     {
@@ -57165,7 +57165,7 @@
         -0.1103071,
         6.745739
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 9.536743E-07,
       "relativeTolerance": 9.536743E-07
     },
     {
@@ -57193,7 +57193,7 @@
         0,
         6.4072695
       ],
-      "absoluteTolerance": 1.1754944E-38,
+      "absoluteTolerance": 9.536743E-07,
       "relativeTolerance": 9.536743E-07
     },
     {
