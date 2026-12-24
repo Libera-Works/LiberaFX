@@ -1,5 +1,6 @@
 #include "../../Source/Fields/LbWorldField.h"
 #include "../../Source/Fields/LbWorldFieldFluids.h"
+#include "../../Source/Fields/LbWorldFieldKinds.h"
 #include "liberafx/engine/Fields/LbFluidField.h"
 #include "liberafx/engine/Fields/LbFluidGridShare.h"
 #include "liberafx/engine/Fields/LbWorldFieldPack.h"
@@ -388,6 +389,80 @@ void carrying()
     LIBERAFX_CHECK(definitions[0].cpu && definitions[1].cpu && !definitions[2].cpu);
 }
 
+// #455: a carried Noise does not come back with the beat of the Carry, and shows no jump where a reading begins anew.
+void carryingNoise()
+{
+    auto definitions = std::vector<wf::Definition>(3);
+    auto frame = wf::Frame{};
+    frame.addFluid(fluid(wf::kLbIdentity, {"Smoke"}, 2, nullptr));
+    definitions[0] = collect({"Smoke"});
+    definitions[1].kind = wf::Kind::Procedural;
+    definitions[1].pattern = wf::Pattern::Noise;
+    definitions[1].frequency = 7;
+    definitions[1].octaves = 1;
+    definitions[1].speed = 0;
+    definitions[2].kind = wf::Kind::Composite;
+    definitions[2].first = 1;
+    const auto seconds = 0.4;
+    definitions[2].steps.push_back({wf::CompositeOp::Carry, 0, wf::kLbNoField, seconds});
+    const auto at = [&](double time, double x) {
+        const auto *view = frame.bind(&definitions, 1, definitions, wf::kLbIdentity, time);
+        const double p[3] = {x, 0.5, 0.5};
+        return wf::sample(*view, 2, p).influence;
+    };
+    // How unlike the pictures of two times are, beside pictures that have nothing in common: 0 the same, about 1 different.
+    const auto unlike = [&](double a, double b) {
+        auto sum = 0.0, mean = 0.0, square = 0.0;
+        const auto count = 200;
+        for (auto i = 0; i < count; ++i)
+        {
+            const auto x = 1.4 + 0.55 * i / count, va = at(a, x), vb = at(b, x);
+            sum += (va - vb) * (va - vb);
+            mean += va / count;
+            square += va * va / count;
+        }
+        return sum / count / (2 * (square - mean * mean));
+    };
+    // The contrast of the picture does not beat: in the middle of a mix it is what it is when one reading is alone.
+    const auto contrast = [&](double phase) {
+        auto sum = 0.0;
+        for (auto turn = 0; turn < 40; ++turn)
+        {
+            auto mean = 0.0, square = 0.0;
+            for (auto i = 0; i < 100; ++i)
+            {
+                const auto value = at((turn + phase) * seconds, 1.4 + 0.55 * i / 100);
+                mean += value / 100;
+                square += value * value / 100;
+            }
+            sum += square - mean * mean;
+        }
+        return std::sqrt(sum / 40);
+    };
+    LIBERAFX_CHECK(near(contrast(0.25) / contrast(0), 1, 0.12));
+    auto returns = 0.0;
+    for (auto beat = 1; beat <= 8; ++beat) returns += unlike(0.13, 0.13 + beat * seconds / 2) / 8;
+    LIBERAFX_CHECK(returns > 0.5);
+    for (const auto start : {seconds / 2, seconds, 3 * seconds / 2, 40 * seconds}) LIBERAFX_CHECK(unlike(start - 1e-6, start + 1e-6) < 1e-6);
+    LIBERAFX_CHECK(at(0.13, 1.6) == at(0.13, 1.6)); // the time alone decides
+    LIBERAFX_CHECK(near(at(0.13, 3), at(5.31, 3))); // no flow there: the Noise itself, at rest
+
+    // Where the flow gets slow the Noise comes back to its place without an edge.
+    auto binding = wf::Binding{};
+    wf::detail::bindProcedural(definitions[1], wf::kLbIdentity, binding);
+    const auto noise = [&](double reach) {
+        const double p[3] = {1.6, 0.5, 0.5};
+        auto result = wf::Sample{};
+        double direction[3]{}, force[3]{}, nearest[3]{}, tangent[3]{};
+        auto hasTangent = false;
+        const auto anew = wf::detail::anewReading(5, reach, 0.5);
+        wf::detail::sampleProcedural(binding, p, result, direction, force, nearest, tangent, hasTangent, wf::NeedAll, reach < 0 ? nullptr : &anew);
+        return result.influence;
+    };
+    LIBERAFX_CHECK(noise(0) == noise(-1) && near(noise(0.001), noise(0), 1e-3) && std::abs(noise(0.2) - noise(0)) > 1e-3);
+    for (auto reach = 0.0; reach < 0.2; reach += 0.001) LIBERAFX_CHECK(near(noise(reach), noise(reach + 0.001), 0.05));
+}
+
 // #455: density and temperature share a float of the coarse cell. It is an ordinary number whatever they are.
 void cellState()
 {
@@ -444,6 +519,7 @@ int main()
     sharing();
     rows();
     carrying();
+    carryingNoise();
     cellState();
     sizes();
     return 0;

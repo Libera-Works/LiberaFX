@@ -87,7 +87,7 @@ Put **Constrain Points** between a Point Set's source and its **Point Set Output
 
 - **Stretch links** / **Bend links** pick ◆ topologies whose **Source** is this Point Set, for example Topology Source (the set) → **Point Order** (closed) → Topology Output.
 - Point Attributes columns it reads and writes, when the Point Attributes card declares them as Float: **InvMass** (0 pins the point to where the source puts it, default 1), **RestScale** (scales the rest length of the point's links, default 1; a negative value counts as 0) and **Tension** (written by the Constraint).
-- **Field** picks a ◇ Field of the effect (a wind, for example). Its Force is read where each point is at the start of the frame, multiplied by **Field Strength** (default 1) and added to Gravity. Pinned points do not move.
+- **Field** picks a ◇ Field of the effect (a wind, for example). Its Force is read where each point is at the start of the frame, multiplied by **Field Strength** (default 1) and added to Gravity. Pinned points do not move. A fluid of the effect works too, by its name: its flow then pushes the points like a wind. The Constraint runs on the CPU, so it reads the fluid 2 to 3 frames late.
 - The other settings are the Constraint Solver's, and [Constraint Shapes](#constraint-shapes) go into the same chain.
 - Works on Procedural Models, Engine Meshes, External Points, shared points and frozen points. Splines, Skeletal Meshes and Topology Points cannot be constrained yet; particles use the Constraint Solver.
 

@@ -2,6 +2,8 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Converter.Gpu;
+using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Samples;
 using LiberaFx.Models.Commands;
@@ -71,6 +73,7 @@ internal static class ConstrainPointsTests
             lowest = Enumerable.Range(0, (int)counts.Vertices).Min(vertex => Marshal.PtrToStructure<float>(vertices + vertex * 36 + 4)));
         Require(Math.Abs(lowest - floored[^1]) < 1e-4, $"The Matrix pin places the shape of a Point Set ({lowest:0.###}, {floored[^1]:0.###}).");
 
+        PushedByAFluid(graph);
         BrokenLinks(graph);
         var package = SpawnableGroupPackage.Compile(graph);
         Draw(package);
@@ -83,6 +86,44 @@ internal static class ConstrainPointsTests
     }
 
     // Event Points of the band's broken links (§11.1) name the Point Set; the editor offers it for that value only.
+    // #455: a fluid of the effect is a Field like any other: its flow pushes the points, here up, against gravity.
+    private static void PushedByAFluid(GraphSnapshot graph)
+    {
+        var fluid = GraphNodeDefinition.Find(GpuParticleEditorService.FluidKind)!;
+        var breeze = new GraphNodeSnapshot(Guid.NewGuid(), fluid.Kind, "Breeze", 0, 0, fluid.PortType, fluid.PortCategory,
+            Parameters: [new NodeParameterSnapshot(GpuParticleEditorService.ParameterId, "gpuState",
+                JsonSerializer.SerializeToElement(new GpuEditorState { Fluid2D = new Fluid2DSettings() }, GpuParticleEditorService.Json))]);
+        graph = GraphLayers.EnsureLocalField(WithConstrain(graph, ("field", "string", "Breeze"), ("fieldStrength", "float", 2d)), out var layer);
+        graph = graph with { AutoDestroyWhenIdle = false, Nodes = [.. graph.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = new GraphSnapshot([breeze], []) } : node)] };
+        var package = SpawnableGroupPackage.Compile(graph);
+        using (var gpu = JsonDocument.Parse(package.RootGpuPrograms))
+            Require(gpu.RootElement.GetProperty("fluidPrograms")[0].TryGetProperty("fieldGrid", out _), "A fluid that only Constrain Points reads makes its grid.");
+        double Rim(float up)
+        {
+            var highest = 0d;
+            var readers = 0u;
+            Action? ask = null;
+            Frames(package, 120, (_, vertices, counts) =>
+                {
+                    ask!();
+                    highest = Enumerable.Range(0, (int)counts.Vertices).Max(vertex => (double)Marshal.PtrToStructure<float>(vertices + vertex * 36 + 4));
+                },
+                (library, host) =>
+                {
+                    ask = () => Check(Marshal.GetDelegateForFunctionPointer<FluidReaders>(NativeLibrary.GetExport(library,
+                        "libera_spawnable_host_fluid_field_source_readers"))(host, 7, out readers), "readers");
+                    double[] identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+                    Check(Marshal.GetDelegateForFunctionPointer<SetFluidSource>(NativeLibrary.GetExport(library, "libera_spawnable_host_set_fluid_field_source"))(
+                        host, 7, [WorldFieldTable.FluidTag(breeze.Id)], 1, identity, [-2, -2, -2], [4, 4, 4], [1, 1, 1], [0, up, 0, 0]), "fluid");
+                });
+            Require(readers == 1, $"The fluid is read back for the Constraint, and only for the CPU ({readers}).");
+            return highest;
+        }
+        var (still, blown) = (Rim(0), Rim(10));
+        Console.WriteLine($"Band in a fluid, highest: {still:0.###} in still air, {blown:0.###} in a flow of 10 m/s up");
+        Require(still < .1 && blown > .15, $"The flow of a fluid lifts the band ({still:0.###}, {blown:0.###}).");
+    }
+
     private static void BrokenLinks(GraphSnapshot graph)
     {
         GraphSnapshot Listen(GraphSnapshot effect, string source, string kind = PointSetTable.BrokenEventsValue) => effect with
@@ -171,7 +212,7 @@ internal static class ConstrainPointsTests
     }
 
     // Plays the package at 60 FPS on the native runtime and hands over each frame's ribbon (frame, vertices, counts).
-    internal static void Frames(SpawnableGroupPackage package, int frames, Action<int, IntPtr, Counts> each)
+    internal static void Frames(SpawnableGroupPackage package, int frames, Action<int, IntPtr, Counts> each, Action<IntPtr, ulong>? prepare = null)
     {
         var bytes = SpawnableGroupPackageBinary.Serialize(package);
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
@@ -187,6 +228,7 @@ internal static class ConstrainPointsTests
         var geometry = Export<AdapterGeometry>("libera_ribbon_adapter_geometry");
         var advance = Export<Advance>("libera_spawnable_host_advance");
         var camera = new Camera { StructSize = (uint)Marshal.SizeOf<Camera>(), Position = [0, 0, 10], Back = [0, 0, 1], Projection = [0, Math.PI / 2, 1, .1] };
+        prepare?.Invoke(library, host);
         Check(advance(host, 0, 0), "start");
         for (var frame = 1; frame <= frames; frame++)
         {
@@ -276,6 +318,10 @@ internal static class ConstrainPointsTests
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Advance(ulong host, double time, double delta);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int FluidReaders(ulong host, uint source, out uint readers);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetFluidSource(ulong host, uint source,
+        [MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.LPStr)] string[] tags, uint tagCount, double[] domainToEffect,
+        double[] boxMin, double[] boxSize, uint[] dims, float[] cells);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Describe(byte[] json, ulong bytes, uint preview, out IntPtr description, byte[] message, uint capacity);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void DescriptionDestroy(IntPtr description);

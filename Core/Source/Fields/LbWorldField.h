@@ -121,7 +121,8 @@ inline const std::string kLbInternalTag{"_libera"};
 
 // One reading of a Composite Field: result = op(result, sample of b), at what weight answers (Blend) when
 // weight is a Field, else at blend. b and weight are never Composite (the compiler flattens chains through A).
-// Carry: blend is its seconds, and the bind sets phase, how far it is through them (0..1). At most one step of a list is a
+// Carry: blend is its seconds, and the bind sets phase, how far it is through them (0..1), and turn, how often it
+// went through them. At most one step of a list is a
 // Carry, as everything before it is read twice.
 struct CompositeStep final
 {
@@ -130,6 +131,7 @@ struct CompositeStep final
     double blend = 0.5;
     CompositeBy by = CompositeBy::Influence;
     double phase = 0;
+    std::uint32_t turn = 0;
 };
 inline constexpr std::size_t kLbMaxCompositeSteps = 8;
 inline constexpr double kLbMaxCarrySeconds = 60;
@@ -585,7 +587,8 @@ void unpackColor(std::uint32_t packed, double rgba[4]) noexcept;
 //     18 combine, 19 strength, 20 lingering wind block offset (0 none), 21 flow, 22 swirl (Derived),
 //     23 velocities of the segments (flag 8): 8 floats each (at a.xyz, 0, at b.xyz, 0). A lingering wind block:
 //     origin.xyz, cell, dims.xyz (words), 0, then 4 floats per cell (xyz, 0).
-//   Composite: 4 step count, 5 steps (4 words: op + 256 * by, b, weight or kLbNoField, blend; Carry: 5, b, phase, seconds),
+//   Composite: 4 step count, 5 steps (4 words: op + 256 * by, b, weight or kLbNoField, blend; Carry: 5 + 256 * turn, b, phase,
+//     seconds),
 //     6 first, 7 the number of the Carry step (from 1, 0 = none).
 //   Procedural: 1 pattern, 3 radius, 4..6 end, 8..10 origin, 11 frequency, 12 octaves, 13 seed,
 //     14 speed, 15 falloff, 17 time, 19 strength.

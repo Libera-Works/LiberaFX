@@ -81,6 +81,7 @@ The wire is a Field: everything a Field can answer at a place. Two answers are n
 
 - Inputs: **Field** (what is carried) and **Flow** (who carries it). Setting: **Seconds**.
 - It reads Field at `p - velocity * age`. The age runs from 0 to Seconds and starts again. Two such readings, half a turn apart, are mixed, so that nobody sees one start again. Pictures drawn with Flow Maps have done this for years.
+- **Each reading takes another part of a Noise.** The first version read the same part each time, and the film showed it: the pattern moved up and came back 8 times a second (2 / Seconds). The part follows from the number of the reading, so a jump in time and a loop show the same. Where the flow goes less than one cell of the Noise in Seconds, the part comes back to the Noise's own place, so there is no edge between moving and still places. Two parts that have nothing in common have a paler mix; the Noise gets louder by just that much, so the contrast does not beat either. Another phase at each place was tried as well: it hides the common beat, but the upward motion is lost. Other Fields have a place of their own and are not moved.
 - It is not a memory: nothing is stored, any place can be asked at any time, and a loop or a seek gives the same picture.
 - Seconds must be short beside the size of the flow. In the trial 2 m/s in a box of 1 m tore the noise into threads at 1 s and looked like smoke at 0.25 s. First value: 0.25 s.
 

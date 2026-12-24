@@ -531,7 +531,12 @@ const View *Frame::bind(const void *consumer, EffectId instance, const std::vect
             binding.first = definition.first;
             binding.steps = definition.steps;
             for (auto &step : binding.steps)
-                if (step.op == CompositeOp::Carry) step.phase = time / step.blend - std::floor(time / step.blend);
+                if (step.op == CompositeOp::Carry)
+                {
+                    const auto turns = std::floor(time / step.blend);
+                    step.phase = time / step.blend - turns;
+                    step.turn = static_cast<std::uint32_t>(static_cast<std::int64_t>(turns)) & 0xffffffu; // as much as is packed
+                }
         }
         else if (definition.kind == Kind::Procedural) detail::bindProcedural(definition, at, binding);
         else if (definition.kind == Kind::Sdf) detail::bindSdf(definition, at, binding);
@@ -694,7 +699,7 @@ void pack(const View &view, std::vector<std::uint32_t> &out)
             for (const auto &step : binding.steps)
             {
                 const auto carry = step.op == CompositeOp::Carry;
-                steps.insert(steps.end(), {static_cast<std::uint32_t>(step.op) | static_cast<std::uint32_t>(step.by) << 8, step.b,
+                steps.insert(steps.end(), {static_cast<std::uint32_t>(step.op) | (carry ? step.turn : static_cast<std::uint32_t>(step.by)) << 8, step.b,
                                            carry ? bits(step.phase) : step.weight, bits(step.blend)});
                 if (carry) out[base + 7] = static_cast<std::uint32_t>(steps.size() / 4);
             }
@@ -854,7 +859,8 @@ Sample Frame::query(QueryMode mode, const std::vector<std::string> &tags, Combin
     return result;
 }
 
-Sample sample(const View &view, std::size_t definition, const double effectPosition[3], std::uint32_t needs) noexcept
+static Sample sampleField(const View &view, std::size_t definition, const double effectPosition[3], std::uint32_t needs,
+                          const detail::AnewReading *anew) noexcept
 {
     auto result = Sample{};
     if (!view.bindings || definition >= view.bindings->size()) return result;
@@ -874,15 +880,16 @@ Sample sample(const View &view, std::size_t definition, const double effectPosit
         const auto need = [](CompositeBy by) {
             return by == CompositeBy::Density ? NeedDensity : by == CompositeBy::Temperature ? NeedTemperature : NeedInfluence;
         };
-        const auto fold = [&](std::size_t from, std::size_t to, const double at[3], Sample &into) {
+        const auto fold = [&](std::size_t from, std::size_t to, const double at[3], Sample &into,
+                              const detail::AnewReading *part) {
             for (auto index = from; index < to; ++index)
             {
                 const auto &step = binding.steps[index];
                 if (!isLeaf(step.b)) continue;
                 const auto multiplies = step.op == CompositeOp::Multiply;
-                const auto b = sample(view, step.b, at, foldNeeds | (multiplies ? need(step.by) : 0u));
+                const auto b = sampleField(view, step.b, at, foldNeeds | (multiplies ? need(step.by) : 0u), part);
                 const auto t = multiplies ? answer(b, step.by)
-                    : isLeaf(step.weight) ? answer(sample(view, step.weight, at, need(step.by)), step.by) : step.blend;
+                    : isLeaf(step.weight) ? answer(sampleField(view, step.weight, at, need(step.by), part), step.by) : step.blend;
                 detail::combine(into, b, step.op, t);
             }
         };
@@ -890,7 +897,19 @@ Sample sample(const View &view, std::size_t definition, const double effectPosit
                                         [](const CompositeStep &step) { return step.op == CompositeOp::Carry; });
         const auto before = static_cast<std::size_t>(carry - binding.steps.begin());
         const auto carried = carry != binding.steps.end() && isLeaf(carry->b);
-        const auto flow = carried ? sample(view, carry->b, effectPosition, NeedVelocity) : Sample{};
+        const auto flow = carried ? sampleField(view, carry->b, effectPosition, NeedVelocity, nullptr) : Sample{};
+        auto reach = 0.0;
+        if (carried)
+        {
+            // In the bind's world, where a Noise is read.
+            const double upstream[3] = {effectPosition[0] - flow.velocity[0] * carry->blend, effectPosition[1] - flow.velocity[1] * carry->blend,
+                                        effectPosition[2] - flow.velocity[2] * carry->blend};
+            double from[3], to[3];
+            transformPoint(view.world, upstream, from);
+            transformPoint(view.world, effectPosition, to);
+            for (auto k = 0; k < 3; ++k) reach += (to[k] - from[k]) * (to[k] - from[k]);
+            reach = std::sqrt(reach);
+        }
         // Carried: two readings half a turn apart, so that the one that starts again has no weight. The velocity and the
         // place are both in the consumer's space.
         for (auto reading = 0; reading < (carried ? 2 : 1); ++reading)
@@ -899,12 +918,16 @@ Sample sample(const View &view, std::size_t definition, const double effectPosit
             const auto age = carried ? (turn - std::floor(turn)) * carry->blend : 0.0;
             const double at[3] = {effectPosition[0] - flow.velocity[0] * age, effectPosition[1] - flow.velocity[1] * age,
                                   effectPosition[2] - flow.velocity[2] * age};
-            auto part = sample(view, binding.first, at, foldNeeds);
-            fold(0, before, at, part);
+            const auto anewPart = carried ? detail::anewReading(2 * (carry->turn + static_cast<std::uint32_t>(std::floor(turn))) +
+                                                                    static_cast<std::uint32_t>(reading), reach,
+                                                                std::abs(2 * carry->phase - 1)) : detail::AnewReading{};
+            const auto *own = carried ? &anewPart : nullptr;
+            auto part = sampleField(view, binding.first, at, foldNeeds, own);
+            fold(0, before, at, part, own);
             if (reading == 0) result = part;
             else detail::combine(result, part, CompositeOp::Blend, std::abs(2 * carry->phase - 1));
         }
-        if (carry != binding.steps.end()) fold(before + 1, binding.steps.size(), effectPosition, result);
+        if (carry != binding.steps.end()) fold(before + 1, binding.steps.size(), effectPosition, result, nullptr);
         return result;
     }
     if ((needs & NeedDensity) != 0) needs |= NeedInfluence;
@@ -966,7 +989,7 @@ Sample sample(const View &view, std::size_t definition, const double effectPosit
     {
         double worldTangent[3]{};
         auto hasTangent = false;
-        detail::sampleProcedural(binding, p, result, worldDirection, worldForce, worldNearest, worldTangent, hasTangent, needs);
+        detail::sampleProcedural(binding, p, result, worldDirection, worldForce, worldNearest, worldTangent, hasTangent, needs, anew);
         if (hasTangent && (needs & NeedTangent) != 0)
         {
             transformVector(view.inverse, worldTangent, result.tangent);
@@ -1011,5 +1034,10 @@ Sample sample(const View &view, std::size_t definition, const double effectPosit
     if ((needs & NeedForce) != 0) transformVector(view.inverse, worldForce, result.force);
     if ((needs & NeedNearest) != 0) transformPoint(view.inverse, worldNearest, result.nearest);
     return result;
+}
+
+Sample sample(const View &view, std::size_t definition, const double effectPosition[3], std::uint32_t needs) noexcept
+{
+    return sampleField(view, definition, effectPosition, needs, nullptr);
 }
 } // namespace liberafx::world_field

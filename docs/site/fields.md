@@ -154,6 +154,7 @@ A Composite Field adds and masks values at one place. A **Carry Field** changes 
 **Seconds** is how far back the flow is followed (first value 0.25). Then the reading starts again; two readings are mixed, half a turn apart, so nobody sees that. When the result looks like torn threads, make Seconds smaller.
 
 - Flow must be a Field that has a Velocity: a fluid, Collect Libera Fluids, a Simulation Field, a Particle Field, a Line Velocity Field or Collect External Shapes.
+- Each new reading takes another part of a **Noise**, so its pattern moves on and does not come back. Any other Field has a fixed place: a carried Sphere or Gradient is pulled out along the flow and pulses softly, two times in each span of Seconds.
 - A Carry Field stores nothing. A loop or a jump in time gives the same picture.
 - It counts as one of the 8 steps of a chain, and one chain holds at most one. Everything before it in the chain is read twice, so put the costly parts that need no moving behind it.
 

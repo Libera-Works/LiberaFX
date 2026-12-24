@@ -87,7 +87,7 @@ Attribute Graph で、Point Set のソースと **Point Set Output** の間に *
 
 - **伸びのつながり** / **曲げのつながり** には **Source** がこの Point Set の ◆ Topology を選びます。例：Topology Source（その Point Set）→ **点の順**（閉じる）→ Topology Output。
 - Point Attributes カードで Float として宣言されていれば、次の列を読み書きします：**InvMass**（0 でソースが置く位置に固定、既定 1）、**RestScale**（その点のつながりの休止長の倍率、既定 1。負の値は 0 と同じ）、**Tension**（Constraint が書き込む）。
-- **Field** には、エフェクトの ◇ Field（風など）を選びます。フレームの始めに各点がある位置で Force を読み、**Field の強さ**（既定 1）を掛けて Gravity に足します。固定した点は動きません。
+- **Field** には、エフェクトの ◇ Field（風など）を選びます。フレームの始めに各点がある位置で Force を読み、**Field の強さ**（既定 1）を掛けて Gravity に足します。固定した点は動きません。エフェクトの流体も名前で選べます。流れが風のように点を押します。Constraint は CPU で動くので、流体を読むのは 2〜3 フレーム遅れます。
 - そのほかの設定は Constraint Solver と同じです。[Constraint Shape](#constraint-shapes) も同じチェーンに置きます。
 - Procedural Model・Engine Mesh・External Points・共有ポイント・固定した点で使えます。スプライン・Skeletal Mesh・Topology Points には、まだ Constraint を付けられません。パーティクルは Constraint Solver を使います。
 

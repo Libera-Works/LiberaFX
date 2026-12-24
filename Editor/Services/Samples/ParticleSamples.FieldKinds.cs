@@ -16,6 +16,7 @@ public static partial class ParticleSamples
     private const string SdfPrimitiveEnum = "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e33";
 
     private const string PatternEnum = "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e21";
+    private const string ByEnum = "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e24";
     private const string OperationEnum = "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e20";
     private const string SolverEnum = "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e23";
     private const string DerivedEnum = "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e22";
