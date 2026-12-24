@@ -71,17 +71,18 @@ struct Volume final
 };
 
 // The constants and resources of the draw and of the light grid, by the names in the shaders.
-struct Scene final
+struct DrawInput final
 {
     Volume Fields, Heat, Embers, LightGrid;
     float4 Grid, Domain, Look, Camera, Light, Color, PreViewTranslation;
     int DomainToHost = 0, ViewProjection = 0; // not used: the pictures go from a pixel to its ray directly
     float4 LightCells{16, 16, 16, 32}, LightDirection{0, 1, 0, 1}, FireColor{1, 1, 1, 0}, Glow;
+    float4 Forward, Scene, SceneMap; // #470: w of Scene stays 0, there is no depth picture
     // Only the lit draw:
     bool lit = false;
     float4 SunDirection{0, 1, 0, 0}, Sun{1, 1, 1, 1}, Ambient, ShadowColor, SmokeColor{0.18f, 0.17f, 0.16f, 0};
 };
-inline Scene bound;
+inline DrawInput bound;
 
 struct VolumeVaryings final
 {
@@ -96,9 +97,11 @@ struct VolumeVaryings final
 #define LIBERA_CONST(name) (bound.name)
 #define LIBERA_TRANSFORM(matrix, value) (value)
 #define LIBERA_SAMPLE_LEVEL(resource, uvw, level) (bound.resource.sample(uvw))
+#define LIBERA_LOAD(resource, index) (float4{}) // the depth picture
 #define LIBERA_STORE(resource, index, value) (bound.resource.store((index), (value)))
 #include "LiberaMath.lsl.inl"
 #include "Fluid3DLighting.lsl.inl"
+#include "Fluid3DRay.lsl.inl"
 #include "Fluid3DFire.lsl.inl"
 #include "Fluid3DVolume.lsl.inl"
 // The kernel writes what the other one reads: one texture with two names.
@@ -108,6 +111,7 @@ inline auto storeEmbersOut(const uint3& id, const float4& value) -> void { bound
 inline auto storeLightGrid(const uint3& id, const float4& value) -> void { bound.LightGrid.store(id, value); }
 #include "Fluid3DLight.lsl.inl"
 #undef LIBERA_CONST
+#undef LIBERA_LOAD
 #undef LIBERA_STORE
 #undef LIBERA_TRANSFORM
 

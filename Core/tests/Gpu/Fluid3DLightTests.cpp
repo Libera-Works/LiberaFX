@@ -17,7 +17,7 @@ auto near(float a, float b, float tolerance) -> bool { return std::fabs(a - b) <
 // A box of 1 x 2 x 1 metres with the same smoke everywhere.
 auto scene(float density) -> void
 {
-    bound = Scene{};
+    bound = DrawInput{};
     bound.Fields.resize(16, 32, 16);
     bound.Heat.resize(16, 32, 16);
     for (auto& texel : bound.Fields.texels) texel.w = density;

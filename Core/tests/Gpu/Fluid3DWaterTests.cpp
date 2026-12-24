@@ -106,7 +106,7 @@ auto still() -> void
 // A box of 2 m with walls of water between these depths along z, seen from the front.
 auto walls(std::initializer_list<std::array<int, 2>> depths) -> float4
 {
-    bound = fluid3d_draw::Scene{};
+    bound = fluid3d_draw::DrawInput{};
     bound.Fields.resize(64, 64, 64);
     bound.Heat.resize(64, 64, 64);
     for (const auto& wall : depths)
