@@ -17,16 +17,25 @@ internal static partial class WorldFieldTests
     /// the GPU read: "Near" that of its own effect, "Far" that of the other. Everything is placed by the owner, so the two distances
     /// stay when an engine turns the owner, and only then if the fluid's velocity turns with it. <paramref name="cpu"/>: a particle
     /// "Leaf" reads the same fluid at the same place on the CPU; without it nothing on the CPU does, and no grid may be read back.</summary>
-    /// <remarks><paramref name="wire"/>: "Near" reads its own fluid without a tag, through the wire from the fluid to a Composite.</remarks>
+    /// <remarks><paramref name="wire"/>: "Near" reads its own fluid without a tag, through the wire from the fluid to a Composite. The fluid is
+    /// a fire, whose flow goes up here, so the particles stand at (0, 3, 0) + the velocity.</remarks>
     internal static GraphSnapshot GpuFluidFixture(bool cpu, bool wire = false)
     {
         var flow = Field("WorldFieldCollectFluids", "Flow", ["Libera.Ink"]);
         flow = WithFlag(flow, excludeSelf: false);
         var at = FormattableString.Invariant($"float3({GridPoint[0]}, {GridPoint[1]}, {GridPoint[2]})");
+        var rest = wire ? "float3(0, 3, 0)" : "float3(3, 0, 0)";
         GraphSnapshot Walker(string tag, string field = "Flow")
         {
+            // By the wire the other answers of the fluid are read as well, or the particle does not move: a density that is the
+            // influence where it is cut at 1, and the temperature of a fire.
+            var answers = field == "Flow" ? "1" : $"""
+                select(greaterthan(0.001, abs(clamp(worldField("Ink:density", {at}), 0, 1) - worldField("Ink:influence", {at}))), 1, 0)
+                    * select(greaterthan(worldField("Ink:density", {at}), 0), 1, 0) * select(greaterthan(worldField("Ink:temperature", {at}), 0.01), 1, 0)
+                """;
             var walker = GpuKi(update: $$"""
-                @Position = float3(3, 0, 0) + worldField("{{field}}:velocity", {{at}});
+                let answers = {{answers}};
+                @Position = {{rest}} + worldField("{{field}}:velocity", {{at}}) * answers;
                 @Velocity = float3(0, 0, 0);
                 """);
             // The tag is the system's own: that of the container would also be on the particles that look for it.
@@ -37,6 +46,8 @@ internal static partial class WorldFieldTests
         var graph = EffectNodePlayTests.Parent(Asset(OwnerPlaced(Walker("FarWalker.Spark")).Alike()));
         var own = OwnerPlaced(Walker("NearWalker.Spark", wire ? "Both" : "Flow"));
         Fluid(TaggedFluid2D(), "Fluid2D", out var ink);
+        if (wire) ink = GpuParticleEditorService.WithState(ink, GpuParticleEditorService.ReadState(ink) with
+            { Fluid2D = LiberaFx.Converter.Gpu.Fluid2DPresets.Create(LiberaFx.Converter.Gpu.Fluid2DModel.Combustion) });
         graph = graph with { Nodes = [.. graph.Nodes, .. own.Nodes, ink with { Name = "Ink" }], Connections = [.. graph.Connections, .. own.Connections] };
         foreach (var name in new[] { "Near", "Far" })
         {

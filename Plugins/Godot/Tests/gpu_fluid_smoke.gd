@@ -3,7 +3,8 @@ extends SceneTree
 # #455 (docs/design/fluid-fields.md): GPU particles read a fluid by a copy on the GPU. Each fixture has a Fluid 2D and two systems of
 # GPU particles, "Near" of the fluid's own effect and "Far" of an effect placed in it; each stands at (3, 0, 0) + the velocity that it
 # reads, and a CPU particle at the origin sees how far away that is. In "gpu-only" nothing on the CPU reads the fluid, so no grid may
-# come back; in "with-cpu" the particle Leaf reads the same place on the CPU; in "by-wire" Near reads it through a wire. Same expectations as Unreal's Libera.Runtime.GpuFluid.
+# come back; in "with-cpu" the particle Leaf reads the same place on the CPU; in "by-wire" Near reads a fire through a wire, and its density and
+# temperature too, and both stand at (0, 3, 0) + the velocity. Same expectations as Unreal's Libera.Runtime.GpuFluid.
 # Fixtures: CommentImageSmokeTests --world-field-fixtures <dir> (gpu-fluid.txt). Requires LIBERAFX_GODOT_TEST_HOOKS.
 
 const FRAMES := 150
