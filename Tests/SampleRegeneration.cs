@@ -114,12 +114,40 @@ internal static class SampleRegeneration
                 foreach (var item in value.ToArray()) Visit(item.Value);
                 if (value["Nodes"] is not JsonArray nodes || value["Connections"] is not JsonArray edges) return;
                 var (before, wires) = (nodes.Deserialize<GraphNodeSnapshot[]>(options)!, edges.Deserialize<GraphConnectionSnapshot[]>(options)!);
-                var placed = SnapshotLayout.Arrange(before, wires, SnapshotLayout.Frames(before, wires));
-                if (placed.Zip(before).All(pair => pair.First.X == pair.Second.X && pair.First.Y == pair.Second.Y)) return;
-                for (var i = 0; i < placed.Length; i++) { nodes[i]!["X"] = (long)placed[i].X; nodes[i]!["Y"] = (long)placed[i].Y; }
-                graphs++;
+                var placed = SnapshotLayout.Arrange(before, wires, Frames(before, wires));
+                var changed = false;
+                for (var i = 0; i < placed.Length; i++)
+                {
+                    if (placed[i].X != before[i].X || placed[i].Y != before[i].Y)
+                    {
+                        (nodes[i]!["X"], nodes[i]!["Y"]) = ((long)placed[i].X, (long)placed[i].Y);
+                        changed = true;
+                    }
+                    // A frame fits its cards.
+                    foreach (var size in placed[i].Kind == GraphNodeKind.Comment ? placed[i].Parameters ?? [] : [])
+                        if (size.Id is "width" or "height" &&
+                            (nodes[i]!["Parameters"] as JsonArray)?.FirstOrDefault(entry => (string?)entry!["Id"] == size.Id) is { } stored &&
+                            stored["Value"]!.GetValue<double>() != size.Value.GetDouble())
+                        {
+                            stored["Value"] = JsonNode.Parse(size.Value.GetRawText());
+                            changed = true;
+                        }
+                }
+                if (changed) graphs++;
             }
         }
+    }
+
+    /// <summary>The frames, also of cards that have grown out of their frame since the file was written: their corner is still in it.</summary>
+    private static Dictionary<Guid, Guid> Frames(GraphNodeSnapshot[] nodes, GraphConnectionSnapshot[] wires)
+    {
+        var frames = SnapshotLayout.Frames(nodes, wires).ToDictionary(pair => pair.Key, pair => pair.Value);
+        double Size(GraphNodeSnapshot frame, string id) => frame.Parameters!.Single(value => value.Id == id).Value.GetDouble();
+        foreach (var frame in nodes.Where(node => frames.ContainsValue(node.Id)).ToArray())
+            foreach (var card in nodes.Where(node => node.Kind != GraphNodeKind.Comment && !frames.ContainsKey(node.Id)))
+                if (card.X >= frame.X && card.Y >= frame.Y && card.X < frame.X + Size(frame, "width") && card.Y < frame.Y + Size(frame, "height"))
+                    frames[card.Id] = frame.Id;
+        return frames;
     }
 
     private static void Save(string path, GraphSnapshot snapshot)
