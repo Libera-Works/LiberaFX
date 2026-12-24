@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -164,6 +165,7 @@ namespace LiberaFx.Unity.Editor
                     Boxes(name, camera, pixels, frame, frame == 6 ? new[] { 0.2f, -1f, 0.75f, 0.2f } : new[] { 0.5f, 0.25f, 0.75f, 1f });
                 }
                 Require(component.RenderStatistics.activeSubmissions == 4, name + ": four cards draw once each, not " + component.RenderStatistics.activeSubmissions + " times.");
+                Released(component);
             }
             finally
             {
@@ -174,6 +176,27 @@ namespace LiberaFx.Unity.Editor
                 Object.DestroyImmediate(target);
                 Object.DestroyImmediate(package);
                 Object.DestroyImmediate(bindings);
+            }
+        }
+
+        // #439: the native copy of the animation goes with the play, not when the garbage collector runs some day.
+        private static void Released(LiberaFxEffect component)
+        {
+            var root = typeof(LiberaFxEffect).GetField("rootDefinition", BindingFlags.NonPublic | BindingFlags.Instance);
+            for (var play = 1; play <= 10; ++play)
+            {
+                if (play > 1) Require(component.Play() == NativeResult.Ok, "Play " + play + ": " + component.LastError);
+                var description = ((LiberaFxPreparedScope)root.GetValue(component)).procedural;
+                var animations = Array.FindAll(description.resources, resource => resource.kind == "VertexAnimation");
+                Require(animations.Length > 0 && Array.TrueForAll(animations, resource => resource.animation != IntPtr.Zero), "Play " + play + " has no Vertex Animation.");
+                if (play % 2 == 0) Require(component.Restart() == NativeResult.Ok, "Restart: " + component.LastError);
+                else component.Stop();
+                Require(Array.TrueForAll(animations, resource => resource.animation == IntPtr.Zero), "The native copy of play " + play + " outlives it.");
+                var released = false;
+                try { _ = description.Handle; }
+                catch (ObjectDisposedException) { released = true; }
+                Require(released, "The description of play " + play + " outlives it.");
+                component.Stop();
             }
         }
 

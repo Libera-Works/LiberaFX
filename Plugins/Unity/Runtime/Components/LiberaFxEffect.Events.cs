@@ -294,7 +294,7 @@ namespace LiberaFx.Unity
             LiberaFxGlobals.Leave(candidate);
             ReleaseAllScopes();
             candidate?.Dispose();
-            templateDefinitions.Clear();
+            ReleaseDefinitions();
             rootFinished = false;
             effectForced = false;
             elapsed = 0;
@@ -312,11 +312,20 @@ namespace LiberaFx.Unity
                 LiberaFxGameTags.Forget(this); // #289
             }
             ReleaseAllScopes();
-            templateDefinitions.Clear();
+            ReleaseDefinitions();
             ReleaseHost(current);
             elapsed = 0;
             rootFinished = false;
             effectForced = false;
+        }
+
+        // #439: what Core described and copied for this play is native memory. The scopes that read it are gone.
+        private void ReleaseDefinitions()
+        {
+            rootDefinition?.procedural?.Dispose();
+            foreach (var template in templateDefinitions.Values) template.procedural?.Dispose();
+            rootDefinition = null;
+            templateDefinitions.Clear();
         }
 
         private void ReleaseAllScopes()

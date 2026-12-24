@@ -717,7 +717,7 @@ namespace LiberaFx.Unity
                 renderStatistics.Reset();
                 cancelledBatchScopes.Clear();
                 LastError = null;
-                templateDefinitions.Clear();
+                ReleaseDefinitions();
                 foreach (var pair in plan.templates) templateDefinitions.Add(pair.Key, pair.Value);
                 SetUnmerged(plan); // #300
                 SetMissingRenderers(plan); // #302
@@ -922,7 +922,7 @@ namespace LiberaFx.Unity
             host = null;
             debugging = debugPending = false;
             ReleaseAllScopes();
-            templateDefinitions.Clear();
+            ReleaseDefinitions();
             drawVisibility.Dispose();
             LiberaFxGlobals.EndPlay(current, LiberaFxGoneReason.OwnerGone);
             current?.Dispose();
