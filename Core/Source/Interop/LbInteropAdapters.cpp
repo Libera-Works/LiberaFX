@@ -205,6 +205,20 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_set_build_mesh(LiberaRibb
     return LIBERA_OK;
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_build_pending(LiberaRibbonAdapterHandle adapter,
+    LiberaSpawnableHostHandle host, const LiberaAdapterScope* scope, const LiberaRibbonCamera* camera)
+{
+    if (!adapter) return LIBERA_INVALID_HANDLE;
+    if (adapter->owner != std::this_thread::get_id()) return LIBERA_BUSY;
+    if (!camera || camera->structSize < sizeof(LiberaRibbonCamera)) return LIBERA_INVALID_ARGUMENT;
+    auto readFrom = liberafx::SpawnableScope{};
+    if (!readScope(scope, readFrom)) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult {
+        auto& native = *findSpawnableHost(host);
+        return adapter->geometry.buildPending(adapter->definition, valueReader(native, readFrom), cameraOf(*camera));
+    });
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_set_particle_values(LiberaRibbonAdapterHandle adapter, uint8_t enabled)
 {
     if (!adapter) return LIBERA_INVALID_HANDLE;

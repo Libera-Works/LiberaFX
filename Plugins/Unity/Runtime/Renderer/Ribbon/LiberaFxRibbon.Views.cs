@@ -18,6 +18,9 @@ namespace LiberaFx.Unity
             out SpriteVertex* vertices, out uint* indices, out LiberaFxRibbonCounts counts);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_ribbon_adapter_set_build_mesh(IntPtr adapter, byte build);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_ribbon_adapter_build_pending(IntPtr adapter, ulong host, ref NativeAdapterScope scope,
+            ref NativeRibbonCamera camera);
     }
 
     // #285 per-camera evaluation of CPU ribbons (docs/design/camera-views.md, "Per-view evaluation") and #254. A ribbon that
@@ -117,6 +120,72 @@ namespace LiberaFx.Unity
                 shown.enabled = true;
                 statistics?.GeometryUpload(vertices.Count);
             }
+        }
+
+        // #487: what an update that no camera saw would have built the strip from. The first camera that sees the ribbon builds it
+        // before it draws (LiberaFxRenderSubmission.DrawForCamera), also while the effect is paused.
+        private NativeInstance.NativeSpawnableHostBase postponedHost;
+        private bool postponedRoot;
+        private byte[] postponedContainer;
+        private ulong postponedInstance;
+
+        /// <summary>Whether a camera saw the ribbon since the last call. One that shows nothing has no box to be seen by: it counts as seen.</summary>
+        private bool TakeSeen()
+        {
+            if (!string.IsNullOrEmpty(definition.sort.slot) || !submission.enabled) return true;
+            var any = submission.seen;
+            submission.seen = false;
+            foreach (var (_, shown) in furtherViews)
+            {
+                any |= shown.enabled && shown.seen;
+                shown.seen = false;
+            }
+            return any;
+        }
+
+        private void MoveUnseen(Matrix4x4 effectToWorld)
+        {
+            void Move(LiberaFxRenderSubmission item)
+            {
+                item.SetMatrix(effectToWorld);
+                item.effectToWorld = effectToWorld;
+            }
+            Move(submission);
+            foreach (var (_, shown) in furtherViews) Move(shown);
+        }
+
+        private void Postpone(NativeInstance.NativeSpawnableHostBase host, bool root, byte[] container, ulong instance)
+        {
+            (postponedHost, postponedRoot, postponedContainer, postponedInstance) = (host, root, container, instance);
+            MarkPostponed(this);
+        }
+
+        private void MarkPostponed(LiberaFxRibbonRenderer card)
+        {
+            submission.postponed = card;
+            foreach (var (_, shown) in furtherViews) shown.postponed = card;
+        }
+
+        private void ForgetPostponed()
+        {
+            if (postponedHost == null) return;
+            (postponedHost, postponedContainer) = (null, null);
+            MarkPostponed(null);
+        }
+
+        public void BuildPostponed()
+        {
+            var (host, root, container, instance) = (postponedHost, postponedRoot, postponedContainer, postponedInstance);
+            ForgetPostponed();
+            if (host == null || disposed || !parent || host.HandleOrZero == 0) return;
+            var effectToWorld = host.EffectToHostMatrix();
+            var views = BeginViews();
+            var viewCamera = ViewCamera(0, views);
+            if (!BuildsMesh || (definition.description.facing == 1 && !viewCamera)) return;
+            var camera = RibbonCamera(viewCamera, effectToWorld);
+            var scope = AdapterScope(root, container, instance);
+            NativeInstance.Check(NativeRibbonViews.libera_ribbon_adapter_build_pending(adapter, host.RuntimeHandle, ref scope, ref camera));
+            Show(views, effectToWorld);
         }
 
         private void DisposeViews()

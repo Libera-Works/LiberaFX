@@ -138,10 +138,16 @@ auto PackageRenderRenderer::updateScope(SpawnableHost& host,
                     renderable.ribbon->setScopeRelative(relative);
                 renderable.ribbon->setBoundsOwner(owner_);
             }
+            // #254 / #487: one of the cards of the visibility skip. A slot's layer view draws whatever is in it.
+            const auto build = [&](const godot::AABB& box, const godot::Transform3D& placed, bool hasStrip, bool off) {
+                const auto seen = !hasStrip || renderable.layer || visibility_.sees(box, placed);
+                return visibility_.build(visibility::Tracker::key(draw.nodeId.data(), child ? child->containerId.data() : nullptr,
+                                             child ? child->instanceId : 0, 8u), seen, "cpuRibbon", draw.nodeId.data(), off);
+            };
             if (!scopeNode || !renderable.ribbon ||
                 !renderable.ribbon->update(*scopeNode, host,
                     child ? child->containerId.data() : nullptr,
-                    child ? child->instanceId : 0, localTime, camera, ribbonHistory, error))
+                    child ? child->instanceId : 0, localTime, camera, ribbonHistory, build, error))
             {
                 if (scopeNode && !ribbonHidden)
                 {
@@ -156,10 +162,6 @@ auto PackageRenderRenderer::updateScope(SpawnableHost& host,
                     ? godot::String("Ribbon render scope is unavailable.") : error);
                 return Result::InvalidArgument;
             }
-            // #254: listed with the other cards: "off (quality/LOD)" while no camera draws it (no strip built).
-            visibility_.build(visibility::Tracker::key(draw.nodeId.data(), child ? child->containerId.data() : nullptr,
-                                  child ? child->instanceId : 0, 8u), true, "cpuRibbon", draw.nodeId.data(),
-                !renderable.ribbon->buildsMesh());
             continue;
         }
         return Result::InvalidBinary; // Models draw through their CPU renderers; only ribbons are scope draws.

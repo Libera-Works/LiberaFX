@@ -106,7 +106,11 @@ public:
     // Whether its material reads LOD Fade (quality-lod.md §8.2.9). #254: SetBuildMesh(false) keeps Trail history and the
     // topology running but builds no strip.
     bool ReadsLodFade() const;
-    void SetBuildMesh(bool build) { geometry_.setBuildMesh(build); }
+    // keepLast (#487): what is drawn stays the strip built last, with its bounds, so that a view can find it again; else nothing is drawn.
+    void SetBuildMesh(bool build, bool keepLast = false) { geometry_.setBuildMesh(build); keepLast_ = !build && keepLast; }
+    // For the visibility skip (LiberaSpawnableRenderVisibility.cpp): whether there is a strip to see, and when a view last drew it.
+    bool HasStrip() const { return hasStrip_; }
+    float LastDrawnTime() const;
     // #285 (camera-views.md "Per-view evaluation"), after Update: the ribbon's own primitive and one more per further
     // group of views, as groupOf(index) describes them. perView: each group is one view, whose strip is built from the
     // same points for that view's camera; else the groups differ by the LOD Fade their material reads and share one strip.
@@ -144,6 +148,7 @@ private:
         int32 Add(const liberafx::ribbon_adapter::MaterialRows& rows);
     } values_;
     bool Valued() const { return definition_.native.valueFloats() != 0; }
+    bool keepLast_ = false, hasStrip_ = false;
     struct FVariant
     {
         FGeometryUploadBuffer Buffers[2]; // destroyed after the primitive, like the main one's

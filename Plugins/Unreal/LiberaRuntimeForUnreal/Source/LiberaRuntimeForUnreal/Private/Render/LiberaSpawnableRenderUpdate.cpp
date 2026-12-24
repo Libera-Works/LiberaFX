@@ -140,9 +140,11 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
             const auto materialFades = lodEntry != liberafx::levels::kLbNoLevels && lod && (planeDef.proceduralMaterial.IsEmpty()
                 ? plane->ReadsLodFade() : instance->Procedural && instance->Procedural->ReadsLodFade(planeDef.proceduralMaterial));
             if (materialFades) LiberaLodViews::MarkFades(lod, lodEntry);
-            const auto builds = ShouldBuildDraw(*instance, planeDef.nodeId, 8u | (uint32(planeIndex) << 8), -1000.0f, true,
-                lodEntry);
-            plane->SetBuildMesh(builds);
+            // #487: one that is only out of view keeps its last strip, as the other cards do. A slot draws whatever is in it.
+            const auto off = BudgetHidden() || !LiberaLodViews::Builds(lod, lodEntry);
+            const auto builds = ShouldBuildDraw(*instance, planeDef.nodeId, 8u | (uint32(planeIndex) << 8), plane->LastDrawnTime(),
+                !planeDef.placement.Slot.IsNone() || !plane->HasStrip(), lodEntry);
+            plane->SetBuildMesh(builds, !off);
             const auto views = builds && planeDef.placement.Slot.IsNone() &&
                     NeedsViews(instance->Definition->Ribbons[planeIndex].ViewDependent)
                 ? LiberaDrawViews::Of(Owner, planeDef.placement.ViewToken, lod, lodEntry) : TArray<LiberaDrawViews::FView>{};

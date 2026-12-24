@@ -47,6 +47,12 @@ class Geometry final {
     // draws nothing), and what the strip for another camera (#285, buildView) needs from the last built update. points:
     // the strip's points, or null where the topology's own are drawn.
     bool buildMesh_ = true;
+    struct Pending { // what the first half of an update leaves for the second: the strip of a ribbon somebody sees (buildPending)
+        bool valid = false, placed = false;
+        std::uint32_t count = 0;
+        double time = 0, emitted = 0;
+        std::array<double, 4> width{}, tint{};
+    } pending_;
     struct LastMesh {
         bool valid = false, topology = false, graph = false;
         LiberaRibbonOptions options{};
@@ -438,7 +444,7 @@ class Geometry final {
 
     auto updateParticles(const Definition& definition, const Read& read, const ReadParticles& readParticles,
                          const ReadParticleValues& readParticleValues, const ReadBrokenLinks& readBrokenLinks,
-                         double time, const LiberaRibbonOptions& options, const Camera& camera) -> LiberaResult
+                         double time) -> LiberaResult
     {
         if (created_ != LIBERA_OK) return created_;
         if (!readParticles) return LIBERA_INVALID_ARGUMENT;
@@ -464,7 +470,7 @@ class Geometry final {
             : definition.valueFloats() ? libera_ribbon_topology_set_values(topology_.get(), nullptr, 0, 0)
             : LiberaResult{LIBERA_OK};
         if (result != LIBERA_OK) return result;
-        auto placedStrips = false;
+        pending_.placed = false;
         if (definition.torn)
         {
             if (!readBrokenLinks) return LIBERA_INVALID_ARGUMENT;
@@ -485,18 +491,27 @@ class Geometry final {
                 if (built_) builtBroken_ = brokenLinks_;
                 if (built_) builtInput_.assign(particles_.begin(), particles_.begin() + count);
             }
-            if (result == LIBERA_OK) result = placeStrips(definition, read, placedStrips);
+            if (result == LIBERA_OK) result = placeStrips(definition, read, pending_.placed);
         }
         else
         {
             result = placeParticles(definition, read, count);
             if (result == LIBERA_OK) result = updateTopology(time, count);
         }
-        auto width = std::array<double, 4>{}, tint = std::array<double, 4>{};
-        if (result == LIBERA_OK) result = readInput(definition, "width", read, width);
-        if (result == LIBERA_OK) result = readInput(definition, "tint", read, tint);
-        if (result != LIBERA_OK) return result;
-        if (width[0] < 0) return LIBERA_INVALID_ARGUMENT;
+        if (result == LIBERA_OK) result = readInput(definition, "width", read, pending_.width);
+        if (result == LIBERA_OK) result = readInput(definition, "tint", read, pending_.tint);
+        if (result == LIBERA_OK && pending_.width[0] < 0) result = LIBERA_INVALID_ARGUMENT;
+        return result;
+    }
+
+    // The second half of updateParticles: the Render Graph and the mesh, from the topology as it is.
+    auto buildParticleStrips(const Definition& definition, const Read& read, const LiberaRibbonOptions& options,
+                             const Camera& camera) -> LiberaResult
+    {
+        auto result = LiberaResult{LIBERA_OK};
+        const auto placedStrips = pending_.placed;
+        const auto &width = pending_.width, &tint = pending_.tint;
+        material_.clear();
         float color[4] = {static_cast<float>(tint[0]), static_cast<float>(tint[1]),
             static_cast<float>(tint[2]), static_cast<float>(tint[3])};
         auto widthScale = static_cast<float>(width[0]);
@@ -505,13 +520,6 @@ class Geometry final {
         // #127: the Render Graph sees each strip point after Width and Tint (as list ribbons do), then replaces it.
         const LiberaRibbonPoint* points = nullptr;
         auto pointCount = 0u;
-        normals_.clear();
-        last_.valid = false;
-        if (!buildMesh_)
-        {
-            counts_ = {};
-            return LIBERA_OK;
-        }
         if (definition.renderGraph)
         {
             const LiberaRibbonPoint* strips = nullptr;
@@ -544,7 +552,7 @@ class Geometry final {
                 p.r = static_cast<float>(values[1]); p.g = static_cast<float>(values[2]);
                 p.b = static_cast<float>(values[3]); p.a = static_cast<float>(values[4]);
             }
-            result = evaluateRenderGraph(definition, read, stripPoints_.data(), pointCount, time, camera, starts, stripCount,
+            result = evaluateRenderGraph(definition, read, stripPoints_.data(), pointCount, pending_.time, camera, starts, stripCount,
                 stripFlags_.data());
             if (result != LIBERA_OK) return result;
             points = stripPoints_.data();
@@ -573,6 +581,41 @@ class Geometry final {
         if (result != LIBERA_OK) counts_ = {};
         else last_ = {true, true, definition.renderGraph != nullptr, options, definition.options.facing, mode, loopFlags,
             pointCount, points, widthScale, {color[0], color[1], color[2], color[3]}};
+        return result;
+    }
+
+    // After the first half of an update: its strip now, or left for buildPending.
+    auto finishUpdate(const Definition& definition, const Read& read, double time, const Camera& camera) -> LiberaResult
+    {
+        normals_.clear();
+        last_.valid = false;
+        pending_.time = time;
+        pending_.valid = true;
+        if (buildMesh_) return buildPending(definition, read, camera);
+        counts_ = {};
+        return LIBERA_OK;
+    }
+
+    // The Render Graph and the mesh of a ribbon from a list of points or a Trail.
+    auto buildListStrip(const Definition& definition, const Read& read, const Camera& camera) -> LiberaResult
+    {
+        const auto count = pending_.count;
+        const auto loopFlags = definition.loop ? static_cast<std::uint32_t>(LIBERA_RIBBON_STRIP_CLOSED) : 0u;
+        if (definition.renderGraph)
+        {
+            const std::uint32_t starts[1] = {0};
+            const auto result = evaluateRenderGraph(definition, read, points_.data(), count, pending_.time, camera, starts, 1, &loopFlags);
+            if (result != LIBERA_OK) return result;
+        }
+        auto options = withCamera(definition.options, camera);
+        options.uvOrigin = liberafx::ribbon::uvOriginOf(options, pending_.emitted);
+        const auto mode = definition.crossRibbon ? 1u : 0u;
+        const auto result = libera_ribbon_generate_strip(points_.data(), count, normals_.empty() ? nullptr : normals_.data(),
+            &options, mode, loopFlags, vertices_.data(), static_cast<std::uint32_t>(vertices_.size()), indices_.data(),
+            static_cast<std::uint32_t>(indices_.size()), &counts_);
+        if (result == LIBERA_OK)
+            last_ = {true, false, definition.renderGraph != nullptr, options, definition.options.facing, mode, loopFlags, count,
+                points_.data()};
         return result;
     }
 public:
@@ -642,14 +685,15 @@ public:
                 const Camera& camera, const ReadParticles& readParticles = {},
                 const ReadParticleValues& readParticleValues = {}, const ReadBrokenLinks& readBrokenLinks = {}) -> LiberaResult
     {
+        pending_.valid = false;
         if (!std::isfinite(time) || !valid(camera))
         {
             return LIBERA_INVALID_ARGUMENT;
         }
         if (definition.particles)
         {
-            return updateParticles(definition, read, readParticles, readParticleValues, readBrokenLinks, time,
-                withCamera(definition.options, camera), camera);
+            const auto result = updateParticles(definition, read, readParticles, readParticleValues, readBrokenLinks, time);
+            return result == LIBERA_OK ? finishUpdate(definition, read, time, camera) : result;
         }
         auto position = std::array<double, 4>{}, color = std::array<double, 4>{}, width = std::array<double, 4>{};
         auto count = std::uint32_t{};
@@ -724,30 +768,21 @@ public:
             p.b = static_cast<float>(values[3]);
             p.a = static_cast<float>(values[4]);
         }
-        normals_.clear();
-        last_.valid = false;
-        if (!buildMesh_)
-        {
-            counts_ = {};
-            return LIBERA_OK;
-        }
-        const auto loopFlags = definition.loop ? static_cast<std::uint32_t>(LIBERA_RIBBON_STRIP_CLOSED) : 0u;
-        if (definition.renderGraph)
-        {
-            const std::uint32_t starts[1] = {0};
-            result = evaluateRenderGraph(definition, read, points_.data(), count, time, camera, starts, 1, &loopFlags);
-            if (result != LIBERA_OK) return result;
-        }
-        auto options = withCamera(definition.options, camera);
-        options.uvOrigin = liberafx::ribbon::uvOriginOf(options, emitted);
-        const auto mode = definition.crossRibbon ? 1u : 0u;
-        result = libera_ribbon_generate_strip(points_.data(), count, normals_.empty() ? nullptr : normals_.data(),
-            &options, mode, loopFlags, vertices_.data(), static_cast<std::uint32_t>(vertices_.size()), indices_.data(),
-            static_cast<std::uint32_t>(indices_.size()), &counts_);
-        if (result == LIBERA_OK)
-            last_ = {true, false, definition.renderGraph != nullptr, options, definition.options.facing, mode, loopFlags, count,
-                points_.data()};
-        return result;
+        pending_.count = count;
+        pending_.emitted = emitted;
+        return finishUpdate(definition, read, time, camera);
+    }
+
+    // Whether the last update left its strip unbuilt (setBuildMesh(false)) and buildPending can still build it.
+    auto pending() const noexcept -> bool { return pending_.valid; }
+    // The strip that the last update did not build, for a view that needs it in the same frame after all: the same strip as with
+    // setBuildMesh(true). The Trail history and the topology do not move. INVALID_ARGUMENT when nothing is pending.
+    auto buildPending(const Definition& definition, const Read& read, const Camera& camera) -> LiberaResult
+    {
+        if (!pending_.valid || !valid(camera)) return LIBERA_INVALID_ARGUMENT;
+        pending_.valid = false;
+        return definition.particles ? buildParticleStrips(definition, read, withCamera(definition.options, camera), camera)
+                                    : buildListStrip(definition, read, camera);
     }
 
     // #285 (camera-views.md, "Per-view evaluation"): the last built update's strip again for another camera, into out: it

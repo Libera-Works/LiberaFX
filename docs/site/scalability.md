@@ -157,12 +157,12 @@ tells Libera whether a renderer card was drawn, and Libera stops preparing what 
   and no instances are written or uploaded. One unseen frame (a camera cut) never skips.
 - The **simulation keeps running**: particles spawn, move, die and send events as usual, so the effect is in the right
   state when it is seen again. Slowing the simulation is up to the quality tier and Scalability, not visibility.
-- When the card is seen again it is built in that same frame. The first frame back can show the card as it was last
-  built (up to 8 frames old); from the next frame it is current.
+- When the card is seen again it is built in that same frame. In Unreal the first frame back can show the card as it was
+  last built (up to 8 frames old); from the next frame it is current.
 - While skipped, the card is still built **once every 8 frames**, so its bounds follow the particles and the engine can
   tell when they move into view.
-- Skipped: CPU and GPU particle Sprite, Model and Metaball cards and Direct Draw Sprite and Model cards. Always built:
-  ribbons, Render Texture slot draws, Fluid surfaces and debug draws. A GPU card is only skipped when it has a **Fixed**
+- Skipped: CPU and GPU particle Sprite, Model and Metaball cards, CPU ribbons and Direct Draw Sprite and Model cards. A ribbon's
+  Trail and its lines go on; only what is drawn of them is not built. Always built: GPU ribbons, Render Texture slot draws, Fluid surfaces and debug draws. A GPU card is only skipped when it has a **Fixed**
   bounds box; without one it covers the world and is always in view.
 
 Each engine has a switch to turn this off while debugging, and lists every card's state (`drawn`, `unseen`,

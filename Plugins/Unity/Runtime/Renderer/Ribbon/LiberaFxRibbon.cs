@@ -138,7 +138,7 @@ namespace LiberaFx.Unity
     }
 
     /// <summary>Owner-thread-only dynamic geometry submitted without a renderer GameObject.</summary>
-    internal sealed unsafe partial class LiberaFxRibbonRenderer : IDisposable
+    internal sealed unsafe partial class LiberaFxRibbonRenderer : IDisposable, ILiberaPostponedCard
     {
         private readonly LiberaFxPreparedRibbon definition;
         private readonly Transform parent;
@@ -276,8 +276,9 @@ namespace LiberaFx.Unity
         }
 
         internal void Update(NativeInstance.NativeSpawnableHostBase host, bool root, byte[] container,
-            ulong instance, double time)
+            ulong instance, double time, LiberaFxDrawVisibility visibility = null, ulong visibilityKey = 0, bool skipUnseen = false)
         {
+            ForgetPostponed();
             if (System.Threading.Thread.CurrentThread.ManagedThreadId != ownerThread ||
                 disposed || !parent || host == null || double.IsNaN(time) || double.IsInfinity(time))
             {
@@ -297,7 +298,6 @@ namespace LiberaFx.Unity
                 }
             }
             if (look != null) propertyState.SetFragment(look); // this frame's program, before any submission
-            values?.Begin();
             // Ribbon points are in effect world; effect world is the host world under the coordinate
             // basis, relative to O (#144 stage 5), never the owner's rotation (an unconnected Draw Matrix is identity).
             var effectToWorld = host.EffectToHostMatrix();
@@ -309,13 +309,17 @@ namespace LiberaFx.Unity
                 BuildsMesh = false;
                 NativeInstance.Check(NativeRibbonViews.libera_ribbon_adapter_set_build_mesh(adapter, 0));
             }
-            var camera = RibbonCamera(viewCamera, effectToWorld);
-            var scope = new NativeAdapterScope { kind = root ? 0u : 1u, instance = root ? 0 : instance };
-            if (!root)
+            // #487: no camera saw the last strip: the Trail history and the topology go on, the strip and its box stay as they are.
+            var seen = TakeSeen();
+            var unseen = false;
+            if (!BuildsMesh) visibility?.MarkOff(visibilityKey, "cpuRibbon", NodeId);
+            else if (visibility != null && !visibility.Build(visibilityKey, seen, skipUnseen, "cpuRibbon", NodeId))
             {
-                if (container == null || container.Length != 16) throw new InvalidOperationException("Ribbon scope container is invalid.");
-                for (var index = 0; index < 16; index++) scope.container[index] = container[index];
+                unseen = true;
+                NativeInstance.Check(NativeRibbonViews.libera_ribbon_adapter_set_build_mesh(adapter, 0));
             }
+            var camera = RibbonCamera(viewCamera, effectToWorld);
+            var scope = AdapterScope(root, container, instance);
             if (!topologyConfigured) ConfigureTopology(host);
             var updated = NativeRibbonAdapter.libera_ribbon_adapter_update(adapter, host.RuntimeHandle, ref scope, time, ref camera);
             if (updated != NativeResult.Ok)
@@ -331,6 +335,28 @@ namespace LiberaFx.Unity
                     Debug.LogWarning("LIBERA FX Ribbon renderer: ComputeOnly topology runs on the CPU (" +
                         NativeTopologyCompute.FallbackName(status.fallback) + ").", parent);
             }
+            if (unseen)
+            {
+                MoveUnseen(effectToWorld);
+                Postpone(host, root, container, instance);
+                return;
+            }
+            Show(views, effectToWorld);
+        }
+
+        private static NativeAdapterScope AdapterScope(bool root, byte[] container, ulong instance)
+        {
+            var scope = new NativeAdapterScope { kind = root ? 0u : 1u, instance = root ? 0 : instance };
+            if (root) return scope;
+            if (container == null || container.Length != 16) throw new InvalidOperationException("Ribbon scope container is invalid.");
+            for (var index = 0; index < 16; index++) scope.container[index] = container[index];
+            return scope;
+        }
+
+        /// <summary>The strip that the adapter has just built, for the cameras that draw it.</summary>
+        private void Show(int views, Matrix4x4 effectToWorld)
+        {
+            values?.Begin();
             var read = NativeRibbonAdapter.libera_ribbon_adapter_geometry(adapter, out var nativeVertices, out var nativeIndices, out var counts);
             if (read != NativeResult.Ok)
             {

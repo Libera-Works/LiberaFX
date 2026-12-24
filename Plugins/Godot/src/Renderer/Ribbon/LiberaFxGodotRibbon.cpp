@@ -374,7 +374,7 @@ void RibbonRenderer::appendVertexFloats(godot::PackedFloat32Array& output) const
 
 auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std::uint8_t* container,
     std::uint64_t instance, double time, godot::Camera3D* camera,
-    ribbon_adapter::HistoryScope& history, godot::String& error) -> bool
+    ribbon_adapter::HistoryScope& history, const Gate& gate, godot::String& error) -> bool
 {
     if (!godot::Thread::is_main_thread()) {
         error = "Ribbon update must run on the Godot main thread.";
@@ -429,6 +429,8 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
         buildsMesh_ = false;
         geometry_.setBuildMesh(false);
     }
+    const auto built = gate(cullBounds(), placed_, hasGeometry_, !buildsMesh_);
+    if (buildsMesh_ && !built) geometry_.setBuildMesh(false);
     auto ribbonView = ribbon_adapter::Camera{};
     if (!ribbonCamera(host, scopeTransform, camera, ribbonView, error)) return false;
     const auto read = [&host, container, instance](const ribbon_adapter::Id& source,
@@ -489,6 +491,7 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
         error = godot::String("Ribbon native evaluation failed: ") + godot::String::num_int64(result);
         return false;
     }
+    if (buildsMesh_ && !built) return true; // unseen: the last strip stays, so that Godot and the gate find it again
     const auto counts = geometry_.counts();
     if (definition_.particles && (counts.vertices > maxVertices_ || counts.indices > maxIndices_))
         reserve(std::max(counts.vertices, maxVertices_ * 2), std::max(counts.indices, maxIndices_ * 2));

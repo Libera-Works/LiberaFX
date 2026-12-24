@@ -12,7 +12,7 @@ namespace LiberaFx.Unity
     // and the system custom-data channels 4-19 in _LiberaSpriteCustom: current rect, next rect,
     // (blend, frame position, frame count, phase), (age, normalized age, lifetime, random). A procedural
     // material also reads _LiberaSpriteMaterial (custom 0-15 and the particle index, channel 20).
-    internal sealed partial class LiberaFxCpuParticleRenderInstance : IDisposable
+    internal sealed partial class LiberaFxCpuParticleRenderInstance : IDisposable, ILiberaPostponedCard
     {
         internal static readonly int MaterialValuesId = Shader.PropertyToID("_LiberaSpriteMaterial");
         private static readonly int RowsId = Shader.PropertyToID("_Rows");

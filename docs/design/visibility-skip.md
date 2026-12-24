@@ -24,8 +24,12 @@ per-frame render data of cards that were not. The simulation never stops; whethe
   textures and the upload (Unreal render commands, Godot MultiMesh buffers and mesh surfaces, Unity buffers and meshes).
   GPU cards: the Render Graph kernel and the sprite / model instance kernels and the metaball surface build. Never the
   simulation, topologies, Field writes, readbacks or the published particle state other consumers read.
-- **Not covered (always built):** Ribbon renderer cards and particle ribbons (their trail history is sampled every frame),
-  GPU Ribbon Renderers (topologies), Fluid surfaces, Debug draws, procedural model draws.
+- **CPU ribbons** (#487): the Trail history and the topology go on every frame, since other frames and other cards need them. The
+  Render Graph, the strip and its upload are skipped. The last strip stays with its box. A ribbon that has no strip has no box to be
+  seen by, so it counts as seen and is built again as soon as it has points. `Geometry::setBuildMesh(false)` leaves the second half
+  of an update pending; `Geometry::buildPending` (C ABI `libera_ribbon_adapter_build_pending`) makes it later in the same frame, bit for bit
+  the strip of a whole update. Unity uses that for the first camera that sees the ribbon (as #485 for the other cards).
+- **Not covered (always built):** GPU Ribbon Renderers (topologies), Fluid surfaces, Debug draws, procedural model draws.
 - **Debug switch:** each effect component has a switch (default on) that turns the skip off (always build). It is the
   per-card on/off path's runtime side: a skipped card is handled exactly like a card whose build is turned off for the
   frame (the editor's Mute / Solo removes the card at compile time instead).
@@ -56,4 +60,6 @@ GPU cards without a Fixed box (older packages) cover the world and are never cul
 - Unreal: `Libera.Runtime.VisibilitySkip` (`-LiberaDrawOrderFixtures`): a scene capture looks at, away from and back at
   two CPU sprite cards; real RHI.
 - Godot: `visibility_skip_smoke` (headless): camera turned away and back. `second_view_smoke`: two viewports of one world, the player's camera looks away and the other one sees it.
+- Ribbons (#487): each of the three has a part with `per-view-chain-ribbon.lfxp`. In Godot and Unity the first frame back equals the one of an effect
+  that never skips. Native: `liberafx_interop_adapters_tests` (a strip built late is the strip built at once).
 - Unity: `LiberaVisibilitySkipVerification.Run` (built-in pipeline): camera turned away and back; the first frame back shows the particles of now.

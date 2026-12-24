@@ -22,6 +22,7 @@
 #include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/packed_vector2_array.hpp>
 #include <godot_cpp/variant/packed_vector3_array.hpp>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -45,10 +46,14 @@ public:
                        const godot::Ref<godot::Material>& hostMaterial = godot::Ref<godot::Material>{}) -> bool;
     ~RibbonRenderer();
 
+    // Whether the strip is built this frame (#487), asked with the box Godot culls the last one with and where that box is; off: no
+    // camera draws it at its quality tier and LOD band. Without a strip there is no box: seen.
+    using Gate = std::function<bool(const godot::AABB& box, const godot::Transform3D& placed, bool hasStrip, bool off)>;
     // Shared history belongs to exactly one root/child scope. container == nullptr means root.
+    // While the gate says no, the Trail history and the topology go on, and the last strip stays with its box.
     auto update(godot::Node3D& scope, SpawnableHost& host, const std::uint8_t* container, std::uint64_t instance,
                 double time, godot::Camera3D* camera, ribbon_adapter::HistoryScope& history,
-                godot::String& error) -> bool;
+                const Gate& gate, godot::String& error) -> bool;
     void synchronize(godot::Node3D& scope, bool enabled, bool exiting = false);
     void setTexture(const godot::Ref<godot::Texture2D>& texture);
     // #341: draws with a Procedural Material in the strip's pixels; the returned material takes its program
@@ -73,7 +78,7 @@ public:
     auto hasAllocatedInstance() const -> bool { return instance_.isValid(); }
     auto surfaceUpdates() const -> std::uint64_t { return surfaceUpdates_; }
     // Vertices of the last generated geometry (0 while hidden).
-    auto vertexCount() const -> std::uint32_t { return hasGeometry_ ? geometry_.counts().vertices : 0; }
+    auto vertexCount() const -> std::uint32_t { return hasGeometry_ ? writtenVertices_ : 0; }
     // #88 (tests): where the last update built a particle topology, and the generated vertices as floats.
     auto topologyStatus() const -> const ribbon_adapter::TopologyStatus& { return geometry_.topologyStatus(); }
     auto usesParticles() const -> bool { return definition_.particles; }

@@ -88,13 +88,26 @@ static void change(LiberaCpuParticleSnapshot* particles, std::uint32_t count, do
     if (variant == "broken" && count != 0 && std::lround(time * 60) % 3 != 0) std::fill_n(particles[count / 2].position, 3, std::numeric_limits<float>::max());
 }
 
+static auto hashStrip(std::uint64_t sum, const ribbon_adapter::Geometry& geometry) -> std::uint64_t
+{
+    const auto counts = geometry.counts();
+    sum = hash(sum, &counts, sizeof counts);
+    sum = hash(sum, geometry.vertices().data(), counts.vertices * sizeof(LiberaSpriteVertex));
+    return hash(sum, geometry.indices().data(), counts.indices * sizeof(std::uint32_t));
+}
+
+static auto reader(const SpawnableHost& host) -> ribbon_adapter::Read
+{
+    return [&host](const ribbon_adapter::Id& source, double* values, std::uint8_t& width) {
+        return static_cast<LiberaResult>(host.rootValue(source.data(), values, width));
+    };
+}
+
 static auto update(Ribbon& ribbon, SpawnableHost& host, double time, const ribbon_adapter::Camera& camera) -> LiberaResult
 {
     const auto& definition = *ribbon.definition;
     const auto scope = SpawnableScope{};
-    const auto read = [&](const ribbon_adapter::Id& source, double* values, std::uint8_t& width) {
-        return static_cast<LiberaResult>(host.rootValue(source.data(), values, width));
-    };
+    const auto read = reader(host);
     auto particles = ribbon_adapter::ReadParticles{};
     if (definition.particles)
         particles = [&](std::uint32_t first, LiberaCpuParticleSnapshot* output, std::uint32_t capacity, std::uint32_t& written) {
@@ -174,16 +187,19 @@ static void play(const SpawnablePackage& package, const draw::RenderDescription&
             start = Clock::now();
             check(update(ribbon, *host, time, eye) == LIBERA_OK || variant == "broken", "update without a mesh");
             part[kLbPoints] += milliseconds(start);
+            // What such an update leaves for a view that sees the ribbon after all must be the strip of a whole update.
+            const auto late = ribbon.geometry->pending()
+                ? ribbon.geometry->buildPending(*ribbon.definition, reader(*host), eye) : LiberaResult{LIBERA_INVALID_ARGUMENT};
+            const auto lateSum = late == LIBERA_OK ? hashStrip(sum, *ribbon.geometry) : 0u;
             ribbon.geometry->setBuildMesh(true);
             start = Clock::now();
             const auto result = update(ribbon, *host, time, eye);
             part[kLbUpdate] += milliseconds(start);
+            const auto before = sum;
             sum = hash(sum, &result, sizeof result);
             if (result != LIBERA_OK) continue; // a graph that fails in the middle: the next frame may be right again
-            const auto counts = ribbon.geometry->counts();
-            sum = hash(sum, &counts, sizeof counts);
-            sum = hash(sum, ribbon.geometry->vertices().data(), counts.vertices * sizeof(LiberaSpriteVertex));
-            sum = hash(sum, ribbon.geometry->indices().data(), counts.indices * sizeof(std::uint32_t));
+            check(late == LIBERA_OK && lateSum == hashStrip(before, *ribbon.geometry), "a strip built late is the strip built at once");
+            sum = hashStrip(sum, *ribbon.geometry);
             start = Clock::now();
             check(ribbon.geometry->buildView(second, ribbon.view) == LIBERA_OK, "build a view");
             part[kLbView] += milliseconds(start);

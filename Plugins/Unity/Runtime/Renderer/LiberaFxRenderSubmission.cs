@@ -209,6 +209,13 @@ namespace LiberaFx.Unity
         }
     }
 
+    /// <summary>A card that built nothing in an update because no camera saw it (#485, #487).</summary>
+    internal interface ILiberaPostponedCard
+    {
+        /// <summary>Builds what that update left out: a camera is about to draw the card.</summary>
+        void BuildPostponed();
+    }
+
     /// <summary>
     /// A camera-filtered direct draw. Compatible opaque submissions may share
     /// RenderMeshInstanced; transparent submissions remain individual draws.
@@ -267,7 +274,7 @@ namespace LiberaFx.Unity
         // #135: a camera's frustum held CullBoundsFor(camera) since the renderer last asked (TakeSeen).
         internal bool seen;
         // #485: the card that built nothing for this frame; the first camera that sees it builds it.
-        internal LiberaFxCpuParticleRenderInstance postponed;
+        internal ILiberaPostponedCard postponed;
         internal Bounds worldBounds;
         internal Transform owner;
         internal bool useMeshRendererLighting;
@@ -481,7 +488,7 @@ namespace LiberaFx.Unity
             }
         }
 
-        private static readonly List<LiberaFxCpuParticleRenderInstance> returning = new List<LiberaFxCpuParticleRenderInstance>();
+        private static readonly List<ILiberaPostponedCard> returning = new List<ILiberaPostponedCard>();
 
         // #485: the cards that come into this camera's view with data of an earlier frame are built now, before the camera draws them.
         // Building can add and remove submissions, so the cards are collected first.

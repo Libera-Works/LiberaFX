@@ -383,11 +383,9 @@ namespace LiberaFx.Unity
             foreach (var producer in proceduralOrder) producer.Update(host, rootScope, containerId, instanceId, localTime);
             foreach (var plane in ribbons)
             {
-                plane.Update(host, rootScope, containerId, instanceId, localTime);
-                // #254: listed with the other cards: "off (quality/LOD)" while no camera draws it (no strip built).
+                // #254 / #487: listed with the other cards: "off (quality/LOD)" while no camera draws it, skipped while none sees it.
                 var ribbonKey = LiberaFxDrawVisibility.Key(plane.NodeIdBytes, rootScope ? null : containerId, instanceId, 8u);
-                if (plane.BuildsMesh) visibility?.Build(ribbonKey, true, skipUnseenDraws, "cpuRibbon", plane.NodeId);
-                else visibility?.MarkOff(ribbonKey, "cpuRibbon", plane.NodeId);
+                plane.Update(host, rootScope, containerId, instanceId, localTime, visibility, ribbonKey, skipUnseenDraws);
             }
             foreach (var cpuParticleRenderer in cpuParticleRenderers)
             {

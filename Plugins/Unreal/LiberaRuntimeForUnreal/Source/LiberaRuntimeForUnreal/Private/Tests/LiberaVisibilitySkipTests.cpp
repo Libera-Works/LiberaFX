@@ -151,6 +151,39 @@ bool FLiberaVisibilitySkipTest::RunTest(const FString&)
     const auto forced = counts();
     TestEqual(TEXT("Switch off: nothing skipped out of view"), forced.Skipped, back.Skipped);
     TestTrue(TEXT("Switch off: built every frame"), forced.Built - back.Built >= 12);
+
+    // #487: a CPU ribbon (a Chain that faces the camera, with a Render Graph) builds no strip while no view sees it; what is drawn
+    // stays the strip built last. In its second frame back it has the strip of that frame.
+    effect->Stop();
+    effect->bSkipUnseenDraws = true;
+    auto* chain = NewObject<ULiberaSpawnableAsset>();
+    if (!TestTrue(TEXT("Read per-view-chain-ribbon.lfxp"), FFileHelper::LoadFileToArray(bytes,
+            *FPaths::Combine(directory, TEXT("per-view-chain-ribbon.lfxp")))) ||
+        !TestEqual(TEXT("Accept per-view-chain-ribbon.lfxp"), chain->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
+    effect->Package = chain;
+    capture->SetActorRotation(FRotator::ZeroRotator);
+    if (!TestEqual(*FString::Printf(TEXT("Play the ribbon: %s"), *effect->LastError), effect->Play(), ELiberaRuntimeResult::Ok)) return false;
+    const auto strip = [&]
+    {
+        TArray<float> vertices;
+        int64 compute = 0, cpu = 0;
+        int32 fallback = 0;
+        effect->GetTopologyRibbons(vertices, compute, cpu, fallback);
+        return TPair<int32, int64>(vertices.Num(), cpu);
+    };
+    frame(20);
+    const auto shown = strip();
+    TestTrue(*FString::Printf(TEXT("Ribbon in view: drawn (%s)"), *states()), states().Contains(TEXT("ribbon:drawn")) && shown.Key > 0);
+    capture->SetActorRotation(FRotator(0, 180, 0));
+    frame(6);
+    const auto unseen = strip();
+    TestTrue(*FString::Printf(TEXT("Ribbon out of view: skipped (%s)"), *states()), states().Contains(TEXT("ribbon:skipped (not visible)")));
+    TestEqual(TEXT("Ribbon out of view: no strip is built"), unseen.Key, 0);
+    TestEqual(TEXT("Ribbon out of view: its topology goes on"), unseen.Value - shown.Value, int64(6));
+    capture->SetActorRotation(FRotator::ZeroRotator);
+    frame(2);
+    TestTrue(*FString::Printf(TEXT("Ribbon back in view: built again (%s)"), *states()),
+        states().Contains(TEXT("ribbon:drawn")) && strip().Key > 0);
     return !HasAnyErrors();
 }
 #endif

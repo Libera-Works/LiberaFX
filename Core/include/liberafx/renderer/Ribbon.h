@@ -436,13 +436,18 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_geomet
    valid until that slot is built again, the adapter is updated or destroyed. INVALID_ARGUMENT when the last update
    built no strip.
    #254 set_build_mesh: 0 = the next updates keep Trail history and the topology running but build no strip (counts 0),
-   for a ribbon no view draws; 1 (the default) builds again. */
+   for a ribbon no view draws; 1 (the default) builds again.
+   #487 build_pending: the strip that the last update did not build, for a view that sees the ribbon after all, in the same
+   frame and scope: the same as with 1. Read it with libera_ribbon_adapter_geometry. INVALID_ARGUMENT when the last update
+   left nothing to build. */
 #define LIBERA_RIBBON_MAX_FURTHER_VIEWS 15u
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_build_view(LiberaRibbonAdapterHandle adapter,
     uint32_t slot, const LiberaRibbonCamera* camera, const LiberaSpriteVertex** outVertices, const uint32_t** outIndices,
     LiberaRibbonCounts* outCounts);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_set_build_mesh(LiberaRibbonAdapterHandle adapter,
     uint8_t build);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_build_pending(LiberaRibbonAdapterHandle adapter,
+    LiberaSpawnableHostHandle host, const LiberaAdapterScope* scope, const LiberaRibbonCamera* camera);
 
 /* #341 (docs/design/ribbon-materials.md): what the ribbon's Procedural Material reads of the particles it joins.
    set_particle_values 1: the next updates (and build_view) also give the particle values, and then every quad has four

@@ -330,7 +330,17 @@ void ribbonViews(const char* path)
     require(counts.vertices == 0 && counts.indices == 0);
     require(libera_ribbon_adapter_build_view(adapter, 0, &other, &viewVertices, &viewIndices, &view) ==
         LIBERA_INVALID_ARGUMENT && view.vertices == 0);
+    // #487: a view sees it after all: the strip of that very update, once.
+    require(libera_ribbon_adapter_build_pending(adapter, host, nullptr, &camera) == LIBERA_OK);
+    require(libera_ribbon_adapter_geometry(adapter, &vertices, &indices, &counts) == LIBERA_OK && red(vertices, counts, true));
+    const auto late = std::vector<LiberaSpriteVertex>(vertices, vertices + counts.vertices);
+    require(libera_ribbon_adapter_build_view(adapter, 0, &other, &viewVertices, &viewIndices, &view) == LIBERA_OK && red(viewVertices, view, false));
+    require(libera_ribbon_adapter_build_pending(adapter, host, nullptr, &camera) == LIBERA_INVALID_ARGUMENT);
     require(libera_ribbon_adapter_set_build_mesh(adapter, 1) == LIBERA_OK);
+    require(libera_ribbon_adapter_update(adapter, host, nullptr, frame / 60.0, &camera) == LIBERA_OK);
+    require(libera_ribbon_adapter_geometry(adapter, &vertices, &indices, &counts) == LIBERA_OK);
+    require(counts.vertices == late.size() && std::memcmp(vertices, late.data(), late.size() * sizeof(late[0])) == 0);
+    require(libera_ribbon_adapter_build_pending(adapter, host, nullptr, &camera) == LIBERA_INVALID_ARGUMENT); // built already
     step();
     require(red(vertices, counts, true));
     libera_ribbon_adapter_destroy(adapter);

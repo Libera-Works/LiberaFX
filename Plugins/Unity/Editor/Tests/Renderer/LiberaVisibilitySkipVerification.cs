@@ -144,11 +144,79 @@ namespace LiberaFx.Unity.Editor
                 Frames(6);
                 var forced = Counts();
                 Require(forced.skipped == back.skipped && forced.built - back.built == 12, "switch off: always build.");
+                Object.DestroyImmediate(owner);
+                Ribbon(directory, camera, target);
             }
             finally
             {
                 target.Release();
                 Object.DestroyImmediate(target);
+            }
+        }
+
+        // #487: a CPU ribbon (a Chain that faces the camera, with a Render Graph) builds no strip while no camera sees it. The first
+        // picture back in view is the one of an effect that never skips: the topology went on, and nothing old is drawn.
+        static void Ribbon(string directory, Camera camera, RenderTexture target)
+        {
+            var bytes = File.ReadAllBytes(Path.Combine(directory, "per-view-chain-ribbon.lfxp"));
+            Color32[] Run(bool skip, bool still)
+            {
+                var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
+                asset.SetPackageBytes(bytes);
+                var owner = new GameObject("Unseen ribbon");
+                owner.SetActive(false);
+                var component = owner.AddComponent<LiberaFxEffect>();
+                Require(component.ConfigureForSession(asset, null, true) == NativeResult.Ok, "ribbon: configuration failed.");
+                component.Seed = 7;
+                component.SkipUnseenDraws = skip;
+                owner.SetActive(true);
+                Require(component.Play() == NativeResult.Ok, "per-view-chain-ribbon.lfxp does not play: " + component.LastError);
+                var time = 0d;
+                void Advance()
+                {
+                    time += 1 / 60d;
+                    Require(component.AdvancePreview(time) == NativeResult.Ok, "ribbon: advance failed: " + component.LastError);
+                }
+                Color32[] Picture()
+                {
+                    camera.targetTexture = target;
+                    camera.Render();
+                    camera.targetTexture = null;
+                    var before = RenderTexture.active;
+                    RenderTexture.active = target;
+                    var picture = new Texture2D(target.width, target.height, TextureFormat.RGBA32, false);
+                    picture.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
+                    RenderTexture.active = before;
+                    var pixels = picture.GetPixels32();
+                    Object.DestroyImmediate(picture);
+                    return pixels;
+                }
+                string State() => component.InspectDrawVisibility().Single(entry => entry.kind == "cpuRibbon").StateText;
+                camera.transform.position = new Vector3(3, 0.3f, -6);
+                camera.transform.LookAt(Vector3.zero);
+                for (var index = 0; index < 20; ++index) { Advance(); Picture(); }
+                Require(State() == "drawn", "ribbon in view: " + State());
+                camera.transform.LookAt(new Vector3(3, 0.3f, -20));
+                for (var index = 0; index < 6; ++index) { Advance(); Picture(); }
+                Require(State().StartsWith("skipped") == skip, $"ribbon out of view, skip {skip}: " + State());
+                // From elsewhere, so the strip built last would be an old one. The strip of a paused effect faces the camera of its last update.
+                if (!still) camera.transform.position = new Vector3(5, 4, -4);
+                camera.transform.LookAt(Vector3.zero);
+                if (!still) Advance();
+                var first = Picture();
+                Object.DestroyImmediate(owner);
+                Object.DestroyImmediate(asset);
+                return first;
+            }
+            foreach (var still in new[] { false, true })
+            {
+                var (skipped, right) = (Run(true, still), Run(false, still));
+                var empty = right[0];
+                var drawn = right.Count(pixel => pixel.r != empty.r || pixel.g != empty.g || pixel.b != empty.b);
+                var other = Enumerable.Range(0, right.Length).Count(index => !right[index].Equals(skipped[index]));
+                Debug.Log($"VISIBILITY ribbon, first picture back in view (still: {still}): {drawn} pixels of it, {other} differ");
+                Require(drawn > 20, "ribbon: it is not in the picture.");
+                Require(other == 0, "ribbon: the first picture back in view is not the strip of this frame.");
             }
         }
 

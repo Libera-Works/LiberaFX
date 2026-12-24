@@ -1862,6 +1862,10 @@
         {
           "from": "draw-order/per-view-metaball.lfxp",
           "to": "per-view-metaball.lfxp"
+        },
+        {
+          "from": "draw-order/per-view-chain-ribbon.lfxp",
+          "to": "per-view-chain-ribbon.lfxp"
         }
       ],
       "repoFiles": [],

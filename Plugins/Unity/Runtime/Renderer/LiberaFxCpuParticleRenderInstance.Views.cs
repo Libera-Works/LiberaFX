@@ -45,7 +45,7 @@ namespace LiberaFx.Unity
             MarkPostponed(null);
         }
 
-        internal void BuildPostponed()
+        public void BuildPostponed()
         {
             var (host, container, instance) = (postponedHost, postponedContainer, postponedInstance);
             ForgetPostponed();

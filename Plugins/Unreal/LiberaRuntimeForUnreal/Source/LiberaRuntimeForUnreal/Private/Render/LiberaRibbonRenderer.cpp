@@ -175,10 +175,19 @@ bool FLiberaRibbonRenderer::ReadsLodFade() const
     return LiberaMaterialLodFade::Reads(materialInstance_.Get());
 }
 
+float FLiberaRibbonRenderer::LastDrawnTime() const
+{
+    auto last = primitive_.IsValid() ? primitive_->GetLastDrawnTime() : -1000.0f;
+    for (const auto& variant : variants_)
+        if (variant && variant->Primitive) last = FMath::Max(last, variant->Primitive->GetLastDrawnTime());
+    return last;
+}
+
 bool FLiberaRibbonRenderer::UpdateGroups(ULiberaSpawnableComponent& owner, const FTransform& worldTransform, int32 groups,
     bool perView, TFunctionRef<bool(int32, FLiberaRibbonGroup&)> groupOf, FString& error)
 {
     check(IsInGameThread());
+    if (keepLast_) return true;
     const auto wanted = FMath::Max(groups - 1, 0);
     const auto drop = [this](int32 keep)
     {
@@ -337,6 +346,8 @@ bool FLiberaRibbonRenderer::Update(double time, const FTransform& worldTransform
         error = FString::Printf(TEXT("Ribbon native evaluation failed: %d."), result);
         return false;
     }
+    if (keepLast_) return true;
+    hasStrip_ = geometry_.counts().indices != 0;
     for (const auto& matInput : definition_.materialInputs)
     {
         auto values = std::array<double, 4>{ matInput.Native.defaults[0], matInput.Native.defaults[1],
