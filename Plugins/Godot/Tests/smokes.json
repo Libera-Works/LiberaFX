@@ -475,6 +475,14 @@
     "reference_effects_smoke": {
       "files": [
         {
+          "from": "samples/SimpleFlame.lfxp",
+          "to": "SimpleFlame.lfxp"
+        },
+        {
+          "from": "samples/CandleFlame.lfxp",
+          "to": "CandleFlame.lfxp"
+        },
+        {
           "from": "samples/ReferenceFire.lfxp",
           "to": "ReferenceFire.lfxp"
         },

@@ -87,6 +87,7 @@ bool FLiberaReferenceEffectsTest::RunTest(const FString &)
     }
     TArray<FString> files;
     IFileManager::Get().FindFiles(files, *FPaths::Combine(directory, TEXT("Reference*.lfxp")), true, false);
+    files.Append({TEXT("SimpleFlame.lfxp"), TEXT("CandleFlame.lfxp")}); // a material that reads a random number which Spawn gave to it
     files.Sort();
     if (!TestTrue(FString::Printf(TEXT("The 14 reference packages are present (found %d)"), files.Num()), files.Num() >= 14))
         return false;

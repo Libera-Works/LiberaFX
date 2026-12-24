@@ -307,6 +307,13 @@ internal static class Program
             LiberaFx.Tests.BreathLightningSampleTests.Run();
             return;
         }
+        // With a folder it also writes the picture of docs/site/simple-flame.md there.
+        if (args is ["--small-flames"] or ["--small-flames", _])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.SmallFlameTests.Run(args.Length > 1 ? args[1] : null);
+            return;
+        }
         if (args is ["--flame-samples"])
         {
             InitializeIsolatedUi();

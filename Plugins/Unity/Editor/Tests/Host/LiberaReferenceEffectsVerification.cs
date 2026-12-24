@@ -51,7 +51,8 @@ namespace LiberaFx.Unity.Editor
             {
                 var directory = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_REFERENCE_FIXTURES");
                 Require(!string.IsNullOrEmpty(directory) && Directory.Exists(directory), "Set LIBERAFX_UNITY_REFERENCE_FIXTURES.");
-                packages = Directory.GetFiles(directory, "Reference*.lfxp").OrderBy(path => path, StringComparer.Ordinal).ToArray();
+                packages = Directory.GetFiles(directory, "Reference*.lfxp").Concat(new[] { "SimpleFlame", "CandleFlame" }.Select(name => Path.Combine(directory, name + ".lfxp")))
+                    .OrderBy(path => path, StringComparer.Ordinal).ToArray();
                 Require(packages.Length >= 14, $"Expected the 14 reference packages, found {packages.Length}.");
                 foreach (var other in Camera.allCameras) other.enabled = false;
                 camera = new GameObject("Reference camera").AddComponent<Camera>();

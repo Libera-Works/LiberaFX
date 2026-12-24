@@ -6339,6 +6339,14 @@
         "Editor/Models/Graph/GlowingLineMaterial.cs",
         "Editor/Assets/Samples/DarkFlame.lfxproj",
         "Editor/Assets/Samples/ToonFlame.lfxproj",
+        "Editor/Services/Samples/ParticleSamples.SmallFlames.cs",
+        "Editor/Services/Samples/SmallFlamePicture.cs",
+        "Editor/Assets/Samples/SimpleFlame.lfxproj",
+        "Editor/Assets/Samples/CandleFlame.lfxproj",
+        "Tests/SmallFlameTests.cs",
+        "docs/site/simple-flame.md",
+        "docs/site/ja/simple-flame.md",
+        "docs/site/images/simple-flame-*",
         "Tests/FlameSampleTests.cs",
         "Plugins/Godot/Tests/flame_samples_smoke.gd",
         "docs/site/flame-picture.md",
@@ -6347,11 +6355,11 @@
       ],
       "dependsOn": ["procedural-resources", "cpu-particles", "live-preview"],
       "tests": {
-        "dotnet": ["--flame-samples", "--particle-samples"],
+        "dotnet": ["--flame-samples", "--small-flames", "--particle-samples"],
         "godot": ["flame_samples_smoke"]
       },
       "smoke": {
-        "dotnet": ["--flame-samples"],
+        "dotnet": ["--flame-samples", "--small-flames"],
         "godot": ["flame_samples_smoke"]
       }
     },

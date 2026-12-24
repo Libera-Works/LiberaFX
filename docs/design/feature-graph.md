@@ -964,11 +964,11 @@ Two flames drawn by image nodes on sprites (#357), one soft and one in flat colo
 
 - Depends on: `procedural-resources`, `cpu-particles`, `live-preview`
 - Used by: `breath-lightning-samples`
-- Files: `Editor/Services/Samples/ParticleSamples.Flames.cs`, `Editor/Services/Samples/FlamePicture.cs`, `Editor/Services/Samples/PictureSteps.cs`, `Editor/Models/Graph/GlowingLineMaterial.cs`, `Editor/Assets/Samples/DarkFlame.lfxproj`, `Editor/Assets/Samples/ToonFlame.lfxproj`, `Tests/FlameSampleTests.cs`, `Plugins/Godot/Tests/flame_samples_smoke.gd`, `docs/site/flame-picture.md`, `docs/site/ja/flame-picture.md`, `docs/site/images/flame-picture-*`
+- Files: `Editor/Services/Samples/ParticleSamples.Flames.cs`, `Editor/Services/Samples/FlamePicture.cs`, `Editor/Services/Samples/PictureSteps.cs`, `Editor/Models/Graph/GlowingLineMaterial.cs`, `Editor/Assets/Samples/DarkFlame.lfxproj`, `Editor/Assets/Samples/ToonFlame.lfxproj`, `Editor/Services/Samples/ParticleSamples.SmallFlames.cs`, `Editor/Services/Samples/SmallFlamePicture.cs`, `Editor/Assets/Samples/SimpleFlame.lfxproj`, `Editor/Assets/Samples/CandleFlame.lfxproj`, `Tests/SmallFlameTests.cs`, `docs/site/simple-flame.md`, `docs/site/ja/simple-flame.md`, `docs/site/images/simple-flame-*`, `Tests/FlameSampleTests.cs`, `Plugins/Godot/Tests/flame_samples_smoke.gd`, `docs/site/flame-picture.md`, `docs/site/ja/flame-picture.md`, `docs/site/images/flame-picture-*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--flame-samples` (smoke), `--particle-samples` |
+| Logic | .NET | `--flame-samples` (smoke), `--small-flames` (smoke), `--particle-samples` |
 | Engine | Godot | `flame_samples_smoke` (smoke) |
 
 #### Reference Effects (`reference-effects`)

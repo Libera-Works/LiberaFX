@@ -21,7 +21,7 @@ public static partial class ParticleSamples
             PointSetFireworksName, "GpuFireworks",
             CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, TextBurstName, TextRevealName,
             .. GlowTrailNames, .. ReferenceNames, .. CollideNames, CpuDriftHome, GpuDecalLights, GpuStandardModules,
-            SoundSignalsName, ElementHitsName, SolarSystemName, BulletHellName, PetalsName, TornadoName, VineName, SlashName, ShockwaveName, SplineBeamName, ScanDomeName, RibbonDustName, PointSetBandName, DroneShowName, DroneShowBreakName, HitMarkName, HitMarkFireName, HitMarkCriticalName, HitShieldName, DarkFlameName, ToonFlameName, OneByOneName, ButterfliesName, SwordTrailName, FootstepDustName];
+            SoundSignalsName, ElementHitsName, SolarSystemName, BulletHellName, PetalsName, TornadoName, VineName, SlashName, ShockwaveName, SimpleFlameName, CandleFlameName, SplineBeamName, ScanDomeName, RibbonDustName, PointSetBandName, DroneShowName, DroneShowBreakName, HitMarkName, HitMarkFireName, HitMarkCriticalName, HitShieldName, DarkFlameName, ToonFlameName, OneByOneName, ButterfliesName, SwordTrailName, FootstepDustName];
 
     public static GraphSnapshot Create(string name) => Place(CreateAuthored(name), name);
 
@@ -46,6 +46,7 @@ public static partial class ParticleSamples
         if (GlowTrailNames.Contains(name, StringComparer.Ordinal)) return GlowTrails();
         if (name == CpuTrailLights) return TrailLights(); // #150
         if (name == "Fireworks") return Fireworks();
+        if (name is SimpleFlameName or CandleFlameName) return SmallFlame(name == CandleFlameName);
         if (name == SlashName) return Slash(); // #368
         if (name == ShockwaveName) return Shockwave();
         if (name == HitMarkName) return HitMark(); // #354
