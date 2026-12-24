@@ -1276,6 +1276,7 @@
         "Tests/StandardModuleTests.cs",
         "Tests/StandardModuleInterfaceTests.cs",
         "Tests/ElementHitsFixture.cs",
+        "Tests/OwnAttributeBatchFixtures.cs",
         "Tests/ParticleBenchmarkFixtures.cs",
         "Tests/ParticleStageFixtures.cs",
         "Tests/PhaseFixtures.cs",

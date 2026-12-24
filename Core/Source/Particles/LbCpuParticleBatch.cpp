@@ -378,6 +378,15 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
     std::uint32_t operandWords[3 + kLbCustomMaxInputs];
     // #270: each column's change class (columns no step defined read as per particle).
     auto columnChanges = std::vector<ValueChange>{};
+    // #500: which own attribute a node reads or writes, when its number is a constant that is one of the particle's.
+    const auto ownAttribute = [&](std::uint32_t column) {
+        const auto constant = std::any_of(map.constants.begin(), map.constants.end(), [&](const auto& cached) { return cached.second == column; }) &&
+            std::none_of(plan.uniforms.begin(), plan.uniforms.end(), [&](const BatchUniform& entry) { return entry.column == column; });
+        const auto number = constant ? plan.initial[column] : -1.0f;
+        if (!(number > -0.5f && number < static_cast<float>(customCount))) return cpu_particle_detail::kLbNoOwnAttribute;
+        const auto rounded = static_cast<std::uint32_t>(std::llround(number)); // as ParticleOps::readCustom
+        return rounded < customCount ? rounded : cpu_particle_detail::kLbNoOwnAttribute;
+    };
     const auto changesOf = [&](std::uint32_t column) {
         for (const auto& cached : map.constants)
             if (cached.second == column)
@@ -558,8 +567,13 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
             }
             for (auto input = 0u; input < descriptor->inputCount; ++input)
                 if (!addInput(operandWords[3 + input], descriptor->inputTypes[input])) return columns();
-            step.aux = static_cast<std::uint32_t>(plan.callConstants.size());
-            callConstants(view, index, *descriptor, operandWords + 3, plan.callConstants);
+            if (callback != nullptr && callback->operation == 0x19)
+            {
+                step.aux = ownAttribute(plan.inputs[step.firstInput]);
+                if (step.aux != kLbNoOwnAttribute) step.kind = BatchStepKind::Attribute;
+            }
+            if (step.kind != BatchStepKind::Attribute) step.aux = static_cast<std::uint32_t>(plan.callConstants.size());
+            if (step.kind != BatchStepKind::Attribute) callConstants(view, index, *descriptor, operandWords + 3, plan.callConstants);
             if (!map.define(operandWords[2], outputWords(*descriptor), step.output)) return columns();
             break;
         }
@@ -800,7 +814,7 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
                 if (const auto* output = signalOutput(view.nodeId(index)))
                 {
                     if (plan.commands.size() >= kLbBatchMaxCommands) return fail(F::SignalFlow, index);
-                    plan.commands.push_back({kLbPublishSignal, index, static_cast<std::uint32_t>(plan.extra().signalOutputs.size()), 0, mask});
+                    plan.commands.push_back({kLbPublishSignal, index, static_cast<std::uint32_t>(plan.extra().signalOutputs.size()), 0, mask, kLbNoOwnAttribute});
                     plan.addExtras().signalOutputs.push_back(output);
                 }
             }
@@ -813,7 +827,7 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
                 operands(view, view.node(index), operandWords, count);
                 if (callback == nullptr || count != 2u + descriptor->inputCount) return fail(F::SignalFlow, index);
                 auto command = BatchCommand{static_cast<std::uint8_t>(callback->operation), index,
-                    static_cast<std::uint32_t>(plan.inputs.size()), 0, mask};
+                    static_cast<std::uint32_t>(plan.inputs.size()), 0, mask, kLbNoOwnAttribute};
                 for (auto input = 0u; input < descriptor->inputCount; ++input)
                 {
                     auto column = std::uint32_t{};
@@ -824,6 +838,7 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
                     plan.inputTypes.push_back(type);
                     ++command.inputCount;
                 }
+                if (command.operation == 0x27) command.attribute = ownAttribute(plan.inputs[command.firstInput]);
                 if (command.operation == 0x28) ++plan.emits;
                 plan.commands.push_back(command);
             }
@@ -849,7 +864,8 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
     for (auto index = std::size_t{}; index < plan.commands.size(); ++index)
     {
         const auto& command = plan.commands[index];
-        const auto simple = command.operation >= 0x20 && command.operation <= 0x28 && command.operation != 0x25 && command.operation != 0x27;
+        const auto simple = command.operation >= 0x20 && command.operation <= 0x28 && command.operation != 0x25 &&
+            (command.operation != 0x27 || command.attribute != kLbNoOwnAttribute);
         plan.generatedFirst = plan.generatedFirst && (index >= plan.generated ? command.operation != 0x28 : simple);
         plan.entryMasked = plan.entryMasked || (index >= plan.generated && command.mask != kLbNoMask);
     }

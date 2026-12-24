@@ -353,10 +353,11 @@ columns, one column per value word:
 - Time, F-Curves, the particle attribute reads and the fused lifetime colour;
 - stateless custom Parameter nodes: `functionBatch` over the block when the
   node has one (all Core arithmetic nodes do), otherwise `function` per
-  particle; the pure particle reads (custom channels, random shapes, emitter
-  deltas, Read Particle By ID, path and Point Set reads) per particle;
-- the Signal chain from the stage entry: the attribute setters and Particle Move
-  natively, Set Custom and the Location write through their callbacks.
+  particle; the pure particle reads (random shapes, emitter deltas, Read Particle
+  By ID, path and Point Set reads) per particle;
+- the particle's own attributes: a read copies the column (#500);
+- the Signal chain from the stage entry: the attribute setters, the writes of own
+  attributes and Particle Move natively, the Location write through its callback.
 
 Bound stage inputs are per-step constants: the Emitter Matrix rows (nearly every
 Spawn graph reads them, including the default one) and named Particle Inputs are

@@ -144,6 +144,8 @@ internal static class ParticleBenchmarkFixtures
                 }
                 // #151: Game I/O of the stages, branches that Current Phase chooses.
                 ParticleStageFixtures.Write(directory, graph, shortLived, CompareVariant(graph, "late-error"), referenceOptions);
+                // #500: attributes of the particles' own, read and written.
+                LiberaFx.Tests.OwnAttributeBatchFixtures.Write(directory, graph, shortLived, referenceOptions);
                 // #270: steps every particle shares: constants, the effect's time and the host's quality tier.
                 File.WriteAllBytes(Path.Combine(directory, "CpuBatch-shared.lfxp"),
                     SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(SharedVariant(shortLived), options: referenceOptions)));

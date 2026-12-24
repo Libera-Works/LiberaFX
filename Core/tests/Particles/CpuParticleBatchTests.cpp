@@ -45,6 +45,18 @@ bool replaysError = false;
 bool playPhases = false;
 // --batched (#359): no block may fail and run again on the interpreter, which would hide a wrong block path.
 bool onlyBatched = false;
+// --own (#500): the stages read and write the particles' own attributes, each as a column.
+bool ownAttributes = false;
+void requireOwnColumns(const cpu_particle_detail::ParticleBatchPlan& plan)
+{
+    using cpu_particle_detail::BatchStepKind;
+    for (const auto& step : plan.values)
+        require(step.kind != BatchStepKind::Call || step.op != 0x19, "An own attribute is read by one call per particle.");
+    require(std::any_of(plan.commands.begin(), plan.commands.end(), [](const auto& command) { return command.operation == 0x27; }) &&
+        std::none_of(plan.commands.begin(), plan.commands.end(), [](const auto& command) {
+            return command.operation == 0x27 && command.attribute == cpu_particle_detail::kLbNoOwnAttribute; }),
+        "An own attribute is written by one call per particle.");
+}
 void moveOwner(SpawnableHost& host, int frame)
 {
     const auto angle = frame * 0.037;
@@ -137,6 +149,7 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
         require(system->stages[0].batched == (expectBatch && expectSpawn), "The intended birth execution path was not selected.");
         if (expectBatch && expectSpawn) require(!system->slotVms && system->plan(0).enabled && system->plan(1).enabled,
             "Isolated stages retained per-particle VM storage.");
+        if (ownAttributes) for (const auto stage : {0u, 1u}) requireOwnColumns(system->plan(stage));
         if (movingOwner) require(!system->plan(0).uniforms.empty(),
             "The Spawn stage does not read the Emitter Matrix as a bound input.");
         // #270: what depends only on the Emitter Matrix runs once per step, not once per block.
@@ -432,6 +445,13 @@ int runAll(int argc, char** argv)
                 liberafx::cpu_particle_batch_tests::onlyBatched = true;
                 liberafx::cpu_particle_batch_tests::compare(argv[index],true);
                 liberafx::cpu_particle_batch_tests::onlyBatched = false;
+            } else if (mode == "--own" || mode == "--own-error") {
+                // #500: --own-error: Move fails for particle 40 after the attributes were written.
+                if (++index >= argc-1) throw std::runtime_error("Supply the own attributes fixture.");
+                liberafx::cpu_particle_batch_tests::ownAttributes = true;
+                liberafx::cpu_particle_batch_tests::onlyBatched = mode == "--own";
+                liberafx::cpu_particle_batch_tests::compare(argv[index],true,mode=="--own-error",liberafx::Result::InvalidArgument);
+                liberafx::cpu_particle_batch_tests::ownAttributes = liberafx::cpu_particle_batch_tests::onlyBatched = false;
             } else if (mode == "--select-error") {
                 // #359: particle 40 chooses the input that divides by zero.
                 if (++index >= argc-1) throw std::runtime_error("Supply the Select error fixture.");

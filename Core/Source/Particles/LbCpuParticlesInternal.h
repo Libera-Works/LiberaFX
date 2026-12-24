@@ -771,6 +771,7 @@ struct System final : ProgramTraits {
         BatchEvents* blockEvents) const noexcept;
     bool checkConstraints(const BatchWork& work, const BatchCommand& command, const std::uint32_t* particles,
         std::size_t size, std::size_t first) const noexcept;
+    void writeOwnAttributes(const BatchWork& work, const std::uint32_t* particles, std::size_t size, std::size_t first) noexcept;
     bool runColumnCommands(BatchWork& work, const std::uint32_t* particles, std::size_t size,
         std::size_t first, std::vector<std::uint32_t>* deaths, BatchEvents* blockEvents) noexcept;
     std::size_t runCompareCommands(BatchWork& work, const std::uint32_t* particles, std::size_t first,

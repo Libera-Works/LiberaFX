@@ -49,32 +49,54 @@ auto System::runBatchCommand(const BatchWork& work, const BatchCommand& command,
         if (blockEvents) blockEvents->publish(slot, data.id[slot], *plan.extra().signalOutputs[command.firstInput], {});
         return Result::Ok;
     case 0xC1: return readConstraint(work, command, slot, lane, blockEvents);
+    case 0x27:
+        if (command.attribute != kLbNoOwnAttribute)
+        {
+            const auto value = in(1, 0);
+            if (!std::isfinite(value)) return Result::InvalidArgument;
+            data.custom[command.attribute][slot] = value;
+            return Result::Ok;
+        }
+        [[fallthrough]];
     default:
     {
-        // Set Custom and the Location write: the particle callback itself, with the packed inputs.
+        // The Location write, and Set Custom with a calculated number: the particle callback itself, with the packed inputs.
         const auto* descriptor = plan.bindings[command.node].descriptor;
         if (descriptor == nullptr) return Result::UnknownCustomNode;
-        alignas(16) float inputs[kLbCustomMaxInputs * 16]{};
-        alignas(16) float constants[kLbCustomMaxInputs * 16]{};
+        // #500: the words of the inputs and nothing else is written (the whole room is 2 KB); no particle callback reads defaults.
+        alignas(16) float inputs[kLbCustomMaxInputs * 16];
         CustomValueSlot slots[kLbCustomMaxInputs];
         auto offset = std::uint32_t{0};
         for (auto input = 0u; input < command.inputCount; ++input)
         {
             const auto words = vmTypeWords(plan.inputTypes[command.firstInput + input]);
             slots[input] = {plan.inputTypes[command.firstInput + input], descriptor->inputIsColor[input], static_cast<std::uint16_t>(words), offset};
-            for (auto word = 0u; word < words; ++word) inputs[offset + word] = in(input, word);
+            for (auto word = 0u; word < packedWords(words); ++word) inputs[offset + word] = word < words ? in(input, word) : 0.0f;
             offset += packedWords(words);
         }
         auto invocation = CustomNodeInvocation{};
         invocation.inputs = inputs;
         invocation.inputCount = command.inputCount;
         invocation.inputSlots = slots;
-        invocation.constants = constants;
-        invocation.constantCount = offset;
         invocation.context = descriptor->context;
         setCurrent(slot);
         return descriptor->function(invocation);
     }
+    }
+}
+
+// #500: Set Custom, for the block. What it writes no other command reads, and no other command writes it: the writes
+// can wait until Move has not failed, so they need no copy of what was there.
+void System::writeOwnAttributes(const BatchWork& work, const std::uint32_t* particles, std::size_t size, std::size_t first) noexcept
+{
+    const auto& plan = *work.plan;
+    for (auto index = plan.generated; index < plan.commands.size(); ++index)
+    {
+        const auto& command = plan.commands[index];
+        if (command.operation != 0x27) continue;
+        const auto* in = work.column(plan.inputs[command.firstInput + 1]) + first;
+        auto* own = particleData.custom[command.attribute].data();
+        for (auto p = std::size_t{}; p < size; ++p) own[particles[p]] = in[p];
     }
 }
 
@@ -90,13 +112,19 @@ auto System::runColumnCommands(BatchWork& work, const std::uint32_t* particles, 
     const std::size_t stride = work.width;
     const auto* commands = plan.commands.data() + plan.generated;
     const auto* commandsEnd = plan.commands.data() + plan.commands.size();
-    auto move = false;
+    auto move = false, own = false;
     for (const auto* entry = commands; entry != commandsEnd; ++entry)
     {
         const auto& command = *entry;
         if (command.operation < 0x20 || command.operation > 0x26)
         {
             if (command.operation == 0xC1 && checkConstraints(work, command, particles, size, first)) continue;
+            if (command.operation == 0x27 && command.attribute != kLbNoOwnAttribute &&
+                finiteWords(work.column(plan.inputs[command.firstInput + 1]) + first, 1, size))
+            {
+                own = true;
+                continue;
+            }
             return false;
         }
         const auto* in = work.column(plan.inputs[command.firstInput]) + first;
@@ -184,6 +212,7 @@ auto System::runColumnCommands(BatchWork& work, const std::uint32_t* particles, 
         for (auto p = std::size_t{}; p < size; ++p) data.age[particles[p]] = ageSnapshot[p];
         return false;
     }
+    if (own) writeOwnAttributes(work, particles, size, first);
     if (deaths)
         for (auto p = std::size_t{}; p < size; ++p)
         {
@@ -235,6 +264,11 @@ auto System::runCompareCommands(BatchWork& work, const std::uint32_t* particles,
     for (auto index = std::size_t{}; index < plan.generated && ahead; ++index)
     {
         const auto& command = plan.commands[index];
+        if (command.operation == 0x27) // #500: any finite number
+        {
+            const auto* in = work.column(plan.inputs[command.firstInput + 1]);
+            for (auto p = first; p < first + size; ++p) ahead &= masked(work, command, p) || std::isfinite(in[p]);
+        }
         if (command.operation != 0x23 && command.operation != 0x24 && command.operation != 0x26) continue;
         for (auto word = 0u; word < (command.operation == 0x23 ? 2u : 1u); ++word)
         {

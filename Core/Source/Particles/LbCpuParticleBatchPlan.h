@@ -24,6 +24,8 @@ inline constexpr std::uint32_t kLbBatchMaxColumns = 4096;
 
 // #151: no mask column (a command every particle runs; a Compare whose Signal goes nowhere).
 inline constexpr std::uint32_t kLbNoMask = 0xffffffffu;
+// #500: the number of an own attribute (ParticleStorage::custom) is not a constant of the program that a particle has.
+inline constexpr std::uint32_t kLbNoOwnAttribute = 0xffffffffu;
 // Commands a plan may hold; a Signal flow that needs more stays on the interpreter.
 inline constexpr std::size_t kLbBatchMaxCommands = 256;
 
@@ -31,7 +33,7 @@ enum class BatchStepKind : std::uint8_t {
     Table,         // a VM table operation (op = LbVmOp)
     Time,          // #389 the time of the system's owner, one value for the step
     Curve,         // F-Curve sample (aux = first key, auxCount = key count; one input, or none for the owner's time)
-    Attribute,     // particle reads (op = particle operation 0x10..0x18)
+    Attribute,     // particle reads (op = particle operation 0x10..0x18; 0x19, an own attribute's number: aux = which)
     LifetimeColor, // fused lifetime colour (particle operation 0x49)
     Call,          // a stateless custom parameter node called per particle (also particle operations with `current`)
     CallBatch,     // a custom node's functionBatch entry over the block
@@ -66,13 +68,14 @@ struct BatchStep final {
 
 // Signal commands, in dispatch order: first those Compare nodes send, then the stage entry's. #151: one with a `mask`
 // column runs for the particles whose mask is not 0. Operations are the particle Signal operations (0x20 position .. 0x27
-// custom, 0x28 Emit Event, 0x98 location write, 0xC1 the Constraint Solver's settings).
+// own attribute, 0x28 Emit Event, 0x98 location write, 0xC1 the Constraint Solver's settings).
 struct BatchCommand final {
     std::uint8_t operation = 0;
     std::uint32_t node = 0;
     std::uint32_t firstInput = 0;
     std::uint8_t inputCount = 0;
     std::uint32_t mask = kLbNoMask;
+    std::uint32_t attribute = kLbNoOwnAttribute; // #500: Set Custom, which of the particle's own numbers it writes
 };
 
 // #151: a command that publishes an output Signal of the stage (Game I/O); firstInput indexes BatchExtras::signalOutputs.
@@ -219,7 +222,7 @@ struct ParticleBatchPlan final {
     }
     void addCommand(std::uint8_t operation, std::uint32_t node, std::uint32_t inputColumn, std::uint8_t type)
     {
-        commands.push_back({operation, node, static_cast<std::uint32_t>(inputs.size()), 1, kLbNoMask});
+        commands.push_back({operation, node, static_cast<std::uint32_t>(inputs.size()), 1, kLbNoMask, kLbNoOwnAttribute});
         inputs.push_back(inputColumn);
         inputTypes.push_back(type);
     }

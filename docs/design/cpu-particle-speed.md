@@ -840,7 +840,7 @@ A stage with Compare nodes runs on the batch path. Nothing changes in the packag
   that branch or merge need nothing more; a plan holds at most 256 commands, and a flow that could overflow the
   program's Signal queue stays on the interpreter.
 - **Running them.** A block in which no particle sends runs as before. Otherwise the masked commands run first for the
-  whole block when none can fail (their inputs are checked before); with Particle Move, Set Custom or a Location write
+  whole block when none can fail (their inputs are checked before); with Particle Move or a Location write
   among them, or Emit Event in the entry's flow, the block goes particle by particle, so the first error and the events
   come in the interpreter's order.
 - **Emit Event** (0x28) records the particle as it is at that moment, so a block keeps the points
@@ -889,6 +889,29 @@ for `HitFlash`).
 | engine-fountain-template | 8 | 0.1694 | 0.1714 | +0.7 % |
 
 The solver's code stays out of `runColumnCommands`: inside it, effects without a solver took 2–4 % longer.
+
+### Own attributes, and which nodes may use threads (#500, 2026-12-25)
+
+A swarm of 4,104 particles that reads 22 numbers of its own attributes and writes 6 took 5.7 ms a frame, on one thread whatever
+the host offered. Three causes, three changes. No package changes, and every result keeps its bits.
+
+- **What a node reads is part of its definition.** `CustomNodeDescriptor::reads` says what the result of a Parameter node follows
+  from beside its inputs: nothing (`Inputs`), what is the same for the whole step (`Step`: the host's quality and finish state,
+  Point Set counts, the seeds of the instance), or clocks (`Time`). `isPureCustomNode` asks for it; before, it had a list of ids that
+  ended at 47 of the 65 arithmetic nodes and had no quaternion, Random, noise or Collide node. One node outside the list kept the
+  whole stage on one thread, ran for every particle where all share its inputs, and could not follow a Signal of the same step.
+  `Unstated` is the default, so a host's own node is treated as before until it states what it reads. `BuiltinMathTests` refuses
+  a Core node without state that states nothing, and calls each one with other clocks, seeds and quality to see that it is true.
+- **A read is a column.** The number of an own attribute is a constant of the program, so the plan knows the column
+  (`BatchStepKind::Attribute`, op 0x19) and copies it. A Vector3 is still three steps: a step costs a few ns for up to 1,024
+  particles, and joining them would need a new instruction.
+- **A write is a column.** `BatchCommand::attribute` names it. Nothing else in the entry's flow reads or writes own attributes, so
+  the block writes them after Particle Move has not failed (`writeOwnAttributes`) and keeps no copy. A write that a Compare sends
+  no longer sends the block particle by particle either.
+- A number that is calculated, or that the particle does not have, still goes through the node's callback, which reports the error.
+  That call cleared 2 KB for each particle; it now writes only the words of its inputs.
+
+Tests: `CpuOwn-values` and `CpuOwn-late-error` (Move fails for particle 40 after the writes) against the interpreter on 1, 2 and 8 lanes.
 
 ### Steps every particle shares (#270 B, 2026-12-19)
 

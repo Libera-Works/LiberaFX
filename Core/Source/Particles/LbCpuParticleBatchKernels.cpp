@@ -732,6 +732,12 @@ auto System::runBatchSteps(BatchWork& work, std::size_t firstStep, std::size_t l
                 if (updatesSpreadBirths()) for (auto p = std::size_t{}; p < size; ++p) out[p] = static_cast<float>(deltaOf(particles[p]));
                 else std::fill_n(out, size, static_cast<float>(stepDelta));
                 break;
+            case 0x19: // #500: one column, whichever of the attribute's numbers it is
+            {
+                const auto* own = data.custom[step.aux].data();
+                for (auto p = std::size_t{}; p < size; ++p) out[p] = own[particles[p]];
+                break;
+            }
             default: return Result::InvalidArgument;
             }
             const auto count = step.op <= 0x11 ? 3u : step.op == 0x12 ? 4u : step.op == 0x13 ? 2u : 1u;
