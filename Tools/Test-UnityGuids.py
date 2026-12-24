@@ -73,6 +73,12 @@ def main():
             if path.removesuffix(".meta") not in tracked:
                 problems.append(f"{path}: its file is gone (move the .meta with the file)")
             continue
+        if "/Samples~/" in path:
+            # A scene of a sample names its files by GUID, and the .meta of a model holds its import settings. Unity writes it.
+            needed += 1
+            if path + ".meta" not in tracked:
+                problems.append(f"{path}: no tracked .meta (the one that Unity wrote, with git add -f)")
+            continue
         if Path(path).suffix not in IMPORTER or path.startswith(NOT_SHIPPED):
             continue
         text = (root / path).read_text(encoding="utf-8-sig")

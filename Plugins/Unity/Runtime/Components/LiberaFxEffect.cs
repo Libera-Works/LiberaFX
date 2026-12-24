@@ -759,6 +759,7 @@ namespace LiberaFx.Unity
                         rootRenderScope.QualityTier = GpuQualityTier();
                         WatchFixedStepInputs(current);
                         rootRenderScope.Initialize(current, 0);
+                        frameInputsFrame = -1; // #449: an animation can still move the owner before the first step of this frame
                         DrainEvents(current); // #290: the start step's Output Signals come with the next advance, not inside Play
                         break;
                     }

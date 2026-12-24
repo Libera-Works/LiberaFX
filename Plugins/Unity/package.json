@@ -5,6 +5,13 @@
   "description": "Portable native runtime adapters, package assets and GPU rendering for LIBERA FX. See USAGE.txt for verified engine/backend coverage and native plugin installation.",
   "unity": "6000.0",
   "keywords": [ "vfx", "liberafx" ],
+  "samples": [
+    {
+      "displayName": "Effects in animations",
+      "description": "A figure walks with dust at each step and strikes with a trail on its blade, played by a Timeline (needs com.unity.timeline).",
+      "path": "Samples~/EffectsInAnimations"
+    }
+  ],
   "dependencies": {
     "com.unity.modules.jsonserialize": "1.0.0"
   }

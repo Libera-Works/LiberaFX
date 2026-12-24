@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: 598300e5dbc05db4cabb4a6ac0fb06cb
+ScriptedImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 2
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+  script: {fileID: 11500000, guid: 0f53fbc3730f41f0afe0b4796e975b5c, type: 3}
+  texturesAndMaterials: 0
+  textureAssets: []
+  resourceOverrides: []
+  materialOverrides: []
+  softLibraries: []

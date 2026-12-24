@@ -307,6 +307,16 @@
       },
       "timeoutSeconds": 600
     },
+    "LiberaFx.Unity.Editor.LiberaAnimationSampleVerification.Run": {
+      "$comment": "#287 the shipped sample for effects in animations: every landing has its dust and every cut its trail, on the blade, at 60, 30 and 47 frames a second.",
+      "group": true,
+      "loop": true,
+      "env": {
+        "LIBERAFX_UNITY_SAMPLE_FIXTURES": "{fixtures}/samples"
+      },
+      "draws": true,
+      "timeoutSeconds": 600
+    },
     "LiberaFx.Unity.Editor.LiberaClipVerification.Run": {
       "group": true,
       "loop": true,
