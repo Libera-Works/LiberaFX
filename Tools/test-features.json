@@ -3438,6 +3438,7 @@
         "Editor/Services/Samples/ParticleSamples.PointFile.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.PointFile*.cs",
         "Editor/ViewModels/Graph/PointFileImportViewModel.cs",
+        "Editor/Services/Native/CoreRandom.cs",
         "Editor/ViewModels/Panels/PointFileValueRow.cs",
         "Editor/Views/Graph/LayerFlowView.PointFiles.cs",
         "Editor/Views/PointSets/PointFileImport*.cs",

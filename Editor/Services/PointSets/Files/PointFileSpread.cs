@@ -1,3 +1,5 @@
+using LiberaFx.Services.Native;
+
 namespace LiberaFx.Services.PointSets.Files;
 
 /// <summary>
@@ -119,7 +121,7 @@ internal static class PointFileSpread
 
     /// <summary>A fixed number from 0 up to 1 for the n-th question of a point.</summary>
     private static double Random(int seed, int point, int question) =>
-        PointFileImport.Mix(PointFileImport.Mix(PointFileImport.Mix((uint)seed + 0x9e3779b9) + (uint)point) + (uint)question + 0x85ebca6b) / 4294967296d;
+        CoreRandom.Unit((uint)seed, (uint)point, (uint)question);
 
     /// <summary>The points so far, found by the box that they lie in; a box is as wide as the distance that is asked for.</summary>
     private sealed class Neighbours(double[] positions, int count, double radius)

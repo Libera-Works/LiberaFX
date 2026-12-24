@@ -89,6 +89,8 @@ per-node "ignore the instance seed" yet (`docs/design/game-seed.md`, request 2b)
 | Emitter shapes (the formulas of Emit from Shape: Box, Sphere, Circle) | particle | `0xffffff01` | Box: axis; Sphere: 0 z, 1 angle, 2 radius; Circle: 0 angle |
 | Point Set Sample | particle | `0xffffff02` | 3 × Stream setting + 0..2 |
 | The particle's random value: CPU material value standard[3], Render Particle Seed, Particle Points UV0.y, GPU sprite channel 19 | particle | `0xffffff03` | 0 |
+| Point File, points spread over the faces (when the editor reads the file) | the card's Seed | the point | 3 × the try + 0..2 |
+| Point File, a cloud of too many points: which one of each group stays | 0 | the group | 0 |
 
 The sample indices from `0xffffff01` are reserved for built-in draws; the automatic Sample Indices of Random nodes stay
 below 2^24.

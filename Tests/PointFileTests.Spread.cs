@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Bake;
+using LiberaFx.Services.Native;
 using LiberaFx.Services.PointSets.Files;
 
 namespace LiberaFx.Tests;
@@ -65,6 +66,12 @@ internal static partial class PointFileTests
         foreach (var (row, at) in baked.Values.Chunk(BakeFile.PointChannels).Select((row, at) => (row, at)))
             Require(Near(row[4], up) && Near(row[10], -row[0] / 2) && Near(row[11], 1 - row[2] / 2) && Near(baked.Columns[0].Values[at], -row[0], 1e-3), "Normal, UV and values follow the place.");
         Require(baked.Columns[1].Values.Chunk(4).All(turn => Near(turn[3], 1) && turn[..3].All(lane => lane == 0)), "A rotation is one of the file's.");
+
+        // The chance is the one of LIBERA FX: the seed, the point and the number of the question (#395).
+        var triangle = Encoding.ASCII.GetBytes("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
+        var one = Rows(PointFileImport.Import("one.obj", triangle, new PointFileSettings(2, 3) { Surface = true, Count = 1, Seed = 7 }))[0];
+        var (side, along) = (Math.Sqrt(CoreRandom.Unit(7, 0, 1)), CoreRandom.Unit(7, 0, 2));
+        Require(Near(Math.Abs(one[0]), side * (1 - along)) && Near(Math.Abs(one[1]), side * along), $"The shared random rule places the point: {string.Join(' ', one[..3])}, not {side * (1 - along)} {side * along}.");
 
         // Fixed: the same points for the same file, count and seed, others for another seed.
         Require(Read(file, with).Bytes.AsSpan().SequenceEqual(Read(file, with).Bytes) && !Read(file, with).Bytes.AsSpan().SequenceEqual(Read(file, with with { Seed = 1 }).Bytes), "The seed decides the points.");

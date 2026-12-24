@@ -4,6 +4,7 @@ using System.Text;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Bake;
 using LiberaFx.Services.Files;
+using LiberaFx.Services.Native;
 
 namespace LiberaFx.Services.PointSets.Files;
 
@@ -267,19 +268,10 @@ public static class PointFileImport
         {
             var start = (int)((long)i * good.Count / most);
             var end = (int)((long)(i + 1) * good.Count / most);
-            kept[i] = good[start + (int)(Mix((uint)i) % (uint)(end - start))];
+            // By chance, so that a scan written in rows does not show a pattern.
+            kept[i] = good[start + (int)(CoreRandom.Word(0, (uint)i) % (uint)(end - start))];
         }
         return kept;
-    }
-
-    // A fixed mixing of a number, so that a scan written in rows does not show a pattern.
-    internal static uint Mix(uint value)
-    {
-        value ^= value >> 16;
-        value *= 0x7feb352d;
-        value ^= value >> 15;
-        value *= 0x846ca68b;
-        return value ^ (value >> 16);
     }
 
     private static float Finite(float[]? values, int at, float missing) => values is not null && float.IsFinite(values[at]) ? values[at] : missing;
