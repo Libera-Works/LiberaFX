@@ -4917,6 +4917,10 @@
         {
           "from": "sd/gpu-scene-depth.lfxp",
           "to": "gpu-scene-depth.lfxp"
+        },
+        {
+          "from": "sd/gpu-scene-depth-long.lfxp",
+          "to": "gpu-scene-depth-long.lfxp"
         }
       ],
       "repoFiles": [],

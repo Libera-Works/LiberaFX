@@ -474,7 +474,7 @@ auto System::ParticleOps::collideSceneDepth(System& system, const Callback& cont
     const auto in = [&call](unsigned input, unsigned lane) { return static_cast<double>(call.inputs[input * 4 + lane]); };
     const double position[3] = {in(0, 0), in(0, 1), in(0, 2)}, velocity[3] = {in(1, 0), in(1, 1), in(1, 2)};
     const auto response = scene_depth::collide(system.fieldSpace->sceneDepth, system.fieldSpace->sceneWorld,
-        system.fieldSpace->sceneInverse, position, velocity, in(2, 0), in(3, 0), in(4, 0), in(5, 0));
+        system.fieldSpace->sceneInverse, position, velocity, in(2, 0), in(3, 0), in(4, 0), in(5, 0), system.stepDelta);
     for (auto lane = 0u; lane < 3; ++lane)
     {
         call.outputs[call.outputSlots[0].offset + lane] = static_cast<float>(response.position[lane]);

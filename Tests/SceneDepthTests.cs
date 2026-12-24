@@ -108,9 +108,9 @@ internal static class SceneDepthTests
 
         // The lowered math, evaluated with the SDF's distance and normal: a particle 0.02 above the plane moving down.
         var collide = new GpuNode { Id = "c", Op = GpuOp.SceneCollide, Type = GpuType.Float3, Inputs = ["p", "v", "s"], Resource = "Ground" };
-        double[] Evaluate(int output)
+        double[] Evaluate(int output, double height = .02)
         {
-            var values = new Dictionary<string, double[]> { ["p"] = [1, .02, 0], ["v"] = [2, -3, 0], ["s"] = [.05, .5, .1] };
+            var values = new Dictionary<string, double[]> { ["p"] = [1, height, 0], ["v"] = [2, -3, 0], ["s"] = [.05, .5, .1] };
             foreach (var node in LiberaFx.Services.Gpu.GpuSdfCollide.Expand(collide with { ComponentIndex = output }))
             {
                 double[] In(int i) => values[node.Inputs[i]];
@@ -136,6 +136,8 @@ internal static class SceneDepthTests
         static bool Near(double[] a, double[] b) => a.Length == b.Length && a.Zip(b).All(pair => Math.Abs(pair.First - pair.Second) < 1e-9);
         Require(Near(Evaluate(0), [1, .05, 0]) && Near(Evaluate(1), [1.8, 1.5, 0]) && Near(Evaluate(2), [1]),
             $"SDF Collide pushes out to the radius and bounces: {string.Join(",", Evaluate(0))} / {string.Join(",", Evaluate(1))} / {Evaluate(2)[0]}.");
+        // #496: every depth inside counts, so a long step does not take a particle through the ground.
+        Require(Near(Evaluate(0, -5), [1, .05, 0]) && Near(Evaluate(1, -5), [1.8, 1.5, 0]) && Near(Evaluate(2, -5), [1]), "SDF Collide brings back a particle deep in the ground.");
     }
 
     // Unreal acceptance (Libera.Runtime.SceneDepth): sixteen GPU particles fall from z = 2 onto the
@@ -149,6 +151,10 @@ internal static class SceneDepthTests
         File.WriteAllBytes(Path.Combine(directory, "gpu-scene-depth.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(falling)));
         // #404: the same at the owner's place, so that two of them read different parts of the picture.
         File.WriteAllBytes(Path.Combine(directory, "gpu-scene-depth-placed.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(WorldFieldTests.OwnerPlaced(falling))));
+        // #496: played in steps of 150 ms.
+        var longSteps = Falling(LongSpawn, LongUpdate);
+        File.WriteAllBytes(Path.Combine(directory, "gpu-scene-depth-long.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(longSteps)));
+        File.WriteAllText(Path.Combine(directory, "gpu-scene-depth-long.node.txt"), longSteps.Nodes.Single(node => node.KindDomain == "GpuParticle").Id.ToString("D"));
         // Unity binds GPU programs by node id.
         File.WriteAllText(Path.Combine(directory, "gpu-scene-depth.node.txt"), falling.Nodes.Single(node => node.KindDomain == "GpuParticle").Id.ToString("D"));
         // #175 CPU scene-depth collision: CollideFixtures.SceneDepth (sparks from 1.2 m onto the injected floor) and
@@ -164,20 +170,44 @@ internal static class SceneDepthTests
             sparks with { Nodes = [.. sparks.Nodes, start, hit], Connections = [.. sparks.Connections, new(start.Id, hit.Id, "signal", "then")] })));
     }
 
-    private static GraphSnapshot Falling()
+    private const string FallSpawn = """
+        @Position = float3(0, 0, 2);
+        @Velocity = float3(0, 0, 0);
+        @Lifetime = 100;
+        @Size = float2(0.1, 0.1);
+        @Color = float4(1, 1, 1, 1);
+        """;
+
+    // #496, three kinds of particles, told apart by x. 0: falls onto the plane z = 0 and moves about 1 m in the step that meets it.
+    // 1: comes from behind the plane at 6 m/s towards the camera. 2: is behind the plane and flies away from the camera.
+    // Kinds 1 and 2 never hit: at every time z of 1 plus twice z of 2 is -2.7. Color.y counts the hits.
+    private const string LongSpawn = """
+        let kind = floor(random(@Seed, 1u) * 2.999);
+        let back = lessthan(kind, 1.5);
+        let falls = lessthan(kind, 0.5);
+        @Position = float3(kind, 0, select(falls, 2.4, select(back, -1.5, -0.6)));
+        @Velocity = float3(0, 0, select(falls, 0, select(back, 6, -3)));
+        @Lifetime = 100;
+        @Size = float2(0.1, 0.1);
+        @Color = float4(0, 0, 0, 1);
+        """;
+    private const string LongUpdate = """
+        let v = @Velocity + float3(0, 0, select(lessthan(@Position.x, 0.5), -9.8, 0)) * dt;
+        let p = @Position + v * dt;
+        let settings = float3(0.05, 0.5, 0.1);
+        @Position = collide("Scene:position", p, v, settings);
+        @Velocity = collide("Scene:velocity", p, v, settings);
+        @Color = float4(0, @Color.y + collide("Scene:hit", p, v, settings), 0, 1);
+        """;
+
+    private static GraphSnapshot Falling(string spawnText = FallSpawn, string updateText = Fall)
     {
-        var spawn = GpuDsl.Compile("""
-            @Position = float3(0, 0, 2);
-            @Velocity = float3(0, 0, 0);
-            @Lifetime = 100;
-            @Size = float2(0.1, 0.1);
-            @Color = float4(1, 1, 1, 1);
-            """, "spawn", KernelStage.Spawn);
+        var spawn = GpuDsl.Compile(spawnText, "spawn", KernelStage.Spawn);
         var state = new GpuEditorState();
         state = state with
         {
             ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white"),
-            Program = state.Program with { Capacity = 16, InitialBurst = 16, SpawnRate = 0, Kernels = [spawn, GpuDsl.Compile(Fall, "update", KernelStage.Update)] }
+            Program = state.Program with { Capacity = 16, InitialBurst = 16, SpawnRate = 0, Kernels = [spawn, GpuDsl.Compile(updateText, "update", KernelStage.Update)] }
         };
         var definition = Definition("GpuParticle");
         var id = Guid.NewGuid();

@@ -1465,6 +1465,16 @@
       "draws": true,
       "timeoutSeconds": 900
     },
+    "LiberaFx.Unity.Editor.LiberaSceneDepthVerification.RunLongSteps": {
+      "group": true,
+      "loop": true,
+      "env": {
+        "LIBERAFX_UNITY_SCENE_DEPTH_FIXTURES": "{fixtures}/sd"
+      },
+      "draws": true,
+      "timeoutSeconds": 900,
+      "$comment": "#496: steps of 150 ms."
+    },
     "LiberaFx.Unity.Editor.LiberaSceneDepthVerification.RunCapture": {
       "group": true,
       "loop": true,

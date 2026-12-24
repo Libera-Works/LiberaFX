@@ -53,8 +53,7 @@ namespace LiberaFx.Unity.Editor
             if (!SessionState.GetBool(Key, false) || state != PlayModeStateChange.EnteredPlayMode) return;
             try
             {
-                // Batch mode: one 1/60 s step a frame, as Unreal and Godot. Uneven long frames (0.15 s) let a fast spark
-                // step past the one-pixel floor between two checks.
+                // Batch mode: one 1/60 s step a frame, as Unreal and Godot, so that every run plays the same steps.
                 Time.captureFramerate = 60;
                 var directory = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_SCENE_DEPTH_FIXTURES");
                 Require(!string.IsNullOrEmpty(directory) && Directory.Exists(directory), "Set LIBERAFX_UNITY_SCENE_DEPTH_FIXTURES.");

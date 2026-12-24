@@ -73,6 +73,9 @@ Compare (Hit > 0.5) → Emit Event feeds [Event Points](event-points.md) (#152),
 **Collide Scene Depth** (CPU op `0x76`) is the CPU form of the GPU `LiberaGpuSceneDepth` / `LiberaGpuSceneCollide`
 steps (`Core/Source/Collision/LbSceneDepthCollide.cpp`, the same projection, neighbour normal, thickness and
 response), computed in the particle's space so distances stay in effect units.
+A particle also touches when it was in front of the surface one step before (#496): height > -max(Thickness,
+-(v·n) dt), with the dt of this step (0 in Spawn). A way shorter than Thickness gives the same bits as before. On an
+SDF Field every depth inside counts already, so only a whole shape thinner than one step can be passed.
 Contact and push-out use the height above the plane through the surface point (along its normal), not the
 distance along the view ray: pushing to the view-ray point moved a resting particle sideways, off the view axis,
 on every step it touched, so at high frame rates sparks slid out of the view (found in Unity batchmode). The

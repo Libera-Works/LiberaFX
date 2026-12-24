@@ -31,7 +31,7 @@ namespace LiberaFx.Unity.Editor
         static float startTime;
         static int startFrame;
         static string passed;
-        static bool capture, chosen;
+        static bool capture, longSteps, chosen;
         static Camera first;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "scene-depth-verification.txt");
 
@@ -44,6 +44,9 @@ namespace LiberaFx.Unity.Editor
 
         /// <summary>The depth of the main camera, in URP with its Depth Texture on.</summary>
         public static void RunUrp() => Start("URP");
+
+        /// <summary>#496: gpu-scene-depth-long.lfxp in steps of 150 ms. One moves about 1 m, far more than Thickness, when it meets the ground.</summary>
+        public static void RunLongSteps() => Start("long");
 
         static void Start(string pipeline)
         {
@@ -66,14 +69,15 @@ namespace LiberaFx.Unity.Editor
             try
             {
                 // Collide looks once in a step. A frame of 50 ms and more, as on a busy machine, takes a particle past the ground and its Thickness.
-                Time.captureFramerate = 60;
                 var directory = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_SCENE_DEPTH_FIXTURES");
                 Require(!string.IsNullOrEmpty(directory) && Directory.Exists(directory), "Set LIBERAFX_UNITY_SCENE_DEPTH_FIXTURES.");
                 var pipeline = SessionState.GetString(ModeKey, "");
-                capture = pipeline.Length > 0;
-                var bytes = File.ReadAllBytes(Path.Combine(directory, capture ? "gpu-scene-depth-placed.lfxp" : "gpu-scene-depth.lfxp"));
+                longSteps = pipeline == "long";
+                capture = pipeline.Length > 0 && !longSteps;
+                Time.captureDeltaTime = longSteps ? .15f : 1f / 60;
+                var bytes = File.ReadAllBytes(Path.Combine(directory, longSteps ? "gpu-scene-depth-long.lfxp" : capture ? "gpu-scene-depth-placed.lfxp" : "gpu-scene-depth.lfxp"));
                 bytes[28] = 0; // Root GPU particles need a manually ended root, as on Unreal.
-                var node = File.ReadAllText(Path.Combine(directory, "gpu-scene-depth.node.txt")).Trim();
+                var node = File.ReadAllText(Path.Combine(directory, longSteps ? "gpu-scene-depth-long.node.txt" : "gpu-scene-depth.node.txt")).Trim();
                 previousPipeline = GraphicsSettings.defaultRenderPipeline;
                 if (pipeline == "URP") LiberaVisualScene.UsePipeline(LiberaVisualScene.SavedUrp());
                 Require(!capture || (GraphicsSettings.currentRenderPipeline != null) == (pipeline == "URP"), "The pipeline in use is " + pipeline + ".");
@@ -131,7 +135,7 @@ namespace LiberaFx.Unity.Editor
             try
             {
                 var report = capture ? "depth: " + LiberaFxSceneDepth.Describe() + "\n" : "";
-                foreach (var (effect, ground) in effects) report += Fallen(effect, ground, report);
+                foreach (var (effect, ground) in effects) report += longSteps ? LongSteps(effect) : Fallen(effect, ground, report);
                 if (capture)
                 {
                     report += GraphicsSettings.currentRenderPipeline == null ? BuiltInWays() : UrpWays();
@@ -256,14 +260,33 @@ namespace LiberaFx.Unity.Editor
             return report;
         }
 
-        // What the effect's particles did, or an error when they did not fall onto the ground.
-        static string Fallen(LiberaFxEffect effect, float ground, string before)
+        static LiberaGpuParticle[] Alive(LiberaFxEffect effect)
         {
             var gpu = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>();
             Require(gpu.Length == 1, "The effect runs one GPU Particle.");
             var particles = new LiberaGpuParticle[gpu[0].Capacity];
             gpu[0].ReadbackForDiagnostics(particles);
-            var alive = particles.Where(p => p.Alive).ToArray();
+            return particles.Where(p => p.Alive).ToArray();
+        }
+
+        // Kind (x) 0 falls onto the ground z = 0, 1 comes from behind it towards the camera, 2 flies away behind it (LongSpawn in
+        // Tests/SceneDepthTests.cs). Color.y = the hits so far.
+        static string LongSteps(LiberaFxEffect effect)
+        {
+            var alive = Alive(effect);
+            var kinds = Enumerable.Range(0, 3).Select(kind => alive.Where(p => Mathf.RoundToInt(p.Position.x) == kind).ToArray()).ToArray();
+            var report = string.Join(", ", alive.Select(p => $"({p.Position.x:F0}: z {p.Position.z:F4}, hits {p.Color.y})")) + "\n";
+            Require(alive.Length == 16 && kinds.All(kind => kind.Length > 0), "Every particle is alive, and there are three kinds: " + report);
+            Require(kinds[0].All(p => p.Position.z > 0 && p.Position.z < 2.4f && p.Color.y > 0), "No particle fell through the ground: " + report);
+            Require(kinds[1].Concat(kinds[2]).All(p => p.Color.y == 0), "A particle behind the ground is not caught: " + report);
+            Require(kinds[1].All(p => p.Position.z > 0) && Mathf.Abs(kinds[1][0].Position.z + 2 * kinds[2][0].Position.z + 2.7f) < 1e-3f, "The particles behind the ground fly on: " + report);
+            return report;
+        }
+
+        // What the effect's particles did, or an error when they did not fall onto the ground.
+        static string Fallen(LiberaFxEffect effect, float ground, string before)
+        {
+            var alive = Alive(effect);
             var report = $"ground {ground}: alive {alive.Length}";
             if (alive.Length > 0)
                 report += $", z {alive.Min(p => p.Position.z):F4} .. {alive.Max(p => p.Position.z):F4}, particle 0 distance {alive[0].Color.x:F4} inside {alive[0].Color.y} hit {alive[0].Color.z}";
@@ -281,7 +304,7 @@ namespace LiberaFx.Unity.Editor
         static void Finish(Exception error)
         {
             SessionState.EraseBool(Key);
-            Time.captureFramerate = 0;
+            Time.captureDeltaTime = 0;
             LiberaFxSceneDepth.Release();
             if (SessionState.GetString(ModeKey, "") == "URP") LiberaVisualScene.UsePipeline(previousPipeline);
             SessionState.EraseString(ModeKey);

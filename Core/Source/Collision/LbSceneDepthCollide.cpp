@@ -102,7 +102,7 @@ auto sample(const Image& image, const Matrix& localToWorld, const Matrix& worldT
 }
 
 auto collide(const Image* image, const Matrix& localToWorld, const Matrix& worldToLocal, const double position[3],
-    const double velocity[3], double radius, double bounce, double friction, double thickness) noexcept -> Response
+    const double velocity[3], double radius, double bounce, double friction, double thickness, double stepTime) noexcept -> Response
 {
     auto response = Response{};
     for (auto k = 0; k < 3; ++k)
@@ -119,10 +119,11 @@ auto collide(const Image* image, const Matrix& localToWorld, const Matrix& world
     // every step it touched.
     const auto height = (position[0] - hit.surface[0]) * hit.normal[0] + (position[1] - hit.surface[1]) * hit.normal[1] +
                         (position[2] - hit.surface[2]) * hit.normal[2];
-    if (!(height < reach && height > -thickness)) return response;
+    const auto normalSpeed = velocity[0] * hit.normal[0] + velocity[1] * hit.normal[1] + velocity[2] * hit.normal[2];
+    // #496: a particle that was in front of the surface one step ago has hit it, however far behind it is now.
+    if (!(height < reach && height > -std::max(thickness, -normalSpeed * stepTime))) return response;
     response.hit = 1;
     for (auto k = 0; k < 3; ++k) response.position[k] = position[k] + hit.normal[k] * (reach - height);
-    const auto normalSpeed = velocity[0] * hit.normal[0] + velocity[1] * hit.normal[1] + velocity[2] * hit.normal[2];
     if (normalSpeed < 0.0)
     {
         const auto keep = 1.0 - std::clamp(friction, 0.0, 1.0);

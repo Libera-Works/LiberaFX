@@ -239,7 +239,7 @@ In a GPU Particle kernel, **Collide** also works on an SDF Field, with the outpu
 
 ## Collide with the scene (Scene Depth)
 
-**Scene Depth** (World Field graph) is a field made from the depth of what the camera sees, so GPU particles can hit the floor, walls and characters on screen. Give it a **Field name**. **Thickness** is how far behind a surface still counts as inside it; anything deeper is treated as being behind the object, not in it.
+**Scene Depth** (World Field graph) is a field made from the depth of what the camera sees, so GPU particles can hit the floor, walls and characters on screen. Give it a **Field name**. **Thickness** is how far behind a surface still counts as inside it; anything deeper is treated as being behind the object, not in it. **Collide** also catches a particle that was in front of the surface one step before, so fast particles do not fall through when a frame takes long.
 
 In a GPU Particle kernel:
 

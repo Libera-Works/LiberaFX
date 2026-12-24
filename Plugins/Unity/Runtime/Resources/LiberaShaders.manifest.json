@@ -1259,7 +1259,7 @@
       "moduleVersion": 9,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuParticle.compute",
-      "textHash": "050e936273a0eac23b443ea5c2bcd8d57f99f9ae67378dc48ce7039271305130",
+      "textHash": "11d0734e60a59a9c1da5690115d93722805c1f8cc8614ca53d723e4aa4429e40",
       "bindings": [
         {
           "name": "Particles",

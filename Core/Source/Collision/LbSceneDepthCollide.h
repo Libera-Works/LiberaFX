@@ -48,8 +48,9 @@ struct Response final
     double hit = 0;
 };
 
-// The GPU Collide response: touching when -thickness < distance < radius; position on the surface pushed out by the
+// The GPU Collide response: touching when -thickness < distance < radius, or when the particle was in front of the
+// surface one step (stepTime seconds) ago (#496); position on the surface pushed out by the
 // radius; velocity bounced and slowed while moving into it. All in the particle's space; no image = no contact.
 auto collide(const Image* image, const Matrix& localToWorld, const Matrix& worldToLocal, const double position[3],
-    const double velocity[3], double radius, double bounce, double friction, double thickness) noexcept -> Response;
+    const double velocity[3], double radius, double bounce, double friction, double thickness, double stepTime) noexcept -> Response;
 } // namespace liberafx::scene_depth

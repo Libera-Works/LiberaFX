@@ -26,26 +26,33 @@
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaSceneDepthTest, "Libera.Runtime.SceneDepth",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FLiberaSceneDepthTest::RunTest(const FString &)
+// #496: gpu-scene-depth-long.lfxp in steps of 150 ms, below.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaSceneDepthLongStepsTest, "Libera.Runtime.SceneDepthLongSteps",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+namespace LiberaSceneDepthTests
+{
+// Plays a fixture of 16 GPU particles over the injected plane and reads its particles. False: skipped or failed, as the test says.
+bool Play(FAutomationTestBase &test, const TCHAR *file, float stepTime, int32 steps, TArray<uint8> &particles)
 {
     FString directory;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaSceneDepthFixtures="), directory))
     {
-        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaSceneDepthFixtures"));
+        return LiberaTestSkip::MissingArgument(test, TEXT("LiberaSceneDepthFixtures"));
     }
     if (GUsingNullRHI)
     {
-        return LiberaTestSkip::Skip(*this, TEXT("rhi:real"), TEXT("Scene Depth needs a real RHI."));
+        return LiberaTestSkip::Skip(test, TEXT("rhi:real"), TEXT("Scene Depth needs a real RHI."));
     }
     TArray<uint8> bytes;
-    if (!TestTrue(TEXT("Read package"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("gpu-scene-depth.lfxp")))))
+    if (!test.TestTrue(TEXT("Read package"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, file))))
     {
         return false;
     }
     // Root GPU particles need a manually ended root, as in the GPU fixture test.
     bytes[28] = 0;
     auto *package = NewObject<ULiberaSpawnableAsset>();
-    if (!TestEqual(TEXT("Accept package"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok))
+    if (!test.TestEqual(TEXT("Accept package"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok))
     {
         return false;
     }
@@ -57,7 +64,7 @@ bool FLiberaSceneDepthTest::RunTest(const FString &)
                     .CreateAISystem(false)
                     .ShouldSimulatePhysics(false);
     auto *world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
-    if (!TestNotNull(TEXT("Isolated game world"), world))
+    if (!test.TestNotNull(TEXT("Isolated game world"), world))
     {
         return false;
     }
@@ -83,9 +90,9 @@ bool FLiberaSceneDepthTest::RunTest(const FString &)
     effect->RegisterComponent();
     const auto prepared = effect->Prewarm();
     const auto played = effect->Play();
-    if (!TestEqual(TEXT("Prepare"), prepared, ELiberaRuntimeResult::Ok) || !TestEqual(TEXT("Play"), played, ELiberaRuntimeResult::Ok))
+    if (!test.TestEqual(TEXT("Prepare"), prepared, ELiberaRuntimeResult::Ok) || !test.TestEqual(TEXT("Play"), played, ELiberaRuntimeResult::Ok))
     {
-        AddInfo(effect->LastError);
+        test.AddInfo(effect->LastError);
         return false;
     }
     auto findGpu = [&]() -> ULiberaGpuEffectRuntime *
@@ -106,30 +113,41 @@ bool FLiberaSceneDepthTest::RunTest(const FString &)
     TArray<float> depth;
     depth.Init(5.0f, size * size);
     const FMatrix worldToView(FPlane(1, 0, 0, 0), FPlane(0, 1, 0, 0), FPlane(0, 0, -1, 5), FPlane(0, 0, 0, 1));
-    for (auto step = 0; step < 60; ++step)
+    for (auto step = 0; step < steps; ++step)
     {
-        effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
+        effect->TickComponent(stepTime, LEVELTICK_All, &effect->PrimaryComponentTick);
         effect->UpdateOwnerPresentation();
-        FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
+        FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, stepTime);
         if (step == 0)
         {
             auto *gpu = findGpu();
-            if (!TestNotNull(TEXT("The effect runs its GPU particles"), gpu) ||
-                !TestTrue(TEXT("Inject the scene depth"), gpu->SetSceneDepthForTest(depth, size, size, worldToView, 1, 1)))
+            if (!test.TestNotNull(TEXT("The effect runs its GPU particles"), gpu) ||
+                !test.TestTrue(TEXT("Inject the scene depth"), gpu->SetSceneDepthForTest(depth, size, size, worldToView, 1, 1)))
             {
                 return false;
             }
         }
     }
     FlushRenderingCommands();
-    TestTrue(FString::Printf(TEXT("No error (%s)"), *effect->LastError), effect->LastError.IsEmpty());
+    test.TestTrue(FString::Printf(TEXT("No error (%s)"), *effect->LastError), effect->LastError.IsEmpty());
     auto *gpu = findGpu();
-    TArray<uint8> particles;
     FString report;
-    if (!TestNotNull(TEXT("GPU runtime"), gpu) || !TestTrue(TEXT("GPU particle readback"), gpu->ReadParticlesForTest(16, particles, report)))
+    if (!test.TestNotNull(TEXT("GPU runtime"), gpu) || !test.TestTrue(TEXT("GPU particle readback"), gpu->ReadParticlesForTest(16, particles, report)))
     {
-        AddInfo(report);
+        test.AddInfo(report);
         return false;
+    }
+    effect->Stop();
+    return !test.HasAnyErrors();
+}
+} // namespace LiberaSceneDepthTests
+
+bool FLiberaSceneDepthTest::RunTest(const FString &)
+{
+    TArray<uint8> particles;
+    if (!LiberaSceneDepthTests::Play(*this, TEXT("gpu-scene-depth.lfxp"), 1.0f / 60, 60, particles))
+    {
+        return !HasAnyErrors();
     }
     auto alive = 0;
     auto lowest = 1e9f, highest = -1e9f;
@@ -157,7 +175,45 @@ bool FLiberaSceneDepthTest::RunTest(const FString &)
     TestTrue(TEXT("No particle fell through the plane"), lowest > 0.0f);
     TestTrue(TEXT("The particles fell onto the plane"), highest < 1.0f);
     TestTrue(TEXT("Distance is the height above the plane"), distances);
-    effect->Stop();
+    return !HasAnyErrors();
+}
+
+// Kind (x) 0 falls onto the plane z = 0 and moves about 1 m in the step that meets it, 1 comes from behind the plane towards the
+// camera, 2 flies away behind it (LongSpawn in Tests/SceneDepthTests.cs). Color.y = the hits so far.
+bool FLiberaSceneDepthLongStepsTest::RunTest(const FString &)
+{
+    TArray<uint8> particles;
+    if (!LiberaSceneDepthTests::Play(*this, TEXT("gpu-scene-depth-long.lfxp"), 0.15f, 10, particles))
+    {
+        return !HasAnyErrors();
+    }
+    int32 counts[3] = {};
+    float heights[3] = {};
+    for (auto index = 0; index < 16; ++index)
+    {
+        const auto particle = liberafx::gpu::readGpuParticle(particles.GetData(), index);
+        const auto kind = FMath::RoundToInt(particle.position[0]);
+        if (!particle.alive || kind < 0 || kind > 2)
+        {
+            continue;
+        }
+        ++counts[kind];
+        const auto z = heights[kind] = particle.position[2];
+        const auto hits = particle.color[1];
+        const auto text = FString::Printf(TEXT("kind %d: z %f, hits %f"), kind, z, hits);
+        if (kind == 0)
+        {
+            TestTrue(TEXT("No particle fell through the plane, ") + text, z > 0 && z < 2.4f && hits > 0);
+        }
+        else
+        {
+            TestTrue(TEXT("A particle behind the plane is not caught, ") + text, hits == 0);
+        }
+    }
+    AddInfo(FString::Printf(TEXT("particles of each kind %d %d %d, z %f %f %f"), counts[0], counts[1], counts[2], heights[0], heights[1], heights[2]));
+    TestEqual(TEXT("Every particle is alive"), counts[0] + counts[1] + counts[2], 16);
+    TestTrue(TEXT("There are three kinds"), counts[0] > 0 && counts[1] > 0 && counts[2] > 0);
+    TestTrue(TEXT("The particles behind the plane fly on"), heights[1] > 0 && FMath::Abs(heights[1] + 2 * heights[2] + 2.7f) < 1e-3f);
     return !HasAnyErrors();
 }
 

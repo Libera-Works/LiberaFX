@@ -236,7 +236,7 @@ Lets GPU particles bounce off what the camera sees, with no shapes to build. Use
 
 | Setting | Small | Large |
 | --- | --- | --- |
-| **Thickness** | Fast particles can slip through | Hits are surer, but particles that pass close behind a thin object are caught too |
+| **Thickness** | A surface that moves towards the particles can pass them | Hits are surer, but particles that pass close behind a thin object are caught too |
 
 **Tip:** only what is on the screen can be hit. For CPU particles take the **Collide Scene Depth** node; it needs no Field.
 

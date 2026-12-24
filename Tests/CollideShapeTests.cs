@@ -176,6 +176,9 @@ internal static partial class CollideShapeTests
                 $"At 3000 frames a second sparks rest on the depth floor as at 60 (lowest {onFloorFast:F4} m, farthest {farthest:F2} m against {farthestNormal:F2} m): " +
                 "the push-out is along the surface normal, so touching every step does not slide them off the view axis.");
             Require(sceneUses == 1, "CpuCollideSceneDepth reports that it reads the scene depth.");
+            // #496: steps of 150 ms, longer than the way through Thickness.
+            var onFloorSlow = SceneLowest(CollideFixtures.SceneDepth(), depth: true, out _, step: .15, seconds: 2.55);
+            Require(onFloorSlow >= 0.02f - 2e-3f, $"In steps of 150 ms no spark goes below the depth floor (lowest {onFloorSlow:F4} m).");
             Require(onFloor >= 0.02f - 2e-3f, $"With the depth image no spark goes below the floor (lowest {onFloor:F4} m).");
             var through = SceneLowest(CollideFixtures.SceneDepth(), depth: false, out _);
             Require(through < -1f, $"Without a depth image the sparks fall through (lowest {through:F2} m).");

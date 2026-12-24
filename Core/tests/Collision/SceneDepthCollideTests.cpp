@@ -7,6 +7,7 @@
 #include "liberafx/engine/Host/LbEffectWorld.h"
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <memory>
 #include <vector>
 
@@ -43,7 +44,7 @@ void runFloor()
     const auto image = floorImage();
     // Falling through the floor: put back at radius 0.05, bounce 0.5 up, friction 0.2 on the slide.
     const double position[3] = {0.3, -0.02, 0.4}, velocity[3] = {1, -2, 0};
-    const auto response = scene_depth::collide(&image, kLbTestIdentity, kLbTestIdentity, position, velocity, 0.05, 0.5, 0.2, 0.5);
+    const auto response = scene_depth::collide(&image, kLbTestIdentity, kLbTestIdentity, position, velocity, 0.05, 0.5, 0.2, 0.5, 0);
     LIBERAFX_CHECK(response.hit == 1);
     LIBERAFX_CHECK(near(response.position[1], 0.05));
     LIBERAFX_CHECK(near(response.velocity[0], 0.8) && near(response.velocity[1], 1.0) && near(response.velocity[2], 0));
@@ -53,14 +54,14 @@ void runFloor()
     const double above[3] = {0, 0.5, 0}, deep[3] = {0, -0.8, 0}, outside[3] = {30, 0, 0};
     for (const auto* point : {above, deep, outside})
     {
-        const auto none = scene_depth::collide(&image, kLbTestIdentity, kLbTestIdentity, point, velocity, 0.05, 0.5, 0.2, 0.5);
+        const auto none = scene_depth::collide(&image, kLbTestIdentity, kLbTestIdentity, point, velocity, 0.05, 0.5, 0.2, 0.5, 0);
         LIBERAFX_CHECK(none.hit == 0 && none.position[0] == point[0] && none.velocity[1] == velocity[1]);
     }
     // No image: never a contact.
-    LIBERAFX_CHECK(scene_depth::collide(nullptr, kLbTestIdentity, kLbTestIdentity, position, velocity, 0.05, 0.5, 0.2, 0.5).hit == 0);
+    LIBERAFX_CHECK(scene_depth::collide(nullptr, kLbTestIdentity, kLbTestIdentity, position, velocity, 0.05, 0.5, 0.2, 0.5, 0).hit == 0);
     // Moving away from the surface while touching: pushed out, velocity kept.
     const double rising[3] = {0, 3, 0};
-    const auto leaving = scene_depth::collide(&image, kLbTestIdentity, kLbTestIdentity, position, rising, 0.05, 0.5, 0.2, 0.5);
+    const auto leaving = scene_depth::collide(&image, kLbTestIdentity, kLbTestIdentity, position, rising, 0.05, 0.5, 0.2, 0.5, 0);
     LIBERAFX_CHECK(leaving.hit == 1 && leaving.velocity[1] == 3);
 }
 
@@ -69,9 +70,45 @@ void runWallTop()
     // The wall's top at y = 4 (x > 2): a particle sinking into it lands on top, normal up.
     const auto image = floorImage();
     const double position[3] = {3.5, 3.99, 0}, velocity[3] = {0, -1, 0};
-    const auto response = scene_depth::collide(&image, kLbTestIdentity, kLbTestIdentity, position, velocity, 0.05, 0, 1, 0.5);
+    const auto response = scene_depth::collide(&image, kLbTestIdentity, kLbTestIdentity, position, velocity, 0.05, 0, 1, 0.5, 0);
     LIBERAFX_CHECK(response.hit == 1 && near(response.position[1], 4.05, 1e-3));
     LIBERAFX_CHECK(near(response.velocity[0], 0) && near(response.velocity[1], 0) && near(response.velocity[2], 0));
+}
+
+// #496: Collide looks once in a step, after the particle has moved.
+void runLongStep()
+{
+    const auto image = floorImage();
+    const auto at = [&image](double height, double speed, double stepTime) {
+        const double position[3] = {0.3, height, 0.4}, velocity[3] = {0, speed, 0};
+        return scene_depth::collide(&image, kLbTestIdentity, kLbTestIdentity, position, velocity, 0.05, 0.5, 0.2, 0.25, stepTime);
+    };
+    // 6 m/s for 150 ms: 0.9 m in one step. It was in front of the floor, so it is on the floor now.
+    const auto fast = at(-0.8, -6, 0.15);
+    LIBERAFX_CHECK(fast.hit == 1 && near(fast.position[1], 0.05) && near(fast.velocity[1], 3));
+    LIBERAFX_CHECK(at(-0.8, -6, 0).hit == 0);
+    // It was behind the floor one step ago already: it stays there.
+    LIBERAFX_CHECK(at(-1, -6, 0.15).hit == 0);
+    // Behind the floor and on its way to the camera: only Thickness counts, however fast it is.
+    LIBERAFX_CHECK(at(-0.8, 6, 0.15).hit == 0 && at(-0.3, 60, 0.15).hit == 0);
+    // Along the floor is not into it.
+    const double below[3] = {0.3, -0.8, 0.4}, along[3] = {60, 0, 0};
+    LIBERAFX_CHECK(scene_depth::collide(&image, kLbTestIdentity, kLbTestIdentity, below, along, 0.05, 0.5, 0.2, 0.25, 0.15).hit == 0);
+
+    // A step shorter than Thickness gives the same bits as the look without the step.
+    auto hits = 0;
+    for (auto index = 0; index < 20000; ++index)
+    {
+        const auto part = [index](int factor) { return (index * factor % 1009) / 1009.0; };
+        const double position[3] = {part(17) * 12 - 6, part(101) * 5 - 0.6, part(733) * 12 - 6};
+        const double velocity[3] = {part(311) * 16 - 8, part(557) * 16 - 8, part(877) * 16 - 8};
+        // At most 13.9 m/s for 1/60 s: 0.24 m, below the 0.25 m of Thickness.
+        const auto step = scene_depth::collide(&image, kLbTestIdentity, kLbTestIdentity, position, velocity, 0.05, 0.5, 0.2, 0.25, 1.0 / 60);
+        const auto look = scene_depth::collide(&image, kLbTestIdentity, kLbTestIdentity, position, velocity, 0.05, 0.5, 0.2, 0.25, 0);
+        LIBERAFX_CHECK(std::memcmp(&step, &look, sizeof step) == 0);
+        hits += look.hit != 0;
+    }
+    LIBERAFX_CHECK(hits > 500);
 }
 
 void runParticleSpace()
@@ -82,7 +119,7 @@ void runParticleSpace()
     const Matrix toWorld{0.5, 0, 0, 0, 0, 0.5, 0, 1, 0, 0, 0.5, 0, 0, 0, 0, 1};
     const Matrix toLocal{2, 0, 0, 0, 0, 2, 0, -2, 0, 0, 2, 0, 0, 0, 0, 1};
     const double position[3] = {0, -2.04, 0}, velocity[3] = {0, -1, 0};
-    const auto response = scene_depth::collide(&image, toWorld, toLocal, position, velocity, 0.1, 0, 0, 0.5);
+    const auto response = scene_depth::collide(&image, toWorld, toLocal, position, velocity, 0.1, 0, 0, 0.5, 0);
     LIBERAFX_CHECK(response.hit == 1 && near(response.position[1], -1.9, 1e-3));
 }
 
@@ -133,6 +170,7 @@ int main()
     using namespace liberafx::scene_depth_tests;
     runFloor();
     runWallTop();
+    runLongStep();
     runParticleSpace();
     runEffectWorld();
     std::puts("scene depth collide tests passed");
