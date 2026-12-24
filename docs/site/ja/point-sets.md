@@ -116,7 +116,7 @@ Attribute Graph で右クリックし、**ノードを追加 ▸ 形状** から
 
 GPU パーティクルの Spawn ステップでも同じように選べます。[GPU パーティクル](gpu-particles.md#choose-the-initial-spawn-shape)を参照してください。
 
-### 形の一部から出す
+### 形の一部から出す {#emit-from-part-of-the-shape}
 
 ソースと **Point Set Output** の間に **Point Set Weight** を入れます（ソース → Point Set Weight → Point Set Output。1 つの Point Set に 1 つまで）。点ごとの選ばれやすさが変わります。
 
@@ -139,7 +139,7 @@ Skeletal Mesh では、**Read Point Attributes** の詳細ピンに **ボーン�
 
 Spawn では **パーティクル ID** を **Point Set Sample → インデックス** につなぎ、**選び方** を **頂点** にします。粒 i が点 i の上に生まれます。数の違う 2 つの集合を対応させるには、2 つ目の集合を同じインデックスで、**番号の扱い** を **別の集合に合わせる**、**合わせる集合** を 1 つ目の集合にして選びます。番号 i が ⌊i × この集合の点の数 ÷ もう一方の点の数⌋ になるので、粒が 2 つ目の形の上に均等に広がります。[形から形へモーフ](particle-goals.md#morph-between-shapes) では、これで球をトーラスに変えます。
 
-### 点に色を付ける
+### 点に色を付ける {#colour-the-points}
 
 **Point Attributes** は、小さなグラフで各点に色を付けます。計算は Point Set を作るときに 1 回だけです。`Assets/Samples/CpuPointAttributes.lfxproj` を開きます。
 
@@ -169,7 +169,7 @@ Point Attributes のグラフの中では、**Point Set Point** で点の **Posi
 - または **Engine texture** でエンジンのテクスチャを選びます（Engine Mesh と同じように割り当てます）。エフェクトの再生時に、エンジンが画素を 1 回送ります（1 辺 2048 まで）。届くまでの色は (0, 0, 0, 0) で、届くと集合を作り直します。エディターのプレビューでは (0, 0, 0, 0) です。
 - **UV** で UV0 か UV1 を選びます。**0〜1 の外** は、**繰り返す（Wrap）** で絵を繰り返し、**端の色（Clamp）** で端の色を使います。
 
-色はリニアで、テクセルのあいだは混ざります。細かさは点の細かさで決まります。三角形の上では角の色を混ぜるので、細かい絵には細かく分けた形を使います。Point Texture はシミュレーションの入力で、何も描きません。パーティクルにテクスチャを描くにはマテリアルを使います（[プロシージャルモデル・テクスチャ・マテリアル](procedural-resources.md)）。`CpuLogoMorph` は 2 つの Point Texture で[ロゴからロゴへモーフ](particle-goals.md#morph-between-logos)します。エンジンごとの違いは[エンジンごとの違い](engine-differences.md)を参照してください。
+色はリニアで、テクセルのあいだは混ざります。細かさは点の細かさで決まります。三角形の上では角の色を混ぜるので、細かい絵には細かく分けた形を使います。Point Texture はシミュレーションの入力で、何も描きません。パーティクルにテクスチャを描くにはマテリアルを使います（[Procedural Resources](procedural-resources.md)）。`CpuLogoMorph` は 2 つの Point Texture で[ロゴからロゴへモーフ](particle-goals.md#morph-between-logos)します。エンジンごとの違いは[エンジンごとの違い](engine-differences.md)を参照してください。
 
 ## 4. さらに：Field と Topology（1 分）
 
