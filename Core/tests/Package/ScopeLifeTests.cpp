@@ -3,6 +3,7 @@
 //   liberafx_scope_life_tests <folder with both files>
 #include "liberafx/LiberaFX.h"
 #include "../TestCheck.h"
+#include <cstdint>
 #include <cstring>
 #include <fstream>
 #include <iterator>

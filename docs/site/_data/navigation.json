@@ -88,6 +88,11 @@
           "ja": "GPU パーティクル"
         },
         {
+          "path": "one-by-one.html",
+          "en": "One after the other",
+          "ja": "ひとつずつ順番に動かす"
+        },
+        {
           "path": "node-packs.html",
           "en": "Your own nodes",
           "ja": "自分のノードを作る"

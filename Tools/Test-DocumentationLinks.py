@@ -28,7 +28,7 @@ def main() -> int:
     engine_run.open_output()
     repository = paths.REPOSITORY
     if broken := [*doc_links.folders_without_readme(repository), *doc_links.broken(repository), *doc_links.missing_in_workflows(repository),
-                  *guides_that_differ(repository), *doc_links.anchors_elsewhere(repository)]:
+                  *guides_that_differ(repository), *doc_links.anchors_elsewhere(repository), *doc_links.dead_anchors(repository)]:
         print('\n'.join(broken), file=sys.stderr)
         return 1
     print('Local documentation links and referenced image files exist. No URLs were fetched.')

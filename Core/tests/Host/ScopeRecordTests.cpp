@@ -33,7 +33,9 @@ struct Trace final {
     template <typename... Args> void add(const char* format, Args... args)
     {
         char line[512];
-        const auto length = std::snprintf(line, sizeof(line), format, args...);
+        auto length = 0;
+        if constexpr (sizeof...(args) == 0) length = std::snprintf(line, sizeof(line), "%s", format); // GCC refuses a format without values
+        else length = std::snprintf(line, sizeof(line), format, args...);
         LIBERAFX_CHECK(length >= 0 && static_cast<std::size_t>(length) < sizeof(line));
         text.append(line, static_cast<std::size_t>(length));
     }

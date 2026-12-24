@@ -157,12 +157,13 @@ struct Delivery final {
     {
         const auto& [list, rows] = queue.delivery;
         if (list.empty()) return Result::Ok;
+        const auto* const first = rows.data(); // C++17: a lambda cannot capture a structured binding
         auto result = bind();
         for (auto index = std::size_t{}; index < list.size() && result == Result::Ok; ++index)
         {
             result = enter(list[index].io->stage);
             if (result == Result::Ok)
-                result = write([&](const OutputPin& pin) { return rows.data() + index * queue.stride + pin.io->lane; });
+                result = write([&](const OutputPin& pin) { return first + index * queue.stride + pin.io->lane; });
             if (result == Result::Ok) result = graph.dispatchSignal(list[index].io->root.data(), time, budget);
         }
         return result == Result::Ok ? restore() : result;

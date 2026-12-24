@@ -3,6 +3,7 @@
 #include "liberafx/engine/Procedural/LbGeometryPlan.h"
 #include "liberafx/engine/PointSets/LbPointSet.h"
 #include "../TestCheck.h"
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cmath>

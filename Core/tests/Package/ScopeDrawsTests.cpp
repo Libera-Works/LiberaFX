@@ -7,6 +7,7 @@
 #include "../TestCheck.h"
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <fstream>
 #include <iterator>

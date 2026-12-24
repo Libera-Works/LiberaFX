@@ -109,3 +109,21 @@ def anchors_elsewhere(repository: Path) -> list[str]:
         found += [f"docs/site/ja/{page.name}: #{name} is at '{translated[at - 1] if at else 'the top'}', in the English page at '{titles[english[name] - 1] if english[name] else 'the top'}'"
                   for name, at in japanese.items() if english.get(name, at) != at]
     return found
+
+
+def dead_anchors(repository: Path) -> list[str]:
+    """One line for each link of the site to a section that the page does not have. The pages of the site are the only ones where a
+    heading's own name ({#name}) counts, and there a name that begins with a digit does not: it needs <a id="...">."""
+    found, site = [], repository / 'docs/site'
+    texts = {page: page.read_text(encoding='utf-8-sig') for folder in (site, site / 'ja') for page in sorted(folder.glob('*.md'))}
+    places = {page: set(anchors(text)[0]) for page, text in texts.items()}
+    for page, text in texts.items():
+        shown = page.relative_to(repository).as_posix()
+        found += [f'{shown}: {{#{name}}} begins with a digit; write <a id="{name}"></a> above the heading' for name in re.findall(r'\{#(\d[^}]*)\}', _CODE.sub('', text))]
+        for link in re.findall(r'\]\(([\w./-]*#[^\s)]+)\)', _CODE.sub('', text)):
+            name, _, anchor = link.partition('#')
+            other = (page.parent / name).resolve() if name else page
+            known = places.get(other) if name else places[page]
+            if known is not None and urllib.parse.unquote(anchor) not in known:
+                found.append(f'{shown}: no section #{anchor} in {name or page.name}')
+    return found

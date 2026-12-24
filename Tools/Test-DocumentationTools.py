@@ -94,6 +94,9 @@ def anchors(root: Path) -> None:
     write(root, {'docs/site/ja/a.md': japanese + '\n## 四\n'})
     found = doc_links.anchors_elsewhere(root)
     check(found == ['docs/site/ja/a.md: has 5 headings, the English page 4'], f'Anchors: another number of headings: {found}')
+    write(root, {'docs/site/ja/a.md': japanese, 'docs/site/b.md': '[a](a.md#third) [b](a.md#gone) [c](#x)\n\n## X\n\n## 5 {#5-five}\n', 'docs/site/ja/b.md': '[a](a.md#one)\n\n## X\n\n## 五\n'})
+    found = doc_links.dead_anchors(root)
+    check(len(found) == 2 and '#gone in a.md' in ' '.join(found) and '5-five} begins with a digit' in ' '.join(found), f'Anchors: links to sections: {found}')
 
 
 def engine_marks(_: Path) -> None:

@@ -51,7 +51,8 @@ translation_url: /cpu-particles/
 
 [![移動積分とインスペクターが表示された更新グラフ](../images/editor/cpu-particles-update-ja.png)](../images/editor/cpu-particles-update-ja.png)
 
-### 5. 描画：見た目を選ぶ {#5-renderers-choose-how-particles-look}
+<a id="5-renderers-choose-how-particles-look"></a>
+### 5. 描画：見た目を選ぶ
 
 描画（Renderer）のカードは最後に並びます。**+ 描画 (Renderer) を追加** で増やし、**削除** で取り除けます。
 

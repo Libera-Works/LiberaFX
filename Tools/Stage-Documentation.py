@@ -25,6 +25,10 @@ def routes(SOURCE=FRAME):
         for language in ("", "ja"):
             if not (SOURCE / language / name.replace(".html", ".md")).is_file():
                 raise ValueError(f"Missing bilingual page: {language}/{name}")
+    # A page outside the list is not on the site, and every link to it is dead.
+    left_out = sorted({page.name for folder in (SOURCE, SOURCE / "ja") for page in folder.glob("*.md")} - {name.replace(".html", ".md") for name in names})
+    if left_out:
+        raise ValueError(f"Not in _data/navigation.json: {', '.join(left_out)}")
     return names
 
 

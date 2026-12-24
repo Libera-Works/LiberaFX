@@ -63,7 +63,7 @@ X Axis・Y Axis・Z Axis は**ワールド**の向きです。エフェクトを
 | --- | --- | --- |
 | 最大の角度（Max angle） | 180 | 面の法線が箱の Y Axis からこの角度（度）より離れていると、そこには貼りません。180 なら箱の中のすべてに貼ります。60 くらいにすると、地面のデカールが壁に貼り付きません。0 より大きく 180 以下にします。 |
 
-## マテリアル
+## マテリアル {#material}
 
 Material ピンには、エンジンのデカール用に作った **Engine Material** をつなぎます。Unreal Engine は Deferred Decal のマテリアル、Unity は URP の Decal シェーダー（たとえば **Shader Graphs/Decal**）のマテリアル、Godot は StandardMaterial3D です（Godot のデカールはその albedo・normal・emission のテクスチャを使います）。**Procedural Material** ではデカールを描けません。コンパイラーが拒否します。パーティクルのマテリアルリンクも同じです。
 
