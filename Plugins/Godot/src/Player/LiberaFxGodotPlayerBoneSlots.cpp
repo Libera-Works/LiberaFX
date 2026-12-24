@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <godot_cpp/classes/bone_attachment3d.hpp>
 #include <godot_cpp/classes/skeleton3d.hpp>
+#include <godot_cpp/classes/skeleton_modifier3d.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <set>
 
@@ -58,6 +59,30 @@ int boneSlotBone(const godot::Node& node, const godot::Skeleton3D& skeleton)
         if (const auto* attachment = godot::Object::cast_to<godot::BoneAttachment3D>(at))
             return attachment->get_bone_idx() >= 0 ? static_cast<int>(attachment->get_bone_idx()) : static_cast<int>(skeleton.find_bone(attachment->get_bone_name()));
     return -1;
+}
+
+// #459: Godot moves an attachment only after the frame, so one that just follows its bone is placed from the pose of now.
+// False when only the node itself has the result: a modifier (inverse kinematics) works on the skeleton, or the node is
+// free of the attachment.
+bool boneSlotPlace(const godot::Node3D& node, const godot::Skeleton3D& skeleton, godot::Transform3D& place)
+{
+    auto below = godot::Transform3D{};
+    for (const auto* at = &node; at && !at->is_set_as_top_level(); at = godot::Object::cast_to<godot::Node3D>(at->get_parent())) {
+        const auto* attachment = godot::Object::cast_to<godot::BoneAttachment3D>(at);
+        if (!attachment) {
+            if (at == &skeleton) return false;
+            below = at->get_transform() * below;
+            continue;
+        }
+        const auto bone = boneSlotBone(*attachment, skeleton);
+        if (at->get_parent() != &skeleton || bone < 0 || attachment->get_override_pose() || attachment->get_use_external_skeleton()) return false;
+        for (auto child = 0; child < skeleton.get_child_count(); ++child)
+            if (const auto* modifier = godot::Object::cast_to<godot::SkeletonModifier3D>(skeleton.get_child(child)); modifier && modifier->is_active())
+                return false;
+        place = skeleton.get_global_transform() * skeleton.get_bone_global_pose(bone) * below;
+        return true;
+    }
+    return false;
 }
 
 void putBoneSlotMatrix(const godot::Transform3D& value, float* out)
@@ -201,7 +226,10 @@ Result LiberaFxEffect::publishBoneSlots(SpawnableHost& host) const
             const auto& from = state.points[point];
             if (from.bone >= 0) putBoneSlotMatrix(fromSkeleton * skeleton->get_bone_global_pose(from.bone), &matrices[point * 12]);
             else if (const auto* node = godot::Object::cast_to<godot::Node3D>(godot::ObjectDB::get_instance(from.node)))
-                putBoneSlotMatrix(toOwner * node->get_global_transform(), &matrices[point * 12]);
+            {
+                auto place = godot::Transform3D{};
+                putBoneSlotMatrix(toOwner * (boneSlotPlace(*node, *skeleton, place) ? place : node->get_global_transform()), &matrices[point * 12]);
+            }
             if (!turns) continue;
             const auto& rest = state.rests[point];
             if (rest.bone >= 0) putBoneSlotMatrix(fromSkeleton * skeleton->get_bone_global_pose(rest.bone), &turned[point * 12]);

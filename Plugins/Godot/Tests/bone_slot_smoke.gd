@@ -88,7 +88,8 @@ func run() -> void:
 		return
 	if not (follows(own, 0, bone(two, "foot_r"), "List of the node") and hidden(own, 1)):
 		return
-	await modifier(first, one)
+	if not await modifier(first, one):
+		return
 	system = FileAccess.get_file_as_string("res://bone-turn.system.txt").strip_edges()
 	if not turns("res://bone-turn.lfxp", false) or not turns("res://bone-axes.lfxp", true):
 		return
@@ -124,7 +125,9 @@ func turns(package: String, absolute: bool) -> bool:
 		return false
 	var what := "Absolute" if absolute else "Relative"
 	var seen := func(relative: Vector3, moved: Vector3) -> bool:
-		var bones := [skeleton.global_transform * skeleton.get_bone_global_pose(hand), edge.global_transform]
+		# The node itself still stands where it was: Godot moves it only after the frame (#459).
+		var now := skeleton.global_transform * skeleton.get_bone_global_pose(hand)
+		var bones := [now, now * edge.transform]
 		for point in 2:
 			var added := relative
 			if absolute:
@@ -152,8 +155,8 @@ func turns(package: String, absolute: bool) -> bool:
 	return true
 
 
-# Position, rotation and velocity of the hand, after every frame and in the pose of that very frame. The attachment on the
-# hand is printed and not checked: when Godot moves it is Godot's order (docs/design/bones.md, section 5).
+# Position, rotation and velocity of the hand, of an attachment on it and of a node on that attachment, after every frame and
+# in the pose of that very frame (#459: Godot itself moves the attachment only after the frame).
 func animated(package: String, absolute: bool) -> bool:
 	Engine.max_fps = 60
 	var skeleton := character(Vector3(0, 1, 5), 60.0)
@@ -165,11 +168,16 @@ func animated(package: String, absolute: bool) -> bool:
 	blade.name = "blade"
 	skeleton.add_child(blade)
 	blade.bone_name = "hand_l"
+	var edge := Node3D.new()
+	edge.name = "edge"
+	edge.transform = Transform3D(Basis.from_euler(Vector3(0.2, 0.4, 0.6)), Vector3(0.3, 0.6, 0.1))
+	blade.add_child(edge)
+	var places := [Transform3D.IDENTITY, Transform3D.IDENTITY, edge.transform]
 	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	skeleton.add_child(player)
 	player.position = Vector3(0.1, 0.2, 0.3)
 	player.rotation_degrees = Vector3(0, 40, 0)
-	player.set_bone_slot(SLOT, "hand_l, blade")
+	player.set_bone_slot(SLOT, "hand_l, blade, edge")
 	if not check(player._play_package(FileAccess.get_file_as_bytes(package)) == 0, "Play animated " + package):
 		return false
 	# After the effect in the tree: without a rule the effect would go first.
@@ -185,34 +193,25 @@ func animated(package: String, absolute: bool) -> bool:
 	var delta := 0.0
 	var fastest := 0.0
 	var sharpest := 0.0
-	var attached_same := 0.0
-	var attached_late := 0.0
 	for frame in 50:
 		await process_frame
 		# The frame before is over: its pose, its particles and its delta. The next one has not moved anything yet.
 		var now := skeleton.global_transform * skeleton.get_bone_global_pose(hand)
 		if frame > 5:
-			var velocity := (now.origin - before.origin) / delta
 			# In the world: the turn of the bone since its rest pose, or its own axes.
 			var space := skeleton.global_basis
 			var since := space * (skeleton.get_bone_global_pose(hand).basis * rest.inverse()) * space.inverse()
-			var turned: Vector3 = now.basis * offset if absolute else since * (player.global_basis * offset)
-			var added: Vector3 = player.global_basis.inverse() * (turned + velocity * 0.1)
-			if not follows(player, 0, now.origin, what + ", frame %d" % frame, Vector3(added.x, added.y, -added.z)):
-				return false
-			fastest = maxf(fastest, velocity.length())
+			for point in places.size():
+				var here: Transform3D = now * places[point]
+				var velocity: Vector3 = (here.origin - (before * places[point]).origin) / delta
+				var turned: Vector3 = here.basis * offset if absolute else since * (player.global_basis * offset)
+				var added: Vector3 = player.global_basis.inverse() * (turned + velocity * 0.1)
+				if not follows(player, point, here.origin, what + ", frame %d" % frame, Vector3(added.x, added.y, -added.z)):
+					return false
+				fastest = maxf(fastest, velocity.length())
 			sharpest = maxf(sharpest, rad_to_deg(now.basis.get_rotation_quaternion().angle_to(before.basis.get_rotation_quaternion())))
-			if absolute:
-				# The blade has the place and the turn of the hand, so its particle tells whose pose it got (without the velocity).
-				var got := particle(player, 1)
-				var place: Vector3 = player.global_transform * Vector3(got.x, got.y, -got.z)
-				attached_same = maxf(attached_same, place.distance_to(now.origin + turned + velocity * 0.1))
-				attached_late = maxf(attached_late, place.distance_to(before.origin + before.basis * offset + velocity * 0.1))
 		before = now
 		delta = root.get_process_delta_time()
-	if absolute:
-		print("OBS: attachment on an animated bone: largest distance to the pose of this frame ", attached_same,
-				" m, of the frame before ", attached_late, " m (its velocity is one frame off then)")
 	player.stop()
 	return check(fastest > 0.5 and sharpest > 1.0, "The animation moves the hand: %f m/s, %f degrees a frame" % [fastest, sharpest])
 
@@ -236,9 +235,8 @@ func wave(path: String, rest: Basis) -> Animation:
 	return result
 
 
-# What a SkeletonModifier3D (inverse kinematics) does to a bone, as the effect sees it in Godot's own frames: printed, not
-# checked, because it is Godot's order and may change (docs/design/bones.md, section 5).
-func modifier(player: Variant, skeleton: Skeleton3D) -> void:
+# What a SkeletonModifier3D (inverse kinematics) does to a bone: only the attachment has it (docs/design/bones.md, section 5).
+func modifier(player: Variant, skeleton: Skeleton3D) -> bool:
 	var lift := Lift.new()
 	skeleton.add_child(lift)
 	var attachment := BoneAttachment3D.new()
@@ -248,11 +246,14 @@ func modifier(player: Variant, skeleton: Skeleton3D) -> void:
 	player.set_bone_slot(SLOT, "hand_l, attached")
 	for _frame in 5:
 		await process_frame
-	var bone_point := particle(player, 0)
-	var attached_point := particle(player, 1)
-	print("OBS: modifier lifts hand_l by 5: bone point y ", bone_point.y, ", attachment point y ", attached_point.y,
-			", bone in the script y ", (player.global_transform.affine_inverse() * bone(skeleton, "hand_l")).y,
-			", attachment in the script y ", (player.global_transform.affine_inverse() * attachment.global_position).y)
+	if not (follows(player, 0, bone(skeleton, "hand_l"), "Bone under a modifier")
+			and follows(player, 1, bone(skeleton, "hand_l") + Vector3(0, 5, 0), "Attachment with a modifier")):
+		return false
+	# Without the modifier the attachment follows its bone again.
+	lift.active = false
+	for _frame in 5:
+		await process_frame
+	return follows(player, 1, bone(skeleton, "hand_l"), "Attachment, modifier off")
 
 
 class Lift extends SkeletonModifier3D:

@@ -66,6 +66,7 @@
     "ShaderMaterial",
     "Shape3D",
     "Skeleton3D",
+    "SkeletonModifier3D",
     "Skin",
     "SphereShape3D",
     "StandardMaterial3D",

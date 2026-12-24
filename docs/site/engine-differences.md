@@ -208,8 +208,8 @@ An engine of your own states its renderers in the
   running game after effects have played crashes Godot, so restart Godot instead.
 * **Bones moved by a `SkeletonModifier3D` (inverse kinematics), Godot:** a
   [bone slot](engine-integration.md#bone-slots) that names the bone gets its pose without the modifier. To include it, put a
-  `BoneAttachment3D` on the bone, give the node a name of its own and use that name in the list. How late it is in a moving
-  pose is not measured.
+  `BoneAttachment3D` on the bone, give the node a name of its own and use that name in the list. While a
+  modifier is active, such a node is one frame late, because Godot moves it only after the frame. Without one it has the pose of the same frame.
 * **GPU Model Renderer with a mesh that has LODs, Godot:** the picture is right,
   but the whole Particle capacity goes through the vertex shader instead of only
   the live particles, because Godot cannot combine mesh LODs with a draw count
