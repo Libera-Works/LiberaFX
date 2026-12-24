@@ -224,9 +224,11 @@ public partial class GraphEditorView : UserControl
         var workspace = DataContext as GraphWorkspaceViewModel;
         var projectName = workspace?.NodeDefinitions?.ProjectName;
         var allowedKinds = workspace?.CreatableNodeKinds();
-        var definitions = (workspace?.AvailableNodeDefinitions ?? GraphNodeDefinition.Core)
-            .Where(definition => !GraphPolymorphism.IsHiddenVariant(definition.Kind) &&
-                                 (allowedKinds is null || allowedKinds.Contains(definition.Kind)));
+        var available = workspace?.AvailableNodeDefinitions ?? GraphNodeDefinition.Core;
+        // #361: a conversion that a wire inserts by itself is offered only here, where a wire waits for a node.
+        var definitions = (_pendingSearchConnection is null ? GraphConversionRegistry.Offered(available)
+                : available.Where(definition => !GraphPolymorphism.IsHiddenVariant(definition.Kind)))
+            .Where(definition => allowedKinds is null || allowedKinds.Contains(definition.Kind));
         if (_pendingSearchConnection is { } pending && workspace is not null)
         {
             var conversions = new GraphConversionRegistry(workspace.AvailableNodeDefinitions);

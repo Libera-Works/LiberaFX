@@ -22,8 +22,12 @@ New to node graphs? Start with [nodes, pins, and Signals](glossary.md#graphs).
 
 **Parameter** pins carry typed data, such as a Float, Vector3, Color, or Matrix.
 **Signal** pins carry execution events, not numeric values. Connect compatible
-pins; when the types differ, choose an explicit conversion where the catalog
-provides one. To fan out a Signal, insert **Sequence** and connect one destination
+pins. When the types differ and there is one way to convert, the wire puts the
+conversion node in by itself: a Float to a Vector3, a Vector4 to a Color, an
+Int32 to a Float. The Node List and the node search leave these nodes out. To
+place one yourself, drop the wire on empty canvas and choose it from the
+candidates. When there are several ways, such as a Vector3 to a Float, choose a
+node such as **Break Vector3**. To fan out a Signal, insert **Sequence** and connect one destination
 to each output. A Signal input can receive multiple independent arrivals.
 
 Try this on a copy of [Fireworks](fireworks.md): find the Delay between Sequence

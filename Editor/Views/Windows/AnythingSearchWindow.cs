@@ -156,8 +156,8 @@ public sealed class AnythingSearchWindow : Window
         }
         if (main.Graph is not { } graph) yield break;
         var editing = graph.ActiveEditingWorkspace;
-        foreach (var definition in editing.AvailableNodeDefinitions.Where(definition =>
-                     !GraphPolymorphism.IsHiddenVariant(definition.Kind) && editing.CanCreateNode(definition.Kind, out _)))
+        foreach (var definition in GraphConversionRegistry.Offered(editing.AvailableNodeDefinitions).Where(definition =>
+                     editing.CanCreateNode(definition.Kind, out _)))
         {
             var entry = new NodeCatalogEntryViewModel(definition);
             yield return Item("create/" + entry.DragIdentifier, "Search.CreateNode", entry.Name, entry.Group,

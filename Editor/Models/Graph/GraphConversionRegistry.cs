@@ -51,6 +51,22 @@ public sealed class GraphConversionRegistry
         new(Array.AsReadOnly(Rules.Where(rule =>
             rule.SourceType == sourceType && rule.TargetType == targetType).ToArray()));
 
+    /// <summary>
+    /// #361: whether a wire inserts this node by itself: a built-in node whose every conversion is the only one between its two types.
+    /// Lists for choosing a node leave it out; the search at the loose end of a wire has it. The matrix nodes stay in the lists: an author
+    /// places To 3x3 to drop the translation, not only to make a wire fit.
+    /// </summary>
+    public bool IsAutomatic(GraphNodeDefinition node) => node.Namespace == "LiberaFx" && node.Conversions.Count > 0 &&
+        Rules.Where(rule => rule.Node.Kind == node.Kind).All(rule =>
+            !GraphMatrixTypes.IsMatrix(rule.TargetType) && Resolve(rule.SourceType, rule.TargetType).Status == GraphConversionStatus.Unique);
+
+    /// <summary>What a list for choosing a node offers: one entry for each family of types, and no automatic conversions.</summary>
+    public static IEnumerable<GraphNodeDefinition> Offered(IReadOnlyList<GraphNodeDefinition> available)
+    {
+        var registry = new GraphConversionRegistry(available);
+        return available.Where(definition => !GraphPolymorphism.IsHiddenVariant(definition.Kind) && !registry.IsAutomatic(definition));
+    }
+
     public static void ValidateDefinition(GraphNodeDefinition node)
     {
         if (node.Conversions.Count > 32)

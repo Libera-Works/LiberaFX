@@ -140,9 +140,8 @@ public sealed class NodeCatalogViewModel : Tool
         NodeDefinitionCatalog? definitions)
     {
         var projectName = definitions?.ProjectName ?? string.Empty;
-        return (definitions?.AvailableDefinitions ?? GraphNodeDefinition.AuthoringCore)
-            .Where(definition => !GraphPolymorphism.IsHiddenVariant(definition.Kind) &&
-                                 !IsConsolidatedCpuAttributeNode(definition.Kind))
+        return GraphConversionRegistry.Offered(definitions?.AvailableDefinitions ?? GraphNodeDefinition.AuthoringCore)
+            .Where(definition => !IsConsolidatedCpuAttributeNode(definition.Kind))
             .Select(definition =>
             {
                 var canCreate = graph.CanCreateNode(definition.Kind, out var reason);

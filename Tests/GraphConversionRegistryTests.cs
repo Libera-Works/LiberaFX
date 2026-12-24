@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Avalonia.Controls;
@@ -10,6 +11,7 @@ using LiberaFx.Services.Project;
 using LiberaFx.Services.Samples;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
+using LiberaFx.Views.Graph;
 using LiberaFx.Views.Panels;
 using LiberaFx.Converter.Cpu;
 
@@ -22,6 +24,7 @@ public static class GraphConversionRegistryTests
         VerifyExactTypesAndNamedOutputs();
         VerifyExplicitEditorWorkflow();
         VerifyInteractiveAutoConversion();
+        VerifyAutomaticConversionsAreNotListed();
         VerifyExternalDefinitions();
     }
 
@@ -90,9 +93,9 @@ public static class GraphConversionRegistryTests
 
         var catalog = new NodeCatalogViewModel(new ActiveGraphProvider(workspace));
         var entry = catalog.Groups.SelectMany(group => group.Nodes).Single(node =>
-            node.KindName == GraphNodeKind.Vector4ToColor.Value);
+            node.KindName == "BreakVector4");
         Require(entry.HasConversions && entry.ConversionDescription.Contains("Vector4") &&
-                entry.ConversionDescription.Contains("Color"),
+                entry.ConversionDescription.Contains("Scalar"),
             "Conversion signatures must be discoverable in the node catalog.");
         var view = new NodeCatalogView { DataContext = catalog };
         var window = new Window { Content = view, Width = 400, Height = 600 };
@@ -104,6 +107,38 @@ public static class GraphConversionRegistryTests
             Require(view.GetVisualDescendants().OfType<TextBlock>().Any(text =>
                 text.IsEffectivelyVisible && text.Text == entry.ConversionDescription),
                 "The actual catalog view must display the conversion signature.");
+        }
+        finally { window.Close(); }
+    }
+
+    /// <summary>#361: a node that a wire inserts by itself is in no list for choosing a node; the search at the loose end of a wire has it.</summary>
+    private static void VerifyAutomaticConversionsAreNotListed()
+    {
+        var hidden = GraphNodeDefinition.Core.Where(node => !GraphPolymorphism.IsHiddenVariant(node.Kind))
+            .Except(GraphConversionRegistry.Offered(GraphNodeDefinition.Core)).Select(node => node.Kind.Value).ToHashSet();
+        Require(hidden.SetEquals(["BoolToFloat", "ColorToVector4", "FloatToInt32", "Int32ToFloat", "ScalarToVector2", "ScalarToVector3",
+                "ScalarToVector4", "Vector2ToVector3", "Vector2ToVector4", "Vector3ToVector2", "Vector3ToVector4", "Vector4ToColor",
+                "Vector4ToVector2", "Vector4ToVector3"]),
+            "Only conversions that a wire inserts by itself may be left out of the lists: " + string.Join(", ", hidden.Order()));
+
+        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var number = workspace.CreateNode(GraphNodeKind.Int32, x: 100, y: 100);
+        var catalog = NodeCatalogViewModel.BuildEntries(workspace, null, null).Select(entry => entry.KindName).ToHashSet();
+        Require(!catalog.Overlaps(hidden) && catalog.Contains("BreakVector3") && catalog.Contains("ToMatrix3x3"),
+            "The node list must offer Break and the matrix nodes, but no automatic conversion.");
+
+        var view = new GraphEditorView { DataContext = workspace };
+        var window = new Window { Content = view, Width = 900, Height = 650 };
+        window.Show();
+        try
+        {
+            var entries = typeof(GraphEditorView).GetMethod("BuildNodeSearchEntries", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            HashSet<string> Search() => ((NodeCatalogEntryViewModel[])entries.Invoke(view, null)!).Select(entry => entry.KindName).ToHashSet();
+            Require(!Search().Overlaps(hidden), "The node search must not offer an automatic conversion.");
+            var pending = typeof(GraphEditorView).GetField("_pendingSearchConnection", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            pending.SetValue(view, Activator.CreateInstance(Nullable.GetUnderlyingType(pending.FieldType) ?? pending.FieldType, number, null));
+            Require(Search().Contains("Int32ToFloat"), "The search at the loose end of a wire must offer the conversions of its type.");
+            pending.SetValue(view, null);
         }
         finally { window.Close(); }
     }
