@@ -18,7 +18,39 @@ internal static class UndoHistoryArchiveTests
         RunMemoryBudgetAndPruningTests();
         RunCompressionSafetyAndDisposalTests();
         RunHistoryPaneAndSettingsTests();
+        RunStatusLineTests();
         Console.WriteLine("Undo history archives, memory budget, benchmarks, and safety tests passed.");
+    }
+
+    // The status line speaks of the history only after undo, redo or a jump in it, not after an edit that restores a whole graph.
+    private static void RunStatusLineTests()
+    {
+        var restored = LocalizationService.Shared.Get("Messages.HistoryRestored");
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        graph.InitializeFromSnapshot(LiberaFx.Services.Samples.ParticleSamples.Create("CpuFountain"));
+        var renderer = GraphNodeDefinition.All.First(item => CpuParticleSchema.IsRenderer(item.Kind));
+        void AddRenderer(GraphWorkspaceViewModel level, string where)
+        {
+            var before = level.Nodes.Count;
+            LiberaFx.Views.Graph.CpuParticleFlowView.AddRenderer(level, renderer);
+            Require(level.Nodes.Count > before, "A renderer was added " + where);
+            Require(graph.ConnectionStatus != restored && level.ConnectionStatus != restored, "After a new renderer the status line speaks of the history: " + where);
+        }
+        void Seed(uint value)
+        {
+            graph.SetRootSeed(new(SeedSource.Fixed, value));
+            Require(graph.ConnectionStatus != restored, "After an edit of the effect the status line speaks of the history.");
+        }
+
+        var particle = graph.Nodes.First(node => node.Definition.TypeName == "CpuParticle");
+        AddRenderer(graph.OpenInlineGraph(particle), "in a card view inside the graph");
+        graph.EnterGraph(particle);
+        AddRenderer(graph, "in the particle's own view");
+        Seed(5);
+        Require(graph.History.Undo() && graph.ConnectionStatus == restored, "Undo says so.");
+        Require(graph.History.Redo() && graph.ConnectionStatus == restored, "Redo says so.");
+        Seed(6);
+        Require(graph.History.NavigateTo(graph.History.CreateSnapshot().Entries[0].Id) && graph.ConnectionStatus == restored, "A jump says so.");
     }
 
     private static void RunCoreArchiveTests()

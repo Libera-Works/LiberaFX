@@ -408,7 +408,8 @@ public sealed partial class GraphWorkspaceViewModel
         GraphValidator.Validate(snapshot, allIds, depth, parent);
     }
 
-    private void RestoreFromHistory(GraphSnapshot snapshot)
+    // Undo, redo and a jump in the history come here, and so does every edit that makes a new snapshot of the whole graph.
+    private void RestoreState(GraphSnapshot snapshot, bool fromHistory = false)
     {
         snapshot = ExpandForHistory(ParticleEmission.Migrate(snapshot));
         ValidateSnapshot(snapshot);
@@ -445,11 +446,12 @@ public sealed partial class GraphWorkspaceViewModel
 
         RestoreCurrentGraph(graph);
         RefreshBreadcrumbs();
-        SetConnectionStatus("Messages.HistoryRestored");
+        if (fromHistory) SetConnectionStatus("Messages.HistoryRestored");
+        else if (_connectionStatusKey == "Messages.HistoryRestored") ConnectionStatus = ""; // no longer true after an edit
         SynchronizeInlineWorkspaces(snapshot);
     }
 
-    internal void RestoreSnapshotForCommand(GraphSnapshot snapshot) => _document.RestoreFromHistory(snapshot);
+    internal void RestoreSnapshotForCommand(GraphSnapshot snapshot) => _document.RestoreState(snapshot);
 
     private void CacheCurrentHierarchy(string key) =>
         _hierarchyCache[key] = new CachedHierarchyState(Nodes.ToArray(), Connections.ToArray());

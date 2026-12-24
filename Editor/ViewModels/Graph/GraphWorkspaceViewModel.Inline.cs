@@ -131,7 +131,7 @@ public sealed partial class GraphWorkspaceViewModel
             }
             catch
             {
-                _document.RestoreFromHistory(before);
+                _document.RestoreState(before);
                 throw;
             }
         }));

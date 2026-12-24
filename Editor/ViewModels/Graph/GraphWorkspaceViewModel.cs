@@ -683,7 +683,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         if (document is null)
         {
             // #184: the history keeps Effect nodes as their interface only (their content is the file's).
-            _history.Configure(() => Services.Assets.EffectNodeAssets.StripCopies(CreateSnapshot()), RestoreFromHistory,
+            _history.Configure(() => Services.Assets.EffectNodeAssets.StripCopies(CreateSnapshot()), snapshot => RestoreState(snapshot, fromHistory: true),
                 action => Avalonia.Threading.Dispatcher.UIThread.Post(action));
         }
 

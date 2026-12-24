@@ -533,7 +533,7 @@ public partial class CpuParticleFlowView : UserControl
         return menu;
     }
 
-    private static void AddRenderer(GraphWorkspaceViewModel graph, GraphNodeDefinition drawDef, string? customName = null, string? slot = null)
+    internal static void AddRenderer(GraphWorkspaceViewModel graph, GraphNodeDefinition drawDef, string? customName = null, string? slot = null)
     {
         var count = graph.Nodes.Count(n => CpuParticleSchema.IsRenderer(n.Definition.Kind) || RibbonRendererSchema.Is(n.Definition.Kind));
         graph.RunAuthoringAction(() =>
