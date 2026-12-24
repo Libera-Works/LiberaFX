@@ -5,7 +5,8 @@ of §3), hearing a Signal by name (§8, §9), the global scope in the engines (*
 Built from **A3**: the initial values on each component, and the ports before Play (#424). Not built from it: a World Position or a
 Matrix on the component, a Finished event, an Error event outside Unreal and Unity, "when finished", starting late,
 spawn helpers in Unity and Godot, hiding or freezing one effect by itself. **A4** is not built:
-advancing by hand is in Core and the C ABI only. Of **S**, the page "Control an effect from the game" is not written.
+advancing by hand is in Core and the C ABI only. Of **S**, the page is written (`docs/site/control-from-the-game.md`). That an effect
+is over is told for the whole game by the State Signal (#352), not yet by the component itself.
 
 **§0.1 and §1 describe the engines before A2** and stay as the reason for the names of §3. What an engine has today is in the
 guides (`docs/site/game-io.md`, `docs/site/engine-integration.md`).

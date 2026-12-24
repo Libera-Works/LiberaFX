@@ -89,7 +89,10 @@ In Unreal, use **Send Signal Location** (cm, converted once), **Send Signal Floa
 * **Send button.** With an engine viewer connected through the engine connection, the ▶ button on an Input Signal (or Signal) node sends it once at the current playhead, also while paused. It does not change the project. Without a connected viewer the Signal is not sent. It is not available inside a Spawnable Group.
 * **Input Property.** Change its **Initial value** in the Inspector: a slider for a Float, a tick for a Bool, a colour for a Color. The preview follows without starting over; a card inside a group starts it again. The game starts with the same value, so what you see is what the game shows until it sets one. A **World Position** is counted from the place of the effect. A Matrix and a global property have no Initial value. On an **Effect node** the pin of the property starts with it too; it counts when nothing is wired.
 
+<a id="call-from-the-engine"></a>
 ## 3. Call it from the engine
+
+New to this? [Control an effect from the game](control-from-the-game.md) goes through the life of one effect: create, play, end, clean up.
 
 | | Unity (`LiberaFxEffect`) | Unreal (`ULiberaEffectComponent`) | Godot (`LiberaFxEffect`) |
 | --- | --- | --- | --- |

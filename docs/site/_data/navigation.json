@@ -316,6 +316,11 @@
           "ja": "接続からゲームでの再生まで"
         },
         {
+          "path": "control-from-the-game.html",
+          "en": "Control an effect from the game",
+          "ja": "ゲームからエフェクトを操作する"
+        },
+        {
           "path": "game-io.html",
           "en": "Game I/O",
           "ja": "ゲーム I/O"

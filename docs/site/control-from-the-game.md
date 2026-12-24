@@ -1,0 +1,198 @@
+---
+title: Control an effect from the game
+---
+
+[Home](index.md) · [Game I/O](game-io.md) · [SDK and runtime reference](engine-integration.md)
+
+# Control an effect from the game
+
+> **Audience:** Game Programmers, and designers who work with Blueprints.
+
+This page follows one effect through its life in a game: create it, give it values, play it, talk to it, end it, clean it up. The example is a hit effect with a number `Power`, a colour `Tint` and a Signal `Hit`. The names are the ones that the effect's author gave the [Game I/O nodes](game-io.md).
+
+<details class="page-toc" markdown="1">
+<summary>On this page</summary>
+
+* TOC
+{:toc}
+
+</details>
+
+## One object plays one effect {#object}
+
+| | Unity | Unreal Engine | Godot |
+| --- | --- | --- | --- |
+| What you place | the component `LiberaFxEffect` | the component **Libera Effect** (`ULiberaEffectComponent`), or drag the package into the level | the node `LiberaFxEffect` |
+| The compiled effect (`.lfxp`) | **Package** | **Package** | **Package** |
+| Play as soon as it is there | **Play On Enable** | **Auto Play** | **Autoplay** |
+
+The effect follows its object: move the object, or attach it to a hand or a weapon ([Place the effect at its owner](engine-integration.md#place-the-effect-at-its-owner)).
+
+## Create it while the game runs {#create}
+
+Prepare the object once in your engine's own way: a prefab, a Blueprint actor or a scene with the effect in it. Turn the automatic play **off** when the game wants to give it values first. Then create a copy where you need it, set the values and call **Play**.
+
+```csharp
+// Unity. hitPrefab is a LiberaFxEffect in a prefab, with Play On Enable off
+var fx = Instantiate(hitPrefab, point, Quaternion.identity);
+fx.SetInitialProperty("Power", 2f);
+fx.SetInitialProperty("Tint", Color.cyan);
+fx.Play();
+```
+
+```cpp
+// Unreal. Attached to a component of an actor; the last argument turns Auto Play off
+auto* Effect = ULiberaEffectComponent::SpawnEffectAttached(HitPackage, Mesh, TEXT("hand_r"),
+    FVector::ZeroVector, FRotator::ZeroRotator, false);
+Effect->SetInitialPropertyValues(TEXT("Power"), {2.0});
+Effect->SetInitialPropertyValues(TEXT("Tint"), {0.0, 1.0, 1.0, 1.0});
+Effect->Play();
+```
+
+```gdscript
+# Godot. hit.tscn is a Node3D with a LiberaFxEffect named Effect under it, Autoplay off
+var hit := preload("res://fx/hit.tscn").instantiate() as Node3D
+var fx: LiberaFxEffect = hit.get_node("Effect")
+fx.set_initial_property("Power", 2.0)
+fx.set_initial_property("Tint", Color.CYAN)
+add_child(hit)
+hit.global_position = point
+fx.play()
+```
+
+**In Blueprint:** **Spawn Libera Effect Attached** with **Auto Play Effect** off, then **Set Initial Property Values** for each value, then **Play**. For an effect at a place in the level, make a Blueprint actor with a Libera Effect component and use **Spawn Actor from Class**.
+
+A game with many hits need not create an object for each: [one effect can answer many Signals](emit-without-new-effects.md).
+
+## Give it values {#values}
+
+There are two ways to set an Input Property. The moment decides which one you need.
+
+| | Before **Play** | While it plays |
+| --- | --- | --- |
+| Use | **Set Initial Property** (Unreal: **Set Initial Property Values**) | **Set Property** |
+| The effect sees it | from its first moment, so a burst at the start has it too | from its next step |
+| It stays | for every later play of this object | until the effect stops, or until **Clear Property** |
+
+A place in the world or a transform (World Position, Matrix) has no initial value. Put the object at that place before Play, or send the place along with a Signal.
+
+```csharp
+// Unity
+fx.SetProperty("Power", 5f);
+fx.ClearProperty("Power"); // back to the start value
+```
+
+```cpp
+// Unreal. In Blueprint: Set Property Float, Clear Property
+Effect->SetPropertyFloat(TEXT("Power"), 5.0);
+Effect->ClearProperty(TEXT("Power"));
+```
+
+```gdscript
+# Godot
+fx.set_property("Power", 5.0)
+fx.clear_property("Power")
+```
+
+## Tell it something, and hear from it {#signals}
+
+A **Signal** says that something happened. Send it while the effect plays; before Play nobody is there to hear it.
+
+```csharp
+// Unity
+fx.BindSignal("Landed", e => audioSource.Play()); // from the effect
+fx.SendSignal("Hit", hit.point);                  // to the effect, with a place in the world
+```
+
+```cpp
+// Unreal. In Blueprint: Bind Signal, Send Signal Location
+FLiberaSignalHandler Handler;
+Handler.BindUFunction(this, TEXT("OnLanded")); // UFUNCTION() void OnLanded(const FLiberaGameIoEvent& Event);
+Effect->BindSignal(TEXT("Landed"), Handler);
+Effect->SendSignalLocation(TEXT("Hit"), HitResult.ImpactPoint);
+```
+
+```gdscript
+# Godot
+fx.bind_signal("Landed", func(_event): $Sound.play())
+fx.send_signal("Hit", hit_position)
+```
+
+In Godot, `send_signal` speaks to the effect. It is not Godot's own `emit_signal`.
+
+What the effect answers comes with its next frame, never inside your call. All the calls, with values of every type, are in [Game I/O](game-io.md#call-from-the-engine).
+
+## Play, pause and end {#play-and-end}
+
+| You want | Unity | Unreal Engine | Godot |
+| --- | --- | --- | --- |
+| Start it. If it plays already, nothing happens | `Play()` | **Play** | `play()` |
+| Start it again from the beginning | `Restart()` | **Restart** | `restart()` |
+| Hold it and go on | `Pause()`, `Resume()` | **Set Paused** | `paused = true`, `paused = false` |
+| Slower or faster | `TimeScale = 0.5` | **Set Time Scale** | `time_scale = 0.5` |
+| No more of it: what is there runs out | `Finish()` | **Finish** | `finish()` |
+| The same, but gone after 2 seconds at the latest | `Finish(2f)` | **Finish**, Seconds 2 | `finish(2.0)` |
+| Gone at once | `Stop()` | **Stop** | `stop()` |
+| The effect has an end of its own, such as an explosion | `Stop("Explode")` | **Stop**, Signal Name `Explode` | `stop("Explode")` |
+
+Which end is right: [Finish and Stop](signals-and-lifecycle.md#finish).
+
+## Know when it is over, and clean up {#over}
+
+The object stays when its effect is over, so that you can play it again. A copy that you created for one hit must be removed by the game.
+
+Ask for the state: `State` in Unity, **Get State** in Unreal, `get_state()` in Godot. **Finished** means that the effect has ended by itself, **Failed** that it could not play. After Stop the state is **Idle**.
+
+```csharp
+// Unity, on the prefab
+void Update()
+{
+    if (fx.State is LiberaFxEffectState.Finished or LiberaFxEffectState.Failed) Destroy(gameObject);
+}
+```
+
+```cpp
+// Unreal, in the Tick of the actor that has the effect. In Blueprint: Get State, then Destroy Actor
+const auto State = Effect->GetState();
+if (State == ELiberaEffectState::Finished || State == ELiberaEffectState::Failed) Destroy();
+```
+
+```gdscript
+# Godot, in a script on the node above the effect
+@onready var fx: LiberaFxEffect = $Effect
+
+func _process(_delta: float) -> void:
+    if fx.get_state() in [LiberaFxEffect.STATE_FINISHED, LiberaFxEffect.STATE_FAILED]:
+        queue_free()
+```
+
+In Godot, do not write `_ready`, `_process`, `_enter_tree` or `_exit_tree` in a script on the `LiberaFxEffect` node itself. They take the place of the effect's own: the effect does not start by itself, or stands still. Put the effect under a node of yours, as here.
+
+To be told instead of asking, listen to the [State Signal](game-io.md#state-signal). It reports the end of every effect in the game, with the reason.
+
+An effect that repeats for ever never gets to **Finished** by itself. Call **Finish** first.
+
+## Act on many effects at once {#many}
+
+"Hide all battle effects during the cutscene" needs no list of your own: give the effects [game tags](game-tags.md), then hide, freeze, show, stop or find them by tag. Wind, the time of day and other values that all effects share are [Global Game I/O](game-io.md#global-game-io).
+
+For effects in an animation or a cutscene, use the [tracks and notifies](animations-and-cutscenes.md) of your engine. How detailed effects are on a weaker machine is set by [Quality and LOD](quality-lod.md).
+
+## When nothing happens {#problems}
+
+Most calls return a result. *Ok* (`0` in Godot) means that the call was taken.
+
+| The result or the state | What to do |
+| --- | --- |
+| *NotReady* | The effect does not play yet. Send Signals and set properties after Play; use the initial values before it. |
+| *NodeNotFound* | The effect has no input of this name. Capital letters count. `GetGameIoPorts()` (Godot: `get_game_io_ports()`) lists the names; export the effect again after a rename. |
+| *InvalidValueType* | The value has the wrong number of parts, for example one number for a colour. |
+| *Busy* | The call came from another thread. Call from the engine's main thread. |
+| The state is **Failed** | `LastError` (Godot: `get_gpu_error()`) says why. |
+| The state is **Loading** | It waits for something that is not loaded yet and then starts by itself. `LastError` names a missing library. |
+
+## Next steps
+
+- [Game I/O](game-io.md): how the author makes the inputs and outputs, and every call.
+- [SDK and runtime reference](engine-integration.md#prepared-playback): prepare effects while the level loads.
+- [Integrate into your own engine](custom-engine.md): the same operations in the C interface.
