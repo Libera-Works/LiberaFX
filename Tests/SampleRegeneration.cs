@@ -93,11 +93,14 @@ internal static class SampleRegeneration
         var (options, standard) = (Options, new LiberaFx.Services.Assets.StandardGroupAssetLibrary());
         foreach (var file in Directory.GetFiles(samples, "*.lfx*").Order())
         {
-            var document = JsonNode.Parse(File.ReadAllText(file))!;
+            var text = File.ReadAllText(file);
+            var document = JsonNode.Parse(text)!;
             var graphs = 0;
             Visit(document);
             if (graphs == 0) continue;
-            File.WriteAllText(file, document.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+            // A project in the form of today (a line for each node, #417) stays in it.
+            if (text.Split('\n', 3)[1].StartsWith('"')) File.WriteAllBytes(file, ProjectFileService.Lines(JsonSerializer.SerializeToUtf8Bytes(document)));
+            else File.WriteAllText(file, document.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
             Console.WriteLine($"{Path.GetFileNameWithoutExtension(file)}: {graphs} graphs");
 
             void Visit(JsonNode? json)

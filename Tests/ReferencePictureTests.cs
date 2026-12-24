@@ -295,7 +295,7 @@ internal static partial class ReferencePictureTests
     // The real cards: which rows are open, folding by kind, pictures only in view, and grey and half transparent cards.
     private static void Cards(string? output)
     {
-        _ = new ThemeSettingsService();
+        var theme = new ThemeSettingsService();
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         graph.InitializeFromSnapshot(ParticleSamples.Create("CpuLogoMorph"));
         var view = new GraphEditorView { DataContext = graph };
@@ -313,9 +313,20 @@ internal static partial class ReferencePictureTests
         {
             if (output is null) return;
             Directory.CreateDirectory(output);
-            using var bitmap = new RenderTargetBitmap(new PixelSize(1600, 1000));
-            bitmap.Render(view);
-            bitmap.Save(Path.Combine(output, name + ".png"), PngBitmapEncoderOptions.Default);
+            var (before, language, nodeLanguage) = (theme.Current, LocalizationService.Shared.SelectedLanguage, LocalizationService.Shared.SelectedNodeLanguage);
+            foreach (var scheme in new[] { "LiberaDark", "LiberaLight" })
+                foreach (var id in new[] { "en", "ja" })
+                {
+                    theme.Apply(before with { ColorScheme = scheme });
+                    LocalizationService.Shared.SelectedNodeLanguage = LocalizationService.Shared.SelectedLanguage = LocalizationService.Shared.Languages.Single(item => item.Id == id);
+                    var shown = DateTime.UtcNow.AddMilliseconds(300);
+                    Pump(() => DateTime.UtcNow > shown);
+                    using var bitmap = new RenderTargetBitmap(new PixelSize(1600, 1000));
+                    bitmap.Render(view);
+                    bitmap.Save(Path.Combine(output, $"{name}-{scheme}-{id}.png"), PngBitmapEncoderOptions.Default);
+                }
+            theme.Apply(before);
+            (LocalizationService.Shared.SelectedLanguage, LocalizationService.Shared.SelectedNodeLanguage) = (language, nodeLanguage);
         }
         var settings = NodePictureSettingsService.Shared;
         try

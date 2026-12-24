@@ -96,7 +96,7 @@ public sealed class ProjectFileService
 
     /// <summary>#417: the document without indentation, but with a line for each property, node, wire and history entry: small, and a
     /// version control system still sees which node changed.</summary>
-    private static byte[] Lines(byte[] json)
+    internal static byte[] Lines(byte[] json)
     {
         using var document = JsonDocument.Parse(json);
         using var lines = new MemoryStream(json.Length + json.Length / 64);
