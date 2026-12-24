@@ -528,7 +528,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                 }
                 var gpuLifetime = endWhenIdle.Contains(node.Id) ? PackageGpuLifetime.Of(childBuild.Graph) : null;
                 templates.Add(new(node.Id, SignalTypeId(node.Id, child), childBuild.Bytecode, inputs,
-                    childBuild.RenderConfiguration, CollectGpu(gpuChild).ToArray(),
+                    childBuild.RenderConfiguration, PackageGpuContainers.Collect(gpuChild).ToArray(),
                     new(onStart.SingleOrDefault()?.Id, life.SingleOrDefault()?.Id, ownerDestroy.SingleOrDefault()?.Id),
                     outputs, liveInputs.AsReadOnly(), capturedInputs.AsReadOnly(), signalInputs, signalOutputs)
                 {
@@ -604,7 +604,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             RootRenderConfiguration = rootBuild.RenderConfiguration,
             CpuPrograms = rootBuild.CpuPrograms,
             DynamicEmissionKeepAlive = KeepsAlive(rootBuild, rootGpuLifetime) || HasDynamicEmission(rootBuild.CpuPrograms, rootBuild.RenderConfiguration, rootBuild.Graph),
-            RootGpuContainers = CollectGpu(rootBuild.Graph).ToArray(),
+            RootGpuContainers = PackageGpuContainers.Collect(rootBuild.Graph).ToArray(),
             RootGpuPrograms = CreateGpuPrograms(rootBuild.Graph, rootBuild.RenderConfiguration, resourceContext, GpuAncestorContext.Root),
             PointSetLibraries = options?.PointSets?.LibraryPayloads.Entries ?? [],
             CostWeight = PackageCostWeight.Of(graph),
@@ -937,16 +937,6 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         if (source.Kind.Value.StartsWith("BreakVector", StringComparison.Ordinal)) return index;
         if (index != 0) throw new InvalidDataException("Named root input binding is unsupported for this output.");
         return 0;
-    }
-
-    private static IEnumerable<GraphNodeSnapshot> CollectGpu(GraphSnapshot graph)
-    {
-        foreach (var node in graph.Nodes)
-        {
-            if (GpuParticleEditorService.IsGpu(node.Kind)) yield return node;
-            else if (node.ChildGraph is { } child && node.Kind != GraphNodeKind.SpawnableGroup)
-                foreach (var nested in CollectGpu(child)) yield return nested;
-        }
     }
 
     public static class ScopedRenderResourceBindingContext

@@ -839,6 +839,7 @@
       "group": "core",
       "summary": "Compiles a Spawnable Group (nested spawnables, sequences, scoped CPU programs) into the binary .lfxp package and reads it natively.",
       "paths": [
+        "Converter/Cpu/PackageGpuContainers.cs",
         "Converter/Cpu/SpawnableGroupPackage.cs",
         "Converter/Cpu/SpawnableGroupPackageBinary.cs",
         "Editor/Models/Graph/SpawnableGroupSchema.cs",

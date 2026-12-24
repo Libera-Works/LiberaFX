@@ -26,6 +26,25 @@ internal static class ParticleSamplesTests
             ParticleSamples.Create("FluidSmoke"), state => state.Fluid2D is null ? null : state with { Fluid2D = Fluid2DPresets.Create(Fluid2DModel.Smoke) with { ExposureCompensation = 1 } }))));
     }
 
+    // #472: a card that is only moved, on any level and inside a GPU program too, leaves the exported file as it was.
+    private static GraphSnapshot Moved(GraphSnapshot graph) => graph with
+    {
+        Nodes = [.. graph.Nodes.Select(node => node with
+        {
+            X = node.X + 137,
+            Y = node.Y + 91,
+            ChildGraph = node.ChildGraph is { } child ? Moved(child) : null,
+            Parameters = node.Parameters is null ? null : [.. node.Parameters.Select(parameter => parameter.Id == GpuParticleEditorService.ParameterId ? Moved(parameter) : parameter)]
+        })]
+    };
+
+    private static NodeParameterSnapshot Moved(NodeParameterSnapshot parameter)
+    {
+        var state = System.Text.Json.Nodes.JsonObject.Create(parameter.Value)!;
+        foreach (var (_, place) in state["positions"]!.AsObject()) place!["x"] = place["x"]!.GetValue<double>() + 137;
+        return parameter with { Value = JsonSerializer.SerializeToElement(state) };
+    }
+
     public static void Run()
     {
         foreach (var name in ParticleSamples.Names)
@@ -41,6 +60,8 @@ internal static class ParticleSamplesTests
             var package = SpawnableGroupPackage.Compile(graph);
             var bytes = SpawnableGroupPackageBinary.Serialize(package);
             if (bytes.Length == 0) throw new InvalidOperationException(name + " did not compile.");
+            if (!SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Moved(graph))).AsSpan().SequenceEqual(bytes))
+                throw new InvalidOperationException(name + ": a card that is only moved changes the exported file (#472).");
             // Core describes every draw as the engines do; a package that it refuses plays nowhere (#420).
             try { _ = MaterialMergeReport.Read(package, PreviewNativeLibrary.ResolveLibraryPath(), new Dictionary<Guid, string>()); }
             catch (InvalidOperationException error) { throw new InvalidOperationException($"{name}: no engine can play it: {error.Message}", error); }
