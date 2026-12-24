@@ -266,6 +266,7 @@ struct SystemTables final {
     ProgramTraits traits;
     // World Field (#82 W2): effective tags (effect + system).
     std::vector<std::string> tags;
+    std::vector<std::uint32_t> fieldRows; // the rows that its World Field nodes read (world_field::kLbNoField: any row)
     // #92: the rows of the Draw Matrix, when connected; and those of the Emitter Matrix.
     bool hasDrawRows = false;
     std::array<Id, 4> drawRowIds{}, emitterRowIds{};

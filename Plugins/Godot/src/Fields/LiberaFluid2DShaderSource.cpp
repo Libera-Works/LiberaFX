@@ -661,8 +661,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     return sum;
 }
 
-// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset) read
-// trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
+// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
+// still), velocity-to-world rows 0..2) read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
 vec4 LiberaWorldFieldFluid(uint header, vec3 p)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
@@ -676,6 +676,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
@@ -688,7 +689,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
         uint at = cells + cellIndex * 4u;
         sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
     }
-    return sum;
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
@@ -827,7 +830,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         }
         float best = 3.402823e38;
         uint nearest = 0u;
-        float nearestT = 0.0;
+)LFX"
+R"LFX(        float nearestT = 0.0;
         uint visited = 0u;
         bool overBudget = false;
         if (overlaps)
@@ -836,8 +840,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-)LFX"
-R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint c = (z * dims.y + y) * dims.x + x;
                 uint end = LiberaWorldFieldWord(cellStart + c + 1u);
                 for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
                 {
@@ -1071,12 +1074,12 @@ R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
                 best = gap;
                 worldNearest = surface;
                 worldDirection = normal;
-                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+)LFX"
+R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
-)LFX"
-R"LFX(            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
+            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
             else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
             {
                 any = true;
@@ -1212,7 +1215,7 @@ R"LFX(            if (combine == 0u) { influence = max(influence, weight); world
         float density = 0.0;
        for (uint i = 0u; i < count; ++i)
         {
-            vec4 v = LiberaWorldFieldFluid(data + i * 16u, p);
+            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
             density = max(density, v.w);
@@ -1320,14 +1323,14 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float t = 0.0;
     for (uint e = 0u; e < 1u + 2u * steps; ++e)
     {
-        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
+)LFX"
+R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
         bool weightStep = e > 0u && (e - 1u) % 2u == 0u;
         uint target = field;
         if (e == 0u)
         {
             if (composite) target = LiberaWorldFieldWord(d + 6u);
-)LFX"
-R"LFX(        }
+        }
         else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
         if (weightStep && target == 0xffffffffu)
         {
@@ -1599,12 +1602,12 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
             vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
-            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
+)LFX"
+R"LFX(            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z)) break;
-)LFX"
-R"LFX(                uint seed = LiberaFluidNoiseHash(uint(noise.y) ^ uint(octave));
+                uint seed = LiberaFluidNoiseHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
                 if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
@@ -1871,10 +1874,10 @@ void ShallowWaterMain(uvec3 id)
     vec3 center = LiberaShallowLoad(cell);
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec3 q = center - inverseCell.x *
-        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
-         LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
 )LFX"
-R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
+R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
+         LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
+        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(0, -1)), center, 1));
     float maximumDepth = pc.Model.z * 16.0;
     float guarded = LiberaFluidLoad0(cell).w;
@@ -2652,8 +2655,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     return sum;
 }
 
-// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset) read
-// trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
+// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
+// still), velocity-to-world rows 0..2) read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
 vec4 LiberaWorldFieldFluid(uint header, vec3 p)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
@@ -2667,6 +2670,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
@@ -2679,7 +2683,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
         uint at = cells + cellIndex * 4u;
         sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
     }
-    return sum;
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
@@ -2818,7 +2824,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         }
         float best = 3.402823e38;
         uint nearest = 0u;
-        float nearestT = 0.0;
+)LFX"
+R"LFX(        float nearestT = 0.0;
         uint visited = 0u;
         bool overBudget = false;
         if (overlaps)
@@ -2827,8 +2834,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-)LFX"
-R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint c = (z * dims.y + y) * dims.x + x;
                 uint end = LiberaWorldFieldWord(cellStart + c + 1u);
                 for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
                 {
@@ -3062,12 +3068,12 @@ R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
                 best = gap;
                 worldNearest = surface;
                 worldDirection = normal;
-                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+)LFX"
+R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
-)LFX"
-R"LFX(            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
+            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
             else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
             {
                 any = true;
@@ -3203,7 +3209,7 @@ R"LFX(            if (combine == 0u) { influence = max(influence, weight); world
         float density = 0.0;
        for (uint i = 0u; i < count; ++i)
         {
-            vec4 v = LiberaWorldFieldFluid(data + i * 16u, p);
+            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
             density = max(density, v.w);
@@ -3311,14 +3317,14 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float t = 0.0;
     for (uint e = 0u; e < 1u + 2u * steps; ++e)
     {
-        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
+)LFX"
+R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
         bool weightStep = e > 0u && (e - 1u) % 2u == 0u;
         uint target = field;
         if (e == 0u)
         {
             if (composite) target = LiberaWorldFieldWord(d + 6u);
-)LFX"
-R"LFX(        }
+        }
         else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
         if (weightStep && target == 0xffffffffu)
         {
@@ -3590,12 +3596,12 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
             vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
-            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
+)LFX"
+R"LFX(            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z)) break;
-)LFX"
-R"LFX(                uint seed = LiberaFluidNoiseHash(uint(noise.y) ^ uint(octave));
+                uint seed = LiberaFluidNoiseHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
                 if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
@@ -3862,10 +3868,10 @@ void ShallowWaterMain(uvec3 id)
     vec3 center = LiberaShallowLoad(cell);
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec3 q = center - inverseCell.x *
-        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
-         LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
 )LFX"
-R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
+R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
+         LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
+        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(0, -1)), center, 1));
     float maximumDepth = pc.Model.z * 16.0;
     float guarded = LiberaFluidLoad0(cell).w;
@@ -4643,8 +4649,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     return sum;
 }
 
-// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset) read
-// trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
+// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
+// still), velocity-to-world rows 0..2) read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
 vec4 LiberaWorldFieldFluid(uint header, vec3 p)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
@@ -4658,6 +4664,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
@@ -4670,7 +4677,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
         uint at = cells + cellIndex * 4u;
         sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
     }
-    return sum;
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
@@ -4809,7 +4818,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         }
         float best = 3.402823e38;
         uint nearest = 0u;
-        float nearestT = 0.0;
+)LFX"
+R"LFX(        float nearestT = 0.0;
         uint visited = 0u;
         bool overBudget = false;
         if (overlaps)
@@ -4818,8 +4828,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-)LFX"
-R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint c = (z * dims.y + y) * dims.x + x;
                 uint end = LiberaWorldFieldWord(cellStart + c + 1u);
                 for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
                 {
@@ -5053,12 +5062,12 @@ R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
                 best = gap;
                 worldNearest = surface;
                 worldDirection = normal;
-                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+)LFX"
+R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
-)LFX"
-R"LFX(            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
+            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
             else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
             {
                 any = true;
@@ -5194,7 +5203,7 @@ R"LFX(            if (combine == 0u) { influence = max(influence, weight); world
         float density = 0.0;
        for (uint i = 0u; i < count; ++i)
         {
-            vec4 v = LiberaWorldFieldFluid(data + i * 16u, p);
+            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
             density = max(density, v.w);
@@ -5302,14 +5311,14 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float t = 0.0;
     for (uint e = 0u; e < 1u + 2u * steps; ++e)
     {
-        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
+)LFX"
+R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
         bool weightStep = e > 0u && (e - 1u) % 2u == 0u;
         uint target = field;
         if (e == 0u)
         {
             if (composite) target = LiberaWorldFieldWord(d + 6u);
-)LFX"
-R"LFX(        }
+        }
         else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
         if (weightStep && target == 0xffffffffu)
         {
@@ -5581,12 +5590,12 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
             vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
-            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
+)LFX"
+R"LFX(            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z)) break;
-)LFX"
-R"LFX(                uint seed = LiberaFluidNoiseHash(uint(noise.y) ^ uint(octave));
+                uint seed = LiberaFluidNoiseHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
                 if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
@@ -5853,10 +5862,10 @@ void ShallowWaterMain(uvec3 id)
     vec3 center = LiberaShallowLoad(cell);
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec3 q = center - inverseCell.x *
-        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
-         LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
 )LFX"
-R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
+R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
+         LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
+        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(0, -1)), center, 1));
     float maximumDepth = pc.Model.z * 16.0;
     float guarded = LiberaFluidLoad0(cell).w;
@@ -6634,8 +6643,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     return sum;
 }
 
-// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset) read
-// trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
+// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
+// still), velocity-to-world rows 0..2) read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
 vec4 LiberaWorldFieldFluid(uint header, vec3 p)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
@@ -6649,6 +6658,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
@@ -6661,7 +6671,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
         uint at = cells + cellIndex * 4u;
         sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
     }
-    return sum;
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
@@ -6800,7 +6812,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         }
         float best = 3.402823e38;
         uint nearest = 0u;
-        float nearestT = 0.0;
+)LFX"
+R"LFX(        float nearestT = 0.0;
         uint visited = 0u;
         bool overBudget = false;
         if (overlaps)
@@ -6809,8 +6822,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-)LFX"
-R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint c = (z * dims.y + y) * dims.x + x;
                 uint end = LiberaWorldFieldWord(cellStart + c + 1u);
                 for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
                 {
@@ -7044,12 +7056,12 @@ R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
                 best = gap;
                 worldNearest = surface;
                 worldDirection = normal;
-                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+)LFX"
+R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
-)LFX"
-R"LFX(            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
+            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
             else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
             {
                 any = true;
@@ -7185,7 +7197,7 @@ R"LFX(            if (combine == 0u) { influence = max(influence, weight); world
         float density = 0.0;
        for (uint i = 0u; i < count; ++i)
         {
-            vec4 v = LiberaWorldFieldFluid(data + i * 16u, p);
+            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
             density = max(density, v.w);
@@ -7293,14 +7305,14 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float t = 0.0;
     for (uint e = 0u; e < 1u + 2u * steps; ++e)
     {
-        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
+)LFX"
+R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
         bool weightStep = e > 0u && (e - 1u) % 2u == 0u;
         uint target = field;
         if (e == 0u)
         {
             if (composite) target = LiberaWorldFieldWord(d + 6u);
-)LFX"
-R"LFX(        }
+        }
         else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
         if (weightStep && target == 0xffffffffu)
         {
@@ -7572,12 +7584,12 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
             vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
-            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
+)LFX"
+R"LFX(            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z)) break;
-)LFX"
-R"LFX(                uint seed = LiberaFluidNoiseHash(uint(noise.y) ^ uint(octave));
+                uint seed = LiberaFluidNoiseHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
                 if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
@@ -7844,10 +7856,10 @@ void ShallowWaterMain(uvec3 id)
     vec3 center = LiberaShallowLoad(cell);
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec3 q = center - inverseCell.x *
-        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
-         LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
 )LFX"
-R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
+R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
+         LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
+        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(0, -1)), center, 1));
     float maximumDepth = pc.Model.z * 16.0;
     float guarded = LiberaFluidLoad0(cell).w;
@@ -8625,8 +8637,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     return sum;
 }
 
-// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset) read
-// trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
+// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
+// still), velocity-to-world rows 0..2) read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
 vec4 LiberaWorldFieldFluid(uint header, vec3 p)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
@@ -8640,6 +8652,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
@@ -8652,7 +8665,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
         uint at = cells + cellIndex * 4u;
         sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
     }
-    return sum;
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
@@ -8791,7 +8806,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         }
         float best = 3.402823e38;
         uint nearest = 0u;
-        float nearestT = 0.0;
+)LFX"
+R"LFX(        float nearestT = 0.0;
         uint visited = 0u;
         bool overBudget = false;
         if (overlaps)
@@ -8800,8 +8816,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-)LFX"
-R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint c = (z * dims.y + y) * dims.x + x;
                 uint end = LiberaWorldFieldWord(cellStart + c + 1u);
                 for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
                 {
@@ -9035,12 +9050,12 @@ R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
                 best = gap;
                 worldNearest = surface;
                 worldDirection = normal;
-                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+)LFX"
+R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
-)LFX"
-R"LFX(            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
+            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
             else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
             {
                 any = true;
@@ -9176,7 +9191,7 @@ R"LFX(            if (combine == 0u) { influence = max(influence, weight); world
         float density = 0.0;
        for (uint i = 0u; i < count; ++i)
         {
-            vec4 v = LiberaWorldFieldFluid(data + i * 16u, p);
+            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
             density = max(density, v.w);
@@ -9284,14 +9299,14 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float t = 0.0;
     for (uint e = 0u; e < 1u + 2u * steps; ++e)
     {
-        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
+)LFX"
+R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
         bool weightStep = e > 0u && (e - 1u) % 2u == 0u;
         uint target = field;
         if (e == 0u)
         {
             if (composite) target = LiberaWorldFieldWord(d + 6u);
-)LFX"
-R"LFX(        }
+        }
         else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
         if (weightStep && target == 0xffffffffu)
         {
@@ -9563,12 +9578,12 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
             vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
-            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
+)LFX"
+R"LFX(            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z)) break;
-)LFX"
-R"LFX(                uint seed = LiberaFluidNoiseHash(uint(noise.y) ^ uint(octave));
+                uint seed = LiberaFluidNoiseHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
                 if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
@@ -9835,10 +9850,10 @@ void ShallowWaterMain(uvec3 id)
     vec3 center = LiberaShallowLoad(cell);
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec3 q = center - inverseCell.x *
-        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
-         LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
 )LFX"
-R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
+R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
+         LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
+        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(0, -1)), center, 1));
     float maximumDepth = pc.Model.z * 16.0;
     float guarded = LiberaFluidLoad0(cell).w;
@@ -10616,8 +10631,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     return sum;
 }
 
-// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset) read
-// trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
+// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
+// still), velocity-to-world rows 0..2) read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
 vec4 LiberaWorldFieldFluid(uint header, vec3 p)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
@@ -10631,6 +10646,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
@@ -10643,7 +10659,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
         uint at = cells + cellIndex * 4u;
         sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
     }
-    return sum;
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
@@ -10782,7 +10800,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         }
         float best = 3.402823e38;
         uint nearest = 0u;
-        float nearestT = 0.0;
+)LFX"
+R"LFX(        float nearestT = 0.0;
         uint visited = 0u;
         bool overBudget = false;
         if (overlaps)
@@ -10791,8 +10810,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-)LFX"
-R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint c = (z * dims.y + y) * dims.x + x;
                 uint end = LiberaWorldFieldWord(cellStart + c + 1u);
                 for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
                 {
@@ -11026,12 +11044,12 @@ R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
                 best = gap;
                 worldNearest = surface;
                 worldDirection = normal;
-                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+)LFX"
+R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
-)LFX"
-R"LFX(            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
+            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
             else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
             {
                 any = true;
@@ -11167,7 +11185,7 @@ R"LFX(            if (combine == 0u) { influence = max(influence, weight); world
         float density = 0.0;
        for (uint i = 0u; i < count; ++i)
         {
-            vec4 v = LiberaWorldFieldFluid(data + i * 16u, p);
+            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
             density = max(density, v.w);
@@ -11275,14 +11293,14 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float t = 0.0;
     for (uint e = 0u; e < 1u + 2u * steps; ++e)
     {
-        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
+)LFX"
+R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
         bool weightStep = e > 0u && (e - 1u) % 2u == 0u;
         uint target = field;
         if (e == 0u)
         {
             if (composite) target = LiberaWorldFieldWord(d + 6u);
-)LFX"
-R"LFX(        }
+        }
         else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
         if (weightStep && target == 0xffffffffu)
         {
@@ -11554,12 +11572,12 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
             vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
-            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
+)LFX"
+R"LFX(            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z)) break;
-)LFX"
-R"LFX(                uint seed = LiberaFluidNoiseHash(uint(noise.y) ^ uint(octave));
+                uint seed = LiberaFluidNoiseHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
                 if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
@@ -11826,10 +11844,10 @@ void ShallowWaterMain(uvec3 id)
     vec3 center = LiberaShallowLoad(cell);
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec3 q = center - inverseCell.x *
-        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
-         LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
 )LFX"
-R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
+R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
+         LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
+        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(0, -1)), center, 1));
     float maximumDepth = pc.Model.z * 16.0;
     float guarded = LiberaFluidLoad0(cell).w;
@@ -12607,8 +12625,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     return sum;
 }
 
-// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset) read
-// trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
+// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
+// still), velocity-to-world rows 0..2) read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
 vec4 LiberaWorldFieldFluid(uint header, vec3 p)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
@@ -12622,6 +12640,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
@@ -12634,7 +12653,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
         uint at = cells + cellIndex * 4u;
         sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
     }
-    return sum;
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
@@ -12773,7 +12794,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         }
         float best = 3.402823e38;
         uint nearest = 0u;
-        float nearestT = 0.0;
+)LFX"
+R"LFX(        float nearestT = 0.0;
         uint visited = 0u;
         bool overBudget = false;
         if (overlaps)
@@ -12782,8 +12804,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-)LFX"
-R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint c = (z * dims.y + y) * dims.x + x;
                 uint end = LiberaWorldFieldWord(cellStart + c + 1u);
                 for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
                 {
@@ -13017,12 +13038,12 @@ R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
                 best = gap;
                 worldNearest = surface;
                 worldDirection = normal;
-                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+)LFX"
+R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
-)LFX"
-R"LFX(            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
+            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
             else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
             {
                 any = true;
@@ -13158,7 +13179,7 @@ R"LFX(            if (combine == 0u) { influence = max(influence, weight); world
         float density = 0.0;
        for (uint i = 0u; i < count; ++i)
         {
-            vec4 v = LiberaWorldFieldFluid(data + i * 16u, p);
+            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
             density = max(density, v.w);
@@ -13266,14 +13287,14 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float t = 0.0;
     for (uint e = 0u; e < 1u + 2u * steps; ++e)
     {
-        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
+)LFX"
+R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
         bool weightStep = e > 0u && (e - 1u) % 2u == 0u;
         uint target = field;
         if (e == 0u)
         {
             if (composite) target = LiberaWorldFieldWord(d + 6u);
-)LFX"
-R"LFX(        }
+        }
         else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
         if (weightStep && target == 0xffffffffu)
         {
@@ -13545,12 +13566,12 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
             vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
-            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
+)LFX"
+R"LFX(            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z)) break;
-)LFX"
-R"LFX(                uint seed = LiberaFluidNoiseHash(uint(noise.y) ^ uint(octave));
+                uint seed = LiberaFluidNoiseHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
                 if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
@@ -13817,10 +13838,10 @@ void ShallowWaterMain(uvec3 id)
     vec3 center = LiberaShallowLoad(cell);
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec3 q = center - inverseCell.x *
-        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
-         LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
 )LFX"
-R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
+R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
+         LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
+        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(0, -1)), center, 1));
     float maximumDepth = pc.Model.z * 16.0;
     float guarded = LiberaFluidLoad0(cell).w;
@@ -14598,8 +14619,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     return sum;
 }
 
-// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset) read
-// trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
+// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
+// still), velocity-to-world rows 0..2) read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
 vec4 LiberaWorldFieldFluid(uint header, vec3 p)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
@@ -14613,6 +14634,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
@@ -14625,7 +14647,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
         uint at = cells + cellIndex * 4u;
         sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
     }
-    return sum;
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
@@ -14764,7 +14788,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         }
         float best = 3.402823e38;
         uint nearest = 0u;
-        float nearestT = 0.0;
+)LFX"
+R"LFX(        float nearestT = 0.0;
         uint visited = 0u;
         bool overBudget = false;
         if (overlaps)
@@ -14773,8 +14798,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-)LFX"
-R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint c = (z * dims.y + y) * dims.x + x;
                 uint end = LiberaWorldFieldWord(cellStart + c + 1u);
                 for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
                 {
@@ -15008,12 +15032,12 @@ R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
                 best = gap;
                 worldNearest = surface;
                 worldDirection = normal;
-                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+)LFX"
+R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
-)LFX"
-R"LFX(            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
+            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
             else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
             {
                 any = true;
@@ -15149,7 +15173,7 @@ R"LFX(            if (combine == 0u) { influence = max(influence, weight); world
         float density = 0.0;
        for (uint i = 0u; i < count; ++i)
         {
-            vec4 v = LiberaWorldFieldFluid(data + i * 16u, p);
+            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
             density = max(density, v.w);
@@ -15257,14 +15281,14 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float t = 0.0;
     for (uint e = 0u; e < 1u + 2u * steps; ++e)
     {
-        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
+)LFX"
+R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
         bool weightStep = e > 0u && (e - 1u) % 2u == 0u;
         uint target = field;
         if (e == 0u)
         {
             if (composite) target = LiberaWorldFieldWord(d + 6u);
-)LFX"
-R"LFX(        }
+        }
         else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
         if (weightStep && target == 0xffffffffu)
         {
@@ -15536,12 +15560,12 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
             vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
-            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
+)LFX"
+R"LFX(            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z)) break;
-)LFX"
-R"LFX(                uint seed = LiberaFluidNoiseHash(uint(noise.y) ^ uint(octave));
+                uint seed = LiberaFluidNoiseHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
                 if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
@@ -15808,10 +15832,10 @@ void ShallowWaterMain(uvec3 id)
     vec3 center = LiberaShallowLoad(cell);
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec3 q = center - inverseCell.x *
-        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
-         LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
 )LFX"
-R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
+R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
+         LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
+        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(0, -1)), center, 1));
     float maximumDepth = pc.Model.z * 16.0;
     float guarded = LiberaFluidLoad0(cell).w;
@@ -16589,8 +16613,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     return sum;
 }
 
-// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset) read
-// trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
+// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
+// still), velocity-to-world rows 0..2) read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
 vec4 LiberaWorldFieldFluid(uint header, vec3 p)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
@@ -16604,6 +16628,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
@@ -16616,7 +16641,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
         uint at = cells + cellIndex * 4u;
         sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
     }
-    return sum;
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
@@ -16755,7 +16782,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         }
         float best = 3.402823e38;
         uint nearest = 0u;
-        float nearestT = 0.0;
+)LFX"
+R"LFX(        float nearestT = 0.0;
         uint visited = 0u;
         bool overBudget = false;
         if (overlaps)
@@ -16764,8 +16792,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-)LFX"
-R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint c = (z * dims.y + y) * dims.x + x;
                 uint end = LiberaWorldFieldWord(cellStart + c + 1u);
                 for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
                 {
@@ -16999,12 +17026,12 @@ R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
                 best = gap;
                 worldNearest = surface;
                 worldDirection = normal;
-                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+)LFX"
+R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
-)LFX"
-R"LFX(            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
+            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
             else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
             {
                 any = true;
@@ -17140,7 +17167,7 @@ R"LFX(            if (combine == 0u) { influence = max(influence, weight); world
         float density = 0.0;
        for (uint i = 0u; i < count; ++i)
         {
-            vec4 v = LiberaWorldFieldFluid(data + i * 16u, p);
+            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
             density = max(density, v.w);
@@ -17248,14 +17275,14 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float t = 0.0;
     for (uint e = 0u; e < 1u + 2u * steps; ++e)
     {
-        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
+)LFX"
+R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
         bool weightStep = e > 0u && (e - 1u) % 2u == 0u;
         uint target = field;
         if (e == 0u)
         {
             if (composite) target = LiberaWorldFieldWord(d + 6u);
-)LFX"
-R"LFX(        }
+        }
         else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
         if (weightStep && target == 0xffffffffu)
         {
@@ -17527,12 +17554,12 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
             vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
-            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
+)LFX"
+R"LFX(            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z)) break;
-)LFX"
-R"LFX(                uint seed = LiberaFluidNoiseHash(uint(noise.y) ^ uint(octave));
+                uint seed = LiberaFluidNoiseHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
                 if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
@@ -17799,10 +17826,10 @@ void ShallowWaterMain(uvec3 id)
     vec3 center = LiberaShallowLoad(cell);
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec3 q = center - inverseCell.x *
-        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
-         LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
 )LFX"
-R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
+R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
+         LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
+        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(0, -1)), center, 1));
     float maximumDepth = pc.Model.z * 16.0;
     float guarded = LiberaFluidLoad0(cell).w;
@@ -18580,8 +18607,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     return sum;
 }
 
-// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset) read
-// trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
+// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
+// still), velocity-to-world rows 0..2) read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
 vec4 LiberaWorldFieldFluid(uint header, vec3 p)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
@@ -18595,6 +18622,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
@@ -18607,7 +18635,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
         uint at = cells + cellIndex * 4u;
         sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
     }
-    return sum;
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
@@ -18746,7 +18776,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         }
         float best = 3.402823e38;
         uint nearest = 0u;
-        float nearestT = 0.0;
+)LFX"
+R"LFX(        float nearestT = 0.0;
         uint visited = 0u;
         bool overBudget = false;
         if (overlaps)
@@ -18755,8 +18786,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-)LFX"
-R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint c = (z * dims.y + y) * dims.x + x;
                 uint end = LiberaWorldFieldWord(cellStart + c + 1u);
                 for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
                 {
@@ -18990,12 +19020,12 @@ R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
                 best = gap;
                 worldNearest = surface;
                 worldDirection = normal;
-                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+)LFX"
+R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
-)LFX"
-R"LFX(            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
+            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
             else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
             {
                 any = true;
@@ -19131,7 +19161,7 @@ R"LFX(            if (combine == 0u) { influence = max(influence, weight); world
         float density = 0.0;
        for (uint i = 0u; i < count; ++i)
         {
-            vec4 v = LiberaWorldFieldFluid(data + i * 16u, p);
+            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
             density = max(density, v.w);
@@ -19239,14 +19269,14 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float t = 0.0;
     for (uint e = 0u; e < 1u + 2u * steps; ++e)
     {
-        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
+)LFX"
+R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
         bool weightStep = e > 0u && (e - 1u) % 2u == 0u;
         uint target = field;
         if (e == 0u)
         {
             if (composite) target = LiberaWorldFieldWord(d + 6u);
-)LFX"
-R"LFX(        }
+        }
         else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
         if (weightStep && target == 0xffffffffu)
         {
@@ -19518,12 +19548,12 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
             vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
-            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
+)LFX"
+R"LFX(            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z)) break;
-)LFX"
-R"LFX(                uint seed = LiberaFluidNoiseHash(uint(noise.y) ^ uint(octave));
+                uint seed = LiberaFluidNoiseHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
                 if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
@@ -19790,10 +19820,10 @@ void ShallowWaterMain(uvec3 id)
     vec3 center = LiberaShallowLoad(cell);
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec3 q = center - inverseCell.x *
-        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
-         LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
 )LFX"
-R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
+R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
+         LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
+        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(0, -1)), center, 1));
     float maximumDepth = pc.Model.z * 16.0;
     float guarded = LiberaFluidLoad0(cell).w;
@@ -20571,8 +20601,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     return sum;
 }
 
-// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset) read
-// trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
+// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
+// still), velocity-to-world rows 0..2) read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
 vec4 LiberaWorldFieldFluid(uint header, vec3 p)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
@@ -20586,6 +20616,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
@@ -20598,7 +20629,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
         uint at = cells + cellIndex * 4u;
         sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
     }
-    return sum;
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
@@ -20737,7 +20770,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         }
         float best = 3.402823e38;
         uint nearest = 0u;
-        float nearestT = 0.0;
+)LFX"
+R"LFX(        float nearestT = 0.0;
         uint visited = 0u;
         bool overBudget = false;
         if (overlaps)
@@ -20746,8 +20780,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-)LFX"
-R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint c = (z * dims.y + y) * dims.x + x;
                 uint end = LiberaWorldFieldWord(cellStart + c + 1u);
                 for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
                 {
@@ -20981,12 +21014,12 @@ R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
                 best = gap;
                 worldNearest = surface;
                 worldDirection = normal;
-                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+)LFX"
+R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
-)LFX"
-R"LFX(            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
+            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
             else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
             {
                 any = true;
@@ -21122,7 +21155,7 @@ R"LFX(            if (combine == 0u) { influence = max(influence, weight); world
         float density = 0.0;
        for (uint i = 0u; i < count; ++i)
         {
-            vec4 v = LiberaWorldFieldFluid(data + i * 16u, p);
+            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
             density = max(density, v.w);
@@ -21230,14 +21263,14 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float t = 0.0;
     for (uint e = 0u; e < 1u + 2u * steps; ++e)
     {
-        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
+)LFX"
+R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
         bool weightStep = e > 0u && (e - 1u) % 2u == 0u;
         uint target = field;
         if (e == 0u)
         {
             if (composite) target = LiberaWorldFieldWord(d + 6u);
-)LFX"
-R"LFX(        }
+        }
         else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
         if (weightStep && target == 0xffffffffu)
         {
@@ -21509,12 +21542,12 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
             vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
-            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
+)LFX"
+R"LFX(            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z)) break;
-)LFX"
-R"LFX(                uint seed = LiberaFluidNoiseHash(uint(noise.y) ^ uint(octave));
+                uint seed = LiberaFluidNoiseHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
                 if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
@@ -21781,10 +21814,10 @@ void ShallowWaterMain(uvec3 id)
     vec3 center = LiberaShallowLoad(cell);
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec3 q = center - inverseCell.x *
-        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
-         LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
 )LFX"
-R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
+R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
+         LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
+        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(0, -1)), center, 1));
     float maximumDepth = pc.Model.z * 16.0;
     float guarded = LiberaFluidLoad0(cell).w;
@@ -22562,8 +22595,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     return sum;
 }
 
-// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset) read
-// trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
+// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
+// still), velocity-to-world rows 0..2) read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
 vec4 LiberaWorldFieldFluid(uint header, vec3 p)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
@@ -22577,6 +22610,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
@@ -22589,7 +22623,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
         uint at = cells + cellIndex * 4u;
         sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
     }
-    return sum;
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
@@ -22728,7 +22764,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         }
         float best = 3.402823e38;
         uint nearest = 0u;
-        float nearestT = 0.0;
+)LFX"
+R"LFX(        float nearestT = 0.0;
         uint visited = 0u;
         bool overBudget = false;
         if (overlaps)
@@ -22737,8 +22774,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-)LFX"
-R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint c = (z * dims.y + y) * dims.x + x;
                 uint end = LiberaWorldFieldWord(cellStart + c + 1u);
                 for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
                 {
@@ -22972,12 +23008,12 @@ R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
                 best = gap;
                 worldNearest = surface;
                 worldDirection = normal;
-                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+)LFX"
+R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
-)LFX"
-R"LFX(            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
+            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
             else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
             {
                 any = true;
@@ -23113,7 +23149,7 @@ R"LFX(            if (combine == 0u) { influence = max(influence, weight); world
         float density = 0.0;
        for (uint i = 0u; i < count; ++i)
         {
-            vec4 v = LiberaWorldFieldFluid(data + i * 16u, p);
+            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
             density = max(density, v.w);
@@ -23221,14 +23257,14 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float t = 0.0;
     for (uint e = 0u; e < 1u + 2u * steps; ++e)
     {
-        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
+)LFX"
+R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
         bool weightStep = e > 0u && (e - 1u) % 2u == 0u;
         uint target = field;
         if (e == 0u)
         {
             if (composite) target = LiberaWorldFieldWord(d + 6u);
-)LFX"
-R"LFX(        }
+        }
         else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
         if (weightStep && target == 0xffffffffu)
         {
@@ -23500,12 +23536,12 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
             vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
-            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
+)LFX"
+R"LFX(            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z)) break;
-)LFX"
-R"LFX(                uint seed = LiberaFluidNoiseHash(uint(noise.y) ^ uint(octave));
+                uint seed = LiberaFluidNoiseHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
                 if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
@@ -23772,10 +23808,10 @@ void ShallowWaterMain(uvec3 id)
     vec3 center = LiberaShallowLoad(cell);
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec3 q = center - inverseCell.x *
-        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
-         LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
 )LFX"
-R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
+R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
+         LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
+        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(0, -1)), center, 1));
     float maximumDepth = pc.Model.z * 16.0;
     float guarded = LiberaFluidLoad0(cell).w;
@@ -24553,8 +24589,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     return sum;
 }
 
-// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset) read
-// trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
+// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
+// still), velocity-to-world rows 0..2) read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
 vec4 LiberaWorldFieldFluid(uint header, vec3 p)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
@@ -24568,6 +24604,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
@@ -24580,7 +24617,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
         uint at = cells + cellIndex * 4u;
         sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
     }
-    return sum;
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
@@ -24719,7 +24758,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         }
         float best = 3.402823e38;
         uint nearest = 0u;
-        float nearestT = 0.0;
+)LFX"
+R"LFX(        float nearestT = 0.0;
         uint visited = 0u;
         bool overBudget = false;
         if (overlaps)
@@ -24728,8 +24768,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-)LFX"
-R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint c = (z * dims.y + y) * dims.x + x;
                 uint end = LiberaWorldFieldWord(cellStart + c + 1u);
                 for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
                 {
@@ -24963,12 +25002,12 @@ R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
                 best = gap;
                 worldNearest = surface;
                 worldDirection = normal;
-                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+)LFX"
+R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
-)LFX"
-R"LFX(            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
+            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
             else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
             {
                 any = true;
@@ -25104,7 +25143,7 @@ R"LFX(            if (combine == 0u) { influence = max(influence, weight); world
         float density = 0.0;
        for (uint i = 0u; i < count; ++i)
         {
-            vec4 v = LiberaWorldFieldFluid(data + i * 16u, p);
+            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
             density = max(density, v.w);
@@ -25212,14 +25251,14 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float t = 0.0;
     for (uint e = 0u; e < 1u + 2u * steps; ++e)
     {
-        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
+)LFX"
+R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
         bool weightStep = e > 0u && (e - 1u) % 2u == 0u;
         uint target = field;
         if (e == 0u)
         {
             if (composite) target = LiberaWorldFieldWord(d + 6u);
-)LFX"
-R"LFX(        }
+        }
         else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
         if (weightStep && target == 0xffffffffu)
         {
@@ -25491,12 +25530,12 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
             vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
-            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
+)LFX"
+R"LFX(            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z)) break;
-)LFX"
-R"LFX(                uint seed = LiberaFluidNoiseHash(uint(noise.y) ^ uint(octave));
+                uint seed = LiberaFluidNoiseHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
                 if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
@@ -25763,10 +25802,10 @@ void ShallowWaterMain(uvec3 id)
     vec3 center = LiberaShallowLoad(cell);
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec3 q = center - inverseCell.x *
-        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
-         LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
 )LFX"
-R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
+R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
+         LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
+        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(0, -1)), center, 1));
     float maximumDepth = pc.Model.z * 16.0;
     float guarded = LiberaFluidLoad0(cell).w;
@@ -26544,8 +26583,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     return sum;
 }
 
-// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset) read
-// trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
+// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
+// still), velocity-to-world rows 0..2) read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
 vec4 LiberaWorldFieldFluid(uint header, vec3 p)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
@@ -26559,6 +26598,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
@@ -26571,7 +26611,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
         uint at = cells + cellIndex * 4u;
         sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
     }
-    return sum;
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
@@ -26710,7 +26752,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         }
         float best = 3.402823e38;
         uint nearest = 0u;
-        float nearestT = 0.0;
+)LFX"
+R"LFX(        float nearestT = 0.0;
         uint visited = 0u;
         bool overBudget = false;
         if (overlaps)
@@ -26719,8 +26762,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-)LFX"
-R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint c = (z * dims.y + y) * dims.x + x;
                 uint end = LiberaWorldFieldWord(cellStart + c + 1u);
                 for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
                 {
@@ -26954,12 +26996,12 @@ R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
                 best = gap;
                 worldNearest = surface;
                 worldDirection = normal;
-                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+)LFX"
+R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
-)LFX"
-R"LFX(            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
+            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
             else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
             {
                 any = true;
@@ -27095,7 +27137,7 @@ R"LFX(            if (combine == 0u) { influence = max(influence, weight); world
         float density = 0.0;
        for (uint i = 0u; i < count; ++i)
         {
-            vec4 v = LiberaWorldFieldFluid(data + i * 16u, p);
+            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
             density = max(density, v.w);
@@ -27203,14 +27245,14 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float t = 0.0;
     for (uint e = 0u; e < 1u + 2u * steps; ++e)
     {
-        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
+)LFX"
+R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
         bool weightStep = e > 0u && (e - 1u) % 2u == 0u;
         uint target = field;
         if (e == 0u)
         {
             if (composite) target = LiberaWorldFieldWord(d + 6u);
-)LFX"
-R"LFX(        }
+        }
         else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
         if (weightStep && target == 0xffffffffu)
         {
@@ -27482,12 +27524,12 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
             vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
-            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
+)LFX"
+R"LFX(            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z)) break;
-)LFX"
-R"LFX(                uint seed = LiberaFluidNoiseHash(uint(noise.y) ^ uint(octave));
+                uint seed = LiberaFluidNoiseHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
                 if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
@@ -27754,10 +27796,10 @@ void ShallowWaterMain(uvec3 id)
     vec3 center = LiberaShallowLoad(cell);
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec3 q = center - inverseCell.x *
-        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
-         LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
 )LFX"
-R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
+R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
+         LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
+        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(0, -1)), center, 1));
     float maximumDepth = pc.Model.z * 16.0;
     float guarded = LiberaFluidLoad0(cell).w;

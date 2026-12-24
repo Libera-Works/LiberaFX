@@ -303,17 +303,23 @@ public:
     // at 3, 7, 11, effect space; null = identity). Kept until the source is removed. Effect world is
     // the World Field's space: nothing places an effect implicitly.
     Result setGpuFieldSourceDrawMatrix(std::uint32_t source, const double* values);
-    // Fluid Field (field-kinds.md §7.1): engine fluid `source`'s coarse grid, read back from the GPU.
+    // Fluid Field (field-kinds.md §7.1): engine fluid `source`'s coarse grid, read back from the GPU for readers on the CPU.
     // domainToEffect maps the fluid's domain metres to effect world (row-major, column vectors); the
     // grid fills [boxMin, boxMin + boxSize] in domain metres with dims cells (each axis 1..64, at most
-    // 32768); cells are 4 floats a cell (velocity along the domain axes in m/s, density), x fastest.
-    // Owner thread, between advances; replaces the previous grid. tagCount == 0 removes the source.
+    // 32768); cells are 4 floats a cell (velocity along the domain axes in m/s, density), x fastest;
+    // null: it stands still. Owner thread, between advances; replaces the previous grid. tagCount == 0 removes the source.
     Result setFluidFieldSource(std::uint32_t source, const char* const* tags, std::size_t tagCount,
         const double* domainToEffect, const double* boxMin, const double* boxSize, const std::uint32_t* dims,
         const float* cells);
-    // Whether a Collect Libera Fluids Field took fluid source `source` in the last advance. Engines
-    // reduce and read back only while this is true (and once to find out).
-    [[nodiscard]] bool fluidFieldSourceCollected(std::uint32_t source) const noexcept;
+    // Who read fluid source `source` through a Collect Libera Fluids Field in the last advance: gpu::kLbFluidReadByCpu and
+    // kLbFluidReadByGpu (LbFluidField.h), 0 for nobody. Engines reduce it only while somebody does, and read it back only
+    // for the CPU.
+    [[nodiscard]] std::uint32_t fluidFieldSourceReaders(std::uint32_t source) const noexcept;
+    // #455: says that the engine keeps the grid of fluid source `source` on the GPU, with dims cells, and copies it to its GPU
+    // readers. `grid` names it in the blocks of the readers, which may be in other effects (world_field_pack::fluidGrid).
+    // Without this call the fluid stands still for GPU readers. Once, right after the source is registered (NotReady before
+    // that); kept until the source is removed.
+    Result setFluidGrid(std::uint32_t source, const std::uint32_t* dims, std::uint32_t& grid);
     // Particle Field (field-kinds.md §10.6): GPU particle system grid `source` (engine-chosen id) for Field table row
     // `field`, gathered by the engine's GPU pass (shader module GpuFieldGather) and read back: dims cells (each axis
     // 1..64, at most 32768), 4 fixed-point words a cell (liberafx/engine/Fields/LbParticleField.h), x fastest. Owner thread, between

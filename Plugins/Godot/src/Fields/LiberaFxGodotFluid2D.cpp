@@ -590,7 +590,7 @@ auto PackageFluid2DRenderer::advance(SpawnableHost& host, double elapsed, double
                 return error(detail, "The World Fields of a fluid exceed Godot's buffer limit", Result::InsufficientWork);
             }
             const auto reserved = impl_->bridge->reserveWorldFields(state->resources, state->plan,
-                static_cast<std::uint32_t>(wordCount), detail);
+                static_cast<std::uint32_t>(liberafx::world_field_pack::blockWords(words, wordCount)), detail);
             if (reserved != Result::Ok) {
                 return reserved;
             }
@@ -619,7 +619,11 @@ auto PackageFluid2DRenderer::advance(SpawnableHost& host, double elapsed, double
             columns[12 + row] = domainToEffect.origin[row];
         }
         columns[15] = 1;
-        if (state->resources.fluidField) state->resources.fluidField->placement = gpu_detail::rowMajor(columns);
+        state->resources.frame = gpu_detail::fluidGridFrame();
+        if (state->resources.fluidField) {
+            state->resources.fluidField->placement = gpu_detail::rowMajor(columns);
+            state->resources.fluidField->frame.store(state->resources.frame);
+        }
         impl_->bridge->dispatch(state->resources, state->program.settings, state->plan, frame, bytes, columns);
     }
     synchronizePresentation();
@@ -752,6 +756,7 @@ void PackageFluid2DRenderer::testFluidFields(Array& out) const
         item["kind"] = "Fluid 2D";
         item["tag"] = String::utf8(field->config.tags.front().c_str());
         item["deliveries"] = field->deliveries;
+        item["grids"] = field->grids.load();
         item["max_speed"] = field->lastMaxSpeed;
         out.append(item);
     }

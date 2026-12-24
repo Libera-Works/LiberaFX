@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "LiberaGpuEffectAsset.h"
+#include "liberafx/engine/Fields/LbFluidGridShare.h"
 #include "RenderGraphBuilder.h"
 #include "RHIGPUReadback.h"
 #include <array>
@@ -8,15 +9,18 @@
 
 // Fluid Field (docs/design/field-kinds.md §7.1): a tagged Fluid 2D / 3D's coarse grid for Collect
 // Libera Fluids. While a Field takes the tags, the simulation runs its FieldGrid kernel once a frame
-// into the Divergence scratch (free between steps) and queues an asynchronous copy of the first
-// CellCount float4s; a ring of three readbacks is polled on later frames and never waited for.
+// into the Divergence scratch (free between steps). GPU readers copy it on the GPU (#455,
+// liberafx::gpu::FluidGridShare). For readers on the CPU an asynchronous copy of the first CellCount
+// float4s is queued; a ring of three readbacks is polled on later frames and never waited for.
 // The domain-to-effect matrix of the frame travels with its grid.
 struct FLiberaGpuFluidFieldReadback
 {
     static constexpr int32 Ring = 3;
 
     FLiberaGpuFluidField Source;
-    std::atomic<bool> bEnabled{false}; // game thread: a Field collected these tags in the last advance
+    // Game thread: who read this fluid in the last advance (kLbFluidReadBy...), and the name of its grid on the GPU.
+    std::atomic<uint32> Readers{0}, GridId{0};
+    std::atomic<int32> GridsMade{0}; // tests: grids made on the GPU
     // Render thread only.
     TUniquePtr<FRHIGPUBufferReadback> Readbacks[Ring];
     std::array<double, 16> Matrices[Ring] = {};
@@ -30,13 +34,27 @@ struct FLiberaGpuFluidFieldReadback
     int32 LatencySteps = 0;
     bool bFresh = false;
 
+    ~FLiberaGpuFluidFieldReadback() { RemoveGrid(); }
+
+    // Render thread, before the fluid steps: keeps the grid of the frame before for readers that need it.
+    void BeginGrid(FRDGBuilder& graph);
+    // Render thread, after FieldGrid wrote the grid: the readers of every effect find it, and the CPU's gets its copy.
+    void GridMade(FRDGBuilder& graph, FRDGBufferRef grid, const std::array<double, 16>& domainToEffect);
+    // Any thread: the fluid stopped, nobody finds its grid any more.
+    void RemoveGrid();
+
     uint32 Bytes() const { return uint32(Source.CellCount()) * 16u; }
 
     // Render thread, once a frame after the simulation steps: takes finished readbacks and returns a
-    // free ring slot when a Field collects these tags, or -1 (nothing to do, or every readback in flight).
+    // free ring slot when something on the CPU reads this fluid, or -1 (nothing to do, or every readback in flight).
     int32 BeginStep();
     // Queues the copy of the reduced grid (domainToEffect: row-major, translation at 3, 7, 11).
     void Enqueue(FRDGBuilder& graph, int32 free, FRDGBufferRef grid, const std::array<double, 16>& domainToEffect);
     // Game thread: the newest grid, once.
     bool Consume(TArray<float>& cells, std::array<double, 16>& domainToEffect, int32& latency);
 };
+
+// Render thread: a reader's World Field words as a buffer, with the fluid grids that it reads copied behind them.
+// wordCount: the words of the whole buffer. uploaded: the words that come from the CPU (0: all). bFluid: the reader is a fluid.
+FRDGBufferRef AddLiberaGpuWorldFieldWords(FRDGBuilder& graph, const TArray<uint32>* words, uint32 uploaded, bool bFluid,
+    const TCHAR* name, uint32& wordCount);

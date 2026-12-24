@@ -689,7 +689,8 @@ public:
     // empty tags remove the source.
     ELiberaRuntimeResult SetFluidFieldSource(uint32 source, const TArray<FString>& tags, const double* domainToEffect,
         const double* boxMin, const double* boxSize, const uint32* dims, const float* cells);
-    bool IsFluidFieldSourceCollected(uint32 source) const;
+    uint32 GetFluidFieldSourceReaders(uint32 source) const;
+    ELiberaRuntimeResult SetFluidGrid(uint32 source, const uint32* dims, uint32& grid);
     // Particle Field (#120): GPU particle system grid `source` for Field table row `field` (see
     // SpawnableHost::setParticleFieldSource; dims: 3 counts, cells: 4 fixed-point words a cell); null cells remove it.
     ELiberaRuntimeResult SetParticleFieldSource(uint32 source, uint32 field, const uint32* dims, const uint32* cells);

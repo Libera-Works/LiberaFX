@@ -4,6 +4,7 @@
 #include "liberafx/engine/Package/LbJson.h"
 #include "LbTicks.h"
 #include "../Fields/LbWorldFieldFluids.h"
+#include "liberafx/engine/Fields/LbFluidField.h"
 #include "liberafx/engine/Live/LbPackagePreviewContract.h"
 #include <algorithm>
 #include <array>
@@ -101,7 +102,7 @@ void SpawnableHost::captureWorldFields(world_field::Frame &frame, bool keepColle
     source.colors.assign(points.size() / 3, 0xFFFFFFFFu);
   }
   for (const auto &item : host.fluidFieldSources) {
-    item->collected = item->collected && keepCollected;
+    if (!keepCollected) item->readers = 0;
     const auto shift = std::array<double, 3>{offset[3], offset[7], offset[11]};
     if (shift != item->shiftedBy) {
       // A binding of an earlier frame may still hold the grid: shift a copy, never the shared data.
@@ -117,7 +118,10 @@ void SpawnableHost::captureWorldFields(world_field::Frame &frame, bool keepColle
     }
     host.checkFieldSourceScope(item->scope);
     item->fluid->instance = {instance, item->scope.effect};
-    item->fluid->collected = &item->collected;
+    item->fluid->readers = &item->readers;
+    item->fluid->grid = item->grid;
+    item->fluid->gpuDims = item->gridDims;
+    item->fluid->shift = shift;
     frame.addFluid(item->fluid);
   }
   for (const auto &item : host.particleFieldSources) {
@@ -166,10 +170,30 @@ auto SpawnableHost::setFluidFieldSource(std::uint32_t source, const char *const 
   return Result::Ok;
 }
 
-bool SpawnableHost::fluidFieldSourceCollected(std::uint32_t source) const noexcept {
+std::uint32_t SpawnableHost::fluidFieldSourceReaders(std::uint32_t source) const noexcept {
   for (const auto &item : impl_->fluidFieldSources)
-    if (item->source == source) return item->collected;
-  return false;
+    if (item->source == source) return item->readers;
+  return 0;
+}
+
+// The id is the process's: a reader in another host finds the grid by it. It is never used again.
+auto SpawnableHost::setFluidGrid(std::uint32_t source, const std::uint32_t *dims, std::uint32_t &grid) -> Result {
+  grid = 0;
+  auto &host = *impl_;
+  if (host.operationActive) return Result::Busy;
+  if (!dims) return Result::InvalidArgument;
+  for (auto axis = 0; axis < 3; ++axis)
+    if (dims[axis] < 1 || dims[axis] > gpu::kLbFluidFieldAxisCells) return Result::InvalidArgument;
+  if (dims[0] * dims[1] * dims[2] > gpu::kLbFluidFieldCells) return Result::InvalidArgument;
+  static std::atomic<std::uint32_t> last{0};
+  for (const auto &item : host.fluidFieldSources)
+    if (item->source == source) {
+      if (item->grid == 0) item->grid = ++last;
+      std::copy_n(dims, 3, item->gridDims.begin());
+      grid = item->grid;
+      return Result::Ok;
+    }
+  return Result::NotReady; // not registered yet (setFluidFieldSource first)
 }
 
 auto SpawnableHost::setGpuFieldSource(std::uint32_t source, const char *const *tags, std::size_t tagCount,

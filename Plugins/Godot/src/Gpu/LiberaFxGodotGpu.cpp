@@ -678,7 +678,12 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             if (!liberafx::world_field_pack::setConsumerMatrix(reinterpret_cast<std::uint32_t*>(resourceOwner.worldFieldBytes.ptrw()),
                     wordCount, draw.data()))
                 return fail(error, "A GPU Draw Matrix cannot map World Fields (singular or not finite)", Result::InvalidArgument);
-            resourceOwner.worldFieldWords = static_cast<std::uint32_t>(wordCount);
+            // #455: behind the words, the fluid grids that are copied on the GPU.
+            const auto block = liberafx::world_field_pack::blockWords(words, wordCount);
+            if (block > (1u << 26)) return fail(error, "The World Fields of GPU particles are too large", Result::InsufficientWork);
+            resourceOwner.worldFieldWords = static_cast<std::uint32_t>(block);
+            resourceOwner.worldFieldUpload = static_cast<std::uint32_t>(wordCount);
+            resourceOwner.worldFieldFrame = fluidGridFrame();
         }
     }
     if (impl_->drawBoxes) placeDrawBoxes(impl_->emitters, root, host); // #413

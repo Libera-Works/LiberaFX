@@ -1,6 +1,7 @@
 // Fluid Field readback in Godot (docs/design/field-kinds.md §7.1). See LiberaFxGodotFluidFieldReadback.h.
 #include "LiberaFxGodotFluidFieldReadback.h"
 
+#include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/variant/callable_custom.hpp>
 
 #include <algorithm>
@@ -46,11 +47,59 @@ auto makeFluidFieldReadback(const FluidFieldConfig& config) -> std::shared_ptr<F
     return state;
 }
 
+namespace {
+auto fluidGrids() -> liberafx::gpu::FluidGridShare<RID>&
+{
+    static auto grids = liberafx::gpu::FluidGridShare<RID>{};
+    return grids;
+}
+} // namespace
+
+auto fluidGridFrame() -> std::uint64_t
+{
+    return Engine::get_singleton()->get_process_frames();
+}
+
+void beginFluidGrid(RenderingDevice& device, FluidFieldReadbackState& state)
+{
+    const auto bytes = state.config.grid.cellCount() * 16u;
+    fluidGrids().beginStep(state.gridId.load(), [&](const RID& now, RID& before) {
+        if (!before.is_valid()) before = device.storage_buffer_create(bytes);
+        return before.is_valid() && device.buffer_copy(now, before, 0, 0, bytes) == OK;
+    });
+}
+
+void fluidGridMade(FluidFieldReadbackState& state, const RID& grid, const std::array<double, 16>& domainToEffect)
+{
+    fluidGrids().made(state.gridId.load(), grid, state.config.grid, domainToEffect, state.frame.load());
+    ++state.grids;
+}
+
+void removeFluidGrid(RenderingDevice& device, FluidFieldReadbackState& state)
+{
+    const auto before = fluidGrids().remove(state.gridId.load());
+    if (before.is_valid()) device.free_rid(before);
+}
+
+auto uploadWorldFieldWords(RenderingDevice& device, const RID& buffer, PackedByteArray& words, std::uint32_t count, std::uint32_t upload,
+    std::uint64_t frame, bool fluid) -> bool
+{
+    struct Copy { RID source; std::uint32_t target, bytes; };
+    auto copies = std::vector<Copy>{};
+    if (liberafx::world_field_pack::fluidGridCount(reinterpret_cast<const std::uint32_t*>(words.ptr()), count) != 0)
+        fluidGrids().place(reinterpret_cast<std::uint32_t*>(words.ptrw()), count, frame, fluid,
+            [&](const RID& cells, std::uint32_t word, std::uint32_t cellCount) { copies.push_back({cells, word * 4u, cellCount * 16u}); });
+    if (device.buffer_update(buffer, 0, upload * 4u, words) != OK) return false;
+    for (const auto& copy : copies)
+        if (device.buffer_copy(copy.source, buffer, 0, copy.target, copy.bytes) != OK) return false;
+    return true;
+}
+
 auto beginFluidFieldReadback(FluidFieldReadbackState& state, const std::array<double, 16>& domainToEffect) -> int
 {
     std::lock_guard<std::mutex> guard(state.lock);
     ++state.step;
-    if (!state.enabled.load()) return -1;
+    if ((state.readers.load() & liberafx::gpu::kLbFluidReadByCpu) == 0) return -1;
     for (auto slot = 0u; slot < FluidFieldReadbackState::Ring; ++slot)
         if (!state.pending[slot])
         {
@@ -123,8 +172,9 @@ auto FluidFieldHandOff::handOff(SpawnableHost& host, const std::vector<FluidFiel
         const auto& config = item.readback->config;
         seen.insert(item.id);
         const auto registered = registered_.count(item.id) != 0;
-        const auto collected = registered && host.fluidFieldSourceCollected(item.id);
-        item.readback->enabled.store(collected);
+        const auto readers = registered ? host.fluidFieldSourceReaders(item.id) : 0u;
+        const auto collected = (readers & liberafx::gpu::kLbFluidReadByCpu) != 0;
+        item.readback->readers.store(readers);
         auto cells = std::vector<float>{};
         auto matrix = std::array<double, 16>{};
         auto latency = 0;
@@ -132,15 +182,11 @@ auto FluidFieldHandOff::handOff(SpawnableHost& host, const std::vector<FluidFiel
         const auto flowing = fresh && collected && cells.size() == static_cast<std::size_t>(config.grid.cellCount()) * 4;
         // Grids arrive a few frames late; once nobody collects, the source goes still again.
         if (registered && !flowing && (collected || flowing_.count(item.id) == 0)) continue;
-        if (!flowing)
-        {
-            cells.assign(static_cast<std::size_t>(config.grid.cellCount()) * 4, 0.0f);
-            matrix = item.readback->placement;
-        }
+        if (!flowing) matrix = item.readback->placement;
         auto tags = std::vector<const char*>{};
         for (const auto& tag : config.tags) tags.push_back(tag.c_str());
         if (host.setFluidFieldSource(item.id, tags.data(), tags.size(), matrix.data(), config.grid.boxMin, config.grid.boxSize,
-                config.grid.dims, cells.data()) != Result::Ok)
+                config.grid.dims, flowing ? cells.data() : nullptr) != Result::Ok)
         {
             error = "Cannot hand a fluid to the World Field";
             return Result::NotReady;
@@ -149,6 +195,16 @@ auto FluidFieldHandOff::handOff(SpawnableHost& host, const std::vector<FluidFiel
         {
             error = "Cannot tell which effect a fluid of the World Field belongs to";
             return Result::NotReady;
+        }
+        if (!registered)
+        {
+            auto grid = std::uint32_t{};
+            if (host.setFluidGrid(item.id, config.grid.dims, grid) != Result::Ok)
+            {
+                error = "Cannot name the grid of a fluid of the World Field";
+                return Result::NotReady;
+            }
+            item.readback->gridId.store(grid);
         }
         registered_.insert(item.id);
         if (flowing) flowing_.insert(item.id);

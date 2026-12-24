@@ -373,14 +373,15 @@ auto uploadWorldFields(RenderingDevice& device, const RID& shader, const RID& fi
         }
     }
     // #140: header word 27 is the first GPU-written word (0 = none); only the words before it come from the CPU.
-    auto upload = resourceOwner.worldFieldWords;
+    auto upload = resourceOwner.worldFieldUpload;
     if (upload > liberafx::point_set::kLbGpuTailWord)
     {
         auto tail = std::uint32_t{};
         std::memcpy(&tail, resourceOwner.worldFieldBytes.ptr() + liberafx::point_set::kLbGpuTailWord * 4u, 4);
         if (tail != 0 && tail < upload) upload = tail;
     }
-    return device.buffer_update(resourceOwner.worldFields, 0, upload * 4u, resourceOwner.worldFieldBytes) == OK;
+    return uploadWorldFieldWords(device, resourceOwner.worldFields, resourceOwner.worldFieldBytes, resourceOwner.worldFieldUpload, upload,
+        resourceOwner.worldFieldFrame, false);
 }
 
 auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publishShader,

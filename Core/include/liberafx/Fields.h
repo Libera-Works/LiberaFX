@@ -92,16 +92,23 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_fi
    Field source with tagCount UTF-8 tags. domainToEffect: 16 doubles, row-major with column vectors,
    the fluid's domain metres to effect world. The grid fills [boxMin, boxMin + boxSize] (3 doubles
    each, domain metres) with dims[3] cells (each 1..64, at most 32768 in all); cells holds 4 floats a
-   cell (velocity along the domain axes in m/s, density), x fastest. tagCount 0 removes the source.
-   Owner thread, between advances. */
+   cell (velocity along the domain axes in m/s, density), x fastest, for readers on the CPU; NULL: it stands
+   still. tagCount 0 removes the source. Owner thread, between advances. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_fluid_field_source(
     LiberaSpawnableHostHandle host, uint32_t source, const char* const* tags, uint32_t tagCount,
     const double* domainToEffect, const double* boxMin, const double* boxSize, const uint32_t* dims,
     const float* cells);
-/* *collected = 1 when a Collect Libera Fluids Field took fluid source `source` in the last advance
-   (engines reduce and read back only then). */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fluid_field_source_collected(
-    LiberaSpawnableHostHandle host, uint32_t source, uint32_t* collected);
+/* Who read fluid source `source` through a Collect Libera Fluids Field in the last advance: *readers = 0 for nobody, else
+   LIBERA_FLUID_READ_BY_CPU and LIBERA_FLUID_READ_BY_GPU. Engines reduce it only while somebody does, and read it back only
+   for the CPU. */
+enum { LIBERA_FLUID_READ_BY_CPU = 1, LIBERA_FLUID_READ_BY_GPU = 2 };
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fluid_field_source_readers(
+    LiberaSpawnableHostHandle host, uint32_t source, uint32_t* readers);
+/* The engine keeps the grid of fluid source `source` on the GPU, with dims[3] cells, and copies it to its GPU readers (World
+   Fields on the GPU, below). *grid names it in their words; the readers may be in other effects. Without this call the fluid
+   stands still for GPU readers. Once, right after the source is registered (NOT_READY before that). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_fluid_grid(
+    LiberaSpawnableHostHandle host, uint32_t source, const uint32_t dims[3], uint32_t* grid);
 /* Particle Field (docs/design/field-kinds.md 10.6): GPU particle system grid `source` (engine-chosen id) for Field
    table row `field` (the program's particleFields entry), gathered by the GPU pass (shader module GpuFieldGather) and
    read back: dims[3] cells (each 1..64, at most 32768 in all), 4 fixed-point words a cell, x fastest
@@ -408,6 +415,23 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_particle_
    without a header or a singular or non-finite matrix. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_world_field_set_consumer_matrix(uint32_t* words,
     uint32_t wordCount, const double matrix[16]);
+/* A fluid grid that the words of a scope read. Its cells never cross the CPU: the buffer of the words is larger than the words
+   (*blockWords), and the engine copies cellCount * 4 floats from its own grid to word `cells`, after the fluids of the frame
+   stepped and before the reader does. */
+typedef struct LiberaWorldFieldFluidGrid {
+    uint32_t grid;        /* libera_spawnable_host_set_fluid_grid gave this id */
+    uint32_t header;      /* the first of the 28 words that libera_world_field_place_fluid_grid writes */
+    uint32_t cells, cellCount;
+    uint32_t otherEffect; /* 1: the fluid plays in another effect; take its grid of the frame before */
+} LiberaWorldFieldFluidGrid;
+/* Writes min(capacity, *outCount) grids. grids may be NULL when capacity is 0. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_world_field_fluid_grids(const uint32_t* words, uint32_t wordCount,
+    LiberaWorldFieldFluidGrid* grids, uint32_t capacity, uint32_t* outCount, uint32_t* blockWords);
+/* Writes the header of grid `index` into the words, with the placement that the grid was made with: domainToEffect (row-major)
+   and the box and dims of the grid. INVALID_ARGUMENT (the fluid stands still) for a singular or non-finite matrix or other
+   dims than the words have. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_world_field_place_fluid_grid(uint32_t* words, uint32_t wordCount,
+    uint32_t index, const double domainToEffect[16], const double boxMin[3], const double boxSize[3], const uint32_t dims[3]);
 
 #pragma pack(pop)
 

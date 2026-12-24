@@ -221,6 +221,9 @@ struct Definition final
     // W6-1: GPU particles of the effect read this Field, so each bind also
     // packs the consumer's bindings for upload (see pack()).
     bool gpu = false;
+    // #455: something on the CPU of this scope reads this Field (a CPU particle, a Constraint, a Simulation Field), so a
+    // fluid that it collects is read back. markReaders sets it, and gpu, on what a Composite or a Simulation reads.
+    bool cpu = false;
     // §4.6 (package v8). Publish: core shape and extent (effect space), force
     // mode and direction, time shape and duration, and whether the engine's
     // physics also receives it. Readers (Collect Libera Fields / External): combine.
@@ -282,6 +285,10 @@ struct Definition final
     std::array<std::uint8_t, 16> localId{};
 };
 inline constexpr std::uint8_t kLbLocalHidden = 0xff;
+
+// #455: marks the Fields that others read through a wire: what a Composite folds has the readers of the Composite, and the
+// source of a Simulation is read on the CPU. cpuRows: the rows that CPU programs name (kLbNoField: any of them).
+void markReaders(std::vector<Definition> &definitions, const std::vector<std::uint32_t> &cpuRows) noexcept;
 
 // Strength factor of a published Field at effect time `time` (0 when it is gone, or before its delay).
 double timeScale(const Definition &definition, double time) noexcept;
@@ -351,7 +358,9 @@ struct Attractor final
 };
 
 // A tagged engine fluid this frame (§7.1): a coarse grid, cell centers at grid coordinates i + 0.5.
-// cells: 4 floats a cell (velocity xyz along the world axes in m/s, density), x fastest.
+// cells: 4 floats a cell (velocity xyz along the world axes in m/s, density), x fastest; empty: it stands still.
+// The CPU reads these cells. A GPU reader gets the grid by a copy on the GPU (#455): `grid` names it in the whole process
+// (0: the engine makes none), and the block of a reader only keeps a place for gpuDims cells.
 struct Fluid final
 {
     EffectId instance;
@@ -359,10 +368,12 @@ struct Fluid final
     Matrix worldToGrid = kLbIdentity; // world position -> continuous grid coordinates (0..dims)
     std::array<std::int64_t, 3> dims{};
     std::vector<float> cells;
-    bool *collected = nullptr; // set when a Collect Libera Fluids definition took it in a bind
+    std::uint32_t *readers = nullptr; // takes FluidReader bits when a Collect Libera Fluids definition took it in a bind
+    std::uint32_t grid = 0;
+    std::array<std::uint32_t, 3> gpuDims{};
+    std::array<double, 3> shift{}; // from the fluid's effect space to this frame's Field space (O - F)
 };
 inline constexpr std::uint32_t kLbMaxFluidsPerField = 8;
-inline constexpr std::int64_t kLbMaxFluidCells = 32768, kLbMaxFluidAxisCells = 64;
 
 // A shape the engine registered (W7a), in world space. axes are unit vectors.
 // #100 (actor-field.md): strength multiplies the reader's; channels go to readers from the nearest
@@ -445,6 +456,7 @@ struct Binding final
     // Simulation: the velocity grid as the linger block above (lingerOrigin / lingerCell / lingerDims / linger).
     // CollectFluids: the matching fluids of this frame (shared: the frame keeps them alive). Gather: its one grid.
     std::vector<std::shared_ptr<const Fluid>> fluids;
+    std::uint32_t otherEffects = 0; // bit i: fluids[i] plays in another effect (#455)
     // SDF: world-to-local rows 0..2, world metres per local metre, Flow's world direction (unit) and the source.
     std::array<double, 12> sdfWorldToLocal{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
     double sdfScale = 1, hover = 0;
@@ -539,7 +551,8 @@ void unpackColor(std::uint32_t packed, double rgba[4]) noexcept;
 // as their bits. Layout (word offsets):
 //   0 kLbPackMagic, 1 field count N, 2..13 effect-to-world rows 0..2,
 //   14..25 world-to-effect rows 0..2, 26 Point Set block (point_set::kLbGpuBlockWord), 27 first GPU-written word
-//   (#140, 0 = none), 28..30 the effect's offset into the Field space (O - F, #144 stage 5), 31 reserved,
+//   (#140, 0 = none), 28..30 the effect's offset into the Field space (O - F, #144 stage 5), 31 the fluid grids that
+//   the engine copies on the GPU (#455, 0 = none; LbWorldFieldPack.h),
 //   32 + 24 * i: field i —
 //     0 kind, 1 shape, 2 flags (1 capture data, 2 truncated, 4 pulls: Derived Field, 8 line velocity, #350), 3 radius,
 //     4 count (points / segments / attractors), 5 data offset,
@@ -554,8 +567,9 @@ void unpackColor(std::uint32_t packed, double rgba[4]) noexcept;
 //   Simulation: 19 strength, 20 the velocity grid as a lingering wind block.
 //   CollectExternal: 4 shape count, 5 shapes, 19 strength, 21 force mode (0 out, 2 around the shape axis).
 //   Gather (Particle Field) packs as CollectFluids (kind word 8) with its one grid.
-//   CollectFluids: 4 fluid count, 5 fluid headers (16 words each: world-to-grid rows 0..2 as 12 floats,
-//     dims.xyz, cells offset), 19 strength; cells 4 floats each (world velocity xyz, density).
+//   CollectFluids: 4 fluid count, 5 fluid headers (28 words each, world_field_pack::kLbFluidHeaderWords: world-to-grid
+//     rows 0..2 as 12 floats, dims.xyz, cells offset (0: it stands still), then the rows that turn a cell's velocity to
+//     the world, 3 floats and a 0 each), 19 strength; cells 4 floats each (velocity xyz, density).
 //   Data: points 4 words (xyz, carried colour RGBA8); segments 8 floats (a.xyz, start length,
 //   b.xyz, 0); attractors 24 floats (xyz, radius, axis0.xyz, strength,
 //   axis1.xyz, shape, axis2.xyz, force mode, extent.xyz, shell, direction.xyz, 0

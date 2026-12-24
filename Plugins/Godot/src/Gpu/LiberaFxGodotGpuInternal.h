@@ -283,6 +283,8 @@ struct EmitterResources {
         swap(worldFields, other.worldFields);
         swap(worldFieldBytes, other.worldFieldBytes);
         swap(worldFieldWords, other.worldFieldWords);
+        swap(worldFieldUpload, other.worldFieldUpload);
+        swap(worldFieldFrame, other.worldFieldFrame);
         swap(worldFieldCapacity, other.worldFieldCapacity);
         swap(sceneDepthGeneration, other.sceneDepthGeneration);
         swap(sceneDepthStale, other.sceneDepthStale);
@@ -380,7 +382,9 @@ struct EmitterResources {
     // the main thread and uploaded before simulation into a buffer that grows (rebinding the kernels).
     godot::RID worldFields;
     godot::PackedByteArray worldFieldBytes;
-    std::uint32_t worldFieldWords = 0, worldFieldCapacity = 0;
+    // worldFieldWords: the whole block; worldFieldUpload: the words of it that worldFieldBytes holds (#455).
+    std::uint32_t worldFieldWords = 0, worldFieldUpload = 0, worldFieldCapacity = 0;
+    std::uint64_t worldFieldFrame = 0; // fluidGridFrame of the words
     // Scene Depth (W7c): the depth texture generation the kernels bind; stale = rebind before dispatch.
     std::uint64_t sceneDepthGeneration = 0;
     bool sceneDepthStale = false;

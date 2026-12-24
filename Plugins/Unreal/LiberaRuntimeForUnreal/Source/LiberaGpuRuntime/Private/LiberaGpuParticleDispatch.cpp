@@ -282,8 +282,8 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     }
     // W6-1: one upload of the World Field bindings for every kernel this frame (a zero word when none). #140: only the
     // words before the GPU Point Set regions are uploaded; the scope's sources install their snapshots there.
-    const auto worldFieldWords = frame.WorldFields ? frame.WorldFields->Num() : 0;
-    auto worldFields = AddLiberaGpuWorldFieldUpload(graph, frame.WorldFields.Get(), frame.PointSets, *ProfileName);
+    auto worldFieldWords = 0u;
+    auto worldFields = AddLiberaGpuWorldFieldUpload(graph, frame.WorldFields.Get(), frame.PointSets, *ProfileName, worldFieldWords);
     ++GLiberaGpuUploads;
     // Fluid 3D: the one volume producer's Published buffer (validated per asset), else a cleared stand-in.
     auto volumeFields = FRDGBufferRef{};
@@ -384,7 +384,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
             parameters->LiberaGpuTracePass = executionTrace ? ++resourceOwner->ExecutionPasses : 0;
             parameters->LiberaGpuTraceCount = executionTrace && executionTrace->Desc.BytesPerElement == 4 ? executionTrace->Desc.NumElements / 2 : 0;
             parameters->LiberaGpuWorldFieldData = graph.CreateSRV(worldFields);
-            parameters->LiberaGpuWorldFieldWordCount = uint32(worldFieldWords);
+            parameters->LiberaGpuWorldFieldWordCount = worldFieldWords;
             parameters->LiberaGpuVolumeFields = graph.CreateSRV(volumeFields);
             parameters->LiberaGpuFlowMapSampler = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
             parameters->LiberaGpuCapacity = Capacity;

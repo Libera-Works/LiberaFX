@@ -590,6 +590,15 @@
       "draws": true,
       "timeoutSeconds": 900
     },
+    "LiberaFx.Unity.Editor.LiberaGpuFluidVerification.Run": {
+      "group": true,
+      "loop": true,
+      "env": {
+        "LIBERAFX_UNITY_WORLD_FIELD_FIXTURES": "{fixtures}/wf"
+      },
+      "draws": true,
+      "timeoutSeconds": 900
+    },
     "LiberaFx.Unity.Editor.LiberaFluidPoolVerification.Run": {
       "group": true,
       "loop": true,

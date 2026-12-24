@@ -124,7 +124,8 @@ void DispatchRange(FRHICommandListImmediate& commandList, const FLiberaGpuPool& 
     const auto updateInstances = upload(TEXT("LiberaGpu.BatchUpdateInstances"), updateRows);
     const auto fieldMappings = upload(TEXT("LiberaGpu.BatchFieldMappings"), mappings);
     // Stand-ins for what a batched program never touches (its fallback reason would have kept it out).
-    auto worldFields = AddLiberaGpuWorldFieldUpload(graph, nullptr, {}, *leader.ProfileName);
+    auto worldFieldWords = 0u;
+    auto worldFields = AddLiberaGpuWorldFieldUpload(graph, nullptr, {}, *leader.ProfileName, worldFieldWords);
     ++uploads;
     const auto standIn = [&](uint32 stride, uint32 elements, const TCHAR* name)
     {

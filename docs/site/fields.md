@@ -108,7 +108,7 @@ A Fluid 2D or Fluid 3D joins the World Field when its **Write to World Field** i
 
 Overlapping fluids add their velocities. **Max fluids** (1 to 8, default 4) limits how many fluids one Field reads. A Fluid 2D is one coarse cell thick around its plane.
 
-The fluid is read back 2 to 3 frames late while a Field collects it (when no Field collects a fluid, no readback happens). To read a fluid of the same effect, turn off **Exclude this effect** (on by default). The editor preview does not hand fluids to the World Field, so the Field is empty there; play the effect in an engine. Sample **FieldFluidCarry**.
+GPU particles read the fluid on the GPU: this frame's flow when the fluid is in their own effect, that of the frame before when it is in another. For CPU particles the fluid is read back, 2 to 3 frames late (when nothing on the CPU reads a fluid, no readback happens). To read a fluid of the same effect, turn off **Exclude this effect** (on by default). The editor preview does not hand fluids to the World Field, so the Field is empty there; play the effect in an engine. Sample **FieldFluidCarry**.
 
 ## Field kinds: combine, formulas, lines, moving air and particles
 

@@ -1,5 +1,8 @@
 #include "LbWorldFieldFluids.h"
 
+#include "liberafx/engine/Fields/LbFluidField.h"
+#include "liberafx/engine/Fields/LbWorldFieldPack.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -44,6 +47,7 @@ void lookup(const Fluid &fluid, const double g[3], double velocity[3], double &d
     }
     velocity[0] = velocity[1] = velocity[2] = 0;
     density = 0;
+    if (fluid.cells.empty()) return;
     for (auto corner = 0; corner < 8; ++corner)
     {
         std::int64_t c[3];
@@ -69,12 +73,12 @@ bool makeFluid(const Matrix &domainToWorld, const double boxMin[3], const double
     auto total = std::int64_t{1};
     for (auto k = 0; k < 3; ++k)
     {
-        if (dims[k] < 1 || dims[k] > kLbMaxFluidAxisCells || !std::isfinite(boxMin[k]) || !std::isfinite(boxSize[k]) ||
+        if (dims[k] < 1 || dims[k] > gpu::kLbFluidFieldAxisCells || !std::isfinite(boxMin[k]) || !std::isfinite(boxSize[k]) ||
             boxSize[k] <= 0)
             return false;
         total *= dims[k];
     }
-    if (total > kLbMaxFluidCells || (total > 0 && !cells)) return false;
+    if (total > gpu::kLbFluidFieldCells) return false;
     for (const auto value : domainToWorld)
         if (!std::isfinite(value)) return false;
     // Grid coordinates -> domain metres -> world.
@@ -86,6 +90,8 @@ bool makeFluid(const Matrix &domainToWorld, const double boxMin[3], const double
     }
     if (!invert(multiply(domainToWorld, gridToDomain), out.worldToGrid)) return false;
     for (auto k = 0; k < 3; ++k) out.dims[k] = dims[k];
+    out.cells.clear();
+    if (!cells) return true;
     out.cells.resize(static_cast<std::size_t>(total) * 4);
     for (std::size_t cell = 0; cell < static_cast<std::size_t>(total); ++cell)
     {
@@ -116,7 +122,8 @@ void bindFluids(const Definition &definition, const std::vector<std::shared_ptr<
             binding.truncated = true;
             break;
         }
-        if (fluid->collected) *fluid->collected = true;
+        if (fluid->readers) *fluid->readers |= (definition.cpu ? gpu::kLbFluidReadByCpu : 0u) | (definition.gpu ? gpu::kLbFluidReadByGpu : 0u);
+        if (fluid->instance.host != instance.host) binding.otherEffects |= 1u << binding.fluids.size();
         binding.fluids.push_back(fluid);
     }
 }
@@ -150,24 +157,81 @@ void sampleFluids(const Binding &binding, const double p[3], Sample &result, dou
     result.influence = std::min(1.0, density);
 }
 
-void packFluids(const Binding &binding, std::vector<std::uint32_t> &out, std::size_t base)
+void packFluids(const Binding &binding, std::vector<std::uint32_t> &out, std::size_t base, std::vector<FluidGridWant> &wants)
 {
     // A Particle Field (Gather) reads on the GPU exactly like a one-grid Collect Libera Fluids.
     out[base] = static_cast<std::uint32_t>(Kind::CollectFluids);
     out[base + 4] = static_cast<std::uint32_t>(binding.fluids.size());
     if (binding.fluids.empty()) return;
+    constexpr auto words = std::size_t{world_field_pack::kLbFluidHeaderWords};
     const auto headers = out.size();
     out[base + 5] = static_cast<std::uint32_t>(headers);
-    out.resize(headers + binding.fluids.size() * 16, 0u);
+    out.resize(headers + binding.fluids.size() * words, 0u);
     for (std::size_t index = 0; index < binding.fluids.size(); ++index)
     {
         const auto &fluid = *binding.fluids[index];
-        const auto header = headers + index * 16;
-        for (auto word = 0; word < 12; ++word) out[header + static_cast<std::size_t>(word)] = floatBits(fluid.worldToGrid[static_cast<std::size_t>(word)]);
-        for (auto k = 0; k < 3; ++k) out[header + 12 + static_cast<std::size_t>(k)] = static_cast<std::uint32_t>(fluid.dims[k]);
-        out[header + 15] = static_cast<std::uint32_t>(out.size());
-        out.reserve(out.size() + fluid.cells.size());
-        for (const auto value : fluid.cells) out.push_back(floatBits(value));
+        const auto header = headers + index * words;
+        for (std::size_t word = 0; word < 12; ++word) out[header + word] = floatBits(fluid.worldToGrid[word]);
+        // The CPU's cells are along the world axes. The engine writes the turn of its own grid (placeFluidGrid).
+        for (std::size_t k = 0; k < 3; ++k)
+        {
+            out[header + 12 + k] = static_cast<std::uint32_t>(fluid.dims[k]);
+            out[header + 16 + k * 5] = floatBits(1);
+        }
+        if (binding.kind == Kind::Gather)
+        {
+            out[header + 15] = static_cast<std::uint32_t>(out.size());
+            out.reserve(out.size() + fluid.cells.size());
+            for (const auto value : fluid.cells) out.push_back(floatBits(value));
+        }
+        else if (fluid.grid != 0) wants.push_back({header, &fluid, (binding.otherEffects >> index & 1u) != 0});
+    }
+}
+
+void packFluidGrids(const std::vector<FluidGridWant> &wants, std::vector<std::uint32_t> &out)
+{
+    if (wants.empty()) return;
+    out[world_field_pack::kLbFluidGridsWord] = static_cast<std::uint32_t>(out.size());
+    out.push_back(static_cast<std::uint32_t>(wants.size()));
+    for (const auto &want : wants)
+    {
+        const auto &fluid = *want.fluid;
+        out.insert(out.end(), {fluid.grid, static_cast<std::uint32_t>(want.header), want.otherEffect ? 1u : 0u, fluid.gpuDims[0],
+            fluid.gpuDims[1], fluid.gpuDims[2], floatBits(fluid.shift[0]), floatBits(fluid.shift[1]), floatBits(fluid.shift[2])});
     }
 }
 } // namespace liberafx::world_field::detail
+
+namespace liberafx::world_field
+{
+void markReaders(std::vector<Definition> &definitions, const std::vector<std::uint32_t> &cpuRows) noexcept
+{
+    for (const auto row : cpuRows)
+        for (std::size_t index = 0; index < definitions.size(); ++index)
+            if (row == kLbNoField || row == index) definitions[index].cpu = true;
+    auto changed = true;
+    const auto read = [&](std::uint32_t row, bool cpu, bool gpu) {
+        if (row >= definitions.size()) return;
+        auto &target = definitions[row];
+        changed = changed || (cpu && !target.cpu) || (gpu && !target.gpu);
+        target.cpu = target.cpu || cpu;
+        target.gpu = target.gpu || gpu;
+    };
+    while (changed)
+    {
+        changed = false;
+        for (std::size_t index = 0; index < definitions.size(); ++index)
+        {
+            const auto &definition = definitions[index];
+            if (definition.kind == Kind::Simulation) read(definition.source, true, false);
+            if (definition.kind != Kind::Composite) continue;
+            read(definition.first, definition.cpu, definition.gpu);
+            for (const auto &step : definition.steps)
+            {
+                read(step.b, definition.cpu, definition.gpu);
+                read(step.weight, definition.cpu, definition.gpu);
+            }
+        }
+    }
+}
+} // namespace liberafx::world_field

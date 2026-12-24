@@ -637,14 +637,24 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_fluid_field_source(
             boxMin, boxSize, dims, cells));
     });
 }
-LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fluid_field_source_collected(
-    LiberaSpawnableHostHandle host, uint32_t source, uint32_t* collected)
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fluid_field_source_readers(
+    LiberaSpawnableHostHandle host, uint32_t source, uint32_t* readers)
 {
-    if (!collected) return LIBERA_INVALID_ARGUMENT;
-    *collected = 0;
+    if (!readers) return LIBERA_INVALID_ARGUMENT;
+    *readers = 0;
     return guardedSpawnable(host, [&]() -> LiberaResult
     {
-        *collected = findSpawnableHost(host)->fluidFieldSourceCollected(source) ? 1u : 0u;
+        *readers = findSpawnableHost(host)->fluidFieldSourceReaders(source);
         return LIBERA_OK;
+    });
+}
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_fluid_grid(
+    LiberaSpawnableHostHandle host, uint32_t source, const uint32_t dims[3], uint32_t* grid)
+{
+    if (!grid) return LIBERA_INVALID_ARGUMENT;
+    *grid = 0;
+    return guardedSpawnable(host, [&]() -> LiberaResult
+    {
+        return toLiberaResult(findSpawnableHost(host)->setFluidGrid(source, dims, *grid));
     });
 }

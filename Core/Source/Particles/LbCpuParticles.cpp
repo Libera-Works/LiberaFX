@@ -545,6 +545,14 @@ auto CpuParticleWorld::create(const std::uint8_t* payload, std::size_t bytes,
         }
         impl->usesWorldFields |= !impl->worldFields.empty() ||
             std::any_of(impl->pointSets->sources.begin(), impl->pointSets->sources.end(), [](const auto& source) { return !source->tags.empty(); });
+        // #455: who reads each Field, so that a fluid is read back only for the CPU.
+        auto cpuRows = std::vector<std::uint32_t>{};
+        for (const auto& system : impl->systems)
+            cpuRows.insert(cpuRows.end(), system->tables->fieldRows.begin(), system->tables->fieldRows.end());
+        for (const auto& source : impl->pointSets->sources)
+            if (source->constrained && source->constrained->field >= 0)
+                cpuRows.push_back(static_cast<std::uint32_t>(source->constrained->field));
+        world_field::markReaders(impl->worldFields, cpuRows);
         for (const auto& field : impl->worldFields) impl->gpuFields |= field.gpu;
         impl->rebuildGpuData();
         out.reset(new CpuParticleWorld(std::move(impl)));

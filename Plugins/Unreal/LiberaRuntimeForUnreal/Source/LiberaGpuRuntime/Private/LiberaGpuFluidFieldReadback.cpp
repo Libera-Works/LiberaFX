@@ -1,6 +1,83 @@
 // Fluid Field readback (docs/design/field-kinds.md §7.1).
 #include "LiberaGpuFluidFieldReadback.h"
 #include "RenderGraphUtils.h"
+#include "RenderingThread.h"
+
+namespace
+{
+// Render thread only: the grids of every fluid that plays.
+liberafx::gpu::FluidGridShare<TRefCountPtr<FRDGPooledBuffer>>& LiberaFluidGridTable()
+{
+    static liberafx::gpu::FluidGridShare<TRefCountPtr<FRDGPooledBuffer>> grids;
+    return grids;
+}
+}
+
+void FLiberaGpuFluidFieldReadback::BeginGrid(FRDGBuilder& graph)
+{
+    LiberaFluidGridTable().beginStep(GridId.load(), [&](const TRefCountPtr<FRDGPooledBuffer>& now, TRefCountPtr<FRDGPooledBuffer>& before)
+    {
+        const auto target = before ? graph.RegisterExternalBuffer(before)
+            : graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(FVector4f), uint32(Source.CellCount())),
+                TEXT("LiberaGpu.FluidGridBefore"));
+        AddCopyBufferPass(graph, target, 0, graph.RegisterExternalBuffer(now), 0, Bytes());
+        if (!before) before = graph.ConvertToExternalBuffer(target);
+        return true;
+    });
+}
+
+void FLiberaGpuFluidFieldReadback::GridMade(FRDGBuilder& graph, FRDGBufferRef grid, const std::array<double, 16>& domainToEffect)
+{
+    auto box = liberafx::gpu::FluidFieldGrid{};
+    box.factor = uint32(Source.Factor);
+    for (auto axis = 0; axis < 3; ++axis)
+    {
+        box.dims[axis] = uint32(Source.Dims[axis]);
+        box.boxMin[axis] = Source.BoxMin[axis];
+        box.boxSize[axis] = Source.BoxSize[axis];
+    }
+    LiberaFluidGridTable().made(GridId.load(), graph.ConvertToExternalBuffer(grid), box, domainToEffect, GFrameCounterRenderThread);
+    ++GridsMade;
+    if (const auto free = BeginStep(); free >= 0) Enqueue(graph, free, grid, domainToEffect);
+}
+
+void FLiberaGpuFluidFieldReadback::RemoveGrid()
+{
+    const auto id = GridId.exchange(0);
+    if (id == 0) return;
+    if (IsInRenderingThread())
+    {
+        LiberaFluidGridTable().remove(id);
+        return;
+    }
+    ENQUEUE_RENDER_COMMAND(LiberaGpuRemoveFluidGrid)([id](FRHICommandListImmediate&) { LiberaFluidGridTable().remove(id); });
+}
+
+FRDGBufferRef AddLiberaGpuWorldFieldWords(FRDGBuilder& graph, const TArray<uint32>* words, uint32 uploaded, bool bFluid,
+    const TCHAR* name, uint32& wordCount)
+{
+    static const uint32 noWorldFields = 0;
+    const auto count = words ? uint32(words->Num()) : 0u;
+    wordCount = count;
+    if (count == 0) return CreateStructuredBuffer(graph, name, 4, 1, &noWorldFields, 4);
+    if (uploaded == 0) uploaded = count;
+    if (liberafx::world_field_pack::fluidGridCount(words->GetData(), count) == 0)
+        return CreateStructuredBuffer(graph, name, 4, count, words->GetData(), uint64(uploaded) * 4);
+    struct FCopy
+    {
+        TRefCountPtr<FRDGPooledBuffer> Cells;
+        uint32 Word, CellCount;
+    };
+    auto copies = TArray<FCopy>{};
+    auto placed = *words; // the headers are written for this frame's grids
+    LiberaFluidGridTable().place(placed.GetData(), count, GFrameCounterRenderThread, bFluid,
+        [&](const TRefCountPtr<FRDGPooledBuffer>& cells, uint32 word, uint32 cellCount) { copies.Add({cells, word, cellCount}); });
+    wordCount = uint32(liberafx::world_field_pack::blockWords(words->GetData(), count));
+    const auto buffer = CreateStructuredBuffer(graph, name, 4, wordCount, placed.GetData(), uint64(uploaded) * 4);
+    for (const auto& copy : copies)
+        AddCopyBufferPass(graph, buffer, uint64(copy.Word) * 4, graph.RegisterExternalBuffer(copy.Cells), 0, uint64(copy.CellCount) * 16);
+    return buffer;
+}
 
 int32 FLiberaGpuFluidFieldReadback::BeginStep()
 {
@@ -20,7 +97,7 @@ int32 FLiberaGpuFluidFieldReadback::BeginStep()
         Readbacks[index]->Unlock();
         bPending[index] = false;
     }
-    if (!bEnabled.load() || !Source.IsSource()) return -1;
+    if ((Readers.load() & liberafx::gpu::kLbFluidReadByCpu) == 0 || !Source.IsSource()) return -1;
     auto free = -1;
     for (int32 index = 0; index < Ring && free < 0; ++index)
         if (!bPending[index]) free = index;

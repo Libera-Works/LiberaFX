@@ -3,6 +3,7 @@
 #include "LiberaTestSkip.h"
 #include "LiberaTestFrame.h"
 #include "LiberaEffectComponent.h"
+#include "LiberaSpawnableComponent.h"
 #include "LiberaGpuEffectRuntime.h"
 #include "LiberaGpuEffectAsset.h"
 #include "DynamicRHI.h"
@@ -89,11 +90,11 @@ bool FLiberaFluidFieldTest::RunTest(const FString&)
                 // #299: why no grid came: the fluid did not step, no Field collected it, or its readbacks never finished.
                 uint32 given = 0, recorded = 0;
                 runtime->ReadStepCountsForTest(given, recorded);
-                auto enabled = false;
-                auto pending = 0;
-                runtime->ReadFluidFieldStateForTest(enabled, pending);
-                AddError(FString::Printf(TEXT("%s: %u steps recorded, collected %d, %d readbacks in flight, quality stopped %d, "
-                    "tier %d, playing %d, last error '%s' / '%s'"), kind, recorded, enabled ? 1 : 0, pending,
+                auto readers = uint32{};
+                auto grids = 0, pending = 0;
+                runtime->ReadFluidFieldStateForTest(readers, grids, pending);
+                AddError(FString::Printf(TEXT("%s: %u steps recorded, readers %u, %d grids made, %d readbacks in flight, quality stopped %d, "
+                    "tier %d, playing %d, last error '%s' / '%s'"), kind, recorded, readers, grids, pending,
                     runtime->IsQualityStopped() ? 1 : 0, GetLiberaQualityTier(), runtime->bIsPlaying ? 1 : 0, *runtime->LastError,
                     *component->LastError));
             }
@@ -110,6 +111,127 @@ bool FLiberaFluidFieldTest::RunTest(const FString&)
     {
         if (repeat > 1) AddInfo(FString::Printf(TEXT("round %d of %d"), index + 1, repeat));
         if (!round() || HasAnyErrors()) break;
+    }
+    return !HasAnyErrors();
+}
+
+// #455 (docs/design/fluid-fields.md): GPU particles read a fluid by a copy on the GPU. Each fixture has a Fluid 2D and two systems of
+// GPU particles, "Near" of the fluid's own effect and "Far" of an effect placed in it; each stands at (3, 0, 0) + the velocity that it
+// reads, and a CPU particle at the origin sees how far away that is. In "gpu-only" nothing on the CPU reads the fluid, so no grid may
+// come back; in "with-cpu" the particle Leaf reads the same place on the CPU. Fixtures: `--world-field-fixtures` (gpu-fluid.txt).
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuFluidTest, "Libera.Runtime.GpuFluid",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaGpuFluidTest::RunTest(const FString&)
+{
+    auto directory = FString{};
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaWorldFieldFixtures="), directory) || directory.IsEmpty())
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaWorldFieldFixtures"));
+    if (GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5)
+    {
+        AddError(TEXT("Fluid playback requires a real SM5 GPU."));
+        return false;
+    }
+    auto lines = TArray<FString>{};
+    if (!TestTrue(TEXT("Read gpu-fluid.txt"), FFileHelper::LoadFileToStringArray(lines, *FPaths::Combine(directory, TEXT("gpu-fluid.txt")))) ||
+        !TestEqual(TEXT("Two fixtures"), lines.Num(), 2))
+        return false;
+    struct FSeen
+    {
+        double Near = 0, Far = 0;
+        FVector Leaf = FVector::ZeroVector;
+        int32 Deliveries = 0;
+    };
+    const auto read = [&](const AActor* actor, const FString& id, FVector4& out)
+    {
+        auto* playback = actor->FindComponentByClass<ULiberaSpawnableComponent>();
+        if (!TestNotNull(TEXT("The effect's playback"), playback)) return false;
+        auto system = FGuid{};
+        auto count = uint32{};
+        auto particle = uint64{};
+        double x, y, z, sx, sy;
+        return TestTrue(TEXT("System id parses"), FGuid::Parse(id, system)) &&
+            TestEqual(TEXT("Read the count"), playback->ReadCpuParticleCount(system, count), ELiberaRuntimeResult::Ok) &&
+            TestTrue(TEXT("The system has a particle"), count > 0) &&
+            TestEqual(TEXT("Read the particle"), playback->ReadCpuParticleAt(system, 0, particle, x, y, z, out.X, out.Y, out.Z, out.W, sx, sy),
+                ELiberaRuntimeResult::Ok);
+    };
+    const auto play = [&](ULiberaSpawnableAsset* asset, const TArray<FString>& parts, const FQuat& turn, FSeen& seen)
+    {
+        static auto rounds = 0;
+        auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false)
+            .CreatePhysicsScene(false).CreateNavigation(false).CreateAISystem(false)
+            .ShouldSimulatePhysics(false).SetTransactional(false);
+        auto* world = UWorld::CreateWorld(EWorldType::Game, false, FName(*FString::Printf(TEXT("LiberaGpuFluidWorld%d"), ++rounds)), nullptr, true, ERHIFeatureLevel::Num, &init);
+        if (!TestNotNull(TEXT("Isolated world"), world)) return false;
+        auto* actor = world->SpawnActor<AActor>();
+        auto* root = NewObject<USceneComponent>(actor);
+        actor->SetRootComponent(root);
+        root->RegisterComponent();
+        actor->SetActorRotation(turn);
+        auto* component = NewObject<ULiberaEffectComponent>(actor);
+        component->bAutoPlay = false;
+        component->Package = asset;
+        actor->AddInstanceComponent(component);
+        component->RegisterComponent();
+        auto success = TestEqual(TEXT("Plays"), component->Play(), ELiberaRuntimeResult::Ok);
+        for (auto frame = 0; success && frame < 150; ++frame)
+        {
+            component->TickComponent(1.f / 60.f, LEVELTICK_All, nullptr);
+            FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.f / 60.f);
+            LiberaTestFrame::EndAndWaitForGpu();
+        }
+        success = TestTrue(FString::Printf(TEXT("No error (%s)"), *component->LastError), component->LastError.IsEmpty()) && success;
+        auto objects = TArray<UObject*>{};
+        GetObjectsWithOuter(actor, objects, EGetObjectsFlags::None);
+        auto grids = 0;
+        for (auto* object : objects)
+        {
+            auto* runtime = Cast<ULiberaGpuEffectRuntime>(object);
+            if (!runtime || !runtime->HasRuntimeState() || !runtime->GetFluidField()) continue;
+            auto readers = uint32{};
+            auto pending = 0;
+            runtime->ReadFluidFieldStateForTest(readers, grids, pending);
+            seen.Deliveries = runtime->GetFluidFieldDeliveries();
+        }
+        auto own = FVector4{}, other = FVector4{}, leaf = FVector4{};
+        success = success && TestTrue(TEXT("The fluid makes its grid on the GPU"), grids > 0) &&
+            read(actor, parts[2], own) && read(actor, parts[3], other) && (parts.Num() < 7 || read(actor, parts[6], leaf)) &&
+            TestEqual(TEXT("The particles of the own effect are seen"), own.W, 1.0) &&
+            TestEqual(TEXT("The particles of the other effect are seen"), other.W, 1.0);
+        seen.Near = own.Z;
+        seen.Far = other.Z;
+        seen.Leaf = FVector(leaf.X, leaf.Y, leaf.Z);
+        component->Stop();
+        component->DestroyComponent();
+        world->DestroyWorld(false);
+        return success;
+    };
+    for (const auto& line : lines)
+    {
+        auto parts = TArray<FString>{};
+        auto bytes = TArray<uint8>{};
+        line.ParseIntoArrayWS(parts);
+        if (!TestTrue(TEXT("name, file, Near, Far, two GPU systems"), parts.Num() >= 6) ||
+            !TestTrue(TEXT("Read package"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, parts[1]))))
+            return false;
+        auto* asset = NewObject<ULiberaSpawnableAsset>();
+        if (!TestEqual(TEXT("Package validates"), asset->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
+        auto upright = FSeen{}, turned = FSeen{};
+        // Turned about an axis that is none of the fluid's: the particles see the same, if the velocity turns too.
+        if (!play(asset, parts, FQuat::Identity, upright) || !play(asset, parts, FQuat(FVector(1, 2, 3).GetSafeNormal(), 1.1), turned)) return false;
+        AddInfo(FString::Printf(TEXT("%s: upright %f %f, turned %f %f, %d grids read back"), *parts[0], upright.Near, upright.Far, turned.Near,
+            turned.Far, upright.Deliveries));
+        TestTrue(TEXT("The GPU particles read a flow"), FMath::Abs(upright.Near - 3) > 0.05);
+        TestEqual(TEXT("The reader of the other effect reads the same"), upright.Far, upright.Near, 0.02);
+        TestEqual(TEXT("The flow turns with the fluid"), turned.Near, upright.Near, 0.02);
+        TestEqual(TEXT("And for the other effect"), turned.Far, upright.Near, 0.02);
+        if (parts.Num() < 7) TestEqual(TEXT("Nothing is read back when only the GPU reads"), upright.Deliveries + turned.Deliveries, 0);
+        else
+        {
+            TestTrue(TEXT("The fluid is read back for the CPU reader"), upright.Deliveries > 0);
+            TestEqual(TEXT("GPU and CPU read the same flow"), upright.Near, (FVector(3, 0, 0) + upright.Leaf).Size(), 0.02);
+        }
     }
     return !HasAnyErrors();
 }

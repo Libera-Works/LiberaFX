@@ -1,6 +1,6 @@
 # Fluids and Flow Maps as ordinary Fields (#455)
 
-Status, 2026-12-24: design. A small trial ran in Core and Godot (section 9); it is not landed. The user answered the questions of section 11 on the same day.
+Status, 2026-12-24: stage 1 of section 10 is done (section 9.1). A small trial ran before it in Core and Godot (section 9); it is not landed. The user answered the questions of section 11 on the same day.
 
 Decided by the user on 2026-12-24:
 
@@ -158,12 +158,28 @@ The frames are wall-clock times of a whole frame in Godot. The machine was not q
 
 **What it changed in this design**
 
-- The copy is **not** faster for the whole frame: about 0.1 ms slower here, although the CPU packs less. A likely reason is that the particles now wait for the fluid of their own frame; this was not looked into. The gain is the two frames, the freedom from the read-back and 512 KB less to upload, not speed. Stage 1 measures it again in all three engines.
+- The copy is **not** faster for the whole frame: about 0.1 ms slower here, although the CPU packs less. The particles now wait for the fluid of their own frame (measured in section 9.1). The gain is the two frames, the freedom from the read-back and 512 KB less to upload, not speed. Stage 1 measures it again in all three engines.
 - Seconds starts at 0.25, not 1 (section 4).
 - The three rows that turn the velocity must be in the grid's header (section 3).
 
 **Not tried:** Unreal and Unity, a Fluid 2D or Flow Map, a turned or moving fluid, a fluid that reads a fluid, several readers, other effects, a set of GPU Point Sets in the same buffer.
 
+### 9.1 Stage 1: what the copy costs
+
+Godot 4.8, 40,001 GPU particles that read the speed of a Fluid 3D of 64 x 64 x 64 cells (grid 32 x 32 x 32). Middle value of 5 runs of 600 frames on a quiet machine; the runs differ by 0.01 ms, once by 0.03 ms.
+
+| What the reader gets | Frame |
+|---|---|
+| Before stage 1: the grid read back and uploaded again, 2 frames late | 2.764 ms |
+| **Stage 1: the grid of this frame, copied on the GPU** | **2.837 ms** |
+| For comparison: the same copy, from a buffer that the fluid does not write | 2.716 ms |
+| For comparison: no copy | 2.710 ms |
+
+- **The copy is not what costs.** With it or without it the frame differs by 0.006 ms.
+- **Waiting costs 0.12 ms.** Before, the GPU could run the particles while the fluid still stepped, as they read an old grid. Now they read what the fluid has just made, so the GPU must finish the fluid first. No other way to copy removes this; only an older grid does.
+- What is saved (no read-back, no upload of 512 KB) is 0.05 ms, so 0.07 ms are left. This is the price of the flow of the same frame, and it was kept.
+- A reader in another effect takes the grid of the frame before.
+- The picture is that of before, two frames earlier: compared at four frames, equal in every pixel.
 
 ## 10. What goes, and the stages
 

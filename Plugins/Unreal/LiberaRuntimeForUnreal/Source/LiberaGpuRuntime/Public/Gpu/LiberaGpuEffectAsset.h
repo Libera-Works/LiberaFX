@@ -280,12 +280,13 @@ struct FLiberaGpuConstraints
 
 // Fluid Field (docs/design/field-kinds.md §7.1): a tagged Fluid 2D / 3D's coarse grid for Collect Libera
 // Fluids (GpuFluidField). While a Field takes the tags, the FieldGrid kernel reduces the simulation into
-// its Divergence scratch and the grid is read back asynchronously.
+// its Divergence scratch: GPU readers copy it on the GPU, for the CPU it is read back asynchronously.
 struct FLiberaGpuFluidField
 {
     TArray<FString> Tags;
     int32 Factor = 0; // 0: not a source
     FIntVector Dims = FIntVector(1, 1, 1);
+    double BoxMin[3] = {0, 0, 0}, BoxSize[3] = {1, 1, 1}; // domain metres; SetFluidField writes them
     bool IsSource() const { return Factor > 0 && !Tags.IsEmpty(); }
     int32 CellCount() const { return Dims.X * Dims.Y * Dims.Z; }
 };

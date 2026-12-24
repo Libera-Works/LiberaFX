@@ -201,15 +201,17 @@ public:
     void SetFieldReduceEnabled(bool enabled);
     bool ConsumeFieldPoints(TArray<double>& points, TArray<uint64>& ids, int32& latencySteps);
     // Fluid Field (docs/design/field-kinds.md §7.1): a tagged Fluid 2D / 3D's coarse grid, set after
-    // SetFluid2D / SetFluid3D and before Play. While enabled (a Collect Libera Fluids Field took the tags
-    // in the last advance) the fluid reduces its grid once a frame and queues an async readback;
+    // SetFluid2D / SetFluid3D and before Play. While it has readers (who read it through a Collect Libera
+    // Fluids Field in the last advance: liberafx::gpu::kLbFluidReadByCpu, kLbFluidReadByGpu) the fluid reduces
+    // its grid once a frame. GPU readers find it by its name (SetFluidGrid); for the CPU it is read back:
     // ConsumeFluidField returns the newest grid once (CellCount float4: domain-axis velocity, density),
     // the domain-to-effect matrix of its frame (row-major, translation at 3, 7, 11) and its lateness.
     bool SetFluidField(const FLiberaGpuFluidField& field);
     const FLiberaGpuFluidField* GetFluidField() const;
     // The coarse grid's box in domain metres (liberafx::gpu::kLbFluid2DFieldGrid / kLbFluid3DFieldGrid).
     bool GetFluidFieldBox(double boxMin[3], double boxSize[3]) const;
-    void SetFluidFieldEnabled(bool enabled);
+    void SetFluidFieldReaders(uint32 readers);
+    void SetFluidGrid(uint32 grid);
     bool ConsumeFluidField(TArray<float>& cells, std::array<double, 16>& domainToEffect, int32& latencySteps);
     // Particle Field (#120, docs/design/field-kinds.md §10.6): the Fields this program's particles feed (the asset's
     // particleFields, in order). While enabled (the Field took the source in the last advance) each step gathers the
@@ -331,7 +333,7 @@ public:
     // #296 tests: the steps this system was given (game thread) and the steps recorded for it (render thread).
     void ReadStepCountsForTest(uint32& given, uint32& recorded);
     // #299 tests: whether a Field collects this fluid's grid (its readback runs) and the readbacks still in flight.
-    void ReadFluidFieldStateForTest(bool& enabled, int32& pending);
+    void ReadFluidFieldStateForTest(uint32& readers, int32& grids, int32& pending);
     // #250 tests: the previous-step copy and the particles drawn (the blend of the copy and the live buffer while
     // blended, else the live buffer), the first `count` 80-byte particles of each.
     bool ReadRenderBlendForTest(int32 count, TArray<uint8>& previous, TArray<uint8>& drawn, bool& blended, FString& report);

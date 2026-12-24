@@ -199,11 +199,21 @@ auto ULiberaSpawnableComponent::SetFluidFieldSource(uint32 source, const TArray<
         domainToEffect, boxMin, boxSize, dims, cells));
 }
 
-bool ULiberaSpawnableComponent::IsFluidFieldSourceCollected(uint32 source) const
+uint32 ULiberaSpawnableComponent::GetFluidFieldSourceReaders(uint32 source) const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
-    return NativeHost && NativeHost->fluidFieldSourceCollected(source);
+    return NativeHost ? NativeHost->fluidFieldSourceReaders(source) : 0u;
+}
+
+auto ULiberaSpawnableComponent::SetFluidGrid(uint32 source, const uint32* dims, uint32& grid) -> ELiberaRuntimeResult
+{
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
+    check(IsInGameThread());
+    grid = 0;
+    if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
+    if (!NativeHost) return ELiberaRuntimeResult::NotReady;
+    return ToLiberaResult(NativeHost->setFluidGrid(source, dims, grid));
 }
 
 auto ULiberaSpawnableComponent::SetParticleFieldSource(uint32 source, uint32 field, const uint32* dims, const uint32* cells)

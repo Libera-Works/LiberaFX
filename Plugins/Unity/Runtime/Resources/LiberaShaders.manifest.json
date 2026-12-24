@@ -542,6 +542,34 @@
       ]
     },
     {
+      "module": "fluid-grid-copy",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Runtime/Resources/LiberaFluidGridCopy.compute",
+      "bindings": [
+        {
+          "name": "Cells",
+          "engineName": "_Cells",
+          "slot": -1
+        },
+        {
+          "name": "WorldField",
+          "engineName": "_WorldField",
+          "slot": -1
+        },
+        {
+          "name": "Kept",
+          "engineName": "_Kept",
+          "slot": -1
+        },
+        {
+          "name": "Copy",
+          "engineName": "_Copy",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-constraint",
       "moduleVersion": 3,
       "profile": "compute",
@@ -1193,7 +1221,7 @@
       "moduleVersion": 9,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuParticle.compute",
-      "textHash": "b23a77a2e2eeae1da3294855cbd9f9cac7da996c5edd0395ecb8e3cd9163b6e1",
+      "textHash": "9a1769b7e46063b04b120a357dc8519baaa535ff42b06cf646ae596bab7beb1c",
       "bindings": [
         {
           "name": "Particles",

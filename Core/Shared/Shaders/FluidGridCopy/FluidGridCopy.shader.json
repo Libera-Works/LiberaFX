@@ -1,0 +1,30 @@
+{
+  // The coarse grid of a tagged fluid for its GPU readers (#455, docs/design/fluid-fields.md). The engines whose buffers can
+  // be copied in part do it with a copy command; Unity's ComputeBuffer has none, so it needs these kernels.
+  "schemaVersion": 1,
+  "id": "fluid-grid-copy",
+  "version": 1,
+  "prefix": "LiberaFluidGridCopy",
+  "source": "FluidGridCopy.lsl",
+  "resources": [
+    // The grid as FieldGrid wrote it: velocity along the domain's axes, density.
+    { "name": "Cells", "kind": "buffer", "type": "float4" },
+    { "name": "WorldField", "kind": "rwBuffer", "type": "uint" },
+    { "name": "Kept", "kind": "rwBuffer", "type": "float4" }
+  ],
+  "constants": [
+    // x the first word in the World Field data (Install), y cells.
+    { "name": "Copy", "type": "uint4" }
+  ],
+  "kernels": [
+    { "name": "Install", "threads": [64, 1, 1] },
+    { "name": "Keep", "threads": [64, 1, 1] }
+  ],
+  "profiles": {
+    "compute": {
+      "outputs": {
+        "unity": { "path": "Runtime/Resources/LiberaFluidGridCopy.compute" }
+      }
+    }
+  }
+}

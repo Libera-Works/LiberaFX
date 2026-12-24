@@ -2,6 +2,15 @@
 #include "LiberaGpuEffectRuntime.h"
 #include "LiberaGpuState.h"
 
+static void PlaceLiberaFluidField(FLiberaGpuFluidField& field, const liberafx::gpu::FluidFieldGrid& grid)
+{
+    for (auto axis = 0; axis < 3; ++axis)
+    {
+        field.BoxMin[axis] = grid.boxMin[axis];
+        field.BoxSize[axis] = grid.boxSize[axis];
+    }
+}
+
 bool ULiberaGpuEffectRuntime::SetFluidField(const FLiberaGpuFluidField& field)
 {
     check(IsInGameThread());
@@ -15,6 +24,7 @@ bool ULiberaGpuEffectRuntime::SetFluidField(const FLiberaGpuFluidField& field)
             return false;
         }
         FluidConfiguration->FluidField = field;
+        PlaceLiberaFluidField(FluidConfiguration->FluidField, grid);
         return true;
     }
     if (Fluid3DConfiguration)
@@ -26,6 +36,7 @@ bool ULiberaGpuEffectRuntime::SetFluidField(const FLiberaGpuFluidField& field)
             return false;
         }
         Fluid3DConfiguration->FluidField = field;
+        PlaceLiberaFluidField(Fluid3DConfiguration->FluidField, grid);
         return true;
     }
     LastError = TEXT("A Fluid Field needs a configured Fluid 2D or Fluid 3D.");
@@ -41,20 +52,24 @@ const FLiberaGpuFluidField* ULiberaGpuEffectRuntime::GetFluidField() const
 
 bool ULiberaGpuEffectRuntime::GetFluidFieldBox(double boxMin[3], double boxSize[3]) const
 {
-    if (!GetFluidField()) return false;
-    const auto grid = FluidConfiguration ? liberafx::gpu::kLbFluid2DFieldGrid(FluidConfiguration->Settings)
-                                         : liberafx::gpu::kLbFluid3DFieldGrid(Fluid3DConfiguration->Settings);
+    const auto* field = GetFluidField();
+    if (!field) return false;
     for (auto axis = 0; axis < 3; ++axis)
     {
-        boxMin[axis] = grid.boxMin[axis];
-        boxSize[axis] = grid.boxSize[axis];
+        boxMin[axis] = field->BoxMin[axis];
+        boxSize[axis] = field->BoxSize[axis];
     }
     return true;
 }
 
-void ULiberaGpuEffectRuntime::SetFluidFieldEnabled(bool enabled)
+void ULiberaGpuEffectRuntime::SetFluidFieldReaders(uint32 readers)
 {
-    if (State && State->FluidField) State->FluidField->bEnabled.store(enabled);
+    if (State && State->FluidField) State->FluidField->Readers.store(readers);
+}
+
+void ULiberaGpuEffectRuntime::SetFluidGrid(uint32 grid)
+{
+    if (State && State->FluidField) State->FluidField->GridId.store(grid);
 }
 
 bool ULiberaGpuEffectRuntime::ConsumeFluidField(TArray<float>& cells, std::array<double, 16>& domainToEffect, int32& latencySteps)

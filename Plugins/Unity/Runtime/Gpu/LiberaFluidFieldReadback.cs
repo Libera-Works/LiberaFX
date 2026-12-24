@@ -22,8 +22,9 @@ namespace LiberaFx.Unity
     /// <summary>
     /// A fluid as a Fluid Field source (docs/design/field-kinds.md §7.1), as Unreal's FLiberaGpuFluidFieldReadback:
     /// while a Collect Libera Fluids Field takes its tags, the FieldGrid kernel reduces velocity and density into a
-    /// coarse grid (in the Divergence scratch) once per frame after the steps, and an AsyncGPUReadback brings it
-    /// back 2-3 frames late. At most three are in flight; a frame with none free is skipped, never awaited.
+    /// coarse grid (in the Divergence scratch) once per frame after the steps. GPU readers copy it on the GPU
+    /// (LiberaFluidGrids, #455). For readers on the CPU an AsyncGPUReadback brings it back 2-3 frames late; at most
+    /// three are in flight; a frame with none free is skipped, never awaited.
     /// </summary>
     internal sealed class LiberaFluidFieldReadback : IDisposable
     {
@@ -42,8 +43,12 @@ namespace LiberaFx.Unity
         }
 
         internal LiberaFluidFieldGrid Grid { get; }
-        /// <summary>Set by the render scope each frame: a Field collected these tags in the last advance.</summary>
-        internal bool Enabled { get; set; }
+        /// <summary>Set by the render scope each frame: who read this fluid in the last advance (FluidReadBy...).</summary>
+        internal uint Readers { get; set; }
+        /// <summary>The name of its grid on the GPU (0 until the render scope registered it).</summary>
+        internal uint GridId { get; set; }
+        /// <summary>Grids made on the GPU (tests).</summary>
+        internal int GridsMade { get; private set; }
         /// <summary>The fluid's current domain -> effect (row-major), for a still grid.</summary>
         internal double[] Placement { get; private set; } = Identity;
         internal int Deliveries { get; private set; }
@@ -51,13 +56,19 @@ namespace LiberaFx.Unity
 
         internal void Place(Matrix4x4 domainToEffect) => Placement = RowMajor(domainToEffect);
 
-        /// <summary>Once per frame after the steps: whether to reduce and download now.</summary>
-        internal bool Begin() => !disposed && Enabled && pending < Ring;
+        /// <summary>Before the fluid steps, which overwrites its scratch.</summary>
+        internal void BeginStep() => LiberaFluidGrids.BeginStep(GridId);
 
-        /// <summary>After FieldGrid wrote the grid into <paramref name="grid"/>: download it asynchronously.</summary>
+        /// <summary>Once per frame after the steps: whether to reduce now.</summary>
+        internal bool Begin() => !disposed && Readers != 0;
+
+        /// <summary>After FieldGrid wrote the grid into <paramref name="grid"/>: readers find it on the GPU; the CPU's gets a download.</summary>
         internal void Finish(ComputeBuffer grid, Matrix4x4 domainToEffect)
         {
             var placed = RowMajor(domainToEffect);
+            LiberaFluidGrids.Made(GridId, grid, Grid, placed);
+            ++GridsMade;
+            if ((Readers & NativeInstance.NativeSpawnableHostBase.FluidReadByCpu) == 0 || pending >= Ring) return;
             ++pending;
             AsyncGPUReadback.Request(grid, Grid.CellCount * 16, 0, request => Received(request, placed));
         }
@@ -97,6 +108,10 @@ namespace LiberaFx.Unity
             return lanes;
         }
 
-        public void Dispose() => disposed = true;
+        public void Dispose()
+        {
+            disposed = true;
+            LiberaFluidGrids.Remove(GridId);
+        }
     }
 }

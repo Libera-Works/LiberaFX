@@ -390,6 +390,7 @@ internal static partial class WorldFieldTests
         File.WriteAllBytes(Path.Combine(directory, "fluid-fields.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(fluids))));
         File.WriteAllLines(Path.Combine(directory, "fluid-field.txt"),
             [$"fluids fluid-fields.lfxp {fluids.Nodes.Single(node => node.Name == "Leaf").Id:D}"]);
+        WriteGpuFluids(directory); // #455
         // #377: fluids of a placed effect, and GPU particles that read a placed effect's Field: name, file, Crystal, Outside, GPU Particle.
         var placedFluid = PlacedFluidFixture();
         File.WriteAllBytes(Path.Combine(directory, "fluid-field-placed.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(placedFluid))));

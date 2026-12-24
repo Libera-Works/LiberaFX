@@ -4217,7 +4217,7 @@ title: 標準ノード図鑑
 <span id="node-worldfieldcollectfluids"></span>
 #### Collect Libera Fluids
 
-`WorldFieldCollectFluids` — ワールド内のすべての Libera エフェクトから、タグが一致する Fluid 2D / Fluid 3D のシミュレーションを毎フレーム集めます。流体は「World Field に書き込む」をオンにすると参加し、タグは Tags ボタンで選びます。エンジンが各流体を GPU 上で粗いグリッド（各軸 64 セルまで）に縮め、非同期に読み戻すので、Field は 2〜3 フレーム遅れます。どの Field もその流体を集めていない間は読み戻しません。World Field ノードでは、Velocity が流体の速度（m/s）、Force が Velocity × 強さ、Influence が密度（最大 1）、Inside が流体の箱の内側で 1、Count がその点を含む流体の数です。重なった流体は速度を足し合わせます。Fluid 2D は平面のまわりに粗いセル 1 つ分の厚みを持ちます。例: Smoke タグの煙が、別のエフェクトの CPU パーティクルを運びます。
+`WorldFieldCollectFluids` — ワールド内のすべての Libera エフェクトから、タグが一致する Fluid 2D / Fluid 3D のシミュレーションを毎フレーム集めます。流体は「World Field に書き込む」をオンにすると参加し、タグは Tags ボタンで選びます。エンジンが各流体を GPU 上で粗いグリッド（各軸 64 セルまで）に縮めます。GPU パーティクルには GPU 上でそのまま写します。同じエフェクトの流体はそのフレームのグリッド、別のエフェクトの流体は 1 フレーム前のグリッドです。CPU で読むときは読み戻すので、2〜3 フレーム遅れます。だれも読まない流体に費用はかかりません。World Field ノードでは、Velocity が流体の速度（m/s）、Force が Velocity × 強さ、Influence が密度（最大 1）、Inside が流体の箱の内側で 1、Count がその点を含む流体の数です。重なった流体は速度を足し合わせます。Fluid 2D は平面のまわりに粗いセル 1 つ分の厚みを持ちます。例: Smoke タグの煙が、別のエフェクトの CPU パーティクルを運びます。
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** Field `field`: `Field`

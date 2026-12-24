@@ -60,4 +60,27 @@ LiberaResult LIBERA_INTEROP_CALL libera_world_field_set_consumer_matrix(uint32_t
                                                                                      : LIBERA_INVALID_ARGUMENT;
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_world_field_fluid_grids(const uint32_t* words, uint32_t wordCount,
+    LiberaWorldFieldFluidGrid* grids, uint32_t capacity, uint32_t* outCount, uint32_t* blockWords)
+{
+    namespace pack = liberafx::world_field_pack;
+    if (!outCount || !blockWords || (capacity != 0 && !grids) || (wordCount != 0 && !words)) return LIBERA_INVALID_ARGUMENT;
+    *outCount = pack::fluidGridCount(words, wordCount);
+    *blockWords = static_cast<uint32_t>(pack::blockWords(words, wordCount));
+    for (auto index = 0u; index < *outCount && index < capacity; ++index)
+    {
+        auto grid = pack::FluidGridRead{};
+        if (!pack::fluidGrid(words, wordCount, index, grid)) return LIBERA_INVALID_ARGUMENT;
+        grids[index] = {grid.grid, grid.header, grid.cells, grid.cellCount, grid.otherEffect ? 1u : 0u};
+    }
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_world_field_place_fluid_grid(uint32_t* words, uint32_t wordCount, uint32_t index,
+    const double domainToEffect[16], const double boxMin[3], const double boxSize[3], const uint32_t dims[3])
+{
+    return liberafx::world_field_pack::placeFluidGrid(words, wordCount, index, domainToEffect, boxMin, boxSize, dims)
+        ? LIBERA_OK : LIBERA_INVALID_ARGUMENT;
+}
+
 } // extern "C"

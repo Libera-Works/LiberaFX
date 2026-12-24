@@ -57,10 +57,9 @@ void FLiberaGpuFluid3D::AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid
             sizeof(FVector4f), uint32(nodes.size()), nodes.data(), uint32(sizeof(nodes))));
     }
     const auto nodes = graph.RegisterExternalBuffer(Nodes);
-    static const uint32 noWorldFields = 0;
-    const auto words = worldFieldWords ? worldFieldWords->Num() : 0;
-    const auto world = CreateStructuredBuffer(graph, TEXT("LiberaFluid3D.WorldFields"), 4, FMath::Max(words, 1),
-        words ? worldFieldWords->GetData() : &noWorldFields, words ? uint32(words) * 4 : 4);
+    auto words = 0u;
+    const auto world = AddLiberaGpuWorldFieldWords(graph, worldFieldWords, 0, true, TEXT("LiberaFluid3D.WorldFields"), words);
+    if (fluidField) fluidField->BeginGrid(graph);
     static const FVector4f zero(0, 0, 0, 0);
     // Unused bindings: every generated kernel declares all module resources.
     const auto noRead = CreateStructuredBuffer(graph, TEXT("LiberaFluid3D.NoRead"), sizeof(FVector4f), 1, &zero, sizeof(zero));
@@ -83,7 +82,7 @@ void FLiberaGpuFluid3D::AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid
         parameters->LiberaFluid3DNodes = graph.CreateSRV(nodes);
         parameters->LiberaFluid3DCells = graph.CreateUAV(noCells);
         parameters->LiberaFluid3DWorldFieldData = graph.CreateSRV(world);
-        parameters->LiberaFluid3DWorldFieldWordCount = uint32(words);
+        parameters->LiberaFluid3DWorldFieldWordCount = words;
         parameters->LiberaFluid3DGrid = LiberaFluid3DVector(constants.grid);
         parameters->LiberaFluid3DDomain = LiberaFluid3DVector(constants.domain);
         parameters->LiberaFluid3DMotion = LiberaFluid3DVector(constants.motion);
@@ -143,20 +142,17 @@ void FLiberaGpuFluid3D::AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid
             readback->Enqueue(graph, free, table);
         }
     }
-    // Fluid Field (field-kinds.md §7.1): the coarse grid into the Divergence scratch, then its async copy.
-    if (fluidField)
+    // Fluid Field (field-kinds.md §7.1): the coarse grid into the Divergence scratch, for its readers.
+    if (fluidField && fluidField->Readers.load() != 0)
     {
-        const auto free = fluidField->BeginStep();
-        if (free >= 0)
-        {
-            auto* parameters = parametersFor(kLbFluid3DFieldGridDispatch, makeFluid3DConstants(Settings, 0, Time));
-            AddLiberaFluid3DKernel<FLiberaFluid3DFieldGridCS>(graph, parameters, groups, TEXT("FieldGrid"));
-            auto matrix = std::array<double, 16>{};
-            for (auto row = 0; row < 4; ++row)
-                for (auto column = 0; column < 4; ++column) matrix[row * 4 + column] = DomainToEffect.M[row][column];
-            fluidField->Enqueue(graph, free, fields[int32(Fluid3DField::Divergence)], matrix);
-        }
+        auto* parameters = parametersFor(kLbFluid3DFieldGridDispatch, makeFluid3DConstants(Settings, 0, Time));
+        AddLiberaFluid3DKernel<FLiberaFluid3DFieldGridCS>(graph, parameters, groups, TEXT("FieldGrid"));
+        auto matrix = std::array<double, 16>{};
+        for (auto row = 0; row < 4; ++row)
+            for (auto column = 0; column < 4; ++column) matrix[row * 4 + column] = DomainToEffect.M[row][column];
+        fluidField->GridMade(graph, fields[int32(Fluid3DField::Divergence)], matrix);
     }
+    else if (fluidField) fluidField->BeginStep(); // a readback that was still under way when the last reader went
     if (VolumeSource.Kind == FLiberaFluid3DVolumeSource::EKind::Simulation)
         AddVolumeTextureCopy(graph, fields[int32(Fluid3DField::Published)]);
     Light.bSmokeMoved = true;

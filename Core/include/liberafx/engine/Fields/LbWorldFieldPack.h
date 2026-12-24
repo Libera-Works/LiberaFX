@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 
 // World Field bindings packed for the GPU (world_field::pack, Core/Source/Fields/LbWorldField.h) are resolved
 // in effect world. Each GPU consumer (a GPU particle system, a Fluid 2D or a Fluid 3D) samples them in
@@ -61,6 +62,113 @@ inline bool setConsumerMatrix(std::uint32_t *words, std::size_t count, const dou
         words[2 + i] = bits(m[i]);
         words[14 + i] = bits(r[i]);
     }
+    return true;
+}
+
+// #455: the grids of fluids in a block. Their cells never cross the CPU: the block lists the grids that it reads, and behind
+// its last word the engine keeps a place for each (blockWords). Once the fluids of the frame have stepped, and before the
+// words go to the GPU, the engine calls placeFluidGrid with the placement that the grid was made with, and then copies the
+// grid to `cells`. A grid that is not placed stands still.
+// Word 31: 0, or where the list is: a count, then for each grid 9 words (id, header, other effect, dims.xyz, shift.xyz).
+inline constexpr std::size_t kLbFluidGridsWord = 31, kLbFluidHeaderWords = 28, kLbFluidGridWords = 9;
+
+struct FluidGridRead final
+{
+    std::uint32_t grid = 0;       // SpawnableHost::setFluidGrid gave this id to the fluid
+    std::uint32_t header = 0;     // the first of the kLbFluidHeaderWords words that placeFluidGrid writes
+    std::uint32_t cells = 0;      // the first word of its cells in the buffer (4 floats a cell, x fastest)
+    std::uint32_t cellCount = 0;
+    // The fluid plays in another effect. Effects have no order, so its reader takes the grid of the frame before.
+    bool otherEffect = false;
+};
+
+inline std::uint32_t fluidGridCount(const std::uint32_t *words, std::size_t count) noexcept
+{
+    if (!words || count < kLbHeaderWords) return 0;
+    const std::size_t list = words[kLbFluidGridsWord];
+    if (list < kLbHeaderWords || list >= count) return 0;
+    return words[list] <= (count - list - 1) / kLbFluidGridWords ? words[list] : 0u;
+}
+
+// Grid `index` of the block. Cells of 4 words start at a multiple of 4, so a buffer of float4 can be copied to them.
+inline bool fluidGrid(const std::uint32_t *words, std::size_t count, std::uint32_t index, FluidGridRead &out) noexcept
+{
+    if (index >= fluidGridCount(words, count)) return false;
+    auto at = (count + 3) / 4 * 4;
+    const auto *entry = words + words[kLbFluidGridsWord] + 1;
+    for (std::uint32_t i = 0; ; ++i, entry += kLbFluidGridWords)
+    {
+        const auto cellCount = std::size_t{entry[3]} * entry[4] * entry[5];
+        if (cellCount > (std::numeric_limits<std::uint32_t>::max() - at) / 4) return false;
+        if (i == index)
+        {
+            out.grid = entry[0];
+            out.header = entry[1];
+            out.cells = static_cast<std::uint32_t>(at);
+            out.cellCount = static_cast<std::uint32_t>(cellCount);
+            out.otherEffect = entry[2] != 0;
+            return out.header + kLbFluidHeaderWords <= count;
+        }
+        at += cellCount * 4;
+    }
+}
+
+// The words that the buffer of this block needs: its own, and the places of the grids.
+inline std::size_t blockWords(const std::uint32_t *words, std::size_t count) noexcept
+{
+    auto last = FluidGridRead{};
+    const auto grids = fluidGridCount(words, count);
+    return grids != 0 && fluidGrid(words, count, grids - 1, last) ? std::size_t{last.cells} + std::size_t{last.cellCount} * 4 : count;
+}
+
+// Writes the header of grid `index`: where its box is, how its velocity turns, and where its cells are. domainToEffect maps
+// the fluid's domain metres to its effect's space (row-major, column vectors); the grid fills [boxMin, boxMin + boxSize].
+// False (the grid stands still) when the matrix is singular or not finite, or dims are not those of the block.
+inline bool placeFluidGrid(std::uint32_t *words, std::size_t count, std::uint32_t index, const double *domainToEffect,
+    const double *boxMin, const double *boxSize, const std::uint32_t *dims) noexcept
+{
+    auto read = FluidGridRead{};
+    if (!domainToEffect || !boxMin || !boxSize || !dims || !fluidGrid(words, count, index, read)) return false;
+    const auto *entry = words + words[kLbFluidGridsWord] + 1 + std::size_t{index} * kLbFluidGridWords;
+    // Cells to world: the domain's axes a cell long, from the corner of the box.
+    double m[3][4]{};
+    for (auto row = 0; row < 3; ++row)
+    {
+        float shift = 0;
+        std::memcpy(&shift, entry + 6 + row, sizeof shift);
+        m[row][3] = domainToEffect[row * 4 + 3] + static_cast<double>(shift);
+        for (auto column = 0; column < 3; ++column)
+        {
+            if (dims[column] == 0 || dims[column] != entry[3 + column]) return false;
+            m[row][column] = domainToEffect[row * 4 + column] * boxSize[column] / dims[column];
+            m[row][3] += domainToEffect[row * 4 + column] * boxMin[column];
+        }
+    }
+    const auto minor = [&](int r0, int r1, int c0, int c1) { return m[r0][c0] * m[r1][c1] - m[r0][c1] * m[r1][c0]; };
+    const double cofactors[3][3] = {{minor(1, 2, 1, 2), -minor(0, 2, 1, 2), minor(0, 1, 1, 2)},
+        {-minor(1, 2, 0, 2), minor(0, 2, 0, 2), -minor(0, 1, 0, 2)}, {minor(1, 2, 0, 1), -minor(0, 2, 0, 1), minor(0, 1, 0, 1)}};
+    const auto det = m[0][0] * cofactors[0][0] + m[0][1] * cofactors[1][0] + m[0][2] * cofactors[2][0];
+    if (!std::isfinite(det) || det == 0) return false;
+    float out[24]{};
+    for (auto row = 0; row < 3; ++row)
+    {
+        auto offset = 0.0;
+        for (auto column = 0; column < 3; ++column)
+        {
+            const auto value = cofactors[row][column] / det;
+            offset -= value * m[column][3];
+            out[row * 4 + column] = static_cast<float>(value);
+            out[12 + row * 4 + column] = static_cast<float>(domainToEffect[row * 4 + column]);
+        }
+        out[row * 4 + 3] = static_cast<float>(offset);
+    }
+    for (const auto value : out)
+        if (!std::isfinite(value)) return false;
+    auto *header = words + read.header;
+    std::memcpy(header, out, 12 * sizeof(float));
+    for (auto k = 0; k < 3; ++k) header[12 + k] = dims[k];
+    header[15] = read.cells;
+    std::memcpy(header + 16, out + 12, 12 * sizeof(float));
     return true;
 }
 } // namespace liberafx::world_field_pack

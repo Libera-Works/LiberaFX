@@ -1,5 +1,8 @@
 #include "../../Source/Fields/LbWorldField.h"
 #include "../../Source/Fields/LbWorldFieldFluids.h"
+#include "liberafx/engine/Fields/LbFluidField.h"
+#include "liberafx/engine/Fields/LbFluidGridShare.h"
+#include "liberafx/engine/Fields/LbWorldFieldPack.h"
 #include "../TestCheck.h"
 #include <cmath>
 #include <cstring>
@@ -23,7 +26,7 @@ float asFloat(std::uint32_t u)
 }
 
 // A 2 x 1 x 1 grid over a 2 m x 1 m x 1 m box at domain [0, 2] x [0, 1] x [0, 1]: velocity x 1 then 3, density 0.5 then 2.
-std::shared_ptr<wf::Fluid> fluid(const wf::Matrix &domainToWorld, std::vector<std::string> tags, std::uintptr_t instance, bool *collected)
+std::shared_ptr<wf::Fluid> fluid(const wf::Matrix &domainToWorld, std::vector<std::string> tags, std::uintptr_t instance, std::uint32_t *readers)
 {
     auto out = std::make_shared<wf::Fluid>();
     const double boxMin[3] = {0, 0, 0}, boxSize[3] = {2, 1, 1};
@@ -32,7 +35,7 @@ std::shared_ptr<wf::Fluid> fluid(const wf::Matrix &domainToWorld, std::vector<st
     LIBERAFX_CHECK(wf::detail::makeFluid(domainToWorld, boxMin, boxSize, dims, cells, *out));
     out->tags = std::move(tags);
     out->instance = instance;
-    out->collected = collected;
+    out->readers = readers;
     return out;
 }
 
@@ -43,6 +46,7 @@ wf::Definition collect(std::vector<std::string> query)
     definition.queryTags = std::move(query);
     definition.strength = 2;
     definition.maxSources = 4;
+    definition.cpu = true;
     return definition;
 }
 
@@ -66,13 +70,13 @@ void sampling()
 {
     // The domain is turned 90 degrees about Z (domain x -> world y) and moved to (10, 0, 0).
     auto domainToWorld = wf::Matrix{0, -1, 0, 10, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-    bool collected = false, other = false;
+    std::uint32_t collected = 0, other = 0;
     auto frame = wf::Frame{};
     frame.addFluid(fluid(domainToWorld, {"Smoke"}, 1, &collected));
     frame.addFluid(fluid(domainToWorld, {"Water"}, 1, &other));
     const auto definitions = std::vector<wf::Definition>{collect({"Smoke"})};
     const auto *view = frame.bind(&definitions, 2, definitions, wf::kLbIdentity);
-    LIBERAFX_CHECK(collected && !other);
+    LIBERAFX_CHECK(collected == liberafx::gpu::kLbFluidReadByCpu && other == 0);
     // Halfway between the two cell centres (domain x 1.0): velocity 2 along domain x = world y, density 1.25.
     const double middle[3] = {9.5, 1.0, 0.5};
     auto sample = wf::sample(*view, 0, middle);
@@ -93,42 +97,190 @@ void sampling()
 void overlapAndSelf()
 {
     auto frame = wf::Frame{};
-    bool a = false, b = false;
+    std::uint32_t a = 0, b = 0;
     frame.addFluid(fluid(wf::kLbIdentity, {"Smoke"}, 1, &a));
     frame.addFluid(fluid(wf::kLbIdentity, {"Smoke"}, 2, &b));
     // Instance 1 reads: its own fluid is excluded by default.
     auto definitions = std::vector<wf::Definition>{collect({"Smoke"})};
     const double p[3] = {0.5, 0.5, 0.5};
     auto sample = wf::sample(*frame.bind(&definitions, 1, definitions, wf::kLbIdentity), 0, p);
-    LIBERAFX_CHECK(!a && b && sample.count == 1 && near(sample.velocity[0], 1));
+    LIBERAFX_CHECK(a == 0 && b != 0 && sample.count == 1 && near(sample.velocity[0], 1));
     // Including itself, the two overlapping fluids add up.
     definitions[0].excludeSelf = false;
     sample = wf::sample(*frame.bind(&definitions, 1, definitions, wf::kLbIdentity), 0, p);
-    LIBERAFX_CHECK(a && sample.count == 2 && near(sample.velocity[0], 2) && near(sample.influence, 0.5));
+    LIBERAFX_CHECK(a != 0 && sample.count == 2 && near(sample.velocity[0], 2) && near(sample.influence, 0.5));
     // At most maxSources fluids.
     definitions[0].maxSources = 1;
     const auto *view = frame.bind(&definitions, 1, definitions, wf::kLbIdentity);
     LIBERAFX_CHECK((*view->bindings)[0].fluids.size() == 1 && (*view->bindings)[0].truncated);
 }
 
+// #455: a GPU reader's block holds no cells. It names the grid, and the engine places it with the matrix of its own frame.
 void packing()
 {
+    namespace pack = liberafx::world_field_pack;
+    // The fluid is turned about an axis that is none of the box's, larger than life, and moved.
+    const auto c = std::cos(0.7), s = std::sin(0.7);
+    const auto turned = wf::multiply(wf::Matrix{c, -s, 0, 3, s, c, 0, -2, 0, 0, 1, 5, 0, 0, 0, 1},
+        wf::Matrix{1.5, 0, 0, 0, 0, 1.5 * s, -1.5 * c, 0, 0, 1.5 * c, 1.5 * s, 0, 0, 0, 0, 1});
+    auto reader = std::uint32_t{};
+    auto near1 = fluid(turned, {"Smoke"}, 1, &reader), far2 = fluid(turned, {"Smoke"}, 2, nullptr), none = fluid(turned, {"Smoke"}, 2, nullptr);
+    near1->grid = 7;
+    far2->grid = 9;
+    near1->gpuDims = far2->gpuDims = {2, 1, 1};
+    far2->shift = {100, 0, -20};
     auto frame = wf::Frame{};
-    frame.addFluid(fluid(wf::kLbIdentity, {"Smoke"}, 2, nullptr));
-    const auto definitions = std::vector<wf::Definition>{collect({"Smoke"})};
+    for (const auto &item : {near1, far2, none}) frame.addFluid(item);
+    auto definitions = std::vector<wf::Definition>{collect({"Smoke"})};
+    definitions[0].excludeSelf = false;
+    definitions[0].cpu = false;
+    definitions[0].gpu = true;
     auto words = std::vector<std::uint32_t>{};
     wf::pack(*frame.bind(&definitions, 1, definitions, wf::kLbIdentity), words);
+    LIBERAFX_CHECK(reader == liberafx::gpu::kLbFluidReadByGpu);
     const auto base = wf::kLbPackHeaderWords;
-    LIBERAFX_CHECK(words[base + 0] == static_cast<std::uint32_t>(wf::Kind::CollectFluids));
-    LIBERAFX_CHECK(words[base + 4] == 1 && near(asFloat(words[base + 19]), 2));
-    const auto header = words[base + 5];
-    // World to grid: x scaled by 2 cells over 2 m, so row 0 is (1, 0, 0, 0).
-    LIBERAFX_CHECK(near(asFloat(words[header + 0]), 1) && near(asFloat(words[header + 5]), 1) && near(asFloat(words[header + 10]), 1));
-    LIBERAFX_CHECK(words[header + 12] == 2 && words[header + 13] == 1 && words[header + 14] == 1);
-    const auto cells = words[header + 15];
-    LIBERAFX_CHECK(near(asFloat(words[cells + 0]), 1) && near(asFloat(words[cells + 3]), 0.5) && near(asFloat(words[cells + 4]), 3) &&
-           near(asFloat(words[cells + 7]), 2));
-    LIBERAFX_CHECK(words.size() == cells + 8);
+    LIBERAFX_CHECK(words[base + 0] == static_cast<std::uint32_t>(wf::Kind::CollectFluids) && words[base + 4] == 3);
+    const auto header = std::size_t{words[base + 5]};
+    // Nothing is placed yet: every fluid stands still. The third one has no grid on the GPU and stays so.
+    for (std::size_t index = 0; index < 3; ++index) LIBERAFX_CHECK(words[header + index * pack::kLbFluidHeaderWords + 15] == 0);
+    LIBERAFX_CHECK(words.size() == header + 3 * pack::kLbFluidHeaderWords + 1 + 2 * pack::kLbFluidGridWords);
+    LIBERAFX_CHECK(pack::fluidGridCount(words.data(), words.size()) == 2);
+    auto first = pack::FluidGridRead{}, second = pack::FluidGridRead{};
+    LIBERAFX_CHECK(pack::fluidGrid(words.data(), words.size(), 0, first) && pack::fluidGrid(words.data(), words.size(), 1, second));
+    LIBERAFX_CHECK(!pack::fluidGrid(words.data(), words.size(), 2, second));
+    LIBERAFX_CHECK(first.grid == 7 && !first.otherEffect && second.grid == 9 && second.otherEffect);
+    LIBERAFX_CHECK(first.header == header && second.header == header + pack::kLbFluidHeaderWords);
+    LIBERAFX_CHECK(first.cells >= words.size() && first.cells % 4 == 0 && first.cellCount == 2 && second.cells == first.cells + 8);
+    LIBERAFX_CHECK(pack::blockWords(words.data(), words.size()) == second.cells + 8);
+
+    const double boxMin[3] = {0, 0, 0}, boxSize[3] = {2, 1, 1};
+    const std::uint32_t dims[3] = {2, 1, 1}, others[3] = {1, 2, 1};
+    auto flat = turned;
+    flat[2] = flat[6] = flat[10] = 0;
+    LIBERAFX_CHECK(!pack::placeFluidGrid(words.data(), words.size(), 0, flat.data(), boxMin, boxSize, dims));
+    LIBERAFX_CHECK(!pack::placeFluidGrid(words.data(), words.size(), 0, turned.data(), boxMin, boxSize, others));
+    LIBERAFX_CHECK(!pack::placeFluidGrid(words.data(), words.size(), 2, turned.data(), boxMin, boxSize, dims));
+    LIBERAFX_CHECK(words[header + 15] == 0);
+    for (auto index = 0u; index < 2; ++index)
+        LIBERAFX_CHECK(pack::placeFluidGrid(words.data(), words.size(), index, turned.data(), boxMin, boxSize, dims));
+    // What the shader makes of the block is what the CPU reads: the same place in the grid, the same velocity.
+    const double p[3] = {3.4, -1.7, 5.9}, local[3] = {1, -2, 0.5};
+    double g[3], v[3];
+    wf::transformPoint(near1->worldToGrid, p, g);
+    wf::transformVector(turned, local, v);
+    for (auto index = 0u; index < 2; ++index)
+    {
+        const auto at = header + index * pack::kLbFluidHeaderWords;
+        const double shift[3] = {index * 100.0, 0, index * -20.0};
+        for (std::size_t row = 0; row < 3; ++row)
+        {
+            auto grid = double(asFloat(words[at + row * 4 + 3])), velocity = 0.0;
+            for (std::size_t k = 0; k < 3; ++k)
+            {
+                grid += asFloat(words[at + row * 4 + k]) * (p[k] + shift[k]);
+                velocity += asFloat(words[at + 16 + row * 4 + k]) * local[k];
+            }
+            LIBERAFX_CHECK(near(grid, g[row], 1e-4) && near(velocity, v[row], 1e-5));
+        }
+        LIBERAFX_CHECK(words[at + 12] == 2 && words[at + 13] == 1 && words[at + 14] == 1);
+    }
+    LIBERAFX_CHECK(words[header + 15] == first.cells && words[header + pack::kLbFluidHeaderWords + 15] == second.cells);
+    // A block without fluids needs only its own words; one that is cut off names no grid.
+    LIBERAFX_CHECK(pack::blockWords(words.data(), pack::kLbHeaderWords) == pack::kLbHeaderWords);
+    LIBERAFX_CHECK(pack::fluidGridCount(words.data(), words.size() - 1) == 0 && pack::fluidGridCount(nullptr, 0) == 0);
+}
+
+// #455: only what something on the CPU reads is read back, also through a Composite or a Simulation.
+void readers()
+{
+    auto fields = std::vector<wf::Definition>(7);
+    for (const auto row : {0, 1, 2, 6}) fields[static_cast<std::size_t>(row)] = collect({"Smoke"});
+    for (auto &field : fields) field.cpu = false;
+    fields[3].kind = fields[4].kind = wf::Kind::Composite;
+    fields[3].first = 0;
+    fields[3].steps.push_back({wf::CompositeOp::Blend, 1, 5, 0.5});
+    fields[4].first = 1;
+    fields[4].gpu = true;
+    fields[5].kind = wf::Kind::Simulation;
+    fields[5].source = 2;
+    auto marked = fields;
+    wf::markReaders(marked, {3});
+    // 0 and 1 through the Composite, 2 through the Simulation that the Composite takes as its weight, 6 by nobody.
+    LIBERAFX_CHECK(marked[0].cpu && marked[1].cpu && marked[2].cpu && marked[5].cpu && !marked[4].cpu && !marked[6].cpu);
+    LIBERAFX_CHECK(!marked[0].gpu && marked[1].gpu && !marked[2].gpu && !marked[6].gpu);
+    marked = fields;
+    wf::markReaders(marked, {});
+    LIBERAFX_CHECK(!marked[0].cpu && !marked[1].cpu && marked[2].cpu && marked[1].gpu);
+    wf::markReaders(marked, {wf::kLbNoField});
+    for (const auto &field : marked) LIBERAFX_CHECK(field.cpu);
+}
+// #455: which grid each reader takes, whatever the order of the effects. A buffer is a number here.
+void sharing()
+{
+    namespace pack = liberafx::world_field_pack;
+    auto near1 = fluid(wf::kLbIdentity, {"Smoke"}, 1, nullptr), far2 = fluid(wf::kLbIdentity, {"Smoke"}, 2, nullptr);
+    near1->grid = 7;
+    far2->grid = 9;
+    near1->gpuDims = far2->gpuDims = {2, 1, 1};
+    auto frame = wf::Frame{};
+    frame.addFluid(near1);
+    frame.addFluid(far2);
+    auto definitions = std::vector<wf::Definition>{collect({"Smoke"})};
+    definitions[0].excludeSelf = false;
+    auto packed = std::vector<std::uint32_t>{};
+    wf::pack(*frame.bind(&definitions, 1, definitions, wf::kLbIdentity), packed);
+
+    auto share = liberafx::gpu::FluidGridShare<int>{};
+    auto grid = liberafx::gpu::FluidFieldGrid{};
+    grid.dims[0] = 2;
+    grid.boxSize[0] = 2; // a cell is one metre, so a header holds the frame as it is
+    auto matrix = std::array<double, 16>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    auto kept = 0;
+    const auto step = [&](std::uint32_t id, int buffer, std::uint64_t number) {
+        share.beginStep(id, [&](int now, int &before) {
+            LIBERAFX_CHECK(now == buffer);
+            before = -buffer;
+            ++kept;
+            return true;
+        });
+        matrix[3] = static_cast<double>(number);
+        share.made(id, buffer, grid, matrix, number);
+    };
+    // The buffers that a reader copies, and the frame that each header was placed with.
+    const auto read = [&](std::uint64_t number, bool late) {
+        auto words = packed;
+        auto taken = std::vector<int>{};
+        share.place(words.data(), words.size(), number, late, [&](int cells, std::uint32_t, std::uint32_t count) {
+            LIBERAFX_CHECK(count == 2);
+            taken.push_back(cells);
+        });
+        const auto header = std::size_t{words[wf::kLbPackHeaderWords + 5]};
+        for (auto index = 0u; index < 2; ++index)
+        {
+            const auto at = header + index * pack::kLbFluidHeaderWords;
+            taken.push_back(words[at + 15] == 0 ? -1 : static_cast<int>(-asFloat(words[at + 3])));
+        }
+        return taken;
+    };
+    LIBERAFX_CHECK(read(1, false) == (std::vector<int>{-1, -1})); // no grid yet: both stand still
+    step(7, 70, 1);
+    step(9, 90, 1);
+    // Its own effect's fluid: this frame. The other effect's came first, and nobody has kept its last grid yet.
+    LIBERAFX_CHECK(read(1, false) == (std::vector<int>{70, 1, -1}) && kept == 0);
+    // The next frame, before the other effect plays and after: the same grid, of frame 1.
+    step(7, 70, 2);
+    LIBERAFX_CHECK(read(2, false) == (std::vector<int>{70, 90, 2, 1}) && kept == 0);
+    step(9, 90, 2);
+    LIBERAFX_CHECK(read(2, false) == (std::vector<int>{70, -90, 2, 1}) && kept == 1);
+    // A fluid takes the frame before of every fluid.
+    LIBERAFX_CHECK(read(2, true) == (std::vector<int>{-90, -1, 1}));
+    step(7, 70, 3);
+    step(9, 90, 3);
+    LIBERAFX_CHECK(read(3, true) == (std::vector<int>{-70, -90, 2, 2}) && kept == 3);
+    // A fluid that stepped without a grid (nobody read it) has none, and neither has one that is gone.
+    share.beginStep(7, [](int, int &) { return true; });
+    LIBERAFX_CHECK(share.remove(9) == -90 && share.remove(9) == 0);
+    LIBERAFX_CHECK(read(4, false) == (std::vector<int>{-1, -1}));
 }
 } // namespace
 
@@ -138,5 +290,7 @@ int main()
     sampling();
     overlapAndSelf();
     packing();
+    readers();
+    sharing();
     return 0;
 }

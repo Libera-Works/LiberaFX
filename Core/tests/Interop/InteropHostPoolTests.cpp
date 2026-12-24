@@ -170,8 +170,8 @@ void reuseMatchesFresh(const std::string& path, const char* label,
             auto left=std::uint32_t{9}, right=std::uint32_t{9};
             if (libera_spawnable_host_gpu_field_source_collected(reused,source,&left)!=
                     libera_spawnable_host_gpu_field_source_collected(fresh,source,&right) || left!=right ||
-                libera_spawnable_host_fluid_field_source_collected(reused,source,&left)!=
-                    libera_spawnable_host_fluid_field_source_collected(fresh,source,&right) || left!=right ||
+                libera_spawnable_host_fluid_field_source_readers(reused,source,&left)!=
+                    libera_spawnable_host_fluid_field_source_readers(fresh,source,&right) || left!=right ||
                 libera_spawnable_host_particle_field_source_collected(reused,source,&left)!=
                     libera_spawnable_host_particle_field_source_collected(fresh,source,&right) || left!=right)
                 fail("a collected Field source");

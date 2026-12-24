@@ -544,7 +544,15 @@ namespace LiberaFx.Unity
         internal static extern NativeResult libera_spawnable_host_set_fluid_field_source(ulong host, uint source, IntPtr* tags, uint tagCount,
             double* domainToEffect, double* boxMin, double* boxSize, uint* dims, float* cells);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_fluid_field_source_collected(ulong host, uint source, out uint collected);
+        internal static extern NativeResult libera_spawnable_host_fluid_field_source_readers(ulong host, uint source, out uint readers);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_spawnable_host_set_fluid_grid(ulong host, uint source, uint* dims, out uint grid);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_world_field_fluid_grids(uint* words, uint wordCount, NativeFluidGrid* grids, uint capacity,
+            out uint outCount, out uint blockWords);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_world_field_place_fluid_grid(uint* words, uint wordCount, uint index, double* domainToEffect,
+            double* boxMin, double* boxSize, uint* dims);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_set_particle_field_source(ulong host, uint source, uint field, uint* dims, uint* cells);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]

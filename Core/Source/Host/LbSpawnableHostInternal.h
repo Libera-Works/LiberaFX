@@ -643,14 +643,17 @@ struct SpawnableHost::Impl final {
     FieldSourceScope scope;
   };
   std::vector<std::unique_ptr<GpuFieldSource>> gpuFieldSources;
-  // Fluid Field (field-kinds.md §7.1): a tagged engine fluid's coarse grid, already in effect world.
+  // Fluid Field (field-kinds.md §7.1): a tagged engine fluid's coarse grid, already in effect world, and the one that
+  // stays on the GPU (setFluidGrid).
   struct FluidFieldSource {
     std::uint32_t source = 0;
     std::shared_ptr<world_field::Fluid> fluid;
     // #144 stage 5: the grid as the engine gave it (effect space) and the Field offset `fluid` was shifted by.
     world_field::Matrix effectToGrid = world_field::kLbIdentity;
     std::array<double, 3> shiftedBy{};
-    bool collected = false; // a Collect Libera Fluids definition took it in the last bind
+    std::uint32_t readers = 0; // gpu::kLbFluidReadBy...: who took it in the last bind
+    std::uint32_t grid = 0;
+    std::array<std::uint32_t, 3> gridDims{};
     FieldSourceScope scope;
   };
   std::vector<std::unique_ptr<FluidFieldSource>> fluidFieldSources;

@@ -52,6 +52,8 @@ internal static partial class WorldFieldTests
             Require(gpu.RootElement.GetProperty("fluidPrograms")[0].TryGetProperty("fieldGrid", out _) &&
                 gpu.RootElement.GetProperty("fluid3DPrograms")[0].GetProperty("fieldGrid").GetProperty("factor").GetInt32() == 1,
                 "The engine fixture delivers both fluids' grids.");
+        foreach (var cpu in new[] { false, true })
+            Require(SpawnableGroupPackage.Compile(GpuFluidFixture(cpu)).RootGpuPrograms.Length != 0, "The fixture of the GPU readers compiles.");
         // The editor badge of Collect Libera Fluids: this effect's matching fluids and their bytes a frame.
         {
             var fixture = FluidFieldFixture();

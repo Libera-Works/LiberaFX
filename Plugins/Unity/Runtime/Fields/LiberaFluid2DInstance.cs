@@ -33,6 +33,7 @@ namespace LiberaFx.Unity
         private readonly double[] domainColumns = new double[16];
         private ComputeBuffer worldFieldData, worldFieldStandIn;
         private int worldFieldWords;
+        private readonly LiberaFluidGridReader fluidGrids = new LiberaFluidGridReader(true);
         private Matrix4x4 effectToWorld = Matrix4x4.identity, domainToEffect = Matrix4x4.identity;
         private double simulationTime;
         private readonly LiberaFxRenderStatisticsCounter memoryCounter;
@@ -172,6 +173,9 @@ namespace LiberaFx.Unity
             NativeFluid.Require(NativeFluid.libera_fluid2d_frame(ref settingsCopy, delta, ref frame), "libera_fluid2d_frame");
             LastSubsteps = (int)frame.substeps;
             DiscardedDelta = frame.discardedDelta;
+            if (LastSubsteps == 0) return;
+            if (worldFieldWords > 0) fluidGrids.Place(worldFieldData);
+            FluidField?.BeginStep();
             for (var step = 0; step < LastSubsteps; step++)
             {
                 Uniforms(frame.stepDelta);
@@ -179,7 +183,7 @@ namespace LiberaFx.Unity
                 foreach (var pass in plan) Dispatch(pass.pass, pass.read0, pass.read1, pass.write0, pass.write1);
             }
             // Fluid Field: once per frame while a Field collects the tags, the coarse grid into the Divergence
-            // scratch (rewritten by the next step's Divergence pass), then its download.
+            // scratch (rewritten by the next step's Divergence pass), for its readers.
             if (FluidField != null && FluidField.Begin())
             {
                 var grid = FluidField.Grid;
@@ -221,13 +225,14 @@ namespace LiberaFx.Unity
         {
             if (disposed || (settings.worldForces?.Length ?? 0) == 0) return;
             if (count < 0 || count > 0 && (words == null || count > words.Length)) throw new ArgumentOutOfRangeException(nameof(count));
-            if (count > 0 && (worldFieldData == null || worldFieldData.count < count))
+            var block = fluidGrids.Read(words, count);
+            if (count > 0 && (worldFieldData == null || worldFieldData.count < block))
             {
                 worldFieldData?.Release();
-                worldFieldData = new ComputeBuffer(Math.Max(1024, count), 4);
+                worldFieldData = new ComputeBuffer(Math.Max(1024, block), 4);
             }
             if (count > 0) worldFieldData.SetData(words, 0, 0, count);
-            worldFieldWords = count;
+            worldFieldWords = block;
         }
 
         // Domain metres (centred) -> surface units -> world -> effect, and the inverse linear part for forces.

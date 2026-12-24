@@ -109,6 +109,6 @@ private:
 };
 
 // Render thread: the world field data of a reader, uploaded only up to Core's first GPU-written word (pack header word
-// 27, liberafx::point_set::kLbGpuTailWord) and sized for all of them, then every source of the reader's scope installed.
+// 27, liberafx::point_set::kLbGpuTailWord) and sized for all of them and the fluid grids behind them (wordCount), then every source of the reader's scope installed.
 FRDGBufferRef AddLiberaGpuWorldFieldUpload(FRDGBuilder& graph, const TArray<uint32>* words,
-    const TArray<TSharedPtr<FLiberaGpuPointSetPublish, ESPMode::ThreadSafe>>& publishes, const TCHAR* profileName);
+    const TArray<TSharedPtr<FLiberaGpuPointSetPublish, ESPMode::ThreadSafe>>& publishes, const TCHAR* profileName, uint32& wordCount);

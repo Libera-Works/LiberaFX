@@ -187,7 +187,7 @@ To spawn particles only where there is smoke, compare the density at random posi
 
 Turn on the fluid node's **Write to World Field** and give it tags with **Tags**.
 
-* A **Collect Libera Fluids** Field that takes those tags reads the fluid's velocity and density, so particles of any effect that add its **Force** to their Velocity ride the flow. The fluid is read back 2 to 3 frames late while a Field collects it. See [Fluids as Fields](fields.md#fluids-as-fields) and the sample `FieldFluidCarry`.
+* A **Collect Libera Fluids** Field that takes those tags reads the fluid's velocity and density, so particles of any effect that add its **Force** to their Velocity ride the flow. GPU particles read it on the GPU, at most one frame late; for CPU particles it is read back, 2 to 3 frames late. See [Fluids as Fields](fields.md#fluids-as-fields) and the sample `FieldFluidCarry`.
 * A Fluid 3D can also be seen by a **Collect Libera Particles** Field: one point per dense coarse cell. The coarse cell size is the node's **Field readback cell** (0.5 m by default), and the density cut-off is **World Field publish threshold (density)**. To collect the fluid in the same effect, turn off the collector's **Exclude this effect** (on by default). Points arrive a few frames late, without slowing the game down.
 
 While Write to World Field is off, or no Field collects the fluid, this costs nothing.

@@ -1624,8 +1624,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     return sum;
 }
 
-// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset) read
-// trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
+// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
+// still), velocity-to-world rows 0..2) read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
 vec4 LiberaWorldFieldFluid(uint header, vec3 p)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
@@ -1639,6 +1639,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
@@ -1651,7 +1652,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
         uint at = cells + cellIndex * 4u;
         sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
     }
-    return sum;
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
@@ -1763,14 +1766,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
     float captureOrder = 0.0;
     vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
     vec4 channels = vec4(0.0, 0.0, 0.0, 0.0);
-    vec3 worldDirection = vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(    vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
     vec3 worldTangent = vec3(0.0, 0.0, 0.0);
     vec3 worldVelocity = vec3(0.0, 0.0, 0.0);
     bool hasTangent = false;
-)LFX"
-R"LFX(    // Readers of published Fields / external shapes: 0 add, 1 strongest, 2 weakest.
+    // Readers of published Fields / external shapes: 0 add, 1 strongest, 2 weakest.
     uint combine = LiberaWorldFieldWord(d + 18u);
     float chosen = 0.0;
     bool any = false;
@@ -2005,15 +2008,15 @@ R"LFX(    // Readers of published Fields / external shapes: 0 add, 1 strongest, 
                     normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
                     surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
                     gap = -dot(room, pick);
-                }
+)LFX"
+R"LFX(                }
             }
             else
             {
                 vec3 core = center;
                 if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, extent.z);
                 vec3 offset = p - core;
-)LFX"
-R"LFX(                float outLength = length(offset);
+                float outLength = length(offset);
                 normal = outLength > 0.0 ? offset / outLength : axis2;
                 surface = core + normal * extent.x;
                 gap = outLength - extent.x;
@@ -2175,7 +2178,7 @@ R"LFX(                float outLength = length(offset);
         float density = 0.0;
        for (uint i = 0u; i < count; ++i)
         {
-            vec4 v = LiberaWorldFieldFluid(data + i * 16u, p);
+            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
             density = max(density, v.w);
@@ -2264,12 +2267,12 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
 // (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
 // fourth word, #103), 27 the nearest external shape's channels (#100). Scalars are in x.
-vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+)LFX"
+R"LFX(vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     // Offsets come from the trusted native packer; only the header is checked here.
-)LFX"
-R"LFX(    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
+    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
         field >= LiberaWorldFieldWord(1u)) return zero;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
@@ -2519,9 +2522,9 @@ vec3 LiberaPointSetPerpendicular(vec3 v, vec3 t)
     return normalize(other - t * dot(other, t));
 }
 
-// Several curves in one set (#116; bit 9 of header word 21): the word of their table, which follows the last knot, or 0 for
 )LFX"
-R"LFX(// one curve. It holds their count, then 4 words a curve and once more for the end: first knot, first segment, closed, twist.
+R"LFX(// Several curves in one set (#116; bit 9 of header word 21): the word of their table, which follows the last knot, or 0 for
+// one curve. It holds their count, then 4 words a curve and once more for the end: first knot, first segment, closed, twist.
 uint LiberaPointSetStrips(uint block, uint header)
 {
     if ((LiberaPointSetWord(header + 21u) & 512u) == 0u) return 0u;
@@ -2764,11 +2767,11 @@ vec4 LiberaPointSetReadUser(vec4 location, uint column)
     if ((LiberaPointSetWord(header + 11u) & 1u) != 0u)
     {
         float u = clamp(location.z, 0.0, 1.0);
-        return va + (vb - va) * u;
+)LFX"
+R"LFX(        return va + (vb - va) * u;
     }
     vec4 vc = LiberaPointSetLanes(values + c * 4u, 0u, 4u);
-)LFX"
-R"LFX(    return va * (1.0 - location.z - location.w) + vb * location.z + vc * location.w;
+    return va * (1.0 - location.z - location.w) + vb * location.z + vc * location.w;
 }
 
 // A column at a Location: the built-in columns, then 6 Binormal and 7 Scale, then user columns from 8 (#107). Curves read their frame and
@@ -3021,10 +3024,10 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
     uint row = mapBase + aux * 4u;
     vec4 position = vec4(effectPosition, 1.0);
     vec3 view = vec3(dot(_FieldMappings[row], position), dot(_FieldMappings[row + 1u], position),
-        dot(_FieldMappings[row + 2u], position));
-    vec4 projection = _FieldMappings[row + 3u];
 )LFX"
-R"LFX(    if (!(projection.z > 0.0) || !(projection.x > 0.0) || !(projection.y > 0.0) || !(projection.w > 0.0) || !(view.z > 1e-4)) return hit;
+R"LFX(        dot(_FieldMappings[row + 2u], position));
+    vec4 projection = _FieldMappings[row + 3u];
+    if (!(projection.z > 0.0) || !(projection.x > 0.0) || !(projection.y > 0.0) || !(projection.w > 0.0) || !(view.z > 1e-4)) return hit;
     vec2 ndc = vec2(view.x * projection.x / view.z, view.y * projection.y / view.z);
     if (abs(ndc.x) > 1.0 || abs(ndc.y) > 1.0) return hit;
     vec2 uv = vec2(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
@@ -3275,10 +3278,10 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
         // Ops 41, 52, 53, 55, 56 and 57: d is the Float4 immediate constant (bounds, default value, thickness, stream).
         uvec4 d = LiberaGpuLoadOperand(second.y, sim.stride, i);
         uvec4 result = uvec4(0u, 0u, 0u, 0u);
-        if (LiberaGpuPureOperation(op, type, first, second, a, b, c, d, result)) { }
-        else if (op == 1u) result = LiberaGpuAttribute(p, aux, at, type);
 )LFX"
-R"LFX(        else if (op == 2u)
+R"LFX(        if (LiberaGpuPureOperation(op, type, first, second, a, b, c, d, result)) { }
+        else if (op == 1u) result = LiberaGpuAttribute(p, aux, at, type);
+        else if (op == 2u)
         {
             if (aux == 0u) result = asuint(vec4(deltaTime, 0.0, 0.0, 0.0));
             else if (aux == 1u) result = asuint(vec4(sim.time, 0.0, 0.0, 0.0));
@@ -5034,8 +5037,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     return sum;
 }
 
-// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset) read
-// trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
+// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
+// still), velocity-to-world rows 0..2) read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
 vec4 LiberaWorldFieldFluid(uint header, vec3 p)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
@@ -5049,6 +5052,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
@@ -5061,7 +5065,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
         uint at = cells + cellIndex * 4u;
         sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
     }
-    return sum;
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
@@ -5173,14 +5179,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
     float captureOrder = 0.0;
     vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
     vec4 channels = vec4(0.0, 0.0, 0.0, 0.0);
-    vec3 worldDirection = vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(    vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
     vec3 worldTangent = vec3(0.0, 0.0, 0.0);
     vec3 worldVelocity = vec3(0.0, 0.0, 0.0);
     bool hasTangent = false;
-)LFX"
-R"LFX(    // Readers of published Fields / external shapes: 0 add, 1 strongest, 2 weakest.
+    // Readers of published Fields / external shapes: 0 add, 1 strongest, 2 weakest.
     uint combine = LiberaWorldFieldWord(d + 18u);
     float chosen = 0.0;
     bool any = false;
@@ -5415,15 +5421,15 @@ R"LFX(    // Readers of published Fields / external shapes: 0 add, 1 strongest, 
                     normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
                     surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
                     gap = -dot(room, pick);
-                }
+)LFX"
+R"LFX(                }
             }
             else
             {
                 vec3 core = center;
                 if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, extent.z);
                 vec3 offset = p - core;
-)LFX"
-R"LFX(                float outLength = length(offset);
+                float outLength = length(offset);
                 normal = outLength > 0.0 ? offset / outLength : axis2;
                 surface = core + normal * extent.x;
                 gap = outLength - extent.x;
@@ -5585,7 +5591,7 @@ R"LFX(                float outLength = length(offset);
         float density = 0.0;
        for (uint i = 0u; i < count; ++i)
         {
-            vec4 v = LiberaWorldFieldFluid(data + i * 16u, p);
+            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
             density = max(density, v.w);
@@ -5674,12 +5680,12 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
 // (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
 // fourth word, #103), 27 the nearest external shape's channels (#100). Scalars are in x.
-vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+)LFX"
+R"LFX(vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     // Offsets come from the trusted native packer; only the header is checked here.
-)LFX"
-R"LFX(    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
+    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
         field >= LiberaWorldFieldWord(1u)) return zero;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
@@ -5929,9 +5935,9 @@ vec3 LiberaPointSetPerpendicular(vec3 v, vec3 t)
     return normalize(other - t * dot(other, t));
 }
 
-// Several curves in one set (#116; bit 9 of header word 21): the word of their table, which follows the last knot, or 0 for
 )LFX"
-R"LFX(// one curve. It holds their count, then 4 words a curve and once more for the end: first knot, first segment, closed, twist.
+R"LFX(// Several curves in one set (#116; bit 9 of header word 21): the word of their table, which follows the last knot, or 0 for
+// one curve. It holds their count, then 4 words a curve and once more for the end: first knot, first segment, closed, twist.
 uint LiberaPointSetStrips(uint block, uint header)
 {
     if ((LiberaPointSetWord(header + 21u) & 512u) == 0u) return 0u;
@@ -6174,11 +6180,11 @@ vec4 LiberaPointSetReadUser(vec4 location, uint column)
     if ((LiberaPointSetWord(header + 11u) & 1u) != 0u)
     {
         float u = clamp(location.z, 0.0, 1.0);
-        return va + (vb - va) * u;
+)LFX"
+R"LFX(        return va + (vb - va) * u;
     }
     vec4 vc = LiberaPointSetLanes(values + c * 4u, 0u, 4u);
-)LFX"
-R"LFX(    return va * (1.0 - location.z - location.w) + vb * location.z + vc * location.w;
+    return va * (1.0 - location.z - location.w) + vb * location.z + vc * location.w;
 }
 
 // A column at a Location: the built-in columns, then 6 Binormal and 7 Scale, then user columns from 8 (#107). Curves read their frame and
@@ -6431,10 +6437,10 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
     uint row = mapBase + aux * 4u;
     vec4 position = vec4(effectPosition, 1.0);
     vec3 view = vec3(dot(_FieldMappings[row], position), dot(_FieldMappings[row + 1u], position),
-        dot(_FieldMappings[row + 2u], position));
-    vec4 projection = _FieldMappings[row + 3u];
 )LFX"
-R"LFX(    if (!(projection.z > 0.0) || !(projection.x > 0.0) || !(projection.y > 0.0) || !(projection.w > 0.0) || !(view.z > 1e-4)) return hit;
+R"LFX(        dot(_FieldMappings[row + 2u], position));
+    vec4 projection = _FieldMappings[row + 3u];
+    if (!(projection.z > 0.0) || !(projection.x > 0.0) || !(projection.y > 0.0) || !(projection.w > 0.0) || !(view.z > 1e-4)) return hit;
     vec2 ndc = vec2(view.x * projection.x / view.z, view.y * projection.y / view.z);
     if (abs(ndc.x) > 1.0 || abs(ndc.y) > 1.0) return hit;
     vec2 uv = vec2(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
@@ -6685,10 +6691,10 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
         // Ops 41, 52, 53, 55, 56 and 57: d is the Float4 immediate constant (bounds, default value, thickness, stream).
         uvec4 d = LiberaGpuLoadOperand(second.y, sim.stride, i);
         uvec4 result = uvec4(0u, 0u, 0u, 0u);
-        if (LiberaGpuPureOperation(op, type, first, second, a, b, c, d, result)) { }
-        else if (op == 1u) result = LiberaGpuAttribute(p, aux, at, type);
 )LFX"
-R"LFX(        else if (op == 2u)
+R"LFX(        if (LiberaGpuPureOperation(op, type, first, second, a, b, c, d, result)) { }
+        else if (op == 1u) result = LiberaGpuAttribute(p, aux, at, type);
+        else if (op == 2u)
         {
             if (aux == 0u) result = asuint(vec4(deltaTime, 0.0, 0.0, 0.0));
             else if (aux == 1u) result = asuint(vec4(sim.time, 0.0, 0.0, 0.0));
@@ -8444,8 +8450,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     return sum;
 }
 
-// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset) read
-// trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
+// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
+// still), velocity-to-world rows 0..2) read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
 vec4 LiberaWorldFieldFluid(uint header, vec3 p)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
@@ -8459,6 +8465,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+    if (cells == 0u) return sum;
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
@@ -8471,7 +8478,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
         uint at = cells + cellIndex * 4u;
         sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
     }
-    return sum;
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
@@ -8583,14 +8592,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
     float captureOrder = 0.0;
     vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
     vec4 channels = vec4(0.0, 0.0, 0.0, 0.0);
-    vec3 worldDirection = vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(    vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
     vec3 worldTangent = vec3(0.0, 0.0, 0.0);
     vec3 worldVelocity = vec3(0.0, 0.0, 0.0);
     bool hasTangent = false;
-)LFX"
-R"LFX(    // Readers of published Fields / external shapes: 0 add, 1 strongest, 2 weakest.
+    // Readers of published Fields / external shapes: 0 add, 1 strongest, 2 weakest.
     uint combine = LiberaWorldFieldWord(d + 18u);
     float chosen = 0.0;
     bool any = false;
@@ -8825,15 +8834,15 @@ R"LFX(    // Readers of published Fields / external shapes: 0 add, 1 strongest, 
                     normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
                     surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
                     gap = -dot(room, pick);
-                }
+)LFX"
+R"LFX(                }
             }
             else
             {
                 vec3 core = center;
                 if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, extent.z);
                 vec3 offset = p - core;
-)LFX"
-R"LFX(                float outLength = length(offset);
+                float outLength = length(offset);
                 normal = outLength > 0.0 ? offset / outLength : axis2;
                 surface = core + normal * extent.x;
                 gap = outLength - extent.x;
@@ -8995,7 +9004,7 @@ R"LFX(                float outLength = length(offset);
         float density = 0.0;
        for (uint i = 0u; i < count; ++i)
         {
-            vec4 v = LiberaWorldFieldFluid(data + i * 16u, p);
+            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
             density = max(density, v.w);
@@ -9084,12 +9093,12 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
 // (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
 // fourth word, #103), 27 the nearest external shape's channels (#100). Scalars are in x.
-vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+)LFX"
+R"LFX(vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     // Offsets come from the trusted native packer; only the header is checked here.
-)LFX"
-R"LFX(    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
+    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
         field >= LiberaWorldFieldWord(1u)) return zero;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
@@ -9339,9 +9348,9 @@ vec3 LiberaPointSetPerpendicular(vec3 v, vec3 t)
     return normalize(other - t * dot(other, t));
 }
 
-// Several curves in one set (#116; bit 9 of header word 21): the word of their table, which follows the last knot, or 0 for
 )LFX"
-R"LFX(// one curve. It holds their count, then 4 words a curve and once more for the end: first knot, first segment, closed, twist.
+R"LFX(// Several curves in one set (#116; bit 9 of header word 21): the word of their table, which follows the last knot, or 0 for
+// one curve. It holds their count, then 4 words a curve and once more for the end: first knot, first segment, closed, twist.
 uint LiberaPointSetStrips(uint block, uint header)
 {
     if ((LiberaPointSetWord(header + 21u) & 512u) == 0u) return 0u;
@@ -9584,11 +9593,11 @@ vec4 LiberaPointSetReadUser(vec4 location, uint column)
     if ((LiberaPointSetWord(header + 11u) & 1u) != 0u)
     {
         float u = clamp(location.z, 0.0, 1.0);
-        return va + (vb - va) * u;
+)LFX"
+R"LFX(        return va + (vb - va) * u;
     }
     vec4 vc = LiberaPointSetLanes(values + c * 4u, 0u, 4u);
-)LFX"
-R"LFX(    return va * (1.0 - location.z - location.w) + vb * location.z + vc * location.w;
+    return va * (1.0 - location.z - location.w) + vb * location.z + vc * location.w;
 }
 
 // A column at a Location: the built-in columns, then 6 Binormal and 7 Scale, then user columns from 8 (#107). Curves read their frame and
@@ -9841,10 +9850,10 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
     uint row = mapBase + aux * 4u;
     vec4 position = vec4(effectPosition, 1.0);
     vec3 view = vec3(dot(_FieldMappings[row], position), dot(_FieldMappings[row + 1u], position),
-        dot(_FieldMappings[row + 2u], position));
-    vec4 projection = _FieldMappings[row + 3u];
 )LFX"
-R"LFX(    if (!(projection.z > 0.0) || !(projection.x > 0.0) || !(projection.y > 0.0) || !(projection.w > 0.0) || !(view.z > 1e-4)) return hit;
+R"LFX(        dot(_FieldMappings[row + 2u], position));
+    vec4 projection = _FieldMappings[row + 3u];
+    if (!(projection.z > 0.0) || !(projection.x > 0.0) || !(projection.y > 0.0) || !(projection.w > 0.0) || !(view.z > 1e-4)) return hit;
     vec2 ndc = vec2(view.x * projection.x / view.z, view.y * projection.y / view.z);
     if (abs(ndc.x) > 1.0 || abs(ndc.y) > 1.0) return hit;
     vec2 uv = vec2(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
@@ -10095,10 +10104,10 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
         // Ops 41, 52, 53, 55, 56 and 57: d is the Float4 immediate constant (bounds, default value, thickness, stream).
         uvec4 d = LiberaGpuLoadOperand(second.y, sim.stride, i);
         uvec4 result = uvec4(0u, 0u, 0u, 0u);
-        if (LiberaGpuPureOperation(op, type, first, second, a, b, c, d, result)) { }
-        else if (op == 1u) result = LiberaGpuAttribute(p, aux, at, type);
 )LFX"
-R"LFX(        else if (op == 2u)
+R"LFX(        if (LiberaGpuPureOperation(op, type, first, second, a, b, c, d, result)) { }
+        else if (op == 1u) result = LiberaGpuAttribute(p, aux, at, type);
+        else if (op == 2u)
         {
             if (aux == 0u) result = asuint(vec4(deltaTime, 0.0, 0.0, 0.0));
             else if (aux == 1u) result = asuint(vec4(sim.time, 0.0, 0.0, 0.0));

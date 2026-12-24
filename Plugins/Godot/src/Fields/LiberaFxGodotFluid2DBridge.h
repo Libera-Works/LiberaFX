@@ -88,6 +88,7 @@ struct FluidResources final {
     RID worldFields;
     std::uint32_t worldFieldCapacity = 0;
     std::uint32_t worldFieldWords = 0;
+    std::uint64_t frame = 0; // the frame of the newest dispatch (gpu_detail::fluidGridFrame, main thread)
     std::vector<RID> uniformSets;
     // Fluid Field (field-kinds.md §7.1): the FieldGrid pass's set and the coarse grid's downloads.
     RID fieldGridSet;

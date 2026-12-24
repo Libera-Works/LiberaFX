@@ -257,8 +257,8 @@ float3 LiberaWorldFieldGrid(uint block, float3 p LIBERA_CONTEXT_PARAMS)
     return sum;
 }
 
-// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset) read
-// trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
+// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
+// still), velocity-to-world rows 0..2) read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
 float4 LiberaWorldFieldFluid(uint header, float3 p LIBERA_CONTEXT_PARAMS)
 {
     float4 r0 = float4(LiberaWorldFieldFloat3(header LIBERA_CONTEXT_ARGS), LiberaWorldFieldFloat(header + 3u LIBERA_CONTEXT_ARGS));
@@ -272,6 +272,7 @@ float4 LiberaWorldFieldFluid(uint header, float3 p LIBERA_CONTEXT_PARAMS)
     float3 size = float3(dims);
     float4 sum = float4(0.0, 0.0, 0.0, 0.0);
     if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return float4(0.0, 0.0, 0.0, -1.0);
+    if (cells == 0u) return sum;
     float3 u = clamp(g - 0.5, float3(0.0, 0.0, 0.0), size - 1.0);
     int3 i0 = min(int3(floor(u)), dims - 1);
     float3 f = u - float3(i0);
@@ -284,7 +285,9 @@ float4 LiberaWorldFieldFluid(uint header, float3 p LIBERA_CONTEXT_PARAMS)
         uint at = cells + cellIndex * 4u;
         sum += float4(LiberaWorldFieldFloat3(at LIBERA_CONTEXT_ARGS), LiberaWorldFieldFloat(at + 3u LIBERA_CONTEXT_ARGS)) * (w3.x * w3.y * w3.z);
     }
-    return sum;
+    return float4(dot(LiberaWorldFieldFloat3(header + 16u LIBERA_CONTEXT_ARGS), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 20u LIBERA_CONTEXT_ARGS), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 24u LIBERA_CONTEXT_ARGS), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
@@ -806,7 +809,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, float3 p LIBERA_CONT
         float density = 0.0;
         for (uint i = 0u; i < count; ++i)
         {
-            float4 v = LiberaWorldFieldFluid(data + i * 16u, p LIBERA_CONTEXT_ARGS);
+            float4 v = LiberaWorldFieldFluid(data + i * 28u, p LIBERA_CONTEXT_ARGS);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
             density = max(density, v.w);

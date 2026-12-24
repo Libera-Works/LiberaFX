@@ -532,16 +532,21 @@ void FluidRenderBridge::dispatchOnRenderThread(const FluidResources& resources, 
     if (!device_ || frame.substeps == 0) {
         return;
     }
-    const auto worldWords = static_cast<std::uint32_t>(worldFields.size() / 4);
+    const auto uploadWords = static_cast<std::uint32_t>(worldFields.size() / 4);
+    const auto worldWords = static_cast<std::uint32_t>(liberafx::world_field_pack::blockWords(
+        reinterpret_cast<const std::uint32_t*>(worldFields.ptr()), uploadWords));
     // reserveWorldFields made the buffer large enough on the main thread; never drop words quietly.
     if (worldWords != 0 && (!resources.worldFields.is_valid() || worldWords > resources.worldFieldCapacity)) {
         recordError("The Fluid2D World Fields are larger than their buffer");
         return;
     }
-    if (worldWords != 0 && device_->buffer_update(resources.worldFields, 0, worldWords * 4u, worldFields) != OK) {
+    auto words = worldFields;
+    if (worldWords != 0 && !gpu_detail::uploadWorldFieldWords(*device_, resources.worldFields, words, uploadWords, uploadWords,
+            resources.frame, true)) {
         recordError("Could not upload the Fluid2D World Fields");
         return;
     }
+    if (resources.fluidField) gpu_detail::beginFluidGrid(*device_, *resources.fluidField);
     double placement[16];
     std::copy(domainToEffect.begin(), domainToEffect.end(), placement);
     for (auto substep = 0u; substep < frame.substeps; ++substep) {
@@ -575,22 +580,20 @@ void FluidRenderBridge::dispatchOnRenderThread(const FluidResources& resources, 
         device_->compute_list_end();
     }
     // Fluid Field (field-kinds.md §7.1): once per frame while a Field collects the tags, the coarse grid
-    // into the Divergence scratch (rewritten by the next step's Divergence pass), then its download.
-    if (!resources.fluidField) return;
-    const auto slot = gpu_detail::beginFluidFieldReadback(*resources.fluidField, gpu_detail::rowMajor(domainToEffect));
-    if (slot < 0) return;
+    // into the Divergence scratch (rewritten by the next step's Divergence pass), then its download for the CPU.
+    if (!resources.fluidField || resources.fluidField->readers.load() == 0) return;
     const auto& grid = resources.fluidField->config.grid;
     const auto list = resources.fieldGridSet.is_valid() ? device_->compute_list_begin() : -1;
-    if (list < 0) {
-        gpu_detail::abandonFluidFieldReadback(*resources.fluidField, slot);
-        return;
-    }
+    if (list < 0) return;
     device_->compute_list_bind_compute_pipeline(list, pipelines_[passIndex(Fluid2DPass::FieldGrid)]);
     device_->compute_list_bind_uniform_set(list, resources.fieldGridSet, 0);
     device_->compute_list_dispatch(list, (grid.dims[0] + 7) / 8, (grid.dims[1] + 7) / 8, 1);
     device_->compute_list_end();
-    gpu_detail::queueFluidFieldReadback(*device_, resources.fluidField,
-        resources.fields[static_cast<std::size_t>(Fluid2DField::Divergence)], slot);
+    const auto& cells = resources.fields[static_cast<std::size_t>(Fluid2DField::Divergence)];
+    const auto matrix = gpu_detail::rowMajor(domainToEffect);
+    gpu_detail::fluidGridMade(*resources.fluidField, cells, matrix);
+    const auto slot = gpu_detail::beginFluidFieldReadback(*resources.fluidField, matrix);
+    if (slot >= 0) gpu_detail::queueFluidFieldReadback(*device_, resources.fluidField, cells, slot);
 }
 
 void FluidRenderBridge::releaseOnRenderThread(FluidResources& resources)
@@ -602,6 +605,7 @@ void FluidRenderBridge::releaseOnRenderThread(FluidResources& resources)
         resources = FluidResources{};
         return;
     }
+    if (resources.fluidField) gpu_detail::removeFluidGrid(*device_, *resources.fluidField);
     if (resources.pooled) {
         // #123: the grid set goes back to the pool for the next play.
         auto grid = fluid_pool::Grid{};

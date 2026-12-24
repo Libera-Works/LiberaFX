@@ -44,6 +44,7 @@ namespace LiberaFx.Unity
         LiberaFluidGridKey gridKey;
         ComputeBuffer nodes, readStandIn, writeStandIn0, writeStandIn1, cellStandIn, worldFieldStandIn, worldFieldData;
         int worldFieldWords;
+        readonly LiberaFluidGridReader fluidGrids = new LiberaFluidGridReader(true);
         Material material;
         // What the ray march samples: the simulation's volume textures unless an engine Texture3D stands in.
         LiberaFluid3DVolumeSource volumeSource;
@@ -153,6 +154,8 @@ namespace LiberaFx.Unity
             var stepDelta = frame.stepDelta;
             LastSubsteps = (int)frame.substeps;
             if (LastSubsteps == 0) return;
+            if (worldFieldWords > 0) fluidGrids.Place(worldFieldData);
+            FluidField?.BeginStep();
             for (var substep = 0; substep < LastSubsteps; substep++)
             {
                 Uniforms(stepDelta, 0);
@@ -162,7 +165,7 @@ namespace LiberaFx.Unity
             volumeSource.CopyFrom(Published);
             light?.SmokeMoved();
             // Fluid Field: once per frame while a Field collects the tags, the coarse grid into the Divergence
-            // scratch (rewritten by the next step's Divergence pass), then its download.
+            // scratch (rewritten by the next step's Divergence pass), for its readers.
             if (FluidField != null && FluidField.Begin())
             {
                 var grid = FluidField.Grid;
@@ -215,13 +218,14 @@ namespace LiberaFx.Unity
         {
             if (disposed || !UsesWorldFields) return;
             if (count < 0 || count > 0 && (words == null || count > words.Length)) throw new ArgumentOutOfRangeException(nameof(count));
-            if (count > 0 && (worldFieldData == null || worldFieldData.count < count))
+            var block = fluidGrids.Read(words, count);
+            if (count > 0 && (worldFieldData == null || worldFieldData.count < block))
             {
                 worldFieldData?.Release();
-                worldFieldData = new ComputeBuffer(Math.Max(1024, count), 4);
+                worldFieldData = new ComputeBuffer(Math.Max(1024, block), 4);
             }
             if (count > 0) worldFieldData.SetData(words, 0, 0, count);
-            worldFieldWords = count;
+            worldFieldWords = block;
         }
 
         /// <summary>domainToWorld: the Draw Matrix (world space) or the effect space; effectToWorld for the force axes.</summary>

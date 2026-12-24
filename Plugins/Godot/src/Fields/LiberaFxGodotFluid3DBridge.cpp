@@ -347,14 +347,18 @@ void Bridge::dispatchOnRenderThread(Resources resources, const liberafx::gpu::Fl
     const PackedByteArray& worldFields, const std::array<float, 16>& domainToEffect)
 {
     if (!device_ || !resources.uniforms.is_valid()) return;
-    const auto worldWords = static_cast<std::uint32_t>(worldFields.size() / 4);
+    const auto uploadWords = static_cast<std::uint32_t>(worldFields.size() / 4);
+    const auto worldWords = static_cast<std::uint32_t>(liberafx::world_field_pack::blockWords(
+        reinterpret_cast<const std::uint32_t*>(worldFields.ptr()), uploadWords));
     // reserveWorldFields made the buffer large enough on the main thread; never drop words quietly.
     if (worldWords != 0 && (!resources.worldFields.is_valid() || worldWords > resources.worldFieldCapacity))
     {
         recordError("The Fluid 3D World Fields are larger than their buffer");
         return;
     }
-    if (worldWords != 0 && device_->buffer_update(resources.worldFields, 0, worldWords * 4u, worldFields) != OK)
+    auto words = worldFields;
+    if (worldWords != 0 && !gpu_detail::uploadWorldFieldWords(*device_, resources.worldFields, words, uploadWords, uploadWords,
+            resources.frame, true))
     {
         recordError("Could not upload the Fluid 3D World Fields");
         return;
@@ -435,6 +439,7 @@ void Bridge::dispatchOnRenderThread(Resources resources, const liberafx::gpu::Fl
         if (run(settings.model == 2 ? start : start + 1, settings.model == 2 ? 2u : 1u)) copyVolume();
         return;
     }
+    if (resources.fluidField) gpu_detail::beginFluidGrid(*device_, *resources.fluidField);
     for (auto substep = 0u; substep < frame.substeps; ++substep)
     {
         if (!upload(frame.stepDelta)) { recordError("Could not upload the Fluid 3D constants"); return; }
@@ -443,27 +448,25 @@ void Bridge::dispatchOnRenderThread(Resources resources, const liberafx::gpu::Fl
     }
     copyVolume();
     // Fluid Field (field-kinds.md §7.1): once per frame while a Field collects the tags, the coarse grid
-    // into the Divergence scratch (rewritten by the next step's Divergence pass), then its download.
-    if (resources.fluidField)
+    // into the Divergence scratch (rewritten by the next step's Divergence pass), then its download for the CPU.
+    if (resources.fluidField && resources.fluidField->readers.load() != 0)
     {
-        const auto slot = gpu_detail::beginFluidFieldReadback(*resources.fluidField, gpu_detail::rowMajor(domainToEffect));
-        if (slot >= 0)
+        const auto& pass = liberafx::gpu::kLbFluid3DFieldGridDispatch;
+        const auto& grid = resources.fluidField->config.grid;
+        const auto found = resources.sets.find(std::make_tuple(static_cast<int>(pass.read0), static_cast<int>(pass.read1),
+            static_cast<int>(pass.write0), static_cast<int>(pass.write1)));
+        const auto list = found != resources.sets.end() ? device_->compute_list_begin() : -1;
+        if (list >= 0)
         {
-            const auto& pass = liberafx::gpu::kLbFluid3DFieldGridDispatch;
-            const auto& grid = resources.fluidField->config.grid;
-            const auto found = resources.sets.find(std::make_tuple(static_cast<int>(pass.read0), static_cast<int>(pass.read1),
-                static_cast<int>(pass.write0), static_cast<int>(pass.write1)));
-            const auto list = found != resources.sets.end() ? device_->compute_list_begin() : -1;
-            if (list >= 0)
-            {
-                device_->compute_list_bind_compute_pipeline(list, pipelines_[kLbFieldGridKernel]);
-                device_->compute_list_bind_uniform_set(list, found->second, 0);
-                device_->compute_list_dispatch(list, groups(grid.dims[0]), groups(grid.dims[1]), groups(grid.dims[2]));
-                device_->compute_list_end();
-                gpu_detail::queueFluidFieldReadback(*device_, resources.fluidField,
-                    resources.fields[static_cast<std::size_t>(Fluid3DField::Divergence)], slot);
-            }
-            else gpu_detail::abandonFluidFieldReadback(*resources.fluidField, slot);
+            device_->compute_list_bind_compute_pipeline(list, pipelines_[kLbFieldGridKernel]);
+            device_->compute_list_bind_uniform_set(list, found->second, 0);
+            device_->compute_list_dispatch(list, groups(grid.dims[0]), groups(grid.dims[1]), groups(grid.dims[2]));
+            device_->compute_list_end();
+            const auto& cells = resources.fields[static_cast<std::size_t>(Fluid3DField::Divergence)];
+            const auto matrix = gpu_detail::rowMajor(domainToEffect);
+            gpu_detail::fluidGridMade(*resources.fluidField, cells, matrix);
+            const auto slot = gpu_detail::beginFluidFieldReadback(*resources.fluidField, matrix);
+            if (slot >= 0) gpu_detail::queueFluidFieldReadback(*device_, resources.fluidField, cells, slot);
         }
     }
     // W6-3: once per frame while a Field collects the tags, dense cells into the table, then its download.

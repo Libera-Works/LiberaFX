@@ -4,6 +4,7 @@
 #include <unordered_map>
 #include "liberafx/engine/Package/LbFormatVersions.h"
 #include "liberafx/engine/Fields/LbParticleField.h"
+#include "LbCpuParticleBatchDecode.h"
 
 namespace liberafx::cpu_particle_detail {
 // #153: stage bytecode never changes after loading and a Program only reads it, so every CPU world of every host made
@@ -580,6 +581,21 @@ void System::compactBindings()
     descriptors = std::move(keptDescriptors);
 }
 
+// #455: the Field row that a World Field node reads: input 1, a constant that the compiler writes. kLbNoField: not a constant.
+static auto fieldRow(const Program& program, std::uint32_t node) noexcept -> std::uint32_t
+{
+    const auto view = vfx_runtime_detail::ProgramAccess::view(program);
+    const auto record = view.node(node);
+    if (record.code == vfx_runtime_detail::kLbNoInput) return world_field::kLbNoField;
+    std::uint32_t words[UINT8_MAX + 1];
+    auto count = std::uint8_t{};
+    cpu_particle_batch_detail::operands(view, record, words, count);
+    const auto source = count > 4 ? words[3 + 1] : 0u; // three words come before the inputs
+    if ((source & vfx_runtime_detail::kLbConstantBit) == 0 || source == vfx_runtime_detail::kLbNoInput) return world_field::kLbNoField;
+    const auto value = view.constantWord(source & ~vfx_runtime_detail::kLbConstantBit);
+    return value >= 0 && value < 65536 ? static_cast<std::uint32_t>(value) : world_field::kLbNoField;
+}
+
 auto System::buildTables(const CustomNodeDescriptor* registry, std::size_t registryCount) -> Result
 {
     auto& traits = tables->traits;
@@ -729,8 +745,9 @@ auto System::buildTables(const CustomNodeDescriptor* registry, std::size_t regis
         {
             return result;
         }
-        for (const auto& binding : stage.bindings)
+        for (std::size_t node = 0; node < stage.bindings.size(); ++node)
         {
+            const auto& binding = stage.bindings[node];
             // #264: a project custom node (from the registry, not a particle node) may keep state the engine shares:
             // the instance worlds of this system's template then advance one after another, not on several threads.
             if (binding.descriptor && binding.descriptor >= descriptors.data() &&
@@ -776,6 +793,7 @@ auto System::buildTables(const CustomNodeDescriptor* registry, std::size_t regis
                 if (callback->operation == 0x70 || callback->operation == 0x72 || callback->operation == 0x75)
                 {
                     traits.usesWorldField = true;
+                    tables->fieldRows.push_back(fieldRow(stage.program, static_cast<std::uint32_t>(node)));
                 }
                 if (callback->operation == 0x76)
                 {

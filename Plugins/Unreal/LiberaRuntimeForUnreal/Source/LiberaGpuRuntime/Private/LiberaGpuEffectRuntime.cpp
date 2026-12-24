@@ -966,6 +966,7 @@ void ULiberaGpuEffectRuntime::Stop()
             state->FluidOutput.SafeRelease();
             state->FluidFieldOutput.SafeRelease();
             state->FluidColorOutput.SafeRelease();
+            if (state->FluidField) state->FluidField->RemoveGrid();
             state->FluidFields.Reset();
             state->FluidGrid.Reset(); // #123: back to the fluid grid pool
         });
@@ -977,6 +978,7 @@ void ULiberaGpuEffectRuntime::Stop()
         {
             if (!state->Volume) return;
             state->Volume->bVisible = false;
+            if (state->FluidField) state->FluidField->RemoveGrid();
             state->Volume->Fields.Reset();
             state->Volume->Grid.Reset(); // #123: back to the fluid grid pool
             state->Volume->Nodes.SafeRelease();

@@ -372,7 +372,8 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
                 // #191: the buffer starts at the first frame's size and grows; no frame is dropped.
                 if (count > std::numeric_limits<std::uint32_t>::max())
                     return fail(detail, "The World Fields of a Fluid 3D exceed Godot's buffer limit", Result::InsufficientWork);
-                const auto reserved = impl_->bridge->reserveWorldFields(state->resources, static_cast<std::uint32_t>(count), detail);
+                const auto reserved = impl_->bridge->reserveWorldFields(state->resources,
+                    static_cast<std::uint32_t>(liberafx::world_field_pack::blockWords(data, count)), detail);
                 if (reserved != Result::Ok) return reserved;
                 if (words.resize(static_cast<std::int64_t>(count * 4)) != OK)
                     return fail(detail, "Could not stage the World Fields of a Fluid 3D", Result::InsufficientWork);
@@ -390,7 +391,12 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
             columns[12 + row] = static_cast<float>(domainToEffect.origin[row]);
         }
         columns[15] = 1;
-        if (state->resources.fluidField) state->resources.fluidField->placement = gpu_detail::rowMajor(columns);
+        state->resources.frame = gpu_detail::fluidGridFrame();
+        if (state->resources.fluidField)
+        {
+            state->resources.fluidField->placement = gpu_detail::rowMajor(columns);
+            state->resources.fluidField->frame.store(state->resources.frame);
+        }
         if (!state->started)
         {
             // Start: allocation is zeroed; water fills its level and Published holds the first state.
@@ -495,6 +501,7 @@ void PackageFluid3DRenderer::testFluidFields(Array& out) const
         item["kind"] = "Fluid 3D";
         item["tag"] = String::utf8(field->config.tags.front().c_str());
         item["deliveries"] = field->deliveries;
+        item["grids"] = field->grids.load();
         item["max_speed"] = field->lastMaxSpeed;
         out.append(item);
     }

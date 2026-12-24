@@ -205,7 +205,7 @@ Field の名前を変えると Sample Field ノードも追従し、カーネル
 
 フルイドのノードの **World Field に書き込む** をオンにし、**Tags** でタグを付けます。
 
-* そのタグを集める **Collect Libera Fluids** の Field は流体の速度と密度を読むので、その **Force** を Velocity に足すパーティクルは、どのエフェクトのものでも流れに乗ります。流体は Field が集めている間、2〜3 フレーム遅れて読み戻されます。[流体を Field として読む](fields.md#fluids-as-fields)とサンプル `FieldFluidCarry` を参照してください。
+* そのタグを集める **Collect Libera Fluids** の Field は流体の速度と密度を読むので、その **Force** を Velocity に足すパーティクルは、どのエフェクトのものでも流れに乗ります。GPU パーティクルは GPU 上で読むので、遅れは最大 1 フレームです。CPU パーティクルのためには、2〜3 フレーム遅れて読み戻されます。[流体を Field として読む](fields.md#fluids-as-fields)とサンプル `FieldFluidCarry` を参照してください。
 * Fluid 3D は **Collect Libera Particles** の Field からも見えます。濃い粗いセルごとに 1 点です。粗いセルの大きさはノードの **Field 読み戻しのセル**（既定 0.5 m）、濃さの境目は **ワールドフィールドに公開する密度のしきい値** です。同じエフェクトの中で集めるときは、集める側の **自分を除く**（既定でオン）をオフにします。点は数フレーム遅れて届きますが、ゲームを遅くすることはありません。
 
 World Field に書き込むがオフのとき、または Field が集めていないときは、負荷がかかりません。

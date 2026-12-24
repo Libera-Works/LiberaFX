@@ -82,9 +82,10 @@
 - 格子: コンパイラが整数の縮小率 f を決める（f×f×f の平均。2D は f×f）。1 軸 64 セル、合計 32768 セル以下になる最小の f。2D は平面に 1 セルの厚み（粗いセルの x / y の平均の大きさ）を持つ箱。
 - 配信: `GpuFluidProgram` / `GpuFluid3DProgram` の `fieldGrid`（tags、factor、dims の 3 つ）。エンジンは設定から同じ f と dims を計算して照合する（`liberafx/engine/Fields/LbFluidField.h`）。箱（ドメイン内の最小と大きさ、2D の厚み）もエンジンが設定から求める。
 - シェーダー: Fluid 2D / 3D に カーネル `FieldGrid`（粗いセルごとに速度（ドメインの軸）と密度を平均）を足す。出力は新しいバッファではなく Divergence の作業領域（フレームのステップの後に書き、次のステップの Divergence パスが上書きする）に、x + cx·(y + cy·z) の順で float4 / セルとして書く。f はシェーダーが Grid から求める。
-- エンジン: Collect されている間だけ（`libera_spawnable_host_fluid_field_source_collected`）、フレームのステップの後に 1 回 FieldGrid を回して非同期で読み戻す（3 本のリング、空きが無ければ飛ばす。2〜3 フレーム遅れ）。届いた格子を C ABI `libera_spawnable_host_set_fluid_field_source`（ドメイン→エフェクト（世界）の行列、ドメイン内の箱の最小と大きさ、dims、セルごとの float4）でホストへ渡す。
-- Core: ホストが流体ソースを持ち、Frame がタグで照合して Collect Libera Fluids に結ぶ。速度はキャプチャのときにワールドの軸へ回す。GPU の読み手には、流体ごとに（ワールド→格子の行列 12 語、dims、セル 4 語）のブロックを詰める（WorldField.lsl の同じ補間）。
-- 費用: 使われていなければゼロ。集めている間、1 流体あたり 1 フレーム最大 32768 × 16 バイト ≈ 512 KB（float）の読み戻し。エディターの収集ノードに「GPU 読み戻し · 2〜3 フレーム遅れ · 約 N KB/フレーム」を表示する（このエフェクトの一致する流体から計算）。
+- エンジン: だれかが読んでいる間だけ（`libera_spawnable_host_fluid_field_source_readers`）、フレームのステップの後に 1 回 FieldGrid を回す。CPU の読み手がいるときだけ非同期で読み戻す（3 本のリング、空きが無ければ飛ばす。2〜3 フレーム遅れ）。届いた格子を C ABI `libera_spawnable_host_set_fluid_field_source`（ドメイン→エフェクト（世界）の行列、ドメイン内の箱の最小と大きさ、dims、セルごとの float4）でホストへ渡す。
+- Core: ホストが流体ソースを持ち、Frame がタグで照合して Collect Libera Fluids に結ぶ。速度はキャプチャのときにワールドの軸へ回す。GPU の読み手には、流体ごとに見出し（28 語: ワールド→格子の行列、dims、セルの場所、速度をワールドへ回す行列）だけを詰める（WorldField.lsl の同じ補間）。
+- GPU の読み手（#455、[fluid-fields.md](fluid-fields.md)）: 格子は CPU を通らない。ホストは流体の格子に番号を付け（`libera_spawnable_host_set_fluid_grid`）、読み手のブロックの 31 語目が「要る格子の一覧」を指す。エンジンはその流体が進んだ後に、見出しを格子と同じフレームの行列で書き（`world_field_pack::placeFluidGrid`）、格子をブロックの後ろへ GPU で写す。同じエフェクトの粒はそのフレームの格子を読む。別のエフェクトの読み手と、流体が読み手のときは、順番が決まらないので 1 フレーム前の格子を読む（流体が「前の格子」を 1 枚持つ。間に合わない読み手が現れてから）。表は `gpu::FluidGridShare`（Unity は `LiberaFluidGrids`）。格子が無い流体と、つぶれた行列の流体は止まって見える。格子の大きさの上限は `LbFluidField.h` の 1 か所。
+- 費用: 使われていなければゼロ。CPU が読んでいる間、1 流体あたり 1 フレーム最大 32768 × 16 バイト ≈ 512 KB（float）の読み戻し。GPU の読み手は、同じ大きさの写しを GPU の中で 1 回。エディターの収集ノードに「GPU 読み戻し · 2〜3 フレーム遅れ · 約 N KB/フレーム」を表示する（このエフェクトの一致する流体から計算）。
 - 実装（2026-12-09）: Core `LbWorldFieldFluids.cpp`、C ABI、各エンジンの読み戻し（UE `FLiberaGpuFluidFieldReadback`、Godot `LiberaFxGodotFluidFieldReadback`、Unity `LiberaFluidFieldReadback`）。登録は最初に静止した格子（速度 0）で行い、次の進行で集められたかを知る。集められている間は新しい格子を渡し、集められなくなったら静止した格子に戻す。
 - テスト: ネイティブ `liberafx_world_field_fluids_tests`、`--world-fields`（`WorldFieldTests.Fluids.cs`）、Unreal `Libera.Runtime.FluidField`（と `Fluid3DSamples` の FieldFluidCarry）、Godot `fluid_field_smoke.gd`、Unity `LiberaFluidFieldVerification`（フィクスチャは `--world-field-fixtures` の `fluid-field.txt`）。
 

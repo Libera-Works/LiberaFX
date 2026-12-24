@@ -323,6 +323,8 @@ GPU プログラムの JSON は自分でパースしないでください。`rea
 - **スプラインとゲームの点**：スロットごとに `setPointSetCurve`、`setPointSetPoints`。
 - **Field**：GPU や Fluid の Field ソース、シーンの深度。
   - ソースは `setGpuFieldSource`・`setFluidFieldSource`・`setParticleFieldSource` で登録します。そのあと `setFieldSourceScope` / `libera_spawnable_host_set_field_source_scope` を**1 回だけ**呼び、粒や流体を再生しているコンテナとインスタンスを渡します。[Effect ノード](groups.md#effect-nodes)で置いたエフェクトは自分の Field を持つので、Core はこの呼び出しで、ソースがどのエフェクトのものかを知ります。呼ばなくてもエラーにはなりません。ソースは外側のエフェクトのものとして数えられ、置いたエフェクトの **自分を除く**（Exclude this effect）で除かれず、Particle Field は空のままになります。そうなりうるときは、Core が stderr に 1 行出します。
+  - **流体**は、最後の進行でだれが読んだか（CPU、GPU、だれも読まない）を `fluidFieldSourceReaders` / `libera_spawnable_host_fluid_field_source_readers` で聞けます。読み手がいる間だけグリッドに縮め、CPU が読むときだけ読み戻してください。
+  - **流体を GPU で読むとき**は、グリッドを GPU に置いたままにします。ソースを登録したあとに一度、`setFluidGrid` / `libera_spawnable_host_set_fluid_grid` を呼ぶと、グリッドの番号が決まります。読み手のワード列には、必要なグリッドの番号が入ります（`world_field_pack::fluidGrid` / `libera_world_field_fluid_grids`）。ワード列のバッファーは `blockWords` の大きさにしてください。そのフレームの流体を進めたあと、写すグリッドの行列で `placeFluidGrid` / `libera_world_field_place_fluid_grid` を呼び、ワード列を送り、グリッドをバッファーの決まった場所へ写します。`otherEffect` が立っているとき、または読み手が流体のときは、1 フレーム前のグリッドを写します（エフェクトには順番がないためです）。C++ では `gpu::FluidGridShare`（`LbFluidGridShare.h`）がこの表を持ちます。これを省くと、GPU パーティクルから見た流体は止まったままです。
   - **Particle Field** では、同じスコープで `fieldOrigin` / `libera_spawnable_host_field_origin` を呼び、返った位置をシステムの Draw Matrix の移動成分から引いてから、集めるパスの行（`liberafx::particle_field::gridFromSimulation`）を作ります。置いたエフェクトの中でなければ 0, 0, 0 です。
   - インスタンスがなくなったら、ソースを消します（タグなし、またはセルを null にする）。スコープも一緒に消えます。そのインスタンスの読み戻しが残っていたら捨ててください。別のインスタンスが使う id で渡してはいけません。
 - **描画用のマテリアル、テクスチャ、メッシュ**：レンダー設定の識別子から解決します。

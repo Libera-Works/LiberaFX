@@ -1,5 +1,6 @@
 // GPU Point Set sources (#140, docs/design/gpu-point-set-sources.md): snapshot, install and readback of a published set.
 #include "LiberaGpuPointSetPublish.h"
+#include "LiberaGpuFluidFieldReadback.h"
 #include "LiberaGpuTopology.h"
 #include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 #include "liberafx/engine/PointSets/LbPointSet.h"
@@ -129,15 +130,13 @@ bool FLiberaGpuPointSetPublish::Consume(TArray<uint32>& words)
 }
 
 FRDGBufferRef AddLiberaGpuWorldFieldUpload(FRDGBuilder& graph, const TArray<uint32>* words,
-    const TArray<TSharedPtr<FLiberaGpuPointSetPublish, ESPMode::ThreadSafe>>& publishes, const TCHAR* profileName)
+    const TArray<TSharedPtr<FLiberaGpuPointSetPublish, ESPMode::ThreadSafe>>& publishes, const TCHAR* profileName, uint32& wordCount)
 {
-    static const uint32 noWorldFields = 0;
     const auto count = words ? uint32(words->Num()) : 0u;
-    if (count == 0) return CreateStructuredBuffer(graph, TEXT("LiberaGpu.WorldFields"), 4, 1, &noWorldFields, 4);
     // Words from 27's value on are written on the GPU (the GPU Point Set regions): never uploaded.
     const auto tail = count > liberafx::point_set::kLbGpuTailWord ? (*words)[liberafx::point_set::kLbGpuTailWord] : 0u;
     const auto uploaded = tail > 0 && tail < count ? tail : count;
-    auto buffer = CreateStructuredBuffer(graph, TEXT("LiberaGpu.WorldFields"), 4, count, words->GetData(), uint64(uploaded) * 4);
+    auto buffer = AddLiberaGpuWorldFieldWords(graph, words, uploaded, false, TEXT("LiberaGpu.WorldFields"), wordCount);
     if (uploaded < count)
     {
         RDG_EVENT_SCOPE(graph, "LiberaGpu.PointSetInstall");

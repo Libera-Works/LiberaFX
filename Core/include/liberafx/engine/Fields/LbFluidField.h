@@ -18,14 +18,22 @@ struct FluidFieldGrid {
     [[nodiscard]] std::uint32_t cellCount() const noexcept { return dims[0] * dims[1] * dims[2]; }
 };
 
-// The smallest factor f that keeps every axis at most 64 coarse cells and the grid at most 32768
+// Who reads a tagged fluid (SpawnableHost::fluidFieldSourceReaders): the CPU needs its grid read back, a GPU reader gets a
+// copy of it on the GPU (LbWorldFieldPack.h).
+inline constexpr std::uint32_t kLbFluidReadByCpu = 1, kLbFluidReadByGpu = 2;
+
+// The largest coarse grid.
+inline constexpr std::uint32_t kLbFluidFieldAxisCells = 64, kLbFluidFieldCells = 32768;
+
+// The smallest factor f that keeps the grid within these limits
 // (the shaders' LiberaFluid3DFieldFactor / LiberaFluidFieldFactor). depth 1 for Fluid 2D.
 inline auto fluidFieldFactor(std::uint32_t width, std::uint32_t height, std::uint32_t depth) noexcept -> std::uint32_t
 {
     for (auto f = 1u; f < 1024u; ++f)
     {
         const auto x = (width + f - 1) / f, y = (height + f - 1) / f, z = (depth + f - 1) / f;
-        if (x <= 64 && y <= 64 && z <= 64 && x * y * z <= 32768) return f;
+        if (x <= kLbFluidFieldAxisCells && y <= kLbFluidFieldAxisCells && z <= kLbFluidFieldAxisCells && x * y * z <= kLbFluidFieldCells)
+            return f;
     }
     return 1024u;
 }

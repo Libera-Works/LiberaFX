@@ -40,6 +40,7 @@ struct Resources final {
     godot::RID worldFields;
     std::uint32_t worldFieldCapacity = 0;
     std::uint32_t worldFieldWords = 0;
+    std::uint64_t frame = 0; // the frame of the newest dispatch (gpu_detail::fluidGridFrame, main thread)
     // One uniform set per (read0, read1, write0, write1) of the plan and the start passes.
     std::map<std::tuple<int, int, int, int>, godot::RID> sets;
     std::shared_ptr<double> time = std::make_shared<double>(0);

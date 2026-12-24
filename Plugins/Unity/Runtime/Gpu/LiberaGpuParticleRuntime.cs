@@ -88,7 +88,8 @@ namespace LiberaFx.Unity
         ComputeBuffer volumeStandIn, worldFieldStandIn, mappingStandIn, traceStandIn, eventsStandIn;
         // World Fields this program reads (W6-1/W8): the host's packed bindings, grown on demand.
         ComputeBuffer worldFieldData;
-        int worldFieldWordCount; // words of this frame's World Field data (0: the stand-in is bound)
+        int worldFieldWordCount; // words of this frame's World Field data and its fluid grids (0: the stand-in is bound)
+        readonly LiberaFluidGridReader fluidGrids = new LiberaFluidGridReader(false); // #455
         // The sprite's procedural pixel program reads _Rows; a plain material binds this one
         // row so D3D12 (which skips draws with unbound SRVs) draws like D3D11.
         ComputeBuffer rowsStandIn;
@@ -468,18 +469,19 @@ namespace LiberaFx.Unity
             var upload = count;
             if (count > WorldFieldGpuWrittenWord && words[WorldFieldGpuWrittenWord] != 0 && words[WorldFieldGpuWrittenWord] < count)
                 upload = (int)words[WorldFieldGpuWrittenWord];
-            if (worldFieldData == null || worldFieldData.count < count)
+            var block = fluidGrids.Read(words, count);
+            if (worldFieldData == null || worldFieldData.count < block)
             {
-                var size = Math.Max(1024, Math.Max(count, worldFieldData != null ? worldFieldData.count * 2 : 0)); // a released buffer has no count
+                var size = Math.Max(1024, Math.Max(block, worldFieldData != null ? worldFieldData.count * 2 : 0)); // a released buffer has no count
                 worldFieldData?.Release();
                 worldFieldData = null; // also when the new one cannot be made
                 worldFieldData = new ComputeBuffer(size, 4);
                 upload = count;
             }
             worldFieldData.SetData(words, 0, 0, upload);
-            worldFieldWordCount = count;
+            worldFieldWordCount = block;
             simulate.SetBuffer(simulateKernel, WorldFieldDataId, worldFieldData);
-            simulate.SetInt(WorldFieldWordsId, count);
+            simulate.SetInt(WorldFieldWordsId, block);
         }
 
         public void StepSpawnable(float effectLocalDelta, Vector3 emitterPosition, Camera camera = null, uint extraBurst = 0,
@@ -496,6 +498,7 @@ namespace LiberaFx.Unity
             if (float.IsNaN(emitting) || float.IsInfinity(emitting) || emitting < 0)
                 throw new ArgumentOutOfRangeException(nameof(emissionDelta), "Emission delta must be finite and nonnegative.");
             emitting = Math.Min(emitting, effectLocalDelta);
+            if (worldFieldWordCount != 0) fluidGrids.Place(worldFieldData); // the fluids of this scope have stepped
             var amount = dynamicSpawnRate >= 0
                 ? dynamicSpawnRate * emitting + dynamicSpawnFraction
                 : (double)spawnRate * emitting + spawnFraction;

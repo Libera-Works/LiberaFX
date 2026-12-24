@@ -110,15 +110,17 @@ void ULiberaGpuEffectRuntime::ReadStepCountsForTest(uint32& given, uint32& recor
     recorded = State ? State->StepsRecorded.load() : 0u;
 }
 
-void ULiberaGpuEffectRuntime::ReadFluidFieldStateForTest(bool& enabled, int32& pending)
+void ULiberaGpuEffectRuntime::ReadFluidFieldStateForTest(uint32& readers, int32& grids, int32& pending)
 {
-    enabled = false;
+    readers = 0;
+    grids = 0;
     pending = 0;
     if (!State || !State->FluidField) return;
     auto state = State;
-    ENQUEUE_RENDER_COMMAND(LiberaGpuTestFluidField)([state, &enabled, &pending](FRHICommandListImmediate&)
+    ENQUEUE_RENDER_COMMAND(LiberaGpuTestFluidField)([state, &readers, &grids, &pending](FRHICommandListImmediate&)
     {
-        enabled = state->FluidField->bEnabled.load();
+        readers = state->FluidField->Readers.load();
+        grids = state->FluidField->GridsMade.load();
         for (const auto inFlight : state->FluidField->bPending) pending += inFlight ? 1 : 0;
     });
     FlushRenderingCommands();

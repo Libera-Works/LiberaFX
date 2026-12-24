@@ -2311,6 +2311,32 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
+    "gpu_fluid_smoke": {
+      "files": [
+        {
+          "from": "wf/gpu-fluid.txt",
+          "to": "gpu-fluid.txt"
+        },
+        {
+          "from": "wf/gpu-fluid-gpu-only.lfxp",
+          "to": "gpu-fluid-gpu-only.lfxp"
+        },
+        {
+          "from": "wf/gpu-fluid-with-cpu.lfxp",
+          "to": "gpu-fluid-with-cpu.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
     "godot_wss_editor_send_smoke": {
       "files": [],
       "repoFiles": [

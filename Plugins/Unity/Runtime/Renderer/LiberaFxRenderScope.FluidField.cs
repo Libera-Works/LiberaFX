@@ -11,8 +11,8 @@ namespace LiberaFx.Unity
         private readonly Dictionary<uint, bool> fluidFieldSources = new Dictionary<uint, bool>();
         private NativeInstance.NativeSpawnableHostBase fluidFieldHost;
 
-        // Each fluid is registered with a still grid first, so the next advance tells whether a Field collects
-        // its tags; then fresh grids while collected (a few frames late), and a still grid again once nobody does.
+        // Each fluid is registered standing still first, so the next advance tells whether a Field collects its tags; then
+        // fresh grids (a few frames late) while something on the CPU reads it, and a still one again once nothing does.
         private void HandOffFluidFieldSources(NativeInstance.NativeSpawnableHostBase host)
         {
             if (host == null) return;
@@ -27,21 +27,26 @@ namespace LiberaFx.Unity
             fluidFieldHost = host;
             var grid = field.Grid;
             var registered = fluidFieldSources.TryGetValue(source, out var flowing);
-            var collected = registered && host.FluidFieldSourceCollected(source);
-            field.Enabled = collected;
+            field.Readers = registered ? host.FluidFieldSourceReaders(source) : 0;
+            var collected = (field.Readers & NativeInstance.NativeSpawnableHostBase.FluidReadByCpu) != 0;
             var fresh = field.Consume(out var cells, out var domainToEffect);
             var flows = fresh && collected && cells.Length == grid.CellCount * 4;
             if (registered && !flows && (collected || !flowing)) return;
             if (!flows)
             {
-                cells = new float[grid.CellCount * 4];
+                cells = null;
                 domainToEffect = field.Placement;
             }
             var result = host.SetFluidFieldSource(source, grid.tags, domainToEffect, grid.boxMin, grid.boxSize, grid.dims, cells);
             if (result != NativeResult.Ok)
                 throw new InvalidOperationException("Cannot hand a fluid to the World Field: " + result + ".");
             fluidFieldSources[source] = flows;
-            if (!registered) ScopeFieldSource(host, NativeInstance.NativeSpawnableHostBase.FieldSourceFluid, source);
+            if (registered) return;
+            ScopeFieldSource(host, NativeInstance.NativeSpawnableHostBase.FieldSourceFluid, source);
+            result = host.SetFluidGrid(source, grid.dims, out var gridId);
+            if (result != NativeResult.Ok)
+                throw new InvalidOperationException("Cannot name the grid of a fluid of the World Field: " + result + ".");
+            field.GridId = gridId;
         }
 
         // The scope's instance is gone: its fluids stop being Fluid Field sources.

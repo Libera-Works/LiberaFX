@@ -599,6 +599,7 @@ void pack(const View &view, std::vector<std::uint32_t> &out)
         }
         return offset;
     };
+    auto grids = std::vector<detail::FluidGridWant>{};
     for (std::size_t index = 0; index < count; ++index)
     {
         const auto &binding = (*view.bindings)[index];
@@ -711,10 +712,11 @@ void pack(const View &view, std::vector<std::uint32_t> &out)
             out[base + 14] = bits(binding.speed);
             out[base + 15] = bits(binding.falloff);
         }
-        else if (binding.kind == Kind::CollectFluids || binding.kind == Kind::Gather) detail::packFluids(binding, out, base);
+        else if (binding.kind == Kind::CollectFluids || binding.kind == Kind::Gather) detail::packFluids(binding, out, base, grids);
         else if (binding.kind == Kind::Sdf) detail::packSdf(binding, out, base);
         else if (binding.kind == Kind::CollectExternal) detail::packExternals(binding, out, base);
     }
+    detail::packFluidGrids(grids, out);
 }
 
 namespace detail
