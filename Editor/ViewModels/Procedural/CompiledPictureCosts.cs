@@ -9,10 +9,10 @@ namespace LiberaFx.ViewModels.Procedural;
 /// </summary>
 public sealed class CompiledPictureCosts : IPictureCostSource
 {
-    private readonly LatestWork<(GraphNodeSnapshot? Picture, IReadOnlyList<GraphConnectionSnapshot> Around), (PictureCost?, PictureRefusal?)> _work;
+    private readonly LatestWork<(GraphNodeSnapshot? Picture, IReadOnlyList<GraphConnectionSnapshot> Around, Func<GraphNodeSnapshot, GraphNodeSnapshot>? Lines), (PictureCost?, PictureRefusal?)> _work;
     private Guid? _shown;
 
-    public CompiledPictureCosts() => _work = new(asked => Of(asked.Picture, asked.Around), (asked, found) =>
+    public CompiledPictureCosts() => _work = new(asked => Of(asked.Picture, asked.Around, asked.Lines), (asked, found) =>
     {
         if (asked.Picture?.Id == _shown) Set(found);
     });
@@ -22,12 +22,12 @@ public sealed class CompiledPictureCosts : IPictureCostSource
     public event Action? CostChanged;
 
     /// <summary>The cost of a Procedural Texture or Material; <paramref name="around"/> are the wires of the graph it is in. Null has no cost.</summary>
-    public Task Show(GraphNodeSnapshot? picture, IReadOnlyList<GraphConnectionSnapshot> around)
+    public Task Show(GraphNodeSnapshot? picture, IReadOnlyList<GraphConnectionSnapshot> around, Func<GraphNodeSnapshot, GraphNodeSnapshot>? lines = null)
     {
         // While the same picture is edited, the last cost stays until the new one is there.
         if (picture?.Id != _shown && (Cost is not null || Refusal is not null)) Set((null, null));
         _shown = picture?.Id;
-        return _work.Ask((picture, around));
+        return _work.Ask((picture, around, lines));
     }
 
     private void Set((PictureCost?, PictureRefusal?) found)
@@ -37,11 +37,13 @@ public sealed class CompiledPictureCosts : IPictureCostSource
     }
 
     /// <summary>What the compiler says about a picture: its cost, or why it has none.</summary>
-    internal static (PictureCost? Cost, PictureRefusal? Refusal) Of(GraphNodeSnapshot? picture, IReadOnlyList<GraphConnectionSnapshot> around)
+    internal static (PictureCost? Cost, PictureRefusal? Refusal) Of(GraphNodeSnapshot? picture, IReadOnlyList<GraphConnectionSnapshot> around,
+        Func<GraphNodeSnapshot, GraphNodeSnapshot>? lines = null)
     {
         if (picture is null || ProceduralResourceSchema.Name(picture.Kind) is not { } kind || kind == "ProceduralModel") return default;
         try
         {
+            picture = lines?.Invoke(picture) ?? picture;
             var recipe = ProceduralResourceSchema.ReadEffective(picture);
             var incoming = around.ToLookup(edge => edge.TargetNodeId);
             var cost = PixelProgramCompiler.Compile(kind, recipe, picture, incoming).Cost;

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.CardPictures;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
 
@@ -69,8 +70,17 @@ public static class PictureWriting
             var fluid = await FluidPictures.WriteAsync(effect, new(request.Node, request.Settings, request.Folder, request.Replace, request.View), engine, clientId, progress, cancellation);
             return new(fluid.Pictures, fluid.MovedToOrigin);
         }
-        var texture = await Task.Run(() => ProceduralPictures.Write(node, request.Settings, request.Folder, request.Replace, progress, cancellation), cancellation);
+        var texture = await Task.Run(() => ProceduralPictures.Write(WithLines(effect, node), request.Settings, request.Folder, request.Replace, progress, cancellation), cancellation);
         return new(texture.Pictures, WiredInputs: HasWiredInputs(effect, request.Node), NoAlpha: texture.NoAlpha, CutValues: texture.CutValues);
+    }
+
+    /// <summary>#467: a texture with the lines that it takes from the Point Sets of the effect it is in.</summary>
+    public static GraphNodeSnapshot WithLines(GraphSnapshot root, GraphNodeSnapshot node)
+    {
+        // A placed effect has Point Sets of its own.
+        GraphSnapshot? Scope(GraphSnapshot graph, GraphSnapshot scope) => graph.Nodes.Any(item => item.Id == node.Id) ? scope
+            : graph.Nodes.Select(item => item.ChildGraph is { } child ? Scope(child, EffectNodeSchema.IsEffect(item) ? child : scope) : null).FirstOrDefault(found => found is not null);
+        return ReferencedResources.PictureLines(Scope(root, root))(node);
     }
 
     public static bool HasWiredInputs(GraphSnapshot root, Guid node) => Search(root, node) is { } found &&

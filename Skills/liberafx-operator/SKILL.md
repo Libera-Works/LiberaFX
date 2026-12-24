@@ -1184,6 +1184,9 @@ and refreshes the graph context before the next shared message.
   is a strip that starts at a point of another one). `corners` is `sharp` or `round`, `reach` the largest distance. Outputs `value`, `distance1` to
   `distance3` (sets 0 to 3) and `all`: 0 on the edge, positive inside, negative outside, in picture widths. Feed one to `ImageColorRamp`: light below 0,
   rim around 0, core above. At most 4,096 pieces a node. In a material, sample the texture.
+  A word or a logo (#467): `linesFrom` = `pointSet` and `pointSet` = a Point Set with curves (a Text with `points` = `curves`, a Procedural Spline, or a
+  library of one) in place of `strips`. `seenFrom` is `front`, `side` or `top`, `margin` the free edge, `width` the width of all lines; corners are always round. The distance is to
+  the outline, so the inside of a letter is negative too.
   Keep that texture still (no time, no wired pin): then it is computed once, at the engine's import or by the first effect, and shared. With time or a wired
   value every playing effect computes its own. Motion, colour and fading belong in the material.
 - **Colour, curve and displacement in a picture** (#356), inside the graph of a

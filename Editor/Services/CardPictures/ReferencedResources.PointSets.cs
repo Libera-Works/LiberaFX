@@ -11,7 +11,28 @@ public static partial class ReferencedResources
     /// The cards of <paramref name="level"/>, a graph of <paramref name="document"/>, with what each shows: a Procedural
     /// Texture, Material or Model its own result; other cards the results wired to them and the Point Sets they name.
     /// </summary>
-    public static IReadOnlyDictionary<Guid, IReadOnlyList<ReferencedResource>> Of(GraphSnapshot document, GraphSnapshot level) => OfLevel(level, new PointSets(document).Find);
+    public static IReadOnlyDictionary<Guid, IReadOnlyList<ReferencedResource>> Of(GraphSnapshot document, GraphSnapshot level) =>
+        OfLevel(level, new PointSets(document).Find).ToDictionary(card => card.Key, card => (IReadOnlyList<ReferencedResource>)[.. card.Value.Select(shown =>
+            shown.Kind == ReferencedKind.Procedural && new[] { shown.Source }.Concat(shown.Textures ?? []).OfType<GraphNodeSnapshot>().Any(PictureLineBinding.ReadsPointSets)
+                ? shown with { LinesOf = document } : shown)]);
+
+    /// <summary>#467: a picture with the lines that it takes from the Point Sets of a document. It throws, with a sentence, where the export does.</summary>
+    internal static Func<GraphNodeSnapshot, GraphNodeSnapshot> PictureLines(GraphSnapshot? document)
+    {
+        if (document is null) return picture => picture;
+        var sets = new Lazy<PointSets>(() => new PointSets(document));
+        return picture => PictureLineBinding.Bind(picture, name => Curves(sets.Value.Find(name)));
+    }
+
+    private static (PictureLineBinding.Lines Found, ProceduralCurve? Curve) Curves(ReferencedResource set)
+    {
+        if (set.Kind == ReferencedKind.NotFound) return (PictureLineBinding.Lines.Missing, null);
+        if (set is not { Kind: ReferencedKind.Points, Source: { } source })
+            return (set.Source?.Kind.Value == PointSetTable.EngineSplineKind ? PictureLineBinding.Lines.WhilePlaying : PictureLineBinding.Lines.Points, null);
+        var curve = source.Kind.Value == PointSetTable.ProceduralSplineKind ? ProceduralSplineKnots.Read(source, set.Name)
+            : BakedPointSources.Find(source.Kind.Value)?.Curve(source, set.Name);
+        return (curve is null ? PictureLineBinding.Lines.Points : PictureLineBinding.Lines.Curves, curve);
+    }
 
     /// <summary>The Point Set <paramref name="name"/> of a document, for a card that keeps the name elsewhere than in its parameters.</summary>
     public static ReferencedResource PointSet(GraphSnapshot document, string name) => new PointSets(document).Find(name);

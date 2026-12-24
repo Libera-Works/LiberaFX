@@ -35,9 +35,13 @@ internal static class ResultPicture
     }
 
     /// <summary>The textures wired to a material, by slot, as it reads them.</summary>
-    public static (IReadOnlyList<ProceduralTexturePreviewFrame?> Frames, string Key) Textures(IReadOnlyList<GraphNodeSnapshot?> textures, CancellationToken token) =>
-        (textures.Select(texture => texture is null ? null : ProceduralTexturePreview.Render(texture, 0, token, asInput: true)).ToArray(),
+    public static (IReadOnlyList<ProceduralTexturePreviewFrame?> Frames, string Key) Textures(IReadOnlyList<GraphNodeSnapshot?> textures, CancellationToken token,
+        Func<GraphNodeSnapshot, GraphNodeSnapshot> lines)
+    {
+        textures = [.. textures.Select(texture => texture is null ? null : lines(texture))];
+        return (textures.Select(texture => texture is null ? null : ProceduralTexturePreview.Render(texture, 0, token, asInput: true)).ToArray(),
             string.Join('|', textures.Select(texture => texture is null ? "" : ProceduralTexturePreview.PictureKey(texture))));
+    }
 
     /// <summary>The picture itself, on the UI thread; null when nothing was drawn.</summary>
     public static Bitmap? ToBitmap(Drawing drawing) => drawing.Frame is { } frame ? ProceduralPictureFile.ToBitmap(frame) : drawing.Mesh is { } mesh ? ToBitmap(mesh) : null;

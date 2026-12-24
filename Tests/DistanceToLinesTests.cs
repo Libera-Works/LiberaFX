@@ -8,7 +8,7 @@ using LiberaFx.Services.Procedural;
 using LiberaFx.ViewModels.Graph;
 
 /// <summary>#405: the Distance to Lines node: its numbers against exact answers, corners and joints without a seam, the grid of cells, and what is refused. A folder gets pictures.</summary>
-internal static class DistanceToLinesTests
+internal static partial class DistanceToLinesTests
 {
     private const uint Lines = ProceduralResourceSchema.LinesKind;
 
@@ -35,6 +35,7 @@ internal static class DistanceToLinesTests
         Saved();
         Limits();
         Preview();
+        OfPointSets(captureDirectory);
         LineDistanceFixture.Check();
         SpawnableGroupPackage.Compile(LineDistanceFixture.Create());
         if (captureDirectory is not null) Capture(captureDirectory);

@@ -90,12 +90,13 @@ internal sealed class ReferencePictures : IDisposable
             var source = resource.Source!;
             if (!_entries.TryGetValue(source.Id, out var entry)) entry = new();
             var known = entry.Key;
+            var lines = Services.CardPictures.ReferencedResources.PictureLines(resource.LinesOf);
             ResultPicture.Drawing drawing;
             Shown? shown = null;
             try
             {
                 if (!PreviewNativeLibrary.TryResolveLibraryPath(out _, out var missing)) throw new DllNotFoundException(missing);
-                drawing = await Task.Run(() => ResultPicture.Draw(source, () => ResultPicture.Textures(resource.Textures ?? [], _closed.Token), known, _closed.Token));
+                drawing = await Task.Run(() => ResultPicture.Draw(lines(source), () => ResultPicture.Textures(resource.Textures ?? [], _closed.Token, lines), known, _closed.Token));
                 // Typing and moving come first; then one picture.
                 await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
                 if (_closed.IsCancellationRequested) return;

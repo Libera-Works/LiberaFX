@@ -448,6 +448,12 @@ Measured before the form was fixed, with drawn bolts, Reach 0.12, 512 x 512 pixe
 The two GPU numbers are the same work at two clock speeds of the card. So up to 16 pieces have 8 cells a side, up to 100 have 16, up to 1,500 have 32,
 and more have 64. The largest node has 4,096 pieces (`picture-line-pieces`).
 
+- **Lines of a Point Set (#467):** `PictureLineBinding` replaces the choice by strips before a picture is compiled, in the export and for the pictures of
+  the editor. So the package, Core, the shader and the engines know drawn strips only. Core evaluates the curves (`libera_point_set_curve_preview`);
+  `PictureCurveLines` fits them and leaves out the points that are within 1/4,096 of the picture of the line. A picture in the Attribute Graph cannot
+  read a Point Set, because it helps to make them. Their corners are always round: the pieces of a curve are short, and where it turns more tightly than
+  half the width of the line, the sides of sharp pieces cross and leave holes.
+
 **Tests:** `testLines` in `PixelProgramOperationTests.cpp`, `--distance-to-lines`. `Tests/LineDistanceFixture.cs` makes an effect whose baked texture compares its
 distances with those of Core along a row and a column; the three procedural engine tests draw it.
 

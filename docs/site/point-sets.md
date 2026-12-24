@@ -526,6 +526,8 @@ The **Normal** looks at the reader and the **Binormal** lies in the plane of the
 
 ![The word LIBERA as pink neon: one glowing tube along every outline, with sharp corners](images/neon-letters.png)
 
+**A rim and light in a texture:** a picture can have the outlines too, see [A word or a logo with a rim](procedural-resources.md#lines-from-point-set).
+
 The text is fixed in the effect: a game cannot change it while it plays.
 
 Not possible yet: scripts whose letters join (such as Arabic), and vertical writing.

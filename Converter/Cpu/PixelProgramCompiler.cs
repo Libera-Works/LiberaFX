@@ -144,6 +144,9 @@ internal sealed class PixelProgramCompiler
 
     private static PictureNode[] Nodes(ProceduralRecipe recipe, GraphNodeSnapshot node, Func<Guid, int, uint> wired)
     {
+        // PictureLineBinding has put strips there everywhere else.
+        if (recipe.Operations.FirstOrDefault(op => op.LinesFrom is not null) is { } unbound)
+            throw new InvalidDataException($"'{unbound.Name ?? "Distance to Lines"}' reads the Point Set '{unbound.LinesFrom!.PointSet}', and a picture in the Attribute Graph cannot: it helps to make the Point Sets. Set Lines from to Drawn.");
         return [.. recipe.Operations.Select(op => new PictureNode(op.Id, (PictureKind)op.Kind, Inputs(op),
             ProceduralDefinitionWriter.Values(node, op.Id, op.Values))
         {

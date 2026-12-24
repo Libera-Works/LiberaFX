@@ -68,10 +68,11 @@ public sealed partial class ProceduralWorkspaceView
         if (_selected < 0 || Model || !_inspector.Children.Contains(_cardPicture)) return;
         var shown = BuildSlicedSnapshot(snapshot, _selected);
         shown = ProceduralGraph.WithRecipe(shown, NoiseKindPictures.Opaque(ProceduralResourceSchema.ReadEffective(shown)));
-        var frame = await Task.Run(() => ProceduralTexturePreview.Render(shown, time, token, 160, textures), token);
+        var lines = _workspace.PictureLines();
+        var frame = await Task.Run(() => ProceduralTexturePreview.Render(lines(shown), time, token, 160, textures), token);
         if (token.IsCancellationRequested || generation != _texturePreviewGeneration || !IsVisible) return;
         _cardPicture.FileName = string.Concat($"{snapshot.Name} {T("Pixel." + ProceduralResourceSchema.PixelNames[ProceduralResourceSchema.ReadEffective(snapshot).Operations[_selected].Kind])}".Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
-        _cardPicture.RenderForFile = (size, stop) => ProceduralTexturePreview.Render(shown, time, stop, size, textures);
+        _cardPicture.RenderForFile = (size, stop) => ProceduralTexturePreview.Render(lines(shown), time, stop, size, textures);
         _cardPicture.Show(frame);
     }
 }

@@ -353,6 +353,7 @@ public static class ProceduralPixelGraph
             Curve = kind == ProceduralResourceSchema.CurveKind ? CurveParameter.Parse(Read(node.Parameters, definition, "curve")) : null,
             Keys = kind == ProceduralResourceSchema.ColorRampKind && ColorKeysParameter.Parse(Read(node.Parameters, definition, "keys")) is { Length: > 0 } keys ? keys : null,
             Strips = kind == ProceduralResourceSchema.LinesKind ? LineStripsParameter.Parse(Read(node.Parameters, definition, "strips")) : null,
+            LinesFrom = kind == ProceduralResourceSchema.LinesKind ? LinesFrom(node, definition) : null,
             Mode = ProceduralResourceSchema.PixelMode(kind) is { } mode ? Mode(node, definition, mode) : 0,
             Stretch = PictureCards.HasStretch(kind) && Read(node.Parameters, definition, NoiseCard.StretchParameter).GetBoolean(),
             Exposed = ProceduralGraph.ExposedBits(node.Kind, node.Parameters),
@@ -366,6 +367,11 @@ public static class ProceduralPixelGraph
             Values = values
         };
     }
+
+    private static PictureLineSource? LinesFrom(GraphNodeSnapshot node, GraphNodeDefinition definition) =>
+        Read(node.Parameters, definition, PictureLineSource.From).GetString() != PictureLineSource.FromPointSet ? null
+            : new(Read(node.Parameters, definition, PictureLineSource.PointSetId).GetString()!.Trim(), Mode(node, definition, ("seenFrom", PictureLineSource.Sides)),
+                Number(node.Parameters, definition, "margin"), Number(node.Parameters, definition, "width"));
 
     /// <summary>An image node as its operation, without its wires.</summary>
     public static ProceduralPixelOperation ReadOperation(GraphNodeSnapshot node) => Operation(node, GraphNodeDefinition.Find(node.Kind)!, Operator(node.Kind)!.Value);
@@ -407,6 +413,9 @@ public static class ProceduralPixelGraph
         if (op.Kind == ProceduralResourceSchema.CurveKind) result.Add(new("curve", CurveParameter.Type, op.Curve!.ToJson()));
         if (op.Keys is { Length: > 0 } keys) result.Add(new("keys", ColorKeysParameter.Type, ColorKeysParameter.ToJson(keys)));
         if (op.Strips is { } strips) result.Add(new("strips", LineStripsParameter.Type, LineStripsParameter.ToJson(strips)));
+        if (op.LinesFrom is { } source)
+            result.AddRange([Value(PictureLineSource.From, "string", PictureLineSource.FromPointSet), Value(PictureLineSource.PointSetId, "string", source.PointSet),
+                Value("seenFrom", "string", PictureLineSource.Sides[source.SeenFrom]), Value("margin", "float", source.Margin), Value("width", "float", source.Width)]);
         if (ProceduralResourceSchema.PixelMode(op.Kind) is { } mode && (op.Kind != ProceduralResourceSchema.ColorRampKind || op.Mode != 0)) result.Add(Value(mode.Parameter, "string", mode.Names[op.Mode]));
         if (PictureCards.HasStretch(op.Kind)) result.Add(Value(NoiseCard.StretchParameter, "bool", op.Stretch));
         if (definition.Parameters.Any(parameter => parameter.Id == "seed")) result.Add(Value("seed", "int", unchecked((int)op.Seed)));

@@ -348,6 +348,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             own = PointSetCountBinding.Bind(own, table);
             // #192 Procedural Models that read a Point Set.
             own = GeometryPointSetBinding.Bind(own, table);
+            // #467 Distance to Lines nodes that draw the curves of a Point Set.
+            own = PictureLineBinding.Bind(own, table);
             // #140 GPU particle systems and GPU topologies that are Point Set sources publish them on the GPU.
             own = GpuPointSetSources.Bind(own, table);
             // #193 GPU Constraint Solvers build their link topologies (publish-only draws next to the system's draws).

@@ -23,8 +23,13 @@
     {"id": "all", "name": "All four", "displayNameKey": "PictureNodes.Output.AllDistances", "portType": "FloatX4", "singleValue": "never"}
   ],
   "parameters": [
-    {"id": "strips", "name": "Strips", "displayNameKey": "PictureNodes.Lines.Strips", "type": "lineStrips", "defaultValue": [{"points": [[0.3, 0.05, 0.06], [0.56, 0.42, 0.045], [0.42, 0.5, 0.04], [0.66, 0.95, 0]]}]},
-    {"id": "corners", "name": "Corners", "displayNameKey": "PictureNodes.Lines.Corners", "type": "string", "defaultValue": "sharp", "editor": {"kind": "choices", "choices": [{"value": "sharp", "name": "Sharp", "displayNameKey": "PictureNodes.Lines.Sharp"}, {"value": "round", "name": "Round", "displayNameKey": "PictureNodes.Lines.Round"}]}},
+    {"id": "linesFrom", "name": "Lines from", "displayNameKey": "PictureNodes.Lines.From", "type": "string", "defaultValue": "drawn", "editor": {"kind": "choices", "choices": [{"value": "drawn", "name": "Drawn", "displayNameKey": "PictureNodes.Lines.Drawn"}, {"value": "pointSet", "name": "Point Set", "displayNameKey": "PointSet.PointSet"}]}},
+    {"id": "pointSet", "name": "Point Set", "displayNameKey": "PointSet.PointSet", "type": "string", "defaultValue": "", "enabledWhen": {"parameter": "linesFrom", "equals": "pointSet"}, "editor": {"kind": "choices", "choices": [{"value": "", "name": "(none)", "displayNameKey": "PointSet.None"}]}},
+    {"id": "seenFrom", "name": "Seen from", "displayNameKey": "PictureNodes.Lines.SeenFrom", "type": "string", "defaultValue": "front", "enabledWhen": {"parameter": "linesFrom", "equals": "pointSet"}, "editor": {"kind": "choices", "choices": [{"value": "front", "name": "Front", "displayNameKey": "PictureNodes.Lines.Front"}, {"value": "side", "name": "Side", "displayNameKey": "PictureNodes.Lines.Side"}, {"value": "top", "name": "Top", "displayNameKey": "PictureNodes.Lines.Top"}]}},
+    {"id": "margin", "name": "Margin", "displayNameKey": "PictureNodes.Lines.Margin", "type": "float", "defaultValue": 0.15, "enabledWhen": {"parameter": "linesFrom", "equals": "pointSet"}},
+    {"id": "width", "name": "Width", "displayNameKey": "PictureNodes.Lines.Width", "type": "float", "defaultValue": 0.01, "enabledWhen": {"parameter": "linesFrom", "equals": "pointSet"}},
+    {"id": "strips", "name": "Strips", "displayNameKey": "PictureNodes.Lines.Strips", "enabledWhen": {"parameter": "linesFrom", "equals": "drawn"}, "type": "lineStrips", "defaultValue": [{"points": [[0.3, 0.05, 0.06], [0.56, 0.42, 0.045], [0.42, 0.5, 0.04], [0.66, 0.95, 0]]}]},
+    {"id": "corners", "name": "Corners", "displayNameKey": "PictureNodes.Lines.Corners", "enabledWhen": {"parameter": "linesFrom", "equals": "drawn"}, "type": "string", "defaultValue": "sharp", "editor": {"kind": "choices", "choices": [{"value": "sharp", "name": "Sharp", "displayNameKey": "PictureNodes.Lines.Sharp"}, {"value": "round", "name": "Round", "displayNameKey": "PictureNodes.Lines.Round"}]}},
     {"id": "reach", "name": "Reach", "displayNameKey": "PictureNodes.Lines.Reach", "type": "float", "defaultValue": 0.12}
   ]
 }

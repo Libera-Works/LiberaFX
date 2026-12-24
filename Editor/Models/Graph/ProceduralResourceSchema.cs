@@ -46,6 +46,9 @@ public sealed record ProceduralPixelOperation
     /// <summary>The lines of a Distance to Lines node.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public PictureLineStrip[]? Strips { get; init; }
+    /// <summary>Where the lines come from when they are not drawn. PictureLineBinding makes strips of them before the picture is compiled.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PictureLineSource? LinesFrom { get; init; }
     public uint Seed { get; init; } = 1;
     public string? ParameterName { get; init; }
     public int ParameterWidth { get; init; } = 1;

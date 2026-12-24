@@ -8,6 +8,18 @@ public readonly record struct PictureLinePoint(float X, float Y, float Width, fl
 /// <summary>A run of neighbouring points of a Distance to Lines node. Set: which of its four distances it belongs to.</summary>
 public sealed record PictureLineStrip(PictureLinePoint[] Points, bool Closed = false, int Set = 0);
 
+/// <summary>#467: the lines of a Distance to Lines node are the curves of a Point Set of the effect, seen from one side and fitted into the picture.</summary>
+public sealed record PictureLineSource(string PointSet, int SeenFrom, float Margin, float Width)
+{
+    public const string Kind = "ImageDistanceToLines", From = "linesFrom", FromPointSet = "pointSet", PointSetId = "pointSet";
+    public const int Front = 0, Side = 1, Top = 2;
+    public static readonly string[] Sides = ["front", "side", "top"];
+
+    /// <summary>What is wrong with the numbers, as a sentence, or null.</summary>
+    public string? Problem => !(Margin is >= 0 and <= .45f) ? $"the margin is {Margin}; it is 0 to 0.45 pictures." :
+        !(Width is >= 0 and <= 4) ? $"the width is {Width}; it is 0 to 4 pictures." : null;
+}
+
 /// <summary>
 /// A node parameter that is a list of strips: [{"points": [[x, y, width, light fall], ...], "closed": false, "set": 0}, ...].
 /// The light fall of a point (1), "closed" (false) and "set" (0) may be left out.

@@ -151,7 +151,7 @@ public sealed partial class ProceduralWorkspaceView
         _texturePreviewTitle.Text = title;
         _ = _costs.Show(new GraphNodeSnapshot(_nodeId, _node.BaseDefinition.Kind, _node.Name, 0, 0, _node.PortType,
             _node.BaseDefinition.PortCategory, ChildGraph: _node.ChildGraph, Parameters: _node.Parameters),
-            _workspace.CreateCurrentSnapshot().Connections);
+            _workspace.CreateCurrentSnapshot().Connections, _workspace.PictureLines());
         ToolTip.SetTip(_texturePreviewTime, T("PreviewTime"));
         ToolTip.SetTip(_texturePreviewPlay, T("PreviewPlay"));
         QueueTexturePreview();
@@ -206,13 +206,14 @@ public sealed partial class ProceduralWorkspaceView
                 }
             }
             ProceduralTexturePreviewFrame?[]? renderedInputs = null;
+            var lines = _workspace.PictureLines();
             var frame = await Task.Run(() =>
             {
                 renderedInputs = new ProceduralTexturePreviewFrame?[4];
                 for (var slot = 0; slot < 4; slot++)
                     if (textureInputs[slot] is { } texSnap)
-                        renderedInputs[slot] = ProceduralTexturePreview.Render(texSnap, time, token, asInput: true);
-                return ProceduralTexturePreview.Render(mainSnapshot, time, token, textures: renderedInputs);
+                        renderedInputs[slot] = ProceduralTexturePreview.Render(lines(texSnap), time, token, asInput: true);
+                return ProceduralTexturePreview.Render(lines(mainSnapshot), time, token, textures: renderedInputs);
             });
             if (token.IsCancellationRequested || generation != _texturePreviewGeneration || !IsVisible) return;
             var bitmap = ProceduralPictureFile.ToBitmap(frame);
@@ -256,6 +257,7 @@ public sealed partial class ProceduralWorkspaceView
     {
         if (_stagePreviewSlots.Count == 0) return;
         var slots = _stagePreviewSlots.ToArray();
+        var lines = _workspace.PictureLines();
         ClearStageBitmaps();
         foreach (var (_, slot) in slots)
         {
@@ -272,7 +274,7 @@ public sealed partial class ProceduralWorkspaceView
                 }
                 else if (slot.TextureImage is { } img)
                 {
-                    var stageFrame = await Task.Run(() => ProceduralTexturePreview.Render(stageSnapshot, time, token, size: 96, textures: renderedInputs, partial: true));
+                    var stageFrame = await Task.Run(() => ProceduralTexturePreview.Render(lines(stageSnapshot), time, token, size: 96, textures: renderedInputs, partial: true));
                     if (token.IsCancellationRequested || generation != _texturePreviewGeneration || !IsVisible) return;
                     var bmp = ProceduralPictureFile.ToBitmap(stageFrame);
                     _stageBitmaps.Add(bmp);

@@ -5459,6 +5459,11 @@ title: 標準ノード図鑑
 - **出力:** 距離 `value`: `FloatX4`, 組 1 の距離 `distance1`: `FloatX4`, 組 2 の距離 `distance2`: `FloatX4`, 組 3 の距離 `distance3`: `FloatX4`, 4 つの距離 `all`: `FloatX4`
 - **使える場所:** Procedural Texture
 - **設定と既定値:**
+  - 線の元 `linesFrom` (`string`): `"drawn"`
+  - Point Set `pointSet` (`string`): `""`
+  - 見る向き `seenFrom` (`string`): `"front"`
+  - 余白 `margin` (`float`): `0.15`
+  - 幅 `width` (`float`): `0.01`
   - ストリップ `strips` (`lineStrips`): `[{"points": [[0.3, 0.05, 0.06], [0.56, 0.42, 0.045], [0.42, 0.5, 0.04], [0.66, 0.95, 0]]}]`
   - 角 `corners` (`string`): `"sharp"`
   - 届く距離 `reach` (`float`): `0.12`

@@ -29,8 +29,11 @@ public sealed record ReferencedResource(ReferencedKind Kind, string Name, GraphN
     /// <summary>Points only: the cards that choose among the points of the source, see <c>WeightedPoints.ChainOf</c>.</summary>
     public GraphSnapshot? Chain { get; init; }
 
+    /// <summary>#467: the effect whose Point Sets the lines of the picture, or of its textures, come from. Null when they are drawn.</summary>
+    internal GraphSnapshot? LinesOf { get; init; }
+
     /// <summary>The same source, not edited since: its picture can stay. Moving a card changes neither of these objects.</summary>
-    internal bool IsDrawnFromSame(ReferencedResource other) => Kind == other.Kind && Same(Source, other.Source) &&
+    internal bool IsDrawnFromSame(ReferencedResource other) => Kind == other.Kind && ReferenceEquals(LinesOf, other.LinesOf) && Same(Source, other.Source) &&
         (Textures ?? []).Count == (other.Textures ?? []).Count && (Textures ?? []).Zip(other.Textures ?? []).All(pair => Same(pair.First, pair.Second));
 
     private static bool Same(GraphNodeSnapshot? one, GraphNodeSnapshot? other) => one?.Id == other?.Id &&

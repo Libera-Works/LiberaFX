@@ -87,7 +87,8 @@ internal sealed class CardGraphPictures
         Forget(node => !current.Contains(node));
         if (current.Any(node => node.HasFramePicture)) await DrawFramesAsync(current);
         if (_graph != graph || graph.CardPictureSource() is not { } source) return;
-        _ = _costs.Show(source.Owner, source.Around);
+        var lines = graph.PictureLines();
+        _ = _costs.Show(source.Owner, source.Around, lines);
         foreach (var node in current.Where(node => node.HasPicture && !node.HasFramePicture)) node.PictureCosts = _marks;
         if (!PreviewNativeLibrary.TryResolveLibraryPath(out _, out var missing))
         {
@@ -112,7 +113,7 @@ internal sealed class CardGraphPictures
                     // The Result is a colour, whatever is wired to it.
                     var one = !ProceduralGraph.IsModel(shown.Kind) && !ProceduralGraph.IsResult(node.BaseDefinition.Kind) &&
                         SingleValueRule.Shows(ProceduralResourceSchema.ReadEffective(shown));
-                    return (ResultPicture.Draw(shown, () => textures ??= ResultPicture.Textures(source.Textures, token), known, token, one ? "1" : "4"), one);
+                    return (ResultPicture.Draw(lines(shown), () => textures ??= ResultPicture.Textures(source.Textures, token, lines), known, token, one ? "1" : "4"), one);
                 }, token);
             }
             catch (OperationCanceledException) { return; } // a newer edit draws

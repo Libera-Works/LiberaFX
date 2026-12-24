@@ -16,6 +16,9 @@ public sealed partial class GraphWorkspaceViewModel
     internal ReferencedResource? ReferencedPointSet(string? name) =>
         name?.Trim() is { Length: > 0 } trimmed ? ReferencedResources.PointSet(ScopeOf(_document.CreateSnapshot()), trimmed) : null;
 
+    /// <summary>#467: gives a picture of the open graph the lines of the Point Sets as they are now. Call the result away from the UI thread.</summary>
+    internal Func<GraphNodeSnapshot, GraphNodeSnapshot> PictureLines() => ReferencedResources.PictureLines(ScopeOf(_document.CreateSnapshot()));
+
     // A placed effect has Point Sets of its own.
     private GraphSnapshot ScopeOf(GraphSnapshot root)
     {

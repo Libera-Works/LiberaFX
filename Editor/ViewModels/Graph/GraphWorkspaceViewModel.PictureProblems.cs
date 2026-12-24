@@ -88,7 +88,9 @@ public sealed partial class GraphWorkspaceViewModel
     {
         try
         {
-            if (PixelProgramCompiler.TooLarge(ProceduralResourceSchema.Name(at.Picture.Kind)!, ProceduralResourceSchema.ReadEffective(at.Picture), at.Picture,
+            // How large a picture is does not depend on where its lines come from.
+            var picture = PictureLineBinding.WithDrawnLines(at.Picture);
+            if (PixelProgramCompiler.TooLarge(ProceduralResourceSchema.Name(picture.Kind)!, ProceduralResourceSchema.ReadEffective(picture), picture,
                     at.Around.ToLookup(edge => edge.TargetNodeId)) is not { } error) return null;
             PixelProgramCompiler.IsLimit(error, out var node);
             return new(at.Picture.Id, at.Picture.Name, at.Path, at.OnCanvas, node, error.Message);

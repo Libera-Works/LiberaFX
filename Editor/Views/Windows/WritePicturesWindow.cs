@@ -83,7 +83,7 @@ public sealed class WritePicturesWindow : Window
         again &= PictureWriting.CanRepeat(node);
         string? problem = null;
         if (_texture)
-            try { _still = !ProceduralPictures.UsesTime(node); }
+            try { _still = !ProceduralPictures.UsesTime(PictureWriting.WithLines(_effect, node)); }
             catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or ArgumentException or IOException or DllNotFoundException or
                 EntryPointNotFoundException or BadImageFormatException) { problem = MessageLocalization.Error(ex.Message); }
         Title = T("Title", node.Name);

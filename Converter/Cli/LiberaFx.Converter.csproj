@@ -196,6 +196,8 @@
     <Compile Include="..\Cpu\GpuDiscontinuityLowering.cs" Link="Services\GpuDiscontinuityLowering.cs" />
     <Compile Include="..\Cpu\PointSetTable.cs" Link="Services\PointSetTable.cs" />
     <Compile Include="..\Cpu\PointSetConstraintCompilation.cs" Link="Services\PointSetConstraintCompilation.cs" />
+    <Compile Include="..\Cpu\PictureCurveLines.cs" Link="Services\PictureCurveLines.cs" />
+    <Compile Include="..\Cpu\PictureLineBinding.cs" Link="Services\PictureLineBinding.cs" />
     <Compile Include="..\Cpu\GeometryPointSetBinding.cs" Link="Services\GeometryPointSetBinding.cs" />
     <Compile Include="..\Cpu\PointSetCountBinding.cs" Link="Services\PointSetCountBinding.cs" />
     <Compile Include="..\Cpu\EmitShapes.cs" Link="Services\EmitShapes.cs" />

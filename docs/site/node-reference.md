@@ -5459,6 +5459,11 @@ This reference covers 505 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Distance `value`: `FloatX4`, Distance of set 1 `distance1`: `FloatX4`, Distance of set 2 `distance2`: `FloatX4`, Distance of set 3 `distance3`: `FloatX4`, All four distances `all`: `FloatX4`
 - **Usable in:** Procedural Texture
 - **Settings and defaults:**
+  - Lines from `linesFrom` (`string`): `"drawn"`
+  - Point Set `pointSet` (`string`): `""`
+  - Seen from `seenFrom` (`string`): `"front"`
+  - Margin `margin` (`float`): `0.15`
+  - Width `width` (`float`): `0.01`
   - Strips `strips` (`lineStrips`): `[{"points": [[0.3, 0.05, 0.06], [0.56, 0.42, 0.045], [0.42, 0.5, 0.04], [0.66, 0.95, 0]]}]`
   - Corners `corners` (`string`): `"sharp"`
   - Reach `reach` (`float`): `0.12`

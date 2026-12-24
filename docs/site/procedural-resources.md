@@ -551,6 +551,27 @@ The lines are measured only when the texture is computed; drawing it costs one t
 fade it in the material that reads it: see [when a texture is computed](#when-a-texture-is-computed). A material cannot have this node. One node
 takes up to 4,096 lines from point to point.
 
+#### A word or a logo with a rim {#lines-from-point-set}
+
+The lines can also be the curves of a [Point Set](point-sets.md): a text, or a spline that you drew.
+
+1. **Attribute Graph:** add a **Text**, type the word and set **Points** to **Curves**. Connect it to a Point Set Output named `Word`.
+2. In a Procedural Texture, add **Distance to Lines**. Set **Lines from** to **Point Set** and choose `Word`.
+3. Connect **Distance** to a **Color Ramp**: light below 0, the rim around 0, the core above it.
+
+![The word LIBERA in a texture: each outline is a white line with an orange rim and light around it](images/word-rim.png)
+
+| Value | What it does |
+| --- | --- |
+| **Seen from** | Front, side or top: which side of the curves is the picture. |
+| **Margin** | The free edge on each side. The curves fill the rest and keep their proportions. |
+| **Width** | The full width of all lines, in widths of the picture. |
+
+- Corners and ends are always round.
+- The distance is to the outline. So the inside of a letter is outside of the line, like the space around it.
+- The picture is made when the effect is built, and drawn as fast as one with drawn lines. When you change the text, the picture changes too.
+- The curves must be known at that time: a Text as Curves, a Procedural Spline, or a Point Set library with one of them. An Engine Spline comes from the game.
+
 ## Bake what does not change {#bake-what-does-not-change}
 
 A Procedural Material computes its picture for every pixel it draws, again for every particle that overlaps. A Procedural
