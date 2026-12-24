@@ -146,7 +146,7 @@ def screenshots(root: Path) -> None:
     with mock.patch.object(tempfile, 'tempdir', str(root / 'temporary')):
         code, text = update()
     check(not any((root / 'temporary').iterdir()), 'Screenshots: the temporary folder stays')
-    check(code == 0 and 'Updated 7 documentation screenshot(s)' in text and (images / 'gpu.png').read_text() == '--gpu-documentation', f'Screenshots: {code} {text}')
+    check(code == 0 and 'Updated 8 documentation screenshot(s)' in text and (images / 'gpu.png').read_text() == '--gpu-documentation', f'Screenshots: {code} {text}')
     check('old.png' in text and (images / 'old.png').is_file() and 'gpu.png' not in text.split('WARNING')[1] and not (images / 'notes.txt').exists(), f'Screenshots: the unreferenced are named: {text}')
     code, text = update('--test-exe', root / 'test.dll', '--remove-unreferenced')
     check(code == 0 and sorted(item.name for item in images.iterdir()) == ['gpu.png', 'note.txt'], f'Screenshots: the unreferenced are deleted: {text}')
