@@ -30,6 +30,7 @@ constexpr auto kLbSwingFrom = 0.42f; // the range of the trail
 constexpr auto kLbSwingTo = 0.62f;
 constexpr auto kLbBladeLength = 90.0; // cm; the effect is made for 0.9 m
 constexpr auto kLbGrip = 14.0;
+constexpr auto kLbGroundSide = 2 * 40.0; // m, from the middle to each edge 40
 
 // A bone in the space of the character, from the transform of each bone to its parent.
 static FTransform placeOf(const FReferenceSkeleton& skeleton, int32 bone, TFunctionRef<FTransform(int32)> toParent)
@@ -340,7 +341,7 @@ void FLiberaClipSample::Place(UWorld& World, USkeletalMeshComponent*& Fighter, U
     };
     Fighter = character(150, SwingMontage);
     Walker = character(-150, WalkMontage);
-    block(TEXT("Plane.Plane"), FTransform(FQuat::Identity, FVector::ZeroVector, FVector(80, 80, 1)), nullptr, NAME_None, Ground); // its end stays out of the picture
+    block(TEXT("Plane.Plane"), FTransform(FQuat::Identity, FVector::ZeroVector, FVector(kLbGroundSide, kLbGroundSide, 1)), nullptr, NAME_None, Ground); // its end stays out of the picture
     // The blade, and the grip in the hand. The cube is 100 cm long.
     block(TEXT("Cube.Cube"), FTransform(Blade.GetRotation(), Blade.GetLocation(), FVector(LiberaClipSample_detail::kLbBladeLength / 100, 0.045, 0.012)),
         Fighter->GetOwner(), TEXT("hand_r"));
