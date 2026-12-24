@@ -61,13 +61,29 @@ public static partial class ParticleSamples
         public Guid? SharedMaterial { get; init; }                   // a material node that several layers use, in place of the others
     }
 
-    private static Layer FireFlames => new("Flames")
+    // The body of a flame and the tongues around it: ReferenceFire has one, ReferenceMagicFire two.
+    private static void AddFlames(Builder root, string fire, double x, (float At, float Red, float Green, float Blue, float Alpha)[] colours, bool sameAtEveryExposure)
     {
-        Rate = 70, Shape = EmitShape.GroundCircle, ShapeSize = [.25], ShapeCenter = [0, .2, 0], Velocity = [0, 1.4, 0], VelocitySpread = [.15, .3, .15],
-        Life = (.6, 1.1), Size = [.55, .55], SizeRandom = .3, SizeOverLife = (1, .25), Gravity = [0, .8, 0], Drag = .6,
-        NoiseStrength = 2, NoiseFrequency = 1.5, NoiseFlow = .8,
-        ColorStart = [3, 1.1, .25, 1], ColorEnd = [1.2, .12, .02, 1], Alpha = [(0, 0), (.15, .9), (1, 0)]
-    };
+        string Named(string part) => fire.Length == 0 ? part : fire + " " + char.ToLowerInvariant(part[0]) + part[1..];
+        ProceduralRecipe Ends(ProceduralRecipe material) => sameAtEveryExposure ? material with
+        {
+            Operations = [.. material.Operations, Pixel(ProceduralResourceSchema.ExposureCompensationKind, material.OutputRegister, 0, [1])],
+            OutputRegister = (uint)material.Operations.Length + 1
+        } : material;
+        var picture = root.AddProcedural("ProceduralTexture", Named("Flame body picture"), FlamePicture.Fire(colours));
+        var material = root.AddProcedural("ProceduralMaterial", Named("Flame body material"), Ends(SoftSmokeMaterial));
+        root.Wire(picture, material, "texture0", "value");
+        AddLayer(root, new Layer(Named("Flame body"))
+        {
+            Capacity = 1, Burst = 1, ShapeCenter = [x, 1, 0], Life = (1e6, 1e6), Size = [2.3, 2.3], Alpha = [(0, 1), (1, 1)], Upright = true, SharedMaterial = material
+        });
+        AddLayer(root, new Layer(Named("Flames"))
+        {
+            Rate = 11, Shape = EmitShape.GroundCircle, ShapeSize = [.22], ShapeCenter = [x, .62, 0], Velocity = [0, .5, 0], VelocitySpread = [.05, .25, .05],
+            Life = (.6, 1.1), Size = [.6, 1.1], SizeRandom = .25, SizeOverLife = (1, .3), Gravity = [0, 2.8, 0],
+            NoiseStrength = 1.2, NoiseFrequency = 1.4, NoiseFlow = .8, ColorStart = [.6, .6, .6, 1], ColorEnd = [.8, .8, .8, 1], Alpha = [(0, 0), (.3, 1), (1, 1)], Upright = true, Material = Ends(FlameTongueMaterial(colours))
+        });
+    }
 
     private static Layer FireEmbers => new("Embers")
     {
@@ -84,19 +100,7 @@ public static partial class ParticleSamples
         switch (name)
         {
             case "ReferenceFire":
-                var body = root.AddProcedural("ProceduralTexture", "Flame body picture", FlamePicture.Fire(FireColours));
-                var bodyMaterial = root.AddProcedural("ProceduralMaterial", "Flame body material", SoftSmokeMaterial);
-                root.Wire(body, bodyMaterial, "texture0", "value");
-                AddLayer(root, new Layer("Flame body")
-                {
-                    Capacity = 1, Burst = 1, ShapeCenter = [0, 1, 0], Life = (1e6, 1e6), Size = [2.3, 2.3], Alpha = [(0, 1), (1, 1)], Upright = true, SharedMaterial = bodyMaterial
-                });
-                AddLayer(root, new Layer("Flames")
-                {
-                    Rate = 11, Shape = EmitShape.GroundCircle, ShapeSize = [.22], ShapeCenter = [0, .62, 0], Velocity = [0, .5, 0], VelocitySpread = [.05, .25, .05],
-                    Life = (.6, 1.1), Size = [.6, 1.1], SizeRandom = .25, SizeOverLife = (1, .3), Gravity = [0, 2.8, 0],
-                    NoiseStrength = 1.2, NoiseFrequency = 1.4, NoiseFlow = .8, ColorStart = [.6, .6, .6, 1], ColorEnd = [.8, .8, .8, 1], Alpha = [(0, 0), (.3, 1), (1, 1)], Upright = true, Material = FlameTongueMaterial()
-                });
+                AddFlames(root, "", 0, FireColours, false);
                 AddLayer(root, FireEmbers);
                 AddLayer(root, new Layer("Smoke above the fire")
                 {
@@ -115,15 +119,12 @@ public static partial class ParticleSamples
                     "各層は Update の Noise Force（流れるカール ノイズ）で押され、大きさと色は標準モジュール（Size over Life、Color over Life）で変わります。");
                 break;
             case "ReferenceMagicFire":
-                AddLayer(root, FireFlames with { Name = "Campfire flames", ShapeCenter = [-.9, .2, 0] });
-                AddLayer(root, FireEmbers with { Name = "Campfire embers", ShapeCenter = [-.9, .05, 0] });
-                AddLayer(root, FireFlames with
-                {
-                    Name = "Magic flames", ShapeCenter = [.9, .2, 0], ColorStart = [.2, .45, 1, 1], ColorEnd = [.25, .06, .6, 1], SameAtEveryExposure = true
-                });
+                AddFlames(root, "Campfire", -1, FireColours, false);
+                AddLayer(root, FireEmbers with { Name = "Campfire embers", ShapeCenter = [-1, .05, 0] });
+                AddFlames(root, "Magic", 1, MagicFireColours, true);
                 AddLayer(root, FireEmbers with
                 {
-                    Name = "Magic embers", ShapeCenter = [.9, .05, 0], ColorStart = [.4, .7, 1, 1], ColorEnd = [.4, .15, .9, 1], SameAtEveryExposure = true
+                    Name = "Magic embers", ShapeCenter = [1, .05, 0], ColorStart = [.4, .7, 1, 1], ColorEnd = [.4, .15, .9, 1], SameAtEveryExposure = true
                 });
                 root.Comment("Reference · Magic fire (looping)\nTwo fires of the same layers. The campfire on the left is light of the scene: it follows the " +
                     "camera's exposure, so it is bright in a dark place and pale in the sun. The magic fire on the right looks the same everywhere: its " +
@@ -618,8 +619,11 @@ public static partial class ParticleSamples
     private static (float At, float Red, float Green, float Blue, float Alpha)[] FireColours =>
         [(0, 1, .05f, .01f, 0), (.2f, 1.3f, .16f, .01f, .5f), (.45f, 1.8f, .5f, .05f, .85f), (.85f, 2.3f, 1.15f, .22f, 1)];
 
+    private static (float At, float Red, float Green, float Blue, float Alpha)[] MagicFireColours =>
+        [(0, .22f, .02f, 1, 0), (.2f, .2f, .08f, 1.3f, .5f), (.45f, .12f, .45f, 1.8f, .85f), (.85f, .55f, 1.5f, 2.3f, 1)];
+
     // A tongue that is wide at its foot and pointed at its top. A noise of its own tears it, and Life leaves less and less of it.
-    private static ProceduralRecipe FlameTongueMaterial()
+    private static ProceduralRecipe FlameTongueMaterial((float At, float Red, float Green, float Blue, float Alpha)[] colours)
     {
         var steps = new PictureSteps(5);
         var own = steps.Add(16, "Own place in the noise", [0, steps.Add(36, "Particle seed", [])], [9, .5f]);
@@ -629,7 +633,7 @@ public static partial class ParticleSamples
         var body = steps.Add(19, "Body", [across, up]);
         var torn = steps.Add(17, "Torn body", [body, steps.Curve("How far it tears", clouds, (0, -1), (.5, 0), (1, 1))]);
         var left = steps.Add(19, "What is left", [torn, steps.Curve("Eaten by Life", steps.Add(33, "Life", []), (0, .25), (.4, .35), (1, 1.1))]);
-        var colour = steps.Ramp("Colour by what is left", left, FireColours, "smooth");
+        var colour = steps.Ramp("Colour by what is left", left, colours, "smooth");
         return steps.Material(steps.Add(29, "Soft at the ground", [colour, steps.Add(ProceduralResourceSchema.DepthFadeKind, "Depth fade", [], [.12f])]), "additive");
     }
 
