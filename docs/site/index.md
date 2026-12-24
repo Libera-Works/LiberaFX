@@ -7,6 +7,10 @@ title: LIBERA FX Documentation
 **[Download LIBERA FX {{ site.data.latest_release.version }}]({{ site.data.latest_release.url }})** (latest) · [What's new](release-notes.md) · [Install and start](getting-started.md)
 {: .doc-download}
 
+<div class="doc-film">
+  <iframe src="https://www.youtube-nocookie.com/embed/2ZgtmED3XB4" title="LIBERA FX, written in particles" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>
+</div>
+
 <div class="doc-hero" markdown="1">
 
 **What is LIBERA FX?**  

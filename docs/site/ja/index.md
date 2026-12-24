@@ -7,6 +7,10 @@ title: LIBERA FX ドキュメント
 **[LIBERA FX {{ site.data.latest_release.version }} をダウンロード]({{ site.data.latest_release.url }})**（最新版） · [変更点](release-notes.md) · [インストールと起動](getting-started.md)
 {: .doc-download}
 
+<div class="doc-film">
+  <iframe src="https://www.youtube-nocookie.com/embed/2ZgtmED3XB4" title="粒で書いた LIBERA FX の文字" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>
+</div>
+
 <div class="doc-hero" markdown="1">
 
 **LIBERA FX とは？**  
