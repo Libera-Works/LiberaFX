@@ -64,6 +64,33 @@ static void ballsAreRound()
     }
 }
 
+// The normal at a pole is the axis, for every vertex of its row.
+static void polesPointAlongTheAxis()
+{
+    const struct { std::uint32_t shape; bool both; } shapes[]{{LIBERA_SHAPE_SPHERE, true}, {LIBERA_SHAPE_CAPSULE, true},
+        {LIBERA_SHAPE_HEMISPHERE, false}, {LIBERA_SHAPE_CONE, false}, {LIBERA_SHAPE_SPIKE, false}};
+    const struct { std::uint32_t segments, rings; } counts[]{{8, 8}, {12, 9}, {32, 16}, {128, 64}};
+    const float sizes[][3]{{1, 1, 1}, {2, 2, 2}, {1, 3, .5f}};
+    for (const auto& shape : shapes)
+        for (const auto& count : counts)
+            for (const auto& size : sizes)
+                for (const auto flags : {0u, std::uint32_t{LIBERA_PROCEDURAL_CAPPED}, std::uint32_t{LIBERA_PROCEDURAL_TANGENTS}})
+                {
+                    auto step = sphere(count.segments, count.rings, flags);
+                    step.shape.shape = shape.shape;
+                    std::copy_n(size, 3, step.shape.size);
+                    const auto instance = create({step});
+                    const auto view = instance.view();
+                    const auto row = count.segments + 1;
+                    LIBERAFX_CHECK(view.vertexCount >= row * (count.rings + 1));
+                    for (auto i = 0u; i < row; ++i)
+                    {
+                        LIBERAFX_CHECK(view.vertices[row * count.rings + i].normal[1] > .99999f);
+                        LIBERAFX_CHECK(!shape.both || view.vertices[i].normal[1] < -.99999f);
+                    }
+                }
+}
+
 // The six points of a folded strip: two flat rectangles that meet in the edge 1-2, each cut in two along one diagonal.
 struct Strip {
     std::vector<model::Vec3> positions{{0, 0, 0}, {1, 0, 0}, {1, 0, 2}, {0, 0, 2}, {1, 3, 0}, {1, 3, 2}};
@@ -144,6 +171,7 @@ int main(int argc, char** argv)
         return 0;
     }
     ballsAreRound();
+    polesPointAlongTheAxis();
     theDiagonalDoesNotMatter();
     std::cout << "smooth normals pass\n";
 }

@@ -116,8 +116,11 @@ auto ProceduralMesh::update(const LiberaProceduralModelView& view) -> bool
         auto* vertices = vertices_.ptrw(); auto* attributes = attributes_.ptrw();
         const auto packOct = [](std::uint8_t* output, const Vector2& oct)
         {
-            const auto x = static_cast<std::uint16_t>(std::clamp(static_cast<float>(oct.x), 0.0f, 1.0f) * 65535.0f);
+            auto x = static_cast<std::uint16_t>(std::clamp(static_cast<float>(oct.x), 0.0f, 1.0f) * 65535.0f);
             const auto y = static_cast<std::uint16_t>(std::clamp(static_cast<float>(oct.y), 0.0f, 1.0f) * 65535.0f);
+            // Never write (0, 65535): as a tangent, Godot's shader reads this value as "the mesh is compressed" and takes
+            // the normal from other data. (65535, 65535) is the same direction. The pole of a ball had it.
+            if (x == 0 && y == 65535) x = 65535;
             std::memcpy(output, &x, 2); std::memcpy(output + 2, &y, 2);
         };
         for (auto i = 0u; i < vertexCount_; ++i)
