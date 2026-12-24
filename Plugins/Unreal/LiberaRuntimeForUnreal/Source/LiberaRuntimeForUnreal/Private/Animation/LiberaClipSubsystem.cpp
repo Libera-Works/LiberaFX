@@ -271,6 +271,12 @@ void ULiberaClipSubsystem::Move(const ULiberaTimedEffectNotifyState& State, cons
     auto& play = Plays[index];
     if (play.MontageInstance == INDEX_NONE) Observe(play, play.Last); // the range went on after it, so it was inside
     if (play.MontageInstance == INDEX_NONE || (Moment.Time >= play.From && Moment.Time <= play.To)) play.Last = Moment.Time;
+    // The engine still ticks a queued range in the frame that passes its end, and ends it in the next one. The effect ends here, or
+    // it would make one more frame outside. A range within one frame keeps its frame.
+    if (Moment.bBranchingPoint || play.bSeconds == play.bShare || Moment.Time <= play.First ||
+        SecondsOf(play, Moment.Time) <= play.To + LiberaClipSubsystem_detail::kLbTimeTolerance) return;
+    const auto end = Describe(play, Moment);
+    if (end.Reason == ELiberaClipEndReason::ReachedEnd) Finish(index, end);
 }
 
 void ULiberaClipSubsystem::MontageBlendsOut(UAnimMontage* Montage, bool bInterrupted)

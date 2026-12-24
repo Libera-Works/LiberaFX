@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Writes the Unreal sample for effects in animations (#287) into the plugin's content.
 
-The assets are made by the plugin itself (-run=LiberaClipSample) from two converted samples, with content of the engine only,
-and saved by the oldest supported Unreal (#248). Run it again when the samples, the sample's code or the package format changes.
+Unreal imports the figure (import-humanoid.py), then the plugin itself (-run=LiberaClipSample) adds two converted samples as notifies and makes the
+level. What happens when comes from the table in Humanoid.glb (Tools/HumanoidModel/events.py). The oldest supported Unreal saves it all (#248).
+Run it again when the figure, the two effects, the sample's code or the package format changes. Godot and Unity: Tools/Write-AnimationSamples.py.
 
   python Tools/Write-UnrealClipSample.py --plugin <built plugin> --packages <dir> [--unreal-engine-root <UE 5.8>]
 
 --plugin: the folder LiberaRuntimeForUnreal of a package from Tools/Build-UnrealBinaryPlugin.py for that Unreal.
---packages: SwordTrail.lfxp and FootstepDust.lfxp of `LiberaFx.Tests --particle-sample-fixtures <dir>`.
+--packages: SwordTrail.unreal.lfxp and FootstepDust.unreal.lfxp, as LiberaFxConverter batch writes them from Editor/Assets/Samples.
 """
 import argparse
 import json
@@ -20,6 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PLUGIN = "LiberaRuntimeForUnreal"
 SAMPLE = Path("Content/Samples/Animations")
+FIGURE = ROOT / "Editor/Assets/Samples/Humanoid.glb"
 
 
 def main():
@@ -35,12 +37,17 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix="libera-clip-sample-", ignore_cleanup_errors=True) as folder:
         project = Path(folder) / "ClipSample.uproject"
-        project.write_text(json.dumps({"FileVersion": 3, "EngineAssociation": version, "Plugins": [{"Name": PLUGIN, "Enabled": True}]}), encoding="utf-8")
+        project.write_text(json.dumps({"FileVersion": 3, "EngineAssociation": version, "Plugins": [{"Name": name, "Enabled": True} for name in (PLUGIN, "PythonScriptPlugin")]}), encoding="utf-8")
         plugin = project.parent / "Plugins" / PLUGIN
         shutil.copytree(options.plugin, plugin)
         shutil.rmtree(plugin / SAMPLE, ignore_errors=True)
-        subprocess.run([options.unreal_engine_root / "Engine/Binaries/Win64/UnrealEditor-Cmd.exe", project, "-run=LiberaClipSample",
-            f"-Packages={options.packages.resolve()}", "-unattended", "-nopause", "-nosplash", "-nullrhi", "-stdout"], check=True)
+        for effect in ("SwordTrail", "FootstepDust"):
+            shutil.copy2(options.packages / f"{effect}.unreal.lfxp", project.parent / f"{effect}.lfxp")
+        editor = [options.unreal_engine_root / "Engine/Binaries/Win64/UnrealEditor-Cmd.exe", project]
+        quiet = ["-unattended", "-nopause", "-nosplash", "-nullrhi", "-stdout"]
+        script = ROOT / "Tools/import-humanoid.py"
+        subprocess.run([*editor, "-run=pythonscript", f"-script={script.as_posix()} {FIGURE.as_posix()} /{PLUGIN}/Samples/Animations", *quiet], check=True)
+        subprocess.run([*editor, "-run=LiberaClipSample", f"-Packages={project.parent}", f"-Model={FIGURE}", *quiet], check=True)
         made = sorted((plugin / SAMPLE).iterdir())
         target = ROOT / "Plugins/Unreal" / PLUGIN / SAMPLE
         shutil.rmtree(target, ignore_errors=True)

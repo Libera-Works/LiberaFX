@@ -147,6 +147,9 @@ What these cases showed:
   range outside of it is the wrong one. Until then both are kept.
 - **A player without an id ends the range in every frame**, also in the last frame inside it. So each of its ends waits for
   the begin of the same frame.
+- **A queued range ends one frame late**: in the frame that passes its end the engine still ticks it, and `NotifyEnd` comes in
+  the next one. The tick knows the time, so the effect ends there, as in the other engines. A range that begins and ends within
+  one frame keeps that frame.
 - **An update that stops exactly at the start of a branching point** lets the engine end the range once more. That end is held.
 - **A level that is unloaded** stops the montages while the mesh still counts as registered. `bIsBeingRemoved` of the level
   is asked too.
@@ -263,8 +266,15 @@ first; beyond that the four share no file and can run side by side.
 | Godot | `Plugins/Godot/src/Player/`, `Plugins/Godot/Tests/clip_smoke.gd` |
 
 No format or C ABI change. Documents: one page "Effects in animations and cutscenes" (EN and JA), with the example of §2.
-Samples (#287): a sword trail on a Timed notify and dust on a footstep notify, with content of the engine only. The editor
-module makes the scene (`Private/Samples/LiberaClipSample.cpp`), `Tools/Write-UnrealClipSample.py` saves it with the oldest
-supported Unreal into the plugin's `Content/Samples/Animations`, and `Libera.Runtime.ClipSample` and `ClipSampleShipped` play
-it, the first as made now and the second as shipped. Run the script again after a change of the scene, of the two sample
-effects or of the package format.
+Samples (#287, #449): the same scene in every plugin, with a figure of our own: a walk with dust at each landing of a foot,
+then three cuts with a trail on the blade. What happens when stands once, in `Tools/HumanoidModel/events.py`, and comes to every
+engine in the extras of `Humanoid.glb`.
+
+| | Written by | Lies in | The effects | Checked by |
+|---|---|---|---|---|
+| Unreal | `Tools/Write-UnrealClipSample.py` (oldest supported Unreal) | `Content/Samples/Animations` | notifies on the clips, played by a Level Sequence | `Libera.Runtime.ClipSampleShipped` |
+| Unity | `Tools/Write-AnimationSamples.py --engine unity` | `Samples~/EffectsInAnimations` | effect tracks of a Timeline | `LiberaAnimationSampleVerification` |
+| Godot | `Tools/Write-AnimationSamples.py --engine godot` | `samples/animations` | tracks that an import script adds to the clips | `animation_sample_smoke` |
+
+The checks play what is shipped, at 60, 30 and 47 frames a second, and compare every landing and every cut with the table. Run
+the scripts again after a change of the figure, of the two sample effects or of the package format.

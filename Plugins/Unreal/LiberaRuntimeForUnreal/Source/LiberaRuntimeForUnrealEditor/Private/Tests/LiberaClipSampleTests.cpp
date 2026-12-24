@@ -1,270 +1,240 @@
 #if WITH_DEV_AUTOMATION_TESTS
-#include "AssetCompilingManager.h"
-#include "Animation/AnimData/IAnimationDataModel.h"
-#include "Animation/AnimMontage.h"
-#include "Animation/AnimSingleNodeInstance.h"
-#include "Animation/AnimSequence.h"
+#include "Animation/SkeletalMeshActor.h"
 #include "Camera/CameraActor.h"
 #include "Camera/PlayerCameraManager.h"
-#include "Components/SceneCaptureComponent2D.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
-#include "Engine/Level.h"
-#include "Engine/SceneCapture2D.h"
-#include "Engine/TextureRenderTarget2D.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/WorldSettings.h"
+#include "LevelSequenceActor.h"
+#include "LevelSequencePlayer.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaTestCapture.h"
-#include "LiberaTestFrame.h"
+#include "LiberaSpawnableComponent.h"
 #include "LiberaTestSkip.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
-#include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "RenderingThread.h"
 #include "Samples/LiberaClipSample.h"
-#include "ShaderCompiler.h"
-#include "UObject/StrongObjectPtr.h"
+#include "Samples/LiberaHumanoidTable.h"
+#include "liberafx/engine/Particles/LbCpuParticles.h"
 
-// #287: the sample for effects in animations plays: a trail in the range of the swing, dust at every step, and nothing is left of
-// them afterwards. With pictures (LIBERAFX_TEST_CAPTURE_DIR) it saves what a viewer sees.
-// Fixtures: SwordTrail.lfxp and FootstepDust.lfxp of `LiberaFx.Tests --particle-sample-fixtures <dir>`.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaClipSampleTest, "Libera.Runtime.ClipSample",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
+// #287, #449: the level for effects in animations that the plugin ships plays for one round, at 60, 30 and 47 frames a second. What has
+// to happen when is the table in the figure's file (Humanoid.glb, written by Tools/HumanoidModel/events.py):
+// - every landing of a foot starts its dust once, in that frame, on the ground where the foot is then, and nothing else starts dust;
+// - every cut starts the trail once and ends it at its end; each frame in between adds one particle, in the middle of the blade as
+//   it is drawn in that frame, with the direction of the blade.
+// When the assets are out of date: Tools/Write-UnrealClipSample.py. Fixture: Humanoid.glb of `CommentImageSmokeTests
+// --particle-sample-fixtures <dir>`.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaClipSampleShippedTest, "Libera.Runtime.ClipSampleShipped",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 namespace LiberaClipSampleTests_detail
 {
-using FKept = TArray<TStrongObjectPtr<UObject>>;
+// "Blade" in Editor/Assets/Samples/SwordTrail.lfxproj, whose ids stay when it is written again.
+static const FGuid TrailParticles(0x605142ee, 0x72c543ad, 0x98e599b9, 0x5181203c);
+constexpr auto kLbHalfBlade = 45.0; // cm from the tip to the middle
+constexpr auto kLbBesideFoot = 16.0; // cm on the ground, from the dust to the middle of the foot's bones
+constexpr auto kLbWalk = 64 / 60.0; // seconds of one round of the walk
 
-static bool play(FAutomationTestBase& test, const FLiberaClipSample& sample, const ULiberaSpawnableAsset* trail, const ULiberaSpawnableAsset* dust, const TCHAR* pictureName)
+struct FExpected
 {
-    auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
-        .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false);
-    auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
-    if (!test.TestNotNull(TEXT("Isolated game world"), world)) return false;
-    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
+    TArray<FLiberaHumanoidTable::FLanding> Landings; // with the times of the show
+    TArray<TPair<double, double>> Cuts;
+};
+
+static FExpected expect(const FLiberaHumanoidTable& table)
+{
+    FExpected found;
+    for (const auto& shown : table.Shown)
+    {
+        const auto& events = table.Clips.FindChecked(shown.Clip);
+        for (const auto& [from, to] : events.Trail) found.Cuts.Emplace(shown.From + from, shown.From + to);
+        for (auto start = shown.From; start == shown.From || (shown.Clip == TEXT("Walk") && start < shown.To); start += kLbWalk)
+            for (auto landing : events.Landings)
+            {
+                landing.Time += start;
+                if (landing.Time < shown.To) found.Landings.Add(landing);
+            }
+    }
+    return found;
+}
+
+static bool play(FAutomationTestBase& test, const FLiberaHumanoidTable& table, const FExpected& expected, int32 rate)
+{
+    const auto path = FString(FLiberaClipSample::Folder) + FLiberaClipSample::Level;
+    // A copy of the level for each round, named and marked as Play In Editor does it: the show finds its figure by that name.
+    auto* package = LoadPackage(CreatePackage(*UWorld::ConvertToPIEPackageName(path, rate)), *path, LOAD_None);
+    if (package) package->SetPIEInstanceID(rate); // loading takes it away
+    auto* world = package ? UWorld::FindWorldInPackage(package) : nullptr;
+    if (!test.TestNotNull(TEXT("the shipped level"), world)) return false;
+    world->WorldType = EWorldType::PIE;
+    auto& context = GEngine->CreateNewWorldContext(EWorldType::PIE);
+    context.PIEInstance = rate;
+    context.SetCurrentWorld(world);
+    if (!world->bIsWorldInitialized)
+        world->InitWorld(UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
+            .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false));
     ON_SCOPE_EXIT
     {
         FlushRenderingCommands();
         world->DestroyWorld(false);
         GEngine->DestroyWorldContext(world);
     };
+    world->UpdateWorldComponents(true, false);
     world->InitializeActorsForPlay(FURL());
-    world->GetWorldSettings()->NotifyBeginPlay();
-    USkeletalMeshComponent* fighter = nullptr;
-    USkeletalMeshComponent* walker = nullptr;
-    sample.Place(*world, fighter, walker);
-
     // A ribbon starts only where a player has a camera.
-    const FVector eye(0, 520, 400);
-    const auto look = (FVector(0, 0, 95) - eye).Rotation();
     auto* viewer = world->SpawnActor<APlayerController>();
-    if (!test.TestTrue(TEXT("A player with a camera"), viewer && viewer->PlayerCameraManager)) return false;
-    viewer->SetViewTarget(world->SpawnActor<ACameraActor>(eye, look));
+    const auto camera = TActorIterator<ACameraActor>(world);
+    if (!test.TestTrue(TEXT("a player and the level's camera"), viewer && viewer->PlayerCameraManager && camera)) return false;
+    viewer->SetViewTarget(*camera);
     FMinimalViewInfo seen;
-    seen.Location = eye;
-    seen.Rotation = look;
-    seen.FOV = 55;
+    seen.Location = camera->GetActorLocation();
+    seen.Rotation = camera->GetActorRotation();
     viewer->PlayerCameraManager->SetCameraCachePOV(seen);
+    world->GetWorldSettings()->NotifyBeginPlay();
 
-    const auto pictures = !LiberaTestCapture::Folder().IsEmpty() && !GUsingNullRHI;
-    USceneCaptureComponent2D* view = nullptr;
-    UTextureRenderTarget2D* target = nullptr;
-    if (pictures)
-    {
-        view = world->SpawnActor<ASceneCapture2D>(eye, look)->GetCaptureComponent2D();
-        target = NewObject<UTextureRenderTarget2D>(view);
-        target->InitCustomFormat(1280, 720, PF_B8G8R8A8, false);
-        target->UpdateResourceImmediate();
-        view->TextureTarget = target;
-        view->bCaptureEveryFrame = view->bCaptureOnMovement = false;
-        view->bAlwaysPersistRenderingState = true;
-        view->FOVAngle = 55;
-        view->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR;
-        view->PostProcessSettings.bOverride_AutoExposureMethod = true;
-        view->PostProcessSettings.AutoExposureMethod = AEM_Manual;
-        view->PostProcessSettings.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
-        view->PostProcessSettings.AutoExposureApplyPhysicalCameraExposure = false;
-        view->PostProcessSettings.bOverride_AutoExposureBias = true;
-        view->PostProcessSettings.AutoExposureBias = 0;
-        view->ShowFlags.SetMotionBlur(false);
-        view->ShowFlags.SetTemporalAA(false);
-    }
-    const auto count = [&](const ULiberaSpawnableAsset* asset)
-    {
-        auto found = 0;
-        for (TActorIterator<AActor> actor(world); actor; ++actor)
-        {
-            TArray<ULiberaEffectComponent*> effects;
-            actor->GetComponents(effects);
-            for (const auto* effect : effects) found += effect->Package == asset;
-        }
-        return found;
-    };
-    const auto shoot = [&](const FString& name)
-    {
-        view->CaptureScene();
-        FlushRenderingCommands();
-        TArray<FColor> pixels;
-        target->GameThread_GetRenderTargetResource()->ReadPixels(pixels);
-        LiberaTestCapture::Save(name, target, pixels);
-    };
-    // A step as a viewer sees it: a foot of the played character stops going ahead, once after each time it was behind the body.
-    struct FFoot { const TCHAR* Bone; double Before; bool bWasBehind; };
-    FFoot feet[] = {{TEXT("ball_l"), 0, true}, {TEXT("ball_r"), 0, true}};
-    TArray<int32> steps, births;
-    TSet<const ULiberaEffectComponent*> dustBefore;
-    const auto newDust = [&]
-    {
-        auto born = 0;
-        TSet<const ULiberaEffectComponent*> now;
-        for (TActorIterator<AActor> actor(world); actor; ++actor)
-        {
-            TArray<ULiberaEffectComponent*> effects;
-            actor->GetComponents(effects);
-            for (const auto* effect : effects)
-                if (effect->Package == dust)
-                {
-                    now.Add(effect);
-                    born += !dustBefore.Contains(effect);
-                }
-        }
-        dustBefore = MoveTemp(now);
-        return born;
-    };
-    auto trails = 0, trailBefore = 0, without = 0;
-    const auto rounds = FMath::CeilToInt32(sample.SwingMontage->GetPlayLength() * 60);
-    for (auto frame = 0; frame < rounds * 3; ++frame)
+    const auto figure = TActorIterator<ASkeletalMeshActor>(world);
+    const auto stage = TActorIterator<ALevelSequenceActor>(world);
+    auto* show = stage ? stage->GetSequencePlayer() : nullptr;
+    if (!test.TestTrue(TEXT("the figure and its show, which plays by itself"), figure && show && show->IsPlaying())) return false;
+    auto* body = figure->GetSkeletalMeshComponent();
+    const auto bone = [&](const FName& name) { return body->GetSocketLocation(name); };
+    const UStaticMeshComponent* sword = nullptr;
+    for (const auto& child : body->GetAttachChildren())
+        if (child && child->GetAttachSocketName() == table.Hand) sword = Cast<UStaticMeshComponent>(child);
+    if (!test.TestTrue(TEXT("the sword in the hand"), sword && sword->GetStaticMesh())) return false;
+    const auto blade = sword->GetStaticMesh()->GetBoundingBox();
+    const auto tipInHand = body->GetSocketTransform(table.Hand).InverseTransformPosition(bone(table.Tip));
+    test.TestTrue(TEXT("the sword ends at the bone of its tip"), blade.ExpandBy(1).IsInside(tipInHand) && !blade.ExpandBy(-1).IsInside(tipInHand)
+        && FMath::Abs(blade.GetSize().GetMax() - tipInHand.Size()) < 25);
+
+    const auto name = [&](const FString& what) { return FString::Printf(TEXT("%d frames a second, %s"), rate, *what); };
+    struct FDust { double Time; FVector Place; double Size; double Beside[2]; };
+    TArray<FDust> landed;
+    TArray<TPair<double, double>> cuts;
+    TSet<TWeakObjectPtr<ULiberaEffectComponent>> known;
+    TSet<uint64> particles;
+    const ULiberaEffectComponent* trail = nullptr; // of the running range
+    auto wrong = 0;
+    auto worst = 0.0, tilt = 0.0, before = 0.0;
+    for (auto frame = 0; frame < 1000; ++frame)
     {
         ++GFrameCounter;
-        world->Tick(LEVELTICK_All, 1.0f / 60);
+        world->Tick(LEVELTICK_All, 1.0f / rate);
         world->SendAllEndOfFrameUpdates();
-        const auto trailNow = count(trail);
-        trails += FMath::Max(0, trailNow - trailBefore);
-        without += trailNow == 0;
-        trailBefore = trailNow;
-        for (auto born = newDust(); born > 0; --born) births.Add(frame);
-        for (auto& foot : feet)
+        const auto now = show->GetCurrentTime().AsSeconds();
+        if (now < before) break;
+        before = now;
+        const auto tip = bone(table.Tip);
+        const auto along = (tip - bone(table.Hand)).GetSafeNormal();
+        const ULiberaEffectComponent* cutting = nullptr;
+        for (TActorIterator<AActor> actor(world); actor; ++actor)
         {
-            const auto ahead = walker->GetSocketTransform(foot.Bone, RTS_Component).GetLocation().Y
-                - walker->GetSocketTransform(TEXT("pelvis"), RTS_Component).GetLocation().Y;
-            if (foot.bWasBehind && ahead > 0 && ahead < foot.Before)
+            TInlineComponentArray<ULiberaEffectComponent*> effects(*actor);
+            for (auto* effect : effects)
             {
-                steps.Add(frame);
-                foot.bWasBehind = false;
+                auto seenBefore = false;
+                known.Add(effect, &seenBefore);
+                const auto isTrail = effect->Package && effect->Package->GetName() == TEXT("FX_SwordTrail");
+                if (!isTrail)
+                {
+                    if (seenBefore) continue;
+                    const auto place = effect->GetComponentLocation();
+                    const auto beside = [&](const TCHAR* foot, const TCHAR* toes) { return FVector::Dist2D((bone(foot) + bone(toes)) / 2, place); };
+                    landed.Add({now, place, effect->GetComponentScale().X, {beside(TEXT("foot_r"), TEXT("toes_r")), beside(TEXT("foot_l"), TEXT("toes_l"))}});
+                    continue;
+                }
+                ULiberaSpawnableComponent* playback = nullptr; // the trail before may still be there
+                TInlineComponentArray<ULiberaSpawnableComponent*> playbacks(*actor);
+                for (auto* each : playbacks)
+                    if (each->PlacementSource == effect) playback = each;
+                liberafx::CpuParticleSnapshot snapshots[64];
+                SIZE_T count = 0;
+                if (playback) playback->ReadCpuParticleBatch(FGuid(), 0, TrailParticles, 0, snapshots, nullptr, UE_ARRAY_COUNT(snapshots), count);
+                if (!seenBefore)
+                {
+                    particles.Reset();
+                    trail = effect;
+                    cuts.Emplace(now, -1);
+                }
+                if (effect != trail) continue; // the end of the cut before
+                auto born = 0;
+                for (SIZE_T index = 0; index < count; ++index)
+                {
+                    const auto& particle = snapshots[index];
+                    auto old = false;
+                    particles.Add(particle.id, &old);
+                    if (old) continue;
+                    ++born;
+                    // Effect space is metres with Z ahead: Unreal's X, Y, Z are its Z, X, Y.
+                    worst = FMath::Max(worst, FVector::Dist(playback->EffectOriginHost() + FVector(particle.position[2], particle.position[0], particle.position[1]) * 100, tip - along * kLbHalfBlade));
+                    const auto direction = FVector(particle.color[2], particle.color[0], particle.color[1]).GetSafeNormal();
+                    tilt = FMath::Max(tilt, FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(direction | along, -1.0, 1.0))));
+                }
+                if (effect->GetState() == ELiberaEffectState::Playing)
+                {
+                    cutting = effect;
+                    wrong += born != 1;
+                }
+                else wrong += born != 0;
             }
-            foot.bWasBehind |= ahead < 0;
-            foot.Before = ahead;
         }
-        if (!pictures) continue;
-        LiberaTestFrame::End();
-        if (frame == 5 || frame == rounds) // the first pictures start the shaders
-        {
-            view->CaptureScene();
-            FlushRenderingCommands();
-            if (GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation();
-            FAssetCompilingManager::Get().FinishAllCompilation();
-        }
-        if (frame >= rounds * 2 && frame % 2 == 0) shoot(FString::Printf(TEXT("%s_%03d"), pictureName, frame - rounds * 2));
+        if (!cuts.IsEmpty() && cuts.Last().Value < 0 && !cutting) cuts.Last().Value = now;
     }
-    test.AddInfo(FString::Printf(TEXT("%d trails, %d steps, %d frames without a trail"), trails, steps.Num(), without));
-    test.TestEqual(TEXT("one trail in each swing"), trails, 3);
-    // The swing is our own: a bone that it does not turn has no track, which could only be a copy of an animation of the engine.
-    const auto* model = sample.Swing->GetDataModel();
-    test.TestEqual(TEXT("tracks of the swing"), model->GetNumBoneTracks(), 15);
-    for (const auto* bone : {TEXT("head"), TEXT("neck_01"), TEXT("clavicle_r"), TEXT("index_01_r")})
-        test.TestFalse(FString(TEXT("no track of ")) + bone, model->IsValidBoneTrackName(bone));
-    const auto countNear = [](const TArray<int32>& all, int32 frame)
-    {
-        auto found = 0;
-        for (const auto at : all) found += FMath::Abs(at - frame) <= 6;
-        return found;
-    };
-    // Dust that belongs to a step just before the first or just after the last frame has no step here, and the other way around.
-    const auto inside = [&](int32 frame) { return frame > 6 && frame < rounds * 3 - 7; };
-    test.TestTrue(TEXT("the walk has steps"), steps.Num() >= 6);
-    for (const auto step : steps)
-        if (inside(step)) test.TestEqual(FString::Printf(TEXT("dust at the step of frame %d"), step), countNear(births, step), 1);
-    for (const auto birth : births)
-        if (inside(birth)) test.TestEqual(FString::Printf(TEXT("a step at the dust of frame %d"), birth), countNear(steps, birth), 1);
-    test.TestTrue(TEXT("no trail between the swings"), without > rounds);
 
-    // The walk goes on at 30 frames a second, with one long frame across the end of each loop: no step's dust is lost or doubled.
-    const auto length = sample.WalkMontage->GetPlayLength();
-    const auto* playing = walker->GetSingleNodeInstance();
-    if (!test.TestNotNull(TEXT("the walk plays"), playing)) return false;
-    auto born = 0, marked = 0, hitches = 0;
-    for (auto frame = 0; hitches < 3 && frame < 1000; ++frame)
+    test.AddInfo(name(FString::Printf(TEXT("%d landings, %d cuts; particles at most %.1f mm from the middle of the blade and %.1f degrees beside it"),
+        landed.Num(), cuts.Num(), worst * 10, tilt)));
+    const auto step = 1.0 / rate + 0.001;
+    test.TestTrue(name(TEXT("one round")), FMath::Abs(before - table.Length) < 0.05);
+    test.TestEqual(name(TEXT("dust so many times")), landed.Num(), expected.Landings.Num());
+    for (auto index = 0; index < FMath::Min(landed.Num(), expected.Landings.Num()); ++index)
     {
-        const auto from = playing->GetCurrentTime();
-        const auto hitch = from + 1.0f / 30 >= length - 0.05f;
-        const auto time = hitch ? 0.25f : 1.0f / 30;
-        hitches += hitch;
-        for (const auto& event : sample.WalkMontage->Notifies)
-            for (const auto at : {event.GetTriggerTime(), event.GetTriggerTime() + length}) marked += at > from && at <= from + time;
-        ++GFrameCounter;
-        world->Tick(LEVELTICK_All, time);
-        world->SendAllEndOfFrameUpdates();
-        born += newDust();
+        const auto& is = landed[index];
+        const auto& should = expected.Landings[index];
+        const auto what = [&](const TCHAR* part) { return name(FString::Printf(TEXT("landing %d at %.3f s: %s"), index, should.Time, part)); };
+        test.TestTrue(what(*FString::Printf(TEXT("dust at %.3f s"), is.Time)), is.Time >= should.Time - 0.001 && is.Time <= should.Time + step);
+        test.TestTrue(what(*FString::Printf(TEXT("%.1f cm beside the foot"), is.Beside[should.bLeft])),
+            is.Beside[should.bLeft] < kLbBesideFoot && is.Beside[should.bLeft] < is.Beside[!should.bLeft]);
+        auto next = 1; // how far the figure has come
+        while (next < table.Way.Num() - 1 && table.Way[next].Key <= is.Time) ++next;
+        const auto& [from, start] = table.Way[next - 1];
+        const auto& [to, end] = table.Way[next];
+        const auto there = should.Place + FVector(0, FMath::Lerp(start, end, (is.Time - from) / (to - from)), 0);
+        test.TestTrue(what(*FString::Printf(TEXT("dust at %s, not at %s"), *is.Place.ToString(), *there.ToString())), FVector::Dist(is.Place, there) < 1);
+        test.TestEqual(what(TEXT("size")), is.Size, should.Size, 0.001);
     }
-    test.TestEqual(TEXT("loops with a long frame at their end"), hitches, 3);
-    test.TestEqual(TEXT("dust for each mark of the walk, at 30 frames a second with long frames"), born, marked);
-    test.TestTrue(TEXT("marks passed"), marked >= 2 * sample.WalkMontage->Notifies.Num());
+    test.TestEqual(name(TEXT("trails")), cuts.Num(), expected.Cuts.Num());
+    for (auto index = 0; index < FMath::Min(cuts.Num(), expected.Cuts.Num()); ++index)
+    {
+        const auto& [from, to] = expected.Cuts[index];
+        test.TestTrue(name(FString::Printf(TEXT("cut %d from %.2f to %.2f s: %.3f to %.3f s"), index, from, to, cuts[index].Key, cuts[index].Value)),
+            cuts[index].Key >= from - 0.001 && cuts[index].Key <= from + step && cuts[index].Value >= to - 0.001 && cuts[index].Value <= to + step);
+    }
+    test.TestEqual(name(TEXT("frames of a cut without exactly one birth, or births outside")), wrong, 0);
+    test.TestTrue(name(TEXT("the trail lies on the blade")), worst < 1 && tilt < 1);
     return !test.HasAnyErrors();
 }
 }
 
-bool FLiberaClipSampleTest::RunTest(const FString&)
+bool FLiberaClipSampleShippedTest::RunTest(const FString&)
 {
+    using namespace LiberaClipSampleTests_detail;
     FString directory;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaReferenceFixtures="), directory))
         return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaReferenceFixtures"));
-    LiberaClipSampleTests_detail::FKept kept;
-    const auto package = [&](const TCHAR* name)
-    {
-        TArray<uint8> bytes;
-        auto* asset = NewObject<ULiberaSpawnableAsset>();
-        kept.Emplace(asset);
-        TestTrue(FString(TEXT("Read ")) + name, FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, name)));
-        TestEqual(FString(TEXT("Accept ")) + name, asset->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok);
-        return asset;
-    };
-    auto* trail = package(TEXT("SwordTrail.lfxp"));
-    auto* dust = package(TEXT("FootstepDust.lfxp"));
-    FLiberaClipSample sample;
-    if (HasAnyErrors() || !TestTrue(TEXT("The engine's character"), sample.Make([](const TCHAR*) { return GetTransientPackage(); }, trail, dust)))
-        return false;
-    for (UObject* object : TArray<UObject*>{sample.Mesh, sample.Swing, sample.SwingMontage, sample.WalkMontage, sample.Ground}) kept.Emplace(object);
-    return LiberaClipSampleTests_detail::play(*this, sample, trail, dust, TEXT("clips"));
-}
-
-// The same with the assets that the plugin ships. When they are out of date: Tools/Write-UnrealClipSample.py.
-bool FLiberaClipSampleShippedTest::RunTest(const FString&)
-{
-    FLiberaClipSample sample;
-    ULiberaSpawnableAsset* trail = nullptr;
-    ULiberaSpawnableAsset* dust = nullptr;
-    if (!TestTrue(TEXT("The shipped assets load"), sample.Load(trail, dust))) return false;
-    LiberaClipSampleTests_detail::FKept kept;
-    for (UObject* object : TArray<UObject*>{sample.Mesh, sample.Swing, sample.SwingMontage, sample.WalkMontage, sample.Ground, trail, dust}) kept.Emplace(object);
-
-    const auto path = FString(FLiberaClipSample::Folder) + FLiberaClipSample::Level;
-    auto* package = LoadPackage(nullptr, *path, LOAD_None);
-    const auto* level = package ? UWorld::FindWorldInPackage(package) : nullptr;
-    if (!TestNotNull(TEXT("The shipped level"), level)) return false;
-    TArray<const UObject*> played;
-    for (const auto& actor : level->PersistentLevel->Actors)
-        if (const auto* body = actor ? actor->FindComponentByClass<USkeletalMeshComponent>() : nullptr) played.Add(body->AnimationData.AnimToPlay);
-    TestTrue(TEXT("Its characters play the two montages"), played.Num() == 2 && played.Contains(sample.SwingMontage) && played.Contains(sample.WalkMontage));
-    return LiberaClipSampleTests_detail::play(*this, sample, trail, dust, TEXT("shipped"));
+    FLiberaHumanoidTable table;
+    if (!TestTrue(TEXT("Read Humanoid.glb"), table.Read(FPaths::Combine(directory, TEXT("Humanoid.glb"))))) return false;
+    const auto expected = expect(table);
+    TestTrue(TEXT("the show has landings and cuts"), expected.Landings.Num() == 9 && expected.Cuts.Num() == 3);
+    for (const auto rate : {60, 30, 47}) play(*this, table, expected, rate);
+    return !HasAnyErrors();
 }
 #endif
