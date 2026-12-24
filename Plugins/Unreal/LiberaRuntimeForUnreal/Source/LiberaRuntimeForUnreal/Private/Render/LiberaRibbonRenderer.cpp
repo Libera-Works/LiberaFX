@@ -390,6 +390,7 @@ bool FLiberaRibbonRenderer::Upload(FLiberaNativeRibbonPrimitive& primitive, FGeo
     upload.Indices.Reset();
     upload.Vertices.Reserve(static_cast<int32>(counts.vertices));
     upload.Indices.Reserve(static_cast<int32>(counts.indices));
+    auto tangent = FVector3f::ZeroVector, normal = FVector3f::ZeroVector;
     for (auto index = 0u; index < counts.vertices; ++index)
     {
         auto vertex = vertices[index];
@@ -406,27 +407,30 @@ bool FLiberaRibbonRenderer::Upload(FLiberaNativeRibbonPrimitive& primitive, FGeo
         vertex.g = FMath::Clamp(vertex.g, 0.f, 1.f);
         vertex.b = FMath::Clamp(vertex.b, 0.f, 1.f);
         vertex.a = FMath::Clamp(vertex.a, 0.f, 1.f);
-        const auto pair = index & ~1u;
-        // With value rows every quad has four vertices of its own (A left, A right, B left, B right).
-        const auto other = (valued ? pair % 4 == 0 : pair + 2 < counts.vertices) ? pair + 2 : pair - 2;
-        const auto& left = vertices[pair];
-        const auto& right = vertices[pair + 1];
-        const auto& neighbor = vertices[other];
-        auto tangent = FVector3f(neighbor.x - left.x, neighbor.y - left.y, neighbor.z - left.z);
-        if (other < pair)
+        // Left and right of a strip have the same frame: computed at the left one (#487).
+        if (index % 2 == 0)
         {
-            tangent = -tangent;
-        }
-        tangent = tangent.GetSafeNormal();
-        const auto side = FVector3f(right.x - left.x, right.y - left.y, right.z - left.z).GetSafeNormal();
-        auto normal = FVector3f::CrossProduct(side, tangent).GetSafeNormal();
-        if (tangent.IsNearlyZero())
-        {
-            tangent = FVector3f(1, 0, 0);
-        }
-        if (normal.IsNearlyZero())
-        {
-            normal = FVector3f(0, 0, 1);
+            // With value rows every quad has four vertices of its own (A left, A right, B left, B right).
+            const auto other = (valued ? index % 4 == 0 : index + 2 < counts.vertices) ? index + 2 : index - 2;
+            const auto& left = vertices[index];
+            const auto& right = vertices[index + 1];
+            const auto& neighbor = vertices[other];
+            tangent = FVector3f(neighbor.x - left.x, neighbor.y - left.y, neighbor.z - left.z);
+            if (other < index)
+            {
+                tangent = -tangent;
+            }
+            tangent = tangent.GetSafeNormal();
+            const auto side = FVector3f(right.x - left.x, right.y - left.y, right.z - left.z).GetSafeNormal();
+            normal = FVector3f::CrossProduct(side, tangent).GetSafeNormal();
+            if (tangent.IsNearlyZero())
+            {
+                tangent = FVector3f(1, 0, 0);
+            }
+            if (normal.IsNearlyZero())
+            {
+                normal = FVector3f(0, 0, 1);
+            }
         }
         auto& out = upload.Vertices.Emplace_GetRef(FVector3f(vertex.x, vertex.y, vertex.z), tangent, normal,
             FVector2f(vertex.u, vertex.v), FLinearColor(vertex.r, vertex.g, vertex.b, vertex.a).ToFColor(false));
@@ -434,10 +438,7 @@ bool FLiberaRibbonRenderer::Upload(FLiberaNativeRibbonPrimitive& primitive, FGeo
         out.TextureCoordinate[kLbRibbonColorUV] = FVector2f(hdr.R, hdr.G);
         out.TextureCoordinate[kLbRibbonColorUV + 1] = FVector2f(hdr.B, hdr.A);
     }
-    for (auto index = 0u; index < counts.indices; ++index)
-    {
-        upload.Indices.Add(indices[index]);
-    }
+    upload.Indices.Append(indices, static_cast<int32>(counts.indices));
     if (!primitive.SetGeometry(upload.Vertices, upload.Indices, upload.Fence, worldTransform))
     {
         error = TEXT("Ribbon scene geometry was not accepted.");

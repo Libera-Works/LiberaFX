@@ -105,10 +105,7 @@ auto RibbonRenderer::create(godot::Node3D& scope,
     auto maximumPoints = definition.particles ? 128u : definition.history ? definition.capacity
         : static_cast<std::uint32_t>(definition.points.size());
     // Two vertices a point, or four a segment when each has values of its own (#341).
-    if (!instance->reserve(maximumPoints * (instance->valued() ? 4 : 2), (maximumPoints - 1) * 6)) {
-        error = "Godot could not allocate Ribbon geometry buffers.";
-        return false;
-    }
+    instance->reserve(maximumPoints * (instance->valued() ? 4 : 2), (maximumPoints - 1) * 6);
     auto* server = godot::RenderingServer::get_singleton();
     if (!server) {
         error = "Godot RenderingServer is unavailable.";
@@ -132,39 +129,35 @@ auto RibbonRenderer::create(godot::Node3D& scope,
     return true;
 }
 
-auto RibbonRenderer::reserve(std::uint32_t vertices, std::uint32_t indices) -> bool
+void RibbonRenderer::reserve(std::uint32_t vertices, std::uint32_t indices)
 {
     maxVertices_ = vertices;
     maxIndices_ = indices;
-    vertices_.resize(maxVertices_);
-    uv_.resize(maxVertices_);
-    if (valued()) segments_.resize(maxVertices_);
-    colors_.resize(maxVertices_);
-    indices_.resize(maxIndices_);
-    writtenVertices_ = maxVertices_; // what resize adds has no defined value
-    writtenIndices_ = maxIndices_;
-    if (surfaceInitialized_) {
-        // The dynamic surface has a fixed size: rebuild it at the next upload.
-        mesh_->clear_surfaces();
-        surfaceInitialized_ = false;
-    }
-    return vertices_.size() == maxVertices_ && uv_.size() == maxVertices_ &&
-        colors_.size() == maxVertices_ && indices_.size() == maxIndices_;
+    // The dynamic surface has a fixed size: a new one is made at the next upload.
+    if (surfaceInitialized_) mesh_->clear_surfaces();
+    surfaceInitialized_ = false;
+    vertexBytes_.clear();
+    attributeBytes_.clear();
+    indexBytes_.clear();
+    writtenVertices_ = writtenIndices_ = 0;
 }
 
 auto RibbonRenderer::initializeSurface(godot::String& error) -> bool
 {
     auto arrays = godot::Array{};
     arrays.resize(godot::Mesh::ARRAY_MAX);
-    arrays[godot::Mesh::ARRAY_VERTEX] = vertices_;
-    arrays[godot::Mesh::ARRAY_TEX_UV] = uv_;
-    if (valued()) arrays[godot::Mesh::ARRAY_TEX_UV2] = segments_;
-    arrays[godot::Mesh::ARRAY_COLOR] = colors_;
-    // #223 the exact colour, four floats a vertex (written by updateSurface).
-    auto custom = godot::PackedFloat32Array{};
-    custom.resize(static_cast<std::int64_t>(maxVertices_) * 4);
-    arrays[godot::Mesh::ARRAY_CUSTOM0] = custom;
-    arrays[godot::Mesh::ARRAY_INDEX] = indices_;
+    // Only the format and the size count here: updateSurface writes what is drawn.
+    const auto zeros = [](auto array, std::uint32_t count) {
+        array.resize(count);
+        std::memset(static_cast<void*>(array.ptrw()), 0, static_cast<std::size_t>(count) * sizeof(*array.ptr()));
+        return array;
+    };
+    arrays[godot::Mesh::ARRAY_VERTEX] = zeros(godot::PackedVector3Array{}, maxVertices_);
+    arrays[godot::Mesh::ARRAY_TEX_UV] = zeros(godot::PackedVector2Array{}, maxVertices_);
+    if (valued()) arrays[godot::Mesh::ARRAY_TEX_UV2] = zeros(godot::PackedVector2Array{}, maxVertices_);
+    arrays[godot::Mesh::ARRAY_COLOR] = zeros(godot::PackedColorArray{}, maxVertices_);
+    arrays[godot::Mesh::ARRAY_CUSTOM0] = zeros(godot::PackedFloat32Array{}, maxVertices_ * 4); // #223 the exact colour
+    arrays[godot::Mesh::ARRAY_INDEX] = zeros(godot::PackedInt32Array{}, maxIndices_);
     mesh_->add_surface_from_arrays(godot::Mesh::PRIMITIVE_TRIANGLES, arrays, {},
         godot::Dictionary{}, godot::Mesh::ARRAY_FLAG_USE_DYNAMIC_UPDATE |
             (static_cast<std::int64_t>(godot::Mesh::ARRAY_CUSTOM_RGBA_FLOAT) << godot::Mesh::ARRAY_FORMAT_CUSTOM0_SHIFT));
@@ -216,61 +209,64 @@ auto RibbonRenderer::initializeSurface(godot::String& error) -> bool
         error = "Godot could not allocate Ribbon upload buffers.";
         return false;
     }
+    vertexBytes_.fill(0);
+    attributeBytes_.fill(0);
+    indexBytes_.fill(0);
     surfaceInitialized_ = true;
     return true;
 }
 
-auto RibbonRenderer::updateSurface(godot::String& error) -> bool
+// The first strip of geometry_ into the surface: written once, straight into the bytes the engine takes, and only as far as this frame
+// or the one before used it (#487). What is left of the frame before becomes 0: triangles whose three corners are vertex 0, which have
+// no area. bounds: the box of the vertices.
+auto RibbonRenderer::updateSurface(godot::AABB& bounds, godot::String& error) -> bool
 {
     auto* server = godot::RenderingServer::get_singleton();
     if (!server || !surfaceInitialized_) {
         error = "Ribbon dynamic mesh surface is unavailable.";
         return false;
     }
+    const auto counts = geometry_.counts();
     auto* vertexData = vertexBytes_.ptrw();
     auto* attributeData = attributeBytes_.ptrw();
     auto* indexData = indexBytes_.ptrw();
-    std::memset(vertexData, 0, static_cast<std::size_t>(vertexBytes_.size()));
-    std::memset(attributeData, 0, static_cast<std::size_t>(attributeBytes_.size()));
-    std::memset(indexData, 0, static_cast<std::size_t>(indexBytes_.size()));
-    const auto* vertices = vertices_.ptr();
-    const auto* uvs = uv_.ptr();
-    const auto* segments = valued() ? segments_.ptr() : nullptr;
-    const auto* colors = colors_.ptr();
-    const auto* indices = indices_.ptr();
-    for (auto index = 0u; index < maxVertices_; ++index) {
-        const auto& vertex = vertices[index];
-        const auto vertexOffset = static_cast<std::size_t>(index) * vertexStride_ + vertexOffset_;
-        std::memcpy(vertexData + vertexOffset, &vertex, sizeof(vertex));
-        const auto& uv = uvs[index];
-        const auto uvOffset = static_cast<std::size_t>(index) * attributeStride_ + uvOffset_;
-        std::memcpy(attributeData + uvOffset, &uv, sizeof(uv));
-        if (segments) std::memcpy(attributeData + static_cast<std::size_t>(index) * attributeStride_ + segmentOffset_, &segments[index], sizeof(uv));
-        const auto& color = colors[index];
-        const auto colorOffset = static_cast<std::size_t>(index) * attributeStride_ + colorOffset_;
-        const auto packColor = [](float value) {
-            return static_cast<std::uint8_t>(std::clamp(value, 0.0f, 1.0f) * 255.0f);
-        };
-        attributeData[colorOffset] = packColor(color.r);
-        attributeData[colorOffset + 1] = packColor(color.g);
-        attributeData[colorOffset + 2] = packColor(color.b);
-        attributeData[colorOffset + 3] = packColor(color.a);
-        const float exact[4] = {color.r, color.g, color.b, color.a};
-        std::memcpy(attributeData + static_cast<std::size_t>(index) * attributeStride_ + customOffset_, exact, sizeof(exact));
+    const auto& material = geometry_.materialRows();
+    const auto* segments = valued() && material.rows.size() >= std::size_t{counts.vertices} * 2 ? material.rows.data() : nullptr;
+    const auto packColor = [](float value) { return static_cast<std::uint8_t>(std::clamp(value, 0.0f, 1.0f) * 255.0f); };
+    auto minimum = godot::Vector3{}, maximum = godot::Vector3{};
+    for (auto index = 0u; index < counts.vertices; ++index) {
+        const auto& v = geometry_.vertices()[index];
+        const auto vertex = godot::Vector3(v.x, v.y, v.z) + sortShift_;
+        minimum = index == 0 ? vertex : minimum.min(vertex);
+        maximum = index == 0 ? vertex : maximum.max(vertex);
+        std::memcpy(vertexData + static_cast<std::size_t>(index) * vertexStride_ + vertexOffset_, &vertex, sizeof(vertex));
+        auto* attributes = attributeData + static_cast<std::size_t>(index) * attributeStride_;
+        const float uv[2] = {v.u, v.v}, exact[4] = {v.r, v.g, v.b, v.a};
+        std::memcpy(attributes + uvOffset_, uv, sizeof(uv));
+        if (segments) std::memcpy(attributes + segmentOffset_, segments + std::size_t{index} * 2, sizeof(uv));
+        else if (valued()) std::memset(attributes + segmentOffset_, 0, sizeof(uv));
+        for (auto lane = 0u; lane < 4u; ++lane) attributes[colorOffset_ + lane] = packColor(exact[lane]);
+        std::memcpy(attributes + customOffset_, exact, sizeof(exact));
     }
-    for (auto index = 0u; index < maxIndices_; ++index) {
-        const auto meshIndex = static_cast<std::uint32_t>(indices[index]);
-        const auto offset = static_cast<std::size_t>(index) * indexStride_;
-        if (indexStride_ == 2) {
-            const auto compactIndex = static_cast<std::uint16_t>(meshIndex);
-            std::memcpy(indexData + offset, &compactIndex, sizeof(compactIndex));
-        } else {
-            std::memcpy(indexData + offset, &meshIndex, sizeof(meshIndex));
-        }
+    bounds = godot::AABB(minimum, maximum - minimum);
+    for (auto index = 0u; index < counts.indices; ++index) {
+        const auto meshIndex = geometry_.indices()[godotCorner(index)];
+        const auto compactIndex = static_cast<std::uint16_t>(meshIndex);
+        auto* target = indexData + static_cast<std::size_t>(index) * indexStride_;
+        if (indexStride_ == 2) std::memcpy(target, &compactIndex, sizeof(compactIndex));
+        else std::memcpy(target, &meshIndex, sizeof(meshIndex));
     }
-    server->mesh_surface_update_vertex_region(mesh_->get_rid(), 0, 0, vertexBytes_);
-    server->mesh_surface_update_attribute_region(mesh_->get_rid(), 0, 0, attributeBytes_);
-    server->mesh_surface_update_index_region(mesh_->get_rid(), 0, 0, indexBytes_);
+    // Clears what the frame before used beyond this one; gives the bytes to send, whole words.
+    const auto used = [](godot::PackedByteArray& bytes, std::uint32_t now, std::uint32_t before, std::uint32_t stride) {
+        if (before > now) std::memset(bytes.ptrw() + std::size_t{now} * stride, 0, std::size_t{before - now} * stride);
+        const auto size = std::min<std::int64_t>((static_cast<std::int64_t>(std::max(now, before)) * stride + 3) / 4 * 4, bytes.size());
+        return size == bytes.size() ? bytes : bytes.slice(0, size);
+    };
+    server->mesh_surface_update_vertex_region(mesh_->get_rid(), 0, 0, used(vertexBytes_, counts.vertices, writtenVertices_, vertexStride_));
+    server->mesh_surface_update_attribute_region(mesh_->get_rid(), 0, 0, used(attributeBytes_, counts.vertices, writtenVertices_, attributeStride_));
+    server->mesh_surface_update_index_region(mesh_->get_rid(), 0, 0, used(indexBytes_, counts.indices, writtenIndices_, indexStride_));
+    writtenVertices_ = counts.vertices;
+    writtenIndices_ = counts.indices;
     return true;
 }
 
@@ -494,11 +490,8 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
         return false;
     }
     const auto counts = geometry_.counts();
-    if (definition_.particles && (counts.vertices > maxVertices_ || counts.indices > maxIndices_) &&
-        !reserve(std::max(counts.vertices, maxVertices_ * 2), std::max(counts.indices, maxIndices_ * 2))) {
-        error = "Godot could not grow the Ribbon geometry buffers.";
-        return false;
-    }
+    if (definition_.particles && (counts.vertices > maxVertices_ || counts.indices > maxIndices_))
+        reserve(std::max(counts.vertices, maxVertices_ * 2), std::max(counts.indices, maxIndices_ * 2));
     if (counts.vertices > maxVertices_ || counts.indices > maxIndices_) {
         error = "Ribbon geometry exceeded its reserved mesh capacity.";
         return false;
@@ -509,53 +502,15 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
         hideViewVariants(0);
         return true;
     }
-    auto minimum = godot::Vector3{};
-    auto maximum = godot::Vector3{};
-    // #486: one engine call an array and update. PackedArray::set is one for each element.
-    auto* vertices = vertices_.ptrw();
-    auto* uvs = uv_.ptrw();
-    auto* colors = colors_.ptrw();
-    auto* indices = indices_.ptrw();
-    // The rest of the surface is drawn too: triangles whose three corners are vertex 0, which have no area.
-    if (writtenVertices_ > counts.vertices) {
-        std::fill(vertices + counts.vertices, vertices + writtenVertices_, godot::Vector3{});
-        std::fill(uvs + counts.vertices, uvs + writtenVertices_, godot::Vector2{});
-        std::fill(colors + counts.vertices, colors + writtenVertices_, godot::Color(0, 0, 0, 0));
-    }
-    if (writtenIndices_ > counts.indices) std::fill(indices + counts.indices, indices + writtenIndices_, 0);
-    writtenVertices_ = counts.vertices;
-    writtenIndices_ = counts.indices;
-    for (auto index = 0u; index < counts.vertices; ++index) {
-        const auto& v = geometry_.vertices()[index];
-        const auto vertex = godot::Vector3(v.x, v.y, v.z) + sortShift_;
-        vertices[index] = vertex;
-        uvs[index] = godot::Vector2(v.u, v.v);
-        colors[index] = godot::Color(v.r, v.g, v.b, v.a);
-        minimum.x = index == 0 ? vertex.x : std::min(minimum.x, vertex.x);
-        minimum.y = index == 0 ? vertex.y : std::min(minimum.y, vertex.y);
-        minimum.z = index == 0 ? vertex.z : std::min(minimum.z, vertex.z);
-        maximum.x = index == 0 ? vertex.x : std::max(maximum.x, vertex.x);
-        maximum.y = index == 0 ? vertex.y : std::max(maximum.y, vertex.y);
-        maximum.z = index == 0 ? vertex.z : std::max(maximum.z, vertex.z);
-    }
     if (valued()) {
         values_.begin();
-        const auto& material = geometry_.materialRows();
-        values_.add(material); // from row 0
-        segments_.fill(godot::Vector2{});
-        auto* segments = segments_.ptrw();
-        if (material.rows.size() >= std::size_t{counts.vertices} * 2)
-            std::memcpy(segments, material.rows.data(), std::size_t{counts.vertices} * sizeof(godot::Vector2));
+        values_.add(geometry_.materialRows()); // from row 0
     }
-    for (auto index = 0u; index < counts.indices; ++index) {
-        indices[index] = static_cast<std::int32_t>(geometry_.indices()[godotCorner(index)]);
-    }
-    // A new surface has no exact colours yet (CUSTOM0 is zero): updateSurface writes them, so it runs in its first
-    // frame as well. Without it the ribbon was missing for that frame, at the start and each time its buffers grew.
-    if ((!surfaceInitialized_ && !initializeSurface(error)) || !updateSurface(error)) {
+    // A new surface holds only zeros: updateSurface writes the strip, in its first frame as well. Without it the ribbon was missing for
+    // that frame, at the start and each time its buffers grew.
+    if ((!surfaceInitialized_ && !initializeSurface(error)) || !updateSurface(measured_, error)) {
         return false;
     }
-    measured_ = godot::AABB(minimum, maximum - minimum);
     // bounds.md: Fixed = the package box, Auto = the strip's box grown by the padding, in the instance's space.
     auto box = measured_;
     if (!bounds::resolve(box_, owner_, placed_, measured_, box)) {

@@ -89,11 +89,11 @@ public:
     }
 private:
     explicit RibbonRenderer(const ribbon_adapter::Definition& definition);
-    auto reserve(std::uint32_t vertices, std::uint32_t indices) -> bool;
+    void reserve(std::uint32_t vertices, std::uint32_t indices);
     // #341: the vertices carry the row their segment starts at and the place along it (UV2), and values_ has the rows.
     auto valued() const -> bool { return definition_.valueFloats() != 0; }
     auto initializeSurface(godot::String& error) -> bool;
-    auto updateSurface(godot::String& error) -> bool;
+    auto updateSurface(godot::AABB& bounds, godot::String& error) -> bool;
     // #285 per-camera evaluation (camera-views.md) and #254 (LiberaFxGodotRibbonViews.cpp). beginViews: before the strip is
     // built, whether any camera draws it (else only its Trail history and topology run) and how many groups of cameras get
     // an instance of their own (1 = every camera shares it); updateViewVariants: after it, the further groups' instances.
@@ -130,12 +130,7 @@ private:
     godot::Ref<godot::Shader> shader_;
     ribbon_material::ValueTable values_;
     godot::Ref<godot::Material> hostMaterial_;
-    godot::PackedVector3Array vertices_;
-    godot::PackedVector2Array uv_;
-    godot::PackedVector2Array segments_; // UV2 of a valued() ribbon, else empty
-    godot::PackedColorArray colors_;
-    godot::PackedInt32Array indices_;
-    // How many of the first elements may hold anything but 0: those of the last frame, or all of them after reserve().
+    // How many of the first elements of the surface may hold anything but 0: those of the last frame.
     std::uint32_t writtenVertices_ = 0, writtenIndices_ = 0;
     godot::PackedByteArray vertexBytes_;
     godot::PackedByteArray attributeBytes_;
