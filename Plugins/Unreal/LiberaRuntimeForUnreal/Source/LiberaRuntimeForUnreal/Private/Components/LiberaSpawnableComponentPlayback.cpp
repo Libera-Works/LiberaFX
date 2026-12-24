@@ -87,7 +87,14 @@ auto ULiberaSpawnableComponent::SetPaused(bool bPause) -> ELiberaRuntimeResult
     if (bLoading) bPaused = bPause; // FinishLoading applies it
     if (!NativeHost || bRootFinished || bForceTerminated) return LastResult = ELiberaRuntimeResult::Ok;
     // #290: the global Signals of the pause pass by unheard, also for an effect that advances on its own.
-    if (bPaused && !bPause) NativeHost->skipGlobalSignals();
+    if (bPaused && !bPause)
+    {
+#if PLATFORM_WINDOWS
+        if (DebugJobPending()) DebugState->skipSignals = true; // #440: the worker has the host; TickDebugger does it after the job
+        else
+#endif
+            NativeHost->skipGlobalSignals();
+    }
     bPaused = bPause;
     bIsPlaying = !bPause;
     SetComponentTickEnabled(bIsPlaying || DebugJobPending());

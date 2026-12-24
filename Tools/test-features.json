@@ -5712,6 +5712,8 @@
         "Core/tests/Vm/ExecutionDebuggerTests.cpp",
         "Core/tests/Vm/ExecutionDebuggerRuntimeTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaPackageDebuggerTests.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaDebuggerResumeTests.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/LiberaTestDebugger.h",
         "Plugins/Godot/Tests/package_debug_*.gd",
         "Plugins/Godot/Tests/breakpoint_smoke.gd",
         "Plugins/Unity/Editor/Tests/Vm/LiberaFxPackageDebuggerVerification.cs"
@@ -5719,7 +5721,7 @@
       "dependsOn": ["runtime-host", "live-preview"],
       "tests": {
         "ctest": ["liberafx_execution_debugger_tests", "liberafx_execution_debugger_runtime_tests"],
-        "unreal": ["Libera.Runtime.Debugger.PackageWorker"],
+        "unreal": ["Libera.Runtime.Debugger.PackageWorker", "Libera.Runtime.Debugger.Resume"],
         "godot": ["package_debug_smoke", "package_debug_scene_smoke", "package_debug_gpu_scene_smoke", "breakpoint_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFxPackageDebuggerVerification.RunBatch"]
       },

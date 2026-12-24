@@ -212,5 +212,6 @@ public:
     liberafx::host::SpawnableDebugJob::Request last{};
     int32 attempts = 0;
     bool hooked = false;
+    bool skipSignals = false; // #440: resumed while the worker had the host
 #endif
 };

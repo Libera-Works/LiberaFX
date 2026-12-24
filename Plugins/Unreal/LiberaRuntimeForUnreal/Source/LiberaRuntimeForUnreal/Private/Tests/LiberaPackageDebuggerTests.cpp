@@ -1,10 +1,10 @@
 #if WITH_DEV_AUTOMATION_TESTS && PLATFORM_WINDOWS
 #include "LiberaSpawnableComponent.h"
 #include "LiberaSpawnableAsset.h"
+#include "LiberaTestDebugger.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
-#include "HAL/PlatformProcess.h"
 #include "HAL/PlatformTime.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
@@ -12,8 +12,6 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
-#include "Windows/WindowsHWrapper.h"
-#include <array>
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaPackageDebuggerWorkerTest, "Libera.Runtime.Debugger.PackageWorker",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -40,35 +38,11 @@ bool FLiberaPackageDebuggerWorkerTest::RunTest(const FString&)
         return FGuid(word(offset), word(offset + 4), word(offset + 8), word(offset + 12));
     };
 
-    auto invitation = FGuid::NewGuid().ToString(EGuidFormats::Digits).ToLower();
-    auto name = FString(TEXT("\\\\.\\pipe\\LiberaFx.ExecutionDebug.")) + invitation;
-    auto pipe = CreateNamedPipeW(*name, PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
-        PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_NOWAIT | PIPE_REJECT_REMOTE_CLIENTS, 1, 4096, 4096, 0, nullptr);
-    if (!TestTrue(TEXT("Open private in-process test controller"), pipe != INVALID_HANDLE_VALUE)) return false;
-    ON_SCOPE_EXIT { CloseHandle(pipe); };
-    auto identity = uint64{14695981039346656037ULL};
-    for (auto byte : bytes) identity = (identity ^ byte) * 1099511628211ULL;
-    auto deadline = FPlatformTime::Seconds() + 5;
-    auto until = [&deadline](auto predicate) {
-        do {
-            if (predicate()) return true;
-            FPlatformProcess::SleepNoStats(.002f);
-        } while (FPlatformTime::Seconds() < deadline);
-        return false;
-    };
-    auto frame = std::array<uint8, 2456>{};
-    auto exchange = [&](uint8 operation) {
-        auto command = std::array<uint8, 32>{};
-        FMemory::Memcpy(command.data(), "LFD3", 4);
-        command[4] = operation;
-        for (auto i = 0u; i < 8; ++i) command[8 + i] = static_cast<uint8>(identity >> (8 * i));
-        auto count = DWORD{};
-        return WriteFile(pipe, command.data(), static_cast<DWORD>(command.size()), &count, nullptr) &&
-            count == command.size() &&
-            until([&] { return PeekNamedPipe(pipe, nullptr, 0, nullptr, &count, nullptr) && count >= frame.size(); }) &&
-            ReadFile(pipe, frame.data(), static_cast<DWORD>(frame.size()), &count, nullptr) &&
-            count == frame.size() && FMemory::Memcmp(frame.data(), "LFD3", 4) == 0;
-    };
+    auto controller = LiberaTestDebugger::FController(bytes);
+    if (!TestTrue(TEXT("Open private in-process test controller"), controller.Pipe != INVALID_HANDLE_VALUE)) return false;
+    auto* pipe = controller.Pipe;
+    const auto& frame = controller.Frame;
+    auto exchange = [&controller](uint8 operation) { return controller.Exchange(operation); };
     auto decode = [&frame](int32 offset) {
         auto value = uint64{};
         for (auto i = 0u; i < 8; ++i) value |= uint64{frame[offset + i]} << (8 * i);
@@ -95,17 +69,16 @@ bool FLiberaPackageDebuggerWorkerTest::RunTest(const FString&)
     if (!TestEqual(TEXT("OnStart creates the only child"), component->Play(), ELiberaRuntimeResult::Ok)) return false;
     constexpr auto firstChild = int64{1}; // This fixture starts one child in a new host.
     auto generation = component->GetDebuggerGeneration();
-    deadline = FPlatformTime::Seconds() + 5;
+    controller.Restart();
     if (!TestEqual(TEXT("Attach exact child on game thread"),
-            component->AttachExecutionDebugger(generation, id(0), firstChild, invitation), ELiberaRuntimeResult::Ok) ||
-        !TestTrue(TEXT("Connect and report scope"), until([&] { return ConnectNamedPipe(pipe, nullptr) ||
-            GetLastError() == ERROR_PIPE_CONNECTED; }) && exchange(1) && frame[5] == 0 &&
+            component->AttachExecutionDebugger(generation, id(0), firstChild, controller.Invitation), ELiberaRuntimeResult::Ok) ||
+        !TestTrue(TEXT("Connect and report scope"), controller.Connect() && exchange(1) && frame[5] == 0 &&
             decode(2424) == static_cast<uint64>(generation) && decode(2432) == firstChild &&
             FMemory::Memcmp(frame.data() + 2440, ids.GetData(), 16) == 0) ||
         !TestTrue(TEXT("Arm Pause"), exchange(4) && frame[5] == 0) ||
         !TestEqual(TEXT("Queue authored child notification"), component->NotifyChildEndRequest(id(0), firstChild, id(16)),
             ELiberaRuntimeResult::Ok) ||
-        !TestTrue(TEXT("Worker paused before the exact Force node"), until([&] { return exchange(0) && frame[4] == 2; }) &&
+        !TestTrue(TEXT("Worker paused before the exact Force node"), controller.Paused() &&
             FMemory::Memcmp(frame.data() + 16, ids.GetData() + 16, 16) == 0))
         return false;
 

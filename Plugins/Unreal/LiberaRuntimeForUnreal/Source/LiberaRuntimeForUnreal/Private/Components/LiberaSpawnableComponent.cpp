@@ -177,8 +177,12 @@ void ULiberaSpawnableComponent::ReleaseDebugger()
 #if PLATFORM_WINDOWS
     if (DebugJobPending() && DebugState->last.operation == liberafx::host::SpawnableDebugOperation::Advance)
         RealTimeSeconds = DebugState->last.time;
+    const auto skipSignals = DebugState && DebugState->skipSignals;
+#else
+    constexpr auto skipSignals = false;
 #endif
     DebugState.Reset(); // Disconnect, then join, then remove hooks.
+    if (skipSignals && NativeHost) NativeHost->skipGlobalSignals(); // #440
     if (NativeHost) TimeSeconds = NativeHost->timeSnapshot().effectTime;
 }
 
@@ -509,6 +513,8 @@ void ULiberaSpawnableComponent::TickDebugger(float deltaTime)
         auto result = liberafx::Result::NotReady;
         if (state->job.poll(result) != liberafx::Result::Ok) return;
         state->scheduler.Wait();
+        if (state->skipSignals) NativeHost->skipGlobalSignals(); // #440
+        state->skipSignals = false;
         auto request = state->last;
         auto advance = request.operation == liberafx::host::SpawnableDebugOperation::Advance;
         if (advance) {
