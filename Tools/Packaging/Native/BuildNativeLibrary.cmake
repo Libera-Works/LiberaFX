@@ -24,8 +24,11 @@ if(NOT EXISTS "${BUILD_DIR}/CMakeCache.txt")
     endif()
 endif()
 
+# The number is needed: Make takes a bare --parallel as no limit and starts every compiler at once, which a machine with little memory
+# does not survive (on GitHub's Mac this one step took 19 minutes, later more than the 30 that the job has).
+cmake_host_system_information(RESULT cores QUERY NUMBER_OF_LOGICAL_CORES)
 # --config is ignored by single-configuration generators.
-execute_process(COMMAND "${CMAKE_COMMAND}" --build "${BUILD_DIR}" --config "${CONFIG}" --target liberafx_native --parallel
+execute_process(COMMAND "${CMAKE_COMMAND}" --build "${BUILD_DIR}" --config "${CONFIG}" --target liberafx_native --parallel "${cores}"
     RESULT_VARIABLE result)
 if(NOT result EQUAL 0)
     message(FATAL_ERROR "Building the native runtime failed (${result}).")
