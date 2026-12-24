@@ -119,7 +119,7 @@ GPU particles whose operations live only inside a program, not as graph nodes, a
 | `decalFluidTextures` | ✓ r | ? | ✗ c (2) | ✓ r | ✗ c | ✗ r (16) | ✗ r (16) | ✗ c (16) |
 | `lights` (15) | ✗ c | ✗ c | ✗ c | ✗ c | ✗ c | △ r | △ r | △ r |
 | `sceneDepth` | ✓ r | ? | ✗ c (14) | ? | ✓ r | ✓ r | ✓ r | ✗ c |
-| `postProcess` | △ r (11) | ? | ? | ? | △ r (11) | △ r (11) | ✗ c | ✗ c |
+| `postProcess` | ✓ r | ? | ? | ? | △ r (11) | △ r (11) | ✗ c | ✗ c |
 | `renderTargets` | ✓ r | ? | ✗ c (14) | ✓ r | ✓ r | ✓ r | ✓ r | ? |
 | `renderTargetModels` | △ r | ? | ✗ c (14) | ✓ r | ✓ r | ✓ r | △ r (12) | ? |
 | `distortion` | ✓ r | ? | ✗ c (14) | ✓ r (8) | ✓ r | ✓ r | ✗ r | ✗ c |
@@ -137,7 +137,7 @@ GPU particles whose operations live only inside a program, not as graph nodes, a
 9. Differences in Max angle, colour and material are on the engine differences page.
 10. Our plugin creates Godot's own Decal node and has no check for the renderer. No test ran in Compatibility. Godot 4.8's documentation
     contradicts itself: the Decal class says "not Compatibility", the page about renderers says supported, 8 per surface. To be run.
-11. Unreal: radial blur has not been looked at in a picture. Unity Built-in and Godot: the bloom change has no effect.
+11. Unity Built-in and Godot: the bloom change has no effect.
 12. Signed values and the depth test need Forward+.
 13. Our decals are the engine's decal component with a material that sets Base Color and Opacity. What Forward and Mobile do with it is
     the engine's matter and depends on the project's DBuffer setting. To be run.

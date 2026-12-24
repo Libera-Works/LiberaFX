@@ -16,8 +16,6 @@ title: エンジンごとの違い
 | Engine Material で読む[モデルの中の位置](material-parameters.md#model-space)：CPU パーティクルと Direct Draw | ✓\* | △ | ✓\* |
 | [GPU パーティクルの Constraint](gpu-particles.md#gpu-constraints) | ✓ | △ | △ |
 | プロジェクトの[シェーダー関数を使うノード](node-packs.md#own-shader-nodes) | ✗\* | ✓ | ✓ |
-| GPU パーティクルシステムから作る [Particle Field](fields.md#field-kinds-combine-formulas-lines-moving-air-and-particles)（GPU で集めて読み戻す） | ? | ✓ | ✓ |
-| [GPU パーティクルの持ち主の不連続](game-io.md)の入力 | ? | ✓ | ✓ |
 | [エフェクトの統計](limits-and-costs.md#read-the-numbers-in-an-engine)：GPU スロット、インスタンス、頂点、流体の取りこぼし | △\* | △\* | ? |
 | [描画ビュー](render-graph.md#render-view)：各スコープは、そのビューを描くカメラにだけ描かれる | △ | △ | △ |
 | [広いワールド](large-worlds.md)：ワールド原点から遠い場所での、倍精度・カメラ相対の描画 | ✓ | △ | △ |
@@ -76,10 +74,10 @@ title: エンジンごとの違い
 | [デカールのマテリアルで使う流体のテクスチャ](decal-renderer.md#material) | ✓ | ? | ✗\* (1) | ✓ | ✗\* (9) | ✗ (11) | ✗ (11) | ✗\* (11) |
 | [ライト](light-renderer.md) | ✗\* (12) | ✗\* (12) | ✗\* (12) | ✗\* (12) | ✗\* (12) | ✓ | △ (13) | △ (14) |
 | [Scene Depth との衝突](fields.md#collide-with-the-scene-scene-depth) | ✓ | ? | ✗\* | ✓ | ✓ | ✓ | ✓ | ✗\* |
-| [ポストプロセス（画面）](engine-integration.md#post-process) | △ (15) | ? | ? | ✓ (16) | △ (17) | △ (17) | ✗\* (18) | ✗\* |
+| [ポストプロセス（画面）](engine-integration.md#post-process) | ✓ | ? | ? | ✓ (15) | △ (16) | △ (16) | ✗\* (17) | ✗\* |
 | [Render Target：スプライト](render-targets.md) | ✓ | ? | ✗\* | ✓ | ✓ | ✓ | ✓ | ? |
-| [Render Target：モデル・リボン・メタボール](render-targets.md) | △ (19) | ? | ✗\* | ✓ | ✓ | ✓ | △ (20) | ? |
-| [ディストーション](render-targets.md) | ✓ | ? | ✗\* | ✓ (16) | ✓ | ✓ | ✗ (18) | ✗\* |
+| [Render Target：モデル・リボン・メタボール](render-targets.md) | △ (18) | ? | ✗\* | ✓ | ✓ | ✓ | △ (19) | ? |
+| [ディストーション](render-targets.md) | ✓ | ? | ✗\* | ✓ (15) | ✓ | ✓ | ✗ (17) | ✗\* |
 
 1. Shader Model 5 が必要です。エフェクト全体が再生を始めません。
 2. libera_metaball.gdshaderinc を読み込むシェーダーのマテリアルが必要です。ほかのマテリアルでは組み込みの見た目になります。
@@ -95,12 +93,11 @@ title: エンジンごとの違い
 12. まだ作っていません。
 13. MSAA がオンの間は、Fake Light もエンジンのライトになります。
 14. Fake Light もエンジンのライトになります。
-15. 放射状のぼかしは、まだ画像で確認していません。
-16. URP のレンダラーに LIBERA FX のポストプロセスの機能が必要です。
-17. ブルームの変更は効きません。
-18. エフェクトからシーンの画像に書き込めません。
-19. ターゲットに描けるのは、アンリットか半透明のマテリアルだけです。
-20. 負の値と深度テストには Forward+ が必要です。
+15. URP のレンダラーに LIBERA FX のポストプロセスの機能が必要です。
+16. ブルームの変更は効きません。
+17. エフェクトからシーンの画像に書き込めません。
+18. ターゲットに描けるのは、アンリットか半透明のマテリアルだけです。
+19. 負の値と深度テストには Forward+ が必要です。
 <!-- renderer-table:end -->
 
 印の意味は[上の表と同じ](#marks)です。描けない部分（✗）があっても、注に書いていなければ、エフェクトのほかの部分は再生します。
@@ -140,11 +137,9 @@ title: エンジンごとの違い
   いつもどおりです。関数はそこでも使えます。Unity の GPU パーティクルと、Unreal と Godot のモデルには、この違いはありません。
 * **Metaball の面の座標空間：** Unreal と Unity は面をワールド空間で書き、オブジェクトの変換は単位行列です。そのため、オブジェクト空間の位置や法線を読む Engine Material にはワールド空間の値が渡ります。Godot はエフェクト空間のまま、描画の変換の下に置き、原点をエフェクトの持ち主の位置（描画順の基準点）へ移します。
 * **Engine Material を付けた GPU Metaball と GPU パーティクルのリボン（Godot）：** Godot ではメッシュの頂点を GPU から書けないため、面は頂点シェーダーで読み出します。Engine Material は、`libera_metaball.gdshaderinc` を include して `LIBERA_METABALL_VERTEX` を呼ぶシェーダーの `ShaderMaterial` にしてください（[エンジンのマテリアル](engine-integration.md#engine-materials)を参照）。`StandardMaterial3D` などそれ以外のマテリアルでは組み込みの面（リボンは組み込みの帯）で描き、Godot が 1 回警告を出します。Procedural Material と、CPU の Metaball Renderer・Ribbon Renderer では、マテリアルをふつうに使えます。
-* **GPU パーティクルの持ち主の不連続（Unreal）：** 組み込みましたが、GPU パーティクルの中でこの入力を読むテストはまだありません。
-* **GPU パーティクルシステムから作る Particle Field（Unreal）：** 組み込みましたが、値を比べるテストはまだありません。
 * **GPU パーティクルのコンストレイント（Unity と Godot）：** エフェクトの再生中は 3 つのエンジンすべてでソルバーが動き、確認済みです。Unity と Godot では、デバッガーの記録フレームと選択フレームでまだソルバーが動きません。Unity はコンストレイントのあるプログラムでそれらを拒否し、Godot は拘束なしで表示します。
 * **見えない描画を省く処理：** Unreal はレンダラー自身の結果を使うので、遮蔽とすべてのビューを含みます。Unity と Godot は描画のカリング用ボックスをカメラの視錐台とだけ比べるため、遮蔽された描画は作り続けます。Godot は、エフェクトのワールドを映しているすべてのビューポートのカメラを調べます。更新が Disabled のビューポート、隠れているウィンドウ、隠れている SubViewportContainer の中は数えません。更新が *When Visible* か *Once* のものは、描いているかどうかを Godot が教えないので、いつも数えます。Unity の GPU カードは、省いている間も、それが見えるカメラでは評価します。
-* **ポストプロセス（画面）：** Unreal では放射ブラーの描画はまだ未確認です。Unity はビルトインのレンダーパイプラインで確認済みです。URP の機能はまだ動かしておらず、HDRP には対応していません。Godot は Forward+ レンダラーが必要です。Mobile ではパスがシーンの色に書き込めないため、警告を出して飛ばします。Godot はブルームの変化をまだ反映しません。
+* **ポストプロセス（画面）：** Unity はビルトインのレンダーパイプラインと、`LiberaFxPostProcessFeature` を追加した URP で描きます。HDRP には対応していません。Godot は Forward+ レンダラーが必要です。Mobile ではパスがシーンの色に書き込めないため、警告を出して飛ばします。Godot はブルームの変化をまだ反映しません。
 * **レンダーターゲット：** Unreal、Unity（ビルトインパイプラインと、`LiberaFxPostProcessFeature` を追加した URP）、Godot は、Procedural Material か既定のマテリアルを使う CPU・GPU・Direct のスプライトをスロットへ描き、ディストーション合成を実行します。Unreal は、Render Texture ターゲットの下の Model・Ribbon・Metaball レンダラーと Engine Material を使うスプライトを、それぞれのマテリアルでスロットへ描きます。マテリアルはアンリットか半透明に限ります（エミッシブを RGB に、不透明度を A に書きます。エンジンのメッシュの既定のマテリアルのような、ライティングする不透明のマテリアルは何も描かず、1 回ログに出します）。マテリアルのない GPU パーティクルの Ribbon は、点の色で描きます。Unity は、それぞれのマテリアルでスロットへ描きます（スロットのブレンドは、マテリアルのコピーにブレンドのプロパティを通して設定します）。Godot は、Model・Metaball・Ribbon レンダラーと Engine Material を使うスプライトを、レイヤービューを通してスロットへ描きます（それぞれの Godot マテリアルで描きます。符号付きの値と深度テストには Forward+ が必要です。Metaball の組み込みの面のようにライティングするマテリアルは、カメラに映るディレクショナル・オムニ・スポットのライトを受けますが、環境光は受けません）。Godot のディストーション合成には Forward+ が必要です（Mobile ではスロットは描きますが、合成は飛ばします）。3 つのエンジンとも、**InUse** のスロットを描くものがある間は残します。Framebuffer のレンダラーは、どのエンジンでもこれまでどおり描きます。
 * **描画順：** Global Order は、Unreal では半透明の並べ替えの優先度に、Godot ではマテリアルの `render_priority` に、Unity ではレンダーキュー（3000 + Global Order）になります。Godot と Unity では、Global Order が 0 以外のときはマテリアルのコピーで描くので、共有の Engine Material は変わりません。Unreal と Unity は描画のバウンズの中心で並べるため、並べ替える描画のバウンズは持ち主の位置を中心にした箱になり、レンダラーのバウンズを含みます（Unity はスタックの 1 つにつき 1 mm ずつカメラ側へずらします）。カリングは正しいままですが、パーティクルが持ち主から遠く離れると甘くなります。Unreal では、マテリアルのない GPU パーティクルのリボンレンダラーはシーンの半透明描画の後に描かれ、順番の外にあります。
 * **自分のマテリアルでの UV：** LIBERA FX の V は、スプライトではどのエンジンでも下へ増えます。Unity では、LIBERA FX の流れをスプライトや読み込んだモデルに使うマテリアルで V を逆にします。Unreal と Godot では、エンジンの画像をリボンに貼るマテリアルで V を逆にします。[UV](material-parameters.md#uv) を見てください。

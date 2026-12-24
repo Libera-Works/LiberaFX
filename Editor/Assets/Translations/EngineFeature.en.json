@@ -28,7 +28,6 @@
   "EngineWhy.fakeLightIsEngineLight": "A Fake Light is an engine light there.",
   "EngineWhy.fakeLightMsaa": "While MSAA is on, a Fake Light is an engine light.",
   "EngineWhy.lightsNotYet": "Not made there yet.",
-  "EngineWhy.radialBlurNotSeen": "Radial blur has not been checked in a picture yet.",
   "EngineWhy.noBloom": "The bloom change has no effect.",
   "EngineWhy.targetUnlitOrTranslucent": "Only unlit or translucent materials draw into the target.",
   "EngineWhy.targetNeedsForwardPlus": "Negative values and the depth test need Forward+.",

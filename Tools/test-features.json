@@ -788,6 +788,7 @@
         "Plugins/Unity/Editor/Tests/Host/LiberaEffectNodeVerification.cs",
         "Plugins/Godot/Tests/effect_node_smoke.gd",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaScopeTests.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaScopeTestScene.h",
         "Plugins/Unity/Editor/Tests/Renderer/LiberaScopeDrawsVerification.cs",
         "Plugins/Godot/Tests/scope_draws_smoke.gd"
       ],
@@ -2885,7 +2886,7 @@
       "tests": {
         "dotnet": ["--local-field-kinds", "--world-fields", "--past-assets"],
         "ctest": ["liberafx_world_field_gather_tests"],
-        "unreal": ["Libera.Runtime.GpuParticleFieldRead"],
+        "unreal": ["Libera.Runtime.GpuParticleFieldRead", "Libera.Runtime.GpuParticleFieldValues"],
         "godot": ["particle_field_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaParticleFieldVerification.Run"]
       },
@@ -4915,6 +4916,7 @@
         "Tests/PostProcessTests.cs",
         "Core/tests/Renderer/PostProcessTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaPostProcessTests.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaPostProcessBlurTests.cpp",
         "Plugins/Godot/Tests/post_process_smoke.gd",
         "Plugins/Unity/Editor/Tests/Renderer/LiberaPostProcessVerification.cs",
         "Editor/Assets/Nodes/PostProcessScreen.json"
@@ -4923,7 +4925,7 @@
       "tests": {
         "dotnet": ["--post-process"],
         "ctest": ["liberafx_post_process_tests"],
-        "unreal": ["Libera.Runtime.PostProcess", "Libera.Runtime.PostProcessViewBlocks"],
+        "unreal": ["Libera.Runtime.PostProcess", "Libera.Runtime.PostProcessRadialBlur", "Libera.Runtime.PostProcessViewBlocks"],
         "godot": ["post_process_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaPostProcessVerification.Run", "LiberaFx.Unity.Editor.LiberaPostProcessVerification.RunUrp"]
       },
@@ -5451,12 +5453,14 @@
         "Tests/CameraWeatherTests.cs",
         "Tests/CameraWeatherGpuTests.cs",
         "Tests/TwinFixtures.cs",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuEmitterDeltaTests.cpp",
         "Plugins/Godot/Tests/gpu_owner_jump_smoke.gd",
         "Plugins/Unity/Editor/Tests/Gpu/LiberaGpuOwnerJumpVerification.cs"
       ],
       "dependsOn": ["render-graph", "game-io", "bounds", "cpu-particles", "gpu-particles", "matrix-transforms"],
       "tests": {
         "dotnet": ["--camera-weather", "--bounds", "--particle-samples", "--render-graph"],
+        "unreal": ["Libera.Runtime.GpuOwnerJump"],
         "godot": ["gpu_owner_jump_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaGpuOwnerJumpVerification.Run"]
       },

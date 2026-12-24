@@ -30,20 +30,6 @@
       "Godot": {"is": "yes", "check": "godot:project_shader_smoke"}
     },
     {
-      "en": "[Particle Field](fields.md#field-kinds-combine-formulas-lines-moving-air-and-particles) from a GPU particle system (GPU gather and readback)",
-      "ja": "GPU パーティクルシステムから作る [Particle Field](fields.md#field-kinds-combine-formulas-lines-moving-air-and-particles)（GPU で集めて読み戻す）",
-      "Unreal": {"is": "unknown"},
-      "Unity": {"is": "yes", "check": "unity:LiberaFx.Unity.Editor.LiberaParticleFieldVerification.Run"},
-      "Godot": {"is": "yes", "check": "godot:particle_field_smoke"}
-    },
-    {
-      "en": "[GPU particle Owner Discontinuity](game-io.md) inputs",
-      "ja": "[GPU パーティクルの持ち主の不連続](game-io.md)の入力",
-      "Unreal": {"is": "unknown"},
-      "Unity": {"is": "yes", "check": "unity:LiberaFx.Unity.Editor.LiberaGpuOwnerJumpVerification.Run"},
-      "Godot": {"is": "yes", "check": "godot:gpu_owner_jump_smoke"}
-    },
-    {
       "en": "[Effect statistics](limits-and-costs.md#read-the-numbers-in-an-engine): GPU slots, instances, vertices, fluid drops",
       "ja": "[エフェクトの統計](limits-and-costs.md#read-the-numbers-in-an-engine)：GPU スロット、インスタンス、頂点、流体の取りこぼし",
       "Unreal": {"is": "limited", "from": "code"},

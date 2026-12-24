@@ -28,7 +28,6 @@
   "EngineWhy.fakeLightIsEngineLight": "Fake Light もエンジンのライトになります。",
   "EngineWhy.fakeLightMsaa": "MSAA がオンの間は、Fake Light もエンジンのライトになります。",
   "EngineWhy.lightsNotYet": "まだ作っていません。",
-  "EngineWhy.radialBlurNotSeen": "放射状のぼかしは、まだ画像で確認していません。",
   "EngineWhy.noBloom": "ブルームの変更は効きません。",
   "EngineWhy.targetUnlitOrTranslucent": "ターゲットに描けるのは、アンリットか半透明のマテリアルだけです。",
   "EngineWhy.targetNeedsForwardPlus": "負の値と深度テストには Forward+ が必要です。",

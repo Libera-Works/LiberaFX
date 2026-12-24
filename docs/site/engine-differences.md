@@ -18,8 +18,6 @@ project uses. What depends on the renderer is in
 | [The model's own space](material-parameters.md#model-space) in an Engine Material: CPU particles and Direct Draw | ✓\* | △ | ✓\* |
 | [GPU particle Constraints](gpu-particles.md#gpu-constraints) | ✓ | △ | △ |
 | [A node with a shader function](node-packs.md#own-shader-nodes) of the project | ✗\* | ✓ | ✓ |
-| [Particle Field](fields.md#field-kinds-combine-formulas-lines-moving-air-and-particles) from a GPU particle system (GPU gather and readback) | ? | ✓ | ✓ |
-| [GPU particle Owner Discontinuity](game-io.md) inputs | ? | ✓ | ✓ |
 | [Effect statistics](limits-and-costs.md#read-the-numbers-in-an-engine): GPU slots, instances, vertices, fluid drops | △\* | △\* | ? |
 | [Render views](render-graph.md#render-view): each scope draws only into the cameras that draw its view | △ | △ | △ |
 | [Large worlds](large-worlds.md): drawing far from the world origin, camera-relative in double | ✓ | △ | △ |
@@ -100,10 +98,10 @@ of node: a Procedural Texture that moves is not recognized yet.
 | [Fluid texture in a decal's material](decal-renderer.md#material) | ✓ | ? | ✗\* (1) | ✓ | ✗\* (9) | ✗ (11) | ✗ (11) | ✗\* (11) |
 | [Lights](light-renderer.md) | ✗\* (12) | ✗\* (12) | ✗\* (12) | ✗\* (12) | ✗\* (12) | ✓ | △ (13) | △ (14) |
 | [Scene Depth collision](fields.md#collide-with-the-scene-scene-depth) | ✓ | ? | ✗\* | ✓ | ✓ | ✓ | ✓ | ✗\* |
-| [Post Process Screen](engine-integration.md#post-process) | △ (15) | ? | ? | ✓ (16) | △ (17) | △ (17) | ✗\* (18) | ✗\* |
+| [Post Process Screen](engine-integration.md#post-process) | ✓ | ? | ? | ✓ (15) | △ (16) | △ (16) | ✗\* (17) | ✗\* |
 | [Render Target: sprites](render-targets.md) | ✓ | ? | ✗\* | ✓ | ✓ | ✓ | ✓ | ? |
-| [Render Target: models, ribbons and metaballs](render-targets.md) | △ (19) | ? | ✗\* | ✓ | ✓ | ✓ | △ (20) | ? |
-| [Distortion](render-targets.md) | ✓ | ? | ✗\* | ✓ (16) | ✓ | ✓ | ✗ (18) | ✗\* |
+| [Render Target: models, ribbons and metaballs](render-targets.md) | △ (18) | ? | ✗\* | ✓ | ✓ | ✓ | △ (19) | ? |
+| [Distortion](render-targets.md) | ✓ | ? | ✗\* | ✓ (15) | ✓ | ✓ | ✗ (17) | ✗\* |
 
 1. Needs Shader Model 5. The whole effect does not start.
 2. The material must be a shader that includes libera_metaball.gdshaderinc. Any other material gets the built-in look.
@@ -119,12 +117,11 @@ of node: a Procedural Texture that moves is not recognized yet.
 12. Not made there yet.
 13. While MSAA is on, a Fake Light is an engine light.
 14. A Fake Light is an engine light there.
-15. Radial blur has not been checked in a picture yet.
-16. The URP renderer needs the LIBERA FX Post Process feature.
-17. The bloom change has no effect.
-18. An effect cannot write the picture of the scene there.
-19. Only unlit or translucent materials draw into the target.
-20. Negative values and the depth test need Forward+.
+15. The URP renderer needs the LIBERA FX Post Process feature.
+16. The bloom change has no effect.
+17. An effect cannot write the picture of the scene there.
+18. Only unlit or translucent materials draw into the target.
+19. Negative values and the depth test need Forward+.
 <!-- renderer-table:end -->
 
 The marks are [the same as above](#marks). Where a part is not drawn (✗), the other
@@ -154,10 +151,6 @@ An engine of your own states its renderers in the
   ([platform scope](production-workflow.md#platform-scope)). Unreal draws in its
   LIBERA FX Preview tab, Godot in the editor's 3D viewport and Unity in the
   Scene view, both among the edited scene.
-* **GPU particle Owner Discontinuity (Unreal):** built, but no test reads the inputs
-  in a GPU particle yet.
-* **Particle Field from a GPU particle system (Unreal):** built, but no test compares
-  its values yet.
 * **Effect statistics:** CPU time, CPU particles and the runtime's counters
   are the same everywhere. Godot also reports GPU particle slots and bytes
   (with fluid grids), ribbon vertices, CPU instances, fluid drops and skipped
@@ -261,8 +254,8 @@ An engine of your own states its renderers in the
   not count; one that updates *When Visible* or *Once* always counts, because
   Godot does not tell whether it draws. Unity's GPU cards are evaluated for
   any camera that sees them, even while skipped.
-* **Post Process Screen:** in Unreal, radial blur is not yet verified visually. Unity is verified with the built-in pipeline;
-  the URP feature has not run yet, and HDRP is not supported. Godot needs the
+* **Post Process Screen:** Unity draws it in the built-in pipeline and in URP
+  with `LiberaFxPostProcessFeature`; HDRP is not supported. Godot needs the
   Forward+ renderer: on Mobile the pass cannot write the scene colour, so it
   is skipped with a warning. Godot does not apply the bloom change yet.
 * **Render targets:** Unreal and Unity (built-in pipeline and URP with
