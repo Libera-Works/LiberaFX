@@ -43,12 +43,17 @@ def projects(repository: Path) -> list[Path]:
 def copy_sources(repository: Path, managed: Path) -> Path:
     """Copies the test project and the projects it references without bin and obj, each at its place in the repository, so that
     restore and build stay in the artifact directory. Returns the project."""
-    for source in (project.parent for project in projects(repository)):
-        for file in source.rglob('*'):
-            if file.suffix in SOURCES and file.is_file() and not {'bin', 'obj'} & set(file.relative_to(source).parts):
-                copy = managed / file.relative_to(repository.resolve())
-                copy.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(file, copy)
+    for project in projects(repository):
+        source = project.parent
+        files = [file for file in source.rglob('*')
+                 if file.suffix in SOURCES and file.is_file() and not {'bin', 'obj'} & set(file.relative_to(source).parts)]
+        # A project may also build a file from elsewhere into itself, such as a shader that it reads.
+        built_in = [element.get('Include') for element in ElementTree.parse(project).iter('EmbeddedResource')]
+        files += [file.resolve() for include in built_in if include for file in source.glob(include.replace('\\', '/'))]
+        for file in files:
+            copy = managed / file.relative_to(repository.resolve())
+            copy.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(file, copy)
     # #291: the tests read their expected values from Core (liberafx_native). The copied project imports the checkout's native
     # build rule, so the library is built (incrementally, under its lock) in the checkout and copied beside the tests.
     project = managed / TEST_PROJECT
