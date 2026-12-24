@@ -388,6 +388,19 @@ def every_generator() -> None:
             check('generated-code' in selection(made_up).selected, f'{made_up} does not select generated-code, but {script} --check reads it.')
 
 
+def written_in_sizes() -> None:
+    """A C# file of the Unity package with the size of a C struct written in selects the native test that compares them. The pattern
+    is the one of that test."""
+    source = read('Core/tests/Interop/UnityStructSizesTests.cpp')
+    size = re.compile(re.search(r'kSize = std::regex\(\s*R"\((.*?)\)"\);', source, re.S)[1])
+    root = paths.REPOSITORY / 'Plugins/Unity'
+    files = [path.relative_to(paths.REPOSITORY).as_posix() for path in root.rglob('*.cs') if size.search(path.read_text(encoding='utf-8-sig'))]
+    check(len(files) > 5, f'Only {files} have the size of a C struct written in: the pattern reads nothing any more.')
+    for path in files:
+        check('native-ctest' in selection(path).selected, f'{path} has the size of a C struct written in, but does not select native-ctest: '
+              'add it to the rule of the struct sizes in Tools/test-impact.json.')
+
+
 def narrowed_files() -> None:
     """--check refuses a feature that owns a file of ownership.everything without a written reason: only the feature's tests ran
     for it then, and nobody noticed."""
@@ -561,6 +574,7 @@ def main() -> int:
     switch_blocks()
     generated_code()
     every_generator()
+    written_in_sizes()
     narrowed_files()
     system_scripts()
     smoke_packages()
