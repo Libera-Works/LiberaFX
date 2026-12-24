@@ -273,6 +273,8 @@ public:
     // Previews and tests (_play_package, _advance, _advance_together): package bytes without a LiberaFxPackage. Replaces
     // what plays; bytes that cannot play leave it playing.
     int play_package(const PackedByteArray& packageBytes);
+    // Every engine asset the package names, in every scope and renderer (LiberaFxGodotAssetOverride.cpp); for liberafx_resource_adapter.gd.
+    static godot::PackedStringArray _package_resources(const PackedByteArray& packageBytes);
 
     int advance(double delta);
     // #179: advances this player and `others` (LiberaFxEffects of the same tree) by delta in one frame of the

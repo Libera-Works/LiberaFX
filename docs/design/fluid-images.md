@@ -137,9 +137,16 @@ of 1024 x 1024 are the most at that size.
 Sprites take their texture from the engine's assets, never from a file of the editor (`sprite-animation.md`).
 
 - Unity and Godot import a PNG by themselves when it lies in the project's folder. Unreal needs an import.
-- So the sheet is sent to the connected engine, whose plugin puts it into the project and answers with the asset's path. The
-  import settings go with it: sRGB, straight alpha, clamp. This path does not exist yet; it is step 3.
-- Until then the user imports the PNG, and *Make a sprite of it* asks for the texture.
+- **Where the project lies** is said by the engine when it connects (`hello.projectFolder`). The window proposes
+  `LiberaPictures` in it (Unity: `Assets/LiberaPictures`) when exactly one engine is connected and the folder is a project
+  on this computer. The folder that the card used last comes first, and an effect that itself lies in a Godot or Unity project
+  keeps its `Baked`.
+- **The import is asked for** (#450): the editor writes the PNG into the project and sends `asset_import` with the file; no picture goes
+  over the connection. The plugin imports it and answers with the asset's path. A new sheet is sRGB, straight alpha, clamped and
+  not scaled. An asset that was there keeps the settings the user gave it, and gets the new picture.
+- Unreal: `/Game/LiberaPictures/<name>`, not saved: the user saves it like every new asset. An asset of that name which came
+  from another file is not replaced.
+- Only a sheet with straight alpha is imported, not single pictures. When the import fails, the files are written all the same and the window says why.
 - The sprite: one particle, life = the length, size = the size of the box, Frame blending on, the brightness in its colour.
 
 ## 8. Steps
@@ -147,7 +154,7 @@ Sprites take their texture from the engine's assets, never from a file of the ed
 1. **The writer** and its tests: built.
 2. **The engine's pictures**: the larger request, Godot first, then Unity and Unreal; the dialog, the progress, MCP
    (now `libera_write_pictures`). The command line has no engine, so it can not draw; it follows only if the CPU way is built.
-3. **To the sprite**: sending the sheet to the engine, *Make a sprite of it*.
+3. **To the sprite**: built (#425, #450).
 4. **Later, each an issue of its own**: a whole effect with particles (the request can do it, the box and the light need thought);
    movement between frames (motion vectors) for fewer frames; EXR.
 
@@ -185,5 +192,17 @@ The same window (`WritePicturesWindow`), settings, writer and MCP tool. `Picture
 - **The timing stays** when the same pictures are written again in the same number: known by the name of the sheet, in the open
   sprite editor or in the sprite of the effect. The cells keep their ids and follow the new tiles.
 - **The texture.** Written into the project of a connected Godot or Unity, the PNG has a known asset path, and the sprite editor
-  chooses it. The editor does not know where a connected engine's project lies, so it can not propose that folder; for this
-  the engines would have to say it. Unreal needs an import (section 7).
+  chooses it. In Unreal it is the path that the import answers with (section 7).
+- **Drawn in blocks of 16 lines**, on all cores, whatever the shape (#450). Pictures that were not square were drawn pixel by pixel before. Measured on 2026-12-24
+  (`CommentImageSmokeTests --write-pictures-timings`; another program used a little of the CPU at the start, so read the times as about right):
+
+  | One picture | In lines | Pixel by pixel | 64 pictures, with the PNG |
+  |---|---|---|---|
+  | 256 x 256 | 1.1 ms | 1.7 ms | 0.55 s |
+  | 512 x 256 | 1.7 ms | 1.5 ms | 0.81 s |
+  | 512 x 512 | 2.8 ms | 3.1 ms | 1.62 s |
+  | 2048 x 1024 | 10.2 ms | 17.7 ms | not measured (one: 0.19 s) |
+  | 2048 x 2048 | 17.8 ms | 33.3 ms | not measured (one: 0.36 s) |
+
+  Large pictures are drawn in about half the time; small ones hardly differ. Most of the waiting is not the drawing: 64 pictures of
+  512 x 512 take 0.2 s to draw and 1.6 s in all.

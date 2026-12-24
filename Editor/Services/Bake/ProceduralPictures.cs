@@ -72,25 +72,12 @@ public static class ProceduralPictures
     {
         int gutter = settings.Gutter, width = settings.Width - 2 * gutter, height = settings.Height - 2 * gutter;
         var options = new ParallelOptions { CancellationToken = cancellation };
-        if (width != height)
-        {
-            Parallel.For(0, settings.Height, options, y =>
-            {
-                var rgba = new float[4];
-                for (var x = 0; x < settings.Width; x++)
-                {
-                    Sample(program, settings, x, y, time, rgba);
-                    rgba.CopyTo(light, (y * settings.Width + x) * 4);
-                }
-            });
-            return;
-        }
         const int band = 16;
         Parallel.For(0, (height + band - 1) / band, options, part =>
         {
             int first = part * band, lines = Math.Min(band, height - first);
             var rgba = new float[width * lines * 4];
-            program.Draw(width, first, lines, time, rgba);
+            program.Draw(width, height, first, lines, time, rgba);
             for (var line = 0; line < lines; line++)
                 rgba.AsSpan(line * width * 4, width * 4).CopyTo(light.AsSpan(((first + line + gutter) * settings.Width + gutter) * 4));
         });

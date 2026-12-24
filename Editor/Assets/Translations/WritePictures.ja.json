@@ -35,6 +35,8 @@
   "WritePictures.Working": "エンジンが描いています… {0} %",
   "WritePictures.Cancelled": "キャンセルしました。ファイルは書き出していません。",
   "WritePictures.Done": "書き出しました：{0}",
+  "WritePictures.Imported": "{0} に取り込みました: {1}",
+  "WritePictures.NotImported": "エンジンがシートを取り込めませんでした: {0}",
   "WritePictures.Brightness": "光が絵に入る明るさを超えています。スプライトの色に {0} を掛けてください。",
   "WritePictures.Sprite": "スプライトの大きさ：{0} x {1} m。",
   "WritePictures.Cut": "流体が絵の端に届き、そこで切れています。",

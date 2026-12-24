@@ -181,6 +181,7 @@ void LiberaFxEffect::_bind_methods()
 {
     godot::ClassDB::bind_method(godot::D_METHOD("set_package", "package"), &LiberaFxEffect::set_package);
     godot::ClassDB::bind_method(godot::D_METHOD("get_package"), &LiberaFxEffect::get_package);
+    godot::ClassDB::bind_static_method("LiberaFxEffect", godot::D_METHOD("_package_resources", "package_bytes"), &LiberaFxEffect::_package_resources);
     ADD_PROPERTY(godot::PropertyInfo(godot::Variant::OBJECT, "package", godot::PROPERTY_HINT_RESOURCE_TYPE, "LiberaFxPackage"),
         "set_package", "get_package");
     godot::ClassDB::bind_method(godot::D_METHOD("set_autoplay", "enabled"), &LiberaFxEffect::set_autoplay);

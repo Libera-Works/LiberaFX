@@ -143,7 +143,18 @@ namespace LiberaFx.Unity
         internal static void AddMissingBindings(LiberaFxUnityBindingLookup lookup, byte[] package,
             LiberaFxUnityBindingAsset bindings)
         {
-            if (libera_package_engine_asset_count(package, (ulong)package.LongLength, out var count) != NativeResult.Ok) return;
+            foreach (var (kind, identity) in EngineAssets(package))
+            {
+                if (lookup.Has(kind, identity)) continue;
+                var found = Resolve(kind, identity, bindings);
+                if (found) lookup.AddResolved(kind, identity, found);
+            }
+        }
+
+        /// <summary>Every engine asset the package names, in every scope and renderer (LIBERA_ENGINE_ASSET_* kind and identity).</summary>
+        internal static IEnumerable<(uint Kind, string Identity)> EngineAssets(byte[] package)
+        {
+            if (libera_package_engine_asset_count(package, (ulong)package.LongLength, out var count) != NativeResult.Ok) yield break;
             var buffer = new byte[512];
             for (var index = 0u; index < count; ++index)
             {
@@ -155,11 +166,7 @@ namespace LiberaFx.Unity
                     result = libera_package_engine_asset(package, (ulong)package.LongLength, index, out kind, buffer,
                         (ulong)buffer.Length, out bytes);
                 }
-                if (result != NativeResult.Ok) continue;
-                var identity = Encoding.UTF8.GetString(buffer, 0, (int)bytes);
-                if (lookup.Has(kind, identity)) continue;
-                var found = Resolve(kind, identity, bindings);
-                if (found) lookup.AddResolved(kind, identity, found);
+                if (result == NativeResult.Ok) yield return (kind, Encoding.UTF8.GetString(buffer, 0, (int)bytes));
             }
         }
 

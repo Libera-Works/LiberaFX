@@ -213,9 +213,9 @@ LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_s
 LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_draw_lines(
     const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount, double time,
     uint32_t firstLine, uint32_t lineCount, LiberaProceduralPixelSampleTexture sampleTexture, void* context, float* rgba);
-/* The same for a picture with another number of pixels a side (an editor's small picture), and for a particle or null. */
+/* The same for a picture of width x height pixels (an editor's small picture, a tile of a sheet), and for a particle or null. */
 LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_draw_sized_lines(
-    const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount, double time, uint32_t size,
+    const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount, double time, uint32_t width, uint32_t height,
     uint32_t firstLine, uint32_t lineCount, LiberaProceduralPixelSampleTexture sampleTexture, void* context,
     const LiberaParticleMaterialValues* particle, float* rgba);
 

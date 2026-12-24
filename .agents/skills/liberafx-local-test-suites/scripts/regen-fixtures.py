@@ -83,6 +83,7 @@ WRITERS = [
     ['--spawnable-hierarchy-extra-fixtures', 'hier-extra'],
     ['--point-set-fixtures', 'point-set'],
     ['--asset-pick', 'asset-pick'],
+    ['--written-picture-import', 'written-picture'],
     ['--unity-gpu-fixtures', 'unity-gpu'],
     ['--model-material-animation', 'model-material'],
     ['--billboard-groups', 'billboard'],

@@ -49,9 +49,14 @@ public sealed partial class GraphWorkspaceViewModel
     /// <summary>#400: where the pictures of a card go at first; null until the project is saved.</summary>
     public string? PictureFolder() => _document.ProjectAssetRootFolder();
 
-    /// <summary>#425: where the pictures of this card went the last time, or where they go at first.</summary>
-    public string? PictureFolder(GraphNodeSnapshot node) =>
-        PictureCardSettings.Read(node)?.FullFolder(_document.ProjectFolder()) is { } last && Path.IsPathFullyQualified(last) ? last : PictureFolder();
+    /// <summary>
+    /// #425: where the pictures of this card went the last time, or where they go at first: into the project of the connected
+    /// engine (#450), unless the effect itself lies in a project that imports them there.
+    /// </summary>
+    public string? PictureFolder(GraphNodeSnapshot node, string? engineFolder = null) =>
+        PictureCardSettings.Read(node)?.FullFolder(_document.ProjectFolder()) is { } last && Path.IsPathFullyQualified(last) ? last
+            : engineFolder is null || PictureFolder() is { } beside && Services.Assets.EngineProjectFile.AssetPath(Path.Combine(beside, "A.png")) is not null
+                ? PictureFolder() : engineFolder;
 
     /// <summary>#425: the settings of a writing stay with the card, as one undo step; nothing happens when they are the same.</summary>
     public void KeepPictureSettings(PictureWriteRequest request)

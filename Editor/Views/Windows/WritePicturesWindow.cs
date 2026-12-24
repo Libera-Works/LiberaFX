@@ -90,7 +90,7 @@ public sealed class WritePicturesWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
         _name.Text = start.Name;
-        _folder.Text = graph.PictureFolder(node) ?? "";
+        _folder.Text = graph.PictureFolder(node, main.PreviewAssets.ProjectPicturesFolder) ?? "";
         _output.ItemsSource = new[] { T("Output.Sheet"), T("Output.Files") };
         _alpha.ItemsSource = new[] { T("Alpha.Straight"), T("Alpha.Premultiplied") };
         IReadOnlyList<FluidPictureView> views = _texture ? [] : FluidPictures.Views(node);
@@ -233,6 +233,8 @@ public sealed class WritePicturesWindow : Window
             {
                 T("Done", result.Pictures.Files.Count == 1 ? result.Pictures.Files[0] : result.Pictures.DescriptionFile)
             };
+            if (result.Imported is { } asset) lines.Add(T("Imported", asset.Engine, asset.Path));
+            else if (result.ImportError is { } reason) lines.Add(T("NotImported", MessageLocalization.Error(reason)));
             if (written.WidthMetres > 0) lines.Add(T("Sprite", Number(written.WidthMetres), Number(written.HeightMetres)));
             if (written.Brightness > 1) lines.Add(T("Brightness", Number(written.Brightness)));
             if (result.Pictures.CutAtEdge) lines.Add(T("Cut"));

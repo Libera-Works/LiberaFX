@@ -55,13 +55,13 @@ internal sealed class ProceduralPixelEvaluator : IDisposable
     }
 
     /// <summary>
-    /// Lines of a picture of size x size pixels, 4 values a pixel. Core checks the program at each call, and a long table takes
+    /// Lines of a picture of width x height pixels, 4 values a pixel. Core checks the program at each call, and a long table takes
     /// longer to check than a pixel to draw: ask for many lines at once.
     /// </summary>
-    public void Draw(int size, int firstLine, int lines, double time, float[] rgba, nint sampler = 0)
+    public void Draw(int width, int height, int firstLine, int lines, double time, float[] rgba, nint sampler = 0)
     {
-        if (rgba.Length < size * lines * 4) throw new ArgumentException("The lines do not fit.", nameof(rgba));
-        var result = _draw(_program, _program + ProgramBytes, _rows, time, (uint)size, (uint)firstLine, (uint)lines, sampler, 0, _particle, rgba);
+        if (rgba.Length < width * lines * 4) throw new ArgumentException("The lines do not fit.", nameof(rgba));
+        var result = _draw(_program, _program + ProgramBytes, _rows, time, (uint)width, (uint)height, (uint)firstLine, (uint)lines, sampler, 0, _particle, rgba);
         if (result != 0) throw new InvalidDataException("The procedural preview could not evaluate the pixel program (" + result + ").");
     }
 
@@ -76,7 +76,7 @@ internal sealed class ProceduralPixelEvaluator : IDisposable
     private delegate int SampleParticleValues(nint program, nint rows, uint count, float u, float v, double time,
         nint sampler, nint context, nint particle, [Out] float[] rgba);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int DrawLines(nint program, nint rows, uint count, double time, uint size, uint firstLine, uint lineCount,
+    private delegate int DrawLines(nint program, nint rows, uint count, double time, uint width, uint height, uint firstLine, uint lineCount,
         nint sampler, nint context, nint particle, [Out] float[] rgba);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     internal delegate int SampleTexture(nint context, uint slot, float u, float v, nint rgbaPtr);

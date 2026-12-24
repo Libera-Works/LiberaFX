@@ -145,11 +145,13 @@ public sealed partial class SpriteEditorViewModel
         return moved;
     }
 
-    // Godot and Unity import a picture that lies in their project, so its path is known. Null: the user chooses the texture.
+    // The engine told the path when it imported the picture (#450), or the place in its project tells it. Null: the user chooses the texture.
     private string? SelectImported(string file)
     {
-        if (EngineProjectFile.AssetPath(file) is not { } asset) return null;
         Catalog.RefreshPeers();
+        if (_main.PreviewAssets.Imported(file) is { } imported)
+            return SelectInitialAsset(imported.Peer, new(imported.Path, Path.GetFileNameWithoutExtension(file), "texture", imported.Engine)) ? imported.Path : null;
+        if (EngineProjectFile.AssetPath(file) is not { } asset) return null;
         bool Fits(Guid peer) => _main.PreviewAssets.EngineOf(peer) == asset.Engine;
         var peer = Catalog.SelectedPeer is { } chosen && Fits(chosen.ClientId) ? chosen : Catalog.Peers.FirstOrDefault(item => Fits(item.ClientId));
         return peer is not null && SelectInitialAsset(peer.ClientId, new(asset.Path, Path.GetFileNameWithoutExtension(file), "texture", asset.Engine)) ? asset.Path : null;

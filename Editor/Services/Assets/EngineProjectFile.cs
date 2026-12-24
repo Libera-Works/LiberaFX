@@ -15,4 +15,22 @@ public static class EngineProjectFile
         }
         return null;
     }
+
+    /// <summary>#450: the folder in an engine's project for pictures that LIBERA FX writes; null: no such project is on this computer.</summary>
+    public static string? PicturesFolder(string? engine, string? project)
+    {
+        // The engine names the folder itself. It may run on another computer: only a project that is really here counts.
+        if (project is not { Length: > 2 } || !Path.IsPathFullyQualified(project) || project.StartsWith(@"\\", StringComparison.Ordinal) ||
+            project.StartsWith("//", StringComparison.Ordinal) || !Directory.Exists(project)) return null;
+        project = Path.GetFullPath(project);
+        return engine switch
+        {
+            "Godot" when File.Exists(Path.Combine(project, "project.godot")) => Path.Combine(project, FolderName),
+            "Unity" when File.Exists(Path.Combine(project, "ProjectSettings", "ProjectVersion.txt")) => Path.Combine(project, "Assets", FolderName),
+            "Unreal" when Directory.EnumerateFiles(project, "*.uproject").Any() => Path.Combine(project, FolderName),
+            _ => null
+        };
+    }
+
+    private const string FolderName = "LiberaPictures";
 }

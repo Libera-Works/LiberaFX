@@ -63,11 +63,16 @@ void testLines()
     // A picture of another size.
     auto few = std::vector<float>(24 * 2 * 4);
     const auto sized = [&](std::uint32_t first) {
-        return libera_procedural_pixel_draw_sized_lines(&program.pixel, program.rows.data(), rowCount, 0, 24, first, 2, nullptr, nullptr, nullptr, few.data());
+        return libera_procedural_pixel_draw_sized_lines(&program.pixel, program.rows.data(), rowCount, 0, 24, 24, first, 2, nullptr, nullptr, nullptr, few.data());
     };
     LIBERAFX_CHECK(sized(6) == LIBERA_OK && sized(23) == LIBERA_INVALID_ARGUMENT);
     const auto wanted = pixel(program, 5.5f / 24.0f, 7.5f / 24.0f);
     LIBERAFX_CHECK(std::memcmp(wanted.data(), few.data() + (24 + 5) * 4, sizeof(float) * 4) == 0);
+    // #450: a picture that is not square.
+    LIBERAFX_CHECK(libera_procedural_pixel_draw_sized_lines(&program.pixel, program.rows.data(), rowCount, 0, 24, 10, 8, 2, nullptr, nullptr, nullptr,
+        few.data()) == LIBERA_OK);
+    const auto wide = pixel(program, 5.5f / 24.0f, 9.5f / 10.0f);
+    LIBERAFX_CHECK(std::memcmp(wide.data(), few.data() + (24 + 5) * 4, sizeof(float) * 4) == 0);
 }
 
 void testFixture()

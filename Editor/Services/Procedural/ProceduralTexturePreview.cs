@@ -59,7 +59,7 @@ internal static class ProceduralTexturePreview
                 if (y % band == 0)
                 {
                     cancellation.ThrowIfCancellationRequested();
-                    program.Draw(size, y, Math.Min(band, size - y), time, drawn, samplerPtr);
+                    program.Draw(size, size, y, Math.Min(band, size - y), time, drawn, samplerPtr);
                 }
                 for (var x = 0; x < size; x++)
                 {

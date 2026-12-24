@@ -122,6 +122,16 @@
       "timeoutSeconds": 600,
       "$comment": "#344: CPU (GPU chain and CPU path), GPU and Direct Draw sprites with a lit Engine Material are as bright as an engine quad that faces the camera, and dark when the light is behind."
     },
+    "LiberaFx.Unity.Editor.LiberaWrittenPictureVerification.Run": {
+      "group": true,
+      "loop": true,
+      "env": {
+        "LIBERAFX_WRITTEN_PICTURE_FIXTURES": "{fixtures}/written-picture"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "$comment": "#450: a written sheet is imported on request, and its sprite plays the four pictures from the imported package."
+    },
     "LiberaFx.Unity.Editor.LiberaUnitsVerification.Run": {
       "group": true,
       "env": {

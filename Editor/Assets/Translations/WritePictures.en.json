@@ -35,6 +35,8 @@
   "WritePictures.Working": "The engine draws… {0} %",
   "WritePictures.Cancelled": "Cancelled. No file was written.",
   "WritePictures.Done": "Written: {0}",
+  "WritePictures.Imported": "Imported into {0}: {1}",
+  "WritePictures.NotImported": "The engine did not import the sheet: {0}",
   "WritePictures.Brightness": "The light is brighter than a picture can hold: multiply the sprite's color by {0}.",
   "WritePictures.Sprite": "Sprite size: {0} x {1} m.",
   "WritePictures.Cut": "The fluid reaches the edge of the picture and is cut off there.",

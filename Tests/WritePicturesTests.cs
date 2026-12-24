@@ -8,6 +8,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Bake;
 using LiberaFx.Services.Mcp;
+using LiberaFx.Services.Procedural;
 using LiberaFx.Services.Samples;
 using LiberaFx.Services.Settings;
 using LiberaFx.Services.Sprite;
@@ -41,11 +42,45 @@ internal static class WritePicturesTests
         Console.WriteLine("Write pictures PASS: time and size of a texture's pictures, empty tile, card settings, track, dark frame, window, MCP.");
     }
 
+    private static IEnumerable<GraphNodeSnapshot> Everything(GraphSnapshot graph) =>
+        graph.Nodes.SelectMany(node => node.ChildGraph is { } child ? Everything(child).Prepend(node) : [node]);
+
+    /// <summary>#450: how long pictures take. Prints; nothing is compared. "Pixel by pixel" is how pictures that are not square were drawn before.</summary>
+    public static void Timings()
+    {
+        var root = Directory.CreateTempSubdirectory("liberafx-write-pictures-").FullName;
+        try
+        {
+            var flame = Everything(LiberaFx.Services.Samples.ParticleSamples.Create("DarkFlame")).First(node => ProceduralResourceSchema.Name(node.Kind) == "ProceduralTexture");
+            foreach (var (name, texture) in new[] { ("a simple texture that moves", Texture(Moving())), ("the flame texture of a sample", flame) })
+            {
+                foreach (var (width, height, frames) in new[] { (256, 256, 64), (256, 128, 64), (512, 512, 64), (512, 256, 64), (2048, 2048, 1), (2048, 1024, 1) })
+                {
+                    var clock = System.Diagnostics.Stopwatch.StartNew();
+                    ProceduralPictures.Write(texture, new() { Name = "Time", Width = width, Height = height, Frames = frames, Seconds = 1 }, root, true);
+                    var written = clock.Elapsed.TotalSeconds;
+                    using var program = new ProceduralPixelEvaluator(Convert.FromBase64String(ProceduralTexturePreview.Key(texture)), new float[ProceduralPixelEvaluator.ParticleValues]);
+                    clock.Restart();
+                    Parallel.For(0, height / 16, part => program.Draw(width, height, part * 16, 16, .5, new float[width * 16 * 4]));
+                    var lines = clock.Elapsed.TotalMilliseconds;
+                    clock.Restart();
+                    Parallel.For(0, height, y =>
+                    {
+                        var rgba = new float[4];
+                        for (var x = 0; x < width; x++) program.Sample((x + .5f) / width, (y + .5f) / height, .5, rgba);
+                    });
+                    Console.WriteLine($"{name}, {frames} x {width} x {height}: written in {written:0.00} s; one picture {lines:0.0} ms in lines, {clock.Elapsed.TotalMilliseconds:0.0} ms pixel by pixel");
+                }
+            }
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
     private static ProceduralPixelOperation Pixel(uint kind, params float[] values) =>
         ProceduralResourceSchema.CreatePixel(kind, 0) with { InputA = 0, InputB = 0, Values = [.. values, .. new float[12 - values.Length]] };
 
     // Red is u, green the time, blue 0.5, and the alpha 1 or a round spot that does not reach the edge.
-    private static ProceduralRecipe Moving(bool spot = false) => new()
+    internal static ProceduralRecipe Moving(bool spot = false) => new()
     {
         Operations =
         [

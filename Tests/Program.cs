@@ -200,10 +200,22 @@ internal static class Program
             WritePicturesTests.Capture(writtenPicturesDirectory);
             return;
         }
+        if (args is ["--written-picture-import"] or ["--written-picture-import", _])
+        {
+            InitializeIsolatedUi();
+            WrittenPictureImportTests.Run(args.Length == 2 ? args[1] : null);
+            return;
+        }
         if (args is ["--write-pictures"])
         {
             InitializeIsolatedUi();
             WritePicturesTests.Run();
+            return;
+        }
+        if (args is ["--write-pictures-timings"]) // by hand, under the lock "measure"
+        {
+            InitializeIsolatedUi();
+            WritePicturesTests.Timings();
             return;
         }
         if (args is ["--preview-pictures"])

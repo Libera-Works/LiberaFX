@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Text;
 using LiberaFx.Unity;
 using UnityEditor;
 using UnityEditor.AssetImporters;
@@ -10,34 +9,13 @@ using UnityEngine;
 namespace LiberaFx.Unity.Editor
 {
     // The supported package extension and LFXP envelope must agree.
-    [ScriptedImporter(5, new[] { "lfxp" })]
+    [ScriptedImporter(6, new[] { "lfxp" })]
     public sealed partial class LiberaFxSpawnableImporter : ScriptedImporter
     {
         [SerializeField] private LiberaFxUnityRenderAssetBinding[] resourceOverrides = Array.Empty<LiberaFxUnityRenderAssetBinding>();
         [SerializeField] private LiberaFxUnityMaterialBinding[] materialOverrides = Array.Empty<LiberaFxUnityMaterialBinding>();
         // #244: the library bound to each soft Point Set library slot (entry i = slot i).
         [SerializeField] private LiberaFxLibraryAsset[] softLibraries = Array.Empty<LiberaFxLibraryAsset>();
-
-        [Serializable]
-        private sealed class ImportRenderMaterial
-        {
-            public string path;
-        }
-
-        [Serializable]
-        private sealed class ImportRenderNode
-        {
-            public string kind;
-            public string assetPath;
-            public string assetIdentity;
-            public ImportRenderMaterial[] materials;
-        }
-
-        [Serializable]
-        private sealed class ImportRenderConfig
-        {
-            public ImportRenderNode[] nodes;
-        }
 
         public override void OnImportAsset(AssetImportContext context)
         {
@@ -69,77 +47,28 @@ namespace LiberaFx.Unity.Editor
         {
             var assets = new List<LiberaFxUnityRenderAssetBinding>();
             var materials = new List<LiberaFxUnityMaterialBinding>();
-            var seenIdentities = new HashSet<string>(StringComparer.Ordinal);
-            var seenMaterials = new HashSet<string>(StringComparer.Ordinal);
-            using var host = new NativeSpawnableHost(bytes);
-            if (host.GetRootPayload(SpawnableTemplatePayloadKind.RenderConfiguration, out var rootRender) == NativeResult.Ok)
-                CollectFromRenderJson(rootRender, context, seenIdentities, seenMaterials, assets, materials);
-            if (host.GetTemplateCount(out var templateCount) == NativeResult.Ok)
+            // #450: Core lists them, as for a transferred package: the texture of a sprite too, not only what a model names.
+            foreach (var (kind, identity) in LiberaFxAssetOverride.EngineAssets(bytes))
             {
-                for (var i = 0u; i < templateCount; i++)
+                var found = LoadEngineObject(identity, context, out _);
+                if (kind == LiberaFxAssetOverride.MaterialKind)
                 {
-                    if (host.GetTemplateId(i, out var templateId) == NativeResult.Ok &&
-                        host.GetTemplatePayload(templateId, SpawnableTemplatePayloadKind.RenderConfiguration, out var tplRender) == NativeResult.Ok)
-                        CollectFromRenderJson(tplRender, context, seenIdentities, seenMaterials, assets, materials);
+                    if (found is Material material)
+                        materials.Add(new LiberaFxUnityMaterialBinding
+                        {
+                            assetIdentity = identity,
+                            material = material,
+                            parameterMappings = Array.Empty<LiberaFxUnityMaterialPropertyBinding>()
+                        });
+                    continue;
                 }
+                var mesh = found as Mesh ?? (found is GameObject prefab ? prefab.GetComponentInChildren<MeshFilter>()?.sharedMesh : null);
+                var texture = found as Texture2D;
+                if (mesh == null && texture == null || assets.Exists(item => item.assetIdentity == identity)) continue;
+                assets.Add(new LiberaFxUnityRenderAssetBinding { assetIdentity = identity, mesh = mesh, texture = texture });
             }
             resolvedAssets = assets.ToArray();
             resolvedMaterials = materials.ToArray();
-        }
-
-        private static void CollectFromRenderJson(byte[] renderBytes, AssetImportContext context,
-            HashSet<string> seenIdentities, HashSet<string> seenMaterials,
-            List<LiberaFxUnityRenderAssetBinding> assets, List<LiberaFxUnityMaterialBinding> materials)
-        {
-            if (renderBytes == null || renderBytes.Length == 0) return;
-            ImportRenderConfig config = null;
-            try { config = JsonUtility.FromJson<ImportRenderConfig>(Encoding.UTF8.GetString(renderBytes)); }
-            catch (ArgumentException) { return; }
-            if (config?.nodes == null) return;
-            foreach (var node in config.nodes)
-            {
-                if (node == null) continue;
-                var identity = !string.IsNullOrEmpty(node.assetPath) ? node.assetPath : node.assetIdentity;
-                if (!string.IsNullOrEmpty(identity) &&
-                    !identity.StartsWith("builtin:", StringComparison.Ordinal) &&
-                    seenIdentities.Add(identity))
-                {
-                    var obj = LoadEngineObject(identity, context, out _);
-                    if (obj != null)
-                    {
-                        var mesh = obj as Mesh ?? (obj is GameObject go ? go.GetComponentInChildren<MeshFilter>()?.sharedMesh : null);
-                        var tex = obj as Texture2D;
-                        if (mesh != null || tex != null)
-                        {
-                            assets.Add(new LiberaFxUnityRenderAssetBinding
-                            {
-                                assetIdentity = identity,
-                                mesh = mesh,
-                                texture = tex
-                            });
-                        }
-                    }
-                }
-                if (node.materials != null)
-                {
-                    foreach (var matEntry in node.materials)
-                    {
-                        if (matEntry == null || string.IsNullOrEmpty(matEntry.path) ||
-                            matEntry.path.StartsWith("builtin:", StringComparison.Ordinal) ||
-                            !seenMaterials.Add(matEntry.path)) continue;
-                        var mat = LoadEngineObject(matEntry.path, context, out _) as Material;
-                        if (mat != null)
-                        {
-                            materials.Add(new LiberaFxUnityMaterialBinding
-                            {
-                                assetIdentity = matEntry.path,
-                                material = mat,
-                                parameterMappings = Array.Empty<LiberaFxUnityMaterialPropertyBinding>()
-                            });
-                        }
-                    }
-                }
-            }
         }
 
         private static UnityEngine.Object LoadEngineObject(string identity, AssetImportContext context, out string assetPath)
@@ -159,7 +88,7 @@ namespace LiberaFx.Unity.Editor
             var reported = new HashSet<string>(StringComparer.Ordinal);
             foreach (var problem in asset.CheckDependencies(context.assetPath))
                 if (reported.Add(problem)) context.LogImportWarning("LIBERA FX: " + problem);
-            foreach (var identity in RendererIdentities(bytes))
+            foreach (var (_, identity) in LiberaFxAssetOverride.EngineAssets(bytes))
             {
                 bool Covered(string key) =>
                     LiberaFxEngineAssetIdentity.LoadInEditor(key, out _) != null ||
@@ -168,40 +97,6 @@ namespace LiberaFx.Unity.Editor
                 if (!Covered(identity) && reported.Add(LiberaFxEffectAsset.MissingText(context.assetPath, identity)))
                     context.LogImportWarning("LIBERA FX: " + LiberaFxEffectAsset.MissingText(context.assetPath, identity));
             }
-        }
-
-        // Engine asset identities the package's renderers name (not the built-in ones).
-        private static List<string> RendererIdentities(byte[] bytes)
-        {
-            var identities = new List<string>();
-            void Collect(byte[] render)
-            {
-                if (render == null || render.Length == 0) return;
-                ImportRenderConfig config;
-                try { config = JsonUtility.FromJson<ImportRenderConfig>(Encoding.UTF8.GetString(render)); }
-                catch (ArgumentException) { return; }
-                if (config?.nodes == null) return;
-                foreach (var node in config.nodes)
-                {
-                    if (node == null) continue;
-                    var identity = !string.IsNullOrEmpty(node.assetPath) ? node.assetPath : node.assetIdentity;
-                    if (!string.IsNullOrEmpty(identity) && !identity.StartsWith("builtin:", StringComparison.Ordinal) && !identities.Contains(identity))
-                        identities.Add(identity);
-                    if (node.materials == null) continue;
-                    foreach (var material in node.materials)
-                        if (material != null && !string.IsNullOrEmpty(material.path) && !material.path.StartsWith("builtin:", StringComparison.Ordinal) &&
-                            !identities.Contains(material.path))
-                            identities.Add(material.path);
-                }
-            }
-            using var host = new NativeSpawnableHost(bytes);
-            if (host.GetRootPayload(SpawnableTemplatePayloadKind.RenderConfiguration, out var root) == NativeResult.Ok) Collect(root);
-            if (host.GetTemplateCount(out var count) == NativeResult.Ok)
-                for (var i = 0u; i < count; i++)
-                    if (host.GetTemplateId(i, out var id) == NativeResult.Ok &&
-                        host.GetTemplatePayload(id, SpawnableTemplatePayloadKind.RenderConfiguration, out var render) == NativeResult.Ok)
-                        Collect(render);
-            return identities;
         }
 
         internal static void ValidateBytes(byte[] bytes)

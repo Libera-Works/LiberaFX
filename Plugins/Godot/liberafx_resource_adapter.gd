@@ -23,6 +23,8 @@ static func process_request(request_json: String) -> String:
 			return _handle_thumbnail(req, req_id)
 		"asset_mesh":
 			return _handle_mesh(req, req_id)
+		"asset_import":
+			return _handle_import(req, req_id)
 		"resource_identity_project":
 			return _handle_project(req, req_id)
 		"resource_identity_probe":
@@ -33,6 +35,32 @@ static func process_request(request_json: String) -> String:
 			return _handle_parameter_probe(req, req_id)
 		_:
 			return JSON.stringify({"type": "asset_result", "requestId": req_id, "operation": "invalid", "error": "Unsupported request type."})
+
+
+# #450: a picture that LIBERA FX has written into this project becomes a texture now, also while the editor window is in
+# the background. A reimport keeps the settings that the user changed in the Import dock.
+static func _handle_import(req: Dictionary, req_id: String) -> String:
+	var reply := {"type": "asset_result", "requestId": req_id, "operation": "import"}
+	var file := str(req.get("file", "")).simplify_path()
+	var path := ProjectSettings.localize_path(file)
+	if not Engine.is_editor_hint():
+		reply["error"] = "Only the Godot editor imports files."
+	elif not path.begins_with("res://") or path.get_extension().to_lower() != "png":
+		reply["error"] = "The file is not a PNG of this project: " + file
+	elif not FileAccess.file_exists(path):
+		reply["error"] = "The file does not exist: " + file
+	else:
+		# Asked by name, because an exported game has no such object and would not load this script.
+		var files: Object = Engine.get_singleton("EditorInterface").call("get_resource_filesystem")
+		if files.call("get_filesystem_path", path.get_base_dir()) == null or bool(files.call("is_scanning")):
+			# A new folder: Godot reads the project again and imports what it finds, in the next frames.
+			files.call("scan")
+		else:
+			files.call("update_file", path)
+			files.call("reimport_files", PackedStringArray([path]))
+		reply["path"] = path
+		reply["error"] = null
+	return JSON.stringify(reply)
 
 
 # #103 Engine Mesh preview (docs/design/point-sets-attributes.md): positions, normals and triangles in mesh space
@@ -427,26 +455,14 @@ static func _generate_project_uuid() -> String:
 ## by that path: the importer stores them, the dock preview binds them before it plays.
 static func resolve_package_resources(bytes: PackedByteArray) -> Dictionary:
 	var resolved: Dictionary = {}
-	var size := bytes.size()
-	var i := 0
-	while i + 6 < size:
-		if bytes[i] == 114 and bytes[i + 1] == 101 and bytes[i + 2] == 115 and bytes[i + 3] == 58 and bytes[i + 4] == 47 and bytes[i + 5] == 47:
-			var j := i + 6
-			while j < size:
-				var b := bytes[j]
-				var ok := (b >= 65 and b <= 90) or (b >= 97 and b <= 122) or (b >= 48 and b <= 57) or b == 95 or b == 46 or b == 47 or b == 45
-				if not ok:
-					break
-				j += 1
-			if j > i + 6:
-				var path := bytes.slice(i, j).get_string_from_ascii()
-				if not resolved.has(path) and ResourceLoader.exists(path):
-					var res := ResourceLoader.load(path)
-					if res is Mesh or res is Texture2D or res is Material:
-						resolved[path] = res
-			i = j
-			continue
-		i += 1
+	if not ClassDB.class_exists(&"LiberaFxEffect"):
+		return resolved
+	# Core lists them (#450): a name with a space or with Japanese letters too.
+	for path: String in ClassDB.class_call_static(&"LiberaFxEffect", &"_package_resources", bytes):
+		if path.begins_with("res://") and not resolved.has(path) and ResourceLoader.exists(path):
+			var res := ResourceLoader.load(path)
+			if res is Mesh or res is Texture2D or res is Material:
+				resolved[path] = res
 	return resolved
 
 

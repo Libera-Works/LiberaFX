@@ -77,6 +77,14 @@
         {
           "from": "gameio/SignalValueGameIo.container",
           "to": "SignalValueGameIo.container"
+        },
+        {
+          "from": "gameio/PreviewFailure.lfxp",
+          "to": "PreviewFailure.lfxp"
+        },
+        {
+          "from": "gameio/PreviewFailure.node",
+          "to": "PreviewFailure.node"
         }
       ],
       "repoFiles": [],
@@ -1019,6 +1027,34 @@
         "mobile"
       ],
       "window": false,
+      "env": {},
+      "args": [
+        "{artifacts}"
+      ],
+      "timeoutSeconds": 180
+    },
+    "written_picture_smoke": {
+      "$comment": "#450 a written sheet: the Godot editor, headless in a small project of its own, imports it on request; then its sprite plays the four pictures.",
+      "files": [
+        {
+          "from": "written-picture/WrittenPicture.godot.lfxp",
+          "to": "WrittenPicture.godot.lfxp"
+        },
+        {
+          "from": "written-picture/godot/LiberaPictures/Written_2x2.png",
+          "to": "LiberaPictures/Written_2x2.png"
+        }
+      ],
+      "repoFiles": [
+        {
+          "from": "Plugins/Godot/Tests/written_picture_editor.gd",
+          "to": "written_picture_editor.gd"
+        }
+      ],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": true,
       "env": {},
       "args": [
         "{artifacts}"

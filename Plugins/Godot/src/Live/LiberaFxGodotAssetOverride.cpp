@@ -15,6 +15,7 @@
 #include <godot_cpp/classes/window.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/color.hpp>
+#include <godot_cpp/variant/packed_string_array.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <godot_cpp/variant/vector2.hpp>
 
@@ -99,6 +100,15 @@ void bindTransferredResources(LiberaFxEffect& player, const PlayedPackage& playe
         if (auto resource = projectResource(reference.kind, reference.path); resource.is_valid())
             player.bindResource(reference.kind, reference.path, resource);
     }
+}
+
+godot::PackedStringArray LiberaFxEffect::_package_resources(const PackedByteArray& packageBytes)
+{
+    auto paths = godot::PackedStringArray{};
+    auto references = std::vector<host::EngineAssetReference>{};
+    if (host::packageEngineAssets(packageBytes.ptr(), static_cast<std::size_t>(packageBytes.size()), references) != Result::Ok) return paths;
+    for (const auto& reference : references) paths.push_back(godot::String::utf8(reference.path.c_str()));
+    return paths;
 }
 
 void LiberaAssetOverrideMarker::ensure(godot::Node& anyNodeInTree)

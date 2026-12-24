@@ -583,7 +583,7 @@ A texture that changes with its time can become a sheet of pictures for an ordin
 2. Set the size, the number of **Frames** and the **Length**, then press **Write**. By itself you get 15 pictures of 1 second and one empty tile, on a sheet of 4 × 4.
 3. Press **Open in the sprite editor**. The pictures lie on the track in order.
 4. Change the order and the durations there. **Dark frame** adds a frame that shows nothing; it uses the empty tile.
-5. Choose the imported PNG as the texture and create the sprite, or apply the animation to a selected particle. If you write into the project of a connected Godot or Unity, the texture is already chosen. The engine imports the file when you go to its window.
+5. Choose the imported PNG as the texture and create the sprite, or apply the animation to a selected particle. With one engine connected, the window proposes the folder `LiberaPictures` in its project (Unity: `Assets/LiberaPictures`). A sheet written there is imported at once, in Unreal as the texture `/Game/LiberaPictures/<name>`, and is already chosen here.
 
 [![The sprite editor with a written sheet: the second picture stays for two frames, and a dark frame follows it](images/written-pictures-en.png)](images/written-pictures-en.png)
 

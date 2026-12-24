@@ -405,7 +405,7 @@ auto ULiberaEditorConnectionComponent::ConnectToEditor() -> bool
     hello->SetNumberField(TEXT("version"), 1);
     auto capabilities = TArray<TSharedPtr<FJsonValue>>{};
     for (const auto& capability : {TEXT("values"), TEXT("statistics"), TEXT("assets"), TEXT("thumbnails"),
-        TEXT("resourceIdentity"), TEXT("unrealPackagePreview")})
+        TEXT("resourceIdentity"), TEXT("assetImport"), TEXT("unrealPackagePreview")})
     {
         capabilities.Add(MakeShared<FJsonValueString>(capability));
     }
@@ -416,6 +416,10 @@ auto ULiberaEditorConnectionComponent::ConnectToEditor() -> bool
     hello->SetStringField(TEXT("viewerId"), ViewerId.ToString(EGuidFormats::DigitsWithHyphensLower));
     hello->SetStringField(TEXT("engineVersion"), FEngineVersion::Current().ToString());
     hello->SetStringField(TEXT("platform"), FPlatformProperties::PlatformName());
+    // #450: where written pictures belong; a folder longer than the editor reads stays out.
+    auto projectFolder = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir());
+    FPaths::NormalizeDirectoryName(projectFolder);
+    if (projectFolder.Len() <= 512) hello->SetStringField(TEXT("projectFolder"), projectFolder);
     auto helloText = FString{};
     auto helloWriter = TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&helloText);
     FJsonSerializer::Serialize(hello, helloWriter);
@@ -576,6 +580,7 @@ auto ULiberaEditorConnectionComponent::ApplyMessage(TConstArrayView<uint8> messa
             return true;
         }
         if (type == TEXT("asset_catalog") || type == TEXT("asset_details") || type == TEXT("asset_thumbnail") || type == TEXT("asset_mesh") ||
+            type == TEXT("asset_import") ||
             type == TEXT("resource_identity_project") || type == TEXT("resource_identity_probe") ||
             type == TEXT("resource_identity_schema") ||
             type == TEXT("resource_identity_deliver"))
