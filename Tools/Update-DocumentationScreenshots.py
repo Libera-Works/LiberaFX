@@ -14,7 +14,7 @@ from pathlib import Path
 
 from liberatools import doc_links, engine_run, files, paths, processes
 
-SUITES = ('editor', 'cpu-particle', 'gpu', 'ribbon', 'point-set', 'fluid-2d', 'procedural')   # --<name>-documentation
+SUITES = ('editor', 'cpu-particle', 'gpu', 'ribbon', 'point-set', 'fluid-2d', 'procedural', 'noise')   # --<name>-documentation
 
 
 def run(what: str, command: list[str], data: Path | None = None) -> None:

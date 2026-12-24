@@ -199,6 +199,15 @@ Make a flame without a painted texture, and see step by step what Displace does.
 </div>
 <div class="doc-card" markdown="1">
 
+[All kinds of noise](noises.md)
+{: .doc-card-title}
+
+See every kind of the Noise card with a picture, and what it is good for.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [Make a fire breath and a lightning strike](breath-and-lightning.md)
 {: .doc-card-title}
 

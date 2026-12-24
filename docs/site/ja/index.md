@@ -199,6 +199,15 @@ Constraint Solver でつながった点を保ちます。固定したり、伸�
 </div>
 <div class="doc-card" markdown="1">
 
+[ノイズの一覧](noises.md)
+{: .doc-card-title}
+
+ノイズカードの全種類を、絵と使い道つきで見比べます。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [炎のブレスと落雷を作る](breath-and-lightning.md)
 {: .doc-card-title}
 

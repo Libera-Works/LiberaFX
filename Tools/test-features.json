@@ -4792,7 +4792,7 @@
         "Editor/Views/Controls/EffectOrbit.cs",
         "Editor/Views/Procedural/**",
         "Editor/ViewModels/Procedural/**",
-        "Tests/PictureNodeControlTests.cs", "Tests/PictureNodeTests.cs", "Tests/PictureTextureTests.cs", "Tests/NoiseCardTests.cs", "Tests/TileCardTests.cs", "Tests/TileCellFixture.cs", "Tests/PictureMathsTests.cs", "Tests/DistanceToLinesTests.cs", "Tests/LineDistanceFixture.cs", "Tests/FresnelFixture.cs",
+        "Tests/PictureNodeControlTests.cs", "Tests/PictureNodeTests.cs", "Tests/PictureTextureTests.cs", "Tests/NoiseCardTests.cs", "Tests/NoiseDocumentationCapture.cs", "docs/site/noises.md", "docs/site/ja/noises.md", "docs/site/images/editor/noise-*", "Tests/TileCardTests.cs", "Tests/TileCellFixture.cs", "Tests/PictureMathsTests.cs", "Tests/DistanceToLinesTests.cs", "Tests/LineDistanceFixture.cs", "Tests/FresnelFixture.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Procedural.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Procedural/LiberaProcedural*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaProceduralGpu.cpp",

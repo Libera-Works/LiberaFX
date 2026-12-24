@@ -20,7 +20,8 @@ internal static class AllDocumentationCapture
                 ("ribbon", RibbonDocumentationCapture.Capture),
                 ("point-set", PointSetDocumentationCapture.Capture),
                 ("fluid-2d", LiberaFx.Tests.Fluid2DAuthoringTests.Capture),
-                ("procedural", ProceduralDocumentationCapture.Capture)
+                ("procedural", ProceduralDocumentationCapture.Capture),
+                ("noise", NoiseDocumentationCapture.Capture)
             };
 
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

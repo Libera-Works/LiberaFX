@@ -128,6 +128,11 @@
           "ja": "ノードで炎を描く"
         },
         {
+          "path": "noises.html",
+          "en": "All kinds of noise",
+          "ja": "ノイズの一覧"
+        },
+        {
           "path": "breath-and-lightning.html",
           "en": "Make a fire breath and a lightning strike",
           "ja": "炎のブレスと落雷を作る"

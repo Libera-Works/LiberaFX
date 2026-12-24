@@ -467,7 +467,7 @@ The samples `ReferenceBeam`, `ReferenceTrail`, `CpuGlowTrails`, `CpuSplineBeam`,
 Add **Noise** to a Procedural Texture or Material. Every kind tiles: the left edge meets the right edge, and the top meets the bottom.
 
 1. Choose the kind from the list of pictures: White, Value, Perlin, Simplex, Worley, Voronoi, fBm, Turbulence, Ridged, Gabor
-   or Blue. Changing the kind keeps the values that both kinds have.
+   or Blue. Changing the kind keeps the values that both kinds have. [All kinds of noise](noises.md) shows each one large and says what it is for.
 2. Set **Scale**, the number of cells across the picture. Turn on **Stretch** for another number upwards.
 3. Change **Seed** for another picture of the same kind. In a material, connect **Particle Seed** to its input to give each particle its own noise.
 4. To let the noise move, set **Turns across** or **Turns up** and the **Scroll seconds**. Turns are whole, so the end meets the start.

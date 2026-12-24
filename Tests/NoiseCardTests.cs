@@ -34,6 +34,7 @@ internal static class NoiseCardTests
         Presets();
         Screen();
         Canvas();
+        NoiseDocumentationCapture.Check();
         if (captureDirectory is not null) Capture(captureDirectory);
         Console.WriteLine("Noise card checks passed.");
     }

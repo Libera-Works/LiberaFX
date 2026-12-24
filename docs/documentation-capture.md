@@ -30,7 +30,9 @@ output directory:
 - `--point-set-documentation <newdir>`
 - `--fluid-2d-documentation <newdir>`
 - `--procedural-documentation <newdir>`
-- `--all-documentation <newdir>` (runs all seven suites into one new directory)
+- `--noise-documentation <newdir>` (every kind of the Noise card, for `noises.md`; no screens). `--noise-card` fails when a stored
+  picture is not what the noise draws today
+- `--all-documentation <newdir>` (runs all eight suites into one new directory)
 
 ## Private documentation capture
 

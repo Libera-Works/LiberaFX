@@ -603,6 +603,12 @@ internal static class Program
             ProceduralDocumentationCapture.Capture(proceduralDocumentationDirectory);
             return;
         }
+        if (args is ["--noise-documentation", var noiseDocumentationDirectory])
+        {
+            InitializeIsolatedUi();
+            NoiseDocumentationCapture.Capture(noiseDocumentationDirectory);
+            return;
+        }
         if (args is ["--all-documentation", var allDocumentationDirectory])
         {
             InitializeIsolatedUi();
