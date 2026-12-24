@@ -11,7 +11,10 @@ internal sealed class PictureSteps(byte look)
     private readonly List<(int First, string Title, string Text)> blocks = [];
 
     /// <summary>From here on, new steps belong to this block: a comment frame in the graph (<see cref="Framed"/>).</summary>
-    public void Block(string title, string text) => blocks.Add((operations.Count, title, text));
+    public void Block(string title, string text) => Block(operations.Count, title, text);
+
+    /// <summary>For steps that are made elsewhere: the number of steps before this block.</summary>
+    public void Block(int first, string title, string text) => blocks.Add((first, title, text));
 
     /// <summary>
     /// The node of these steps with its graph in blocks (#358), side by side from left to right. A graph of a picture has no named

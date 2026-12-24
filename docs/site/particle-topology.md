@@ -134,6 +134,21 @@ The **World Topology** graph (a card on the file's overview) builds topologies f
 
 The bundled `CpuRibbonFaceCamera.lfxproj` (particles), `CpuPointSetTopology.lfxproj` (a Point Set for the ball, a remembering Field for the ring) and `DirectPointSetRings.lfxproj` (a Point Set with Point Order, no particles) samples show these Sources. The World Topology card on the overview also lists the particle systems that have a Topology Graph of their own. **Topology Points** in the Attribute Graph turn a ◆ topology back into a Point Set; see [Point Sets](point-sets.md).
 
+### A net that moves {#moving-net}
+
+Open `CpuScanDome.lfxproj`: about 1,000 points on a ball, joined by thin lines, open around the player and sway. Its lines never come or go while it moves:
+
+1. The points rest. **Spatial** joins near points of the Point Set once, where they rest.
+2. The movement is in the Render Graphs. Each point is moved as it is drawn, by a function of its **Local Position** and the **Time**.
+3. A Direct Ribbon draws the lines, and one CPU particle for each point draws the joints. The nodes that move a point are the same in both Render Graphs. Change them in both, or the lines leave their joints.
+
+**How long it stays.** The effect graph has one number, **Gone**: 0 while the dome is open, then up to 1 in 2 seconds. It is wired to the materials, to the Draw Matrix and to the joints, whose **Age** it sets. The Age stands at 0 while the dome is open, so the joints need no long life, and when they are over the effect ends. Two Input Properties change the time:
+
+| Input Property | What it does |
+| --- | --- |
+| **Extra Seconds** (Float) | Keeps the dome open longer. Without it the effect takes 7 seconds. |
+| **Stay Until Finished** (Bool) | The dome sways without end. Turn it off or call **Finish**, and it goes dark in 2 seconds. **Stop** takes it away at once. |
+
 ## Older drafts
 
 Files from early previews can hold a Trail / Chain *draft* on a particle. A draft cannot be compiled: remove it with **Remove Trail / Chain draft** (Inspector or GPU Flow) and rebuild the line in the Topology Graph.

@@ -34,7 +34,7 @@
       "SolarSystem": { "pitch": 28 }, "BulletHell": { "points": "Bullets", "yaw": 0, "pitch": 0, "note": "needs the game's bullets (rings by the script)" } } },
     { "name": "Point Set", "samples": {
       "CpuLogoMorph": {}, "CpuTextBurst": { "yaw": 0, "pitch": 0, "times": [0.6, 1.6, 3.2, 4.6] }, "CpuTextReveal": { "yaw": 0, "pitch": 0, "times": [0.45, 1.6, 4.4, 5.4] }, "CpuPointSetFireworks": {}, "CpuMeshSurface": {}, "CpuPointAttributes": {},
-      "CpuPointSetTopology": {}, "CpuCurveSweep": {},
+      "CpuPointSetTopology": {}, "CpuScanDome": { "ground": true, "times": [0.5, 1, 4, 6.2] }, "CpuCurveSweep": {},
       "DirectPointSetRings": { "pitch": 35 }, "DirectRubberBand": { "pitch": 35 }, "CpuConstraintRope": {}, "CpuConstraintCloth": {},
       "CpuConstraintClothOnBall": { "ground": true }, "CpuPointFile": {}, "CpuButterflies": { "ground": true },
       "CpuSharedChandelier": { "shared": "SM_Chandelier/Candles", "chandeliers": [[-1.5, 0, 0], [0, 0.6, 0], [1.5, 0, 0]], "note": "needs a scene: chandeliers with candles (points by the script)" },

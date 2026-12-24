@@ -234,6 +234,7 @@ internal static class ParticleSamplesTests
         }
         ReferenceEffects();
         SwordTrailAtThirtyFrames();
+        ScanDomeTests.Run(); // #476
     }
 
     // #287: in a game with 30 frames a second the blade's emitter stands at one place in each frame. Two particles there would fold the ribbon.

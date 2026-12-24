@@ -127,6 +127,21 @@ ComputeOnly でも、GPU では同じ線にならない場合は CPU で作り�
 
 同梱サンプルの `CpuRibbonFaceCamera.lfxproj`（パーティクル）、`CpuPointSetTopology.lfxproj`（球は Point Set、輪は覚える Field）、`DirectPointSetRings.lfxproj`（点の順の Point Set、パーティクルなし）で、それぞれのソースを確かめられます。概要の World Topology カードには、自分の Topology Graph を持つパーティクルシステムも並びます。Attribute Graph の **Topology Points** を使うと、◆ トポロジーを Point Set に戻せます。[Point Set](point-sets.md) を参照してください。
 
+### 動く網 {#moving-net}
+
+`CpuScanDome.lfxproj` を開いてください。球の上の約 1,000 個の点が細い線でつながり、プレイヤーのまわりに広がって、ゆっくり揺れます。動いている間に、線が現れたり消えたりすることはありません。
+
+1. 点そのものは動きません。**Spatial** が、Point Set の近い点どうしを、休む場所で一度だけつなぎます。
+2. 動きは Render Graph にあります。描くときに、**Local Position** と **Time** から決まる式で、点を 1 つずつ動かします。
+3. 線は Direct Ribbon が、結び目は点ごとに 1 個の CPU パーティクルが描きます。点を動かすノードは、2 つの Render Graph で同じです。変えるときは両方を変えてください。片方だけだと、線が結び目から離れます。
+
+**どれだけ残るか。** Effect Graph に **Gone** という数が 1 つあります。開いている間は 0 で、その後 2 秒で 1 まで進みます。この数を、マテリアルと Draw Matrix と結び目につないであります。結び目の **Age** もこの数で決まります。開いている間は Age が 0 のままなので、長い寿命は要りません。結び目が終わると、エフェクトも終わります。時間は 2 つの Input Property で変えられます。
+
+| Input Property | はたらき |
+| --- | --- |
+| **Extra Seconds**（Float） | 開いている時間を延ばします。設定しなければ、全体で 7 秒です。 |
+| **Stay Until Finished**（Bool） | ずっと揺れ続けます。オフに戻すか **Finish** を呼ぶと、2 秒で暗くなって終わります。**Stop** はその場ですぐに消します。 |
+
 ## 古い下書き
 
 初期のプレビュー版のファイルには、パーティクルに Trail / Chain の「下書き」が残っていることがあります。下書きはコンパイルできません。**Trail / Chain の下書きを削除**（Inspector または GPU Flow）で消し、Topology Graph で作り直してください。
