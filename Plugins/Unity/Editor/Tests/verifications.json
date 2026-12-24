@@ -430,6 +430,7 @@
     },
     "LiberaFx.Unity.Editor.LiberaSpreadBirthsVerification.Run": {
       "group": true,
+      "loop": true,
       "env": {
         "LIBERAFX_UNITY_SPREAD_BIRTHS_FIXTURES": "{fixtures}/spread-births"
       },
