@@ -1,6 +1,5 @@
 #include "LiberaEditorAssetAdapter.h"
 #include "LiberaEditorResourceIdentityAdapter.h"
-#include "LiberaPictureImport.h"
 
 #include "AssetRegistry/AssetData.h"
 #include "AssetRegistry/AssetRegistryModule.h"
@@ -570,21 +569,6 @@ FString FLiberaEditorAssetAdapter::ProcessRequest(const FString& requestText)
     {
         operation = TEXT("mesh");
         error = Mesh(reply, requestId, request.ToSharedRef());
-    }
-    else if (type == TEXT("asset_import"))
-    {
-        operation = TEXT("import");
-        auto file = FString{};
-        request->TryGetStringField(TEXT("file"), file);
-        const auto* texture = LiberaPictureImport::Import(file, error);
-        if (texture)
-        {
-            reply->SetStringField(TEXT("type"), TEXT("asset_result"));
-            reply->SetStringField(TEXT("requestId"), requestId);
-            reply->SetStringField(TEXT("operation"), operation);
-            reply->SetStringField(TEXT("path"), texture->GetPathName());
-            reply->SetField(TEXT("error"), MakeShared<FJsonValueNull>());
-        }
     }
     else
         error = TEXT("Unsupported asset operation.");

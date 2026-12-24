@@ -8,20 +8,17 @@ using Object = UnityEngine.Object;
 namespace LiberaFx.Unity.Editor
 {
     /// <summary>
-    /// #450: a picture that LIBERA FX has written into a Unity project is imported on request (asset_import), and the sprite that the
-    /// sprite editor made of the sheet plays its four pictures. The package is imported as a user does it: nothing is bound by hand.
+    /// #450: the import of an effect binds every texture that its package names, not only those of a model: the sprite that the
+    /// sprite editor made of a written sheet plays its four pictures. Nothing is bound by hand; the path has a space and Japanese letters.
     /// Same as Godot's written_picture_smoke.gd. Fixtures: LIBERAFX_WRITTEN_PICTURE_FIXTURES = the written-picture folder of
     /// regen-fixtures.py. Run LiberaFx.Unity.Editor.LiberaWrittenPictureVerification.Run in a dedicated project (no -quit).
     /// </summary>
     [InitializeOnLoad]
     public static class LiberaWrittenPictureVerification
     {
-        [Serializable]
-        private sealed class Reply { public string operation, path, error; }
-
         private const string Key = "LiberaWrittenPictureVerification.Active";
-        private const string Folder = "Assets/LiberaPictures";
-        private const string Sheet = Folder + "/Written_2x2.png";
+        private const string Folder = "Assets/書いた絵";
+        private const string Sheet = Folder + "/Written 2x2.png";
         private const string Package = Folder + "/WrittenPicture.lfxp";
         private const int Size = 64;
         private static readonly float[] greens = new float[4];
@@ -41,21 +38,12 @@ namespace LiberaFx.Unity.Editor
             {
                 AssetDatabase.DeleteAsset(Folder);
                 Directory.CreateDirectory(Folder);
-                File.Copy(Path.Combine(Fixtures, "unity", Sheet), Sheet, true);
-                var file = Path.GetFullPath(Sheet).Replace('\\', '/');
-                var reply = Ask(file);
-                Require(reply.operation == "import" && string.IsNullOrEmpty(reply.error) && reply.path == Sheet, "the import: " + reply.error);
-                var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(Sheet);
-                Require(texture && texture.width == 128 && texture.height == 128 && texture.wrapMode == TextureWrapMode.Clamp, "the sheet has its size");
-                // What the user changes stays when the pictures are written again.
+                File.Copy(Path.Combine(Fixtures, "Written_2x2.png"), Sheet, true);
+                AssetDatabase.ImportAsset(Sheet, ImportAssetOptions.ForceSynchronousImport);
                 var importer = (TextureImporter)AssetImporter.GetAtPath(Sheet);
-                Require(importer.sRGBTexture && importer.alphaIsTransparency && importer.npotScale == TextureImporterNPOTScale.None, "the settings of a new sheet");
-                importer.filterMode = FilterMode.Point;
                 importer.textureCompression = TextureImporterCompression.Uncompressed;
+                importer.filterMode = FilterMode.Point;
                 importer.SaveAndReimport();
-                Require(string.IsNullOrEmpty(Ask(file).error) && ((TextureImporter)AssetImporter.GetAtPath(Sheet)).filterMode == FilterMode.Point, "a second import keeps the settings");
-                Require(!string.IsNullOrEmpty(Ask(file.Replace("Written_2x2", "None")).error), "a file that is not there is refused");
-                Require(!string.IsNullOrEmpty(Ask(EditorApplication.applicationPath).error), "a file of another place is refused");
                 File.Copy(Path.Combine(Fixtures, "WrittenPicture.unity.lfxp"), Package, true);
                 AssetDatabase.ImportAsset(Package, ImportAssetOptions.ForceSynchronousImport);
             }
@@ -64,9 +52,6 @@ namespace LiberaFx.Unity.Editor
             EditorSettings.enterPlayModeOptionsEnabled = false;
             EditorApplication.delayCall += () => EditorApplication.isPlaying = true;
         }
-
-        private static Reply Ask(string file) => JsonUtility.FromJson<Reply>(LiberaFx.UnityIntegration.Editor.LiberaFxUnityAssetBrowser.ProcessRequest(
-            "{\"type\":\"asset_import\",\"requestId\":\"7a1d3c52-9f0e-4b8a-a1c2-3d4e5f607182\",\"file\":\"" + file + "\"}"));
 
         private static void Changed(PlayModeStateChange state)
         {
@@ -139,7 +124,7 @@ namespace LiberaFx.Unity.Editor
         {
             EditorApplication.update -= Step;
             SessionState.EraseBool(Key);
-            File.AppendAllText(ResultPath, error == null ? "PASS: Unity imports a written sheet on request, and its sprite plays the pictures\n" : "FAIL: " + error + "\n");
+            File.AppendAllText(ResultPath, error == null ? "PASS: Unity binds the texture of a written sheet, and its sprite plays the pictures\n" : "FAIL: " + error + "\n");
             if (error != null) Debug.LogException(error);
             LiberaVerification.End(error == null ? 0 : 1);
         }

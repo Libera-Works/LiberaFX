@@ -15,12 +15,12 @@ namespace LiberaFx.Services.Mcp;
 public sealed class WritePicturesMcpTools
 {
     [McpServerTool(Name = "libera_write_pictures", Destructive = false, OpenWorld = false)]
-    [Description("Write a Fluid 2D, a Fluid 3D or a Procedural Texture of the open effect as pictures that follow each other: one PNG sheet or one PNG a frame, plus <name>.pictures.json. A fluid needs a connected engine. The settings stay with the card (one undo step), so nodeId and replace write it again. Written into the project of a connected engine, a sheet is imported at once (asset is its path there). In the help: importing the PNG yourself, brightness, and spriteData for a Sprite renderer.")]
-    [McpToolHelp("Write a Fluid 2D, a Fluid 3D or a Procedural Texture of the open effect as pictures that follow each other: one PNG sheet of tiles or one PNG for each frame, with transparency, plus <name>.pictures.json that describes them. A connected engine draws a fluid, alone and from its start; the editor draws a texture itself, without an engine, and one that does not change with time gives one frame. The settings stay with the card (one undo step): what you leave out is as it was the last time, so nodeId and replace write a changed card again. The PNG holds light up to 1: multiply the sprite's colour by the returned brightness. A sheet written into the project of a connected engine is imported at once, and asset is its path there. Otherwise import the PNG as sRGB with straight alpha. spriteData in the answer is the value of a Sprite renderer's spriteData parameter: one cell for each tile, one frame of duration 1 for each picture; the cell named Dark, if there is one, is empty: use it for a frame that shows nothing.")]
+    [Description("Write a Fluid 2D, a Fluid 3D or a Procedural Texture of the open effect as pictures that follow each other: one PNG sheet or one PNG a frame, plus <name>.pictures.json. A fluid needs a connected engine. The settings stay with the card (one undo step), so nodeId, folder and replace write it again. Nothing is imported into an engine: that is the user's. In the help: importing the PNG, brightness, and spriteData for a Sprite renderer.")]
+    [McpToolHelp("Write a Fluid 2D, a Fluid 3D or a Procedural Texture of the open effect as pictures that follow each other: one PNG sheet of tiles or one PNG for each frame, with transparency, plus <name>.pictures.json that describes them. A connected engine draws a fluid, alone and from its start; the editor draws a texture itself, without an engine, and one that does not change with time gives one frame. The settings stay with the card (one undo step): what you leave out is as it was the last time, so nodeId, folder and replace write a changed card again. The PNG holds light up to 1: multiply the sprite's colour by the returned brightness. Nothing is imported: import the PNG into the engine as sRGB with straight alpha, then choose it as the sprite's texture. spriteData in the answer is the value of a Sprite renderer's spriteData parameter: one cell for each tile, one frame of duration 1 for each picture; the cell named Dark, if there is one, is empty: use it for a frame that shows nothing.")]
     public static async Task<string> Write(ActiveGraphProvider activeGraph, PreviewAssetStore engine, IServiceProvider services,
         [Description("The ID of the Fluid 2D, Fluid 3D or Procedural Texture node. A Spawnable Group around a fluid plays once, from the start.")] string nodeId,
         [Description("Name of the files. Default: the node's name.")] string? name = null,
-        [Description("Folder, a full path. Default: the folder LiberaPictures in the connected engine's project (Assets/LiberaPictures in Unity), else the folder Baked beside the saved project.")] string? folder = null,
+        [Description("Required each time: the folder for the files, a full path. There is no default; ask the user where the pictures belong.")] string? folder = null,
         [Description("sheet (one picture with tiles, the default) or files (one PNG for each frame).")] string? output = null,
         [Description("Width of one frame in pixels, 16 to 2048, default 256; a sheet is at most 8192 a side.")] int? width = null,
         [Description("Height of one frame in pixels, default 256.")] int? height = null,
@@ -40,13 +40,15 @@ public sealed class WritePicturesMcpTools
         if (!Guid.TryParse(nodeId, out var source)) throw new McpException("Invalid nodeId.");
         try
         {
+            if (string.IsNullOrWhiteSpace(folder)) throw new McpException("folder is missing. Give the full path of the folder for the pictures; ask the user where they belong.");
+            if (!Path.IsPathFullyQualified(folder)) throw new McpException("folder must be a full path.");
+            ChatMcpExecution.RequireProjectFileAccess();
             var graph = activeGraph.Graph;
-            var project = ChatMcpExecution.HasProjectFileAccess ? engine.ProjectPicturesFolder : null;
-            var (effect, node, last) = await ChatMcpExecution.InvokeAsync(() =>
+            var (effect, node) = await ChatMcpExecution.InvokeAsync(() =>
             {
                 var snapshot = graph.Document.CreateSnapshot();
                 var found = PictureWriting.Find(snapshot, source);
-                return (snapshot, found, graph.PictureFolder(found, project));
+                return (snapshot, found);
             });
             var texture = PictureWriting.IsTexture(node.Kind);
             if (!texture && !engine.AnyDrawsPictureSequences)
@@ -64,12 +66,8 @@ public sealed class WritePicturesMcpTools
                 throw new McpException("The sprite editor takes one sheet with straight alpha.");
             var main = services.GetService<MainViewModel>();
             if (openInSpriteEditor && main is null) throw new McpException("The sprite editor is not available here.");
-            var target = folder ?? last ?? throw new McpException("Save the project first, or give a folder.");
-            // A folder outside of the project was chosen by the user or by a call that was allowed to; the effect's file may come from elsewhere.
-            if (folder is not null || !string.Equals(target, graph.PictureFolder(), StringComparison.OrdinalIgnoreCase)) ChatMcpExecution.RequireProjectFileAccess();
-            if (!Path.IsPathFullyQualified(target)) throw new McpException("The folder must be a full path.");
             var from = view is null ? texture ? null : PictureCardSettings.Read(node)?.View : Choice<FluidPictureView>(view, "view");
-            var request = new PictureWriteRequest(source, settings, target, replace, from);
+            var request = new PictureWriteRequest(source, settings, folder, replace, from);
             var result = await PictureWriting.WriteAsync(effect, request, engine, peer, null, cancellation);
             var pictures = result.Pictures;
             var track = await ChatMcpExecution.InvokeAsync(() =>
@@ -83,7 +81,7 @@ public sealed class WritePicturesMcpTools
                 description = pictures.DescriptionFile, pictures.Description.Columns, pictures.Description.Rows, pictures.Description.Frames,
                 pictures.Description.FramesPerSecond, pictures.Description.Brightness, pictures.Description.WidthMetres, pictures.Description.HeightMetres,
                 cutAtEdge = pictures.CutAtEdge, movedToOrigin = result.MovedToOrigin, wiredInputsUseCardValues = result.WiredInputs,
-                noAlpha = result.NoAlpha, valuesBelowZeroCut = result.CutValues, asset = result.Imported, importError = result.ImportError, spriteEditorTrack = track,
+                noAlpha = result.NoAlpha, valuesBelowZeroCut = result.CutValues, spriteEditorTrack = track,
                 spriteData = pictures.Description is { Output: PictureOutput.Sheet, Alpha: PictureAlpha.Straight } sheet ? sheet.Animation() : null
             }, JsonSerializerOptions.Web);
         }

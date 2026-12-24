@@ -2,7 +2,7 @@
 
 Status: design (2026-12-23). Section 9 was decided by recommendation and in part shown to the user on 2026-12-23, no objection. Built: the writer of the files (section 6), and
 the pictures from Godot with the window and MCP (section 3), the pictures of a Procedural Texture and the way into the sprite editor
-(section 10). Pictures of a fluid from Unity and Unreal, and sending the sheet to the engine (section 7), are open.
+(section 10). Pictures of a fluid from Unity and Unreal are open.
 
 A fluid that looks right can be written out as pictures that follow each other: one PNG for each frame, or one sheet with all
 frames as tiles. The sheet plays on an ordinary sprite, so a heavy fluid becomes a light effect.
@@ -10,7 +10,7 @@ frames as tiles. The sheet plays on an ordinary sprite, so a heavy fluid becomes
 ## 1. What the user does
 
 1. Right-click the fluid's card (on the Local Field screen, in the Local Field graph) and choose **Write pictures...**
-2. Change what is needed, press **Write**. A bar shows the progress; **Cancel** leaves no file. (A small preview in the window is
+2. Change what is needed, press **Write…** and choose the folder. A bar shows the progress; **Cancel** leaves no file. (A small preview in the window is
    not built.)
 3. Press **Open in the sprite editor** (section 10). *Make a sprite of it*, which would make a CPU Particle at once, is not built.
 
@@ -136,17 +136,12 @@ of 1024 x 1024 are the most at that size.
 
 Sprites take their texture from the engine's assets, never from a file of the editor (`sprite-animation.md`).
 
-- Unity and Godot import a PNG by themselves when it lies in the project's folder. Unreal needs an import.
-- **Where the project lies** is said by the engine when it connects (`hello.projectFolder`). The window proposes
-  `LiberaPictures` in it (Unity: `Assets/LiberaPictures`) when exactly one engine is connected and the folder is a project
-  on this computer. The folder that the card used last comes first, and an effect that itself lies in a Godot or Unity project
-  keeps its `Baked`.
-- **The import is asked for** (#450): the editor writes the PNG into the project and sends `asset_import` with the file; no picture goes
-  over the connection. The plugin imports it and answers with the asset's path. A new sheet is sRGB, straight alpha, clamped and
-  not scaled. An asset that was there keeps the settings the user gave it, and gets the new picture.
-- Unreal: `/Game/LiberaPictures/<name>`, not saved: the user saves it like every new asset. An asset of that name which came
-  from another file is not replaced.
-- Only a sheet with straight alpha is imported, not single pictures. When the import fails, the files are written all the same and the window says why.
+- **The user says where the pictures go, each time, in the system's folder dialog** (#450, decided by the user on 2026-12-24). It opens
+  where the card, or else the last card, was written; before the first writing the system chooses. The project of a connected
+  engine is not always the place, or the branch, where a team keeps its source files, so the editor does not propose it.
+- **Nothing is imported by the editor.** Unity and Godot import a PNG by themselves when it lies in the project's folder, Unreal
+  needs an import. The user chooses the texture in the sprite editor, and its status line says so.
+- MCP has no dialog: `folder` is required, and the tool says so when it is missing.
 - The sprite: one particle, life = the length, size = the size of the box, Frame blending on, the brightness in its colour.
 
 ## 8. Steps
@@ -154,7 +149,7 @@ Sprites take their texture from the engine's assets, never from a file of the ed
 1. **The writer** and its tests: built.
 2. **The engine's pictures**: the larger request, Godot first, then Unity and Unreal; the dialog, the progress, MCP
    (now `libera_write_pictures`). The command line has no engine, so it can not draw; it follows only if the CPU way is built.
-3. **To the sprite**: built (#425, #450).
+3. **To the sprite**: built (#425). The import into the engine stays with the user (#450).
 4. **Later, each an issue of its own**: a whole effect with particles (the request can do it, the box and the light need thought);
    movement between frames (motion vectors) for fewer frames; EXR.
 
@@ -191,8 +186,7 @@ The same window (`WritePicturesWindow`), settings, writer and MCP tool. `Picture
   relative to the project where it can be. A copy of the card starts with its own name, so it does not replace the first one's files.
 - **The timing stays** when the same pictures are written again in the same number: known by the name of the sheet, in the open
   sprite editor or in the sprite of the effect. The cells keep their ids and follow the new tiles.
-- **The texture.** Written into the project of a connected Godot or Unity, the PNG has a known asset path, and the sprite editor
-  chooses it. In Unreal it is the path that the import answers with (section 7).
+- **The texture** is imported and chosen by the user (section 7).
 - **Drawn in blocks of 16 lines**, on all cores, whatever the shape (#450). Pictures that were not square were drawn pixel by pixel before. Measured on 2026-12-24
   (`CommentImageSmokeTests --write-pictures-timings`; another program used a little of the CPU at the start, so read the times as about right):
 

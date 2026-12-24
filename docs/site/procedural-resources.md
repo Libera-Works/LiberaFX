@@ -583,14 +583,14 @@ texture gets softer, and a live noise does not.
 A texture that changes with its time can become a sheet of pictures for an ordinary sprite. Then you decide how long each picture stays: picture 2 for two frames, dark for one, picture 3 for two. That is how hand-drawn effects are timed.
 
 1. Right-click the **Procedural Texture** card and choose **Write pictures…** No engine is needed: the editor draws the texture itself.
-2. Set the size, the number of **Frames** and the **Length**, then press **Write**. By itself you get 15 pictures of 1 second and one empty tile, on a sheet of 4 × 4.
+2. Set the size, the number of **Frames** and the **Length**, then press **Write…** and choose the folder: you are asked each time. By itself you get 15 pictures of 1 second and one empty tile, on a sheet of 4 × 4.
 3. Press **Open in the sprite editor**. The pictures lie on the track in order.
 4. Change the order and the durations there. **Dark frame** adds a frame that shows nothing; it uses the empty tile.
-5. Choose the imported PNG as the texture and create the sprite, or apply the animation to a selected particle. With one engine connected, the window proposes the folder `LiberaPictures` in its project (Unity: `Assets/LiberaPictures`). A sheet written there is imported at once, in Unreal as the texture `/Game/LiberaPictures/<name>`, and is already chosen here.
+5. Import the PNG into your engine, choose it as the texture, and create the sprite, or apply the animation to a selected particle.
 
 [![The sprite editor with a written sheet: the second picture stays for two frames, and a dark frame follows it](images/written-pictures-en.png)](images/written-pictures-en.png)
 
-You changed the texture? Right-click the card and choose **Write pictures again**. It writes with the same settings, and the timing in the sprite editor stays as long as the number of pictures is the same. You can also paint over the PNG in between, but writing again replaces it.
+You changed the texture? Right-click the card and choose **Write pictures again**. It writes with the same settings, asks for the folder again (the dialog opens where you wrote last), and the timing in the sprite editor stays as long as the number of pictures is the same. You can also paint over the PNG in between, but writing again replaces it.
 
 * Picture k of n shows the time **Start** + k × **Length** / n. The last picture is one step before the end, so an animation that repeats has no doubled picture.
 * A texture that does not change with time gives one picture.

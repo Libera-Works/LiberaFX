@@ -1080,7 +1080,9 @@ and refreshes the graph context before the next shared message.
   n shows `start` + k x `seconds` / n. Multiply the sprite's color by the returned
   `brightness`. Hand-drawn timing: take the returned `spriteData`, set the order and
   `durationFrames` of its frames, use the cell `Dark` for a frame that shows nothing,
-  and put it into the Sprite renderer. The settings stay with the card: `nodeId` and
+  and put it into the Sprite renderer. `folder` (a full path) is required each time: ask
+  the user where the pictures belong. Nothing is imported: the user imports the PNG and
+  names the texture. The other settings stay with the card: `nodeId`, `folder` and
   `replace` write a changed card again.
 - **Fixed Step** (#147, effect root only, off by default): `libera_fixed_step`
   reads it, or sets `rate` 0 / 30 / 60 / 120 Hz and `maxSteps` 1-16 (default 4),

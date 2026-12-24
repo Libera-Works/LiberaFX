@@ -15,11 +15,9 @@ public static class ChatMcpExecution
     private static readonly AsyncLocal<string?> RequestContext = new();
     private static readonly ConcurrentDictionary<string, Lease> Leases = new();
 
-    internal static bool HasProjectFileAccess => RequestContext.Value is null;
-
     internal static void RequireProjectFileAccess()
     {
-        if (!HasProjectFileAccess)
+        if (RequestContext.Value is not null)
             throw new McpException("Project file operations are not available in a graph-scoped chat context.");
     }
 

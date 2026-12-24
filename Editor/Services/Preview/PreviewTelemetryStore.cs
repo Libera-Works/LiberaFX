@@ -32,7 +32,7 @@ public sealed record PreviewPeer(Guid ClientId, int Protocol, string? Engine, st
     string? ViewerName = null, string? EngineVersion = null, string? Platform = null,
     string? RemoteAddress = null, DateTimeOffset ConnectedAt = default, DateTimeOffset LastReceivedAt = default,
     long? SentProgramSequence = null, long? AcknowledgedProgramSequence = null,
-    bool AwaitingProgramAcknowledgement = false, PreviewStatistics? Statistics = null, string? ProjectFolder = null)
+    bool AwaitingProgramAcknowledgement = false, PreviewStatistics? Statistics = null)
 {
     /// <summary>The warning the editor shows for this engine's statistics (#263), or null.</summary>
     public string? StatisticsWarning => PreviewStatisticsWarnings.Describe(this);
@@ -73,7 +73,6 @@ public sealed class PreviewTelemetryStore
         public string? ViewerName;
         public string? EngineVersion;
         public string? Platform;
-        public string? ProjectFolder;
         public string? RemoteAddress;
         public readonly DateTimeOffset ConnectedAt = DateTimeOffset.UtcNow;
         public DateTimeOffset LastReceivedAt = DateTimeOffset.UtcNow;
@@ -117,7 +116,7 @@ public sealed class PreviewTelemetryStore
                     p.RequestedProfile, p.WatchedNodes, p.ViewerName, p.EngineVersion, p.Platform,
                     p.RemoteAddress, p.ConnectedAt, p.LastReceivedAt,
                     p.SentProgramSequence, p.AcknowledgedProgramSequence,
-                    p.SentProgramSequence is { } sent && p.AcknowledgedProgramSequence != sent, p.Statistics, ProjectFolder: p.ProjectFolder);
+                    p.SentProgramSequence is { } sent && p.AcknowledgedProgramSequence != sent, p.Statistics);
             }).ToArray();
         }
     }
@@ -169,14 +168,12 @@ public sealed class PreviewTelemetryStore
                         var viewerName = OptionalText(root, "viewerName", 128);
                         var engineVersion = OptionalText(root, "engineVersion", 64);
                         var platform = OptionalText(root, "platform", 64);
-                        var projectFolder = OptionalText(root, "projectFolder", 512);
                         peer.Engine = engine;
                         peer.Role = role;
                         peer.Capabilities = capabilities;
                         peer.ViewerName = viewerName;
                         peer.EngineVersion = engineVersion;
                         peer.Platform = platform;
-                        peer.ProjectFolder = projectFolder;
                         return true;
                     case "profile":
                         if (!peer.Capabilities.Contains("profiling", StringComparer.Ordinal)) return false;

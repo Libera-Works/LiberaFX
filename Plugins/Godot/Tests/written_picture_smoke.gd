@@ -1,12 +1,10 @@
 extends SceneTree
 
-# #450: a picture that LIBERA FX has written into a Godot project. First the Godot editor imports it on request, in a small project
-# (written_picture_editor.gd checks there). Then the sprite that the sprite editor made of the sheet plays with the imported texture:
-# its four pictures follow each other. The package and the sheet come from CommentImageSmokeTests --written-picture-import.
-# Unity's LiberaWrittenPictureVerification does the same; Unreal's Libera.Editor.PictureImport imports.
+# #450: the sprite that the sprite editor made of a written sheet plays with the texture that the user chose: its four pictures
+# follow each other. The import of the effect finds the texture by its path, which has a space and Japanese letters. The package
+# and the sheet come from CommentImageSmokeTests --written-picture-sprite. Unity's LiberaWrittenPictureVerification does the same.
 
-const SHEET := "res://LiberaPictures/Written_2x2.png"
-const PLUGIN := "[plugin]\nname=\"x\"\ndescription=\"\"\nauthor=\"\"\nversion=\"1\"\nscript=\"written_picture_editor.gd\"\n"
+const SHEET := "res://書いた絵/Written 2x2.res"
 const SIZE := 64
 
 
@@ -15,9 +13,10 @@ func _initialize() -> void:
 
 
 func run() -> void:
-	var folder := OS.get_cmdline_user_args()[0].path_join("written")
-	if not import_in_editor(folder):
-		quit(1)
+	# As a resource, so that this project needs no import by the Godot editor.
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SHEET.get_base_dir()))
+	var sheet := ImageTexture.create_from_image(Image.load_from_file(ProjectSettings.globalize_path("res://Written_2x2.png")))
+	if not check(ResourceSaver.save(sheet, SHEET) == OK, "The texture is saved"):
 		return
 	const EXTENSION = "res://liberafx.gdextension"
 	if not GDExtensionManager.is_extension_loaded(EXTENSION):
@@ -69,37 +68,8 @@ func run() -> void:
 	if not check(greens[0] < 0.1 and absf(greens[1] - 0.537) < 0.06 and absf(greens[2] - 0.735) < 0.06 and absf(greens[3] - 0.881) < 0.06,
 			"The four pictures follow each other: %s" % [greens]):
 		return
-	print("PASS: Godot imports a written sheet on request, and its sprite plays the pictures")
+	print("PASS: Godot finds the texture of a written sheet by its path, and the sprite plays the pictures")
 	quit(0)
-
-
-func import_in_editor(folder: String) -> bool:
-	DirAccess.make_dir_recursive_absolute(folder.path_join("addons/written"))
-	write(folder, "project.godot", "config_version=5\n[application]\nconfig/name=\"written\"\n[editor_plugins]\nenabled=PackedStringArray(\"res://addons/written/plugin.cfg\")\n".to_utf8_buffer())
-	write(folder, "addons/written/plugin.cfg", PLUGIN.to_utf8_buffer())
-	for script in ["written_picture_editor.gd", "liberafx_resource_adapter.gd"]:
-		write(folder, "addons/written/" + script, FileAccess.get_file_as_bytes("res://" + script))
-	write(folder, "first.bin", Image.create_empty(64, 64, false, Image.FORMAT_RGBA8).save_png_to_buffer())
-	write(folder, "second.bin", FileAccess.get_file_as_bytes(ProjectSettings.globalize_path(SHEET)))
-	var output := []
-	var code := OS.execute(OS.get_executable_path(), ["--headless", "--editor", "--path", folder], output, true)
-	var said := "\n".join(output)
-	if code == 0 and said.contains("WRITTEN_PICTURE_EDITOR_OK"):
-		# The texture that the editor made, at the same path in this project.
-		var project := ProjectSettings.globalize_path("res://")
-		write(project, "LiberaPictures/Written_2x2.png.import", FileAccess.get_file_as_bytes(folder.path_join("LiberaPictures/Written_2x2.png.import")))
-		for imported in DirAccess.get_files_at(folder.path_join(".godot/imported")):
-			write(project, ".godot/imported/" + imported, FileAccess.get_file_as_bytes(folder.path_join(".godot/imported").path_join(imported)))
-		return true
-	print(said)
-	push_error("FAIL: the import in the Godot editor (exit code %d)" % code)
-	return false
-
-
-func write(folder: String, name: String, bytes: PackedByteArray) -> void:
-	var file := FileAccess.open(folder.path_join(name), FileAccess.WRITE)
-	file.store_buffer(bytes)
-	file.close()
 
 
 func check(condition: bool, label: String) -> bool:

@@ -3078,19 +3078,14 @@
       "summary": "Writes a fluid (drawn alone by the connected engine, #400) or a Procedural Texture (drawn by the editor, #425) as PNG files or one sheet of tiles, puts them into the project of the connected engine (#450) and opens the sheet in the sprite editor.",
       "paths": [
         "Editor/Services/Preview/PreviewAssetStore.PictureSequence.cs",
-        "Editor/Services/Preview/PreviewAssetStore.Import.cs",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Assets/LiberaPictureImport.*",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaPictureImportTests.cpp",
-        "Plugins/Godot/Tests/written_picture_editor.gd",
         "Plugins/Godot/Tests/written_picture_smoke.gd",
         "Plugins/Unity/Editor/Tests/Renderer/Sprite/LiberaWrittenPictureVerification.cs",
-        "Tests/WrittenPictureImportTests.cs",
+        "Tests/WrittenPictureSpriteTests.cs",
         "Editor/Services/Bake/FluidPictures.cs",
         "Editor/Services/Bake/PictureSequence.cs",
         "Editor/Services/Bake/PictureSequenceWriter.cs",
         "Editor/Services/Bake/PictureWriting.cs",
         "Editor/Services/Bake/ProceduralPictures.cs",
-        "Editor/Services/Assets/EngineProjectFile.cs",
         "Editor/Services/Mcp/WritePicturesMcpTools.cs",
         "Editor/ViewModels/Panels/SpriteEditorViewModel.Pictures.cs",
         "Editor/Views/Windows/WritePicturesWindow.cs",
@@ -3103,9 +3098,8 @@
       ],
       "dependsOn": ["fluid-3d", "live-preview"],
       "tests": {
-        "dotnet": ["--fluid-pictures", "--picture-sequence", "--write-pictures", "--written-picture-import"],
+        "dotnet": ["--fluid-pictures", "--picture-sequence", "--write-pictures", "--written-picture-sprite"],
         "godot": ["fluid_pictures_smoke", "written_picture_smoke"],
-        "unreal": ["Libera.Editor.PictureImport"],
         "unity": ["LiberaFx.Unity.Editor.LiberaWrittenPictureVerification.Run"]
       },
       "smoke": {

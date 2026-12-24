@@ -130,7 +130,7 @@
       },
       "draws": true,
       "timeoutSeconds": 600,
-      "$comment": "#450: a written sheet is imported on request, and its sprite plays the four pictures from the imported package."
+      "$comment": "#450: the import of an effect binds the texture of a sprite, so the written sheet plays its four pictures."
     },
     "LiberaFx.Unity.Editor.LiberaUnitsVerification.Run": {
       "group": true,

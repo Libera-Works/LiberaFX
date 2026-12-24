@@ -1042,23 +1042,18 @@
       "timeoutSeconds": 180
     },
     "written_picture_smoke": {
-      "$comment": "#450 a written sheet: the Godot editor, headless in a small project of its own, imports it on request; then its sprite plays the four pictures.",
+      "$comment": "#450 the import of an effect finds a texture whose path has a space and Japanese letters, so the sprite of a written sheet plays its four pictures.",
       "files": [
         {
           "from": "written-picture/WrittenPicture.godot.lfxp",
           "to": "WrittenPicture.godot.lfxp"
         },
         {
-          "from": "written-picture/godot/LiberaPictures/Written_2x2.png",
-          "to": "LiberaPictures/Written_2x2.png"
+          "from": "written-picture/Written_2x2.png",
+          "to": "Written_2x2.png"
         }
       ],
-      "repoFiles": [
-        {
-          "from": "Plugins/Godot/Tests/written_picture_editor.gd",
-          "to": "written_picture_editor.gd"
-        }
-      ],
+      "repoFiles": [],
       "renderers": [
         "forward_plus"
       ],
@@ -1172,6 +1167,11 @@
           "to": "finish-cpu-rockets.lfxp"
         },
         {
+          "from": "point-set/gpu-point-set-library-soft.lfxbundle",
+          "to": "gpu-point-set-library-soft.lfxbundle"
+        }
+      ],
+      "repoFiles": [],
       "renderers": [
         "forward_plus"
       ],
@@ -1187,11 +1187,6 @@
         {
           "from": "gameio/InitialValues.lfxp",
           "to": "InitialValues.lfxp"
-        }
-      ],
-      "repoFiles": [],
-          "from": "point-set/gpu-point-set-library-soft.lfxbundle",
-          "to": "gpu-point-set-library-soft.lfxbundle"
         }
       ],
       "repoFiles": [],

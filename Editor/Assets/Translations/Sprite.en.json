@@ -127,6 +127,5 @@
   "Sprite.Pictures.Kept": "The same {0} pictures, written again: the timing stayed.",
   "Sprite.Pictures.Changed": "There were {0} pictures and now there are {1}: the track is new.",
   "Sprite.Pictures.NoEmptyTile": "The sheet has no empty tile for the dark frames any more: the track is new.",
-  "Sprite.Pictures.Texture": "Texture: {0}. Now set the timing, then apply.",
   "Sprite.Pictures.Import": "Import the PNG into the engine and choose it as the texture before you apply."
 }

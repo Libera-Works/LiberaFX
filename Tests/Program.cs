@@ -200,10 +200,10 @@ internal static class Program
             WritePicturesTests.Capture(writtenPicturesDirectory);
             return;
         }
-        if (args is ["--written-picture-import"] or ["--written-picture-import", _])
+        if (args is ["--written-picture-sprite"] or ["--written-picture-sprite", _])
         {
             InitializeIsolatedUi();
-            WrittenPictureImportTests.Run(args.Length == 2 ? args[1] : null);
+            WrittenPictureSpriteTests.Run(args.Length == 2 ? args[1] : null);
             return;
         }
         if (args is ["--write-pictures"])

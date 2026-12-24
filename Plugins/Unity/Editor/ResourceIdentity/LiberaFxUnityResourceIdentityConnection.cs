@@ -247,14 +247,10 @@ namespace LiberaFx.Unity
                     ? new UriBuilder(uri) { Query = "protocol=3&unityPackagePreview=1" }.Uri : uri;
                 candidate = await OpenPinnedWebSocketAsync(connectionUri, accessToken, expectedFingerprint, stop.Token);
                 var acceptedCapabilities = showLivePreview
-                    ? "\"assets\",\"resourceIdentity\",\"assetImport\",\"unityPackagePreview\",\"statistics\""
-                    : "\"assets\",\"resourceIdentity\",\"assetImport\"";
-                // #450: where written pictures belong; a folder longer than the editor reads stays out.
-                var project = System.IO.Path.GetDirectoryName(Application.dataPath)?.Replace('\\', '/') ?? "";
-                var folder = project.Length is 0 or > 512 ? "" : ",\"projectFolder\":\"" + project + "\"";
+                    ? "\"assets\",\"resourceIdentity\",\"unityPackagePreview\",\"statistics\"" : "\"assets\",\"resourceIdentity\"";
                 var hello = Encoding.UTF8.GetBytes(
                     "{\"type\":\"hello\",\"engine\":\"Unity\",\"role\":\"editor\",\"version\":1," +
-                    "\"capabilities\":[" + acceptedCapabilities + "],\"viewerName\":\"Unity Editor\"" + folder + "}");
+                    "\"capabilities\":[" + acceptedCapabilities + "],\"viewerName\":\"Unity Editor\"}");
                 await candidate.SendAsync(new ArraySegment<byte>(hello), WebSocketMessageType.Text, true, stop.Token);
                 if (disposed)
                 {

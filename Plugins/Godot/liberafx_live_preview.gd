@@ -141,17 +141,12 @@ func _process(_delta: float) -> void:
 		if _resource_adapter != null:
 			caps.append("assets")
 			caps.append("resourceIdentity")
-			if Engine.is_editor_hint():
-				caps.append("assetImport")
 		if _pictures != null:
 			caps.append("previewPictures")
 			caps.append("previewPictureSequence")
-		var hello := {"type": "hello", "engine": "Godot", "role": "editor", "version": 1, "capabilities": caps}
-		# #450: where written pictures belong; the editor leaves a folder longer than this out.
-		var project := ProjectSettings.globalize_path("res://").trim_suffix("/")
-		if project.length() <= 512:
-			hello["projectFolder"] = project
-		if _peer.send_text(JSON.stringify(hello)) != OK:
+		var hello := JSON.stringify({"type": "hello", "engine": "Godot", "role": "editor",
+				"version": 1, "capabilities": caps})
+		if _peer.send_text(hello) != OK:
 			disconnect_preview()
 			connection_closed.emit()
 			return

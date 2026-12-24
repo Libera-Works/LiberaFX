@@ -5,7 +5,6 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Assets;
 using LiberaFx.Services.Bake;
 using LiberaFx.Services.Mcp;
 using LiberaFx.Services.Procedural;
@@ -34,7 +33,6 @@ internal static class WritePicturesTests
             VerifyTimeAndSize(root);
             VerifyStill(root);
             VerifyEmptyBorder(root);
-            VerifyProjectFile(root);
             GodotPackagePreviewTests.RunWithDispatcher(VerifySpriteEditorAsync(root), TimeSpan.FromMinutes(2));
             GodotPackagePreviewTests.RunWithDispatcher(VerifyWindowAndMcpAsync(root), TimeSpan.FromMinutes(2));
         }
@@ -170,25 +168,11 @@ internal static class WritePicturesTests
             result.Pictures.Description.Animation() is { Cells.Count: 4 } animation && animation.Cells[0] is { Width: 32, Height: 32 }, "A picture that ends before its tile keeps the whole tile.");
     }
 
-    private static void VerifyProjectFile(string root)
-    {
-        var godot = Directory.CreateDirectory(Path.Combine(root, "godot", "fx", "Baked")).FullName;
-        File.WriteAllText(Path.Combine(root, "godot", "project.godot"), "");
-        var unity = Directory.CreateDirectory(Path.Combine(root, "unity", "Assets", "Baked")).FullName;
-        Directory.CreateDirectory(Path.Combine(root, "unity", "ProjectSettings"));
-        File.WriteAllText(Path.Combine(root, "unity", "ProjectSettings", "ProjectVersion.txt"), "");
-        Require(EngineProjectFile.AssetPath(Path.Combine(godot, "A_2x2.png")) == ("Godot", "res://fx/Baked/A_2x2.png"), "A file in a Godot project.");
-        Require(EngineProjectFile.AssetPath(Path.Combine(unity, "A_2x2.png")) == ("Unity", "Assets/Baked/A_2x2.png"), "A file in a Unity project.");
-        Require(EngineProjectFile.AssetPath(Path.Combine(root, "unity", "A_2x2.png")) is null && EngineProjectFile.AssetPath(Path.Combine(root, "A.png")) is null,
-            "A file that no engine imports.");
-        Require(new[] { "res://fx/Baked/A_2x2.png", "Assets/Baked/A_2x2.png", "/Game/FX/A" }.All(RenderNodeSchema.IsSafeAssetPath) &&
-            !new[] { "res://../A.png", "C:/A.png", "/Tmp/A", "" }.Any(RenderNodeSchema.IsSafeAssetPath), "A material holds a texture of every engine.");
-    }
-
     private static async Task VerifySpriteEditorAsync(string root)
     {
-        // The Godot project of VerifyProjectFile, and an editor of it that is connected.
-        var folder = Path.Combine(root, "godot", "fx", "Baked");
+        // The folder of a Godot project, and an editor that is connected: the texture is the user's choice all the same.
+        var folder = Directory.CreateDirectory(Path.Combine(root, "godot", "fx")).FullName;
+        File.WriteAllText(Path.Combine(root, "godot", "project.godot"), "");
         var main = new MainViewModel();
         try
         {
@@ -204,7 +188,8 @@ internal static class WritePicturesTests
             Require(main.OpenPicturesInSpriteEditor(Write(settings)) == PictureTrack.New, "The first opening makes a new track.");
             Require(editor.Cells.Count == 4 && editor.Frames.Count == 3 && editor.SequenceFps == "10" && editor.SourceBitmap?.PixelSize.Width == 64 &&
                 editor.Frames.Select(frame => editor.Cells.ToList().FindIndex(cell => cell.Id == frame.CellId)).SequenceEqual([0, 1, 2]), "The pictures lie on the track in order.");
-            Require(editor.Catalog.SelectedAsset is { Path: "res://fx/Baked/Spark_2x2.png", AssetClass: "texture" } && editor.CanApply, "The imported texture is chosen by its path.");
+            Require(editor.Catalog.SelectedAsset is null && !editor.CanApply && editor.Status.Contains("choose it as the texture", StringComparison.Ordinal), "The user chooses the texture: " + editor.Status);
+            Require(editor.SelectInitialAsset(peer, new("res://fx/Spark_2x2.png", "Spark_2x2", "texture", "Godot")) && editor.CanApply, "Chosen.");
 
             // Hand-drawn timing: 2 for two frames, dark for one, then the rest.
             editor.SelectFrame(1);
@@ -218,6 +203,7 @@ internal static class WritePicturesTests
             // Written again, larger: the timing stays and the cells follow.
             Require(editor.OpenPictures(Write(settings with { Width = 64, Height = 64 }, Moving(spot: true))) == PictureTrack.Kept && editor.Frames.SequenceEqual(timing) &&
                 editor.Cells[1] is { X: 64, Y: 0, Width: 64, Height: 64 } && editor.SourceBitmap?.PixelSize.Width == 128, "The same number of pictures keeps the timing.");
+            Require(editor.CanApply && editor.Catalog.SelectedAsset?.Path == "res://fx/Spark_2x2.png", "And the texture that was chosen.");
             // The effect: the sprite is made, saved, and its timing is still known when only the effect is there.
             editor.Apply(false);
             var graph = main.ActiveGraphProvider.Graph;
@@ -252,10 +238,16 @@ internal static class WritePicturesTests
             Require(WritePicturesWindow.Source(graph, id) is { } source && !PictureWriting.CanRepeat(source) &&
                 WritePicturesWindow.Source(graph, graph.CreateNode(GraphNodeKind.Float).Id) is null, "A texture has pictures, a number has none.");
             var before = graph.CreateSnapshot();
-            await InWindowAsync(new(graph, id, main), async window =>
+            // The folder is asked for each time. Closing the dialog writes nothing.
+            var opened = new List<string?>();
+            var answers = new Queue<string?>([null, folder, folder]);
+            Task<string?> Pick(string? start) { opened.Add(start); return Task.FromResult(answers.Dequeue()); }
+            Directory.CreateDirectory(folder);
+            await InWindowAsync(new(graph, id, main, pickFolder: Pick), async window =>
             {
+                Click(window, "WritePictures");
+                Require(opened.Count == 1 && Button(window, "WritePictures").IsEnabled && !Directory.EnumerateFileSystemEntries(folder).Any(), "A closed dialog writes nothing.");
                 Require(!window.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text?.Contains("fluid", StringComparison.OrdinalIgnoreCase) == true), "The window of a texture does not speak of fluids.");
-                window.GetVisualDescendants().OfType<TextBox>().Single(box => Avalonia.Automation.AutomationProperties.GetName(box) == "Folder").Text = folder;
                 Click(window, "WritePictures");
                 await Until(() => Button(window, "OpenPictures").IsVisible, window);
                 Click(window, "OpenPictures");
@@ -273,9 +265,10 @@ internal static class WritePicturesTests
             main.SpriteEditorPane!.Opened!.SetFrameDuration(3);
             graph.ApplyProceduralRecipe(graph.GetNode(id), Moving(spot: true));
             var written = File.ReadAllBytes(sheet);
-            await InWindowAsync(new(graph, id, main, again: true), window => Until(() => Button(window, "OpenPictures").IsVisible, window));
+            await InWindowAsync(new(graph, id, main, again: true, pickFolder: Pick), window => Until(() => Button(window, "OpenPictures").IsVisible, window));
             Require(!written.SequenceEqual(File.ReadAllBytes(sheet)) && Directory.GetFiles(folder, "*.png").Length == 1 && main.SpriteEditorPane.Opened.Frames[0].DurationFrames == 3,
                 "Again replaces the pictures and keeps the timing.");
+            Require(opened.SequenceEqual([null, null, folder]), "The dialog opens where this card was written last, and nowhere of our choice before: " + string.Join(", ", opened.Select(item => item ?? "none")));
             // A copy of the card has the settings, but does not write over the pictures of the first.
             var card = graph.CreateSnapshot().Nodes.Single(item => item.Id == id);
             Require(!PictureWriting.CanRepeat(card with { Id = Guid.NewGuid(), Name = "Copy" }) && PictureWriting.Settings(card with { Id = Guid.NewGuid(), Name = "Copy" }) is { Name: "Copy", Frames: 15 },
@@ -283,7 +276,14 @@ internal static class WritePicturesTests
 
             using var services = new ServiceCollection().AddSingleton(main).BuildServiceProvider();
             async Task<JsonElement> Mcp(int? frames, bool open) => JsonDocument.Parse(await WritePicturesMcpTools.Write(main.ActiveGraphProvider, main.PreviewAssets, services,
-                id.ToString("D"), frames: frames, replace: true, openInSpriteEditor: open)).RootElement;
+                id.ToString("D"), folder: folder, frames: frames, replace: true, openInSpriteEditor: open)).RootElement;
+            foreach (var (wrong, says) in new (string?, string)[] { (null, "folder is missing"), ("Baked", "full path") })
+                try
+                {
+                    await WritePicturesMcpTools.Write(main.ActiveGraphProvider, main.PreviewAssets, services, id.ToString("D"), folder: wrong, replace: true);
+                    Require(false, "MCP must ask for the folder.");
+                }
+                catch (ModelContextProtocol.McpException error) { Require(error.Message.Contains(says, StringComparison.Ordinal), "MCP says what is wrong with the folder: " + error.Message); }
             var answer = await Mcp(null, open: true);
             Require(answer.GetProperty("frames").GetInt32() == 15 && answer.GetProperty("spriteEditorTrack").GetString() == "kept" && answer.GetProperty("files")[0].GetString() == sheet,
                 "MCP writes again with the settings of the card: " + answer);

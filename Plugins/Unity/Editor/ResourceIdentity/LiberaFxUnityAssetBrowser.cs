@@ -23,7 +23,6 @@ namespace LiberaFx.UnityIntegration.Editor
             public int offset;
             public int limit;
             public string path;
-            public string file;
             public int size;
         }
 
@@ -96,8 +95,7 @@ namespace LiberaFx.UnityIntegration.Editor
         }
 
         public static bool CanHandle(string type) =>
-            type == "asset_catalog" || type == "asset_details" || type == "asset_thumbnail" || type == "asset_mesh" ||
-            type == "asset_import";
+            type == "asset_catalog" || type == "asset_details" || type == "asset_thumbnail" || type == "asset_mesh";
 
         public static string ProcessRequest(string requestJson)
         {
@@ -123,7 +121,6 @@ namespace LiberaFx.UnityIntegration.Editor
                     "asset_details" => HandleDetails(request),
                     "asset_thumbnail" => HandleThumbnail(request),
                     "asset_mesh" => HandleMesh(request),
-                    "asset_import" => HandleImport(request),
                     _ => JsonUtility.ToJson(new AssetReply
                     {
                         requestId = request.requestId,
@@ -140,7 +137,6 @@ namespace LiberaFx.UnityIntegration.Editor
                     "asset_details" => "details",
                     "asset_thumbnail" => "thumbnail",
                     "asset_mesh" => "mesh",
-                    "asset_import" => "import",
                     _ => "invalid"
                 };
                 return JsonUtility.ToJson(new AssetReply
@@ -150,35 +146,6 @@ namespace LiberaFx.UnityIntegration.Editor
                     error = exception.Message
                 });
             }
-        }
-
-        // #450: a picture that LIBERA FX has written into this project becomes a texture now, also while the Unity window is in
-        // the background. A new picture gets the settings of a sheet; a reimport keeps what the user changed.
-        private static string HandleImport(AssetRequest request)
-        {
-            var file = System.IO.Path.GetFullPath(request.file ?? "").Replace('\\', '/');
-            var assets = System.IO.Path.GetFullPath(Application.dataPath).Replace('\\', '/');
-            if (!file.StartsWith(assets + "/", StringComparison.OrdinalIgnoreCase) || !file.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
-                throw new ArgumentException("The file is not a PNG in this project's Assets folder: " + file);
-            if (!System.IO.File.Exists(file)) throw new ArgumentException("The file does not exist: " + file);
-            var path = "Assets" + file.Substring(assets.Length);
-            var isNew = !System.IO.File.Exists(file + ".meta");
-            // A new folder has to be known before the file in it.
-            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
-            if (!(AssetImporter.GetAtPath(path) is TextureImporter importer)) throw new InvalidOperationException("Unity did not import " + path + " as a texture.");
-            if (isNew)
-            {
-                importer.textureType = TextureImporterType.Default;
-                importer.sRGBTexture = true;
-                importer.alphaIsTransparency = true;
-                importer.wrapMode = TextureWrapMode.Clamp;
-                // The cells are pixels of the sheet: it keeps its size.
-                importer.npotScale = TextureImporterNPOTScale.None;
-                importer.maxTextureSize = 8192;
-                importer.SaveAndReimport();
-            }
-            return JsonUtility.ToJson(new AssetReply { requestId = request.requestId, operation = "import", path = path });
         }
 
         private static string HandleFolders(AssetRequest request)

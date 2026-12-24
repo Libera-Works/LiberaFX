@@ -25,7 +25,7 @@ public sealed class WritePicturesWindow : Window
     private readonly GraphNodeSnapshot _source;
     private readonly bool _texture, _still;
     private readonly StackPanel _form = new() { Spacing = 6 };
-    private readonly TextBox _name = new(), _folder = new();
+    private readonly TextBox _name = new();
     private readonly ComboBox _output = new(), _view = new(), _alpha = new();
     private readonly NumericUpDown _width = Whole(PictureSequenceSettings.MinimumSize, PictureSequenceSettings.MaximumSize),
         _height = Whole(PictureSequenceSettings.MinimumSize, PictureSequenceSettings.MaximumSize),
@@ -34,6 +34,8 @@ public sealed class WritePicturesWindow : Window
     private readonly TextBlock _summary = new() { TextWrapping = TextWrapping.Wrap }, _status = new() { TextWrapping = TextWrapping.Wrap };
     private readonly ProgressBar _progress = new() { Minimum = 0, Maximum = 1, IsVisible = false };
     private readonly Button _write = new(), _close = new(), _open = new() { IsVisible = false };
+    private readonly Func<string?, Task<string?>> _pickFolder;
+    private static string? _lastFolder; // where the user wrote last, for a card that has no pictures yet
     private string? _sheet;
     private CancellationTokenSource? _running;
 
@@ -69,8 +71,10 @@ public sealed class WritePicturesWindow : Window
         if (main is not null && Source(graph, node) is not null) _ = new WritePicturesWindow(graph, node, main, again).ShowDialog(window);
     }
 
-    public WritePicturesWindow(GraphWorkspaceViewModel graph, Guid source, MainViewModel main, bool again = false)
+    /// <param name="pickFolder">For tests: the folder that the user chooses, from the folder the dialog opens in.</param>
+    public WritePicturesWindow(GraphWorkspaceViewModel graph, Guid source, MainViewModel main, bool again = false, Func<string?, Task<string?>>? pickFolder = null)
     {
+        _pickFolder = pickFolder ?? PickFolderAsync;
         (_graph, _main) = (graph, main);
         _effect = graph.Document.CreateSnapshot();
         var node = _source = PictureWriting.Find(_effect, source);
@@ -90,7 +94,6 @@ public sealed class WritePicturesWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
         _name.Text = start.Name;
-        _folder.Text = graph.PictureFolder(node, main.PreviewAssets.ProjectPicturesFolder) ?? "";
         _output.ItemsSource = new[] { T("Output.Sheet"), T("Output.Files") };
         _alpha.ItemsSource = new[] { T("Alpha.Straight"), T("Alpha.Premultiplied") };
         IReadOnlyList<FluidPictureView> views = _texture ? [] : FluidPictures.Views(node);
@@ -113,13 +116,6 @@ public sealed class WritePicturesWindow : Window
         // A picture that does not change with time is one frame.
         foreach (var control in new Control[] { _frames, _seconds, _loop, _empty }) control.IsEnabled = !_still;
 
-        var browse = new Button { Content = T("Browse") };
-        browse.Classes.Add("editor-action");
-        browse.Click += async (_, _) => await BrowseAsync();
-        var folder = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 6 };
-        folder.Children.Add(_folder);
-        Grid.SetColumn(browse, 1);
-        folder.Children.Add(browse);
         var size = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,*"), ColumnSpacing = 6 };
         var by = new TextBlock { Text = "x", VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(by, 1);
@@ -135,7 +131,7 @@ public sealed class WritePicturesWindow : Window
             _ => "Hint"
         }));
         _summary.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("EffectMutedForegroundBrush"));
-        _form.Children.AddRange([hint, Row("Name", _name), Row("Folder", folder, _folder), Row("Output", _output), Row("Size", size, _width),
+        _form.Children.AddRange([hint, Row("Name", _name), Row("Output", _output), Row("Size", size, _width),
             Row("Frames", _frames), Row("Seconds", _seconds), Row("Start", _start)]);
         if (!_texture) _form.Children.Add(Row("View", _view));
         _form.Children.AddRange([_loop, _empty, _replace, advanced, _summary]);
@@ -208,7 +204,21 @@ public sealed class WritePicturesWindow : Window
     {
         if (_running is not null) return;
         if (!Ready) { Say(T("NoEngine"), error: true); return; }
-        if (_folder.Text is not { Length: > 0 } folder || !Path.IsPathFullyQualified(folder)) { Say(T("NoFolder"), error: true); return; }
+        // Each time the user says where to: a connected engine's project is not always where a team keeps its source files (#450).
+        string? folder;
+        _form.IsEnabled = _write.IsEnabled = false;
+        try
+        {
+            folder = await _pickFolder(new[] { _graph.PictureFolder(_source), _lastFolder }.FirstOrDefault(Directory.Exists));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or InvalidOperationException)
+        {
+            Say(MessageLocalization.Error(ex.Message), error: true);
+            return;
+        }
+        finally { _form.IsEnabled = _write.IsEnabled = true; }
+        if (folder is null) return;
+        if (!Path.IsPathFullyQualified(folder)) { Say(T("NoFolder"), error: true); return; }
         using var running = _running = new CancellationTokenSource();
         _sheet = null;
         Running(true);
@@ -226,6 +236,7 @@ public sealed class WritePicturesWindow : Window
             var result = await PictureWriting.WriteAsync(_effect, request, _main.PreviewAssets, null, progress, running.Token);
             _running = null;
             _graph.KeepPictureSettings(request);
+            _lastFolder = folder;
             // The next click on Write replaces what this one wrote.
             _replace.IsChecked = true;
             var written = result.Pictures.Description;
@@ -233,8 +244,6 @@ public sealed class WritePicturesWindow : Window
             {
                 T("Done", result.Pictures.Files.Count == 1 ? result.Pictures.Files[0] : result.Pictures.DescriptionFile)
             };
-            if (result.Imported is { } asset) lines.Add(T("Imported", asset.Engine, asset.Path));
-            else if (result.ImportError is { } reason) lines.Add(T("NotImported", MessageLocalization.Error(reason)));
             if (written.WidthMetres > 0) lines.Add(T("Sprite", Number(written.WidthMetres), Number(written.HeightMetres)));
             if (written.Brightness > 1) lines.Add(T("Brightness", Number(written.Brightness)));
             if (result.Pictures.CutAtEdge) lines.Add(T("Cut"));
@@ -298,14 +307,15 @@ public sealed class WritePicturesWindow : Window
         _status.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension(error ? "EffectErrorBrush" : "EffectForegroundBrush"));
     }
 
-    private async Task BrowseAsync()
+    // Null: the user closed the dialog. "": a place without a path on this computer.
+    private async Task<string?> PickFolderAsync(string? start)
     {
-        try
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = T("Folder") });
-            if (folders.FirstOrDefault()?.TryGetLocalPath() is { } path) _folder.Text = path;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException) { Say(ex.Message, error: true); }
+            Title = T("Folder"),
+            SuggestedStartLocation = start is null ? null : await StorageProvider.TryGetFolderFromPathAsync(start)
+        });
+        return folders.Count == 0 ? null : folders[0].TryGetLocalPath() ?? "";
     }
 
     private static Grid Row(string key, Control editor, Control? named = null)

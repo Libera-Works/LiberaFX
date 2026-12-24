@@ -23,8 +23,6 @@ static func process_request(request_json: String) -> String:
 			return _handle_thumbnail(req, req_id)
 		"asset_mesh":
 			return _handle_mesh(req, req_id)
-		"asset_import":
-			return _handle_import(req, req_id)
 		"resource_identity_project":
 			return _handle_project(req, req_id)
 		"resource_identity_probe":
@@ -35,32 +33,6 @@ static func process_request(request_json: String) -> String:
 			return _handle_parameter_probe(req, req_id)
 		_:
 			return JSON.stringify({"type": "asset_result", "requestId": req_id, "operation": "invalid", "error": "Unsupported request type."})
-
-
-# #450: a picture that LIBERA FX has written into this project becomes a texture now, also while the editor window is in
-# the background. A reimport keeps the settings that the user changed in the Import dock.
-static func _handle_import(req: Dictionary, req_id: String) -> String:
-	var reply := {"type": "asset_result", "requestId": req_id, "operation": "import"}
-	var file := str(req.get("file", "")).simplify_path()
-	var path := ProjectSettings.localize_path(file)
-	if not Engine.is_editor_hint():
-		reply["error"] = "Only the Godot editor imports files."
-	elif not path.begins_with("res://") or path.get_extension().to_lower() != "png":
-		reply["error"] = "The file is not a PNG of this project: " + file
-	elif not FileAccess.file_exists(path):
-		reply["error"] = "The file does not exist: " + file
-	else:
-		# Asked by name, because an exported game has no such object and would not load this script.
-		var files: Object = Engine.get_singleton("EditorInterface").call("get_resource_filesystem")
-		if files.call("get_filesystem_path", path.get_base_dir()) == null or bool(files.call("is_scanning")):
-			# A new folder: Godot reads the project again and imports what it finds, in the next frames.
-			files.call("scan")
-		else:
-			files.call("update_file", path)
-			files.call("reimport_files", PackedStringArray([path]))
-		reply["path"] = path
-		reply["error"] = null
-	return JSON.stringify(reply)
 
 
 # #103 Engine Mesh preview (docs/design/point-sets-attributes.md): positions, normals and triangles in mesh space

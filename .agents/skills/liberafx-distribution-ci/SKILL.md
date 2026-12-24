@@ -122,6 +122,7 @@ Results and nodes that change in the next release (#389, #359, #192, #402 and pi
 - Unreal and Unity: reading a place by name no longer adds the origin of the effect twice (#290). Take out a correction that a script made for it.
 - A Procedural Material on an Engine Model is refused at export for CPU Particles and Direct Draw too, as for GPU Particles (#375): no engine drew the pair.
 - **An Input Property has one start value, its Initial value** (#424): the preview and the game start with it, and each engine's component can give one object its own. The Preview Value is gone; a number that was typed there is not taken over, so enter it again.
+- Writing pictures of a Procedural Texture or a fluid asks for the folder each time (#450). For AI clients `libera_write_pictures` needs the folder.
 - **Smoothstep with Low above High gives a falling curve on the CPU too** (#395), from 1 down to 0. Before, it stopped the effect with an error there; GPU particles already had the falling curve. Equal Low and High are still an error on the CPU and 0 on the GPU.
 - **Smoothstep with Low and High more than about 8.0e37 apart** (#395) is an error on the CPU and 0 on the GPU, because some graphics cards cannot calculate it.
 - **On the GPU, Round takes a half away from 0** (#395, results change), as on the CPU: 2.5 gives 3 and -2.5 gives -3. Before, a half went to the even number. A formula of a node pack does the same on both sides.

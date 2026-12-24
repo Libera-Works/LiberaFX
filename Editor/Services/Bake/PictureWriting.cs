@@ -37,10 +37,7 @@ public sealed record PictureWriteRequest(Guid Node, PictureSequenceSettings Sett
 /// <param name="WiredInputs">Inputs of the texture are wired in the effect; the pictures have the values on the card.</param>
 /// <param name="NoAlpha">See <see cref="ProceduralPictureResult"/>.</param>
 /// <param name="CutValues">See <see cref="ProceduralPictureResult"/>.</param>
-/// <param name="Imported">The sheet as an asset of the connected engine whose project it was written into (#450).</param>
-/// <param name="ImportError">Why that engine did not import it.</param>
-public sealed record PictureWriteResult(PictureSequenceResult Pictures, bool MovedToOrigin = false, bool WiredInputs = false, bool NoAlpha = false, bool CutValues = false,
-    ImportedPicture? Imported = null, string? ImportError = null);
+public sealed record PictureWriteResult(PictureSequenceResult Pictures, bool MovedToOrigin = false, bool WiredInputs = false, bool NoAlpha = false, bool CutValues = false);
 
 /// <summary>What can be written as pictures that follow each other: a fluid (#400) or a Procedural Texture (#425).</summary>
 public static class PictureWriting
@@ -65,19 +62,6 @@ public static class PictureWriting
 
     public static async Task<PictureWriteResult> WriteAsync(GraphSnapshot effect, PictureWriteRequest request, PreviewAssetStore engine,
         Guid? clientId = null, IProgress<double>? progress = null, CancellationToken cancellation = default)
-    {
-        var result = await DrawAsync(effect, request, engine, clientId, progress, cancellation);
-        // A sheet is played by a sprite, so the engine needs it now. Single files are for other programs: engines find them by themselves.
-        if (result.Pictures.Description is not { Output: PictureOutput.Sheet, Alpha: PictureAlpha.Straight }) return result;
-        try { return result with { Imported = await engine.ImportAsync(result.Pictures.Files.Single(), CancellationToken.None) }; }
-        catch (TimeoutException) { return result with { ImportError = "The engine did not answer." }; }
-        // The pictures are written: an engine that can not import them does not undo that.
-        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or InvalidDataException or IOException or KeyNotFoundException)
-        { return result with { ImportError = ex.Message }; }
-    }
-
-    private static async Task<PictureWriteResult> DrawAsync(GraphSnapshot effect, PictureWriteRequest request, PreviewAssetStore engine,
-        Guid? clientId, IProgress<double>? progress, CancellationToken cancellation)
     {
         var node = Find(effect, request.Node);
         if (!IsTexture(node.Kind))

@@ -3,7 +3,6 @@ using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Media.Imaging;
-using LiberaFx.Services.Assets;
 using LiberaFx.Services.Bake;
 using LiberaFx.Services.Settings;
 using LiberaFx.Services.Sprite;
@@ -102,7 +101,6 @@ public sealed partial class SpriteEditorViewModel
         }
         GridWidth = description.Width.ToString(CultureInfo.InvariantCulture);
         GridHeight = description.Height.ToString(CultureInfo.InvariantCulture);
-        var texture = SelectImported(file);
         CaptureContext();
         foreach (var property in new[] { nameof(TextureDimensions), nameof(TexturePixelWidth), nameof(TexturePixelHeight), nameof(HasSpriteData),
                      nameof(IsComposition), nameof(TotalFrames), nameof(CanApply) }) OnPropertyChanged(property);
@@ -114,7 +112,7 @@ public sealed partial class SpriteEditorViewModel
             PictureTrack.Changed when old == description.Frames => text.Get("Sprite.Pictures.NoEmptyTile"),
             PictureTrack.Changed => text.Get("Sprite.Pictures.Changed", old, description.Frames),
             _ => text.Get("Sprite.Pictures.New", description.Frames)
-        }, texture is null ? text.Get("Sprite.Pictures.Import") : text.Get("Sprite.Pictures.Texture", texture));
+        }, text.Get("Sprite.Pictures.Import"));
         return track;
     }
 
@@ -143,18 +141,6 @@ public sealed partial class SpriteEditorViewModel
         }
         if (!moved.Any(IsDark) && animation.Cells.FirstOrDefault(IsDark) is { } dark && moved.Count < PictureSequenceSettings.MaximumSheetFrames) moved.Add(dark);
         return moved;
-    }
-
-    // The engine told the path when it imported the picture (#450), or the place in its project tells it. Null: the user chooses the texture.
-    private string? SelectImported(string file)
-    {
-        Catalog.RefreshPeers();
-        if (_main.PreviewAssets.Imported(file) is { } imported)
-            return SelectInitialAsset(imported.Peer, new(imported.Path, Path.GetFileNameWithoutExtension(file), "texture", imported.Engine)) ? imported.Path : null;
-        if (EngineProjectFile.AssetPath(file) is not { } asset) return null;
-        bool Fits(Guid peer) => _main.PreviewAssets.EngineOf(peer) == asset.Engine;
-        var peer = Catalog.SelectedPeer is { } chosen && Fits(chosen.ClientId) ? chosen : Catalog.Peers.FirstOrDefault(item => Fits(item.ClientId));
-        return peer is not null && SelectInitialAsset(peer.ClientId, new(asset.Path, Path.GetFileNameWithoutExtension(file), "texture", asset.Engine)) ? asset.Path : null;
     }
 
     /// <summary>A frame after the selected one that shows nothing: the cell of an empty place in the sheet.</summary>
