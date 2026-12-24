@@ -24,9 +24,9 @@ namespace liberafx
 {
 namespace generator_pool_detail
 {
-struct Slot final
+struct GeneratorSlot final
 {
-    // #297: the instance's buffers, in the slot's SlotBlock.
+    // #297: the instance's buffers, in the slot's GeneratorSlotBlock.
     double *work = nullptr;
     double *defaults = nullptr;
     std::vector<DeferredSignal> deferred; // #376: the Signals that wait at a Delay; empty until one does
@@ -59,7 +59,7 @@ struct Slot final
 constexpr auto kLbPoolCacheLine = std::size_t{64};
 constexpr auto kLbMaxSlotGrowth = std::size_t{32};
 
-// #297: where one instance's parts lie in a SlotBlock: the slot (with its Instance), its work and its defaults side by
+// #297: where one instance's parts lie in a GeneratorSlotBlock: the slot (with its Instance), its work and its defaults side by
 // side, each on its own cache line, so the loop over a pool's instances walks memory in order. The Signals that
 // wait at a Delay lie elsewhere.
 struct SlotLayout final
@@ -68,9 +68,9 @@ struct SlotLayout final
     static auto of(const Program &program, std::size_t workBytes, std::size_t defaultBytes) noexcept -> SlotLayout
     {
         auto out = SlotLayout{};
-        out.alignment = std::max({kLbPoolCacheLine, alignof(Slot), program.workAlignment(), program.defaultsAlignment()});
+        out.alignment = std::max({kLbPoolCacheLine, alignof(GeneratorSlot), program.workAlignment(), program.defaultsAlignment()});
         const auto up = [&](std::size_t bytes) { return (bytes + out.alignment - 1) / out.alignment * out.alignment; };
-        out.work = up(sizeof(Slot));
+        out.work = up(sizeof(GeneratorSlot));
         out.defaults = out.work + up(workBytes);
         out.stride = out.defaults + up(defaultBytes);
         return out;
@@ -79,32 +79,32 @@ struct SlotLayout final
 };
 
 // The storage of `count` slots in one allocation. Slots never move: an Instance is pointed to while it lives.
-class SlotBlock final
+class GeneratorSlotBlock final
 {
 public:
-    SlotBlock(const SlotLayout &layout, std::size_t count)
+    GeneratorSlotBlock(const SlotLayout &layout, std::size_t count)
         : layout_(layout), count_(count),
           data_(static_cast<std::uint8_t *>(::operator new(layout.slotBytes() * count, std::align_val_t{layout.alignment})))
     {
-        static_assert(std::is_nothrow_default_constructible_v<Slot>);
+        static_assert(std::is_nothrow_default_constructible_v<GeneratorSlot>);
         for (auto index = std::size_t{}; index < count; ++index)
         {
             auto base = data_ + layout.stride * index;
-            auto slot = ::new (base) Slot{};
+            auto slot = ::new (base) GeneratorSlot{};
             slot->work = reinterpret_cast<double *>(base + layout.work);
             slot->defaults = reinterpret_cast<double *>(base + layout.defaults);
         }
     }
-    SlotBlock(const SlotBlock &) = delete;
-    auto operator=(const SlotBlock &) -> SlotBlock & = delete;
-    ~SlotBlock()
+    GeneratorSlotBlock(const GeneratorSlotBlock &) = delete;
+    auto operator=(const GeneratorSlotBlock &) -> GeneratorSlotBlock & = delete;
+    ~GeneratorSlotBlock()
     {
-        for (auto index = std::size_t{}; index < count_; ++index) slot(index)->~Slot();
+        for (auto index = std::size_t{}; index < count_; ++index) slot(index)->~GeneratorSlot();
         ::operator delete(data_, std::align_val_t{layout_.alignment});
     }
-    auto slot(std::size_t index) const noexcept -> Slot *
+    auto slot(std::size_t index) const noexcept -> GeneratorSlot *
     {
-        return std::launder(reinterpret_cast<Slot *>(data_ + layout_.stride * index));
+        return std::launder(reinterpret_cast<GeneratorSlot *>(data_ + layout_.stride * index));
     }
 
 private:
@@ -198,7 +198,7 @@ inline Result applyNow(Instance &instance, const GeneratorCapture *values, std::
     }
     return result;
 }
-inline Result applyNow(Slot &slot, const GeneratorCapture *values, std::size_t count) noexcept
+inline Result applyNow(GeneratorSlot &slot, const GeneratorCapture *values, std::size_t count) noexcept
 {
     const auto result = applyNow(*slot.instance, values, count);
     for (auto index = std::size_t{}; index < count; ++index)
@@ -217,8 +217,8 @@ inline Result applyNow(Slot &slot, const GeneratorCapture *values, std::size_t c
 } // namespace generator_pool_detail
 
 using generator_pool_detail::removeQueued;
-using generator_pool_detail::Slot;
-using generator_pool_detail::SlotBlock;
+using generator_pool_detail::GeneratorSlot;
+using generator_pool_detail::GeneratorSlotBlock;
 using generator_pool_detail::SlotLayout;
 using generator_pool_detail::SpawnCommand;
 
@@ -229,8 +229,8 @@ struct GeneratorPool::Impl final
     std::size_t maxActive, budget, committed, workBytes, defaultBytes, slotCost,
         maxCaptureLanes;
     SlotLayout layout;
-    std::vector<std::unique_ptr<SlotBlock>> blocks;
-    std::vector<Slot *> slots; // every block's slots, in the order they were added
+    std::vector<std::unique_ptr<GeneratorSlotBlock>> blocks;
+    std::vector<GeneratorSlot *> slots; // every block's slots, in the order they were added
     std::vector<GeneratorEvent> events;
     std::vector<GeneratorSignalEvent> signalEvents;
     std::vector<std::array<std::uint8_t, 16>> signalOutputs;
@@ -284,7 +284,7 @@ struct GeneratorPool::Impl final
         const auto places = slots.size() + count;
         if (places > slots.capacity()) slots.reserve(growing_ring::grownSize(slots.capacity(), slots.size(), count));
         if (places > live.capacity()) live.reserve(growing_ring::grownSize(live.capacity(), slots.size(), count));
-        blocks.push_back(std::make_unique<SlotBlock>(layout, count));
+        blocks.push_back(std::make_unique<GeneratorSlotBlock>(layout, count));
         for (auto index = std::size_t{}; index < count; ++index)
         {
             slots.push_back(blocks.back()->slot(index));
@@ -295,12 +295,12 @@ struct GeneratorPool::Impl final
     }
     // #257: live slots sorted by id (ids only grow, so a new one goes last), for a find in O(log n): a launcher with
     // hundreds of live instances looks each one up several times a step. It has a place for every slot (grow).
-    spawnable_host_detail::RunningList<std::pair<GeneratorInstanceId, Slot *>> live;
+    spawnable_host_detail::RunningList<std::pair<GeneratorInstanceId, GeneratorSlot *>> live;
     std::size_t foundAt = 0; // find: where the last one was, only a place to look first
     std::atomic<std::uint32_t> forcePending{0};
     std::atomic<std::uint32_t> deferredPending{0}; // instances of this pool holding deferred signals // instances of this pool holding a force request (Instance::setForceScope)
-    void track(Slot &slot) noexcept { live.push_back({slot.id, &slot}); }
-    void untrack(Slot &slot) noexcept
+    void track(GeneratorSlot &slot) noexcept { live.push_back({slot.id, &slot}); }
+    void untrack(GeneratorSlot &slot) noexcept
     {
         const auto at = std::lower_bound(live.begin(), live.end(), slot.id,
             [](const auto &item, GeneratorInstanceId id) { return item.first < id; });
@@ -309,7 +309,7 @@ struct GeneratorPool::Impl final
         firstFree = std::min(firstFree, slot.index);
     }
     std::size_t firstFree = 0; // #376: every slot before it is in use
-    auto find(GeneratorInstanceId id) noexcept -> Slot *
+    auto find(GeneratorInstanceId id) noexcept -> GeneratorSlot *
     {
         if (!id)
         {
@@ -359,7 +359,7 @@ struct GeneratorPool::Impl final
         return signalValues ? growing_ring::makeRoom(signalEvents, signalValues->lanes, signalValues->stride, signalEventHead, signalEventCount)
                             : growing_ring::makeRoom(signalEvents, signalEventHead, signalEventCount);
     }
-    void emit(GeneratorEventKind kind, const Slot &slot) noexcept
+    void emit(GeneratorEventKind kind, const GeneratorSlot &slot) noexcept
     {
         auto &event = events[(eventHead + eventCount) % events.size()];
         event = {};
@@ -371,7 +371,7 @@ struct GeneratorPool::Impl final
         ++eventCount;
         maybePending.store(true, std::memory_order_relaxed);
     }
-    auto readSignalValues(Slot &slot, const std::uint8_t nodeId[16], std::size_t place) noexcept -> Result
+    auto readSignalValues(GeneratorSlot &slot, const std::uint8_t nodeId[16], std::size_t place) noexcept -> Result
     {
         for (const auto &item : signalValues->list)
         {
@@ -422,7 +422,7 @@ struct GeneratorPool::Impl final
     static auto observeSignal(void *context,
                               const std::uint8_t nodeId[16]) noexcept -> Result
     {
-        auto slot = static_cast<Slot *>(context);
+        auto slot = static_cast<GeneratorSlot *>(context);
         auto impl = static_cast<Impl *>(slot->observerOwner);
         if (!impl)
         {
@@ -468,7 +468,7 @@ struct GeneratorPool::Impl final
         }
         return Result::Ok;
     }
-    auto publishDestroy(Slot &slot) noexcept -> Result
+    auto publishDestroy(GeneratorSlot &slot) noexcept -> Result
     {
         if (slot.destroyPublished)
         {
