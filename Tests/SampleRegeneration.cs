@@ -123,7 +123,7 @@ internal static class SampleRegeneration
                 {
                     if (placed[i].X != before[i].X || placed[i].Y != before[i].Y)
                     {
-                        (nodes[i]!["X"], nodes[i]!["Y"]) = ((long)placed[i].X, (long)placed[i].Y);
+                        (nodes[i]!["X"], nodes[i]!["Y"]) = (placed[i].X, placed[i].Y);
                         changed = true;
                     }
                     // A frame fits its cards.
