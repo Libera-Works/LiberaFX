@@ -111,6 +111,7 @@ namespace LiberaFx.Unity
         private LiberaFxEffectAsset playedPackage; // of the host; Package can be another one already
         private int ownerThreadId;
         private bool debugging, debugPending, debugAdvance;
+        private bool skipSignalsAfterDebug; // resumed while the worker had the host
         private double debugTime, debugDelta;
         private int debugRetries;
         public event Action<NativeResult> DebugCommandCompleted;
@@ -135,6 +136,7 @@ namespace LiberaFx.Unity
             {
                 var result = host.AttachDebugger(generation, container, instance, invitation);
                 debugging = result == NativeResult.Ok;
+                skipSignalsAfterDebug = false;
                 return result;
             }
             catch (EntryPointNotFoundException) { return NativeResult.UnsupportedBinary; }
@@ -154,8 +156,15 @@ namespace LiberaFx.Unity
                 if (current.GetTimeSnapshot(out var clock) == NativeResult.Ok) elapsed = clock.effectTime;
             }
             debugging = debugPending = false;
+            SkipSignalsAfterDebug(current);
             if (eventDrainDepth == 0) DrainEvents(current);
             return NativeResult.Ok;
+        }
+
+        private void SkipSignalsAfterDebug(NativeSpawnableHost current)
+        {
+            if (skipSignalsAfterDebug) LiberaFxGlobals.Resumed(current);
+            skipSignalsAfterDebug = false;
         }
 
         private NativeResult SubmitDebug(byte operation, string node = null, string name = null,
@@ -546,6 +555,7 @@ namespace LiberaFx.Unity
                 var poll = current.PollDebugger(out var result);
                 if (poll == NativeResult.Busy) return;
                 debugPending = false;
+                SkipSignalsAfterDebug(current);
                 if (poll != NativeResult.Ok) result = poll;
                 DrainEvents(current, debugAdvance);
                 if (host != current || !debugging || effectForced) return;

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Pipes;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
@@ -94,7 +95,7 @@ namespace LiberaFx.Unity.Editor
             foreach (var each in new[] { false, true })
             {
                 shared = each;
-                foreach (var part in new[] { EveryType(), RotationAndLength(), Handlers(), SeveralEffects(), FramesWithoutEffects(), StateSignals(), Scenes(), Threads(), Seeds() })
+                foreach (var part in new[] { EveryType(), RotationAndLength(), Handlers(), SeveralEffects(), FramesWithoutEffects(), ResumeInDebugger(), StateSignals(), Scenes(), Threads(), Seeds() })
                 {
                     while (part.MoveNext()) yield return null;
                     foreach (var (id, handler) in bound) LiberaFxGlobals.UnbindSignal(id, handler);
@@ -286,6 +287,47 @@ namespace LiberaFx.Unity.Editor
             for (var frame = 0; frame < 2; ++frame) yield return null;
             Require(booms.SequenceEqual(new[] { 2d, 4d }), "What was sent in a pause is not heard after it: " + string.Join(", ", booms));
             LiberaFxGlobals.ClearProperty(Level);
+        }
+
+        // As Unreal's Libera.Runtime.Debugger.Resume: the debugger's worker has the host while a frame stands in it. A resume in that time
+        // must not touch it, and what the game sent in the pause still passes by unheard.
+        static IEnumerator<object> ResumeInDebugger()
+        {
+            if (shared) yield break; // the debugger plays one effect on its own
+            var booms = new List<double>();
+            Bind(Boom, item => booms.Add(item.Values[0]));
+            var effect = Place(package);
+            yield return null;
+            var invitation = Guid.NewGuid().ToString("N");
+            using (var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20)))
+            using (var pipe = new NamedPipeServerStream("LiberaFx.ExecutionDebug." + invitation, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous))
+            {
+                var hash = 14695981039346656037UL;
+                foreach (var each in package) hash = unchecked((hash ^ each) * 1099511628211UL);
+                byte[] Tell(byte operation) => LiberaFxPackageDebuggerVerification.Exchange(pipe, hash, operation, deadline.Token);
+                Require(Ok(effect.GetDebuggerGeneration(out var generation)), "The debugger's generation.");
+                var connect = pipe.WaitForConnectionAsync(deadline.Token);
+                Require(Ok(effect.AttachExecutionDebugger(generation, null, 0, invitation)), "Attach.");
+                connect.GetAwaiter().GetResult();
+                Require(Tell(1)[5] == 0, "The attached effect.");
+                LiberaFxGlobals.SendSignal(Hit, 1f);
+                for (var frame = 0; frame < 200 && booms.Count == 0; ++frame) { Thread.Sleep(2); yield return null; }
+                Require(booms.SequenceEqual(new[] { 1d }), "With the debugger it hears the game: " + string.Join(", ", booms));
+
+                Require(Tell(4)[5] == 0, "Arm Pause.");
+                for (var frame = 0; frame < 200 && Tell(0)[4] != 2; ++frame) { Thread.Sleep(2); yield return null; }
+                Require(Tell(0)[4] == 2, "The frame stands in the debugger.");
+                effect.Pause();
+                LiberaFxGlobals.SendSignal(Hit, 2f);
+                Require(Ok(effect.Resume()) && Tell(0)[4] == 2, "Resume while the worker has the effect.");
+                Require(Tell(6)[5] == 0, "Go on.");
+                for (var frame = 0; frame < 30; ++frame) { Thread.Sleep(2); yield return null; }
+                Require(booms.SequenceEqual(new[] { 1d }), "What was sent in the pause is not heard after it: " + string.Join(", ", booms));
+                LiberaFxGlobals.SendSignal(Hit, 3f);
+                for (var frame = 0; frame < 200 && booms.Count == 1; ++frame) { Thread.Sleep(2); yield return null; }
+                Require(booms.SequenceEqual(new[] { 1d, 3d }), "What is sent after it is: " + string.Join(", ", booms));
+                Require(Ok(effect.DetachExecutionDebugger()), "Detach.");
+            }
         }
 
         static IEnumerator<object> Scenes()

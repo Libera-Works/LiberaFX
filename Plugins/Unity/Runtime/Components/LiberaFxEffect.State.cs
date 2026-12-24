@@ -135,7 +135,9 @@ namespace LiberaFx.Unity
         public NativeResult Resume()
         {
             if (WrongThread(nameof(Resume))) return NativeResult.Busy;
-            if (IsPaused) LiberaFxGlobals.Resumed(host);
+            // The worker of the debugger has the host: UpdateDebugger does it when the job is back.
+            if (IsPaused && debugPending) skipSignalsAfterDebug = true;
+            else if (IsPaused) LiberaFxGlobals.Resumed(host);
             paused = false;
             return NativeResult.Ok;
         }
