@@ -28,7 +28,7 @@
   "NodePacks.Compiler.OpenLicense": "配布元のライセンスの表を開く",
   "NodePacks.Compiler.Download": "ダウンロード",
   "NodePacks.Compiler.Choose": "ダウンロード済みのファイルを選ぶ…",
-  "NodePacks.Compiler.NotNow": "今はしない",
+  "NodePacks.Compiler.NotNow": "今回はしない",
   "NodePacks.Compiler.Cancel": "キャンセル",
   "NodePacks.Compiler.Wrong": "想定したファイルではないため、使わず、保存もしていません。",
   "NodePacks.Compiler.Failed": "ダウンロードできませんでした: {0}\nこのコンピューターがインターネットにつながらないときは、別のコンピューターで次のファイルをダウンロードして選んでください: {1}",
