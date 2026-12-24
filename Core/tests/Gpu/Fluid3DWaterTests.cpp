@@ -1,5 +1,5 @@
 // #474: water of a Fluid 3D, the shaders' own text as C++ (LbFluid3DReference.h). Fluid3D.lsl: a jet that falls into a pool joins it, and
-// still water keeps its place.
+// still water keeps its place. Fluid3DVolume.lsl: water has a thickness, and what stands behind clear water is seen through it.
 
 #include "../TestCheck.h"
 #include "../../Source/Gpu/LbFluid3DReference.h"
@@ -102,11 +102,71 @@ auto still() -> void
     for (auto z = 1; z < kLbCells - 1; ++z)
         for (auto x = 1; x < kLbCells - 1; ++x) LIBERAFX_CHECK(fraction(pool, x, 12, z) < 0.05f && fraction(pool, x, 6, z) > 0.95f);
 }
+
+// A box of 2 m with walls of water between these depths along z, seen from the front.
+auto walls(std::initializer_list<std::array<int, 2>> depths) -> float4
+{
+    bound = fluid3d_draw::Scene{};
+    bound.Fields.resize(64, 64, 64);
+    bound.Heat.resize(64, 64, 64);
+    for (const auto& wall : depths)
+        for (auto z = wall[0]; z < wall[1]; ++z)
+            for (auto xy = 0; xy < 64 * 64; ++xy) bound.Heat.texels[std::size_t(xy) + 64 * 64 * std::size_t(z)].z = 1;
+    bound.Grid = float4(64, 64, 64, 128);
+    bound.Domain = float4(2, 2, 2, 5);
+    bound.Look = float4(2, 2, 1, 0);
+    bound.Color = float4(0.1f, 0.4f, 0.8f, 1);
+    bound.Light = float4(0.35f, 1.0f, 0.25f, 0.0f);
+    bound.Camera = float4(1, 1, -3, 1);
+    return look(float3(0, 0, 1));
+}
+
+auto thickness() -> void
+{
+    // Thin water is clear, deep water is not, and the channel that the colour lacks goes first.
+    const auto thin = walls({{20, 23}}), half = walls({{20, 30}}), deep = walls({{10, 54}});
+    std::printf("cover of 0.09, 0.3 and 1.4 m of water: %.2f %.2f %.2f; blue over red in the deep: %.1f\n", thin.w, half.w, deep.w, deep.z / deep.x);
+    LIBERAFX_CHECK(thin.w < 0.35f && half.w > thin.w + 0.1f && deep.w > half.w + 0.1f && deep.w > 0.5f);
+    LIBERAFX_CHECK(deep.z > deep.x * 1.5f);
+    // A second wall behind clear water, with air between them: it is drawn through the first one, and only if it is there.
+    const auto both = walls({{10, 13}, {30, 60}});
+    const auto front = walls({{10, 13}});
+    std::printf("one thin wall covers %.2f, with a thick one behind it %.2f\n", front.w, both.w);
+    LIBERAFX_CHECK(both.w > front.w + 0.2f && both.z > front.z + 0.02f);
+    // Behind deep water it changes nothing.
+    const auto hidden = walls({{4, 50}, {56, 60}}), alone = walls({{4, 50}});
+    LIBERAFX_CHECK(std::fabs(hidden.z - alone.z) < 0.05f);
+}
+
+// A thin stream of clear water is seen by its edge: it bends the light there, so a white ground behind it looks darker than through its middle.
+auto rim() -> void
+{
+    (void)walls({});
+    for (auto z = 0; z < 64; ++z)
+        for (auto x = 0; x < 64; ++x)
+        {
+            const auto way = std::hypot(float(x) - 31.5f, float(z) - 31.5f);
+            for (auto y = 0; y < 64; ++y) bound.Heat.texels[std::size_t(x) + 64 * std::size_t(y) + 64 * 64 * std::size_t(z)].z = std::clamp(5.5f - way, 0.0f, 1.0f);
+        }
+    auto darkest = 1.0f, middle = 0.0f;
+    for (auto step = 0; step <= 40; ++step)
+    {
+        const auto side = 0.18f * float(step) / 40; // metres beside the axis; the stream is 0.16 m thick to each side
+        const auto seen = look(normalize(float3(side, 0, 4)));
+        const auto white = seen.y + 1 - seen.w;
+        if (step == 0) middle = white;
+        darkest = std::min(darkest, white);
+    }
+    std::printf("a white ground through a stream: %.2f in the middle, %.2f at the rim\n", middle, darkest);
+    LIBERAFX_CHECK(middle > 0.6f && darkest < 0.6f * middle);
+}
 } // namespace fluid3d_water_tests
 
 int main()
 {
     std::setvbuf(stdout, nullptr, _IONBF, 0); // a check that fails ends the program: its numbers must be out before
+    fluid3d_water_tests::thickness();
+    fluid3d_water_tests::rim();
     fluid3d_water_tests::still();
     fluid3d_water_tests::foot();
     return 0;

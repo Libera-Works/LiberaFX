@@ -120,9 +120,10 @@ auto off() -> void
 // Water that the walls of the box cut (#427): the cut is even, however little the fraction of full water varies, in every direction.
 auto waterWall() -> void
 {
-    const auto see = [](const float3& eye, const float3& direction, float slope, float speed = 0) {
+    // speed: of all the water, or only of the layer on top, which then rubs on the water below.
+    const auto see = [](const float3& eye, const float3& direction, float slope, float speed = 0, bool layer = false) {
         scene(0.0f);
-        for (auto& texel : bound.Fields.texels) texel.x = speed;
+        for (auto at = std::size_t{0}; at < bound.Fields.texels.size(); ++at) bound.Fields.texels[at].x = !layer || at / 16 % 32 >= 22 ? speed : 0.0f;
         bound.Look.x = 2;
         for (auto z = 0; z < 16; ++z)
             for (auto y = 0; y < 32; ++y)
@@ -143,14 +144,15 @@ auto waterWall() -> void
             LIBERAFX_CHECK(near(seen.x, still.x, 0.001f) && near(seen.y, still.y, 0.001f) && near(seen.z, still.z, 0.001f));
         }
     }
-    // Fast water has foam on its surface, not where the box cuts it.
+    // Water that rubs on water has foam on its surface, not where the box cuts it. Water that moves as one has none, however fast (#474).
     const auto ahead = float3(0.0f, 0.0f, 1.0f), down = normalize(float3(0.01f, -1.0f, 0.01f));
-    LIBERAFX_CHECK(near(see(float3(0.5f, 1.0f, -2.0f), ahead, 0, 3).x, see(float3(0.5f, 1.0f, -2.0f), ahead, 0).x, 0.001f));
-    LIBERAFX_CHECK(see(float3(0.5f, 4.0f, 0.5f), down, 0, 3).x > see(float3(0.5f, 4.0f, 0.5f), down, 0).x + 0.3f);
+    LIBERAFX_CHECK(near(see(float3(0.5f, 1.0f, -2.0f), ahead, 0, 3, true).x, see(float3(0.5f, 1.0f, -2.0f), ahead, 0).x, 0.001f));
+    LIBERAFX_CHECK(see(float3(0.5f, 4.0f, 0.5f), down, 0, 3, true).x > see(float3(0.5f, 4.0f, 0.5f), down, 0).x + 0.3f);
+    LIBERAFX_CHECK(near(see(float3(0.5f, 4.0f, 0.5f), down, 0, 3).x, see(float3(0.5f, 4.0f, 0.5f), down, 0).x, 0.001f));
     // A camera in the water, and the water's own surface seen from above.
     LIBERAFX_CHECK(see(float3(0.5f, 0.7f, 0.5f), normalize(float3(0.2f, 0.1f, 1.0f)), 0.0001f).x < 0.3f);
     const auto above = see(float3(0.5f, 4.0f, 0.5f), normalize(float3(0.01f, -1.0f, 0.01f)), 0.0f);
-    LIBERAFX_CHECK(above.w > 0.5f && above.x < 0.3f && above.y > 0.3f);
+    LIBERAFX_CHECK(above.w > 0.9f && above.x < 0.3f && above.y > above.x + 0.03f && above.z > above.y);
 }
 
 // The opacity of the fluid's colour fades the whole picture: over any background it lies between the full fluid and no fluid.

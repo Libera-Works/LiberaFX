@@ -98,7 +98,7 @@ A Fluid 3D simulates a box of cells and draws it as a volume.
 | --- | --- | --- |
 | Smoke / ink volume | Velocity projection with buoyancy and transported density | Absorbing smoke, lit from above |
 | Fuel / temperature fire | Fuel injection, ignition-gated burning, heat release, cooling and smoke | Temperature emission over grey smoke |
-| Grid water (fraction, free surface) | Water fraction on the grid with gravity; air cells hold zero pressure | Surface at fraction 0.5 with Fresnel, highlight and foam |
+| Grid water (fraction, free surface) | Water fraction on the grid with gravity; air cells hold zero pressure | Clear where it is thin, dark where it is deep; it mirrors a sky and shows foam where water rubs on water |
 
 Changing model loads its preset at the current grid; force nodes and World forces are kept. Set the grid (8 to 256 cells per side; 64³ by default) and the domain box in metres. Start with a small grid such as 64³; larger grids such as 128³ exceed the per-scope GPU memory limit. The source has a normalized position in the box, a radius in metres, an amount and a velocity. Without a Draw Matrix the box spans `[0, size]` on each axis from the world origin (Y up).
 

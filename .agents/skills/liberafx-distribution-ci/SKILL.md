@@ -46,6 +46,7 @@ Notes the next release must carry (#357, one Noise card; remove this list once r
 - **The preview says when a GPU sprite, model or ribbon is drawn outside its Bounds** (#413): how far and on which side. "Fit the box to the preview" sets the box. Before, such an effect vanished without a word when only that part was in view.
 
 Notes the next release must carry (#474, 3D water; remove this list once released):
+- **All water of a Fluid 3D looks different.** It has a thickness now: thin water is clear and shows what is behind it, also another water surface, and deep water is dark. It mirrors a sky (blue above, light at the horizon) instead of one flat tone. **Color** says which light is left in deep water, and its opacity how fast light is lost. **Foam** shows where water rubs on water, no longer wherever it is fast. Check the color of your own water effects.
 - Water poured into water joins it: no slot of air stays open around the foot of the stream. The edge of a water source is about one cell wide now.
 
 Notes the next release must carry (#348, tiles and shapes; remove this list once released):
