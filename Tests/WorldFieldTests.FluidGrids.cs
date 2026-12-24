@@ -116,22 +116,6 @@ internal static partial class WorldFieldTests
             "The fluid behind a Composite is found through the wires.");
         Expect(() => WorldFieldTable.Extract(WithLocalFields(wired, [Kind("WorldFieldProcedural", "Ink")])), "named 'Ink'");
 
-        // Projects from before the setting Depth: a collected fluid was one coarse cell thick, any other was read at any distance.
-        GraphNodeSnapshot Old(GraphNodeSnapshot node)
-        {
-            var state = LiberaFx.Services.Gpu.GpuParticleEditorService.ReadState(node);
-            return LiberaFx.Services.Gpu.GpuParticleEditorService.WithState(node, state with { Fluid2D = state.Fluid2D! with { FieldDepth = null } });
-        }
-        static LiberaFx.Converter.Gpu.Fluid2DSettings Loaded(GraphNodeSnapshot node) =>
-            LiberaFx.Services.Gpu.GpuParticleEditorService.ReadState(FluidFieldDepth.Migrate(node)).Fluid2D!;
-        Fluid(TaggedFluid2D(), "Fluid2D", out var collected);
-        var thick = Loaded(Old(collected));
-        var coarse = GpuFluidField.FactorFor(thick.Width, thick.Height, 1) * thick.DomainWidth / thick.Width;
-        Require(thick.FieldDepth is { } metres && Math.Abs(metres - coarse) < 1e-3 * coarse, $"A collected Fluid 2D keeps the thickness of one coarse cell: {thick.FieldDepth}, {coarse}");
-        Require(Loaded(Old(ink)).FieldDepth == 0, "Any other Fluid 2D is read at any distance from its plane.");
-        Require(Loaded(collected).FieldDepth == LiberaFx.Services.Gpu.GpuParticleEditorService.ReadState(collected).Fluid2D!.FieldDepth ||
-            LiberaFx.Services.Gpu.GpuParticleEditorService.ReadState(collected).Fluid2D!.FieldDepth is null, "A Depth that is set stays.");
-
         // The editor connects the pins, names the fluid to readers and tells them how late it is on the CPU.
         var workspace = new GraphWorkspaceViewModel(new LiberaFx.Models.Commands.UndoRedoManager());
         workspace.InitializeFromSnapshot(wired);

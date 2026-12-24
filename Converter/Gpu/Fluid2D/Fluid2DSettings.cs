@@ -62,10 +62,9 @@ public sealed record Fluid2DSettings
     public float ExposureCompensation { get; init; }
     /// <summary>
     /// How thick the fluid is for those who read it as a Field, across its plane in domain metres; 0: at any distance (#455).
-    /// Null in projects from before the setting (<see cref="LiberaFx.Models.Graph.FluidFieldDepth"/> gives them one).
     /// </summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public float? FieldDepth { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public float FieldDepth { get; init; }
 }
 
 public enum Fluid2DField
@@ -131,7 +130,7 @@ public static class Fluid2DCompiler
             !Range(settings.SourceVelocityX, -1000, 1000) || !Range(settings.SourceVelocityY, -1000, 1000) ||
             !Range(settings.Buoyancy, -100, 100) || !Range(settings.Vorticity, 0, 100) || !Range(settings.ColorR, 0, 1) ||
             !Range(settings.ColorG, 0, 1) || !Range(settings.ColorB, 0, 1) || !Range(settings.ColorA, 0, 1) ||
-            !Range(settings.ExposureCompensation, 0, 1) || !Range(settings.FieldDepth ?? 0, 0, 10000))
+            !Range(settings.ExposureCompensation, 0, 1) || !Range(settings.FieldDepth, 0, 10000))
         {
             throw new ArgumentException("Invalid or unsupported 2D fluid settings.", nameof(settings));
         }

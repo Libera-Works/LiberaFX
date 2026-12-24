@@ -3197,7 +3197,7 @@
         "Plugins/Godot/Tests/gpu_fluid_smoke.gd",
         "Plugins/Unity/Editor/Tests/Fields/LiberaFluidFieldVerification.cs",
         "Plugins/Unity/Editor/Tests/Fields/LiberaGpuFluidVerification.cs",
-        "Tests/WorldFieldTests.FluidGrids.cs", "Editor/Models/Graph/FluidFieldDepth.cs", "Converter/Cpu/WorldFieldTable.Fluids.cs",
+        "Tests/WorldFieldTests.FluidGrids.cs", "Converter/Cpu/WorldFieldTable.Fluids.cs",
         "Editor/Assets/Nodes/WorldFieldCollectFluids.json"
       ],
       "dependsOn": ["world-field", "fluid-2d", "fluid-3d"],

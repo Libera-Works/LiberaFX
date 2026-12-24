@@ -183,7 +183,7 @@ public partial class GpuWorkspaceView
         Add("ColorA", settings.ColorA, (s, v) => s with { ColorA = (float)v });
         Add("ExposureCompensation", settings.ExposureCompensation, (s, v) => s with { ExposureCompensation = (float)v });
         NodeInspector.Children.Add(new TextBlock { Text = text.Get("Fluid.ExposureCompensationHint"), TextWrapping = TextWrapping.Wrap });
-        Add("FieldDepth", settings.FieldDepth ?? 0, (s, v) => s with { FieldDepth = (float)v });
+        Add("FieldDepth", settings.FieldDepth, (s, v) => s with { FieldDepth = (float)v });
         NodeInspector.Children.Add(new TextBlock { Text = text.Get("Fluid.FieldDepthHint"), TextWrapping = TextWrapping.Wrap });
         AddNumber("Scale", (vm.State.FluidRenderer ?? new("builtin:fluid-alpha", 100)).SizeScale,
             value => vm.Edit(new() { Action = "fluid-renderer", SizeScale = value }));
