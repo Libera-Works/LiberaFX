@@ -157,7 +157,7 @@ auto System::updateBatches(double time, const HostQualitySnapshot& quality) noex
         lane.commandsStarted = false;
         lane.failSize = 0;
         lane.nextDeath = lane.nextEvent = 0;
-        lane.work = index == 0 ? updateWork : works.workers[index].phases[static_cast<std::size_t>(planPhase[1])].update[widthIndexOf(plan)].get();
+        lane.work = index == 0 ? updateWork : works.workers[index].phases[static_cast<std::size_t>(planPhase[1])].update[BatchWorks::widthIndex(updateWork->width)].get();
         if (index == 0) continue;
         // This step's bound inputs (refreshBatchInputs wrote them into updateWork).
         lane.work->plan = &plan;

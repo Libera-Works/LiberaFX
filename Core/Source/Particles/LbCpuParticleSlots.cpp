@@ -109,12 +109,7 @@ void System::widenUpdateBatch(std::size_t particles) noexcept
     const auto before = std::exchange(updateWidthIndex, static_cast<std::uint32_t>(BatchWorks::widthIndex(lanes)));
     auto& works = tables->works;
     works.users[updateWidthIndex].fetch_add(1, std::memory_order_relaxed);
-    // The last system of a width frees this worker's columns of it; BatchWorks::prepare frees the other workers'.
-    const auto worker = cpu_particle_parallel::currentLanes().worker;
     works.users[before].fetch_sub(1, std::memory_order_relaxed);
-    if (worker < works.workers.size())
-        for (auto phase = std::size_t{}; phase < plans.size(); ++phase)
-            if (!works.used(plans[phase], before)) works.workers[worker].phases[phase].update[before].reset();
     updateWork = nullptr;
     updateWidth = lanes;
 }
@@ -153,9 +148,12 @@ auto System::makeWork(std::uint32_t stage, std::uint32_t worker) noexcept -> Res
         {
             const auto& plan = plans[phase];
             auto& place = mine.phases[phase];
-            auto& work = stage == 1 ? BatchWorks::work(place.update[widthIndexOf(plan)], plan, widthOf(plan), true)
-                                    : BatchWorks::work(place.spawn, plan, kLbBatchLanes, false);
-            if (phase == static_cast<std::size_t>(planPhase[stage])) (stage == 1 ? updateWork : spawnWork) = &work;
+            // The widths of an Update up to its widest, too: which one a step uses follows from the live particles.
+            const auto widths = stage == 1 ? widthIndexOf(plan) + 1 : std::size_t{1};
+            for (auto index = std::size_t{}; index < widths; ++index)
+                BatchWorks::work(stage == 1 ? place.update[index] : place.spawn, plan, static_cast<std::uint32_t>(kLbBatchLanes << index), stage == 1);
+            if (phase == static_cast<std::size_t>(planPhase[stage]))
+                (stage == 1 ? updateWork : spawnWork) = (stage == 1 ? place.update[stepWidthIndexOf(plan)] : place.spawn).get();
         }
         if (stage == 0) tables->reserveSpawnEvents(mine.spawnEvents);
         return Result::Ok;

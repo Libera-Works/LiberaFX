@@ -209,8 +209,9 @@ What landed:
 - Update may run chunks up to `kLbBatchMaxWidth` (1024) particles when its blocks are independent (`threadSafe`, the
   condition for several lanes too). The widest power of two whose columns fit in `kLbBatchChunkBytes` (256 KiB) and
   that the system's capacity reaches is the most it gets. A plan starts 32 wide, so a prepared host holds no more
-  than before, and widens with the live particles in `updateBatches`, as the particle storage grows (never in a
-  steady state). Small systems (capacity under 64) stay at 32.
+  than before, and widens as the particle storage grows (never in a steady state). Small systems (capacity under 64)
+  stay at 32. Since #500 a step uses the narrowest width that holds the live particles, up to that one: a prepared pool
+  host has storage for all it can hold, and ran its few particles in columns that each lie in a page of their own.
 - Commands still run per 32-particle block after the chunk's values. If a chunk's values fail, the chunk runs again
   block by block (values are pure), exactly as 32-particle blocks always ran; the caller gets the failing block's
   offset and replays that block and the rest of the chunk on the interpreter. `CpuBatch-late-error` puts the first

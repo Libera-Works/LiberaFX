@@ -221,7 +221,7 @@ struct BatchWorks final {
         BatchEvents spawnEvents; // of the batched Spawn block being run: its Spawn stage's, then its Update stage's
     };
     std::vector<Worker> workers = std::vector<Worker>(1);
-    std::array<std::atomic<std::uint32_t>, kLbWidths> users{}; // systems that run this wide
+    std::array<std::atomic<std::uint32_t>, kLbWidths> users{}; // systems that may run this wide, and no wider
 
     // The most slots a system has, and how many Emit Event points and published outputs a lane may keep for them
     // (System::reserveSlots).
@@ -242,13 +242,11 @@ struct BatchWorks final {
         while ((kLbBatchLanes << index) < width) ++index;
         return index;
     }
-    // Whether a system runs the Update plan this wide. A plan with many columns stays at its maxWidth in wider systems.
+    // Whether a system may run the Update plan this wide. A plan with many columns stays at its maxWidth in wider systems.
     auto used(const ParticleBatchPlan& plan, std::size_t index) const noexcept -> bool
     {
-        const auto last = widthIndex(plan.maxWidth);
-        if (index > last) return false;
-        const auto end = index == last ? kLbWidths : index + 1;
-        for (auto at = index; at < end; ++at)
+        if (index > widthIndex(plan.maxWidth)) return false;
+        for (auto at = index; at < kLbWidths; ++at)
             if (users[at].load(std::memory_order_relaxed) != 0) return true;
         return false;
     }

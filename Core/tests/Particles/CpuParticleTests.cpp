@@ -13,6 +13,7 @@
 #include <iterator>
 #include <iostream>
 #include <limits>
+#include <utility>
 
 namespace liberafx::cpu_particle_tests {
 using Bytes = std::vector<std::uint8_t>;
@@ -191,6 +192,25 @@ void smallStorageTests()
     LIBERAFX_CHECK(bytesOf(1000, 17) == bytesOf(32, 32) && bytesOf(1000, 33) == bytesOf(64, 64));
     LIBERAFX_CHECK(bytesOf(1000, 65) == bytesOf(128, 128) && bytesOf(3, 1) < bytesOf(8, 1));
 }
+// #500: how wide a step runs follows from its live particles, not from the room the system has.
+void stepWidthTests()
+{
+    using namespace cpu_particle_detail;
+    auto plan = ParticleBatchPlan{};
+    plan.maxWidth = 512;
+    auto system = System{};
+    system.updateWidth = 1024;
+    system.updateWidthIndex = 5;
+    const std::pair<std::size_t, std::size_t> expected[] = {{0, 0}, {32, 0}, {33, 1}, {64, 1}, {200, 3}, {512, 4}, {5000, 4}};
+    for (const auto& [live, index] : expected)
+    {
+        system.live = live;
+        LIBERAFX_CHECK(system.stepWidthIndexOf(plan) == index);
+    }
+    system.updateWidth = 64; // storage that has not grown yet
+    system.updateWidthIndex = 1;
+    LIBERAFX_CHECK(system.stepWidthIndexOf(plan) == 1);
+}
 // #384: the working columns of a group: one set a thread, phase and width in use, laid out from the plan, freed with the width.
 void sharedWorkTests()
 {
@@ -217,7 +237,7 @@ void sharedWorkTests()
     {
         const auto& worker = each.phases[0];
         const auto& second = each.phases[1];
-        LIBERAFX_CHECK(worker.spawn && worker.update[0] && !worker.update[1] && worker.update[2] && !worker.update[5]);
+        LIBERAFX_CHECK(worker.spawn && worker.update[0] && worker.update[1] && worker.update[2] && !worker.update[3] && !worker.update[5]);
         LIBERAFX_CHECK(worker.spawn->width == 32 && worker.update[2]->width == 128 && worker.update[2]->block.size() == 128);
         for (auto lane = 0u; lane < 128; ++lane)
             LIBERAFX_CHECK(worker.update[2]->column(constants)[lane] == 3 && worker.update[2]->column(constants + 1)[lane] == -5);
@@ -230,7 +250,7 @@ void sharedWorkTests()
     works.users[2] = 0;
     works.prepare(1, plans, plans); // fewer threads now: nothing new, and the unused width goes on every worker
     LIBERAFX_CHECK(works.workers.size() == 3 && works.workers[2].phases[0].update[0].get() == kept && works.bytes() < before);
-    for (auto& worker : works.workers) LIBERAFX_CHECK(!worker.phases[0].update[2] && !worker.phases[1].update[1] && worker.phases[1].update[0] && worker.phases[0].spawn);
+    for (auto& worker : works.workers) LIBERAFX_CHECK(!worker.phases[0].update[1] && !worker.phases[0].update[2] && !worker.phases[1].update[1] && worker.phases[1].update[0] && worker.phases[0].spawn);
     // The same columns again keep what they hold; another width starts from the plan.
     auto& work = *works.workers[0].phases[0].spawn;
     work.column(value)[7] = 9;
@@ -1690,6 +1710,7 @@ auto main(int argc, char** argv) -> int
     liberafx::cpu_particle_tests::poolTests();
     liberafx::cpu_particle_tests::smallStorageTests();
     liberafx::cpu_particle_tests::sharedWorkTests();
+    liberafx::cpu_particle_tests::stepWidthTests();
     liberafx::cpu_particle_tests::batchFallbackAndDeathTests();
     liberafx::cpu_particle_tests::mixedDeathTests();
     liberafx::cpu_particle_tests::slotReuseAndPoolTests();

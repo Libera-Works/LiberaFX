@@ -622,7 +622,7 @@ struct System final : ProgramTraits {
     std::shared_ptr<SystemTables> tables;
     BatchWork *spawnWork = nullptr, *updateWork = nullptr;
     std::array<StageVm*, 2> vms{};
-    std::uint32_t updateWidth = kLbBatchLanes; // #270 D: how wide the Update runs; it grows with the slots
+    std::uint32_t updateWidth = kLbBatchLanes; // #270 D: how wide the Update may run; it grows with the slots
     std::uint32_t updateWidthIndex = 0;        // BatchWorks::widthIndex(updateWidth)
     // #151: per stage, which of StageTables::plans this system runs: that of its owner's phase (selectPhasePlans).
     std::array<std::int32_t, 2> planPhase{};
@@ -637,11 +637,16 @@ struct System final : ProgramTraits {
     {
         return tables->stages[stage].plans[static_cast<std::size_t>(planPhase[stage])];
     }
-    // How wide this system runs an Update plan, and its place in BatchWorks::Worker::Phase::update.
-    auto widthOf(const ParticleBatchPlan& update) const noexcept -> std::uint32_t { return std::min(updateWidth, update.maxWidth); }
+    // How wide this system may run an Update plan: the place in BatchWorks::Worker::Phase::update.
     auto widthIndexOf(const ParticleBatchPlan& update) const noexcept -> std::size_t
     {
         return updateWidth <= update.maxWidth ? updateWidthIndex : BatchWorks::widthIndex(update.maxWidth);
+    }
+    // #500: how wide it runs one in this step: no wider than its live particles need. A prepared pool host has room for all it can
+    // ever hold, and each column of its widest chunk is in a page of its own.
+    auto stepWidthIndexOf(const ParticleBatchPlan& update) const noexcept -> std::size_t
+    {
+        return std::min(BatchWorks::widthIndex(static_cast<std::uint32_t>(std::min<std::size_t>(live, kLbBatchMaxWidth))), widthIndexOf(update));
     }
     // The slot's VM of a stage without a plan.
     auto slotVm(std::uint32_t slot, std::uint32_t stage) noexcept -> Instance&
@@ -676,8 +681,10 @@ struct System final : ProgramTraits {
         {
             const auto& plan = this->plan(stage);
             auto& mine = works.workers[worker].phases[static_cast<std::size_t>(planPhase[stage])];
-            auto* work = (stage == 1 ? mine.update[widthIndexOf(plan)] : mine.spawn).get();
-            if (work && work->fits(plan, stage == 1 ? widthOf(plan) : kLbBatchLanes))
+            const auto index = stage == 1 ? stepWidthIndexOf(plan) : std::size_t{};
+            auto* work = (stage == 1 ? mine.update[index] : mine.spawn).get();
+            // The widest one is made with the others (makeWork), before a step needs it.
+            if (work && work->fits(plan, static_cast<std::uint32_t>(kLbBatchLanes << index)) && (stage == 0 || mine.update[widthIndexOf(plan)]))
             {
                 (stage == 1 ? updateWork : spawnWork) = work;
                 return Result::Ok;
