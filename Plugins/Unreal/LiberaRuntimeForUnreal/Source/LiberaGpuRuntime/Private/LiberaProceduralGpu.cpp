@@ -10,6 +10,7 @@
 #include "RHIGlobals.h"
 #include "RHIStats.h"
 #include "DynamicRHI.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "ShaderParameterStruct.h"
 #include "UObject/Package.h"
 
@@ -135,9 +136,12 @@ bool FLiberaProceduralGpu::Update(TConstArrayView<float> rows, double time)
         return false;
     }
     auto& upload = State->Uploads[State->NextUpload];
+    // Several steps in one frame (a preview or a sequence that jumps, a long frame) can fill all three: wait, as the
+    // instanced meshes and ribbons do. Giving up here would end the whole effect.
     if (!upload.Fence.IsFenceComplete())
     {
-        return false;
+        TRACE_CPUPROFILER_EVENT_SCOPE(Libera_ProceduralTexture_WaitUpload);
+        upload.Fence.Wait();
     }
     FMemory::Memcpy(upload.Values.GetData(), rows.GetData(), rows.Num() * sizeof(float));
     const auto state = State; const auto slot = State->NextUpload;

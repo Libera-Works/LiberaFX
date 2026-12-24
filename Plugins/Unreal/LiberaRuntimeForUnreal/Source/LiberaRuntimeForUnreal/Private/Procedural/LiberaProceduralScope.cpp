@@ -13,6 +13,7 @@
 #include "Engine/World.h"
 #include "Engine/Texture2D.h"
 #include "TextureResource.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "liberafx/engine/Procedural/LbParticleMaterial.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/StaticMesh.h"
@@ -138,7 +139,7 @@ struct FLiberaProceduralScope::FImpl
         // Evaluated already this frame (or constant): the texture catches up; from here on Update keeps it.
         if (resource.Revision != 0 && !gpu->Update(Rows(resource), resource.LocalTime))
         {
-            error = TEXT("Procedural upload capacity is busy or unavailable.");
+            error = TEXT("A procedural texture or model could not be uploaded.");
             return false;
         }
         resource.Gpu = MoveTemp(gpu);
@@ -166,9 +167,11 @@ struct FLiberaProceduralScope::FImpl
             return true;
         }
         auto& upload = resource.Uploads[resource.NextUpload];
+        // Several steps in one frame can fill all three: wait, the effect must not end for it.
         if (!upload.Fence.IsFenceComplete())
         {
-            return false;
+            TRACE_CPUPROFILER_EVENT_SCOPE(Libera_ProceduralModel_WaitUpload);
+            upload.Fence.Wait();
         }
         upload.Vertices.SetNumUninitialized(view.vertexCount);
         upload.Indices.SetNumUninitialized(view.indexCount);
@@ -350,7 +353,7 @@ bool FLiberaProceduralScope::Update(const liberafx::procedural_adapter::Read& re
                 if (resource->Geometry ? !Impl->Upload(*resource)
                     : resource->Gpu && !resource->Gpu->Update(FImpl::Rows(*resource), time))
                 {
-                    error = TEXT("Procedural upload capacity is busy or unavailable.");
+                    error = TEXT("A procedural texture or model could not be uploaded.");
                     return false;
                 }
                 ++resource->Revision;

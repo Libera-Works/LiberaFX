@@ -11,6 +11,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
+#include "RenderingThread.h"
 
 // #179 preview motion: the editor sends one owner matrix per instance (row-major, column vectors, effect space,
 // metres). Instance 0 moves the previewed effect's owner; every further matrix is a copy of the same package playing
@@ -274,6 +275,8 @@ bool FLiberaPreviewWarmupTest::RunTest(const FString&)
     for (const auto time : { 0.05, 0.1, 0.3, 0.2 })
     {
         const auto before = sequence++;
+        // The renderer is late, as on a busy PC: the steps of one frame fill the three buffers of a moving texture.
+        ENQUEUE_RENDER_COMMAND(LiberaPreviewLateRenderer)([](FRHICommandListImmediate&) { FPlatformProcess::Sleep(0.05f); });
         TestTrue(TEXT("Playback is accepted"), connection->ApplyMessageForTest(Frame(2, sequence, before, time, 0, {})));
         for (auto tick = 0; tick < 8; ++tick) connection->TickComponent(0, LEVELTICK_All, nullptr);
         TestTrue(FString::Printf(TEXT("At %.2f s the preview shows %.4f s, the Warmup of 3.5 s included (state %d, result %d, %s / %s)"), time,
