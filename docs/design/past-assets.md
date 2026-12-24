@@ -13,7 +13,8 @@ project files ("past assets") and compares what the current build makes of them 
 ```
 Tests/PastAssets/<Name>/
   <Name>.lfxproj   the project exactly as it was saved; never edited or re-saved (the exceptions are below)
-  asset.json       where it came from (source, frozen date, commit) and what it covers; never rewritten
+  asset.json       where it came from (source, frozen date, commit) and what it covers; never rewritten. Also the shared names
+                   that the effect reads (sharedPointNames): that list belongs to the team's project, not to the effect's file
   expected.json    the recorded summary; rewritten only by --past-assets-update
   Effects/         only for a project with Effect nodes: the effects that it plays, frozen with it
 ```
@@ -192,8 +193,8 @@ the copy next to the binary. A full run takes a few seconds.
 ## Adding an asset
 
 - A sample: add it to `Editor/Assets/Samples`, then run
-  `--past-assets-freeze <repo>/Tests/PastAssets <repo>/Editor/Assets/Samples <commit>`; it copies only samples that have no
-  folder yet and never overwrites one.
+  `--past-assets-freeze <repo>/Tests/PastAssets <repo>/Editor/Assets/Samples <commit> <Name>`; it copies only this sample.
+  Without a name it copies every sample that has no folder yet. It never overwrites one.
 - A real effect: create `Tests/PastAssets/<Name>/`, copy the `.lfxproj` in unchanged and write `asset.json`
   (source, frozen, commit, covers). Prefer effects that play without engine inputs (see above); an effect that needs a
   Signal or engine data still checks loading and compiling.

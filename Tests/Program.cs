@@ -1671,10 +1671,11 @@ internal static class Program
             PastAssetTests.Run(args.Length == 2 ? args[1] : null, update: args[0] == "--past-assets-update");
             return;
         }
-        if (args is ["--past-assets-freeze", var pastAssetFolder, var pastAssetSamples, var pastAssetCommit])
+        if (args is ["--past-assets-freeze", var pastAssetFolder, var pastAssetSamples, var pastAssetCommit, .. var pastAssetName] && pastAssetName.Length <= 1)
         {
             InitializeIsolatedUi();
-            PastAssetFreeze.Run(pastAssetFolder, pastAssetSamples, pastAssetCommit);
+            LiberaFx.Models.Graph.SharedPointNames.Current = LiberaFx.Services.Samples.ParticleSamples.AllSharedNames;
+            PastAssetFreeze.Run(pastAssetFolder, pastAssetSamples, pastAssetCommit, pastAssetName.FirstOrDefault());
             return;
         }
         if (args is ["--post-process-fixtures", var postProcessDirectory])

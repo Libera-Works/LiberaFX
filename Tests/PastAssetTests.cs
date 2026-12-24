@@ -19,6 +19,8 @@ using LiberaFx.Services.Settings;
 internal static class PastAssetTests
 {
     public const double Step = 1.0 / 60.0;
+    /// <summary>In asset.json: the shared names that the effect reads, as the team's project had them (#471).</summary>
+    public const string SharedNames = "sharedPointNames";
     public static readonly int[] CheckpointFrames = [30, 60, 120, 180];
 
     public static void Run(string? folder, bool update)
@@ -32,6 +34,8 @@ internal static class PastAssetTests
         using var native = new Native();
         var failures = new List<string>();
         var changed = 0;
+        if (!update && Path.Combine(root, "..", "..", "Editor", "Assets", "Samples") is var samples && Directory.Exists(samples))
+            PastAssetFreeze.Verify(samples, directory => HardFailures(Summarize(Directory.GetFiles(directory, "*" + ProjectFileService.FileExtension).Single(), groups, native)));
         foreach (var directory in assets)
         {
             var name = Path.GetFileName(directory);
@@ -91,6 +95,8 @@ internal static class PastAssetTests
     private static JsonObject Summarize(string projectPath, GroupAssetCatalog groups, Native native)
     {
         var summary = new JsonObject { ["asset"] = Path.GetFileNameWithoutExtension(projectPath) };
+        var about = JsonNode.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(projectPath)!, "asset.json")))!;
+        SharedPointNames.Current = about[SharedNames] is { } names ? SharedPointNames.Parse(names.ToJsonString()) : [];
         var problems = new JsonArray();
         var load = new JsonObject { ["problems"] = problems };
         summary["load"] = load;
