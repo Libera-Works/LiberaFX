@@ -1064,6 +1064,18 @@ CPU + GPU · [World Field](fields.md)
 </div>
 <div class="doc-card" markdown="1">
 
+![GpuRibbonSleeve](images/samples/GpuRibbonSleeve.jpg){: loading="lazy"}
+
+GpuRibbonSleeve
+{: .doc-card-title}
+
+The same flight with thin ribbons. Each wears a sleeve of glowing dust that it pulls along and that frays behind it.  
+CPU + GPU · [World Field](fields.md)
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 ![GpuPointSetBand](images/samples/GpuPointSetBand.jpg){: loading="lazy"}
 
 GpuPointSetBand

@@ -1,6 +1,7 @@
 {
   "about": "Tools/Write-SampleSheets.py: the scene a bundled sample needs besides itself; the kinds and the order are in Editor/Assets/Samples/Samples.json. Effect space: X right, Y up, Z forward, metres. ground: a floor at y = 0 with squares of 1 m; wall: a checked wall 3 m behind; boxes: centre and size; yaw, pitch: the camera's direction in degrees when 25 and 15 show nothing; eye, look: a camera that stands inside the effect; signals: name, time, place; times: of the pictures, in seconds, when the interesting moments are not spread out; meshes: the size of the meshes the script binds; from: the first distance to look from, when the effect is larger than 25 m; note: what the script stands in for.",
   "scenes": {
+    "GpuRibbonSleeve": { "eye": [-7, 19, -3.8], "look": [5, -2, -0.25], "times": [2.4, 2.8, 3.4, 4.2] },
     "ReferenceFire": { "ground": true },
     "ReferenceToonFlame": { "ground": true },
     "ReferenceMagicFire": { "ground": true },

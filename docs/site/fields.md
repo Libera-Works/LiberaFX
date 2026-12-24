@@ -292,6 +292,10 @@ The **World Topology** card builds points and lines from what a World Field coll
 
   ![Glowing ribbons fly through blue dust, and the dust near them glows gold](images/ribbon-dust.png)
 
+- `GpuRibbonSleeve.lfxproj`: the same ribbons and dust with another look. Each ribbon is thin and wears a sleeve of glowing grains. The heads have a second Trail, `Fresh`, that is half a second long and is not drawn. The Fields **Sleeve** and **Carry** read only this one, so the dust glows and moves beside the front of a ribbon, not along all of it. Each grain is pulled with its own strength, so the sleeve frays behind the front.
+
+  ![Four moments of GpuRibbonSleeve: thin glowing ribbons fly through blue dust, each inside a sleeve of glowing grains](images/ribbon-sleeve.jpg)
+
 - `FluidSmoke.lfxproj`: **Breeze** blows along +X and the smoke reads every `Libera.Wind` Field through **Air** as a World force, so it leans to the right. Wind other effects leave behind (**Linger**) blows it too.
 
 Open one with **File → Open** from `Assets/Samples` in the editor package, then open its World Field card.

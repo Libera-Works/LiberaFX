@@ -307,6 +307,10 @@ CPU と GPU のパーティクルは同じ値を読みます。Local Field は�
 
   ![光るリボンが青い塵の中を飛び、近くの塵が金色に光る](../images/ribbon-dust.png)
 
+- `GpuRibbonSleeve.lfxproj`：同じリボンと塵の、別の見せ方です。リボンは細く、そのまわりを光る塵が「そで」のように包みます。先頭の粒には 2 つめの Trail `Fresh` があります。長さは 0.5 秒ぶんで、描きません。Field の **Sleeve** と **Carry** はこちらだけを読むので、塵が光って動くのはリボンの先のほうだけです。引かれる強さは粒ごとに違うので、そでは後ろへほどけていきます。
+
+  ![GpuRibbonSleeve の 4 つの場面。細く光るリボンが青い塵の中を飛び、光る塵のそでに包まれている](../images/ribbon-sleeve.jpg)
+
 - `FluidSmoke.lfxproj`：**Breeze** が +X 方向に風を吹かせます。煙は **Air** で `Libera.Wind` の Field をすべて World の力として読むので、右へなびきます。他のエフェクトが残した風（**Linger**）でも流れます。
 
 エディターのパッケージの `Assets/Samples` から **ファイル → 開く** で開き、World Field カードを開いてください。

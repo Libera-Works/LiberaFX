@@ -54,8 +54,9 @@ public static class GlowingLineMaterial
     /// <param name="course">Another course than Course, for example a small light in the middle and a rim.</param>
     /// <param name="flow">Above 0: weak spots run along the line (U), this many on its length; they need half a second for the whole line. Along a ribbon only.</param>
     /// <param name="other">A second colour: each particle gets its own mixture of both (Particle Seed).</param>
+    /// <param name="near">Weaker close to the camera: Bright is the part that is left up to Start metres, and Length metres further it has its full light.</param>
     public static ProceduralRecipe Create(float[] colour, bool sprite = false, SoftEnds soft = SoftEnds.Both, float[]? other = null, bool cooling = false, bool round = false,
-        (double Away, double Bright)[]? course = null, float flow = 0)
+        (double Away, double Bright)[]? course = null, float flow = 0, (float Start, float Length, double Bright)? near = null)
     {
         var steps = new List<ProceduralPixelOperation>();
         uint Add(uint kind, string name, uint a = 0, uint b = 0, float[]? values = null, (double In, double Out)[]? curve = null)
@@ -82,6 +83,8 @@ public static class GlowingLineMaterial
         var particle = Add(37, "Particle Color");
         var alpha = Add(28, "Alpha", particle, values: [3]);
         light = cooling ? Add(18, "Narrower as it cools", light, Curve("Width over the heat", alpha, CoolingWidth)) : Add(18, "Weaker with the alpha", light, alpha);
+        if (near is { } close)
+            light = Add(18, "Weaker close to the camera", light, Curve("How weak", Add(ProceduralResourceSchema.CameraFadeKind, "Camera Fade", values: [close.Start, close.Length]), [(0, close.Bright), (1, 1)]));
         // The line's colour × one curve + white × the other: the same as each key of Look mixed with white.
         var line = Add(1, "Line color", values: [colour[0], colour[1], colour[2], 1]);
         if (other is not null)

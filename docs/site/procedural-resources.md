@@ -463,7 +463,7 @@ The core is above 1, so a game with bloom makes it shine; without bloom it is wh
 
 The ribbon version also fades both ends of the line (**Soft ends**). This needs the UV mode **Stretch**. With a **Tile** mode, U starts again in every repeat: connect **Soft course** straight to **Weaker with the alpha**. An end that lies under the glow of a star or a ball must not fade, or a gap shows between the two: set the keys at that end of the **Soft ends** curve to 1.
 
-The samples `ReferenceBeam`, `ReferenceTrail`, `CpuGlowTrails`, `CpuSplineBeam`, `GpuRibbonDust` and `FieldPlasmaBall` use this material.
+The samples `ReferenceBeam`, `ReferenceTrail`, `CpuGlowTrails`, `CpuSplineBeam`, `GpuRibbonDust`, `GpuRibbonSleeve` and `FieldPlasmaBall` use this material.
 
 ## Make a noise {#noise}
 

@@ -18,10 +18,11 @@ public static partial class ParticleSamples
     private const string RibbonDustPath = "Path", RibbonDustTopology = "Ribbons", RibbonDustField = "Near",
         RibbonDustSpeed = "Ribbon speed", RibbonDustCarry = "Carry";
 
-    private static GraphSnapshot RibbonDust()
-    {
-        var root = new Builder();
-        root.Add("Comment", "Sample guide", ("width", "float", 760d), ("height", "float", 390d), ("text", "string",
+    // What GpuRibbonDust and GpuRibbonSleeve have different: the line, the Field that says how near it is, and what the dust does there.
+    // Fresh: a second, short Trail of the same heads that this Field reads; without it the Field reads the whole ribbons.
+    private sealed record RibbonDustLook(string Guide, ProceduralRecipe Line, double LineWidth, string Near, double Reach, string? Fresh, string Heat, string Update);
+
+    private static GraphSnapshot RibbonDust() => RibbonDust(new(
             "GpuRibbonDust · ribbons light and stir 70,000 GPU particles\n" +
             "1. Attribute Graph: the Point Set Path is a closed curve.\n" +
             "2. Ribbon heads (CPU) ride it. Their Topology graph keeps a Trail of each head: ◆ Ribbons.\n" +
@@ -30,22 +31,35 @@ public static partial class ParticleSamples
             "1. アトリビュートグラフ：Point Set「Path」は閉じた曲線です。\n" +
             "2. Ribbon heads（CPU）がその上を進み、トポロジーグラフの Trail が軌跡を ◆ Ribbons として残します。\n" +
             "3. ワールドフィールド：Near は Derived Field で、いちばん近いリボンまでの近さです。Ribbon speed はその場所のリボンの速度で、Carry = Ribbon speed × Near です。\n" +
-            "4. Dust（GPU）の Update：Near の Influence が粒の属性 Heat を上げ、Heat はゆっくり冷めます。色は Heat で決まります。Carry が粒を運び、リボンが速いところほど遠くまで運びます。"));
+            "4. Dust（GPU）の Update：Near の Influence が粒の属性 Heat を上げ、Heat はゆっくり冷めます。色は Heat で決まります。Carry が粒を運び、リボンが速いところほど遠くまで運びます。",
+        RibbonDustRibbon, .55, RibbonDustField, 1.7, null, "@Heat", """
+            let influence = worldField("Near:influence", @Position);
+            let near = influence * influence;
+            @Heat = max(@Heat * exp(dt * -0.9), smoothstep(0, 1, influence));
+            let push = worldField("Carry:velocity", @Position) * influence * 0.55 - worldField("Near:direction", @Position) * 2.2 * near;
+            @Velocity = (@Velocity + push * dt) * exp(dt * -1.3);
+
+            """));
+
+    private static GraphSnapshot RibbonDust(RibbonDustLook look)
+    {
+        var root = new Builder();
+        root.Add("Comment", "Sample guide", ("width", "float", 760d), ("height", "float", 390d), ("text", "string", look.Guide));
         var dust = root.AddProcedural("ProceduralMaterial", "Dust material", RibbonDustDot);
-        var ribbon = root.AddProcedural("ProceduralMaterial", "Ribbon material", RibbonDustRibbon);
-        var cloud = RibbonDustCloud(root);
+        var ribbon = root.AddProcedural("ProceduralMaterial", "Ribbon material", look.Line);
+        var cloud = RibbonDustCloud(root, look);
         root.WireGpu(dust, cloud);
         // The cloud is about 50 m wide: with the default box it would vanish when the effect's origin leaves the picture (#413).
         GpuBounds(root, cloud, RendererBounds.Fixed, [0, 0, -3], [26, 17, 19]);
-        RibbonDustHeads(root, ribbon);
+        RibbonDustHeads(root, ribbon, look);
         root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", RibbonDustCurve());
 
         var graph = GraphLayers.Ensure(root.Graph with { AutoDestroyWhenIdle = false }, GraphLayer.Field, out var layer);
         var fields = new Builder();
-        var near = fields.Add("WorldFieldDerived", RibbonDustField, ("fieldName", "string", RibbonDustField), ("source", DerivedEnum, 1),
-            ("topology", "string", RibbonDustTopology), ("radius", "float", 1.7), ("strength", "float", 1d));
+        var near = fields.Add("WorldFieldDerived", look.Near, ("fieldName", "string", look.Near), ("source", DerivedEnum, 1),
+            ("topology", "string", look.Fresh ?? RibbonDustTopology), ("radius", "float", look.Reach), ("strength", "float", 1d));
         var speed = fields.Add(WorldFieldTable.LineVelocityKind, RibbonDustSpeed, ("fieldName", "string", RibbonDustSpeed),
-            ("topology", "string", RibbonDustTopology), ("radius", "float", 1.7), ("strength", "float", 1d));
+            ("topology", "string", look.Fresh ?? RibbonDustTopology), ("radius", "float", 1.7), ("strength", "float", 1d));
         var carry = fields.Add(WorldFieldTable.CompositeKind, RibbonDustCarry, ("fieldName", "string", RibbonDustCarry),
             ("operation", OperationEnum, 1));
         fields.Wire(speed, carry, "a", "field");
@@ -53,19 +67,19 @@ public static partial class ParticleSamples
         return WithChild(graph, layer.Id, fields.Graph);
     }
 
-    private static Guid RibbonDustCloud(Builder root)
+    private static Guid RibbonDustCloud(Builder root, RibbonDustLook ribbons)
     {
         var attributes = ParticleAbi.Attributes.Concat([
             new AttributeDeclaration("Heat", GpuType.Float), new AttributeDeclaration("Width", GpuType.Float),
             new AttributeDeclaration("Brightness", GpuType.Float)]).ToList();
         var options = new DslLoweringOptions { AttributeDeclarations = attributes };
         // Cold dust is blue, hot dust gold or pink; hot dust is also larger.
-        const string look = """
+        var look = $"""
 
             let blink = 0.8 + 0.2 * sin(time * (1 + 3 * random(@Seed, 20u)) + 6.2832 * random(@Seed, 21u));
             let cold = lerp(float3(0.13, 0.45, 1.35), float3(0.5, 0.9, 1.45), random(@Seed, 22u)) * @Brightness;
             let hot = lerp(float3(3.4, 0.95, 0.12), float3(3, 0.5, 0.75), random(@Seed, 23u));
-            let shine = (cold * (1 - 0.6 * @Heat) + hot * @Heat) * blink;
+            let shine = (cold * (1 - 0.6 * @Heat) + hot * {ribbons.Heat}) * blink;
             @Color = float4(shine.x, shine.y, shine.z, 1);
             @Size = float2(1, 1) * @Width * (1 + 1.1 * @Heat);
             """;
@@ -84,12 +98,7 @@ public static partial class ParticleSamples
             @Width = 0.036 + 0.034 * random(@Seed, 12u) + 0.07 * rare;
             @Brightness = 0.18 + 0.55 * random(@Seed, 13u) * random(@Seed, 13u) + 1.2 * rare;
             """ + look, "spawn", KernelStage.Spawn, options: options);
-        var update = GpuDsl.Compile("""
-            let influence = worldField("Near:influence", @Position);
-            let near = influence * influence;
-            @Heat = max(@Heat * exp(dt * -0.9), smoothstep(0, 1, influence));
-            let push = worldField("Carry:velocity", @Position) * influence * 0.55 - worldField("Near:direction", @Position) * 2.2 * near;
-            @Velocity = (@Velocity + push * dt) * exp(dt * -1.3);
+        var update = GpuDsl.Compile(ribbons.Update + """
             let drift = curlnoise(@Position * 0.25 + float3(0, time * 0.05, 0), 7u, 2i, 0.5) * 0.2;
             @Position += (@Velocity + drift) * dt;
             """ + look, "update", KernelStage.Update, options: options);
@@ -103,7 +112,7 @@ public static partial class ParticleSamples
     }
 
     // Each head keeps its own place in the curve's frame. The knots' Scale brings them together where the bundle gets thin.
-    private static void RibbonDustHeads(Builder root, Guid material)
+    private static void RibbonDustHeads(Builder root, Guid material, RibbonDustLook look)
     {
         var spawn = new Builder();
         var born = spawn.Add("CpuParticleAttributesOutput", "Spawn output");
@@ -136,11 +145,18 @@ public static partial class ParticleSamples
         var smooth = rules.Add(TopologyLayer.InterpolateKind.Value, "Round between the points", ("pieces", "int", 2));
         rules.Wire(trail, smooth, TopologyLayer.DrawPort);
         rules.Wire(smooth, rules.Add(TopologyLayer.OutputKind.Value, "Topology Output", (TopologyLayer.OutputParameter, "string", RibbonDustTopology)), TopologyLayer.DrawPort);
+        Guid? fresh = null;
+        if (look.Fresh is { } name)
+        {
+            fresh = rules.Add(TopologyLayer.TrailKind.Value, "Fresh part of each trail", ("points", "int", 12), ("maxAge", "float", .5),
+                ("tailWidth", "float", 1d), ("tailAlpha", "float", 1d), ("minDistance", "float", .45));
+            rules.Wire(fresh.Value, rules.Add(TopologyLayer.OutputKind.Value, "Fresh Output", (TopologyLayer.OutputParameter, "string", name)), TopologyLayer.DrawPort);
+        }
         var made = rules.Graph;
         var topology = new GraphSnapshot([source, .. made.Nodes.Select(node => node with { Y = node.Y + 200 })],
-            [new(source.Id, trail, TopologyLayer.DrawPort), .. made.Connections]);
+            [.. new[] { trail, fresh }.OfType<Guid>().Select(part => new GraphConnectionSnapshot(source.Id, part, TopologyLayer.DrawPort)), .. made.Connections]);
         var flow = new Builder();
-        flow.Add(RibbonRendererSchema.CpuKindName, "CPU Ribbon Renderer", (TopologyLayer.DrawParameter, "string", RibbonDustTopology), ("width", "float", .55d));
+        flow.Add(RibbonRendererSchema.CpuKindName, "CPU Ribbon Renderer", (TopologyLayer.DrawParameter, "string", RibbonDustTopology), ("width", "float", look.LineWidth));
         var card = flow.Graph.Nodes.Single();
         card = card with { X = 720, Y = 600, ChildGraph = GlowAlongRibbon(card.ChildGraph!, .08) };
         var child = owner.ChildGraph!;

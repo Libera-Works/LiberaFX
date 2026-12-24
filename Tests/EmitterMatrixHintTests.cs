@@ -71,7 +71,7 @@ internal static class EmitterMatrixHintTests
         }
         // The repaired ones: where a particle starts goes with the owner, also when it is turned and scaled.
         double[] origin = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], away = [0, 0, 2, 30, 0, 2, 0, -4, -2, 0, 0, 12];
-        foreach (var name in new[] { ParticleSamples.GpuStandardModules, "GpuRibbonDust", "CpuDroneShowBreak" })
+        foreach (var name in new[] { ParticleSamples.GpuStandardModules, "GpuRibbonDust", ParticleSamples.RibbonSleeveName, "CpuDroneShowBreak" })
         {
             List<double[]> Start(double[] rows) => EffectNodePlayTests.Points(ParticleSamples.Create(name), rows, library, steps: [0])[0];
             var (here, there) = (Start(origin), Start(away));

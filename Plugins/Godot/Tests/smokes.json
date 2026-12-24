@@ -483,6 +483,10 @@
           "to": "CandleFlame.lfxp"
         },
         {
+          "from": "samples/GpuRibbonSleeve.lfxp",
+          "to": "GpuRibbonSleeve.lfxp"
+        },
+        {
           "from": "samples/ReferenceFire.lfxp",
           "to": "ReferenceFire.lfxp"
         },
@@ -4162,6 +4166,10 @@
         {
           "from": "samples/GpuRibbonDust.lfxp",
           "to": "GpuRibbonDust.lfxp"
+        },
+        {
+          "from": "samples/GpuRibbonSleeve.lfxp",
+          "to": "GpuRibbonSleeve.lfxp"
         }
       ],
       "repoFiles": [

@@ -390,7 +390,7 @@ Procedural Material は通常、色（**出力** に選んだオペレーショ�
 
 リボン用は線の両端もなめらかに消します（**Soft ends**）。これには UV モードの **ストレッチ** が必要です。**タイル** では U が繰り返しごとに最初に戻るので、**Soft course** を **Weaker with the alpha** に直接つないでください。星や玉の光の下に入る端は消さないでください。消すと、間にすき間が見えます。**Soft ends** のカーブで、その端のキーを 1 にします。
 
-サンプルの `ReferenceBeam`、`ReferenceTrail`、`CpuGlowTrails`、`CpuSplineBeam`、`GpuRibbonDust`、`FieldPlasmaBall` がこのマテリアルを使っています。
+サンプルの `ReferenceBeam`、`ReferenceTrail`、`CpuGlowTrails`、`CpuSplineBeam`、`GpuRibbonDust`、`GpuRibbonSleeve`、`FieldPlasmaBall` がこのマテリアルを使っています。
 
 ## ノイズを作る {#noise}
 

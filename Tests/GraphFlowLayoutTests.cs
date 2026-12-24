@@ -251,7 +251,10 @@ internal static class GraphFlowLayoutTests
         ["GpuPointSetBand/Dots/spawn"] = 224,
         ["GpuPointSetBand/Dots/update"] = 113,
         ["GpuRibbonDust/Dust/spawn"] = 141,
-        ["GpuRibbonDust/Dust/update"] = 102
+        ["GpuRibbonDust/Dust/update"] = 102,
+        // Made by the same code as GpuRibbonDust.
+        ["GpuRibbonSleeve/Dust/spawn"] = 142,
+        ["GpuRibbonSleeve/Dust/update"] = 102
     };
 
     private static void VerifyRerouteAndHorizontalPlacement()

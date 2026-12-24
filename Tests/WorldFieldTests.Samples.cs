@@ -38,6 +38,13 @@ internal static partial class WorldFieldTests
         Require(pace is > 2 and < 20 && carried[0] > 0, $"The dust near a ribbon is carried along: {carried[0]:0.##}, {carried[1]:0.##}, {carried[2]:0.##} m/s.");
         Require(Carried(1, [-1.5, 5.6, 1])[..3].All(value => value == 0), "No ribbon, nothing is carried.");
         Require(ParticleSamples.RibbonDustRibbons * ParticleSamples.RibbonDustTrailPoints * 2 <= 4096, "The Derived Field reads all of the ribbons.");
+        // GpuRibbonSleeve: its Fields read only the last half second, so the light has left the place at 3 s, while the ribbons are still there.
+        var sleeve = ParticleSamples.Create(ParticleSamples.RibbonSleeveName);
+        GraphValidator.ValidateDocument(sleeve);
+        double[] Sleeve(string field, double seconds) => LiberaFx.Services.Bake.FieldSampler.Sample(sleeve, field, seconds, [-1.5, 5.6, 1], PreviewNativeLibrary.ResolveLibraryPath());
+        var (before, front, behind) = (Sleeve("Sleeve", 1)[3], Sleeve("Sleeve", 1.9)[3], Sleeve("Sleeve", 3)[3]);
+        Require(before == 0 && front > .8 && behind == 0, $"The sleeve is only at the front of the ribbons: influence {before} → {front} → {behind}.");
+        Require(Sleeve("Carry", 1.9)[0] > 2 && Sleeve("Carry", 3)[..3].All(value => value == 0), "The front of a ribbon takes the dust along, and only the front.");
 
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         try

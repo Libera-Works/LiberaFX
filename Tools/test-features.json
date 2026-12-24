@@ -2724,6 +2724,8 @@
         "Converter/Gpu/Fields/**",
         "Editor/Services/Samples/ParticleSamples.GpuRibbonDust.cs",
         "Editor/Assets/Samples/GpuRibbonDust.lfxproj",
+        "Editor/Services/Samples/ParticleSamples.GpuRibbonSleeve.cs",
+        "Editor/Assets/Samples/GpuRibbonSleeve.lfxproj",
         "Editor/Services/Samples/ParticleSamples.Fields.cs",
         "Editor/Services/Samples/ParticleSamples.FieldKinds.cs",
         "Editor/Services/Samples/ParticleSamples.Explosion.cs",

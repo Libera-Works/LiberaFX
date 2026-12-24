@@ -1,7 +1,7 @@
 extends SceneTree
 
 # #350 Line Velocity Field, read by GPU particles: a line that passes at 6 m/s carries a heap of dust further than one that passes at 3 m/s
-# (Tests/WorldFieldTests.LineVelocity.cs, LineCarry), and the sample GpuRibbonDust. The pictures are for a person to look at.
+# (Tests/WorldFieldTests.LineVelocity.cs, LineCarry), and the samples GpuRibbonDust and GpuRibbonSleeve. The pictures are for a person to look at.
 
 const SIZE := 512
 const DISTANCE := 9.0
@@ -44,9 +44,9 @@ func run() -> void:
 			return
 		if not check(absf(end - line[1]) < 0.15, "The %s line carries its dust %.2f m, the CPU says %.2f m" % [line[2], end, line[1]]):
 			return
-	var dust := await pictures("GpuRibbonDust", [1.0, 3.0, 5.0], [0, 1, -34], [0, 0, 0])
-	if dust.is_empty():
-		return
+	for sample in ["GpuRibbonDust", "GpuRibbonSleeve"]:
+		if (await pictures(sample, [1.0, 3.0, 5.0], [0, 1, -34], [0, 0, 0])).is_empty():
+			return
 	print("PASS: Line Velocity Field")
 	quit(0)
 

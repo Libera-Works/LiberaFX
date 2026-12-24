@@ -104,6 +104,7 @@
       "GpuCurlTurbulence": { "en": "Curl Noise whose strength changes from place to place.", "ja": "場所によって強さが変わる Curl Noise。", "pages": ["gpu-particles"], "picture": 2 },
       "GpuFireworks": { "en": "Willow fireworks: rockets on the GPU start the stars themselves, and each star draws a trail.", "ja": "しだれ柳の花火。GPU のロケットが GPU の星を生み、星が軌跡を引きます。", "pages": ["gpu-particles"], "picture": 1 },
       "GpuRibbonDust": { "en": "Ribbons fly through 70,000 grains of dust, make them glow and take them along.", "ja": "リボンが 7 万個のちりの中を飛び、光らせて、連れていきます。", "pages": ["fields"], "picture": 2 },
+      "GpuRibbonSleeve": { "en": "The same flight with thin ribbons. Each wears a sleeve of glowing dust that it pulls along and that frays behind it.", "ja": "同じ飛び方の、細いリボンです。まわりのちりが光のそでになってついていき、後ろでほどけます。", "pages": ["fields"], "picture": 1 },
       "GpuPointSetBand": { "en": "Particles that stay on a band while the band moves.", "ja": "動く帯の上に、粒が乗り続けます。", "pages": ["point-sets"], "picture": 2 },
       "GpuCollideDebris": { "en": "Debris on the GPU that bounces off a floor and boxes.", "ja": "床と箱に当たって、はね返る GPU の破片。", "pages": ["gpu-particles"], "picture": 2, "function": true },
       "GpuDecalLights": { "en": "Rings of light that run over the ground: the GPU Decal Renderer.", "ja": "地面の上を走る光の輪。GPU Decal Renderer を使います。", "pages": ["decal-renderer"], "picture": 1 },
