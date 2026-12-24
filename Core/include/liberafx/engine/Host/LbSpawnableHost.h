@@ -306,7 +306,7 @@ public:
     // Fluid Field (field-kinds.md §7.1): engine fluid `source`'s coarse grid, read back from the GPU for readers on the CPU.
     // domainToEffect maps the fluid's domain metres to effect world (row-major, column vectors); the
     // grid fills [boxMin, boxMin + boxSize] in domain metres with dims cells (each axis 1..64, at most
-    // 32768); cells are 4 floats a cell (velocity along the domain axes in m/s, density), x fastest;
+    // 32768); cells are 4 floats a cell (velocity along the domain axes in m/s, gpu::packFluidCell), x fastest;
     // null: it stands still. Owner thread, between advances; replaces the previous grid. tagCount == 0 removes the source.
     Result setFluidFieldSource(std::uint32_t source, const char* const* tags, std::size_t tagCount,
         const double* domainToEffect, const double* boxMin, const double* boxSize, const std::uint32_t* dims,

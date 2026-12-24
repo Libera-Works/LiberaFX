@@ -497,16 +497,16 @@ auto System::ParticleOps::worldField(System& system, const Callback& context, st
     // External shapes (W7a): 20-22 velocity of the nearest shape.
     // 0x72 (Vector3) takes the first of three: 4, 7, 10, 14 or 20.
     // #103: 23-26 the nearest point's carried colour (Points shape); 0x75 (Color) reads 23.
-    // #100: 27-30 the nearest external shape's channels; 0x75 reads 27 too.
+    // #100: 27-30 the nearest external shape's channels; 0x75 reads 27 too. #455: 31 density, 32 temperature.
     const auto width = operation == 0x75 ? 4 : operation == 0x72 ? 3 : 1;
     for (auto lane = 0; lane < width; ++lane) call.outputs[lane] = 0.0;
     const auto selector = call.inputs[0];
     const auto field = call.inputs[4];
-    if (!std::isfinite(selector) || std::floor(selector) != selector || selector < 0 || selector > 27 ||
+    if (!std::isfinite(selector) || std::floor(selector) != selector || selector < 0 || selector > 32 ||
         !std::isfinite(field) || std::floor(field) != field || field < 0 || !system.worldFields ||
         field >= static_cast<double>(system.worldFields->size()) ||
         (width == 3 && selector != 4 && selector != 7 && selector != 10 && selector != 14 && selector != 20) ||
-        (width == 4 && selector != 23 && selector != 27) || (width == 1 && selector > 19))
+        (width == 4 && selector != 23 && selector != 27) || (width == 1 && selector > 19 && selector < 31))
     {
         return Result::InvalidArgument;
     }
@@ -516,18 +516,19 @@ auto System::ParticleOps::worldField(System& system, const Callback& context, st
     // Unbound (a host advanced outside an EffectWorld): nothing collected.
     // #292: only the parts this selector reads are computed.
     namespace wf = liberafx::world_field;
-    static constexpr std::uint32_t kNeeds[31] = {wf::NeedInfluence, wf::NeedInside, wf::NeedDistance, wf::NeedCount,
+    static constexpr std::uint32_t kNeeds[33] = {wf::NeedInfluence, wf::NeedInside, wf::NeedDistance, wf::NeedCount,
         wf::NeedDirection, wf::NeedDirection, wf::NeedDirection, wf::NeedNearest, wf::NeedNearest, wf::NeedNearest,
         wf::NeedForce, wf::NeedForce, wf::NeedForce, wf::NeedAlong, wf::NeedTangent, wf::NeedTangent, wf::NeedTangent,
         wf::NeedCapture, wf::NeedCapture, wf::NeedCapture, wf::NeedVelocity, wf::NeedVelocity, wf::NeedVelocity,
         wf::NeedColor, wf::NeedColor, wf::NeedColor, wf::NeedColor,
-        wf::NeedChannels, wf::NeedChannels, wf::NeedChannels, wf::NeedChannels};
+        wf::NeedChannels, wf::NeedChannels, wf::NeedChannels, wf::NeedChannels, wf::NeedDensity,
+        wf::NeedTemperature};
     const auto* worldView = system.fieldSpace->worldView;
     const auto sample = worldView
         ? wf::sample(*worldView, index, position, kNeeds[static_cast<int>(selector)])
         : liberafx::world_field::Sample{};
     if (sample.overBudget) return Result::InstructionBudgetExceeded;
-    const double values[31] = {sample.influence, sample.inside,
+    const double values[33] = {sample.influence, sample.inside,
         worldView ? sample.distance : (*system.worldFields)[index].radius, sample.count,
         sample.direction[0], sample.direction[1], sample.direction[2],
         worldView ? sample.nearest[0] : position[0], worldView ? sample.nearest[1] : position[1],
@@ -536,7 +537,7 @@ auto System::ParticleOps::worldField(System& system, const Callback& context, st
         sample.tangent[0], sample.tangent[1], sample.tangent[2], sample.captured, sample.sinceCaptured,
         sample.captureOrder, sample.velocity[0], sample.velocity[1], sample.velocity[2],
         sample.color[0], sample.color[1], sample.color[2], sample.color[3],
-        sample.channels[0], sample.channels[1], sample.channels[2], sample.channels[3]};
+        sample.channels[0], sample.channels[1], sample.channels[2], sample.channels[3], sample.density, sample.temperature};
     for (auto lane = 0; lane < width; ++lane) call.outputs[lane] = values[static_cast<int>(selector) + lane];
     return Result::Ok;
 }

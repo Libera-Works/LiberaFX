@@ -12,7 +12,7 @@ internal static partial class WorldFieldTests
 {
     public static void Kinds()
     {
-        foreach (var kind in new[] { "WorldFieldComposite", "WorldFieldProcedural", "WorldFieldDerived", WorldFieldTable.LineVelocityKind, "WorldFieldSimulation" })
+        foreach (var kind in new[] { "WorldFieldComposite", WorldFieldTable.CarryKind, "WorldFieldProcedural", "WorldFieldDerived", WorldFieldTable.LineVelocityKind, "WorldFieldSimulation" })
             Require(Definition(kind).Layers.SequenceEqual(kind == "WorldFieldSimulation" ? ["field"] : ["field", "localField"]) &&
                 Definition(kind).OutputPorts!.Single().PortType == "Field" &&
                 Definition(kind).Parameters.All(item => item.DisplayNameKey is not null), $"{kind} lives in the Field Graph with a Field output.");
@@ -35,8 +35,27 @@ internal static partial class WorldFieldTests
         Require(radial.Pattern == WorldFieldPattern.Radial && table.Fields[table.Find("Push")].Radius == 4 && radial.Octaves == 2, "Procedural Field reads its pattern.");
         Expect(() => WorldFieldTable.Extract(Fields([ball, push, mix], Wire(ball, mix, "a"))), "needs a Field wired to B");
         Expect(() => WorldFieldTable.Extract(Fields([ball, push, mix, masked], Wire(ball, mix, "a"), Wire(push, mix, "b"), Wire(ball, masked, "a"), Wire(mix, masked, "b"))),
-            "Chain Composites through A");
+            "Chain Composite and Carry Fields through A");
         Expect(() => WorldFieldTable.Extract(Fields([ball, push, mix], Wire(ball, mix, "a"), Wire(push, mix, "b"), Wire(push, mix, "weight"))), "Weight is used only by Blend");
+        // #455: Carry is a step of the chain, and Multiply and Blend may take another answer than the influence.
+        var smoke = Field("WorldFieldCollectFluids", "Smoke", ["Libera.Smoke"]);
+        var carry = Kind(WorldFieldTable.CarryKind, "Carried", ("seconds", .5));
+        var byHeat = Kind("WorldFieldComposite", "ByHeat", ("operation", 1d), ("by", 2d));
+        var carried = WorldFieldTable.Extract(Fields([ball, push, smoke, mix, carry, byHeat], Wire(ball, mix, "a"), Wire(push, mix, "b"),
+            Wire(mix, carry, "source"), Wire(smoke, carry, "flow"), Wire(carry, byHeat, "a"), Wire(smoke, byHeat, "b")));
+        var chain = carried.Fields[carried.Find("ByHeat")].Composite!;
+        Require(chain.First == carried.Find("Ball") && chain.Steps.Count == 3 && chain.Steps[0].Operation == WorldFieldCompositeOperation.Add &&
+            chain.Steps[1] == new WorldFieldCompositeStep(WorldFieldCompositeOperation.Carry, carried.Find("Smoke"), -1, .5) &&
+            chain.Steps[2] == new WorldFieldCompositeStep(WorldFieldCompositeOperation.Multiply, carried.Find("Smoke"), -1, .5, WorldFieldCompositeBy.Temperature),
+            "A Carry Field is one reading of the chain.");
+        Expect(() => WorldFieldTable.Extract(Fields([ball, carry], Wire(ball, carry, "source"))), "needs a Field wired to Flow");
+        Expect(() => WorldFieldTable.Extract(Fields([ball, smoke, carry], Wire(smoke, carry, "flow"))), "needs a Field wired to Field");
+        Expect(() => WorldFieldTable.Extract(Fields([ball, push, carry], Wire(ball, carry, "source"), Wire(push, carry, "flow"))), "has no Velocity");
+        Expect(() => WorldFieldTable.Extract(Fields([ball, smoke, carry], Wire(carry, carry, "source"), Wire(smoke, carry, "flow"))), "feeds back into itself");
+        Expect(() => WorldFieldTable.Extract(Fields([ball, smoke, Kind(WorldFieldTable.CarryKind, "Carried", ("seconds", 0d))])), "Seconds must be");
+        var again = Kind(WorldFieldTable.CarryKind, "Again");
+        Expect(() => WorldFieldTable.Extract(Fields([ball, smoke, carry, again], Wire(ball, carry, "source"), Wire(smoke, carry, "flow"),
+            Wire(carry, again, "source"), Wire(smoke, again, "flow"))), "two Carry Fields are in one chain");
         var loopA = Kind("WorldFieldComposite", "LoopA");
         var loopB = Kind("WorldFieldComposite", "LoopB");
         Expect(() => WorldFieldTable.Extract(Fields([ball, loopA, loopB], Wire(loopB, loopA, "a"), Wire(ball, loopA, "b"), Wire(loopA, loopB, "a"), Wire(ball, loopB, "b"))),
@@ -90,8 +109,8 @@ internal static partial class WorldFieldTests
         Require(double.IsFinite(expected) && Math.Abs(expected - 1) > 1e-3, $"The fixture's Kinds reads noise plus the slope: {expected}");
         var fixture = WithGpuReader(WithKindFields(Crystal(), 0), kinds: true);
         var fixtureTable = WorldFieldTable.Extract(fixture);
-        Require(fixtureTable.Fields[fixtureTable.Find("Kinds")].Composite!.Steps.Count == 4 && fixtureTable.Find("Ball") >= 0 && SpawnableGroupPackage.Compile(fixture).CpuPrograms.Length > 0,
-            $"The engine fixture's Crystal carries Kinds (with the SDF Ball) for its GPU particle: {fixtureTable.Fields[fixtureTable.Find("Kinds")].Composite!.Steps.Count} steps.");
+        Require(fixtureTable.Fields[fixtureTable.Find("Kinds")].Composite!.Steps.Count == 5 && fixtureTable.Find("Ball") >= 0 && SpawnableGroupPackage.Compile(fixture).CpuPrograms.Length > 0,
+            $"The engine fixture's Crystal carries Kinds (with the SDF Ball and the Carry) for its GPU particle: {fixtureTable.Fields[fixtureTable.Find("Kinds")].Composite!.Steps.Count} steps.");
 
         // Derived Ribbon: the Leaf's own particles as a ribbon from x = 1 to 2 (Along 0 and 1).
         var (trailOne, trailTwo) = Leaves(Reader("Leaf", Fields([Kind("WorldFieldDerived", "Trail", ("system", "Leaf"), ("radius", .5))]), "Trail",
@@ -155,17 +174,19 @@ internal static partial class WorldFieldTests
         }
     }
 
-    // Field kinds on the GPU (engine fixture): Kinds = (((Noise × Bounds) + Slope) + SDF Ball) + Line speed, around the effect origin shifted by
-    // shift along x. The fixture Crystal's GPU particle (at the origin) reads Kinds' Force x into Size y; the expected
+    // Field kinds on the GPU (engine fixture): Kinds is a chain with every way to combine: the Slope carried by the Line speed, + SDF Ball,
+    // blended to the Noise by the density of Bounds, × Bounds, + Line speed, around the effect origin shifted by shift along x.
+    // (A linear Field carried by a steady flow does not change with time: it is the Field half of Seconds back.) The fixture Crystal's GPU particle (at the origin) reads Kinds' Force x into Size y; the expected
     // value comes from a CPU Leaf at x = 1 reading the same Fields shifted by 1 (KindsExpected). Noise does not flow.
     internal static GraphSnapshot WithKindFields(GraphSnapshot graph, double shift)
     {
         var noise = Kind("WorldFieldProcedural", "Noise", ("mode", 0d), ("strength", 2d), ("frequency", .7), ("octaves", 2d), ("speed", 0d),
             ("seed", 5d), ("offset", new[] { .3 + shift, .2, .1 }));
-        var bounds = Kind("WorldFieldPublishAttractor", "Bounds", ("radius", 3d), ("strength", 1d), ("offset", new[] { shift, 0, 0 }));
+        var bounds = Kind("WorldFieldPublishAttractor", "Bounds", ("radius", 3d), ("strength", 1d), ("offset", new[] { shift + 1, 0, 0 }));
         var slope = Kind("WorldFieldProcedural", "Slope", ("mode", 1d), ("strength", 2d), ("offset", new[] { shift - 2, 0, 0 }), ("end", new[] { 4d, 0, 0 }));
+        var carried = Kind(WorldFieldTable.CarryKind, "Carried", ("seconds", .025));
         var masked = Kind("WorldFieldComposite", "Masked", ("operation", 1d));
-        var mixed = Kind("WorldFieldComposite", "Mixed", ("operation", 0d));
+        var mixed = Kind("WorldFieldComposite", "Mixed", ("operation", 2d), ("by", 1d));
         // #111: an SDF ball joins, so the engines' GPU-against-CPU check also covers the SDF shader.
         var ball = SdfShape(("primitive", 0d), ("size", new[] { 1d, 0, 0 }), ("center", new[] { shift + .5, 0, 0 }));
         var sdf = Kind(WorldFieldTable.SdfKind, "Ball", ("radius", 3d), ("strength", 1.5), ("forceMode", 0d));
@@ -180,10 +201,11 @@ internal static partial class WorldFieldTests
         {
             ChildGraph = child with
             {
-                Nodes = [.. child.Nodes, noise, bounds, slope, masked, mixed, ball, sdf, solid, speed, kinds],
-                Connections = [.. child.Connections, Wire(noise, masked, "a"), Wire(bounds, masked, "b"), Wire(masked, mixed, "a"), Wire(slope, mixed, "b"),
-                    new(ball.Id, sdf.Id, "shapes", "shape"), Wire(mixed, solid, "a"), Wire(sdf, solid, "b"),
-                    Wire(solid, kinds, "a"), Wire(speed, kinds, "b")]
+                Nodes = [.. child.Nodes, noise, bounds, slope, carried, masked, mixed, ball, sdf, solid, speed, kinds],
+                Connections = [.. child.Connections, Wire(slope, carried, "source"), Wire(speed, carried, "flow"),
+                    new(ball.Id, sdf.Id, "shapes", "shape"), Wire(carried, solid, "a"), Wire(sdf, solid, "b"),
+                    Wire(solid, mixed, "a"), Wire(noise, mixed, "b"), Wire(bounds, mixed, "weight"), Wire(mixed, masked, "a"), Wire(bounds, masked, "b"),
+                    Wire(masked, kinds, "a"), Wire(speed, kinds, "b")]
             }
         };
         return graph with { Nodes = [.. graph.Nodes.Select(node => node.Id == container.Id ? updated : node), heads] };

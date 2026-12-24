@@ -109,11 +109,15 @@ Fluid 2D・Fluid 3D は、**World Field に書き込む** をオンにすると 
 | **Velocity** | その場所の流体の速度（m/s、エフェクトの軸）。 |
 | **Force** | Velocity × **強さ**。パーティクルの Velocity に足すと、流体に運ばれます。 |
 | **Influence** | その場所の流体の密度（最大 1）。 |
+| **Density** | 同じ密度ですが、1 で切りません。ほかの種類の Field では Influence と同じです。 |
+| **Temperature** | その場所の流体の温度（炎のとき。煙、水、ほかの種類の Field では 0）。 |
 | **Inside**・**Count** | 流体の箱の内側で 1。その点を含む流体の数。 |
 
-重なった流体は速度を足し合わせます。**流体の上限**（1〜8、既定 4）は 1 つの Field が読む流体の数です。Fluid 2D は、平面のまわりに粗いセル 1 つ分の厚みを持ちます。
+重なった流体は速度と温度を足し合わせます。**流体の上限**（1〜8、既定 4）は 1 つの Field が読む流体の数です。Fluid 2D が平面のまわりに持つ厚みは、流体の設定 **Field としての厚み** です。0 なら、どれだけ離れていても読めます。
 
 GPU パーティクルは流体を GPU 上で読みます。同じエフェクトの流体ならそのフレームの流れ、別のエフェクトの流体なら 1 フレーム前の流れです。CPU パーティクルのためには、流体が 2〜3 フレーム遅れて読み戻されます（CPU のだれも読まない流体は読み戻されません）。同じエフェクトの流体を読むときは **自分を除く**（既定でオン）をオフにします。エディターのプレビューは流体を World Field に渡さないので、そこでは Field が空になります。エンジンで再生してください。サンプルは **FieldFluidCarry** です。
+
+**同じエフェクトの流体には、タグは要りません。** Fluid 2D・Fluid 3D のカードは、それ自体が Field です。**Field** の出力を同じ Local Field グラフの Composite Field につなぐか、World Field ノードで流体の名前を選びます。出力は上の表と同じで、カードの **強さ** は Force に掛かります。読めるのは、流体のスコープと、その下のスコープのパーティクルです。Spawnable Group の中では、各インスタンスが自分のインスタンスの流体を読みます。だれも読まない流体については、計算もコピーも読み戻しもしません。CPU のだれかが読むときは、何フレーム遅れるかと 1 フレームに何バイトかかるかがカードに出ます。
 
 ## Field の種類: 合成・式・線・動く空気・粒 {#field-kinds-combine-formulas-lines-moving-air-and-particles}
 
@@ -121,7 +125,8 @@ GPU パーティクルは流体を GPU 上で読みます。同じエフェク�
 
 | ノード | はたらき |
 |---|---|
-| **Composite Field** | **A** と **B** につないだ 2 つの Field を合成します（Field ノードの出力をワイヤでつなぎます）。**Add** は力を足し、**Multiply** は A に B の影響度を掛けるマスク、**Blend** は **混ぜ具合**、または **重み** につないだ Field の影響度で A から B へ混ぜ、**Max** / **Min** は影響度が強い方 / 弱い方を選びます。もっと多くを合成するときは、Composite を次の Composite の A につなぎます（最大 8 段）。 |
+| **Composite Field** | **A** と **B** につないだ 2 つの Field を合成します（Field ノードの出力をワイヤでつなぎます）。**Add** は力を足し、**Multiply** は A に B の影響度を掛けるマスク、**Blend** は **混ぜ具合**、または **重み** につないだ Field の影響度で A から B へ混ぜ（この 2 つは、**使う値** で影響度の代わりに密度か温度も選べます）、**Max** / **Min** は影響度が強い方 / 弱い方を選びます。もっと多くを合成するときは、Composite を次の Composite の A につなぎます（最大 8 段）。 |
+| **Carry Field** | 流れに運ばれる Field です。[流体に運ばれる Field](#carry-field) を参照してください。 |
 | **Procedural Field** | 位置の式で作る、端の無い Field です。**Noise**: カールノイズ（たまらずに渦を巻く流れ）で、**周波数**、**オクターブ数**、**流れる速さ**、**シード** を持ち、影響度は 0〜1 のノイズです。**Gradient**: **Offset** で 0、Offset + **終点** で 1 になり、終点の向きに押します。**Radial**: Offset から外へ押し、**半径** で 0 になるまで **弱まり方** の累乗で弱まります。 |
 | **Derived Field** | エフェクトがすでに持っている線から作る Field です。CPU パーティクルシステムの粒を生まれた順につないだ線（**Ribbon**）、トポロジーの線（**Topology**）、または曲線の Point Set（**Curve**：Procedural Spline か Engine Spline）。**半径** の中で、いちばん近い線までの Distance、Direction、Along、Tangent と、そこへ引き寄せる **Force**（Direction × 強さ × 影響度）を返します。曲線では **流れ** が線に沿って押し（Tangent × 流れ）、**渦** が線のまわりを回します（(Tangent × Direction) × 渦）。 読むのは 4,096 点までです（Trail では、粒の数 × Trail の点の数 × [補間](particle-topology.md#interpolate) の **1 つなぎの分割数**）。超えた分は読まずに数えます（`fieldTruncations`）。 |
 | **Line Velocity Field** | トポロジーの線が動く速さです。**半径** の中で、いちばん近い線のいちばん近い場所の **Velocity** と、**Force** = Velocity × 強さ を返します。Trail の点は、先頭がその点を置いたときの速度を覚えています。ほかの線の点は、いまの速度を返します。引き寄せる力はなく、離れても弱くなりません。同じトポロジーの Derived Field と [合成します](#carried-by-a-ribbon)。 |
@@ -142,6 +147,20 @@ GPU パーティクルは流体を GPU 上で読みます。同じエフェク�
 - **道すじに沿った風のトンネル**: 曲線から作る Derived Field と、流れ・渦。[曲線を使う](point-sets.md#use-a-curve)を参照してください。
 - **空気をかき混ぜる粒**: 1 つのシステムの速度の Particle Field を、別のシステムが読みます。サンプル **FieldParticleVortex**。
 - **群れを離す**: システム自身の Density の Particle Field を、同じシステムが読みます。
+
+### 流体に運ばれる Field {#carry-field}
+
+Composite Field は、1 つの場所の値を足したりマスクしたりします。**Carry Field** は場所のほうを変えます。**流れ** がどこから来たかをたどり、その場所の **Field** を読みます。Noise を煙の流体に運ばせると、煙の中で止まっているのではなく、煙と一緒に渦を巻きます。
+
+1. Local Field グラフに **Fluid 3D** と **Procedural Field**（Noise）を置きます。
+2. **Carry Field** を追加し、**Field** に Noise を、**流れ** に流体の **Field** 出力をつなぎます。
+3. World Field ノードで Carry Field を読むか、Composite Field の **A** につなぎます。煙の中だけを残すには、**B** に流体をつないで **掛ける（マスク）** にし、**使う値** を **密度** にします。
+
+**秒数** は、流れを何秒さかのぼるかです（最初の値は 0.25）。そこまで行くと最初に戻ります。半周ずれた 2 つの読み取りを混ぜるので、戻るところは見えません。糸のようにちぎれて見えるときは、秒数を小さくします。
+
+- 流れにつなぐのは、Velocity を持つ Field です。流体、Collect Libera Fluids、Simulation Field、Particle Field、Line Velocity Field、Collect External Shapes が使えます。
+- Carry Field は何も記憶しません。ループしても時刻を飛ばしても、同じ絵になります。
+- 8 段の連結のうちの 1 段と数え、1 つの連結に入れられるのは 1 つです。連結の中で Carry Field より前にあるものは 2 回読まれます。動かさなくてよい重い部分は、後ろに置いてください。
 
 ### Composite Field での Velocity {#composite-velocity}
 

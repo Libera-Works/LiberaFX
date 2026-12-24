@@ -2324,6 +2324,10 @@
         {
           "from": "wf/gpu-fluid-with-cpu.lfxp",
           "to": "gpu-fluid-with-cpu.lfxp"
+        },
+        {
+          "from": "wf/gpu-fluid-by-wire.lfxp",
+          "to": "gpu-fluid-by-wire.lfxp"
         }
       ],
       "repoFiles": [],

@@ -29,6 +29,24 @@ void SpawnableHost::handOverWarmWind(world_field::LingerGrid &grid, const world_
   host.selfLinger->clear();
 }
 
+void SpawnableHost::Impl::gatherFieldOwners() const {
+  captureOwners.clear();
+  for (const auto &state : templates)
+    for (const auto &child : state->instances)
+      if (child.scopeTag != 0) {
+        // Sorted insert (no temporary buffer); after equal tags, so the first instance wins as a map's emplace.
+        const auto at = std::upper_bound(captureOwners.begin(), captureOwners.end(), child.scopeTag,
+                                         [](std::uint64_t value, const auto &item) { return value < item.first; });
+        captureOwners.emplace(at, child.scopeTag, &child);
+      }
+}
+
+auto SpawnableHost::Impl::findFieldOwner(std::uint64_t tag) const noexcept -> const InstanceInfo * {
+  const auto found = std::lower_bound(captureOwners.begin(), captureOwners.end(), tag,
+                                      [](const auto &item, std::uint64_t value) { return item.first < value; });
+  return found != captureOwners.end() && found->first == tag ? found->second : nullptr;
+}
+
 void SpawnableHost::captureWorldFields(world_field::Frame &frame, bool keepCollected) const {
   phase_timers::Scope capturePhase{phase_timers::Phase::FieldCapture};
   const auto &host = *impl_;
@@ -46,21 +64,7 @@ void SpawnableHost::captureWorldFields(world_field::Frame &frame, bool keepColle
     });
   });
   if (usesFields) {
-    auto &owners = host.captureOwners;
-    owners.clear();
-    for (const auto &state : host.templates)
-      for (const auto &child : state->instances)
-        if (child.scopeTag != 0) {
-          // Sorted insert (no temporary buffer); after equal tags, so the first instance wins as a map's emplace.
-          const auto at = std::upper_bound(owners.begin(), owners.end(), child.scopeTag,
-                                           [](std::uint64_t value, const auto &item) { return value < item.first; });
-          owners.emplace(at, child.scopeTag, &child);
-        }
-    const auto findOwner = [&](std::uint64_t tag) -> const Impl::InstanceInfo * {
-      const auto found = std::lower_bound(owners.begin(), owners.end(), tag,
-                                          [](const auto &item, std::uint64_t value) { return item.first < value; });
-      return found != owners.end() && found->first == tag ? found->second : nullptr;
-    };
+    host.gatherFieldOwners();
     auto &scopeTimes = host.captureScopeTimes;
     for (const auto &state : host.templates)
       for (const auto &child : state->instances)
@@ -73,10 +77,10 @@ void SpawnableHost::captureWorldFields(world_field::Frame &frame, bool keepColle
             continue;
           }
           scopeTimes.assign(1, age);
-          auto owner = findOwner(child.ownerTag);
+          auto owner = host.findFieldOwner(child.ownerTag);
           for (std::size_t depth = 0; owner && depth < Impl::kLbMaxScopeDepth; ++depth) {
             scopeTimes.push_back(ticks::elapsedSeconds(host.rootScope.age, owner->start));
-            owner = findOwner(owner->ownerTag);
+            owner = host.findFieldOwner(owner->ownerTag);
           }
           scopeTimes.push_back(host.rootScope.age);
           if (child.fieldEffect == 0) {
@@ -118,6 +122,7 @@ void SpawnableHost::captureWorldFields(world_field::Frame &frame, bool keepColle
     }
     host.checkFieldSourceScope(item->scope);
     item->fluid->instance = {instance, item->scope.effect};
+    item->fluid->scope = item->scope.instance;
     item->fluid->readers = &item->readers;
     item->fluid->grid = item->grid;
     item->fluid->gpuDims = item->gridDims;
@@ -281,16 +286,30 @@ void SpawnableHost::bindWorldFields(world_field::Frame *frame) {
   const auto offset = frame ? host.fieldOffset(*frame) : world_field::kLbIdentity;
   if (host.cpuParticles && host.cpuParticles->usesWorldFields())
     host.cpuParticles->bindWorldFields(frame, instance, host.rootScope.age, offset.data());
+  // #455: a Field of a scope that reads a fluid takes the one of its own instance, so the readers name their scopes.
+  const auto fluids = frame && !host.fluidFieldSources.empty();
+  if (fluids) host.gatherFieldOwners();
+  auto &scopes = host.bindScopes;
   for (auto &state : host.templates)
     for (auto &child : state->instances)
       if (child.cpuParticles && child.cpuParticles->usesWorldFields())
       {
+        if (fluids) {
+          scopes.assign(1, child.scopeTag);
+          auto owner = host.findFieldOwner(child.ownerTag);
+          for (std::size_t depth = 0; owner && depth < Impl::kLbMaxScopeDepth; ++depth) {
+            scopes.push_back(owner->scopeTag);
+            owner = host.findFieldOwner(owner->ownerTag);
+          }
+          scopes.push_back(0);
+        }
+        const auto *scopeTags = fluids ? &scopes : nullptr;
         if (child.fieldEffect == 0 || !frame) {
-          child.cpuParticles->bindWorldFields(frame, instance, host.rootScope.age, offset.data());
+          child.cpuParticles->bindWorldFields(frame, instance, host.rootScope.age, offset.data(), nullptr, scopeTags);
         } else {
           const auto place = Impl::fieldPlaceIn(*frame, child);
           child.cpuParticles->bindWorldFields(frame, {instance, child.fieldEffect},
-                                              ticks::elapsedSeconds(host.rootScope.age, child.fieldStart), offset.data(), place.data());
+                                              ticks::elapsedSeconds(host.rootScope.age, child.fieldStart), offset.data(), place.data(), scopeTags);
         }
       }
 }

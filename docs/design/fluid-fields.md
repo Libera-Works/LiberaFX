@@ -1,6 +1,6 @@
 # Fluids and Flow Maps as ordinary Fields (#455)
 
-Status, 2026-12-24: stage 1 of section 10 is done (section 9.1). A small trial ran before it in Core and Godot (section 9); it is not landed. The user answered the questions of section 11 on the same day.
+Status, 2026-12-24: stages 1, 2 and 3 of section 10 are done (cost of stage 1: section 9.1). A small trial ran before it in Core and Godot (section 9); it is not landed. The user answered the questions of section 11 on the same day.
 
 Decided by the user on 2026-12-24:
 
@@ -49,7 +49,7 @@ Decided by the user on 2026-12-24:
 
 ## 3. The row in the Field table
 
-One new kind, **Grid** (11), for all three cards. The row holds:
+A row for all three cards. For a fluid it is a **Collect Libera Fluids of one fluid** (kind 8), with a tag inside that nobody can choose and only for its own effect. So there is no new kind: the grid, its copy, its read-back and its readers are those of stage 1. The row holds:
 
 | Part | Fluid 2D | Fluid 3D | Flow Map |
 |---|---|---|---|
@@ -59,6 +59,7 @@ One new kind, **Grid** (11), for all three cards. The row holds:
 | Values a cell | velocity, density, temperature | the same | velocity; density 1 inside its rectangle, temperature 0 |
 | Settings | Strength | Strength | Strength (today's Scale) |
 
+- **Who has a row**: a fluid of a Local Field graph that is wired from its Field output, or read by its name. Every other fluid has no row, no tag and no grid.
 - **Place and turn** come from the card's matrix pins, as today. A fluid row has a matrix of its own for each frame. The trial had no turn; the header needs the three rows that turn a velocity from the box to the world, because the GPU no longer passes through the CPU code that does it today.
 - **Inside** is 1 in the box. **Influence** is the density, cut at 1, as Collect Libera Fluids does now.
 - **Particle Field** and **Collect Libera Fluids** keep their cards. In Core they bind to the same grid block, so there is one reader.
@@ -66,7 +67,7 @@ One new kind, **Grid** (11), for all three cards. The row holds:
 
 ## 4. What a wire carries
 
-The wire is a Field: everything a Field can answer at a place. Two answers are new, **Density** and **Temperature**. Every other kind answers Density = Influence and Temperature = 0.
+The wire is a Field: everything a Field can answer at a place. Two answers are new, **Density** and **Temperature**. Every other kind answers Density = Influence and Temperature = 0. Where fluids or Fields are added, the stronger density counts and the temperatures add, as Influence and Velocity do.
 
 | Card that receives | What it takes |
 |---|---|
@@ -83,7 +84,7 @@ The wire is a Field: everything a Field can answer at a place. Two answers are n
 - It is not a memory: nothing is stored, any place can be asked at any time, and a loop or a seek gives the same picture.
 - Seconds must be short beside the size of the flow. In the trial 2 m/s in a box of 1 m tore the noise into threads at 1 s and looked like smoke at 0.25 s. First value: 0.25 s.
 
-Composite chains become a short **list of readings** instead of "first and folds": each step reads one Field at the current place and folds it, or moves the place. Then Carry can stand anywhere in the chain. In the shader it stays one loop with one call of the large evaluation (#195).
+Composite chains become a short **list of readings** instead of "first and folds": each step reads one Field at the current place and folds it, or moves the place. Then Carry can stand anywhere in the chain. In the shader it stays one loop with one call of the large evaluation (#195). Everything before the Carry is read twice, once at each of its two places, so a chain holds **at most one** Carry: two would read the start of the chain four times.
 
 ## 5. Who reads where
 
@@ -125,7 +126,7 @@ Composite chains become a short **list of readings** instead of "first and folds
 |---|---|
 | Grid for the CPU | as today: 64 cells an axis, 32768 in all, 512 KB for velocity and density |
 | Grid for the GPU | 64 x 64 x 64 for Fluid 3D, 256 x 256 for Fluid 2D |
-| Temperature | a second block of 4 numbers a cell, only when somebody reads it |
+| Temperature | no room of its own: density and temperature share the fourth number of a cell, 15 bits each (0 to 65504, 0.05 % exact) |
 | Fluids in a Collect | 8, as today |
 | Steps in a chain | 8, as today; a Carry counts as one |
 | Texture slots of a GPU particle | fluids and Flow Maps no longer take any of the 4 |
@@ -208,9 +209,9 @@ One implementation is left: a grid block in the World Field data, one function i
 
 | Stage | What | Size |
 |---|---|---|
-| 1 | The grid block copied on the GPU, in Core and three engines, for Collect Libera Fluids. No new card. | medium |
-| 2 | The row Grid, output pins on Fluid 2D and 3D, marks for CPU and GPU readers, Density and Temperature | large |
-| 3 | Carry Field, the list of readings, the setting By | medium |
+| 1 (done) | The grid block copied on the GPU, in Core and three engines, for Collect Libera Fluids. No new card. | medium |
+| 2 (done) | The row of a fluid, output pins on Fluid 2D and 3D, marks for CPU and GPU readers, Density and Temperature | large |
+| 3 (done) | Carry Field, the list of readings, the setting By | medium |
 | 4 | Order of fluids, loops, a fluid pushed by a fluid | medium |
 | 5 | Flow Map as a grid | small |
 | 6 | The old ways go; samples, MCP tools, pages; the projects that use `sampleField` are converted | medium |

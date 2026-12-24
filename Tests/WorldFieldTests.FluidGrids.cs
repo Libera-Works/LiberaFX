@@ -1,6 +1,8 @@
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
+using LiberaFx.ViewModels.Graph;
+using System.Text.Json;
 
 namespace LiberaFx.Tests;
 
@@ -15,15 +17,16 @@ internal static partial class WorldFieldTests
     /// the GPU read: "Near" that of its own effect, "Far" that of the other. Everything is placed by the owner, so the two distances
     /// stay when an engine turns the owner, and only then if the fluid's velocity turns with it. <paramref name="cpu"/>: a particle
     /// "Leaf" reads the same fluid at the same place on the CPU; without it nothing on the CPU does, and no grid may be read back.</summary>
-    internal static GraphSnapshot GpuFluidFixture(bool cpu)
+    /// <remarks><paramref name="wire"/>: "Near" reads its own fluid without a tag, through the wire from the fluid to a Composite.</remarks>
+    internal static GraphSnapshot GpuFluidFixture(bool cpu, bool wire = false)
     {
         var flow = Field("WorldFieldCollectFluids", "Flow", ["Libera.Ink"]);
         flow = WithFlag(flow, excludeSelf: false);
         var at = FormattableString.Invariant($"float3({GridPoint[0]}, {GridPoint[1]}, {GridPoint[2]})");
-        GraphSnapshot Walker(string tag)
+        GraphSnapshot Walker(string tag, string field = "Flow")
         {
             var walker = GpuKi(update: $$"""
-                @Position = float3(3, 0, 0) + worldField("Flow:velocity", {{at}});
+                @Position = float3(3, 0, 0) + worldField("{{field}}:velocity", {{at}});
                 @Velocity = float3(0, 0, 0);
                 """);
             // The tag is the system's own: that of the container would also be on the particles that look for it.
@@ -32,7 +35,7 @@ internal static partial class WorldFieldTests
             return WithField(walker, flow);
         }
         var graph = EffectNodePlayTests.Parent(Asset(OwnerPlaced(Walker("FarWalker.Spark")).Alike()));
-        var own = OwnerPlaced(Walker("NearWalker.Spark"));
+        var own = OwnerPlaced(Walker("NearWalker.Spark", wire ? "Both" : "Flow"));
         Fluid(TaggedFluid2D(), "Fluid2D", out var ink);
         graph = graph with { Nodes = [.. graph.Nodes, .. own.Nodes, ink with { Name = "Ink" }], Connections = [.. graph.Connections, .. own.Connections] };
         foreach (var name in new[] { "Near", "Far" })
@@ -41,7 +44,9 @@ internal static partial class WorldFieldTests
             graph = At(Reader(name, WithField(graph, seen), name + "Seen", ("influence", null), ("inside", null), ("distance", null), ("count", null)), name, [0, 0, 0]);
         }
         if (cpu) graph = At(Reader("Leaf", graph, "Flow", ("velocity", "x"), ("velocity", "y"), ("velocity", "z"), ("count", null)), "Leaf", GridPoint);
-        return LiberaFx.Services.Samples.SampleOwnerWiring.Wire(Staying(graph) with { AutoDestroyWhenIdle = false }, "gpu-fluids");
+        graph = LiberaFx.Services.Samples.SampleOwnerWiring.Wire(Staying(graph) with { AutoDestroyWhenIdle = false }, "gpu-fluids");
+        return wire ? WithLocalFields(graph, [Kind("WorldFieldProcedural", "Calm", ("strength", 0d)), Kind(WorldFieldTable.CompositeKind, "Both")],
+            ("Ink", "Both", "a"), ("Calm", "Both", "b")) : graph;
 
         // Reader puts its first particle at (1, 0, 0), as the product of (1, 1, 1) and (1, 0, 0): here a sum.
         static GraphSnapshot At(GraphSnapshot graph, string system, double[] place)
@@ -56,6 +61,75 @@ internal static partial class WorldFieldTests
             };
             return graph with { Nodes = [.. graph.Nodes.Select(node => node.Name == system ? Move(node) : node)] };
         }
+    }
+
+    /// <summary>Adds Fields to the root's Local Field graph, with wires from the Field output of one to a pin of another.</summary>
+    private static GraphSnapshot WithLocalFields(GraphSnapshot root, GraphNodeSnapshot[] nodes, params (string From, string To, string Pin)[] wires)
+    {
+        root = GraphLayers.EnsureLocalField(root, out var container);
+        var all = (container.ChildGraph?.Nodes ?? []).Concat(nodes).ToArray();
+        Guid Id(string name) => all.Single(node => node.Name == name || GraphWorkspaceViewModel.FieldName(node) == name).Id;
+        var local = new GraphSnapshot(all, [.. container.ChildGraph?.Connections ?? [], .. wires.Select(wire =>
+            new GraphConnectionSnapshot(Id(wire.From), Id(wire.To), wire.Pin, "field"))]);
+        return root with { Nodes = [.. root.Nodes.Select(node => node.Id == container.Id ? node with { ChildGraph = local } : node)] };
+    }
+
+    /// <summary>#455: a fluid is a Field of its Local Field graph, only while something reads it.</summary>
+    private static void FluidRows()
+    {
+        Fluid(TaggedFluid2D(), "Fluid2D", out var ink);
+        ink = ink with { Name = "Ink", Parameters = [.. ink.Parameters!.Where(item => item.Id != WorldFieldTable.WriteParameter)] };
+        var tag = WorldFieldTable.FluidTag(ink.Id);
+        GraphSnapshot Effect(string? reads, params (string, string, string)[] wires)
+        {
+            var graph = WithLocalFields(new GraphSnapshot([], []), [ink, Kind("WorldFieldProcedural", "Noise"), Kind(WorldFieldTable.CompositeKind, "Both")], wires);
+            return reads is null ? graph : graph with { Nodes = [.. graph.Nodes, ReaderSystem("Leaf", reads)] };
+        }
+        (string, string, string)[] both = [("Ink", "Both", "a"), ("Noise", "Both", "b")], noise = [("Noise", "Both", "a"), ("Noise", "Both", "b")];
+        static string[] Tags(GraphSnapshot graph)
+        {
+            using var gpu = JsonDocument.Parse(SpawnableGroupPackage.Compile(graph).RootGpuPrograms);
+            return gpu.RootElement.GetProperty("fluidPrograms")[0].TryGetProperty("fieldGrid", out var grid)
+                ? [.. grid.GetProperty("tags").EnumerateArray().Select(item => item.GetString()!)] : [];
+        }
+        var wired = Effect("Both", both);
+        var table = WorldFieldTable.Extract(wired);
+        var row = table.Fields[table.Find("Ink")];
+        Require(row is { Kind: WorldFieldKind.CollectFluids, SelfOnly: true, ExcludeSelf: false, IsLocal: true, MaxSources: 1 } && row.QueryTags.SequenceEqual([tag]) &&
+                table.Fields[table.Find("Both")].Composite!.First == table.Find("Ink"), "A wire from a fluid makes it a row that the Composite reads.");
+        Require(Tags(wired).SequenceEqual([tag]), "The fluid makes a grid for its row: " + string.Join(", ", Tags(wired)));
+        Require(Tags(Effect("Ink", noise)).SequenceEqual([tag]), "A reader by name makes a fluid a row too.");
+        Require(WorldFieldTable.Extract(Effect("Both", noise)).Find("Ink") < 0 && Tags(Effect("Both", noise)).Length == 0,
+            "A fluid that nobody reads has no row and makes no grid.");
+        Require(WorldFieldTable.FluidsBehind(GraphLayers.LocalField(wired)!.ChildGraph!, table.Fields[table.Find("Both")].LocalId!.Value).Single().Id == ink.Id,
+            "The fluid behind a Composite is found through the wires.");
+        Expect(() => WorldFieldTable.Extract(WithLocalFields(wired, [Kind("WorldFieldProcedural", "Ink")])), "named 'Ink'");
+
+        // Projects from before the setting Depth: a collected fluid was one coarse cell thick, any other was read at any distance.
+        GraphNodeSnapshot Old(GraphNodeSnapshot node)
+        {
+            var state = LiberaFx.Services.Gpu.GpuParticleEditorService.ReadState(node);
+            return LiberaFx.Services.Gpu.GpuParticleEditorService.WithState(node, state with { Fluid2D = state.Fluid2D! with { FieldDepth = null } });
+        }
+        static LiberaFx.Converter.Gpu.Fluid2DSettings Loaded(GraphNodeSnapshot node) =>
+            LiberaFx.Services.Gpu.GpuParticleEditorService.ReadState(FluidFieldDepth.Migrate(node)).Fluid2D!;
+        Fluid(TaggedFluid2D(), "Fluid2D", out var collected);
+        var thick = Loaded(Old(collected));
+        var coarse = GpuFluidField.FactorFor(thick.Width, thick.Height, 1) * thick.DomainWidth / thick.Width;
+        Require(thick.FieldDepth is { } metres && Math.Abs(metres - coarse) < 1e-3 * coarse, $"A collected Fluid 2D keeps the thickness of one coarse cell: {thick.FieldDepth}, {coarse}");
+        Require(Loaded(Old(ink)).FieldDepth == 0, "Any other Fluid 2D is read at any distance from its plane.");
+        Require(Loaded(collected).FieldDepth == LiberaFx.Services.Gpu.GpuParticleEditorService.ReadState(collected).Fluid2D!.FieldDepth ||
+            LiberaFx.Services.Gpu.GpuParticleEditorService.ReadState(collected).Fluid2D!.FieldDepth is null, "A Depth that is set stays.");
+
+        // The editor connects the pins, names the fluid to readers and tells them how late it is on the CPU.
+        var workspace = new GraphWorkspaceViewModel(new LiberaFx.Models.Commands.UndoRedoManager());
+        workspace.InitializeFromSnapshot(wired);
+        Require(workspace.VisibleLocalFieldNames().Contains("Ink"), "Readers are offered the fluid by its name.");
+        var leaf = wired.Nodes.Single(node => node.Name == "Leaf");
+        var stage = leaf.ChildGraph!.Nodes.First(node => node.ChildGraph?.Nodes.Any(item => item.Kind == GraphWorkspaceViewModel.WorldFieldReadKind) == true);
+        workspace.EnterScopeGraph([leaf.Id, stage.Id]);
+        var reader = workspace.Nodes.Single(node => node.BaseDefinition.Kind == GraphWorkspaceViewModel.WorldFieldReadKind);
+        Require(reader.FieldReadbackSummary.Contains("64", StringComparison.Ordinal), "A CPU reader behind the wire shows the read-back: " + reader.FieldReadbackSummary);
     }
 
     /// <summary>The kernels and the editor cannot include the header with the sizes of the grids: they have the same numbers.</summary>
@@ -83,9 +157,9 @@ internal static partial class WorldFieldTests
     private static void WriteGpuFluids(string directory)
     {
         var lines = new List<string>();
-        foreach (var (name, cpu) in new[] { ("gpu-only", false), ("with-cpu", true) })
+        foreach (var (name, cpu, wire) in new[] { ("gpu-only", false, false), ("with-cpu", true, false), ("by-wire", false, true) })
         {
-            var graph = GpuFluidFixture(cpu);
+            var graph = GpuFluidFixture(cpu, wire);
             File.WriteAllBytes(Path.Combine(directory, $"gpu-fluid-{name}.lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph))));
             Guid Id(string system) => graph.Nodes.Single(node => node.Name == system).Id;

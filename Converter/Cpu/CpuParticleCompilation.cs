@@ -348,7 +348,7 @@ public static partial class CpuParticleCompilation
                         "direction" => (4, true), "nearest" => (7, true), "force" => (10, true),
                         "along" => (13, false), "tangent" => (14, true),
                         "captured" => (17, false), "sinceCaptured" => (18, false), "captureOrder" => (19, false),
-                        "velocity" => (20, true),
+                        "velocity" => (20, true), "density" => (31, false), "temperature" => (32, false),
                         _ => throw new InvalidDataException($"Unknown World Field output '{port}'.")
                     };
                     var definition = port is "color" or "channels" ? color : isVector ? vector : scalar;

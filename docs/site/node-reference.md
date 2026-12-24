@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 503 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 504 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -61,7 +61,7 @@ This reference covers 503 built-in authoring definitions. Some typed variants ar
 - [Other definitions](#category-other)
   - [Collision (4)](#family-group-collision)
   - [Custom Topology (3)](#family-group-custom-topology)
-  - [Field (14)](#family-group-field)
+  - [Field (15)](#family-group-field)
   - [Flow (3)](#family-group-flow)
   - [Noise (4)](#family-group-noise)
   - [Point Attributes (3)](#family-group-point-attributes)
@@ -3845,7 +3845,7 @@ This reference covers 503 built-in authoring definitions. Some typed variants ar
 `CpuParticleWorldField` — Reads a Field from this effect's World Field graph by its name. Fields see every Libera effect in the world as it was at the start of the frame. Influence is 1 at the nearest source and 0 at Radius; Direction points to the nearest source; Force is the combined push of collected Fields. With a ribbon-shaped Field, Along is 0 to 1 along the ribbons and Tangent is their direction. With a Field that remembers, Captured is 1 when the nearest particle is captured, Time Since Captured is the seconds since then and Capture Order its place in the order (0 first). With external shapes, Distance is signed, Direction is the surface normal and Velocity the nearest shape's velocity. An effect played on its own (such as the preview) sees only itself, so turn off Exclude this effect to read its own particles. Example: add Force to Velocity to pull particles toward another effect. Color (advanced) is the colour the nearest collected point carries: a particle's colour, or the Color of a Point Set's point (8 bits a channel). Channels (advanced) are the four values of the nearest external shape (Libera Field Source Channels), for example a charge the game sets.
 
 - **Inputs:** Implicit definition port: `Float`
-- **Outputs:** Influence `influence`: `Float`, Inside `inside`: `Float`, Distance `distance`: `Float`, Direction `direction`: `FloatX3`, Force `force`: `FloatX3`, Count `count`: `Float`, Nearest Point `nearest`: `FloatX3`, Along `along`: `Float`, Tangent `tangent`: `FloatX3`, Captured `captured`: `Float`, Time Since Captured `sinceCaptured`: `Float`, Capture Order `captureOrder`: `Float`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Channels `channels`: `FloatX4`
+- **Outputs:** Influence `influence`: `Float`, Inside `inside`: `Float`, Distance `distance`: `Float`, Direction `direction`: `FloatX3`, Force `force`: `FloatX3`, Count `count`: `Float`, Nearest Point `nearest`: `FloatX3`, Along `along`: `Float`, Tangent `tangent`: `FloatX3`, Captured `captured`: `Float`, Time Since Captured `sinceCaptured`: `Float`, Capture Order `captureOrder`: `Float`, Velocity `velocity`: `FloatX3`, Density `density`: `Float`, Temperature `temperature`: `Float`, Color `color`: `Color`, Channels `channels`: `FloatX4`
 - **Usable in:** CPU stage
 - **Settings and defaults:**
   - Field `field` (`string`): `""`
@@ -3915,10 +3915,11 @@ This reference covers 503 built-in authoring definitions. Some typed variants ar
 `Fluid2D` — Simulate smoke, water or fire on a 2D grid. Double-click to open its Fluid Flow; see Fluid2D.
 
 - **Inputs:** Draw Matrix `drawMatrix`: `Matrix`
-- **Outputs:** None
+- **Outputs:** Field `field`: `Field`
 - **Usable in:** Local Field
 - **Settings and defaults:**
   - Write to World Field `fieldWrite` (`bool`): `false`
+  - Strength of the Field `fieldStrength` (`float`): `1`
   - Fluid workspace `gpuState` (`gpuState`): `{}`
 
 <span id="node-fluid3d"></span>
@@ -3927,10 +3928,11 @@ This reference covers 503 built-in authoring definitions. Some typed variants ar
 `Fluid3D` — Simulate a smoke, fire or water volume on a 3D grid; see Fluid 3D.
 
 - **Inputs:** Draw Matrix `drawMatrix`: `Matrix`
-- **Outputs:** None
+- **Outputs:** Field `field`: `Field`
 - **Usable in:** Local Field
 - **Settings and defaults:**
   - Write to World Field `fieldWrite` (`bool`): `false`
+  - Strength of the Field `fieldStrength` (`float`): `1`
   - Field readback cell `fieldCell` (`float`): `0.5`
   - Fluid workspace `gpuState` (`gpuState`): `{}`
 
@@ -4182,6 +4184,18 @@ This reference covers 503 built-in authoring definitions. Some typed variants ar
 <span id="family-group-field"></span>
 ### Field
 
+<span id="node-worldfieldcarry"></span>
+#### Carry Field
+
+`WorldFieldCarry` — Another Field, carried along by a flow. Wire what is carried to Field and who carries it to Flow (a fluid, a Simulation Field, a Particle Field...). Example: a Noise carried by a smoke fluid swirls with the smoke. Seconds is how far back the flow is followed before it starts again; two readings are mixed so that nobody sees that. When the picture is torn into threads, make Seconds smaller. Nothing is stored, so a loop or a jump in time gives the same picture. A chain of Composite Fields may hold one Carry Field, which counts as one of its 8 steps.
+
+- **Inputs:** Field `source`: `Field`, Flow `flow`: `Field`
+- **Outputs:** Field `field`: `Field`
+- **Usable in:** World Field, Local Field
+- **Settings and defaults:**
+  - Field name `fieldName` (`string`): `"Carried"`
+  - Seconds `seconds` (`float`): `0.25`
+
 <span id="node-worldfieldcollectexternal"></span>
 #### Collect External Shapes
 
@@ -4251,7 +4265,7 @@ This reference covers 503 built-in authoring definitions. Some typed variants ar
 <span id="node-worldfieldcomposite"></span>
 #### Composite Field
 
-`WorldFieldComposite` — Combines two Fields of this graph, wired to A and B (wire a Field node's output). Add sums their forces (Influence is the stronger). Multiply masks A by B's Influence: Noise × a Primitive sphere is turbulence only inside the sphere. Blend mixes A to B by Blend, or by the Influence of the Field wired to Weight. Max and Min keep whichever has the stronger or weaker Influence. To combine more Fields, wire a Composite into the next one's A (up to 8 in a chain). Example: (Noise × Bounds) + Bounds swirls inside a ball and pulls strays back.
+`WorldFieldComposite` — Combines two Fields of this graph, wired to A and B (wire a Field node's output). Add sums their forces (Influence is the stronger). Multiply masks A by B's Influence (or by its Density or Temperature, see By): Noise × a Primitive sphere is turbulence only inside the sphere. Blend mixes A to B by Blend, or by the Influence, Density or Temperature of the Field wired to Weight. Max and Min keep whichever has the stronger or weaker Influence. To combine more Fields, wire a Composite into the next one's A (up to 8 in a chain). Example: (Noise × Bounds) + Bounds swirls inside a ball and pulls strays back.
 
 - **Inputs:** A `a`: `Field`, B `b`: `Field`, Weight `weight`: `Field`
 - **Outputs:** Field `field`: `Field`
@@ -4259,6 +4273,7 @@ This reference covers 503 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Field name `fieldName` (`string`): `"Composite"`
   - Operation `operation` (`WorldFieldCompositeOperation`): Add (0) — Options: Add / Multiply (mask) / Blend / Max / Min
+  - By `by` (`WorldFieldCompositeBy`): Influence (0) — Options: Influence / Density / Temperature
   - Blend `blend` (`float`): `0.5`
 
 <span id="node-worldfieldderived"></span>

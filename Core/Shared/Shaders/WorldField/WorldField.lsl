@@ -36,6 +36,8 @@ float3 LiberaWorldFieldNormalize(float3 v)
 struct LiberaWorldFieldSample
 {
     float influence;
+    float density;
+    float temperature;
     float inside;
     float distance;
     float count;
@@ -59,6 +61,8 @@ LiberaWorldFieldSample LiberaWorldFieldEmptySample()
 {
     LiberaWorldFieldSample result;
     result.influence = 0.0;
+    result.density = 0.0;
+    result.temperature = 0.0;
     result.inside = 0.0;
     result.distance = 0.0;
     result.count = 0.0;
@@ -257,9 +261,29 @@ float3 LiberaWorldFieldGrid(uint block, float3 p LIBERA_CONTEXT_PARAMS)
     return sum;
 }
 
+// Density and temperature of a fluid's coarse cell in one float (liberafx::gpu::packFluidCell): 15 bits each.
+uint LiberaWorldFieldPackPart(float value)
+{
+    return value >= 0.000030517578125 ? (asuint(min(value, 65504.0)) + 0x1000u - 0x38000000u) >> 13u : 0u;
+}
+
+float LiberaWorldFieldPackDensity(float density, float temperature)
+{
+    return asfloat(0x40000000u | (LiberaWorldFieldPackPart(density) << 15u) | LiberaWorldFieldPackPart(temperature));
+}
+
+float2 LiberaWorldFieldUnpackDensity(uint word)
+{
+    uint density = (word >> 15u) & 0x7fffu;
+    uint temperature = word & 0x7fffu;
+    return float2(density == 0u ? 0.0 : asfloat((density << 13u) + 0x38000000u),
+        temperature == 0u ? 0.0 : asfloat((temperature << 13u) + 0x38000000u));
+}
+
 // Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
-// still), velocity-to-world rows 0..2) read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
-float4 LiberaWorldFieldFluid(uint header, float3 p LIBERA_CONTEXT_PARAMS)
+// still), velocity-to-world rows 0..2 with a word behind each: the first says that density and temperature share a float)
+// read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
+float4 LiberaWorldFieldFluid(uint header, float3 p, inout float temperature LIBERA_CONTEXT_PARAMS)
 {
     float4 r0 = float4(LiberaWorldFieldFloat3(header LIBERA_CONTEXT_ARGS), LiberaWorldFieldFloat(header + 3u LIBERA_CONTEXT_ARGS));
     float4 r1 = float4(LiberaWorldFieldFloat3(header + 4u LIBERA_CONTEXT_ARGS), LiberaWorldFieldFloat(header + 7u LIBERA_CONTEXT_ARGS));
@@ -276,6 +300,8 @@ float4 LiberaWorldFieldFluid(uint header, float3 p LIBERA_CONTEXT_PARAMS)
     float3 u = clamp(g - 0.5, float3(0.0, 0.0, 0.0), size - 1.0);
     int3 i0 = min(int3(floor(u)), dims - 1);
     float3 f = u - float3(i0);
+    bool packed = LiberaWorldFieldWord(header + 19u LIBERA_CONTEXT_ARGS) != 0u;
+    float heat = 0.0;
     for (uint corner = 0u; corner < 8u; ++corner)
     {
         int3 c = min(i0 + int3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
@@ -283,8 +309,13 @@ float4 LiberaWorldFieldFluid(uint header, float3 p LIBERA_CONTEXT_PARAMS)
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
         uint at = cells + cellIndex * 4u;
-        sum += float4(LiberaWorldFieldFloat3(at LIBERA_CONTEXT_ARGS), LiberaWorldFieldFloat(at + 3u LIBERA_CONTEXT_ARGS)) * (w3.x * w3.y * w3.z);
+        uint word = LiberaWorldFieldWord(at + 3u LIBERA_CONTEXT_ARGS);
+        float2 state = packed ? LiberaWorldFieldUnpackDensity(word) : float2(asfloat(word), 0.0);
+        float weight = w3.x * w3.y * w3.z;
+        sum += float4(LiberaWorldFieldFloat3(at LIBERA_CONTEXT_ARGS), state.x) * weight;
+        heat += state.y * weight;
     }
+    temperature += heat;
     return float4(dot(LiberaWorldFieldFloat3(header + 16u LIBERA_CONTEXT_ARGS), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u LIBERA_CONTEXT_ARGS), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 24u LIBERA_CONTEXT_ARGS), sum.xyz), max(0.0, sum.w));
@@ -390,6 +421,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, float3 p LIBERA_CONT
         LiberaWorldFieldWord(d + 14u LIBERA_CONTEXT_ARGS));
 
     float influence = 0.0;
+    float fluidDensity = 0.0; // kind 8 only: not cut at 1
+    float temperature = 0.0;  // kind 8 only
     float inside = 0.0;
     float distanceOut = radius;
     float found = 0.0;
@@ -805,14 +838,13 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, float3 p LIBERA_CONT
     }
     else if (kind == 8u)
     {
-        // Fluid Field: the engines' fluid grids; velocities add, the strongest density is the influence.
-        float density = 0.0;
+        // Fluid Field: the engines' fluid grids; velocities and temperatures add, the strongest density is the influence.
         for (uint i = 0u; i < count; ++i)
         {
-            float4 v = LiberaWorldFieldFluid(data + i * 28u, p LIBERA_CONTEXT_ARGS);
+            float4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature LIBERA_CONTEXT_ARGS);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-            density = max(density, v.w);
+            fluidDensity = max(fluidDensity, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -820,7 +852,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, float3 p LIBERA_CONT
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u LIBERA_CONTEXT_ARGS);
         worldDirection = speed > 0.0 ? worldVelocity / speed : float3(0.0, 0.0, 0.0);
-        influence = min(1.0, density);
+        influence = min(1.0, fluidDensity);
     }
 
     // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
@@ -847,13 +879,15 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, float3 p LIBERA_CONT
     result.force = worldForce;
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
+    result.density = kind == 8u ? fluidDensity : influence;
+    result.temperature = temperature;
     result.color = carried;
     result.channels = channels;
     return result;
 }
 
-// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t.
-// op: 0 Add, 1 Multiply (A masked by B's influence), 2 Blend, 3 Max, 4 Min (by influence).
+// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t, Multiply with the mask t.
+// op: 0 Add, 1 Multiply, 2 Blend, 3 Max, 4 Min (by influence).
 LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaWorldFieldSample b, uint op, float t)
 {
     LiberaWorldFieldSample result = a;
@@ -863,15 +897,19 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.force = a.force + b.force;
         result.velocity = a.velocity + b.velocity;
         result.influence = max(a.influence, b.influence);
+        result.density = max(a.density, b.density);
+        result.temperature = a.temperature + b.temperature;
         result.inside = max(a.inside, b.inside);
         result.count = a.count + b.count;
         result.distance = min(a.distance, b.distance);
     }
     else if (op == 1u)
     {
-        result.force = a.force * b.influence;
-        result.velocity = a.velocity * b.influence;
-        result.influence = a.influence * b.influence;
+        result.force = a.force * t;
+        result.velocity = a.velocity * t;
+        result.influence = a.influence * t;
+        result.density = a.density * t;
+        result.temperature = a.temperature * t;
         result.inside = min(a.inside, b.inside);
     }
     else if (op == 2u)
@@ -881,6 +919,8 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.force = lerp(a.force, b.force, t);
         result.velocity = lerp(a.velocity, b.velocity, t);
         result.influence = lerp(a.influence, b.influence, t);
+        result.density = lerp(a.density, b.density, t);
+        result.temperature = lerp(a.temperature, b.temperature, t);
         result.inside = lerp(a.inside, b.inside, t);
         result.count = lerp(a.count, b.count, t);
         result.distance = lerp(a.distance, b.distance, t);
@@ -897,7 +937,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
 // (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100). Scalars are in x.
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
 float4 LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition LIBERA_CONTEXT_PARAMS)
 {
     float4 zero = float4(0.0, 0.0, 0.0, 0.0);
@@ -908,32 +948,74 @@ float4 LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition LIB
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
     // added minutes to the compile of every shader that reads World Fields.
-    // Composite: first, then up to 8 folds (4 words each: op, b, weight or 0xffffffff, blend). Evaluation 0 is the
-    // first Field; for fold i, evaluation 1 + 2i is its weight Field (skipped for a fixed blend) and 2 + 2i its b.
+    // Composite: a list of readings: first, then up to 8 steps of 4 words (op + 256 * by, b, weight or 0xffffffff, blend). In
+    // the order of the list, reading 0 is the first Field; step i has reading 1 + 2i, its weight Field (skipped for a fixed
+    // blend), and 2 + 2i, its b.
+    // Carry (step `carry` from 1; words 5, b, phase, seconds): everything before it is read twice, where the velocity of its b
+    // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
+    // the mix of both, and the readings after it.
     bool composite = LiberaWorldFieldWord(d LIBERA_CONTEXT_ARGS) == 5u;
     uint steps = composite ? min(LiberaWorldFieldWord(d + 4u LIBERA_CONTEXT_ARGS), 8u) : 0u;
     uint stepData = composite ? LiberaWorldFieldWord(d + 5u LIBERA_CONTEXT_ARGS) : 0u;
+    uint carry = composite ? min(LiberaWorldFieldWord(d + 7u LIBERA_CONTEXT_ARGS), steps) : 0u;
+    uint carryWord = carry > 0u ? stepData + (carry - 1u) * 4u : 0u;
+    uint before = carry > 0u ? 2u * carry - 1u : 0u; // the readings before the Carry, once
+    uint count = carry > 0u ? 2u * before + 2u * (steps - carry) + 2u : 1u + 2u * steps;
+    float phase = carry > 0u ? LiberaWorldFieldFloat(carryWord + 2u LIBERA_CONTEXT_ARGS) : 0.0;
+    float seconds = carry > 0u ? LiberaWorldFieldFloat(carryWord + 3u LIBERA_CONTEXT_ARGS) : 0.0;
+    float3 flow = float3(0.0, 0.0, 0.0);
     LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    LiberaWorldFieldSample early = s;
     float t = 0.0;
-    LIBERA_LOOP for (uint e = 0u; e < 1u + 2u * steps; ++e)
+    LIBERA_LOOP for (uint e = 0u; e < count; ++e)
     {
-        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
-        bool weightStep = e > 0u && (e - 1u) % 2u == 0u;
-        uint target = field;
-        if (e == 0u)
+        bool readsFlow = carry > 0u && e == 0u;
+        bool mixes = carry > 0u && e == 2u * before + 1u;
+        bool second = carry > 0u && e > before && !mixes;
+        uint reading = readsFlow || mixes ? 0u : e; // its number in the order of the list
+        float3 at = p;
+        if (carry > 0u && !readsFlow && !mixes)
         {
-            if (composite) target = LiberaWorldFieldWord(d + 6u LIBERA_CONTEXT_ARGS);
+            if (e > 2u * before) reading = e - before; // after the Carry, whose own two numbers the flow and the mix take
+            else
+            {
+                reading = second ? e - 1u - before : e - 1u;
+                float turn = second ? phase + 0.5 : phase;
+                at = p - flow * ((turn - floor(turn)) * seconds);
+            }
         }
-        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u) LIBERA_CONTEXT_ARGS);
+        uint stepWord = reading > 0u ? stepData + ((reading - 1u) / 2u) * 4u : 0u;
+        bool weightStep = reading > 0u && (reading - 1u) % 2u == 0u;
+        uint target = field;
+        if (readsFlow) target = LiberaWorldFieldWord(carryWord + 1u LIBERA_CONTEXT_ARGS);
+        else if (reading > 0u) target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u) LIBERA_CONTEXT_ARGS);
+        else if (composite) target = LiberaWorldFieldWord(d + 6u LIBERA_CONTEXT_ARGS);
         if (weightStep && target == 0xffffffffu)
         {
             t = LiberaWorldFieldFloat(stepWord + 3u LIBERA_CONTEXT_ARGS);
             continue;
         }
-        LiberaWorldFieldSample r = LiberaWorldFieldEvaluate(target, p LIBERA_CONTEXT_ARGS);
-        if (e == 0u) s = r;
-        else if (weightStep) t = r.influence;
-        else s = LiberaWorldFieldCombine(s, r, LiberaWorldFieldWord(stepWord LIBERA_CONTEXT_ARGS), t);
+        LiberaWorldFieldSample r = s;
+        if (!mixes) r = LiberaWorldFieldEvaluate(target, at LIBERA_CONTEXT_ARGS);
+        uint step = reading > 0u ? LiberaWorldFieldWord(stepWord LIBERA_CONTEXT_ARGS) : 0u;
+        uint op = step & 255u;
+        uint by = step >> 8u;
+        float answer = by == 1u ? r.density : by == 2u ? r.temperature : r.influence;
+        if (readsFlow) flow = r.velocity;
+        else if (reading == 0u && !mixes)
+        {
+            early = s;
+            s = r;
+        }
+        else if (weightStep) t = answer;
+        else
+        {
+            if (mixes) { op = 2u; t = abs(2.0 * phase - 1.0); }
+            else if (op == 1u) t = answer;
+            LiberaWorldFieldSample onto = s;
+            if (mixes) onto = early;
+            s = LiberaWorldFieldCombine(onto, r, op, t);
+        }
     }
 
     if (selector == 0u) return float4(s.influence, 0.0, 0.0, 0.0);
@@ -952,5 +1034,7 @@ float4 LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition LIB
     if (selector == 20u) return float4(LiberaWorldFieldVector(14u, s.velocity LIBERA_CONTEXT_ARGS), 0.0);
     if (selector == 23u) return s.color;
     if (selector == 27u) return s.channels;
+    if (selector == 31u) return float4(s.density, 0.0, 0.0, 0.0);
+    if (selector == 32u) return float4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
 }

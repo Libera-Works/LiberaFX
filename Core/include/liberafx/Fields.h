@@ -92,8 +92,8 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_fi
    Field source with tagCount UTF-8 tags. domainToEffect: 16 doubles, row-major with column vectors,
    the fluid's domain metres to effect world. The grid fills [boxMin, boxMin + boxSize] (3 doubles
    each, domain metres) with dims[3] cells (each 1..64, at most 32768 in all); cells holds 4 floats a
-   cell (velocity along the domain axes in m/s, density), x fastest, for readers on the CPU; NULL: it stands
-   still. tagCount 0 removes the source. Owner thread, between advances. */
+   cell as the pass FIELD_GRID writes them (velocity along the domain axes in m/s, then density and temperature
+   packed), x fastest, for readers on the CPU; NULL: it stands still. tagCount 0 removes the source. Owner thread, between advances. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_fluid_field_source(
     LiberaSpawnableHostHandle host, uint32_t source, const char* const* tags, uint32_t tagCount,
     const double* domainToEffect, const double* boxMin, const double* boxSize, const uint32_t* dims,
@@ -216,6 +216,7 @@ typedef struct LiberaFluid2DSettings {
     LiberaFluidWorldForce worldForces[4];
     float colorR, colorG, colorB, colorA;
     float exposureCompensation; /* 0..1: how much of the camera's exposure is taken out again when it is drawn (0 follows it) */
+    float fieldDepth; /* as a Field: how thick across its plane, in domain metres (0: any distance) */
 } LiberaFluid2DSettings;
 
 /* The Fluid 2D constant buffer (672 bytes). worldForces[4..6]: domain metres to effect rows, [7..8] effect axes to

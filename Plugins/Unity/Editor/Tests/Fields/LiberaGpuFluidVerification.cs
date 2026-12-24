@@ -50,7 +50,7 @@ namespace LiberaFx.Unity.Editor
                 Require(!string.IsNullOrEmpty(directory) && Directory.Exists(directory), "Set LIBERAFX_UNITY_WORLD_FIELD_FIXTURES.");
                 fixtures = File.ReadAllLines(Path.Combine(directory, "gpu-fluid.txt"))
                     .Select(line => line.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)).ToArray();
-                Require(fixtures.Length == 2 && fixtures.All(parts => parts.Length >= 6), "gpu-fluid.txt names two fixtures.");
+                Require(fixtures.Length == 3 && fixtures.All(parts => parts.Length >= 6), "gpu-fluid.txt names three fixtures.");
                 var camera = new GameObject("GPU Fluid camera").AddComponent<Camera>();
                 camera.transform.position = new Vector3(0, 0, -10);
                 camera.tag = "MainCamera";

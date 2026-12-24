@@ -429,17 +429,14 @@ static bool collects(const Definition &definition, const SourceSet &source, Effe
 {
     if (definition.excludeSelf && source.instance == instance) return false;
     if (definition.selfOnly && source.instance != instance) return false;
-    // Sources only a Derived Field reads (tags under kLbInternalTag) stay out of every other query, Match none included.
-    if (!definition.selfOnly && !source.tags->empty() &&
-        std::all_of(source.tags->begin(), source.tags->end(), [](const std::string &tag) { return tagMatches(tag, kLbInternalTag); }))
-        return false;
+    if (!definition.selfOnly && detail::internalOnly(*source.tags)) return false;
     if (!queryMatches(definition.mode, definition.queryTags, *source.tags)) return false;
     if (source.collected) *source.collected = true;
     return true;
 }
 
 const View *Frame::bind(const void *consumer, EffectId instance, const std::vector<Definition> &definitions, const Matrix &world,
-                        double time, std::vector<Memory> *memory, const Matrix *place)
+                        double time, std::vector<Memory> *memory, const Matrix *place, const std::vector<std::uint64_t> *scopes)
 {
     const auto &at = place ? *place : world;
     auto &state = consumers_[consumer];
@@ -533,10 +530,12 @@ const View *Frame::bind(const void *consumer, EffectId instance, const std::vect
         {
             binding.first = definition.first;
             binding.steps = definition.steps;
+            for (auto &step : binding.steps)
+                if (step.op == CompositeOp::Carry) step.phase = time / step.blend - std::floor(time / step.blend);
         }
         else if (definition.kind == Kind::Procedural) detail::bindProcedural(definition, at, binding);
         else if (definition.kind == Kind::Sdf) detail::bindSdf(definition, at, binding);
-        else if (definition.kind == Kind::CollectFluids) detail::bindFluids(definition, fluids_, instance, binding);
+        else if (definition.kind == Kind::CollectFluids) detail::bindFluids(definition, fluids_, instance, scopes, binding);
         else if (definition.kind == Kind::Gather) binding.fluids.assign(1, gather(definition, static_cast<std::uint32_t>(index), instance, at, binding.truncated));
         else if (definition.kind == Kind::Simulation)
         {
@@ -693,7 +692,12 @@ void pack(const View &view, std::vector<std::uint32_t> &out)
         {
             auto steps = std::vector<std::uint32_t>{};
             for (const auto &step : binding.steps)
-                steps.insert(steps.end(), {static_cast<std::uint32_t>(step.op), step.b, step.weight, bits(step.blend)});
+            {
+                const auto carry = step.op == CompositeOp::Carry;
+                steps.insert(steps.end(), {static_cast<std::uint32_t>(step.op) | static_cast<std::uint32_t>(step.by) << 8, step.b,
+                                           carry ? bits(step.phase) : step.weight, bits(step.blend)});
+                if (carry) out[base + 7] = static_cast<std::uint32_t>(steps.size() / 4);
+            }
             out[base + 4] = static_cast<std::uint32_t>(binding.steps.size());
             out[base + 5] = append(steps);
             out[base + 6] = binding.first;
@@ -864,15 +868,46 @@ Sample sample(const View &view, std::size_t definition, const double effectPosit
         if (!isLeaf(binding.first)) return result;
         // Every fold may choose a side by its distance or influence, whatever the reader uses.
         const auto foldNeeds = needs | NeedInfluence | NeedDistance;
-        result = sample(view, binding.first, effectPosition, foldNeeds);
-        for (const auto &step : binding.steps)
+        const auto answer = [](const Sample &from, CompositeBy by) {
+            return by == CompositeBy::Density ? from.density : by == CompositeBy::Temperature ? from.temperature : from.influence;
+        };
+        const auto need = [](CompositeBy by) {
+            return by == CompositeBy::Density ? NeedDensity : by == CompositeBy::Temperature ? NeedTemperature : NeedInfluence;
+        };
+        const auto fold = [&](std::size_t from, std::size_t to, const double at[3], Sample &into) {
+            for (auto index = from; index < to; ++index)
+            {
+                const auto &step = binding.steps[index];
+                if (!isLeaf(step.b)) continue;
+                const auto multiplies = step.op == CompositeOp::Multiply;
+                const auto b = sample(view, step.b, at, foldNeeds | (multiplies ? need(step.by) : 0u));
+                const auto t = multiplies ? answer(b, step.by)
+                    : isLeaf(step.weight) ? answer(sample(view, step.weight, at, need(step.by)), step.by) : step.blend;
+                detail::combine(into, b, step.op, t);
+            }
+        };
+        const auto carry = std::find_if(binding.steps.begin(), binding.steps.end(),
+                                        [](const CompositeStep &step) { return step.op == CompositeOp::Carry; });
+        const auto before = static_cast<std::size_t>(carry - binding.steps.begin());
+        const auto carried = carry != binding.steps.end() && isLeaf(carry->b);
+        const auto flow = carried ? sample(view, carry->b, effectPosition, NeedVelocity) : Sample{};
+        // Carried: two readings half a turn apart, so that the one that starts again has no weight. The velocity and the
+        // place are both in the consumer's space.
+        for (auto reading = 0; reading < (carried ? 2 : 1); ++reading)
         {
-            if (!isLeaf(step.b)) continue;
-            const auto t = isLeaf(step.weight) ? sample(view, step.weight, effectPosition, NeedInfluence).influence : step.blend;
-            detail::combine(result, sample(view, step.b, effectPosition, foldNeeds), step.op, t);
+            const auto turn = carried ? carry->phase + 0.5 * reading : 0.0;
+            const auto age = carried ? (turn - std::floor(turn)) * carry->blend : 0.0;
+            const double at[3] = {effectPosition[0] - flow.velocity[0] * age, effectPosition[1] - flow.velocity[1] * age,
+                                  effectPosition[2] - flow.velocity[2] * age};
+            auto part = sample(view, binding.first, at, foldNeeds);
+            fold(0, before, at, part);
+            if (reading == 0) result = part;
+            else detail::combine(result, part, CompositeOp::Blend, std::abs(2 * carry->phase - 1));
         }
+        if (carry != binding.steps.end()) fold(before + 1, binding.steps.size(), effectPosition, result);
         return result;
     }
+    if ((needs & NeedDensity) != 0) needs |= NeedInfluence;
     // A pull is built from the direction and the influence.
     if (binding.pulls && (needs & NeedForce) != 0) needs |= NeedDirection | NeedInfluence;
     double p[3];
@@ -957,6 +992,7 @@ Sample sample(const View &view, std::size_t definition, const double effectPosit
         sampleExternals(binding, p, result, worldDirection, worldForce, worldNearest, worldVelocity);
         transformVector(view.inverse, worldVelocity, result.velocity);
     }
+    if (binding.kind != Kind::CollectFluids && binding.kind != Kind::Gather) result.density = result.influence;
     if (binding.pulls && (needs & NeedForce) != 0)
     {
         normalize(lineTangent);

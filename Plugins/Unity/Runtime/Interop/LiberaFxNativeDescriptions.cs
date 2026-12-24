@@ -145,7 +145,7 @@ namespace LiberaFx.Unity
         public float sourceX, sourceY, sourceRadius, sourceDensity, sourceVelocityX, sourceVelocityY, buoyancy, vorticity;
         public float gravity, initialWaterDepth, maximumWaterSpeed, fuelBurnRate, ignitionTemperature, heatYield, coolingRate,
             sourceTemperature;
-        public float colorR, colorG, colorB, colorA, exposureCompensation;
+        public float colorR, colorG, colorB, colorA, exposureCompensation, fieldDepth;
         public uint forceCount, worldForceCount;
         public fixed uint forces[8 * 12];
         public fixed uint worldForces[4 * 3];
@@ -466,7 +466,7 @@ namespace LiberaFx.Unity
             if (layoutChecked) return;
             Check<NativeGpuPayloadInfo>(100); Check<NativeGpuProgramInfo>(368); Check<NativeGpuConstraints>(332);
             Check<NativeGpuKernelInfo>(28); Check<NativeGpuResourceInfo>(144); Check<NativeGpuRendererInfo>(296);
-            Check<NativeGpuTopologyInfo>(392); Check<NativeGpuParticleField>(64); Check<NativeGpuPointSetPublish>(36); Check<NativeGpuFluid2DSettings>(576);
+            Check<NativeGpuTopologyInfo>(392); Check<NativeGpuParticleField>(64); Check<NativeGpuPointSetPublish>(36); Check<NativeGpuFluid2DSettings>(580);
             Check<NativeGpuFluid3DSettings>(704); Check<NativeGpuFluidInfo>(248); Check<NativeGpuGeneratedDrawBinding>(56);
             Check<NativeGpuAncestorProducer>(44); Check<NativeRenderDescriptionInfo>(76); Check<NativeDrawInfo>(376);
             Check<NativeDrawInput>(88); Check<NativeDrawResource>(16); Check<NativeDrawRibbon>(296);

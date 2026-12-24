@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 503 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 504 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -61,7 +61,7 @@ title: 標準ノード図鑑
 - [その他の定義](#category-other)
   - [衝突 (4)](#family-group-collision)
   - [カスタムトポロジー (3)](#family-group-custom-topology)
-  - [Field (14)](#family-group-field)
+  - [Field (15)](#family-group-field)
   - [Flow (3)](#family-group-flow)
   - [ノイズ (4)](#family-group-noise)
   - [Point Attributes (3)](#family-group-point-attributes)
@@ -3845,7 +3845,7 @@ title: 標準ノード図鑑
 `CpuParticleWorldField` — このエフェクトの World Field グラフ にあるフィールドを名前で読みます。フィールドはフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた Field の力を合成したものです。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。外部の形では、Distance は符号つき、Direction は表面の法線、Velocity は最も近い形の速度です。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには Exclude this effect をオフにします。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。 Color（詳細）は、最も近い収集点が持つ色です。パーティクルの色、または Point Set の点の Color です（各チャンネル 8 ビット）。 Channels（詳細）は最も近い外部の形の 4 つの値（Libera Field Source の Channels）です。例: ゲームが設定する溜め量。
 
 - **入力:** 定義上の既定ピン: `Float`
-- **出力:** Influence `influence`: `Float`, Inside `inside`: `Float`, Distance `distance`: `Float`, Direction `direction`: `FloatX3`, Force `force`: `FloatX3`, Count `count`: `Float`, Nearest Point `nearest`: `FloatX3`, Along `along`: `Float`, Tangent `tangent`: `FloatX3`, Captured `captured`: `Float`, Time Since Captured `sinceCaptured`: `Float`, Capture Order `captureOrder`: `Float`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Channels `channels`: `FloatX4`
+- **出力:** Influence `influence`: `Float`, Inside `inside`: `Float`, Distance `distance`: `Float`, Direction `direction`: `FloatX3`, Force `force`: `FloatX3`, Count `count`: `Float`, Nearest Point `nearest`: `FloatX3`, Along `along`: `Float`, Tangent `tangent`: `FloatX3`, Captured `captured`: `Float`, Time Since Captured `sinceCaptured`: `Float`, Capture Order `captureOrder`: `Float`, Velocity `velocity`: `FloatX3`, Density `density`: `Float`, Temperature `temperature`: `Float`, Color `color`: `Color`, Channels `channels`: `FloatX4`
 - **使える場所:** CPU ステージ
 - **設定と既定値:**
   - Field `field` (`string`): `""`
@@ -3915,10 +3915,11 @@ title: 標準ノード図鑑
 `Fluid2D` — 2D の格子で煙・水・炎を計算します。ダブルクリックで Fluid Flow を開きます。Fluid2D のページを参照してください。
 
 - **入力:** 描画行列 `drawMatrix`: `Matrix`
-- **出力:** なし
+- **出力:** Field `field`: `Field`
 - **使える場所:** Local Field
 - **設定と既定値:**
   - World Field に書き込む `fieldWrite` (`bool`): `false`
+  - Field の強さ `fieldStrength` (`float`): `1`
   - Fluid workspace `gpuState` (`gpuState`): `{}`
 
 <span id="node-fluid3d"></span>
@@ -3927,10 +3928,11 @@ title: 標準ノード図鑑
 `Fluid3D` — 3D の格子で煙・炎・水のボリュームを計算します。Fluid 3D のページを参照してください。
 
 - **入力:** 描画行列 `drawMatrix`: `Matrix`
-- **出力:** なし
+- **出力:** Field `field`: `Field`
 - **使える場所:** Local Field
 - **設定と既定値:**
   - World Field に書き込む `fieldWrite` (`bool`): `false`
+  - Field の強さ `fieldStrength` (`float`): `1`
   - Field 読み戻しのセル `fieldCell` (`float`): `0.5`
   - Fluid workspace `gpuState` (`gpuState`): `{}`
 
@@ -4182,6 +4184,18 @@ title: 標準ノード図鑑
 <span id="family-group-field"></span>
 ### Field
 
+<span id="node-worldfieldcarry"></span>
+#### Carry Field
+
+`WorldFieldCarry` — 流れに運ばれる Field です。運ばれるものを Field に、運ぶものを Flow につなぎます（流体、Simulation Field、Particle Field など）。例: Noise を煙の流体に運ばせると、煙と一緒に渦を巻きます。秒数は、流れを何秒さかのぼってから最初に戻るかです。戻るところが見えないように、2 つの読み取りを混ぜます。絵が糸のようにちぎれるときは、秒数を小さくします。何も記憶しないので、ループしても時刻を飛ばしても同じ絵になります。Composite Field の連結の中に入れられる Carry Field は 1 つで、8 段のうちの 1 段と数えます。
+
+- **入力:** Field `source`: `Field`, 流れ `flow`: `Field`
+- **出力:** Field `field`: `Field`
+- **使える場所:** World Field、Local Field
+- **設定と既定値:**
+  - Field 名 `fieldName` (`string`): `"Carried"`
+  - 秒数 `seconds` (`float`): `0.25`
+
 <span id="node-worldfieldcollectexternal"></span>
 #### Collect External Shapes
 
@@ -4251,7 +4265,7 @@ title: 標準ノード図鑑
 <span id="node-worldfieldcomposite"></span>
 #### Composite Field
 
-`WorldFieldComposite` — このグラフの 2 つの Field を合成します。A と B に Field ノードの出力をワイヤでつなぎます。Add は力を足します（影響度は強い方）。Multiply は A に B の影響度を掛けるマスクです（Noise × Primitive の球 = 球の中だけの乱流）。Blend は Blend の値、または Weight につないだ Field の影響度で A から B へ混ぜます。Max / Min は影響度が強い方 / 弱い方を選びます。もっと多くの Field を合成するときは、Composite を次の Composite の A につなぎます（最大 8 段）。例: (Noise × Bounds) + Bounds で、球の中で渦を巻き、外へ出たものを引き戻します。
+`WorldFieldComposite` — このグラフの 2 つの Field を合成します。A と B に Field ノードの出力をワイヤでつなぎます。Add は力を足します（影響度は強い方）。Multiply は A に B の影響度（「使う値」で密度か温度も選べます）を掛けるマスクです（Noise × Primitive の球 = 球の中だけの乱流）。Blend は Blend の値、または Weight につないだ Field の影響度・密度・温度で A から B へ混ぜます。Max / Min は影響度が強い方 / 弱い方を選びます。もっと多くの Field を合成するときは、Composite を次の Composite の A につなぎます（最大 8 段）。例: (Noise × Bounds) + Bounds で、球の中で渦を巻き、外へ出たものを引き戻します。
 
 - **入力:** A `a`: `Field`, B `b`: `Field`, 重み `weight`: `Field`
 - **出力:** Field `field`: `Field`
@@ -4259,6 +4273,7 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - Field 名 `fieldName` (`string`): `"Composite"`
   - 演算 `operation` (`WorldFieldCompositeOperation`): 足す (0) — 選択肢: 足す / 掛ける（マスク） / 混ぜる / 強い方 / 弱い方
+  - 使う値 `by` (`WorldFieldCompositeBy`): 影響度 (0) — 選択肢: 影響度 / 密度 / 温度
   - 混ぜ具合 `blend` (`float`): `0.5`
 
 <span id="node-worldfieldderived"></span>

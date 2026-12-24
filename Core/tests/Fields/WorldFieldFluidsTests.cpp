@@ -1,10 +1,10 @@
 #include "../../Source/Fields/LbWorldField.h"
 #include "../../Source/Fields/LbWorldFieldFluids.h"
 #include "liberafx/engine/Fields/LbFluidField.h"
-#include "liberafx/engine/Fields/LbFluidField.h"
 #include "liberafx/engine/Fields/LbFluidGridShare.h"
 #include "liberafx/engine/Fields/LbWorldFieldPack.h"
 #include "../TestCheck.h"
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <memory>
@@ -26,13 +26,14 @@ float asFloat(std::uint32_t u)
     return f;
 }
 
-// A 2 x 1 x 1 grid over a 2 m x 1 m x 1 m box at domain [0, 2] x [0, 1] x [0, 1]: velocity x 1 then 3, density 0.5 then 2.
+// A 2 x 1 x 1 grid over a 2 m x 1 m x 1 m box at domain [0, 2] x [0, 1] x [0, 1]: velocity x 1 then 3, density 0.5 then 2,
+// temperature 0 then 300.
 std::shared_ptr<wf::Fluid> fluid(const wf::Matrix &domainToWorld, std::vector<std::string> tags, std::uintptr_t instance, std::uint32_t *readers)
 {
     auto out = std::make_shared<wf::Fluid>();
     const double boxMin[3] = {0, 0, 0}, boxSize[3] = {2, 1, 1};
     const std::uint32_t dims[3] = {2, 1, 1};
-    const float cells[8] = {1, 0, 0, 0.5f, 3, 0, 0, 2};
+    const float cells[8] = {1, 0, 0, liberafx::gpu::packFluidCell({0.5f, 0}), 3, 0, 0, liberafx::gpu::packFluidCell({2, 300})};
     LIBERAFX_CHECK(wf::detail::makeFluid(domainToWorld, boxMin, boxSize, dims, cells, *out));
     out->tags = std::move(tags);
     out->instance = instance;
@@ -84,7 +85,7 @@ void sampling()
     LIBERAFX_CHECK(sample.inside == 1 && sample.count == 1);
     LIBERAFX_CHECK(near(sample.velocity[0], 0) && near(sample.velocity[1], 2) && near(sample.velocity[2], 0));
     LIBERAFX_CHECK(near(sample.force[1], 4) && near(sample.direction[1], 1));
-    LIBERAFX_CHECK(near(sample.influence, 1));
+    LIBERAFX_CHECK(near(sample.influence, 1) && near(sample.density, 1.25) && near(sample.temperature, 150));
     // At the first cell centre: velocity 1, density 0.5.
     const double first[3] = {9.5, 0.5, 0.5};
     sample = wf::sample(*view, 0, first);
@@ -110,6 +111,8 @@ void overlapAndSelf()
     definitions[0].excludeSelf = false;
     sample = wf::sample(*frame.bind(&definitions, 1, definitions, wf::kLbIdentity), 0, p);
     LIBERAFX_CHECK(a != 0 && sample.count == 2 && near(sample.velocity[0], 2) && near(sample.influence, 0.5));
+    const double hot[3] = {1.5, 0.5, 0.5};
+    LIBERAFX_CHECK(near(wf::sample(*frame.bind(&definitions, 1, definitions, wf::kLbIdentity), 0, hot, wf::NeedTemperature).temperature, 600));
     // At most maxSources fluids.
     definitions[0].maxSources = 1;
     const auto *view = frame.bind(&definitions, 1, definitions, wf::kLbIdentity);
@@ -291,6 +294,119 @@ void sharing()
     LIBERAFX_CHECK(read(4, false) == (std::vector<int>{-1, -1}));
 }
 
+// #455: the row of a Fluid 2D / 3D. Two instances of a group each have a fluid with the same tag, and the root has one: a reader
+// gets the one of the scope that owns the row, by how many scopes up that is.
+void rows()
+{
+    const auto tag = wf::kLbInternalTag + ".fluid.a";
+    auto readers = std::array<std::uint32_t, 4>{};
+    const auto scoped = [&](std::uintptr_t instance, std::uint64_t scope, double velocity, std::uint32_t &reader) {
+        auto item = fluid(wf::kLbIdentity, {tag}, instance, &reader);
+        item->scope = scope;
+        item->cells[0] = static_cast<float>(velocity);
+        return item;
+    };
+    auto frame = wf::Frame{};
+    frame.addFluid(scoped(1, 0, 10, readers[0]));
+    frame.addFluid(scoped(1, 21, 21, readers[1]));
+    frame.addFluid(scoped(1, 22, 22, readers[2]));
+    frame.addFluid(scoped(2, 22, 99, readers[3])); // another effect
+    auto definitions = std::vector<wf::Definition>{collect({tag}), collect({"Smoke"})};
+    definitions[0].selfOnly = definitions[0].local = true;
+    definitions[0].excludeSelf = false;
+    definitions[0].maxSources = 1;
+    definitions[1].mode = wf::QueryMode::None; // sees every fluid but those that only their own rows read
+    definitions[1].excludeSelf = false;
+    const double p[3] = {0.5, 0.5, 0.5};
+    const auto velocity = [&](std::uint8_t depth, const std::vector<std::uint64_t> *scopes) {
+        definitions[0].localDepth = depth;
+        const auto *view = frame.bind(&definitions, 1, definitions, wf::kLbIdentity, 0, nullptr, nullptr, scopes);
+        LIBERAFX_CHECK((*view->bindings)[1].fluids.empty());
+        return wf::sample(*view, 0, p).velocity[0];
+    };
+    const auto child = std::vector<std::uint64_t>{22, 0}, nested = std::vector<std::uint64_t>{31, 21, 0};
+    LIBERAFX_CHECK(near(velocity(0, nullptr), 10) && readers == (std::array<std::uint32_t, 4>{1, 0, 0, 0}));
+    LIBERAFX_CHECK(near(velocity(0, &child), 22) && near(velocity(1, &child), 10));
+    LIBERAFX_CHECK(near(velocity(0, &nested), 0) && near(velocity(1, &nested), 21) && near(velocity(2, &nested), 10));
+    LIBERAFX_CHECK(velocity(wf::kLbLocalHidden, &child) == 0 && velocity(1, nullptr) == 0 && readers[3] == 0);
+
+    // The density is not cut at 1 as the influence is; that of every other Field is its influence.
+    definitions[0].localDepth = 0;
+    definitions[1] = {};
+    definitions[1].kind = wf::Kind::Procedural;
+    definitions[1].pattern = wf::Pattern::Gradient;
+    definitions[1].end = {2, 0, 0};
+    definitions.push_back({});
+    definitions[2].kind = wf::Kind::Composite;
+    definitions[2].steps.push_back({wf::CompositeOp::Multiply, 1, wf::kLbNoField, 0.5});
+    const double dense[3] = {1.5, 0.5, 0.5};
+    const auto *view = frame.bind(&definitions, 1, definitions, wf::kLbIdentity);
+    LIBERAFX_CHECK(near(wf::sample(*view, 0, dense).density, 2) && near(wf::sample(*view, 0, dense).influence, 1));
+    LIBERAFX_CHECK(near(wf::sample(*view, 1, dense, wf::NeedDensity).density, 0.75) && near(wf::sample(*view, 2, dense).density, 1.5));
+    LIBERAFX_CHECK(near(wf::sample(*view, 1, dense).temperature, 0) && near(wf::sample(*view, 2, dense).temperature, 225));
+}
+
+// #455: Carry Field, and the answer that masks or weighs. A Field that changes evenly along x, carried by an even flow, is the
+// Field half of the Carry's seconds upstream, at every moment.
+void carrying()
+{
+    auto definitions = std::vector<wf::Definition>(4);
+    auto frame = wf::Frame{};
+    frame.addFluid(fluid(wf::kLbIdentity, {"Smoke"}, 2, nullptr));
+    definitions[0] = collect({"Smoke"});
+    definitions[1].kind = wf::Kind::Procedural;
+    definitions[1].pattern = wf::Pattern::Gradient;
+    definitions[1].offset = {-8, 0, 0};
+    definitions[1].end = {16, 0, 0};
+    definitions[2].kind = definitions[3].kind = wf::Kind::Composite;
+    definitions[2].first = 1;
+    definitions[2].steps.push_back({wf::CompositeOp::Carry, 0, wf::kLbNoField, 0.4});
+    definitions[3] = definitions[2];
+    definitions[3].steps.insert(definitions[3].steps.begin(), {wf::CompositeOp::Add, 1, wf::kLbNoField, 0.5});
+    definitions[3].steps.push_back({wf::CompositeOp::Multiply, 0, wf::kLbNoField, 0.5, wf::CompositeBy::Density});
+    definitions[3].steps.push_back({wf::CompositeOp::Blend, 1, 0, 0.5, wf::CompositeBy::Temperature});
+    const double slow[3] = {0.4, 0.5, 0.5}, fast[3] = {1.6, 0.5, 0.5}, outside[3] = {3, 0.5, 0.5};
+    const auto slope = [](double x) { return (x + 8) / 16; };
+    for (const auto time : {0.0, 0.05, 0.1, 0.2, 0.33, 7.77})
+    {
+        const auto *view = frame.bind(&definitions, 1, definitions, wf::kLbIdentity, time);
+        LIBERAFX_CHECK(near(wf::sample(*view, 2, slow).influence, slope(0.4 - 0.2 * 1)));
+        LIBERAFX_CHECK(near(wf::sample(*view, 2, fast).influence, slope(1.6 - 0.2 * 3)));
+        LIBERAFX_CHECK(near(wf::sample(*view, 2, outside, wf::NeedInfluence).influence, slope(3))); // no flow there
+        // Before the Carry at the place upstream, after it at the place itself: the density 0.5, and a temperature of 0 or 300.
+        LIBERAFX_CHECK(near(wf::sample(*view, 3, slow).force[0], slope(0.2) * 2 * 0.5) && near(wf::sample(*view, 3, fast).force[0], slope(1.6)));
+        auto words = std::vector<std::uint32_t>{};
+        wf::pack(*view, words);
+        LIBERAFX_CHECK(words[32 + 2 * 24 + 7] == 1 && words[32 + 3 * 24 + 7] == 2 && words[words[32 + 3 * 24 + 5] + 8] == (1u | 1u << 8));
+    }
+    // One reading alone has all the weight when the other starts again.
+    const auto *view = frame.bind(&definitions, 1, definitions, wf::kLbIdentity, 0.4);
+    LIBERAFX_CHECK(near((*view->bindings)[2].steps[0].phase, 0, 1e-12));
+    // Who reads the carried Field reads the flow.
+    for (auto &definition : definitions) definition.cpu = false;
+    wf::markReaders(definitions, {3});
+    LIBERAFX_CHECK(definitions[0].cpu && definitions[1].cpu && !definitions[2].cpu);
+}
+
+// #455: density and temperature share a float of the coarse cell. It is an ordinary number whatever they are.
+void cellState()
+{
+    namespace gpu = liberafx::gpu;
+    for (const auto value : {0.0f, 1.0f, 0.5f, 2.0f, 1500.0f, 65504.0f})
+        for (const auto other : {0.0f, 3.0f, 65504.0f})
+        {
+            const auto cell = gpu::packFluidCell({value, other});
+            const auto state = gpu::unpackFluidCell(cell);
+            LIBERAFX_CHECK(std::isnormal(cell) && state.density == value && state.temperature == other);
+        }
+    const auto fine = gpu::unpackFluidCell(gpu::packFluidCell({0.123456f, 1234.567f}));
+    LIBERAFX_CHECK(near(fine.density / 0.123456f, 1, 5e-4) && near(fine.temperature / 1234.567f, 1, 5e-4));
+    const auto cut = gpu::unpackFluidCell(gpu::packFluidCell({-1, 1e9f}));
+    LIBERAFX_CHECK(cut.density == 0 && cut.temperature == 65504);
+    const auto none = gpu::unpackFluidCell(0);
+    LIBERAFX_CHECK(none.density == 0 && none.temperature == 0);
+}
+
 // #455: the grid for GPU readers is finer than that of the CPU, and fills the same box where the domain is a multiple of both.
 void sizes()
 {
@@ -309,9 +425,12 @@ void sizes()
     plane.width = plane.height = 256;
     const auto cpu = gpu::kLbFluid2DFieldGrid(plane), fine = gpu::kLbFluid2DFieldGrid(plane, gpu::kLbFluidFieldGpuLimit);
     LIBERAFX_CHECK(dims(cpu, 64, 64, 1) && dims(fine, 256, 256, 1));
-    // As thick as the CPU's: the same points are in both.
+    // One depth for every reader, however fine the grid is: the same points are in both.
     for (auto k = 0; k < 3; ++k) LIBERAFX_CHECK(near(cpu.boxMin[k], fine.boxMin[k], 1e-6) && near(cpu.boxSize[k], fine.boxSize[k], 1e-6));
-    LIBERAFX_CHECK(near(thickness(cpu), cpu.boxSize[0] / 64, 1e-6));
+    LIBERAFX_CHECK(thickness(cpu) == gpu::kLbFluid2DAnyDepth);
+    plane.fieldDepth = 0.25f;
+    LIBERAFX_CHECK(thickness(gpu::kLbFluid2DFieldGrid(plane)) == 0.25 && gpu::kLbFluid2DFieldGrid(plane).boxMin[2] == -0.125);
+    LIBERAFX_CHECK(thickness(gpu::kLbFluid2DFieldGrid(plane, gpu::kLbFluidFieldGpuLimit)) == 0.25);
 }
 } // namespace
 
@@ -323,6 +442,9 @@ int main()
     packing();
     readers();
     sharing();
+    rows();
+    carrying();
+    cellState();
     sizes();
     return 0;
 }

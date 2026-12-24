@@ -23,6 +23,7 @@ static_assert(offsetof(LiberaFluid2DSettings, forces) - 4 == offsetof(gpu::Fluid
 static_assert(offsetof(LiberaFluid2DSettings, worldForces) - 4 == offsetof(gpu::Fluid2DSettings, worldForces));
 static_assert(offsetof(LiberaFluid2DSettings, colorA) - 4 == offsetof(gpu::Fluid2DSettings, colorA));
 static_assert(offsetof(LiberaFluid2DSettings, exposureCompensation) - 4 == offsetof(gpu::Fluid2DSettings, exposureCompensation));
+static_assert(offsetof(LiberaFluid2DSettings, fieldDepth) - 4 == offsetof(gpu::Fluid2DSettings, fieldDepth));
 static_assert(offsetof(LiberaFluid3DSettings, version) == 4);
 static_assert(sizeof(LiberaFluid3DSettings) == sizeof(gpu::Fluid3DSettings) + 4);
 static_assert(offsetof(LiberaFluid3DSettings, sourceEnabled) - 4 == offsetof(gpu::Fluid3DSettings, sourceEnabled));

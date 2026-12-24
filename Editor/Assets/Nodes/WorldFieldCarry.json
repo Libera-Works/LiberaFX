@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c58",
+  "namespace": "LiberaFx",
+  "kind": "WorldFieldCarry",
+  "name": "Carry Field",
+  "displayNameKey": "Editor.Node.WorldFieldCarry",
+  "descriptionKey": "Field.Help.Carry",
+  "group": "Field",
+  "groupNameKey": "Field.Group",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "places": {
+    "field": "usable",
+    "localField": "usable"
+  },
+  "inputPorts": [
+    {
+      "id": "source",
+      "name": "Field",
+      "portType": "Field",
+      "category": "Parameter",
+      "displayNameKey": "Field.Port.Field"
+    },
+    {
+      "id": "flow",
+      "name": "Flow",
+      "portType": "Field",
+      "category": "Parameter",
+      "displayNameKey": "Field.Port.Flow"
+    }
+  ],
+  "outputPorts": [
+    {
+      "id": "field",
+      "name": "Field",
+      "portType": "Field",
+      "category": "Parameter",
+      "displayNameKey": "Field.Port.Field"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "fieldName",
+      "name": "Field name",
+      "type": "string",
+      "defaultValue": "Carried",
+      "displayNameKey": "Field.Param.Name"
+    },
+    {
+      "id": "seconds",
+      "name": "Seconds",
+      "type": "float",
+      "defaultValue": 0.25,
+      "displayNameKey": "Field.Param.CarrySeconds"
+    }
+  ]
+}

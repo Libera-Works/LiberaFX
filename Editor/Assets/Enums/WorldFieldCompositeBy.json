@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5e24",
+  "namespace": "LiberaFx",
+  "name": "WorldFieldCompositeBy",
+  "values": [
+    {
+      "value": 0,
+      "name": "Influence",
+      "displayNameKey": "Field.By.Influence"
+    },
+    {
+      "value": 1,
+      "name": "Density",
+      "displayNameKey": "Field.By.Density"
+    },
+    {
+      "value": 2,
+      "name": "Temperature",
+      "displayNameKey": "Field.By.Temperature"
+    }
+  ]
+}

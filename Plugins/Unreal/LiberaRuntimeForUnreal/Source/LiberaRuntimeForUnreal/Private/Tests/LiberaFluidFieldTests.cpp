@@ -134,7 +134,7 @@ bool FLiberaGpuFluidTest::RunTest(const FString&)
     }
     auto lines = TArray<FString>{};
     if (!TestTrue(TEXT("Read gpu-fluid.txt"), FFileHelper::LoadFileToStringArray(lines, *FPaths::Combine(directory, TEXT("gpu-fluid.txt")))) ||
-        !TestEqual(TEXT("Two fixtures"), lines.Num(), 2))
+        !TestEqual(TEXT("Three fixtures"), lines.Num(), 3))
         return false;
     struct FSeen
     {

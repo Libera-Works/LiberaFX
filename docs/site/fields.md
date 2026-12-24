@@ -104,11 +104,15 @@ A Fluid 2D or Fluid 3D joins the World Field when its **Write to World Field** i
 | **Velocity** | The fluid's velocity there (m/s), in effect axes. |
 | **Force** | Velocity × **Strength**. Add it to a particle's Velocity to let the fluid carry it. |
 | **Influence** | The fluid's density there, up to 1. |
+| **Density** | The same density, not cut at 1. For every other kind of Field it is the Influence. |
+| **Temperature** | How hot the fluid is there (a fire; 0 for smoke, water and every other kind of Field). |
 | **Inside**, **Count** | 1 inside a fluid's box; how many fluids contain the point. |
 
-Overlapping fluids add their velocities. **Max fluids** (1 to 8, default 4) limits how many fluids one Field reads. A Fluid 2D is one coarse cell thick around its plane.
+Overlapping fluids add their velocities and temperatures. **Max fluids** (1 to 8, default 4) limits how many fluids one Field reads. How thick a Fluid 2D is around its plane is its setting **Depth as a Field**: 0 means that it is read at any distance.
 
 GPU particles read the fluid on the GPU: this frame's flow when the fluid is in their own effect, that of the frame before when it is in another. For CPU particles the fluid is read back, 2 to 3 frames late (when nothing on the CPU reads a fluid, no readback happens). To read a fluid of the same effect, turn off **Exclude this effect** (on by default). The editor preview does not hand fluids to the World Field, so the Field is empty there; play the effect in an engine. Sample **FieldFluidCarry**.
+
+**A fluid of the same effect needs no tags.** The card of a Fluid 2D or Fluid 3D is a Field itself: wire its **Field** output into a Composite Field of the same Local Field graph, or choose the fluid by its name in a World Field node. The outputs are those of the table above, and **Strength** on the card scales Force. A particle in the fluid's scope or in a scope below it reads it. In a Spawnable Group each instance reads the fluid of its own instance. Nothing is calculated, copied or read back for a fluid that nobody reads. When something on the CPU reads it, the card says how many frames late it is and how many bytes a frame that costs.
 
 ## Field kinds: combine, formulas, lines, moving air and particles
 
@@ -116,7 +120,8 @@ Besides collecting and publishing, the World Field graph can build Fields of its
 
 | Node | Does |
 |---|---|
-| **Composite Field** | Combines the two Fields wired to **A** and **B** (wire a Field node's output into them). **Add** sums the forces; **Multiply** masks A by B's Influence; **Blend** mixes A to B by **Blend**, or by the Influence of the Field wired to **Weight**; **Max** / **Min** keep the one with the stronger / weaker Influence. To combine more Fields, wire a Composite into the next Composite's A (up to 8 in a chain). |
+| **Composite Field** | Combines the two Fields wired to **A** and **B** (wire a Field node's output into them). **Add** sums the forces; **Multiply** masks A by B's Influence; **Blend** mixes A to B by **Blend**, or by the Influence of the Field wired to **Weight**. **By** takes the Density or the Temperature instead of the Influence there; **Max** / **Min** keep the one with the stronger / weaker Influence. To combine more Fields, wire a Composite into the next Composite's A (up to 8 in a chain). |
+| **Carry Field** | Another Field, moved along by a flow: see [A Field carried by a fluid](#carry-field). |
 | **Procedural Field** | A formula of the position, with no edge. **Noise**: curl noise (it swirls without piling up), with **Frequency**, **Octaves**, **Flow speed** and **Seed**; its Influence is a 0–1 noise. **Gradient**: 0 at **Offset** to 1 at Offset + **End**, pushing along End. **Radial**: pushes out from Offset, fading to 0 at **Radius** by the **Falloff** power. |
 | **Derived Field** | A Field read from lines the effect already has: a CPU particle system's particles joined in birth order (**Ribbon**), a topology's lines (**Topology**), or a curve Point Set (**Curve**: a Procedural Spline or an Engine Spline). It gives Distance, Direction, Along and Tangent of the nearest line within **Radius**, and a **Force** that pulls toward it (Direction × Strength × Influence). From a curve, **Flow** pushes along the line (Tangent × Flow) and **Swirl** turns around it ((Tangent × Direction) × Swirl). It reads at most 4,096 points: for Trails, particles × points per trail × the **Pieces per link** of an [Interpolate](particle-topology.md#interpolate). More are left out and counted (`fieldTruncations`). |
 | **Line Velocity Field** | How fast the lines of a topology move: the **Velocity** of the nearest place on them within **Radius**, and **Force** = Velocity × Strength. A Trail keeps the velocity its head had when it laid each point; the points of other lines give their velocity now. It does not pull and does not fade: [combine it](#carried-by-a-ribbon) with a Derived Field of the same topology. |
@@ -137,6 +142,20 @@ Typical uses:
 - **A wind tunnel along a path**: a Derived Field from a curve, with Flow and Swirl; see [Use a curve](point-sets.md#use-a-curve).
 - **Particles that stir the air**: a Particle Field of one system's velocity, read by another system. Sample **FieldParticleVortex**.
 - **Keep a crowd apart**: a Particle Field of the system's own Density, read by the same system.
+
+### A Field carried by a fluid {#carry-field}
+
+A Composite Field adds and masks values at one place. A **Carry Field** changes the place: it looks at its **Field** where the **Flow** has come from. A Noise carried by a smoke fluid swirls with the smoke instead of standing still in it.
+
+1. Put a **Fluid 3D** and a **Procedural Field** (Noise) in the Local Field graph.
+2. Add a **Carry Field**. Wire the Noise into **Field** and the fluid's **Field** output into **Flow**.
+3. Read the Carry Field with a World Field node, or wire it into the **A** of a Composite Field. To keep only the part inside the smoke, use **Multiply** with the fluid as **B** and **By** set to **Density**.
+
+**Seconds** is how far back the flow is followed (first value 0.25). Then the reading starts again; two readings are mixed, half a turn apart, so nobody sees that. When the result looks like torn threads, make Seconds smaller.
+
+- Flow must be a Field that has a Velocity: a fluid, Collect Libera Fluids, a Simulation Field, a Particle Field, a Line Velocity Field or Collect External Shapes.
+- A Carry Field stores nothing. A loop or a jump in time gives the same picture.
+- It counts as one of the 8 steps of a chain, and one chain holds at most one. Everything before it in the chain is read twice, so put the costly parts that need no moving behind it.
 
 ### What Composite Field does with Velocity {#composite-velocity}
 

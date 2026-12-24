@@ -12,7 +12,8 @@ namespace LiberaFx.Converter.Cpu;
 /// that read them (Flow Map Field), with the matrix nodes that place them (Owner Matrix, Transform, Compose, Multiply).</item>
 /// </list>
 /// This pass moves the providers and every node that feeds them, with the wires between them, into the scope graph that
-/// owns the Local Field graph, keeping node ids. Everything after it (GPU programs, Flow Map lowering, Owner Matrix routing)
+/// owns the Local Field graph, keeping node ids. A fluid is also a Field (#455): it leaves a row node with its id, and the
+/// wires from its Field output stay on that. Everything after it (GPU programs, Flow Map lowering, Owner Matrix routing)
 /// sees the providers where a scope's GPU work lives, and the Field table reads only Field kinds.
 /// </summary>
 public static class LocalFieldLowering
@@ -31,20 +32,23 @@ public static class LocalFieldLowering
             if (node.Kind == GraphLayers.LocalFieldKind && node.ChildGraph is { } local && local.Nodes.Any(item => LocalFieldScopes.IsProvider(item.Kind)))
             {
                 var moved = Moved(local);
-                foreach (var edge in local.Connections.Where(edge => moved.Contains(edge.SourceNodeId) != moved.Contains(edge.TargetNodeId)))
+                var fluids = local.Nodes.Where(item => WorldFieldTable.IsFluid(item.Kind.Value)).Select(item => item.Id).ToHashSet();
+                string Name(Guid id) => local.Nodes.FirstOrDefault(item => item.Id == id)?.Name ?? "?";
+                foreach (var edge in local.Connections.Where(edge => moved.Contains(edge.SourceNodeId) != moved.Contains(edge.TargetNodeId) &&
+                             !(fluids.Contains(edge.SourceNodeId) && edge.SourcePortId == WorldFieldTable.FluidPort)))
                     throw new InvalidDataException(
-                        "A wire in the Local Field graph joins a Field to a node that places a fluid or Flow Map. Fields and fluids do not connect by wires; " +
-                        "read a Field by its name.");
+                        $"The wire from '{Name(edge.SourceNodeId)}' ({edge.SourcePortId}) to '{Name(edge.TargetNodeId)}' ({edge.TargetPortId}) in the Local Field graph joins a Field to a node that places a fluid or Flow Map. Only the Field output of a fluid connects to a Field.");
                 nodes.Add(node with
                 {
                     ChildGraph = local with
                     {
-                        Nodes = local.Nodes.Where(item => !moved.Contains(item.Id)).ToArray(),
-                        Connections = local.Connections.Where(edge => !moved.Contains(edge.SourceNodeId)).ToArray()
+                        Nodes = local.Nodes.Where(item => !moved.Contains(item.Id) || fluids.Contains(item.Id))
+                            .Select(item => fluids.Contains(item.Id) ? FluidRow(item) : item).ToArray(),
+                        Connections = local.Connections.Where(edge => !moved.Contains(edge.TargetNodeId)).ToArray()
                     }
                 });
                 nodes.AddRange(local.Nodes.Where(item => moved.Contains(item.Id)));
-                edges.AddRange(local.Connections.Where(edge => moved.Contains(edge.SourceNodeId)));
+                edges.AddRange(local.Connections.Where(edge => moved.Contains(edge.TargetNodeId)));
                 changed = true;
                 continue;
             }
@@ -60,6 +64,10 @@ public static class LocalFieldLowering
         }
         return changed ? graph with { Nodes = nodes, Connections = edges } : graph;
     }
+
+    private static GraphNodeSnapshot FluidRow(GraphNodeSnapshot fluid) =>
+        new(fluid.Id, new(WorldFieldTable.FluidRowKind), fluid.Name, fluid.X, fluid.Y, "Field", fluid.PortCategory, Parameters:
+            (fluid.Parameters ?? []).Where(parameter => parameter.Id == WorldFieldTable.FluidStrengthParameter).ToArray());
 
     // The providers and every node that feeds them (the matrices that place a fluid).
     private static HashSet<Guid> Moved(GraphSnapshot local)

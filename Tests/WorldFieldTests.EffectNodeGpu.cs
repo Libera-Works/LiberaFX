@@ -124,7 +124,7 @@ internal static partial class WorldFieldTests
         void Spark(EditorNativeHostSession session, uint source, double[] at) => session.SetGpuFieldSource(source, ["Placed.Spark"], [at[0], at[1] + 1, at[2]]);
         var fluids = Both("WorldFieldCollectFluids");
         void Smoke(EditorNativeHostSession session, uint source, double[] at) =>
-            session.SetFluidFieldSource(source, ["Placed.Spark"], [at[0] - 4, at[1] - 4, at[2] - 4], [8, 8, 8], [1, 0, 0, .5f]);
+            session.SetFluidFieldSource(source, ["Placed.Spark"], [at[0] - 4, at[1] - 4, at[2] - 4], [8, 8, 8], [1, 0, 0, FluidCell(.5f)]);
         foreach (var (what, effect, kind, hand) in new (string, GraphSnapshot, Source, Action<EditorNativeHostSession, uint, double[]>)[]
                  { ("GPU points", points, Source.GpuPoints, Spark), ("A fluid", fluids, Source.Fluid, Smoke) })
         {
@@ -214,7 +214,7 @@ internal static partial class WorldFieldTests
                 Require(scopes.Count == 2, $"Two placed effects, got {scopes.Count}.");
                 foreach (var (source, tag) in new[] { (1u, "Libera.Ink"), (2u, "Libera.Smoke") })
                 {
-                    session.SetFluidFieldSource(source, [tag], [46, -4, -4], [8, 8, 8], [1, 0, 0, .5f]);
+                    session.SetFluidFieldSource(source, [tag], [46, -4, -4], [8, 8, 8], [1, 0, 0, FluidCell(.5f)]);
                     if (scoped) Require(session.SetFieldSourceScope(Source.Fluid, source, scopes[0].Container, scopes[0].Instance) == 0, "The fluid has a scope.");
                 }
             }).Single()[0];

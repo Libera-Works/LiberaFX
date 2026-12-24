@@ -119,7 +119,7 @@ public static class ParticleEmission
         var ports = new Dictionary<(Guid, string), string>();
         var nodes = graph.Nodes.Select(original =>
         {
-            var node = original;
+            var node = FluidFieldDepth.Migrate(original);
             if (IsContainer(node.Kind) && Stage(node.ChildGraph) is null &&
                 (!GpuParticleEditorService.IsGpu(node.Kind) || !GpuParticleEditorService.ReadState(node).IsFluid))
             {

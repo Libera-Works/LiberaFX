@@ -138,7 +138,8 @@ public:
     void captureWorldFields(world_field::Frame& frame, world_field::EffectId instance, double time = 0,
         const std::vector<double>* scopeTimes = nullptr, const double* fieldWorld = nullptr, const double* fieldPlace = nullptr);
     void bindWorldFields(world_field::Frame* frame, world_field::EffectId instance, double time = 0,
-        const double* fieldWorld = nullptr, const double* fieldPlace = nullptr);
+        const double* fieldWorld = nullptr, const double* fieldPlace = nullptr,
+        const std::vector<std::uint64_t>* scopes = nullptr); // scopes: see world_field::Frame::bind
     // Field topology (W4): what Field `field` (index in the effect's Field
     // table; must remember) holds now, in capture order. Effect space.
     // Point Set topology (#103): field = kLbPointSetTopologySource + set index reads

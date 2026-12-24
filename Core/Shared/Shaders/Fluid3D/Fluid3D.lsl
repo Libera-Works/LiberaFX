@@ -514,7 +514,7 @@ uint LiberaFluid3DFieldFactor(int axisCells, int cells)
 }
 
 // Read0 velocity, Read1 state; Write0 the coarse grid: each coarse cell the mean of its f^3 fine
-// cells (domain-axis velocity, density), at index x + cx * (y + cy * z).
+// cells (domain-axis velocity, density and temperature packed), at index x + cx * (y + cy * z).
 void LiberaFluid3DReduce(uint3 id, int axisCells, int cells)
 {
     int f = int(LiberaFluid3DFieldFactor(axisCells, cells));
@@ -523,6 +523,7 @@ void LiberaFluid3DReduce(uint3 id, int axisCells, int cells)
     int3 c = int3(id);
     if (c.x >= coarse.x || c.y >= coarse.y || c.z >= coarse.z) return;
     float4 sum = float4(0.0, 0.0, 0.0, 0.0);
+    float heat = 0.0;
     float count = 0.0;
     LIBERA_LOOP for (int z = 0; z < f; ++z)
         LIBERA_LOOP for (int y = 0; y < f; ++y)
@@ -531,12 +532,15 @@ void LiberaFluid3DReduce(uint3 id, int axisCells, int cells)
                 int3 cell = c * f + int3(x, y, z);
                 if (!LiberaFluid3DInside(cell)) continue;
                 uint index = LiberaFluid3DIndex(cell);
-                sum += float4(LIBERA_LOAD(Read0, index).xyz, LiberaFluid3DDensity(LIBERA_LOAD(Read1, index)));
+                float4 state = LIBERA_LOAD(Read1, index);
+                sum += float4(LIBERA_LOAD(Read0, index).xyz, LiberaFluid3DDensity(state));
+                heat += LiberaFluid3DModelKind() == 1u ? state.y : 0.0; // as in Output
                 count += 1.0;
             }
     float4 mean = sum / max(count, 1.0);
-    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z) && isfinite(mean.w);
-    LIBERA_STORE(Write0, uint(c.x + coarse.x * (c.y + coarse.y * c.z)), finite ? mean : float4(0.0, 0.0, 0.0, 0.0));
+    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z) && isfinite(mean.w) && isfinite(heat);
+    LIBERA_STORE(Write0, uint(c.x + coarse.x * (c.y + coarse.y * c.z)), finite
+        ? float4(mean.xyz, LiberaWorldFieldPackDensity(mean.w, heat / max(count, 1.0))) : float4(0.0, 0.0, 0.0, 0.0));
 }
 
 // liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.

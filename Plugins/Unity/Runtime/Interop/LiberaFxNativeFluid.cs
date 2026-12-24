@@ -25,7 +25,7 @@ namespace LiberaFx.Unity
         public fixed uint forces[8 * 11];
         public uint worldForceCount;
         public fixed uint worldForces[4 * 3];
-        public float colorR, colorG, colorB, colorA, exposureCompensation;
+        public float colorR, colorG, colorB, colorA, exposureCompensation, fieldDepth;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -234,7 +234,7 @@ namespace LiberaFx.Unity
 
         static NativeFluid()
         {
-            Check<NativeFluid2DSettings>(544); Check<NativeFluid3DSettings>(704); Check<NativeFluidDispatch>(20);
+            Check<NativeFluid2DSettings>(548); Check<NativeFluid3DSettings>(704); Check<NativeFluidDispatch>(20);
             Check<NativeFluidFrame>(24); Check<NativeFluid2DUniforms>(672); Check<NativeFluid3DConstants>(272);
             Check<NativeFluid3DLight>(88); Check<NativeFluid3DSceneLight>(40); Check<NativeFluid3DLightPlan>(208);
             Check<NativeFluid3DNodes>(576); Check<NativeFluidGridKey>(16); Check<NativeFluidGridPoolStatistics>(64);

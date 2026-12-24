@@ -80,7 +80,7 @@ func run() -> void:
 		print("OBS: GPU Ki ", color, ", nearest x ", gpu_size.x)
 		if not check(close4(color, ki) and absf(gpu_size.x - 4) < 1e-4, "GPU and CPU read the same Ki"):
 			return
-		# Field kinds (docs/design/field-kinds.md): Size.y = Force x of Kinds = (Noise x Bounds) + Slope,
+		# Field kinds (docs/design/field-kinds.md): Size.y = Force x of Kinds, a chain of every combination,
 		# as the CPU computes it (world-field-kinds.txt). Noise in float on both sides: 1e-3.
 		var kinds_expected := FileAccess.get_file_as_string("res://world-field-kinds.txt").strip_edges().to_float()
 		print("OBS: GPU Kinds force x ", gpu_size.y, ", CPU ", kinds_expected)

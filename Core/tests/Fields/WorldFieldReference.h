@@ -524,7 +524,8 @@ inline Sample sample(const View &view, std::size_t definition, const double effe
         {
             if (!isLeaf(step.b)) continue;
             const auto t = isLeaf(step.weight) ? world_field_reference::sample(view, step.weight, effectPosition).influence : step.blend;
-            detail::combine(result, world_field_reference::sample(view, step.b, effectPosition), step.op, t);
+            const auto b = world_field_reference::sample(view, step.b, effectPosition);
+            detail::combine(result, b, step.op, step.op == CompositeOp::Multiply ? b.influence : t);
         }
         return result;
     }

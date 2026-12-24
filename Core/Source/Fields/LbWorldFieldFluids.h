@@ -11,9 +11,13 @@
 // read back, on the GPU what they copy into the reader's block (#455) (LbWorldFieldFluids.cpp).
 namespace liberafx::world_field::detail
 {
-// The fluids of the frame a Collect Libera Fluids definition takes (tags, exclude self, at most maxSources).
+// Whether only a Field of the source's own effect reads it (every tag is under kLbInternalTag): a Derived Field, or the row
+// of a Fluid 2D / 3D. Such a source stays out of every query, Match none included.
+bool internalOnly(const std::vector<std::string> &tags) noexcept;
+// The fluids of the frame a Collect Libera Fluids definition takes (tags, exclude self, at most maxSources). A selfOnly one
+// takes the fluid of the scope that owns it: scopes as in Frame::bind.
 void bindFluids(const Definition &definition, const std::vector<std::shared_ptr<const Fluid>> &fluids, EffectId instance,
-                Binding &binding);
+                const std::vector<std::uint64_t> *scopes, Binding &binding);
 // p and the outputs are in world space: the summed velocity, force = velocity * strength, the strongest density.
 void sampleFluids(const Binding &binding, const double p[3], Sample &result, double direction[3], double force[3],
                   double velocity[3]) noexcept;

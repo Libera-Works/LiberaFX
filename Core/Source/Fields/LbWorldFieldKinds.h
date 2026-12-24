@@ -9,7 +9,7 @@ namespace liberafx::world_field::detail
 // Trilinear lookup of a binding's lingering wind block, added to out (LbWorldField.cpp).
 void lingerLookup(const Binding &binding, const double p[3], double out[3]) noexcept;
 
-// One Composite fold: a = op(a, b), Blend at t. Samples in the same space.
+// One Composite fold: a = op(a, b), Blend at t, Multiply with the mask t. Samples in the same space.
 void combine(Sample &a, const Sample &b, CompositeOp op, double t) noexcept;
 
 void bindProcedural(const Definition &definition, const Matrix &world, Binding &binding) noexcept;

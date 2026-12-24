@@ -59,6 +59,17 @@
       "displayNameKey": "Field.Param.Operation"
     },
     {
+      "id": "by",
+      "name": "By",
+      "type": "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e24",
+      "defaultValue": 0,
+      "displayNameKey": "Field.Param.By",
+      "enabledWhen": {
+        "parameter": "operation",
+        "equals": [1, 2]
+      }
+    },
+    {
       "id": "blend",
       "name": "Blend",
       "type": "float",

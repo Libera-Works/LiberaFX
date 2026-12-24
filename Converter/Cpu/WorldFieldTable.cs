@@ -63,6 +63,8 @@ public sealed record WorldFieldDefinition(string Name, WorldFieldKind Kind, Libe
     public string? DerivedPointSet { get; init; }
     public double Flow { get; init; }
     public double Swirl { get; init; }
+    // The Fluid 2D / 3D that this row reads (#455, WorldFieldTable.Fluids.cs).
+    public Guid? Fluid { get; init; }
     // Local Field (#120, field-kinds.md §10): the node id of a row from a scope's Local Field graph and that scope
     // (a Spawnable Group id, Guid.Empty for the root). Null for a World Field row.
     public Guid? LocalId { get; init; }
@@ -120,9 +122,10 @@ public sealed partial record WorldFieldTable(IReadOnlyList<string> EffectTags, I
         var fields = new List<WorldFieldDefinition>();
         var depths = new List<SceneDepthDefinition>();
         var derived = 0;
-        if (container?.ChildGraph is { } worldGraph) ReadGraph(worldGraph, fields, depths, ref derived, null, numbers);
+        var fluids = ReadFluids(root, locals, container?.ChildGraph);
+        if (container?.ChildGraph is { } worldGraph) ReadGraph(worldGraph, fields, depths, ref derived, null, numbers, fluids);
         // Local Fields (#120) follow the World Field rows, scope by scope (root first, depth first).
-        foreach (var scope in locals) ReadGraph(scope.Container!.ChildGraph!, fields, depths, ref derived, scope, numbers);
+        foreach (var scope in locals) ReadGraph(scope.Container!.ChildGraph!, fields, depths, ref derived, scope, numbers, fluids);
         ResolveGatherSources(root, fields);
         if (fields.Count > 256) throw new InvalidDataException("An effect has at most 256 Fields (World and Local together)." + LimitRegistry.Cite("fields-per-effect"));
         return new WorldFieldTable(effectTags, fields) { SceneDepths = depths };
@@ -130,14 +133,24 @@ public sealed partial record WorldFieldTable(IReadOnlyList<string> EffectTags, I
 
     // One Field graph (the World Field graph, or a scope's Local Field graph when local is set) appended to the rows.
     private static void ReadGraph(GraphSnapshot graph, List<WorldFieldDefinition> fields, List<SceneDepthDefinition> depths,
-        ref int derived, LocalFieldScope? local, IReadOnlyDictionary<Guid, int>? numbers)
+        ref int derived, LocalFieldScope? local, IReadOnlyDictionary<Guid, int>? numbers, IReadOnlySet<Guid> fluids)
     {
         var rows = new Dictionary<Guid, int>();
         foreach (var node in graph.Nodes)
         {
             if (local is not null && IsFieldKind(node.Kind.Value) && !IsLocalKind(node.Kind.Value))
-                throw new InvalidDataException($"'{node.Name}' cannot be used in a Local Field graph ({local.Name}). Local Fields are Primitive, Procedural, Composite, SDF, Derived, Line Velocity and Particle Fields.");
-            if (node.Kind.Value is CompositeKind or ProceduralKind or DerivedKind or LineVelocityKind or SimulationKind or SdfKind or GatherKind)
+                throw new InvalidDataException($"'{node.Name}' cannot be used in a Local Field graph ({local.Name}). Local Fields are Primitive, Procedural, Composite, Carry, SDF, Derived, Line Velocity and Particle Fields.");
+            if (local is not null && IsFluid(node.Kind.Value))
+            {
+                if (!fluids.Contains(node.Id)) continue;
+                var fluidName = node.Name.Trim();
+                if (fields.Any(field => field.Name == fluidName) || depths.Any(depth => depth.Name == fluidName))
+                    throw new InvalidDataException($"A fluid and another Field, or two fluids, that are read as Fields are named '{fluidName}'. Rename one of them.");
+                rows[node.Id] = fields.Count;
+                fields.Add(Localize(FluidRow(node, fluidName), node, local));
+                continue;
+            }
+            if (node.Kind.Value is CompositeKind or CarryKind or ProceduralKind or DerivedKind or LineVelocityKind or SimulationKind or SdfKind or GatherKind)
             {
                 var kindName = Text(node, "fieldName").Trim();
                 if (kindName.Length == 0) throw new InvalidDataException($"Field node '{node.Name}' needs a Field name.");
@@ -244,13 +257,13 @@ public sealed partial record WorldFieldTable(IReadOnlyList<string> EffectTags, I
 
     // Tags an effect-graph particle system publishes: effect tags ∪ its own. Only a system with
     // Write to World Field on publishes; any other has no tags, so no Collect Libera Particles sees it.
-    // A system a Derived Field draws its ribbon from also carries that Field's internal tag.
+    // A system a Derived Field draws its ribbon from also carries that Field's internal tag, and a fluid that of its own row.
     public IReadOnlyList<string> SystemTags(GraphNodeSnapshot system)
     {
         var tags = !WritesToWorldField(system) ? [] :
             EffectTags.Concat(Normalize(GraphLayers.ReadTags(system), $"CPU Particle '{system.Name}'"))
                 .Distinct(StringComparer.Ordinal).OrderBy(tag => tag, StringComparer.Ordinal).Take(GraphLayers.MaxTags).ToArray();
-        var derived = Fields.Where(field => field.DerivedSystem == system.Name || field.Gather?.System == system.Name)
+        var derived = Fields.Where(field => field.DerivedSystem == system.Name || field.Gather?.System == system.Name || field.Fluid == system.Id)
             .SelectMany(field => field.QueryTags).ToArray();
         return derived.Length == 0 ? tags : derived.Concat(tags).Distinct(StringComparer.Ordinal).OrderBy(tag => tag, StringComparer.Ordinal).ToArray();
     }

@@ -348,6 +348,7 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuFluid2DSettings {
         sourceTemperature;
     float colorR, colorG, colorB, colorA;
     float exposureCompensation; /* 0..1: how much of the camera's exposure is taken out again (0 follows it) */
+    float fieldDepth; /* as a Field: how thick across its plane, in domain metres (0: any distance) */
     uint32_t forceCount, worldForceCount;
     LiberaGpuFluidForce forces[8];
     LiberaGpuFluidWorldForce worldForces[4];

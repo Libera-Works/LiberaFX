@@ -77,6 +77,7 @@ A Local Field graph holds the same Field nodes as the World Field graph:
 | **Primitive Field** | A sphere, box or capsule that pulls, pushes along a direction or swirls; Shell, Growth and Delay make shock waves. |
 | **Procedural Field** | Noise, a gradient or a radial push. |
 | **Composite Field** | Two Fields wired together: Add, Multiply, Blend, Max, Min. |
+| **Carry Field** | A Field carried along by the flow of another, such as a fluid. |
 | **SDF Field** | A signed distance to shapes or a baked SDF. |
 | **Derived Field** | Lines of this scope: a CPU particle's ribbon, a topology, a curve Point Set. |
 | **Line Velocity Field** | How fast the lines of a topology of this scope move ([example](fields.md#carried-by-a-ribbon)). |

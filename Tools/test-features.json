@@ -2700,7 +2700,7 @@
         "docs/design/actor-field.md",
         "Editor/Assets/Nodes/WorldFieldCollectFields.json",
         "Editor/Assets/Nodes/WorldFieldCollectParticles.json",
-        "Editor/Assets/Nodes/WorldFieldComposite.json",
+        "Editor/Assets/Nodes/WorldFieldComposite.json", "Editor/Assets/Nodes/WorldFieldCarry.json", "Editor/Assets/Enums/WorldFieldCompositeBy.json",
         "Editor/Assets/Nodes/WorldFieldDerived.json",
         "Editor/Assets/Nodes/WorldFieldLineVelocity.json",
         "docs/design/line-velocity-field.md",
@@ -3186,7 +3186,7 @@
         "Plugins/Godot/Tests/gpu_fluid_smoke.gd",
         "Plugins/Unity/Editor/Tests/Fields/LiberaFluidFieldVerification.cs",
         "Plugins/Unity/Editor/Tests/Fields/LiberaGpuFluidVerification.cs",
-        "Tests/WorldFieldTests.FluidGrids.cs",
+        "Tests/WorldFieldTests.FluidGrids.cs", "Editor/Models/Graph/FluidFieldDepth.cs", "Converter/Cpu/WorldFieldTable.Fluids.cs",
         "Editor/Assets/Nodes/WorldFieldCollectFluids.json"
       ],
       "dependsOn": ["world-field", "fluid-2d", "fluid-3d"],

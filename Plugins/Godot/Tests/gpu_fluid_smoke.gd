@@ -3,7 +3,7 @@ extends SceneTree
 # #455 (docs/design/fluid-fields.md): GPU particles read a fluid by a copy on the GPU. Each fixture has a Fluid 2D and two systems of
 # GPU particles, "Near" of the fluid's own effect and "Far" of an effect placed in it; each stands at (3, 0, 0) + the velocity that it
 # reads, and a CPU particle at the origin sees how far away that is. In "gpu-only" nothing on the CPU reads the fluid, so no grid may
-# come back; in "with-cpu" the particle Leaf reads the same place on the CPU. Same expectations as Unreal's Libera.Runtime.GpuFluid.
+# come back; in "with-cpu" the particle Leaf reads the same place on the CPU; in "by-wire" Near reads it through a wire. Same expectations as Unreal's Libera.Runtime.GpuFluid.
 # Fixtures: CommentImageSmokeTests --world-field-fixtures <dir> (gpu-fluid.txt). Requires LIBERAFX_GODOT_TEST_HOOKS.
 
 const FRAMES := 150
@@ -23,7 +23,7 @@ func run() -> void:
 	camera.position = Vector3(0, 0, 10)
 	camera.make_current()
 	var lines := FileAccess.get_file_as_string("res://gpu-fluid.txt").strip_edges().split("\n")
-	if not check(lines.size() == 2, "Two fixtures of GPU readers"):
+	if not check(lines.size() == 3, "Three fixtures of GPU readers"):
 		return
 	for line in lines:
 		var parts := line.strip_edges().split(" ", false)

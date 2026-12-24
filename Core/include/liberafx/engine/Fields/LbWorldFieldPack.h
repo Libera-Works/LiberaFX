@@ -71,6 +71,8 @@ inline bool setConsumerMatrix(std::uint32_t *words, std::size_t count, const dou
 // grid to `cells`. A grid that is not placed stands still.
 // Word 31: 0, or where the list is: a count, then for each grid 9 words (id, header, other effect, dims.xyz, shift.xyz).
 inline constexpr std::size_t kLbFluidGridsWord = 31, kLbFluidHeaderWords = 28, kLbFluidGridWords = 9;
+// In a fluid's header: 1 when the fourth number of a cell is packFluidCell (LbFluidField.h), 0 when it is the density.
+inline constexpr std::size_t kLbFluidPackedWord = 19;
 
 struct FluidGridRead final
 {
@@ -169,6 +171,7 @@ inline bool placeFluidGrid(std::uint32_t *words, std::size_t count, std::uint32_
     for (auto k = 0; k < 3; ++k) header[12 + k] = dims[k];
     header[15] = read.cells;
     std::memcpy(header + 16, out + 12, 12 * sizeof(float));
+    header[kLbFluidPackedWord] = 1;
     return true;
 }
 } // namespace liberafx::world_field_pack

@@ -4,14 +4,19 @@ using LiberaFx.Models.Graph;
 namespace LiberaFx.Converter.Cpu;
 
 // Field kinds (docs/design/field-kinds.md): Composite, Procedural, Derived and Simulation Fields.
-public enum WorldFieldCompositeOperation : byte { Add = 0, Multiply = 1, Blend = 2, Max = 3, Min = 4 }
+public enum WorldFieldCompositeOperation : byte { Add = 0, Multiply = 1, Blend = 2, Max = 3, Min = 4, Carry = 5 }
+// The answer of a Field that masks (Multiply, B) or weighs (Blend, Weight).
+public enum WorldFieldCompositeBy : byte { Influence = 0, Density = 1, Temperature = 2 }
 public enum WorldFieldPattern : byte { Noise = 0, Gradient = 1, Radial = 2 }
 public enum WorldFieldSolver : byte { Velocity = 0, Fluid = 1, Baked = 2 }
 
-// One fold: result = Operation(result, Field B), Blend at Weight's influence (or Blend when Weight is -1).
-public readonly record struct WorldFieldCompositeStep(WorldFieldCompositeOperation Operation, int B, int Weight, double Blend);
+// One reading: result = Operation(result, Field B), Blend at what Weight answers (or Blend when Weight is -1). Carry (a Carry
+// Field, #455): the readings before it are taken where the velocity of B has carried them from; Blend is its seconds.
+public readonly record struct WorldFieldCompositeStep(WorldFieldCompositeOperation Operation, int B, int Weight, double Blend,
+    WorldFieldCompositeBy By = WorldFieldCompositeBy.Influence);
 
-// First, then up to 8 folds; chains through input A are flattened, so First, B and Weight are never Composite.
+// First, then up to 8 readings; chains through input A (the Field of a Carry) are flattened, so First, B and Weight are never
+// Composite. At most one is a Carry, as everything before it is read twice.
 public sealed record WorldFieldComposite(int First, IReadOnlyList<WorldFieldCompositeStep> Steps);
 
 public sealed record WorldFieldProcedural(WorldFieldPattern Pattern, double Frequency, int Octaves, double Speed, uint Seed,
@@ -27,6 +32,9 @@ public sealed record WorldFieldSimulation(WorldFieldSolver Solver, double Cell, 
 public sealed partial record WorldFieldTable
 {
     public const string CompositeKind = "WorldFieldComposite";
+    /// <summary>#455 (docs/design/fluid-fields.md): a Field moved by the velocity of another. A row of the kind Composite.</summary>
+    public const string CarryKind = "WorldFieldCarry";
+    public const double MaxCarrySeconds = 60;
     public const string ProceduralKind = "WorldFieldProcedural";
     public const string DerivedKind = "WorldFieldDerived";
     /// <summary>#350 (docs/design/line-velocity-field.md): the velocity of the nearest place on a topology's lines. Lowers like a
@@ -38,7 +46,7 @@ public sealed partial record WorldFieldTable
     public const int MaxFluids = 8; // world_field::kMaxFluidsPerField
 
     public static bool IsFieldKind(string kind) => kind is "WorldFieldCollectParticles" or "WorldFieldPublishAttractor" or
-        "WorldFieldCollectFields" or "WorldFieldSceneDepth" or "WorldFieldCollectExternal" or "WorldFieldCollectFluids" or CompositeKind or ProceduralKind or
+        "WorldFieldCollectFields" or "WorldFieldSceneDepth" or "WorldFieldCollectExternal" or "WorldFieldCollectFluids" or CompositeKind or CarryKind or ProceduralKind or
         DerivedKind or LineVelocityKind or SimulationKind or SdfKind or GatherKind;
 
     /// <summary>The nodes that read this effect's own lines through an internal tag.</summary>
@@ -100,7 +108,18 @@ public sealed partial record WorldFieldTable
                 // The wires are resolved once every row exists (ResolveWires); B = -2 marks "not yet".
                 return Row(name, WorldFieldKind.Composite, 1, strength, offset) with
                 {
-                    Composite = new WorldFieldComposite(-2, [new WorldFieldCompositeStep((WorldFieldCompositeOperation)operation, -2, -1, blend)])
+                    Composite = new WorldFieldComposite(-2, [new WorldFieldCompositeStep((WorldFieldCompositeOperation)operation, -2, -1, blend,
+                        (WorldFieldCompositeBy)Choice(node, "by", 2, name, "By must be 0 (influence), 1 (density) or 2 (temperature)"))])
+                };
+            }
+            case CarryKind:
+            {
+                var seconds = Number(node, "seconds", 0.25);
+                if (!(seconds >= 1e-3 && seconds <= MaxCarrySeconds))
+                    throw new InvalidDataException($"Carry Field '{name}' Seconds must be 0.001 to {MaxCarrySeconds}.");
+                return Row(name, WorldFieldKind.Composite, 1, strength, offset) with
+                {
+                    Composite = new WorldFieldComposite(-2, [new WorldFieldCompositeStep(WorldFieldCompositeOperation.Carry, -2, -1, seconds)])
                 };
             }
             case ProceduralKind:
@@ -246,26 +265,43 @@ public sealed partial record WorldFieldTable
             var field = fields[row];
             if (!visiting.Add(row)) throw new InvalidDataException($"Composite Field '{field.Name}' feeds back into itself. Remove the loop.");
             var node = rows.First(pair => pair.Value == row).Key;
+            var step = field.Composite!.Steps[0];
+            if (step.Operation == WorldFieldCompositeOperation.Carry)
+            {
+                var moved = Input(node, "source") ?? throw new InvalidDataException($"Carry Field '{field.Name}' needs a Field wired to Field: the one that is carried.");
+                var flow = Input(node, "flow") ?? throw new InvalidDataException($"Carry Field '{field.Name}' needs a Field wired to Flow: the one that carries, such as a fluid.");
+                if (fields[flow].Kind == WorldFieldKind.Composite)
+                    throw new InvalidDataException($"Carry Field '{field.Name}': Flow is the {(IsCarry(fields[flow]) ? "Carry" : "Composite")} Field '{fields[flow].Name}'. Wire a plain Field.");
+                if (!HasVelocity(fields[flow]))
+                    throw new InvalidDataException($"Carry Field '{field.Name}': the Field '{fields[flow].Name}' wired to Flow has no Velocity, so it carries nothing. Wire a fluid, a Simulation Field, a Particle Field, a Line Velocity Field or Collect Libera Fluids.");
+                return Finish(moved, step with { B = flow });
+            }
             var a = Input(node, "a") ?? throw new InvalidDataException($"Composite Field '{field.Name}' needs a Field wired to A.");
             var b = Input(node, "b") ?? throw new InvalidDataException($"Composite Field '{field.Name}' needs a Field wired to B.");
             var weight = Input(node, "weight");
-            var step = field.Composite!.Steps[0];
             if (weight is not null && step.Operation != WorldFieldCompositeOperation.Blend)
                 throw new InvalidDataException($"Composite Field '{field.Name}': Weight is used only by Blend. Disconnect it or choose Blend.");
             if (fields[b].Kind == WorldFieldKind.Composite)
-                throw new InvalidDataException($"Composite Field '{field.Name}': B is the Composite Field '{fields[b].Name}'. Chain Composites through A.");
+                throw new InvalidDataException($"Composite Field '{field.Name}': B is the {(IsCarry(fields[b]) ? "Carry" : "Composite")} Field '{fields[b].Name}'. Chain Composite and Carry Fields through A.");
             if (weight is { } w && fields[w].Kind == WorldFieldKind.Composite)
-                throw new InvalidDataException($"Composite Field '{field.Name}': Weight is the Composite Field '{fields[w].Name}'. Wire a plain Field.");
+                throw new InvalidDataException($"Composite Field '{field.Name}': Weight is the {(IsCarry(fields[w]) ? "Carry" : "Composite")} Field '{fields[w].Name}'. Wire a plain Field.");
             if (a == row || b == row || weight == row) throw new InvalidDataException($"Composite Field '{field.Name}' feeds back into itself. Remove the loop.");
-            var own = step with { B = b, Weight = weight ?? -1 };
-            var result = fields[a].Kind == WorldFieldKind.Composite
-                ? Resolve(a) is var inner ? new WorldFieldComposite(inner.First, [.. inner.Steps, own]) : null!
-                : new WorldFieldComposite(a, [own]);
-            if (result.Steps.Count > MaxCompositeSteps)
-                throw new InvalidDataException($"Composite Field '{field.Name}' chains {result.Steps.Count} Composites; at most {MaxCompositeSteps}." + LimitRegistry.Cite("composite-field-steps"));
-            visiting.Remove(row);
-            resolved[row] = result;
-            return result;
+            return Finish(a, step with { B = b, Weight = weight ?? -1 });
+
+            // The readings of the chain behind `chain`, then this one.
+            WorldFieldComposite Finish(int chain, WorldFieldCompositeStep own)
+            {
+                if (chain == row) throw new InvalidDataException($"Field '{field.Name}' feeds back into itself. Remove the loop.");
+                var inner = fields[chain].Kind == WorldFieldKind.Composite ? Resolve(chain) : new WorldFieldComposite(chain, []);
+                var result = new WorldFieldComposite(inner.First, [.. inner.Steps, own]);
+                if (result.Steps.Count > MaxCompositeSteps)
+                    throw new InvalidDataException($"Composite Field '{field.Name}' chains {result.Steps.Count} Composites; at most {MaxCompositeSteps}." + LimitRegistry.Cite("composite-field-steps"));
+                if (result.Steps.Count(item => item.Operation == WorldFieldCompositeOperation.Carry) > 1)
+                    throw new InvalidDataException($"Field '{field.Name}': two Carry Fields are in one chain; at most one. Everything before a Carry is read twice.");
+                visiting.Remove(row);
+                resolved[row] = result;
+                return result;
+            }
         }
         foreach (var row in rows.Values.Order())
         {
@@ -284,6 +320,12 @@ public sealed partial record WorldFieldTable
         }
     }
 
+    private static bool IsCarry(WorldFieldDefinition field) => field.Composite?.Steps[^1].Operation == WorldFieldCompositeOperation.Carry;
+
+    /// <summary>The kinds that answer a Velocity.</summary>
+    private static bool HasVelocity(WorldFieldDefinition field) => field.LineVelocity ||
+        field.Kind is WorldFieldKind.CollectExternal or WorldFieldKind.CollectFluids or WorldFieldKind.Simulation or WorldFieldKind.Gather;
+
     // Per-Field tail (LbCpuParticlePackage.cpp readFieldKind).
     private static void WriteKind(BinaryWriter writer, WorldFieldDefinition field)
     {
@@ -300,6 +342,7 @@ public sealed partial record WorldFieldTable
             foreach (var step in composite.Steps)
             {
                 writer.Write((byte)step.Operation);
+                writer.Write((byte)step.By);
                 writer.Write((uint)step.B);
                 writer.Write(step.Weight < 0 ? uint.MaxValue : (uint)step.Weight);
                 writer.Write(step.Blend);

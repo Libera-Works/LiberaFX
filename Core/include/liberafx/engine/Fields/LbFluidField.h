@@ -3,7 +3,9 @@
 #include "liberafx/engine/Fields/LbFluid2D.h"
 #include "liberafx/engine/Fields/LbFluid3D.h"
 
+#include <cmath>
 #include <cstdint>
+#include <cstring>
 
 // Fluid Field (docs/design/field-kinds.md §7.1): the coarse grid a Fluid 2D / 3D simulation reduces
 // for World Fields (its FieldGrid kernel, written into the Divergence scratch after a frame's steps)
@@ -17,6 +19,37 @@ struct FluidFieldGrid {
     double boxSize[3] = {1, 1, 1};
     [[nodiscard]] std::uint32_t cellCount() const noexcept { return dims[0] * dims[1] * dims[2]; }
 };
+
+// A coarse cell is 4 floats: the velocity, then density and temperature together in the bits of the fourth. Each is a number
+// of 15 bits (0 to 65504, 11 bits exact), below a bit that keeps the float an ordinary one, so copies and read-backs keep it.
+// The same as LiberaWorldFieldPackDensity / LiberaWorldFieldUnpackDensity (WorldField.lsl).
+struct FluidCellState { float density = 0, temperature = 0; };
+inline auto packFluidCell(const FluidCellState& state) noexcept -> float
+{
+    const auto part = [](float value) noexcept {
+        if (!(value >= 0x1p-15f)) return std::uint32_t{0};
+        auto bits = std::uint32_t{};
+        value = value < 65504.0f ? value : 65504.0f;
+        std::memcpy(&bits, &value, sizeof bits);
+        return (bits + 0x1000u - 0x38000000u) >> 13;
+    };
+    const auto word = 0x40000000u | part(state.density) << 15 | part(state.temperature);
+    auto cell = 0.0f;
+    std::memcpy(&cell, &word, sizeof cell);
+    return cell;
+}
+inline auto unpackFluidCell(float cell) noexcept -> FluidCellState
+{
+    const auto part = [](std::uint32_t bits) noexcept {
+        auto value = 0.0f;
+        const auto word = (bits << 13) + 0x38000000u;
+        if (bits != 0) std::memcpy(&value, &word, sizeof value);
+        return value;
+    };
+    auto word = std::uint32_t{};
+    std::memcpy(&word, &cell, sizeof word);
+    return {part(word >> 15 & 0x7fffu), part(word & 0x7fffu)};
+}
 
 // Who reads a tagged fluid (SpawnableHost::fluidFieldSourceReaders): the CPU needs its grid read back, a GPU reader gets a
 // copy of it on the GPU (LbWorldFieldPack.h).
@@ -59,9 +92,9 @@ inline auto kLbFluid3DFieldGrid(const Fluid3DSettings& settings, const FluidFiel
     return grid;
 }
 
-// Fluid 2D: the domain is centred on its origin in its xy plane; the grid is one coarse cell thick
-// (the mean of its x / y size), centred on that plane. The finer grid of the GPU is as thick as that of the CPU: who is
-// near enough to the plane must not depend on the size of the grid.
+// Fluid 2D: the domain is centred on its origin in its xy plane; the grid is one cell thick, centred on that plane. That cell
+// is as thick as fieldDepth says, or has no end that a reader could reach.
+inline constexpr double kLbFluid2DAnyDepth = 1e7;
 inline auto kLbFluid2DFieldGrid(const Fluid2DSettings& settings, const FluidFieldLimit& limit = kLbFluidFieldCpuLimit) noexcept -> FluidFieldGrid
 {
     auto grid = FluidFieldGrid{};
@@ -74,7 +107,7 @@ inline auto kLbFluid2DFieldGrid(const Fluid2DSettings& settings, const FluidFiel
         grid.boxMin[k] = -size[k] / 2;
         grid.boxSize[k] = size[k] / n[k] * grid.factor * grid.dims[k];
     }
-    grid.boxSize[2] = (size[0] / n[0] + size[1] / n[1]) / 2 * fluidFieldFactor(n[0], n[1], 1, kLbFluidFieldCpuLimit);
+    grid.boxSize[2] = settings.fieldDepth > 0 ? settings.fieldDepth : kLbFluid2DAnyDepth;
     grid.boxMin[2] = -grid.boxSize[2] / 2;
     return grid;
 }

@@ -103,6 +103,15 @@ enum class CompositeOp : std::uint8_t
     Blend = 2,    // A to B by the blend (or the weight Field's influence)
     Max = 3,      // the sample with the stronger influence
     Min = 4,      // the sample with the weaker influence
+    Carry = 5,    // everything before this step is read where the velocity of b has carried it from (Carry Field, #455)
+};
+
+// The answer of a Field that masks (Multiply, its b) or weighs (Blend, its weight).
+enum class CompositeBy : std::uint8_t
+{
+    Influence = 0,
+    Density = 1,
+    Temperature = 2,
 };
 
 inline constexpr std::uint32_t kLbNoField = 0xffffffffu;
@@ -110,14 +119,20 @@ inline constexpr std::uint32_t kLbNoField = 0xffffffffu;
 // selfOnly Collect Libera Particles of the same instance reads such a source. Authors cannot type it.
 inline const std::string kLbInternalTag{"_libera"};
 
-// One fold of a Composite Field: result = op(result, sample of b), at weight's influence (Blend) when
+// One reading of a Composite Field: result = op(result, sample of b), at what weight answers (Blend) when
 // weight is a Field, else at blend. b and weight are never Composite (the compiler flattens chains through A).
+// Carry: blend is its seconds, and the bind sets phase, how far it is through them (0..1). At most one step of a list is a
+// Carry, as everything before it is read twice.
 struct CompositeStep final
 {
     CompositeOp op = CompositeOp::Add;
     std::uint32_t b = 0, weight = kLbNoField;
     double blend = 0.5;
+    CompositeBy by = CompositeBy::Influence;
+    double phase = 0;
 };
+inline constexpr std::size_t kLbMaxCompositeSteps = 8;
+inline constexpr double kLbMaxCarrySeconds = 60;
 
 enum class Pattern : std::uint8_t
 {
@@ -242,6 +257,7 @@ struct Definition final
     // (0 = the whole reach), the reach growing by growth m/s, and delay seconds before the Field starts.
     double shell = 0, growth = 0, delay = 0;
     // Collect Libera Particles: only this instance's own sources (Derived Fields read the effect's own lines).
+    // Collect Libera Fluids: the one fluid of the scope that owns this Local Field (#455): a wire from a Fluid 2D / 3D.
     bool selfOnly = false;
     // Curve Field (#105): flow along and swirl around the nearest line (selfOnly collects only).
     double flow = 0, swirl = 0;
@@ -358,7 +374,8 @@ struct Attractor final
 };
 
 // A tagged engine fluid this frame (§7.1): a coarse grid, cell centers at grid coordinates i + 0.5.
-// cells: 4 floats a cell (velocity xyz along the world axes in m/s, density), x fastest; empty: it stands still.
+// cells: 4 floats a cell (velocity xyz along the world axes in m/s, density), x fastest; empty: it stands still. When
+// `packed`, the fourth holds density and temperature (gpu::packFluidCell).
 // The CPU reads these cells. A GPU reader gets the grid by a copy on the GPU (#455): `grid` names it in the whole process
 // (0: the engine makes none), and the block of a reader only keeps a place for gpuDims cells.
 struct Fluid final
@@ -368,6 +385,8 @@ struct Fluid final
     Matrix worldToGrid = kLbIdentity; // world position -> continuous grid coordinates (0..dims)
     std::array<std::int64_t, 3> dims{};
     std::vector<float> cells;
+    bool packed = false;
+    std::uint64_t scope = 0; // the instance of a Spawnable Group that it plays in (its scope tag; 0 = the root)
     std::uint32_t *readers = nullptr; // takes FluidReader bits when a Collect Libera Fluids definition took it in a bind
     std::uint32_t grid = 0;
     std::array<std::uint32_t, 3> gpuDims{};
@@ -541,6 +560,10 @@ struct Sample final
     double channels[4]{};
     // CollectParticles, Points shape: the nearest point's carried colour (8 bits a lane, as on the GPU).
     double color[4]{};
+    // Fluid and Particle Fields: the density, not cut at 1. Every other kind: its influence.
+    double density = 0;
+    // Fluids that burn; 0 for every other kind.
+    double temperature = 0;
 };
 
 // Carried colours travel as RGBA8 on the CPU and the GPU alike, so both read the same values.
@@ -562,7 +585,8 @@ void unpackColor(std::uint32_t packed, double rgba[4]) noexcept;
 //     18 combine, 19 strength, 20 lingering wind block offset (0 none), 21 flow, 22 swirl (Derived),
 //     23 velocities of the segments (flag 8): 8 floats each (at a.xyz, 0, at b.xyz, 0). A lingering wind block:
 //     origin.xyz, cell, dims.xyz (words), 0, then 4 floats per cell (xyz, 0).
-//   Composite: 4 step count, 5 steps (4 words: op, b, weight or kLbNoField, blend), 6 first.
+//   Composite: 4 step count, 5 steps (4 words: op + 256 * by, b, weight or kLbNoField, blend; Carry: 5, b, phase, seconds),
+//     6 first, 7 the number of the Carry step (from 1, 0 = none).
 //   Procedural: 1 pattern, 3 radius, 4..6 end, 8..10 origin, 11 frequency, 12 octaves, 13 seed,
 //     14 speed, 15 falloff, 17 time, 19 strength.
 //   Simulation: 19 strength, 20 the velocity grid as a lingering wind block.
@@ -570,7 +594,8 @@ void unpackColor(std::uint32_t packed, double rgba[4]) noexcept;
 //   Gather (Particle Field) packs as CollectFluids (kind word 8) with its one grid.
 //   CollectFluids: 4 fluid count, 5 fluid headers (28 words each, world_field_pack::kLbFluidHeaderWords: world-to-grid
 //     rows 0..2 as 12 floats, dims.xyz, cells offset (0: it stands still), then the rows that turn a cell's velocity to
-//     the world, 3 floats and a 0 each), 19 strength; cells 4 floats each (velocity xyz, density).
+//     the world, 3 floats and a word each: kLbFluidPackedWord, 0, 0), 19 strength; cells 4 floats each (velocity xyz, density
+//     or packFluidCell).
 //   Data: points 4 words (xyz, carried colour RGBA8); segments 8 floats (a.xyz, start length,
 //   b.xyz, 0); attractors 24 floats (xyz, radius, axis0.xyz, strength,
 //   axis1.xyz, shape, axis2.xyz, force mode, extent.xyz, shell, direction.xyz, 0
@@ -598,7 +623,9 @@ enum Needs : std::uint32_t
     NeedVelocity = 1024,
     NeedColor = 2048,
     NeedChannels = 4096,
-    NeedAll = 8191,
+    NeedDensity = 8192,
+    NeedTemperature = 16384,
+    NeedAll = 32767,
 };
 
 // Samples at a position in the consumer's effect space. Directions, points and
@@ -717,9 +744,11 @@ class Frame final
     // Resolves every definition of one consumer (one CPU particle world) at
     // effect time `time`. memory (one per definition) is updated for the
     // definitions that remember. place: where the definitions stand, when that is not the consumer's own space (#377: a
-    // placed effect's Fields stay where it started).
+    // placed effect's Fields stay where it started). scopes: the scope tags of the consumer, nearest first up to the root
+    // (null: it is the root).
     const View *bind(const void *consumer, EffectId instance, const std::vector<Definition> &definitions, const Matrix &world,
-                     double time = 0, std::vector<Memory> *memory = nullptr, const Matrix *place = nullptr);
+                     double time = 0, std::vector<Memory> *memory = nullptr, const Matrix *place = nullptr,
+                     const std::vector<std::uint64_t> *scopes = nullptr);
     std::size_t sourceCount() const noexcept { return sourceCount_; }
     // W7b: published Fields matching the tags, read at a world position (engine
     // queries between frames; Libera Field Receiver). World space.

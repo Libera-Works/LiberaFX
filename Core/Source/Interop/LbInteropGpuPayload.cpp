@@ -711,6 +711,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_fluid2d_settings(
     full.colorB = s.colorB;
     full.colorA = s.colorA;
     full.exposureCompensation = s.exposureCompensation;
+    full.fieldDepth = s.fieldDepth;
     full.forceCount = s.forceCount;
     full.worldForceCount = s.worldForceCount;
     copyForces(s.forces.data(), s.forceCount, full.forces);

@@ -216,7 +216,7 @@ bool FLiberaWorldFieldTest::RunTest(const FString &)
                 TestTrue(TEXT("GPU and CPU read the same Ki"), gpuClose(gpuColor.X, ki.X) && gpuClose(gpuColor.Y, ki.Y) &&
                                                                   gpuClose(gpuColor.Z, ki.Z) && gpuClose(gpuColor.W, ki.W));
                 TestTrue(TEXT("GPU Ki nearest point is the Aura particle at x = 4"), gpuClose(particle.size[0], 4));
-                // Field kinds (docs/design/field-kinds.md): Size.y = Force x of Kinds = (Noise x Bounds) + Slope,
+                // Field kinds (docs/design/field-kinds.md): Size.y = Force x of Kinds, a chain of every combination,
                 // as the CPU computes it (world-field-kinds.txt). Noise is float on both sides: 1e-3.
                 FString kindsText;
                 if (TestTrue(TEXT("Read world-field-kinds.txt"),

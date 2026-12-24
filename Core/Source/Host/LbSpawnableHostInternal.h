@@ -473,7 +473,10 @@ struct SpawnableHost::Impl final {
   std::uint32_t valuedSignalFirings = 0;
   std::uint64_t valuedSignalRejects = 0;
   mutable std::vector<std::pair<std::uint64_t, const InstanceInfo *>> captureOwners;
+  void gatherFieldOwners() const; // fills captureOwners
+  auto findFieldOwner(std::uint64_t tag) const noexcept -> const InstanceInfo *; // null: none, or the root
   mutable std::vector<double> captureScopeTimes;
+  mutable std::vector<std::uint64_t> bindScopes;
   CpuParticleWorld::FieldTruncations retiredTruncations{};
   EngineStatistics engineStatistics{};
   // Up to the last counter that an engine adds to: a counter of Core's own costs a host nothing here.
@@ -627,6 +630,7 @@ struct SpawnableHost::Impl final {
   // that removes every source.
   struct FieldSourceScope {
     std::uint64_t effect = 0; // InstanceInfo::fieldEffect; 0 = the effect that the host plays
+    std::uint64_t instance = 0; // InstanceInfo::scopeTag; 0 = the root scope
     bool known = false;
   };
   // Says once a process that an engine registers sources without a scope although a placed effect has Fields of its own.

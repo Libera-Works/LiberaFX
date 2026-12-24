@@ -190,7 +190,7 @@ void CpuParticleWorld::Impl::tellTooLargeToLinger()
 // Bindings resolve once in effect world; each system samples them through its own Draw Matrix (#92).
 // The GPU block keeps an identity header: engines set each GPU consumer's matrix (LbWorldFieldPack.h).
 void CpuParticleWorld::bindWorldFields(world_field::Frame* frame, world_field::EffectId instance, double time,
-    const double* fieldWorld, const double* fieldPlace)
+    const double* fieldWorld, const double* fieldPlace, const std::vector<std::uint64_t>* scopes)
 {
     auto world = world_field::kLbIdentity;
     if (fieldWorld) std::copy_n(fieldWorld, 16, world.data());
@@ -202,7 +202,8 @@ void CpuParticleWorld::bindWorldFields(world_field::Frame* frame, world_field::E
         impl_->fieldMemory.resize(impl_->worldFields.size());
         auto place = world_field::Matrix{};
         if (fieldPlace) std::copy_n(fieldPlace, 16, place.data());
-        view = frame->bind(this, instance, impl_->worldFields, world, time, &impl_->fieldMemory, fieldPlace ? &place : nullptr);
+        view = frame->bind(this, instance, impl_->worldFields, world, time, &impl_->fieldMemory, fieldPlace ? &place : nullptr,
+            scopes);
         // #128: count every bind that left sources out; truncation is never silent.
         if (view && view->bindings)
             for (const auto& binding : *view->bindings)

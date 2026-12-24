@@ -86,6 +86,8 @@
   "Fluid.ColorB": "Colour B (0 to 1)",
   "Fluid.ColorA": "Opacity (0 to 1)",
   "Fluid.ExposureCompensation": "Exposure compensation (0-1)",
+  "Fluid.FieldDepth": "Depth as a Field (m)",
+  "Fluid.FieldDepthHint": "How thick the fluid is for those who read it as a Field, across its plane. 0: particles read it at any distance from the plane.",
   "Fluid.ExposureCompensationHint": "0: the fluid follows the camera's exposure, as a campfire does. 1: it looks the same at every exposure, as magic fire may. Changes the picture in Unreal and in Unity with URP (Post Exposure); Godot draws the fluid as an unlit material, which the camera's exposure setting does not change.",
   "Fluid.Scale": "Draw scale",
   "Fluid.Pass.Clear": "Clear pressure",

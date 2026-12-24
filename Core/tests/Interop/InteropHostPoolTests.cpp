@@ -1,4 +1,5 @@
 #include "liberafx/LiberaFX.h"
+#include "liberafx/engine/Fields/LbFluidField.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include <cstdint>
 #include <algorithm>
@@ -232,7 +233,7 @@ void reuseFixtures(const std::string& root)
         const double box[3]={-2,-2,-2}, size[3]={4,4,4};
         const std::uint32_t dims[3]={2,2,2};
         auto cells=std::vector<float>(8*4);
-        for (auto cell=0u;cell<8;++cell) { cells[cell*4]=3; cells[cell*4+1]=1; cells[cell*4+3]=1; }
+        for (auto cell=0u;cell<8;++cell) { cells[cell*4]=3; cells[cell*4+1]=1; cells[cell*4+3]=liberafx::gpu::packFluidCell({1,0}); }
         const double domainToEffect[16]={1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
         check(libera_spawnable_host_set_fluid_field_source(host,8,tags,1,domainToEffect,box,size,dims,cells.data()));
         check(libera_spawnable_host_set_owner_matrix(host,ownerMatrix));

@@ -3,7 +3,7 @@ namespace LiberaFx.Converter.Gpu;
 /// <summary>
 /// World Field reads in GPU programs (#82 W6-1). <c>worldField("Pull:force", position)</c> reads an
 /// output of a Field from the effect's Field Graph, like the CPU World Field node. The output
-/// selectors match the native op (influence 0 … capture order 19, velocity 20, color 23, channels 27); Direction,
+/// selectors match the native op (influence 0 … capture order 19, velocity 20, color 23, channels 27, density 31, temperature 32); Direction,
 /// Nearest Point, Force, Tangent and Velocity are Float3, Color and Channels Float4, the rest Float. Positions and results are in simulation space.
 /// </summary>
 public static class GpuWorldFields
@@ -12,7 +12,7 @@ public static class GpuWorldFields
     {
         ["influence"] = 0, ["inside"] = 1, ["distance"] = 2, ["count"] = 3, ["direction"] = 4, ["nearest"] = 7,
         ["force"] = 10, ["along"] = 13, ["tangent"] = 14, ["captured"] = 17, ["sinceCaptured"] = 18, ["captureOrder"] = 19,
-        ["velocity"] = 20, ["color"] = 23, ["channels"] = 27
+        ["velocity"] = 20, ["color"] = 23, ["channels"] = 27, ["density"] = 31, ["temperature"] = 32
     };
 
     public static bool IsVector(int selector) => selector is 4 or 7 or 10 or 14 or 20;

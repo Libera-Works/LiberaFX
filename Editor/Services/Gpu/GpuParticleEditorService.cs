@@ -198,7 +198,7 @@ public static class GpuParticleEditorService
     private static GpuEditorState InitialState(Guid id, GraphNodeKind kind) => IsFluid3D(kind)
         ? new() { Fluid3D = Fluid3DPresets.Create(Fluid3DModel.Smoke) } : IsFluid(kind) ? new()
     {
-        Fluid2D = new(),
+        Fluid2D = new() { FieldDepth = 0 },
         FluidRenderer = new(Fluid2DPresets.RendererMaterial(Fluid2DModel.Smoke), 1)
     } : new()
     {
@@ -552,7 +552,7 @@ public static class GpuParticleEditorService
         if (edit.Action == "fluid-settings" && state.Fluid2D is not null)
         {
             var fluid = edit.Fluid2D ?? throw new ArgumentException("Fluid settings are required.");
-            return state with { Fluid2D = fluid,
+            return state with { Fluid2D = fluid with { FieldDepth = fluid.FieldDepth ?? state.Fluid2D.FieldDepth ?? 0 },
                 FluidRenderer = new(Fluid2DPresets.RendererMaterial(fluid.Model), state.FluidRenderer?.SizeScale ?? 1) };
         }
         if ((edit.Action is "fluid-force-add" or "fluid-force-update" or "fluid-force-remove") && state.Fluid2D is { } forceSettings)

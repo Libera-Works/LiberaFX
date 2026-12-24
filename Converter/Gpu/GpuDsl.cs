@@ -503,7 +503,7 @@ public static class GpuDsl
             {
                 // W6-1: worldField("Field:output", position) reads a Field of the effect's Field Graph.
                 if (c.Arguments.Count != 1 || c.Parameter is null || !GpuWorldFields.TryParse(c.Parameter, out var fieldName, out var selector))
-                    throw Error("worldField needs \"Field:output\" (influence, inside, distance, count, direction, nearest, force, along, tangent, captured, sinceCaptured or captureOrder) and one position.", c.Span, id);
+                    throw Error("worldField needs \"Field:output\" (influence, inside, distance, count, direction, nearest, force, along, tangent, captured, sinceCaptured, captureOrder, velocity, density, temperature, color or channels) and one position.", c.Span, id);
                 var position = Expression(c.Arguments[0]);
                 if (position.Type != GpuType.Float3)
                     throw Error("worldField positions must be Float3 simulation-space positions.", c.Span, id, position.Id);

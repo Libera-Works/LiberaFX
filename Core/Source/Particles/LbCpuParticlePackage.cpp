@@ -145,6 +145,7 @@ static auto readTags(Reader& reader, std::vector<std::string>& tags) -> bool
 // count (1..8), steps (u8 op, u32 b, u32 weight or kLbNoField, f64 blend); Procedural: u8 pattern, f64 frequency,
 // u32 octaves, f64 speed, u32 seed, f64 end xyz, f64 falloff; Simulation: u8 solver, f64 cell, decay, diffusion,
 // u32 source or kLbNoField. A selfOnly (Derived) collect then has f64 flow, f64 swirl (Curve Field, #105);
+// selfOnly 1 of a Collect Libera Fluids (#455) is the row of a Fluid 2D / 3D: that one fluid, by its internal tag;
 // selfOnly 2 is a Line Velocity Field (#350): the effect's own lines, a ribbon, and nothing more to read.
 // Particle Field (#120, docs/design/field-kinds.md §10.6): u8 source (0 CPU, 1 GPU), u8 channel (0 density, 1 velocity,
 // 2 attribute), u32 a CPU source's first custom channel, u8 its lanes (1-3, attribute only), f64 cell, f64 full density.
@@ -170,7 +171,8 @@ static auto readGather(Reader& reader, world_field::Definition& field) -> bool
 static auto readFieldKind(Reader& reader, world_field::Definition& field, std::uint32_t kLbFieldCount) -> bool
 {
     auto selfOnly = std::uint8_t{};
-    if (!reader.u8(selfOnly) || selfOnly > 2 || (selfOnly && field.kind != world_field::Kind::CollectParticles)) return false;
+    if (!reader.u8(selfOnly) || selfOnly > 2 || (selfOnly && field.kind != world_field::Kind::CollectParticles &&
+        (selfOnly != 1 || field.kind != world_field::Kind::CollectFluids))) return false;
     field.selfOnly = selfOnly != 0;
     field.lineVelocity = selfOnly == 2;
     if (field.lineVelocity) return field.shape == world_field::Shape::Ribbon;
@@ -179,15 +181,18 @@ static auto readFieldKind(Reader& reader, world_field::Definition& field, std::u
     if (field.kind == world_field::Kind::Composite)
     {
         auto steps = std::uint32_t{};
-        if (!reader.u32(field.first) || field.first >= kLbFieldCount || !reader.u32(steps) || steps < 1 || steps > 8) return false;
+        if (!reader.u32(field.first) || field.first >= kLbFieldCount || !reader.u32(steps) || steps < 1 ||
+            steps > world_field::kLbMaxCompositeSteps) return false;
         field.steps.resize(steps);
+        auto carries = 0;
         for (auto& step : field.steps)
         {
-            auto op = std::uint8_t{};
-            if (!reader.u8(op) || op > 4 || !reader.u32(step.b) || step.b >= kLbFieldCount || !reader.u32(step.weight) ||
-                (step.weight != world_field::kLbNoField && step.weight >= kLbFieldCount) || !finite(step.blend, 0, 1))
+            auto op = std::uint8_t{}, by = std::uint8_t{};
+            if (!reader.u8(op) || op > 5 || !reader.u8(by) || by > 2 || !reader.u32(step.b) || step.b >= kLbFieldCount || !reader.u32(step.weight) ||
+                (step.weight != world_field::kLbNoField && step.weight >= kLbFieldCount) || !finite(step.blend, op == 5 ? 1e-3 : 0, op == 5 ? world_field::kLbMaxCarrySeconds : 1) || (op == 5 && ++carries > 1))
                 return false;
             step.op = static_cast<world_field::CompositeOp>(op);
+            step.by = static_cast<world_field::CompositeBy>(by);
         }
     }
     else if (field.kind == world_field::Kind::Procedural)
@@ -317,7 +322,7 @@ static auto readLocalFields(Reader& reader, std::vector<world_field::Definition>
         const auto kind = field.kind;
         const auto allowed = kind == world_field::Kind::PublishAttractor || kind == world_field::Kind::Composite ||
             kind == world_field::Kind::Procedural || kind == world_field::Kind::Sdf || kind == world_field::Kind::Gather ||
-            (kind == world_field::Kind::CollectParticles && field.selfOnly);
+            ((kind == world_field::Kind::CollectParticles || kind == world_field::Kind::CollectFluids) && field.selfOnly);
         if (!allowed || !field.publishTags.empty() || field.physics || field.linger != 0) return false;
         field.local = true;
     }

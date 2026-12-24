@@ -79,6 +79,7 @@ Local Field グラフには、World Field のグラフと同じ Field のノー�
 | **Primitive Field** | 引き寄せる・向きに押す・渦を巻く球、箱、カプセル。Shell・Growth・Delay で衝撃波も作れます。 |
 | **Procedural Field** | ノイズ、グラデーション、放射状の押し出し。 |
 | **Composite Field** | 2 つの Field をワイヤで合成（Add・Multiply・Blend・Max・Min）。 |
+| **Carry Field** | 流体など、別の Field の流れに運ばれる Field。 |
 | **SDF Field** | 形、または Bake 済みの SDF までの符号付き距離。 |
 | **Derived Field** | このスコープの線（CPU パーティクルのリボン、トポロジー、曲線の Point Set）。 |
 | **Line Velocity Field** | このスコープのトポロジーの線が動く速さ（[例](fields.md#carried-by-a-ribbon)）。 |

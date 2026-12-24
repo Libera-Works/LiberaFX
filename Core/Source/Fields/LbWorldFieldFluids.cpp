@@ -34,8 +34,8 @@ Matrix multiply(const Matrix &a, const Matrix &b) noexcept
     return out;
 }
 
-// Trilinear lookup of one fluid at grid coordinates g (cell centers at i + 0.5): velocity and density.
-void lookup(const Fluid &fluid, const double g[3], double velocity[3], double &density) noexcept
+// Trilinear lookup of one fluid at grid coordinates g (cell centers at i + 0.5): velocity, density and temperature.
+void lookup(const Fluid &fluid, const double g[3], double velocity[3], double &density, double &temperature) noexcept
 {
     double u[3];
     std::int64_t i0[3];
@@ -46,7 +46,7 @@ void lookup(const Fluid &fluid, const double g[3], double velocity[3], double &d
         u[k] -= static_cast<double>(i0[k]);
     }
     velocity[0] = velocity[1] = velocity[2] = 0;
-    density = 0;
+    density = temperature = 0;
     if (fluid.cells.empty()) return;
     for (auto corner = 0; corner < 8; ++corner)
     {
@@ -61,7 +61,9 @@ void lookup(const Fluid &fluid, const double g[3], double velocity[3], double &d
         if (weight == 0) continue;
         const auto index = static_cast<std::size_t>((c[2] * fluid.dims[1] + c[1]) * fluid.dims[0] + c[0]) * 4;
         for (auto k = 0; k < 3; ++k) velocity[k] += weight * fluid.cells[index + static_cast<std::size_t>(k)];
-        density += weight * fluid.cells[index + 3];
+        const auto state = fluid.packed ? gpu::unpackFluidCell(fluid.cells[index + 3]) : gpu::FluidCellState{fluid.cells[index + 3], 0};
+        density += weight * state.density;
+        temperature += weight * state.temperature;
     }
 }
 } // namespace world_field_fluids_detail
@@ -104,19 +106,29 @@ bool makeFluid(const Matrix &domainToWorld, const double boxMin[3], const double
         transformVector(domainToWorld, local, world);
         auto *target = out.cells.data() + cell * 4;
         for (auto k = 0; k < 3; ++k) target[k] = static_cast<float>(world[k]);
-        target[3] = std::max(0.0f, in[3]);
+        target[3] = in[3];
     }
+    out.packed = true;
     return true;
 }
 
-void bindFluids(const Definition &definition, const std::vector<std::shared_ptr<const Fluid>> &fluids, EffectId instance,
-                Binding &binding)
+bool internalOnly(const std::vector<std::string> &tags) noexcept
 {
+    return !tags.empty() && std::all_of(tags.begin(), tags.end(), [](const std::string &tag) { return tagMatches(tag, kLbInternalTag); });
+}
+
+void bindFluids(const Definition &definition, const std::vector<std::shared_ptr<const Fluid>> &fluids, EffectId instance,
+                const std::vector<std::uint64_t> *scopes, Binding &binding)
+{
+    const auto depth = std::size_t{definition.localDepth};
+    if (definition.selfOnly && depth >= (scopes ? scopes->size() : 1)) return; // this scope cannot read it
+    const auto scope = scopes && definition.selfOnly ? (*scopes)[depth] : 0;
     const auto limit = std::min<std::uint32_t>(definition.maxSources, kLbMaxFluidsPerField);
     binding.gpu = definition.gpu;
     for (const auto &fluid : fluids)
     {
         if (definition.excludeSelf && fluid->instance == instance) continue;
+        if (definition.selfOnly ? fluid->instance != instance || fluid->scope != scope : internalOnly(fluid->tags)) continue;
         if (!queryMatches(definition.mode, definition.queryTags, fluid->tags)) continue;
         if (binding.fluids.size() >= limit)
         {
@@ -132,7 +144,7 @@ void bindFluids(const Definition &definition, const std::vector<std::shared_ptr<
 void sampleFluids(const Binding &binding, const double p[3], Sample &result, double direction[3], double force[3],
                   double velocity[3]) noexcept
 {
-    auto inside = 0.0, density = 0.0;
+    auto inside = 0.0, density = 0.0, temperature = 0.0;
     for (const auto &fluid : binding.fluids)
     {
         double g[3];
@@ -140,10 +152,11 @@ void sampleFluids(const Binding &binding, const double p[3], Sample &result, dou
         auto contained = true;
         for (auto k = 0; k < 3 && contained; ++k) contained = g[k] >= 0 && g[k] <= static_cast<double>(fluid->dims[k]);
         if (!contained) continue;
-        double v[3], d = 0;
-        lookup(*fluid, g, v, d);
+        double v[3], d = 0, t = 0;
+        lookup(*fluid, g, v, d, t);
         for (auto k = 0; k < 3; ++k) velocity[k] += v[k];
         density = std::max(density, d);
+        temperature += t;
         inside += 1;
     }
     const auto speed = std::sqrt(velocity[0] * velocity[0] + velocity[1] * velocity[1] + velocity[2] * velocity[2]);
@@ -156,6 +169,8 @@ void sampleFluids(const Binding &binding, const double p[3], Sample &result, dou
     result.count = inside;
     result.distance = inside > 0 ? 0 : binding.radius;
     result.influence = std::min(1.0, density);
+    result.density = density;
+    result.temperature = temperature;
 }
 
 void packFluids(const Binding &binding, std::vector<std::uint32_t> &out, std::size_t base, std::vector<FluidGridWant> &wants)

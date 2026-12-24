@@ -65,14 +65,15 @@ auto SpawnableHost::setFieldSourceScope(FieldSourceKind kind, std::uint32_t sour
                        : kind == FieldSourceKind::Fluid   ? of(host.fluidFieldSources)
                                                           : of(host.particleFieldSources);
   if (!target) return Result::NotReady; // not registered yet
-  auto effect = std::uint64_t{};
+  auto effect = std::uint64_t{}, tag = std::uint64_t{};
   if (scope.kind == SpawnableScopeKind::Instance) {
     const auto state = host.findTemplate(scope.containerId);
     const auto instance = state ? host.findInstance(*state, scope.instanceId) : nullptr;
     if (!instance) return Result::InvalidHandle;
     effect = instance->fieldEffect;
+    tag = instance->scopeTag;
   }
-  *target = {effect, true};
+  *target = {effect, tag, true};
   return Result::Ok;
 }
 

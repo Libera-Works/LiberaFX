@@ -70,7 +70,9 @@ public sealed partial class GraphWorkspaceViewModel
     }
 
     private static IReadOnlyList<string> LocalNames(LocalFieldScope scope) =>
-        scope.VisibleKinds().Select(item => FieldName(item.Node)).Where(name => name.Length > 0).Distinct(StringComparer.Ordinal).ToArray();
+        scope.VisibleKinds().Select(item => FieldName(item.Node))
+            .Concat(scope.VisibleFields().Where(item => WorldFieldTable.IsFluid(item.Field.Node.Kind.Value)).Select(item => item.Field.Node.Name.Trim()))
+            .Where(name => name.Length > 0).Distinct(StringComparer.Ordinal).ToArray();
 
     internal static string FieldName(GraphNodeSnapshot node) =>
         node.Parameters?.FirstOrDefault(parameter => parameter.Id == "fieldName")?.Value is { ValueKind: JsonValueKind.String } value
@@ -79,6 +81,7 @@ public sealed partial class GraphWorkspaceViewModel
     /// <summary>
     /// The lag note of a CPU World Field node that reads a Local Field (#120): a Derived or Line Velocity Field of the reader's
     /// own particles reads them as of the frame start (the previous frame, field-core PreviousFrame): one frame late.
+    /// A Field that is a fluid, or has one behind its wires (#455), is read back from the GPU for the CPU.
     /// Empty when the read has no extra lag.
     /// </summary>
     public string LocalFieldLagSummary(GraphNodeViewModel reader)
@@ -89,10 +92,15 @@ public sealed partial class GraphWorkspaceViewModel
             return string.Empty;
         var snapshot = _document._rootSnapshot;
         var tree = LocalFieldScopes.Build(snapshot, "Root");
-        if (LocalFieldScopes.ScopeOfPath(tree, _graphPath) is not { } scope ||
-            scope.VisibleKinds().FirstOrDefault(item => FieldName(item.Node) == name).Node is not { } field)
-            return string.Empty;
+        if (LocalFieldScopes.ScopeOfPath(tree, _graphPath) is not { } scope) return string.Empty;
+        var found = scope.VisibleKinds().FirstOrDefault(item => FieldName(item.Node) == name);
+        var fluid = scope.VisibleFields().FirstOrDefault(item => WorldFieldTable.IsFluid(item.Field.Node.Kind.Value) && item.Field.Node.Name.Trim() == name);
+        if ((found.Node ?? fluid.Field?.Node) is not { } field) return string.Empty;
         var text = LiberaFx.Services.Settings.LocalizationService.Shared;
+        var fluids = WorldFieldTable.FluidsBehind((found.Scope ?? fluid.Scope).Container!.ChildGraph!, field.Id);
+        if (fluids.Count > 0)
+            return text.Get("LocalField.Lag.Fluid", LiberaFx.Services.Gpu.GpuFluidField.MinimumLatencyFrames, LiberaFx.Services.Gpu.GpuFluidField.MaximumLatencyFrames,
+                Math.Round(fluids.Sum(LiberaFx.Services.Gpu.GpuFluidField.TransferBytesOf) / 1024.0, 1));
         if (field.Kind.Value == WorldFieldTable.GatherKind)
             return ParticleFieldLag(snapshot, field);
         if (WorldFieldTable.ReadsLines(field.Kind.Value))

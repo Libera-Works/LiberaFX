@@ -31,6 +31,7 @@ internal static partial class WorldFieldTests
             GpuFluidField.FactorFor(1024, 1024, 1) == 16 && GpuFluidField.FactorFor(256, 256, 256) == 8 && GpuFluidField.FactorFor(100, 30, 1) == 2,
             "The coarse factor keeps the grid within 64 cells an axis and 32768 cells.");
         VerifyFluidGridLimits();
+        FluidRows();
         var carry = SpawnableGroupPackage.Compile(ParticleSamples.Create("FieldFluidCarry"));
         using (var gpu = JsonDocument.Parse(carry.RootGpuPrograms))
         {
@@ -53,8 +54,8 @@ internal static partial class WorldFieldTests
             Require(gpu.RootElement.GetProperty("fluidPrograms")[0].TryGetProperty("fieldGrid", out _) &&
                 gpu.RootElement.GetProperty("fluid3DPrograms")[0].GetProperty("fieldGrid").GetProperty("factor").GetInt32() == 1,
                 "The engine fixture delivers both fluids' grids.");
-        foreach (var cpu in new[] { false, true })
-            Require(SpawnableGroupPackage.Compile(GpuFluidFixture(cpu)).RootGpuPrograms.Length != 0, "The fixture of the GPU readers compiles.");
+        foreach (var (cpu, wire) in new[] { (false, false), (true, false), (false, true) })
+            Require(SpawnableGroupPackage.Compile(GpuFluidFixture(cpu, wire)).RootGpuPrograms.Length != 0, "The fixture of the GPU readers compiles.");
         // The editor badge of Collect Libera Fluids: this effect's matching fluids and their bytes a frame.
         {
             var fixture = FluidFieldFixture();
@@ -75,13 +76,17 @@ internal static partial class WorldFieldTests
         {
             var set = Marshal.GetDelegateForFunctionPointer<SetFluidSource>(NativeLibrary.GetExport(library, "libera_spawnable_host_set_fluid_field_source"));
             double[] identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
-            Check(set(host, 7, ["Libera.Smoke"], 1, identity, [0, -.5, -.5], [4, 1, 1], [2, 1, 1], [1, 0, 0, .5f, 3, 0, 0, 2]));
+            Check(set(host, 7, ["Libera.Smoke"], 1, identity, [0, -.5, -.5], [4, 1, 1], [2, 1, 1], [1, 0, 0, FluidCell(.5f), 3, 0, 0, FluidCell(2)]));
         });
         Require(Close(one[0], 1) && Close(one[1], 2) && Close(one[2], .5) && one[3] == 1 && Close(two[0], 2) && Close(two[2], 1),
             $"Particles read a fluid's grid: {string.Join(", ", one)} / {string.Join(", ", two)}");
         var (none, _) = Leaves(reader, 3);
         Require(none[0] == 0 && none[3] == 0, "Without a fluid the Field is empty.");
     }
+
+    // The fourth number of a fluid's coarse cell: density and temperature (liberafx::gpu::packFluidCell), here without temperature.
+    private static float FluidCell(float density) =>
+        BitConverter.UInt32BitsToSingle(0x40000000u | ((BitConverter.SingleToUInt32Bits(density) - 0x38000000u) >> 13 << 15));
 
     // The engine fixture: Leaf reads Flow, which collects a Fluid 2D (Libera.Ink) and a Fluid 3D (Libera.Smoke).
     internal static GraphSnapshot FluidFieldFixture()

@@ -51,6 +51,8 @@ void combine(Sample &a, const Sample &b, CompositeOp op, double t) noexcept
             a.velocity[k] += b.velocity[k];
         }
         a.influence = std::max(a.influence, b.influence);
+        a.density = std::max(a.density, b.density);
+        a.temperature += b.temperature;
         a.inside = std::max(a.inside, b.inside);
         a.count += b.count;
         a.distance = std::min(a.distance, b.distance);
@@ -58,13 +60,15 @@ void combine(Sample &a, const Sample &b, CompositeOp op, double t) noexcept
     }
     case CompositeOp::Multiply:
     {
-        const auto mask = b.influence;
+        const auto mask = t;
         for (auto k = 0; k < 3; ++k)
         {
             a.force[k] *= mask;
             a.velocity[k] *= mask;
         }
         a.influence *= mask;
+        a.density *= mask;
+        a.temperature *= mask;
         a.inside = std::min(a.inside, b.inside);
         break;
     }
@@ -76,6 +80,8 @@ void combine(Sample &a, const Sample &b, CompositeOp op, double t) noexcept
         lerp3(a.force, mixed.force, b.force, t);
         lerp3(a.velocity, mixed.velocity, b.velocity, t);
         a.influence = mixed.influence + (b.influence - mixed.influence) * t;
+        a.density = mixed.density + (b.density - mixed.density) * t;
+        a.temperature = mixed.temperature + (b.temperature - mixed.temperature) * t;
         a.inside = mixed.inside + (b.inside - mixed.inside) * t;
         a.count = mixed.count + (b.count - mixed.count) * t;
         a.distance = mixed.distance + (b.distance - mixed.distance) * t;
@@ -88,6 +94,8 @@ void combine(Sample &a, const Sample &b, CompositeOp op, double t) noexcept
         break;
     case CompositeOp::Min:
         if (b.influence < a.influence) a = b;
+        break;
+    case CompositeOp::Carry: // no fold: sample() moves the place
         break;
     }
     a.overBudget = overBudget;

@@ -202,6 +202,7 @@ struct Buffers final
 };
 inline Buffers bound;
 inline auto LiberaWorldFieldRead(uint, uint, const float3&) -> float4 { return {}; }
+inline auto LiberaWorldFieldPackDensity(float density, float) -> float { return density; }
 inline auto add(uint& value, uint more) -> uint
 {
     const auto before = value;

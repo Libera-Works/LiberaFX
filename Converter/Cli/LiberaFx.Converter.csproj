@@ -156,6 +156,7 @@
     <Compile Include="..\..\Editor\Models\Graph\SpawnableGroupSchema.cs" Link="Models\SpawnableGroupSchema.cs" />
     <Compile Include="..\..\Editor\Models\Graph\EffectNodeSchema.cs" Link="Models\EffectNodeSchema.cs" />
     <Compile Include="..\..\Editor\Models\Graph\EffectPlaceLowering.cs" Link="Models\EffectPlaceLowering.cs" />
+    <Compile Include="..\..\Editor\Models\Graph\FluidFieldDepth.cs" Link="Models\FluidFieldDepth.cs" />
     <Compile Include="..\..\Editor\Models\Graph\ParticleEmission.cs" Link="Models\ParticleEmission.cs" />
     <Compile Include="..\..\Editor\Models\Graph\EmissionEnds.cs" Link="Models\EmissionEnds.cs" />
     <Compile Include="..\..\Editor\Models\Graph\TemporalValueSchema.cs" Link="Models\TemporalValueSchema.cs" />
@@ -168,6 +169,7 @@
     <Compile Include="..\..\Editor\Models\Graph\CpuParticleNodeCatalog.cs" Link="Models\CpuParticleNodeCatalog.cs" />
     <Compile Include="..\Cpu\CpuParticleCompilation*.cs" Link="Services\%(Filename)%(Extension)" />
     <Compile Include="..\Cpu\WorldFieldTable.cs" Link="Services\WorldFieldTable.cs" />
+    <Compile Include="..\Cpu\WorldFieldTable.Fluids.cs" Link="Services\WorldFieldTable.Fluids.cs" />
     <Compile Include="..\Cpu\WorldFieldTable.Kinds.cs" Link="Services\WorldFieldTable.Kinds.cs" />
     <Compile Include="..\Cpu\WorldFieldTable.Sdf.cs" Link="Services\WorldFieldTable.Sdf.cs" />
     <Compile Include="..\Cpu\WorldFieldTable.Local.cs" Link="Services\WorldFieldTable.Local.cs" />

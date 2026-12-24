@@ -439,6 +439,8 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
 struct LiberaWorldFieldSample
 {
     float influence;
+    float density;
+    float temperature;
     float inside;
     float distance;
     float count;
@@ -462,6 +464,8 @@ LiberaWorldFieldSample LiberaWorldFieldEmptySample()
 {
     LiberaWorldFieldSample result;
     result.influence = 0.0;
+    result.density = 0.0;
+    result.temperature = 0.0;
     result.inside = 0.0;
     result.distance = 0.0;
     result.count = 0.0;
@@ -578,10 +582,10 @@ void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, i
     vec3 f = p - baseCell;
     ivec3 c = ivec3(baseCell);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
-    uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
 )LFX"
-R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+R"LFX(    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
+    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
     uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
     uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
@@ -661,9 +665,29 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     return sum;
 }
 
+// Density and temperature of a fluid's coarse cell in one float (liberafx::gpu::packFluidCell): 15 bits each.
+uint LiberaWorldFieldPackPart(float value)
+{
+    return value >= 0.000030517578125 ? (asuint(min(value, 65504.0)) + 0x1000u - 0x38000000u) >> 13u : 0u;
+}
+
+float LiberaWorldFieldPackDensity(float density, float temperature)
+{
+    return asfloat(0x40000000u | (LiberaWorldFieldPackPart(density) << 15u) | LiberaWorldFieldPackPart(temperature));
+}
+
+vec2 LiberaWorldFieldUnpackDensity(uint word)
+{
+    uint density = (word >> 15u) & 0x7fffu;
+    uint temperature = word & 0x7fffu;
+    return vec2(density == 0u ? 0.0 : asfloat((density << 13u) + 0x38000000u),
+        temperature == 0u ? 0.0 : asfloat((temperature << 13u) + 0x38000000u));
+}
+
 // Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
-// still), velocity-to-world rows 0..2) read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
-vec4 LiberaWorldFieldFluid(uint header, vec3 p)
+// still), velocity-to-world rows 0..2 with a word behind each: the first says that density and temperature share a float)
+// read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
+vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
     vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
@@ -680,6 +704,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
+    bool packed = LiberaWorldFieldWord(header + 19u) != 0u;
+    float heat = 0.0;
    for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
@@ -687,8 +713,13 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
         uint at = cells + cellIndex * 4u;
-        sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
+        uint word = LiberaWorldFieldWord(at + 3u);
+        vec2 state = packed ? LiberaWorldFieldUnpackDensity(word) : vec2(asfloat(word), 0.0);
+        float weight = w3.x * w3.y * w3.z;
+        sum += vec4(LiberaWorldFieldFloat3(at), state.x) * weight;
+        heat += state.y * weight;
     }
+    temperature += heat;
     return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
@@ -794,9 +825,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         LiberaWorldFieldWord(d + 14u));
 
     float influence = 0.0;
+    float fluidDensity = 0.0; // kind 8 only: not cut at 1
+    float temperature = 0.0;  // kind 8 only
     float inside = 0.0;
     float distanceOut = radius;
-    float found = 0.0;
+)LFX"
+R"LFX(    float found = 0.0;
     float along = 0.0;
     float captured = 0.0;
     float sinceCaptured = 0.0;
@@ -830,8 +864,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         }
         float best = 3.402823e38;
         uint nearest = 0u;
-)LFX"
-R"LFX(        float nearestT = 0.0;
+        float nearestT = 0.0;
         uint visited = 0u;
         bool overBudget = false;
         if (overlaps)
@@ -1041,7 +1074,8 @@ R"LFX(        float nearestT = 0.0;
                     vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
                         : (room.y <= room.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
                     vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
-                    vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
+)LFX"
+R"LFX(                    vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
                     normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
                     surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
                     gap = -dot(room, pick);
@@ -1074,8 +1108,7 @@ R"LFX(        float nearestT = 0.0;
                 best = gap;
                 worldNearest = surface;
                 worldDirection = normal;
-)LFX"
-R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
@@ -1211,14 +1244,13 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
     }
     else if (kind == 8u)
     {
-        // Fluid Field: the engines' fluid grids; velocities add, the strongest density is the influence.
-        float density = 0.0;
+        // Fluid Field: the engines' fluid grids; velocities and temperatures add, the strongest density is the influence.
        for (uint i = 0u; i < count; ++i)
         {
-            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p);
+            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-            density = max(density, v.w);
+            fluidDensity = max(fluidDensity, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -1226,7 +1258,7 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
-        influence = min(1.0, density);
+        influence = min(1.0, fluidDensity);
     }
 
     // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
@@ -1253,13 +1285,15 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
     result.force = worldForce;
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
+    result.density = kind == 8u ? fluidDensity : influence;
+    result.temperature = temperature;
     result.color = carried;
     result.channels = channels;
     return result;
 }
 
-// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t.
-// op: 0 Add, 1 Multiply (A masked by B's influence), 2 Blend, 3 Max, 4 Min (by influence).
+// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t, Multiply with the mask t.
+// op: 0 Add, 1 Multiply, 2 Blend, 3 Max, 4 Min (by influence).
 LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaWorldFieldSample b, uint op, float t)
 {
     LiberaWorldFieldSample result = a;
@@ -1269,15 +1303,19 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.force = a.force + b.force;
         result.velocity = a.velocity + b.velocity;
         result.influence = max(a.influence, b.influence);
+        result.density = max(a.density, b.density);
+        result.temperature = a.temperature + b.temperature;
         result.inside = max(a.inside, b.inside);
         result.count = a.count + b.count;
         result.distance = min(a.distance, b.distance);
     }
     else if (op == 1u)
     {
-        result.force = a.force * b.influence;
-        result.velocity = a.velocity * b.influence;
-        result.influence = a.influence * b.influence;
+        result.force = a.force * t;
+        result.velocity = a.velocity * t;
+        result.influence = a.influence * t;
+        result.density = a.density * t;
+        result.temperature = a.temperature * t;
         result.inside = min(a.inside, b.inside);
     }
     else if (op == 2u)
@@ -1287,12 +1325,15 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.force = mix(a.force, b.force, t);
         result.velocity = mix(a.velocity, b.velocity, t);
         result.influence = mix(a.influence, b.influence, t);
+        result.density = mix(a.density, b.density, t);
+        result.temperature = mix(a.temperature, b.temperature, t);
         result.inside = mix(a.inside, b.inside, t);
         result.count = mix(a.count, b.count, t);
         result.distance = mix(a.distance, b.distance, t);
         result.along = mix(a.along, b.along, t);
         result.color = mix(a.color, b.color, t);
-        result.channels = mix(a.channels, b.channels, t);
+)LFX"
+R"LFX(        result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
     else if (op == 4u) { if (b.influence < a.influence) result = b; }
@@ -1303,7 +1344,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
 // (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100). Scalars are in x.
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -1314,33 +1355,74 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
     // added minutes to the compile of every shader that reads World Fields.
-    // Composite: first, then up to 8 folds (4 words each: op, b, weight or 0xffffffff, blend). Evaluation 0 is the
-    // first Field; for fold i, evaluation 1 + 2i is its weight Field (skipped for a fixed blend) and 2 + 2i its b.
+    // Composite: a list of readings: first, then up to 8 steps of 4 words (op + 256 * by, b, weight or 0xffffffff, blend). In
+    // the order of the list, reading 0 is the first Field; step i has reading 1 + 2i, its weight Field (skipped for a fixed
+    // blend), and 2 + 2i, its b.
+    // Carry (step `carry` from 1; words 5, b, phase, seconds): everything before it is read twice, where the velocity of its b
+    // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
+    // the mix of both, and the readings after it.
     bool composite = LiberaWorldFieldWord(d) == 5u;
     uint steps = composite ? min(LiberaWorldFieldWord(d + 4u), 8u) : 0u;
     uint stepData = composite ? LiberaWorldFieldWord(d + 5u) : 0u;
+    uint carry = composite ? min(LiberaWorldFieldWord(d + 7u), steps) : 0u;
+    uint carryWord = carry > 0u ? stepData + (carry - 1u) * 4u : 0u;
+    uint before = carry > 0u ? 2u * carry - 1u : 0u; // the readings before the Carry, once
+    uint count = carry > 0u ? 2u * before + 2u * (steps - carry) + 2u : 1u + 2u * steps;
+    float phase = carry > 0u ? LiberaWorldFieldFloat(carryWord + 2u) : 0.0;
+    float seconds = carry > 0u ? LiberaWorldFieldFloat(carryWord + 3u) : 0.0;
+    vec3 flow = vec3(0.0, 0.0, 0.0);
     LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    LiberaWorldFieldSample early = s;
     float t = 0.0;
-    for (uint e = 0u; e < 1u + 2u * steps; ++e)
+    for (uint e = 0u; e < count; ++e)
     {
-)LFX"
-R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
-        bool weightStep = e > 0u && (e - 1u) % 2u == 0u;
-        uint target = field;
-        if (e == 0u)
+        bool readsFlow = carry > 0u && e == 0u;
+        bool mixes = carry > 0u && e == 2u * before + 1u;
+        bool second = carry > 0u && e > before && !mixes;
+        uint reading = readsFlow || mixes ? 0u : e; // its number in the order of the list
+        vec3 at = p;
+        if (carry > 0u && !readsFlow && !mixes)
         {
-            if (composite) target = LiberaWorldFieldWord(d + 6u);
+            if (e > 2u * before) reading = e - before; // after the Carry, whose own two numbers the flow and the mix take
+            else
+            {
+                reading = second ? e - 1u - before : e - 1u;
+                float turn = second ? phase + 0.5 : phase;
+                at = p - flow * ((turn - floor(turn)) * seconds);
+            }
         }
-        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        uint stepWord = reading > 0u ? stepData + ((reading - 1u) / 2u) * 4u : 0u;
+        bool weightStep = reading > 0u && (reading - 1u) % 2u == 0u;
+        uint target = field;
+        if (readsFlow) target = LiberaWorldFieldWord(carryWord + 1u);
+        else if (reading > 0u) target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        else if (composite) target = LiberaWorldFieldWord(d + 6u);
         if (weightStep && target == 0xffffffffu)
         {
             t = LiberaWorldFieldFloat(stepWord + 3u);
             continue;
         }
-        LiberaWorldFieldSample r = LiberaWorldFieldEvaluate(target, p);
-        if (e == 0u) s = r;
-        else if (weightStep) t = r.influence;
-        else s = LiberaWorldFieldCombine(s, r, LiberaWorldFieldWord(stepWord), t);
+        LiberaWorldFieldSample r = s;
+        if (!mixes) r = LiberaWorldFieldEvaluate(target, at);
+        uint step = reading > 0u ? LiberaWorldFieldWord(stepWord) : 0u;
+        uint op = step & 255u;
+        uint by = step >> 8u;
+        float answer = by == 1u ? r.density : by == 2u ? r.temperature : r.influence;
+        if (readsFlow) flow = r.velocity;
+        else if (reading == 0u && !mixes)
+        {
+            early = s;
+            s = r;
+        }
+        else if (weightStep) t = answer;
+        else
+        {
+            if (mixes) { op = 2u; t = abs(2.0 * phase - 1.0); }
+            else if (op == 1u) t = answer;
+            LiberaWorldFieldSample onto = s;
+            if (mixes) onto = early;
+            s = LiberaWorldFieldCombine(onto, r, op, t);
+        }
     }
 
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
@@ -1359,6 +1441,8 @@ R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
     if (selector == 23u) return s.color;
     if (selector == 27u) return s.channels;
+    if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
+    if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
 }
 #endif
@@ -1516,7 +1600,8 @@ vec3 LiberaShallowLoad(ivec2 cell)
 }
 vec3 LiberaShallowFlux(vec3 q, int axis)
 {
-    vec2 velocity = q.yz / max(q.x, 0.000001);
+)LFX"
+R"LFX(    vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
     float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
@@ -1602,8 +1687,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
             vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
-)LFX"
-R"LFX(            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
+            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z)) break;
@@ -1765,7 +1849,8 @@ void AdvectDyeMain(uvec3 id)
     vec2 velocity = LiberaFluidLoad1(cell).xy;
     vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
-    float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
+)LFX"
+R"LFX(    float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
     float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
     if (LiberaFluidModelId() == 1)
@@ -1874,8 +1959,7 @@ void ShallowWaterMain(uvec3 id)
     vec3 center = LiberaShallowLoad(cell);
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec3 q = center - inverseCell.x *
-)LFX"
-R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
+        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
         (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(0, -1)), center, 1));
@@ -1930,7 +2014,7 @@ int LiberaFluidFieldFactor(int axisCells, int cells)
 }
 
 // Read0 velocity, Read1 dye; Write0 the coarse grid: each coarse cell the mean of its f^2 fine
-// cells (domain-axis velocity xy, 0, density), at index x + cx * y.
+// cells (domain-axis velocity xy, 0, density and temperature packed), at index x + cx * y.
 void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
 {
     int f = LiberaFluidFieldFactor(axisCells, cells);
@@ -1938,20 +2022,20 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
     ivec2 coarse = (n + ivec2(f - 1, f - 1)) / f;
     ivec2 c = ivec2(id.xy);
     if (c.x >= coarse.x || c.y >= coarse.y) return;
-    vec3 sum = vec3(0.0, 0.0, 0.0);
+    vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     float count = 0.0;
     for (int y = 0; y < f; ++y)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
             if (cell.x >= n.x || cell.y >= n.y) continue;
-            vec4 value = LiberaFluidFieldValue(cell);
-            sum += value.xyz;
+            sum += LiberaFluidFieldValue(cell);
             count += 1.0;
         }
-    vec3 mean = sum / max(count, 1.0);
-    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z);
-    _Write0[uint(c.x + coarse.x * c.y)]=finite ? vec4(mean.xy, 0.0, mean.z) : vec4(0, 0, 0, 0);
+    vec4 mean = sum / max(count, 1.0);
+    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z) && isfinite(mean.w);
+    _Write0[uint(c.x + coarse.x * c.y)]=finite
+        ? vec4(mean.xy, 0.0, LiberaWorldFieldPackDensity(mean.z, mean.w)) : vec4(0, 0, 0, 0);
 }
 
 // liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.
@@ -2437,6 +2521,8 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
 struct LiberaWorldFieldSample
 {
     float influence;
+    float density;
+    float temperature;
     float inside;
     float distance;
     float count;
@@ -2460,6 +2546,8 @@ LiberaWorldFieldSample LiberaWorldFieldEmptySample()
 {
     LiberaWorldFieldSample result;
     result.influence = 0.0;
+    result.density = 0.0;
+    result.temperature = 0.0;
     result.inside = 0.0;
     result.distance = 0.0;
     result.count = 0.0;
@@ -2576,10 +2664,10 @@ void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, i
     vec3 f = p - baseCell;
     ivec3 c = ivec3(baseCell);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
-    uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
 )LFX"
-R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+R"LFX(    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
+    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
     uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
     uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
@@ -2659,9 +2747,29 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     return sum;
 }
 
+// Density and temperature of a fluid's coarse cell in one float (liberafx::gpu::packFluidCell): 15 bits each.
+uint LiberaWorldFieldPackPart(float value)
+{
+    return value >= 0.000030517578125 ? (asuint(min(value, 65504.0)) + 0x1000u - 0x38000000u) >> 13u : 0u;
+}
+
+float LiberaWorldFieldPackDensity(float density, float temperature)
+{
+    return asfloat(0x40000000u | (LiberaWorldFieldPackPart(density) << 15u) | LiberaWorldFieldPackPart(temperature));
+}
+
+vec2 LiberaWorldFieldUnpackDensity(uint word)
+{
+    uint density = (word >> 15u) & 0x7fffu;
+    uint temperature = word & 0x7fffu;
+    return vec2(density == 0u ? 0.0 : asfloat((density << 13u) + 0x38000000u),
+        temperature == 0u ? 0.0 : asfloat((temperature << 13u) + 0x38000000u));
+}
+
 // Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
-// still), velocity-to-world rows 0..2) read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
-vec4 LiberaWorldFieldFluid(uint header, vec3 p)
+// still), velocity-to-world rows 0..2 with a word behind each: the first says that density and temperature share a float)
+// read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
+vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
     vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
@@ -2678,6 +2786,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
+    bool packed = LiberaWorldFieldWord(header + 19u) != 0u;
+    float heat = 0.0;
    for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
@@ -2685,8 +2795,13 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
         uint at = cells + cellIndex * 4u;
-        sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
+        uint word = LiberaWorldFieldWord(at + 3u);
+        vec2 state = packed ? LiberaWorldFieldUnpackDensity(word) : vec2(asfloat(word), 0.0);
+        float weight = w3.x * w3.y * w3.z;
+        sum += vec4(LiberaWorldFieldFloat3(at), state.x) * weight;
+        heat += state.y * weight;
     }
+    temperature += heat;
     return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
@@ -2792,9 +2907,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         LiberaWorldFieldWord(d + 14u));
 
     float influence = 0.0;
+    float fluidDensity = 0.0; // kind 8 only: not cut at 1
+    float temperature = 0.0;  // kind 8 only
     float inside = 0.0;
     float distanceOut = radius;
-    float found = 0.0;
+)LFX"
+R"LFX(    float found = 0.0;
     float along = 0.0;
     float captured = 0.0;
     float sinceCaptured = 0.0;
@@ -2828,8 +2946,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         }
         float best = 3.402823e38;
         uint nearest = 0u;
-)LFX"
-R"LFX(        float nearestT = 0.0;
+        float nearestT = 0.0;
         uint visited = 0u;
         bool overBudget = false;
         if (overlaps)
@@ -3039,7 +3156,8 @@ R"LFX(        float nearestT = 0.0;
                     vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
                         : (room.y <= room.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
                     vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
-                    vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
+)LFX"
+R"LFX(                    vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
                     normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
                     surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
                     gap = -dot(room, pick);
@@ -3072,8 +3190,7 @@ R"LFX(        float nearestT = 0.0;
                 best = gap;
                 worldNearest = surface;
                 worldDirection = normal;
-)LFX"
-R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
@@ -3209,14 +3326,13 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
     }
     else if (kind == 8u)
     {
-        // Fluid Field: the engines' fluid grids; velocities add, the strongest density is the influence.
-        float density = 0.0;
+        // Fluid Field: the engines' fluid grids; velocities and temperatures add, the strongest density is the influence.
        for (uint i = 0u; i < count; ++i)
         {
-            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p);
+            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-            density = max(density, v.w);
+            fluidDensity = max(fluidDensity, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -3224,7 +3340,7 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
-        influence = min(1.0, density);
+        influence = min(1.0, fluidDensity);
     }
 
     // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
@@ -3251,13 +3367,15 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
     result.force = worldForce;
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
+    result.density = kind == 8u ? fluidDensity : influence;
+    result.temperature = temperature;
     result.color = carried;
     result.channels = channels;
     return result;
 }
 
-// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t.
-// op: 0 Add, 1 Multiply (A masked by B's influence), 2 Blend, 3 Max, 4 Min (by influence).
+// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t, Multiply with the mask t.
+// op: 0 Add, 1 Multiply, 2 Blend, 3 Max, 4 Min (by influence).
 LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaWorldFieldSample b, uint op, float t)
 {
     LiberaWorldFieldSample result = a;
@@ -3267,15 +3385,19 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.force = a.force + b.force;
         result.velocity = a.velocity + b.velocity;
         result.influence = max(a.influence, b.influence);
+        result.density = max(a.density, b.density);
+        result.temperature = a.temperature + b.temperature;
         result.inside = max(a.inside, b.inside);
         result.count = a.count + b.count;
         result.distance = min(a.distance, b.distance);
     }
     else if (op == 1u)
     {
-        result.force = a.force * b.influence;
-        result.velocity = a.velocity * b.influence;
-        result.influence = a.influence * b.influence;
+        result.force = a.force * t;
+        result.velocity = a.velocity * t;
+        result.influence = a.influence * t;
+        result.density = a.density * t;
+        result.temperature = a.temperature * t;
         result.inside = min(a.inside, b.inside);
     }
     else if (op == 2u)
@@ -3285,12 +3407,15 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.force = mix(a.force, b.force, t);
         result.velocity = mix(a.velocity, b.velocity, t);
         result.influence = mix(a.influence, b.influence, t);
+        result.density = mix(a.density, b.density, t);
+        result.temperature = mix(a.temperature, b.temperature, t);
         result.inside = mix(a.inside, b.inside, t);
         result.count = mix(a.count, b.count, t);
         result.distance = mix(a.distance, b.distance, t);
         result.along = mix(a.along, b.along, t);
         result.color = mix(a.color, b.color, t);
-        result.channels = mix(a.channels, b.channels, t);
+)LFX"
+R"LFX(        result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
     else if (op == 4u) { if (b.influence < a.influence) result = b; }
@@ -3301,7 +3426,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
 // (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100). Scalars are in x.
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -3312,33 +3437,74 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
     // added minutes to the compile of every shader that reads World Fields.
-    // Composite: first, then up to 8 folds (4 words each: op, b, weight or 0xffffffff, blend). Evaluation 0 is the
-    // first Field; for fold i, evaluation 1 + 2i is its weight Field (skipped for a fixed blend) and 2 + 2i its b.
+    // Composite: a list of readings: first, then up to 8 steps of 4 words (op + 256 * by, b, weight or 0xffffffff, blend). In
+    // the order of the list, reading 0 is the first Field; step i has reading 1 + 2i, its weight Field (skipped for a fixed
+    // blend), and 2 + 2i, its b.
+    // Carry (step `carry` from 1; words 5, b, phase, seconds): everything before it is read twice, where the velocity of its b
+    // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
+    // the mix of both, and the readings after it.
     bool composite = LiberaWorldFieldWord(d) == 5u;
     uint steps = composite ? min(LiberaWorldFieldWord(d + 4u), 8u) : 0u;
     uint stepData = composite ? LiberaWorldFieldWord(d + 5u) : 0u;
+    uint carry = composite ? min(LiberaWorldFieldWord(d + 7u), steps) : 0u;
+    uint carryWord = carry > 0u ? stepData + (carry - 1u) * 4u : 0u;
+    uint before = carry > 0u ? 2u * carry - 1u : 0u; // the readings before the Carry, once
+    uint count = carry > 0u ? 2u * before + 2u * (steps - carry) + 2u : 1u + 2u * steps;
+    float phase = carry > 0u ? LiberaWorldFieldFloat(carryWord + 2u) : 0.0;
+    float seconds = carry > 0u ? LiberaWorldFieldFloat(carryWord + 3u) : 0.0;
+    vec3 flow = vec3(0.0, 0.0, 0.0);
     LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    LiberaWorldFieldSample early = s;
     float t = 0.0;
-    for (uint e = 0u; e < 1u + 2u * steps; ++e)
+    for (uint e = 0u; e < count; ++e)
     {
-)LFX"
-R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
-        bool weightStep = e > 0u && (e - 1u) % 2u == 0u;
-        uint target = field;
-        if (e == 0u)
+        bool readsFlow = carry > 0u && e == 0u;
+        bool mixes = carry > 0u && e == 2u * before + 1u;
+        bool second = carry > 0u && e > before && !mixes;
+        uint reading = readsFlow || mixes ? 0u : e; // its number in the order of the list
+        vec3 at = p;
+        if (carry > 0u && !readsFlow && !mixes)
         {
-            if (composite) target = LiberaWorldFieldWord(d + 6u);
+            if (e > 2u * before) reading = e - before; // after the Carry, whose own two numbers the flow and the mix take
+            else
+            {
+                reading = second ? e - 1u - before : e - 1u;
+                float turn = second ? phase + 0.5 : phase;
+                at = p - flow * ((turn - floor(turn)) * seconds);
+            }
         }
-        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        uint stepWord = reading > 0u ? stepData + ((reading - 1u) / 2u) * 4u : 0u;
+        bool weightStep = reading > 0u && (reading - 1u) % 2u == 0u;
+        uint target = field;
+        if (readsFlow) target = LiberaWorldFieldWord(carryWord + 1u);
+        else if (reading > 0u) target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        else if (composite) target = LiberaWorldFieldWord(d + 6u);
         if (weightStep && target == 0xffffffffu)
         {
             t = LiberaWorldFieldFloat(stepWord + 3u);
             continue;
         }
-        LiberaWorldFieldSample r = LiberaWorldFieldEvaluate(target, p);
-        if (e == 0u) s = r;
-        else if (weightStep) t = r.influence;
-        else s = LiberaWorldFieldCombine(s, r, LiberaWorldFieldWord(stepWord), t);
+        LiberaWorldFieldSample r = s;
+        if (!mixes) r = LiberaWorldFieldEvaluate(target, at);
+        uint step = reading > 0u ? LiberaWorldFieldWord(stepWord) : 0u;
+        uint op = step & 255u;
+        uint by = step >> 8u;
+        float answer = by == 1u ? r.density : by == 2u ? r.temperature : r.influence;
+        if (readsFlow) flow = r.velocity;
+        else if (reading == 0u && !mixes)
+        {
+            early = s;
+            s = r;
+        }
+        else if (weightStep) t = answer;
+        else
+        {
+            if (mixes) { op = 2u; t = abs(2.0 * phase - 1.0); }
+            else if (op == 1u) t = answer;
+            LiberaWorldFieldSample onto = s;
+            if (mixes) onto = early;
+            s = LiberaWorldFieldCombine(onto, r, op, t);
+        }
     }
 
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
@@ -3357,6 +3523,8 @@ R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
     if (selector == 23u) return s.color;
     if (selector == 27u) return s.channels;
+    if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
+    if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
 }
 #endif
@@ -3514,7 +3682,8 @@ vec3 LiberaShallowLoad(ivec2 cell)
 }
 vec3 LiberaShallowFlux(vec3 q, int axis)
 {
-    vec2 velocity = q.yz / max(q.x, 0.000001);
+)LFX"
+R"LFX(    vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
     float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
@@ -3600,8 +3769,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
             vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
-)LFX"
-R"LFX(            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
+            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z)) break;
@@ -3763,7 +3931,8 @@ void AdvectDyeMain(uvec3 id)
     vec2 velocity = LiberaFluidLoad1(cell).xy;
     vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
-    float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
+)LFX"
+R"LFX(    float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
     float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
     if (LiberaFluidModelId() == 1)
@@ -3872,8 +4041,7 @@ void ShallowWaterMain(uvec3 id)
     vec3 center = LiberaShallowLoad(cell);
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec3 q = center - inverseCell.x *
-)LFX"
-R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
+        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
         (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(0, -1)), center, 1));
@@ -3928,7 +4096,7 @@ int LiberaFluidFieldFactor(int axisCells, int cells)
 }
 
 // Read0 velocity, Read1 dye; Write0 the coarse grid: each coarse cell the mean of its f^2 fine
-// cells (domain-axis velocity xy, 0, density), at index x + cx * y.
+// cells (domain-axis velocity xy, 0, density and temperature packed), at index x + cx * y.
 void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
 {
     int f = LiberaFluidFieldFactor(axisCells, cells);
@@ -3936,20 +4104,20 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
     ivec2 coarse = (n + ivec2(f - 1, f - 1)) / f;
     ivec2 c = ivec2(id.xy);
     if (c.x >= coarse.x || c.y >= coarse.y) return;
-    vec3 sum = vec3(0.0, 0.0, 0.0);
+    vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     float count = 0.0;
     for (int y = 0; y < f; ++y)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
             if (cell.x >= n.x || cell.y >= n.y) continue;
-            vec4 value = LiberaFluidFieldValue(cell);
-            sum += value.xyz;
+            sum += LiberaFluidFieldValue(cell);
             count += 1.0;
         }
-    vec3 mean = sum / max(count, 1.0);
-    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z);
-    _Write0[uint(c.x + coarse.x * c.y)]=finite ? vec4(mean.xy, 0.0, mean.z) : vec4(0, 0, 0, 0);
+    vec4 mean = sum / max(count, 1.0);
+    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z) && isfinite(mean.w);
+    _Write0[uint(c.x + coarse.x * c.y)]=finite
+        ? vec4(mean.xy, 0.0, LiberaWorldFieldPackDensity(mean.z, mean.w)) : vec4(0, 0, 0, 0);
 }
 
 // liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.
@@ -4435,6 +4603,8 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
 struct LiberaWorldFieldSample
 {
     float influence;
+    float density;
+    float temperature;
     float inside;
     float distance;
     float count;
@@ -4458,6 +4628,8 @@ LiberaWorldFieldSample LiberaWorldFieldEmptySample()
 {
     LiberaWorldFieldSample result;
     result.influence = 0.0;
+    result.density = 0.0;
+    result.temperature = 0.0;
     result.inside = 0.0;
     result.distance = 0.0;
     result.count = 0.0;
@@ -4574,10 +4746,10 @@ void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, i
     vec3 f = p - baseCell;
     ivec3 c = ivec3(baseCell);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
-    uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
 )LFX"
-R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+R"LFX(    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
+    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
     uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
     uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
@@ -4657,9 +4829,29 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     return sum;
 }
 
+// Density and temperature of a fluid's coarse cell in one float (liberafx::gpu::packFluidCell): 15 bits each.
+uint LiberaWorldFieldPackPart(float value)
+{
+    return value >= 0.000030517578125 ? (asuint(min(value, 65504.0)) + 0x1000u - 0x38000000u) >> 13u : 0u;
+}
+
+float LiberaWorldFieldPackDensity(float density, float temperature)
+{
+    return asfloat(0x40000000u | (LiberaWorldFieldPackPart(density) << 15u) | LiberaWorldFieldPackPart(temperature));
+}
+
+vec2 LiberaWorldFieldUnpackDensity(uint word)
+{
+    uint density = (word >> 15u) & 0x7fffu;
+    uint temperature = word & 0x7fffu;
+    return vec2(density == 0u ? 0.0 : asfloat((density << 13u) + 0x38000000u),
+        temperature == 0u ? 0.0 : asfloat((temperature << 13u) + 0x38000000u));
+}
+
 // Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
-// still), velocity-to-world rows 0..2) read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
-vec4 LiberaWorldFieldFluid(uint header, vec3 p)
+// still), velocity-to-world rows 0..2 with a word behind each: the first says that density and temperature share a float)
+// read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
+vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
     vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
@@ -4676,6 +4868,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
+    bool packed = LiberaWorldFieldWord(header + 19u) != 0u;
+    float heat = 0.0;
    for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
@@ -4683,8 +4877,13 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
         uint at = cells + cellIndex * 4u;
-        sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
+        uint word = LiberaWorldFieldWord(at + 3u);
+        vec2 state = packed ? LiberaWorldFieldUnpackDensity(word) : vec2(asfloat(word), 0.0);
+        float weight = w3.x * w3.y * w3.z;
+        sum += vec4(LiberaWorldFieldFloat3(at), state.x) * weight;
+        heat += state.y * weight;
     }
+    temperature += heat;
     return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
@@ -4790,9 +4989,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         LiberaWorldFieldWord(d + 14u));
 
     float influence = 0.0;
+    float fluidDensity = 0.0; // kind 8 only: not cut at 1
+    float temperature = 0.0;  // kind 8 only
     float inside = 0.0;
     float distanceOut = radius;
-    float found = 0.0;
+)LFX"
+R"LFX(    float found = 0.0;
     float along = 0.0;
     float captured = 0.0;
     float sinceCaptured = 0.0;
@@ -4826,8 +5028,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         }
         float best = 3.402823e38;
         uint nearest = 0u;
-)LFX"
-R"LFX(        float nearestT = 0.0;
+        float nearestT = 0.0;
         uint visited = 0u;
         bool overBudget = false;
         if (overlaps)
@@ -5037,7 +5238,8 @@ R"LFX(        float nearestT = 0.0;
                     vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
                         : (room.y <= room.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
                     vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
-                    vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
+)LFX"
+R"LFX(                    vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
                     normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
                     surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
                     gap = -dot(room, pick);
@@ -5070,8 +5272,7 @@ R"LFX(        float nearestT = 0.0;
                 best = gap;
                 worldNearest = surface;
                 worldDirection = normal;
-)LFX"
-R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
@@ -5207,14 +5408,13 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
     }
     else if (kind == 8u)
     {
-        // Fluid Field: the engines' fluid grids; velocities add, the strongest density is the influence.
-        float density = 0.0;
+        // Fluid Field: the engines' fluid grids; velocities and temperatures add, the strongest density is the influence.
        for (uint i = 0u; i < count; ++i)
         {
-            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p);
+            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-            density = max(density, v.w);
+            fluidDensity = max(fluidDensity, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -5222,7 +5422,7 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
-        influence = min(1.0, density);
+        influence = min(1.0, fluidDensity);
     }
 
     // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
@@ -5249,13 +5449,15 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
     result.force = worldForce;
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
+    result.density = kind == 8u ? fluidDensity : influence;
+    result.temperature = temperature;
     result.color = carried;
     result.channels = channels;
     return result;
 }
 
-// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t.
-// op: 0 Add, 1 Multiply (A masked by B's influence), 2 Blend, 3 Max, 4 Min (by influence).
+// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t, Multiply with the mask t.
+// op: 0 Add, 1 Multiply, 2 Blend, 3 Max, 4 Min (by influence).
 LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaWorldFieldSample b, uint op, float t)
 {
     LiberaWorldFieldSample result = a;
@@ -5265,15 +5467,19 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.force = a.force + b.force;
         result.velocity = a.velocity + b.velocity;
         result.influence = max(a.influence, b.influence);
+        result.density = max(a.density, b.density);
+        result.temperature = a.temperature + b.temperature;
         result.inside = max(a.inside, b.inside);
         result.count = a.count + b.count;
         result.distance = min(a.distance, b.distance);
     }
     else if (op == 1u)
     {
-        result.force = a.force * b.influence;
-        result.velocity = a.velocity * b.influence;
-        result.influence = a.influence * b.influence;
+        result.force = a.force * t;
+        result.velocity = a.velocity * t;
+        result.influence = a.influence * t;
+        result.density = a.density * t;
+        result.temperature = a.temperature * t;
         result.inside = min(a.inside, b.inside);
     }
     else if (op == 2u)
@@ -5283,12 +5489,15 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.force = mix(a.force, b.force, t);
         result.velocity = mix(a.velocity, b.velocity, t);
         result.influence = mix(a.influence, b.influence, t);
+        result.density = mix(a.density, b.density, t);
+        result.temperature = mix(a.temperature, b.temperature, t);
         result.inside = mix(a.inside, b.inside, t);
         result.count = mix(a.count, b.count, t);
         result.distance = mix(a.distance, b.distance, t);
         result.along = mix(a.along, b.along, t);
         result.color = mix(a.color, b.color, t);
-        result.channels = mix(a.channels, b.channels, t);
+)LFX"
+R"LFX(        result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
     else if (op == 4u) { if (b.influence < a.influence) result = b; }
@@ -5299,7 +5508,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
 // (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100). Scalars are in x.
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -5310,33 +5519,74 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
     // added minutes to the compile of every shader that reads World Fields.
-    // Composite: first, then up to 8 folds (4 words each: op, b, weight or 0xffffffff, blend). Evaluation 0 is the
-    // first Field; for fold i, evaluation 1 + 2i is its weight Field (skipped for a fixed blend) and 2 + 2i its b.
+    // Composite: a list of readings: first, then up to 8 steps of 4 words (op + 256 * by, b, weight or 0xffffffff, blend). In
+    // the order of the list, reading 0 is the first Field; step i has reading 1 + 2i, its weight Field (skipped for a fixed
+    // blend), and 2 + 2i, its b.
+    // Carry (step `carry` from 1; words 5, b, phase, seconds): everything before it is read twice, where the velocity of its b
+    // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
+    // the mix of both, and the readings after it.
     bool composite = LiberaWorldFieldWord(d) == 5u;
     uint steps = composite ? min(LiberaWorldFieldWord(d + 4u), 8u) : 0u;
     uint stepData = composite ? LiberaWorldFieldWord(d + 5u) : 0u;
+    uint carry = composite ? min(LiberaWorldFieldWord(d + 7u), steps) : 0u;
+    uint carryWord = carry > 0u ? stepData + (carry - 1u) * 4u : 0u;
+    uint before = carry > 0u ? 2u * carry - 1u : 0u; // the readings before the Carry, once
+    uint count = carry > 0u ? 2u * before + 2u * (steps - carry) + 2u : 1u + 2u * steps;
+    float phase = carry > 0u ? LiberaWorldFieldFloat(carryWord + 2u) : 0.0;
+    float seconds = carry > 0u ? LiberaWorldFieldFloat(carryWord + 3u) : 0.0;
+    vec3 flow = vec3(0.0, 0.0, 0.0);
     LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    LiberaWorldFieldSample early = s;
     float t = 0.0;
-    for (uint e = 0u; e < 1u + 2u * steps; ++e)
+    for (uint e = 0u; e < count; ++e)
     {
-)LFX"
-R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
-        bool weightStep = e > 0u && (e - 1u) % 2u == 0u;
-        uint target = field;
-        if (e == 0u)
+        bool readsFlow = carry > 0u && e == 0u;
+        bool mixes = carry > 0u && e == 2u * before + 1u;
+        bool second = carry > 0u && e > before && !mixes;
+        uint reading = readsFlow || mixes ? 0u : e; // its number in the order of the list
+        vec3 at = p;
+        if (carry > 0u && !readsFlow && !mixes)
         {
-            if (composite) target = LiberaWorldFieldWord(d + 6u);
+            if (e > 2u * before) reading = e - before; // after the Carry, whose own two numbers the flow and the mix take
+            else
+            {
+                reading = second ? e - 1u - before : e - 1u;
+                float turn = second ? phase + 0.5 : phase;
+                at = p - flow * ((turn - floor(turn)) * seconds);
+            }
         }
-        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        uint stepWord = reading > 0u ? stepData + ((reading - 1u) / 2u) * 4u : 0u;
+        bool weightStep = reading > 0u && (reading - 1u) % 2u == 0u;
+        uint target = field;
+        if (readsFlow) target = LiberaWorldFieldWord(carryWord + 1u);
+        else if (reading > 0u) target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        else if (composite) target = LiberaWorldFieldWord(d + 6u);
         if (weightStep && target == 0xffffffffu)
         {
             t = LiberaWorldFieldFloat(stepWord + 3u);
             continue;
         }
-        LiberaWorldFieldSample r = LiberaWorldFieldEvaluate(target, p);
-        if (e == 0u) s = r;
-        else if (weightStep) t = r.influence;
-        else s = LiberaWorldFieldCombine(s, r, LiberaWorldFieldWord(stepWord), t);
+        LiberaWorldFieldSample r = s;
+        if (!mixes) r = LiberaWorldFieldEvaluate(target, at);
+        uint step = reading > 0u ? LiberaWorldFieldWord(stepWord) : 0u;
+        uint op = step & 255u;
+        uint by = step >> 8u;
+        float answer = by == 1u ? r.density : by == 2u ? r.temperature : r.influence;
+        if (readsFlow) flow = r.velocity;
+        else if (reading == 0u && !mixes)
+        {
+            early = s;
+            s = r;
+        }
+        else if (weightStep) t = answer;
+        else
+        {
+            if (mixes) { op = 2u; t = abs(2.0 * phase - 1.0); }
+            else if (op == 1u) t = answer;
+            LiberaWorldFieldSample onto = s;
+            if (mixes) onto = early;
+            s = LiberaWorldFieldCombine(onto, r, op, t);
+        }
     }
 
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
@@ -5355,6 +5605,8 @@ R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
     if (selector == 23u) return s.color;
     if (selector == 27u) return s.channels;
+    if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
+    if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
 }
 #endif
@@ -5512,7 +5764,8 @@ vec3 LiberaShallowLoad(ivec2 cell)
 }
 vec3 LiberaShallowFlux(vec3 q, int axis)
 {
-    vec2 velocity = q.yz / max(q.x, 0.000001);
+)LFX"
+R"LFX(    vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
     float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
@@ -5598,8 +5851,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
             vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
-)LFX"
-R"LFX(            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
+            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z)) break;
@@ -5761,7 +6013,8 @@ void AdvectDyeMain(uvec3 id)
     vec2 velocity = LiberaFluidLoad1(cell).xy;
     vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
-    float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
+)LFX"
+R"LFX(    float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
     float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
     if (LiberaFluidModelId() == 1)
@@ -5870,8 +6123,7 @@ void ShallowWaterMain(uvec3 id)
     vec3 center = LiberaShallowLoad(cell);
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec3 q = center - inverseCell.x *
-)LFX"
-R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
+        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
         (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(0, -1)), center, 1));
@@ -5926,7 +6178,7 @@ int LiberaFluidFieldFactor(int axisCells, int cells)
 }
 
 // Read0 velocity, Read1 dye; Write0 the coarse grid: each coarse cell the mean of its f^2 fine
-// cells (domain-axis velocity xy, 0, density), at index x + cx * y.
+// cells (domain-axis velocity xy, 0, density and temperature packed), at index x + cx * y.
 void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
 {
     int f = LiberaFluidFieldFactor(axisCells, cells);
@@ -5934,20 +6186,20 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
     ivec2 coarse = (n + ivec2(f - 1, f - 1)) / f;
     ivec2 c = ivec2(id.xy);
     if (c.x >= coarse.x || c.y >= coarse.y) return;
-    vec3 sum = vec3(0.0, 0.0, 0.0);
+    vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     float count = 0.0;
     for (int y = 0; y < f; ++y)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
             if (cell.x >= n.x || cell.y >= n.y) continue;
-            vec4 value = LiberaFluidFieldValue(cell);
-            sum += value.xyz;
+            sum += LiberaFluidFieldValue(cell);
             count += 1.0;
         }
-    vec3 mean = sum / max(count, 1.0);
-    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z);
-    _Write0[uint(c.x + coarse.x * c.y)]=finite ? vec4(mean.xy, 0.0, mean.z) : vec4(0, 0, 0, 0);
+    vec4 mean = sum / max(count, 1.0);
+    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z) && isfinite(mean.w);
+    _Write0[uint(c.x + coarse.x * c.y)]=finite
+        ? vec4(mean.xy, 0.0, LiberaWorldFieldPackDensity(mean.z, mean.w)) : vec4(0, 0, 0, 0);
 }
 
 // liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.
@@ -6433,6 +6685,8 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
 struct LiberaWorldFieldSample
 {
     float influence;
+    float density;
+    float temperature;
     float inside;
     float distance;
     float count;
@@ -6456,6 +6710,8 @@ LiberaWorldFieldSample LiberaWorldFieldEmptySample()
 {
     LiberaWorldFieldSample result;
     result.influence = 0.0;
+    result.density = 0.0;
+    result.temperature = 0.0;
     result.inside = 0.0;
     result.distance = 0.0;
     result.count = 0.0;
@@ -6572,10 +6828,10 @@ void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, i
     vec3 f = p - baseCell;
     ivec3 c = ivec3(baseCell);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
-    uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
 )LFX"
-R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+R"LFX(    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
+    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
     uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
     uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
@@ -6655,9 +6911,29 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     return sum;
 }
 
+// Density and temperature of a fluid's coarse cell in one float (liberafx::gpu::packFluidCell): 15 bits each.
+uint LiberaWorldFieldPackPart(float value)
+{
+    return value >= 0.000030517578125 ? (asuint(min(value, 65504.0)) + 0x1000u - 0x38000000u) >> 13u : 0u;
+}
+
+float LiberaWorldFieldPackDensity(float density, float temperature)
+{
+    return asfloat(0x40000000u | (LiberaWorldFieldPackPart(density) << 15u) | LiberaWorldFieldPackPart(temperature));
+}
+
+vec2 LiberaWorldFieldUnpackDensity(uint word)
+{
+    uint density = (word >> 15u) & 0x7fffu;
+    uint temperature = word & 0x7fffu;
+    return vec2(density == 0u ? 0.0 : asfloat((density << 13u) + 0x38000000u),
+        temperature == 0u ? 0.0 : asfloat((temperature << 13u) + 0x38000000u));
+}
+
 // Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
-// still), velocity-to-world rows 0..2) read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
-vec4 LiberaWorldFieldFluid(uint header, vec3 p)
+// still), velocity-to-world rows 0..2 with a word behind each: the first says that density and temperature share a float)
+// read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
+vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
     vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
@@ -6674,6 +6950,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
+    bool packed = LiberaWorldFieldWord(header + 19u) != 0u;
+    float heat = 0.0;
    for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
@@ -6681,8 +6959,13 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
         uint at = cells + cellIndex * 4u;
-        sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
+        uint word = LiberaWorldFieldWord(at + 3u);
+        vec2 state = packed ? LiberaWorldFieldUnpackDensity(word) : vec2(asfloat(word), 0.0);
+        float weight = w3.x * w3.y * w3.z;
+        sum += vec4(LiberaWorldFieldFloat3(at), state.x) * weight;
+        heat += state.y * weight;
     }
+    temperature += heat;
     return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
@@ -6788,9 +7071,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         LiberaWorldFieldWord(d + 14u));
 
     float influence = 0.0;
+    float fluidDensity = 0.0; // kind 8 only: not cut at 1
+    float temperature = 0.0;  // kind 8 only
     float inside = 0.0;
     float distanceOut = radius;
-    float found = 0.0;
+)LFX"
+R"LFX(    float found = 0.0;
     float along = 0.0;
     float captured = 0.0;
     float sinceCaptured = 0.0;
@@ -6824,8 +7110,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         }
         float best = 3.402823e38;
         uint nearest = 0u;
-)LFX"
-R"LFX(        float nearestT = 0.0;
+        float nearestT = 0.0;
         uint visited = 0u;
         bool overBudget = false;
         if (overlaps)
@@ -7035,7 +7320,8 @@ R"LFX(        float nearestT = 0.0;
                     vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
                         : (room.y <= room.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
                     vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
-                    vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
+)LFX"
+R"LFX(                    vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
                     normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
                     surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
                     gap = -dot(room, pick);
@@ -7068,8 +7354,7 @@ R"LFX(        float nearestT = 0.0;
                 best = gap;
                 worldNearest = surface;
                 worldDirection = normal;
-)LFX"
-R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
@@ -7205,14 +7490,13 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
     }
     else if (kind == 8u)
     {
-        // Fluid Field: the engines' fluid grids; velocities add, the strongest density is the influence.
-        float density = 0.0;
+        // Fluid Field: the engines' fluid grids; velocities and temperatures add, the strongest density is the influence.
        for (uint i = 0u; i < count; ++i)
         {
-            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p);
+            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-            density = max(density, v.w);
+            fluidDensity = max(fluidDensity, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -7220,7 +7504,7 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
-        influence = min(1.0, density);
+        influence = min(1.0, fluidDensity);
     }
 
     // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
@@ -7247,13 +7531,15 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
     result.force = worldForce;
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
+    result.density = kind == 8u ? fluidDensity : influence;
+    result.temperature = temperature;
     result.color = carried;
     result.channels = channels;
     return result;
 }
 
-// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t.
-// op: 0 Add, 1 Multiply (A masked by B's influence), 2 Blend, 3 Max, 4 Min (by influence).
+// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t, Multiply with the mask t.
+// op: 0 Add, 1 Multiply, 2 Blend, 3 Max, 4 Min (by influence).
 LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaWorldFieldSample b, uint op, float t)
 {
     LiberaWorldFieldSample result = a;
@@ -7263,15 +7549,19 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.force = a.force + b.force;
         result.velocity = a.velocity + b.velocity;
         result.influence = max(a.influence, b.influence);
+        result.density = max(a.density, b.density);
+        result.temperature = a.temperature + b.temperature;
         result.inside = max(a.inside, b.inside);
         result.count = a.count + b.count;
         result.distance = min(a.distance, b.distance);
     }
     else if (op == 1u)
     {
-        result.force = a.force * b.influence;
-        result.velocity = a.velocity * b.influence;
-        result.influence = a.influence * b.influence;
+        result.force = a.force * t;
+        result.velocity = a.velocity * t;
+        result.influence = a.influence * t;
+        result.density = a.density * t;
+        result.temperature = a.temperature * t;
         result.inside = min(a.inside, b.inside);
     }
     else if (op == 2u)
@@ -7281,12 +7571,15 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.force = mix(a.force, b.force, t);
         result.velocity = mix(a.velocity, b.velocity, t);
         result.influence = mix(a.influence, b.influence, t);
+        result.density = mix(a.density, b.density, t);
+        result.temperature = mix(a.temperature, b.temperature, t);
         result.inside = mix(a.inside, b.inside, t);
         result.count = mix(a.count, b.count, t);
         result.distance = mix(a.distance, b.distance, t);
         result.along = mix(a.along, b.along, t);
         result.color = mix(a.color, b.color, t);
-        result.channels = mix(a.channels, b.channels, t);
+)LFX"
+R"LFX(        result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
     else if (op == 4u) { if (b.influence < a.influence) result = b; }
@@ -7297,7 +7590,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
 // (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100). Scalars are in x.
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -7308,33 +7601,74 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
     // added minutes to the compile of every shader that reads World Fields.
-    // Composite: first, then up to 8 folds (4 words each: op, b, weight or 0xffffffff, blend). Evaluation 0 is the
-    // first Field; for fold i, evaluation 1 + 2i is its weight Field (skipped for a fixed blend) and 2 + 2i its b.
+    // Composite: a list of readings: first, then up to 8 steps of 4 words (op + 256 * by, b, weight or 0xffffffff, blend). In
+    // the order of the list, reading 0 is the first Field; step i has reading 1 + 2i, its weight Field (skipped for a fixed
+    // blend), and 2 + 2i, its b.
+    // Carry (step `carry` from 1; words 5, b, phase, seconds): everything before it is read twice, where the velocity of its b
+    // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
+    // the mix of both, and the readings after it.
     bool composite = LiberaWorldFieldWord(d) == 5u;
     uint steps = composite ? min(LiberaWorldFieldWord(d + 4u), 8u) : 0u;
     uint stepData = composite ? LiberaWorldFieldWord(d + 5u) : 0u;
+    uint carry = composite ? min(LiberaWorldFieldWord(d + 7u), steps) : 0u;
+    uint carryWord = carry > 0u ? stepData + (carry - 1u) * 4u : 0u;
+    uint before = carry > 0u ? 2u * carry - 1u : 0u; // the readings before the Carry, once
+    uint count = carry > 0u ? 2u * before + 2u * (steps - carry) + 2u : 1u + 2u * steps;
+    float phase = carry > 0u ? LiberaWorldFieldFloat(carryWord + 2u) : 0.0;
+    float seconds = carry > 0u ? LiberaWorldFieldFloat(carryWord + 3u) : 0.0;
+    vec3 flow = vec3(0.0, 0.0, 0.0);
     LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    LiberaWorldFieldSample early = s;
     float t = 0.0;
-    for (uint e = 0u; e < 1u + 2u * steps; ++e)
+    for (uint e = 0u; e < count; ++e)
     {
-)LFX"
-R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
-        bool weightStep = e > 0u && (e - 1u) % 2u == 0u;
-        uint target = field;
-        if (e == 0u)
+        bool readsFlow = carry > 0u && e == 0u;
+        bool mixes = carry > 0u && e == 2u * before + 1u;
+        bool second = carry > 0u && e > before && !mixes;
+        uint reading = readsFlow || mixes ? 0u : e; // its number in the order of the list
+        vec3 at = p;
+        if (carry > 0u && !readsFlow && !mixes)
         {
-            if (composite) target = LiberaWorldFieldWord(d + 6u);
+            if (e > 2u * before) reading = e - before; // after the Carry, whose own two numbers the flow and the mix take
+            else
+            {
+                reading = second ? e - 1u - before : e - 1u;
+                float turn = second ? phase + 0.5 : phase;
+                at = p - flow * ((turn - floor(turn)) * seconds);
+            }
         }
-        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        uint stepWord = reading > 0u ? stepData + ((reading - 1u) / 2u) * 4u : 0u;
+        bool weightStep = reading > 0u && (reading - 1u) % 2u == 0u;
+        uint target = field;
+        if (readsFlow) target = LiberaWorldFieldWord(carryWord + 1u);
+        else if (reading > 0u) target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        else if (composite) target = LiberaWorldFieldWord(d + 6u);
         if (weightStep && target == 0xffffffffu)
         {
             t = LiberaWorldFieldFloat(stepWord + 3u);
             continue;
         }
-        LiberaWorldFieldSample r = LiberaWorldFieldEvaluate(target, p);
-        if (e == 0u) s = r;
-        else if (weightStep) t = r.influence;
-        else s = LiberaWorldFieldCombine(s, r, LiberaWorldFieldWord(stepWord), t);
+        LiberaWorldFieldSample r = s;
+        if (!mixes) r = LiberaWorldFieldEvaluate(target, at);
+        uint step = reading > 0u ? LiberaWorldFieldWord(stepWord) : 0u;
+        uint op = step & 255u;
+        uint by = step >> 8u;
+        float answer = by == 1u ? r.density : by == 2u ? r.temperature : r.influence;
+        if (readsFlow) flow = r.velocity;
+        else if (reading == 0u && !mixes)
+        {
+            early = s;
+            s = r;
+        }
+        else if (weightStep) t = answer;
+        else
+        {
+            if (mixes) { op = 2u; t = abs(2.0 * phase - 1.0); }
+            else if (op == 1u) t = answer;
+            LiberaWorldFieldSample onto = s;
+            if (mixes) onto = early;
+            s = LiberaWorldFieldCombine(onto, r, op, t);
+        }
     }
 
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
@@ -7353,6 +7687,8 @@ R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
     if (selector == 23u) return s.color;
     if (selector == 27u) return s.channels;
+    if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
+    if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
 }
 #endif
@@ -7510,7 +7846,8 @@ vec3 LiberaShallowLoad(ivec2 cell)
 }
 vec3 LiberaShallowFlux(vec3 q, int axis)
 {
-    vec2 velocity = q.yz / max(q.x, 0.000001);
+)LFX"
+R"LFX(    vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
     float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
@@ -7596,8 +7933,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
             vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
-)LFX"
-R"LFX(            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
+            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z)) break;
@@ -7759,7 +8095,8 @@ void AdvectDyeMain(uvec3 id)
     vec2 velocity = LiberaFluidLoad1(cell).xy;
     vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
-    float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
+)LFX"
+R"LFX(    float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
     float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
     if (LiberaFluidModelId() == 1)
@@ -7868,8 +8205,7 @@ void ShallowWaterMain(uvec3 id)
     vec3 center = LiberaShallowLoad(cell);
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec3 q = center - inverseCell.x *
-)LFX"
-R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
+        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
         (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(0, -1)), center, 1));
@@ -7924,7 +8260,7 @@ int LiberaFluidFieldFactor(int axisCells, int cells)
 }
 
 // Read0 velocity, Read1 dye; Write0 the coarse grid: each coarse cell the mean of its f^2 fine
-// cells (domain-axis velocity xy, 0, density), at index x + cx * y.
+// cells (domain-axis velocity xy, 0, density and temperature packed), at index x + cx * y.
 void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
 {
     int f = LiberaFluidFieldFactor(axisCells, cells);
@@ -7932,20 +8268,20 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
     ivec2 coarse = (n + ivec2(f - 1, f - 1)) / f;
     ivec2 c = ivec2(id.xy);
     if (c.x >= coarse.x || c.y >= coarse.y) return;
-    vec3 sum = vec3(0.0, 0.0, 0.0);
+    vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     float count = 0.0;
     for (int y = 0; y < f; ++y)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
             if (cell.x >= n.x || cell.y >= n.y) continue;
-            vec4 value = LiberaFluidFieldValue(cell);
-            sum += value.xyz;
+            sum += LiberaFluidFieldValue(cell);
             count += 1.0;
         }
-    vec3 mean = sum / max(count, 1.0);
-    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z);
-    _Write0[uint(c.x + coarse.x * c.y)]=finite ? vec4(mean.xy, 0.0, mean.z) : vec4(0, 0, 0, 0);
+    vec4 mean = sum / max(count, 1.0);
+    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z) && isfinite(mean.w);
+    _Write0[uint(c.x + coarse.x * c.y)]=finite
+        ? vec4(mean.xy, 0.0, LiberaWorldFieldPackDensity(mean.z, mean.w)) : vec4(0, 0, 0, 0);
 }
 
 // liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.
@@ -8431,6 +8767,8 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
 struct LiberaWorldFieldSample
 {
     float influence;
+    float density;
+    float temperature;
     float inside;
     float distance;
     float count;
@@ -8454,6 +8792,8 @@ LiberaWorldFieldSample LiberaWorldFieldEmptySample()
 {
     LiberaWorldFieldSample result;
     result.influence = 0.0;
+    result.density = 0.0;
+    result.temperature = 0.0;
     result.inside = 0.0;
     result.distance = 0.0;
     result.count = 0.0;
@@ -8570,10 +8910,10 @@ void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, i
     vec3 f = p - baseCell;
     ivec3 c = ivec3(baseCell);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
-    uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
 )LFX"
-R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+R"LFX(    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
+    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
     uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
     uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
@@ -8653,9 +8993,29 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     return sum;
 }
 
+// Density and temperature of a fluid's coarse cell in one float (liberafx::gpu::packFluidCell): 15 bits each.
+uint LiberaWorldFieldPackPart(float value)
+{
+    return value >= 0.000030517578125 ? (asuint(min(value, 65504.0)) + 0x1000u - 0x38000000u) >> 13u : 0u;
+}
+
+float LiberaWorldFieldPackDensity(float density, float temperature)
+{
+    return asfloat(0x40000000u | (LiberaWorldFieldPackPart(density) << 15u) | LiberaWorldFieldPackPart(temperature));
+}
+
+vec2 LiberaWorldFieldUnpackDensity(uint word)
+{
+    uint density = (word >> 15u) & 0x7fffu;
+    uint temperature = word & 0x7fffu;
+    return vec2(density == 0u ? 0.0 : asfloat((density << 13u) + 0x38000000u),
+        temperature == 0u ? 0.0 : asfloat((temperature << 13u) + 0x38000000u));
+}
+
 // Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
-// still), velocity-to-world rows 0..2) read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
-vec4 LiberaWorldFieldFluid(uint header, vec3 p)
+// still), velocity-to-world rows 0..2 with a word behind each: the first says that density and temperature share a float)
+// read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
+vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
     vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
@@ -8672,6 +9032,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
+    bool packed = LiberaWorldFieldWord(header + 19u) != 0u;
+    float heat = 0.0;
    for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
@@ -8679,8 +9041,13 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
         uint at = cells + cellIndex * 4u;
-        sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
+        uint word = LiberaWorldFieldWord(at + 3u);
+        vec2 state = packed ? LiberaWorldFieldUnpackDensity(word) : vec2(asfloat(word), 0.0);
+        float weight = w3.x * w3.y * w3.z;
+        sum += vec4(LiberaWorldFieldFloat3(at), state.x) * weight;
+        heat += state.y * weight;
     }
+    temperature += heat;
     return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
@@ -8786,9 +9153,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         LiberaWorldFieldWord(d + 14u));
 
     float influence = 0.0;
+    float fluidDensity = 0.0; // kind 8 only: not cut at 1
+    float temperature = 0.0;  // kind 8 only
     float inside = 0.0;
     float distanceOut = radius;
-    float found = 0.0;
+)LFX"
+R"LFX(    float found = 0.0;
     float along = 0.0;
     float captured = 0.0;
     float sinceCaptured = 0.0;
@@ -8822,8 +9192,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         }
         float best = 3.402823e38;
         uint nearest = 0u;
-)LFX"
-R"LFX(        float nearestT = 0.0;
+        float nearestT = 0.0;
         uint visited = 0u;
         bool overBudget = false;
         if (overlaps)
@@ -9033,7 +9402,8 @@ R"LFX(        float nearestT = 0.0;
                     vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
                         : (room.y <= room.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
                     vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
-                    vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
+)LFX"
+R"LFX(                    vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
                     normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
                     surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
                     gap = -dot(room, pick);
@@ -9066,8 +9436,7 @@ R"LFX(        float nearestT = 0.0;
                 best = gap;
                 worldNearest = surface;
                 worldDirection = normal;
-)LFX"
-R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
@@ -9203,14 +9572,13 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
     }
     else if (kind == 8u)
     {
-        // Fluid Field: the engines' fluid grids; velocities add, the strongest density is the influence.
-        float density = 0.0;
+        // Fluid Field: the engines' fluid grids; velocities and temperatures add, the strongest density is the influence.
        for (uint i = 0u; i < count; ++i)
         {
-            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p);
+            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-            density = max(density, v.w);
+            fluidDensity = max(fluidDensity, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -9218,7 +9586,7 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
-        influence = min(1.0, density);
+        influence = min(1.0, fluidDensity);
     }
 
     // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
@@ -9245,13 +9613,15 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
     result.force = worldForce;
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
+    result.density = kind == 8u ? fluidDensity : influence;
+    result.temperature = temperature;
     result.color = carried;
     result.channels = channels;
     return result;
 }
 
-// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t.
-// op: 0 Add, 1 Multiply (A masked by B's influence), 2 Blend, 3 Max, 4 Min (by influence).
+// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t, Multiply with the mask t.
+// op: 0 Add, 1 Multiply, 2 Blend, 3 Max, 4 Min (by influence).
 LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaWorldFieldSample b, uint op, float t)
 {
     LiberaWorldFieldSample result = a;
@@ -9261,15 +9631,19 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.force = a.force + b.force;
         result.velocity = a.velocity + b.velocity;
         result.influence = max(a.influence, b.influence);
+        result.density = max(a.density, b.density);
+        result.temperature = a.temperature + b.temperature;
         result.inside = max(a.inside, b.inside);
         result.count = a.count + b.count;
         result.distance = min(a.distance, b.distance);
     }
     else if (op == 1u)
     {
-        result.force = a.force * b.influence;
-        result.velocity = a.velocity * b.influence;
-        result.influence = a.influence * b.influence;
+        result.force = a.force * t;
+        result.velocity = a.velocity * t;
+        result.influence = a.influence * t;
+        result.density = a.density * t;
+        result.temperature = a.temperature * t;
         result.inside = min(a.inside, b.inside);
     }
     else if (op == 2u)
@@ -9279,12 +9653,15 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.force = mix(a.force, b.force, t);
         result.velocity = mix(a.velocity, b.velocity, t);
         result.influence = mix(a.influence, b.influence, t);
+        result.density = mix(a.density, b.density, t);
+        result.temperature = mix(a.temperature, b.temperature, t);
         result.inside = mix(a.inside, b.inside, t);
         result.count = mix(a.count, b.count, t);
         result.distance = mix(a.distance, b.distance, t);
         result.along = mix(a.along, b.along, t);
         result.color = mix(a.color, b.color, t);
-        result.channels = mix(a.channels, b.channels, t);
+)LFX"
+R"LFX(        result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
     else if (op == 4u) { if (b.influence < a.influence) result = b; }
@@ -9295,7 +9672,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
 // (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100). Scalars are in x.
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -9306,33 +9683,74 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
     // added minutes to the compile of every shader that reads World Fields.
-    // Composite: first, then up to 8 folds (4 words each: op, b, weight or 0xffffffff, blend). Evaluation 0 is the
-    // first Field; for fold i, evaluation 1 + 2i is its weight Field (skipped for a fixed blend) and 2 + 2i its b.
+    // Composite: a list of readings: first, then up to 8 steps of 4 words (op + 256 * by, b, weight or 0xffffffff, blend). In
+    // the order of the list, reading 0 is the first Field; step i has reading 1 + 2i, its weight Field (skipped for a fixed
+    // blend), and 2 + 2i, its b.
+    // Carry (step `carry` from 1; words 5, b, phase, seconds): everything before it is read twice, where the velocity of its b
+    // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
+    // the mix of both, and the readings after it.
     bool composite = LiberaWorldFieldWord(d) == 5u;
     uint steps = composite ? min(LiberaWorldFieldWord(d + 4u), 8u) : 0u;
     uint stepData = composite ? LiberaWorldFieldWord(d + 5u) : 0u;
+    uint carry = composite ? min(LiberaWorldFieldWord(d + 7u), steps) : 0u;
+    uint carryWord = carry > 0u ? stepData + (carry - 1u) * 4u : 0u;
+    uint before = carry > 0u ? 2u * carry - 1u : 0u; // the readings before the Carry, once
+    uint count = carry > 0u ? 2u * before + 2u * (steps - carry) + 2u : 1u + 2u * steps;
+    float phase = carry > 0u ? LiberaWorldFieldFloat(carryWord + 2u) : 0.0;
+    float seconds = carry > 0u ? LiberaWorldFieldFloat(carryWord + 3u) : 0.0;
+    vec3 flow = vec3(0.0, 0.0, 0.0);
     LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    LiberaWorldFieldSample early = s;
     float t = 0.0;
-    for (uint e = 0u; e < 1u + 2u * steps; ++e)
+    for (uint e = 0u; e < count; ++e)
     {
-)LFX"
-R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
-        bool weightStep = e > 0u && (e - 1u) % 2u == 0u;
-        uint target = field;
-        if (e == 0u)
+        bool readsFlow = carry > 0u && e == 0u;
+        bool mixes = carry > 0u && e == 2u * before + 1u;
+        bool second = carry > 0u && e > before && !mixes;
+        uint reading = readsFlow || mixes ? 0u : e; // its number in the order of the list
+        vec3 at = p;
+        if (carry > 0u && !readsFlow && !mixes)
         {
-            if (composite) target = LiberaWorldFieldWord(d + 6u);
+            if (e > 2u * before) reading = e - before; // after the Carry, whose own two numbers the flow and the mix take
+            else
+            {
+                reading = second ? e - 1u - before : e - 1u;
+                float turn = second ? phase + 0.5 : phase;
+                at = p - flow * ((turn - floor(turn)) * seconds);
+            }
         }
-        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        uint stepWord = reading > 0u ? stepData + ((reading - 1u) / 2u) * 4u : 0u;
+        bool weightStep = reading > 0u && (reading - 1u) % 2u == 0u;
+        uint target = field;
+        if (readsFlow) target = LiberaWorldFieldWord(carryWord + 1u);
+        else if (reading > 0u) target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        else if (composite) target = LiberaWorldFieldWord(d + 6u);
         if (weightStep && target == 0xffffffffu)
         {
             t = LiberaWorldFieldFloat(stepWord + 3u);
             continue;
         }
-        LiberaWorldFieldSample r = LiberaWorldFieldEvaluate(target, p);
-        if (e == 0u) s = r;
-        else if (weightStep) t = r.influence;
-        else s = LiberaWorldFieldCombine(s, r, LiberaWorldFieldWord(stepWord), t);
+        LiberaWorldFieldSample r = s;
+        if (!mixes) r = LiberaWorldFieldEvaluate(target, at);
+        uint step = reading > 0u ? LiberaWorldFieldWord(stepWord) : 0u;
+        uint op = step & 255u;
+        uint by = step >> 8u;
+        float answer = by == 1u ? r.density : by == 2u ? r.temperature : r.influence;
+        if (readsFlow) flow = r.velocity;
+        else if (reading == 0u && !mixes)
+        {
+            early = s;
+            s = r;
+        }
+        else if (weightStep) t = answer;
+        else
+        {
+            if (mixes) { op = 2u; t = abs(2.0 * phase - 1.0); }
+            else if (op == 1u) t = answer;
+            LiberaWorldFieldSample onto = s;
+            if (mixes) onto = early;
+            s = LiberaWorldFieldCombine(onto, r, op, t);
+        }
     }
 
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
@@ -9351,6 +9769,8 @@ R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
     if (selector == 23u) return s.color;
     if (selector == 27u) return s.channels;
+    if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
+    if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
 }
 #endif
@@ -9508,7 +9928,8 @@ vec3 LiberaShallowLoad(ivec2 cell)
 }
 vec3 LiberaShallowFlux(vec3 q, int axis)
 {
-    vec2 velocity = q.yz / max(q.x, 0.000001);
+)LFX"
+R"LFX(    vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
     float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
@@ -9594,8 +10015,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
             vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
-)LFX"
-R"LFX(            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
+            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z)) break;
@@ -9757,7 +10177,8 @@ void AdvectDyeMain(uvec3 id)
     vec2 velocity = LiberaFluidLoad1(cell).xy;
     vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
-    float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
+)LFX"
+R"LFX(    float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
     float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
     if (LiberaFluidModelId() == 1)
@@ -9866,8 +10287,7 @@ void ShallowWaterMain(uvec3 id)
     vec3 center = LiberaShallowLoad(cell);
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec3 q = center - inverseCell.x *
-)LFX"
-R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
+        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
         (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(0, -1)), center, 1));
@@ -9922,7 +10342,7 @@ int LiberaFluidFieldFactor(int axisCells, int cells)
 }
 
 // Read0 velocity, Read1 dye; Write0 the coarse grid: each coarse cell the mean of its f^2 fine
-// cells (domain-axis velocity xy, 0, density), at index x + cx * y.
+// cells (domain-axis velocity xy, 0, density and temperature packed), at index x + cx * y.
 void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
 {
     int f = LiberaFluidFieldFactor(axisCells, cells);
@@ -9930,20 +10350,20 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
     ivec2 coarse = (n + ivec2(f - 1, f - 1)) / f;
     ivec2 c = ivec2(id.xy);
     if (c.x >= coarse.x || c.y >= coarse.y) return;
-    vec3 sum = vec3(0.0, 0.0, 0.0);
+    vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     float count = 0.0;
     for (int y = 0; y < f; ++y)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
             if (cell.x >= n.x || cell.y >= n.y) continue;
-            vec4 value = LiberaFluidFieldValue(cell);
-            sum += value.xyz;
+            sum += LiberaFluidFieldValue(cell);
             count += 1.0;
         }
-    vec3 mean = sum / max(count, 1.0);
-    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z);
-    _Write0[uint(c.x + coarse.x * c.y)]=finite ? vec4(mean.xy, 0.0, mean.z) : vec4(0, 0, 0, 0);
+    vec4 mean = sum / max(count, 1.0);
+    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z) && isfinite(mean.w);
+    _Write0[uint(c.x + coarse.x * c.y)]=finite
+        ? vec4(mean.xy, 0.0, LiberaWorldFieldPackDensity(mean.z, mean.w)) : vec4(0, 0, 0, 0);
 }
 
 // liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.
@@ -10429,6 +10849,8 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
 struct LiberaWorldFieldSample
 {
     float influence;
+    float density;
+    float temperature;
     float inside;
     float distance;
     float count;
@@ -10452,6 +10874,8 @@ LiberaWorldFieldSample LiberaWorldFieldEmptySample()
 {
     LiberaWorldFieldSample result;
     result.influence = 0.0;
+    result.density = 0.0;
+    result.temperature = 0.0;
     result.inside = 0.0;
     result.distance = 0.0;
     result.count = 0.0;
@@ -10568,10 +10992,10 @@ void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, i
     vec3 f = p - baseCell;
     ivec3 c = ivec3(baseCell);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
-    uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
 )LFX"
-R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+R"LFX(    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
+    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
     uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
     uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
@@ -10651,9 +11075,29 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     return sum;
 }
 
+// Density and temperature of a fluid's coarse cell in one float (liberafx::gpu::packFluidCell): 15 bits each.
+uint LiberaWorldFieldPackPart(float value)
+{
+    return value >= 0.000030517578125 ? (asuint(min(value, 65504.0)) + 0x1000u - 0x38000000u) >> 13u : 0u;
+}
+
+float LiberaWorldFieldPackDensity(float density, float temperature)
+{
+    return asfloat(0x40000000u | (LiberaWorldFieldPackPart(density) << 15u) | LiberaWorldFieldPackPart(temperature));
+}
+
+vec2 LiberaWorldFieldUnpackDensity(uint word)
+{
+    uint density = (word >> 15u) & 0x7fffu;
+    uint temperature = word & 0x7fffu;
+    return vec2(density == 0u ? 0.0 : asfloat((density << 13u) + 0x38000000u),
+        temperature == 0u ? 0.0 : asfloat((temperature << 13u) + 0x38000000u));
+}
+
 // Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
-// still), velocity-to-world rows 0..2) read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
-vec4 LiberaWorldFieldFluid(uint header, vec3 p)
+// still), velocity-to-world rows 0..2 with a word behind each: the first says that density and temperature share a float)
+// read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
+vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
     vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
@@ -10670,6 +11114,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
+    bool packed = LiberaWorldFieldWord(header + 19u) != 0u;
+    float heat = 0.0;
    for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
@@ -10677,8 +11123,13 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
         uint at = cells + cellIndex * 4u;
-        sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
+        uint word = LiberaWorldFieldWord(at + 3u);
+        vec2 state = packed ? LiberaWorldFieldUnpackDensity(word) : vec2(asfloat(word), 0.0);
+        float weight = w3.x * w3.y * w3.z;
+        sum += vec4(LiberaWorldFieldFloat3(at), state.x) * weight;
+        heat += state.y * weight;
     }
+    temperature += heat;
     return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
@@ -10784,9 +11235,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         LiberaWorldFieldWord(d + 14u));
 
     float influence = 0.0;
+    float fluidDensity = 0.0; // kind 8 only: not cut at 1
+    float temperature = 0.0;  // kind 8 only
     float inside = 0.0;
     float distanceOut = radius;
-    float found = 0.0;
+)LFX"
+R"LFX(    float found = 0.0;
     float along = 0.0;
     float captured = 0.0;
     float sinceCaptured = 0.0;
@@ -10820,8 +11274,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         }
         float best = 3.402823e38;
         uint nearest = 0u;
-)LFX"
-R"LFX(        float nearestT = 0.0;
+        float nearestT = 0.0;
         uint visited = 0u;
         bool overBudget = false;
         if (overlaps)
@@ -11031,7 +11484,8 @@ R"LFX(        float nearestT = 0.0;
                     vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
                         : (room.y <= room.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
                     vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
-                    vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
+)LFX"
+R"LFX(                    vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
                     normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
                     surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
                     gap = -dot(room, pick);
@@ -11064,8 +11518,7 @@ R"LFX(        float nearestT = 0.0;
                 best = gap;
                 worldNearest = surface;
                 worldDirection = normal;
-)LFX"
-R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
@@ -11201,14 +11654,13 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
     }
     else if (kind == 8u)
     {
-        // Fluid Field: the engines' fluid grids; velocities add, the strongest density is the influence.
-        float density = 0.0;
+        // Fluid Field: the engines' fluid grids; velocities and temperatures add, the strongest density is the influence.
        for (uint i = 0u; i < count; ++i)
         {
-            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p);
+            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-            density = max(density, v.w);
+            fluidDensity = max(fluidDensity, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -11216,7 +11668,7 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
-        influence = min(1.0, density);
+        influence = min(1.0, fluidDensity);
     }
 
     // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
@@ -11243,13 +11695,15 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
     result.force = worldForce;
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
+    result.density = kind == 8u ? fluidDensity : influence;
+    result.temperature = temperature;
     result.color = carried;
     result.channels = channels;
     return result;
 }
 
-// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t.
-// op: 0 Add, 1 Multiply (A masked by B's influence), 2 Blend, 3 Max, 4 Min (by influence).
+// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t, Multiply with the mask t.
+// op: 0 Add, 1 Multiply, 2 Blend, 3 Max, 4 Min (by influence).
 LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaWorldFieldSample b, uint op, float t)
 {
     LiberaWorldFieldSample result = a;
@@ -11259,15 +11713,19 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.force = a.force + b.force;
         result.velocity = a.velocity + b.velocity;
         result.influence = max(a.influence, b.influence);
+        result.density = max(a.density, b.density);
+        result.temperature = a.temperature + b.temperature;
         result.inside = max(a.inside, b.inside);
         result.count = a.count + b.count;
         result.distance = min(a.distance, b.distance);
     }
     else if (op == 1u)
     {
-        result.force = a.force * b.influence;
-        result.velocity = a.velocity * b.influence;
-        result.influence = a.influence * b.influence;
+        result.force = a.force * t;
+        result.velocity = a.velocity * t;
+        result.influence = a.influence * t;
+        result.density = a.density * t;
+        result.temperature = a.temperature * t;
         result.inside = min(a.inside, b.inside);
     }
     else if (op == 2u)
@@ -11277,12 +11735,15 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.force = mix(a.force, b.force, t);
         result.velocity = mix(a.velocity, b.velocity, t);
         result.influence = mix(a.influence, b.influence, t);
+        result.density = mix(a.density, b.density, t);
+        result.temperature = mix(a.temperature, b.temperature, t);
         result.inside = mix(a.inside, b.inside, t);
         result.count = mix(a.count, b.count, t);
         result.distance = mix(a.distance, b.distance, t);
         result.along = mix(a.along, b.along, t);
         result.color = mix(a.color, b.color, t);
-        result.channels = mix(a.channels, b.channels, t);
+)LFX"
+R"LFX(        result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
     else if (op == 4u) { if (b.influence < a.influence) result = b; }
@@ -11293,7 +11754,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
 // (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100). Scalars are in x.
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -11304,33 +11765,74 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
     // added minutes to the compile of every shader that reads World Fields.
-    // Composite: first, then up to 8 folds (4 words each: op, b, weight or 0xffffffff, blend). Evaluation 0 is the
-    // first Field; for fold i, evaluation 1 + 2i is its weight Field (skipped for a fixed blend) and 2 + 2i its b.
+    // Composite: a list of readings: first, then up to 8 steps of 4 words (op + 256 * by, b, weight or 0xffffffff, blend). In
+    // the order of the list, reading 0 is the first Field; step i has reading 1 + 2i, its weight Field (skipped for a fixed
+    // blend), and 2 + 2i, its b.
+    // Carry (step `carry` from 1; words 5, b, phase, seconds): everything before it is read twice, where the velocity of its b
+    // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
+    // the mix of both, and the readings after it.
     bool composite = LiberaWorldFieldWord(d) == 5u;
     uint steps = composite ? min(LiberaWorldFieldWord(d + 4u), 8u) : 0u;
     uint stepData = composite ? LiberaWorldFieldWord(d + 5u) : 0u;
+    uint carry = composite ? min(LiberaWorldFieldWord(d + 7u), steps) : 0u;
+    uint carryWord = carry > 0u ? stepData + (carry - 1u) * 4u : 0u;
+    uint before = carry > 0u ? 2u * carry - 1u : 0u; // the readings before the Carry, once
+    uint count = carry > 0u ? 2u * before + 2u * (steps - carry) + 2u : 1u + 2u * steps;
+    float phase = carry > 0u ? LiberaWorldFieldFloat(carryWord + 2u) : 0.0;
+    float seconds = carry > 0u ? LiberaWorldFieldFloat(carryWord + 3u) : 0.0;
+    vec3 flow = vec3(0.0, 0.0, 0.0);
     LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    LiberaWorldFieldSample early = s;
     float t = 0.0;
-    for (uint e = 0u; e < 1u + 2u * steps; ++e)
+    for (uint e = 0u; e < count; ++e)
     {
-)LFX"
-R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
-        bool weightStep = e > 0u && (e - 1u) % 2u == 0u;
-        uint target = field;
-        if (e == 0u)
+        bool readsFlow = carry > 0u && e == 0u;
+        bool mixes = carry > 0u && e == 2u * before + 1u;
+        bool second = carry > 0u && e > before && !mixes;
+        uint reading = readsFlow || mixes ? 0u : e; // its number in the order of the list
+        vec3 at = p;
+        if (carry > 0u && !readsFlow && !mixes)
         {
-            if (composite) target = LiberaWorldFieldWord(d + 6u);
+            if (e > 2u * before) reading = e - before; // after the Carry, whose own two numbers the flow and the mix take
+            else
+            {
+                reading = second ? e - 1u - before : e - 1u;
+                float turn = second ? phase + 0.5 : phase;
+                at = p - flow * ((turn - floor(turn)) * seconds);
+            }
         }
-        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        uint stepWord = reading > 0u ? stepData + ((reading - 1u) / 2u) * 4u : 0u;
+        bool weightStep = reading > 0u && (reading - 1u) % 2u == 0u;
+        uint target = field;
+        if (readsFlow) target = LiberaWorldFieldWord(carryWord + 1u);
+        else if (reading > 0u) target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        else if (composite) target = LiberaWorldFieldWord(d + 6u);
         if (weightStep && target == 0xffffffffu)
         {
             t = LiberaWorldFieldFloat(stepWord + 3u);
             continue;
         }
-        LiberaWorldFieldSample r = LiberaWorldFieldEvaluate(target, p);
-        if (e == 0u) s = r;
-        else if (weightStep) t = r.influence;
-        else s = LiberaWorldFieldCombine(s, r, LiberaWorldFieldWord(stepWord), t);
+        LiberaWorldFieldSample r = s;
+        if (!mixes) r = LiberaWorldFieldEvaluate(target, at);
+        uint step = reading > 0u ? LiberaWorldFieldWord(stepWord) : 0u;
+        uint op = step & 255u;
+        uint by = step >> 8u;
+        float answer = by == 1u ? r.density : by == 2u ? r.temperature : r.influence;
+        if (readsFlow) flow = r.velocity;
+        else if (reading == 0u && !mixes)
+        {
+            early = s;
+            s = r;
+        }
+        else if (weightStep) t = answer;
+        else
+        {
+            if (mixes) { op = 2u; t = abs(2.0 * phase - 1.0); }
+            else if (op == 1u) t = answer;
+            LiberaWorldFieldSample onto = s;
+            if (mixes) onto = early;
+            s = LiberaWorldFieldCombine(onto, r, op, t);
+        }
     }
 
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
@@ -11349,6 +11851,8 @@ R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
     if (selector == 23u) return s.color;
     if (selector == 27u) return s.channels;
+    if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
+    if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
 }
 #endif
@@ -11506,7 +12010,8 @@ vec3 LiberaShallowLoad(ivec2 cell)
 }
 vec3 LiberaShallowFlux(vec3 q, int axis)
 {
-    vec2 velocity = q.yz / max(q.x, 0.000001);
+)LFX"
+R"LFX(    vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
     float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
@@ -11592,8 +12097,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
             vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
-)LFX"
-R"LFX(            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
+            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z)) break;
@@ -11755,7 +12259,8 @@ void AdvectDyeMain(uvec3 id)
     vec2 velocity = LiberaFluidLoad1(cell).xy;
     vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
-    float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
+)LFX"
+R"LFX(    float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
     float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
     if (LiberaFluidModelId() == 1)
@@ -11864,8 +12369,7 @@ void ShallowWaterMain(uvec3 id)
     vec3 center = LiberaShallowLoad(cell);
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec3 q = center - inverseCell.x *
-)LFX"
-R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
+        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
         (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(0, -1)), center, 1));
@@ -11920,7 +12424,7 @@ int LiberaFluidFieldFactor(int axisCells, int cells)
 }
 
 // Read0 velocity, Read1 dye; Write0 the coarse grid: each coarse cell the mean of its f^2 fine
-// cells (domain-axis velocity xy, 0, density), at index x + cx * y.
+// cells (domain-axis velocity xy, 0, density and temperature packed), at index x + cx * y.
 void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
 {
     int f = LiberaFluidFieldFactor(axisCells, cells);
@@ -11928,20 +12432,20 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
     ivec2 coarse = (n + ivec2(f - 1, f - 1)) / f;
     ivec2 c = ivec2(id.xy);
     if (c.x >= coarse.x || c.y >= coarse.y) return;
-    vec3 sum = vec3(0.0, 0.0, 0.0);
+    vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     float count = 0.0;
     for (int y = 0; y < f; ++y)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
             if (cell.x >= n.x || cell.y >= n.y) continue;
-            vec4 value = LiberaFluidFieldValue(cell);
-            sum += value.xyz;
+            sum += LiberaFluidFieldValue(cell);
             count += 1.0;
         }
-    vec3 mean = sum / max(count, 1.0);
-    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z);
-    _Write0[uint(c.x + coarse.x * c.y)]=finite ? vec4(mean.xy, 0.0, mean.z) : vec4(0, 0, 0, 0);
+    vec4 mean = sum / max(count, 1.0);
+    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z) && isfinite(mean.w);
+    _Write0[uint(c.x + coarse.x * c.y)]=finite
+        ? vec4(mean.xy, 0.0, LiberaWorldFieldPackDensity(mean.z, mean.w)) : vec4(0, 0, 0, 0);
 }
 
 // liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.
@@ -12427,6 +12931,8 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
 struct LiberaWorldFieldSample
 {
     float influence;
+    float density;
+    float temperature;
     float inside;
     float distance;
     float count;
@@ -12450,6 +12956,8 @@ LiberaWorldFieldSample LiberaWorldFieldEmptySample()
 {
     LiberaWorldFieldSample result;
     result.influence = 0.0;
+    result.density = 0.0;
+    result.temperature = 0.0;
     result.inside = 0.0;
     result.distance = 0.0;
     result.count = 0.0;
@@ -12566,10 +13074,10 @@ void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, i
     vec3 f = p - baseCell;
     ivec3 c = ivec3(baseCell);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
-    uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
 )LFX"
-R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+R"LFX(    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
+    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
     uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
     uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
@@ -12649,9 +13157,29 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     return sum;
 }
 
+// Density and temperature of a fluid's coarse cell in one float (liberafx::gpu::packFluidCell): 15 bits each.
+uint LiberaWorldFieldPackPart(float value)
+{
+    return value >= 0.000030517578125 ? (asuint(min(value, 65504.0)) + 0x1000u - 0x38000000u) >> 13u : 0u;
+}
+
+float LiberaWorldFieldPackDensity(float density, float temperature)
+{
+    return asfloat(0x40000000u | (LiberaWorldFieldPackPart(density) << 15u) | LiberaWorldFieldPackPart(temperature));
+}
+
+vec2 LiberaWorldFieldUnpackDensity(uint word)
+{
+    uint density = (word >> 15u) & 0x7fffu;
+    uint temperature = word & 0x7fffu;
+    return vec2(density == 0u ? 0.0 : asfloat((density << 13u) + 0x38000000u),
+        temperature == 0u ? 0.0 : asfloat((temperature << 13u) + 0x38000000u));
+}
+
 // Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
-// still), velocity-to-world rows 0..2) read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
-vec4 LiberaWorldFieldFluid(uint header, vec3 p)
+// still), velocity-to-world rows 0..2 with a word behind each: the first says that density and temperature share a float)
+// read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
+vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
     vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
@@ -12668,6 +13196,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
+    bool packed = LiberaWorldFieldWord(header + 19u) != 0u;
+    float heat = 0.0;
    for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
@@ -12675,8 +13205,13 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
         uint at = cells + cellIndex * 4u;
-        sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
+        uint word = LiberaWorldFieldWord(at + 3u);
+        vec2 state = packed ? LiberaWorldFieldUnpackDensity(word) : vec2(asfloat(word), 0.0);
+        float weight = w3.x * w3.y * w3.z;
+        sum += vec4(LiberaWorldFieldFloat3(at), state.x) * weight;
+        heat += state.y * weight;
     }
+    temperature += heat;
     return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
@@ -12782,9 +13317,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         LiberaWorldFieldWord(d + 14u));
 
     float influence = 0.0;
+    float fluidDensity = 0.0; // kind 8 only: not cut at 1
+    float temperature = 0.0;  // kind 8 only
     float inside = 0.0;
     float distanceOut = radius;
-    float found = 0.0;
+)LFX"
+R"LFX(    float found = 0.0;
     float along = 0.0;
     float captured = 0.0;
     float sinceCaptured = 0.0;
@@ -12818,8 +13356,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         }
         float best = 3.402823e38;
         uint nearest = 0u;
-)LFX"
-R"LFX(        float nearestT = 0.0;
+        float nearestT = 0.0;
         uint visited = 0u;
         bool overBudget = false;
         if (overlaps)
@@ -13029,7 +13566,8 @@ R"LFX(        float nearestT = 0.0;
                     vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
                         : (room.y <= room.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
                     vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
-                    vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
+)LFX"
+R"LFX(                    vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
                     normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
                     surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
                     gap = -dot(room, pick);
@@ -13062,8 +13600,7 @@ R"LFX(        float nearestT = 0.0;
                 best = gap;
                 worldNearest = surface;
                 worldDirection = normal;
-)LFX"
-R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
@@ -13199,14 +13736,13 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
     }
     else if (kind == 8u)
     {
-        // Fluid Field: the engines' fluid grids; velocities add, the strongest density is the influence.
-        float density = 0.0;
+        // Fluid Field: the engines' fluid grids; velocities and temperatures add, the strongest density is the influence.
        for (uint i = 0u; i < count; ++i)
         {
-            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p);
+            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-            density = max(density, v.w);
+            fluidDensity = max(fluidDensity, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -13214,7 +13750,7 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
-        influence = min(1.0, density);
+        influence = min(1.0, fluidDensity);
     }
 
     // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
@@ -13241,13 +13777,15 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
     result.force = worldForce;
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
+    result.density = kind == 8u ? fluidDensity : influence;
+    result.temperature = temperature;
     result.color = carried;
     result.channels = channels;
     return result;
 }
 
-// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t.
-// op: 0 Add, 1 Multiply (A masked by B's influence), 2 Blend, 3 Max, 4 Min (by influence).
+// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t, Multiply with the mask t.
+// op: 0 Add, 1 Multiply, 2 Blend, 3 Max, 4 Min (by influence).
 LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaWorldFieldSample b, uint op, float t)
 {
     LiberaWorldFieldSample result = a;
@@ -13257,15 +13795,19 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.force = a.force + b.force;
         result.velocity = a.velocity + b.velocity;
         result.influence = max(a.influence, b.influence);
+        result.density = max(a.density, b.density);
+        result.temperature = a.temperature + b.temperature;
         result.inside = max(a.inside, b.inside);
         result.count = a.count + b.count;
         result.distance = min(a.distance, b.distance);
     }
     else if (op == 1u)
     {
-        result.force = a.force * b.influence;
-        result.velocity = a.velocity * b.influence;
-        result.influence = a.influence * b.influence;
+        result.force = a.force * t;
+        result.velocity = a.velocity * t;
+        result.influence = a.influence * t;
+        result.density = a.density * t;
+        result.temperature = a.temperature * t;
         result.inside = min(a.inside, b.inside);
     }
     else if (op == 2u)
@@ -13275,12 +13817,15 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.force = mix(a.force, b.force, t);
         result.velocity = mix(a.velocity, b.velocity, t);
         result.influence = mix(a.influence, b.influence, t);
+        result.density = mix(a.density, b.density, t);
+        result.temperature = mix(a.temperature, b.temperature, t);
         result.inside = mix(a.inside, b.inside, t);
         result.count = mix(a.count, b.count, t);
         result.distance = mix(a.distance, b.distance, t);
         result.along = mix(a.along, b.along, t);
         result.color = mix(a.color, b.color, t);
-        result.channels = mix(a.channels, b.channels, t);
+)LFX"
+R"LFX(        result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
     else if (op == 4u) { if (b.influence < a.influence) result = b; }
@@ -13291,7 +13836,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
 // (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100). Scalars are in x.
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -13302,33 +13847,74 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
     // added minutes to the compile of every shader that reads World Fields.
-    // Composite: first, then up to 8 folds (4 words each: op, b, weight or 0xffffffff, blend). Evaluation 0 is the
-    // first Field; for fold i, evaluation 1 + 2i is its weight Field (skipped for a fixed blend) and 2 + 2i its b.
+    // Composite: a list of readings: first, then up to 8 steps of 4 words (op + 256 * by, b, weight or 0xffffffff, blend). In
+    // the order of the list, reading 0 is the first Field; step i has reading 1 + 2i, its weight Field (skipped for a fixed
+    // blend), and 2 + 2i, its b.
+    // Carry (step `carry` from 1; words 5, b, phase, seconds): everything before it is read twice, where the velocity of its b
+    // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
+    // the mix of both, and the readings after it.
     bool composite = LiberaWorldFieldWord(d) == 5u;
     uint steps = composite ? min(LiberaWorldFieldWord(d + 4u), 8u) : 0u;
     uint stepData = composite ? LiberaWorldFieldWord(d + 5u) : 0u;
+    uint carry = composite ? min(LiberaWorldFieldWord(d + 7u), steps) : 0u;
+    uint carryWord = carry > 0u ? stepData + (carry - 1u) * 4u : 0u;
+    uint before = carry > 0u ? 2u * carry - 1u : 0u; // the readings before the Carry, once
+    uint count = carry > 0u ? 2u * before + 2u * (steps - carry) + 2u : 1u + 2u * steps;
+    float phase = carry > 0u ? LiberaWorldFieldFloat(carryWord + 2u) : 0.0;
+    float seconds = carry > 0u ? LiberaWorldFieldFloat(carryWord + 3u) : 0.0;
+    vec3 flow = vec3(0.0, 0.0, 0.0);
     LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    LiberaWorldFieldSample early = s;
     float t = 0.0;
-    for (uint e = 0u; e < 1u + 2u * steps; ++e)
+    for (uint e = 0u; e < count; ++e)
     {
-)LFX"
-R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
-        bool weightStep = e > 0u && (e - 1u) % 2u == 0u;
-        uint target = field;
-        if (e == 0u)
+        bool readsFlow = carry > 0u && e == 0u;
+        bool mixes = carry > 0u && e == 2u * before + 1u;
+        bool second = carry > 0u && e > before && !mixes;
+        uint reading = readsFlow || mixes ? 0u : e; // its number in the order of the list
+        vec3 at = p;
+        if (carry > 0u && !readsFlow && !mixes)
         {
-            if (composite) target = LiberaWorldFieldWord(d + 6u);
+            if (e > 2u * before) reading = e - before; // after the Carry, whose own two numbers the flow and the mix take
+            else
+            {
+                reading = second ? e - 1u - before : e - 1u;
+                float turn = second ? phase + 0.5 : phase;
+                at = p - flow * ((turn - floor(turn)) * seconds);
+            }
         }
-        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        uint stepWord = reading > 0u ? stepData + ((reading - 1u) / 2u) * 4u : 0u;
+        bool weightStep = reading > 0u && (reading - 1u) % 2u == 0u;
+        uint target = field;
+        if (readsFlow) target = LiberaWorldFieldWord(carryWord + 1u);
+        else if (reading > 0u) target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        else if (composite) target = LiberaWorldFieldWord(d + 6u);
         if (weightStep && target == 0xffffffffu)
         {
             t = LiberaWorldFieldFloat(stepWord + 3u);
             continue;
         }
-        LiberaWorldFieldSample r = LiberaWorldFieldEvaluate(target, p);
-        if (e == 0u) s = r;
-        else if (weightStep) t = r.influence;
-        else s = LiberaWorldFieldCombine(s, r, LiberaWorldFieldWord(stepWord), t);
+        LiberaWorldFieldSample r = s;
+        if (!mixes) r = LiberaWorldFieldEvaluate(target, at);
+        uint step = reading > 0u ? LiberaWorldFieldWord(stepWord) : 0u;
+        uint op = step & 255u;
+        uint by = step >> 8u;
+        float answer = by == 1u ? r.density : by == 2u ? r.temperature : r.influence;
+        if (readsFlow) flow = r.velocity;
+        else if (reading == 0u && !mixes)
+        {
+            early = s;
+            s = r;
+        }
+        else if (weightStep) t = answer;
+        else
+        {
+            if (mixes) { op = 2u; t = abs(2.0 * phase - 1.0); }
+            else if (op == 1u) t = answer;
+            LiberaWorldFieldSample onto = s;
+            if (mixes) onto = early;
+            s = LiberaWorldFieldCombine(onto, r, op, t);
+        }
     }
 
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
@@ -13347,6 +13933,8 @@ R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
     if (selector == 23u) return s.color;
     if (selector == 27u) return s.channels;
+    if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
+    if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
 }
 #endif
@@ -13504,7 +14092,8 @@ vec3 LiberaShallowLoad(ivec2 cell)
 }
 vec3 LiberaShallowFlux(vec3 q, int axis)
 {
-    vec2 velocity = q.yz / max(q.x, 0.000001);
+)LFX"
+R"LFX(    vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
     float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
@@ -13590,8 +14179,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
             vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
-)LFX"
-R"LFX(            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
+            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z)) break;
@@ -13753,7 +14341,8 @@ void AdvectDyeMain(uvec3 id)
     vec2 velocity = LiberaFluidLoad1(cell).xy;
     vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
-    float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
+)LFX"
+R"LFX(    float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
     float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
     if (LiberaFluidModelId() == 1)
@@ -13862,8 +14451,7 @@ void ShallowWaterMain(uvec3 id)
     vec3 center = LiberaShallowLoad(cell);
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec3 q = center - inverseCell.x *
-)LFX"
-R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
+        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
         (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(0, -1)), center, 1));
@@ -13918,7 +14506,7 @@ int LiberaFluidFieldFactor(int axisCells, int cells)
 }
 
 // Read0 velocity, Read1 dye; Write0 the coarse grid: each coarse cell the mean of its f^2 fine
-// cells (domain-axis velocity xy, 0, density), at index x + cx * y.
+// cells (domain-axis velocity xy, 0, density and temperature packed), at index x + cx * y.
 void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
 {
     int f = LiberaFluidFieldFactor(axisCells, cells);
@@ -13926,20 +14514,20 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
     ivec2 coarse = (n + ivec2(f - 1, f - 1)) / f;
     ivec2 c = ivec2(id.xy);
     if (c.x >= coarse.x || c.y >= coarse.y) return;
-    vec3 sum = vec3(0.0, 0.0, 0.0);
+    vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     float count = 0.0;
     for (int y = 0; y < f; ++y)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
             if (cell.x >= n.x || cell.y >= n.y) continue;
-            vec4 value = LiberaFluidFieldValue(cell);
-            sum += value.xyz;
+            sum += LiberaFluidFieldValue(cell);
             count += 1.0;
         }
-    vec3 mean = sum / max(count, 1.0);
-    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z);
-    _Write0[uint(c.x + coarse.x * c.y)]=finite ? vec4(mean.xy, 0.0, mean.z) : vec4(0, 0, 0, 0);
+    vec4 mean = sum / max(count, 1.0);
+    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z) && isfinite(mean.w);
+    _Write0[uint(c.x + coarse.x * c.y)]=finite
+        ? vec4(mean.xy, 0.0, LiberaWorldFieldPackDensity(mean.z, mean.w)) : vec4(0, 0, 0, 0);
 }
 
 // liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.
@@ -14425,6 +15013,8 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
 struct LiberaWorldFieldSample
 {
     float influence;
+    float density;
+    float temperature;
     float inside;
     float distance;
     float count;
@@ -14448,6 +15038,8 @@ LiberaWorldFieldSample LiberaWorldFieldEmptySample()
 {
     LiberaWorldFieldSample result;
     result.influence = 0.0;
+    result.density = 0.0;
+    result.temperature = 0.0;
     result.inside = 0.0;
     result.distance = 0.0;
     result.count = 0.0;
@@ -14564,10 +15156,10 @@ void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, i
     vec3 f = p - baseCell;
     ivec3 c = ivec3(baseCell);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
-    uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
 )LFX"
-R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+R"LFX(    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
+    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
     uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
     uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
@@ -14647,9 +15239,29 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     return sum;
 }
 
+// Density and temperature of a fluid's coarse cell in one float (liberafx::gpu::packFluidCell): 15 bits each.
+uint LiberaWorldFieldPackPart(float value)
+{
+    return value >= 0.000030517578125 ? (asuint(min(value, 65504.0)) + 0x1000u - 0x38000000u) >> 13u : 0u;
+}
+
+float LiberaWorldFieldPackDensity(float density, float temperature)
+{
+    return asfloat(0x40000000u | (LiberaWorldFieldPackPart(density) << 15u) | LiberaWorldFieldPackPart(temperature));
+}
+
+vec2 LiberaWorldFieldUnpackDensity(uint word)
+{
+    uint density = (word >> 15u) & 0x7fffu;
+    uint temperature = word & 0x7fffu;
+    return vec2(density == 0u ? 0.0 : asfloat((density << 13u) + 0x38000000u),
+        temperature == 0u ? 0.0 : asfloat((temperature << 13u) + 0x38000000u));
+}
+
 // Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
-// still), velocity-to-world rows 0..2) read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
-vec4 LiberaWorldFieldFluid(uint header, vec3 p)
+// still), velocity-to-world rows 0..2 with a word behind each: the first says that density and temperature share a float)
+// read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
+vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
     vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
@@ -14666,6 +15278,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
+    bool packed = LiberaWorldFieldWord(header + 19u) != 0u;
+    float heat = 0.0;
    for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
@@ -14673,8 +15287,13 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
         uint at = cells + cellIndex * 4u;
-        sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
+        uint word = LiberaWorldFieldWord(at + 3u);
+        vec2 state = packed ? LiberaWorldFieldUnpackDensity(word) : vec2(asfloat(word), 0.0);
+        float weight = w3.x * w3.y * w3.z;
+        sum += vec4(LiberaWorldFieldFloat3(at), state.x) * weight;
+        heat += state.y * weight;
     }
+    temperature += heat;
     return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
@@ -14780,9 +15399,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         LiberaWorldFieldWord(d + 14u));
 
     float influence = 0.0;
+    float fluidDensity = 0.0; // kind 8 only: not cut at 1
+    float temperature = 0.0;  // kind 8 only
     float inside = 0.0;
     float distanceOut = radius;
-    float found = 0.0;
+)LFX"
+R"LFX(    float found = 0.0;
     float along = 0.0;
     float captured = 0.0;
     float sinceCaptured = 0.0;
@@ -14816,8 +15438,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         }
         float best = 3.402823e38;
         uint nearest = 0u;
-)LFX"
-R"LFX(        float nearestT = 0.0;
+        float nearestT = 0.0;
         uint visited = 0u;
         bool overBudget = false;
         if (overlaps)
@@ -15027,7 +15648,8 @@ R"LFX(        float nearestT = 0.0;
                     vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
                         : (room.y <= room.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
                     vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
-                    vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
+)LFX"
+R"LFX(                    vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
                     normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
                     surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
                     gap = -dot(room, pick);
@@ -15060,8 +15682,7 @@ R"LFX(        float nearestT = 0.0;
                 best = gap;
                 worldNearest = surface;
                 worldDirection = normal;
-)LFX"
-R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
@@ -15197,14 +15818,13 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
     }
     else if (kind == 8u)
     {
-        // Fluid Field: the engines' fluid grids; velocities add, the strongest density is the influence.
-        float density = 0.0;
+        // Fluid Field: the engines' fluid grids; velocities and temperatures add, the strongest density is the influence.
        for (uint i = 0u; i < count; ++i)
         {
-            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p);
+            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-            density = max(density, v.w);
+            fluidDensity = max(fluidDensity, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -15212,7 +15832,7 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
-        influence = min(1.0, density);
+        influence = min(1.0, fluidDensity);
     }
 
     // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
@@ -15239,13 +15859,15 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
     result.force = worldForce;
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
+    result.density = kind == 8u ? fluidDensity : influence;
+    result.temperature = temperature;
     result.color = carried;
     result.channels = channels;
     return result;
 }
 
-// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t.
-// op: 0 Add, 1 Multiply (A masked by B's influence), 2 Blend, 3 Max, 4 Min (by influence).
+// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t, Multiply with the mask t.
+// op: 0 Add, 1 Multiply, 2 Blend, 3 Max, 4 Min (by influence).
 LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaWorldFieldSample b, uint op, float t)
 {
     LiberaWorldFieldSample result = a;
@@ -15255,15 +15877,19 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.force = a.force + b.force;
         result.velocity = a.velocity + b.velocity;
         result.influence = max(a.influence, b.influence);
+        result.density = max(a.density, b.density);
+        result.temperature = a.temperature + b.temperature;
         result.inside = max(a.inside, b.inside);
         result.count = a.count + b.count;
         result.distance = min(a.distance, b.distance);
     }
     else if (op == 1u)
     {
-        result.force = a.force * b.influence;
-        result.velocity = a.velocity * b.influence;
-        result.influence = a.influence * b.influence;
+        result.force = a.force * t;
+        result.velocity = a.velocity * t;
+        result.influence = a.influence * t;
+        result.density = a.density * t;
+        result.temperature = a.temperature * t;
         result.inside = min(a.inside, b.inside);
     }
     else if (op == 2u)
@@ -15273,12 +15899,15 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.force = mix(a.force, b.force, t);
         result.velocity = mix(a.velocity, b.velocity, t);
         result.influence = mix(a.influence, b.influence, t);
+        result.density = mix(a.density, b.density, t);
+        result.temperature = mix(a.temperature, b.temperature, t);
         result.inside = mix(a.inside, b.inside, t);
         result.count = mix(a.count, b.count, t);
         result.distance = mix(a.distance, b.distance, t);
         result.along = mix(a.along, b.along, t);
         result.color = mix(a.color, b.color, t);
-        result.channels = mix(a.channels, b.channels, t);
+)LFX"
+R"LFX(        result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
     else if (op == 4u) { if (b.influence < a.influence) result = b; }
@@ -15289,7 +15918,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
 // (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100). Scalars are in x.
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -15300,33 +15929,74 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
     // added minutes to the compile of every shader that reads World Fields.
-    // Composite: first, then up to 8 folds (4 words each: op, b, weight or 0xffffffff, blend). Evaluation 0 is the
-    // first Field; for fold i, evaluation 1 + 2i is its weight Field (skipped for a fixed blend) and 2 + 2i its b.
+    // Composite: a list of readings: first, then up to 8 steps of 4 words (op + 256 * by, b, weight or 0xffffffff, blend). In
+    // the order of the list, reading 0 is the first Field; step i has reading 1 + 2i, its weight Field (skipped for a fixed
+    // blend), and 2 + 2i, its b.
+    // Carry (step `carry` from 1; words 5, b, phase, seconds): everything before it is read twice, where the velocity of its b
+    // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
+    // the mix of both, and the readings after it.
     bool composite = LiberaWorldFieldWord(d) == 5u;
     uint steps = composite ? min(LiberaWorldFieldWord(d + 4u), 8u) : 0u;
     uint stepData = composite ? LiberaWorldFieldWord(d + 5u) : 0u;
+    uint carry = composite ? min(LiberaWorldFieldWord(d + 7u), steps) : 0u;
+    uint carryWord = carry > 0u ? stepData + (carry - 1u) * 4u : 0u;
+    uint before = carry > 0u ? 2u * carry - 1u : 0u; // the readings before the Carry, once
+    uint count = carry > 0u ? 2u * before + 2u * (steps - carry) + 2u : 1u + 2u * steps;
+    float phase = carry > 0u ? LiberaWorldFieldFloat(carryWord + 2u) : 0.0;
+    float seconds = carry > 0u ? LiberaWorldFieldFloat(carryWord + 3u) : 0.0;
+    vec3 flow = vec3(0.0, 0.0, 0.0);
     LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    LiberaWorldFieldSample early = s;
     float t = 0.0;
-    for (uint e = 0u; e < 1u + 2u * steps; ++e)
+    for (uint e = 0u; e < count; ++e)
     {
-)LFX"
-R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
-        bool weightStep = e > 0u && (e - 1u) % 2u == 0u;
-        uint target = field;
-        if (e == 0u)
+        bool readsFlow = carry > 0u && e == 0u;
+        bool mixes = carry > 0u && e == 2u * before + 1u;
+        bool second = carry > 0u && e > before && !mixes;
+        uint reading = readsFlow || mixes ? 0u : e; // its number in the order of the list
+        vec3 at = p;
+        if (carry > 0u && !readsFlow && !mixes)
         {
-            if (composite) target = LiberaWorldFieldWord(d + 6u);
+            if (e > 2u * before) reading = e - before; // after the Carry, whose own two numbers the flow and the mix take
+            else
+            {
+                reading = second ? e - 1u - before : e - 1u;
+                float turn = second ? phase + 0.5 : phase;
+                at = p - flow * ((turn - floor(turn)) * seconds);
+            }
         }
-        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        uint stepWord = reading > 0u ? stepData + ((reading - 1u) / 2u) * 4u : 0u;
+        bool weightStep = reading > 0u && (reading - 1u) % 2u == 0u;
+        uint target = field;
+        if (readsFlow) target = LiberaWorldFieldWord(carryWord + 1u);
+        else if (reading > 0u) target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        else if (composite) target = LiberaWorldFieldWord(d + 6u);
         if (weightStep && target == 0xffffffffu)
         {
             t = LiberaWorldFieldFloat(stepWord + 3u);
             continue;
         }
-        LiberaWorldFieldSample r = LiberaWorldFieldEvaluate(target, p);
-        if (e == 0u) s = r;
-        else if (weightStep) t = r.influence;
-        else s = LiberaWorldFieldCombine(s, r, LiberaWorldFieldWord(stepWord), t);
+        LiberaWorldFieldSample r = s;
+        if (!mixes) r = LiberaWorldFieldEvaluate(target, at);
+        uint step = reading > 0u ? LiberaWorldFieldWord(stepWord) : 0u;
+        uint op = step & 255u;
+        uint by = step >> 8u;
+        float answer = by == 1u ? r.density : by == 2u ? r.temperature : r.influence;
+        if (readsFlow) flow = r.velocity;
+        else if (reading == 0u && !mixes)
+        {
+            early = s;
+            s = r;
+        }
+        else if (weightStep) t = answer;
+        else
+        {
+            if (mixes) { op = 2u; t = abs(2.0 * phase - 1.0); }
+            else if (op == 1u) t = answer;
+            LiberaWorldFieldSample onto = s;
+            if (mixes) onto = early;
+            s = LiberaWorldFieldCombine(onto, r, op, t);
+        }
     }
 
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
@@ -15345,6 +16015,8 @@ R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
     if (selector == 23u) return s.color;
     if (selector == 27u) return s.channels;
+    if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
+    if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
 }
 #endif
@@ -15502,7 +16174,8 @@ vec3 LiberaShallowLoad(ivec2 cell)
 }
 vec3 LiberaShallowFlux(vec3 q, int axis)
 {
-    vec2 velocity = q.yz / max(q.x, 0.000001);
+)LFX"
+R"LFX(    vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
     float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
@@ -15588,8 +16261,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
             vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
-)LFX"
-R"LFX(            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
+            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z)) break;
@@ -15751,7 +16423,8 @@ void AdvectDyeMain(uvec3 id)
     vec2 velocity = LiberaFluidLoad1(cell).xy;
     vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
-    float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
+)LFX"
+R"LFX(    float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
     float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
     if (LiberaFluidModelId() == 1)
@@ -15860,8 +16533,7 @@ void ShallowWaterMain(uvec3 id)
     vec3 center = LiberaShallowLoad(cell);
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec3 q = center - inverseCell.x *
-)LFX"
-R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
+        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
         (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(0, -1)), center, 1));
@@ -15916,7 +16588,7 @@ int LiberaFluidFieldFactor(int axisCells, int cells)
 }
 
 // Read0 velocity, Read1 dye; Write0 the coarse grid: each coarse cell the mean of its f^2 fine
-// cells (domain-axis velocity xy, 0, density), at index x + cx * y.
+// cells (domain-axis velocity xy, 0, density and temperature packed), at index x + cx * y.
 void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
 {
     int f = LiberaFluidFieldFactor(axisCells, cells);
@@ -15924,20 +16596,20 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
     ivec2 coarse = (n + ivec2(f - 1, f - 1)) / f;
     ivec2 c = ivec2(id.xy);
     if (c.x >= coarse.x || c.y >= coarse.y) return;
-    vec3 sum = vec3(0.0, 0.0, 0.0);
+    vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     float count = 0.0;
     for (int y = 0; y < f; ++y)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
             if (cell.x >= n.x || cell.y >= n.y) continue;
-            vec4 value = LiberaFluidFieldValue(cell);
-            sum += value.xyz;
+            sum += LiberaFluidFieldValue(cell);
             count += 1.0;
         }
-    vec3 mean = sum / max(count, 1.0);
-    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z);
-    _Write0[uint(c.x + coarse.x * c.y)]=finite ? vec4(mean.xy, 0.0, mean.z) : vec4(0, 0, 0, 0);
+    vec4 mean = sum / max(count, 1.0);
+    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z) && isfinite(mean.w);
+    _Write0[uint(c.x + coarse.x * c.y)]=finite
+        ? vec4(mean.xy, 0.0, LiberaWorldFieldPackDensity(mean.z, mean.w)) : vec4(0, 0, 0, 0);
 }
 
 // liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.
@@ -16423,6 +17095,8 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
 struct LiberaWorldFieldSample
 {
     float influence;
+    float density;
+    float temperature;
     float inside;
     float distance;
     float count;
@@ -16446,6 +17120,8 @@ LiberaWorldFieldSample LiberaWorldFieldEmptySample()
 {
     LiberaWorldFieldSample result;
     result.influence = 0.0;
+    result.density = 0.0;
+    result.temperature = 0.0;
     result.inside = 0.0;
     result.distance = 0.0;
     result.count = 0.0;
@@ -16562,10 +17238,10 @@ void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, i
     vec3 f = p - baseCell;
     ivec3 c = ivec3(baseCell);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
-    uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
 )LFX"
-R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+R"LFX(    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
+    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
     uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
     uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
@@ -16645,9 +17321,29 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     return sum;
 }
 
+// Density and temperature of a fluid's coarse cell in one float (liberafx::gpu::packFluidCell): 15 bits each.
+uint LiberaWorldFieldPackPart(float value)
+{
+    return value >= 0.000030517578125 ? (asuint(min(value, 65504.0)) + 0x1000u - 0x38000000u) >> 13u : 0u;
+}
+
+float LiberaWorldFieldPackDensity(float density, float temperature)
+{
+    return asfloat(0x40000000u | (LiberaWorldFieldPackPart(density) << 15u) | LiberaWorldFieldPackPart(temperature));
+}
+
+vec2 LiberaWorldFieldUnpackDensity(uint word)
+{
+    uint density = (word >> 15u) & 0x7fffu;
+    uint temperature = word & 0x7fffu;
+    return vec2(density == 0u ? 0.0 : asfloat((density << 13u) + 0x38000000u),
+        temperature == 0u ? 0.0 : asfloat((temperature << 13u) + 0x38000000u));
+}
+
 // Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
-// still), velocity-to-world rows 0..2) read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
-vec4 LiberaWorldFieldFluid(uint header, vec3 p)
+// still), velocity-to-world rows 0..2 with a word behind each: the first says that density and temperature share a float)
+// read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
+vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
     vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
@@ -16664,6 +17360,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
+    bool packed = LiberaWorldFieldWord(header + 19u) != 0u;
+    float heat = 0.0;
    for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
@@ -16671,8 +17369,13 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
         uint at = cells + cellIndex * 4u;
-        sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
+        uint word = LiberaWorldFieldWord(at + 3u);
+        vec2 state = packed ? LiberaWorldFieldUnpackDensity(word) : vec2(asfloat(word), 0.0);
+        float weight = w3.x * w3.y * w3.z;
+        sum += vec4(LiberaWorldFieldFloat3(at), state.x) * weight;
+        heat += state.y * weight;
     }
+    temperature += heat;
     return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
@@ -16778,9 +17481,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         LiberaWorldFieldWord(d + 14u));
 
     float influence = 0.0;
+    float fluidDensity = 0.0; // kind 8 only: not cut at 1
+    float temperature = 0.0;  // kind 8 only
     float inside = 0.0;
     float distanceOut = radius;
-    float found = 0.0;
+)LFX"
+R"LFX(    float found = 0.0;
     float along = 0.0;
     float captured = 0.0;
     float sinceCaptured = 0.0;
@@ -16814,8 +17520,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         }
         float best = 3.402823e38;
         uint nearest = 0u;
-)LFX"
-R"LFX(        float nearestT = 0.0;
+        float nearestT = 0.0;
         uint visited = 0u;
         bool overBudget = false;
         if (overlaps)
@@ -17025,7 +17730,8 @@ R"LFX(        float nearestT = 0.0;
                     vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
                         : (room.y <= room.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
                     vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
-                    vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
+)LFX"
+R"LFX(                    vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
                     normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
                     surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
                     gap = -dot(room, pick);
@@ -17058,8 +17764,7 @@ R"LFX(        float nearestT = 0.0;
                 best = gap;
                 worldNearest = surface;
                 worldDirection = normal;
-)LFX"
-R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
@@ -17195,14 +17900,13 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
     }
     else if (kind == 8u)
     {
-        // Fluid Field: the engines' fluid grids; velocities add, the strongest density is the influence.
-        float density = 0.0;
+        // Fluid Field: the engines' fluid grids; velocities and temperatures add, the strongest density is the influence.
        for (uint i = 0u; i < count; ++i)
         {
-            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p);
+            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-            density = max(density, v.w);
+            fluidDensity = max(fluidDensity, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -17210,7 +17914,7 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
-        influence = min(1.0, density);
+        influence = min(1.0, fluidDensity);
     }
 
     // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
@@ -17237,13 +17941,15 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
     result.force = worldForce;
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
+    result.density = kind == 8u ? fluidDensity : influence;
+    result.temperature = temperature;
     result.color = carried;
     result.channels = channels;
     return result;
 }
 
-// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t.
-// op: 0 Add, 1 Multiply (A masked by B's influence), 2 Blend, 3 Max, 4 Min (by influence).
+// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t, Multiply with the mask t.
+// op: 0 Add, 1 Multiply, 2 Blend, 3 Max, 4 Min (by influence).
 LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaWorldFieldSample b, uint op, float t)
 {
     LiberaWorldFieldSample result = a;
@@ -17253,15 +17959,19 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.force = a.force + b.force;
         result.velocity = a.velocity + b.velocity;
         result.influence = max(a.influence, b.influence);
+        result.density = max(a.density, b.density);
+        result.temperature = a.temperature + b.temperature;
         result.inside = max(a.inside, b.inside);
         result.count = a.count + b.count;
         result.distance = min(a.distance, b.distance);
     }
     else if (op == 1u)
     {
-        result.force = a.force * b.influence;
-        result.velocity = a.velocity * b.influence;
-        result.influence = a.influence * b.influence;
+        result.force = a.force * t;
+        result.velocity = a.velocity * t;
+        result.influence = a.influence * t;
+        result.density = a.density * t;
+        result.temperature = a.temperature * t;
         result.inside = min(a.inside, b.inside);
     }
     else if (op == 2u)
@@ -17271,12 +17981,15 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.force = mix(a.force, b.force, t);
         result.velocity = mix(a.velocity, b.velocity, t);
         result.influence = mix(a.influence, b.influence, t);
+        result.density = mix(a.density, b.density, t);
+        result.temperature = mix(a.temperature, b.temperature, t);
         result.inside = mix(a.inside, b.inside, t);
         result.count = mix(a.count, b.count, t);
         result.distance = mix(a.distance, b.distance, t);
         result.along = mix(a.along, b.along, t);
         result.color = mix(a.color, b.color, t);
-        result.channels = mix(a.channels, b.channels, t);
+)LFX"
+R"LFX(        result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
     else if (op == 4u) { if (b.influence < a.influence) result = b; }
@@ -17287,7 +18000,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
 // (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100). Scalars are in x.
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -17298,33 +18011,74 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
     // added minutes to the compile of every shader that reads World Fields.
-    // Composite: first, then up to 8 folds (4 words each: op, b, weight or 0xffffffff, blend). Evaluation 0 is the
-    // first Field; for fold i, evaluation 1 + 2i is its weight Field (skipped for a fixed blend) and 2 + 2i its b.
+    // Composite: a list of readings: first, then up to 8 steps of 4 words (op + 256 * by, b, weight or 0xffffffff, blend). In
+    // the order of the list, reading 0 is the first Field; step i has reading 1 + 2i, its weight Field (skipped for a fixed
+    // blend), and 2 + 2i, its b.
+    // Carry (step `carry` from 1; words 5, b, phase, seconds): everything before it is read twice, where the velocity of its b
+    // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
+    // the mix of both, and the readings after it.
     bool composite = LiberaWorldFieldWord(d) == 5u;
     uint steps = composite ? min(LiberaWorldFieldWord(d + 4u), 8u) : 0u;
     uint stepData = composite ? LiberaWorldFieldWord(d + 5u) : 0u;
+    uint carry = composite ? min(LiberaWorldFieldWord(d + 7u), steps) : 0u;
+    uint carryWord = carry > 0u ? stepData + (carry - 1u) * 4u : 0u;
+    uint before = carry > 0u ? 2u * carry - 1u : 0u; // the readings before the Carry, once
+    uint count = carry > 0u ? 2u * before + 2u * (steps - carry) + 2u : 1u + 2u * steps;
+    float phase = carry > 0u ? LiberaWorldFieldFloat(carryWord + 2u) : 0.0;
+    float seconds = carry > 0u ? LiberaWorldFieldFloat(carryWord + 3u) : 0.0;
+    vec3 flow = vec3(0.0, 0.0, 0.0);
     LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    LiberaWorldFieldSample early = s;
     float t = 0.0;
-    for (uint e = 0u; e < 1u + 2u * steps; ++e)
+    for (uint e = 0u; e < count; ++e)
     {
-)LFX"
-R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
-        bool weightStep = e > 0u && (e - 1u) % 2u == 0u;
-        uint target = field;
-        if (e == 0u)
+        bool readsFlow = carry > 0u && e == 0u;
+        bool mixes = carry > 0u && e == 2u * before + 1u;
+        bool second = carry > 0u && e > before && !mixes;
+        uint reading = readsFlow || mixes ? 0u : e; // its number in the order of the list
+        vec3 at = p;
+        if (carry > 0u && !readsFlow && !mixes)
         {
-            if (composite) target = LiberaWorldFieldWord(d + 6u);
+            if (e > 2u * before) reading = e - before; // after the Carry, whose own two numbers the flow and the mix take
+            else
+            {
+                reading = second ? e - 1u - before : e - 1u;
+                float turn = second ? phase + 0.5 : phase;
+                at = p - flow * ((turn - floor(turn)) * seconds);
+            }
         }
-        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        uint stepWord = reading > 0u ? stepData + ((reading - 1u) / 2u) * 4u : 0u;
+        bool weightStep = reading > 0u && (reading - 1u) % 2u == 0u;
+        uint target = field;
+        if (readsFlow) target = LiberaWorldFieldWord(carryWord + 1u);
+        else if (reading > 0u) target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        else if (composite) target = LiberaWorldFieldWord(d + 6u);
         if (weightStep && target == 0xffffffffu)
         {
             t = LiberaWorldFieldFloat(stepWord + 3u);
             continue;
         }
-        LiberaWorldFieldSample r = LiberaWorldFieldEvaluate(target, p);
-        if (e == 0u) s = r;
-        else if (weightStep) t = r.influence;
-        else s = LiberaWorldFieldCombine(s, r, LiberaWorldFieldWord(stepWord), t);
+        LiberaWorldFieldSample r = s;
+        if (!mixes) r = LiberaWorldFieldEvaluate(target, at);
+        uint step = reading > 0u ? LiberaWorldFieldWord(stepWord) : 0u;
+        uint op = step & 255u;
+        uint by = step >> 8u;
+        float answer = by == 1u ? r.density : by == 2u ? r.temperature : r.influence;
+        if (readsFlow) flow = r.velocity;
+        else if (reading == 0u && !mixes)
+        {
+            early = s;
+            s = r;
+        }
+        else if (weightStep) t = answer;
+        else
+        {
+            if (mixes) { op = 2u; t = abs(2.0 * phase - 1.0); }
+            else if (op == 1u) t = answer;
+            LiberaWorldFieldSample onto = s;
+            if (mixes) onto = early;
+            s = LiberaWorldFieldCombine(onto, r, op, t);
+        }
     }
 
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
@@ -17343,6 +18097,8 @@ R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
     if (selector == 23u) return s.color;
     if (selector == 27u) return s.channels;
+    if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
+    if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
 }
 #endif
@@ -17500,7 +18256,8 @@ vec3 LiberaShallowLoad(ivec2 cell)
 }
 vec3 LiberaShallowFlux(vec3 q, int axis)
 {
-    vec2 velocity = q.yz / max(q.x, 0.000001);
+)LFX"
+R"LFX(    vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
     float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
@@ -17586,8 +18343,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
             vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
-)LFX"
-R"LFX(            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
+            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z)) break;
@@ -17749,7 +18505,8 @@ void AdvectDyeMain(uvec3 id)
     vec2 velocity = LiberaFluidLoad1(cell).xy;
     vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
-    float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
+)LFX"
+R"LFX(    float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
     float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
     if (LiberaFluidModelId() == 1)
@@ -17858,8 +18615,7 @@ void ShallowWaterMain(uvec3 id)
     vec3 center = LiberaShallowLoad(cell);
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec3 q = center - inverseCell.x *
-)LFX"
-R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
+        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
         (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(0, -1)), center, 1));
@@ -17914,7 +18670,7 @@ int LiberaFluidFieldFactor(int axisCells, int cells)
 }
 
 // Read0 velocity, Read1 dye; Write0 the coarse grid: each coarse cell the mean of its f^2 fine
-// cells (domain-axis velocity xy, 0, density), at index x + cx * y.
+// cells (domain-axis velocity xy, 0, density and temperature packed), at index x + cx * y.
 void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
 {
     int f = LiberaFluidFieldFactor(axisCells, cells);
@@ -17922,20 +18678,20 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
     ivec2 coarse = (n + ivec2(f - 1, f - 1)) / f;
     ivec2 c = ivec2(id.xy);
     if (c.x >= coarse.x || c.y >= coarse.y) return;
-    vec3 sum = vec3(0.0, 0.0, 0.0);
+    vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     float count = 0.0;
     for (int y = 0; y < f; ++y)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
             if (cell.x >= n.x || cell.y >= n.y) continue;
-            vec4 value = LiberaFluidFieldValue(cell);
-            sum += value.xyz;
+            sum += LiberaFluidFieldValue(cell);
             count += 1.0;
         }
-    vec3 mean = sum / max(count, 1.0);
-    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z);
-    _Write0[uint(c.x + coarse.x * c.y)]=finite ? vec4(mean.xy, 0.0, mean.z) : vec4(0, 0, 0, 0);
+    vec4 mean = sum / max(count, 1.0);
+    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z) && isfinite(mean.w);
+    _Write0[uint(c.x + coarse.x * c.y)]=finite
+        ? vec4(mean.xy, 0.0, LiberaWorldFieldPackDensity(mean.z, mean.w)) : vec4(0, 0, 0, 0);
 }
 
 // liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.
@@ -18421,6 +19177,8 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
 struct LiberaWorldFieldSample
 {
     float influence;
+    float density;
+    float temperature;
     float inside;
     float distance;
     float count;
@@ -18444,6 +19202,8 @@ LiberaWorldFieldSample LiberaWorldFieldEmptySample()
 {
     LiberaWorldFieldSample result;
     result.influence = 0.0;
+    result.density = 0.0;
+    result.temperature = 0.0;
     result.inside = 0.0;
     result.distance = 0.0;
     result.count = 0.0;
@@ -18560,10 +19320,10 @@ void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, i
     vec3 f = p - baseCell;
     ivec3 c = ivec3(baseCell);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
-    uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
 )LFX"
-R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+R"LFX(    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
+    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
     uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
     uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
@@ -18643,9 +19403,29 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     return sum;
 }
 
+// Density and temperature of a fluid's coarse cell in one float (liberafx::gpu::packFluidCell): 15 bits each.
+uint LiberaWorldFieldPackPart(float value)
+{
+    return value >= 0.000030517578125 ? (asuint(min(value, 65504.0)) + 0x1000u - 0x38000000u) >> 13u : 0u;
+}
+
+float LiberaWorldFieldPackDensity(float density, float temperature)
+{
+    return asfloat(0x40000000u | (LiberaWorldFieldPackPart(density) << 15u) | LiberaWorldFieldPackPart(temperature));
+}
+
+vec2 LiberaWorldFieldUnpackDensity(uint word)
+{
+    uint density = (word >> 15u) & 0x7fffu;
+    uint temperature = word & 0x7fffu;
+    return vec2(density == 0u ? 0.0 : asfloat((density << 13u) + 0x38000000u),
+        temperature == 0u ? 0.0 : asfloat((temperature << 13u) + 0x38000000u));
+}
+
 // Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
-// still), velocity-to-world rows 0..2) read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
-vec4 LiberaWorldFieldFluid(uint header, vec3 p)
+// still), velocity-to-world rows 0..2 with a word behind each: the first says that density and temperature share a float)
+// read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
+vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
     vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
@@ -18662,6 +19442,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
+    bool packed = LiberaWorldFieldWord(header + 19u) != 0u;
+    float heat = 0.0;
    for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
@@ -18669,8 +19451,13 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
         uint at = cells + cellIndex * 4u;
-        sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
+        uint word = LiberaWorldFieldWord(at + 3u);
+        vec2 state = packed ? LiberaWorldFieldUnpackDensity(word) : vec2(asfloat(word), 0.0);
+        float weight = w3.x * w3.y * w3.z;
+        sum += vec4(LiberaWorldFieldFloat3(at), state.x) * weight;
+        heat += state.y * weight;
     }
+    temperature += heat;
     return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
@@ -18776,9 +19563,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         LiberaWorldFieldWord(d + 14u));
 
     float influence = 0.0;
+    float fluidDensity = 0.0; // kind 8 only: not cut at 1
+    float temperature = 0.0;  // kind 8 only
     float inside = 0.0;
     float distanceOut = radius;
-    float found = 0.0;
+)LFX"
+R"LFX(    float found = 0.0;
     float along = 0.0;
     float captured = 0.0;
     float sinceCaptured = 0.0;
@@ -18812,8 +19602,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         }
         float best = 3.402823e38;
         uint nearest = 0u;
-)LFX"
-R"LFX(        float nearestT = 0.0;
+        float nearestT = 0.0;
         uint visited = 0u;
         bool overBudget = false;
         if (overlaps)
@@ -19023,7 +19812,8 @@ R"LFX(        float nearestT = 0.0;
                     vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
                         : (room.y <= room.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
                     vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
-                    vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
+)LFX"
+R"LFX(                    vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
                     normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
                     surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
                     gap = -dot(room, pick);
@@ -19056,8 +19846,7 @@ R"LFX(        float nearestT = 0.0;
                 best = gap;
                 worldNearest = surface;
                 worldDirection = normal;
-)LFX"
-R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
@@ -19193,14 +19982,13 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
     }
     else if (kind == 8u)
     {
-        // Fluid Field: the engines' fluid grids; velocities add, the strongest density is the influence.
-        float density = 0.0;
+        // Fluid Field: the engines' fluid grids; velocities and temperatures add, the strongest density is the influence.
        for (uint i = 0u; i < count; ++i)
         {
-            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p);
+            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-            density = max(density, v.w);
+            fluidDensity = max(fluidDensity, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -19208,7 +19996,7 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
-        influence = min(1.0, density);
+        influence = min(1.0, fluidDensity);
     }
 
     // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
@@ -19235,13 +20023,15 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
     result.force = worldForce;
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
+    result.density = kind == 8u ? fluidDensity : influence;
+    result.temperature = temperature;
     result.color = carried;
     result.channels = channels;
     return result;
 }
 
-// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t.
-// op: 0 Add, 1 Multiply (A masked by B's influence), 2 Blend, 3 Max, 4 Min (by influence).
+// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t, Multiply with the mask t.
+// op: 0 Add, 1 Multiply, 2 Blend, 3 Max, 4 Min (by influence).
 LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaWorldFieldSample b, uint op, float t)
 {
     LiberaWorldFieldSample result = a;
@@ -19251,15 +20041,19 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.force = a.force + b.force;
         result.velocity = a.velocity + b.velocity;
         result.influence = max(a.influence, b.influence);
+        result.density = max(a.density, b.density);
+        result.temperature = a.temperature + b.temperature;
         result.inside = max(a.inside, b.inside);
         result.count = a.count + b.count;
         result.distance = min(a.distance, b.distance);
     }
     else if (op == 1u)
     {
-        result.force = a.force * b.influence;
-        result.velocity = a.velocity * b.influence;
-        result.influence = a.influence * b.influence;
+        result.force = a.force * t;
+        result.velocity = a.velocity * t;
+        result.influence = a.influence * t;
+        result.density = a.density * t;
+        result.temperature = a.temperature * t;
         result.inside = min(a.inside, b.inside);
     }
     else if (op == 2u)
@@ -19269,12 +20063,15 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.force = mix(a.force, b.force, t);
         result.velocity = mix(a.velocity, b.velocity, t);
         result.influence = mix(a.influence, b.influence, t);
+        result.density = mix(a.density, b.density, t);
+        result.temperature = mix(a.temperature, b.temperature, t);
         result.inside = mix(a.inside, b.inside, t);
         result.count = mix(a.count, b.count, t);
         result.distance = mix(a.distance, b.distance, t);
         result.along = mix(a.along, b.along, t);
         result.color = mix(a.color, b.color, t);
-        result.channels = mix(a.channels, b.channels, t);
+)LFX"
+R"LFX(        result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
     else if (op == 4u) { if (b.influence < a.influence) result = b; }
@@ -19285,7 +20082,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
 // (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100). Scalars are in x.
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -19296,33 +20093,74 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
     // added minutes to the compile of every shader that reads World Fields.
-    // Composite: first, then up to 8 folds (4 words each: op, b, weight or 0xffffffff, blend). Evaluation 0 is the
-    // first Field; for fold i, evaluation 1 + 2i is its weight Field (skipped for a fixed blend) and 2 + 2i its b.
+    // Composite: a list of readings: first, then up to 8 steps of 4 words (op + 256 * by, b, weight or 0xffffffff, blend). In
+    // the order of the list, reading 0 is the first Field; step i has reading 1 + 2i, its weight Field (skipped for a fixed
+    // blend), and 2 + 2i, its b.
+    // Carry (step `carry` from 1; words 5, b, phase, seconds): everything before it is read twice, where the velocity of its b
+    // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
+    // the mix of both, and the readings after it.
     bool composite = LiberaWorldFieldWord(d) == 5u;
     uint steps = composite ? min(LiberaWorldFieldWord(d + 4u), 8u) : 0u;
     uint stepData = composite ? LiberaWorldFieldWord(d + 5u) : 0u;
+    uint carry = composite ? min(LiberaWorldFieldWord(d + 7u), steps) : 0u;
+    uint carryWord = carry > 0u ? stepData + (carry - 1u) * 4u : 0u;
+    uint before = carry > 0u ? 2u * carry - 1u : 0u; // the readings before the Carry, once
+    uint count = carry > 0u ? 2u * before + 2u * (steps - carry) + 2u : 1u + 2u * steps;
+    float phase = carry > 0u ? LiberaWorldFieldFloat(carryWord + 2u) : 0.0;
+    float seconds = carry > 0u ? LiberaWorldFieldFloat(carryWord + 3u) : 0.0;
+    vec3 flow = vec3(0.0, 0.0, 0.0);
     LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    LiberaWorldFieldSample early = s;
     float t = 0.0;
-    for (uint e = 0u; e < 1u + 2u * steps; ++e)
+    for (uint e = 0u; e < count; ++e)
     {
-)LFX"
-R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
-        bool weightStep = e > 0u && (e - 1u) % 2u == 0u;
-        uint target = field;
-        if (e == 0u)
+        bool readsFlow = carry > 0u && e == 0u;
+        bool mixes = carry > 0u && e == 2u * before + 1u;
+        bool second = carry > 0u && e > before && !mixes;
+        uint reading = readsFlow || mixes ? 0u : e; // its number in the order of the list
+        vec3 at = p;
+        if (carry > 0u && !readsFlow && !mixes)
         {
-            if (composite) target = LiberaWorldFieldWord(d + 6u);
+            if (e > 2u * before) reading = e - before; // after the Carry, whose own two numbers the flow and the mix take
+            else
+            {
+                reading = second ? e - 1u - before : e - 1u;
+                float turn = second ? phase + 0.5 : phase;
+                at = p - flow * ((turn - floor(turn)) * seconds);
+            }
         }
-        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        uint stepWord = reading > 0u ? stepData + ((reading - 1u) / 2u) * 4u : 0u;
+        bool weightStep = reading > 0u && (reading - 1u) % 2u == 0u;
+        uint target = field;
+        if (readsFlow) target = LiberaWorldFieldWord(carryWord + 1u);
+        else if (reading > 0u) target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        else if (composite) target = LiberaWorldFieldWord(d + 6u);
         if (weightStep && target == 0xffffffffu)
         {
             t = LiberaWorldFieldFloat(stepWord + 3u);
             continue;
         }
-        LiberaWorldFieldSample r = LiberaWorldFieldEvaluate(target, p);
-        if (e == 0u) s = r;
-        else if (weightStep) t = r.influence;
-        else s = LiberaWorldFieldCombine(s, r, LiberaWorldFieldWord(stepWord), t);
+        LiberaWorldFieldSample r = s;
+        if (!mixes) r = LiberaWorldFieldEvaluate(target, at);
+        uint step = reading > 0u ? LiberaWorldFieldWord(stepWord) : 0u;
+        uint op = step & 255u;
+        uint by = step >> 8u;
+        float answer = by == 1u ? r.density : by == 2u ? r.temperature : r.influence;
+        if (readsFlow) flow = r.velocity;
+        else if (reading == 0u && !mixes)
+        {
+            early = s;
+            s = r;
+        }
+        else if (weightStep) t = answer;
+        else
+        {
+            if (mixes) { op = 2u; t = abs(2.0 * phase - 1.0); }
+            else if (op == 1u) t = answer;
+            LiberaWorldFieldSample onto = s;
+            if (mixes) onto = early;
+            s = LiberaWorldFieldCombine(onto, r, op, t);
+        }
     }
 
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
@@ -19341,6 +20179,8 @@ R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
     if (selector == 23u) return s.color;
     if (selector == 27u) return s.channels;
+    if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
+    if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
 }
 #endif
@@ -19498,7 +20338,8 @@ vec3 LiberaShallowLoad(ivec2 cell)
 }
 vec3 LiberaShallowFlux(vec3 q, int axis)
 {
-    vec2 velocity = q.yz / max(q.x, 0.000001);
+)LFX"
+R"LFX(    vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
     float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
@@ -19584,8 +20425,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
             vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
-)LFX"
-R"LFX(            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
+            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z)) break;
@@ -19747,7 +20587,8 @@ void AdvectDyeMain(uvec3 id)
     vec2 velocity = LiberaFluidLoad1(cell).xy;
     vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
-    float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
+)LFX"
+R"LFX(    float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
     float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
     if (LiberaFluidModelId() == 1)
@@ -19856,8 +20697,7 @@ void ShallowWaterMain(uvec3 id)
     vec3 center = LiberaShallowLoad(cell);
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec3 q = center - inverseCell.x *
-)LFX"
-R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
+        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
         (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(0, -1)), center, 1));
@@ -19912,7 +20752,7 @@ int LiberaFluidFieldFactor(int axisCells, int cells)
 }
 
 // Read0 velocity, Read1 dye; Write0 the coarse grid: each coarse cell the mean of its f^2 fine
-// cells (domain-axis velocity xy, 0, density), at index x + cx * y.
+// cells (domain-axis velocity xy, 0, density and temperature packed), at index x + cx * y.
 void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
 {
     int f = LiberaFluidFieldFactor(axisCells, cells);
@@ -19920,20 +20760,20 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
     ivec2 coarse = (n + ivec2(f - 1, f - 1)) / f;
     ivec2 c = ivec2(id.xy);
     if (c.x >= coarse.x || c.y >= coarse.y) return;
-    vec3 sum = vec3(0.0, 0.0, 0.0);
+    vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     float count = 0.0;
     for (int y = 0; y < f; ++y)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
             if (cell.x >= n.x || cell.y >= n.y) continue;
-            vec4 value = LiberaFluidFieldValue(cell);
-            sum += value.xyz;
+            sum += LiberaFluidFieldValue(cell);
             count += 1.0;
         }
-    vec3 mean = sum / max(count, 1.0);
-    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z);
-    _Write0[uint(c.x + coarse.x * c.y)]=finite ? vec4(mean.xy, 0.0, mean.z) : vec4(0, 0, 0, 0);
+    vec4 mean = sum / max(count, 1.0);
+    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z) && isfinite(mean.w);
+    _Write0[uint(c.x + coarse.x * c.y)]=finite
+        ? vec4(mean.xy, 0.0, LiberaWorldFieldPackDensity(mean.z, mean.w)) : vec4(0, 0, 0, 0);
 }
 
 // liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.
@@ -20419,6 +21259,8 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
 struct LiberaWorldFieldSample
 {
     float influence;
+    float density;
+    float temperature;
     float inside;
     float distance;
     float count;
@@ -20442,6 +21284,8 @@ LiberaWorldFieldSample LiberaWorldFieldEmptySample()
 {
     LiberaWorldFieldSample result;
     result.influence = 0.0;
+    result.density = 0.0;
+    result.temperature = 0.0;
     result.inside = 0.0;
     result.distance = 0.0;
     result.count = 0.0;
@@ -20558,10 +21402,10 @@ void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, i
     vec3 f = p - baseCell;
     ivec3 c = ivec3(baseCell);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
-    uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
 )LFX"
-R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+R"LFX(    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
+    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
     uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
     uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
@@ -20641,9 +21485,29 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     return sum;
 }
 
+// Density and temperature of a fluid's coarse cell in one float (liberafx::gpu::packFluidCell): 15 bits each.
+uint LiberaWorldFieldPackPart(float value)
+{
+    return value >= 0.000030517578125 ? (asuint(min(value, 65504.0)) + 0x1000u - 0x38000000u) >> 13u : 0u;
+}
+
+float LiberaWorldFieldPackDensity(float density, float temperature)
+{
+    return asfloat(0x40000000u | (LiberaWorldFieldPackPart(density) << 15u) | LiberaWorldFieldPackPart(temperature));
+}
+
+vec2 LiberaWorldFieldUnpackDensity(uint word)
+{
+    uint density = (word >> 15u) & 0x7fffu;
+    uint temperature = word & 0x7fffu;
+    return vec2(density == 0u ? 0.0 : asfloat((density << 13u) + 0x38000000u),
+        temperature == 0u ? 0.0 : asfloat((temperature << 13u) + 0x38000000u));
+}
+
 // Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
-// still), velocity-to-world rows 0..2) read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
-vec4 LiberaWorldFieldFluid(uint header, vec3 p)
+// still), velocity-to-world rows 0..2 with a word behind each: the first says that density and temperature share a float)
+// read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
+vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
     vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
@@ -20660,6 +21524,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
+    bool packed = LiberaWorldFieldWord(header + 19u) != 0u;
+    float heat = 0.0;
    for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
@@ -20667,8 +21533,13 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
         uint at = cells + cellIndex * 4u;
-        sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
+        uint word = LiberaWorldFieldWord(at + 3u);
+        vec2 state = packed ? LiberaWorldFieldUnpackDensity(word) : vec2(asfloat(word), 0.0);
+        float weight = w3.x * w3.y * w3.z;
+        sum += vec4(LiberaWorldFieldFloat3(at), state.x) * weight;
+        heat += state.y * weight;
     }
+    temperature += heat;
     return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
@@ -20774,9 +21645,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         LiberaWorldFieldWord(d + 14u));
 
     float influence = 0.0;
+    float fluidDensity = 0.0; // kind 8 only: not cut at 1
+    float temperature = 0.0;  // kind 8 only
     float inside = 0.0;
     float distanceOut = radius;
-    float found = 0.0;
+)LFX"
+R"LFX(    float found = 0.0;
     float along = 0.0;
     float captured = 0.0;
     float sinceCaptured = 0.0;
@@ -20810,8 +21684,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         }
         float best = 3.402823e38;
         uint nearest = 0u;
-)LFX"
-R"LFX(        float nearestT = 0.0;
+        float nearestT = 0.0;
         uint visited = 0u;
         bool overBudget = false;
         if (overlaps)
@@ -21021,7 +21894,8 @@ R"LFX(        float nearestT = 0.0;
                     vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
                         : (room.y <= room.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
                     vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
-                    vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
+)LFX"
+R"LFX(                    vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
                     normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
                     surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
                     gap = -dot(room, pick);
@@ -21054,8 +21928,7 @@ R"LFX(        float nearestT = 0.0;
                 best = gap;
                 worldNearest = surface;
                 worldDirection = normal;
-)LFX"
-R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
@@ -21191,14 +22064,13 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
     }
     else if (kind == 8u)
     {
-        // Fluid Field: the engines' fluid grids; velocities add, the strongest density is the influence.
-        float density = 0.0;
+        // Fluid Field: the engines' fluid grids; velocities and temperatures add, the strongest density is the influence.
        for (uint i = 0u; i < count; ++i)
         {
-            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p);
+            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-            density = max(density, v.w);
+            fluidDensity = max(fluidDensity, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -21206,7 +22078,7 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
-        influence = min(1.0, density);
+        influence = min(1.0, fluidDensity);
     }
 
     // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
@@ -21233,13 +22105,15 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
     result.force = worldForce;
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
+    result.density = kind == 8u ? fluidDensity : influence;
+    result.temperature = temperature;
     result.color = carried;
     result.channels = channels;
     return result;
 }
 
-// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t.
-// op: 0 Add, 1 Multiply (A masked by B's influence), 2 Blend, 3 Max, 4 Min (by influence).
+// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t, Multiply with the mask t.
+// op: 0 Add, 1 Multiply, 2 Blend, 3 Max, 4 Min (by influence).
 LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaWorldFieldSample b, uint op, float t)
 {
     LiberaWorldFieldSample result = a;
@@ -21249,15 +22123,19 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.force = a.force + b.force;
         result.velocity = a.velocity + b.velocity;
         result.influence = max(a.influence, b.influence);
+        result.density = max(a.density, b.density);
+        result.temperature = a.temperature + b.temperature;
         result.inside = max(a.inside, b.inside);
         result.count = a.count + b.count;
         result.distance = min(a.distance, b.distance);
     }
     else if (op == 1u)
     {
-        result.force = a.force * b.influence;
-        result.velocity = a.velocity * b.influence;
-        result.influence = a.influence * b.influence;
+        result.force = a.force * t;
+        result.velocity = a.velocity * t;
+        result.influence = a.influence * t;
+        result.density = a.density * t;
+        result.temperature = a.temperature * t;
         result.inside = min(a.inside, b.inside);
     }
     else if (op == 2u)
@@ -21267,12 +22145,15 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.force = mix(a.force, b.force, t);
         result.velocity = mix(a.velocity, b.velocity, t);
         result.influence = mix(a.influence, b.influence, t);
+        result.density = mix(a.density, b.density, t);
+        result.temperature = mix(a.temperature, b.temperature, t);
         result.inside = mix(a.inside, b.inside, t);
         result.count = mix(a.count, b.count, t);
         result.distance = mix(a.distance, b.distance, t);
         result.along = mix(a.along, b.along, t);
         result.color = mix(a.color, b.color, t);
-        result.channels = mix(a.channels, b.channels, t);
+)LFX"
+R"LFX(        result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
     else if (op == 4u) { if (b.influence < a.influence) result = b; }
@@ -21283,7 +22164,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
 // (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100). Scalars are in x.
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -21294,33 +22175,74 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
     // added minutes to the compile of every shader that reads World Fields.
-    // Composite: first, then up to 8 folds (4 words each: op, b, weight or 0xffffffff, blend). Evaluation 0 is the
-    // first Field; for fold i, evaluation 1 + 2i is its weight Field (skipped for a fixed blend) and 2 + 2i its b.
+    // Composite: a list of readings: first, then up to 8 steps of 4 words (op + 256 * by, b, weight or 0xffffffff, blend). In
+    // the order of the list, reading 0 is the first Field; step i has reading 1 + 2i, its weight Field (skipped for a fixed
+    // blend), and 2 + 2i, its b.
+    // Carry (step `carry` from 1; words 5, b, phase, seconds): everything before it is read twice, where the velocity of its b
+    // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
+    // the mix of both, and the readings after it.
     bool composite = LiberaWorldFieldWord(d) == 5u;
     uint steps = composite ? min(LiberaWorldFieldWord(d + 4u), 8u) : 0u;
     uint stepData = composite ? LiberaWorldFieldWord(d + 5u) : 0u;
+    uint carry = composite ? min(LiberaWorldFieldWord(d + 7u), steps) : 0u;
+    uint carryWord = carry > 0u ? stepData + (carry - 1u) * 4u : 0u;
+    uint before = carry > 0u ? 2u * carry - 1u : 0u; // the readings before the Carry, once
+    uint count = carry > 0u ? 2u * before + 2u * (steps - carry) + 2u : 1u + 2u * steps;
+    float phase = carry > 0u ? LiberaWorldFieldFloat(carryWord + 2u) : 0.0;
+    float seconds = carry > 0u ? LiberaWorldFieldFloat(carryWord + 3u) : 0.0;
+    vec3 flow = vec3(0.0, 0.0, 0.0);
     LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    LiberaWorldFieldSample early = s;
     float t = 0.0;
-    for (uint e = 0u; e < 1u + 2u * steps; ++e)
+    for (uint e = 0u; e < count; ++e)
     {
-)LFX"
-R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
-        bool weightStep = e > 0u && (e - 1u) % 2u == 0u;
-        uint target = field;
-        if (e == 0u)
+        bool readsFlow = carry > 0u && e == 0u;
+        bool mixes = carry > 0u && e == 2u * before + 1u;
+        bool second = carry > 0u && e > before && !mixes;
+        uint reading = readsFlow || mixes ? 0u : e; // its number in the order of the list
+        vec3 at = p;
+        if (carry > 0u && !readsFlow && !mixes)
         {
-            if (composite) target = LiberaWorldFieldWord(d + 6u);
+            if (e > 2u * before) reading = e - before; // after the Carry, whose own two numbers the flow and the mix take
+            else
+            {
+                reading = second ? e - 1u - before : e - 1u;
+                float turn = second ? phase + 0.5 : phase;
+                at = p - flow * ((turn - floor(turn)) * seconds);
+            }
         }
-        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        uint stepWord = reading > 0u ? stepData + ((reading - 1u) / 2u) * 4u : 0u;
+        bool weightStep = reading > 0u && (reading - 1u) % 2u == 0u;
+        uint target = field;
+        if (readsFlow) target = LiberaWorldFieldWord(carryWord + 1u);
+        else if (reading > 0u) target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        else if (composite) target = LiberaWorldFieldWord(d + 6u);
         if (weightStep && target == 0xffffffffu)
         {
             t = LiberaWorldFieldFloat(stepWord + 3u);
             continue;
         }
-        LiberaWorldFieldSample r = LiberaWorldFieldEvaluate(target, p);
-        if (e == 0u) s = r;
-        else if (weightStep) t = r.influence;
-        else s = LiberaWorldFieldCombine(s, r, LiberaWorldFieldWord(stepWord), t);
+        LiberaWorldFieldSample r = s;
+        if (!mixes) r = LiberaWorldFieldEvaluate(target, at);
+        uint step = reading > 0u ? LiberaWorldFieldWord(stepWord) : 0u;
+        uint op = step & 255u;
+        uint by = step >> 8u;
+        float answer = by == 1u ? r.density : by == 2u ? r.temperature : r.influence;
+        if (readsFlow) flow = r.velocity;
+        else if (reading == 0u && !mixes)
+        {
+            early = s;
+            s = r;
+        }
+        else if (weightStep) t = answer;
+        else
+        {
+            if (mixes) { op = 2u; t = abs(2.0 * phase - 1.0); }
+            else if (op == 1u) t = answer;
+            LiberaWorldFieldSample onto = s;
+            if (mixes) onto = early;
+            s = LiberaWorldFieldCombine(onto, r, op, t);
+        }
     }
 
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
@@ -21339,6 +22261,8 @@ R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
     if (selector == 23u) return s.color;
     if (selector == 27u) return s.channels;
+    if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
+    if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
 }
 #endif
@@ -21496,7 +22420,8 @@ vec3 LiberaShallowLoad(ivec2 cell)
 }
 vec3 LiberaShallowFlux(vec3 q, int axis)
 {
-    vec2 velocity = q.yz / max(q.x, 0.000001);
+)LFX"
+R"LFX(    vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
     float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
@@ -21582,8 +22507,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
             vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
-)LFX"
-R"LFX(            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
+            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z)) break;
@@ -21745,7 +22669,8 @@ void AdvectDyeMain(uvec3 id)
     vec2 velocity = LiberaFluidLoad1(cell).xy;
     vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
-    float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
+)LFX"
+R"LFX(    float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
     float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
     if (LiberaFluidModelId() == 1)
@@ -21854,8 +22779,7 @@ void ShallowWaterMain(uvec3 id)
     vec3 center = LiberaShallowLoad(cell);
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec3 q = center - inverseCell.x *
-)LFX"
-R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
+        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
         (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(0, -1)), center, 1));
@@ -21910,7 +22834,7 @@ int LiberaFluidFieldFactor(int axisCells, int cells)
 }
 
 // Read0 velocity, Read1 dye; Write0 the coarse grid: each coarse cell the mean of its f^2 fine
-// cells (domain-axis velocity xy, 0, density), at index x + cx * y.
+// cells (domain-axis velocity xy, 0, density and temperature packed), at index x + cx * y.
 void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
 {
     int f = LiberaFluidFieldFactor(axisCells, cells);
@@ -21918,20 +22842,20 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
     ivec2 coarse = (n + ivec2(f - 1, f - 1)) / f;
     ivec2 c = ivec2(id.xy);
     if (c.x >= coarse.x || c.y >= coarse.y) return;
-    vec3 sum = vec3(0.0, 0.0, 0.0);
+    vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     float count = 0.0;
     for (int y = 0; y < f; ++y)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
             if (cell.x >= n.x || cell.y >= n.y) continue;
-            vec4 value = LiberaFluidFieldValue(cell);
-            sum += value.xyz;
+            sum += LiberaFluidFieldValue(cell);
             count += 1.0;
         }
-    vec3 mean = sum / max(count, 1.0);
-    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z);
-    _Write0[uint(c.x + coarse.x * c.y)]=finite ? vec4(mean.xy, 0.0, mean.z) : vec4(0, 0, 0, 0);
+    vec4 mean = sum / max(count, 1.0);
+    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z) && isfinite(mean.w);
+    _Write0[uint(c.x + coarse.x * c.y)]=finite
+        ? vec4(mean.xy, 0.0, LiberaWorldFieldPackDensity(mean.z, mean.w)) : vec4(0, 0, 0, 0);
 }
 
 // liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.
@@ -22417,6 +23341,8 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
 struct LiberaWorldFieldSample
 {
     float influence;
+    float density;
+    float temperature;
     float inside;
     float distance;
     float count;
@@ -22440,6 +23366,8 @@ LiberaWorldFieldSample LiberaWorldFieldEmptySample()
 {
     LiberaWorldFieldSample result;
     result.influence = 0.0;
+    result.density = 0.0;
+    result.temperature = 0.0;
     result.inside = 0.0;
     result.distance = 0.0;
     result.count = 0.0;
@@ -22556,10 +23484,10 @@ void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, i
     vec3 f = p - baseCell;
     ivec3 c = ivec3(baseCell);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
-    uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
 )LFX"
-R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+R"LFX(    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
+    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
     uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
     uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
@@ -22639,9 +23567,29 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     return sum;
 }
 
+// Density and temperature of a fluid's coarse cell in one float (liberafx::gpu::packFluidCell): 15 bits each.
+uint LiberaWorldFieldPackPart(float value)
+{
+    return value >= 0.000030517578125 ? (asuint(min(value, 65504.0)) + 0x1000u - 0x38000000u) >> 13u : 0u;
+}
+
+float LiberaWorldFieldPackDensity(float density, float temperature)
+{
+    return asfloat(0x40000000u | (LiberaWorldFieldPackPart(density) << 15u) | LiberaWorldFieldPackPart(temperature));
+}
+
+vec2 LiberaWorldFieldUnpackDensity(uint word)
+{
+    uint density = (word >> 15u) & 0x7fffu;
+    uint temperature = word & 0x7fffu;
+    return vec2(density == 0u ? 0.0 : asfloat((density << 13u) + 0x38000000u),
+        temperature == 0u ? 0.0 : asfloat((temperature << 13u) + 0x38000000u));
+}
+
 // Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
-// still), velocity-to-world rows 0..2) read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
-vec4 LiberaWorldFieldFluid(uint header, vec3 p)
+// still), velocity-to-world rows 0..2 with a word behind each: the first says that density and temperature share a float)
+// read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
+vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
     vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
@@ -22658,6 +23606,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
+    bool packed = LiberaWorldFieldWord(header + 19u) != 0u;
+    float heat = 0.0;
    for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
@@ -22665,8 +23615,13 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
         uint at = cells + cellIndex * 4u;
-        sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
+        uint word = LiberaWorldFieldWord(at + 3u);
+        vec2 state = packed ? LiberaWorldFieldUnpackDensity(word) : vec2(asfloat(word), 0.0);
+        float weight = w3.x * w3.y * w3.z;
+        sum += vec4(LiberaWorldFieldFloat3(at), state.x) * weight;
+        heat += state.y * weight;
     }
+    temperature += heat;
     return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
@@ -22772,9 +23727,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         LiberaWorldFieldWord(d + 14u));
 
     float influence = 0.0;
+    float fluidDensity = 0.0; // kind 8 only: not cut at 1
+    float temperature = 0.0;  // kind 8 only
     float inside = 0.0;
     float distanceOut = radius;
-    float found = 0.0;
+)LFX"
+R"LFX(    float found = 0.0;
     float along = 0.0;
     float captured = 0.0;
     float sinceCaptured = 0.0;
@@ -22808,8 +23766,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         }
         float best = 3.402823e38;
         uint nearest = 0u;
-)LFX"
-R"LFX(        float nearestT = 0.0;
+        float nearestT = 0.0;
         uint visited = 0u;
         bool overBudget = false;
         if (overlaps)
@@ -23019,7 +23976,8 @@ R"LFX(        float nearestT = 0.0;
                     vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
                         : (room.y <= room.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
                     vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
-                    vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
+)LFX"
+R"LFX(                    vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
                     normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
                     surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
                     gap = -dot(room, pick);
@@ -23052,8 +24010,7 @@ R"LFX(        float nearestT = 0.0;
                 best = gap;
                 worldNearest = surface;
                 worldDirection = normal;
-)LFX"
-R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
@@ -23189,14 +24146,13 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
     }
     else if (kind == 8u)
     {
-        // Fluid Field: the engines' fluid grids; velocities add, the strongest density is the influence.
-        float density = 0.0;
+        // Fluid Field: the engines' fluid grids; velocities and temperatures add, the strongest density is the influence.
        for (uint i = 0u; i < count; ++i)
         {
-            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p);
+            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-            density = max(density, v.w);
+            fluidDensity = max(fluidDensity, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -23204,7 +24160,7 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
-        influence = min(1.0, density);
+        influence = min(1.0, fluidDensity);
     }
 
     // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
@@ -23231,13 +24187,15 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
     result.force = worldForce;
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
+    result.density = kind == 8u ? fluidDensity : influence;
+    result.temperature = temperature;
     result.color = carried;
     result.channels = channels;
     return result;
 }
 
-// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t.
-// op: 0 Add, 1 Multiply (A masked by B's influence), 2 Blend, 3 Max, 4 Min (by influence).
+// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t, Multiply with the mask t.
+// op: 0 Add, 1 Multiply, 2 Blend, 3 Max, 4 Min (by influence).
 LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaWorldFieldSample b, uint op, float t)
 {
     LiberaWorldFieldSample result = a;
@@ -23247,15 +24205,19 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.force = a.force + b.force;
         result.velocity = a.velocity + b.velocity;
         result.influence = max(a.influence, b.influence);
+        result.density = max(a.density, b.density);
+        result.temperature = a.temperature + b.temperature;
         result.inside = max(a.inside, b.inside);
         result.count = a.count + b.count;
         result.distance = min(a.distance, b.distance);
     }
     else if (op == 1u)
     {
-        result.force = a.force * b.influence;
-        result.velocity = a.velocity * b.influence;
-        result.influence = a.influence * b.influence;
+        result.force = a.force * t;
+        result.velocity = a.velocity * t;
+        result.influence = a.influence * t;
+        result.density = a.density * t;
+        result.temperature = a.temperature * t;
         result.inside = min(a.inside, b.inside);
     }
     else if (op == 2u)
@@ -23265,12 +24227,15 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.force = mix(a.force, b.force, t);
         result.velocity = mix(a.velocity, b.velocity, t);
         result.influence = mix(a.influence, b.influence, t);
+        result.density = mix(a.density, b.density, t);
+        result.temperature = mix(a.temperature, b.temperature, t);
         result.inside = mix(a.inside, b.inside, t);
         result.count = mix(a.count, b.count, t);
         result.distance = mix(a.distance, b.distance, t);
         result.along = mix(a.along, b.along, t);
         result.color = mix(a.color, b.color, t);
-        result.channels = mix(a.channels, b.channels, t);
+)LFX"
+R"LFX(        result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
     else if (op == 4u) { if (b.influence < a.influence) result = b; }
@@ -23281,7 +24246,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
 // (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100). Scalars are in x.
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -23292,33 +24257,74 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
     // added minutes to the compile of every shader that reads World Fields.
-    // Composite: first, then up to 8 folds (4 words each: op, b, weight or 0xffffffff, blend). Evaluation 0 is the
-    // first Field; for fold i, evaluation 1 + 2i is its weight Field (skipped for a fixed blend) and 2 + 2i its b.
+    // Composite: a list of readings: first, then up to 8 steps of 4 words (op + 256 * by, b, weight or 0xffffffff, blend). In
+    // the order of the list, reading 0 is the first Field; step i has reading 1 + 2i, its weight Field (skipped for a fixed
+    // blend), and 2 + 2i, its b.
+    // Carry (step `carry` from 1; words 5, b, phase, seconds): everything before it is read twice, where the velocity of its b
+    // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
+    // the mix of both, and the readings after it.
     bool composite = LiberaWorldFieldWord(d) == 5u;
     uint steps = composite ? min(LiberaWorldFieldWord(d + 4u), 8u) : 0u;
     uint stepData = composite ? LiberaWorldFieldWord(d + 5u) : 0u;
+    uint carry = composite ? min(LiberaWorldFieldWord(d + 7u), steps) : 0u;
+    uint carryWord = carry > 0u ? stepData + (carry - 1u) * 4u : 0u;
+    uint before = carry > 0u ? 2u * carry - 1u : 0u; // the readings before the Carry, once
+    uint count = carry > 0u ? 2u * before + 2u * (steps - carry) + 2u : 1u + 2u * steps;
+    float phase = carry > 0u ? LiberaWorldFieldFloat(carryWord + 2u) : 0.0;
+    float seconds = carry > 0u ? LiberaWorldFieldFloat(carryWord + 3u) : 0.0;
+    vec3 flow = vec3(0.0, 0.0, 0.0);
     LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    LiberaWorldFieldSample early = s;
     float t = 0.0;
-    for (uint e = 0u; e < 1u + 2u * steps; ++e)
+    for (uint e = 0u; e < count; ++e)
     {
-)LFX"
-R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
-        bool weightStep = e > 0u && (e - 1u) % 2u == 0u;
-        uint target = field;
-        if (e == 0u)
+        bool readsFlow = carry > 0u && e == 0u;
+        bool mixes = carry > 0u && e == 2u * before + 1u;
+        bool second = carry > 0u && e > before && !mixes;
+        uint reading = readsFlow || mixes ? 0u : e; // its number in the order of the list
+        vec3 at = p;
+        if (carry > 0u && !readsFlow && !mixes)
         {
-            if (composite) target = LiberaWorldFieldWord(d + 6u);
+            if (e > 2u * before) reading = e - before; // after the Carry, whose own two numbers the flow and the mix take
+            else
+            {
+                reading = second ? e - 1u - before : e - 1u;
+                float turn = second ? phase + 0.5 : phase;
+                at = p - flow * ((turn - floor(turn)) * seconds);
+            }
         }
-        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        uint stepWord = reading > 0u ? stepData + ((reading - 1u) / 2u) * 4u : 0u;
+        bool weightStep = reading > 0u && (reading - 1u) % 2u == 0u;
+        uint target = field;
+        if (readsFlow) target = LiberaWorldFieldWord(carryWord + 1u);
+        else if (reading > 0u) target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        else if (composite) target = LiberaWorldFieldWord(d + 6u);
         if (weightStep && target == 0xffffffffu)
         {
             t = LiberaWorldFieldFloat(stepWord + 3u);
             continue;
         }
-        LiberaWorldFieldSample r = LiberaWorldFieldEvaluate(target, p);
-        if (e == 0u) s = r;
-        else if (weightStep) t = r.influence;
-        else s = LiberaWorldFieldCombine(s, r, LiberaWorldFieldWord(stepWord), t);
+        LiberaWorldFieldSample r = s;
+        if (!mixes) r = LiberaWorldFieldEvaluate(target, at);
+        uint step = reading > 0u ? LiberaWorldFieldWord(stepWord) : 0u;
+        uint op = step & 255u;
+        uint by = step >> 8u;
+        float answer = by == 1u ? r.density : by == 2u ? r.temperature : r.influence;
+        if (readsFlow) flow = r.velocity;
+        else if (reading == 0u && !mixes)
+        {
+            early = s;
+            s = r;
+        }
+        else if (weightStep) t = answer;
+        else
+        {
+            if (mixes) { op = 2u; t = abs(2.0 * phase - 1.0); }
+            else if (op == 1u) t = answer;
+            LiberaWorldFieldSample onto = s;
+            if (mixes) onto = early;
+            s = LiberaWorldFieldCombine(onto, r, op, t);
+        }
     }
 
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
@@ -23337,6 +24343,8 @@ R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
     if (selector == 23u) return s.color;
     if (selector == 27u) return s.channels;
+    if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
+    if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
 }
 #endif
@@ -23494,7 +24502,8 @@ vec3 LiberaShallowLoad(ivec2 cell)
 }
 vec3 LiberaShallowFlux(vec3 q, int axis)
 {
-    vec2 velocity = q.yz / max(q.x, 0.000001);
+)LFX"
+R"LFX(    vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
     float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
@@ -23580,8 +24589,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
             vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
-)LFX"
-R"LFX(            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
+            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z)) break;
@@ -23743,7 +24751,8 @@ void AdvectDyeMain(uvec3 id)
     vec2 velocity = LiberaFluidLoad1(cell).xy;
     vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
-    float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
+)LFX"
+R"LFX(    float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
     float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
     if (LiberaFluidModelId() == 1)
@@ -23852,8 +24861,7 @@ void ShallowWaterMain(uvec3 id)
     vec3 center = LiberaShallowLoad(cell);
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec3 q = center - inverseCell.x *
-)LFX"
-R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
+        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
         (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(0, -1)), center, 1));
@@ -23908,7 +24916,7 @@ int LiberaFluidFieldFactor(int axisCells, int cells)
 }
 
 // Read0 velocity, Read1 dye; Write0 the coarse grid: each coarse cell the mean of its f^2 fine
-// cells (domain-axis velocity xy, 0, density), at index x + cx * y.
+// cells (domain-axis velocity xy, 0, density and temperature packed), at index x + cx * y.
 void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
 {
     int f = LiberaFluidFieldFactor(axisCells, cells);
@@ -23916,20 +24924,20 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
     ivec2 coarse = (n + ivec2(f - 1, f - 1)) / f;
     ivec2 c = ivec2(id.xy);
     if (c.x >= coarse.x || c.y >= coarse.y) return;
-    vec3 sum = vec3(0.0, 0.0, 0.0);
+    vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     float count = 0.0;
     for (int y = 0; y < f; ++y)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
             if (cell.x >= n.x || cell.y >= n.y) continue;
-            vec4 value = LiberaFluidFieldValue(cell);
-            sum += value.xyz;
+            sum += LiberaFluidFieldValue(cell);
             count += 1.0;
         }
-    vec3 mean = sum / max(count, 1.0);
-    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z);
-    _Write0[uint(c.x + coarse.x * c.y)]=finite ? vec4(mean.xy, 0.0, mean.z) : vec4(0, 0, 0, 0);
+    vec4 mean = sum / max(count, 1.0);
+    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z) && isfinite(mean.w);
+    _Write0[uint(c.x + coarse.x * c.y)]=finite
+        ? vec4(mean.xy, 0.0, LiberaWorldFieldPackDensity(mean.z, mean.w)) : vec4(0, 0, 0, 0);
 }
 
 // liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.
@@ -24415,6 +25423,8 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
 struct LiberaWorldFieldSample
 {
     float influence;
+    float density;
+    float temperature;
     float inside;
     float distance;
     float count;
@@ -24438,6 +25448,8 @@ LiberaWorldFieldSample LiberaWorldFieldEmptySample()
 {
     LiberaWorldFieldSample result;
     result.influence = 0.0;
+    result.density = 0.0;
+    result.temperature = 0.0;
     result.inside = 0.0;
     result.distance = 0.0;
     result.count = 0.0;
@@ -24554,10 +25566,10 @@ void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, i
     vec3 f = p - baseCell;
     ivec3 c = ivec3(baseCell);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
-    uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
 )LFX"
-R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+R"LFX(    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
+    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
     uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
     uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
@@ -24637,9 +25649,29 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     return sum;
 }
 
+// Density and temperature of a fluid's coarse cell in one float (liberafx::gpu::packFluidCell): 15 bits each.
+uint LiberaWorldFieldPackPart(float value)
+{
+    return value >= 0.000030517578125 ? (asuint(min(value, 65504.0)) + 0x1000u - 0x38000000u) >> 13u : 0u;
+}
+
+float LiberaWorldFieldPackDensity(float density, float temperature)
+{
+    return asfloat(0x40000000u | (LiberaWorldFieldPackPart(density) << 15u) | LiberaWorldFieldPackPart(temperature));
+}
+
+vec2 LiberaWorldFieldUnpackDensity(uint word)
+{
+    uint density = (word >> 15u) & 0x7fffu;
+    uint temperature = word & 0x7fffu;
+    return vec2(density == 0u ? 0.0 : asfloat((density << 13u) + 0x38000000u),
+        temperature == 0u ? 0.0 : asfloat((temperature << 13u) + 0x38000000u));
+}
+
 // Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
-// still), velocity-to-world rows 0..2) read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
-vec4 LiberaWorldFieldFluid(uint header, vec3 p)
+// still), velocity-to-world rows 0..2 with a word behind each: the first says that density and temperature share a float)
+// read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
+vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
     vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
@@ -24656,6 +25688,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
+    bool packed = LiberaWorldFieldWord(header + 19u) != 0u;
+    float heat = 0.0;
    for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
@@ -24663,8 +25697,13 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
         uint at = cells + cellIndex * 4u;
-        sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
+        uint word = LiberaWorldFieldWord(at + 3u);
+        vec2 state = packed ? LiberaWorldFieldUnpackDensity(word) : vec2(asfloat(word), 0.0);
+        float weight = w3.x * w3.y * w3.z;
+        sum += vec4(LiberaWorldFieldFloat3(at), state.x) * weight;
+        heat += state.y * weight;
     }
+    temperature += heat;
     return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
@@ -24770,9 +25809,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         LiberaWorldFieldWord(d + 14u));
 
     float influence = 0.0;
+    float fluidDensity = 0.0; // kind 8 only: not cut at 1
+    float temperature = 0.0;  // kind 8 only
     float inside = 0.0;
     float distanceOut = radius;
-    float found = 0.0;
+)LFX"
+R"LFX(    float found = 0.0;
     float along = 0.0;
     float captured = 0.0;
     float sinceCaptured = 0.0;
@@ -24806,8 +25848,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         }
         float best = 3.402823e38;
         uint nearest = 0u;
-)LFX"
-R"LFX(        float nearestT = 0.0;
+        float nearestT = 0.0;
         uint visited = 0u;
         bool overBudget = false;
         if (overlaps)
@@ -25017,7 +26058,8 @@ R"LFX(        float nearestT = 0.0;
                     vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
                         : (room.y <= room.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
                     vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
-                    vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
+)LFX"
+R"LFX(                    vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
                     normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
                     surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
                     gap = -dot(room, pick);
@@ -25050,8 +26092,7 @@ R"LFX(        float nearestT = 0.0;
                 best = gap;
                 worldNearest = surface;
                 worldDirection = normal;
-)LFX"
-R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
@@ -25187,14 +26228,13 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
     }
     else if (kind == 8u)
     {
-        // Fluid Field: the engines' fluid grids; velocities add, the strongest density is the influence.
-        float density = 0.0;
+        // Fluid Field: the engines' fluid grids; velocities and temperatures add, the strongest density is the influence.
        for (uint i = 0u; i < count; ++i)
         {
-            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p);
+            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-            density = max(density, v.w);
+            fluidDensity = max(fluidDensity, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -25202,7 +26242,7 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
-        influence = min(1.0, density);
+        influence = min(1.0, fluidDensity);
     }
 
     // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
@@ -25229,13 +26269,15 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
     result.force = worldForce;
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
+    result.density = kind == 8u ? fluidDensity : influence;
+    result.temperature = temperature;
     result.color = carried;
     result.channels = channels;
     return result;
 }
 
-// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t.
-// op: 0 Add, 1 Multiply (A masked by B's influence), 2 Blend, 3 Max, 4 Min (by influence).
+// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t, Multiply with the mask t.
+// op: 0 Add, 1 Multiply, 2 Blend, 3 Max, 4 Min (by influence).
 LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaWorldFieldSample b, uint op, float t)
 {
     LiberaWorldFieldSample result = a;
@@ -25245,15 +26287,19 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.force = a.force + b.force;
         result.velocity = a.velocity + b.velocity;
         result.influence = max(a.influence, b.influence);
+        result.density = max(a.density, b.density);
+        result.temperature = a.temperature + b.temperature;
         result.inside = max(a.inside, b.inside);
         result.count = a.count + b.count;
         result.distance = min(a.distance, b.distance);
     }
     else if (op == 1u)
     {
-        result.force = a.force * b.influence;
-        result.velocity = a.velocity * b.influence;
-        result.influence = a.influence * b.influence;
+        result.force = a.force * t;
+        result.velocity = a.velocity * t;
+        result.influence = a.influence * t;
+        result.density = a.density * t;
+        result.temperature = a.temperature * t;
         result.inside = min(a.inside, b.inside);
     }
     else if (op == 2u)
@@ -25263,12 +26309,15 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.force = mix(a.force, b.force, t);
         result.velocity = mix(a.velocity, b.velocity, t);
         result.influence = mix(a.influence, b.influence, t);
+        result.density = mix(a.density, b.density, t);
+        result.temperature = mix(a.temperature, b.temperature, t);
         result.inside = mix(a.inside, b.inside, t);
         result.count = mix(a.count, b.count, t);
         result.distance = mix(a.distance, b.distance, t);
         result.along = mix(a.along, b.along, t);
         result.color = mix(a.color, b.color, t);
-        result.channels = mix(a.channels, b.channels, t);
+)LFX"
+R"LFX(        result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
     else if (op == 4u) { if (b.influence < a.influence) result = b; }
@@ -25279,7 +26328,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
 // (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100). Scalars are in x.
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -25290,33 +26339,74 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
     // added minutes to the compile of every shader that reads World Fields.
-    // Composite: first, then up to 8 folds (4 words each: op, b, weight or 0xffffffff, blend). Evaluation 0 is the
-    // first Field; for fold i, evaluation 1 + 2i is its weight Field (skipped for a fixed blend) and 2 + 2i its b.
+    // Composite: a list of readings: first, then up to 8 steps of 4 words (op + 256 * by, b, weight or 0xffffffff, blend). In
+    // the order of the list, reading 0 is the first Field; step i has reading 1 + 2i, its weight Field (skipped for a fixed
+    // blend), and 2 + 2i, its b.
+    // Carry (step `carry` from 1; words 5, b, phase, seconds): everything before it is read twice, where the velocity of its b
+    // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
+    // the mix of both, and the readings after it.
     bool composite = LiberaWorldFieldWord(d) == 5u;
     uint steps = composite ? min(LiberaWorldFieldWord(d + 4u), 8u) : 0u;
     uint stepData = composite ? LiberaWorldFieldWord(d + 5u) : 0u;
+    uint carry = composite ? min(LiberaWorldFieldWord(d + 7u), steps) : 0u;
+    uint carryWord = carry > 0u ? stepData + (carry - 1u) * 4u : 0u;
+    uint before = carry > 0u ? 2u * carry - 1u : 0u; // the readings before the Carry, once
+    uint count = carry > 0u ? 2u * before + 2u * (steps - carry) + 2u : 1u + 2u * steps;
+    float phase = carry > 0u ? LiberaWorldFieldFloat(carryWord + 2u) : 0.0;
+    float seconds = carry > 0u ? LiberaWorldFieldFloat(carryWord + 3u) : 0.0;
+    vec3 flow = vec3(0.0, 0.0, 0.0);
     LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    LiberaWorldFieldSample early = s;
     float t = 0.0;
-    for (uint e = 0u; e < 1u + 2u * steps; ++e)
+    for (uint e = 0u; e < count; ++e)
     {
-)LFX"
-R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
-        bool weightStep = e > 0u && (e - 1u) % 2u == 0u;
-        uint target = field;
-        if (e == 0u)
+        bool readsFlow = carry > 0u && e == 0u;
+        bool mixes = carry > 0u && e == 2u * before + 1u;
+        bool second = carry > 0u && e > before && !mixes;
+        uint reading = readsFlow || mixes ? 0u : e; // its number in the order of the list
+        vec3 at = p;
+        if (carry > 0u && !readsFlow && !mixes)
         {
-            if (composite) target = LiberaWorldFieldWord(d + 6u);
+            if (e > 2u * before) reading = e - before; // after the Carry, whose own two numbers the flow and the mix take
+            else
+            {
+                reading = second ? e - 1u - before : e - 1u;
+                float turn = second ? phase + 0.5 : phase;
+                at = p - flow * ((turn - floor(turn)) * seconds);
+            }
         }
-        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        uint stepWord = reading > 0u ? stepData + ((reading - 1u) / 2u) * 4u : 0u;
+        bool weightStep = reading > 0u && (reading - 1u) % 2u == 0u;
+        uint target = field;
+        if (readsFlow) target = LiberaWorldFieldWord(carryWord + 1u);
+        else if (reading > 0u) target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        else if (composite) target = LiberaWorldFieldWord(d + 6u);
         if (weightStep && target == 0xffffffffu)
         {
             t = LiberaWorldFieldFloat(stepWord + 3u);
             continue;
         }
-        LiberaWorldFieldSample r = LiberaWorldFieldEvaluate(target, p);
-        if (e == 0u) s = r;
-        else if (weightStep) t = r.influence;
-        else s = LiberaWorldFieldCombine(s, r, LiberaWorldFieldWord(stepWord), t);
+        LiberaWorldFieldSample r = s;
+        if (!mixes) r = LiberaWorldFieldEvaluate(target, at);
+        uint step = reading > 0u ? LiberaWorldFieldWord(stepWord) : 0u;
+        uint op = step & 255u;
+        uint by = step >> 8u;
+        float answer = by == 1u ? r.density : by == 2u ? r.temperature : r.influence;
+        if (readsFlow) flow = r.velocity;
+        else if (reading == 0u && !mixes)
+        {
+            early = s;
+            s = r;
+        }
+        else if (weightStep) t = answer;
+        else
+        {
+            if (mixes) { op = 2u; t = abs(2.0 * phase - 1.0); }
+            else if (op == 1u) t = answer;
+            LiberaWorldFieldSample onto = s;
+            if (mixes) onto = early;
+            s = LiberaWorldFieldCombine(onto, r, op, t);
+        }
     }
 
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
@@ -25335,6 +26425,8 @@ R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
     if (selector == 23u) return s.color;
     if (selector == 27u) return s.channels;
+    if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
+    if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
 }
 #endif
@@ -25492,7 +26584,8 @@ vec3 LiberaShallowLoad(ivec2 cell)
 }
 vec3 LiberaShallowFlux(vec3 q, int axis)
 {
-    vec2 velocity = q.yz / max(q.x, 0.000001);
+)LFX"
+R"LFX(    vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
     float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
@@ -25578,8 +26671,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
             vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
-)LFX"
-R"LFX(            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
+            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z)) break;
@@ -25741,7 +26833,8 @@ void AdvectDyeMain(uvec3 id)
     vec2 velocity = LiberaFluidLoad1(cell).xy;
     vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
-    float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
+)LFX"
+R"LFX(    float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
     float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
     if (LiberaFluidModelId() == 1)
@@ -25850,8 +26943,7 @@ void ShallowWaterMain(uvec3 id)
     vec3 center = LiberaShallowLoad(cell);
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec3 q = center - inverseCell.x *
-)LFX"
-R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
+        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
         (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(0, -1)), center, 1));
@@ -25906,7 +26998,7 @@ int LiberaFluidFieldFactor(int axisCells, int cells)
 }
 
 // Read0 velocity, Read1 dye; Write0 the coarse grid: each coarse cell the mean of its f^2 fine
-// cells (domain-axis velocity xy, 0, density), at index x + cx * y.
+// cells (domain-axis velocity xy, 0, density and temperature packed), at index x + cx * y.
 void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
 {
     int f = LiberaFluidFieldFactor(axisCells, cells);
@@ -25914,20 +27006,20 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
     ivec2 coarse = (n + ivec2(f - 1, f - 1)) / f;
     ivec2 c = ivec2(id.xy);
     if (c.x >= coarse.x || c.y >= coarse.y) return;
-    vec3 sum = vec3(0.0, 0.0, 0.0);
+    vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     float count = 0.0;
     for (int y = 0; y < f; ++y)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
             if (cell.x >= n.x || cell.y >= n.y) continue;
-            vec4 value = LiberaFluidFieldValue(cell);
-            sum += value.xyz;
+            sum += LiberaFluidFieldValue(cell);
             count += 1.0;
         }
-    vec3 mean = sum / max(count, 1.0);
-    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z);
-    _Write0[uint(c.x + coarse.x * c.y)]=finite ? vec4(mean.xy, 0.0, mean.z) : vec4(0, 0, 0, 0);
+    vec4 mean = sum / max(count, 1.0);
+    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z) && isfinite(mean.w);
+    _Write0[uint(c.x + coarse.x * c.y)]=finite
+        ? vec4(mean.xy, 0.0, LiberaWorldFieldPackDensity(mean.z, mean.w)) : vec4(0, 0, 0, 0);
 }
 
 // liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.
@@ -26413,6 +27505,8 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
 struct LiberaWorldFieldSample
 {
     float influence;
+    float density;
+    float temperature;
     float inside;
     float distance;
     float count;
@@ -26436,6 +27530,8 @@ LiberaWorldFieldSample LiberaWorldFieldEmptySample()
 {
     LiberaWorldFieldSample result;
     result.influence = 0.0;
+    result.density = 0.0;
+    result.temperature = 0.0;
     result.inside = 0.0;
     result.distance = 0.0;
     result.count = 0.0;
@@ -26552,10 +27648,10 @@ void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, i
     vec3 f = p - baseCell;
     ivec3 c = ivec3(baseCell);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
-    uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
 )LFX"
-R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+R"LFX(    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
+    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
     uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
     uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
@@ -26635,9 +27731,29 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     return sum;
 }
 
+// Density and temperature of a fluid's coarse cell in one float (liberafx::gpu::packFluidCell): 15 bits each.
+uint LiberaWorldFieldPackPart(float value)
+{
+    return value >= 0.000030517578125 ? (asuint(min(value, 65504.0)) + 0x1000u - 0x38000000u) >> 13u : 0u;
+}
+
+float LiberaWorldFieldPackDensity(float density, float temperature)
+{
+    return asfloat(0x40000000u | (LiberaWorldFieldPackPart(density) << 15u) | LiberaWorldFieldPackPart(temperature));
+}
+
+vec2 LiberaWorldFieldUnpackDensity(uint word)
+{
+    uint density = (word >> 15u) & 0x7fffu;
+    uint temperature = word & 0x7fffu;
+    return vec2(density == 0u ? 0.0 : asfloat((density << 13u) + 0x38000000u),
+        temperature == 0u ? 0.0 : asfloat((temperature << 13u) + 0x38000000u));
+}
+
 // Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
-// still), velocity-to-world rows 0..2) read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
-vec4 LiberaWorldFieldFluid(uint header, vec3 p)
+// still), velocity-to-world rows 0..2 with a word behind each: the first says that density and temperature share a float)
+// read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
+vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
     vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
@@ -26654,6 +27770,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
+    bool packed = LiberaWorldFieldWord(header + 19u) != 0u;
+    float heat = 0.0;
    for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
@@ -26661,8 +27779,13 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
         uint at = cells + cellIndex * 4u;
-        sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
+        uint word = LiberaWorldFieldWord(at + 3u);
+        vec2 state = packed ? LiberaWorldFieldUnpackDensity(word) : vec2(asfloat(word), 0.0);
+        float weight = w3.x * w3.y * w3.z;
+        sum += vec4(LiberaWorldFieldFloat3(at), state.x) * weight;
+        heat += state.y * weight;
     }
+    temperature += heat;
     return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
@@ -26768,9 +27891,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         LiberaWorldFieldWord(d + 14u));
 
     float influence = 0.0;
+    float fluidDensity = 0.0; // kind 8 only: not cut at 1
+    float temperature = 0.0;  // kind 8 only
     float inside = 0.0;
     float distanceOut = radius;
-    float found = 0.0;
+)LFX"
+R"LFX(    float found = 0.0;
     float along = 0.0;
     float captured = 0.0;
     float sinceCaptured = 0.0;
@@ -26804,8 +27930,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         }
         float best = 3.402823e38;
         uint nearest = 0u;
-)LFX"
-R"LFX(        float nearestT = 0.0;
+        float nearestT = 0.0;
         uint visited = 0u;
         bool overBudget = false;
         if (overlaps)
@@ -27015,7 +28140,8 @@ R"LFX(        float nearestT = 0.0;
                     vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
                         : (room.y <= room.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
                     vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
-                    vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
+)LFX"
+R"LFX(                    vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
                     normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
                     surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
                     gap = -dot(room, pick);
@@ -27048,8 +28174,7 @@ R"LFX(        float nearestT = 0.0;
                 best = gap;
                 worldNearest = surface;
                 worldDirection = normal;
-)LFX"
-R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
@@ -27185,14 +28310,13 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
     }
     else if (kind == 8u)
     {
-        // Fluid Field: the engines' fluid grids; velocities add, the strongest density is the influence.
-        float density = 0.0;
+        // Fluid Field: the engines' fluid grids; velocities and temperatures add, the strongest density is the influence.
        for (uint i = 0u; i < count; ++i)
         {
-            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p);
+            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-            density = max(density, v.w);
+            fluidDensity = max(fluidDensity, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -27200,7 +28324,7 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
-        influence = min(1.0, density);
+        influence = min(1.0, fluidDensity);
     }
 
     // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
@@ -27227,13 +28351,15 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
     result.force = worldForce;
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
+    result.density = kind == 8u ? fluidDensity : influence;
+    result.temperature = temperature;
     result.color = carried;
     result.channels = channels;
     return result;
 }
 
-// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t.
-// op: 0 Add, 1 Multiply (A masked by B's influence), 2 Blend, 3 Max, 4 Min (by influence).
+// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t, Multiply with the mask t.
+// op: 0 Add, 1 Multiply, 2 Blend, 3 Max, 4 Min (by influence).
 LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaWorldFieldSample b, uint op, float t)
 {
     LiberaWorldFieldSample result = a;
@@ -27243,15 +28369,19 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.force = a.force + b.force;
         result.velocity = a.velocity + b.velocity;
         result.influence = max(a.influence, b.influence);
+        result.density = max(a.density, b.density);
+        result.temperature = a.temperature + b.temperature;
         result.inside = max(a.inside, b.inside);
         result.count = a.count + b.count;
         result.distance = min(a.distance, b.distance);
     }
     else if (op == 1u)
     {
-        result.force = a.force * b.influence;
-        result.velocity = a.velocity * b.influence;
-        result.influence = a.influence * b.influence;
+        result.force = a.force * t;
+        result.velocity = a.velocity * t;
+        result.influence = a.influence * t;
+        result.density = a.density * t;
+        result.temperature = a.temperature * t;
         result.inside = min(a.inside, b.inside);
     }
     else if (op == 2u)
@@ -27261,12 +28391,15 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.force = mix(a.force, b.force, t);
         result.velocity = mix(a.velocity, b.velocity, t);
         result.influence = mix(a.influence, b.influence, t);
+        result.density = mix(a.density, b.density, t);
+        result.temperature = mix(a.temperature, b.temperature, t);
         result.inside = mix(a.inside, b.inside, t);
         result.count = mix(a.count, b.count, t);
         result.distance = mix(a.distance, b.distance, t);
         result.along = mix(a.along, b.along, t);
         result.color = mix(a.color, b.color, t);
-        result.channels = mix(a.channels, b.channels, t);
+)LFX"
+R"LFX(        result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
     else if (op == 4u) { if (b.influence < a.influence) result = b; }
@@ -27277,7 +28410,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
 // (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100). Scalars are in x.
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -27288,33 +28421,74 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
     // added minutes to the compile of every shader that reads World Fields.
-    // Composite: first, then up to 8 folds (4 words each: op, b, weight or 0xffffffff, blend). Evaluation 0 is the
-    // first Field; for fold i, evaluation 1 + 2i is its weight Field (skipped for a fixed blend) and 2 + 2i its b.
+    // Composite: a list of readings: first, then up to 8 steps of 4 words (op + 256 * by, b, weight or 0xffffffff, blend). In
+    // the order of the list, reading 0 is the first Field; step i has reading 1 + 2i, its weight Field (skipped for a fixed
+    // blend), and 2 + 2i, its b.
+    // Carry (step `carry` from 1; words 5, b, phase, seconds): everything before it is read twice, where the velocity of its b
+    // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
+    // the mix of both, and the readings after it.
     bool composite = LiberaWorldFieldWord(d) == 5u;
     uint steps = composite ? min(LiberaWorldFieldWord(d + 4u), 8u) : 0u;
     uint stepData = composite ? LiberaWorldFieldWord(d + 5u) : 0u;
+    uint carry = composite ? min(LiberaWorldFieldWord(d + 7u), steps) : 0u;
+    uint carryWord = carry > 0u ? stepData + (carry - 1u) * 4u : 0u;
+    uint before = carry > 0u ? 2u * carry - 1u : 0u; // the readings before the Carry, once
+    uint count = carry > 0u ? 2u * before + 2u * (steps - carry) + 2u : 1u + 2u * steps;
+    float phase = carry > 0u ? LiberaWorldFieldFloat(carryWord + 2u) : 0.0;
+    float seconds = carry > 0u ? LiberaWorldFieldFloat(carryWord + 3u) : 0.0;
+    vec3 flow = vec3(0.0, 0.0, 0.0);
     LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    LiberaWorldFieldSample early = s;
     float t = 0.0;
-    for (uint e = 0u; e < 1u + 2u * steps; ++e)
+    for (uint e = 0u; e < count; ++e)
     {
-)LFX"
-R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
-        bool weightStep = e > 0u && (e - 1u) % 2u == 0u;
-        uint target = field;
-        if (e == 0u)
+        bool readsFlow = carry > 0u && e == 0u;
+        bool mixes = carry > 0u && e == 2u * before + 1u;
+        bool second = carry > 0u && e > before && !mixes;
+        uint reading = readsFlow || mixes ? 0u : e; // its number in the order of the list
+        vec3 at = p;
+        if (carry > 0u && !readsFlow && !mixes)
         {
-            if (composite) target = LiberaWorldFieldWord(d + 6u);
+            if (e > 2u * before) reading = e - before; // after the Carry, whose own two numbers the flow and the mix take
+            else
+            {
+                reading = second ? e - 1u - before : e - 1u;
+                float turn = second ? phase + 0.5 : phase;
+                at = p - flow * ((turn - floor(turn)) * seconds);
+            }
         }
-        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        uint stepWord = reading > 0u ? stepData + ((reading - 1u) / 2u) * 4u : 0u;
+        bool weightStep = reading > 0u && (reading - 1u) % 2u == 0u;
+        uint target = field;
+        if (readsFlow) target = LiberaWorldFieldWord(carryWord + 1u);
+        else if (reading > 0u) target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        else if (composite) target = LiberaWorldFieldWord(d + 6u);
         if (weightStep && target == 0xffffffffu)
         {
             t = LiberaWorldFieldFloat(stepWord + 3u);
             continue;
         }
-        LiberaWorldFieldSample r = LiberaWorldFieldEvaluate(target, p);
-        if (e == 0u) s = r;
-        else if (weightStep) t = r.influence;
-        else s = LiberaWorldFieldCombine(s, r, LiberaWorldFieldWord(stepWord), t);
+        LiberaWorldFieldSample r = s;
+        if (!mixes) r = LiberaWorldFieldEvaluate(target, at);
+        uint step = reading > 0u ? LiberaWorldFieldWord(stepWord) : 0u;
+        uint op = step & 255u;
+        uint by = step >> 8u;
+        float answer = by == 1u ? r.density : by == 2u ? r.temperature : r.influence;
+        if (readsFlow) flow = r.velocity;
+        else if (reading == 0u && !mixes)
+        {
+            early = s;
+            s = r;
+        }
+        else if (weightStep) t = answer;
+        else
+        {
+            if (mixes) { op = 2u; t = abs(2.0 * phase - 1.0); }
+            else if (op == 1u) t = answer;
+            LiberaWorldFieldSample onto = s;
+            if (mixes) onto = early;
+            s = LiberaWorldFieldCombine(onto, r, op, t);
+        }
     }
 
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
@@ -27333,6 +28507,8 @@ R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
     if (selector == 23u) return s.color;
     if (selector == 27u) return s.channels;
+    if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
+    if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
 }
 #endif
@@ -27490,7 +28666,8 @@ vec3 LiberaShallowLoad(ivec2 cell)
 }
 vec3 LiberaShallowFlux(vec3 q, int axis)
 {
-    vec2 velocity = q.yz / max(q.x, 0.000001);
+)LFX"
+R"LFX(    vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
     float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
@@ -27576,8 +28753,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
             vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
-)LFX"
-R"LFX(            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
+            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z)) break;
@@ -27739,7 +28915,8 @@ void AdvectDyeMain(uvec3 id)
     vec2 velocity = LiberaFluidLoad1(cell).xy;
     vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
-    float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
+)LFX"
+R"LFX(    float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
     float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
     if (LiberaFluidModelId() == 1)
@@ -27848,8 +29025,7 @@ void ShallowWaterMain(uvec3 id)
     vec3 center = LiberaShallowLoad(cell);
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec3 q = center - inverseCell.x *
-)LFX"
-R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
+        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
         (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(0, -1)), center, 1));
@@ -27904,7 +29080,7 @@ int LiberaFluidFieldFactor(int axisCells, int cells)
 }
 
 // Read0 velocity, Read1 dye; Write0 the coarse grid: each coarse cell the mean of its f^2 fine
-// cells (domain-axis velocity xy, 0, density), at index x + cx * y.
+// cells (domain-axis velocity xy, 0, density and temperature packed), at index x + cx * y.
 void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
 {
     int f = LiberaFluidFieldFactor(axisCells, cells);
@@ -27912,20 +29088,20 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
     ivec2 coarse = (n + ivec2(f - 1, f - 1)) / f;
     ivec2 c = ivec2(id.xy);
     if (c.x >= coarse.x || c.y >= coarse.y) return;
-    vec3 sum = vec3(0.0, 0.0, 0.0);
+    vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     float count = 0.0;
     for (int y = 0; y < f; ++y)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
             if (cell.x >= n.x || cell.y >= n.y) continue;
-            vec4 value = LiberaFluidFieldValue(cell);
-            sum += value.xyz;
+            sum += LiberaFluidFieldValue(cell);
             count += 1.0;
         }
-    vec3 mean = sum / max(count, 1.0);
-    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z);
-    _Write0[uint(c.x + coarse.x * c.y)]=finite ? vec4(mean.xy, 0.0, mean.z) : vec4(0, 0, 0, 0);
+    vec4 mean = sum / max(count, 1.0);
+    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z) && isfinite(mean.w);
+    _Write0[uint(c.x + coarse.x * c.y)]=finite
+        ? vec4(mean.xy, 0.0, LiberaWorldFieldPackDensity(mean.z, mean.w)) : vec4(0, 0, 0, 0);
 }
 
 // liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.
@@ -28411,6 +29587,8 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
 struct LiberaWorldFieldSample
 {
     float influence;
+    float density;
+    float temperature;
     float inside;
     float distance;
     float count;
@@ -28434,6 +29612,8 @@ LiberaWorldFieldSample LiberaWorldFieldEmptySample()
 {
     LiberaWorldFieldSample result;
     result.influence = 0.0;
+    result.density = 0.0;
+    result.temperature = 0.0;
     result.inside = 0.0;
     result.distance = 0.0;
     result.count = 0.0;
@@ -28550,10 +29730,10 @@ void LiberaWorldFieldNoiseDerivativeTriple(vec3 p, uvec3 seeds, inout vec4 n0, i
     vec3 f = p - baseCell;
     ivec3 c = ivec3(baseCell);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
-    uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
 )LFX"
-R"LFX(    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
+R"LFX(    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    uint hy0 = LiberaWorldFieldHash(uint(c.y) ^ 0x9e3779b9u);
+    uint hy1 = LiberaWorldFieldHash(uint(c.y + 1) ^ 0x9e3779b9u);
     uint hz0 = LiberaWorldFieldHash(uint(c.z) ^ 0x85ebca6bu);
     uint hz1 = LiberaWorldFieldHash(uint(c.z + 1) ^ 0x85ebca6bu);
     uvec3 hs = uvec3(LiberaWorldFieldHash(seeds.x), LiberaWorldFieldHash(seeds.y), LiberaWorldFieldHash(seeds.z));
@@ -28633,9 +29813,29 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     return sum;
 }
 
+// Density and temperature of a fluid's coarse cell in one float (liberafx::gpu::packFluidCell): 15 bits each.
+uint LiberaWorldFieldPackPart(float value)
+{
+    return value >= 0.000030517578125 ? (asuint(min(value, 65504.0)) + 0x1000u - 0x38000000u) >> 13u : 0u;
+}
+
+float LiberaWorldFieldPackDensity(float density, float temperature)
+{
+    return asfloat(0x40000000u | (LiberaWorldFieldPackPart(density) << 15u) | LiberaWorldFieldPackPart(temperature));
+}
+
+vec2 LiberaWorldFieldUnpackDensity(uint word)
+{
+    uint density = (word >> 15u) & 0x7fffu;
+    uint temperature = word & 0x7fffu;
+    return vec2(density == 0u ? 0.0 : asfloat((density << 13u) + 0x38000000u),
+        temperature == 0u ? 0.0 : asfloat((temperature << 13u) + 0x38000000u));
+}
+
 // Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
-// still), velocity-to-world rows 0..2) read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box).
-vec4 LiberaWorldFieldFluid(uint header, vec3 p)
+// still), velocity-to-world rows 0..2 with a word behind each: the first says that density and temperature share a float)
+// read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
+vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
     vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
@@ -28652,6 +29852,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
+    bool packed = LiberaWorldFieldWord(header + 19u) != 0u;
+    float heat = 0.0;
    for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
@@ -28659,8 +29861,13 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
         uint at = cells + cellIndex * 4u;
-        sum += vec4(LiberaWorldFieldFloat3(at), LiberaWorldFieldFloat(at + 3u)) * (w3.x * w3.y * w3.z);
+        uint word = LiberaWorldFieldWord(at + 3u);
+        vec2 state = packed ? LiberaWorldFieldUnpackDensity(word) : vec2(asfloat(word), 0.0);
+        float weight = w3.x * w3.y * w3.z;
+        sum += vec4(LiberaWorldFieldFloat3(at), state.x) * weight;
+        heat += state.y * weight;
     }
+    temperature += heat;
     return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
@@ -28766,9 +29973,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         LiberaWorldFieldWord(d + 14u));
 
     float influence = 0.0;
+    float fluidDensity = 0.0; // kind 8 only: not cut at 1
+    float temperature = 0.0;  // kind 8 only
     float inside = 0.0;
     float distanceOut = radius;
-    float found = 0.0;
+)LFX"
+R"LFX(    float found = 0.0;
     float along = 0.0;
     float captured = 0.0;
     float sinceCaptured = 0.0;
@@ -28802,8 +30012,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         }
         float best = 3.402823e38;
         uint nearest = 0u;
-)LFX"
-R"LFX(        float nearestT = 0.0;
+        float nearestT = 0.0;
         uint visited = 0u;
         bool overBudget = false;
         if (overlaps)
@@ -29013,7 +30222,8 @@ R"LFX(        float nearestT = 0.0;
                     vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
                         : (room.y <= room.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
                     vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
-                    vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
+)LFX"
+R"LFX(                    vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
                     normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
                     surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
                     gap = -dot(room, pick);
@@ -29046,8 +30256,7 @@ R"LFX(        float nearestT = 0.0;
                 best = gap;
                 worldNearest = surface;
                 worldDirection = normal;
-)LFX"
-R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
                 channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
@@ -29183,14 +30392,13 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
     }
     else if (kind == 8u)
     {
-        // Fluid Field: the engines' fluid grids; velocities add, the strongest density is the influence.
-        float density = 0.0;
+        // Fluid Field: the engines' fluid grids; velocities and temperatures add, the strongest density is the influence.
        for (uint i = 0u; i < count; ++i)
         {
-            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p);
+            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-            density = max(density, v.w);
+            fluidDensity = max(fluidDensity, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -29198,7 +30406,7 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
-        influence = min(1.0, density);
+        influence = min(1.0, fluidDensity);
     }
 
     // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
@@ -29225,13 +30433,15 @@ R"LFX(                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
     result.force = worldForce;
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
+    result.density = kind == 8u ? fluidDensity : influence;
+    result.temperature = temperature;
     result.color = carried;
     result.channels = channels;
     return result;
 }
 
-// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t.
-// op: 0 Add, 1 Multiply (A masked by B's influence), 2 Blend, 3 Max, 4 Min (by influence).
+// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t, Multiply with the mask t.
+// op: 0 Add, 1 Multiply, 2 Blend, 3 Max, 4 Min (by influence).
 LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaWorldFieldSample b, uint op, float t)
 {
     LiberaWorldFieldSample result = a;
@@ -29241,15 +30451,19 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.force = a.force + b.force;
         result.velocity = a.velocity + b.velocity;
         result.influence = max(a.influence, b.influence);
+        result.density = max(a.density, b.density);
+        result.temperature = a.temperature + b.temperature;
         result.inside = max(a.inside, b.inside);
         result.count = a.count + b.count;
         result.distance = min(a.distance, b.distance);
     }
     else if (op == 1u)
     {
-        result.force = a.force * b.influence;
-        result.velocity = a.velocity * b.influence;
-        result.influence = a.influence * b.influence;
+        result.force = a.force * t;
+        result.velocity = a.velocity * t;
+        result.influence = a.influence * t;
+        result.density = a.density * t;
+        result.temperature = a.temperature * t;
         result.inside = min(a.inside, b.inside);
     }
     else if (op == 2u)
@@ -29259,12 +30473,15 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.force = mix(a.force, b.force, t);
         result.velocity = mix(a.velocity, b.velocity, t);
         result.influence = mix(a.influence, b.influence, t);
+        result.density = mix(a.density, b.density, t);
+        result.temperature = mix(a.temperature, b.temperature, t);
         result.inside = mix(a.inside, b.inside, t);
         result.count = mix(a.count, b.count, t);
         result.distance = mix(a.distance, b.distance, t);
         result.along = mix(a.along, b.along, t);
         result.color = mix(a.color, b.color, t);
-        result.channels = mix(a.channels, b.channels, t);
+)LFX"
+R"LFX(        result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
     else if (op == 4u) { if (b.influence < a.influence) result = b; }
@@ -29275,7 +30492,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
 // (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100). Scalars are in x.
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -29286,33 +30503,74 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
     // added minutes to the compile of every shader that reads World Fields.
-    // Composite: first, then up to 8 folds (4 words each: op, b, weight or 0xffffffff, blend). Evaluation 0 is the
-    // first Field; for fold i, evaluation 1 + 2i is its weight Field (skipped for a fixed blend) and 2 + 2i its b.
+    // Composite: a list of readings: first, then up to 8 steps of 4 words (op + 256 * by, b, weight or 0xffffffff, blend). In
+    // the order of the list, reading 0 is the first Field; step i has reading 1 + 2i, its weight Field (skipped for a fixed
+    // blend), and 2 + 2i, its b.
+    // Carry (step `carry` from 1; words 5, b, phase, seconds): everything before it is read twice, where the velocity of its b
+    // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
+    // the mix of both, and the readings after it.
     bool composite = LiberaWorldFieldWord(d) == 5u;
     uint steps = composite ? min(LiberaWorldFieldWord(d + 4u), 8u) : 0u;
     uint stepData = composite ? LiberaWorldFieldWord(d + 5u) : 0u;
+    uint carry = composite ? min(LiberaWorldFieldWord(d + 7u), steps) : 0u;
+    uint carryWord = carry > 0u ? stepData + (carry - 1u) * 4u : 0u;
+    uint before = carry > 0u ? 2u * carry - 1u : 0u; // the readings before the Carry, once
+    uint count = carry > 0u ? 2u * before + 2u * (steps - carry) + 2u : 1u + 2u * steps;
+    float phase = carry > 0u ? LiberaWorldFieldFloat(carryWord + 2u) : 0.0;
+    float seconds = carry > 0u ? LiberaWorldFieldFloat(carryWord + 3u) : 0.0;
+    vec3 flow = vec3(0.0, 0.0, 0.0);
     LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    LiberaWorldFieldSample early = s;
     float t = 0.0;
-    for (uint e = 0u; e < 1u + 2u * steps; ++e)
+    for (uint e = 0u; e < count; ++e)
     {
-)LFX"
-R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
-        bool weightStep = e > 0u && (e - 1u) % 2u == 0u;
-        uint target = field;
-        if (e == 0u)
+        bool readsFlow = carry > 0u && e == 0u;
+        bool mixes = carry > 0u && e == 2u * before + 1u;
+        bool second = carry > 0u && e > before && !mixes;
+        uint reading = readsFlow || mixes ? 0u : e; // its number in the order of the list
+        vec3 at = p;
+        if (carry > 0u && !readsFlow && !mixes)
         {
-            if (composite) target = LiberaWorldFieldWord(d + 6u);
+            if (e > 2u * before) reading = e - before; // after the Carry, whose own two numbers the flow and the mix take
+            else
+            {
+                reading = second ? e - 1u - before : e - 1u;
+                float turn = second ? phase + 0.5 : phase;
+                at = p - flow * ((turn - floor(turn)) * seconds);
+            }
         }
-        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        uint stepWord = reading > 0u ? stepData + ((reading - 1u) / 2u) * 4u : 0u;
+        bool weightStep = reading > 0u && (reading - 1u) % 2u == 0u;
+        uint target = field;
+        if (readsFlow) target = LiberaWorldFieldWord(carryWord + 1u);
+        else if (reading > 0u) target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        else if (composite) target = LiberaWorldFieldWord(d + 6u);
         if (weightStep && target == 0xffffffffu)
         {
             t = LiberaWorldFieldFloat(stepWord + 3u);
             continue;
         }
-        LiberaWorldFieldSample r = LiberaWorldFieldEvaluate(target, p);
-        if (e == 0u) s = r;
-        else if (weightStep) t = r.influence;
-        else s = LiberaWorldFieldCombine(s, r, LiberaWorldFieldWord(stepWord), t);
+        LiberaWorldFieldSample r = s;
+        if (!mixes) r = LiberaWorldFieldEvaluate(target, at);
+        uint step = reading > 0u ? LiberaWorldFieldWord(stepWord) : 0u;
+        uint op = step & 255u;
+        uint by = step >> 8u;
+        float answer = by == 1u ? r.density : by == 2u ? r.temperature : r.influence;
+        if (readsFlow) flow = r.velocity;
+        else if (reading == 0u && !mixes)
+        {
+            early = s;
+            s = r;
+        }
+        else if (weightStep) t = answer;
+        else
+        {
+            if (mixes) { op = 2u; t = abs(2.0 * phase - 1.0); }
+            else if (op == 1u) t = answer;
+            LiberaWorldFieldSample onto = s;
+            if (mixes) onto = early;
+            s = LiberaWorldFieldCombine(onto, r, op, t);
+        }
     }
 
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
@@ -29331,6 +30589,8 @@ R"LFX(        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
     if (selector == 23u) return s.color;
     if (selector == 27u) return s.channels;
+    if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
+    if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
 }
 #endif
@@ -29488,7 +30748,8 @@ vec3 LiberaShallowLoad(ivec2 cell)
 }
 vec3 LiberaShallowFlux(vec3 q, int axis)
 {
-    vec2 velocity = q.yz / max(q.x, 0.000001);
+)LFX"
+R"LFX(    vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
     float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
@@ -29574,8 +30835,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
             vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
-)LFX"
-R"LFX(            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
+            float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z)) break;
@@ -29737,7 +30997,8 @@ void AdvectDyeMain(uvec3 id)
     vec2 velocity = LiberaFluidLoad1(cell).xy;
     vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
-    float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
+)LFX"
+R"LFX(    float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
     float densityDecay = LiberaMathExp(-pc.Domain.w * pc.Grid.z);
     if (LiberaFluidModelId() == 1)
@@ -29846,8 +31107,7 @@ void ShallowWaterMain(uvec3 id)
     vec3 center = LiberaShallowLoad(cell);
     vec2 inverseCell = pc.Grid.z / LiberaFluidCellSize();
     vec3 q = center - inverseCell.x *
-)LFX"
-R"LFX(        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
+        (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(1, 0)), 0) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(-1, 0)), center, 0)) - inverseCell.y *
         (LiberaShallowHll(center, LiberaShallowLoad(cell + ivec2(0, 1)), 1) -
          LiberaShallowHll(LiberaShallowLoad(cell + ivec2(0, -1)), center, 1));
@@ -29902,7 +31162,7 @@ int LiberaFluidFieldFactor(int axisCells, int cells)
 }
 
 // Read0 velocity, Read1 dye; Write0 the coarse grid: each coarse cell the mean of its f^2 fine
-// cells (domain-axis velocity xy, 0, density), at index x + cx * y.
+// cells (domain-axis velocity xy, 0, density and temperature packed), at index x + cx * y.
 void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
 {
     int f = LiberaFluidFieldFactor(axisCells, cells);
@@ -29910,20 +31170,20 @@ void LiberaFluidReduce(uvec3 id, int axisCells, int cells)
     ivec2 coarse = (n + ivec2(f - 1, f - 1)) / f;
     ivec2 c = ivec2(id.xy);
     if (c.x >= coarse.x || c.y >= coarse.y) return;
-    vec3 sum = vec3(0.0, 0.0, 0.0);
+    vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     float count = 0.0;
     for (int y = 0; y < f; ++y)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
             if (cell.x >= n.x || cell.y >= n.y) continue;
-            vec4 value = LiberaFluidFieldValue(cell);
-            sum += value.xyz;
+            sum += LiberaFluidFieldValue(cell);
             count += 1.0;
         }
-    vec3 mean = sum / max(count, 1.0);
-    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z);
-    _Write0[uint(c.x + coarse.x * c.y)]=finite ? vec4(mean.xy, 0.0, mean.z) : vec4(0, 0, 0, 0);
+    vec4 mean = sum / max(count, 1.0);
+    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z) && isfinite(mean.w);
+    _Write0[uint(c.x + coarse.x * c.y)]=finite
+        ? vec4(mean.xy, 0.0, LiberaWorldFieldPackDensity(mean.z, mean.w)) : vec4(0, 0, 0, 0);
 }
 
 // liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.

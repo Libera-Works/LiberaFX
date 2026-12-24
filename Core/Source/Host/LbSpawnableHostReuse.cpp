@@ -163,6 +163,7 @@ Result SpawnableHost::prepareForPoolReuse() noexcept
         // #120: captureWorldFields' Local Field scratch (owner per live instance, one scope's age chain).
         host.captureOwners.reserve(host.templates.size() * std::min(host.options.maxActivePerTemplate, Impl::kLbQueueStart));
         host.captureScopeTimes.reserve(Impl::kLbMaxScopeDepth + 2);
+        host.bindScopes.reserve(Impl::kLbMaxScopeDepth + 2);
         host.retainForPool = true;
         return Result::Ok;
     }
