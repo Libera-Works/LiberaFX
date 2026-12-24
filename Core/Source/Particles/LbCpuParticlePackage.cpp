@@ -512,7 +512,7 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
     // CPU systems and GPU particles. Empty when the scope reads no Point Set.
     {
         auto table = std::vector<std::uint8_t>{};
-        if (!reader.blob(table) || table.size() > 300 * 1024) return Result::InvalidBinary;
+        if (!reader.blob(table)) return Result::InvalidBinary;
         if (pointSetTable) *pointSetTable = std::move(table);
     }
     if (!readLocalFields(reader, fields)) return Result::InvalidBinary;

@@ -71,7 +71,8 @@ Adding, or a change in the dialog, is one undo step. A tool (MCP) sets `text`, `
 - The middle of the text stands at the origin: across by *Align* (left: the text starts there), in height always the middle.
 - The text stands upright in X and Y and is read by somebody who looks along +Z. Another direction is a Transform, as for any set.
 - Two fonts in one word that are **not** a fallback (one bold word) are two Text cards.
-- At most 65,536 points. Above that the error says which Spacing would fit.
+- At most 65,536 points. Above that the error says which Spacing would fit. All Point Sets of a graph together: 64 MiB in the package,
+  which the converter checks (#458).
 
 ## 3. What each point carries
 

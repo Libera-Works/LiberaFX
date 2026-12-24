@@ -517,8 +517,20 @@ public static partial class CpuParticleCompilation
                 PointSetConstraintCompilation.Write(table_, set.Name, set.Constraint, solverShapes.GetValueOrDefault(set.Name), world);
             }
         }
+        RequirePointSetSize(stream.Length);
         writer.Write((int)stream.Length);
         writer.Write(stream.ToArray());
+    }
+
+    // What Core reads as one block of a package (LbCpuParticlePackage.cpp, blob).
+    internal const int MaximumPointSetBytes = 64 * 1024 * 1024;
+
+    // #458: said here, with what to change; Core only knows that such a package is not valid.
+    internal static void RequirePointSetSize(long bytes)
+    {
+        if (bytes > MaximumPointSetBytes)
+            throw new InvalidDataException($"The Point Sets of one graph take {Math.Ceiling(bytes / 1048576d):0} MiB in its package. The most is {MaximumPointSetBytes / 1048576} MiB: " +
+                "use fewer points (a larger Spacing of a Text, a smaller file), or fewer named attributes.");
     }
 
     private static void WriteText(BinaryWriter writer, string text)

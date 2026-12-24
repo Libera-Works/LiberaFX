@@ -41,6 +41,32 @@ internal static partial class PointSetCompilationTests
                 "The letters burst one after the other: the first has gone, the last still stands.");
         }
         finally { Marshal.FreeHGlobal(memory); Check(Export<Release>("libera_spawnable_host_release")(host)); }
+        ManyPoints();
         Console.WriteLine($"Text sample: {count} particles stand on the points of the word and burst letter by letter; {package.Length} package bytes.");
+
+        // #458: a Text with as many points as it may have is loaded. The table of Point Sets had a limit of 300 KiB in Core,
+        // about 4,400 points of this effect, and the export said only that the package is not valid.
+        void ManyPoints()
+        {
+            foreach (var (spacing, low, high) in new[] { (.03, 4000, 4300), (.028, 4500, 5000), (.0078, 50000, TextPointSource.MaximumPoints) })
+            {
+                var dense = graph with { Nodes = [.. graph.Nodes.Select(With)] };
+                var points = BakeFile.Read(PointSetTable.Extract(dense).Sets.Single().Baked!.Bytes).Values.Length / BakeFile.PointChannels;
+                var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(dense));
+                Require(points >= low && points <= high && LiberaFx.Services.Native.PackageLoadCheck.Refusal(bytes) is null,
+                    $"A Text of {points} points ({low} to {high} at a Spacing of {spacing}) is loaded ({bytes.Length} bytes).");
+
+                GraphNodeSnapshot With(GraphNodeSnapshot node) => node with
+                {
+                    Parameters = node.Kind.Value != TextPointSource.TextKind ? node.Parameters
+                        : [.. node.Parameters!.Select(p => p.Id == "spacing" ? p with { Value = System.Text.Json.JsonSerializer.SerializeToElement(spacing) } : p)],
+                    ChildGraph = node.ChildGraph is { } child ? child with { Nodes = [.. child.Nodes.Select(With)] } : null
+                };
+            }
+            CpuParticleCompilation.RequirePointSetSize(CpuParticleCompilation.MaximumPointSetBytes);
+            try { CpuParticleCompilation.RequirePointSetSize(CpuParticleCompilation.MaximumPointSetBytes + 1L); }
+            catch (InvalidDataException exception) when (exception.Message.Contains("65 MiB") && exception.Message.Contains("fewer points")) { return; }
+            throw new InvalidOperationException("Point Sets that are too large for a package are refused with what to change.");
+        }
     }
 }
