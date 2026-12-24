@@ -1,21 +1,14 @@
 ---
-title: Topology
+title: Topology Graph
 ---
 
-[Home](index.md) · [CPU particles](cpu-particles.md) · [Point Sets](point-sets.md) · [Ribbon](ribbon-renderer.md)
+[Home](index.md) · [Topology](topology.md) · [Point Set](point-sets.md) · [Ribbon](ribbon-renderer.md)
 
-# Topology
+# Topology Graph
 
-> **Audience:** Effect Artists & Designers — join particles and points into lines (trails, chains, webs, paths) and name them for the parts that use lines.
+> **For:** effect artists who join points into lines. How to open the Topology Graph, every rule and how many points it can take, and rules of your own. To see what you can make, start with [Topology](topology.md).
 
-A **topology** joins points into lines. Every CPU and GPU particle has its own **Topology Graph**: it joins the particle's points into a Trail, Chain, Radial or another rule and names the result, a ◆ name. Whatever uses lines reads it by that name:
-
-* a [Ribbon](ribbon-renderer.md) renderer draws it;
-* a [Constraint](constraints.md) holds the particles together along its links;
-* a [Derived Field](fields.md) reads its lines as a Field;
-* **Topology Points** turn it back into a [Point Set](point-sets.md).
-
-To see rules at work, open bundled samples: `CpuRibbonFaceCamera.lfxproj` joins its particles with a **Chain**, `CpuGlowTrails.lfxproj` draws a **Trail** behind each particle, and `CpuPointSetTopology.lfxproj` joins near points with **Spatial**. To compare the other rules, put them in place of the Chain in the first sample.
+Every CPU and GPU particle has its own **Topology Graph**. There you join its particles and give the result a ◆ name. Whatever uses lines reads it by that name.
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
@@ -25,7 +18,7 @@ To see rules at work, open bundled samples: `CpuRibbonFaceCamera.lfxproj` joins 
 
 </details>
 
-## Open the Topology Graph
+## Open the Topology Graph {#open}
 
 1. Open the particle (double-click a CPU Particle, or a GPU Particle to open its Flow).
 2. On the **Topology** card, click **Edit Graph**. The breadcrumb ends in **Topology Graph**.
@@ -40,22 +33,24 @@ A particle can have several Topology Outputs; each is one ◆ name. ◆ names ar
 
 A Ribbon renderer with no topology picked draws nothing. If its ◆ topology uses a Merge, each branch is drawn with the same settings.
 
-## Rules
+## Rules {#rules}
 
-![Particle topology rules: Trail, Chain, Radial, Spatial, Shortest Path, and Propagation](images/diagrams/particle-topology-rules.png)
+What each one is good for, and what its settings do to the picture, is in [Topology](topology.md).
 
-| Rule | What it draws | Use it for |
-| --- | --- | --- |
-| **Trail** | Each particle leaves a line of its recent positions (**Points per trail**, 2–4096, over **Length (seconds)**), thinner and fainter toward the tail. **Length (distance, 0 off)** also caps how long the line may be: whichever limit is reached first wins, and the tail is cut smoothly between two points. When a particle dies, its trail shrinks away. | Sword slashes, sparks, missile smoke |
-| **Chain** | The live particles joined in the order they were born. **Break longer than** splits it where neighbours are far apart. On a Point Set it is one line through every strip and every Point Source; use Point Order to draw them apart. | Beads, tethers, lightning from spawned points |
-| **Radial** | A line from **Center** (a position in effect space; with a Field Source, an offset from the Field's center) to each particle. | Connection lines from a core |
-| **Spatial** | Joins particles that are close: each links to its nearest neighbours (**Neighbours per particle**, 1–64) within **Neighbour radius**. | Webs, nets, sparks arcing to each other |
-| **Shortest Path** | From the oldest particle, follows neighbour links and draws the shortest route to every particle it reaches. **Reach** limits the distance (0 unlimited); **Distance by** counts length or steps; **Fade with distance** dims far ends. | Branching lightning, spreading cracks |
-| **Neighbor Propagation** | Spreads particle colours to their neighbours over 1–4 **Passes** (average, maximum, minimum or sum, mixed in by **Blend**), then draws the neighbour links in the spread colours. | Glow passing through a swarm |
-| **Sequential** | Every live particle joined in birth order, red (oldest) to blue (newest). | Checking the spawn order |
-| **Point Order** | The points of a [Point Set](point-sets.md) joined in the set's own order, one strip for each strip [Sort Points](point-sets.md#sort-points) made. A point at the same place as the one before it (a circle's seam) is joined once. **Closed** makes every strip a ring. On [shared points](point-sets.md#shared-points) that [Constrain Points](constraints.md#shared-chains) owns, each Point Source is a strip of its own; without Constrain Points all sources are one strip. Only for Point Set sources. | A shape's outline, rings, spirals ([Rings without particles](point-sets.md#rings-without-particles)) |
+| Rule | What it draws |
+| --- | --- |
+| **Trail** | Each particle leaves a line of its recent positions (**Points per trail**, 2–4096, over **Length (seconds)**), thinner and fainter toward the tail. **Length (distance, 0 off)** also caps how long the line may be: whichever limit is reached first wins, and the tail is cut smoothly between two points. When a particle dies, its trail shrinks away. |
+| **Chain** | The live particles joined in the order they were born. **Break longer than** splits it where neighbours are far apart. On a Point Set it is one line through every strip and every Point Source; use Point Order to draw them apart. |
+| **Radial** | A line from **Center** (a position in effect space; with a Field Source, an offset from the Field's center) to each particle. |
+| **Spatial** | Joins particles that are close: each links to its nearest neighbours (**Neighbours per particle**, 1–64) within **Neighbour radius**. |
+| **Shortest Path** | From the oldest particle, follows neighbour links and draws the shortest route to every particle it reaches. **Reach** limits the distance (0 unlimited); **Distance by** counts length or steps; **Fade with distance** dims far ends. |
+| **Neighbor Propagation** | Spreads particle colours to their neighbours over 1–4 **Passes** (average, maximum, minimum or sum, mixed in by **Blend**), then draws the neighbour links in the spread colours. |
+| **Sequential** | Every live particle joined in birth order, red (oldest) to blue (newest). |
+| **Point Order** | The points of a [Point Set](point-sets.md) joined in the set's own order, one strip for each strip [Sort Points](point-sets.md#sort-points) made. A point at the same place as the one before it (a circle's seam) is joined once. **Closed** makes every strip a ring. On [shared points](point-sets.md#shared-points) that [Constrain Points](constraints.md#shared-chains) owns, each Point Source is a strip of its own; without Constrain Points all sources are one strip. Only for Point Set sources. |
 
-Two more nodes combine rules:
+### Combine rules {#combine}
+
+These nodes go below the cards of the rules:
 
 | Node | What it does |
 | --- | --- |
@@ -113,7 +108,7 @@ once: Custom Topology, more than 8192 live particles in Spatial, Shortest Path o
 capacity × **Points per trail** is over 1,048,576 (or whose particles outnumber its GPU history), no compute shaders
 (for example Godot's Compatibility renderer), or a GPU error. Point Set topologies always run on the CPU.
 
-## Custom Topology
+## Custom Topology {#custom}
 
 When none of the rules fits, write your own. Add **Custom Topology** and click **Edit Graph** on its card. Its graph runs once for every live point and says which point it connects to:
 
