@@ -15,7 +15,7 @@ should be enough. So whatever this memo adds is public API that a game's own pla
 show first that the ID alone is not enough.
 
 How sure each statement is: **[code]** read in this repository or in an engine's source or manual, **[tried]** run,
-**[assumed]** neither. Everything without a mark is a proposal. Stage 1 is built (#402), "Pop CPU Particle Event" is gone, stage 2 (#352), stage 4, the sample and the pages are built. Libera Sound (section 3) is not.
+**[assumed]** neither. Everything without a mark is a proposal. Stage 1 is built (#402), "Pop CPU Particle Event" is gone, stage 2 (#352), stage 4, the sample and the pages are built. A sound component of our own is not made (section 3).
 
 ## 1. Is one Signal enough?
 
@@ -126,7 +126,7 @@ flame has the same effect ID, so each Signal also says which instance sent it: 0
 | SwitchedOff | only for an instance: quality, distance or the budget stopped it |
 
 - Type and reason are enumerations. A new type later is a new value, not a new function, so a receiver **ignores types it does
-  not know**. The page says so, and the reference does it.
+  not know**. The page says so.
 - The author's Output Signals keep their own event, which gets the effect ID and the instance number.
 - **Only one place for the whole game**, beside the one for global Signals; none on the single component. A receiver that
   cares for one effect compares the ID. A component may be destroyed before its Gone is due, and handlers bound to it would be
@@ -207,31 +207,22 @@ I/O* are enough.
 | --- | --- | --- |
 | An Output Signal that "lasts", with a pin for its end | decided by the user: an output only goes out. Effects and instances end with Gone, others with a second Signal | a sound for each *particle* gets no sure end when its particle dies |
 | A number for each single sound, and its position by number | effect ID and instance number tell the sender | following one particle or one instance |
-| A fade at the end | decided by the user: the sound engine does it | a possible click in the reference |
+| A fade at the end | decided by the user: the sound engine does it | a possible click, unless the game fades |
 
 ### What cannot be guaranteed
 
 The receiver is gone or stopped listening (it then stops its own sounds); the program ends or crashes; a handler that fails.
 
-## 3. Libera Sound, the reference
+## 3. No sound component of our own
 
-A small component (Unreal, Unity) or node (Godot) that shows whether the API is enough. It is the same in all three engines and
-uses only what a game can use too. A project with its own sound system writes its own and needs nothing of this one.
+Decided by the user (2026-12-24): there is no "Libera Sound". Signals, the effect ID and the State Signal are made for every
+use: sounds, decals, damage, camera shake, a game's own systems. A ready-made component for one of these uses does not fit
+beside them, and it would be a sound player, which we do not build (the principle at the top).
 
-- A table with two columns: **Signal** (a name of the effect, or a global Signal) and **Sound** (the engine's sound asset).
-- Rows with a name hear the effect on the same object; rows with a global Signal hear every effect.
-- A Signal plays its sound at the event's position with the engine's own player. It remembers the player under the effect ID and
-  the instance number.
-- Gone calls its public function **`StopEffect(effect ID, instance = 0)`**, which stops what is remembered: of one
-  instance, or with 0 everything of the effect. The game can call it too. When the component goes away, it stops everything it started.
-- Hidden **mutes** the sounds of the ID and Shown lets them be heard again. They go on meanwhile, as the simulation of a
-  hidden effect does. Stopping and starting again would play a hit a second time. A Signal that comes while the effect is
-  hidden starts muted, so the reference remembers which IDs are hidden or paused until they are gone.
-- Paused pauses them and Resumed lets them go on. The players of all three engines can mute and pause. [assumed]
-- It keeps at most 8 players and then takes the oldest: a constant in the code, not a setting. All Signals still arrive.
-
-It has no volume, pitch, voices, fades, loops or middleware settings. Whether a sound repeats is the engine's own setting;
-where the player and not the asset has it (Unity), the reference needs an answer when it is written. [assumed]
+It was planned as a component or node with a table of Signals and sounds. Thinking it through was worth it: a receiver needs
+only what is public, that is the event with its position, the effect ID with the instance number, and Gone, Hidden, Shown,
+Paused and Resumed. How a game plays a sound with them is shown for each engine on the page *Game I/O*, with the sample
+`SoundSignals`. When a game finds that something is missing there, the general API gets it.
 
 ## 4. The live preview
 
@@ -285,9 +276,6 @@ So a Signal costs about 60 ns to send and 450 ns to read. The time to read is th
 new object for each event; an engine's own code was not measured. The two pins cost 70 ns for each particle in each step, also
 when nobody sends: wire only what a Signal needs.
 
-**Tests without a loudspeaker:** they compare what the reference asks the engine to play and stop, not what is heard. How it
-sounds is not tested; somebody has to listen once per engine.
-
 **Tests of stage 1:** 200 particles send in one step and arrive as 200 events, each with its own position and value; more
 than 4,096 messages without a reader, and Signals still arrive; the same result from the interpreter, blocks and several
 threads; pins read without Signals keep today's value.
@@ -305,9 +293,6 @@ the view, and none before the Gone of the same frame. For instances: runs out, f
 effect with the rule "the Output Signal has to be inside the group" right beside it, and the
 loudness example. *SDK and runtime details* said that a full particle queue stops the effect with an error; stage 1 corrects it.
 
-**Unity:** a project can switch the engine's audio module off, so the component goes into its own assembly that is only
-compiled when the module is there.
-
 ## 7. Stages
 
 Each one can land alone.
@@ -317,7 +302,7 @@ Each one can land alone.
 2. **The effect ID, the instance number and the State Signal** (section 2), approved. First the open test of a level that goes
    away, then Core and the C interface, then one engine per landing, with the page. All the rest builds on it, and it is useful without sound.
    *Built on 2026-12-24 for Core and the three engines.*
-3. **Libera Sound**, the reference, with the sample. What it turns out to need goes into stage 2's API.
+3. **The sample and the pages**: how a game plays the sounds, per engine. *Built.* No sound component (section 3).
 4. **The editor shows sent Signals**, only while its debug switch is on (section 4). *Built.*
 
 ## 8. Questions for the user
