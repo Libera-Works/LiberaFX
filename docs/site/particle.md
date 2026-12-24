@@ -183,7 +183,7 @@ Gives each particle a place to go to. **Spring** pulls it there like a spring; *
 
 ![How a Spring swings, and how Arrive moves](images/diagrams/particle-goals-curves.png)
 
-**Tip:** with a Damping Ratio of 1 they return without overshooting. For something that seems alive, start near 0.5. Samples: `CpuDriftHome`, `CpuLogoMorph`, `CpuDroneShow`
+**Tip:** with a Damping Ratio of 1 they return without overshooting. For something that seems alive, start near 0.5. Samples: `CpuDriftHome`, `CpuLogoMorph`, `CpuDroneShowBreak`
 
 More: [Goals](particle-goals.md)
 

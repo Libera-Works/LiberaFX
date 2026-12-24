@@ -157,7 +157,7 @@ Example: Cell position + Simulation time → Curl Noise; Curl Noise × Density �
 
 Under **World Field forces** in the Inspector (**Add World force**), add up to four Fields from this effect's World Field graph by name. Each one pushes every cell: **Force** reads the Field's force, **Pull** reads direction × influence, and **Strength** scales it. A **Collect Libera Fields** Field includes the wind that other effects leave in the air (**Linger** on a Primitive Field), so an explosion nearby keeps blowing the smoke after it ends. The fluid samples the Fields at each cell's centre, in effect space, every step.
 
-Export the whole effect, not the fluid alone, when it uses World forces. The `FluidWind` sample shows a breeze bending rising smoke.
+Export the whole effect, not the fluid alone, when it uses World forces. The `FluidSmoke` sample shows a breeze bending rising smoke.
 
 ## Drive another GPU particle system
 

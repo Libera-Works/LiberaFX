@@ -165,7 +165,7 @@ for §5. Particle Output events stay as computed, with the helpers, as Game I/O.
 - **A kind chosen per parameter.** A forgotten choice gives no error and looks wrong only in another engine, and an effect author cannot
   be expected to know which value needs one.
 - **The converter works the kind out.** A prototype ran rules over the 102 samples and 13 modules and compared 1,680 pins of known kind:
-  78 % right, 7 % wrong, 8 % unknown, 7 % only typed constants. Position × number is a place in `CpuDroneShow` and a noise coordinate in
+  78 % right, 7 % wrong, 8 % unknown, 7 % only typed constants. Position × number is a place in `CpuDroneShowBreak` and a noise coordinate in
   `ReferenceAura`. Normalize followed by × 2 turns a direction into a vector, so a small edit would change an Unreal look by 100 while
   the author's preview stays right.
 - **The material says it** ("Read as" on the parameter node). Safe, but still a setting per value, and it leaves the conversion of

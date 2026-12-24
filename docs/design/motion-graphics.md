@@ -37,7 +37,7 @@ No Integrate Motion, no Spring, no Previous Value. Such an effect shows the same
 | A random order | Random Float with `Letter` wired into Seed, as the delay | – |
 | Only a part of the letters | Step or Smoothstep on the number, or Select | – |
 | Stronger near a moving place | World Field or Local Field → Influence → Lerp | `FieldActorSwarm` |
-| From one shape to the next, with a delay for each | one Point Set for each shape, a Lerp for each step | `CpuDroneShow`, `CpuLogoMorph` |
+| From one shape to the next, with a delay for each | one Point Set for each shape, a Lerp for each step | `CpuDroneShowBreak`, `CpuLogoMorph` |
 | A line that grows | Sweep, *End* as a pin, driven by a time | `DirectVine` |
 | A ribbon that is drawn on | the ribbon's Render Graph: Step on Normalized Age against a time → Size | [Ribbon](../site/ribbon-renderer.md) thins a trail the same way |
 | Order that breaks | the particle changes from its place to gravity | `CpuDroneShowBreak` |

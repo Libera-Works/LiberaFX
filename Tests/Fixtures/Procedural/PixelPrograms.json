@@ -307,12 +307,6 @@
       "program": "842bc1f5a1edbdec"
     },
     {
-      "file": "Editor/Assets/Samples/CpuDroneShow.lfxproj",
-      "node": "ee255f4c-e52d-4409-bb7a-dc00cfa7c3b3",
-      "kind": "ProceduralMaterial",
-      "program": "ad5a292a60c950b7"
-    },
-    {
       "file": "Editor/Assets/Samples/CpuDroneShowBreak.lfxproj",
       "node": "bfb2b641-3558-4fa1-b48e-04e4b59779f9",
       "kind": "ProceduralMaterial",

@@ -27,7 +27,7 @@ internal static class PackageCostWeightTests
         }).ToArray() };
         Require(PackageCostWeight.Of(doubled) > package.CostWeight, "More capacity weighs more.");
         // How a graph is arranged is no work: the comment frames and named reroutes of a graph in blocks (#358).
-        var blocks = ParticleSamples.Create(ParticleSamples.DroneShowName);
+        var blocks = ParticleSamples.Create(ParticleSamples.DroneShowBreakName);
         Require(SpawnableGroupPackage.Compile(blocks).CostWeight == SpawnableGroupPackage.Compile(GraphSnapshot.WithoutArrangement(blocks)).CostWeight,
             "A graph in blocks must weigh what it weighs without them.");
         var bytes = SpawnableGroupPackageBinary.Serialize(package);

@@ -330,7 +330,7 @@ More: [Fluid 3D](fluid.md#fluid-3d) · [Light and shadow](fluid.md#light)
 
 ### Fluids and other things {#fluid-meets}
 
-- **Wind bends the smoke.** Your other Fields can push a fluid. Sample: `FluidWind`. [How to](fluid.md#push-the-fluid-with-world-fields-wind)
+- **Wind bends the smoke.** Your other Fields can push a fluid. Sample: `FluidSmoke`. [How to](fluid.md#push-the-fluid-with-world-fields-wind)
 - **Smoke carries sparks.** GPU particles of the same effect can ride on the flow. Sample: `GpuFluidVelocity`. [How to](fluid.md#drive-another-gpu-particle-system)
 - **Smoke carries other effects, and CPU particles.** Turn on **Write to World Field** on the fluid and find it with **Collect Libera Fluids** in the World Field graph. Its **Strength** says how hard the flow pushes them. Sample: `FieldFluidCarry`. [How to](fields.md#fluids-as-fields)
 

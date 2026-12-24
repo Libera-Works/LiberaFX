@@ -1723,7 +1723,6 @@
         "Editor/Services/Samples/ParticleSamples.DroneShow.cs",
         "Editor/Services/Samples/ParticleSamples.OneByOne.cs",
         "Editor/Assets/Samples/CpuOneByOne.lfxproj",
-        "Editor/Assets/Samples/CpuDroneShow.lfxproj",
         "Editor/Assets/Samples/CpuDroneShowBreak.lfxproj",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaMovingHomeTests.cpp",
         "Plugins/Unity/Editor/Tests/Host/LiberaMovingHomeVerification.cs",

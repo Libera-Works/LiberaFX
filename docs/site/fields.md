@@ -292,6 +292,6 @@ The **World Topology** card builds points and lines from what a World Field coll
 
   ![Glowing ribbons fly through blue dust, and the dust near them glows gold](images/ribbon-dust.png)
 
-- `FluidWind.lfxproj`: **Breeze** blows along +X and the smoke reads every `Libera.Wind` Field through **Air** as a World force, so it leans to the right. Wind other effects leave behind (**Linger**) blows it too.
+- `FluidSmoke.lfxproj`: **Breeze** blows along +X and the smoke reads every `Libera.Wind` Field through **Air** as a World force, so it leans to the right. Wind other effects leave behind (**Linger**) blows it too.
 
 Open one with **File → Open** from `Assets/Samples` in the editor package, then open its World Field card.

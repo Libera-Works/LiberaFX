@@ -183,7 +183,7 @@ title: Particle
 
 ![Spring の揺れ方の違いと、Arrive の進み方](../images/diagrams/particle-goals-curves.png)
 
-**コツ：** Damping Ratio は、1 で行き過ぎずに戻ります。生き物らしくするなら 0.5 くらいから試します。サンプル：`CpuDriftHome`、`CpuLogoMorph`、`CpuDroneShow`
+**コツ：** Damping Ratio は、1 で行き過ぎずに戻ります。生き物らしくするなら 0.5 くらいから試します。サンプル：`CpuDriftHome`、`CpuLogoMorph`、`CpuDroneShowBreak`
 
 詳しく：[Goal](particle-goals.md)
 

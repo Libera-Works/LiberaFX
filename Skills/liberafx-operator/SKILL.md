@@ -787,12 +787,12 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   through materials). Logo-to-logo colour morph: `CpuLogoMorph`
   (Point Texture → Point Set Weight on Color alpha; Spawn reads
   Color from logo A and Target / Target Color from logo B; Arrive's Color).
-  Endless shape after shape: `CpuDroneShow` (Life 1e9; in Update one Lerp per
+  Endless shape after shape: `CpuDroneShowBreak` (Life 1e9; in Update one Lerp per
   shape moves the goal, Spring → Target flies there; the last shape is the first).
   One after the other: the module **One by One** (Time and Number in, Delay and
   Duration as settings, Amount 0-1 out, then Ease and Lerp), sample `CpuOneByOne`;
   letters that stand up in turn, drift away as dust and come back, from one number: `CpuTextReveal`.
-  Avoid, break, fall: `CpuDroneShowBreak` (World Field push added to the Spring;
+  Avoid, break, fall: the same sample (World Field push added to the Spring;
   attribute `Broken for` = seconds since the hit; broken = gravity + Collide Plane, no Spring).
 - Hit marks (#354): start from `HitMarkBasic`, `HitMarkFire` (torn flames, black
   smoke) or `HitMarkCritical` (broken ring, long cross). Keep their clock: core

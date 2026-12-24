@@ -98,11 +98,11 @@ GPU パーティクルでは、カーネルで同じことを書きます。4,09
 
 ![地上に並んだ光が、地球、ハート、二重らせん、蝶の形になり、また着陸する](../images/drone-show.png)
 
-Goal は、粒が生きている間に変えられます。サンプル `CpuDroneShow` では、420 個の光が一度だけ生まれて、消えません。離陸して、地球、ハート、二重らせん、羽ばたく蝶になり、着陸してまた始めます。
+Goal は、粒が生きている間に変えられます。サンプル `CpuDroneShowBreak` では、420 個の光が一度だけ生まれて、消えません。離陸して、地球、ハート、二重らせん、羽ばたく蝶になり、着陸してまた始めます。
 
 1. **Attribute Graph**：形はどれも **Procedural Spline** → **Point Set Output** です。
 2. **Spawn**：粒は、離着陸の場所の自分の位置に立ちます。**Life** はとても大きな数なので、消えません。
-3. **Update**：Particle ID から、すべての形の線の上での自分の場所を読みます（**Sample Curve**）。形ごとに 1 つある **Lerp** の列が、ショーの時刻の **Smoothstep** が開くと、Goal を次の形へ移します。**Spring → Target** が光をそこへ飛ばします。**Own delay** で、少しずつずれて飛び立ちます。
+3. **Update**：Particle ID から、すべての形の線の上での自分の場所を読みます（**Sample Curve**）。形ごとに 1 つある **Lerp** の列が、ショーの時刻の **Smoothstep** が開くと、Goal を次の形へ移します。**Spring** が光をそこへ飛ばします。下の Visitor がいなければ、光を動かすのは Spring の加速度だけです。**Own delay** で、少しずつずれて飛び立ちます。
 
 最後の Lerp は離着陸の場所に戻るので、つなぎ目なく繰り返します。形を変えるには、ノットを動かします。形を足すには、Point Set を 1 つと、Update に 1 行を足します。
 
@@ -110,7 +110,7 @@ Goal は、粒が生きている間に変えられます。サンプル `CpuDron
 
 ![明るい光がハートの中を飛ぶ。当たった光は白く点滅して落ち、ハートに切れ目ができる](../images/drone-show-break.png)
 
-`CpuDroneShowBreak` は、同じショーの中を、明るい光（Visitor）が飛ぶサンプルです。
+同じサンプルでは、ショーの中を明るい光（Visitor）が飛びます。
 
 - **避ける**：World Field の `Visitor` がその光を、`Player` がゲームの中の `Libera.Player` タグの [Field Source](fields.md) を集めます。Update では、その押す力を Spring に足すので、光はよけて、また戻ります。
 - **壊れる**：1.4 m より近づかれた光は壊れます。それからの秒数をカスタム属性 **Broken for** が覚えます。その瞬間から Spring は効かず、重力と地面の **平面に衝突**（Collide Plane）だけになり、白く点滅して、やがて消えます。

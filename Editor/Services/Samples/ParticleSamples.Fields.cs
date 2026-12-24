@@ -17,37 +17,40 @@ public static partial class ParticleSamples
     private const string PushEnum = "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e13";
     private const string TimeEnum = "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e14";
 
-    // World forces on a Fluid 2D (world-layers.md §4.6): Breeze publishes a wind along +X; the smoke reads
+    // World forces on a Fluid 2D (world-layers.md §4.6): Breeze publishes a light wind along +X; the smoke reads
     // every Libera.Wind Field through Air as a World force, so it leans to the right. Lingering wind that
     // other effects leave (FieldExplosion's Blast) is part of Air too.
-    public const string FluidWindAir = "Air";
-    public const string FluidWindBreeze = "Breeze";
+    public const string SmokeAir = "Air";
+    public const string SmokeBreeze = "Breeze";
 
-    private static GraphSnapshot FluidWind()
+    private static GraphSnapshot SmokeInWind()
     {
         var root = new Builder();
-        var fluid = Fluid2DPresets.Create(Fluid2DModel.Smoke) with
+        var fluid = SmokeColumn(Fluid2DPresets.Create(Fluid2DModel.Smoke)) with
         {
-            WorldForces = [new FluidWorldForce { Field = FluidWindAir, Output = FluidWorldForceOutput.Force, Strength = 1 }],
+            WorldForces = [new FluidWorldForce { Field = SmokeAir, Output = FluidWorldForceOutput.Force, Strength = 1 }],
             ExposureCompensation = 1
         };
-        root.Add(GpuParticleEditorService.FluidKind.Value, "Smoke in the wind", (GpuParticleEditorService.ParameterId, "gpuState",
+        root.Add(GpuParticleEditorService.FluidKind.Value, "FluidSmoke", (GpuParticleEditorService.ParameterId, "gpuState",
             JsonSerializer.SerializeToElement(new GpuEditorState
             {
                 RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) },
                 Fluid2D = fluid, FluidRenderer = new(Fluid2DPresets.RendererMaterial(Fluid2DModel.Smoke), 1)
             }, GpuParticleEditorService.Json)));
-        root.Comment("FluidWind · World Field → Fluid 2D World force\n" +
-            "The World Field graph's Breeze blows along +X. The smoke reads every Libera.Wind Field through Air (Fluid settings → World Field forces), " +
-            "so it rises and leans to the right. Wind other effects leave in the air (Primitive Field → Linger, as in FieldExplosion) blows it too.\n" +
-            "Preview: 60 FPS, frames 0–600. Plays on Unreal, Unity and Godot.\n" +
-            "Breeze が +X 方向に風を吹かせ、煙は Air で Libera.Wind を読んで右へなびきます。他のエフェクトが残した風（Linger）でも流れます。");
+        root.Comment("FluidSmoke · Fluid 2D smoke in a light wind\n" +
+            "Smoke rises from the Source: Buoyancy lifts it, Vorticity curls it, and a Curl Noise among the cell forces makes it sway. " +
+            "The World Field graph's Breeze blows along +X. The smoke reads every Libera.Wind Field through Air (Fluid settings → World Field forces), so it leans to the right. " +
+            "Wind other effects leave in the air (Primitive Field → Linger, as in FieldExplosion) blows it too. For smoke in still air, set the Strength of Air to 0.\n" +
+            "For ink in water: a strong colour, Buoyancy 0, a faster Source velocity and nearly no Density dissipation.\n" +
+            "Preview: 60 FPS, frames 0–600.\n" +
+            "Source から煙が上ります。Buoyancy が持ち上げ、Vorticity が渦を巻かせ、セルの力の Curl Noise がゆらします。Breeze が +X 方向に風を吹かせ、煙は Air で Libera.Wind を読んで右へなびきます。他のエフェクトが残した風（Linger）でも流れます。風をなくすには、Air の強さを 0 にします。\n" +
+            "水の中のインクにするには、濃い色、Buoyancy 0、速い Source velocity、ほとんど 0 の Density dissipation にします。");
         var graph = GraphLayers.Ensure(root.Graph with { AutoDestroyWhenIdle = false }, GraphLayer.Field, out var fieldLayer);
         var fields = new Builder();
-        fields.Add("WorldFieldPublishAttractor", FluidWindBreeze, ("fieldName", "string", FluidWindBreeze), ("radius", "float", 4d),
-            ("strength", "float", 1d), ("coreShape", ShapeEnum, 0), ("forceMode", PushEnum, 1),
+        fields.Add("WorldFieldPublishAttractor", SmokeBreeze, ("fieldName", "string", SmokeBreeze), ("radius", "float", 4d),
+            ("strength", "float", .06), ("coreShape", ShapeEnum, 0), ("forceMode", PushEnum, 1),
             ("direction", "vector3", new double[] { 1, 0, 0 }), ("timeShape", TimeEnum, 0));
-        fields.Add("WorldFieldCollectFields", FluidWindAir, ("fieldName", "string", FluidWindAir), ("excludeSelf", "bool", false));
+        fields.Add("WorldFieldCollectFields", SmokeAir, ("fieldName", "string", SmokeAir), ("excludeSelf", "bool", false));
         return WithChild(graph, fieldLayer.Id, Tagged(fields.Graph, _ => ["Libera.Wind"]));
     }
 

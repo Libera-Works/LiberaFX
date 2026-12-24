@@ -330,7 +330,7 @@ Fluid は、生きている Field です。煙は巻き、炎は揺らめき、�
 
 ### Fluid とほかのもの {#fluid-meets}
 
-- **風で煙をなびかせる。** ほかの Field で、Fluid を押せます。サンプル：`FluidWind`（[やり方](fluid.md#push-the-fluid-with-world-fields-wind)）
+- **風で煙をなびかせる。** ほかの Field で、Fluid を押せます。サンプル：`FluidSmoke`（[やり方](fluid.md#push-the-fluid-with-world-fields-wind)）
 - **煙で火花を運ぶ。** 同じエフェクトの GPU の粒は、流れに乗れます。サンプル：`GpuFluidVelocity`（[やり方](fluid.md#drive-another-gpu-particle-system)）
 - **煙でほかのエフェクトや CPU の粒を運ぶ。** Fluid の **World Field に書き込む** をオンにし、World Field グラフの **Collect Libera Fluids** で見つけます。流れが押す力は、このカードの **強さ** で決めます。サンプル：`FieldFluidCarry`（[やり方](fields.md#fluids-as-fields)）
 

@@ -96,11 +96,11 @@ Edit either Procedural Texture to morph between your own logos, or pick an engin
 
 ![Lights that stand on the ground, then form a globe, a heart, a double helix and a butterfly, and land again](images/drone-show.png)
 
-A Goal may change while a particle lives. Open the `CpuDroneShow` sample: 420 lights are born once and never die. They take off, form a globe, a heart, a double helix and a butterfly that beats its wings, land, and start again.
+A Goal may change while a particle lives. Open the `CpuDroneShowBreak` sample: 420 lights are born once and never die. They take off, form a globe, a heart, a double helix and a butterfly that beats its wings, land, and start again.
 
 1. **Attribute Graph**: every shape is a **Procedural Spline** → **Point Set Output**.
 2. **Spawn**: each particle stands on its own place of the landing pad. **Life** is a very large number, so nobody dies.
-3. **Update**: Particle ID gives each light its place along the line (**Sample Curve**) of every shape. A row of **Lerp** nodes, one per shape, moves the light's goal to the next shape when a **Smoothstep** of the show's time opens. **Spring → Target** flies the light there. **Own delay** lets them leave one after another.
+3. **Update**: Particle ID gives each light its place along the line (**Sample Curve**) of every shape. A row of **Lerp** nodes, one per shape, moves the light's goal to the next shape when a **Smoothstep** of the show's time opens. A **Spring** flies the light there; without the visitor below, its acceleration alone moves the light. **Own delay** lets them leave one after another.
 
 The last Lerp leads back to the pad, so the show repeats without a jump. To change a shape, move its knots. To add one, add a Point Set and one more row in Update.
 
@@ -108,7 +108,7 @@ The last Lerp leads back to the pad, so the show repeats without a jump. To chan
 
 ![A bright light flies through the heart; the lights it hit blink white and fall, and the heart has a gap](images/drone-show-break.png)
 
-`CpuDroneShowBreak` is the same show with a visitor, a bright light that flies through it.
+A visitor, a bright light, flies through the show of the same sample.
 
 - **Make way**: the World Field `Visitor` collects that light, and `Player` collects each [Field Source](fields.md) tagged `Libera.Player` in your game. Update adds their push to the Spring, so the lights move aside and come back.
 - **Break**: a light nearer than 1.4 m is hit. The custom attribute **Broken for** remembers the seconds since then. From that step on the light has no Spring, only gravity and a **Collide Plane** for the ground, and it blinks white until it goes out.

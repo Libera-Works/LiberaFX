@@ -14,14 +14,14 @@ public static partial class ParticleSamples
 {
     public const string MeshSurfacePointSet = "Sphere";
     public static IReadOnlyList<string> Names { get; } =
-        ["CpuRadial", "CpuFountain", "CpuMeshSurface", "CpuPointSetTopology", PointSetRingsName, SharedChandelierName, SharedChainsName, "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "FieldTethers", "FieldExplosion", "FieldPlasmaBall", "FieldActorSwarm", "FieldNoiseSphere", "FieldVortexPuff", "FieldSmokeSwirl", "FieldSdfCrawl", "FieldFluidCarry", "FieldParticleVortex", "FieldParentExplosion", "FluidSmoke", "FluidInk", "FluidWater", "FluidShallowWater", "FluidFire", "FluidWind", "Fireworks",
+        ["CpuRadial", "CpuFountain", "CpuMeshSurface", "CpuPointSetTopology", PointSetRingsName, SharedChandelierName, SharedChainsName, "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "FieldTethers", "FieldExplosion", "FieldPlasmaBall", "FieldActorSwarm", "FieldNoiseSphere", "FieldVortexPuff", "FieldSmokeSwirl", "FieldSdfCrawl", "FieldFluidCarry", "FieldParticleVortex", "FieldParentExplosion", "FluidSmoke", "FluidWater", "FluidShallowWater", "FluidFire", "Fireworks",
             "Fluid3DSmoke", "Fluid3DFire", "Fluid3DWater", "Fluid3DParticles", "Fluid3DWorldField", LitSmokeName, LitExplosionName, "CpuCurveSweep", "CpuPointAttributes", FireBreathName, LightningStrikeName, LightningStrikeToonName, LightningStrikeInkName, "CpuLogoMorph",
             "CpuConstraintRope", "CpuConstraintCloth", ClothOnBallName, RubberBandName, WaterMagicName, "CpuMetaball", "GpuMetaball", "DirectMetaball", ToonSmokeName, "HitFlash", PointFileName,
             "DistortionShockwave", "DistortionTrailFade", CpuTrailLights, RibbonFacingName,
             PointSetFireworksName, "GpuFireworks",
             CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, TextBurstName, TextRevealName,
             .. GlowTrailNames, .. ReferenceNames, .. CollideNames, CpuDriftHome, GpuDecalLights, GpuStandardModules,
-            SoundSignalsName, ElementHitsName, SolarSystemName, BulletHellName, PetalsName, TornadoName, VineName, SlashName, ShockwaveName, EnergyBallName, SimpleFlameName, CandleFlameName, SplineBeamName, ScanDomeName, RibbonDustName, PointSetBandName, DroneShowName, DroneShowBreakName, HitMarkName, HitMarkFireName, HitMarkCriticalName, HitShieldName, DarkFlameName, ToonFlameName, OneByOneName, ButterfliesName, SwordTrailName, FootstepDustName];
+            SoundSignalsName, ElementHitsName, SolarSystemName, BulletHellName, PetalsName, TornadoName, VineName, SlashName, ShockwaveName, EnergyBallName, SimpleFlameName, CandleFlameName, SplineBeamName, ScanDomeName, RibbonDustName, PointSetBandName, DroneShowBreakName, HitMarkName, HitMarkFireName, HitMarkCriticalName, HitShieldName, DarkFlameName, ToonFlameName, OneByOneName, ButterfliesName, SwordTrailName, FootstepDustName];
 
     public static GraphSnapshot Create(string name) => Place(CreateAuthored(name), name);
 
@@ -60,7 +60,7 @@ public static partial class ParticleSamples
         if (name == SwordTrailName) return SwordTrail(); // #370
         if (name == FootstepDustName) return FootstepDust();
         if (name == SoundSignalsName) return SoundSignals(); // #352
-        if (name is DroneShowName or DroneShowBreakName) return DroneShow(name == DroneShowBreakName);
+        if (name == DroneShowBreakName) return DroneShow();
         if (name is CameraRainVolume or CameraSnowFollow or CameraDustAhead) return Weather(name);
         if (name == GpuCameraSnowFollow) return WeatherGpu();
         if (name == "GpuFluidVelocity") return FluidVelocity();
@@ -76,7 +76,7 @@ public static partial class ParticleSamples
         if (name == "FieldFluidCarry") return FieldFluidCarry();
         if (name == "FieldParticleVortex") return FieldParticleVortex();
         if (name == "FieldParentExplosion") return FieldParentExplosion();
-        if (name == "FluidWind") return FluidWind();
+        if (name == "FluidSmoke") return SmokeInWind();
         if (name == "CpuPointAttributes") return PointAttributes();
         if (name == PointFileName) return PointFile(); // #115
         if (name == ButterfliesName) return ButterflySwarm(); // #351
@@ -144,19 +144,12 @@ public static partial class ParticleSamples
                 {
                     "FluidWater" => Fluid2DModel.FreeSurface,
                     "FluidShallowWater" => Fluid2DModel.ShallowWater,
-                    "FluidFire" => Fluid2DModel.Combustion,
-                    _ => Fluid2DModel.Smoke
+                    _ => Fluid2DModel.Combustion
                 };
                 var fluid = Fluid2DPresets.Create(model);
-                if (name == "FluidInk") fluid = fluid with
-                {
-                    ColorR = .12f, ColorG = .3f, ColorB = 1, Buoyancy = 0,
-                    SourceVelocityY = .8f, Vorticity = .4f, DensityDissipation = .05f
-                };
                 fluid = name switch
                 {
                     "FluidFire" => FireColumn(fluid),
-                    "FluidSmoke" => SmokeColumn(fluid),
                     "FluidShallowWater" => CirclingWater(fluid),
                     _ => fluid
                 };

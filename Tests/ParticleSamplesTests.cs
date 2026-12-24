@@ -23,9 +23,11 @@ internal static class ParticleSamplesTests
         // Libera.Runtime.SceneColour: the smoke that looks the same at every exposure.
         File.WriteAllBytes(Path.Combine(output, "Fluid3DSmokeCompensated.lfxp"), SpawnableGroupPackageBinary.Serialize(
             SpawnableGroupPackage.Compile(WithExposureCompensation(ParticleSamples.Create("Fluid3DSmoke"), 1))));
-        // The engine checks of the World forces compare FluidWind with the same smoke without a wind: no force moves it to a side.
+        // The engine checks of the World forces compare the smoke of the frozen FluidWind with the same smoke without a wind: no force moves it to a side.
+        var windy = ParticleSamples.Place(LiberaFx.Services.Assets.EffectNodeAssets.Load(Path.Combine(AppContext.BaseDirectory, "PastAssets", "FluidWind", "FluidWind.lfxproj")).Root, "FluidWind");
+        File.WriteAllBytes(Path.Combine(output, "FluidWind.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(windy)));
         File.WriteAllBytes(Path.Combine(output, "StillSmoke.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(WithState(
-            ParticleSamples.Create("FluidSmoke"), state => state.Fluid2D is null ? null : state with { Fluid2D = Fluid2DPresets.Create(Fluid2DModel.Smoke) with { ExposureCompensation = 1 } }))));
+            windy, state => state.Fluid2D is { } fluid ? state with { Fluid2D = fluid with { WorldForces = [] } } : null))));
     }
 
     // #472: a card that is only moved, on any level and inside a GPU program too, leaves the exported file as it was.
@@ -159,16 +161,16 @@ internal static class ParticleSamplesTests
                     throw new InvalidOperationException("GpuFluidVelocity must move particles with the Fluid 2D velocity field and glow by density.");
                 }
             }
-            if (name == "FluidWind")
+            if (name == "FluidSmoke")
             {
                 // World forces on a Fluid 2D (world-layers.md §4.6): the fluid entry carries the Air Field index.
                 using var gpu = JsonDocument.Parse(package.RootGpuPrograms);
                 var fluids = gpu.RootElement.GetProperty("fluidPrograms");
                 var table = WorldFieldTable.Extract(graph);
                 if (fluids.GetArrayLength() != 1 || !fluids[0].TryGetProperty("worldFieldIndices", out var indices) ||
-                    indices.GetArrayLength() != 1 || indices[0].GetInt32() != table.Find(ParticleSamples.FluidWindAir) ||
+                    indices.GetArrayLength() != 1 || indices[0].GetInt32() != table.Find(ParticleSamples.SmokeAir) ||
                     fluids[0].GetProperty("settings").GetProperty("worldForces")[0].GetProperty("output").GetString() != "Force")
-                    throw new InvalidOperationException("FluidWind must lower its World force to the Air Field.");
+                    throw new InvalidOperationException("FluidSmoke must lower its World force to the Air Field.");
             }
             if (name is ParticleSamples.LitSmokeName or ParticleSamples.LitExplosionName)
             {

@@ -307,6 +307,6 @@ CPU と GPU のパーティクルは同じ値を読みます。Local Field は�
 
   ![光るリボンが青い塵の中を飛び、近くの塵が金色に光る](../images/ribbon-dust.png)
 
-- `FluidWind.lfxproj`：**Breeze** が +X 方向に風を吹かせます。煙は **Air** で `Libera.Wind` の Field をすべて World の力として読むので、右へなびきます。他のエフェクトが残した風（**Linger**）でも流れます。
+- `FluidSmoke.lfxproj`：**Breeze** が +X 方向に風を吹かせます。煙は **Air** で `Libera.Wind` の Field をすべて World の力として読むので、右へなびきます。他のエフェクトが残した風（**Linger**）でも流れます。
 
 エディターのパッケージの `Assets/Samples` から **ファイル → 開く** で開き、World Field カードを開いてください。

@@ -29,7 +29,7 @@
       "CameraDustAhead": { "ground": true, "eye": [0, 1.7, 0], "look": [0, 1.9, 5], "note": "camera stands inside" } } },
     { "name": "Sparks, magic and others", "samples": {
       "CpuWaterMagic": { "ground": true, "yaw": 0, "pitch": 3, "times": [1.3, 2.4, 4.1, 4.7] }, "CpuToonSmoke": { "ground": true, "yaw": 0, "pitch": 5, "times": [0.2, 0.6, 1.8, 3.4] }, "CpuFountain": {}, "CpuRadial": {}, "ReferenceSparks": { "ground": true }, "CpuCollideSparks": {}, "SoundSignals": { "ground": true, "times": [0.1, 0.4, 1.0, 2.0] },
-      "Fireworks": {}, "CpuOneByOne": {}, "CpuDroneShow": {}, "CpuDroneShowBreak": {},
+      "Fireworks": {}, "CpuOneByOne": {}, "CpuDroneShowBreak": {},
       "ReferenceSplash": { "ground": true }, "ReferenceAura": { "ground": true }, "ReferenceMagicCircle": { "ground": true, "pitch": 35 }, "ReferencePortal": {},
       "DirectTornado": { "ground": true }, "DirectVine": { "times": [0.8, 1.8, 2.7, 4] }, "DirectPetals": {},
       "SolarSystem": { "pitch": 28 }, "BulletHell": { "points": "Bullets", "yaw": 0, "pitch": 0, "note": "needs the game's bullets (rings by the script)" } } },
@@ -46,7 +46,7 @@
       "FieldActorSwarm": { "source": { "tag": "Libera.Player", "radius": 0.4, "from": [-4, 0, 0], "to": [4, 0, 0] }, "note": "a player passes through (Field Source by the script)" },
       "FieldSmokeSwirl": {}, "FieldVortexPuff": {}, "FieldFluidCarry": {}, "CpuDriftHome": {} } },
     { "name": "Fluid", "samples": {
-      "FluidFire": {}, "FluidInk": {}, "FluidShallowWater": {}, "FluidSmoke": {}, "FluidWater": {}, "FluidWind": {}, "GpuFluidVelocity": {} } },
+      "FluidFire": {}, "FluidShallowWater": {}, "FluidSmoke": {}, "FluidWater": {}, "GpuFluidVelocity": {} } },
     { "name": "GPU", "samples": {
       "GpuCurl100k": {}, "GpuCurlTurbulence": {}, "GpuFireworks": {}, "GpuRibbonDust": {}, "GpuPointSetBand": {},
       "GpuCollideDebris": {},
