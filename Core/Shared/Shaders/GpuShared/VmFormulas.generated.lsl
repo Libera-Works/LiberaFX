@@ -3,6 +3,8 @@
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
 bool LiberaFinite(float x) { return (asuint(x) & 0x7f800000u) != 0x7f800000u; }
+bool LiberaFinite(float3 v) { return LiberaFinite(v.x) && LiberaFinite(v.y) && LiberaFinite(v.z); }
+bool LiberaFinite(float4 v) { return LiberaFinite(v.x) && LiberaFinite(v.y) && LiberaFinite(v.z) && LiberaFinite(v.w); }
 
 float LiberaFormulaAbs(float x) { return abs(x); }
 float LiberaGpuAbs(float x)
@@ -97,4 +99,42 @@ float LiberaFormulaSaturate(float x) { return x > 0.0 ? (x < 1.0 ? x : 1.0) : 0.
 float LiberaGpuSaturate(float x)
 {
     return LiberaFinite(x) ? LiberaFormulaSaturate(x) : 0.0;
+}
+
+float LiberaFormulaDot(float4 x, float4 y) { return dot(x, y); }
+float LiberaGpuDot(float4 x, float4 y)
+{
+    float value = LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaDot(x, y) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
+
+float3 LiberaFormulaCross(float3 x, float3 y) { return cross(x, y); }
+float3 LiberaGpuCross(float3 x, float3 y)
+{
+    float3 value = LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaCross(x, y) : float3(0.0, 0.0, 0.0);
+    return LiberaFinite(value) ? value : float3(0.0, 0.0, 0.0);
+}
+
+float LiberaFormulaLength(float4 v)
+{
+    float size = max(max(abs(v.x), abs(v.y)), max(abs(v.z), abs(v.w)));
+    float4 part = v / (size > 0.0 ? size : 1.0);
+    return size * sqrt(dot(part, part));
+}
+float LiberaGpuLength(float4 v)
+{
+    float value = LiberaFinite(v) ? LiberaFormulaLength(v) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
+
+float4 LiberaFormulaNormalize(float4 v)
+{
+    float size = max(max(abs(v.x), abs(v.y)), max(abs(v.z), abs(v.w)));
+    float4 part = v / (size > 0.0 ? size : 1.0);
+    float root = sqrt(dot(part, part));
+    return part / (root > 0.0 ? root : 1.0);
+}
+float4 LiberaGpuNormalize(float4 v)
+{
+    return LiberaFinite(v) ? LiberaFormulaNormalize(v) : float4(0.0, 0.0, 0.0, 0.0);
 }

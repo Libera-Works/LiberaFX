@@ -55,8 +55,13 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_pure_operation(co
     if (!instruction || !operands || !result || (constantWords != 0 && !constants)) return LIBERA_INVALID_ARGUMENT;
     const auto first = uint4{instruction[0], instruction[1], instruction[2], instruction[3]};
     const auto second = uint4{instruction[4], instruction[5], instruction[6], instruction[7]};
-    auto operand = [operands](unsigned index) noexcept
-    { return uint4{operands[index * 4u], operands[index * 4u + 1u], operands[index * 4u + 2u], operands[index * 4u + 3u]}; };
+    // The lanes that the operand's type does not have are 0, as LiberaGpuLoadOperand gives them to the shader.
+    auto operand = [operands, instruction](unsigned index) noexcept
+    {
+        const auto lanes = LiberaGpuLanes(LiberaGpuOperandType(instruction[2u + index]));
+        auto word = [&](unsigned lane) noexcept { return lane < lanes ? operands[index * 4u + lane] : 0u; };
+        return uint4{word(0u), word(1u), word(2u), word(3u)};
+    };
     gPacket = {constants, constantWords};
     auto value = uint4{};
     const auto known = LiberaGpuPureOperation(first.x & 0xffffu, first.x >> 16u, first, second, operand(0), operand(1),

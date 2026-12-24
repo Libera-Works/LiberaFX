@@ -230,12 +230,9 @@ bool LiberaGpuPureOperation(uint op, uint type, uint4 first, uint4 second,
     else if (op == 8u) result = asuint(LiberaMathCos4(asfloat(a)));
     else if (op == 12u || op == 13u)
     {
-        float4 v = asfloat(a);
-        uint components = LiberaGpuOperandType(first.z) - 2u;
-        if (components < 4u) v.w = 0.0;
-        if (components < 3u) v.z = 0.0;
-        if (op == 13u) result = asuint(float4(length(v), 0.0, 0.0, 0.0));
-        else result = asuint(LiberaGpuNormalize(v));
+        // An operand's unused lanes are 0, as the formulas of vectors want them.
+        if (op == 13u) result = uint4(asuint(LiberaGpuLength(asfloat(a))), 0u, 0u, 0u);
+        else result = asuint(LiberaGpuNormalize(asfloat(a)));
     }
     else if (op == 14u) result = uint4(a.x, b.x, c.x, d.x);
     else if (op == 15u) result = a.x != 0u ? b : c;
@@ -284,21 +281,10 @@ bool LiberaGpuPureOperation(uint op, uint type, uint4 first, uint4 second,
     {
         float4 x = asfloat(a);
         float4 y = asfloat(b);
-        uint sourceType = LiberaGpuOperandType(first.z);
         float value = 0.0;
-        if (op == 33u)
-        {
-            if (sourceType == 4u) value = LiberaGpuDot(x.xy, y.xy);
-            else if (sourceType == 5u) value = LiberaGpuDot(x.xyz, y.xyz);
-            else value = LiberaGpuDot(x, y);
-        }
-        else
-        {
-            if (sourceType == 0u) value = LiberaGpuDistance(x.x, y.x);
-            else if (sourceType == 4u) value = LiberaGpuDistance(x.xy, y.xy);
-            else if (sourceType == 5u) value = LiberaGpuDistance(x.xyz, y.xyz);
-            else value = LiberaGpuDistance(x, y);
-        }
+        if (op == 33u) value = LiberaGpuDot(x, y);
+        else if (LiberaGpuOperandType(first.z) == 0u) value = LiberaGpuAbs(x.x - y.x);
+        else value = LiberaGpuLength(x - y);
         result = uint4(asuint(value), 0u, 0u, 0u);
     }
     else if (op == 34u) result = asuint(float4(LiberaGpuCross(asfloat(a).xyz, asfloat(b).xyz), 0.0));

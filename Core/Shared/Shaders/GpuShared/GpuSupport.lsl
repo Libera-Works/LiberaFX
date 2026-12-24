@@ -9,38 +9,12 @@ bool LiberaGpuIsFinite(float2 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsF
 bool LiberaGpuIsFinite(float3 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z); }
 bool LiberaGpuIsFinite(float4 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z) && LiberaGpuIsFinite(a.w); }
 float LiberaGpuFiniteOrZero(float a) { return LiberaGpuIsFinite(a) ? a : 0.0; }
-float3 LiberaGpuFiniteOrZero(float3 a) { return LiberaGpuIsFinite(a) ? a : float3(0.0, 0.0, 0.0); }
 int LiberaGpuDiv(int a, int b) { if (b == 0) return 0; if (a == (-2147483647 - 1) && b == -1) return (-2147483647 - 1); return a / b; }
 uint LiberaGpuDiv(uint a, uint b) { return b == 0u ? 0u : a / b; }
 float LiberaGpuDiv(float a, float b) { return b == 0.0 ? 0.0 : a / b; }
 float2 LiberaGpuDiv(float2 a, float2 b) { return float2(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y)); }
 float3 LiberaGpuDiv(float3 a, float3 b) { return float3(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z)); }
 float4 LiberaGpuDiv(float4 a, float4 b) { return float4(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z), LiberaGpuDiv(a.w, b.w)); }
-float2 LiberaGpuNormalize(float2 a)
-{
-    if (!LiberaGpuIsFinite(a)) return float2(0.0, 0.0);
-    float m = max(abs(a.x), abs(a.y));
-    if (!(m > 0.0)) return float2(0.0, 0.0);
-    float2 s = a / m;
-    return s * rsqrt(dot(s, s));
-}
-float3 LiberaGpuNormalize(float3 a)
-{
-    if (!LiberaGpuIsFinite(a)) return float3(0.0, 0.0, 0.0);
-    float m = max(max(abs(a.x), abs(a.y)), abs(a.z));
-    if (!(m > 0.0)) return float3(0.0, 0.0, 0.0);
-    float3 s = a / m;
-    return s * rsqrt(dot(s, s));
-}
-float4 LiberaGpuNormalize(float4 a)
-{
-    if (!LiberaGpuIsFinite(a)) return float4(0.0, 0.0, 0.0, 0.0);
-    float m = max(max(max(abs(a.x), abs(a.y)), abs(a.z)), abs(a.w));
-    if (!(m > 0.0)) return float4(0.0, 0.0, 0.0, 0.0);
-    float4 s = a / m;
-    return s * rsqrt(dot(s, s));
-}
-
 int LiberaGpuAbs(int a) { return a == (-2147483647 - 1) ? a : abs(a); }
 uint LiberaGpuAbs(uint a) { return a; }
 int LiberaGpuSign(int a) { return a > 0 ? 1 : (a < 0 ? -1 : 0); }
@@ -124,14 +98,6 @@ float LiberaGpuRemap(float a, float2 sourceRange, float2 targetRange)
     float t = LiberaGpuDiv(a - sourceRange.x, sourceRange.y - sourceRange.x);
     return LiberaGpuFiniteOrZero(targetRange.x + t * (targetRange.y - targetRange.x));
 }
-float LiberaGpuDot(float2 a, float2 b) { return LiberaGpuIsFinite(a) && LiberaGpuIsFinite(b) ? LiberaGpuFiniteOrZero(dot(a, b)) : 0.0; }
-float LiberaGpuDot(float3 a, float3 b) { return LiberaGpuIsFinite(a) && LiberaGpuIsFinite(b) ? LiberaGpuFiniteOrZero(dot(a, b)) : 0.0; }
-float LiberaGpuDot(float4 a, float4 b) { return LiberaGpuIsFinite(a) && LiberaGpuIsFinite(b) ? LiberaGpuFiniteOrZero(dot(a, b)) : 0.0; }
-float3 LiberaGpuCross(float3 a, float3 b) { return LiberaGpuIsFinite(a) && LiberaGpuIsFinite(b) ? LiberaGpuFiniteOrZero(cross(a, b)) : float3(0.0, 0.0, 0.0); }
-float LiberaGpuDistance(float a, float b) { return LiberaGpuIsFinite(a) && LiberaGpuIsFinite(b) ? LiberaGpuFiniteOrZero(abs(a - b)) : 0.0; }
-float LiberaGpuDistance(float2 a, float2 b) { return LiberaGpuIsFinite(a) && LiberaGpuIsFinite(b) ? LiberaGpuFiniteOrZero(length(a - b)) : 0.0; }
-float LiberaGpuDistance(float3 a, float3 b) { return LiberaGpuIsFinite(a) && LiberaGpuIsFinite(b) ? LiberaGpuFiniteOrZero(length(a - b)) : 0.0; }
-float LiberaGpuDistance(float4 a, float4 b) { return LiberaGpuIsFinite(a) && LiberaGpuIsFinite(b) ? LiberaGpuFiniteOrZero(length(a - b)) : 0.0; }
 
 // Gradient lattice uses six unit axis directions; convex interpolation bounds value to [-1,1].
 // Quintic interpolation and its exact derivative give a C2 scalar potential. Octave loops stay

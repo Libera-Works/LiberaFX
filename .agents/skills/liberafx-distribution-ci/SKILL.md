@@ -127,6 +127,8 @@ Results and nodes that change in the next release (#389, #359, #192, #402 and pi
 - **Lerp has the CPU's formula on the GPU too** (#395): the last digits of a result may differ from before, and at 1 it gives the second input exactly.
 - **Min, Max and Clamp on the GPU give 0 for a number that is not finite** (#395), like the other operations. Before, it passed through or was ignored.
 - **Clamp with Min above Max gives Max on the CPU too** (#395), as the GPU always did. Before, it stopped the effect with an error there.
+- **Length, Distance and Normalize have the CPU's formula on the GPU too** (#395): the last digits may differ from before, and Length and Distance are right for vectors above 1e19 and below 1e-19 too, whose squares do not fit a float.
+- Shader kit: `LiberaGpuLength(float4)`, `LiberaGpuNormalize(float4)`, `LiberaGpuDot(float4, float4)` and `LiberaGpuCross` are in `GpuShared/VmFormulas.generated.lsl`; the forms for float2 and float3 and `LiberaGpuDistance` are gone (#395). Give 0 for the missing lanes.
 - Shader kit: `LiberaGpuAbs`, `LiberaGpuCeil`, `LiberaGpuFloor`, `LiberaGpuFrac`, `LiberaGpuLerp`, `LiberaGpuRound`, `LiberaGpuSign`, `LiberaGpuSaturate`, `LiberaGpuSmoothstep` and `LiberaGpuSqrt` for floats moved from `GpuShared/GpuSupport.lsl` to `GpuShared/VmFormulas.generated.lsl` (#395). A shader of a project that uses them imports that file too, before `GpuSupport.lsl`.
 - Samples that left the list: `AfterimageGate`, `CpuCurveOrbit`, `CpuCurveRibbon`, `CpuEventFireworks`, `CpuPointSetMorph`, `CpuRibbonAlongGround`, `CpuRibbonFaceTarget`, `GpuDriftHome`, `GpuLogoMorph`, `GpuPointSetMorph` (#368). A project made from one is not affected.
 

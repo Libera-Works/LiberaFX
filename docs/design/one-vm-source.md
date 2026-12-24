@@ -145,7 +145,7 @@ allowed inputs and the tolerance. `Tools/Write-VmFormulas.py` writes `LbVmFormul
 | --- | --- | --- |
 | Trial | Abs, Sign, Frac, Ceil, Smoothstep, Saturate | one source |
 | One number | Floor, Round, Sqrt, Min, Max, Clamp, Lerp | one source, all widths of their nodes |
-| Vectors | Dot, Cross, Length, Normalize, Distance | next |
+| Vectors | Dot, Cross, Length, Normalize, Distance | one source, for 2, 3 and 4 lanes |
 | Fast functions | FSin, FCos, FTan, FExp, FLog, FAtan2, FPow | open |
 | Pixel program | its copies of the above | open |
 | Pairs with a tolerance | Sin, Cos, Exp, Log, Pow, Ease, Mod, the noises | open |
@@ -172,6 +172,20 @@ Measured, batch loops of 256 particles, MSVC, best of 5 runs of 25 rounds, ns fo
 
 Round is 0.1 ns slower: the old loop used MSVC's own vector form of `std::round`, for which the shader language has no counterpart. The interpreters grow by 34 instructions
 (FXC, `cs_5_0`): Simulate 12,183 to 12,217, Render 5,451 to 5,485, Topology 5,580 to 5,614. They are the finite tests of Min, Max and Clamp.
+
+The third group has one formula of a `float4` for the nodes of 2, 3 and 4 lanes: the lanes that a node does not have are 0. Distance has no formula of its own, it is the
+Length of a difference on both sides. The GPU's Length and Distance now divide by the largest lane first, as the CPU and the GPU's Normalize always did, so far and tiny vectors keep their length.
+The CPU's results keep their bits, except that Normalize of -0 gives -0. Same measurement, 2 / 3 / 4 lanes, on a machine with other builds:
+
+| | before | after |
+| --- | --- | --- |
+| Length | 4.6 / 4.7 / 5.6 | 3.0 / 3.5 / 3.4 |
+| Dot | 4.4 / 5.4 / 6.1 | 0.8 / 1.5 / 1.4 |
+| Normalize | 5.1 / 6.9 / 10.1 | 3.7 / 4.7 / 5.0 |
+| Cross | 6.4 | 1.8 |
+
+The interpreters lose 72 instructions, because one function serves all widths: Simulate 12,217 to 12,145, Render 5,485 to 5,413, Topology 5,614 to 5,542. An instruction count
+is not a time: a Length now has a division more than before, and no GPU was timed.
 
 ### Formulas outside the VM (#174: more kinds of constraints)
 

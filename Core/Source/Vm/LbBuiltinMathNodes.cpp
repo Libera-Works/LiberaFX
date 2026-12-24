@@ -29,10 +29,6 @@ enum class Op
     Mad,
     Pi,
     TwoPi,
-    Length,
-    Dot,
-    Normalize,
-    Cross,
     Compose
 };
 
@@ -100,7 +96,7 @@ template <Op op> inline auto laneValue(float x, float y, float z) noexcept -> fl
     return value;
 }
 
-// Domain errors and non-finite inputs/results report NonFinite. Angles wrap to [-pi, pi) or [-180, 180). Zero vectors normalize to zero.
+// Domain errors and non-finite inputs/results report NonFinite. Angles wrap to [-pi, pi) or [-180, 180).
 template <Op op, unsigned width> auto evaluate(CustomNodeInvocation& call) noexcept -> Result
 {
     for (auto input = 0u; input < call.inputCount; ++input)
@@ -126,49 +122,6 @@ template <Op op, unsigned width> auto evaluate(CustomNodeInvocation& call) noexc
         {
             call.outputs[lane] = call.inputs[lane * 4];
         }
-    }
-    else if constexpr (op == Op::Length || op == Op::Normalize)
-    {
-        auto scale = 0.0f;
-        for (auto lane = 0u; lane < width; ++lane)
-        {
-            scale = std::max(scale, std::abs(a[lane]));
-        }
-        auto sum = 0.0f;
-        if (scale != 0)
-        {
-            for (auto lane = 0u; lane < width; ++lane)
-            {
-                sum += (a[lane] / scale) * (a[lane] / scale);
-            }
-        }
-        auto factor = det::sqrt(sum);
-        if constexpr (op == Op::Length)
-        {
-            call.outputs[0] = scale * factor;
-        }
-        else
-        {
-            for (auto lane = 0u; lane < width; ++lane)
-            {
-                call.outputs[lane] = scale == 0 ? 0 : (a[lane] / scale) / factor;
-            }
-        }
-    }
-    else if constexpr (op == Op::Dot)
-    {
-        auto sum = 0.0f;
-        for (auto lane = 0u; lane < width; ++lane)
-        {
-            sum += a[lane] * b[lane];
-        }
-        call.outputs[0] = sum;
-    }
-    else if constexpr (op == Op::Cross)
-    {
-        call.outputs[0] = a[1] * b[2] - a[2] * b[1];
-        call.outputs[1] = a[2] * b[0] - a[0] * b[2];
-        call.outputs[2] = a[0] * b[1] - a[1] * b[0];
     }
     else
     {
@@ -318,11 +271,11 @@ auto arithmeticNodeDescriptors() noexcept -> const builtin_node_detail::Arithmet
         vm_formula::descriptor<vm_formula::Max, 1>(19),          vm_formula::descriptor<vm_formula::Clamp, 1>(20),
         vm_formula::descriptor<vm_formula::Lerp, 1>(21),   makeDescriptor<Op::Mad, 1>(22, 3, 1),
         makeDescriptor<Op::Pi, 1>(23, 0, 1),           makeDescriptor<Op::TwoPi, 1>(24, 0, 1),
-        makeDescriptor<Op::Length, 2>(25, 1, 1),       makeDescriptor<Op::Dot, 2>(26, 2, 1),
-        makeDescriptor<Op::Normalize, 2>(27, 1, 2),    makeDescriptor<Op::Length, 3>(28, 1, 1),
-        makeDescriptor<Op::Dot, 3>(29, 2, 1),          makeDescriptor<Op::Normalize, 3>(30, 1, 3),
-        makeDescriptor<Op::Length, 4>(31, 1, 1),       makeDescriptor<Op::Dot, 4>(32, 2, 1),
-        makeDescriptor<Op::Normalize, 4>(33, 1, 4),    makeDescriptor<Op::Cross, 3>(34, 2, 3),
+        vm_formula::descriptor<vm_formula::Length, 2>(25),       vm_formula::descriptor<vm_formula::Dot, 2>(26),
+        vm_formula::descriptor<vm_formula::Normalize, 2>(27),    vm_formula::descriptor<vm_formula::Length, 3>(28),
+        vm_formula::descriptor<vm_formula::Dot, 3>(29),          vm_formula::descriptor<vm_formula::Normalize, 3>(30),
+        vm_formula::descriptor<vm_formula::Length, 4>(31),       vm_formula::descriptor<vm_formula::Dot, 4>(32),
+        vm_formula::descriptor<vm_formula::Normalize, 4>(33),    vm_formula::descriptor<vm_formula::Cross, 3>(34),
         vm_formula::descriptor<vm_formula::Abs, 2>(35),          vm_formula::descriptor<vm_formula::Min, 2>(36),
         vm_formula::descriptor<vm_formula::Max, 2>(37),          vm_formula::descriptor<vm_formula::Lerp, 2>(38),
         vm_formula::descriptor<vm_formula::Abs, 3>(39),          vm_formula::descriptor<vm_formula::Min, 3>(40),

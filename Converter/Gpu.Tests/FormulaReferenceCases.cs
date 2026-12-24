@@ -9,8 +9,11 @@ internal static class FormulaReferenceCases
     // A result below the smallest normal number may be 0 on the graphics card.
     private const float SmallestNormal = 1.17549435e-38f;
 
-    /// <summary>One case: the kernel of the math probe, up to four lanes of input and what each has to give.</summary>
-    internal sealed record Case(string Kernel, float[] Inputs, float[] Expected, float Absolute, float Relative);
+    // A graphics card may divide by multiplying with 1 / x, and above this that is too small for it: the vectors are divided by their largest lane.
+    private const float LargestDivisor = 8.0e37f;
+
+    /// <summary>One case: the kernel of the math probe, what its particle holds and what the attribute Output has to be then.</summary>
+    internal sealed record Case(string Kernel, float[] Position, float[] Velocity, float[] Color, string Output, float[] Expected, float Absolute, float Relative);
 
     internal static List<Case> Read()
     {
@@ -20,7 +23,7 @@ internal static class FormulaReferenceCases
         var name = "";
         foreach (var line in File.ReadLines(Path.Combine(folder, "Formulas.lsl")))
         {
-            if (Regex.Match(line, @"^// operation (\w+): node ") is { Success: true } operation) name = operation.Groups[1].Value;
+            if (Regex.Match(line, @"^// operation (\w+): nodes? ") is { Success: true } operation) name = operation.Groups[1].Value;
             if (Regex.Match(line, @"^// tolerance: (\d+)$") is { Success: true } steps) tolerances.Add(name, int.Parse(steps.Groups[1].Value, CultureInfo.InvariantCulture));
             // An input that the GPU instruction does not have: only the cases with the number that the GPU takes for it. It stands last.
             if (Regex.Match(line, @"^// packet: .+ = ([\d.]+)$") is { Success: true } without) fixedInputs.Add(name, float.Parse(without.Groups[1].Value, CultureInfo.InvariantCulture));
@@ -33,26 +36,40 @@ internal static class FormulaReferenceCases
             // An error on the CPU is 0 on the graphics card. After ~ stands the size of a sum's terms; where they are too large for a float, a card
             // that rounds once less may still have a result.
             var values = group.Select(words => (Words: words, At: System.Array.IndexOf(words, "=")))
-                .Select(line => (Inputs: line.Words[1..line.At].Select(Number).ToArray(), Result: line.Words[line.At + 1].Length == 8 ? Number(line.Words[line.At + 1]) : 0,
-                    Terms: line.Words.Length > line.At + 3 ? Number(line.Words[line.At + 3]) : 0))
+                .Select(line => (Inputs: line.Words[1..line.At].Select(Number).ToArray(), Results: line.Words[(line.At + 1)..].TakeWhile(word => word != "~").Select(word => word.Length == 8 ? Number(word) : 0).ToArray(),
+                    Terms: line.Words[^2] == "~" ? Number(line.Words[^1]) : 0))
                 .Where(value => float.IsFinite(value.Terms) && value.Inputs.All(input => float.IsFinite(input) && (input == 0 || float.IsNormal(input)))).ToArray();
+            var lanes = values.Max(value => value.Results.Length);
+            values = [.. values.Select(value => value with { Results = [.. value.Results, .. new float[lanes - value.Results.Length]] })];
             if (fixedInputs.TryGetValue(group.Key, out var only))
                 values = [.. values.Where(value => value.Inputs[^1] == only).Select(value => value with { Inputs = value.Inputs[..^1] })];
             // A float step is at most 2^-23 of the number.
             var relative = tolerances[group.Key] * MathF.Pow(2, -23);
-            // One input: four values a particle. More: one value a particle (the math probe holds 256). Of three inputs the last of the record, which are the
-            // chosen edges; of two some from everywhere.
-            if (values[0].Inputs.Length == 1)
-                cases.AddRange(values.Chunk(4).Select(four => new Case(group.Key.ToLowerInvariant(),
-                    [.. Enumerable.Range(0, 4).Select(lane => four[Math.Min(lane, four.Length - 1)].Inputs[0])],
-                    [.. Enumerable.Range(0, 4).Select(lane => four[Math.Min(lane, four.Length - 1)].Result)], SmallestNormal, relative)));
+            var kernel = group.Key.ToLowerInvariant();
+            var count = values[0].Inputs.Length;
+            float[] none = new float[3], noColor = new float[4];
+            float Absolute(float terms) => SmallestNormal + relative * terms;
+            // One number: four values a particle. More: one value a particle (the math probe holds 256). Of three numbers the last of the record, which are
+            // the chosen edges; of two some from everywhere. Vectors: the pairs of the chosen vectors are more than that, so some from everywhere too.
+            if (count == 1)
+                cases.AddRange(values.Chunk(4).Select(four => new Case(kernel, none, none,
+                    [.. Enumerable.Range(0, 4).Select(lane => four[Math.Min(lane, four.Length - 1)].Inputs[0])], "Color",
+                    [.. Enumerable.Range(0, 4).Select(lane => four[Math.Min(lane, four.Length - 1)].Results[0])], SmallestNormal, relative)));
+            else if (count is 2 or 3)
+                cases.AddRange((count == 2 ? Spread(values) : values.TakeLast(250)).Select(value => new Case(kernel + "Edges",
+                    [.. value.Inputs, .. new float[3 - count]], none, noColor, "Rotation", value.Results, Absolute(value.Terms), relative)));
             else
-                cases.AddRange((values[0].Inputs.Length == 2 ? values.Where((_, index) => index % (values.Length / 100) == 0) : values.TakeLast(250)).Select(value =>
-                    new Case(group.Key.ToLowerInvariant() + "Edges", [.. value.Inputs, .. new float[3 - value.Inputs.Length]], [value.Result],
-                        SmallestNormal + relative * value.Terms, relative)));
+                cases.AddRange(Spread([.. values.Where(value => value.Inputs.All(input => MathF.Abs(input) <= LargestDivisor))]).Select(value => count switch
+                {
+                    // Cross; Dot; Length and Normalize.
+                    6 => new Case(kernel + "Edges", value.Inputs[..3], value.Inputs[3..], noColor, "Position", value.Results, Absolute(value.Terms), relative),
+                    8 => new Case(kernel + "Edges", value.Inputs[4..7], [value.Inputs[7], 0, 0], value.Inputs[..4], "Rotation", value.Results, Absolute(value.Terms), relative),
+                    _ => new Case(kernel + "Edges", none, none, value.Inputs, value.Results.Length == 1 ? "Rotation" : "Color", value.Results, Absolute(value.Terms), relative)
+                }));
         }
         return cases;
     }
 
+    private static IEnumerable<T> Spread<T>(T[] values) => values.Where((_, index) => index % Math.Max(1, values.Length / 100) == 0);
     private static float Number(string bits) => BitConverter.UInt32BitsToSingle(uint.Parse(bits, NumberStyles.HexNumber, CultureInfo.InvariantCulture));
 }

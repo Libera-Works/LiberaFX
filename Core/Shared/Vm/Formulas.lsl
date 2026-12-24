@@ -3,8 +3,11 @@
 //   Core/Shared/Shaders/GpuShared/VmFormulas.generated.lsl          for the GPU VM (every engine's shaders)
 // Never edit those two. After a change here run the tool, then `LiberaFxConverter shaders`; the CI refuses old files.
 //
-// The language is the portable shader language (docs/design/shader-sdk.md), numbers of one lane only. Above each function:
-//   operation NAME: id of the CPU node; the GPU instruction has the same name in Editor/Assets/Vm/Operations.json
+// The language is the portable shader language (docs/design/shader-sdk.md). A function of floats is one lane: both VMs run it for
+// each lane of a vector. A function of float4 (or float3) is for whole vectors; a node with fewer lanes gives 0 for the others.
+// Above each function:
+//   operation NAME: id of the CPU node (of float4: the nodes for 2, 3 and 4 lanes); the GPU instruction has the same name in
+//              Editor/Assets/Vm/Operations.json
 //   packet:    the parameters in the order of the GPU instruction's operands, if it is another order. NAME = NUMBER: the
 //              instruction has no such operand, and the GPU always calculates with that number
 //   shared:    the last parameter, when the node has one number of it for all lanes of a vector
@@ -112,3 +115,35 @@ float LiberaFormulaSmoothstep(float x, float low, float high)
 // result: finite
 // tolerance: 0
 float LiberaFormulaSaturate(float x) { return x > 0.0 ? (x < 1.0 ? x : 1.0) : 0.0; }
+
+// operation Dot: nodes 26, 29, 32
+// terms: dot(abs(x), abs(y))
+// tolerance: 4
+float LiberaFormulaDot(float4 x, float4 y) { return dot(x, y); }
+
+// operation Cross: node 34
+// terms: dot(abs(x), float3(1.0, 1.0, 1.0)) * dot(abs(y), float3(1.0, 1.0, 1.0))
+// tolerance: 4
+float3 LiberaFormulaCross(float3 x, float3 y) { return cross(x, y); }
+
+// Divided by the largest lane first: the squares of large and of small numbers do not fit a float.
+// operation Length: nodes 25, 28, 31
+// tolerance: 8
+float LiberaFormulaLength(float4 v)
+{
+    float size = max(max(abs(v.x), abs(v.y)), max(abs(v.z), abs(v.w)));
+    float4 part = v / (size > 0.0 ? size : 1.0);
+    return size * sqrt(dot(part, part));
+}
+
+// The vector 0 stays 0.
+// operation Normalize: nodes 27, 30, 33
+// result: finite
+// tolerance: 12
+float4 LiberaFormulaNormalize(float4 v)
+{
+    float size = max(max(abs(v.x), abs(v.y)), max(abs(v.z), abs(v.w)));
+    float4 part = v / (size > 0.0 ? size : 1.0);
+    float root = sqrt(dot(part, part));
+    return part / (root > 0.0 ? root : 1.0);
+}

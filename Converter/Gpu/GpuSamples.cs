@@ -182,10 +182,14 @@ public static class GpuSamples
             string target = op == GpuOp.Cross ? "Position" : op is GpuOp.Dot or GpuOp.Distance ? "Rotation" : "Color";
             kernels.Add(GpuDsl.Compile($"let a = @Color; let b = float4(0.5,2,-2,0); @{target} = {expression}; @Age = 0; @Lifetime = 100;", name, KernelStage.Update));
         }
-        // #395: the edges come from the particle, so the recorded cases can have falling, equal and far edges.
+        // #395: every input comes from the particle, for the recorded cases.
         foreach (var (name, arguments) in new[] { ("smoothstep", "@Position.y, @Position.z, @Position.x"), ("clamp", "@Position.x, @Position.y, @Position.z"),
             ("lerp", "@Position.x, @Position.y, @Position.z"), ("min", "@Position.x, @Position.y"), ("max", "@Position.x, @Position.y") })
             kernels.Add(GpuDsl.Compile($"@Rotation = {name}({arguments}); @Age = 0; @Lifetime = 100;", name + "Edges", KernelStage.Update));
+        kernels.Add(GpuDsl.Compile("@Rotation = dot(@Color, float4(@Position.x, @Position.y, @Position.z, @Velocity.x)); @Age = 0; @Lifetime = 100;", "dotEdges", KernelStage.Update));
+        kernels.Add(GpuDsl.Compile("@Position = cross(@Position, @Velocity); @Age = 0; @Lifetime = 100;", "crossEdges", KernelStage.Update));
+        kernels.Add(GpuDsl.Compile("@Rotation = length(@Color); @Age = 0; @Lifetime = 100;", "lengthEdges", KernelStage.Update));
+        kernels.Add(GpuDsl.Compile("@Color = normalize(@Color); @Age = 0; @Lifetime = 100;", "normalizeEdges", KernelStage.Update));
         kernels.AddRange(Enumerable.Range(0, GpuOperationRegistry.DecomposeOutputs.Count).Select(CreateDecomposeProbe));
         return new() { Id = "mathProbe", Capacity = capacity, Kernels = kernels, Flow = [new() { Id = "evaluateMath", Kind = FlowKind.Update, Kernel = "abs" }] };
     }

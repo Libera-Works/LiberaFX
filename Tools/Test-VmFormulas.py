@@ -9,12 +9,15 @@ spec = importlib.util.spec_from_file_location("write_vm_formulas", TOOL)
 tool = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(tool)
 
-NUMBERS = {"Half": 7, "Step": 8, "Mix": 9}
+NUMBERS = {"Half": 7, "Step": 8, "Mix": 9, "Sum": 10, "Turn": 11}
 HALF = "// operation Half: node 1\n// tolerance: 0\nfloat LiberaFormulaHalf(float x) { return x * 0.5; }\n"
 STEP = ("// operation Step: node 2\n// packet: edge, x\n// allowed: edge != 1.0e-3\n// tolerance: 4\n"
         "float LiberaFormulaStep(float x, float edge)\n{\n    return x > edge ? 1.0 : 0.0;\n}\n")
 MIX = ("// operation Mix: node 3\n// packet: x, y, t = 0.5\n// shared: t\n// allowed: t >= 0.0\n// error: DivideByZero\n// terms: abs(x) + abs(y * t)\n"
        "// tolerance: 2\nfloat LiberaFormulaMix(float x, float y, float t) { return x + y * t; }\n")
+
+SUM = ("// operation Sum: nodes 4, 5, 6\n// terms: dot(abs(v), v)\n// tolerance: 1\nfloat LiberaFormulaSum(float4 v) { return v.x + v.w; }\n")
+TURN = "// operation Turn: node 7\n// result: finite\n// tolerance: 0\nfloat3 LiberaFormulaTurn(float3 a, float3 b) { return a; }\n"
 
 
 class Formulas(unittest.TestCase):
@@ -28,7 +31,7 @@ class Formulas(unittest.TestCase):
         self.assertIn("inline float LiberaFormulaHalf(float x) { return x * 0.5f; }", cpu)
         self.assertIn("static bool allowed(float) noexcept { return true; }", cpu)
         self.assertIn("static bool allowed(float, float edge) noexcept { return edge != 1.0e-3f; }", cpu)
-        self.assertIn('{"Step", 2, 8, 2, 2, {1, 0}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, nullptr, 4},', cpu)
+        self.assertIn('{"Step", 2, 8, 1, 1, {0, 0}, 2, 2, {1, 0}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, nullptr, 4},', cpu)
         self.assertIn("float LiberaGpuStep(float edge, float x)", gpu)
         self.assertIn("float value = LiberaFinite(edge) && LiberaFinite(x) && edge != 1.0e-3 ? LiberaFormulaStep(x, edge) : 0.0;", gpu)
         self.assertIn("return LiberaFinite(value) ? value : 0.0;", gpu)
@@ -37,10 +40,20 @@ class Formulas(unittest.TestCase):
     def test_an_input_that_the_gpu_does_not_have(self):
         operations = tool.parse(MIX, NUMBERS)
         cpu, gpu = tool.render_cpu(operations), tool.render_gpu(operations)
-        self.assertIn('{"Mix", 3, 9, 3, 2, {0, 1}, 2, 0.5f, false, Result::DivideByZero, Mix::termsOf, 2},', cpu)
+        self.assertIn('{"Mix", 3, 9, 1, 1, {0, 0}, 3, 2, {0, 1}, 2, 0.5f, false, Result::DivideByZero, Mix::termsOf, 2},', cpu)
         self.assertIn("static constexpr bool kShared = true;", cpu)
         self.assertIn("static float terms(float x, float y, float t) noexcept { return abs(x) + abs(y * t); }", cpu)
         self.assertIn("float LiberaGpuMix(float x, float y)\n{\n    float t = 0.5;\n", gpu)
+
+    def test_vectors(self):
+        operations = tool.parse(SUM + "\n" + TURN, NUMBERS)
+        cpu, gpu = tool.render_cpu(operations), tool.render_gpu(operations)
+        self.assertIn('{"Sum", 6, 10, 4, 1, {4, 5}, 1, 1, {0}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, Sum::termsOf, 1},', cpu)
+        self.assertIn('{"Turn", 7, 11, 3, 3, {0, 0}, 2, 2, {0, 1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},', cpu)
+        self.assertIn("static float4 value(const float4& v) noexcept { return float4(LiberaFormulaSum(v), 0.0f, 0.0f, 0.0f); }", cpu)
+        self.assertIn("return terms(float4(inputs[0], inputs[1], inputs[2], inputs[3]));", cpu)
+        self.assertIn("float LiberaGpuSum(float4 v)", gpu)
+        self.assertIn("return LiberaFinite(a) && LiberaFinite(b) ? LiberaFormulaTurn(a, b) : float3(0.0, 0.0, 0.0);", gpu)
 
     def test_a_finite_result_is_not_looked_at_again(self):
         gpu = tool.render_gpu(tool.parse(HALF.replace("// tolerance", "// result: finite\n// tolerance"), NUMBERS))
@@ -57,6 +70,10 @@ class Formulas(unittest.TestCase):
         self.refuse(MIX.replace("DivideByZero", "Busy"), "Mix: error must be one of")
         self.refuse(HALF.replace("// tolerance", "// error: NonFinite\n// tolerance"), "Half: error must be one of")
         self.refuse(HALF.replace("(float x)", "(float2 x)"), "Half: parameter 'float2 x'")
+        self.refuse(SUM.replace("nodes 4, 5, 6", "node 4"), "Sum: a function of float4 has three nodes")
+        self.refuse(SUM.replace("// terms", "// allowed: true\n// terms"), "Sum: allowed is only for functions of float")
+        self.refuse(TURN.replace("float3 b", "float b"), "Turn: parameter 'float b'")
+        self.refuse(TURN.replace("float3 Libera", "float4 Libera"), "Turn: the result")
         self.refuse("float LiberaFormulaHalf(float x) { return x; }\n", "directly above")
         self.refuse("// operation Half: node 1\n", "no function follows")
         self.refuse(STEP.rstrip("}\n"), "Step: the function has no end")

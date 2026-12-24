@@ -104,7 +104,87 @@ auto evaluateColumns(CustomNodeInvocation& call, std::size_t count, const float*
     return evaluateBatch<Formula, width>(call, count, inputColumns, outputColumns, std::make_index_sequence<Formula::kInputs>{});
 }
 
-// The built-in node with the number `id`; width: the lanes of its inputs and its output.
+// The same for a formula of whole vectors. lanes: of the node's inputs; the formula gets 0 for the others.
+template <typename Formula, unsigned lanes>
+inline constexpr auto resultLanes = Formula::kResultLanes == 1 ? 1u : lanes;
+
+template <unsigned lanes, typename Number> auto vectorOf(Number number) noexcept -> float4
+{
+    if constexpr (lanes == 2) return {number(0u), number(1u), 0.0f, 0.0f};
+    else if constexpr (lanes == 3) return {number(0u), number(1u), number(2u), 0.0f};
+    else return {number(0u), number(1u), number(2u), number(3u)};
+}
+
+template <typename Formula, unsigned lanes, std::size_t... Input>
+auto evaluateVector(CustomNodeInvocation& call, std::index_sequence<Input...>) noexcept -> Result
+{
+    for (auto input = 0u; input < Formula::kInputs; ++input)
+        for (auto lane = 0u; lane < lanes; ++lane)
+            if (!LiberaFinite(call.inputs[input * 4 + lane])) return Result::NonFinite;
+    const auto value = Formula::value(vectorOf<lanes>([&](unsigned lane) noexcept { return call.inputs[Input * 4 + lane]; })...);
+    const float numbers[] = {value.x, value.y, value.z, value.w};
+    for (auto lane = 0u; lane < resultLanes<Formula, lanes>; ++lane)
+    {
+        if (!LiberaFinite(numbers[lane])) return Result::NonFinite;
+        call.outputs[lane] = numbers[lane];
+    }
+    return Result::Ok;
+}
+
+template <typename Formula, unsigned lanes> auto evaluateVectorNode(CustomNodeInvocation& call) noexcept -> Result
+{
+    return evaluateVector<Formula, lanes>(call, std::make_index_sequence<Formula::kInputs>{});
+}
+
+template <typename Formula, unsigned lanes, std::size_t... Input>
+auto evaluateVectorBatch(CustomNodeInvocation& call, std::size_t count, const float* const* inputColumns,
+    float* const* outputColumns, std::index_sequence<Input...> order) noexcept -> Result
+{
+    constexpr auto results = resultLanes<Formula, lanes>;
+    auto valid = true;
+    if (!call.inputsFinite)
+        for (auto column = std::size_t{}; column < Formula::kInputs * lanes && valid; ++column) valid = finiteColumn(count, inputColumns[column]);
+    if (valid)
+    {
+        const float* in[Formula::kInputs * lanes];
+        float* out[results];
+        for (auto column = std::size_t{}; column < Formula::kInputs * lanes; ++column) in[column] = inputColumns[column];
+        for (auto lane = 0u; lane < results; ++lane) out[lane] = outputColumns[lane];
+        for (auto particle = std::size_t{}; particle < count; ++particle)
+        {
+            const auto value = Formula::value(vectorOf<lanes>([&](unsigned lane) noexcept { return in[Input * lanes + lane][particle]; })...);
+            out[0][particle] = value.x;
+            if constexpr (results > 1) out[1][particle] = value.y;
+            if constexpr (results > 2) out[2][particle] = value.z;
+            if constexpr (results > 3) out[3][particle] = value.w;
+        }
+        if constexpr (!Formula::kFinite)
+            for (auto lane = 0u; lane < results && valid; ++lane) valid = finiteColumn(count, out[lane]);
+        if (valid) return Result::Ok;
+    }
+    float inputs[Formula::kInputs * 4]{};
+    float outputs[4]{};
+    auto scalar = call;
+    scalar.inputs = inputs;
+    scalar.outputs = outputs;
+    for (auto particle = std::size_t{}; particle < count; ++particle)
+    {
+        for (auto lane = 0u; lane < lanes; ++lane) ((inputs[Input * 4 + lane] = inputColumns[Input * lanes + lane][particle]), ...);
+        const auto status = evaluateVector<Formula, lanes>(scalar, order);
+        if (status != Result::Ok) return status;
+        for (auto lane = 0u; lane < results; ++lane) outputColumns[lane][particle] = outputs[lane];
+    }
+    return Result::Ok;
+}
+
+template <typename Formula, unsigned lanes>
+auto evaluateVectorColumns(CustomNodeInvocation& call, std::size_t count, const float* const* inputColumns,
+    float* const* outputColumns) noexcept -> Result
+{
+    return evaluateVectorBatch<Formula, lanes>(call, count, inputColumns, outputColumns, std::make_index_sequence<Formula::kInputs>{});
+}
+
+// The built-in node with the number `id`; width: the lanes of its inputs and, unless the formula gives one number, its output.
 template <typename Formula, unsigned width = 1> auto descriptor(std::uint8_t id) noexcept -> CustomNodeDescriptor
 {
     auto result = CustomNodeDescriptor{};
@@ -116,9 +196,18 @@ template <typename Formula, unsigned width = 1> auto descriptor(std::uint8_t id)
     for (auto input = 0u; input < Formula::kInputs; ++input)
         result.inputTypes[input] = static_cast<std::uint8_t>(Formula::kShared && input + 1 == Formula::kInputs ? 1u : width);
     result.outputCount = 1;
-    result.outputTypes[0] = static_cast<std::uint8_t>(width);
-    result.function = evaluate<Formula, width>;
-    result.functionBatch = evaluateColumns<Formula, width>;
+    if constexpr (Formula::kVector)
+    {
+        result.outputTypes[0] = static_cast<std::uint8_t>(resultLanes<Formula, width>);
+        result.function = evaluateVectorNode<Formula, width>;
+        result.functionBatch = evaluateVectorColumns<Formula, width>;
+    }
+    else
+    {
+        result.outputTypes[0] = static_cast<std::uint8_t>(width);
+        result.function = evaluate<Formula, width>;
+        result.functionBatch = evaluateColumns<Formula, width>;
+    }
     return result;
 }
 } // namespace liberafx::vm_formula
