@@ -434,8 +434,7 @@ static void AnotherEffectWhileWaiting(FGameScene& scene, const FString& director
     TArray<uint8> bytes;
     if (!scene.Check(FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("gpu-point-set-library-soft.lfxp"))), TEXT("Read the effect that waits"))) return;
     bytes[28] = 0; // as FGameScene::Read
-    bytes[21] |= 0x80;
-    bytes[22] |= 2; // the seed comes from the game, as in LiberaGlobalsTests
+    bytes[22] |= 1; // Truly Random (LbSpawnablePackage.h): this world has no game instance, so the shared source always gives 0
     auto* waiting = NewObject<ULiberaSpawnableAsset>();
     if (!scene.Check(waiting->SetPackageBytes(bytes) == kLbOk, TEXT("Accept the effect that waits"))) return;
     scene.Place(nullptr);
