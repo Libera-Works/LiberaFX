@@ -67,7 +67,7 @@
     <None Include="..\Samples\NodePack.Studio\**\*" Link="Samples\NodePack.Studio\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- The user guides ship as Docs/ so MCP clients can read the documentation of this editor version (libera_docs_*). -->
     <None Include="..\docs\site\**\*.md" Exclude="..\docs\site\_*\**" Link="Docs\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="..\docs\site\images\**\*.png" Link="Docs\images\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\docs\site\images\**\*.png;..\docs\site\images\**\*.jpg" Link="Docs\images\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
