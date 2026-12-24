@@ -76,6 +76,7 @@ func run() -> void:
 	await owner_gone()
 	await off_outside()
 	await loops()
+	await long_loops()
 	await handled()
 	await again()
 	if failures == 0:
@@ -213,6 +214,36 @@ func loops() -> void:
 	player.stop()
 	check(ends.size() == 1 and ends[0][0] == INTERRUPTED, "and ends with it: %s" % [ends])
 	await clear()
+
+
+# #456: a looping animation whose frames are longer than the range: they jump over its start, its end or both, and over the end
+# of the loop. One end in each round, and nothing plays on. The player's speed makes the frames long: 14 is 0.23 s of the animation.
+func long_loops() -> void:
+	for speed: float in [1.0, 14.0]:
+		for part: Array in [["inside", 0.4, 0.7], ["shorter than a frame", 0.45, 0.5], ["to the end of the loop", 0.7, -1.0], ["from its start", 0.0, 0.3]]:
+			var what := "a loop at speed %d, %s" % [speed, part[0]]
+			build()
+			var keyed := animation(part[1], part[2], 1.0, true)
+			if part[2] < 0.0: # the next round turns it off
+				keyed.track_insert_key(0, 0.0, false)
+			player.get_animation_library("").add_animation("long", keyed)
+			player.speed_scale = speed
+			player.play("long")
+			var rounds := 0
+			var before := 0.0
+			while rounds < 5:
+				await frame()
+				var now := player.current_animation_position
+				rounds += 1 if now < before else 0
+				before = now
+			print("OBS: %s: %d ends in %d rounds, active %s: %s" % [what, ends.size(), rounds, effect.active, ends])
+			var late: bool = part[1] == 0.0 # the range of this round has begun, and may be over
+			check(ends.size() == rounds or late and ends.size() == rounds + 1, "%s: one end in each round" % what)
+			check(ends.all(func(end: Array) -> bool: return end[0] == REACHED_END), "%s: each range reaches its end: %s" % [what, ends])
+			player.stop()
+			await frame()
+			check(not effect.active and effect.get_state() != PLAYING, what + ": nothing plays on")
+			await clear()
 
 
 # The script returns true: it has ended the effect itself, so nothing else does.

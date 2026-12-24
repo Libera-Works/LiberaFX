@@ -21,36 +21,84 @@ static AnimationPlayer* playerOf(std::uint64_t id)
     return godot::Object::cast_to<AnimationPlayer>(id ? godot::ObjectDB::get_instance(id) : nullptr);
 }
 
+// The track that keys `active` of this node; -1: none.
+static int activeTrack(const AnimationPlayer& player, const Ref<Animation>& animation, const Node* effect)
+{
+    const auto* root = player.get_node_or_null(player.get_root_node());
+    for (auto track = 0; root && track < animation->get_track_count(); ++track) {
+        const auto path = animation->track_get_path(track);
+        if (animation->track_get_type(track) == Animation::TYPE_VALUE && path.get_subname_count() == 1 &&
+            String(path.get_subname(0)) == "active" && animation->track_is_enabled(track) && root->get_node_or_null(path) == effect) return track;
+    }
+    return -1;
+}
+
+// When this key takes effect: between two keys a continuous track turns a bool over halfway.
+static double turnTime(const Animation& animation, int track, int key, bool forward)
+{
+    const auto time = static_cast<double>(animation.track_get_key_time(track, key));
+    const auto before = forward ? key - 1 : key + 1;
+    if (animation.value_track_get_update_mode(track) != Animation::UPDATE_CONTINUOUS || before < 0 || before >= animation.track_get_key_count(track)) return time;
+    return (time + static_cast<double>(animation.track_get_key_time(track, before))) / 2;
+}
+
 // When the track that keys `active` of this node turns it off after `from`, in the direction the animation plays; the end
 // of the animation when it does not. A looped animation may turn it off in its next round: the time is then past the end.
 static double rangeEnd(const AnimationPlayer& player, const Ref<Animation>& animation, const Node* effect, double from, bool forward)
 {
     const auto length = static_cast<double>(animation->get_length());
     const auto natural = forward ? length : 0.0;
-    const auto* root = player.get_node_or_null(player.get_root_node());
-    for (auto track = 0; root && track < animation->get_track_count(); ++track) {
-        const auto path = animation->track_get_path(track);
-        if (animation->track_get_type(track) != Animation::TYPE_VALUE || path.get_subname_count() != 1 ||
-            String(path.get_subname(0)) != "active" || !animation->track_is_enabled(track) || root->get_node_or_null(path) != effect) continue;
-        const auto keys = animation->track_get_key_count(track);
-        const auto continuous = animation->value_track_get_update_mode(track) == Animation::UPDATE_CONTINUOUS;
-        const auto off = [&](int key) { return !static_cast<bool>(animation->track_get_key_value(track, key)); };
+    const auto track = activeTrack(player, animation, effect);
+    if (track < 0) return natural;
+    const auto keys = animation->track_get_key_count(track);
+    const auto off = [&](int key) { return !static_cast<bool>(animation->track_get_key_value(track, key)); };
+    for (auto step = 0; step < keys; ++step) {
+        const auto key = forward ? step : keys - 1 - step;
+        const auto time = turnTime(**animation, track, key, forward);
+        if (off(key) && (forward ? time > from : time < from)) return time;
+    }
+    if (animation->get_loop_mode() == Animation::LOOP_LINEAR)
         for (auto step = 0; step < keys; ++step) {
             const auto key = forward ? step : keys - 1 - step;
-            const auto before = forward ? key - 1 : key + 1;
-            auto time = animation->track_get_key_time(track, key);
-            // Between two keys a continuous track turns a bool over halfway.
-            if (continuous && before >= 0 && before < keys) time = (time + animation->track_get_key_time(track, before)) / 2;
-            if (off(key) && (forward ? time > from : time < from)) return time;
+            if (off(key)) return animation->track_get_key_time(track, key) + (forward ? length : -length);
         }
-        if (animation->get_loop_mode() == Animation::LOOP_LINEAR)
-            for (auto step = 0; step < keys; ++step) {
-                const auto key = forward ? step : keys - 1 - step;
-                if (off(key)) return animation->track_get_key_time(track, key) + (forward ? length : -length);
-            }
-        return natural;
-    }
     return natural;
+}
+
+// How far one frame plays the animation.
+static double frameLength(const AnimationPlayer& player)
+{
+    const auto frame = player.get_callback_mode_process() == godot::AnimationMixer::ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS
+        ? player.get_physics_process_delta_time() : player.get_process_delta_time();
+    return frame * std::abs(static_cast<double>(player.get_playing_speed()));
+}
+
+static double loopLength(const AnimationPlayer& player, const Animation& animation)
+{
+    return player.has_section() ? player.get_section_end_time() - player.get_section_start_time() : static_cast<double>(animation.get_length());
+}
+
+// #456: has the last frame played over a whole range of this node, its key that turns `active` on and the next one, off?
+static bool playedOverRange(const AnimationPlayer& player, const Ref<Animation>& animation, const Node* effect)
+{
+    const auto track = animation.is_valid() ? activeTrack(player, animation, effect) : -1;
+    if (track < 0) return false;
+    const auto forward = player.get_playing_speed() >= 0;
+    const auto loops = animation->get_loop_mode() == Animation::LOOP_LINEAR;
+    const auto keys = animation->track_get_key_count(track);
+    const auto on = [&](int key) { return static_cast<bool>(animation->track_get_key_value(track, key)); };
+    // How long ago the player was at this key, in seconds of the animation; negative: it has not been there.
+    const auto ago = [&](int key) {
+        const auto way = (player.get_current_animation_position() - turnTime(**animation, track, key, forward)) * (forward ? 1 : -1);
+        return loops && way < -kLbTimeTolerance ? way + loopLength(player, **animation) : way;
+    };
+    for (auto key = 0; key < keys; ++key) {
+        auto next = key + (forward ? 1 : -1);
+        if (loops) next = (next + keys) % keys;
+        if (next < 0 || next >= keys || !on(key) || on(next)) continue;
+        if (ago(next) >= -kLbTimeTolerance && ago(next) <= ago(key) && ago(key) <= frameLength(player) + kLbTimeTolerance) return true;
+    }
+    return false;
 }
 
 static bool leavesForGood(const Node* node)
@@ -134,14 +182,11 @@ double LiberaFxEffect::clipStep() const
     auto* player = playerOf(clip_.player);
     const auto animation = player->get_animation(clip_.animation);
     const auto speed = static_cast<double>(player->get_playing_speed());
-    const auto frame = player->get_callback_mode_process() == godot::AnimationMixer::ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS
-        ? player->get_physics_process_delta_time() : player->get_process_delta_time();
     auto step = (player->get_current_animation_position() - clip_.last) * (speed < 0 ? -1 : 1);
     const auto loop = animation.is_valid() ? animation->get_loop_mode() : Animation::LOOP_NONE;
     if (loop == Animation::LOOP_PINGPONG) step = std::abs(step);
-    if (loop == Animation::LOOP_LINEAR && step < -kLbTimeTolerance)
-        step += player->has_section() ? player->get_section_end_time() - player->get_section_start_time() : animation->get_length();
-    return step < -kLbTimeTolerance || step > frame * std::abs(speed) + kLbTimeTolerance ? -1 : std::max(step, 0.0);
+    if (loop == Animation::LOOP_LINEAR && step < -kLbTimeTolerance) step += loopLength(*player, **animation);
+    return step < -kLbTimeTolerance || step > frameLength(*player) + kLbTimeTolerance ? -1 : std::max(step, 0.0);
 }
 
 // Why `active` was set to false. Only what the player proves: a key that the animation has played up to, or a jump.
@@ -152,7 +197,10 @@ LiberaFxEffect::ClipEnd LiberaFxEffect::keyedClipEnd()
         player->get_callback_mode_process() == godot::AnimationMixer::ANIMATION_CALLBACK_MODE_PROCESS_MANUAL) return CLIP_END_UNKNOWN;
     const auto step = clipStep();
     if (step < 0) return CLIP_END_JUMPED;
-    return clip_.played + step >= clip_.length - kLbTimeTolerance ? CLIP_END_REACHED_END : CLIP_END_UNKNOWN;
+    if (clip_.played + step >= clip_.length - kLbTimeTolerance) return CLIP_END_REACHED_END;
+    // Turned on and off in one frame: the player was past the end when the range began, so clip_.length is not this range's.
+    const auto atOnce = clip_.played <= 0 && step <= kLbTimeTolerance;
+    return atOnce && playedOverRange(*player, player->get_animation(clip_.animation), this) ? CLIP_END_REACHED_END : CLIP_END_UNKNOWN;
 }
 
 void LiberaFxEffect::clipApplied()
