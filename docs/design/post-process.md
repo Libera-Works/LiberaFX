@@ -284,7 +284,7 @@ by the slot's blend (Add and Max are order independent; Alpha follows draw order
   cameras whose cull mask holds one of its layers), so each directional, omni and spot light of the world that the
   main camera sees is mirrored onto the slot's layer, one set per scenario and slot: a light base of its own (Godot
   lights one instance per base) whose settings and transform are copied every frame, looked up again when the scene
-  tree changes. Limits: in-layer blending is the materials' own; lit materials get lights but no ambient;
+  tree changes. Limits: in-layer blending is the materials' own, except in a slot that adds, where a Procedural Material adds its RGBA as it is (`surface::kLbSlot`, #489); lit materials get lights but no ambient;
   depth test and signed values need Forward+; materials with the depth test off ignore it. CPU, Direct and GPU
   metaball surfaces take the same layer (their instance / MultiMesh node on the slot's layer).
   Test: `render_target_smoke.gd` with `slot-direct-model`, `slot-direct-ribbon`, `slot-gpu-model`,

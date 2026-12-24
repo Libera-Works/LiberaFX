@@ -78,7 +78,7 @@ auto PackageRenderRenderer::makeRenderable(godot::Node3D& parent, const Draw& de
             ? hostMatIt->second
             : godot::Ref<godot::Material>{};
         if (!RibbonRenderer::create(parent, draw.ribbonDefinition,
-                draw.ribbonTexture, out.ribbon, error, hostMaterial))
+                draw.ribbonTexture, out.ribbon, error, hostMaterial, draw.target.adds))
         {
             godot::UtilityFunctions::push_error(error.is_empty()
                 ? godot::String("Ribbon scope is unavailable.") : error);

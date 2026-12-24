@@ -1,5 +1,6 @@
 #include "LiberaFxGodotRibbon.h"
 #include "LiberaColorInclude.h"
+#include "LiberaFxGodotSurface.h"
 #include "LiberaFxGodotLodFadeMaterial.h"
 #include "LiberaFxGodotWorld.h"
 #include "LiberaFxGodotCameraProjection.h"
@@ -27,19 +28,21 @@ namespace {
 // colour (HDR: brighter than white) in CUSTOM0 as four floats; COLOR holds the same colour clamped to 8 bits.
 // The code of the built-in ribbon shader. Each renderer owns its Shader: a static cache would outlive the
 // RenderingServer and leak its RID at exit.
-auto builtInRibbonShaderCode(bool repeat) -> godot::String
+auto builtInRibbonShaderCode(bool repeat, bool slotAdds) -> godot::String
 {
+    const auto adds = surface::inView(surface::Blend::Alpha, 0, slotAdds);
     return godot::String("shader_type spatial;\n") +
-            "render_mode unshaded, depth_draw_opaque, blend_mix, cull_disabled;\n" +
-            godot::String::utf8(color_include::include) +
+            (slotAdds ? "render_mode unshaded, cull_disabled" + surface::renderModes(adds) + ";\n" + surface::defines(adds)
+                : "render_mode unshaded, depth_draw_opaque, blend_mix, cull_disabled;\n" + godot::String::utf8(color_include::include)) +
             "uniform sampler2D albedo_texture : source_color, filter_linear_mipmap, " +
             (repeat ? "repeat_enable" : "repeat_disable") + ";\n" +
             "varying vec4 ribbon_color;\n" +
             "void vertex() { ribbon_color = CUSTOM0; }\n" +
             "void fragment() {\n" +
             "    vec4 albedo = texture(albedo_texture, UV);\n" +
-            "    ALBEDO = LiberaOutput(LiberaLinear(albedo.rgb) * ribbon_color.rgb);\n" +
-            "    ALPHA = albedo.a * ribbon_color.a;\n" +
+            (slotAdds ? "    LIBERA_LIGHT(LiberaLinear(albedo.rgb) * ribbon_color.rgb, clamp(albedo.a * ribbon_color.a, 0.0, 1.0))\n"
+                : "    ALBEDO = LiberaOutput(LiberaLinear(albedo.rgb) * ribbon_color.rgb);\n"
+                  "    ALPHA = albedo.a * ribbon_color.a;\n") +
             "}\n";
 }
 }
@@ -66,7 +69,7 @@ auto RibbonRenderer::prepare(const ribbon_adapter::Definition& described,
 auto RibbonRenderer::create(godot::Node3D& scope,
     const ribbon_adapter::Definition& definition, const godot::Ref<godot::Texture2D>& texture,
     std::unique_ptr<RibbonRenderer>& output, godot::String& error,
-    const godot::Ref<godot::Material>& hostMaterial) -> bool
+    const godot::Ref<godot::Material>& hostMaterial, bool slotAdds) -> bool
 {
     if (!godot::Thread::is_main_thread() || (!texture.is_valid() && hostMaterial.is_null()) ||
         !ribbon_adapter::validate(definition))
@@ -97,7 +100,7 @@ auto RibbonRenderer::create(godot::Node3D& scope,
     {
         instance->shader_.instantiate();
         instance->shader_->set_code(builtInRibbonShaderCode(definition.options.uvMode == LIBERA_RIBBON_UV_TILE ||
-            definition.options.uvMode == LIBERA_RIBBON_UV_TILE_WORLD));
+            definition.options.uvMode == LIBERA_RIBBON_UV_TILE_WORLD, slotAdds));
         instance->material_->set_shader(instance->shader_);
         instance->material_->set_shader_parameter("albedo_texture", texture);
     }

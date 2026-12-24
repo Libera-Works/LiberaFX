@@ -14,6 +14,7 @@ namespace LiberaFx.Tests;
 //   gpu-metaball-distortion.lfxp  a GPU particle drawn by a GPU Metaball Renderer, built-in surface
 //   gpu-ribbon-distortion.lfxp    a GPU particle's trail with a Procedural Material, its UV (U, V, 0) (#341, Unreal)
 //   gpu-ribbon-plain-distortion.lfxp the same trail without a material: the colour of its points (#132, Unreal)
+//   direct-material-metaball-distortion.lfxp the droplet with a Procedural Material: (0.2, 0.2, 0) at alpha 0.25 (#489)
 // Every renderer sits under the Distortion slot only, so nothing may reach the scene colour.
 public static class RenderTargetMeshFixtures
 {
@@ -23,7 +24,7 @@ public static class RenderTargetMeshFixtures
     public static readonly string[] Files =
         ["direct-model-distortion.lfxp", "gpu-model-distortion.lfxp", "direct-ribbon-distortion.lfxp", "cpu-engine-distortion.lfxp",
          "direct-metaball-distortion.lfxp", "gpu-metaball-distortion.lfxp", "gpu-ribbon-distortion.lfxp",
-         "gpu-ribbon-plain-distortion.lfxp"];
+         "gpu-ribbon-plain-distortion.lfxp", "direct-material-metaball-distortion.lfxp"];
 
     public static void Write(string directory)
     {
@@ -45,6 +46,7 @@ public static class RenderTargetMeshFixtures
         var pixels = trail.Nodes.Single(node => node.Kind.Value == "ProceduralMaterial").Id;
         var plain = trail with { Nodes = [.. trail.Nodes.Where(node => node.Id != pixels)], Connections = [.. trail.Connections.Where(edge => edge.SourceNodeId != pixels)] };
         Save(Files[7], Replace(plain, plain.Nodes.Single(node => TopologyLayer.IsGpuParticleProducer(node.Kind)).Id, node => Targeted(node, kind => kind == RibbonRendererSchema.GpuKind)));
+        Save(Files[8], MaterialMetaball());
         foreach (var file in Files)
             if (new FileInfo(Path.Combine(directory, file)).Length == 0) throw new InvalidOperationException($"{file} was not written.");
     }
@@ -83,6 +85,28 @@ public static class RenderTargetMeshFixtures
                 new(matrix.Id, draw.Id, "drawMatrix", "value")]
         };
         return Replace(graph, draw.Id, node => Targeted(node, CpuParticleSchema.IsRenderer));
+    }
+
+    // #489: a slot that adds takes the material's values as they are, whatever its alpha.
+    private static GraphSnapshot MaterialMetaball()
+    {
+        static GraphNodeSnapshot Make(string type)
+        {
+            var definition = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == type);
+            return new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 300, definition.PortType, definition.PortCategory);
+        }
+        var colour = ProceduralResourceSchema.CreatePixel(1, 0);
+        (colour.Values[0], colour.Values[1], colour.Values[2], colour.Values[3]) = (.2f, .2f, 0, .25f);
+        var material = ProceduralPixelGraph.WithRecipe(Make("ProceduralMaterial"), new ProceduralRecipe { Blend = "alpha", DoubleSided = false, OutputRegister = 1, Operations = [colour] });
+        var input = Make("CpuParticleInputMaterial");
+        var graph = DirectMetaball();
+        var draw = graph.Nodes.Single(node => node.Kind == DirectDrawSchema.Kind);
+        var renderer = draw.ChildGraph!.Nodes.Single(node => CpuParticleSchema.IsRenderer(node.Kind));
+        graph = Replace(graph, draw.Id, node => node with { ChildGraph = node.ChildGraph! with
+        {
+            Nodes = [.. node.ChildGraph.Nodes, input], Connections = [.. node.ChildGraph.Connections, new(input.Id, renderer.Id, "material", "value")]
+        } });
+        return graph with { Nodes = [.. graph.Nodes, material], Connections = [.. graph.Connections, new(material.Id, draw.Id, CpuParticleSchema.PortId(input.Id), "value")] };
     }
 
     private static GraphSnapshot Replace(GraphSnapshot graph, Guid id, Func<GraphNodeSnapshot, GraphNodeSnapshot> change) => graph with

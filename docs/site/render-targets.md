@@ -84,9 +84,8 @@ R and G; B and A are 0.
 
 A material of your own can write offsets too. **R** moves what is behind to the
 right and **G** moves it down, in every engine; negative values move it to the
-left and up. Multiply R and G by your fade in the material itself and leave
-the particle colour's alpha at 1: for models, ribbons and metaballs, Godot
-multiplies them by the alpha and Unity does not.
+left and up. A slot with the blend **Add** takes R and G as they are and does
+not multiply them by the alpha, so multiply them by your fade in the material.
 
 The same steps work under a GPU Particle (**GPU Sprite Renderer**) and a
 Direct Draw (**Direct Sprite Renderer**). A Direct Draw with one sprite and the

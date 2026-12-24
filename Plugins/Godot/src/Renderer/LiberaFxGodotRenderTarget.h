@@ -20,6 +20,8 @@ struct Target final {
     // Engine Material sprites render with Godot's own pipeline on the slot's visibility layer; sprites with a
     // Procedural or default material draw with the RenderTargetSprite pass (false).
     bool layer = false;
+    // On such a layer, and the slot's blend (or the override) is Add: a material adds its RGBA as it is (surface::kLbSlot).
+    bool adds = false;
 };
 
 // Add 0, Max 1, Alpha 2, Multiply 3; -1 for any other name.

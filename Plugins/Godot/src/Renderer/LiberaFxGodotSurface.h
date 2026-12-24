@@ -10,21 +10,27 @@
 namespace liberafx::godot_adapter::surface {
 using procedural_adapter::Blend;
 
-inline constexpr std::size_t kLbBlends = 5; // shaders are cached per blend
+inline constexpr std::size_t kLbBlends = 6; // shaders are cached per blend
 
 // #125: how an additive material is drawn on the layer of a view besides Game, which a View Place may show in a transparent
 // picture: the same light, with alpha 0 (blend_premul_alpha). blend_add would add its alpha to the picture, and the picture
 // would then darken what lies behind it. The view Game keeps blend_add.
 inline constexpr auto kLbLight = static_cast<Blend>(4);
-inline auto inView(Blend blend, std::uint32_t viewLayer) -> Blend
+
+// #489: on the layer of a render target slot that adds, every material without depth adds its red, green, blue and alpha as they are,
+// as the pass for sprites does, and as Unity and Unreal do for all renderers.
+inline constexpr auto kLbSlot = static_cast<Blend>(5);
+inline auto inView(Blend blend, std::uint32_t viewLayer, bool slotAdds) -> Blend
 {
+    if (slotAdds && !writesDepth(blend)) return kLbSlot;
     return blend == Blend::Additive && viewLayer != 0 ? kLbLight : blend;
 }
 
 // The render modes of the blend, each with the comma that joins it to the modes before.
 inline auto renderModes(Blend blend) -> godot::String
 {
-    return blend == kLbLight ? ", depth_draw_never, blend_premul_alpha" // first: writesDepth does not know it
+    return blend == kLbLight ? ", depth_draw_never, blend_premul_alpha" // first: writesDepth does not know these two
+        : blend == kLbSlot ? ", depth_draw_never, blend_add"
         : writesDepth(blend) ? ", depth_draw_opaque, blend_mix"
         : blend == Blend::Additive ? ", depth_draw_never, blend_add" : ", depth_draw_never, blend_mix";
 }
@@ -47,10 +53,20 @@ vec4 LiberaLight(vec3 light, float opacity) {
 #endif
 )";
 
+// blend_add stores light * ALPHA and ALPHA * ALPHA. With the root of the opacity as ALPHA that is the light itself and the opacity.
+// Mobile's 10 bit target holds no more than 2 before the blending, and next to no alpha: only the light is right there.
+inline constexpr auto kLbSlotDefines = R"(#define LIBERA_LIGHT_SHADER
+#if CURRENT_RENDERER == RENDERER_MOBILE
+#define LIBERA_LIGHT(light, opacity) ALBEDO = LiberaOutput(light); ALPHA = 1.0;
+#else
+#define LIBERA_LIGHT(light, opacity) ALPHA = sqrt(max(opacity, 0.000001)); ALBEDO = LiberaOutput(light) / ALPHA;
+#endif
+)";
+
 // Before a shader's text: the colour functions, and what LIBERA_SURFACE and LiberaSceneView do (godot-material-before.gdshader).
 inline auto defines(Blend blend) -> godot::String
 {
     return godot::String::utf8(color_include::include) + (blend == Blend::Masked ? "#define LIBERA_MASKED\n" : blend == Blend::Opaque ? "#define LIBERA_OPAQUE\n"
-        : blend == kLbLight ? kLbLightDefines : "");
+        : blend == kLbLight ? kLbLightDefines : blend == kLbSlot ? kLbSlotDefines : "");
 }
 } // namespace liberafx::godot_adapter::surface

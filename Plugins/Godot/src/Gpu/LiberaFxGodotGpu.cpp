@@ -464,7 +464,7 @@ auto PackageGpuRenderer::bindProceduralMaterials(ProceduralPackageRenderer& proc
             auto doubleSided = true;
             auto lodFade = false;
             auto bound = procedural.resolveMaterialFormat(container, emitter.instanceId, draw.materialChoice.procedural, blend, doubleSided, &lodFade);
-            const auto shader = topologyProgramShader(surface::inView(blend, draw.sort.viewLayer), doubleSided, lodFade, draw.valueRows != 0);
+            const auto shader = topologyProgramShader(surface::inView(blend, draw.sort.viewLayer, draw.target.adds), doubleSided, lodFade, draw.valueRows != 0);
             const auto bind = [&](const godot::Ref<godot::ShaderMaterial>& material) {
                 if (material->get_shader() != shader) material->set_shader(shader);
                 return procedural.bindMaterial(container, emitter.instanceId, draw.materialChoice.procedural, material);
@@ -514,7 +514,7 @@ auto PackageGpuRenderer::bindProceduralMaterials(ProceduralPackageRenderer& proc
         if (procedural.resolveMaterialFormat(emitter.instanceId == 0 ? nullptr : emitter.containerId.data(),
                 emitter.instanceId, emitter.proceduralMaterial, blend, doubleSided, &lodFade))
         {
-            blend = surface::inView(blend, emitter.sort.viewLayer);
+            blend = surface::inView(blend, emitter.sort.viewLayer, emitter.target.adds);
             const auto shader = emitter.metaball ? metaball_shaders::proceduralGpuShader(blend, doubleSided, lodFade)
                 : emitter.model ? sprites::proceduralModelShader(blend, doubleSided, lodFade, !emitter.materialParameters.empty())
                 : makeSpriteProceduralShader(blend, lodFade);

@@ -4828,6 +4828,10 @@
         {
           "from": "rt/gpu-metaball-distortion.lfxp",
           "to": "gpu-metaball-distortion.lfxp"
+        },
+        {
+          "from": "rt/direct-material-metaball-distortion.lfxp",
+          "to": "direct-material-metaball-distortion.lfxp"
         }
       ],
       "repoFiles": [],

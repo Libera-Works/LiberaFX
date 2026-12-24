@@ -43,7 +43,8 @@ public:
     static auto create(godot::Node3D& scope, const ribbon_adapter::Definition& definition,
                        const godot::Ref<godot::Texture2D>& texture,
                        std::unique_ptr<RibbonRenderer>& output, godot::String& error,
-                       const godot::Ref<godot::Material>& hostMaterial = godot::Ref<godot::Material>{}) -> bool;
+                       const godot::Ref<godot::Material>& hostMaterial = godot::Ref<godot::Material>{},
+                       bool slotAdds = false) -> bool;
     ~RibbonRenderer();
 
     // Whether the strip is built this frame (#487), asked with the box Godot culls the last one with and where that box is; off: no

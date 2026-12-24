@@ -387,16 +387,17 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
         {
             TestEqual(TEXT("Nothing is drawn into the scene colour"), sceneChanged, 0);
             TestTrue(TEXT("The slot holds the ring's UV offsets"), covered > 20 && largestSlot > 1e-3f);
-            if (FString(file).StartsWith(TEXT("direct-masked")))
+            if (FString(file).StartsWith(TEXT("direct-masked")) || FString(file).StartsWith(TEXT("direct-material")))
             {
                 // #343: a masked material's pixels reach the slot whole (0.2, 0.2), whatever their opacity.
+                // #489: and so do those of a metaball with an alpha of 0.25: a slot that adds does not multiply by it.
                 auto blended = 0;
                 for (const auto& pixel : slot)
                 {
                     const auto red = pixel.R.GetFloat(), green = pixel.G.GetFloat();
                     blended += FMath::Abs(red) + FMath::Abs(green) > 1e-4f && FMath::Abs(red - 0.2f) + FMath::Abs(green - 0.2f) > 0.002f;
                 }
-                TestEqual(TEXT("Every slot texel has the masked material's colour"), blended, 0);
+                TestEqual(TEXT("Every slot texel has the material's colour"), blended, 0);
             }
             // Over a patterned background the composite moves pixels near the rings.
             background->GetStaticMeshComponent()->SetMaterial(0, pattern);
@@ -439,6 +440,7 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
     // Metaball surfaces with the built-in surface (the procedural master's unlit vertex colour).
     run(TEXT("direct-metaball-distortion.lfxp"), true);
     run(TEXT("gpu-metaball-distortion.lfxp"), true);
+    run(TEXT("direct-material-metaball-distortion.lfxp"), true);
     run(TEXT("gpu-ribbon-distortion.lfxp"), true);
     run(TEXT("gpu-ribbon-plain-distortion.lfxp"), true);
     {

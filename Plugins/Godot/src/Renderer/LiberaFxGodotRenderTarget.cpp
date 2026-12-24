@@ -31,6 +31,8 @@ auto fromCore(const draw::Target& in, bool layer, Target& out) -> bool
             "' (LiberaRenderTargets.set_slot_definitions or the plugin's RenderTargets.json): define it as in the editor's project settings.");
         return false;
     }
+    auto definition = SlotDefinition{};
+    out.adds = layer && (out.blend >= 0 ? out.blend : slotDefinition(out.slot, definition) ? definition.blend : std::int8_t{}) == 0;
     return true;
 }
 

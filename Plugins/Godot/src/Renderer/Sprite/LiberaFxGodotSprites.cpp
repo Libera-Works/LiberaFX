@@ -127,7 +127,7 @@ auto makeMaterial(const MaterialChoice& choice, std::uint32_t viewLayer, double 
     {
         auto shaderMaterial = godot::Ref<godot::ShaderMaterial>{};
         shaderMaterial.instantiate();
-        shaderMaterial->set_shader(defaultShader(choice.additive ? surface::inView(surface::Blend::Additive, viewLayer) : surface::Blend::Alpha));
+        shaderMaterial->set_shader(defaultShader(choice.additive ? surface::inView(surface::Blend::Additive, viewLayer, false) : surface::Blend::Alpha));
         material = shaderMaterial;
     }
     if (auto* shaderMaterial = godot::Object::cast_to<godot::ShaderMaterial>(material.ptr()))

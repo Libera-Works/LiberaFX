@@ -37,7 +37,7 @@
 namespace liberafx::godot_adapter::gpu_detail {
 
 // The strip shader of a ribbon without a material: its colours, blended by alpha.
-auto topologyShader() -> godot::Ref<godot::Shader>;
+auto topologyShader(bool slotAdds) -> godot::Ref<godot::Shader>;
 // #341: the same strips with a Procedural Material in their pixels; values: it reads the value rows.
 auto topologyProgramShader(procedural_adapter::Blend blend, bool doubleSided, bool lodFade, bool values) -> godot::Ref<godot::Shader>;
 void releaseTopologyShaders();

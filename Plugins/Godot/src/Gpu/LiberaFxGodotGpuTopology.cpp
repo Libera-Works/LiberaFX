@@ -68,18 +68,19 @@ void putFloats(std::uint8_t* bytes, std::initializer_list<float> values)
 }
 
 // Built once per process; released when the extension unloads.
-Ref<Shader> whiteTopologyShader;
+std::array<Ref<Shader>, 2> whiteTopologyShaders; // the second one for a slot that adds
 std::array<Ref<Shader>, 8 * surface::kLbBlends> topologyProgramShaders;
 } // namespace
 
-auto topologyShader() -> Ref<Shader>
+auto topologyShader(bool slotAdds) -> Ref<Shader>
 {
-    auto& shader = whiteTopologyShader;
+    auto& shader = whiteTopologyShaders[slotAdds ? 1 : 0];
+    const auto blend = surface::inView(surface::Blend::Alpha, 0, slotAdds);
     if (shader.is_valid()) return shader;
     shader.instantiate();
     shader->set_code(String("shader_type spatial;\n"
-        "render_mode unshaded, cull_disabled, shadows_disabled") + surface::renderModes(surface::Blend::Alpha) +
-        ", depth_test_disabled;\n" + liberafx::gpu::shaders::kLbGpuTopologyStrip + topologyMaterialSource);
+        "render_mode unshaded, cull_disabled, shadows_disabled") + surface::renderModes(blend) +
+        ", depth_test_disabled;\n" + (slotAdds ? surface::defines(blend) : String()) + liberafx::gpu::shaders::kLbGpuTopologyStrip + topologyMaterialSource);
     return shader;
 }
 
@@ -98,7 +99,7 @@ auto topologyProgramShader(surface::Blend blend, bool doubleSided, bool lodFade,
 
 void releaseTopologyShaders()
 {
-    whiteTopologyShader.unref();
+    for (auto& shader : whiteTopologyShaders) shader.unref();
     for (auto& shader : topologyProgramShaders) shader.unref();
 }
 
@@ -340,7 +341,7 @@ void attachTopologies(Node3D& root, bool topLevel, const std::vector<GpuTopology
         topology.texture.instantiate();
         topology.texture->set_texture_rd_rid(topology.output);
         topology.material.instantiate();
-        topology.material->set_shader(topologyShader()); // a Procedural Material's shader: bindProceduralMaterials
+        topology.material->set_shader(topologyShader(draw.target.adds)); // a Procedural Material's shader: bindProceduralMaterials
         topology.material->set_shader_parameter("topology_state", topology.texture);
         topology.material->set_shader_parameter("topology_width", static_cast<int>(topology.width));
         topology.material->set_shader_parameter("topology_points", static_cast<int>(topology.pointTriples));

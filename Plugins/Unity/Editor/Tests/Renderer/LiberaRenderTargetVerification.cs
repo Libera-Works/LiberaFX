@@ -34,7 +34,7 @@ namespace LiberaFx.Unity.Editor
         const int Size = 256;
         static readonly string[] Names = { "framebuffer-default", "cpu-distortion", "gpu-distortion", "direct-distortion", "direct-masked-distortion",
             "direct-model-distortion", "gpu-model-distortion", "direct-ribbon-distortion", "cpu-engine-distortion",
-            "direct-metaball-distortion", "gpu-metaball-distortion" };
+            "direct-metaball-distortion", "gpu-metaball-distortion", "direct-material-metaball-distortion" };
         static readonly List<string> failures = new List<string>();
         static readonly List<GameObject> stripes = new List<GameObject>();
         static LiberaFxEffect effect;
@@ -265,7 +265,8 @@ namespace LiberaFx.Unity.Editor
             }
             Check(written > 20, "The sprites write the Distortion slot: " + line);
             // #343: a masked material's pixels reach the slot whole (0.2, 0.2), whatever their opacity.
-            Check(name != "direct-masked-distortion" || blended == 0, "Every texel has the material's colour (" + blended + " do not): " + line);
+            // #489: and so do those of a metaball with an alpha of 0.25: a slot that adds does not multiply by it.
+            Check(name is not ("direct-masked-distortion" or "direct-material-metaball-distortion") || blended == 0, "Every texel has the material's colour (" + blended + " do not): " + line);
             // #285 stage 1: with compute, the CPU sprite under the target is built on the GPU sprite chain.
             if (name == "cpu-distortion")
                 Debug.Log("RENDERTARGET " + label + ": GPU chain check " + (SystemInfo.supportsComputeShaders && LiberaFxCpuSpriteGpu.Enabled

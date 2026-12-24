@@ -59,7 +59,7 @@ func run() -> void:
 		if not await distortion(name, false):
 			return
 	for name in ["slot-direct-model", "slot-direct-ribbon", "slot-gpu-model", "slot-engine-material",
-			"direct-metaball-distortion", "gpu-metaball-distortion"]:
+			"direct-metaball-distortion", "gpu-metaball-distortion", "direct-material-metaball-distortion"]:
 		if not await layer(name, false):
 			return
 	if RenderingServer.get_current_rendering_method() == "forward_plus" and not await layer("slot-direct-model", true):
@@ -219,11 +219,14 @@ func layer(name: String, occluded: bool) -> bool:
 	var texels := 0
 	var negative := 0
 	var greenest := 0.0
+	var blended := 0
 	for i in range(SIZE.x * SIZE.y):
 		var r := bytes.decode_half(i * 8)
 		var g := bytes.decode_half(i * 8 + 2)
 		if absf(r) + absf(g) > 0.001:
 			texels += 1
+			if absf(r - 0.2) + absf(g - 0.2) > 0.004:
+				blended += 1
 		greenest = maxf(greenest, g)
 		if r < -0.1:
 			negative += 1
@@ -242,6 +245,10 @@ func layer(name: String, occluded: bool) -> bool:
 	if occluded:
 		return check(texels == 0, label + ": the scene in front hides the layer from the slot (%d texels)" % texels)
 	if not check(texels > 20, label + ": the renderer draws into the slot through its layer (%d texels)" % texels):
+		return false
+	# #489: a slot that adds takes the material's values (0.2, 0.2) as they are, although its alpha is 0.25.
+	if name == "direct-material-metaball-distortion" and not check(blended == 0,
+			label + ": every texel has the material's colour (%d of %d do not)" % [blended, texels]):
 		return false
 	# The Engine Material writes G = 0.5; the Mobile renderer's 10 bit colour buffer keeps half of what a material writes.
 	if name == "slot-engine-material" and not check(absf(greenest - 0.5) < 0.01, label + ": the slot holds the value the material writes (%f, not 0.5)" % greenest):

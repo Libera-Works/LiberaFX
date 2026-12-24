@@ -443,7 +443,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
         auto lodFade = false;
         if (procedural_->resolveMaterialFormat(containerPtr, scope.instanceId, draw.proceduralMaterial, blend, doubleSided, &lodFade))
         {
-            renderable.spriteMaterial->set_shader(sprites::proceduralCpuShader(surface::inView(blend, draw.sort.viewLayer), lodFade));
+            renderable.spriteMaterial->set_shader(sprites::proceduralCpuShader(surface::inView(blend, draw.sort.viewLayer, draw.target.adds), lodFade));
             renderable.proceduralBlendResolved = true;
         }
     }
@@ -466,7 +466,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
         if (!engine && renderable.spriteMaterial.is_null()) // else a view's copy with the first one's (#300)
         {
             renderable.spriteMaterial.instantiate();
-            renderable.spriteMaterial->set_shader(sprites::proceduralModelShader(surface::inView(blend, draw.sort.viewLayer), doubleSided, lodFade,
+            renderable.spriteMaterial->set_shader(sprites::proceduralModelShader(surface::inView(blend, draw.sort.viewLayer, draw.target.adds), doubleSided, lodFade,
                 renderable.parameters != nullptr, animation != nullptr));
             if (animation) animation->bind(renderable.spriteMaterial);
             draw_order::prioritize(renderable.spriteMaterial, draw.sort);

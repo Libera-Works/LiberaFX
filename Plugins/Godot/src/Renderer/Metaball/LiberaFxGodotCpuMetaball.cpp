@@ -191,7 +191,7 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
         if (!renderable.proceduralBlendResolved &&
             procedural_->resolveMaterialFormat(containerPtr, scope.instanceId, draw.proceduralMaterial, blend, doubleSided, &lodFade))
         {
-            renderable.spriteMaterial->set_shader(metaball_shaders::proceduralCpuShader(surface::inView(blend, draw.sort.viewLayer), doubleSided, lodFade));
+            renderable.spriteMaterial->set_shader(metaball_shaders::proceduralCpuShader(surface::inView(blend, draw.sort.viewLayer, draw.target.adds), doubleSided, lodFade));
             renderable.proceduralBlendResolved = true;
         }
         if (!procedural_->bindMaterial(containerPtr, scope.instanceId, draw.proceduralMaterial, renderable.spriteMaterial))
