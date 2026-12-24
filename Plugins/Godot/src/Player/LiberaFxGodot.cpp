@@ -359,6 +359,7 @@ void uninitialize(godot::ModuleInitializationLevel level)
         metaball_shaders::releaseShaders();
         ribbon_material::releaseShaders();
         render_targets::shutdownLayers();
+        shutdownPostProcess();
         fluid_pool::shutdown(); // idle fluid grids and the shared fluid pipelines (#123)
         gpu_runtime_detail::releaseGpuPools(); // #385: chunks still waiting out their hold
         releaseSceneDepth();

@@ -4694,6 +4694,35 @@
       "timeoutSeconds": 180,
       "$comment": "The header requires Forward+ (not headless, not gl_compatibility)."
     },
+    "post_process_views_smoke": {
+      "files": [
+        {
+          "from": "pp/post-process.lfxp",
+          "to": "post-process.lfxp"
+        },
+        {
+          "from": "pp/post-process-bloom.lfxp",
+          "to": "post-process-bloom.lfxp"
+        },
+        {
+          "from": "pp/post-process-bloom-near.lfxp",
+          "to": "post-process-bloom-near.lfxp"
+        },
+        {
+          "from": "pp/no-screen.lfxp",
+          "to": "no-screen.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "$comment": "Two views of one world and Godot's glow (#387)."
+    },
     "procedural_resources_smoke": {
       "files": [
         {

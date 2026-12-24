@@ -98,7 +98,7 @@ of node: a Procedural Texture that moves is not recognized yet.
 | [Fluid texture in a decal's material](decal-renderer.md#material) | ✓ | ? | ✗\* (1) | ✓ | ✗\* (9) | ✗ (11) | ✗ (11) | ✗\* (11) |
 | [Lights](light-renderer.md) | ✗\* (12) | ✗\* (12) | ✗\* (12) | ✗\* (12) | ✗\* (12) | ✓ | △ (13) | △ (14) |
 | [Scene Depth collision](fields.md#collide-with-the-scene-scene-depth) | ✓ | ? | ✗\* | ✓ | ✓ | ✓ | ✓ | ✗\* |
-| [Post Process Screen](engine-integration.md#post-process) | ✓ | ? | ? | ✓ (15) | △ (16) | △ (16) | ✗\* (17) | ✗\* |
+| [Post Process Screen](engine-integration.md#post-process) | ✓ | ? | ? | ✓ (15) | △ (16) | ✓ | ✗\* (17) | ✗\* |
 | [Render Target: sprites](render-targets.md) | ✓ | ? | ✗\* | ✓ | ✓ | ✓ | ✓ | ? |
 | [Render Target: models, ribbons and metaballs](render-targets.md) | △ (18) | ? | ✗\* | ✓ | ✓ | ✓ | △ (19) | ? |
 | [Distortion](render-targets.md) | ✓ | ? | ✗\* | ✓ (15) | ✓ | ✓ | ✗ (17) | ✗\* |
@@ -258,7 +258,8 @@ An engine of your own states its renderers in the
 * **Post Process Screen:** Unity draws it in the built-in pipeline and in URP
   with `LiberaFxPostProcessFeature`; HDRP is not supported. Godot needs the
   Forward+ renderer: on Mobile the pass cannot write the scene colour, so it
-  is skipped with a warning. Godot does not apply the bloom change yet.
+  is skipped with a warning. The bloom change goes to the engine's own bloom:
+  Unreal, URP and Godot (its Glow) have one, the built-in pipeline does not.
 * **Render targets:** Unreal and Unity (built-in pipeline and URP with
   `LiberaFxPostProcessFeature`) draw CPU, GPU and Direct sprites with a
   Procedural or default material into their slot and run the Distortion

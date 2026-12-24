@@ -1,5 +1,5 @@
 // Post Process Screens and render targets in Godot (docs/design/post-process.md #112, #131). Every LiberaFxEffect publishes its root
-// Screens as seen by the camera it draws with (main thread, after each advance); LiberaPostProcessEffect (a
+// Screens as seen by each camera that draws it (main thread, after each advance); LiberaPostProcessEffect (a
 // CompositorEffect, after transparent and before tone mapping) merges every player's entries for its camera and
 // applies the whole block with the shared composite shader (Shader SDK post-process, Options.x = 1: Godot has no
 // native equivalent for most of the colour part). The views live in a mutex-guarded registry because the
@@ -12,22 +12,30 @@
 #include <godot_cpp/variant/rid.hpp>
 #include <godot_cpp/variant/transform3d.hpp>
 #include <atomic>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <vector>
 
 namespace godot { class Camera3D; class Compositor; class RenderingDevice; class PackedByteArray; }
 
 namespace liberafx::godot_adapter {
 namespace render_targets { class RenderTargetPass; }
 
-// Replaces everything `player` published before with its entries for `camera` (count 0 withdraws). Main thread.
-void publishPostProcessEntries(std::uint64_t player, std::uint64_t camera, const godot::Transform3D& cameraTransform,
-                               const post_process::Entry* entries, std::size_t count);
+// The Screens of one effect as one camera sees them.
+struct SeenEntries final {
+    std::uint64_t camera = 0; // ObjectID
+    std::array<post_process::Entry, 16> entries{};
+    std::size_t count = 0;
+};
+// Replaces everything `player` published before with what the cameras see (none withdraws). Main thread.
+void publishPostProcessEntries(std::uint64_t player, const std::vector<SeenEntries>& seen);
 // Removes the player's entries from every view (stop, finish, exit tree).
 void withdrawPostProcessEntries(std::uint64_t player);
 // The merged block for a drawing camera: by instance id when the effect knows it, else the published view whose
-// camera is nearest to the render transform. False when nothing takes part (skip the pass). Any thread.
+// camera is nearest to the render transform, unless a camera without entries is nearer (#387: split screen under one
+// WorldEnvironment). False when nothing takes part (skip the pass). Any thread.
 bool mergedPostProcessBlock(std::uint64_t camera, const godot::Transform3D& renderTransform, post_process::Block& block);
 // The compositor that draws `camera`, a camera in the tree: its own, else the World3D's (WorldEnvironment; shared: it draws
 // every camera of the world), else a new one put on the camera. Main thread.
@@ -37,6 +45,8 @@ auto drawingCompositor(godot::Camera3D* camera, bool& shared) -> godot::Ref<godo
 // also draws render target slots (#131): players with renderers under a Render Texture target call it too.
 void ensurePostProcessEffect(godot::Camera3D* camera);
 void registerPostProcessClasses();
+// Extension shutdown.
+void shutdownPostProcess();
 
 class LiberaPostProcessEffect final : public godot::CompositorEffect {
     GDCLASS(LiberaPostProcessEffect, godot::CompositorEffect)

@@ -112,6 +112,11 @@ internal static class PostProcessTests
         // #404: only the bloom of the engine itself, for an engine that has one that LIBERA FX can reach (Unity's URP).
         File.WriteAllBytes(Path.Combine(directory, "post-process-bloom.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
             new GraphSnapshot([Node(PostProcessLowering.KindName, Number("bloom", 2))], []) { AutoDestroyWhenIdle = false })));
+        // #387: the same bloom, gone at 15 m from the camera; and an effect without a Screen, which must not touch a camera.
+        File.WriteAllBytes(Path.Combine(directory, "post-process-bloom-near.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
+            new GraphSnapshot([Node(PostProcessLowering.KindName, Number("bloom", 2), Number("falloffStart", 5), Number("falloffEnd", 15))], []) { AutoDestroyWhenIdle = false })));
+        File.WriteAllBytes(Path.Combine(directory, "no-screen.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
+            new GraphSnapshot([Node("Time")], []) { AutoDestroyWhenIdle = false })));
         // #404: the whole radial blur and nothing else, its centre where the effect is.
         File.WriteAllBytes(Path.Combine(directory, "post-process-blur.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
             new GraphSnapshot([Node(PostProcessLowering.KindName, Number("radialBlur", 1))], []) { AutoDestroyWhenIdle = false })));

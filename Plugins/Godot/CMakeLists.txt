@@ -106,6 +106,7 @@ add_library(liberafx_godot SHARED
     src/Gpu/LiberaFxGodotGpuModelInputs.cpp
     src/Gpu/LiberaFxGodotSceneDepth.cpp
     src/Gpu/LiberaFxGodotPostProcess.cpp
+    src/Gpu/LiberaFxGodotPostProcessBloom.cpp
     src/Gpu/LiberaFxGodotPostProcessViews.cpp
     src/Gpu/LiberaFxGodotRenderTargetPass.cpp
     src/Gpu/LiberaFxGodotRenderTargetLayerPass.cpp

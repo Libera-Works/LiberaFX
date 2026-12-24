@@ -193,8 +193,7 @@ void LiberaPostProcessEffect::_render_callback(int32_t type, RenderData* data)
         }
         block = post_process::neutral(); // a distortion with no Screen: the colour part stays neutral
     }
-    // TODO(#112): Bloom (parameter 14) should raise the camera Environment's glow intensity; Godot applies glow
-    // after this callback, so it needs a main-thread Environment change (and a baseline to restore), not this pass.
+    // Bloom (parameter 14) is not here: Godot's glow comes after this callback (LiberaFxGodotPostProcessBloom).
     const auto size = buffers->get_internal_size();
     if (size.x <= 0 || size.y <= 0 || !ensurePipeline()) {
         return;
