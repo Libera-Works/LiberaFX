@@ -1166,7 +1166,7 @@
       },
       "draws": true,
       "timeoutSeconds": 900,
-      "$comment": "#428: a decal's Engine Material shows a Fluid 2D's texture on the ground, follows it, and the project's material stays as it was. Needs URP; the check saves its own URP asset with a Decal feature."
+      "$comment": "#428: a decal's Engine Material shows a Fluid 2D's texture on a wall, follows it, and the project's material stays as it was. Needs URP; the check saves its own URP asset with a Decal feature."
     },
     "LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run": {
       "pipelines": ["urp"],
