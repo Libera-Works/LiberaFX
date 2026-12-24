@@ -308,6 +308,7 @@ internal static class NumberDragTests
         }
         Require(NumberText.Read("0.3", 0.45 - 0.78, CultureInfo.InvariantCulture, out var typed) && typed == 0.3, "a typed number is taken as it is.");
         Require(!NumberText.Read("x", 1, CultureInfo.InvariantCulture, out _), "a text that is no number.");
+        Require(!NumberText.Read("NaN", double.NaN, CultureInfo.InvariantCulture, out _), "NaN is no number, also in a box without a value.");
 
         const double tail = 0.45 - 0.78;
         var (graph, node, parameter) = Card("float");

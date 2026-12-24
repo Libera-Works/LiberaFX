@@ -20,7 +20,7 @@ public static class NumberText
     public static bool Read(string? text, double stored, CultureInfo culture, out double value)
     {
         value = stored;
-        if (text == Show(stored, culture)) return true;
+        if (double.IsFinite(stored) && text == Show(stored, culture)) return true; // NaN: no value yet
         return double.TryParse(text, NumberStyles.Float, culture, out value) && double.IsFinite(value);
     }
 }
