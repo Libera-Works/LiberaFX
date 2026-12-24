@@ -114,7 +114,7 @@ public static partial class ParticleSamples
             if (name == "CpuFountain") root.System(true, 0, 300, 1.6, [.35, 1.1, 2.4, 1], size: .2, rise: 7.4, spread: 1.6, spreadUp: .8);
             // So many that one sees the surface: they stay near it and lift off slowly.
             else if (name == "CpuMeshSurface") root.System(false, 0, 1300, 2.6, [.3, .95, 1.6, 1], pointSet: MeshSurfacePointSet, size: .045, outward: .12, fall: 0);
-            else root.System(false, 256, 0, 3, [0.2, 0.65, 1, 1]);
+            else root.System(false, 256, 0, 3, [.5, 1.6, 2.5, 1], size: .36);
             if (name == "CpuMeshSurface")
             {
                 // The Attribute Graph: a procedural sphere named as a Point Set, which the particles emit from.
