@@ -109,6 +109,12 @@ A burst at the start of the particle belongs in **Initial Burst**, not in an **O
 
 A particle whose Emission graph is only Emitter Rate and Initial Burst knows when it has nothing left to emit: with **Emitter Rate** 0 the effect can [end by itself](signals-and-lifecycle.md#how-an-effect-ends) once the particles have died. Any other Emission graph, for example one with a Burst pin, counts as able to emit again, so an effect root that holds it does not end by itself. Put such a particle in a Spawnable Group with a **Life Time**, or end the effect from the game.
 
+### Particles that are already there at the start (Warmup) {#warmup}
+
+A particle system starts empty: with a rate of 30 a second and a life of 2 s, the full 60 particles are there only after 2 seconds. To start with all of them, set **Effect Warmup** in the Inspector of the root (click empty space there). **Warmup time (s)** is how many seconds of the effect are computed before its first picture. A good value is the longest **Life** in the effect; more changes nothing for a steady stream, and it costs time in the first frame.
+
+The warmup belongs to the whole effect. A particle has none of its own, GPU particles and fluids do not take part, and an effect that is lit or thrown in front of the player needs none. See [Effect Warmup](time-and-determinism.md#effect-warmup).
+
 ## Shape the emission
 
 Use these nodes in Spawn and Update:

@@ -110,6 +110,8 @@ Save, then play in the connected engine preview.
 **Check:** 120 small particles per second travel upward, curve downward and disappear after two seconds.
 They all start in the same direction because this route adds no random spread. Compare Route A's sample when adding spread and fading.
 
+Next: [make your first fire](first-fire.md), with numbers for flames, sparks and smoke.
+
 ## If the result is unexpected
 
 | Symptom | Check |

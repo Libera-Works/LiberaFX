@@ -131,6 +131,15 @@ internal static class EditorDocumentationCapture
                 graph.EnterLayer(GraphLayer.Effect);
                 graph.EnterGraph(graph.Nodes.Single(node => node.Name == "Shock wave"));
             }, typeof(GraphEditorView), "render-targets-flow", trim: false);
+            // first-fire.md: Spawn and Update of the layer Flames, wired, with the names of the modules (#466).
+            (window.Width, window.Height) = (2300, 1300);
+            foreach (var stage in new[] { "Spawn", "Update" })
+                CaptureScreen("ReferenceFire", graph =>
+                {
+                    graph.EnterLayer(GraphLayer.Effect);
+                    graph.EnterGraph(graph.Nodes.Single(node => node.Name == "Flames"));
+                    graph.EnterGraph(graph.Nodes.Single(node => node.Name == stage));
+                }, typeof(GraphEditorView), $"first-fire-{stage.ToLowerInvariant()}", trim: false, frame: true);
             // fields.md: the World Field graph of FieldSmokeSwirl, the four Fields and their sum.
             (window.Width, window.Height) = (1800, 1270);
             CaptureScreen("FieldSmokeSwirl", graph => graph.EnterLayer(GraphLayer.Field), typeof(GraphEditorView), "field-smoke-swirl");
@@ -139,7 +148,7 @@ internal static class EditorDocumentationCapture
             main.ActivateDocument(fireworks);
         }
 
-        void CaptureScreen(string sampleName, Action<GraphWorkspaceViewModel> open, Type viewType, string name, bool trim = true)
+        void CaptureScreen(string sampleName, Action<GraphWorkspaceViewModel> open, Type viewType, string name, bool trim = true, bool frame = false)
         {
             var path = Path.Combine(FindRepository(), "Editor", "Assets", "Samples", sampleName + ".lfxproj");
             var document = main.Documents.FirstOrDefault(item => string.Equals(item.Workspace.ProjectFilePath, path, StringComparison.OrdinalIgnoreCase));
@@ -160,6 +169,7 @@ internal static class EditorDocumentationCapture
             if (view is GraphEditorView flow)
                 foreach (var scroll in flow.GetVisualDescendants().OfType<ScrollViewer>().Where(item => item.Name == "FlowContent"))
                     scroll.ScrollToEnd();
+            if (frame) ((GraphEditorView)view).FrameAll();
             Save(view, name, trim);
             graph.ShowRootOverview();
         }

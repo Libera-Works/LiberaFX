@@ -24,6 +24,11 @@
           "path": "first-fountain.html",
           "en": "Make a fountain",
           "ja": "最初の噴水を作る"
+        },
+        {
+          "path": "first-fire.html",
+          "en": "Make a fire",
+          "ja": "最初の火を作る"
         }
       ]
     },
