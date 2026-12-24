@@ -4551,6 +4551,7 @@
         "Plugins/Unity/Runtime/Resources/LiberaMetaball.shader",
         "Tests/MetaballRendererTests.cs",
         "Core/tests/Renderer/Metaball/MetaballMesherTests.cpp",
+        "Core/tests/Renderer/Metaball/MetaballSurfaceTests.cpp",
         "Core/tests/Renderer/Metaball/MetaballInteropTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaMetaballTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaMetaballRhiTests.cpp",
@@ -4562,7 +4563,7 @@
       "dependsOn": ["render-graph", "cpu-particles", "gpu-particles"],
       "tests": {
         "dotnet": ["--metaball"],
-        "ctest": ["liberafx_metaball_mesher_tests", "liberafx_metaball_interop_tests"],
+        "ctest": ["liberafx_metaball_mesher_tests", "liberafx_metaball_surface_tests", "liberafx_metaball_interop_tests"],
         "unreal": ["Libera.Runtime.Spawnable.MetaballFixtures", "Libera.Runtime.Spawnable.MetaballRealRhi"],
         "godot": ["metaball_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaMetaballVerification.Run"]

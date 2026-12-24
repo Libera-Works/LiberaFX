@@ -143,6 +143,22 @@ func run() -> void:
 		return
 	if not await capture_surface("direct", "res://direct-metaball.lfxp", direct):
 		return
+	# #499: two renderers with the same balls have one surface; the second never builds, and both draw it.
+	var pair: Variant = ClassDB.instantiate("LiberaFxEffect")
+	root.add_child(pair)
+	if not check(pair._play_package(FileAccess.get_file_as_bytes("res://shared-metaball.lfxp")) == 0, "Play two renderers of one surface"):
+		return
+	for frame in 20:
+		await process_frame
+	var both: Array = pair.get_render_stats().get("cpu_metaballs", [])
+	if not check(both.size() == 2 and both[0]["triangles"] > 0 and both[1]["triangles"] == both[0]["triangles"]
+			and both[1]["aabb"] == both[0]["aabb"], "Two renderers draw the same surface: " + str(both)):
+		return
+	if not check(both[0]["builds"] > 5 and both[1]["builds"] == 0,
+			"One surface is meshed for both: " + str(both[0]["builds"]) + " and " + str(both[1]["builds"])):
+		return
+	if not await capture_surface("shared", "res://shared-metaball.lfxp", pair):
+		return
 	if not check(FileAccess.file_exists(METABALL_INCLUDE), "Stage shaders/libera_metaball.gdshaderinc at " + METABALL_INCLUDE):
 		return
 	if not await capture_engine_material(true):

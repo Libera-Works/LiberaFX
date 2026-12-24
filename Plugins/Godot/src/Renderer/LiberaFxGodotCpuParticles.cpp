@@ -162,6 +162,7 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         return Result::InvalidBinary;
     }
     scopeDraws_ = &draws; // #265: Sort Group stacks
+    scopeCpuRenderables_ = &renderables;
     for (auto index = std::size_t{}; index < draws.size(); ++index) {
         const auto& draw = draws[index];
         auto& renderable = renderables[index];

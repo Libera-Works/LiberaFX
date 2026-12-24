@@ -7,6 +7,7 @@
 #include "LiberaSpawnableRenderStateImpl.h"
 #include "LiberaSharedMaterials.h"
 #include "LiberaProceduralMaterial.h"
+#include "Transport/LiberaTaskScheduler.h"
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
 
 bool FLiberaSpawnableRenderState::FImpl::ReadCpuMetaball(const liberafx::draw::Draw& description,
@@ -103,6 +104,8 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnCpuMetaball(const FCpuParticleDraw
     batch.MetaballMaterial.Reset(material);
     return true;
 }
+
+uint64 FLiberaSpawnableRenderState::MetaballBuilds = 0;
 
 bool FLiberaSpawnableRenderState::FImpl::UpdateCpuMetaball(FInstance& instance, const FCpuParticleDraw& system,
     LiberaCpuParticleRendering::FBatch& batch, int32 count)
@@ -236,7 +239,15 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuMetaball(FInstance& instance, 
         batch.MetaballPrimitive->SetVisible(batch.bMetaballSurface);
         return true;
     }
-    const auto mesh = liberafx::metaball::BuildMesh(spheres.GetData(), static_cast<std::size_t>(spheres.Num()), settings);
+    // #499: a second renderer with the same balls (colour and Distortion of one system) uses the surface of the first one.
+    if (LastMetaballFrom.mustBuild(spheres.GetData(), static_cast<std::size_t>(spheres.Num()), settings, nullptr, 0))
+    {
+        LastMetaball = liberafx::metaball::BuildMesh(spheres.GetData(), static_cast<std::size_t>(spheres.Num()), settings,
+            FLiberaTaskScheduler::GetGameThreads());
+        LastMetaballFrom.built();
+        ++FLiberaSpawnableRenderState::MetaballBuilds;
+    }
+    const auto& mesh = LastMetaball;
 
     // The proxy swapped its previous arrays into these with the last upload; reuse them once it ran.
     batch.MetaballFence.Wait();

@@ -27,7 +27,7 @@ namespace LiberaFx.Unity.Editor
         static LiberaFxEffect effect;
         static Camera camera;
         static int startFrame;
-        static int phase;
+        static int phase, oneUploads;
         static string directory;
         static string report = "";
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "metaball-verification.txt");
@@ -99,18 +99,33 @@ namespace LiberaFx.Unity.Editor
                     Require(statistics.activeSubmissions > 0, "The CPU metaball renderer has its submission.");
                     // #492: the balls of the first sample move and are meshed each frame; the Direct one rests and is meshed once.
                     if (phase == 0)
-                        Require(statistics.geometryUploads > 1 && statistics.uploadedVertices > 0 && statistics.uploadedVertices % 3 == 0,
-                            "The CPU metaball surface mesh has whole triangles (" + statistics.uploadedVertices + " vertices in " + statistics.geometryUploads + " uploads).");
+                    {
+                        oneUploads = statistics.geometryUploads;
+                        Require(statistics.geometryUploads > 1 && statistics.uploadedVertices > 0,
+                            "The CPU metaball surface mesh has vertices (" + statistics.uploadedVertices + " vertices in " + statistics.geometryUploads + " uploads).");
+                    }
+                    else if (phase == 3)
+                    {
+                        // #499: two renderers with the same balls draw one mesh: as many uploads as the one renderer of phase 0, not twice.
+                        Require(statistics.activeSubmissions == 2 && statistics.geometryUploads > 1 && statistics.geometryUploads * 2 < oneUploads * 3,
+                            "Two renderers of one surface: " + statistics.activeSubmissions + " submissions, " + statistics.geometryUploads + " uploads, one renderer " + oneUploads + ".");
+                    }
                     else
                         Require(statistics.geometryUploads == 1,
                             "A metaball at rest is uploaded once (" + statistics.geometryUploads + " uploads).");
                     var coverage = Coverage();
                     Require(coverage > 50, "The camera sees the CPU metaball surface (" + coverage + " pixels).");
-                    report += (phase == 0 ? "cpu" : "direct") + " uploadedVertices=" + statistics.uploadedVertices + " uploads=" + statistics.geometryUploads + " coverage=" + coverage + "\n";
+                    report += (phase == 0 ? "cpu" : phase == 3 ? "shared" : "direct") + " uploadedVertices=" + statistics.uploadedVertices + " uploads=" + statistics.geometryUploads + " coverage=" + coverage + "\n";
                     effect.Stop();
                     Require(Coverage(true) < 10, "Stop clears the surface pixels.");
                     UnityEngine.Object.Destroy(effect.gameObject);
                     if (phase == 2)
+                    {
+                        phase = 3;
+                        Start(Path.Combine(directory, "shared-metaball.lfxp"), null);
+                        return;
+                    }
+                    if (phase == 3)
                     {
                         File.WriteAllText(ResultPath, report + "PASS: Unity draws CPU, GPU and Direct metaball surfaces; Stop clears each\n");
                         Finish(null);

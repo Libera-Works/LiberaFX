@@ -3895,6 +3895,10 @@
           "to": "direct-metaball.lfxp"
         },
         {
+          "from": "metaball/shared-metaball.lfxp",
+          "to": "shared-metaball.lfxp"
+        },
+        {
           "from": "metaball/gpu-metaball-engine.lfxp",
           "to": "gpu-metaball-engine.lfxp"
         }

@@ -40,6 +40,20 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_metaball_memory_must_
     const float* spheres, uint32_t count, float isoLevel, float voxelSize, int32_t maxGridResolution,
     const double* place, uint32_t placeCount, uint32_t* mustBuild);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_metaball_memory_built(LiberaMetaballMemoryHandle memory);
+/* #499. The surface of the last must_build, with vertices that its triangles share: build makes it and gives its size, read
+   copies it (12 floats a vertex as in libera_metaball_build, three indices a triangle in the same order) and frees it in the
+   memory. set_threads: a large surface uses these threads of the game (null: the calling thread only), with the same bits.
+   same: *isSame is 1 when other is built from the very same balls, settings and place, so that this surface can be drawn
+   with the mesh of the other one. */
+struct LiberaThreads; /* Playback.h */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_metaball_memory_set_threads(LiberaMetaballMemoryHandle memory,
+    const struct LiberaThreads* threads);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_metaball_memory_build(LiberaMetaballMemoryHandle memory,
+    uint32_t* vertexCount, uint32_t* indexCount);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_metaball_memory_read(LiberaMetaballMemoryHandle memory,
+    float* vertices, uint32_t vertexCapacity, uint32_t* indices, uint32_t indexCapacity);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_metaball_memory_same(LiberaMetaballMemoryHandle memory,
+    LiberaMetaballMemoryHandle other, uint32_t* isSame);
 /* The Marching Cubes triangle table the GPU Metaball kernels read (TriTable buffer): 4096 int32
    (256 cases x 16 edge indices, -1 terminated). capacity is in int32s. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_metaball_tri_table(int32_t* table, uint32_t capacity);

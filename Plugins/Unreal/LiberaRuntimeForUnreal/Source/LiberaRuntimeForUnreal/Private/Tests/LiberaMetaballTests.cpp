@@ -6,6 +6,7 @@
 // (the CPU batch releases its upload arrays after the primitive; the GPU surface after its render command).
 
 #include "LiberaSpawnableAsset.h"
+#include "LiberaSpawnableRenderState.h"
 #include "LiberaTestSkip.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaGpuEffectRuntime.h"
@@ -75,7 +76,10 @@ bool FLiberaMetaballFixtureTest::RunTest(const FString&)
             AddError(component->LastError);
             return false;
         }
-        for (auto frame = 0; frame < 5; ++frame) step(1.0f / 30.0f);
+        for (auto frame = 0; frame < 4; ++frame) step(1.0f / 30.0f);
+        const auto builtBefore = FLiberaSpawnableRenderState::MetaballBuilds;
+        step(1.0f / 30.0f);
+        const auto built = FLiberaSpawnableRenderState::MetaballBuilds - builtBefore;
         TestEqual(FString::Printf(TEXT("%s plays without a renderer error"), name), component->LastResult, ELiberaRuntimeResult::Ok);
         if (!component->LastError.IsEmpty()) AddError(component->LastError);
         if (gpu)
@@ -100,8 +104,9 @@ bool FLiberaMetaballFixtureTest::RunTest(const FString&)
             auto objects = 0, primitives = 0, opaque = 0, batches = 0, live = 0, capacity = 0;
             auto sent = uint64{};
             component->GetNativeRenderSubmissionStats(objects, primitives, opaque, batches, live, capacity, sent);
-            TestEqual(FString::Printf(TEXT("%s has one surface"), name), primitives, 1);
+            TestEqual(FString::Printf(TEXT("%s: a surface for each renderer"), name), primitives, FCString::Strstr(name, TEXT("shared")) ? 2 : 1);
             const auto rests = FCString::Strstr(name, TEXT("direct")) != nullptr;
+            TestEqual(FString::Printf(TEXT("%s: surfaces built in the last frame"), name), built, rests ? uint64{0} : uint64{1});
             TestTrue(FString::Printf(TEXT("%s: %llu bytes sent in the last frame"), name, sent),
                 rests ? sent == 0 : sent > sizeof(FDynamicMeshVertex) * 3);
         }
@@ -112,6 +117,7 @@ bool FLiberaMetaballFixtureTest::RunTest(const FString&)
         return true;
     };
     auto success = run(TEXT("cpu-metaball"), false);
+    success &= run(TEXT("shared-metaball"), false); // #499: two renderers, one build
     success &= run(TEXT("direct-metaball"), false);
     if (GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5)
         LiberaTestSkip::Skip(*this, TEXT("rhi:sm5"), TEXT("the GPU metaball half needs a real SM5 GPU"));

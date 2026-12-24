@@ -697,7 +697,7 @@ Metaball Renderer smoke (CPU and GPU, needs LIBERAFX_GODOT_TEST_HOOKS and a
 Vulkan device): write the fixtures with
 `dotnet run --project Tests -- --metaball-fixture <dir>`, copy
 `cpu-metaball.lfxp`, `gpu-metaball.lfxp`, `gpu-metaball-engine.lfxp`,
-`direct-metaball.lfxp` and `Tests\metaball_smoke.gd` to the scratch project and
+`direct-metaball.lfxp`, `shared-metaball.lfxp` and `Tests\metaball_smoke.gd` to the scratch project and
 `shaders\libera_metaball.gdshaderinc` to `addons\liberafx\shaders`, and run:
 
   --path C:\LiberaBuild\Smoke --rendering-method forward_plus --rendering-driver vulkan --script res://metaball_smoke.gd --quit-after 120

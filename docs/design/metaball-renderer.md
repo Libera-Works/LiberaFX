@@ -68,6 +68,8 @@ For each active particle $i$ with center $c_i$, radius $r_i > 0$, weight $w_i > 
   Render Graph, the settings and what the host works into the vertices (its basis). Each engine asks `mustBuild` first and
   neither builds nor uploads when every bit is the same. A Render Graph that reads the camera changes the balls, so such a
   surface follows the camera as before. C ABI: `libera_metaball_memory_*`.
+- One surface for several renderers (#499): when an earlier CPU metaball of the same scope has the same balls, settings and place (`SurfaceMemory::sameAs`), Godot and Unity draw its mesh (one build, one upload) and Unreal takes its Core mesh (one build; each scene proxy has GPU buffers of its own, so the upload stays). A mesh that two renderers draw is not written again by the borrower.
+- The adapters give the game's threads to `BuildMesh` (docs/design/thread-provider.md); the bits do not depend on them.
 - Covered by native `ctest` in `Core/tests/Renderer/Metaball/MetaballMesherTests.cpp` and `MetaballSurfaceTests.cpp` (the same surface as summing every ball at every point and looking at every cell).
 
 ### 4.4 Shader SDK (GPU Metaball)
@@ -86,7 +88,7 @@ For each active particle $i$ with center $c_i$, radius $r_i > 0$, weight $w_i > 
 - Generated for Unreal (`.usf`), Unity (`.compute`), and Godot (`.h` GLSL) via `LiberaFxConverter shaders`.
 
 ### 4.5 Engine Glue (Unreal → Godot → Unity)
-Every engine: the CPU renderer evaluates the Render Graph with the Draw Matrix and the Render View, builds the mesh with Core (`BuildMesh`, or `libera_metaball_build` from C#) and draws it with the Material pin: an Engine Material (textures, inputs and Fluid generated textures), a Procedural Material, or the built-in surface. The GPU renderer runs its Render Graph, the seven SDK kernels and a small engine glue pass, then draws indirectly with no readback.
+Every engine: the CPU renderer evaluates the Render Graph with the Draw Matrix and the Render View, builds the mesh with Core (`BuildMesh`, or `libera_metaball_memory_build` from C#) and draws it with the Material pin: an Engine Material (textures, inputs and Fluid generated textures), a Procedural Material, or the built-in surface. The GPU renderer runs its Render Graph, the seven SDK kernels and a small engine glue pass, then draws indirectly with no readback.
 - **Unreal**:
   - CPU: `FLiberaNativeRibbonPrimitive` dynamic mesh (host space). Engine Materials need no instanced-mesh usage flag. The batch's upload arrays and fence are declared before the primitive so the primitive is removed first.
   - GPU: `ULiberaGpuEffectRuntime::WriteMetaballSurface` (one render command a frame after the simulation) → `LiberaGpuMetaballVertexWriter.usf` copies the SDK vertices into `FLocalVertexFactory` buffers and writes `FRHIDrawIndexedIndirectParameters`; `FLiberaGpuMetaballSurface::Draw` submits an indirect mesh batch over an identity index buffer. World-size bounds (the extent is only known on the GPU).

@@ -29,6 +29,12 @@ struct Box final {
     std::array<double, 3> extent{};
     // #128: the scope's Render View; a Camera box of another view follows the camera that draws it.
     godot::String view = "Game";
+
+    bool operator==(const Box& other) const
+    {
+        return present == other.present && fixed == other.fixed && camera == other.camera && padding == other.padding &&
+            center == other.center && extent == other.extent && view == other.view;
+    }
 };
 
 // The scope owner's frame: its host transform (the nearest Node3D at or above the effect, the sort anchor's node)

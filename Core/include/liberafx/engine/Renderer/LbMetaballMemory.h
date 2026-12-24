@@ -19,12 +19,7 @@ public:
     {
         static_assert(sizeof(Sphere) == 9 * sizeof(float) && sizeof(Settings) == 3 * sizeof(float),
             "the records have no padding, so their bytes can be compared");
-        const auto same = [](const auto& kept, const auto* given, std::size_t length) {
-            return kept.size() == length && (length == 0 || std::memcmp(kept.data(), given, length * sizeof(*given)) == 0);
-        };
-        if (built_ && std::memcmp(&settings_, &settings, sizeof(Settings)) == 0 && same(place_, place, placeCount) &&
-            same(spheres_, spheres, count))
-            return false;
+        if (builtFrom(spheres, count, settings, place, placeCount)) return false;
         built_ = false;
         settings_ = settings;
         if (placeCount) place_.assign(place, place + placeCount);
@@ -37,7 +32,27 @@ public:
     /// The host has the surface of the last mustBuild. Without this call the next mustBuild says true.
     void built() noexcept { built_ = true; }
 
+    /// True when the other surface has its mesh and is built from the very same: this one can be drawn with it (#499).
+    auto sameAs(const SurfaceMemory& other) const -> bool
+    {
+        return other.builtFrom(spheres_.data(), spheres_.size(), settings_, place_.data(), place_.size());
+    }
+
+    /// What the last mustBuild was asked about.
+    const std::vector<Sphere>& spheres() const noexcept { return spheres_; }
+    const Settings& settings() const noexcept { return settings_; }
+
 private:
+    auto builtFrom(const Sphere* spheres, std::size_t count, const Settings& settings, const double* place,
+        std::size_t placeCount) const -> bool
+    {
+        const auto same = [](const auto& kept, const auto* given, std::size_t length) {
+            return kept.size() == length && (length == 0 || std::memcmp(kept.data(), given, length * sizeof(*given)) == 0);
+        };
+        return built_ && std::memcmp(&settings_, &settings, sizeof(Settings)) == 0 && same(place_, place, placeCount) &&
+            same(spheres_, spheres, count);
+    }
+
     std::vector<Sphere> spheres_;
     std::vector<double> place_;
     Settings settings_{};

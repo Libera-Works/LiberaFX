@@ -485,6 +485,7 @@ private:
     bool scopeStacked_ = false;
     // #265: the CPU draws of the scope being updated (Sort Group stacks) and the camera it is evaluated for (host).
     const std::vector<CpuParticleDraw>* scopeDraws_ = nullptr;
+    const std::vector<CpuParticleRenderInstance>* scopeCpuRenderables_ = nullptr; // #499: the scope being updated
     godot::Vector3 spriteCamera_;
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
 public:

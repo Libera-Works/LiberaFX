@@ -257,6 +257,11 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
         {
             return Fail(TEXT("CPU particle batches do not match their definitions."));
         }
+        ON_SCOPE_EXIT
+        {
+            LastMetaballFrom = {};
+            LastMetaball = {};
+        };
         for (auto systemIndex = 0; systemIndex < instance->Definition->CpuParticles.Num(); ++systemIndex)
         {
             const auto& system = instance->Definition->CpuParticles[systemIndex];

@@ -139,7 +139,12 @@ namespace LiberaFx.Unity
     {
         private IntPtr handle;
 
-        internal LiberaFxMetaballMemory() => Check(LiberaFxMetaballNative.libera_metaball_memory_create(out handle));
+        internal LiberaFxMetaballMemory()
+        {
+            Check(LiberaFxMetaballNative.libera_metaball_memory_create(out handle));
+            var threads = NativeThreads.Workers(); // #499: a large surface is built on Unity's workers
+            Check(LiberaFxMetaballNative.libera_metaball_memory_set_threads(handle, ref threads));
+        }
 
         // place: what else is worked into the vertices.
         internal bool MustBuild(float[] spheres, int count, LiberaFxPreparedCpuParticleRenderer definition, double[] place)
@@ -150,6 +155,24 @@ namespace LiberaFx.Unity
         }
 
         internal void Built() => Check(LiberaFxMetaballNative.libera_metaball_memory_built(handle));
+
+        // The surface of the last MustBuild: 12 floats a vertex, three indices a triangle. The arrays grow.
+        internal void Build(ref float[] vertices, ref uint[] indices, out int vertexCount, out int indexCount)
+        {
+            Check(LiberaFxMetaballNative.libera_metaball_memory_build(handle, out var vertexTotal, out var indexTotal));
+            vertexCount = checked((int)vertexTotal);
+            indexCount = checked((int)indexTotal);
+            LiberaFxReusedArrays.Grow(ref vertices, checked(vertexCount * 12));
+            LiberaFxReusedArrays.Grow(ref indices, indexCount);
+            Check(LiberaFxMetaballNative.libera_metaball_memory_read(handle, vertices, vertexTotal, indices, indexTotal));
+        }
+
+        // The other surface is built from the very same balls, settings and place.
+        internal bool SameAs(LiberaFxMetaballMemory other)
+        {
+            Check(LiberaFxMetaballNative.libera_metaball_memory_same(handle, other.handle, out var same));
+            return same != 0;
+        }
 
         public void Dispose()
         {
@@ -173,8 +196,14 @@ namespace LiberaFx.Unity
         // spheres: count x 9 floats (position 3, radius, weight, color 4). vertices: 12 floats a vertex
         // (position 3, normal 3, uv 2, color 4), three a triangle, in the spheres' space.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_metaball_build([In] float[] spheres, uint count, float isoLevel,
-            float voxelSize, int maxGridResolution, [Out] float[] vertices, uint vertexCapacity, out uint vertexCount);
+        internal static extern NativeResult libera_metaball_memory_set_threads(IntPtr memory, ref NativeThreads threads);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_metaball_memory_build(IntPtr memory, out uint vertexCount, out uint indexCount);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_metaball_memory_read(IntPtr memory, [Out] float[] vertices, uint vertexCapacity,
+            [Out] uint[] indices, uint indexCapacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_metaball_memory_same(IntPtr memory, IntPtr other, out uint isSame);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_metaball_memory_create(out IntPtr memory);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]

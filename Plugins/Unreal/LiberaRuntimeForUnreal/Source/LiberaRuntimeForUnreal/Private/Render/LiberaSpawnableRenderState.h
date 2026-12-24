@@ -65,6 +65,7 @@ public:
     void GetNativeRenderSubmissionStats(int32& logicalRenderObjects, int32& nativePrimitives,
         int32& opaqueBatches, int32& cpuParticleBatches, int32& liveCpuParticles,
         int32& allocatedInstanceCapacity, uint64& submittedBytes) const;
+    static uint64 MetaballBuilds; // #499 (tests): CPU metaball surfaces that Core built, in all effects (game thread)
     void GetNativeDraws(TArray<FLiberaNativeDrawInfo>& draws) const;
     // #88 (tests): every particle-topology Ribbon renderer's vertices (as floats, in draw order) and where they were built.
     void GetTopologyRibbons(TArray<float>& vertices, int64& computeUpdates, int64& cpuUpdates, int32& lastFallback) const;

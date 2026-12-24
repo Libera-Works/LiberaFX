@@ -1,3 +1,4 @@
+#include "LbInteropThreads.h"
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Renderer/LbMetaballMemory.h"
 #include "liberafx/engine/Renderer/LbMetaballMesher.h"
@@ -54,6 +55,8 @@ struct LiberaMetaballMemory
 {
     liberafx::metaball::SurfaceMemory memory;
     std::vector<liberafx::metaball::Sphere> spheres;
+    liberafx::metaball::Mesh mesh;
+    liberafx::Threads threads;
 };
 
 LiberaResult LIBERA_INTEROP_CALL libera_metaball_memory_create(LiberaMetaballMemoryHandle* memory)
@@ -93,6 +96,65 @@ LiberaResult LIBERA_INTEROP_CALL libera_metaball_memory_built(LiberaMetaballMemo
 {
     if (!memory) return LIBERA_INVALID_HANDLE;
     memory->memory.built();
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_metaball_memory_set_threads(LiberaMetaballMemoryHandle memory, const LiberaThreads* threads)
+{
+    if (!memory) return LIBERA_INVALID_HANDLE;
+    try
+    {
+        return liberafx::interop_detail::toThreads(threads, memory->threads);
+    }
+    catch (const std::bad_alloc&)
+    {
+        return LIBERA_INSUFFICIENT_WORK;
+    }
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_metaball_memory_build(LiberaMetaballMemoryHandle memory, uint32_t* vertexCount,
+    uint32_t* indexCount)
+{
+    if (!memory) return LIBERA_INVALID_HANDLE;
+    if (!vertexCount || !indexCount) return LIBERA_INVALID_ARGUMENT;
+    *vertexCount = *indexCount = 0;
+    try
+    {
+        const auto& balls = memory->memory.spheres();
+        memory->mesh = liberafx::metaball::BuildMesh(balls.data(), balls.size(), memory->memory.settings(), memory->threads);
+        *vertexCount = static_cast<uint32_t>(memory->mesh.vertices.size());
+        *indexCount = static_cast<uint32_t>(memory->mesh.indices.size());
+        return LIBERA_OK;
+    }
+    catch (const std::bad_alloc&)
+    {
+        return LIBERA_INSUFFICIENT_WORK;
+    }
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_metaball_memory_read(LiberaMetaballMemoryHandle memory, float* vertices,
+    uint32_t vertexCapacity, uint32_t* indices, uint32_t indexCapacity)
+{
+    static_assert(sizeof(liberafx::metaball::Vertex) == 12 * sizeof(float), "position, normal, uv and color, as documented");
+    if (!memory) return LIBERA_INVALID_HANDLE;
+    const auto& mesh = memory->mesh;
+    if (vertexCapacity < mesh.vertices.size() || indexCapacity < mesh.indices.size()) return LIBERA_INSUFFICIENT_WORK;
+    if (!mesh.indices.empty())
+    {
+        if (!vertices || !indices) return LIBERA_INVALID_ARGUMENT;
+        std::memcpy(vertices, mesh.vertices.data(), mesh.vertices.size() * sizeof(liberafx::metaball::Vertex));
+        std::memcpy(indices, mesh.indices.data(), mesh.indices.size() * sizeof(uint32_t));
+    }
+    memory->mesh = {};
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_metaball_memory_same(LiberaMetaballMemoryHandle memory, LiberaMetaballMemoryHandle other,
+    uint32_t* isSame)
+{
+    if (!memory || !other) return LIBERA_INVALID_HANDLE;
+    if (!isSame) return LIBERA_INVALID_ARGUMENT;
+    *isSame = memory->memory.sameAs(other->memory) ? 1u : 0u;
     return LIBERA_OK;
 }
 

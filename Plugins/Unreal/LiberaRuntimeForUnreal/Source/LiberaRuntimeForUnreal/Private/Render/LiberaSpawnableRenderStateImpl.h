@@ -838,6 +838,9 @@ struct FLiberaSpawnableRenderState::FImpl
     UMaterialInstanceDynamic* MakeMetaballMaterial(const FCpuParticleDraw& system);
     bool UpdateCpuMetaball(FInstance& instance, const FCpuParticleDraw& system,
         LiberaCpuParticleRendering::FBatch& batch, int32 count);
+    // #499: the surface built last in the scope being updated, for the next renderer with the same balls.
+    liberafx::metaball::SurfaceMemory LastMetaballFrom;
+    liberafx::metaball::Mesh LastMetaball;
     // #171 CPU Decal Renderer (LiberaSpawnableRenderCpuDecals.cpp).
     bool ReadCpuDecal(const liberafx::draw::Draw& description, FCpuParticleDraw& draw);
     bool SpawnCpuDecal(const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);

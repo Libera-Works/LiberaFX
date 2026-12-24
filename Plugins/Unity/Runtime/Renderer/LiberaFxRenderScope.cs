@@ -180,11 +180,16 @@ namespace LiberaFx.Unity
                             node, instanceId, renderParent.gameObject.scene));
                     }
                 }
+                var metaballs = new List<LiberaFxCpuMetaballRenderer>();
                 foreach (var cpuParticle in prepared.cpuParticles)
                 {
                     scope.cpuParticleRenderers.Add(
                         LiberaFxCpuParticleRenderInstance.Create(
                             renderParent, cpuParticle, statistics, scope.proceduralResources, Resolve, metresPerUnit));
+                    var metaball = scope.cpuParticleRenderers[scope.cpuParticleRenderers.Count - 1].Metaball;
+                    if (metaball == null) continue;
+                    metaball.Earlier = metaballs.ToArray(); // #499
+                    metaballs.Add(metaball);
                 }
                 var drawBoxes = prepared.gpuPrograms.Length == 0 ? null : renderParent.GetComponentInParent<LiberaFxEffect>(true)?.DrawBoxes;
                 foreach (var gpu in prepared.gpuPrograms)

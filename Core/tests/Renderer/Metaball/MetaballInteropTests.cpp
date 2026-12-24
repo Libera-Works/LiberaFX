@@ -55,6 +55,33 @@ int main() {
     LIBERAFX_CHECK(libera_metaball_memory_must_build(nullptr, spheres, 1, 0.5f, 0.1f, 32, nullptr, 0, &must) == LIBERA_INVALID_HANDLE);
     LIBERAFX_CHECK(libera_metaball_memory_must_build(memory, nullptr, 1, 0.5f, 0.1f, 32, nullptr, 0, &must) == LIBERA_INVALID_ARGUMENT);
     LIBERAFX_CHECK(libera_metaball_memory_built(nullptr) == LIBERA_INVALID_HANDLE);
+
+    // #499: the surface with shared vertices, its threads, and the question whether two surfaces are the same.
+    LIBERAFX_CHECK(ask(spheres, 2, 0.5f) == 1);
+    LiberaThreads threads{};
+    threads.structSize = sizeof(threads);
+    LIBERAFX_CHECK(libera_metaball_memory_set_threads(memory, &threads) == LIBERA_OK && libera_metaball_memory_set_threads(memory, nullptr) == LIBERA_OK);
+    threads.workerThreads = 12345;
+    LIBERAFX_CHECK(libera_metaball_memory_set_threads(memory, &threads) == LIBERA_INVALID_HANDLE);
+    uint32_t vertexCount = 0, indexCount = 0;
+    LIBERAFX_CHECK(libera_metaball_memory_build(memory, &vertexCount, &indexCount) == LIBERA_OK);
+    LIBERAFX_CHECK(vertexCount == reference.vertices.size() && indexCount == reference.indices.size());
+    std::vector<uint32_t> indices(indexCount);
+    LIBERAFX_CHECK(libera_metaball_memory_read(memory, vertices.data(), vertexCount - 1, indices.data(), indexCount) == LIBERA_INSUFFICIENT_WORK);
+    LIBERAFX_CHECK(libera_metaball_memory_read(memory, vertices.data(), vertexCount, nullptr, indexCount) == LIBERA_INVALID_ARGUMENT);
+    LIBERAFX_CHECK(libera_metaball_memory_read(memory, vertices.data(), vertexCount, indices.data(), indexCount) == LIBERA_OK);
+    LIBERAFX_CHECK(indices == reference.indices && vertices[0] == reference.vertices[0].position[0]);
+    LiberaMetaballMemoryHandle other = nullptr;
+    uint32_t same = 7;
+    LIBERAFX_CHECK(libera_metaball_memory_create(&other) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_metaball_memory_must_build(other, spheres, 2, 0.5f, 0.1f, 32, place, 2, &must) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_metaball_memory_same(memory, other, &same) == LIBERA_OK && same == 0); // the other has no mesh yet
+    LIBERAFX_CHECK(libera_metaball_memory_built(other) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_metaball_memory_same(memory, other, &same) == LIBERA_OK && same == 1);
+    LIBERAFX_CHECK(ask(spheres, 1, 0.5f) == 1 && libera_metaball_memory_same(memory, other, &same) == LIBERA_OK && same == 0);
+    LIBERAFX_CHECK(libera_metaball_memory_same(memory, nullptr, &same) == LIBERA_INVALID_HANDLE);
+    LIBERAFX_CHECK(libera_metaball_memory_build(nullptr, &vertexCount, &indexCount) == LIBERA_INVALID_HANDLE);
+    libera_metaball_memory_destroy(other);
     libera_metaball_memory_destroy(memory);
     libera_metaball_memory_destroy(nullptr);
     std::printf("MetaballInteropTests passed.\n");

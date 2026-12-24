@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Samples;
 using LiberaFx.Services.Sprite;
@@ -63,7 +64,20 @@ public static class MetaballRendererTests
             ParticleSamples.SaveAsync(source, sample).GetAwaiter().GetResult();
             File.WriteAllBytes(Path.Combine(directory, file + ".lfxp"), EffectBinary.Compile(ParticleSamples.Create(sample)));
         }
+        File.WriteAllBytes(Path.Combine(directory, "shared-metaball.lfxp"), EffectBinary.Compile(SharedSample()));
         File.WriteAllBytes(Path.Combine(directory, "gpu-metaball-engine.lfxp"), EffectBinary.Compile(GpuEngineMaterialSample()));
+    }
+
+    // #499: two CPU Metaball Renderers with the same values on one system: an engine builds and sends one surface for both.
+    public static GraphSnapshot SharedSample()
+    {
+        var graph = ParticleSamples.Create("CpuMetaball");
+        var system = graph.Nodes.Single(node => node.ChildGraph?.Nodes.Any(IsRenderer) == true);
+        var second = GroupCompilationResolver.Clone(new([system.ChildGraph!.Nodes.Single(IsRenderer)], []), Guid.NewGuid(), out _).Nodes[0];
+        var child = system.ChildGraph with { Nodes = [.. system.ChildGraph.Nodes, second with { X = second.X + 320 }] };
+        return graph with { Nodes = [.. graph.Nodes.Select(node => node.Id == system.Id ? node with { ChildGraph = child } : node)] };
+
+        static bool IsRenderer(GraphNodeSnapshot node) => GraphNodeDefinition.Find(node.Kind)?.TypeName == "CpuParticleMetaballRenderer";
     }
 
     /// <summary>The material path the engine smokes bind for <see cref="GpuEngineMaterialSample"/>.</summary>

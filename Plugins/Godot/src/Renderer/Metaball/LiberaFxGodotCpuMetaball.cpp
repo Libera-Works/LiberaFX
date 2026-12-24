@@ -15,6 +15,7 @@
 #include "LiberaFxGodotGpu.h"
 #include "LiberaFxGodotCoordinates.h"
 #include "LiberaFxGodotMetaballShaders.h"
+#include "../../Host/LiberaFxGodotThreads.h"
 #include "liberafx/engine/Renderer/LbMetaballMesher.h"
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
@@ -283,7 +284,28 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
     const double shift[] = {surfacePlacement.shift.x, surfacePlacement.shift.y, surfacePlacement.shift.z};
     if (!renderable.metaballMemory.mustBuild(spheres.data(), spheres.size(), settings, shift, std::size(shift)))
         return boundSurface();
-    const auto mesh = liberafx::metaball::BuildMesh(spheres.data(), spheres.size(), settings);
+    // #499: another renderer of the scope with the same surface (colour and Distortion of one system) lends its mesh. A mesh
+    // that another one draws is never written again: its owner takes a new one. The culling box is on the mesh.
+    const auto show = [&](const godot::Ref<godot::ArrayMesh>& surface) {
+        renderable.metaballMesh = surface;
+        server->instance_set_base(renderable.instance.get(), surface->get_rid());
+    };
+    if (scopeCpuRenderables_)
+        for (const auto& other : *scopeCpuRenderables_)
+            if (&other != &renderable && other.metaballMesh.is_valid() && renderable.metaballMemory.sameAs(other.metaballMemory) &&
+                other.bounds == renderable.bounds && other.placed == renderable.placed)
+            {
+                show(other.metaballMesh);
+                renderable.metaballMemory.built();
+                return boundSurface();
+            }
+    if (renderable.metaballMesh->get_reference_count() > 1)
+    {
+        auto own = godot::Ref<godot::ArrayMesh>{};
+        own.instantiate();
+        show(own);
+    }
+    const auto mesh = liberafx::metaball::BuildMesh(spheres.data(), spheres.size(), settings, godotThreads());
     ++renderable.metaballBuilds;
     renderable.metaballMesh->clear_surfaces();
     if (mesh.indices.empty() || mesh.indices.size() % 3 != 0)
