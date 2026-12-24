@@ -529,6 +529,10 @@ connecting, check the target and transfer status before diagnosing an invisible
 effect as a graph problem. See [Engine integration](engine-integration.md) for
 engine setup.
 
+**Show sent Signals** answers "was the Signal sent at all?" while an engine shows the preview. Each **Output Signal** card
+gets the number of Signals it has sent since the effect started, a bar above it when it sent one in the last second,
+and a line in this panel that leads to the card. It is for testing: it is off at every start, and is not saved.
+
 The **Runtime debugger** is separate and requires a supported CPU debug session.
 Use **Match a compiled Spawnable package** when you need the debug session to
 match that export. Only share invites with the intended client; never include

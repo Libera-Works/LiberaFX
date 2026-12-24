@@ -308,6 +308,10 @@ public:
     // has its new value only at the next evaluation. For the creation of a host, not for a frame.
     Result followsInCall(const std::uint8_t (*sources)[16], std::size_t count, const std::uint8_t node[16],
                          bool& out) const;
+    // #445: the id of a node, then those of the nodes around it, nearest first: what stands for the same value, what reads
+    // it, then what it reads. The converter makes nodes that the author never placed; the first id the author knows is the
+    // place to look at. For an error, not for a frame. Returns how many were written.
+    std::size_t nodesAround(std::uint32_t nodeIndex, std::uint8_t (*out)[16], std::size_t capacity) const noexcept;
 
 private:
     // keepOthers: leaves out what only has a new value at the next evaluation, and what follows from that.
@@ -465,6 +469,12 @@ public:
     Result setUnconnectedParameter(const std::uint8_t nodeId[16], std::uint8_t inputSlot,
                                    std::uint8_t component, double value) noexcept;
     Result result() const noexcept;
+    // #445: the node whose evaluation or Signal gave the last error `error` since initialize (Program::nodesAround), as an
+    // index into the program; kLbNoFailedNode when no node of this instance gave it. Written on the way out of an error
+    // only.
+    static constexpr std::uint32_t kLbNoFailedNode = 0xffffffffu;
+    std::uint32_t failedNode(Result error) const noexcept { return error == failedResult_ ? failedNode_ : kLbNoFailedNode; }
+    const Program* program() const noexcept { return program_; }
     Result setSignalObserver(SignalObserver observer, void* context) noexcept;
     Result value(const std::uint8_t nodeId[16], double& out) const noexcept;
     // Values of at most four words (Int32 as its integer value); a matrix reports InvalidValueType. port: the
@@ -544,6 +554,7 @@ private:
                                   std::size_t maxInstructions, int resumeBranch) noexcept;
     Result drainLogicalSignals(std::size_t maxInstructions, bool seedGenerated) noexcept;
     Result refreshDirtyPure() noexcept;
+    auto failed(std::uint32_t nodeIndex, Result error) noexcept -> Result;
     void cleanupStates() noexcept;
 
     const Program* program_ = nullptr;
@@ -604,6 +615,8 @@ private:
     SignalObserver signalObserver_ = nullptr;
     void* signalObserverContext_ = nullptr;
     Result result_ = Result::NotReady;
+    Result failedResult_ = Result::Ok; // #445
+    std::uint32_t failedNode_ = kLbNoFailedNode;
     std::uint64_t updateSerial_ = 0;
     ProfilingHooks profiling_;
     ExecutionDebugHooks debugging_;

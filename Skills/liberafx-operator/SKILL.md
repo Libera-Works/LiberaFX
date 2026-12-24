@@ -292,7 +292,12 @@ valued firings per frame unless the platform profile's `signalValuesPerFrame`
 (`signalValueRejects`, limit game-signal-values-per-frame). In the live
 preview (#263) the engine sends the count to the editor, which shows a warning
 in the status bar and in Preview Connections; `libera_preview_clients` returns
-it per peer (`statistics`, `statisticsWarning`).
+it per peer (`statistics`, `statisticsWarning`). The same answer has
+`failures` (an effect that stopped: the reason and the node, #445) and
+`sentSignals` (how often each Output Signal card sent since the effect started,
+#352): read them when the user says that nothing is seen or heard. Sample
+`SoundSignals`: a spark's hit with place and speed, and a flame's start; the game
+plays the sounds.
 
 Ending an effect (#290): the game calls `Finish(seconds)` (stops emission, lets
 the rest end, at the latest after the seconds; without them it waits until all

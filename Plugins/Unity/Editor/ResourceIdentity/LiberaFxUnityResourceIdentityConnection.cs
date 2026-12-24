@@ -497,6 +497,8 @@ namespace LiberaFx.Unity
                 }
                 catch (Exception error)
                 {
+                    // A program frame (kind 1) that stops in its first step has no acknowledgement; its sequence is at 8.
+                    SendStatistics(client, stop, frame.Length >= 16 && frame[6] == 1 && frame[7] == 0 ? BitConverter.ToUInt64(frame, 8) : programSequence);
                     preview.Clear();
                     status = "Unity preview could not apply the package: " + error.Message;
                     Repaint();
@@ -507,6 +509,7 @@ namespace LiberaFx.Unity
             try { preview?.Tick(); }
             catch (Exception error)
             {
+                SendStatistics(client, stop, programSequence);
                 preview.Clear();
                 status = "Unity preview stopped: " + error.Message;
                 Repaint();
@@ -515,13 +518,15 @@ namespace LiberaFx.Unity
 
         // #263: the previewed effect's counters, when they changed (once a second at most). Nothing is sent until a
         // counter is nonzero; afterwards every change, a return to zero included (a new program starts a new host).
-        private void SendStatistics(WebSocket client, CancellationTokenSource stop)
+        // failed (#445): the program that an error has just stopped; its message does not wait.
+        private void SendStatistics(WebSocket client, CancellationTokenSource stop, ulong failed = 0)
         {
-            if (preview == null || programSequence == 0 || EditorApplication.timeSinceStartup < nextStatistics) return;
+            var sequence = failed != 0 ? failed : programSequence;
+            if (preview == null || sequence == 0 || failed == 0 && EditorApplication.timeSinceStartup < nextStatistics) return;
             nextStatistics = EditorApplication.timeSinceStartup + 1.0;
-            var message = preview.StatisticsMessage(programSequence);
-            if (message == null || message == lastStatistics) return;
-            if (lastStatistics == null && message.Contains("\"counters\":{}")) return;
+            var message = preview.StatisticsMessage(sequence);
+            if (message == null || message == lastStatistics || failed != 0 && !message.Contains("\"failure\":")) return;
+            if (lastStatistics == null && message.Contains("\"counters\":{}") && !message.Contains("\"effects\":")) return;
             lastStatistics = message;
             _ = SendResponseAsync(client, message, stop.Token);
         }

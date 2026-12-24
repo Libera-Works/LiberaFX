@@ -58,7 +58,8 @@ public sealed class PreviewRangeMcpTools
                 _ => "unknown"
             },
             seconds = playback.AutoLength.Kind == EffectLengthKind.Ends ? playback.AutoLength.Seconds : (double?)null,
-            reason = playback.AutoLength.Reason
+            reason = playback.AutoLength.Reason,
+            failure = playback.AutoLength.Failure?.Describe(document.CreateSnapshot())
         }
     };
 }

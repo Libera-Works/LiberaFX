@@ -1,0 +1,15 @@
+{
+  "PlayError.Stopped": "エフェクトが止まりました: {0}（result {1}）。",
+  "PlayError.StoppedAt": "エフェクトが「{2}」で止まりました: {0}（result {1}）。",
+  "PlayError.StoppedNear": "エフェクトが「{2}」の中か、そのとなりで止まりました: {0}（result {1}）。",
+  "PlayError.Show": "ノードを表示",
+  "PlayError.InvalidArgument": "ノードが受け取れない値です（たとえば負の時間）",
+  "PlayError.OutOfMemory": "メモリが足りません",
+  "PlayError.DivideByZero": "0 で割りました",
+  "PlayError.NonFinite": "計算の結果が有限の数ではありません",
+  "PlayError.InvalidValueType": "値の型が違います",
+  "PlayError.UnknownNode": "ノードの C++ コードがこのプログラムにありません",
+  "PlayError.TooManySteps": "一度の Signal で動いたノードが多すぎます。1 つの Signal が次々と複数のノードを動かしていませんか",
+  "PlayError.Overflow": "整数が大きくなりすぎました",
+  "PlayError.Other": "ランタイムがエラーを返しました"
+}

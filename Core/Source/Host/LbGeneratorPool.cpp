@@ -397,6 +397,18 @@ auto GeneratorPool::leaveOutPastLimits() noexcept -> Result
     return Result::Ok;
 }
 
+auto GeneratorPool::failedNodes(Result error, std::uint8_t (*out)[16], std::size_t capacity) const noexcept -> std::size_t
+{
+    auto lock = std::lock_guard<std::mutex>(impl_->mutex);
+    for (const auto *slot : impl_->slots)
+    {
+        if (!slot->instance) continue;
+        if (const auto node = slot->instance->failedNode(error); node != Instance::kLbNoFailedNode)
+            return impl_->program.nodesAround(node, out, capacity);
+    }
+    return 0;
+}
+
 auto GeneratorPool::leftOut(bool memory) const noexcept -> std::uint64_t
 {
     auto lock = std::lock_guard<std::mutex>(impl_->mutex);

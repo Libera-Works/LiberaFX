@@ -182,7 +182,7 @@ void ULiberaSpawnableComponent::FinishLoading()
 auto ULiberaSpawnableComponent::Fail(ELiberaRuntimeResult result) -> ELiberaRuntimeResult
 {
     EndStates(static_cast<uint8>(liberafx::GoneReason::Failed));
-    ReleaseHost();
+    ReleaseHost(result);
     bFailed = true;
     return Report(result);
 }

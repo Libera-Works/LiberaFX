@@ -177,6 +177,8 @@ func _process(_delta: float) -> void:
 			var package_result: int = int(outcome["result"])
 			if package_result != 0:
 				preview_error.emit(str(_package_preview.get("error")))
+				if bytes.size() >= 16 and bytes.decode_u16(6) == 1: # a program that stops in its first step
+					_send_statistics(bytes.decode_u64(8))
 				frame_rejected.emit(package_result)
 				return
 			for signal_request in outcome.get("signals", []):
@@ -204,6 +206,7 @@ func _process(_delta: float) -> void:
 		var tick_result: int = int(_package_preview.call("tick"))
 		if tick_result != 0:
 			preview_error.emit(str(_package_preview.get("error")))
+			_send_statistics(_program_sequence) # #445: the node it stopped at
 			frame_rejected.emit(tick_result)
 			return
 		_send_statistics()
@@ -256,14 +259,17 @@ func _send_part(text: String, peer: WebSocketPeer) -> bool:
 
 # #263: the previewed effect's counters, when they changed (once a second at most). Nothing is sent until a counter
 # is nonzero; afterwards every change, a return to zero included (a new program starts a new host).
-func _send_statistics() -> void:
-	if _program_sequence < 0 or Time.get_ticks_msec() < _next_statistics_msec:
+# failed: the program that has just stopped with an error; its message does not wait.
+func _send_statistics(failed := -1) -> void:
+	var sequence := _program_sequence if failed < 0 else failed
+	if sequence < 0 or (failed < 0 and Time.get_ticks_msec() < _next_statistics_msec):
 		return
 	_next_statistics_msec = Time.get_ticks_msec() + 1000
-	var message := str(_package_preview.call("statistics_message", _program_sequence))
-	if message.is_empty() or message == _last_statistics:
+	var message := str(_package_preview.call("statistics_message", sequence))
+	if message.is_empty() or message == _last_statistics or (failed >= 0 and not message.contains("\"failure\":")):
 		return
-	if _last_statistics.is_empty() and message.contains("\"counters\":{}") and not message.contains("\"boxes\":"):
+	if _last_statistics.is_empty() and message.contains("\"counters\":{}") and not message.contains("\"boxes\":") \
+			and not message.contains("\"effects\":"):
 		return
 	if _peer.send_text(message) == OK:
 		_last_statistics = message

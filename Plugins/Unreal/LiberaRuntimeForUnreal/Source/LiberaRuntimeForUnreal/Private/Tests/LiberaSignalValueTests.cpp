@@ -128,6 +128,29 @@ bool FLiberaSignalValueTest::RunTest(const FString&)
     const auto limit = limitAt >= 0 ? FCString::Atoi(*statistics.Mid(limitAt + limitKey.Len())) : 0;
     TestTrue(TEXT("The message carries the per-frame limit, which the accepted firings stay within: ") + statistics,
         limit > 0 && 1000 - rejected <= limit && 1000 - rejected >= limit - 4);
+    TestTrue(TEXT("#352: the message counts the sent Output Signals: ") + statistics, statistics.Contains(TEXT("\"effects\":[{\"signals\":[{\"node\":\"")));
+
+    // #445: an effect that divides by 0 after half a second stops, and the message names the node.
+    auto failingBytes = TArray<uint8>{};
+    auto wrong = FString{};
+    const auto folder = FPaths::GetPath(fixture);
+    if (!TestTrue(TEXT("The failing package loads"), FFileHelper::LoadFileToArray(failingBytes, *(folder / TEXT("PreviewFailure.lfxp"))) &&
+            FFileHelper::LoadFileToString(wrong, *(folder / TEXT("PreviewFailure.node")))))
+        return finish(false);
+    component->Stop();
+    auto failingAsset = NewObject<ULiberaSpawnableAsset>();
+    TestEqual(TEXT("The failing package is taken"), failingAsset->SetPackageBytes(failingBytes), ELiberaRuntimeResult::Ok);
+    component->Package = failingAsset;
+    component->bKeepsPreviewReport = true; // as the editor connection does
+    if (!TestEqual(TEXT("The failing package starts"), component->Play(), ELiberaRuntimeResult::Ok)) return finish(false);
+    for (auto step = 0; step < 64; ++step) // steps that a float adds up without an error, so that the time is 0.5 once
+    {
+        component->TickComponent(1.0f / 64, LEVELTICK_All, nullptr);
+        FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 64);
+    }
+    TestTrue(TEXT("The statistics message is built after the error"), LiberaBuildPreviewStatistics({component}, 8, statistics));
+    TestTrue(FString::Printf(TEXT("The error names %s: %s"), *wrong, *statistics),
+        statistics.Contains(TEXT("\"effects\":[{\"failure\":{\"result\":9,\"nodes\":[\"") + wrong));
     return finish(true);
 }
 

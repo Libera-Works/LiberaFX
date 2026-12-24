@@ -30,9 +30,12 @@ public sealed partial class LiberaFxMcpTools
     };
 
     [McpServerTool(Name = "libera_preview_clients", ReadOnly = true, OpenWorld = false)]
-    [Description("List connected preview peers, protocol, explicit engine/role/capabilities and latest telemetry metadata. A role does not imply capabilities. Read full samples with libera_preview_telemetry. statistics: the previewed effect's counters a peer with the statistics capability sent (signalValueRejects = valued signal firings dropped over the per-frame limit) and its limits (signalValuesPerFrame), and groups: each Spawnable Group that left new instances out, with rejected and the limit it reached (live instances, or bytes when memory is true); statisticsWarning is the warnings the editor shows for them, one line each.")]
-    public static string PreviewClients(PreviewTelemetryStore telemetry) =>
-        JsonSerializer.Serialize(telemetry.Clients().Select(peer => new
+    [Description("List connected preview peers, protocol, explicit engine/role/capabilities and latest telemetry metadata. A role does not imply capabilities. Read full samples with libera_preview_telemetry. statistics: the previewed effect's counters a peer with the statistics capability sent (signalValueRejects = valued signal firings dropped over the per-frame limit) and its limits (signalValuesPerFrame), and groups: each Spawnable Group that left new instances out, with rejected and the limit it reached (live instances, or bytes when memory is true); statisticsWarning is the warnings the editor shows for them, one line each. failures: an error that stopped the previewed effect there: result, error (divideByZero, nonFinite, overflow, invalidArgument, tooManySteps, ...), and the node of the active graph it came from: nodeId, path (the ids of the groups around it), name, exact (false: in that node or beside it). sentSignals: the effect's Output Signals sent since it started there, with nodeId and count.")]
+    public static async Task<string> PreviewClients(PreviewTelemetryStore telemetry, ActiveGraphProvider graphs)
+    {
+        var peers = telemetry.Clients();
+        var graph = peers.Any(peer => peer.Failures.Count > 0) ? await ChatMcpExecution.InvokeAsync(() => graphs.Graph.Document.CreateSnapshot()) : null;
+        return JsonSerializer.Serialize(peers.Select(peer => new
         {
             peer.ClientId, peer.Protocol, peer.Engine, peer.Role, helloVersion = peer.Engine is null ? (int?)null : 1,
             peer.ViewerName, peer.EngineVersion, peer.Platform, peer.RemoteAddress, peer.ConnectedAt, peer.LastReceivedAt,
@@ -41,8 +44,13 @@ public sealed partial class LiberaFxMcpTools
             { profile.ProgramSequence, profile.SnapshotId, profile.Dropped, metricCount = profile.Metrics.Count } : null,
             values = peer.Values is { } values ? new
             { values.ProgramSequence, values.EvaluationTime, valueCount = values.Values.Count } : null,
-            peer.Statistics, peer.StatisticsWarning
+            statistics = peer.Statistics is { } statistics ? new
+            { statistics.ProgramSequence, statistics.Counters, statistics.Limits, statistics.Groups, statistics.Boxes } : null,
+            peer.StatisticsWarning,
+            failures = peer.Failures.Select(failure => failure.Describe(graph!)),
+            sentSignals = peer.SentSignals.Select(signal => new { nodeId = signal.Node, signal.Count })
         }), JsonOptions);
+    }
 
     [McpServerTool(Name = "libera_preview_telemetry", ReadOnly = true, OpenWorld = false)]
     [Description("Read complete profile snapshots and latest native values with exact program sequence/evaluation time. Ns and explicitly converted Ms are included. ProfilePending never marks a partial snapshot complete.")]

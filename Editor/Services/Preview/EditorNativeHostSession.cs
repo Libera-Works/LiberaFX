@@ -6,13 +6,15 @@ namespace LiberaFx.Services.Preview;
 public sealed record EditorNativeGameIoEvent(Guid ContainerId, ulong InstanceId, string PortName,
     byte Kind, double[] Values, double[] Position);
 
-public sealed class NativeHostException(int result) : InvalidOperationException(result == UnknownCustomNode
+public sealed class NativeHostException(int result, EffectFailure? failure = null) : InvalidOperationException(result == UnknownCustomNode
     ? "The effect has a node that runs the game's own C++ code, which the editor does not have. It plays in a game that registers the node."
     : "Native preview host failed with result " + result + ".")
 {
     private const int UnknownCustomNode = 12; // LbRuntimeResult.h
 
     public int Result { get; } = result;
+    /// <summary>#445: an error while the effect played, with the nodes it may come from; null for any other call.</summary>
+    public EffectFailure? Failure { get; } = failure;
     /// <summary>#328: only a game that registers the effect's C++ nodes can play it.</summary>
     public bool NeedsGameCode => Result == UnknownCustomNode;
 }
@@ -92,7 +94,7 @@ public sealed partial class EditorNativeHostSession : IDisposable
             LastAdvanceSeconds += System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalSeconds; // #271
             Drain();
             if (result == 6) continue;
-            Check(result);
+            CheckPlay(result);
             Check(Fn<Finished>("libera_spawnable_host_root_finished")(_handle, out var finished));
             _finished = finished != 0;
             return;
@@ -102,7 +104,7 @@ public sealed partial class EditorNativeHostSession : IDisposable
 
     public void SendSignal(Guid node)
     {
-        Check(TrySendSignal(node));
+        CheckPlay(TrySendSignal(node));
     }
 
     public int TrySendSignal(Guid node)
@@ -206,6 +208,27 @@ public sealed partial class EditorNativeHostSession : IDisposable
             _functions.Add(name, value = Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(_library, name)));
         return (T)value;
     }
+    /// <summary>#445, #352: what the host tells of itself: the nodes of `error` (what a call just returned, 0 for none) and the
+    /// Output Signals that were sent.</summary>
+    public PreviewReport Report(int error = 0)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        var copy = Fn<CopyReport>("libera_spawnable_host_copy_preview_report");
+        Check(copy(_handle, error, null, 0, out var size));
+        var text = new byte[size];
+        Check(copy(_handle, error, text, size, out _));
+        using var json = System.Text.Json.JsonDocument.Parse(text);
+        return PreviewReport.Read(json.RootElement) ?? throw new InvalidDataException("The runtime's preview report cannot be read.");
+    }
+
+    private void CheckPlay(int result)
+    {
+        if (result != 0) throw new NativeHostException(result, Report(result).Failure);
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int CopyReport(ulong host, int error, byte[]? text, ulong capacity, out ulong size);
+
     private static void Check(int result)
     {
         if (result != 0)

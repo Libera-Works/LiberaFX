@@ -69,6 +69,7 @@ public partial class MainViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(PreviewConnectionSummary));
         OnPropertyChanged(nameof(PreviewWarning));
+        RefreshPreviewReport();
         // #413: only the shown document is previewed; what was drawn of another one names nodes that it does not have.
         ActiveDocument?.Workspace.SetDrawnBoxes([.. PreviewTelemetry.Clients().SelectMany(peer => peer.Statistics?.Boxes ?? [])]);
     }

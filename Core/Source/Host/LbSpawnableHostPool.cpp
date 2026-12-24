@@ -213,6 +213,7 @@ Result SpawnableHost::resetForPoolReuse() noexcept
     host.lifecycle.emplace(*host.rootInstance,host.gameIo.get(),host.lifecycleStorage);
     host.eventHead=host.eventCount=host.pendingForceEventHead=0; host.askedToRead=host.readSinceAsked=false;
     host.childGameEvents.clear();
+    for (auto &state : host.templates) std::fill(state->sentSignals.begin(), state->sentSignals.end(), 0);
     if (auto *properties = host.signalProperties()) { properties->clear(); host.clearOrigins(); }
     host.pendingForceEvents.clear();
     host.scheduledRoutes.clear();

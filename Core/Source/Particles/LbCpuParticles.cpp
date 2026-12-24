@@ -588,6 +588,24 @@ auto CpuParticleWorld::systemIdAt(std::size_t index, std::uint8_t out[16]) const
     std::copy_n(impl_->systems[index]->id.data(), 16, out);
     return Result::Ok;
 }
+auto CpuParticleWorld::failedNodes(Result error, std::uint8_t (*out)[16], std::size_t capacity) const noexcept -> std::size_t
+{
+    if (!out || capacity == 0 || error == Result::Ok) return 0;
+    for (const auto& system : impl_->systems)
+    {
+        if (system->failure != error) continue;
+        auto count = std::size_t{};
+        if (system->failedStage == System::kLbFailedRate)
+        {
+            if (capacity > 1) std::copy_n(system->rateSource.data(), 16, out[count++]);
+        }
+        else if (system->failedNode != Instance::kLbNoFailedNode)
+            count = system->tables->stages[system->failedStage].program.nodesAround(system->failedNode, out, capacity - 1);
+        std::copy_n(system->id.data(), 16, out[count++]);
+        return count;
+    }
+    return 0;
+}
 auto CpuParticleWorld::hasPointSets() const noexcept -> bool { return impl_->hasPointSets; }
 
 auto CpuParticleWorld::publishPointSetCounts(Instance& root) noexcept -> Result

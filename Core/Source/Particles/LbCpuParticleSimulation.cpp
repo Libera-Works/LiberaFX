@@ -139,8 +139,13 @@ auto System::run(std::uint32_t slot, std::uint32_t stageIndex, double time, cons
     {
         result = collect(instance, stageIndex, time);
     }
-    // Another instance may use this VM next.
-    if (result != Result::Ok && shared) (void)shared->start(tables->stages[stageIndex]);
+    if (result != Result::Ok)
+    {
+        failedStage = static_cast<std::uint8_t>(stageIndex); // #445
+        failedNode = instance.failedNode(result);
+        // Another instance may use this VM next.
+        if (shared) (void)shared->start(tables->stages[stageIndex]);
+    }
     return result;
 }
 auto System::tick(Instance& root, double time, bool emitting, const HostQualitySnapshot& quality) noexcept -> Result
@@ -163,10 +168,12 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
         auto width = std::uint8_t{};
         const auto result = root.valueComponents(rateSource.data(), values.data(), width);
         if (result != Result::Ok) return result;
+        failedStage = kLbFailedRate; // until the rate is good (#445)
         if (rateComponent >= width) return Result::InvalidValueType;
         const auto sampledRate = values[rateComponent];
         if (!std::isfinite(sampledRate)) return Result::NonFinite;
         if (sampledRate < 0) return Result::InvalidArgument;
+        failedStage = 0;
         rate = sampledRate;
     }
     if (time == lastTime)

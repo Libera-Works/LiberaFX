@@ -123,6 +123,7 @@ void ULiberaEffectComponent::SyncSettings()
 {
     if (!PackagePlayback) return;
     PackagePlayback->TimeScale = TimeScale;
+    PackagePlayback->bKeepsPreviewReport = bKeepsPreviewReport;
     PackagePlayback->EffectCameraOverride = EffectCameraOverride;
     PackagePlayback->FluidLight = FluidLight;
     PackagePlayback->CameraCutDistance = CameraCutDistance;
@@ -336,6 +337,11 @@ bool ULiberaEffectComponent::ReadStatisticsCounters(TMap<FString, uint64>& Count
 void ULiberaEffectComponent::ReadGroupLimits(TArray<FLiberaGroupLimit>& Groups) const
 {
     if (Package && PackagePlayback) PackagePlayback->ReadGroupLimits(Groups);
+}
+
+FString ULiberaEffectComponent::GetPreviewReport() const
+{
+    return Package && PackagePlayback ? PackagePlayback->GetPreviewReport() : FString{};
 }
 
 bool ULiberaEffectComponent::GetStatistics(FLiberaEffectStatistics& Statistics) const

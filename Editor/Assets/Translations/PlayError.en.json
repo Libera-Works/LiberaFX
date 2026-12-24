@@ -1,0 +1,15 @@
+{
+  "PlayError.Stopped": "The effect stopped: {0} (result {1}).",
+  "PlayError.StoppedAt": "The effect stopped at \"{2}\": {0} (result {1}).",
+  "PlayError.StoppedNear": "The effect stopped in or beside \"{2}\": {0} (result {1}).",
+  "PlayError.Show": "Show the node",
+  "PlayError.InvalidArgument": "a value is outside of what the node takes, for example a negative time",
+  "PlayError.OutOfMemory": "there was not enough memory",
+  "PlayError.DivideByZero": "a division by 0",
+  "PlayError.NonFinite": "the result is not a finite number",
+  "PlayError.InvalidValueType": "a value has the wrong type",
+  "PlayError.UnknownNode": "this program does not have the node's C++ code",
+  "PlayError.TooManySteps": "the Signals of one moment ran more nodes than allowed; does each one start several others?",
+  "PlayError.Overflow": "a whole number became too large",
+  "PlayError.Other": "the runtime reported an error"
+}

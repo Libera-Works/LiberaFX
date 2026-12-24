@@ -233,6 +233,7 @@ struct BatchWork final {
     std::size_t constantsFilled = 0, frameFilled = 0;
     // The step's injection failed: every block fails with it, so the interpreter replays and reports it in order.
     Result uniformStatus = Result::Ok;
+    std::uint32_t failedNode = Instance::kLbNoFailedNode; // #445: the program node of the command that failed last
     std::vector<std::uint32_t> block;      // the chunk being formed (Update only: `chunks` of use)
     std::vector<std::uint32_t> failBlock;  // the failing block's particles and the rest of its chunk
 

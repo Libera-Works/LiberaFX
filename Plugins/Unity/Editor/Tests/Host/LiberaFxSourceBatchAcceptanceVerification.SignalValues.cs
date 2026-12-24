@@ -37,6 +37,38 @@ namespace LiberaFx.Unity.Editor
             type.GetMethod("LateUpdate", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(component, null);
         }
 
+        private static int Occurrences(string text, string part) => (text.Length - text.Replace(part, "").Length) / part.Length;
+
+        // #445: an effect that divides by 0 after half a second stops, and the preview's message names the node.
+        private static void VerifyPreviewFailure(string folder)
+        {
+            var wrong = File.ReadAllText(Path.Combine(folder, "PreviewFailure.node"));
+            var owner = new GameObject("Preview failure owner");
+            owner.SetActive(false);
+            var package = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
+            var component = owner.AddComponent<LiberaFxEffect>();
+            try
+            {
+                package.SetPackageBytes(File.ReadAllBytes(Path.Combine(folder, "PreviewFailure.lfxp")));
+                component.KeepsPreviewReport = true; // as the live preview does
+                Require(component.ConfigureForSession(package, null) == NativeResult.Ok, "Could not configure the failing package.");
+                owner.SetActive(true);
+                Require(component.Play() == NativeResult.Ok, "The failing package must start: " + component.LastError);
+                Require(!LiberaFxPreviewStatistics.Build(new[] { component }, 8).Contains("\"effects\""), "An effect without an error and Signals has no report.");
+                for (var step = 0; step < 60; ++step) NextFrame(component);
+                var failed = LiberaFxPreviewStatistics.Build(new[] { component }, 8);
+                Require(failed != null && failed.Contains("\"effects\":[{\"failure\":{\"result\":9,\"nodes\":[\"" + wrong), "The error must name " + wrong + ": " + failed);
+                Require(component.Play() == NativeResult.Ok && !LiberaFxPreviewStatistics.Build(new[] { component }, 9).Contains("\"failure\""), "The next play must not repeat it.");
+            }
+            finally
+            {
+                component.Stop();
+                owner.SetActive(false);
+                Object.DestroyImmediate(owner);
+                Object.DestroyImmediate(package);
+            }
+        }
+
         private static void VerifySignalValues(string resultFile)
         {
             var fixture = Environment.GetEnvironmentVariable("LIBERAFX_SIGNAL_VALUE_FIXTURE");
@@ -111,8 +143,9 @@ namespace LiberaFx.Unity.Editor
                 // carries the count and the limit (the LIBERA FX editor shows them as a warning).
                 var before = LiberaFxPreviewStatistics.Build(new[] { component }, 7);
                 Require(before != null && before.StartsWith("{\"type\":\"statistics\",\"programSequence\":7,\"counters\":{") &&
-                    !before.Contains("signalValueRejects") && before.EndsWith(",\"limits\":{\"signalValuesPerFrame\":256}}"),
+                    !before.Contains("signalValueRejects") && before.Contains(",\"limits\":{\"signalValuesPerFrame\":256},\"effects\":[{\"signals\":["),
                     "Before any drop the statistics message has no signalValueRejects and the default limit of 256: " + before);
+                Require(Occurrences(before, "\"count\":2}") == 3 && Occurrences(before, "\"count\":") == 3, "#352: pong and where were sent twice, kicked too: " + before);
                 var rejected = 0;
                 for (var index = 0; index < 1000; ++index)
                     if (component.SendSignal("ping", 1f) != NativeResult.Ok) ++rejected;
@@ -122,6 +155,7 @@ namespace LiberaFx.Unity.Editor
                     "The statistics message must count the " + rejected + " dropped firings: " + statistics);
 
                 Require(component.Stop() == NativeResult.Ok, "Signal value cleanup Stop failed.");
+                VerifyPreviewFailure(Path.GetDirectoryName(fixture));
                 File.WriteAllText(Path.Combine(ProjectRoot, resultFile),
                     "PASS: two valued firings per frame; pong values; per-instance where/kicked values; validation; preview statistics\n");
                 Debug.Log("PASS source-batch signal value acceptance.");

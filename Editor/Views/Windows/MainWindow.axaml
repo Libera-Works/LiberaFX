@@ -136,6 +136,21 @@
                           Layout="{Binding Layout}" />
 
         <Border Grid.Row="2" Classes="editor-bar" BorderThickness="0,1,0,0">
+            <StackPanel Spacing="4">
+            <!-- A line of its own, only when there is something to say: beside the playback tools a narrow window has no room for it. -->
+            <!-- #445: the error that stopped the effect, and the way to its node. -->
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8"
+                  IsVisible="{Binding PlayFailure, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <Button Classes="editor-action" Padding="8,2" Content="{DynamicResource Text.PlayError.Show}"
+                        Command="{Binding ShowPlayFailureCommand}"
+                        IsVisible="{Binding CanShowPlayFailure}" />
+                <TextBlock x:Name="PlayFailureText" Grid.Column="1" Classes="editor-warning" VerticalAlignment="Center" Text="{Binding PlayFailure}"
+                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding PlayFailure}" />
+            </Grid>
+            <!-- #263: what the connected engines report about the previewed effect (dropped valued signals). -->
+            <TextBlock Classes="editor-warning" Text="{Binding PreviewWarning}" TextTrimming="CharacterEllipsis"
+                       ToolTip.Tip="{Binding PreviewWarning}"
+                       IsVisible="{Binding PreviewWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
                 <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                     <viewsTimeline:PlaybackTransport ShowFrameTools="True" DataContext="{Binding Playback}" />
@@ -148,10 +163,6 @@
                 </StackPanel>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                     <TextBlock Classes="editor-label" VerticalAlignment="Center" Text="{Binding FileStatus}" TextTrimming="CharacterEllipsis" />
-                    <!-- #263: what the connected engines report about the previewed effect (dropped valued signals). -->
-                    <TextBlock Classes="editor-warning" Text="{Binding PreviewWarning}" TextTrimming="CharacterEllipsis"
-                               ToolTip.Tip="{Binding PreviewWarning}"
-                               IsVisible="{Binding PreviewWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     <TextBlock Classes="editor-label" VerticalAlignment="Center" Text="{Binding WindowLayouts.Status}"
                                IsVisible="{Binding WindowLayouts.Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                TextTrimming="CharacterEllipsis" />
@@ -159,6 +170,7 @@
                 <Button Grid.Column="2" Classes="editor-tool" Content="{Binding PreviewConnectionSummary}"
                         Tag="PreviewConnections" Click="OnDockPanelClick" Padding="8,4" />
             </Grid>
+            </StackPanel>
         </Border>
     </Grid>
 

@@ -68,7 +68,7 @@ func run() -> void:
 	var preview: Variant = load("res://liberafx_package_preview.gd").new()
 	preview.initialize(player)
 	var message := str(preview.statistics_message(7))
-	check(message.ends_with(',"groups":[{"id":"%s","name":"Shot","rejected":8,"limit":%d,"memory":false}]}' % [container, LIMIT])
+	check(message.contains(',"groups":[{"id":"%s","name":"Shot","rejected":8,"limit":%d,"memory":false}]' % [container, LIMIT])
 		and JSON.parse_string(message) != null, "the preview's message carries the group: " + message)
 
 	for index in range(30):

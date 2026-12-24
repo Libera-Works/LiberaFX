@@ -153,13 +153,18 @@ public sealed class GraphSceneLayer : Control
         {
             var active = node.Id == _workspace.ExecutionDebugFrame?.Node;
             var breakpoint = _workspace.ExecutionDebugBreakpoints.Contains(node.Id);
-            if (!active && !breakpoint) continue;
+            var failed = _workspace.FailedNodes.Contains(node.Id);
+            var sent = _workspace.SentSignals.TryGetValue(node.Id, out var count);
+            if (!active && !breakpoint && !failed && !sent) continue;
             var corner = new Point(node.DisplayX, node.DisplayY) + _graphOrigin;
             if (active)
                 context.DrawLine(DebugFlowPen, corner + new Vector(0, -4),
                     corner + new Vector(node.RenderedWidth, -4));
             if (breakpoint)
                 context.DrawEllipse(DebugBrush, null, corner + new Vector(-8, 8), 5, 5);
+            if (failed)
+                context.DrawRectangle(FailurePen(), new Rect(corner, new Size(node.RenderedWidth, node.RenderedHeight)).Inflate(4), 6);
+            if (sent) DrawSentSignal(context, corner, node.RenderedWidth, count, _workspace.JustSentSignals.Contains(node.Id));
         }
 
         if (!_hidePending && _workspace.PendingOutputNode is { } source && _workspace.ConnectionPreviewPoint is { } end)
@@ -173,6 +178,20 @@ public sealed class GraphSceneLayer : Control
         if (!_hidePending && _workspace.PendingInputNode is { } target && _workspace.ConnectionPreviewPoint is { } from)
             DrawConnection(context, from + _graphOrigin, PendingInputPoint(target),
                 target.Definition.GetInputPortCategory(_workspace.PendingInputPortId));
+    }
+
+    // #445: the colour of the message that names the node.
+    private static Pen FailurePen() => new(Application.Current?.TryFindResource("EffectErrorBrush", out var brush) == true ? brush as IBrush : Brushes.Red, 3);
+
+    // #352: the count above the card's right corner, and a bar while it was sent in the last second.
+    private static void DrawSentSignal(DrawingContext context, Point corner, double width, ulong count, bool justSent)
+    {
+        if (justSent) context.DrawLine(DebugFlowPen, corner + new Vector(0, -4), corner + new Vector(width, -4));
+        var text = new FormattedText(count.ToString("N0", CultureInfo.CurrentCulture), CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
+            Typeface.Default, 12, SignalOrderForeground);
+        var box = new Rect(corner.X + width - text.Width - 12, corner.Y - 28, text.Width + 12, 20);
+        context.DrawRectangle(SignalOrderBackground, SignalOrderPen, box, 10, 10);
+        context.DrawText(text, box.TopLeft + new Vector(6, (20 - text.Height) / 2));
     }
 
     private Point PendingInputPoint(GraphNodeViewModel target)
@@ -358,7 +377,8 @@ public sealed class GraphSceneLayer : Control
             nameof(GraphWorkspaceViewModel.PendingOutputPortId) or
             nameof(GraphWorkspaceViewModel.PendingInputNode) or
             nameof(GraphWorkspaceViewModel.PendingInputPortId) or
-            nameof(GraphWorkspaceViewModel.ExecutionDebugFrame))
+            nameof(GraphWorkspaceViewModel.ExecutionDebugFrame) or
+            nameof(GraphWorkspaceViewModel.FailedNodes))
         {
             InvalidateVisual();
         }

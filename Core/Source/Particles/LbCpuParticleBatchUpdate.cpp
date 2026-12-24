@@ -187,6 +187,8 @@ auto System::updateBatches(double time, const HostQualitySnapshot& quality) noex
         if (lane.commandsStarted)
         {
             recordLane(lane, UINT32_MAX);
+            failedStage = 1;
+            failedNode = lane.work->failedNode;
             return lane.status;
         }
         stages[1].batched = false;

@@ -276,6 +276,7 @@ namespace LiberaFx.Unity
         {
             LastError = message;
             failed = true;
+            KeepPreviewReport(candidate, result);
             if (candidate != null)
             {
                 if (candidate == host && debugging)
@@ -313,6 +314,7 @@ namespace LiberaFx.Unity
             }
             ReleaseAllScopes();
             ReleaseDefinitions();
+            KeepPreviewReport(current, NativeResult.Ok);
             ReleaseHost(current);
             elapsed = 0;
             rootFinished = false;

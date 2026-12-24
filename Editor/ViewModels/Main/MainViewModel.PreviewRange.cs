@@ -77,13 +77,21 @@ public partial class MainViewModel
         _lengthMeasurement?.Cancel();
         var cancellation = _lengthMeasurement = new CancellationTokenSource();
         var fps = Playback.FramesPerSecond;
-        if (reset) Playback.SetAutoLength(EffectLength.Unknown);
+        if (reset)
+        {
+            Playback.SetAutoLength(EffectLength.Unknown);
+            SetOwnFailure(null);
+        }
         _ = MeasureEffectLengthAsync(content, fps, cancellation.Token);
     }
 
-    // #328: why the editor cannot play the effect itself, in the editor's language.
-    internal static string DescribePlayError(Exception error) => error is NativeHostException { NeedsGameCode: true }
-        ? LocalizationService.Shared.Get("Editor.GameCode.CannotPlay") : error.Message;
+    // #328, #445: why the editor cannot play the effect itself, in the editor's language, with the node when one gave the error.
+    internal static string DescribePlayError(Exception error, GraphSnapshot? graph = null) => error switch
+    {
+        NativeHostException { NeedsGameCode: true } => LocalizationService.Shared.Get("Editor.GameCode.CannotPlay"),
+        NativeHostException { Failure: { } failure } => failure.Describe(graph is null ? null : failure.Locate(graph)),
+        _ => error.Message
+    };
 
     private async Task MeasureEffectLengthAsync(GraphSnapshot content, double fps, CancellationToken cancellation)
     {
@@ -101,12 +109,14 @@ public partial class MainViewModel
         catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or NotSupportedException or
             ArgumentException or DllNotFoundException or EntryPointNotFoundException or BadImageFormatException)
         {
-            length = new(EffectLengthKind.Unavailable, Reason: DescribePlayError(ex));
+            length = new(EffectLengthKind.Unavailable, Reason: DescribePlayError(ex, content), Failure: (ex as NativeHostException)?.Failure);
         }
         if (cancellation.IsCancellationRequested) return;
         Dispatcher.UIThread.Post(() =>
         {
-            if (!cancellation.IsCancellationRequested) Playback.SetAutoLength(length);
+            if (cancellation.IsCancellationRequested) return;
+            Playback.SetAutoLength(length);
+            SetOwnFailure(length.Failure);
         });
     }
 }

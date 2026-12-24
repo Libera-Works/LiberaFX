@@ -135,6 +135,7 @@ static void warnOfEmptyValues(const SpawnableHost& host, const String& path, con
 
 int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
 {
+    failureReport_.clear(); // #445: of the play before
     // A refusal always says why: the step that failed, where the step itself gives no reason.
     const auto refused = [this](Result result, const char* step) {
         if (gpuError_.is_empty()) gpuError_ = String(step) + " (" + liberafx::host::resultName(result).c_str() + ")";
@@ -450,6 +451,8 @@ int LiberaFxEffect::complete_shared(uint64_t generation, double elapsed, Result 
         });
         if (left || (inStartStep_ && result == Result::QueueRejected)) return code(Result::Ok);
     }
+    if (result != Result::Ok && result != Result::Busy && playback_->packageHost)
+        static_cast<void>(playback_->packageHost->previewReport(result, failureReport_));
         if (result == Result::Ok) {
             const auto clock = playback_->packageHost->timeSnapshot();
             auto placed = std::optional<render_views::ScopedPlaceCamera>{std::in_place, LiberaFxViewPlace::cameraWith(*this)}; // #125

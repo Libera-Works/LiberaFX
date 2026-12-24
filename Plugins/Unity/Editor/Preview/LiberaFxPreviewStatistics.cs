@@ -13,24 +13,29 @@ namespace LiberaFx.Unity
     /// {"type":"statistics","programSequence":N,"counters":{id:u64},"limits":{"signalValuesPerFrame":u32}}
     /// #376: with "groups":[{"id":uuid,"name":text,"rejected":u64,"limit":u64,"memory":bool}] while a Spawnable Group
     /// has left new instances out.
+    /// #445, #352: with "effects":[report], one for each effect that stopped with an error or sent an Output Signal
+    /// (docs/design/preview-report.md).
     /// </summary>
     internal static class LiberaFxPreviewStatistics
     {
         /// <summary>The message, or null when no effect plays.</summary>
-        internal static string Build(IEnumerable<LiberaFxEffect> effects, ulong programSequence)
+        internal static string Build(IEnumerable<LiberaFxEffect> effects, ulong programSequence, string failedStart = null)
         {
+            var reports = new List<string>();
+            if (failedStart != null) reports.Add(failedStart);
             var counters = new Dictionary<string, ulong>();
             var groups = new List<LiberaFxGroupLimit>();
             var limit = 0u;
             var read = false;
             foreach (var effect in effects)
             {
+                if (effect && effect.PreviewReport is { } report && report != "{\"signals\":[]}") reports.Add(report);
                 if (!effect || !effect.ReadStatisticsCounters(counters, out var effectLimit)) continue;
                 read = true;
                 if (effectLimit > limit) limit = effectLimit;
                 effect.ReadGroupLimits(groups);
             }
-            if (!read) return null;
+            if (!read && reports.Count == 0) return null;
             var text = new StringBuilder("{\"type\":\"statistics\",\"programSequence\":");
             text.Append(programSequence.ToString(CultureInfo.InvariantCulture)).Append(",\"counters\":{");
             var first = true;
@@ -42,6 +47,7 @@ namespace LiberaFx.Unity
             }
             text.Append("},\"limits\":{\"signalValuesPerFrame\":").Append(limit.ToString(CultureInfo.InvariantCulture)).Append('}');
             if (groups.Count != 0) text.Append(",\"groups\":[").Append(string.Join(",", groups.Take(32).Select(Group))).Append(']');
+            if (reports.Count != 0) text.Append(",\"effects\":[").Append(string.Join(",", reports.Take(64))).Append(']');
             return text.Append('}').ToString();
         }
 

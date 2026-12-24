@@ -1,3 +1,4 @@
+using System.Text.Json;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Gpu;
 
@@ -109,12 +110,8 @@ public static class GraphValidator
                         : "The GPU workspace parameter has an invalid type or authoring shape.");
             if (node.Parameters is { } parameters)
             {
-                var ids = new HashSet<string>(StringComparer.Ordinal);
-                if (parameters.Count > 256 || parameters.Any(parameter =>
-                        parameter is null || string.IsNullOrWhiteSpace(parameter.Id) || parameter.Id.Length > 128 ||
-                        !ids.Add(parameter.Id) || string.IsNullOrWhiteSpace(parameter.Type) ||
-                        parameter.Type.Length > 128 || !RenderNodeSchema.IsValidParameterValue(definition, parameter)))
-                    throw new InvalidDataException("The project contains invalid node parameters.");
+                if (ParameterProblem(definition, parameters) is { } wrong)
+                    throw new InvalidDataException($"The project contains invalid node parameters: '{node.Name}' ({node.Kind.Value}, {node.Id:D}) {wrong}.");
                 if (parameters.Any(parameter =>
                         parameter.Type == ParticleTopology.ParameterType &&
                             (!ParticleTopology.IsContainer(node.Kind) || parameter.Id != ParticleTopology.ParameterId) ||
@@ -236,5 +233,24 @@ public static class GraphValidator
                 throw new InvalidDataException("Connected named reroute usage must specify a name.");
             }
         }
+    }
+
+    // #445: which parameter the node's saved list has wrong, and its value; null when none is.
+    private static string? ParameterProblem(GraphNodeDefinition definition, IReadOnlyList<NodeParameterSnapshot> parameters)
+    {
+        if (parameters.Count > 256) return $"has {parameters.Count} parameters; at most 256 are allowed";
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var parameter in parameters)
+        {
+            if (parameter is null) return "has an empty parameter";
+            if (string.IsNullOrWhiteSpace(parameter.Id) || parameter.Id.Length > 128) return $"has a parameter whose id is empty or too long ('{Short(parameter.Id)}')";
+            if (!ids.Add(parameter.Id)) return $"has the parameter '{parameter.Id}' twice";
+            if (string.IsNullOrWhiteSpace(parameter.Type) || parameter.Type.Length > 128) return $"has the parameter '{parameter.Id}' with a type that is empty or too long ('{Short(parameter.Type)}')";
+            if (!RenderNodeSchema.IsValidParameterValue(definition, parameter))
+                return $"has the value {(parameter.Value.ValueKind == JsonValueKind.Undefined ? "(none)" : Short(parameter.Value.GetRawText()))} for '{parameter.Id}' ({parameter.Type}), which it does not take";
+        }
+        return null;
+
+        static string Short(string? text) => text is null ? "" : text.Length <= 80 ? text : text[..80] + "…";
     }
 }

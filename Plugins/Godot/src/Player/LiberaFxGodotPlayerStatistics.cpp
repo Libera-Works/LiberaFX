@@ -142,6 +142,13 @@ godot::Array LiberaFxEffect::get_draw_boxes() const
     return drawBoxLog_ ? gpu_detail::drawBoxes(*drawBoxLog_) : godot::Array{};
 }
 
+godot::String LiberaFxEffect::get_preview_report() const
+{
+    auto text = failureReport_;
+    if (const auto* host = valueHost(); text.empty() && host && host->previewReport(Result::Ok, text) != Result::Ok) text.clear();
+    return godot::String::utf8(text.c_str(), static_cast<int64_t>(text.size()));
+}
+
 godot::Dictionary LiberaFxEffect::get_statistics() const
 {
     auto result = godot::Dictionary{};

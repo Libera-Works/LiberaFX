@@ -1,0 +1,8 @@
+{
+  "SentSignals.Show": "Show sent Signals",
+  "SentSignals.Help": "Counts how often each Output Signal of the effect was sent in the connected engine, beside its card and in this list. A bar above the card shows that it was sent in the last second. For testing only: it is off at every start, is not saved, and changes nothing in the effect.",
+  "SentSignals.NoEngine": "Connect an engine: the Signals are counted where the effect plays.",
+  "SentSignals.None": "No Output Signal was sent yet.",
+  "SentSignals.Since": "Sent since the effect started:",
+  "SentSignals.Go": "Show the card"
+}

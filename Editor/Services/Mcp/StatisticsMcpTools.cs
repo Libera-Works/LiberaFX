@@ -54,7 +54,7 @@ public sealed class StatisticsMcpTools
             NotSupportedException or DllNotFoundException or EntryPointNotFoundException or IOException or
             UnauthorizedAccessException)
         {
-            throw new McpException(ex.Message);
+            throw new McpException(ex is NativeHostException { Failure: { } failure, NeedsGameCode: false } ? failure.Sentence(root) : ex.Message);
         }
         finally
         {

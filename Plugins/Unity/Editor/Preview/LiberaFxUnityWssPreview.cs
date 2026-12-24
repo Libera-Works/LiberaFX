@@ -42,7 +42,8 @@ namespace LiberaFx.Unity
         internal int InstanceCount => effect ? 1 + copies.Count : 0;
         internal LiberaFxEffect Instance(int index) => index == 0 ? effect : copies[index - 1];
         /// <summary>#263: the "statistics" message for the effect and its copies, or null when nothing plays.</summary>
-        internal string StatisticsMessage(ulong programSequence) => LiberaFxPreviewStatistics.Build(Instances(), programSequence);
+        internal string StatisticsMessage(ulong programSequence) => LiberaFxPreviewStatistics.Build(Instances(), programSequence, failedStart);
+        private string failedStart; // #445: the report of an effect that stopped in its first step
         internal bool IsSeeking => effect && effect.State != LiberaFxEffectState.Finished && effect.SteppedSeconds + 1e-6 < targetTime;
         internal double TargetTime => targetTime;
         internal int QualityTier => qualityTier;
@@ -276,6 +277,7 @@ namespace LiberaFx.Unity
             DestroyEffect();
             // A fresh world: what the last run left in it (lingering wind) does not blow into the replay.
             world.Dispose();
+            failedStart = null;
             effect = CreateInstance(0);
             for (var index = 1; index < instanceMatrices.Length; index++) copies.Add(CreateInstance(index));
         }
@@ -294,6 +296,7 @@ namespace LiberaFx.Unity
             var instance = owner.AddComponent<LiberaFxEffect>();
             instance.EffectCameraOverride = SceneCamera?.Invoke();
             instance.PreviewQualityTier = qualityTier;
+            instance.KeepsPreviewReport = true;
             if (instance.ConfigureForSession(package, bindings, true) != NativeResult.Ok)
             {
                 throw new InvalidOperationException("Could not configure Unity preview.");
@@ -301,6 +304,7 @@ namespace LiberaFx.Unity
             owner.SetActive(true);
             if (instance.Play() != NativeResult.Ok || instance.WaitsForLibraries)
             {
+                failedStart = instance.PreviewReport;
                 throw new InvalidOperationException("Could not play Unity preview: " + instance.LastError);
             }
             return instance;

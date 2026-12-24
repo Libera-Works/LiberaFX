@@ -21,7 +21,8 @@ public sealed record PreviewProfileControl(bool Enabled, bool Nodes, bool Access
 // #263: the engine's statistics of the previewed effect (cumulative counters of LbStatistics.h and the limits behind
 // them), sent when they change. Only the keys in PreviewTelemetryStore.StatisticsCounters / StatisticsLimits are kept.
 public sealed record PreviewStatistics(long ProgramSequence, IReadOnlyDictionary<string, ulong> Counters,
-    IReadOnlyDictionary<string, ulong> Limits, IReadOnlyList<PreviewGroupLimit> Groups, IReadOnlyList<PreviewDrawnBox> Boxes);
+    IReadOnlyDictionary<string, ulong> Limits, IReadOnlyList<PreviewGroupLimit> Groups, IReadOnlyList<PreviewDrawnBox> Boxes,
+    IReadOnlyList<PreviewReport> Effects);
 /// <summary>#376: a Spawnable Group that left new instances out: how many, and the limit it reached (live instances, or
 /// bytes when <paramref name="Memory"/>). Name is empty when the engine does not know it.</summary>
 public sealed record PreviewGroupLimit(Guid Id, string Name, ulong Rejected, ulong Limit, bool Memory);
@@ -35,6 +36,13 @@ public sealed record PreviewPeer(Guid ClientId, int Protocol, string? Engine, st
 {
     /// <summary>The warning the editor shows for this engine's statistics (#263), or null.</summary>
     public string? StatisticsWarning => PreviewStatisticsWarnings.Describe(this);
+    /// <summary>#445: the errors that stopped the effects of the program the engine has now, each once.</summary>
+    public IReadOnlyList<EffectFailure> Failures => IsCurrent ? Statistics!.Effects.Select(effect => effect.Failure).OfType<EffectFailure>()
+        .DistinctBy(failure => (failure.Result, failure.Nodes.FirstOrDefault())).ToArray() : [];
+    /// <summary>#352: the Output Signals sent by all its effects of that program, one entry for each card.</summary>
+    public IReadOnlyList<SentSignal> SentSignals => IsCurrent ? Statistics!.Effects.SelectMany(effect => effect.Signals)
+        .GroupBy(signal => signal.Node).Select(group => new SentSignal(group.Key, group.Aggregate(0ul, (sum, signal) => unchecked(sum + signal.Count)))).ToArray() : [];
+    private bool IsCurrent => Statistics is { } statistics && (SentProgramSequence is not { } sent || statistics.ProgramSequence == sent);
 }
 
 // Host-scoped, bounded and independent of the UI dispatcher. Only complete snapshots are published.
@@ -277,19 +285,28 @@ public sealed class PreviewTelemetryStore
 
     // #263: {"type":"statistics","programSequence":N,"counters":{id:u64},"limits":{id:u64}}. Every value is an
     // unsigned integer and every object has at most 32 keys; a message about an older program is refused.
+    // #445, #352: "effects" is optional, a PreviewReport for each of at most 64 effects that play.
     // #376: "groups" is optional, at most 32 of {"id":uuid,"name":text,"rejected":u64,"limit":u64,"memory":bool}.
     private static bool ReceiveStatistics(PeerState peer, JsonElement root)
     {
-        if (root.EnumerateObject().Any(p => p.Name is not ("type" or "programSequence" or "counters" or "limits" or "groups" or "boxes"))) return false;
+        if (root.EnumerateObject().Any(p => p.Name is not ("type" or "programSequence" or "counters" or "limits" or "groups" or "boxes" or "effects"))) return false;
         var sequence = Sequence(root);
         var counters = Numbers(root.GetProperty("counters"), StatisticsCounters);
         var limits = Numbers(root.GetProperty("limits"), StatisticsLimits);
         var groups = root.TryGetProperty("groups", out var list) ? GroupLimits(list) : [];
         var boxes = root.TryGetProperty("boxes", out var drawn) ? DrawnBoxes(drawn) : [];
-        if (counters is null || limits is null || groups is null || boxes is null) return false;
+        var effects = root.TryGetProperty("effects", out var playing) ? Effects(playing) : [];
+        if (counters is null || limits is null || groups is null || boxes is null || effects is null) return false;
         if (peer.Statistics is { } previous && sequence < previous.ProgramSequence) return false;
-        peer.Statistics = new(sequence, counters, limits, groups, boxes);
+        peer.Statistics = new(sequence, counters, limits, groups, boxes, effects);
         return true;
+    }
+
+    private static IReadOnlyList<PreviewReport>? Effects(JsonElement value)
+    {
+        if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() > 64) return null;
+        var effects = value.EnumerateArray().Select(PreviewReport.Read).ToArray();
+        return effects.Contains(null) ? null : [.. effects.OfType<PreviewReport>()];
     }
 
     private static IReadOnlyList<PreviewGroupLimit>? GroupLimits(JsonElement value)

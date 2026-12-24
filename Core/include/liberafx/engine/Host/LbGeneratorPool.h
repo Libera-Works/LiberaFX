@@ -103,6 +103,8 @@ public:
     Result leaveOutPastLimits() noexcept;
     // How many spawns were left out since the pool was made or reused: past maxActive, or past the memory budget.
     std::uint64_t leftOut(bool memory) const noexcept;
+    // #445: the node of an instance that gave `error` and the nodes around it (Program::nodesAround); 0: none did.
+    std::size_t failedNodes(Result error, std::uint8_t (*out)[16], std::size_t capacity) const noexcept;
     std::size_t limit(bool memory) const noexcept;
     Result ownerTag(GeneratorInstanceId id, std::uint64_t& out) const noexcept;
     Result cancelSpawnsOwned(std::uint64_t ownerTag) noexcept;

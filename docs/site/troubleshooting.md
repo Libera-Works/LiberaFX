@@ -194,6 +194,19 @@ python Tools/Convert-GpuOperatorNames.py "C:\FX\Source"
 It takes files or folders and changes only these names. `--dry-run` lists the changes
 and writes nothing. Keep a copy of your projects before you convert them.
 
+## "The effect stopped at …" {#effect-stopped}
+
+While an effect plays in a connected engine, a calculation went wrong, and the effect ended. The status bar names the
+card and the reason, for example a division by 0. Press **Show the node**: the graph with the card opens, and the card is marked.
+
+- *At "Divide"* is the card itself. *In or beside "Divide"* means a step that LIBERA FX added there: look at the values that go into the card.
+- **A division by 0**, **not a finite number**: look at the value of the wire at the moment of the error, often the first
+  frame, where a time or a speed is still 0. A **Max** with a small number before the pin helps.
+- **More nodes than allowed**: one Signal starts several nodes, and each of them several more. Start fewer in the same moment, or put a **Delay** between them.
+- When the text names no card, the error is not in the graph; look at the engine's log.
+
+"The project contains invalid node parameters" comes before the effect plays. It names the card, the parameter and the value it does not take.
+
 ## An asset shows "Missing asset"
 
 An engine asset, texture or mesh that the effect uses cannot be found: a local

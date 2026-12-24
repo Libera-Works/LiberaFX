@@ -447,6 +447,8 @@ public:
     /** #263: adds this effect's counters to Counters (see ULiberaSpawnableComponent::ReadStatisticsCounters). */
     bool ReadStatisticsCounters(TMap<FString, uint64>& Counters, uint32& SignalValuesPerFrame) const;
     void ReadGroupLimits(TArray<FLiberaGroupLimit>& Groups) const; // #376
+    FString GetPreviewReport() const; // #445, #352
+    bool bKeepsPreviewReport = false; // set by the editor connection
     /** #285: this effect's limits and costs (see ULiberaSpawnableComponent::GetStatistics), NotDrawn included. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Performance")
     bool GetStatistics(FLiberaEffectStatistics& Statistics) const;

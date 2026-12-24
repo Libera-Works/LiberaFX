@@ -86,6 +86,18 @@ namespace LiberaFx.Unity
             }
         }
 
+        /// <summary>#445, #352: set on the effects of the editor's preview: they keep what they had to tell when they end.</summary>
+        internal bool KeepsPreviewReport;
+        private string keptReport;
+
+        /// <summary>What the preview sends of this effect (docs/design/preview-report.md); null when it never played.</summary>
+        internal string PreviewReport => keptReport ?? host?.PreviewReport(NativeResult.Ok);
+
+        private void KeepPreviewReport(NativeInstance.NativeSpawnableHostBase current, NativeResult error)
+        {
+            if (KeepsPreviewReport && current != null) keptReport = current.PreviewReport(error);
+        }
+
         /// <summary>#263: adds this effect's counters (cumulative, by counter id) to <paramref name="counters"/> and gives
         /// the per-frame limit of valued signal firings; false when nothing plays. What the editor preview sends as its
         /// "statistics" message.</summary>

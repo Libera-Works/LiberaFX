@@ -123,6 +123,8 @@ auto Instance::initialize(const Program &program, double *work,
   pendingTimeContext_ = false;
   evaluatedTimeContext_ = false;
   result_ = Result::NotReady;
+  failedResult_ = Result::Ok;
+  failedNode_ = kLbNoFailedNode;
   phase_.store(Phase::Idle, std::memory_order_release);
   return Result::Ok;
 }
@@ -142,6 +144,7 @@ auto Instance::deinitialize() noexcept -> Result {
   generatedQueueSeeded_=generatedSignalsPending_=false;
   setForceScope(0); forceRequestsEnabled_=false; forcePending_=nullptr;
   profiling_={}; debugging_={}; result_=Result::NotReady;
+  failedResult_=Result::Ok; failedNode_=kLbNoFailedNode;
   phase_.store(Phase::Idle,std::memory_order_release);
   return Result::Ok;
 }

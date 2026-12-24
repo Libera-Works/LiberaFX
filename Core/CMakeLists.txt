@@ -34,6 +34,7 @@ add_library(liberafx_runtime STATIC
     Source/Vm/LbVfxInstance.cpp
     Source/Vm/LbVfxInstanceSignals.cpp
     Source/Vm/LbVfxInstanceEvaluation.cpp
+    Source/Vm/LbEvaluationFailure.cpp
     Source/Vm/LbVfxInstanceParameters.cpp
     Source/Live/LbLivePreview.cpp
     Source/Package/LbJson.cpp
@@ -118,6 +119,7 @@ add_library(liberafx_runtime STATIC
     Source/Host/LbSpawnableHostPool.cpp
     Source/Host/LbSpawnableHostParticleFields.cpp
     Source/Host/LbSpawnableHostStatistics.cpp
+    Source/Host/LbSpawnableHostReport.cpp
     Source/Host/LbSpawnableHostQualityStops.cpp
     Source/Host/LbSpawnableHostGameTags.cpp
     Source/Host/LbSpawnableHostGraphics.cpp

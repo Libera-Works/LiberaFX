@@ -762,6 +762,10 @@ public:
     bool ReadStatisticsCounters(TMap<FString, uint64>& Counters, uint32& SignalValuesPerFrame) const;
     /** #376: adds the Spawnable Groups that left new instances out, one entry per group and kind of limit. */
     void ReadGroupLimits(TArray<FLiberaGroupLimit>& Groups) const;
+    /** #445, #352: what the editor's preview shows of this effect, as JSON (docs/design/preview-report.md); empty when nothing
+        played. An effect of the preview sets bKeepsPreviewReport: it keeps what it had to tell when it ends. */
+    FString GetPreviewReport() const;
+    bool bKeepsPreviewReport = false;
 
     /** #153 the prepared playback pools of this component's world: hosts, idle hosts, growth and estimated bytes.
         False outside a game world. Also in "stat LiberaFX". */
@@ -852,7 +856,8 @@ private:
     // #290: Output Signals and changed Output Properties reach the game with the next completed advance, never inside the
     // game's own call (SendSignal, Finish, an End request ...): withGameIo false leaves them in Core's queue until then.
     void DrainEvents(bool withGameIo = true);
-    void ReleaseHost();
+    void ReleaseHost(ELiberaRuntimeResult Error = ELiberaRuntimeResult::Ok);
+    FString KeptReport;
     // #289 (LiberaSpawnableComponentGameTags.cpp): creation game tags, the time source, and the release after a
     // game-tag Stop that killed the instance.
     // Also applies the time source: Use Real Time keeps the component ticking while the game is paused.

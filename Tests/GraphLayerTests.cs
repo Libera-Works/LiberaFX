@@ -76,6 +76,10 @@ internal static class GraphLayerTests
         GraphValidator.ValidateDocument(new GraphSnapshot([Node(multiply) with { Parameters = tagged }], []));
         var badTags = new NodeParameterSnapshot(GraphLayers.TagsParameterId, GraphLayers.TagsParameterType, JsonSerializer.SerializeToElement(new[] { "Ki..Blue" }));
         Reject(new GraphSnapshot([Node(multiply) with { Parameters = [badTags] }], []), "invalid node parameters");
+        // #445: the message names the node, the parameter and its value.
+        var wrongNode = Node(multiply) with { Name = "Blue part", Parameters = [badTags] };
+        Reject(new GraphSnapshot([wrongNode], []), $"'Blue part' ({multiply.Kind.Value}, {wrongNode.Id:D}) has the value [\"Ki..Blue\"] for '{GraphLayers.TagsParameterId}'");
+        Reject(new GraphSnapshot([wrongNode with { Parameters = [.. tagged, .. tagged] }], []), $"has the parameter '{GraphLayers.TagsParameterId}' twice");
 
         // The Effect runtime ignores the Field and Topology graphs.
         var sample = RouteFixtures.RibbonGlow();

@@ -83,7 +83,8 @@ func run() -> void:
 	preview.initialize(player)
 	var before := str(preview.statistics_message(7))
 	check(before.begins_with('{"type":"statistics","programSequence":7,"counters":{') and not before.contains("signalValueRejects")
-		and before.ends_with(',"limits":{"signalValuesPerFrame":100}}'), "statistics before any drop: " + before)
+		and before.contains(',"limits":{"signalValuesPerFrame":100},"effects":[{"signals":['), "statistics before any drop: " + before)
+	check(before.count('"count":2}') == 3 and before.count('"count":') == 3, "#352: pong, where and kicked were sent twice each: " + before)
 	check(player._advance(1.0 / 60.0) == 0, "advance before the burst")
 	var rejected := 0
 	for index in range(1000):
@@ -106,6 +107,19 @@ func run() -> void:
 		var left := named("where")
 		check(left.size() == 1 and left[0].instance_id == str(instances[0]) and named("pong").size() == 1,
 			"the forced instance's report is dropped, the others arrive: %d, %d" % [left.size(), named("pong").size()])
+	player.stop()
+	# #445: an effect that divides by 0 after half a second stops, and the message names the node.
+	var wrong := FileAccess.get_file_as_string("res://PreviewFailure.node")
+	check(player._play_package(FileAccess.get_file_as_bytes("res://PreviewFailure.lfxp")) == 0, "PreviewFailure.lfxp plays")
+	check(not str(preview.statistics_message(8)).contains('"effects"'), "an effect without an error and Signals has no report")
+	var result := 0
+	for step in 60:
+		result = player._advance(1.0 / 60.0)
+		if result != 0:
+			break
+	var failed := str(preview.statistics_message(8))
+	check(result == 9 and failed.contains('"effects":[{"failure":{"result":9,"nodes":["%s"' % wrong), "the error names %s: %d %s" % [wrong, result, failed])
+	check(player._play_package(bytes) == 0 and not str(preview.statistics_message(9)).contains('"failure"'), "the next program does not repeat it")
 	player.queue_free()
 	if failures == 0:
 		print("PASS: signal values")

@@ -214,6 +214,9 @@ namespace LiberaFx.Unity
         internal static extern NativeResult libera_spawnable_host_copy_group_name(ulong host, byte* containerId,
             byte* destination, ulong capacity, out ulong byteCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_spawnable_host_copy_preview_report(ulong host, int error,
+            byte* destination, ulong capacity, out ulong byteCount);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern uint libera_limit_count();
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_limit_info(uint index, out IntPtr id, out uint limitClass, out IntPtr title, out IntPtr value);
@@ -260,6 +263,18 @@ namespace LiberaFx.Unity
                 var text = new byte[size];
                 fixed (byte* destination = text)
                     if (StatisticsInterop.libera_spawnable_host_copy_group_name(Alive, containerId, destination, size, out size) != NativeResult.Ok)
+                        return null;
+                return System.Text.Encoding.UTF8.GetString(text, 0, (int)size);
+            }
+
+            /// <summary>#445, #352: what the editor's preview shows of this effect (docs/design/preview-report.md), or null.</summary>
+            internal string PreviewReport(NativeResult error)
+            {
+                if (StatisticsInterop.libera_spawnable_host_copy_preview_report(Alive, (int)error, null, 0, out var size) != NativeResult.Ok || size == 0)
+                    return null;
+                var text = new byte[size];
+                fixed (byte* destination = text)
+                    if (StatisticsInterop.libera_spawnable_host_copy_preview_report(Alive, (int)error, destination, size, out size) != NativeResult.Ok)
                         return null;
                 return System.Text.Encoding.UTF8.GetString(text, 0, (int)size);
             }

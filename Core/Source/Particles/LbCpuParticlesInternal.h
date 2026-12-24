@@ -860,6 +860,10 @@ struct System final : ProgramTraits {
     // This step's value of every bound input of the two stages (Io::input).
     std::vector<std::array<double, 4>> boundInputs;
     Result failure = Result::Ok;
+    // #445: where the failure came from: a node of the stage's program, or the rate that the graph gives.
+    static constexpr std::uint8_t kLbFailedRate = 2;
+    std::uint8_t failedStage = 0;
+    std::uint32_t failedNode = Instance::kLbNoFailedNode;
 
     // Uses `shared` when another world of the group made the tables, else completes its own (buildTables, buildBatches).
     Result initialize(const CustomNodeDescriptor* registry, std::size_t registryCount, bool enableBatching = false,

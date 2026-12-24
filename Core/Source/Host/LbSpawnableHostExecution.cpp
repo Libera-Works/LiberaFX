@@ -679,6 +679,7 @@ auto SpawnableHost::Impl::pump(double at) -> Result {
           if (signalProperties()) event.properties = openInstanceProperties(state, signal.instanceId);
           event.instance = sender;
           childGameEvents.push(event);
+          ++state.sentSignals[index];
           result = markSender(sender);
           if (result != Result::Ok) {
             return fail(result);

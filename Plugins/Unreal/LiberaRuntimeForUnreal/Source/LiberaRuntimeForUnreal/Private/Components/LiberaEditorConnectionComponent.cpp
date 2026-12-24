@@ -254,6 +254,7 @@ bool SyncPreviewInstances(FLiberaEditorConnectionState& state, ULiberaSpawnableA
         copy->RegisterComponent();
         copy->Stop();
         state.previewCopies.Add(copy);
+        copy->bKeepsPreviewReport = true;
         if (copy->SetPackage(package) != ELiberaRuntimeResult::Ok) return false;
         copy->TimeScale = target->TimeScale;
         if (copy->Restart() != ELiberaRuntimeResult::Ok) return false;
@@ -322,17 +323,19 @@ void SendFeedback(FLiberaEditorConnectionState& state, int64 programSequence)
 }
 
 // #263: the counters of the previewed effect and its preview copies, when they changed (once a second at most).
-void SendStatistics(FLiberaEditorConnectionState& state, int64 programSequence)
+// failed (#445): an error has just stopped that program; its message does not wait.
+void SendStatistics(FLiberaEditorConnectionState& state, int64 programSequence, bool failed = false)
 {
     auto now = FPlatformTime::Seconds();
-    if (now < state.nextStatistics || !state.sequence.hasProgram()) return;
+    if (!failed && (now < state.nextStatistics || !state.sequence.hasProgram())) return;
     state.nextStatistics = now + 1.0;
     auto effects = TArray<const ULiberaEffectComponent*>{state.target.Get()};
     for (const auto& copy : state.previewCopies) effects.Add(copy.Get());
     auto text = FString{};
     if (!LiberaBuildPreviewStatistics(effects, programSequence, text) || text == state.lastStatistics) return;
+    if (failed && !text.Contains(TEXT("\"failure\":"))) return;
     // Nothing to report until a counter is nonzero; afterwards every change, a return to zero included.
-    if (state.lastStatistics.IsEmpty() && text.Contains(TEXT("\"counters\":{}"))) return;
+    if (state.lastStatistics.IsEmpty() && text.Contains(TEXT("\"counters\":{}")) && !text.Contains(TEXT("\"effects\":"))) return;
     if (state.transport.QueueText(text)) state.lastStatistics = MoveTemp(text);
 }
 
@@ -742,6 +745,7 @@ auto ULiberaEditorConnectionComponent::ApplyMessage(TConstArrayView<uint8> messa
             if (result == ELiberaRuntimeResult::Ok)
             {
                 target->TimeScale = frame.playbackRate;
+                target->bKeepsPreviewReport = true;
                 result = target->Restart();
                 // The editor is told at once what the effect waits for (LastError), instead of a preview that never moves.
                 if (target->GetState() == ELiberaEffectState::Loading) result = ELiberaRuntimeResult::NotReady;
@@ -757,6 +761,7 @@ auto ULiberaEditorConnectionComponent::ApplyMessage(TConstArrayView<uint8> messa
                 : target->LastError;
             Status = state->diagnostic;
             LastResult = result;
+            SendStatistics(*state, static_cast<int64>(FMath::Min(frame.sequence, static_cast<uint64>(MAX_int64))), true);
             OnPreviewUpdated.Broadcast(result, static_cast<int64>(FMath::Min(frame.sequence,
                 static_cast<uint64>(MAX_int64))));
             return true;
@@ -927,6 +932,7 @@ void ULiberaEditorConnectionComponent::TickComponent(float deltaTime, ELevelTick
             Status = state->diagnostic;
             LastResult = result;
             state->pendingEvaluation = false;
+            SendStatistics(*state, state->programSequence, true);
             OnPreviewUpdated.Broadcast(result, LastAppliedSequence);
             return;
         }

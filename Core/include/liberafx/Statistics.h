@@ -199,6 +199,13 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaInstanceLimitReport {
 } LiberaInstanceLimitReport;
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_instance_limit_report(
     LiberaSpawnableHostHandle host, uint32_t memory, LiberaInstanceLimitReport* out);
+/* #445, #352: what the editor's preview shows of a playing effect, as UTF-8 JSON (docs/design/preview-report.md):
+   {"failure":{"result":9,"nodes":["uuid"]},"signals":[{"node":"uuid","count":3}]}.
+   error: what the last advance or signal returned; with LIBERA_OK there is no "failure". nodes: the node that gave the error,
+   then the nodes around it. signals: the Output Signals sent since the effect started. outByteCount gets the size without a
+   terminator; destination null asks for the size only. Owner thread, between advances, before the host is released. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_preview_report(
+    LiberaSpawnableHostHandle host, LiberaResult error, uint8_t* destination, uint64_t capacity, uint64_t* outByteCount);
 /* #376: the name of a Spawnable Group or Effect node for a message, UTF-8 without a closing 0, its owners before it
    ("Rocket / Burst"); its id as text when the package has no name for it. destination 0: only the size.
    LIBERA_INSUFFICIENT_WORK: capacity is too small. LIBERA_NODE_NOT_FOUND: no such group. */

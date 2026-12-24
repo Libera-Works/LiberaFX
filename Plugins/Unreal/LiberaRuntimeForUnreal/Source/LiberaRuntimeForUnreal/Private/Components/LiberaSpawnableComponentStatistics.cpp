@@ -12,6 +12,8 @@
 #include "liberafx/engine/Host/LbStatistics.h"
 #include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 
+#include <string>
+
 DECLARE_STATS_GROUP(TEXT("LiberaFX"), STATGROUP_LiberaFX, STATCAT_Advanced);
 DECLARE_DWORD_COUNTER_STAT(TEXT("Effects"), STAT_LiberaFxEffects, STATGROUP_LiberaFX);
 DECLARE_FLOAT_COUNTER_STAT(TEXT("CPU advance (ms)"), STAT_LiberaFxCpuMs, STATGROUP_LiberaFX);
@@ -195,6 +197,14 @@ void ULiberaSpawnableComponent::ReadGroupLimits(TArray<FLiberaGroupLimit>& Group
             group.bMemory = memory;
         }
     }
+}
+
+FString ULiberaSpawnableComponent::GetPreviewReport() const
+{
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
+    auto text = std::string{};
+    if (!KeptReport.IsEmpty() || !NativeHost || NativeHost->previewReport(liberafx::Result::Ok, text) != liberafx::Result::Ok) return KeptReport;
+    return UTF8_TO_TCHAR(text.c_str());
 }
 
 bool ULiberaSpawnableComponent::GetStatistics(FLiberaEffectStatistics& Out) const

@@ -1,0 +1,8 @@
+{
+  "SentSignals.Show": "送った Signal を表示",
+  "SentSignals.Help": "つながっているエンジンで、エフェクトの Output Signal がそれぞれ何回送られたかを、カードの横とこの一覧に出します。カードの上の線は、この 1 秒の間に送られたことを示します。確認のためだけのもので、起動するたびにオフに戻り、保存されず、エフェクトは何も変わりません。",
+  "SentSignals.NoEngine": "エンジンをつないでください。Signal は、エフェクトを再生している側で数えます。",
+  "SentSignals.None": "まだ Output Signal は送られていません。",
+  "SentSignals.Since": "エフェクトの開始から送った回数:",
+  "SentSignals.Go": "カードを表示"
+}

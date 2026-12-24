@@ -639,6 +639,7 @@ namespace LiberaFx.Unity
         // The start behind Play and Restart (LiberaFxEffect.State.cs): no host plays when it is called.
         private NativeResult StartPlayback()
         {
+            keptReport = null;
             var package = StartPackage;
             if (!package || package.PackageBytes == null || package.PackageBytes.Length == 0)
                 return FailStart(NativeResult.NotReady, "Assign a nonempty LiberaFx package.");

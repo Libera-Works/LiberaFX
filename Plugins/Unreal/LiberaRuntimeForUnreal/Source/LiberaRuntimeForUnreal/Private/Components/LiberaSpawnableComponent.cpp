@@ -13,6 +13,8 @@
 #include "liberafx/engine/Procedural/LbProceduralAdapter.h"
 #include "LiberaSpriteMaterials.h"
 
+#include <string>
+
 ULiberaSpawnableComponent::ULiberaSpawnableComponent()
 {
     PrimaryComponentTick.bCanEverTick = true;
@@ -247,6 +249,7 @@ void ULiberaSpawnableComponent::OnComponentDestroyed(bool bDestroyingHierarchy)
 
 auto ULiberaSpawnableComponent::CreateHost() -> ELiberaRuntimeResult
 {
+    KeptReport.Reset();
     const auto coordinates = liberafx::CoordinateBasis{{EffectAxes.X, EffectAxes.Y, EffectAxes.Z}, HostUnitsPerMetre};
     if (!liberafx::validCoordinateBasis(coordinates)) return Report(ELiberaRuntimeResult::InvalidArgument);
     if (!Package) return Report(ELiberaRuntimeResult::InvalidArgument);
@@ -379,7 +382,7 @@ auto ULiberaSpawnableComponent::CreateHost() -> ELiberaRuntimeResult
     {
         if (result != liberafx::Result::QueueRejected)
         {
-            ReleaseHost();
+            ReleaseHost(ToLiberaResult(result));
         }
         return Report(ToLiberaResult(result));
     }
@@ -894,9 +897,15 @@ void ULiberaSpawnableComponent::DrainEvents(bool withGameIo)
     if (invalidPortIndex) Report(ELiberaRuntimeResult::InvalidBinary);
 }
 
-void ULiberaSpawnableComponent::ReleaseHost()
+void ULiberaSpawnableComponent::ReleaseHost(ELiberaRuntimeResult Error)
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
+    if (bKeepsPreviewReport && NativeHost) // #445
+    {
+        auto text = std::string{};
+        const auto error = Error == ELiberaRuntimeResult::ArithmeticOverflow ? liberafx::Result::ArithmeticOverflow : static_cast<liberafx::Result>(Error);
+        if (NativeHost->previewReport(error, text) == liberafx::Result::Ok) KeptReport = UTF8_TO_TCHAR(text.c_str());
+    }
     ++HostGeneration;
     ReleaseDebugger();
     ReleaseBoneSlots(); // #165

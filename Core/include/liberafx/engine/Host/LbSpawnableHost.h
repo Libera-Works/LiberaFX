@@ -476,6 +476,14 @@ public:
     /// engine's last report and every counter (drops, truncations, skips; ended scopes included). systems, when
     /// given, is replaced by one entry per CPU Particle system (merged over scopes). Owner thread, between advances.
     Result statistics(EffectStatistics& out, std::vector<SystemStatistics>* systems = nullptr) const;
+    // #445: the node that made an advance or a Signal end with `error`, then the nodes around it, nearest first, then the CPU
+    // Particle and the Spawnable Group it is in: the first id that the author's graph has is the place to look at. 0: the
+    // error came from no node. For the way out of an error; at most 64 + 2 ids.
+    std::size_t failedNodes(Result error, std::uint8_t (*out)[16], std::size_t capacity) const noexcept;
+    // What the editor's preview shows of a running effect, as JSON (docs/design/preview-report.md):
+    // {"failure":{"result":9,"nodes":[uuid]},"signals":[{"node":uuid,"count":3}]}. failure: only with an `error`. signals: the
+    // Output Signals that were sent, and how often since the effect started. Between advances.
+    auto previewReport(Result error, std::string& out) const -> Result;
     // #376: which Spawnable Group a GroupInstanceRejects (or, with `memory`, a GroupMemoryRejects) is about: the one that
     // left out the most. NotReady: none did. It searches, so call it when the counter leaves zero, not every frame.
     Result instanceLimitReport(bool memory, InstanceLimitReport& out) const;

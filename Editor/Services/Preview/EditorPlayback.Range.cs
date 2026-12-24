@@ -17,8 +17,9 @@ public enum EffectLengthKind
     Unavailable
 }
 
-/// <summary>An effect's length: <see cref="Reason"/> is a short, user-facing explanation for NeverEnds/Unavailable.</summary>
-public sealed record EffectLength(EffectLengthKind Kind, double Seconds = 0, string? Reason = null)
+/// <summary>An effect's length: <see cref="Reason"/> is a short, user-facing explanation for NeverEnds/Unavailable;
+/// <see cref="Failure"/> (#445) is the error that stopped the effect while its length was measured.</summary>
+public sealed record EffectLength(EffectLengthKind Kind, double Seconds = 0, string? Reason = null, EffectFailure? Failure = null)
 {
     public static readonly EffectLength Unknown = new(EffectLengthKind.Unknown);
 }

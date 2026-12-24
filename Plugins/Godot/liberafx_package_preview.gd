@@ -124,6 +124,8 @@ func _parse_nonnegative_i64(text: String) -> int:
 ## #413: with "boxes":[{"node":uuid,"renderer":text,"camera":bool,"min":[x,y,z],"max":[x,y,z],"nearMin":[x,y,z],"nearMax":[x,y,z]}],
 ## at most 64, once GPU sprites, models or ribbons were drawn: where, in metres in the space of the renderer's Bounds, since this
 ## program came (LiberaFxEffect._get_draw_boxes). A copy of the player has entries of its own.
+## #445, #352: with "effects":[report], one for the player and each copy, once one stopped with an error or sent an Output Signal
+## (LiberaFxEffect._get_preview_report).
 func statistics_message(program_sequence: int) -> String:
 	var counters := {}
 	var limit := 0
@@ -149,7 +151,8 @@ func statistics_message(program_sequence: int) -> String:
 			elif groups.size() < 32:
 				groups[key] = group
 	var boxes := _boxes(players)
-	if not read and boxes.is_empty():
+	var effects := _reports(players)
+	if not read and boxes.is_empty() and effects.is_empty():
 		return ""
 	var ids := counters.keys()
 	ids.sort()
@@ -164,7 +167,19 @@ func statistics_message(program_sequence: int) -> String:
 	return "{\"type\":\"statistics\",\"programSequence\":%d,\"counters\":{%s},\"limits\":{\"signalValuesPerFrame\":%d}%s}" % [
 			program_sequence, ",".join(parts), limit,
 			("" if group_parts.is_empty() else ",\"groups\":[%s]" % ",".join(group_parts)) +
-			("" if boxes.is_empty() else ",\"boxes\":%s" % JSON.stringify(boxes))]
+			("" if boxes.is_empty() else ",\"boxes\":%s" % JSON.stringify(boxes)) +
+			("" if effects.is_empty() else ",\"effects\":[%s]" % ",".join(effects))]
+
+
+func _reports(players: Array[Node]) -> PackedStringArray:
+	var out := PackedStringArray()
+	for player in players:
+		if not is_instance_valid(player) or not player.has_method("_get_preview_report") or out.size() == 64:
+			continue
+		var report := str(player.call("_get_preview_report"))
+		if not report.is_empty() and report != '{"signals":[]}':
+			out.append(report)
+	return out
 
 
 # Measuring starts from nothing with every program, and goes on over its replays.

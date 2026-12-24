@@ -1559,6 +1559,12 @@ internal static class Program
             EffectNodeTests.WriteFixtures(effectNodeDirectory);
             return;
         }
+        if (args is ["--preview-report"])
+        {
+            InitializeIsolatedUi();
+            PreviewReportTests.Run(LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath());
+            return;
+        }
         if (args is ["--instance-limits"])
         {
             InitializeIsolatedUi();
@@ -1575,6 +1581,12 @@ internal static class Program
         {
             InitializeIsolatedUi();
             LiberaFx.Tests.EmitterMatrixHintTests.Run(LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath());
+        }
+        if (args is ["--preview-report-views"] or ["--preview-report-views", _])
+        {
+            InitializeIsolatedUi();
+            PreviewReportViewTests.Run(args.Length > 1 ? args[1] : null);
+            return;
             return;
         }
         if (args is ["--root-delay"])

@@ -31,6 +31,7 @@ struct Port final {
     // while there is no ownerPlace.
     std::array<double, 16> previous{};
     bool published = false;
+    std::uint64_t sent = 0; // #352: an Output Signal: how often it was sent since the effect started
 };
 
 inline auto validName(const char* name, std::size_t& length) noexcept -> bool
@@ -151,7 +152,7 @@ struct NamedIo::Impl {
     void append(std::size_t index, const double* values,
                 const named_io_detail::Port* valuePort = nullptr, const double* place = nullptr) noexcept
     {
-        const auto& port = ports[index];
+        auto& port = ports[index];
         if (silent && port.kind == NamedIoKind::OutputSignal) return;
         const auto& layout = valuePort ? *valuePort : port;
         auto event = NamedIoEvent{};
@@ -166,6 +167,7 @@ struct NamedIo::Impl {
             event.properties = openProperties();
             event.instance = sendingInstance;
             instanceSent = true;
+            ++port.sent;
         }
         if (values)
         {

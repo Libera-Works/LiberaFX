@@ -326,7 +326,10 @@ auto SpawnableHost::Impl::initialize() -> Result {
     for (auto index = std::size_t{}; index < state->program.gameIoPortCount(); ++index) {
       auto port = ProgramGameIoPort{};
       if (!state->program.gameIoPort(index, port)) continue;
-      childSignals |= port.kind == static_cast<std::uint8_t>(NamedIoKind::OutputSignal);
+      if (port.kind == static_cast<std::uint8_t>(NamedIoKind::OutputSignal)) {
+        childSignals = true;
+        state->sentSignals.resize(state->program.gameIoPortCount());
+      }
       childMatrices |= port.kind == static_cast<std::uint8_t>(NamedIoKind::OutputProperty) && port.signalValue && port.width == 16;
     }
   }

@@ -583,6 +583,7 @@ public static class GameIoCompilationTests
         Directory.CreateDirectory(folder);
         File.WriteAllBytes(Path.Combine(folder, "SignalValueGameIo.lfxp"), SpawnableGroupPackageBinary.Serialize(package));
         File.WriteAllBytes(Path.Combine(folder, "SignalValueGameIo.container"), spawnable.Id.ToByteArray(bigEndian: true));
+        PreviewReportTests.WriteFailing(folder); // the same engine tests play it
         var (nested, outer) = InnerGameIoFixtures.NestedReportsForEngines();
         File.WriteAllBytes(Path.Combine(folder, "NestedReports.lfxp"), nested);
         File.WriteAllBytes(Path.Combine(folder, "NestedReports.container"), outer);

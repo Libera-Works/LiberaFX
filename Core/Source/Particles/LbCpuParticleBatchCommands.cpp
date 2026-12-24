@@ -309,7 +309,11 @@ auto System::runBatchCommands(BatchWork& work, const std::uint32_t* particles, s
             const auto& command = plan.commands[index];
             if (masked(work, command, p)) continue;
             const auto result = runBatchCommand(work, command, slot, p, blockEvents);
-            if (result != Result::Ok) return result;
+            if (result != Result::Ok)
+            {
+                work.failedNode = command.node;
+                return result;
+            }
         }
         if (blockEvents && !plan.extra().outputs.empty()) keepOutputs(work, particles, p, 1, *blockEvents);
         // Update retires the particle now; its death is recorded by the caller in slot order (#151).

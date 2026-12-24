@@ -583,6 +583,9 @@ public:
     // #128 limits and costs: CPU time, particles, bytes, GPU capacity and bytes, vertices, instances, per system and
     // every counter with the limit that caused it (docs/site/limits-and-costs.md).
     godot::Dictionary get_statistics() const;
+    // #445, #352 for the editor's preview (docs/design/preview-report.md): the JSON of SpawnableHost::previewReport; after an
+    // error, that of the moment it came. "" when nothing plays.
+    godot::String get_preview_report() const;
     // #153: the shared world's prepared pools (hosts, active, idle, growths, exhausted, reserved/budget bytes).
     godot::Dictionary get_prepared_pool_statistics();
     // #153: frees idle prepared hosts of the shared world's pools down to `keep` each (0 = each pool's starting
@@ -747,6 +750,7 @@ private:
     std::optional<std::uint32_t> playTrulyRandom_; // the number of the truly random source, when the effect or a system asks for it
     bool paused_ = false;
     State state_ = STATE_IDLE; // without a playback: Idle, Loading, Finished or Failed
+    std::string failureReport_; // #445: of the error that ended this play
     host::PlaybackHost finishedHost_; // Finished: the last values, statistics and particle events stay readable
     Ref<godot::Resource> package_;
     bool autoplay_ = true;

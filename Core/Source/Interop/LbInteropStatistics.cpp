@@ -206,6 +206,25 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_instance_limit_report(
   });
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_preview_report(
+    LiberaSpawnableHostHandle host, LiberaResult error, uint8_t* destination, uint64_t capacity, uint64_t* outByteCount) {
+  if (!outByteCount || (!destination && capacity) || error < 0 || error > 255) return LIBERA_INVALID_ARGUMENT;
+  *outByteCount = 0;
+  return guardedSpawnable(host, [&]() -> LiberaResult {
+    auto native = findSpawnableHost(host);
+    if (!native) return LIBERA_INVALID_HANDLE;
+    auto text = std::string{};
+    if (const auto result = native->previewReport(error == LIBERA_ARITHMETIC_OVERFLOW
+            ? liberafx::Result::ArithmeticOverflow : static_cast<liberafx::Result>(error), text); result != liberafx::Result::Ok)
+      return toLiberaResult(result);
+    *outByteCount = text.size();
+    if (!destination) return LIBERA_OK;
+    if (capacity < text.size()) return LIBERA_INSUFFICIENT_WORK;
+    std::copy(text.begin(), text.end(), destination);
+    return LIBERA_OK;
+  });
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_group_name(
     LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint8_t* destination, uint64_t capacity,
     uint64_t* outByteCount) {

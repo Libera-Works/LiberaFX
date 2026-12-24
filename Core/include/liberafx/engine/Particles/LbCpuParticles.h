@@ -120,6 +120,9 @@ public:
     // ordering is stable for the lifetime of this world.
     std::size_t systemCount() const noexcept;
     Result systemIdAt(std::size_t index, std::uint8_t out[16]) const noexcept;
+    // #445: the node of a system that gave `error` and the nodes around it (Program::nodesAround), then the system's own id.
+    // 0 when no system failed with it. Between advances.
+    std::size_t failedNodes(Result error, std::uint8_t (*out)[16], std::size_t capacity) const noexcept;
     // World Field (#82 W2). Owner thread, between steps. Fields resolve in effect world; each system
     // maps its simulation space there by its Draw Matrix as of its last step (identity unconnected, #92).
     bool usesWorldFields() const noexcept;

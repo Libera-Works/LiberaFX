@@ -21,6 +21,28 @@
                     <CheckBox Content="{DynamicResource Text.DebugDraw.Transfer}"
                               IsChecked="{Binding Main.IncludePreviewDebugDraw, Mode=TwoWay}"
                               ToolTip.Tip="{DynamicResource Text.DebugDraw.Help}" />
+                    <!-- #352: only while testing; off at every start. -->
+                    <CheckBox Content="{DynamicResource Text.SentSignals.Show}"
+                              IsChecked="{Binding Main.ShowSentSignals, Mode=TwoWay}"
+                              ToolTip.Tip="{DynamicResource Text.SentSignals.Help}" />
+                    <StackPanel Spacing="4" IsVisible="{Binding Main.ShowSentSignals}">
+                        <TextBlock Classes="editor-label" Text="{Binding Main.SentSignalsStatus}" TextWrapping="Wrap" />
+                        <ItemsControl ItemsSource="{Binding Main.SentSignals}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vmMain:SentSignalRow">
+                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                                   ToolTip.Tip="{Binding Name}" />
+                                        <TextBlock Grid.Column="1" Classes="editor-heading" Text="{Binding Count}" VerticalAlignment="Center" />
+                                        <viewsControls:IconButton Grid.Column="2" Classes="editor-tool" Icon="Frame"
+                                                          Command="{Binding ShowCommand}"
+                                                          ToolTip.Tip="{DynamicResource Text.SentSignals.Go}"
+                                                          AutomationProperties.Name="{DynamicResource Text.SentSignals.Go}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
                 </StackPanel>
             </Border>
             <Border Classes="editor-card">

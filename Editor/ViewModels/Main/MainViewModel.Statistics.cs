@@ -67,10 +67,11 @@ public partial class MainViewModel
         // #271: the CPU cost runs on a quiet editor: the shared timeline (and the engine previews it drives) holds
         // still until the measurement ends, and the transport says so.
         IDisposable? hold = null;
+        GraphSnapshot? root = null;
         try
         {
             hold = Playback.Hold("Timeline.HoldMeasuring");
-            var root = RequireGraph().Document.CreateSnapshot();
+            root = RequireGraph().Document.CreateSnapshot();
             var seconds = StatisticsSeconds;
             var library = PreviewNativeLibrary.ResolveLibraryPath();
             var path = StatisticsBudgetProfile.Trim().Trim('"');
@@ -85,7 +86,7 @@ public partial class MainViewModel
         catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or NotSupportedException or
             ArgumentException or DllNotFoundException or EntryPointNotFoundException or IOException or UnauthorizedAccessException)
         {
-            StatisticsStatus = DescribePlayError(ex);
+            StatisticsStatus = DescribePlayError(ex, root);
             throw;
         }
         finally

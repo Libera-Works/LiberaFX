@@ -377,8 +377,8 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
   dispatching_ = true;
   auto visited = std::size_t{0};
   while (logicalQueueCount_ != 0) {
-    if (visited >= maxInstructions) {
-      return Result::InstructionBudgetExceeded;
+    if (visited >= maxInstructions) { // one Signal started too many nodes: this is the one that did not run any more
+      return failed(queue[logicalQueueHead_].nodeIndex, Result::InstructionBudgetExceeded);
     }
     auto event = queue[logicalQueueHead_];
     activePayload = payloadQueue == nullptr ? SignalPayload{}
@@ -395,14 +395,14 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
       }
       if (sourceIndex == program_->nodeCount_ ||
           field->kind != SignalValueKind::Vector4) {
-        return Result::InvalidBinary;
+        return failed(event.nodeIndex, Result::InvalidBinary);
       }
       {
         auto sourceNode = readNode(program_->bytes_, program_->nodeMapOffset_, sourceIndex);
         auto sourceValue = readValue(program_->bytes_, program_->valuesOffset_, sourceNode.firstValue);
         if (sourceNode.valueCount == 0 || sourceValue.type != kLbTypeFloat4 ||
             (sourceValue.offset & kLbConstantBit) != 0) {
-          return Result::InvalidBinary;
+          return failed(event.nodeIndex, Result::InvalidBinary);
         }
         for (auto lane = 0u; lane < 4; ++lane) {
           values()[sourceValue.offset + lane] = static_cast<float>(field->components[lane]);
@@ -420,14 +420,14 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
       auto branch = event.inputSlot;
       auto fanout = routeCount(event.nodeIndex, branch);
       if (logicalQueueCount_ - 1 + fanout > program_->logicalQueueCapacity_) {
-        return Result::InstructionBudgetExceeded;
+        return failed(event.nodeIndex, Result::InstructionBudgetExceeded);
       }
       --logicalQueueCount_;
       logicalQueueHead_ =
           (logicalQueueHead_ + 1) % program_->logicalQueueCapacity_;
       status = appendRoutes(event.nodeIndex, branch);
       if (status != Result::Ok) {
-        return status;
+        return failed(event.nodeIndex, status);
       }
       continue;
     }
@@ -441,10 +441,10 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
     }
     if (event.isRoot == 0 && current.kind != NodeKind::CustomSignal &&
         current.kind != NodeKind::Logical) {
-      return Result::InvalidBinary;
+      return failed(event.nodeIndex, Result::InvalidBinary);
     }
     if (event.isRoot == 1 && current.kind != NodeKind::CustomSignal) {
-      return Result::InvalidValueType;
+      return failed(event.nodeIndex, Result::InvalidValueType);
     }
     auto maxFanout = std::size_t{0};
     auto logicalDescriptor =
@@ -454,7 +454,7 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
       if (logicalDescriptor == nullptr ||
           logicalDescriptor->onSignal == nullptr ||
           event.inputSlot >= logicalDescriptor->signalInputCount) {
-        return Result::InvalidValueType;
+        return failed(event.nodeIndex, Result::InvalidValueType);
       }
       for (auto branch = 0u; branch < logicalDescriptor->signalBranchCount;
            ++branch) {
@@ -464,7 +464,7 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
     } else {
       if (customDescriptor == nullptr ||
           customDescriptor->execution != CustomExecution::Signal) {
-        return Result::UnknownCustomNode;
+        return failed(event.nodeIndex, Result::UnknownCustomNode);
       }
       for (auto branch = 0u; branch < customDescriptor->branchCount; ++branch) {
         maxFanout =
@@ -473,7 +473,7 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
       }
     }
     if (logicalQueueCount_ - 1 + maxFanout > program_->logicalQueueCapacity_) {
-      return Result::InstructionBudgetExceeded;
+      return failed(event.nodeIndex, Result::InstructionBudgetExceeded);
     }
     std::uint32_t operands[3 + kLbCustomMaxInputs];
     {
@@ -490,12 +490,12 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
       status = callLogical(event.nodeIndex, operands, event.inputSlot, evaluationSerial_, 1,
                            signalSource, emitted, captured);
       if (status != Result::Ok) {
-        return status;
+        return failed(event.nodeIndex, status);
       }
       if (captured) {
         auto output = values() + operands[2];
         if (payloadQueue == nullptr || logicalDescriptor->outputWidth != 4) {
-          return Result::UnsupportedBinary;
+          return failed(event.nodeIndex, Result::UnsupportedBinary);
         }
         auto field = SignalFieldValue{};
         std::copy_n(program_->bytes_ + program_->nodeIdsOffset_ + std::size_t{event.nodeIndex} * 16, 16,
@@ -506,7 +506,7 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
         }
         status = activePayload.set(field);
         if (status != Result::Ok) {
-          return status;
+          return failed(event.nodeIndex, status);
         }
       }
       auto dirty = reinterpret_cast<std::uint8_t *>(work_) +
@@ -521,7 +521,7 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
           status =
               appendRoutes(event.nodeIndex, static_cast<std::uint8_t>(branch));
           if (status != Result::Ok) {
-            return status;
+            return failed(event.nodeIndex, status);
           }
         }
       }
@@ -529,24 +529,24 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
       auto invocation = CustomNodeInvocation{};
       status = callCustom(event.nodeIndex, operands, &activePayload, signalSource, &invocation);
       if (status != Result::Ok) {
-        return status;
+        return failed(event.nodeIndex, status);
       }
       if (invocation.deferSignal && activePayload.size() != 0) {
-        return Result::UnsupportedBinary;
+        return failed(event.nodeIndex, Result::UnsupportedBinary);
       }
       if (invocation.enterPhase != 0) {
         if (invocation.enterPhase > 3) {
-          return Result::InvalidArgument;
+          return failed(event.nodeIndex, Result::InvalidArgument);
         }
         pendingPhase_ = invocation.enterPhase;
         pendingPhaseTime_ = time_;
       }
       if (invocation.forceScope != 0) {
         if (!forceRequestsEnabled_) {
-          return Result::UnsupportedBinary;
+          return failed(event.nodeIndex, Result::UnsupportedBinary);
         }
         if (invocation.forceScope > 2) {
-          return Result::InvalidArgument;
+          return failed(event.nodeIndex, Result::InvalidArgument);
         }
         setForceScope(invocation.forceScope);
         setDeferredCount(0);
@@ -565,7 +565,7 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
         auto baseTime = time_;
         if (usesBranchTime) {
           if (guardId >= program_->branchGuardCount_ || guardId >= 0xff) {
-            return Result::UnsupportedBinary;
+            return failed(event.nodeIndex, Result::UnsupportedBinary);
           }
           auto clock = reinterpret_cast<const std::uint8_t *>(work_) +
                        program_->branchClockOffset_ + std::size_t{guardId} * 24;
@@ -576,16 +576,16 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
         auto due = ticks::add(baseTime, ticks::snapDuration(invocation.delaySeconds));
         if (!std::isfinite(invocation.delaySeconds) ||
             invocation.delaySeconds < 0 || !std::isfinite(due)) {
-          return Result::InvalidArgument;
+          return failed(event.nodeIndex, Result::InvalidArgument);
         }
         if (deferredCount_ == deferredCapacity_) { // also when it has no storage
           status = growDeferredSignals();
           if (status != Result::Ok) {
-            return status;
+            return failed(event.nodeIndex, status);
           }
         }
         if (invocation.selectedBranch >= current.branchCount) {
-          return Result::InvalidValueType;
+          return failed(event.nodeIndex, Result::InvalidValueType);
         }
         deferredSignals_[deferredCount_] = {
             due, event.nodeIndex, invocation.selectedBranch,
@@ -599,14 +599,14 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
         continue;
       }
       if (invocation.selectedBranch >= current.branchCount) {
-        return Result::InvalidValueType;
+        return failed(event.nodeIndex, Result::InvalidValueType);
       }
       --logicalQueueCount_;
       logicalQueueHead_ =
           (logicalQueueHead_ + 1) % program_->logicalQueueCapacity_;
       status = appendRoutes(event.nodeIndex, invocation.selectedBranch);
       if (status != Result::Ok) {
-        return status;
+        return failed(event.nodeIndex, status);
       }
     }
   }

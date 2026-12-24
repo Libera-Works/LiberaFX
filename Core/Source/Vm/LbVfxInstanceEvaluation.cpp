@@ -400,7 +400,7 @@ auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
                 // branch waits on that clock.
                 auto active = false;
                 auto clockStatus = updateBranchClocks(node.guard, active);
-                if (clockStatus != Result::Ok) return clockStatus;
+                if (clockStatus != Result::Ok) return failed(index, clockStatus);
                 if (!active) continue;
             }
         }
@@ -446,12 +446,12 @@ auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
         case NodeKind::PhaseTime:
             if (ownerPhase_ != nullptr)
             {
-                if (ownerPhase_->seconds < 0) return Result::InvalidArgument;
+                if (ownerPhase_->seconds < 0) return failed(index, Result::InvalidArgument);
                 vals[operands[0]] = node.kind == NodeKind::CurrentPhase ? intToWord(ownerPhase_->phase)
                                                                         : static_cast<float>(ownerPhase_->seconds);
                 break;
             }
-            if (time_ < phaseStartTime_) return Result::InvalidArgument;
+            if (time_ < phaseStartTime_) return failed(index, Result::InvalidArgument);
             vals[operands[0]] = node.kind == NodeKind::CurrentPhase ? intToWord(currentPhase_)
                                                                     : static_cast<float>(ticks::elapsedSeconds(time_, phaseStartTime_));
             break;
@@ -494,8 +494,8 @@ auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
         case NodeKind::CustomParameter:
         {
             auto descriptor = program_->bindings_[index].descriptor;
-            if (descriptor == nullptr) return Result::UnknownCustomNode;
-            if (pureRefresh && !isLatePureBuiltin(descriptor)) return Result::UnsupportedBinary;
+            if (descriptor == nullptr) return failed(index, Result::UnknownCustomNode);
+            if (pureRefresh && !isLatePureBuiltin(descriptor)) return failed(index, Result::UnsupportedBinary);
             status = callCustom(index, operands, nullptr, nullptr);
             break;
         }
@@ -507,11 +507,11 @@ auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
             break;
         }
         default:
-            return Result::UnsupportedBinary;
+            return failed(index, Result::UnsupportedBinary);
         }
         if (node.forSelect && (status == Result::NonFinite || status == Result::DivideByZero))
             leaveForSelect(index, node.op, static_cast<std::uint8_t>(node.kind), operands);
-        else if (status != Result::Ok) return status;
+        else if (status != Result::Ok) return failed(index, status);
     }
     if (!pureRefresh) constantsChanged_ = false;
     return Result::Ok;

@@ -357,6 +357,7 @@ struct SpawnableHost::Impl final {
     std::uint8_t stoppedTiers = 0;
     bool qualityStopped = false;
     std::uint64_t qualitySkippedSpawns = 0;
+    std::vector<std::uint64_t> sentSignals; // #352: per Game I/O port, by all instances since the effect started; empty without one
     // #290: a Destroy or a Signal of its instances is wired in the owner's graph, so they can start something there.
     bool leadsOn = false;
     bool ownsTemplates = false; // a Spawnable Group sits in its graph
