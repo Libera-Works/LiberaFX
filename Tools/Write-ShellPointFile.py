@@ -57,6 +57,11 @@ def ply() -> bytes:
     return ("\n".join(header) + "\n").encode("ascii") + body
 
 
+def reads() -> list[str]:
+    """What --check reads, as globs of Tools/test-impact.json: the suite generated-code runs for a change to any of it."""
+    return ["Tools/Write-ShellPointFile.py", "Editor/Assets/Samples/Shell.ply"]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="say whether the file is the one this script makes")

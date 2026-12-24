@@ -68,6 +68,11 @@ def render() -> str:
     return "\n".join(lines)
 
 
+def reads() -> list[str]:
+    """What --check reads, as globs of Tools/test-impact.json: the suite generated-code runs for a change to any of it."""
+    return ["Tools/Write-LimitsHeader.py", *(path.relative_to(ROOT).as_posix() for path in (SOURCE, TARGET))]
+
+
 def main() -> int:
     content = render()
     if "--check" in sys.argv:

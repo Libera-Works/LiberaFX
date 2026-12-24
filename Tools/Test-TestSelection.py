@@ -18,6 +18,7 @@ Native tests are registered per feature in Core/tests/cmake/<feature>.cmake. Thi
 - --tests (named tests) or --selection-json (the selection as data), which the local CI builds on, stop working (#313);
 - a file that the check of a generated table reads does not select that check (the suite generated-code), or selects it alone
   although no rule knows the file;
+- a Tools/Write-*.py with --check is a step of no suite, or generated-code runs one without knowing what it reads;
 - --check lets a script pass that is not Python (#315);
 - a Godot smoke plays a package that its files in smokes.json do not list (#410);
 - a run (here of made-up suites) forgets a suite, a step's checks or the failed tests' names, or passes when nothing ran (#305)."""
@@ -367,6 +368,25 @@ def generated_code() -> None:
           f'A path that only generated-code reads does not select everything: {unknown.selected}.')
 
 
+# Scripts with --check that no suite runs, and why.
+NOT_IN_A_SUITE = {'Tools/Write-ThirdPartyNotices.py': 'needs the restored release projects; .github/workflows/build.yml runs it'}
+
+
+def every_generator() -> None:
+    """Every Tools/Write-*.py with --check is a step of generated-code or docs-links, and generated-code runs for what its scripts read."""
+    suites = json.loads(read('Tools/test-impact.json'))['suites']
+    steps = {name: {step['run'][1] for step in suites[name]['steps'] if step.get('run', [])[2:] == ['--check']} for name in ('generated-code', 'docs-links')}
+    scripts = {f'Tools/{path.name}' for path in TOOLS.glob('Write-*.py') if re.search(r'["\']--check["\']', read(path))}
+    missing = scripts - steps['generated-code'] - steps['docs-links']
+    check(missing == set(NOT_IN_A_SUITE), f'--check of these scripts and the list NOT_IN_A_SUITE differ: {sorted(missing ^ set(NOT_IN_A_SUITE))}')
+    known = set(suites['generated-code']['readsFrom'])
+    check(steps['generated-code'] == known, f'The steps of generated-code and its readsFrom differ: {sorted(steps["generated-code"] ^ known)}')
+    for script in sorted(known):
+        for path in (script, *test_selection.load_script(script).reads()):
+            made_up = path.replace('**/*', 'Some/New').replace('**', 'New.bin')
+            check('generated-code' in selection(made_up).selected, f'{made_up} does not select generated-code, but {script} --check reads it.')
+
+
 def system_scripts() -> None:
     """#315: --check refuses a tracked script for one system, wherever it is."""
     real = test_selection.git_paths
@@ -522,6 +542,7 @@ def main() -> int:
     named_suites(labelled)
     switch_blocks()
     generated_code()
+    every_generator()
     system_scripts()
     smoke_packages()
     with tempfile.TemporaryDirectory(prefix='liberafx-selection-') as scratch:

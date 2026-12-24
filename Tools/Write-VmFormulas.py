@@ -136,6 +136,11 @@ def gpu_numbers() -> dict[str, int]:
     return {entry["id"]: entry["op"] for entry in json.loads(OPERATIONS.read_text(encoding="utf-8"))["gpuInstructions"]["opcodes"]}
 
 
+def reads() -> list[str]:
+    """What --check reads, as globs of Tools/test-impact.json: the suite generated-code runs for a change to any of it."""
+    return ["Tools/Write-VmFormulas.py", *(path.relative_to(ROOT).as_posix() for path in (SOURCE, OPERATIONS, CPU_TARGET, GPU_TARGET))]
+
+
 def main() -> int:
     try:
         operations = parse(SOURCE.read_text(encoding="utf-8"), gpu_numbers())

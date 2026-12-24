@@ -133,6 +133,11 @@ def breaking_box():
     return stored(PIECES, pieces * 2, frames, 30, False, points, texels, vertices, indices, pivots, piece_of)
 
 
+def reads() -> list[str]:
+    """What --check reads, as globs of Tools/test-impact.json: the suite generated-code runs for a change to any of it."""
+    return ["Tools/Write-VertexAnimationData.py", "Tests/Fixtures/VertexAnimation/**"]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true", help="compare the files, write nothing")
