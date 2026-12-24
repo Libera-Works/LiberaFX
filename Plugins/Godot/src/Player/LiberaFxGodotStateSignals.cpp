@@ -54,9 +54,10 @@ void LiberaFxGlobals::deliver()
     if (telling_ || delivering_) return; // in a handler: the delivery around it goes on with the rest
     deliverStates();
     deliverGlobals();
-    if (!states_) return;
-    for (auto signal = StateSignal{}; states_->nextGone(signal);) tell(signal);
+    if (states_)
+        for (auto signal = StateSignal{}; states_->nextGone(signal);) tell(signal);
     statesTold_ = false;
+    deliverEnds(); // #290: last, as a handler may free any effect
 }
 
 void LiberaFxGlobals::bindStateMethods()
@@ -83,6 +84,7 @@ void LiberaFxGlobals::bindStateMethods()
 // The Play is over; for this reason, if it still ran.
 void LiberaFxEffect::endStates(GoneReason reason)
 {
+    if (reason == GoneReason::OwnerGone) playOpen_ = false; // #290: nobody is told
     if (!playback_ || !playback_->packageHost) return;
     playback_->packageHost->endPlay(reason);
     if (auto* globals = LiberaFxGlobals::get_singleton()) globals->leaveStates(playback_->packageHost->effectId());

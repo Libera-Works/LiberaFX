@@ -88,8 +88,40 @@ namespace LiberaFx.Unity
             return true;
         }
 
+        // ---- The Finished event of each effect (#290, docs/design/game-api.md §10) ----
+
+        private static List<(LiberaFxEffect effect, LiberaFxFinishReason reason)> ends = new(), endsToTell = new();
+        private static bool tellingEnds;
+
+        internal static void QueueEnd(LiberaFxEffect effect, LiberaFxFinishReason reason)
+        {
+            lock (gate) if (!running) return;
+            ends.Add((effect, reason));
+            LiberaFxSharedSimulation.KeepAlive(); // its LateUpdate delivers
+        }
+
+        // What a handler ends comes in the next frame: an effect that fails at once and is played again by its handler does not
+        // hold the frame.
+        private static void DeliverEnds()
+        {
+            if (tellingEnds || ends.Count == 0) return;
+            (ends, endsToTell) = (endsToTell, ends);
+            tellingEnds = true;
+            try
+            {
+                foreach (var (effect, reason) in endsToTell)
+                    if (effect) effect.TellEnd(reason);
+            }
+            finally
+            {
+                endsToTell.Clear();
+                tellingEnds = false;
+            }
+        }
+
         private static void EndStates()
         {
+            ends.Clear();
             if (states != 0) NativeStateSignals.libera_state_signals_release(states); // effects that still have it tell nothing more
             states = 0;
             StateSignal = null;

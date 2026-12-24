@@ -129,6 +129,7 @@ int LiberaFxEffect::play()
     if (!is_inside_tree()) return code(Result::InvalidArgument);
     set_paused(false);
     if (playback_ || state_ == STATE_LOADING) return code(Result::Ok);
+    openPlay();
     if (package_.is_valid()) chooseSeed(package_->get("package_bytes"), true);
     return startPackage();
 }
@@ -176,6 +177,7 @@ void LiberaFxEffect::set_paused(bool on)
 
 void LiberaFxEffect::release(State state)
 {
+    closePlay(state == STATE_FAILED ? REASON_FAILED : state == STATE_FINISHED ? REASON_ENDED : REASON_STOPPED);
     endStates(state == STATE_FAILED ? GoneReason::Failed : GoneReason::Stopped); // unless it is told already
     if (playback_) ++playbackGeneration_;
     // #290: a handler that stops the effect still reads the properties of its event.
@@ -199,7 +201,11 @@ int LiberaFxEffect::play_package(const PackedByteArray& packageBytes)
 {
     if (wrongThread("_play_package")) return code(Result::Busy);
     chooseSeed(packageBytes, false);
-    return startBytes(packageBytes);
+    const auto replaces = playback_ != nullptr; // the play goes on when the new package cannot
+    if (!replaces) openPlay();
+    const auto result = startBytes(packageBytes);
+    if (replaces && result == code(Result::Ok)) openPlay();
+    return result;
 }
 
 // #416 (docs/design/game-seed.md §4): the order of the play() calls decides who gets which seed, not how long each one loads.

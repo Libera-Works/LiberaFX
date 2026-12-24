@@ -172,6 +172,18 @@ enum class ELiberaStateSignalType : uint8
     Resumed
 };
 
+/** #290 why a play is over, with the words of the State Signal; the same numbers in every engine. */
+UENUM(BlueprintType)
+enum class ELiberaFinishReason : uint8
+{
+    /** By itself, also after Finish or a Stop with a Signal. */
+    Ended = 0,
+    /** By Stop, or by Restart, which stops it first. */
+    Stopped = 1,
+    /** It could not play, or not go on; Last Error says why. */
+    Failed = 2
+};
+
 /** #352 why an effect or an instance is gone. There may be more later. */
 UENUM(BlueprintType)
 enum class ELiberaGoneReason : uint8
@@ -467,6 +479,7 @@ DECLARE_DYNAMIC_DELEGATE_OneParam(FLiberaSignalHandler, const FLiberaGameIoEvent
 // #352: which Play of an effect; the instance of it, 0 for the effect with everything in it; what happened; why it is gone.
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_FourParams(FOnLiberaStateSignal, int64, EffectId, int64, InstanceNumber, ELiberaStateSignalType, Type,
     ELiberaGoneReason, Reason);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnLiberaFinished, ELiberaFinishReason, Reason);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnLiberaError,
     ELiberaRuntimeResult, Result, const FString&, Message);
 // A hint to poll the experimental LFSA16 batch/loss slots; not event delivery.

@@ -277,6 +277,7 @@ namespace LiberaFx.Unity
             LastError = message;
             failed = true;
             KeepPreviewReport(candidate, result);
+            ClosePlay(LiberaFxFinishReason.Failed);
             if (candidate != null)
             {
                 if (candidate == host && debugging)
@@ -315,6 +316,7 @@ namespace LiberaFx.Unity
             ReleaseAllScopes();
             ReleaseDefinitions();
             KeepPreviewReport(current, NativeResult.Ok);
+            ClosePlay(EndReason);
             ReleaseHost(current);
             elapsed = 0;
             rootFinished = false;

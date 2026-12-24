@@ -103,7 +103,11 @@ namespace LiberaFx.Unity
             failed = false;
             waitingForLibraries = false;
             clipPackage = clip;
-            if (!keepSeed) ChooseSeed();
+            if (!keepSeed)
+            {
+                OpenPlay();
+                ChooseSeed();
+            }
             return StartPlayback();
         }
 
@@ -148,7 +152,9 @@ namespace LiberaFx.Unity
             if (WrongThread(nameof(Stop))) return NativeResult.Busy;
             failed = false;
             waitingForLibraries = false;
-            return StopPlayback();
+            var stopped = StopPlayback();
+            if (host == null) ClosePlay(LiberaFxFinishReason.Stopped); // it waited for a library
+            return stopped;
         }
 
         /// <summary>Sends the effect's Input Signal of this name once and lets the effect end itself. An effect without
@@ -169,6 +175,7 @@ namespace LiberaFx.Unity
         private NativeResult FailStart(NativeResult result, string message)
         {
             failed = true;
+            ClosePlay(LiberaFxFinishReason.Failed); // before the Error event, whose handler may play it again
             return Report(result, message);
         }
 

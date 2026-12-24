@@ -433,6 +433,7 @@ namespace LiberaFx.Unity
             else if (rootFinished)
             {
                 DeliverAfterFinish(current); // a handler may have started the effect again
+                if (host == current) ClosePlay(EndReason);
                 return;
             }
             if (current == null || rootFinished || manualPreviewTime || paused) return;
@@ -926,6 +927,7 @@ namespace LiberaFx.Unity
         {
             LiberaFxRenderViewFilter.RegisterMapper(this, false);
             waitingForLibraries = false;
+            playOpen = false; // #290: nobody is told
             LiberaFxGlobals.EndPlay(host, LiberaFxGoneReason.OwnerGone); // #352
             StopPlayback(); // a failed effect stays Failed
         }
@@ -934,6 +936,7 @@ namespace LiberaFx.Unity
         {
             var current = host;
             host = null;
+            playOpen = false;
             debugging = debugPending = false;
             ReleaseAllScopes();
             ReleaseDefinitions();

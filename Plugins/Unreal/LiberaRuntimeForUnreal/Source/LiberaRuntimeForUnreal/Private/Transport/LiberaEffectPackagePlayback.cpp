@@ -154,6 +154,7 @@ void ULiberaEffectComponent::SyncPackageState()
     if (!PackagePlayback) return;
     LastResult = PackagePlayback->LastResult;
     LastError = PackagePlayback->LastError;
+    ClosePlayIfOver();
     // The public component is the only tick owner, including after callbacks.
     PackagePlayback->SetComponentTickEnabled(false);
     SetComponentTickEnabled(PackagePlayback->bIsPlaying || PackagePlayback->NeedsIdleTick() || PackagePlayback->HasPendingDebugWork() ||

@@ -146,6 +146,7 @@ public:
     void JoinStates(ULiberaSpawnableComponent& component, liberafx::SpawnableHost& host); // when its Play begins
     void LeaveStates(uint64 effect);
     void DeliverStates(); // before the first Signal of a frame
+    void QueueEnd(ULiberaEffectComponent& effect, ELiberaFinishReason reason); // #290 On Finished of an effect
     ELiberaRuntimeResult GetEventProperty(const FLiberaGameIoEvent& event, const FString& name, TArray<double>& values) const;
     ELiberaRuntimeResult GetEventPropertyInWorld(const FLiberaGameIoEvent& event, const FString& name, ELiberaSpatialValueKind kind,
         TArray<double>& world) const;
@@ -181,9 +182,17 @@ private:
 
     void DeliverGlobals();
     void DeliverGone();
+    void DeliverEnds();
     void Tell(const liberafx::StateSignal& signal);
     std::shared_ptr<liberafx::StateSignals> States; // #352; the first effect makes it
     TMap<uint64, TWeakObjectPtr<ULiberaSpawnableComponent>> Players; // by effect id
     bool bStatesTold = false; // in this frame
     bool bTelling = false;    // in a handler of On State Signal
+    struct FEnd
+    {
+        TWeakObjectPtr<ULiberaEffectComponent> Effect;
+        ELiberaFinishReason Reason{};
+    };
+    TArray<FEnd> Ends; // LiberaEffectFinished.cpp
+    bool bTellingEnds = false;
 };

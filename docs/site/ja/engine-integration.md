@@ -255,7 +255,7 @@ Unreal の単位と軸に変換します（[単位](engine-differences.md#units)
 | Finished | 自分で、または `Finish` の後に終わりました。 |
 | Failed | 始められなかったか、途中で続けられなくなりました。理由は `LastError` と `OnError` に出ます。 |
 
-`SendSignal` や `Finish` へのエフェクトの返事は、呼び出しの中ではなく次のフレームで `OnSignal` に届きます。
+`SendSignal` や `Finish` へのエフェクトの返事は、呼び出しの中ではなく次のフレームで `OnSignal` に届きます。再生が終わったことは `OnFinished` でわかります（[終わったことを知る](control-from-the-game.md#over)）。
 
 ### Godot
 

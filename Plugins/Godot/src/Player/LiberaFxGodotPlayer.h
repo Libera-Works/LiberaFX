@@ -206,6 +206,11 @@ public:
     // The same six in every engine, in this order. Paused is not a state: a paused effect is Playing or Ending.
     enum State { STATE_IDLE = 0, STATE_LOADING, STATE_PLAYING, STATE_ENDING, STATE_FINISHED, STATE_FAILED };
 
+    // LiberaFxGodotPlayerFinished.cpp (#290, docs/design/game-api.md §10): why a play is over, the same numbers in every engine.
+    enum FinishReason { REASON_ENDED = 0, REASON_STOPPED, REASON_FAILED };
+    // Of LiberaFxGlobals, at the end of the effects' frame. The node may be gone after it.
+    void tellEnd(int reason);
+
     // LiberaFxGodotPlayerClip.cpp (#370, docs/design/clips.md): what an AnimationPlayer keys. true plays, false finishes.
     void set_active(bool on);
     bool get_active() const { return active_; }
@@ -680,6 +685,10 @@ private:
     void pollLibraries();
     int prewarmBytes(const PackedByteArray& bytes, int capacity, int workers);
     void release(State state);
+    void openPlay();
+    void closePlay(FinishReason reason);
+    static void bindFinishedMethods();
+    bool playOpen_ = false; // play() was called in the game, and its end is not on its way yet
     void endStates(GoneReason reason);
     friend class LiberaSharedEffectWorld;
     void stopUnlessBack(bool last);
@@ -892,4 +901,5 @@ private:
 } // namespace liberafx::godot_adapter
 
 VARIANT_ENUM_CAST(liberafx::godot_adapter::LiberaFxEffect::State);
+VARIANT_ENUM_CAST(liberafx::godot_adapter::LiberaFxEffect::FinishReason);
 VARIANT_ENUM_CAST(liberafx::godot_adapter::LiberaFxEffect::ClipEnd);

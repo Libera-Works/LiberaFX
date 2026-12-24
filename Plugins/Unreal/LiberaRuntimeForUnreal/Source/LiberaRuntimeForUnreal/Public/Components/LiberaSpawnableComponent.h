@@ -529,6 +529,7 @@ public:
     bool IsOver() const;
     int64 GetEffectId() const; // #352; 0: nothing plays
     void EndForOwner() { EndStates(3); } // #352: its component goes: GoneReason::OwnerGone
+    bool WasForced() const { return bForceTerminated; } // #290: stopped, though its state is Finished
     void PublishOwnerState() const; // for the State Signal, before each comparison
     bool IsPaused() const { return bPaused && !bRootFinished && !bForceTerminated; }
     // From 0; goes on when paused; nothing when it plays already. Loading (LiberaSpawnableComponentPlayback.cpp) is Ok.

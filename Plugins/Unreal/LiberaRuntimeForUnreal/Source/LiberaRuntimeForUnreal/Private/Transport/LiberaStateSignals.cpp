@@ -66,6 +66,7 @@ void ULiberaGlobals::Deliver()
 {
     DeliverGlobals();
     DeliverGone();
+    DeliverEnds(); // #290: last, as a handler may destroy any effect
 }
 
 void ULiberaGlobals::EndFrame()

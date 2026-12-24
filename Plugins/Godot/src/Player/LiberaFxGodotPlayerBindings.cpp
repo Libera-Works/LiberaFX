@@ -214,6 +214,7 @@ void LiberaFxEffect::_bind_methods()
     BIND_ENUM_CONSTANT(STATE_ENDING);
     BIND_ENUM_CONSTANT(STATE_FINISHED);
     BIND_ENUM_CONSTANT(STATE_FAILED);
+    bindFinishedMethods();
     // A leading underscore: for the previews, the editor's live connection and the tests; not in the documentation.
     godot::ClassDB::bind_method(godot::D_METHOD("_play_package", "package_bytes"), &LiberaFxEffect::play_package);
     godot::ClassDB::bind_method(godot::D_METHOD("_advance", "delta"), &LiberaFxEffect::advance_alone);

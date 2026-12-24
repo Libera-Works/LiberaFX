@@ -58,7 +58,8 @@ public:
     // For the plugin. An effect joins before its first step; the shared world delivers at the end of its frame.
     bool has_store();
     void join(LiberaFxEffect& effect, SpawnableHost& host, LiberaSharedEffectWorld* world);
-    void deliver(); // the end of a frame: the global Signals, then what is gone
+    void deliver(); // the end of a frame: the global Signals, what is gone, and the ends of the plays
+    void queueEnd(const LiberaFxEffect& effect, int reason);
     godot::Variant eventProperty(std::uint64_t delivery, const godot::String& name) const;
 
 protected:
@@ -72,6 +73,7 @@ private:
 
     void forgetHandlers() { bindings_.clear(); }
     void deliverGlobals();
+    void deliverEnds();
     bool statesHeard() const;
     void tell(const StateSignal& signal);
     static void bindStateMethods();
@@ -96,6 +98,12 @@ private:
     std::map<std::uint64_t, std::uint64_t> players_; // the node that plays, by effect ID
     bool statesTold_ = false; // in this frame
     bool telling_ = false;    // in a handler of state_signal
+    struct End final { // LiberaFxGodotPlayerFinished.cpp
+        std::uint64_t node = 0;
+        int reason = 0;
+    };
+    std::vector<End> ends_;
+    bool tellingEnds_ = false;
 };
 
 } // namespace liberafx::godot_adapter

@@ -140,34 +140,35 @@ Which end is right: [Finish and Stop](signals-and-lifecycle.md#finish).
 
 The object stays when its effect is over, so that you can play it again. A copy that you created for one hit must be removed by the game.
 
-Ask for the state: `State` in Unity, **Get State** in Unreal, `get_state()` in Godot. **Finished** means that the effect has ended by itself, **Failed** that it could not play. After Stop the state is **Idle**.
+The game can also be told. The event **Finished** comes once for each Play, as the last thing that the effect says. In it you may play the effect again or destroy anything.
 
 ```csharp
-// Unity, on the prefab
-void Update()
-{
-    if (fx.State is LiberaFxEffectState.Finished or LiberaFxEffectState.Failed) Destroy(gameObject);
-}
+// Unity
+fx.Finished += reason => Debug.Log(reason); // Ended, Stopped or Failed
 ```
 
 ```cpp
-// Unreal, in the Tick of the actor that has the effect. In Blueprint: Get State, then Destroy Actor
-const auto State = Effect->GetState();
-if (State == ELiberaEffectState::Finished || State == ELiberaEffectState::Failed) Destroy();
+// Unreal. In Blueprint: the event On Finished of the component
+Effect->OnFinished.AddDynamic(this, &AHitSpot::OnHitOver); // UFUNCTION() void OnHitOver(ELiberaFinishReason Reason);
 ```
 
 ```gdscript
-# Godot, in a script on the effect's node
-extends LiberaFxEffect
-
-func _process(_delta: float) -> void:
-    if get_state() in [STATE_FINISHED, STATE_FAILED]:
-        queue_free()
+# Godot
+fx.finished.connect(func(reason: int): print(reason)) # REASON_ENDED, REASON_STOPPED or REASON_FAILED
 ```
 
-To be told instead of asking, listen to the [State Signal](game-io.md#state-signal). It reports the end of every effect in the game, with the reason.
+| The reason | It means |
+| --- | --- |
+| **Ended** | It ran out by itself, also after Finish or a Stop with a Signal. |
+| **Stopped** | By **Stop**, or by **Restart**, which ends the play before it. |
+| **Failed** | It could not play. The error event says why: `Error` in Unity, **On Error** in Unreal; `get_gpu_error()` in Godot. |
 
-An effect that repeats for ever never gets to **Finished** by itself. Call **Finish** first.
+- An effect that repeats for ever never ends by itself. Call **Finish** first.
+- The event comes at the end of a frame, never inside your own call of Stop.
+- An object that you destroy, or take out of the game, says nothing.
+- In Godot, remove the effect's own node with `queue_free()` in the event. Godot refuses `free()` on a node that is sending a signal.
+
+To ask instead, read the state: `State` in Unity, **Get State** in Unreal, `get_state()` in Godot. To hear about every effect in the game at once, listen to the [State Signal](game-io.md#state-signal).
 
 ## Act on many effects at once {#many}
 

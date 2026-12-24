@@ -1,12 +1,10 @@
 # The game API: controlling an effect from a component or node (#290)
 
-Status, 2026-12-24. Built: **Finish** (§6), the six defect fixes (§1.6), **A1** (§7), **A2** (one object per engine, its states and the names
+Status, 2026-12-25. Built: **Finish** (§6), the six defect fixes (§1.6), **A1** (§7), **A2** (one object per engine, its states and the names
 of §3), hearing a Signal by name (§8, §9), the global scope in the engines (**G3**), the clips (**C1** to **C4**) and **R4**.
-Built from **A3**: the initial values on each component, and the ports before Play (#424). Not built from it: a World Position or a
-Matrix on the component, a Finished event, an Error event outside Unreal and Unity, "when finished", starting late,
-spawn helpers in Unity and Godot, hiding or freezing one effect by itself. **A4** is not built:
-advancing by hand is in Core and the C ABI only. Of **S**, the page is written (`docs/site/control-from-the-game.md`). That an effect
-is over is told for the whole game by the State Signal (#352), not yet by the component itself.
+Built from **A3**: the initial values on each component, and the ports before Play (#424); the Finished event
+(§10). Not built from it: "when finished", an error event in Godot, a World Position or a Matrix on the component, starting late, spawn helpers in Unity and Godot, hiding or freezing one effect by itself. **A4** is not built:
+advancing by hand is in Core and the C ABI only. Of **S**, the page is written (`docs/site/control-from-the-game.md`).
 
 **§0.1 and §1 describe the engines before A2** and stay as the reason for the names of §3. What an engine has today is in the
 guides (`docs/site/game-io.md`, `docs/site/engine-integration.md`).
@@ -1079,3 +1077,26 @@ first use or the first effect with a global port.
 1. One event type for the Signals of an effect and the global ones. Two types would double the getters in Blueprint.
 2. `SendSignal` and `SendLightning`, not `FireSignal` and `FireLightning`. The C ABI keeps `fire`. Old names go without shims.
 3. Global calls work from any thread. The objects of an effect stay `Busy` outside the main thread.
+
+## 10. The end of a play, told by the effect (A3, built 2026-12-25)
+
+| | Unreal | Unity | Godot |
+| --- | --- | --- | --- |
+| The event | `OnFinished(Reason)` | `Finished(reason)` | `finished(reason)` |
+| Why it failed, before it | `OnError(Result, Message)` | `Error(result, message)` | not yet; `get_gpu_error()` |
+
+Reasons, with the words of the State Signal and the same numbers everywhere: **Ended 0**, **Stopped 1**, **Failed 2**.
+
+1. **Once per Play, as its last event.** Play opens it. Running out, Stop, an error, Restart (which stops first) or another package
+   closes it. An endless effect never sends it by itself.
+2. **Told at the end of the effects' frame**, after all Signals and after the State Signal's Gone; never inside a call of the game
+   or an advance. So the object, its neighbours or its level may be destroyed in the handler. The state is that of the closed play,
+   and its last values can be read when it ended by itself.
+3. **What a handler ends is told in the next frame.** An effect that fails at once and is played again by its handler costs one try a
+   frame, not an endless loop.
+4. **An object that goes says nothing**: destroyed, switched off (Unity) or out of the tree (Godot). The game did that itself; the
+   State Signal says Owner Gone for those who must know.
+5. **Only in a running game**, not in the previews of the editors.
+6. While the scene tree is paused in Godot, the effects have no frame: the event waits for it.
+
+Tests, the same rows in each engine: `Libera.Runtime.FinishedEvent`, `finished_event_smoke`, `LiberaGameApiVerification`.

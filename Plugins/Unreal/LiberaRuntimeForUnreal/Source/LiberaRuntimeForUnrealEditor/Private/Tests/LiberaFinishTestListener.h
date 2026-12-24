@@ -18,6 +18,11 @@ public:
     TFunction<void()> OnAnyProperty, OnAnyError;
     TFunction<void(int64, int64, ELiberaStateSignalType, ELiberaGoneReason)> OnAnyState;
 
+    TFunction<void(ELiberaFinishReason)> OnAnyEnd;
+
+    UFUNCTION()
+    void HearEnd(ELiberaFinishReason Reason) { OnAnyEnd(Reason); }
+
     UFUNCTION()
     void HearState(int64 EffectId, int64 InstanceNumber, ELiberaStateSignalType Type, ELiberaGoneReason Reason)
     {

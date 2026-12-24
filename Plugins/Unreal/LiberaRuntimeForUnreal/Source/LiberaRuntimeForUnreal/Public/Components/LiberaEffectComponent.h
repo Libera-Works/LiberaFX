@@ -86,6 +86,14 @@ public:
     UPROPERTY(BlueprintAssignable, Category = "Libera Runtime")
     FOnLiberaError OnError;
 
+    /** #290 once for each play, as its last event: after its Signals, and never from inside your own call. The effect may be
+        played again or destroyed in it. An effect that repeats for ever does not send it by itself. Restart sends Stopped for the
+        play that it ends. A component that is destroyed sends nothing. */
+    UPROPERTY(BlueprintAssignable, Category = "Libera Runtime")
+    FOnLiberaFinished OnFinished;
+
+    void TellEnd(ELiberaFinishReason reason); // of ULiberaGlobals, at the end of the effects' frame
+
     /** C++ only: an instance was born or ended. */
     UPROPERTY()
     FOnLiberaSpawnableHostEvent OnHostEvent;
@@ -589,6 +597,12 @@ private:
     TObjectPtr<ULiberaSpawnableComponent> PackagePlayback;
     UPROPERTY(Transient)
     TObjectPtr<ULiberaGpuEffectRuntime> GpuPlayback;
+    // LiberaEffectFinished.cpp
+    void OpenPlay();
+    void ClosePlay(ELiberaFinishReason reason);
+    void ClosePlayIfOver();
+    ELiberaRuntimeResult StartChosen();
+    bool bPlayOpen = false; // Play was called in the game, and its end is not on its way yet
     bool bStopping = false;
     bool bStartFailed = false; // Play failed before the package playback took over
     bool bGpuStarted = false; // the standalone GPU effect plays, paused or not

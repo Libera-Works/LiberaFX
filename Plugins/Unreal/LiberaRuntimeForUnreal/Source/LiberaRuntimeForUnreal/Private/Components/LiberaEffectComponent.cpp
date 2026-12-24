@@ -72,6 +72,7 @@ void ULiberaEffectComponent::BeginPlay()
 
 void ULiberaEffectComponent::EndPlay(const EEndPlayReason::Type endPlayReason)
 {
+    bPlayOpen = false; // #290: nobody is told
     if (PackagePlayback) PackagePlayback->EndForOwner(); // #352: no Stop of the game
     Stop();
     ReleasePackagePlayback();
@@ -81,6 +82,7 @@ void ULiberaEffectComponent::EndPlay(const EEndPlayReason::Type endPlayReason)
 
 void ULiberaEffectComponent::BeginDestroy()
 {
+    bPlayOpen = false;
     ReleasePackagePlayback();
     ReleaseGpuPlayback();
     Super::BeginDestroy();
@@ -88,6 +90,7 @@ void ULiberaEffectComponent::BeginDestroy()
 
 void ULiberaEffectComponent::OnComponentDestroyed(bool bDestroyingHierarchy)
 {
+    bPlayOpen = false;
     ReleasePackagePlayback();
     ReleaseGpuPlayback();
     Super::OnComponentDestroyed(bDestroyingHierarchy);
@@ -160,7 +163,7 @@ auto ULiberaEffectComponent::Restart() -> ELiberaRuntimeResult
     return Start();
 }
 
-auto ULiberaEffectComponent::Start() -> ELiberaRuntimeResult
+auto ULiberaEffectComponent::StartChosen() -> ELiberaRuntimeResult
 {
     bStartFailed = false;
     if (Package && GpuEffect)
@@ -247,6 +250,7 @@ auto ULiberaEffectComponent::Stop(const FString& SignalName) -> ELiberaRuntimeRe
     if (GpuPlayback) GpuPlayback->Stop();
     bGpuStarted = bGpuPaused = false;
     SetComponentTickEnabled(false);
+    ClosePlay(ELiberaFinishReason::Stopped);
     return LastResult = ELiberaRuntimeResult::Ok;
 }
 
@@ -276,6 +280,7 @@ void ULiberaEffectComponent::TickComponent(float deltaTime, ELevelTick tickType,
             bStartFailed = true;
             LastError = GpuPlayback->LastError;
             SetComponentTickEnabled(false);
+            ClosePlay(ELiberaFinishReason::Failed);
         }
     }
 }

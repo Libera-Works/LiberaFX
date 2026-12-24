@@ -140,34 +140,35 @@ Godot の `send_signal` は、エフェクトへ送る呼び出しです。Godot
 
 エフェクトが終わっても、オブジェクトは残ります。もう一度再生できるようにするためです。1 回のヒットのために作ったコピーは、ゲームが消してください。
 
-状態は、Unity では `State`、Unreal では **Get State**、Godot では `get_state()` で調べます。**Finished** は自分で最後まで終わったこと、**Failed** は再生できなかったことを表します。Stop のあとは **Idle** です。
+ゲームが知らせを受け取ることもできます。イベント **Finished** は、1 回の Play につき 1 回、エフェクトの最後の知らせとして届きます。この中で、もう一度再生しても、何を消してもかまいません。
 
 ```csharp
-// Unity。プレハブに付けるスクリプト
-void Update()
-{
-    if (fx.State is LiberaFxEffectState.Finished or LiberaFxEffectState.Failed) Destroy(gameObject);
-}
+// Unity
+fx.Finished += reason => Debug.Log(reason); // Ended、Stopped、Failed のどれか
 ```
 
 ```cpp
-// Unreal。エフェクトを持つアクターの Tick の中。Blueprint では Get State のあとに Destroy Actor
-const auto State = Effect->GetState();
-if (State == ELiberaEffectState::Finished || State == ELiberaEffectState::Failed) Destroy();
+// Unreal。Blueprint では、コンポーネントのイベント On Finished
+Effect->OnFinished.AddDynamic(this, &AHitSpot::OnHitOver); // UFUNCTION() void OnHitOver(ELiberaFinishReason Reason);
 ```
 
 ```gdscript
-# Godot。エフェクトのノードに付けるスクリプト
-extends LiberaFxEffect
-
-func _process(_delta: float) -> void:
-    if get_state() in [STATE_FINISHED, STATE_FAILED]:
-        queue_free()
+# Godot
+fx.finished.connect(func(reason: int): print(reason)) # REASON_ENDED、REASON_STOPPED、REASON_FAILED のどれか
 ```
 
-調べる代わりに知らせてほしいときは、[State Signal](game-io.md#state-signal) を受け取ります。ゲームの中のすべてのエフェクトについて、終わったことと、その理由が届きます。
+| 理由 | 意味 |
+| --- | --- |
+| **Ended** | 自分で最後まで終わった。Finish や、Signal を付けた Stop のあとも同じです。 |
+| **Stopped** | **Stop** で止めた。**Restart** も、前の再生をこの理由で終えます。 |
+| **Failed** | 再生できなかった。理由はエラーのイベントに届きます。Unity は `Error`、Unreal は **On Error**、Godot は `get_gpu_error()` で調べます。 |
 
-ずっと繰り返すエフェクトは、自分では **Finished** になりません。先に **Finish** を呼びます。
+- ずっと繰り返すエフェクトは、自分では終わりません。先に **Finish** を呼びます。
+- イベントはフレームの終わりに届きます。Stop の呼び出しの中では届きません。
+- 自分で消したオブジェクトや、ゲームから外したオブジェクトからは、何も届きません。
+- Godot のイベントの中でエフェクト自身のノードを消すときは、`queue_free()` を使います。シグナルを送っている最中のノードに `free()` を呼ぶと、Godot が断ります。
+
+自分で調べるときは、状態を読みます。Unity は `State`、Unreal は **Get State**、Godot は `get_state()` です。ゲームの中のすべてのエフェクトについてまとめて知りたいときは、[State Signal](game-io.md#state-signal) を受け取ります。
 
 ## たくさんのエフェクトをまとめて扱う {#many}
 

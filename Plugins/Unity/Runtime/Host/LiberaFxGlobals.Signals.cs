@@ -124,6 +124,7 @@ namespace LiberaFx.Unity
             DeliverStates(); // #352
             DeliverGlobals();
             DeliverGone();
+            DeliverEnds(); // #290: last, as a handler may destroy any effect
         }
 
         private static void DeliverGlobals()

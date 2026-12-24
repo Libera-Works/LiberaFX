@@ -580,6 +580,13 @@
 				The range of an animation has ended, with the values of [method _clip_ending].
 			</description>
 		</signal>
+		<signal name="finished">
+			<param index="0" name="reason" type="int" />
+			<description>
+				The effect is over, for this [enum FinishReason]. It comes once for each [method play], as the last signal of that play, at the end of the frame and never inside your own call. A handler may play the effect again or free any node; this node itself with [method Node.queue_free], as Godot refuses [method Object.free] on an object that emits.
+				An effect that repeats for ever does not send it by itself. [method restart] sends [constant REASON_STOPPED] for the play that it ends. A node that is freed, or leaves the tree, sends nothing. While the scene tree is paused, it waits.
+			</description>
+		</signal>
 		<signal name="property_changed">
 			<param index="0" name="event" type="LiberaFxGameIoEvent" />
 			<description>
@@ -629,6 +636,15 @@
 		</constant>
 		<constant name="STATE_FAILED" value="5" enum="State">
 			It ended with an error, or could not start; see [method get_gpu_error].
+		</constant>
+		<constant name="REASON_ENDED" value="0" enum="FinishReason">
+			It ended by itself, also after [method finish] or a [method stop] with a signal.
+		</constant>
+		<constant name="REASON_STOPPED" value="1" enum="FinishReason">
+			[method stop], [method restart], or another package ended it.
+		</constant>
+		<constant name="REASON_FAILED" value="2" enum="FinishReason">
+			It could not start, or not go on. See [method get_gpu_error].
 		</constant>
 	</constants>
 </class>
