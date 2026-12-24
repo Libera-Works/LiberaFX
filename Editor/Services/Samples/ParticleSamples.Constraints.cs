@@ -40,8 +40,8 @@ public static partial class ParticleSamples
               "24 particles are born in a horizontal line. Spawn gives the first one InvMass 0 (pinned) and the others 1; Update scales gravity by InvMass, so the pin stays put. The particle's Topology Graph joins the particles in birth order (Chain) as ◆ Rope links, which its Ribbon renderer draws. The Constraint Solver at the end of the Update chain takes ◆ Rope links as its Stretch links and keeps the distances the particles were born with, so the line swings down like a rope. Raise Compliance to make it stretchy, or set Break Stretch to 1.5 to let it snap. Preview: 60 FPS, frames 0–600.\n" +
               "24 個の粒が横一列に生まれます。Spawn で先頭の粒の InvMass を 0（固定）、ほかを 1 にし、Update は重力に InvMass を掛けるので固定点は動きません。パーティクルの Topology Graph が生まれた順に粒をつなぎ（Chain）、◆ Rope links としてリボンで描きます。Update チェーンの最後の Constraint Solver は ◆ Rope links を Stretch links に選び、生まれたときの間隔を保つので、列はロープのように振り下ろされます。Compliance を上げると伸び、Break Stretch を 1.5 にすると切れます。"
             : "CpuConstraintCloth · Topology (Custom) → Constraint Solver → CPU particles\n" +
-              "140 particles are born as a 14 × 10 sheet hanging in the XY plane. Spawn pins the top row (InvMass = min(row, 1)). Update adds gravity and a gusting wind along Z, both scaled by InvMass. The particle's Topology Graph builds the links with Custom Topologies: ◆ Cloth links merges 'the next particle in the row' with 'the particle below', and ◆ Cloth bend does the same two particles away. The Constraint Solver (2 substeps × 16 iterations) takes them as Stretch and Bend links, so the sheet billows like a flag. Preview: 60 FPS, frames 0–600.\n" +
-              "14 × 10 の 140 粒が XY 平面に垂れた布として生まれます。Spawn で一番上の行を固定します（InvMass = min(行, 1)）。Update は重力と Z 方向の突風を加え、どちらにも InvMass を掛けます。パーティクルの Topology Graph が Custom Topology でつながりを作ります。◆ Cloth links は「行の次の粒」と「下の粒」を Merge し、◆ Cloth bend は 2 つ先どうしを同じようにつなぎます。Constraint Solver（2 サブステップ × 16 反復）はそれを Stretch と Bend のつながりに使うので、布は旗のようにはためきます。");
+              "140 particles are born as a 14 × 10 sheet hanging in the XY plane. Spawn pins the top row (InvMass = min(row, 1)). Update adds gravity and a gusting wind along Z, both scaled by InvMass. The particle's Topology Graph builds the links with Custom Topologies: ◆ Cloth links merges 'the next particle in the row' with 'the particle below', and ◆ Cloth bend does the same two particles away. The Constraint Solver (2 substeps × 16 iterations) takes them as Stretch and Bend links, so the sheet billows like a flag. A CPU Ribbon Renderer draws ◆ Cloth links too, as the threads. Preview: 60 FPS, frames 0–600.\n" +
+              "14 × 10 の 140 粒が XY 平面に垂れた布として生まれます。Spawn で一番上の行を固定します（InvMass = min(行, 1)）。Update は重力と Z 方向の突風を加え、どちらにも InvMass を掛けます。パーティクルの Topology Graph が Custom Topology でつながりを作ります。◆ Cloth links は「行の次の粒」と「下の粒」を Merge し、◆ Cloth bend は 2 つ先どうしを同じようにつなぎます。Constraint Solver（2 サブステップ × 16 反復）はそれを Stretch と Bend のつながりに使うので、布は旗のようにはためきます。CPU Ribbon Renderer が、同じ ◆ Cloth links を布の糸として描きます。");
         if (!rope) return WithConstraintTopologies(root.Graph, system, rope);
         var strands = FireMaterial(root, "Rope material", RopeMaterial());
         return WithTrailMaterial(WithConstraintTopologies(root.Graph, system, rope), system, strands);
@@ -131,7 +131,7 @@ public static partial class ParticleSamples
             spawn.Wire(both, output, "size");
             shown = last;
         }
-        else spawn.Wire(spawn.Add("FloatX2", "Glow diameter", ("value", "vector2", new[] { .07, .07 })), output, "size");
+        else spawn.Wire(spawn.Add("FloatX2", "Glow diameter", ("value", "vector2", new[] { .05, .05 })), output, "size");
         if (shown is { } ball)
         {
             var white = spawn.Add("ComposeVector4", "White, alpha 1 for the ball", ("r", "float", 1d), ("g", "float", 1d), ("b", "float", 1d));
@@ -225,13 +225,11 @@ public static partial class ParticleSamples
         var withTopology = WithLinkTopologies(particle, rope ? [(RopeLinks, 0)] : [(ClothLinks, 1), (ClothBend, 2)], 0, ClothWidth);
         var child = withTopology.ChildGraph!;
         var nodes = child.Nodes.ToList();
-        if (rope)
-        {
-            var flow = new Builder();
-            flow.Add(RibbonRendererSchema.CpuKindName, "CPU Ribbon Renderer", (TopologyLayer.DrawParameter, "string", RopeLinks),
-                ("width", "float", 1d));
-            nodes.Add(flow.Graph.Nodes.Single() with { X = 720, Y = 600 });
-        }
+        // The rope is as wide as its particles say; the threads of the cloth are thin lines along its links.
+        var flow = new Builder();
+        flow.Add(RibbonRendererSchema.CpuKindName, "CPU Ribbon Renderer", (TopologyLayer.DrawParameter, "string", rope ? RopeLinks : ClothLinks),
+            ("width", "float", rope ? 1d : .045));
+        nodes.Add(flow.Graph.Nodes.Single() with { X = 720, Y = 600 });
         var updated = withTopology with { ChildGraph = Builder.WithRendererInputs(child with { Nodes = nodes }) };
         return graph with { Nodes = graph.Nodes.Select(node => node.Id == particleId ? updated : node).ToArray() };
     }
