@@ -130,7 +130,7 @@ Facing／Ribbon Facing ノードを編集するか、Target ピンに値をつ�
 ## 描画ビュー
 
 エフェクトと各 Spawnable Group は、描き込む **描画ビュー** を名前で持ちます
-（インスペクターの **Render View**、既定は `Game`）。エフェクトのシミュレーションは 1 回だけで、
+（インスペクターの **描画ビュー**（Render View）、既定は `Game`）。エフェクトのシミュレーションは 1 回だけで、
 そのスコープは、このビューを描くカメラにだけ描かれます。
 
 - ビューのタグがないカメラは `Game` だけを描きます。
@@ -330,7 +330,7 @@ CPU の Render Graph との違い:
   [ノードを使える場所](editor-reference.md#node-availability) を参照してください。
 
 <!-- node-availability:gpuRender:begin -->
-0〜1に制限、2 次元ベクトル、2 点の間の変換、2の累乗、3 次元ベクトル、3x3 行列に変換、3x4 行列に変換、4 次元ベクトル、4x4 行列に変換、AbsVector2、AbsVector3、AbsVector4、Camera Wrap（カメラで折り返す）、Clamp、Color から Vector4、Compose Vector4、Cos、CrossVector3、DegToRad、DotVector2、DotVector3、DotVector4、Facing（向き）、FAtan2、FCos、FExp、Finish の状態、FLog、Floor、FPow、FSin、FTan、LengthVector2、LengthVector3、LengthVector4、LerpVector2、LerpVector3、LerpVector4、Log、Log10、Mad、MaxVector2、MaxVector3、MaxVector4、MinVector2、MinVector3、MinVector4、NormalizeVector2、NormalizeVector3、NormalizeVector4、Orient Axes（軸の向き）、PI、Pow、RadToDeg、Ribbon Facing（リボンの向き）、Roll Axes（軸のロール）、Round、Sign、Sin、Sqrt、Tan、Transform を分解、TwoPI、Vector2 から Vector3、Vector2 から Vector4、Vector2 を合成、Vector2 乗算、Vector2 分解、Vector2 加算、Vector2 減算、Vector2 除算、Vector3 から Vector2、Vector3 から Vector4、Vector3 を合成、Vector3 乗算、Vector3 分解、Vector3 加算、Vector3 減算、Vector3 除算、Vector4 から Color、Vector4 から Vector2、Vector4 から Vector3、Vector4 乗算、Vector4 分解、Vector4 加算、Vector4 減算、Vector4 除算、かつ（And）、ではない（Not）、どちらか一方（Xor）、または（Or）、イージング (Ease)、カラー、クォータニオン、クォータニオンを行列に、スカラー、スカラーから Vector2、スカラーから Vector3、スカラーから Vector4、スケーラビリティ、ステップ、ゼロ方向に切り捨て、乗算、切り上げ、列挙値、列挙選択（Color）、列挙選択（Float）、列挙選択（Vector 2）、列挙選択（Vector 3）、列挙選択（Vector 4）、剰余、加算、品質ティア、小数部分、座標を変換、座標を平行移動、指数関数、描画コンテキスト、描画パーティクル、描画パーティクルのカスタム属性、描画ビュー、描画出力、方向を変換、時間、最大値、最小値、減算、滑らかなステップ、真偽値、真偽値からFloat、絶対値、線形補間、行列の積 (親 × ローカル)、行列の軸、行列を作成、行列を行に分解、逆線形補間、選ぶ（Select）、除算
+0〜1 に収める、2 次元ベクトル、2 点の間の変換、2の累乗、3 次元ベクトル、3x3 行列に変換、3x4 行列に変換、4 次元ベクトル、4x4 行列に変換、AbsVector2、AbsVector3、AbsVector4、Clamp、Color から Vector4、Compose Vector4、Cos、CrossVector3、DegToRad、DotVector2、DotVector3、DotVector4、FAtan2、FCos、FExp、Finish の状態、FLog、Floor、FPow、FSin、FTan、LengthVector2、LengthVector3、LengthVector4、LerpVector2、LerpVector3、LerpVector4、Log、Log10、Mad、MaxVector2、MaxVector3、MaxVector4、MinVector2、MinVector3、MinVector4、NormalizeVector2、NormalizeVector3、NormalizeVector4、PI、Pow、RadToDeg、Round、Sign、Sin、Sqrt、Tan、Transform を分解、TwoPI、Vector2 から Vector3、Vector2 から Vector4、Vector2 を合成、Vector2 乗算、Vector2 分解、Vector2 加算、Vector2 減算、Vector2 除算、Vector3 から Vector2、Vector3 から Vector4、Vector3 を合成、Vector3 乗算、Vector3 分解、Vector3 加算、Vector3 減算、Vector3 除算、Vector4 から Color、Vector4 から Vector2、Vector4 から Vector3、Vector4 乗算、Vector4 分解、Vector4 加算、Vector4 減算、Vector4 除算、かつ、ではない、どちらか一方、または、イージング、カメラで折り返す、クォータニオン、クォータニオンを行列に、スカラー、スカラーから Vector2、スカラーから Vector3、スカラーから Vector4、スケーラビリティ、ステップ、ゼロ方向に切り捨て、リボンの向き、乗算、切り上げ、列挙値、列挙選択（Color）、列挙選択（Float）、列挙選択（Vector 2）、列挙選択（Vector 3）、列挙選択（Vector 4）、剰余、加算、向き、品質ティア、小数部分、座標を変換、座標を平行移動、指数関数、描画コンテキスト、描画パーティクル、描画パーティクルのカスタム属性、描画ビュー、描画出力、方向を変換、時間、最大値、最小値、減算、滑らかなステップ、真偽値、真偽値からFloat、絶対値、線形補間、色、行列の積 (親 × ローカル)、行列の軸、行列を作成、行列を行に分解、軸のロール、軸の向き、逆線形補間、選ぶ、除算
 <!-- node-availability:gpuRender:end -->
 
 ## GPU で描く CPU スプライト {#cpu-sprites-on-the-gpu}

@@ -9,7 +9,7 @@ translation_url: /cpu-particles/
 
 > **対象：** エフェクトアーティスト・デザイナー向け — 通常ノードをフルに使って表現力の高いパーティクルを組みます。
 
-**CPU パーティクル** では、通常のグラフノードでパーティクルの初期位置・動き・寿命・見た目を作れます。ノードをダブルクリックして Flow を開き、上から **Emission → 生成 → 更新 → Constraint → Topology → 描画** の順にカードを進めます。
+**CPU パーティクル** では、通常のグラフノードでパーティクルの初期位置・動き・寿命・見た目を作れます。ノードをダブルクリックして Flow を開き、上から **Emission → 生成 → 更新 → Constraint → トポロジー → 描画** の順にカードを進めます。
 
 手順を追って作るなら、まず[最初の噴水を作る](first-fountain.md)から始めてください。このページでは各ステージと変更できる設定を説明します。
 
@@ -35,7 +35,7 @@ translation_url: /cpu-particles/
 
 パーティクルをダブルクリックすると Flow が開きます。各カードから、そのステージのグラフや設定を開きます。順番は固定で、ステージの中は自由にノードをつなげます。**Flow のメモ** にはパーティクルについてのコメントを残せます。
 
-[![Emission・生成・更新・Constraint・Topology のカードが並ぶ CPU パーティクル Flow](../images/editor/cpu-particles-stages-ja.png)](../images/editor/cpu-particles-stages-ja.png)
+[![Emission・生成・更新・Constraint・トポロジーのカードが並ぶ CPU パーティクル Flow](../images/editor/cpu-particles-stages-ja.png)](../images/editor/cpu-particles-stages-ja.png)
 
 ### 3. 生成：生まれたときに一度だけ値を決める
 
@@ -47,7 +47,7 @@ translation_url: /cpu-particles/
 
 更新ステージは、生きているすべてのパーティクルにシミュレーションの各ステップで実行されます。最初のグラフでは **移動積分** で重力（Y に `-9.81`）をかけています。**移動積分** の前に **Gravity Force**・**Drag**・**Vortex Force**・**Noise Force**・**Radial Velocity** を足すと、計算ノードを自分で組まずに動きを作れます。
 
-**Noise Force** は、時間とともに流れるカール ノイズに沿って速度を押します。パーティクルは渦を巻き、一か所に溜まりません。**Strength**（カール ノイズの長さはだいたい 0.5 なので、押す強さは Strength のおよそ半分の m/s²）、**Frequency**（1 m あたりの渦の細かさ）、**Flow Speed**（模様が流れる速さ）、**Octaves**（1〜8。増やすと細かい揺らぎが加わる）、**Seed** を設定します。ノイズを自分で組むときは、**ノイズ** グループの **グラディエント ノイズ**（-1〜1）・**FBM**（-1〜1）・**タービュランス**（0〜1）・**カール ノイズ**（ベクトル）を使います。入力は Position・Seed・Octaves・Gain です。GPU プログラムの `gradientnoise3d`・`fbm`・`turbulence`・`curlnoise` と同じ式・同じ数値なので、同じ位置なら CPU と GPU のパーティクルで同じ値になります。サンプル **ReferenceFire** と **ReferenceSmoke** は Update でカール ノイズを使っています。
+**Noise Force** は、時間とともに流れるカールノイズに沿って速度を押します。パーティクルは渦を巻き、一か所に溜まりません。**Strength**（カールノイズの長さはだいたい 0.5 なので、押す強さは Strength のおよそ半分の m/s²）、**Frequency**（1 m あたりの渦の細かさ）、**Flow Speed**（模様が流れる速さ）、**Octaves**（1〜8。増やすと細かい揺らぎが加わる）、**Seed** を設定します。ノイズを自分で組むときは、**ノイズ** グループの **グラディエント ノイズ**（-1〜1）・**FBM**（-1〜1）・**タービュランス**（0〜1）・**カールノイズ**（ベクトル）を使います。入力は Position・Seed・Octaves・Gain です。GPU プログラムの `gradientnoise3d`・`fbm`・`turbulence`・`curlnoise` と同じ式・同じ数値なので、同じ位置なら CPU と GPU のパーティクルで同じ値になります。サンプル **ReferenceFire** と **ReferenceSmoke** は Update でカールノイズを使っています。
 
 [![移動積分とインスペクターが表示された更新グラフ](../images/editor/cpu-particles-update-ja.png)](../images/editor/cpu-particles-update-ja.png)
 
@@ -155,7 +155,7 @@ Emission グラフが連続放出 Emitter と Initial Burst だけなら、パ�
 | Render Graph | **カメラ方向へずらす**（Camera Offset） | 描く Position をカメラの方へずらします。[Render Graph](render-graph.md) を参照 |
 | どこでも | **1 つずつ順番に**（One by One） | Number ごとに遅れて始まる 0〜1 の Amount。[1 つずつ順番に](one-by-one.md) を参照 |
 
-パーティクルの Seed・Age・Life を読むモジュール（Initialize Particle、Add Velocity、寿命で変えるモジュール）は、CPU パーティクルの Spawn か Update で使います。乱数は Sample Index 1000 以上を使うので、自分で置いた Random ノードと同じ値にはなりません。速いほど長く伸びる筋には、スプライトの Render Graph のプリセット **速さで伸ばす** を使います。`Reference*` のサンプルはこれらのモジュールで作っていて、1 層が 15 ノードほどです。同じモジュールを、GPU パーティクルのカーネルにも置けます。[GPU パーティクル](gpu-particles.md#gpu-standard-modules)を参照してください。
+パーティクルのシード・Age・Life を読むモジュール（Initialize Particle、Add Velocity、寿命で変えるモジュール）は、CPU パーティクルの Spawn か Update で使います。乱数は Sample Index 1000 以上を使うので、自分で置いた Random ノードと同じ値にはなりません。速いほど長く伸びる筋には、スプライトの Render Graph のプリセット **速さで伸ばす** を使います。`Reference*` のサンプルはこれらのモジュールで作っていて、1 層が 15 ノードほどです。同じモジュールを、GPU パーティクルのカーネルにも置けます。[GPU パーティクル](gpu-particles.md#gpu-standard-modules)を参照してください。
 
 <a id="emit-from-a-procedural-mesh-point-sets"></a>
 
@@ -270,7 +270,7 @@ CPU Particle、またはそのステージの中の Particle Stage Input / Outpu
 
 ## パーティクルをリボンで描く
 
-1. パーティクルの **Topology** カードで **グラフを編集** を選びます。パーティクルをトレイル・チェーン・放射でつなぎ、**Topology の出力**（Topology Output）で名前（たとえば `Wake`）を付けます。[Topology](particle-topology.md)を参照してください。
+1. パーティクルの **トポロジー** カードで **グラフを編集** を選びます。パーティクルをトレイル・チェーン・放射でつなぎ、**Topology の出力**（Topology Output）で名前（たとえば `Wake`）を付けます。[Topology](particle-topology.md)を参照してください。
 2. Flow に戻り、**+ 描画 (Renderer) を追加 → CPU Ribbon Renderer**（GPU では **GPU Ribbon Renderer**）を選びます。新しいカードには、まだトポロジーが選ばれていないと表示されます。
 3. Ribbon のカードを選び、インスペクターの **トポロジー** で **◆ Wake** を選びます。幅と乗算色もここで設定します。
 4. テクスチャを貼るには、CPU Particle の *CPU Ribbon Renderer: Material* ピンにマテリアルをつなぎます。中で Procedural Texture を使う Procedural Material か、Engine Material です。つながないと、パーティクルの色で塗った白いリボンになります（[リボンレンダラー](ribbon-renderer.md#material)）。

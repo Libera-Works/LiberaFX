@@ -58,7 +58,7 @@ Spawn の **パーティクルステージ出力**（Particle Stage Output）の
 
 ### 4. Update に Constraint Solver を置く
 
-パーティクルの Flow で、**更新** と **Topology** の間にある **Constraint** カードの **グラフを編集** を押し、**Constraint Solver** を追加します。**Stretch links** で ◆ トポロジーを選びます。
+パーティクルの Flow で、**更新** と **トポロジー** の間にある **Constraint** カードの **グラフを編集** を押し、**Constraint Solver** を追加します。**伸びのつながり** で ◆ トポロジーを選びます。
 
 ![Constraint カードのある CPU パーティクルの Flow と、開いた Constraint。3 枚の Constraint Shape の下に Constraint Solver がある](../images/diagrams/constraint-cards-ja.png)
 
@@ -68,16 +68,16 @@ Constraint は、全粒の Update が終わった後に、ステップごとに�
 
 | 設定 | 意味 |
 | --- | --- |
-| **Stretch links** | 長さを保つつながりの ◆ トポロジー。このシステムの粒をつなぐものです。 |
-| **Bend links** | 任意の 2 つ目の ◆ トポロジー。Bend Compliance で解きます（例：2 つ先とのつながり）。形が折れ曲がりにくくなります。 |
-| **Iterations**（1〜32） | サブステップごとにつながりを補正する回数。多いほど Compliance どおりの硬さに近づきます。 |
-| **Substeps**（1〜8） | ステップを細かく分けます。速い動きや長いロープが保ちやすくなります。Substeps × Iterations 回解きます。 |
-| **Compliance** | 硬さ。0 で長さを保ち、大きいほどゴムのように伸びます。Iterations・Substeps・フレームレートによらず同じだけ伸びます。 |
-| **Bend Compliance** | Bend links の同じ設定（既定 0.001）。 |
-| **Damping**（0〜1） | 毎ステップ動きを弱めます。少し（0.01）でぶるつきが収まります。 |
-| **Break Stretch** | 0 で切れません。1 より大きいと、休止長のその倍率を超えて伸びたつながりが切れます（1.5 = 50 % 伸び）。切れたつながりは両方の粒が生きている間切れたままです。同じ ◆ の Ribbon は[そこで切れます](#torn-ribbon)。切れた場所は [Event Points](point-sets.md#broken-links) で読めます。 |
-| **Collide radius** | すべての [Constraint Shape](#constraint-shapes) から点を離しておく距離（メートル）。ロープの太さの半分です。既定 0。 |
-| **Collide friction**（0〜1） | 形に触れている点が、1 ステップで失う滑りの割合。Iterations と Substeps によらず同じです。0 で自由に滑り、1 で止まります。 |
+| **伸びのつながり**（Stretch links） | 長さを保つつながりの ◆ トポロジー。このシステムの粒をつなぐものです。 |
+| **曲げのつながり**（Bend links） | 任意の 2 つ目の ◆ トポロジー。曲げの柔らかさで解きます（例：2 つ先とのつながり）。形が折れ曲がりにくくなります。 |
+| **反復回数**（Iterations、1〜32） | サブステップごとにつながりを補正する回数。多いほど伸びやすさどおりの硬さに近づきます。 |
+| **サブステップ**（Substeps、1〜8） | ステップを細かく分けます。速い動きや長いロープが保ちやすくなります。サブステップ × 反復回数の分だけ解きます。 |
+| **伸びやすさ**（Compliance） | 硬さ。0 で長さを保ち、大きいほどゴムのように伸びます。反復回数・サブステップ・フレームレートによらず同じだけ伸びます。 |
+| **曲げの柔らかさ**（Bend Compliance） | 曲げのつながりの同じ設定（既定 0.001）。 |
+| **減衰**（Damping、0〜1） | 毎ステップ動きを弱めます。少し（0.01）でぶるつきが収まります。 |
+| **破断の伸び率**（Break Stretch） | 0 で切れません。1 より大きいと、休止長のその倍率を超えて伸びたつながりが切れます（1.5 = 50 % 伸び）。切れたつながりは両方の粒が生きている間切れたままです。同じ ◆ の Ribbon は[そこで切れます](#torn-ribbon)。切れた場所は [Event Points](point-sets.md#broken-links) で読めます。 |
+| **衝突の半径**（Collide radius） | すべての [Constraint Shape](#constraint-shapes) から点を離しておく距離（メートル）。ロープの太さの半分です。既定 0。 |
+| **衝突の摩擦**（Collide friction、0〜1） | 形に触れている点が、1 ステップで失う滑りの割合。反復回数とサブステップによらず同じです。0 で自由に滑り、1 で止まります。 |
 
 **パーティクルステージ入力 → Tension** は、次の Update でその粒のつながりがどれだけ伸びていたか（`|長さ / 休止長 − 1|` の最大、休止で 0）を返します。伸びたロープの色付けなどに使えます。
 
@@ -85,7 +85,7 @@ Constraint は、全粒の Update が終わった後に、ステップごとに�
 
 Attribute Graph で、Point Set のソースと **Point Set Output** の間に **Constrain Points** を置きます。すると点の位置を Constraint が持ちます。毎フレーム **Gravity** と **Field** の Force で動かし、◆ トポロジーのつながりに沿って補正し、拘束後の点を Point Set の名前で公開します。Topology、Direct Draw、パーティクルなどすべての読み手は拘束後の点を見ます。
 
-- **Stretch links** / **Bend links** には **Source** がこの Point Set の ◆ トポロジーを選びます。例：Topology Source（その Point Set）→ **点の順**（閉じる）→ Topology Output。
+- **伸びのつながり** / **曲げのつながり** には **Source** がこの Point Set の ◆ トポロジーを選びます。例：Topology Source（その Point Set）→ **点の順**（閉じる）→ Topology Output。
 - Point Attributes カードで Float として宣言されていれば、次の列を読み書きします：**InvMass**（0 でソースが置く位置に固定、既定 1）、**RestScale**（その点のつながりの休止長の倍率、既定 1。負の値は 0 と同じ）、**Tension**（Constraint が書き込む）。
 - **Field** には、エフェクトの ◇ Field（風など）を選びます。フレームの始めに各点がある位置で Force を読み、**Field の強さ**（既定 1）を掛けて Gravity に足します。固定した点は動きません。
 - そのほかの設定は Constraint Solver と同じです。[Constraint Shape](#constraint-shapes) も同じチェーンに置きます。
@@ -116,13 +116,13 @@ Update の床や球は、つながりを解く前に働きます。そのため�
 
 | 設定 | 意味 |
 | --- | --- |
-| **形** | **平面**、**球**、**箱**。 |
+| **形状** | **平面**、**球**、**箱**。 |
 | **法線**、**オフセット** | 平面：点は法線の側、法線の向きに **オフセット** メートルの位置より先に留まります。 |
 | **中心**、**半径** | 球。点の空間で指定します。 |
 | **中心**、**半分の大きさ** | 箱。点の空間の軸にそろいます。 |
 | **内側** | 球と箱：点は外ではなく中に留まります。 |
 
-* **Collide radius** と **Collide friction** は Constraint 側にあり、すべての形に効きます。
+* **衝突の半径** と **衝突の摩擦** は Constraint 側にあり、すべての形に効きます。
 * 形はカードの順に押します。2 つが食い違うところでは、最後の形が勝ちます。
 * 固定した点（`InvMass` 0）は動きません。生きたつながりのない点は押さえません。そうした点には Update の [Collide ノード](cpu-particles.md)を使います。
 * 跳ね返りはありません。形は位置を補正するだけです。
@@ -130,7 +130,7 @@ Update の床や球は、つながりを解く前に働きます。そのため�
 
 ## 切れるリボン {#torn-ribbon}
 
-**Break Stretch** が 1 より大きいと、**Stretch** か **Bend** の ◆ トポロジーを描く Ribbon は、切れたつながりのところで帯を終え、その先から新しい帯を始めます。切れたのと同じフレームで反映されます。設定は要りません。同じ ◆ の **Topology Points** の線もそこで終わります。
+**破断の伸び率** が 1 より大きいと、**Stretch** か **Bend** の ◆ トポロジーを描く Ribbon は、切れたつながりのところで帯を終え、その先から新しい帯を始めます。切れたのと同じフレームで反映されます。設定は要りません。同じ ◆ の **Topology Points** の線もそこで終わります。
 
 * 閉じた線（輪）は、最初に切れたつながりのところで開きます。切れた線は、レンダラーの **Loop** でも閉じません。
 * 両側のつながりが切れた点は何も描きません。帯には 2 点が要るためです。
@@ -143,11 +143,11 @@ Update の床や球は、つながりを解く前に働きます。そのため�
 - Constraint Solver は CPU パーティクルシステムに 1 つ、その Constraint の中に置きます。Constrain Points は Point Set に 1 つ。その CPU パーティクルはエフェクトの直下に置きます。Spawnable Group の中では使えません。Constraint Solver のあるエフェクトは、Effect ノードで置けます。
 - 1 つの Constraint に置ける Constraint Shape は 8 つまで。どの形も、つながった点ごとに毎反復で調べます。
 - 1 点のつながりは最大 16 本。それを超えるつながり（全体で 262144 本を超えるもの）は無視されます。
-- 処理量は 点数 × つながり × Iterations × Substeps で増えます。数百点で 16 回なら軽い処理です。Compliance 0 のロープが伸びるときは Iterations か Substeps を上げます。
+- 処理量は 点数 × つながり × 反復回数 × サブステップで増えます。数百点で 16 回なら軽い処理です。伸びやすさが 0 のロープが伸びるときは反復回数かサブステップを上げます。
 
 ## GPU パーティクル
 
-GPU パーティクルでは、GPU パーティクルのプログラムにある **Constraints** セクションを使います。解くこと自体が全粒に対する独立したパスだからです。つながりは同じようにパーティクルの ◆ トポロジーから来ます（Stretch と Bend のつながり、Break Stretch、Constraint Shape、`RestScale`、`Tension`）。GPU パーティクルのリンクは 1 粒あたり最大 8 本です。切れたつながりは [イベントの点](point-sets.md#broken-links) でも読めます。[GPU パーティクル](gpu-particles.md#gpu-constraints) を参照してください。
+GPU パーティクルでは、GPU パーティクルのプログラムにある **Constraints** セクションを使います。解くこと自体が全粒に対する独立したパスだからです。つながりは同じようにパーティクルの ◆ トポロジーから来ます（Stretch と Bend のつながり、破断の伸び率、Constraint Shape、`RestScale`、`Tension`）。GPU パーティクルのリンクは 1 粒あたり最大 8 本です。切れたつながりは [イベントの点](point-sets.md#broken-links) でも読めます。[GPU パーティクル](gpu-particles.md#gpu-constraints) を参照してください。
 
 ## 次のステップ
 

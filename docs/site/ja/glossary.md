@@ -133,7 +133,7 @@ title: 用語集
 | --- | --- |
 | Emitter / Rate / Burst | Emitter はパーティクルを発生させる仕組みです。Rate は時間に沿って放出し、Burst は合図に合わせて指定数を放出します。形状によって発生する位置を決めます。 |
 | Spawn / Update グラフ | Spawn は新しいパーティクルの初期値を決め、Update は生存中の各パーティクルを更新します。 |
-| プール / 容量 / バッチ | プールは指定した最大パーティクル数の保存領域です。バッチはパーティクルの描画処理をまとめることです。Draw ノードを大量に並べる方式とは異なります。 |
+| プール / 容量 / バッチ | プールは指定したパーティクル上限の分の保存領域です。バッチはパーティクルの描画処理をまとめることです。Draw ノードを大量に並べる方式とは異なります。 |
 | Target / Home / Spring / Arrive | パーティクルが覚える目標（Target、Target Color）と生まれた位置（Home）。Spring は減衰付きのバネのように目標へ引き、Arrive は決めた時間に目標へ到着させます。[Goal](particle-goals.md) を参照。 |
 | Constraint Solver / InvMass | ◆ トポロジーでつながった粒（Stretch と、必要なら Bend のつながり）の距離を保つ、CPU パーティクルの Constraint のいちばん下に置くカード。GPU パーティクルでは同じソルバーを Constraints カードで使います。ロープ・鎖・布を作れます。InvMass（質量の逆数、既定 1）は粒の動きやすさで、0 なら固定されます。[Constraint](constraints.md) を参照。 |
 
