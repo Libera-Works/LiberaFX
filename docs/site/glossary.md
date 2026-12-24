@@ -135,7 +135,8 @@ See [GPU Particle Authoring](gpu-particles.md) for screenshots of both kernel ed
 | Spawn / Update graph | Spawn sets a new particle's starting values. Update changes each live particle over time. |
 | Pool / capacity / batch | A pool reserves storage for a maximum number of live particles. A batch groups particle drawing work; creating many individual Draw nodes is not the same as a particle system. |
 | Target / Home / Spring / Arrive | A particle's stored goal (Target, Target Color) and birth position (Home). Spring pulls toward a goal like a damped spring; Arrive lands on it at a set time. See [Goals](particle-goals.md). |
-| Constraint Solver / InvMass | The card at the bottom of a CPU particle's Constraint graph. It keeps the distances of particles a ◆ topology links (Stretch and optional Bend links): ropes, chains, cloth. GPU particles have the same solver as a Constraints card. InvMass (inverse mass, default 1) scales how much a particle moves; 0 pins it. See [Constraints](constraints.md). |
+| Connect | The stage of a CPU or GPU particle between Update and the renderers. Its Topology and Constraint cards run from top to bottom: a Topology joins particles, a Constraint corrects them, and a line is drawn on the corrected particles. See [Constraint Solver](constraints.md#connect). |
+| Constraint Solver / InvMass | The card at the bottom of a Constraint's graph. It keeps the distances of particles that a ◆ above it links (Stretch and optional Bend links): ropes, chains, cloth. InvMass (inverse mass, default 1) scales how much a particle moves; 0 pins it. See [Constraints](constraints.md). |
 
 See [CPU Particle Authoring](cpu-particles.md) for the current supported nodes,
 interaction rules and limits.

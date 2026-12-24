@@ -9,7 +9,7 @@ translation_url: /cpu-particles/
 
 > **対象：** エフェクトアーティスト・デザイナー向け — 通常ノードをフルに使って表現力の高いパーティクルを組みます。
 
-**CPU Particle** では、通常のグラフノードでパーティクルの初期位置・動き・寿命・見た目を作れます。ノードをダブルクリックして Flow を開き、上から **Emission → 生成 → 更新 → Constraint → Topology → 描画** の順にカードを進めます。
+**CPU Particle** では、通常のグラフノードでパーティクルの初期位置・動き・寿命・見た目を作れます。ノードをダブルクリックして Flow を開き、上から **Emission → 生成 → 更新 → Connect → 描画** の順にカードを進めます。
 
 手順を追って作るなら、まず[最初の噴水を作る](first-fountain.md)から始めてください。このページでは各ステージと変更できる設定を説明します。
 
@@ -33,9 +33,9 @@ translation_url: /cpu-particles/
 
 ### 2. CPU Particle の中：Flow
 
-パーティクルをダブルクリックすると Flow が開きます。各カードから、そのステージのグラフや設定を開きます。順番は固定で、ステージの中は自由にノードをつなげます。**Flow のメモ** にはパーティクルについてのコメントを残せます。
+パーティクルをダブルクリックすると Flow が開きます。各カードから、そのステージのグラフや設定を開きます。ステージの順番は固定で、中は自由にノードをつなげます。**Flow のメモ** にはパーティクルについてのコメントを残せます。**Connect** は最初は空です。**+ 追加** で、[Topology と Constraint のカード](constraints.md#connect)を好きな順番に置けます。
 
-[![Emission・生成・更新・Constraint・Topology のカードが並ぶ CPU パーティクル Flow](../images/editor/cpu-particles-stages-ja.png)](../images/editor/cpu-particles-stages-ja.png)
+[![Emission・生成・更新・Connect のステージが並ぶ CPU Particle の Flow](../images/editor/cpu-particles-stages-ja.png)](../images/editor/cpu-particles-stages-ja.png)
 
 ### 3. 生成：生まれたときに一度だけ値を決める
 
@@ -303,8 +303,8 @@ CPU Particle、またはそのステージの中の Particle Stage Input / Outpu
 
 揺れるロープ、ボールにかぶさる布、ちぎれる鎖を、粒で作れます。粒どうしの間隔が保たれるので、1 つを引くと、となりもついてきます。
 
-1. **Topology** カードで、粒を線でつなぎます。1 列につなげばロープ、縦横につなげば布になります。
-2. **Constraint** カードを開き、**Constraint Solver** を置いて、その線を選びます。
+1. **Connect** で **+ 追加 ▸ Topology** を押し、粒を線でつなぎます。1 列につなげばロープ、縦横につなげば布になります。
+2. その下で **+ 追加 ▸ Constraint** を押します。その線に沿って、Constraint が粒を直します。
 3. 留めたい粒の **InvMass** を 0 にします。その粒は動かず、残りがぶら下がります。
 4. 床やボールに当てるときは、Constraint Solver の上に **Constraint Shape** を置きます。
 
@@ -316,7 +316,7 @@ CPU Particle、またはそのステージの中の Particle Stage Input / Outpu
 
 ## パーティクルをリボンで描く
 
-1. パーティクルの **Topology** カードで **グラフを編集** を選びます。パーティクルをトレイル・チェーン・放射でつなぎ、**Topology の出力**（Topology Output）で名前（たとえば `Wake`）を付けます。[Topology](particle-topology.md)を参照してください。
+1. パーティクルの **Connect** で **+ 追加 ▸ Topology** を押し、カードの **グラフを編集** を選びます。パーティクルをトレイル・チェーン・放射でつなぎ、**Topology の出力**（Topology Output）で名前（たとえば `Wake`）を付けます。[Topology](particle-topology.md)を参照してください。
 2. Flow に戻り、**+ Renderer を追加 → CPU Ribbon Renderer**（GPU では **GPU Ribbon Renderer**）を選びます。新しいカードには、まだ Topology が選ばれていないと表示されます。
 3. Ribbon のカードを選び、インスペクターの **Topology** で **◆ Wake** を選びます。幅と乗算色もここで設定します。
 4. テクスチャを貼るには、CPU Particle の *CPU Ribbon Renderer: Material* ピンにマテリアルをつなぎます。中で Procedural Texture を使う Procedural Material か、Engine Material です。つながないと、パーティクルの色で塗った白いリボンになります（[リボンレンダラー](ribbon-renderer.md#material)）。

@@ -8,11 +8,11 @@ title: GPU Particle
 
 > **対象：** エフェクトアーティスト・デザイナー向け — 大量のパーティクルを GPU 上で高速にシミュレーションします。
 
-大量のパーティクルを動かすには **GPU Particle** を使います。ダブルクリックすると Flow が開き、CPU Particle と同じ **Emission → Spawn → Update → Topology → 描画** の順に編集します。
+大量のパーティクルを動かすには **GPU Particle** を使います。ダブルクリックすると Flow が開き、CPU Particle と同じ **Emission → Spawn → Update → Connect → 描画** の順に編集します。
 
 - **Emission**：CPU Particle と共通のグラフです。[Emission](cpu-particles.md#emission-host-graph) を参照してください。
 - **Spawn / Update**：パーティクルごとの値を計算するカーネルです。カーネルの中では、**パーティクルステージ入力** が各パーティクルの値を、**Emitter State Input** が `DeltaTime`・`Time`・Emitter の位置と行列を出します。ノード検索（`Space` キー、または右クリックの **GPUノードを追加…**）で、計算ノードと **Ease**（31 種類のカーブ）を追加できます。つないでいない入力は既定値を使います。
-- **Topology**：パーティクルの ◆ Topology を一覧します。**グラフを編集** で [Topology グラフ](particle-topology.md)を開き、トレイル・チェーン・放射でパーティクルをつなぎます。
+- **Connect**：**+ 追加** で **Topology** と **Constraint** のカードを置きます。カードは上から順に動きます。Topology カードの **グラフを編集** で [Topology Graph](particle-topology.md) を開き、トレイル・チェーン・放射でパーティクルをつなぎます。つないだ粒は [Constraint](#gpu-constraints) で離れないようにできます。
 - **描画**：**+ Renderer を追加** で **GPU Sprite Renderer**・**GPU Model Renderer**・**GPU Metaball Renderer**・**GPU Ribbon Renderer**・**GPU Decal Renderer**（[デカールのレンダラー](decal-renderer.md#gpu-particles)）を追加できます（CPU Particle と同じ選択肢）。Sprite・Model・Metaball のカードの **グラフを編集** で、その [Render Graph](render-graph.md) が開きます。CPU Particle と同じく、描画のカードごとに GPU Particle のピン（*レンダラー名: Material*、Model のカードには *レンダラー名: Model* も）があります。どの Material ピンにも Engine Material と Procedural Material のどちらもつなげ、Model ピンには Engine Model か Procedural Model をつなぎます。カード自身はマテリアル・モデル・テクスチャの設定を持たず、テクスチャはマテリアルを通してだけ届きます。カードごとの描き方は [GPU のレンダラーとマテリアル](#gpu-renderers-and-materials) を参照してください。Engine Material の入力をグラフの値につなぐと、毎フレーム更新されます。Model や Metaball のカードの **モデルとマテリアル** を押すとレンダラーが選ばれ、インスペクターで設定を選べます。Render Graph の色は、Model ではインスタンスごとのカスタムデータとして、Metaball では生成メッシュの頂点カラーとして渡ります。Ribbon のカードは **インスペクター** を押して ◆ Topology を選びます。最初は何も選ばれていません。GPU パーティクルのリボンには、パーティクル上限 1〜65,536 が必要です。トレイルでは「上限 × トレイルの点数」が 2,097,152 以下、近傍・最短経路・伝搬・カスタム Topology では上限 8,192 までです。
 - **ターゲット**：CPU Particle と同じく、描画のカードは Target カードの下に並びます。先頭が **ターゲット: フレームバッファー**（削除でき、ターゲットがなければ何も描きません）、続いて使っている Render Texture スロットです。**+ ターゲットを追加** でフレームバッファーや **Distortion** などのスロットの下にレンダラーを置きます。Target カードごとの **+ Renderer を追加** は、どのターゲットの下でも Sprite・Model・Metaball・Ribbon を出し、Decal はフレームバッファーの下だけに出します。[Render Target](render-targets.md)を参照してください。
 
@@ -151,35 +151,28 @@ Attribute Graph にない Point Set 名を使うと、その名前を示すメ�
 GPU の粒でも、ロープや布を作れます。つないだ粒どうしの間隔が保たれるのは、CPU の粒と同じです。何が作れて、
 設定で見た目がどう変わるかは [Constraint](constraint.md) にあります。GPU の粒では、次の手順で組み立てます。
 
-1. パーティクルの **Topology Graph** でつながりを作ります。ロープなら Source → **Chain** → Topology Output
+1. **Connect** で **+ 追加 ▸ Topology** を押し、**Topology Graph** でつながりを作ります。ロープなら Source → **Chain** → Topology Output
    （別々の束がつながらないよう **これより離れたら切る**（Break longer than）を設定）、布なら行の隣と 1 行下をつなぐ
    **カスタム Topology** です。Spatial、Shortest Path、Neighbor Propagation も使えます。Trail と Radial は
    ペアを作りません。Merge はすべての枝をつなぎます。
-2. **Constraint を追加** を押します。同時に `InvMass` 属性も宣言されます。
-3. **伸びのつながり**（Stretch links）に Topology 名を入力します。必要なら **曲げのつながり**（Bend links）
-   にも別の名前を入れます（**曲げの柔らかさ** でつなぎ、折れ曲がりにくくします）。両方にある
-   ペアは Stretch のリンクです。
-4. Spawn で `InvMass` を書くとパーティクルを固定できます。0 で固定、1（既定）で自由に動きます。負の値や有限でない値も固定になります。
+2. その下で **+ 追加 ▸ Constraint** を押します。すぐ上の ◆ が自動で選ばれ、パーティクルに `InvMass` 属性が付きます。
+3. Spawn で `InvMass` を書くとパーティクルを固定できます。0 で固定、1（既定）で自由に動きます。負の値や有限でない値も固定になります。
    力に `@InvMass` を掛けておくと、固定したパーティクルは押されません（たとえば計算ノードで `min(mod(Particle ID, 8), 1)` を組むと、8 個ごとの先頭を固定できます）。
+4. Constraint カードの **グラフを編集** で開くグラフは、CPU パーティクルと同じです。Constraint Solver の[設定も同じ](constraints.md#solver)で、
+   その上に [Constraint Shape](constraints.md#constraint-shapes) を置けます。
 
-5. ソルバーを調整します。
-   * **反復回数**（1–32）と **サブステップ**（1–8）: 大きいほど、**伸びやすさ** で決めた硬さにリンクが近づき、負荷も増えます。
-   * **伸びやすさ:** 0 で伸びません。大きくするとリンクが伸びます。
-   * **減衰**（0–1）: 毎ステップ、速度をこの割合だけ減らします。
-   * **切れる伸び率:** 0 なら切れません。1 より大きいと、自然長 × その値より長くなったリンクが
-     切れ、元に戻りません。
-   * **形を追加:** [Constraint Shape](constraints.md#constraint-shapes)（平面・球・箱、8 つまで）が、つながった
-     パーティクルを外側か内側に保ちます。**衝突の半径** と **衝突の摩擦** はすべての形に効きます。
+[カードの順番](constraints.md#connect)と [Constraint の重ね方](constraints.md#several)も、CPU Particle と同じです。
 
-ステップの終わりに作られた Topology が、次のステップをつなぎます。リンクは Topology が与えている間は
-自然長を保ち、両端がそろって生きている最初のステップに、その Update 後の位置から自然長を決めます。
-Topology が与えなくなったリンクは忘れられ、切れたリンクは両端が生きている間は切れたままです。
-任意の Float 属性が 2 つあります。`RestScale`（既定 1）はリンクの自然長を両端の平均で拡大縮小し（負の値は 0 と同じ）、`Tension` には
-毎ステップ後、そのパーティクルのリンクの最大の伸びが入ります。補正と減衰を受けるのは生きたリンクを
-持つパーティクルだけで、ほかは Update の位置と速度のままです。1 パーティクルのリンクは最大 8 本
-（相手の ID が小さい順に残ります）、1 システムの Ribbon レンダラー・Topology Points・リンク用 Topology
-（Merge の枝ごとに 1 つ）は合わせて 8 つまでです。カードには負荷（パーティクル数 × 8 リンク × 反復回数 ×
-サブステップ）が表示されます。
+任意の Float 属性が 2 つあります。`RestScale`（既定 1）はつながりの休止長を両端の平均で拡大縮小し（負の値は 0 と同じ）、`Tension` には
+毎ステップ後、そのパーティクルのつながりの最大の伸びが入ります。補正と減衰を受けるのは、生きたつながりを
+持つパーティクルだけです。ほかは Update の位置と速度のままです。
+
+GPU Particle システムの上限：
+
+* Constraint は 8 つ。つながりは、1 つの Constraint で 1 粒に 8 本（相手の ID が小さい順に残ります）。
+* Ribbon レンダラー・Topology Points・つながり用の Topology は合わせて 8 つ。Constraint が使う ◆ は、Merge の枝ごとに 1 つと数えます。
+  別の Constraint も使うなら、その分も数えます。超えたときは、エラーがカードの名前を示します。
+* Constraint 1 つの負荷は、パーティクル数 × 8 本 × 反復回数 × サブステップです。
 
 ## パーティクルプログラムを開く
 

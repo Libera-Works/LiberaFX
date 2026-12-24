@@ -42,7 +42,8 @@ Both fireworks are particles. On the left they spread into a star (sample `CpuPo
 2. **Say how many.** On the **Emission** card, set how many come each second, or how many come at once.
 3. **Say how they are born.** On the **Spawn** card, set place, speed, life, size and colour.
 4. **Say how they live.** On the **Update** card, add gravity or wind, and change colour and size.
-5. **Choose the look.** With a renderer card they become glowing dots, puffs of smoke, models or tails. [Renderer](draw.md)
+5. **Join them, if you like.** In **Connect**, join them into tails, ropes or cloth. [Topology](topology.md), [Constraint](constraint.md)
+6. **Choose the look.** With a renderer card they become glowing dots, puffs of smoke, models or tails. [Renderer](draw.md)
 
 **Tip:** to learn it with your hands, start with [Make a fountain](first-fountain.md).
 

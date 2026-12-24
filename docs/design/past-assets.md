@@ -103,6 +103,11 @@ no reader for the older place is kept. `asset.json` stayed. In `expected.json` o
 container) and connections (one fewer: the Signal wire) changed, and the uncompared package size and hash, which were out of
 date. Every recorded particle count and position stayed, and the compiled packages have the same bytes as before the move.
 
+**The stage Connect (2026-12-24, #469).** The user allowed this one conversion. Twelve frozen projects with a Topology or
+a Constraint were converted with a script: one container more a particle, the Topology before the Constraint.
+Their `expected.json` files were written again: one more node each, and in CpuConstraintCloth the recorded places moved by at
+most 3 mm, because a link now exists from the birth of its particles. The files of the other assets stayed as they were.
+
 **One Noise card (2026-12-22, #357).** The user allowed this one conversion. The 14 frozen projects with a Fractal were converted with
 a script, and got the Seed and Scale of the samples (procedural-textures-2.md, section 3). Their pictures change;
 what `--past-assets` compares did not, so only the package size and hash in `expected.json` are new.

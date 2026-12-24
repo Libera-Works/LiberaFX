@@ -8,11 +8,11 @@ title: GPU Particle Authoring
 
 > **Audience:** Effect Artists & Designers — simulate high-count particles on the GPU with emitter shapes, noise, easing, and fields.
 
-Use **GPU Particle** for large particle fields. Double-click it to open its Flow, which follows the same order as CPU Particle: **Emission → Spawn → Update → Topology → Renderers**.
+Use **GPU Particle** for large particle fields. Double-click it to open its Flow, which follows the same order as CPU Particle: **Emission → Spawn → Update → Connect → Renderers**.
 
 - **Emission**: the graph shared with CPU Particle. See [Emission](cpu-particles.md#emission-host-graph).
 - **Spawn / Update**: kernels that calculate each particle's values. Inside a kernel, **Particle Stage Input** gives each particle's values and **Emitter State Input** gives `DeltaTime`, `Time`, the emitter position and matrix. Add math and **Ease** (31 curves) with node search (`Space`, or right-click **Add GPU node…**). Unconnected inputs use their default values.
-- **Topology**: lists the particle's ◆ topologies. **Edit Graph** opens its [Topology Graph](particle-topology.md), where Trail, Chain or Radial join the particles.
+- **Connect**: **+ Add** puts **Topology** and **Constraint** cards into it, which run from top to bottom. **Edit Graph** on a Topology card opens its [Topology Graph](particle-topology.md), where Trail, Chain or Radial join the particles; a [Constraint](#gpu-constraints) keeps joined particles together.
 - **Renderers**: **+ Add Renderer** adds a **GPU Sprite Renderer**, a **GPU Model Renderer**, a **GPU Metaball Renderer**, a **GPU Ribbon Renderer** or a **GPU Decal Renderer** ([Decal renderer](decal-renderer.md#gpu-particles)), the same choices as CPU Particle. **Edit Graph** on a Sprite, Model or Metaball card opens its [Render Graph](render-graph.md). Each renderer card has its own pins on the GPU Particle, named *renderer: Material* (and *renderer: Model* for a Model card), as on a CPU Particle. Every Material pin takes an Engine Material or a Procedural Material, and the Model pin an Engine Model or a Procedural Model; cards hold no material, model or texture settings of their own, and textures reach them only through the material. What each card does with each kind is in [GPU renderers and materials](#gpu-renderers-and-materials). An Engine Material's inputs wired to graph values update every frame. A Model or Metaball card's **Model and materials** button selects the renderer so you can pick its settings in the Inspector; for Model, the Render Graph color reaches the material as per-instance custom data, while Metaball blends particle colors into vertex colors on the generated surface. Select a Ribbon card's **Inspector** button and pick its ◆ topology; it starts with none. A ribbon of GPU particles needs a Particle capacity of 1 to 65,536; for a Trail, capacity × trail points must be at most 2,097,152, and Spatial, Shortest Path, Neighbor Propagation and Custom Topology allow a capacity of up to 8,192.
 - **Targets**: renderer cards sit under Target cards, as in CPU Particle: **Target: Framebuffer** first (removable; with no targets nothing is drawn), then each Render Texture slot in use. **+ Add Target** adds renderers under the Framebuffer or a slot such as **Distortion**; each Target card's **+ Add Renderer** offers Sprite, Model, Metaball and Ribbon under any Target, and Decal only under the Framebuffer. See [Render Target](render-targets.md).
 
@@ -159,35 +159,28 @@ A Point Set name that is not in the Attribute Graph stops the compile with a mes
 Make ropes and cloth from GPU particles: joined particles keep their distance, as with CPU particles. What you can
 make, and what the settings do to the picture, is in [Constraint](constraint.md). On GPU particles you set it up like this:
 
-1. Build the links in the particle's **Topology Graph**: for a rope, Source → **Chain** → Topology Output
+1. In the stage **Connect**, press **+ Add ▸ Topology** and build the links in its **Topology Graph**: for a rope, Source → **Chain** → Topology Output
    (set **Break longer than** so separate strands do not join); for cloth, **Custom Topology** rules that
    link each particle to its neighbour in the row and the row below. Spatial, Shortest Path and Neighbor
    Propagation work too; Trail and Radial join no pairs. A Merge links every branch.
-2. Click **Add Constraints**. This also declares the `InvMass` attribute.
-3. Type the topology's name under **Stretch links**, and optionally another one under **Bend links**
-   (links with **Bend compliance**, so strands and cloth resist folding). A pair in both is a Stretch link.
-4. Pin particles by writing `InvMass` in Spawn: 0 holds a particle still, 1 (the default) lets it
+2. Press **+ Add ▸ Constraint** below it. The card takes the nearest ◆ above, and the particle gets the attribute `InvMass`.
+3. Pin particles by writing `InvMass` in Spawn: 0 holds a particle still, 1 (the default) lets it
    move. A negative or non-finite value also pins it. Scale forces by `@InvMass` so they do not push pinned particles (for example, compute `min(mod(Particle ID, 8), 1)` with math nodes to pin the first particle of every 8).
+4. **Edit Graph** on the Constraint card opens the same graph as on a CPU particle: a Constraint Solver with the [same settings](constraints.md#solver),
+   and [Constraint Shapes](constraints.md#constraint-shapes) above it.
 
-5. Tune the solver:
-   * **Iterations** (1–32) and **Substeps** (1–8): higher values bring the links closer to the stiffness
-     Compliance asks for and cost more.
-   * **Compliance:** 0 is rigid. Larger values let links stretch.
-   * **Damping** (0–1): removes this fraction of the velocity each step.
-   * **Break stretch:** 0 never breaks. Above 1, a link breaks for good once it is longer than its
-     rest length × the value.
-   * **Add shape:** a [Constraint Shape](constraints.md#constraint-shapes) (Plane, Sphere or Box, at most 8) holds
-     linked particles outside or inside it. **Collide radius** and **Collide friction** count for all shapes.
+The [order of the cards](constraints.md#connect) and [several Constraints](constraints.md#several) work as on CPU particles.
 
-The topology built at the end of a step links the next step. A link keeps its rest length while the
-topology gives it; it takes it in the first step both of its particles are alive, from their positions
-after that step's Update; it is forgotten when the topology drops it, and a broken link stays broken while
-both ends live. Two optional Float attributes: `RestScale` (default 1) scales a link's rest length (the mean of
+Two optional Float attributes: `RestScale` (default 1) scales a link's rest length (the mean of
 its ends; a negative value counts as 0) and `Tension` receives the largest stretch of the particle's links after each step. Only
 particles with a live link are corrected and damped; the others keep their Update position and velocity.
-A particle has at most 8 links (the lowest partner ids are kept), and a system has at most 8 Ribbon
-renderers, Topology Points and link topologies (one a merged branch) together. The card shows the cost
-as particles × 8 links × iterations × substeps.
+
+Limits of a GPU particle system:
+
+* 8 Constraints, and 8 links a particle in each (the lowest partner ids are kept).
+* 8 Ribbon renderers, Topology Points and link topologies together. Each merged branch of a ◆ that a Constraint uses counts as one,
+  and it counts again for every further Constraint that uses it. The error names the cards.
+* A Constraint costs particles × 8 links × iterations × substeps.
 
 ## Open the particle program
 

@@ -37,10 +37,10 @@ This cloth is 784 particles. It looks like cloth because neighbours stay at the 
 ## Make one and use it {#use}
 
 1. **Emit the particles in order.** In the particles' **Spawn**, lay them out in a line for a rope, or in rows for cloth. **This is the form that the Constraint will keep.**
-2. **Join them.** Open the particles' **Topology** card, choose which particles are joined, and give the result a name, for example `Rope`. A rope is joined with [Chain](topology.md#chain).
-3. **Keep the length.** Open the particles' **Constraint** card and add a **Constraint Solver**. For **Stretch links** choose `Rope`.
+2. **Join them.** In the particles' stage **Connect**, press **+ Add ▸ Topology**. Open the card, choose which particles are joined, and give the result a name, for example `Rope`. A rope is joined with [Chain](topology.md#chain).
+3. **Keep the length.** Press **+ Add ▸ Constraint**, below the Topology. It takes `Rope` by itself.
 4. **Add gravity and wind.** Forces go into the particles' **Update**, as always. A Constraint adds no force; it holds on to the particles that the forces would drive apart.
-5. **Show it.** Draw a rope with a [Ribbon](ribbon-renderer.md) and choose the same `Rope` there.
+5. **Show it.** Draw a rope with a [Ribbon](ribbon-renderer.md) and choose the same `Rope` there. It draws the line on the corrected particles.
 
 **Tip:** the quickest way in is to open the sample `CpuConstraintRope` and change its numbers.
 
@@ -63,7 +63,7 @@ More: [Settings of the Constraint Solver](constraints.md#solver)
 
 ### Resist bending: Bend links {#bend}
 
-Join each particle to the one two places away as well, and it no longer folds so easily. Make a second topology for these pairs and choose it for **Bend links**.
+Join each particle to the one two places away as well, and it no longer folds so easily. Make a second ◆ for these pairs in the same Topology card and choose it for **Bend links**.
 
 **Use it for:** heavy cloth, a leather belt, a stiff cable.
 
@@ -133,7 +133,9 @@ A floor, a ball or a box that joined particles cannot enter. Put one card for ea
 | **Collide radius** | It lies close on the surface | It floats above the surface. For a thick rope take half its thickness |
 | **Collide friction** | Slippery: the cloth on the ball slides down and gathers below | It stays where it touched, as if glued |
 
-**Tip:** you do not see the shape itself. Put a model of the same size at the same place. The shape cannot move, and nothing bounces off it; for that, use the [Collide nodes](cpu-particles.md#collide-with-planes-spheres-and-boxes).
+**Tip:** you do not see the shape itself. Put a model of the same size at the same place. With a matrix on its **Matrix** pin the shape [moves](constraints.md#moving-shapes), for CPU particles and Point Sets. On a GPU particle a wired Matrix is an error that names the node. Nothing bounces off a shape; for that, use the [Collide nodes](cpu-particles.md#collide-with-planes-spheres-and-boxes).
+
+**Tip:** a second Constraint does not know the shapes of the first one and can pull particles through its floor. Put the same shape into [both](constraints.md#several).
 
 More: [Constraint Shape](constraints.md#constraint-shapes)
 

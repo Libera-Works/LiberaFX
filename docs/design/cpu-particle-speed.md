@@ -864,7 +864,8 @@ With eight lanes `CpuEvents-dense` takes 0.071 ms (three runs, before the last c
 
 ### The Constraint Solver's Signal (2026-12-19)
 
-The solver node only records its settings (op 0xC1); the solve runs after every particle. A command checks them for each
+(Since #469 the settings are a record of the system and no particle carries them; op 0xC1 is gone.)
+The solver node only recorded its settings (op 0xC1); the solve runs after every particle. A command checks them for each
 particle and keeps the last particle's, in slot order, per lane (`BatchEvents::constraint`); the caller hands them to the
 solver lane by lane, so the solve sees what the interpreter would leave. In a block whose commands run column by column
 only a value that differs from the particle before is checked again. `CpuConstraintCloth` and `constraint-rope` are in

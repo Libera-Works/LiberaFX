@@ -156,7 +156,7 @@ the effect's data lives and how it flows:
   Topology). Constraint opens the Attribute Graph with the **Constrain Points**
   card selected, or a list of Point Sets when there are several: a Constraint on
   shared points counts here, one on this effect's own points counts in Local
-  Graph, and a particle's Constraint Solver is inside the particle. The arrows between the corners turn bright when the effect uses them, for example
+  Graph, and a particle's own Topologies and Constraints are inside the particle, in its stage [Connect](constraints.md#connect). The arrows between the corners turn bright when the effect uses them, for example
   a topology Source that names a remembering Field. The order line says what
   runs first: Fields at the start of the frame, then the effect step, then
   Constraints, then topologies.

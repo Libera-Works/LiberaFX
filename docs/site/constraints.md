@@ -41,9 +41,9 @@ Spawn them all at once with **Burst** set to the particle count (and Rate 0), so
 
 ### 2. Link them with a topology {#link}
 
-Open the particle's **Topology Graph** (or the World Topology) and build a ◆ topology over the particles: **Chain** for a rope, **Custom Topology** (Link To) for a grid, **Spatial** for whatever is near, and so on. Every rule that joins two points gives links: Chain, Point Order, Spatial, Propagation, Shortest Path, Sequential and Custom. **Trail** and **Radial** join no particle pairs and are refused. A **Merge** of several rules gives all their links.
+In the particle's stage **Connect**, press **+ Add ▸ Topology**, open its **Topology Graph** with **Edit Graph** and join the particles into a ◆: **Chain** for a rope, **Custom Topology** (Link To) for a grid, **Spatial** for whatever is near, and so on. Every rule that joins two points gives links: Chain, Point Order, Spatial, Propagation, Shortest Path, Sequential and Custom. **Trail** and **Radial** join no particle pairs and are refused. A **Merge** of several rules gives all their links.
 
-The Constraint reads the links the topology built at the end of the previous step, so a new link takes hold one step after it appears. A link's rest length is the distance between its two particles in the first step it is used (after that step's Update), so the layout is the shape the constraint keeps.
+A new particle's links rest at the distance it has from its partners when it is born, so the shape you lay out is the shape that the Constraint keeps. When two older particles are joined later, for example by **Spatial**, the link keeps the distance at which the Constraint first finds them.
 
 ### 3. Pin particles with InvMass {#pin}
 
@@ -56,20 +56,20 @@ A pinned particle still runs its own Update, so you can animate it. To keep it s
 
 The advanced pin **RestScale** beside it scales the rest length of a particle's links: a link uses the mean of its two ends. 1 is the default, 0.5 on every particle halves the links, and a negative value counts as 0. Write it in Update to tighten or loosen a rope over time.
 
-### 4. Put a Constraint Solver into the particle's Constraint {#solver}
+### 4. Put a Constraint below the Topology {#solver}
 
-In the particle's Flow, open the **Constraint** card between **Update** and **Topology** with **Edit Graph**, and add a **Constraint Solver**. Pick the ◆ topology under **Stretch links**.
+In the particle's Flow, the stage **Connect** comes after **Update**. Press **+ Add ▸ Constraint** there, below the **Topology** card. The new card already has a **Constraint Solver**, which takes the nearest ◆ above it. **Edit Graph** on the card opens it; there you can choose another ◆ under **Stretch links**.
 
-![The Flow of a CPU particle with its Constraint card, and the opened Constraint: three Constraint Shapes above the Constraint Solver](images/diagrams/constraint-cards-en.png)
+[![The stage Connect of a CPU particle: a Topology card, a Constraint card that uses its links, and a second Topology card](images/editor/cpu-particles-connect-en.png)](images/editor/cpu-particles-connect-en.png)
 
-The cards in there run from top to bottom: [Constraint Shapes](#constraint-shapes) above, the one Constraint Solver at the bottom. There is nothing to wire from Update, and no math goes in there but the matrices of [shapes that move](#moving-shapes); write `InvMass` and `RestScale` in Spawn or Update. A Constraint graph without a Constraint Solver does nothing.
+In the graph of the card, [Constraint Shapes](#constraint-shapes) stand above and one Constraint Solver at the bottom. There is nothing to wire from Update, and no math goes in there but the matrices of [shapes that move](#moving-shapes); write `InvMass` and `RestScale` in Spawn or Update. A Constraint without a Constraint Solver does nothing.
 
-The Constraint always runs, once a step, after every particle has finished Update. It corrects the positions, and sets each linked particle's velocity from how far it moved in the step. A particle without live links keeps the position and velocity its Update gave it.
+A Constraint always runs, once a step, after every particle has finished Update. It corrects the positions, and sets each linked particle's velocity from how far it moved in the step. A particle without live links keeps the position and velocity its Update gave it.
 
 | Setting | Meaning |
 | --- | --- |
-| **Stretch links** | The ◆ topology whose links keep their length. It must join this system's particles. |
-| **Bend links** | Optional second ◆ topology, solved with Bend Compliance (for example links two apart), so the shape resists folding. |
+| **Stretch links** | The ◆ whose links keep their length, from a Topology above this Constraint. |
+| **Bend links** | Optional second ◆, solved with Bend Compliance (for example links two apart), so the shape resists folding. |
 | **Iterations** (1–32) | How many times each substep corrects the links. More iterations bring the links closer to the stiffness Compliance asks for. |
 | **Substeps** (1–8) | Splits the step into smaller ones, so fast motion and long ropes hold better. The solver runs Substeps × Iterations passes. |
 | **Compliance** | Stiffness: 0 keeps the links at their length, larger values let them stretch like elastic, the same amount at any Iterations, Substeps or frame rate. |
@@ -81,6 +81,26 @@ The Constraint always runs, once a step, after every particle has finished Updat
 
 **Particle Stage Input → Tension** gives, in the next Update, how far the particle's links were stretched (the largest `|length / rest − 1|`, 0 at rest), for example to colour a stretched rope.
 
+### The order in Connect {#connect}
+
+**A Topology joins particles, a Constraint corrects them, and a renderer draws the line on the corrected particles.** Connect runs its cards from top to bottom. Add as many as you like with **+ Add**, drag a card to move it, or right-click it for **Move Up**, **Move Down** and **Remove**.
+
+* **A Constraint uses the Topologies above it.** Without one, or with one that stands below, its card says so in red and offers a button: **Add a Topology above** or **Move the Topology up**.
+* **A Ribbon needs no Topology of its own below the Constraint.** It draws every ◆ of Connect at the final places.
+* **A Topology joins particles where the last Constraint above it left them.** With no Constraint above, that is where they stood at the start of the step, and new particles where they were born. This matters only for rules that look at distance, such as Spatial.
+* A ◆ of the World Topology or the Local Topology cannot be used, as it has no place in this order.
+
+[![A Constraint card without a Topology above it: the reason in red, and the button Add a Topology above](images/editor/cpu-particles-connect-problem-en.png)](images/editor/cpu-particles-connect-problem-en.png)
+
+### Several Constraints {#several}
+
+Use a second Constraint for something that holds the result of the first one: `Topology (rope) → Constraint → Topology (net between the ropes) → Constraint`.
+
+* Links that must agree, such as the Stretch and Bend links of one cloth, belong into **one** Constraint. Where two Constraints disagree, the lower one wins.
+* **A shape holds only inside its own Constraint.** A lower Constraint can pull a particle through the floor of the one above. Put the same Constraint Shape into both.
+* A link that breaks is broken for its own Constraint. A Topology below may join the two particles again.
+* Each further Constraint costs as much as the first one with the same settings.
+
 ## Point Sets: Constrain Points {#point-sets-constrain-points}
 
 Put **Constrain Points** between a Point Set's source and its **Point Set Output** in the Attribute Graph. The Constraint then owns the points: every frame it moves them by **Gravity** and the Force of a **Field**, corrects them along the links of its ◆ topologies, and publishes the constrained points under the Point Set's name. The Topology, Direct Draw, particles and every other reader see the constrained points.
@@ -89,6 +109,7 @@ Put **Constrain Points** between a Point Set's source and its **Point Set Output
 - Point Attributes columns it reads and writes, when the Point Attributes card declares them as Float: **InvMass** (0 pins the point to where the source puts it, default 1), **RestScale** (scales the rest length of the point's links, default 1; a negative value counts as 0) and **Tension** (written by the Constraint).
 - **Field** picks a ◇ Field of the effect (a wind, for example). Its Force is read where each point is at the start of the frame, multiplied by **Field Strength** (default 1) and added to Gravity. Pinned points do not move. A fluid of the effect works too, by its name: its flow then pushes the points like a wind. The Constraint runs on the CPU, so it reads the fluid 2 to 3 frames late.
 - The other settings are the Constraint Solver's, and [Constraint Shapes](#constraint-shapes) go into the same chain.
+- There is no order to choose here: the Constraint uses the links that the topology made in the frame before.
 - Works on Procedural Models, Engine Meshes, External Points, shared points and frozen points. Splines, Skeletal Meshes and Topology Points cannot be constrained yet; particles use the Constraint Solver.
 
 ### One effect for every chain in the level {#shared-chains}
@@ -110,9 +131,8 @@ A floor or a ball in Update acts before the links are solved, so a link can pull
 
 | Where | How |
 | --- | --- |
-| CPU particles | Open the particle's **Constraint** and put **Constraint Shape** above the **Constraint Solver**. Drag from a card's bottom dot to the card below. |
+| CPU and GPU particles | Open the particle's **Constraint** card and put **Constraint Shape** above the **Constraint Solver**. Drag from a card's bottom dot to the card below. |
 | Point Set | Put **Constraint Shape** into the chain of the Point Set, before or after **Constrain Points**. |
-| GPU particles | Press **Add shape** in the [Constraints section](gpu-particles.md#gpu-constraints). |
 
 | Setting | Meaning |
 | --- | --- |
@@ -137,7 +157,7 @@ Put **Owner Matrix**, **Transform**, **Compose Matrix** or **Matrix Multiply** n
 * The shape pushes with its own speed: a point that it hits goes on with it. With **Collide friction** above 0 it also carries along what lies on it.
 * A shape has no speed in the first step. When the owner jumps, the shape goes the whole way in one step.
 * The matrix is in the space of the points. The points of a Point Set of this effect are in the effect's own space, so there use Owner Matrix only for shared points, which are in the world.
-* The shapes of GPU particles do not move yet.
+* The shapes of GPU particles do not move yet: a wired **Matrix** there is an error that names the node.
 
 ## A ribbon that tears {#torn-ribbon}
 
@@ -151,14 +171,15 @@ With **Break Stretch** above 1, a Ribbon that draws the ◆ topology of **Stretc
 
 ## Limits
 
-- One Constraint Solver per CPU particle system, in its Constraint graph; one Constrain Points card per Point Set. The CPU particle must be directly in the effect, not in a Spawnable Group. An effect with one can be placed with an Effect node.
+- One Constraint Solver per Constraint card; one Constrain Points card per Point Set. A CPU particle with a Constraint must be directly in the effect, not in a Spawnable Group. An effect with one can be placed with an Effect node.
+- A CPU particle can have any number of Constraints, a GPU particle at most 8.
 - One Constraint has at most 8 Constraint Shapes. Each is tested for every linked point in every iteration.
-- Each point has at most 16 links; links past that (and past 262144 in all) are ignored.
+- Each point has at most 16 links in one Constraint; links past that (and past 262144 in all) are ignored.
 - Cost grows with points × links × iterations × substeps. A few hundred points at 16 iterations are cheap. When a rope with Compliance 0 stretches, raise Iterations or Substeps.
 
 ## GPU particles
 
-GPU particles use a **Constraints** section on the GPU particle program, because the solve is its own pass over all particles. It takes its links from a ◆ topology of the particle in the same way (Stretch and Bend links, Break Stretch, Constraint Shapes, `RestScale`, `Tension`); a GPU particle has at most 8 links. [Event Points](point-sets.md#broken-links) hold its broken links too. See [GPU particles](gpu-particles.md#gpu-constraints).
+GPU particles have the same stage Connect with the same cards and settings. A GPU particle has at most 8 links in one Constraint. [Event Points](point-sets.md#broken-links) hold its broken links too. See [GPU particles](gpu-particles.md#gpu-constraints).
 
 ## Next steps
 

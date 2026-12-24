@@ -108,9 +108,19 @@ The order is decided in one place and the dependency graph only records it:
 - **Across effects:** every read of the shared world sees the state at the start of the frame (world-layers.md
   §2). So publishers and readers need no ordering between effects, and a channel loop is one frame late by
   design. The graph does not reorder effects.
-- **Inside an effect:** the fixed order of the domains (Update → Constraint → Topology update → draw; #202 and
-  #193 write the Field / Topology / Constraint triangle into that order, with later stages read as the previous
-  frame's values).
+- **Inside an effect step** (this is the one description of the order; a stage that runs later is read as the previous
+  step's value):
+
+  ```
+  Field capture (World and Local Fields as they stood at the start of the frame)
+  → each particle system: Spawn / Update → Connect: its Topology and Constraint cards, from top to bottom
+  → Constrain Points of each Point Set, in the order of their names (links of the end of the previous step)
+  → Topology Points and the other Point Sets
+  → draw: every ribbon applies its rule to the final places
+  ```
+
+  In Connect (#469, `constraint-domain.md` §13) a Topology runs only when a Constraint below it links with it, and joins the
+  particles where the last Constraint left them; for the first Constraint those are the places at the start of the step.
 
 Stage C (implemented): Core lists the shared names effects read at the last advance that no accepted publisher fills
 (`EffectWorld::danglingSharedReads`, C ABI `libera_effect_world_dangling_shared_reads` / `_read`); each engine warns

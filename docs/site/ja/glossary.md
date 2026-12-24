@@ -135,7 +135,8 @@ title: 用語集
 | Spawn / Update グラフ | Spawn は新しいパーティクルの初期値を決め、Update は生存中の各パーティクルを更新します。 |
 | プール / 容量 / バッチ | プールは指定したパーティクル上限の分の保存領域です。バッチはパーティクルの描画処理をまとめることです。Draw ノードを大量に並べる方式とは異なります。 |
 | Target / Home / Spring / Arrive | パーティクルが覚える目標（Target、Target Color）と生まれた位置（Home）。Spring は減衰付きのバネのように目標へ引き、Arrive は決めた時間に目標へ到着させます。[Goal](particle-goals.md) を参照。 |
-| Constraint Solver / InvMass | ◆ Topology でつながった粒（Stretch と、必要なら Bend のつながり）の距離を保つ、CPU パーティクルの Constraint のいちばん下に置くカード。GPU パーティクルでは同じソルバーを Constraints カードで使います。ロープ・鎖・布を作れます。InvMass（質量の逆数、既定 1）は粒の動きやすさで、0 なら固定されます。[Constraint](constraints.md) を参照。 |
+| Connect | CPU / GPU Particle の、更新と描画の間のステージ。Topology と Constraint のカードが上から順に動きます。Topology がつなぎ、Constraint が直し、直った粒に線を引きます。[Constraint Solver](constraints.md#connect) を参照。 |
+| Constraint Solver / InvMass | Constraint のグラフのいちばん下に置くカード。上の Topology の ◆ でつながった粒（Stretch と、必要なら Bend のつながり）の距離を保ちます。ロープ・鎖・布を作れます。InvMass（質量の逆数、既定 1）は粒の動きやすさで、0 なら固定されます。[Constraint](constraints.md) を参照。 |
 
 対応ノード、やり取りの規則、制限は[CPU Particle](cpu-particles.md)を参照してください。
 

@@ -8,7 +8,7 @@ lang: en
 
 > **Audience:** Effect Artists & Designers — author particle emission, motion, and look with full CPU node access.
 
-Use **CPU Particle** to give each particle an initial position, motion, lifetime and look with ordinary graph nodes. Double-click the node to open its Flow and work down the cards: **Emission → Spawn → Update → Constraint → Topology → Renderers**.
+Use **CPU Particle** to give each particle an initial position, motion, lifetime and look with ordinary graph nodes. Double-click the node to open its Flow and work down the cards: **Emission → Spawn → Update → Connect → Renderers**.
 
 For a guided example, start with [Make a fountain](first-fountain.md). This page explains each stage and the settings you can change.
 
@@ -32,9 +32,9 @@ Select **CPU Particle** to set **Particle capacity**, **Seed**, **Signal queue s
 
 ### 2. Inside CPU Particle: the Flow
 
-Double-click the particle to open its Flow. Each card opens the graph or settings for one stage. The order is fixed; inside each stage you wire nodes freely. **Flow notes** keeps comments for the particle.
+Double-click the particle to open its Flow. Each card opens the graph or settings for one stage. The order of the stages is fixed; inside each stage you wire nodes freely. **Flow notes** keeps comments for the particle. **Connect** is empty at first: **+ Add** puts [Topology and Constraint cards](constraints.md#connect) into it, in the order you choose.
 
-[![CPU Particle Flow with Emission, Spawn, Update, Constraint and Topology cards](images/editor/cpu-particles-stages-en.png)](images/editor/cpu-particles-stages-en.png)
+[![CPU Particle Flow with the stages Emission, Spawn, Update and Connect](images/editor/cpu-particles-stages-en.png)](images/editor/cpu-particles-stages-en.png)
 
 ### 3. Spawn: set initial values once
 
@@ -300,8 +300,8 @@ More: [Goals](particle-goals.md)
 
 Make a rope that swings, a cloth that falls over a ball, or a chain that breaks, all from particles. The particles keep their distance, so when you pull one, its neighbours follow.
 
-1. On the **Topology** card, join the particles with lines. One row becomes a rope; rows and columns become a cloth.
-2. Open the **Constraint** card, add a **Constraint Solver** and choose those lines.
+1. In the stage **Connect**, press **+ Add ▸ Topology** and join the particles with lines. One row becomes a rope; rows and columns become a cloth.
+2. Press **+ Add ▸ Constraint** below it. It takes those lines and corrects the particles along them.
 3. Set **InvMass** to 0 for the particles that you want to pin. They stay where they are, and the others hang from them.
 4. For a floor or a ball to fall on, put a **Constraint Shape** above the Constraint Solver.
 
@@ -311,7 +311,7 @@ Raise **Compliance** and the rope gives like rubber; lower it and it is as firm 
 
 ## Draw particles as a ribbon
 
-1. Open the particle's **Topology** card and choose **Edit Graph**. Join the particles into a Trail, Chain or Radial and name it with a **Topology Output**, for example `Wake`. See [Topology](particle-topology.md).
+1. In the particle's stage **Connect**, press **+ Add ▸ Topology** and choose **Edit Graph** on the card. Join the particles into a Trail, Chain or Radial and name it with a **Topology Output**, for example `Wake`. See [Topology](particle-topology.md).
 2. Back in the Flow, choose **+ Add Renderer → CPU Ribbon Renderer** (GPU: **GPU Ribbon Renderer**). The new card says no topology is selected yet.
 3. Select the Ribbon card and pick **◆ Wake** under **Topology** in the Inspector. Set its width and tint there.
 4. For a textured ribbon, wire a material to the CPU Particle's *CPU Ribbon Renderer: Material* pin: a Procedural Material with a Procedural Texture inside, or an Engine Material. With none, the ribbon is white, coloured by the particles ([Ribbon renderer](ribbon-renderer.md#material)).

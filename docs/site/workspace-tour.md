@@ -47,7 +47,7 @@ A connected field gets its value from the other node.
 ## 4. Enter a particle node and return
 
 1. Double-click `Fountain`.
-2. Find the **Emission**, **Spawn**, **Update** and **Topology** cards, followed by the renderer cards.
+2. Find the **Emission**, **Spawn**, **Update** and **Connect** stages, followed by the renderer cards.
 3. On Spawn, choose **Edit Graph**.
 4. Look at the breadcrumbs above the graph to see your current location.
 5. Select the `Fountain` breadcrumb to return to its Flow, **Effect Graph** to return to the Effect Graph, and the document name to return to the root cards.

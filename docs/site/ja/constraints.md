@@ -41,9 +41,9 @@ title: Constraint Solver
 
 ### 2. Topology でつなぐ {#link}
 
-パーティクルの **Topology Graph**（または World Topology）で粒の ◆ Topology を作ります。ロープなら **Chain**、格子なら **カスタム Topology**（Custom Topology）（Link To）、近くの粒どうしなら **Spatial** などです。2 点をつなぐルールはすべてつながりになります：Chain、Point Order、Spatial、Propagation、Shortest Path、Sequential、Custom。**Trail** と **Radial** は粒の組を作らないので使えません。**Merge** は複数のルールのつながりをすべて合わせます。
+パーティクルの **Connect** で **+ 追加 ▸ Topology** を押し、カードの **グラフを編集** で **Topology Graph** を開いて、粒をつないだ ◆ を作ります。ロープなら **Chain**、格子なら **カスタム Topology**（Custom Topology）（Link To）、近くの粒どうしなら **Spatial** などです。2 点をつなぐルールはすべてつながりになります：Chain、Point Order、Spatial、Propagation、Shortest Path、Sequential、Custom。**Trail** と **Radial** は粒の組を作らないので使えません。**Merge** は複数のルールのつながりをすべて合わせます。
 
-Constraint は Topology が前のステップの終わりに作ったつながりを読むので、新しいつながりは現れた 1 ステップ後に効きます。休止長は、そのつながりを初めて使うステップ（その Update の後）での 2 粒の距離です。並べた形がそのまま保たれる形になります。
+新しい粒のつながりは、生まれたときの相手との距離を休止長にします。並べた形が、そのまま Constraint の守る形になります。前からいる 2 粒が **Spatial** などであとからつながったときは、Constraint が最初に見つけたときの距離になります。
 
 ### 3. InvMass で粒を固定する {#pin}
 
@@ -56,20 +56,20 @@ Spawn の **パーティクルステージ出力**（Particle Stage Output）の
 
 隣の詳細ピン **RestScale** は、粒のつながりの静止長の倍率です。つながりは両端の平均を使います。既定は 1 で、すべての粒を 0.5 にすると長さが半分になり、負の値は 0 と同じです。Update で書くと、ロープを時間とともに縮めたりゆるめたりできます。
 
-### 4. Constraint Solver を置く {#solver}
+### 4. Topology の下に Constraint を置く {#solver}
 
-パーティクルの Flow で、**更新** と **Topology** の間にある **Constraint** カードの **グラフを編集** を押し、**Constraint Solver** を追加します。**伸びのつながり** で ◆ Topology を選びます。
+パーティクルの Flow では、**更新** の次に **Connect** のステージがあります。その中の **Topology** カードの下で、**+ 追加 ▸ Constraint** を押します。新しいカードには **Constraint Solver** が入っていて、すぐ上の ◆ をもう選んでいます。カードの **グラフを編集** で開くと、**伸びのつながり** で別の ◆ を選べます。
 
-![Constraint カードのある CPU パーティクルの Flow と、開いた Constraint。3 枚の Constraint Shape の下に Constraint Solver がある](../images/diagrams/constraint-cards-ja.png)
+[![CPU パーティクルの Connect。Topology のカード、そのつながりを使う Constraint のカード、2 枚目の Topology のカードが並ぶ](../images/editor/cpu-particles-connect-ja.png)](../images/editor/cpu-particles-connect-ja.png)
 
-中のカードは上から下へ並びます。上に [Constraint Shape](#constraint-shapes)、いちばん下に Constraint Solver を 1 つ置きます。Update からつなぐ線はなく、数学のノードも入りません（[動く形](#moving-shapes)の行列だけは置けます）。`InvMass` と `RestScale` は Spawn か Update で書きます。Constraint Solver のない Constraint は何もしません。
+カードの中のグラフでは、上に [Constraint Shape](#constraint-shapes)、いちばん下に Constraint Solver を 1 つ置きます。Update からつなぐ線はなく、数学のノードも入りません（[動く形](#moving-shapes)の行列だけは置けます）。`InvMass` と `RestScale` は Spawn か Update で書きます。Constraint Solver のない Constraint は何もしません。
 
-Constraint は、全粒の Update が終わった後に、ステップごとに必ず 1 回動きます。位置を補正し、そのステップで動いた量から速度を決めます。生きたつながりのない粒は Update で決まった位置と速度のままです。
+Constraint は、全粒の Update が終わった後に、ステップごとに必ず 1 回動きます。位置を直し、そのステップで動いた量から速度を決めます。生きたつながりのない粒は、Update で決まった位置と速度のままです。
 
 | 設定 | 意味 |
 | --- | --- |
-| **伸びのつながり**（Stretch links） | 長さを保つつながりの ◆ Topology。このシステムの粒をつなぐものです。 |
-| **曲げのつながり**（Bend links） | 任意の 2 つ目の ◆ Topology。曲げの柔らかさで解きます（例：2 つ先とのつながり）。形が折れ曲がりにくくなります。 |
+| **伸びのつながり**（Stretch links） | 長さを保つつながりの ◆。この Constraint より上の Topology から選びます。 |
+| **曲げのつながり**（Bend links） | 任意の 2 つ目の ◆。曲げの柔らかさで解きます（例：2 つ先とのつながり）。形が折れ曲がりにくくなります。 |
 | **反復回数**（Iterations、1〜32） | サブステップごとにつながりを補正する回数。多いほど伸びやすさどおりの硬さに近づきます。 |
 | **サブステップ**（Substeps、1〜8） | ステップを細かく分けます。速い動きや長いロープが保ちやすくなります。サブステップ × 反復回数の分だけ解きます。 |
 | **伸びやすさ**（Compliance） | 硬さ。0 で長さを保ち、大きいほどゴムのように伸びます。反復回数・サブステップ・フレームレートによらず同じだけ伸びます。 |
@@ -80,6 +80,26 @@ Constraint は、全粒の Update が終わった後に、ステップごとに�
 | **衝突の摩擦**（Collide friction、0〜1） | 形に触れている点が、1 ステップで失う滑りの割合。反復回数とサブステップによらず同じです。0 で自由に滑り、1 で止まります。 |
 
 **パーティクルステージ入力 → Tension** は、次の Update でその粒のつながりがどれだけ伸びていたか（`|長さ / 休止長 − 1|` の最大、休止で 0）を返します。伸びたロープの色付けなどに使えます。
+
+### Connect の順番 {#connect}
+
+**Topology がつなぎ、Constraint が直し、レンダラーが直った粒に線を引きます。** Connect のカードは上から順に動きます。**+ 追加** で何枚でも置けます。カードはドラッグで動かせます。右クリックの **上に移動**・**下に移動**・**削除** でも変えられます。
+
+* **Constraint は、上にある Topology を使います。** 上に Topology がないときや、選んだ ◆ が下にあるときは、カードに赤い文字で理由が出ます。**上に Topology を追加** か **Topology を上へ** のボタンで直せます。
+* **リボンのために、Constraint の下へ Topology を足す必要はありません。** リボンは Connect のどの ◆ も、直ったあとの位置に描きます。
+* **Topology は、すぐ上の Constraint が直した位置で粒をつなぎます。** 上に Constraint がなければ、ステップの始めの位置です。新しい粒は、生まれた位置です。違いが出るのは、Spatial のように距離を見るつなぎ方だけです。
+* World Topology と Local Topology の ◆ は使えません。この順番の中に場所がないからです。
+
+[![上に Topology のない Constraint カード。赤い文字の理由と、「上に Topology を追加」のボタンが出ている](../images/editor/cpu-particles-connect-problem-ja.png)](../images/editor/cpu-particles-connect-problem-ja.png)
+
+### Constraint を重ねる {#several}
+
+1 つ目の結果をさらにつなぐときに、2 つ目の Constraint を置きます。例：`Topology（ロープ）→ Constraint → Topology（ロープの間の網）→ Constraint`。
+
+* 1 枚の布の伸びと曲げのように、そろって働くつながりは、**1 つの** Constraint に入れます。2 つの Constraint が食い違うところでは、下が勝ちます。
+* **形が効くのは、その Constraint の中だけです。** 下の Constraint が粒を引っ張り、上の Constraint の床を突き抜けることがあります。同じ Constraint Shape を両方に置いてください。
+* 切れたつながりは、その Constraint の中で切れたままです。下の Topology は、同じ 2 粒をまたつなげます。
+* Constraint を 1 つ足すごとに、同じ設定の 1 つ目と同じだけ重くなります。
 
 ## Point Set：Constrain Points {#point-sets-constrain-points}
 
@@ -110,9 +130,8 @@ Update の床や球は、つながりを解く前に働きます。そのため�
 
 | 場所 | 置き方 |
 | --- | --- |
-| CPU パーティクル | パーティクルの **Constraint** を開き、**Constraint Solver** の上に **Constraint Shape** を置きます。カードの下の点から下のカードへドラッグしてつなぎます。 |
+| CPU / GPU パーティクル | パーティクルの **Constraint** カードを開き、**Constraint Solver** の上に **Constraint Shape** を置きます。カードの下の点から下のカードへドラッグしてつなぎます。 |
 | Point Set | Point Set のチェーンで、**Constrain Points** の前か後ろに **Constraint Shape** を置きます。 |
-| GPU パーティクル | [Constraints セクション](gpu-particles.md#gpu-constraints)の **形を追加** を押します。 |
 
 | 設定 | 意味 |
 | --- | --- |
@@ -137,7 +156,7 @@ Update の床や球は、つながりを解く前に働きます。そのため�
 * 形は自分の速さで押します。当たった点は形と一緒に進みます。**衝突の摩擦** が 0 より大きいと、上に乗ったものも一緒に運びます。
 * 最初のステップでは、形に速さはありません。持ち主が離れた場所へ飛ぶと、形はその道のりを 1 ステップで進みます。
 * 行列は点の空間で働きます。このエフェクトの Point Set の点はエフェクト自身の空間にあるので、そこで親の行列を使うのは、ワールドにある共有の点のときだけにします。
-* GPU パーティクルの形はまだ動きません。
+* GPU パーティクルの形はまだ動きません。**行列** をつなぐと、ノードの名前を示すエラーになります。
 
 ## 切れるリボン {#torn-ribbon}
 
@@ -151,14 +170,15 @@ Update の床や球は、つながりを解く前に働きます。そのため�
 
 ## 制限
 
-- Constraint Solver は CPU パーティクルシステムに 1 つ、その Constraint の中に置きます。Constrain Points は Point Set に 1 つ。その CPU パーティクルはエフェクトの直下に置きます。Spawnable Group の中では使えません。Constraint Solver のあるエフェクトは、Effect ノードで置けます。
+- Constraint Solver は Constraint カード 1 枚に 1 つ。Constrain Points は Point Set に 1 つ。Constraint のある CPU パーティクルはエフェクトの直下に置きます。Spawnable Group の中では使えません。Constraint Solver のあるエフェクトは、Effect ノードで置けます。
+- Constraint の数は、CPU パーティクルでは自由、GPU パーティクルでは 8 つまでです。
 - 1 つの Constraint に置ける Constraint Shape は 8 つまで。どの形も、つながった点ごとに毎反復で調べます。
-- 1 点のつながりは最大 16 本。それを超えるつながり（全体で 262144 本を超えるもの）は無視されます。
+- 1 点のつながりは、1 つの Constraint に最大 16 本。それを超えるつながり（全体で 262144 本を超えるもの）は無視されます。
 - 処理量は 点数 × つながり × 反復回数 × サブステップで増えます。数百点で 16 回なら軽い処理です。伸びやすさが 0 のロープが伸びるときは反復回数かサブステップを上げます。
 
 ## GPU パーティクル
 
-GPU パーティクルでは、GPU パーティクルのプログラムにある **Constraints** セクションを使います。解くこと自体が全粒に対する独立したパスだからです。つながりは同じようにパーティクルの ◆ Topology から来ます（Stretch と Bend のつながり、切れる伸び率、Constraint Shape、`RestScale`、`Tension`）。GPU パーティクルのリンクは 1 粒あたり最大 8 本です。切れたつながりは [イベントの点](point-sets.md#broken-links) でも読めます。[GPU パーティクル](gpu-particles.md#gpu-constraints) を参照してください。
+GPU Particle にも同じ Connect があり、カードも設定も同じです。GPU Particle のつながりは、1 つの Constraint で 1 粒に最大 8 本です。切れたつながりは [イベントの点](point-sets.md#broken-links) でも読めます。[GPU Particle](gpu-particles.md#gpu-constraints) を参照してください。
 
 ## 次のステップ
 

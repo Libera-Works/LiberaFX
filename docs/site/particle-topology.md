@@ -8,7 +8,7 @@ title: Topology Graph
 
 > **For:** effect artists who join points into lines. How to open the Topology Graph, every rule and how many points it can take, and rules of your own. To see what you can make, start with [Topology](topology.md).
 
-Every CPU and GPU particle has its own **Topology Graph**. There you join its particles and give the result a ◆ name. Whatever uses lines reads it by that name.
+Every CPU and GPU particle has a stage **Connect**. Each **Topology** card in it has a **Topology Graph**. There you join the particles and give the result a ◆ name. Whatever uses lines reads it by that name.
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
@@ -21,15 +21,15 @@ Every CPU and GPU particle has its own **Topology Graph**. There you join its pa
 ## Open the Topology Graph {#open}
 
 1. Open the particle (double-click a CPU Particle, or a GPU Particle to open its Flow).
-2. On the **Topology** card, click **Edit Graph**. The breadcrumb ends in **Topology Graph**.
+2. In the stage **Connect**, press **+ Add ▸ Topology**, then click **Edit Graph** on the card. The breadcrumb ends in **Topology Graph**.
 3. The graph flows from top to bottom. It starts with a **Source**, which is this particle (its Source name is not used here). A particle Source needs a rule (Trail, Chain, Custom Topology and so on) between it and the Topology Output.
 4. Select **Source**, right-click and choose **Add Node ▸ Trail** (or another rule below). A new node is connected below the selected one, so with Trail selected, **Add Node ▸ Topology Output** gives `Source → Trail → Topology Output`. To connect by hand, drag from a node's bottom dot to another node, or from its top dot to the node it should come from. The same menu has **Delete** (or press Delete), **Copy** and **Paste** for the selection. Drag on empty space to box-select nodes and wires (hold Ctrl to add to the selection).
 5. Name the Topology Output (**Topology name**), for example `Wake`. Select a node to edit its settings in the Inspector.
-6. Back in the particle's Flow, the Topology card lists ◆ Wake.
+6. Back in the particle's Flow, the Topology card says **Joins: ◆ Wake**.
 
 To draw it, choose **+ Add Renderer → CPU Ribbon Renderer** (GPU: **GPU Ribbon Renderer**), select the new card and pick **◆ Wake** under **Topology** in the Inspector; or draw it with a Direct Draw's [Direct Ribbon Renderer](ribbon-renderer.md) in the Effect Graph (**Add Node ▸ Topology ▸ ◆ Wake** adds one). See [Draw particles as a ribbon](cpu-particles.md#draw-particles-as-a-ribbon).
 
-A particle can have several Topology Outputs; each is one ◆ name. ◆ names are shared by the whole file (every particle's Topology Graph and the World Topology graph), so each name must be unique.
+A card can have several Topology Outputs; each is one ◆ name. You need a second Topology card only to join particles again [below a Constraint](constraints.md#connect); a Ribbon draws every ◆ at the final places anyway. ◆ names are shared by the whole file (every particle's Topology Graph and the World Topology graph), so each name must be unique.
 
 A Ribbon renderer with no topology picked draws nothing. If its ◆ topology uses a Merge, each branch is drawn with the same settings.
 

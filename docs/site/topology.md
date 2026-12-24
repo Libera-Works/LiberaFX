@@ -37,7 +37,7 @@ A **Topology** says which points are joined by lines. Think of the constellation
 
 ## Make one and use it {#use}
 
-1. **Open the Topology Graph.** Click **Edit Graph** on the particles' **Topology** card. The **Source** card stands for these particles.
+1. **Open the Topology Graph.** In the particles' stage **Connect**, press **+ Add ▸ Topology** and click **Edit Graph** on the card. The **Source** card stands for these particles.
 2. **Add a way to join them.** Select Source, right-click, and choose one from **Add Node**, for example **Trail**.
 3. **Give it a name.** Add a **Topology Output** at the end and type a **Topology name**, for example `Wake`.
 4. **Draw the lines.** They are not visible yet. Add a [Ribbon](ribbon-renderer.md) renderer to the particles, and choose **◆ Wake** for its **Topology**.
@@ -75,7 +75,7 @@ Joins the particles into one line, in the order in which they were born.
 | --- | --- | --- |
 | **Break longer than** | The line breaks at small gaps, into short pieces (0: it never breaks) | Even particles far apart stay joined |
 
-**Tip:** for a rope, give the same line to a [Constraint](constraint.md) too. Chain only draws the line; the Constraint keeps the distances.
+**Tip:** for a rope, give the same line to a [Constraint](constraint.md) too. Chain only joins the particles; the Constraint below it corrects their distances, and the ribbon draws the line on the corrected particles.
 
 More: [All rules](particle-topology.md#rules)
 

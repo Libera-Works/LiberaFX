@@ -49,7 +49,7 @@ title: はじめての画面操作
 ## 4. CPU Particleの中に入って、戻る
 
 1. `Fountain` をダブルクリックします。
-2. **Emission・生成（Spawn）・更新（Update）・Topology** のカードと、その下の描画のカードを確認します。
+2. **Emission・生成（Spawn）・更新（Update）・Connect** のステージと、その下の描画のカードを確認します。
 3. 生成カードの **グラフを編集** を押します。
 4. ノードが増えたら、画面上部の階層バーで今いる階層を確認します。
 5. 階層バーの `Fountain` を選ぶとFlowへ、**Effect Graph** を選ぶとEffect Graphへ、ドキュメント名を選ぶとルートのカードへ戻ります。

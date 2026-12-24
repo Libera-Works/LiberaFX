@@ -27,7 +27,7 @@ Code: `Editor/Models/Graph/NodePlaces.cs` (format), `Editor/Models/Graph/NodeAva
 | `effect` | The Effect Graph (root) and Graph Groups in it |
 | `spawnable` | A Spawnable Group's graph (its own scope) |
 | `emission` | A particle's Emission graph |
-| `particle` | A CPU/GPU Particle's, Fluid's or Direct Draw's own level: stages, renderers, Input Material/Model, Emission, Ribbon, Topology Graph, Constraint graph |
+| `particle` | A CPU/GPU Particle's, Fluid's or Direct Draw's own level: stages, renderers, Input Material/Model, Emission, Ribbon, Connect |
 | `cpuSpawn`, `cpuUpdate` | A CPU particle's Spawn stage and its Update stage (#360) |
 | `gpuSpawn`, `gpuUpdate` | A GPU particle's Spawn and Update kernel. The kernel itself uses the GPU operation palette; the places are for the Graph Groups in it (#360, [graph-group-inputs.md](graph-group-inputs.md)) |
 | `cpuRender` | A CPU Render Graph: CPU particle renderers, Direct Draw, Ribbon renderer |
@@ -39,7 +39,7 @@ Code: `Editor/Models/Graph/NodePlaces.cs` (format), `Editor/Models/Graph/NodeAva
 | `topology` | The World Topology graph and a particle's Topology Graph |
 | `attribute` | The Attribute graph |
 | `localField` | A scope's Local Field graph (#120): the hidden `LocalFieldLayer` container in the Effect Graph root or a Spawnable Group |
-| `constraint` | A CPU particle's Constraint graph (#193): the hidden `ParticleConstraintLayer` container in the particle; Constraint Shapes above the Constraint Solver |
+| `constraint` | A Constraint of a particle's Connect (#193, #469): a hidden `ParticleConstraintLayer` container in the particle's `ParticleConnectLayer`; Constraint Shapes above the Constraint Solver |
 | `topology` (Local Topology) | A scope's Local Topology graph (#202): the hidden `LocalTopologyLayer` container in the Effect Graph root or a Spawnable Group; its children use the topology place |
 | `proceduralTexture` | A Procedural Texture's graph of image nodes (#114, [procedural-nodes.md](procedural-nodes.md)) |
 | `proceduralMaterial` | A Procedural Material's graph: also the image nodes that read particles, sprites and the scene |

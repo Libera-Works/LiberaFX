@@ -1,7 +1,8 @@
 # Constraint as a domain (#193)
 
 Status: contract written 2026-12-15 (stage A). Stage B (CPU) and stage C (GPU, three engines) are done but for the
-three parts planned in §11 (decided 2026-12-20); progress is recorded at the end. The stage 1 solver (#108, `constraints.md`) stays the algorithm; this note
+three parts planned in §11 (decided 2026-12-20); progress is recorded at the end. §13 (2026-12-24, #469) replaces the place of a
+particle's Constraint and Topology with the stage **Connect** (Core and CPU built, GPU next). The stage 1 solver (#108, `constraints.md`) stays the algorithm; this note
 changes **where its inputs come from and what it gives**, so Constraint works on points from any source and
 holds none of another domain's jobs (`.agents/skills/liberafx-new-feature`).
 
@@ -9,7 +10,7 @@ holds none of another domain's jobs (`.agents/skills/liberafx-new-feature`).
 
 | Part | Today | Problem against the domain rules |
 | --- | --- | --- |
-| Points | CPU particles of one system (Update op 0xC1); GPU particles (program `Constraints` section) | particles only |
+| Points | CPU particles of one system (Update op 0xC1, gone with #469); GPU particles (program `Constraints` section) | particles only |
 | Links | built **inside the solver** from spawn order: Pattern Chain (Strand) / Grid (Width), Bend = links two away (`partnerIndex` in `LbCpuParticleConstraints.cpp`, the same table in `GpuConstraint.lsl`) | a second copy of Topology's Chain; Grid exists nowhere else |
 | Rest length | captured the first step both ends are alive | — (kept) |
 | Pin / weight | `InvMass` written by Spawn (custom channel; GPU attribute) | — (kept, now read as an Attribute by name) |
@@ -49,17 +50,7 @@ links (Topology does), add forces (Update and Field do), or draw (renderers do).
 
 ### Where it runs (the one order)
 
-The order inside an effect step is fixed in one place (`dependency-graph.md` §6):
-
-```
-Field capture (frame-start snapshot of World / Local Fields)
-→ Spawn / Update of each particle system (reads Fields)
-→ Constraint (reads: its points as Update left them; its links as Topology built them at the END of the
-  previous step; Attributes of this step)
-→ Topology update (strips and links from the constrained positions)
-→ Point Set publish (constrained Point Sets, shared publishes)
-→ draw
-```
+The order inside an effect step is written in one place: `dependency-graph.md` §6.
 
 - Field, Topology and Constraint read each other in a loop (a Field reads constrained particles, a Constraint
   reads Topology links, a Topology reads constrained positions). The loop is broken the same way everywhere:
@@ -370,10 +361,192 @@ a pin in a shape, the limit, CPU against GPU, one rope over a ball in three engi
 
 Decided 2026-12-20 (choice 11, (a)): §2 lists RestScale for every point, so CPU particles have it too. Particle Stage
 Output has an advanced **RestScale** pin beside InvMass, and Particle Stage Input reads it. A system that uses either has
-one more custom channel, just before the solver's five, and its solver lowers to a node type of its own
-(`CpuParticleConstraintRuntimeScaled`, the same operation): the runtime then knows the channel when it loads the package
-and starts it at 1. A system that does not use RestScale compiles to the same bytes as before. On GPU particles Spawn
+one more custom channel, just before the solver's five, and the record of its Constraints says so: the runtime knows the
+channel when it loads the package and starts it at 1. A system that does not use RestScale compiles to the same bytes as before. On GPU particles Spawn
 writes 1 to a declared RestScale that the author does not write, as for InvMass; it was 0, which shrank every link.
+
+## 13. The stage Connect (#469)
+
+**Decided by the user (2026-12-24).** The stages of a particle are Emission → Spawn → Update → **Connect** → Renderer. In
+Connect, a "+" as on the renderers adds **Topology** and **Constraint** cards, any number in any order, and they run from top
+to bottom. There is no pre / post setting and no automatic order. A Constraint uses the Topologies above it; if there is
+none, its card says why. Ribbons always draw at the final places. More than one Constraint a particle is allowed, and one
+must not cost more than today. CPU and GPU (three engines) land together. Words for the cards and the manual: *join → the
+Constraint corrects → a line is drawn on the corrected particles* (つなぐ → Constraint が直す → 直った粒に線を引く).
+
+**Choices C1 to C8: decided by the user on 2026-12-24, all (a).** The other options stay below with their reasons.
+
+### 13.1 What a trial showed (CPU, commit 23edb5301)
+
+| Links decided from | Mean live links in a net (Spatial, 8 runs) | A new particle's link |
+| --- | --- | --- |
+| the end of the previous step (today) | 233 | rest length after one step of free motion: 0.40 m behind a leader at 12 m/s |
+| where Update has just moved the particles | 202 | the distance at birth: 0.20 m |
+| the start of the step, new particles at their birth place | 233 | the distance at birth: 0.20 m |
+
+Update's motion is not corrected yet. A rule by distance then drops the links that the Constraint was about to pull back.
+
+### 13.2 The cards
+
+**C1 - what a Topology card holds.** **Decided: (a).**
+- (a) One Topology Graph a card, as today's graph: one or more Topology Outputs (◆). The card shows its ◆ names. Two nets that
+  belong together (Stretch and Bend of a cloth) stay in one card.
+- (b) One ◆ a card. Simpler to read, but a cloth needs two cards for one step, and Merge works inside one graph only.
+
+A ◆ name stays unique in the effect, so readers (Ribbon, Topology Points, Fields) keep choosing by name, not by card.
+
+**C2 - the GPU particle's Constraint.** **Decided: (a).**
+- (a) The same Constraint card and graph as the CPU particle (Shapes above, one solver). Both particle kinds then have one stage,
+  one view and one description. The Constraints section of the GPU inspector and `GpuProgram.Constraints` in the project go
+  away; the compiler fills the same settings from the card.
+- (b) Keep the section and give it a list. Less work now, but two ways to say the same, and the order has to be kept twice.
+
+A Constraint card still holds one Constraint Solver. Two solvers are two cards.
+
+**Files.** One hidden container `ParticleConnectLayer` in the particle holds the containers `ParticleTopologyLayer` and
+`ParticleConstraintLayer`; their order in it is the order of the cards, and moving a card moves the container, so its id stays.
+The tracked projects (samples and `Tests/PastAssets`) are converted once: Topology first, then Constraint. The script is
+deleted in the same batch, and a project saved before is refused with a message that says what to make again (projects of a
+preview are not carried over, user, 2026-12-22). Format versions stay 1. The package's particle section gets the list of
+Constraints, and the solver's settings leave the Update program (op 0xC1 goes), so that no particle carries them any more.
+
+### 13.3 From which places a Topology card reads
+
+**C3.** **Decided: (a)**, one rule for every card: **a Topology joins the particles at the places where the last Constraint
+left them.** For a card with no Constraint above it in the stage, those are the places at the start of the step, with new
+particles at their birth place. Below a Constraint they are the places it has just corrected.
+
+| | The author sees |
+| --- | --- |
+| (a) the last corrected places | The net of today. The first card joins the same pairs as now, plus the new particles. A card below a Constraint sees its result in the same step. |
+| (b) the current places, literally from top to bottom | Easier to say ("after Update"). A net by distance loses 13 % of its links in the trial. Below a Constraint: the same as (a). |
+
+(a) needs one sentence in the manual, because the first card stands below Update. It changes nothing for rules that
+only count (Chain without Max Segment). The other attributes of a particle that a Custom Topology reads come from the same
+moment as its place.
+
+A card that no Constraint below it reads does not run in the step at all: a ribbon applies the rule itself, at the final
+places, as today. So a particle with only a Topology card costs what it costs now.
+
+**C4 - the ribbon of a ◆ that a Constraint uses.** **Decided: (a).**
+- (a) As today: the rule is applied again at the final places. For a rule by distance the drawn pairs can differ from the held
+  pairs for a step.
+- (b) Draw the held pairs at the final places. Exact, but Trail, Radial, Interpolate and the shape of strips need the rule
+  anyway, and the GPU would keep the links buffer for drawing.
+
+### 13.4 Several Constraints
+
+Each Constraint card owns its links: rest lengths, broken links and multipliers, by id pair, as today. One solver runs after
+the other, each from the places the one above left. Where two disagree, the lower one wins; links that must agree belong in
+**one** Constraint (Stretch, Bend, Merge). `InvMass`, `RestScale` and the start of the step belong to the particle and are shared.
+
+- **Velocity: no choice.** Each Constraint sets the velocity of the particles it holds, as today, so the lowest one that holds a
+  particle decides. One update at the end would give other results than today for a single Constraint with Substeps above 1.
+- **Tension** is the largest of all Constraints. **Broken links** events come from all of them: in the order of the cards, then by id
+  pair.
+- **Shapes** act only inside their own Constraint, at most 8 each. A Constraint below one with a floor can push a particle through
+  that floor. The manual says so with the way out: put the same Shape into both.
+- **Identity:** the id of the card. The state lives as long as the running effect. An edit that rebuilds the effect starts it afresh,
+  as today, so moving a card keeps its settings and links to ◆, not its broken links.
+
+**C5 - a broken link and the Topologies below.** **Decided: (a).**
+- (a) A break belongs to the Constraint and to the ◆ it uses: the ribbon of that ◆ tears there. A Topology below may join
+  the two particles again, and that is a new link of another Constraint.
+- (b) A break forbids the pair to every card below. Then a net made anew after a tear could never close.
+
+**C6 - the rest length of a new link.** **Decided: (a), if a net does not get worse. It does, so (a) holds for new particles only, which is (b).**
+- (a) The distance at which the Topology joined the pair (13.3), for new and old particles alike.
+- (b) Only for new particles; two old particles that find each other keep today's rule, the distance after Update's motion.
+
+Measured in step 2 (CPU, a net of 108 particles, Spatial, 480 steps, 9 runs at 56 to 64 steps a second, mean ± deviation):
+
+| | Before Connect | (a) for all pairs | (b), kept |
+| --- | --- | --- | --- |
+| Mean live links | 235 ± 4 | 205 ± 3 | 234 ± 3 |
+| Mean rest length of a new link | 0.335 m ± 0.006 | 0.379 m ± 0.001 | 0.338 m ± 0.005 |
+| Mean stretch of the live links | 6.1 % ± 0.5 | 5.1 % ± 0.3 | 6.0 % ± 0.4 |
+
+The radius of this net is 0.42 m. Two old particles are joined as soon as they come into it, before the step moves them closer.
+With (a), 88 % of the new links after the first second rest at 0.35 m or more; before Connect and with (b) it is 37 % and 40 %.
+A link that rests near the radius is lost at a small stretch, so the net has an eighth fewer links.
+
+**A ◆ from further up.** When a Constraint uses a ◆ whose card stands above an earlier Constraint, the pairs are those of that
+card, and the rest length of a new link is the distance where *this* Constraint starts from: the places after Update for the
+first one, the places that the Constraint above left for a later one.
+
+**In the package.** The list of Constraints is one record after a system's channels (length 0: none). A reader of a ◆ (Ribbon,
+Topology Points, Event Points) holds a mask of the Constraints whose breaks cut it: bit k is the k-th Constraint that runs, bit
+31 that one and all below it, so there is no fixed number of Constraints.
+
+**New particles.** Their links exist from the step of their birth. They pull from the first step in which the particle moves:
+on the CPU a birth step has no motion, so the solver leaves those links out (solving them took the start speed away). On the GPU a new
+particle moves in its birth step, so it is solved in it.
+
+### 13.5 GPU
+
+```
+Spawn → Begin → [Topology cards above the first Constraint → Reset → Gather → Link] → Update → Solve → Finish
+      → for each further Constraint: [its Topology cards → Reset → Gather → Link] → Solve → Finish
+      → topologies of the ribbons → draw
+```
+
+The first group runs **before** Update: there the particles stand at the start of the step and new ones at their birth place, so the
+topology shaders need no second source of places. Solve captures the rest length of a link between two older particles after Update,
+as before; Link takes the one of a new particle, at its birth place (C6, constant `FirstNew`: the first spawn id of this step).
+
+| (b = topology branches, S = Substeps, I = Iterations) | Constraint dispatches a step | Particle buffer: extra write → read → write |
+| --- | --- | --- |
+| Today, 1 Constraint | 4 + b + S·I, and the link topologies | - |
+| 1 Constraint | the same | 1 |
+| 2 Constraints | 7 + b₁ + b₂ + S₁·I₁ + S₂·I₂, and the link topologies | 2 |
+
+- **Memory:** a further Constraint needs 16 more words a particle (8 partners, 8 rest lengths). The Links and scratch buffers are
+  shared, because each Constraint uses them up before the next one starts.
+- **In the package:** `constraints` is a list in the order they run, each with its own link and rest words. A link topology names the
+  Constraint it feeds (`constraint`) and the number of Constraints that run before it is built (`group`). A ◆ that two Constraints
+  use is built once for each. The project holds no settings: the compiler reads the cards (`GpuConstraintLinks.WithCards`).
+- **Tension:** the first Constraint's Finish starts it at 0, the later ones keep the larger value (constant `Further`).
+- **Broken links:** the end with the lower spawn id records at most 8 a step, for all its Constraints together. More are not
+  reported; the links break all the same.
+- **Limit:** a particle builds at most 8 topologies on the GPU (ribbons, Topology Points and link branches together). It stays; the
+  error names the cards.
+- **Unity, Unreal:** the topology pass takes the part of the list it builds. **Godot:** topologies are recorded outside the
+  simulation's compute list, so that list ends and begins once for each group, only for a particle with a Constraint.
+- Constraints stay out of the shared pool step and of Event Spawn, as today.
+- The torn ribbon of a GPU topology stays open (§11.1).
+
+### 13.6 Errors
+
+All stand on the Constraint card, stop the export and offer the way out as a button:
+
+| Case | Message | Button |
+| --- | --- | --- |
+| No Topology above it | A Constraint needs links. Put a Topology above it. | Add a Topology above |
+| Its ◆ stands below it | ◆ Rope links is below. A Constraint uses only the Topologies above it. | Move the Topology up |
+| Its ◆ is from World or Local Topology, or of other particles | ◆ X is not in this Connect. Make it in a Topology card above. | - |
+| Its ◆ joins no pairs (Trail, Radial) | as today | - |
+| No ◆ chosen | Choose what it holds. | the list of the ◆ above |
+
+The list of a Constraint shows only the ◆ above it. A new Constraint takes the nearest ◆ above that joins pairs. A Trail alone is
+no reason for an error: it stands there for a ribbon.
+
+**C7 - ◆ of World and Local Topology.** Today a particle's solver may take one if it joins only that particle. **Decided:**
+refuse it, as in the table, because it has no place in the order. No sample uses it.
+
+### 13.7 What stays, and where else the stage shows
+
+**C8 - Constrain Points.** **Decided:** stays as it is, in the Attribute Graph and with the links of the previous step. Point Sets have no
+stages, their points mostly exist from the start, and a Topology over the constrained set is a loop that needs one late
+reader. The manual says so in one line. World and Local Topology and Topology Points over particles read the final places, as today.
+
+| Place | Change |
+| --- | --- |
+| CPU and GPU particle flow | The stage as one group with its cards, "+", drag to reorder, context menu, one undo step each. The same view for both. |
+| Direct Draw | None: it has no particles, so it has no Connect. |
+| Root triangle | None: a particle's own Topology and Constraint are not listed there (§11.3). |
+| MCP | Enter, create, move and remove cards in Connect; the catalog text; `gpu_describe` loses the constraints actions (C2). |
+| Documentation (EN and JA) | `constraints`, `particle-topology`, `cpu-particles`, `gpu-particles`, `glossary`, `editor-reference`, the node reference, the pictures of the flow and the operator skill. |
+| Tests that change | `--constraints`, `--gpu-constraints`, `--node-availability`, the native constraint and parity tests, the engine checks of the GPU rope, cloth and ball, and `CpuConstraintCloth` in the past assets (at most 3 mm). |
 
 ## Progress
 

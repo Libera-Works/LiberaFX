@@ -8,7 +8,7 @@ title: Topology Graph
 
 > **対象：** 点を線でつなぐエフェクトアーティスト・デザイナー。Topology Graph の開き方、すべてのつなぎ方と数の上限、自分で決めるつなぎ方を説明します。何が作れるかは、先に [Topology](topology.md) を見てください。
 
-CPU / GPU パーティクルには、それぞれ **Topology Graph** があります。その中で粒をつなぎ、結果に ◆ 名前を付けます。線を使うものは、その名前で読みます。
+CPU / GPU パーティクルには **Connect** のステージがあります。その中の **Topology** カードが、それぞれ **Topology Graph** を持ちます。そこで粒をつなぎ、結果に ◆ 名前を付けます。線を使うものは、その名前で読みます。
 
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
@@ -21,15 +21,15 @@ CPU / GPU パーティクルには、それぞれ **Topology Graph** があり�
 ## Topology Graph を開く {#open}
 
 1. パーティクルを開きます（CPU Particle をダブルクリック、GPU Particle なら Flow を開く）。
-2. **Topology** カードの **グラフを編集** をクリックします。階層バーの最後が **Topology Graph** になります。
+2. **Connect** で **+ 追加 ▸ Topology** を押し、カードの **グラフを編集** をクリックします。階層バーの最後が **Topology Graph** になります。
 3. グラフは上から下へ流れます。最初に **ソース** があり、これがこのパーティクルです（ここではソース名は使いません）。パーティクルのソースと Topology の出力の間には、つなぎ方（トレイル・チェーン・カスタム Topology など）が必要です。
 4. **ソース** を選んで右クリックし、**ノードを追加 ▸ トレイル**（または下のほかのつなぎ方）を選びます。新しいノードは選んでいたノードの下につながるので、続けてトレイルを選んだまま **ノードを追加 ▸ Topology の出力** を選ぶと `ソース → トレイル → Topology の出力` になります。手でつなぐときは、ノードの下の点からほかのノードへドラッグします（上の点から、つなぎ元にしたいノードへドラッグしてもつながります）。同じメニューに、選択中のものの **削除**（Delete キーでも可）・**コピー**・**貼り付け** もあります。何もないところをドラッグすると、ノードと線を範囲選択できます（Ctrl で追加選択）。
 5. Topology の出力に名前（**Topology 名**）を付けます（例：`Wake`）。ノードを選ぶと Inspector で設定を編集できます。
-6. パーティクルの Flow に戻ると、**Topology** カードに ◆ Wake が出ます。
+6. パーティクルの Flow に戻ると、Topology カードに **つなぐ: ◆ Wake** と出ます。
 
 描くには、**+ Renderer を追加 → CPU Ribbon Renderer**（GPU では **GPU Ribbon Renderer**）を選び、新しいカードを選んでインスペクターの **Topology** で **◆ Wake** を選びます。Effect Graph に [Direct Ribbon Renderer](ribbon-renderer.md) を持つ Direct Draw を置いて（**ノード追加 ▸ Topology ▸ ◆ Wake** で置けます）描くこともできます。[パーティクルをリボンで描く](cpu-particles.md#draw-particles-as-a-ribbon)を参照してください。
 
-1 つのパーティクルに Topology の出力をいくつも置けます。1 つが 1 つの ◆ 名前です。◆ 名前はファイル全体（すべてのパーティクルの Topology Graph と World Topology グラフ）で共通なので、重複しない名前にします。
+1 枚のカードに Topology の出力をいくつも置けます。1 つが 1 つの ◆ 名前です。2 枚目の Topology カードが要るのは、[Constraint の下](constraints.md#connect)でもう一度つなぐときだけです。リボンはどの ◆ も、直ったあとの位置に描きます。◆ 名前はファイル全体（すべてのパーティクルの Topology Graph と World Topology グラフ）で共通なので、重複しない名前にします。
 
 Topology を選んでいない Ribbon 描画は何も描きません。選んだ ◆ Topology が合成を使っているときは、各枝を同じ設定で描きます。
 
