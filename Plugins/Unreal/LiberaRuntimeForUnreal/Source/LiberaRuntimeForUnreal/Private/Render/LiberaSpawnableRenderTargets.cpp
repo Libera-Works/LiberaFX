@@ -1,16 +1,14 @@
 // #112 render targets (docs/design/post-process.md §1.2–§1.4, §2.1): renderers under a Render Texture target never
 // draw into the scene colour. CPU, Direct Draw and GPU sprites submit their quads to the world's render target
 // registry, which draws them into the slot's per-view texture after translucency (LiberaRenderTargetRegistry.h);
-// the slot's consumer then reads it. Models, ribbons, metaballs and Engine Material sprites under a Render Texture
-// target are skipped for now (R4), with one log line per renderer kind and slot.
+// the slot's consumer then reads it. Models, ribbons, metaballs and Engine Material sprites are primitives that only the
+// slot's mesh pass draws (FLiberaDrawPlacement::Slot).
 #include "LiberaSpawnableRenderStateImpl.h"
 #include "LiberaSpriteMaterials.h"
 #include "Gpu/LiberaGpuEffectRuntime.h"
 #include "LiberaProceduralGpu.h"
 #include "LiberaProceduralScope.h"
 #include "Render/LiberaRenderTargets.h"
-
-DEFINE_LOG_CATEGORY_STATIC(LogLiberaSpawnableRenderTargets, Log, All);
 
 namespace
 {
@@ -44,21 +42,6 @@ bool FLiberaSpawnableRenderState::FImpl::ReadRenderTarget(const liberafx::draw::
     if (!GetLiberaRenderTargetSlots().ContainsByPredicate([&](const auto& item) { return item.Name == slot; }))
         return Fail(FString::Printf(TEXT("This project has no render target slot '%s' (Resources/RenderTargets.json or Project "
             "Settings > Libera Render Targets): define it as in the editor's project settings."), *name));
-    return true;
-}
-
-bool FLiberaSpawnableRenderState::FImpl::SkipRenderTarget(FName slot, const TCHAR* renderer)
-{
-    if (slot.IsNone()) return false;
-    static TSet<FString> logged;
-    const auto key = FString::Printf(TEXT("%s|%s"), renderer, *slot.ToString());
-    if (!logged.Contains(key))
-    {
-        logged.Add(key);
-        UE_LOG(LogLiberaSpawnableRenderTargets, Log,
-            TEXT("%s under the render target slot '%s' is not drawn yet (GPU Ribbon Renderers have no render target path); "
-                 "it is skipped and never drawn into the scene."), renderer, *slot.ToString());
-    }
     return true;
 }
 

@@ -11,6 +11,12 @@
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "liberafx/engine/Fields/LbFluid3DLight.h"
 
+namespace
+{
+// #132: the plugin's own name for the material of a ribbon that has none and draws into a render target slot.
+constexpr auto SlotRibbonMaterial = "builtin:slot-ribbon";
+}
+
 bool FLiberaSpawnableRenderState::FImpl::ValidateGpuScope(const FInstance& instance, bool registered)
 {
     if (GpuHostGeneration && GpuHostGeneration != Owner.GetRenderHostGeneration())
@@ -271,6 +277,15 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuTopologyMaterial(const liberafx:
     entry.ViewDependent = draw.viewDependent; // #285
     entry.bRibbonSurface = true;
     entry.TopologyIndex = topologyIndex;
+    if (draw.material == SlotRibbonMaterial)
+    {
+        // The colour of the points, seen from both sides as the strip pass shows it.
+        auto error = FString{};
+        entry.Sprite.Material.Reset(LiberaProceduralMaterial::Resolve(liberafx::procedural_adapter::Blend::Alpha, true, error));
+        if (!entry.Sprite.Material.IsValid()) return Fail(error);
+        definition.GpuModels.Add(MoveTemp(entry));
+        return true;
+    }
     if (draw.material == "builtin:procedural-material")
     {
         if (!draw.proceduralMaterial) return Fail(TEXT("A procedural GPU ribbon needs its Procedural Material."));
@@ -314,25 +329,14 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
                 definition.GpuProceduralMaterials.FindOrAdd(id).Add(Text(renderer.flowId), IdText(*renderer.proceduralMaterial));
             if (!ReadGpuRenderer(renderer, gpuIndex, definition)) return false;
         }
-        // #112: a GPU Ribbon Renderer without a material under a Render Texture target is not drawn yet (its global-shader pass
-        // has no slot path, #132 remaining): the program does not get it; with a material it draws as a model does. #140: a publish-only topology is never drawn, so it stays;
-        // the pointSetPublishes entries follow the kept draws' new indices.
-        auto kept = std::vector<lbgpu::TopologyDraw>{};
-        auto keptIndex = std::vector<std::uint32_t>(program.topologyDraws.size(), lbgpu::kLbNoTopologyDraw);
-        for (std::size_t index = 0; index < program.topologyDraws.size(); ++index)
+        // #132: the strip pass draws into the scene only. Under a Render Texture target a ribbon without a material becomes a
+        // surface, as one with a material does, and its material shows the colour of the points.
+        for (auto& draw : program.topologyDraws)
         {
-            auto& draw = program.topologyDraws[index];
             auto targetSlot = FName{};
             if (!ReadRenderTarget(draw.target, targetSlot)) return false;
-            if (draw.publishOnly || draw.surface() || !SkipRenderTarget(targetSlot, TEXT("A GPU Ribbon Renderer without a material")))
-            {
-                keptIndex[index] = static_cast<std::uint32_t>(kept.size());
-                kept.push_back(std::move(draw));
-            }
+            if (!draw.publishOnly && !draw.surface() && !targetSlot.IsNone()) draw.material = SlotRibbonMaterial;
         }
-        program.topologyDraws = std::move(kept);
-        for (auto& publish : program.pointSetPublishes)
-            if (publish.topology != lbgpu::kLbNoTopologyDraw) publish.topology = keptIndex[publish.topology];
         // #181: the ribbons' Material pins (in the asset's GetTopologyDraws() order).
         for (std::size_t index = 0; index < program.topologyDraws.size(); ++index)
             if (!ReadGpuTopologyMaterial(program.topologyDraws[index], gpuIndex, int32(index), definition)) return false;

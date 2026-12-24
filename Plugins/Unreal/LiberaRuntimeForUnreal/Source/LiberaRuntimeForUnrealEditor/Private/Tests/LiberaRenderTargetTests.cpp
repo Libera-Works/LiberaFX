@@ -50,6 +50,7 @@
 //  - #132 direct / gpu-metaball-distortion.lfxp: a Direct and a GPU Metaball card under the slot draw their surfaces with
 //    the built-in surface (unlit vertex colour) into the slot, never into the scene; the same checks as the sprites.
 //  - #341 gpu-ribbon-distortion.lfxp: a GPU ribbon with a Procedural Material draws into the slot as a surface; the same checks.
+//  - #132 gpu-ribbon-plain-distortion.lfxp: a GPU ribbon without a material does too, in the colour of its points.
 //  - #132 In Use: with the Distortion slot switched to clearMode InUse, the Engine Material sprites' Add draws
 //    accumulate in the view's kept texture across captures; after Stop the slot is cleared once and the composite stops.
 // Fixtures: `CommentImageSmokeTests --render-target-fixtures <dir>` (run-ue-tests.py: -LiberaRenderTargetFixtures);
@@ -438,6 +439,7 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
     run(TEXT("direct-metaball-distortion.lfxp"), true);
     run(TEXT("gpu-metaball-distortion.lfxp"), true);
     run(TEXT("gpu-ribbon-distortion.lfxp"), true);
+    run(TEXT("gpu-ribbon-plain-distortion.lfxp"), true);
     {
         // In Use: the process's slot list with Distortion kept while drawn into; restored afterwards.
         const auto saved = GetLiberaRenderTargetSlots();

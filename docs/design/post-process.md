@@ -312,8 +312,8 @@ by the slot's blend (Add and Max are order independent; Alpha follows draw order
   the hardware depth test against scene depth (a point-sampled copy when the slot is scaled), interleaved with sprite
   draws in `target.order`. In Use: each (slot, view key) keeps its pooled texture while draws exist and drops it when
   none, so the slot clears once and the consumer stops (views without a view state behave as Every Frame);
-  `SetLiberaRenderTargetSlots` replaces the slot list (tests). GPU Ribbon Renderers (global-shader topology pass) are
-  still skipped with one log line. Test: `Libera.Runtime.RenderTargets` (the `--render-target-fixtures` mesh
+  `SetLiberaRenderTargetSlots` replaces the slot list (tests). A GPU ribbon draws there as a surface;
+  without a material, whose strip pass draws into the scene only, with the unlit vertex color (`builtin:slot-ribbon`). Test: `Libera.Runtime.RenderTargets` (the `--render-target-fixtures` mesh
   fixtures, host bindings to an unlit material, the Direct / GPU metaball fixtures with the built-in unlit surface,
   and an In Use run).
   Metaball cards under a Render Texture target (#132, decided 2026-12-11): `CpuParticleMetaballRenderer` (CPU and

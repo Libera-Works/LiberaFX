@@ -273,8 +273,7 @@ An engine of your own states its renderers in the
   material,
   unlit or translucent only (emissive to RGB, opacity to A; a lit opaque
   material, such as an engine mesh's default, draws nothing there, logged
-  once); GPU particle Ribbons without a material are still skipped (logged
-  once).
+  once); a GPU particle Ribbon without a material draws the color of its points.
   Unity draws them into the slot with their own material (the slot blend is
   set on a material copy through its blend properties). Godot draws Model,
   Metaball and Ribbon renderers and Engine Material sprites into their slot

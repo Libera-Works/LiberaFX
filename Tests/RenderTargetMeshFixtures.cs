@@ -13,6 +13,7 @@ namespace LiberaFx.Tests;
 //   direct-metaball-distortion.lfxp the DirectMetaball sample (one 0.65 m droplet) moved to (1, 2, 3), built-in surface
 //   gpu-metaball-distortion.lfxp  a GPU particle drawn by a GPU Metaball Renderer, built-in surface
 //   gpu-ribbon-distortion.lfxp    a GPU particle's trail with a Procedural Material, its UV (U, V, 0) (#341, Unreal)
+//   gpu-ribbon-plain-distortion.lfxp the same trail without a material: the colour of its points (#132, Unreal)
 // Every renderer sits under the Distortion slot only, so nothing may reach the scene colour.
 public static class RenderTargetMeshFixtures
 {
@@ -21,7 +22,8 @@ public static class RenderTargetMeshFixtures
 
     public static readonly string[] Files =
         ["direct-model-distortion.lfxp", "gpu-model-distortion.lfxp", "direct-ribbon-distortion.lfxp", "cpu-engine-distortion.lfxp",
-         "direct-metaball-distortion.lfxp", "gpu-metaball-distortion.lfxp", "gpu-ribbon-distortion.lfxp"];
+         "direct-metaball-distortion.lfxp", "gpu-metaball-distortion.lfxp", "gpu-ribbon-distortion.lfxp",
+         "gpu-ribbon-plain-distortion.lfxp"];
 
     public static void Write(string directory)
     {
@@ -40,6 +42,9 @@ public static class RenderTargetMeshFixtures
         Save(Files[5], Replace(metaball, metaballNode.Id, node => Targeted(node, GpuRenderGraph.IsRenderer)));
         var trail = MaterialParameterFixtures.RibbonGraph("gpu", "TopologyTrail", MaterialParameterFixtures.Pixel(0));
         Save(Files[6], Replace(trail, trail.Nodes.Single(node => TopologyLayer.IsGpuParticleProducer(node.Kind)).Id, node => Targeted(node, kind => kind == RibbonRendererSchema.GpuKind)));
+        var pixels = trail.Nodes.Single(node => node.Kind.Value == "ProceduralMaterial").Id;
+        var plain = trail with { Nodes = [.. trail.Nodes.Where(node => node.Id != pixels)], Connections = [.. trail.Connections.Where(edge => edge.SourceNodeId != pixels)] };
+        Save(Files[7], Replace(plain, plain.Nodes.Single(node => TopologyLayer.IsGpuParticleProducer(node.Kind)).Id, node => Targeted(node, kind => kind == RibbonRendererSchema.GpuKind)));
         foreach (var file in Files)
             if (new FileInfo(Path.Combine(directory, file)).Length == 0) throw new InvalidOperationException($"{file} was not written.");
     }

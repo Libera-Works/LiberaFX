@@ -836,14 +836,12 @@ struct FLiberaSpawnableRenderState::FImpl
         const FMatrix& inverseView, const FVector& origin, const FVector4d& projection, float time);
 
     // #112 render targets (LiberaSpawnableRenderTargets.cpp): the renderer's Target slot (None = Framebuffer; a slot
-    // the project does not define fails the load), whether a renderer kind under a Render Texture target is skipped
-    // for now (GPU Ribbon Renderers; logged once), the world's handle for a slot, and the per-frame submissions of CPU and
+    // the project does not define fails the load), the world's handle for a slot, and the per-frame submissions of CPU and
     // GPU sprites.
     bool ReadRenderTarget(const liberafx::draw::Target& target, FName& slot, int8* blend = nullptr);
     // #130 / #133: a renderer's draw order and bounds, in the scope's Render View.
     bool ReadPlacement(const liberafx::draw::Target& target, const std::optional<liberafx::draw::Bounds>& bounds,
         const FDefinition& definition, FLiberaDrawPlacement& placement);
-    static bool SkipRenderTarget(FName slot, const TCHAR* renderer);
     TUniquePtr<FLiberaRenderTargetHandle> MakeRenderTargetHandle(FName slot, int8 blend = -1, int32 order = 0) const;
     void SubmitCpuSpriteTarget(FInstance& instance, const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch,
         const FVector& origin, bool visible);
