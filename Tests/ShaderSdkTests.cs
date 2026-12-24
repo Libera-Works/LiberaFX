@@ -217,6 +217,8 @@ internal static partial class ShaderSdkTests
                                 "    else LiberaVertexAnimationPiece(texel(UV2,a,0.0),texel(UV2,a,1.0),texel(UV2,b,0.0),texel(UV2,b,1.0),texel(UV2,24.0,0.0),blend,vec3(0.0),vec3(1.0),position,normal);\n" +
                                 "    VERTEX=position; NORMAL=normal;\n}\n",
                             "exposure" => "\nvoid fragment()\n{\n    EMISSION=LiberaExposure(vec3(UV,0.0),0.5);\n}\n",
+                            // #470: with Godot's reader of the water's picture, as a material uses it.
+                            "water-fade" => "\nvoid fragment()\n{\n    ALBEDO=vec3(LIBERA_WATER);\n}\n",
                             "sdk-dialect-fixture" => "\nvoid fragment()\n{\n    ALBEDO=LiberaDialectShape(vec3(UV,0.0));\n}\n",
                             "gpu-topology-strip" => "\nvoid vertex()\n{\n    uint segment; uint plane; uint end; uint right;\n" +
                                 "    LiberaTopologyStripCorner(uint(VERTEX_ID),uint(1),segment,plane,end,right);\n" +
@@ -230,7 +232,7 @@ internal static partial class ShaderSdkTests
                         // A library that reads engine data gets the engine's reader first.
                         var reader = shader.Module.Id == "particle-sprite"
                             ? "uniform sampler2D sprite_timeline : filter_nearest;\nvec4 LiberaSpriteRead(uint i) { return texelFetch(sprite_timeline,ivec2(int(i%256u),int(i/256u)),0); }\n"
-                            : "";
+                            : shader.Module.Id == "water-fade" ? "uniform float libera_metres_per_unit=1.0;\n" : "";
                         File.WriteAllText(Path.Combine(sources, name + ".gdshader"), "shader_type spatial;\n" + (shader.Module.Id == "exposure" ? "" : "render_mode unshaded;\n") + reader + code + stages);
                         expected.Add(name + ".gdshader");
                         continue;
@@ -248,7 +250,7 @@ internal static partial class ShaderSdkTests
                     expected.Add(name);
                 }
             File.WriteAllText(Path.Combine(sources, "canary.gdshader"), "shader_type spatial;\nvoid fragment() { ALBEDO = undefined_libera_symbol; }\n");
-            File.WriteAllText(Path.Combine(project, "project.godot"), "config_version=5\n\n[application]\nconfig/name=\"LiberaShaderSdk\"\n");
+            File.WriteAllText(Path.Combine(project, "project.godot"), "config_version=5\n\n[application]\nconfig/name=\"LiberaShaderSdk\"\n\n[shader_globals]\nlibera_water_extent={\"type\": \"sampler2D\", \"value\": \"\"}\n");
             File.WriteAllText(Path.Combine(project, "check.gd"), GodotScript);
             // Godot prints shader errors on stderr: one pipe keeps them next to the marker of the source being compiled.
             // ArgumentList would re-quote the command for cmd, so pass the raw line. Linux (CI: a software Vulkan
