@@ -83,6 +83,12 @@ class Geometry final {
         return libera_ribbon_topology_set_values(topology_.get(), particleRows_.data(), count, valueFloats_);
     }
 
+    // What a strip of the topology is drawn with: its own flags and the renderer's Loop, which a cut strip does not take (#451).
+    static auto drawnFlags(std::uint32_t loopFlags, std::uint32_t own) noexcept -> std::uint32_t
+    {
+        return (own & LIBERA_RIBBON_STRIP_TORN) != 0 ? 0u : own | loopFlags;
+    }
+
     // #341: gives a built topology mesh its value rows and its quads their own vertices. points: the strip points it was
     // built from.
     auto buildMaterialRows(const LiberaRibbonPoint* points, std::uint32_t count, std::uint32_t mode, std::uint32_t loopFlags,
@@ -117,7 +123,7 @@ class Geometry final {
             const auto size = (strip + 1 < stripCount ? starts[strip + 1] : pointCount) - first;
             rings_.resize(static_cast<std::size_t>(size) + 1);
             auto rings = 0u;
-            result = libera_ribbon_strip_rings(points + first, size, flags[strip] | loopFlags, rings_.data(),
+            result = libera_ribbon_strip_rings(points + first, size, drawnFlags(loopFlags, flags[strip]), rings_.data(),
                 static_cast<std::uint32_t>(rings_.size()), &rings);
             if (result != LIBERA_OK) return result;
             if (rings == 0) continue;
@@ -520,7 +526,7 @@ class Geometry final {
             if (flagCount != stripCount) return LIBERA_INTERNAL_ERROR;
             stripFlags_.resize(stripCount);
             for (auto strip = 0u; strip < stripCount; ++strip)
-                stripFlags_[strip] = (flags[strip] & LIBERA_RIBBON_STRIP_TORN) != 0 ? 0u : flags[strip] | loopFlags;
+                stripFlags_[strip] = drawnFlags(loopFlags, flags[strip]);
             // #487: from the topology's own points. Placement, width and tint change them all alike, so what is one point there is
             // one point here, also after a scale of 0; while the topology rests the groups stay. A graph without steps to share needs none.
             if (!grouped_)

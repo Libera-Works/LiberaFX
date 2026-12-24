@@ -203,5 +203,14 @@ int main()
         LIBERAFX_CHECK(facing.buildView(cameraAt(0, 5, 1), mesh) == LIBERA_OK && mesh.counts.vertices == 16);
         LIBERAFX_CHECK(mesh.material.rows == facing.materialRows().rows && mesh.material.extra == facing.materialRows().extra &&
             mesh.material.values.size() == 3 && mesh.material.values[2].standard[0] == 300);
+        // #451: a strip that Max Segment cuts takes no Loop; its values are found as those of any other strip.
+        chain.options.facing = 0;
+        chain.loop = true;
+        chain.topology.maxSegment = 1.5f;
+        three[2].position[0] = 9;
+        LIBERAFX_CHECK(validate(chain));
+        auto cut = Geometry(chain);
+        LIBERAFX_CHECK(cut.update(chain, noScope, Read{}, 0, camera, readThree, readValues) == LIBERA_OK);
+        LIBERAFX_CHECK(cut.counts().vertices == 8 && cut.materialRows().rows.size() == 16);
     }
 }
