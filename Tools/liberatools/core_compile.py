@@ -37,7 +37,8 @@ BUILDS = (
     Build('one-file', 'clang++', ('liberafx_unity_check', 'liberafx_unity_check_reverse'), (*QUICK, '-DLIBERAFX_UNITY_CHECK=ON')))
 
 # Tests that do not run here, each with its reason. They run with Visual Studio (native-ctest) and with every compiler on GitHub.
-LEFT_OUT = {'liberafx_fluid3d_events_tests': 'it takes over 30 s alone, longer than all the others side by side'}
+LEFT_OUT = {'liberafx_fluid3d_events_tests': 'it takes over 30 s alone, longer than all the others side by side',
+            'liberafx_fluid3d_water_tests': 'it takes 95 to over 120 s on a busy machine, all the others together 20 s'}
 
 
 def windows_flags(compiler: str) -> list[str]:
