@@ -39,7 +39,7 @@ These are editable starting points; none of them needs an imported image. Connec
 | Sample in `Assets/Samples` | What it demonstrates |
 | --- | --- |
 | `GpuCurlTurbulence.lfxproj` | A blue particle cloud following Curl Noise, with Turbulence changing its speed. Start here. |
-| `GpuFluidVelocity.lfxproj` | Particles sampling a Fluid2D smoke solver's velocity output. |
+| `GpuFluidVelocity.lfxproj` | Particles sampling a Fluid 2D smoke solver's velocity output. |
 | `GpuCurl100k.lfxproj` | The larger Curl Noise example: capacity 100,000 and 12,500 particles per second. Increase load only after checking your target GPU. |
 | `GpuCollideDebris.lfxproj` | Embers bouncing on the ground and off a crate with **Collide Shape**, without a Field. A hard **Hit** fires **Emit Event**, and a CPU flash lights up there ([Events](#gpu-events)). |
 | `GpuFireworks.lfxproj` | A willow: GPU rockets die and each death spawns 96 GPU stars there, with no CPU in between; a GPU Ribbon Renderer draws their trails ([Events](#gpu-events)). |
@@ -84,7 +84,7 @@ share the same name, so use the connections and types above to identify them.
 
 <span id="gpu-fluid-velocity"></span>
 
-### Fluid2D velocity: carry particles with the solver
+### Fluid 2D velocity: carry particles with the solver
 
 1. Open `Assets/Samples/GpuFluidVelocity.lfxproj` and save a separate copy.
    `Particles following fluid` is in the Effect Graph and the `Fluid 2D smoke`

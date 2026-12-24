@@ -76,12 +76,12 @@ Two effects that read each other are fine: each reads the other's previous frame
 
 | Setting | Does |
 |---|---|
-| **Shape** | **Point** (a sphere of Radius), **Box** of **Half size**, or **Capsule** (a segment along the effect's Y, half length = Half size Y). Box and capsule turn with the effect. |
+| **Shape** | **Point** (a sphere of Radius), **Box** of **Half size**, or **Capsule** (a segment along the effect's Y, half length = Half size Y). Box and capsule lie along the effect's axes and do not turn with the owner. |
 | **Radius**, **Strength** | The push is **Strength** at the core (the point, or inside the box) and falls to 0 at **Radius** outside it. A negative Strength pushes the other way. |
 | **Push** | **Pull in** draws things to the center, **Wind** blows along **Direction**, **Swirl** turns around Direction. |
 | **Time** | **Always**; **Burst** lasts **Duration** seconds; **Fade** weakens from Strength to 0 over Duration. Time counts from the effect's start, and an effect that only publishes stays alive while its Field does. |
 | **Also push engine physics** | Rigid bodies within reach are pushed too. A burst is one push (a change of velocity); otherwise an acceleration every frame. |
-| **Linger** | Seconds the push stays in the air after it passes (0 off). See below. |
+| **Linger** | Seconds the push stays in the air after the Field weakens or ends (0 off). See below. |
 | **Offset** | Moves the core from the effect's origin. |
 | **Shell** | Metres. Pushes only in a band this thick at the outer edge of the reach, strongest in its middle, like a shock wave (0 = the whole reach). |
 | **Growth** | Metres a second the Radius grows (negative shrinks it; at 0 the Field is gone). |
@@ -93,7 +93,7 @@ Example: an explosion is a Point with a negative Strength, Time **Burst** and en
 
 Settings that do nothing for the current choice are greyed out: Half size needs Box or Capsule, Direction needs a Push other than Pull in, and Duration needs a Time other than Always.
 
-**Lingering wind.** With **Linger**, the push also fills the world's shared wind grid while the Field blows. After the Field moves on or ends, the push stays in each cell, fades over Linger seconds and spreads to the neighbouring cells. Collect Libera Fields adds this lingering push of matching tags to **Force**, on CPU and GPU particles, and Libera Field Receivers feel it too. The grid has 1 m cells, so it suits large, soft motion such as the wake of a passing car. A Field that reaches at most 15 m to every side always lingers: **Radius** for a Point, **Radius** + **Half size** for a Box or a Capsule. A much larger one leaves no wind behind; the exact limit is 32,768 cells, so a long and thin Field may reach further. The card and **Graph problems** say when a Field is too large for its Linger, and what to do. When **Growth** or the scale of the owner makes it too large while it plays, the engine's log says it once. An effect feels the lingering wind around its place: at least 20 m to every side, and all of it when the wind with those tags fits into a box of 64 m and 65,536 cells.
+**Lingering wind.** With **Linger**, the push also fills the world's shared wind grid while the Field blows. After the Field weakens or ends, the push stays in each cell, fades over Linger seconds and spreads to the neighbouring cells. Collect Libera Fields adds this lingering push of matching tags to **Force**, on CPU and GPU particles, and Libera Field Receivers feel it too. The grid has 1 m cells, so it suits large, soft motion such as the wake of a car. A Field stands where its effect started and does not follow the owner, so for a wake the car starts a short effect every few metres. A Field that reaches at most 15 m to every side always lingers: **Radius** for a Point, **Radius** + **Half size** for a Box or a Capsule. A much larger one leaves no wind behind; the exact limit is 32,768 cells, so a long and thin Field may reach further. The card and **Graph problems** say when a Field is too large for its Linger, and what to do. When **Growth** makes it too large while it plays, the engine's log says it once. An effect feels the lingering wind around its place: at least 20 m to every side, and all of it when the wind with those tags fits into a box of 64 m and 65,536 cells.
 
 ## Fluids as Fields
 

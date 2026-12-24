@@ -40,6 +40,22 @@ public static class Fluid3DTests
         };
     }
 
+    // #475: what is the same setting has the same name in both fluids; only a unit or a range in brackets may differ.
+    internal static void SameNames()
+    {
+        using var plane = System.Text.Json.JsonDocument.Parse(Avalonia.Platform.AssetLoader.Open(new Uri("avares://LiberaFx/Assets/Translations/Fluid.en.json")));
+        using var volume = System.Text.Json.JsonDocument.Parse(Avalonia.Platform.AssetLoader.Open(new Uri("avares://LiberaFx/Assets/Translations/Fluid3D.en.json")));
+        string Name(System.Text.Json.JsonDocument file, string key) => file.RootElement.GetProperty(key).GetString()!.Split(" (")[0];
+        // Not here: Source acceleration (2D adds it each second) and Source velocity (3D sets it) are two things.
+        foreach (var setting in (string[])["Model.Combustion", "Width", "Height", "DomainWidth", "DomainHeight", "PressureIterations", "MaximumStep", "MaximumSubsteps",
+                     "VelocityDissipation", "DensityDissipation", "Buoyancy", "Vorticity", "Gravity", "MaximumWaterSpeed", "FuelBurnRate", "IgnitionTemperature", "HeatYield",
+                     "CoolingRate", "SourceTemperature", "SourceX", "SourceY", "SourceRadius", "ColorR", "ColorG", "ColorB", "ColorA", "ExposureCompensation"])
+            if (Name(plane, "Fluid." + setting) != Name(volume, "Fluid3D." + setting))
+                throw new InvalidOperationException($"'{Name(plane, "Fluid." + setting)}' of Fluid 2D is '{Name(volume, "Fluid3D." + setting)}' of Fluid 3D.");
+        if (Name(plane, "Fluid.SourceDensity") != Name(volume, "Fluid3D.SourceAmount") || !Name(plane, "Fluid.Model.Smoke").StartsWith("Smoke", StringComparison.Ordinal))
+            throw new InvalidOperationException("The amount of the source, and the smoke preset of Fluid 2D.");
+    }
+
     public static void Run()
     {
         // Presets are valid and round-trip.

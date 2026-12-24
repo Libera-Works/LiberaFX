@@ -175,7 +175,7 @@ World の力を使うときは、流体だけでなくエフェクト全体を�
 
 ## 別の GPU パーティクルを動かす
 
-編集できる完成例は [Fluid2D の速度でパーティクルを運ぶサンプル](gpu-particles.md#gpu-fluid-velocity)を参照してください。
+編集できる完成例は [Fluid 2D の速度でパーティクルを運ぶサンプル](gpu-particles.md#gpu-fluid-velocity)を参照してください。
 
 フルイドは **Field**（意味と単位を持つ空間データ）を提供し、GPU Particle はそれを直接読みます。グラフの線、Flow Map、テクスチャのバインドは使いません。
 

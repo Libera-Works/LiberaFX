@@ -27,6 +27,7 @@ internal static class Fluid2DAuthoringTests
 {
     public static void Run()
     {
+        Fluid3DTests.SameNames();
         ResourcePlanAuthoringTests.Run();
         FluidInspectorRoutingTests.Run();
         VerifyGeneratedBindings();

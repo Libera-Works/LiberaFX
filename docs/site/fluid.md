@@ -159,7 +159,7 @@ Export the whole effect, not the fluid alone, when it uses World forces. The `Fl
 
 ## Drive another GPU particle system
 
-Try the ready-to-edit [Fluid2D velocity and GPU particle sample](gpu-particles.md#gpu-fluid-velocity).
+Try the ready-to-edit [Fluid 2D velocity and GPU particle sample](gpu-particles.md#gpu-fluid-velocity).
 
 A fluid provides **fields**, spatial data with a meaning and a unit, that a GPU Particle reads directly. No graph wire, Flow Map or texture binding is involved.
 

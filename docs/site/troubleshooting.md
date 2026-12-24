@@ -65,7 +65,7 @@ the same pixel size. See [Sprite Animation](sprite-animation.md).
 ## The effect ends or loops too soon
 
 The preview range/loop and **Life Time** serve different purposes. Check both.
-Continuously running root GPU/Fluid2D effects also need the appropriate
+Continuously running root GPU/Fluid 2D effects also need the appropriate
 **End automatically when idle** setting (click empty space in the root Effect Graph: the inspector's **Effect lifetime** card);
 spawned effects need a Spawn Signal and lifetime.
 See [time and lifetime](glossary.md#time).

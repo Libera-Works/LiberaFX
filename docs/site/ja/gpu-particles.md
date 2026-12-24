@@ -39,7 +39,7 @@ Flow の先頭には、このパーティクルが読める Field を一覧す�
 | `Assets/Samples` のサンプル | 内容 |
 | --- | --- |
 | `GpuCurlTurbulence.lfxproj` | カールノイズで動く青いパーティクル雲。タービュランスで速さを変えます。まずはこちら。 |
-| `GpuFluidVelocity.lfxproj` | Fluid2D の煙の速度出力をパーティクルが読み取ります。 |
+| `GpuFluidVelocity.lfxproj` | Fluid 2D の煙の速度出力をパーティクルが読み取ります。 |
 | `GpuCurl100k.lfxproj` | より大きなカールノイズの例。上限 100,000、毎秒 12,500 パーティクルです。負荷を確認してから試してください。 |
 | `GpuCollideDebris.lfxproj` | **Collide Shape** で、Field を使わずに燃えかすを地面と箱で跳ね返します。強い **Hit** で **イベントを発行**（Emit Event）を出し、その場所で CPU の閃光が光ります（[イベント](#gpu-events)）。 |
 | `GpuFireworks.lfxproj` | 柳の花火です。GPU のロケットが消え、消えた所で CPU を通さずに GPU の星を 96 個ずつ出します。尾は GPU Ribbon Renderer が描きます（[イベント](#gpu-events)）。 |
@@ -77,7 +77,7 @@ Flow の先頭には、このパーティクルが読める Field を一覧す�
 
 <span id="gpu-fluid-velocity"></span>
 
-### Fluid2D の速度でパーティクルを運ぶ
+### Fluid 2D の速度でパーティクルを運ぶ
 
 1. `Assets/Samples/GpuFluidVelocity.lfxproj` を開き、別名で保存します。
    `Particles following fluid` は Effect Graph に、`Fluid 2D smoke` ノードはルートの [Local Field グラフ](local-field.md#open-the-local-field-graph) にあります。
