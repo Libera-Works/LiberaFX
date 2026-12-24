@@ -59,8 +59,9 @@ namespace LiberaFx.Unity.Editor
                 var camera = cameraObject.AddComponent<Camera>(); camera.transform.position = new Vector3(4, 3, 6);
                 camera.transform.LookAt(new Vector3(0, .8f, 0)); camera.orthographic = true; camera.orthographicSize = 2.5f;
                 camera.clearFlags = CameraClearFlags.SolidColor; camera.backgroundColor = Color.black;
+                camera.allowMSAA = false; // whatever the quality of the project: the edges are compared by pixel
                 camera.cullingMask = 1 << 8; camera.nearClipPlane = .01f; camera.farClipPlane = 100;
-                target = new RenderTexture(320, 240, 24, RenderTextureFormat.ARGB32); target.Create(); camera.targetTexture = target;
+                target = new RenderTexture(320, 240, 24, RenderTextureFormat.ARGB32) { antiAliasing = 1 }; target.Create(); camera.targetTexture = target;
                 image = new Texture2D(320, 240, TextureFormat.RGBA32, false);
                 foreach (var name in Samples)
                 {
