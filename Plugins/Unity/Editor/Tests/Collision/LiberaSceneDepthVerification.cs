@@ -65,6 +65,8 @@ namespace LiberaFx.Unity.Editor
             if (!SessionState.GetBool(Key, false) || state != PlayModeStateChange.EnteredPlayMode) return;
             try
             {
+                // Collide looks once in a step. A frame of 50 ms and more, as on a busy machine, takes a particle past the ground and its Thickness.
+                Time.captureFramerate = 60;
                 var directory = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_SCENE_DEPTH_FIXTURES");
                 Require(!string.IsNullOrEmpty(directory) && Directory.Exists(directory), "Set LIBERAFX_UNITY_SCENE_DEPTH_FIXTURES.");
                 var pipeline = SessionState.GetString(ModeKey, "");
@@ -124,7 +126,7 @@ namespace LiberaFx.Unity.Editor
         {
             // Batchmode does not render cameras on its own.
             if (capture && Camera.main) Camera.main.Render();
-            if (Time.time < startTime + 1.5f) return; // batchmode frames are short: wait in game time
+            if (Time.time < startTime + 1.5f) return;
             EditorApplication.update -= Check;
             try
             {
@@ -279,6 +281,7 @@ namespace LiberaFx.Unity.Editor
         static void Finish(Exception error)
         {
             SessionState.EraseBool(Key);
+            Time.captureFramerate = 0;
             LiberaFxSceneDepth.Release();
             if (SessionState.GetString(ModeKey, "") == "URP") LiberaVisualScene.UsePipeline(previousPipeline);
             SessionState.EraseString(ModeKey);
