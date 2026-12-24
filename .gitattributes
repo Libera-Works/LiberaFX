@@ -14,3 +14,5 @@ Editor/Assets/Samples/*.ply binary
 Editor/Assets/Samples/*.glb binary
 # The animated .glb of the Vertex Animation test.
 Tests/Fixtures/VertexAnimation/*.glb binary
+# The film at the top of README.md.
+docs/images/*.webp binary

@@ -1,8 +1,9 @@
 <p align="center">
-  <img src="Editor/Assets/Brand/LiberaFx.png" width="112" alt="LIBERA FX logo">
+  <img src="docs/images/libera-fx-text.webp" width="1100" alt="LIBERA FX, written in particles that drift away and come back">
 </p>
 <h1 align="center">LIBERA FX</h1>
 <p align="center"><strong>Author effects in graphs. Play them in-engine.</strong></p>
+<p align="center"><sub>The film shows the bundled sample <code>CpuTextReveal</code>, in real time.</sub></p>
 
 <hr>
 
