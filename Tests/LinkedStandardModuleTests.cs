@@ -171,12 +171,7 @@ internal static class LinkedStandardModuleTests
         {
             var saved = Sample(name);
             if (!All(saved).Any(node => node.GroupAsset is not null)) continue;
-            // As Converter/Cli does: what the resolver leaves out comes from the project.
-            var resolved = new GroupCompilationResolver([]).Resolve(saved, SamplePath(name)) with
-            {
-                ResourceIdentities = saved.ResourceIdentities, TargetEngines = saved.TargetEngines, SortGroups = saved.SortGroups,
-                LodLevels = saved.LodLevels, AssetId = saved.AssetId
-            };
+            var resolved = Resolved(saved, name);
             var renamed = new StringBuilder(JsonSerializer.Serialize(saved, Json));
             foreach (var (before, after) in All(saved).Zip(All(resolved)))
             {
@@ -196,6 +191,13 @@ internal static class LinkedStandardModuleTests
         }
         Require(compared > 30, $"Only {compared} samples link a standard module; the comparison needs them.");
     }
+
+    // As Converter/Cli does: what the resolver leaves out comes from the project.
+    private static GraphSnapshot Resolved(GraphSnapshot saved, string name) => new GroupCompilationResolver([]).Resolve(saved, SamplePath(name)) with
+    {
+        ResourceIdentities = saved.ResourceIdentities, TargetEngines = saved.TargetEngines, SortGroups = saved.SortGroups,
+        LodLevels = saved.LodLevels, AssetId = saved.AssetId
+    };
 
     private static void ConverterOnEverySample()
     {
@@ -219,6 +221,16 @@ internal static class LinkedStandardModuleTests
                 ? Directory.GetFiles(output, "*.lfxp").Select(path => Path.GetFileName(path).Split('.')[0]).ToHashSet(StringComparer.Ordinal) : [];
             var missing = SampleNames().Where(name => !NeedsProject.ContainsKey(name) && !converted.Contains(name)).ToArray();
             Require(missing.Length == 0, $"The converter refused {missing.Length} bundled samples ({string.Join(", ", missing)}):\n{errors}");
+            // #74: what the program writes is what the package compiler gives in this process, byte for byte. With
+            // SamplesKeepTheirPackages: the package the editor exports, which the engines' tests of the samples play.
+            foreach (var name in converted)
+            {
+                var saved = Sample(name);
+                var package = EnginePackageExport.Compile(Resolved(saved, name), name);
+                foreach (var file in package)
+                    Require(File.Exists(Path.Combine(output, file.FileName)) && File.ReadAllBytes(Path.Combine(output, file.FileName)).AsSpan().SequenceEqual(file.Bytes),
+                        $"The converter's {file.FileName} is not the package the editor's compiler makes from the same sample.");
+            }
             var messages = errors.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             Require(process.ExitCode == 1 && !NeedsProject.Keys.Any(converted.Contains) && messages.Length == NeedsProject.Count &&
                 NeedsProject.All(sample => messages.Any(message => message.Contains(sample.Key + ".lfxproj", StringComparison.Ordinal) &&

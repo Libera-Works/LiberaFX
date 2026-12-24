@@ -209,8 +209,11 @@ combustion), cell forces, generated-resource consumers and nested Spawnable
 ownership with per-instance CPU systems.
 See the bilingual [release notes](site/release-notes.md),
 [production workflow](site/production-workflow.md) and
-[batch conversion guide](site/batch-conversion.md). GPU CLI conversion remains
-tracked in #72; the current converter explicitly rejects GPU graphs.
+[batch conversion guide](site/batch-conversion.md). The command line converter
+uses the same package compiler as the editor's export: it converts CPU and GPU
+particles, fluids, generated resources and nested Spawnable Groups. A converter
+from an old preview archive may still refuse GPU graphs; use the one of the same
+archive as the editor and the SDK.
 The current source revision also adds Procedural Model, Texture and Material
 authoring, alongside recent graph, history and inspector workflow improvements.
 These changes are included only in archives built from this source revision;
@@ -225,7 +228,7 @@ generated solver shaders, native header and adapter resources together; the
 fluid shader uniform block is 512 bytes.
 See the bilingual [2D smoke guide](site/fluid.md) for the actual verification
 matrix and exclusions. Free-surface water is grid-based rather than a detached-
-droplet particle liquid solver; 3D fluids remain future work.
+droplet particle liquid solver.
 The `.lfxrm` diagnostic resource-mapping manifest is not a second playable binary.
 Every package uses LFXP container version 1 and package version 1, whether or
 not it has CPU particles or nested Spawnables; readers accept no other version.
