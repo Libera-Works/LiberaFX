@@ -6,11 +6,11 @@ Status: decided 2026-12-15 (user: CPU and GPU match value for value). Public pag
 
 ## The rule
 
-One definition, written three times and checked against the same known answers:
+One definition, `Random.lsl`, for the GPU and the CPU (#395), checked against known answers:
 
 | Where | File | Test |
 | --- | --- | --- |
-| CPU (Core) | `Core/Source/Math/LbRandomMath.h`, `Core/Source/Math/QuaternionRandom/LbRandomMath.cpp` | `liberafx_quaternion_random_tests` |
+| CPU (Core) | `LbRandom.generated.h`, the text of `Random.lsl` as C++ (`Core/Source/Math/RandomCpp.cmake`); used by `LbSeeds.h`, `Core/Source/Math/LbRandomMath.h`, `Core/Source/Math/QuaternionRandom/LbRandomMath.cpp` | `liberafx_quaternion_random_tests`, `liberafx_random_current` |
 | GPU interpreter (shader SDK) | `Core/Shared/Shaders/GpuShared/Random.lsl` | engines, through the module sample |
 | Tools (compiler constants, tests) | `Converter/Gpu/GpuRandom.cs` holds the reserved samples and streams only; values come from Core over the C ABI (`libera_random_*`, #291) | `LiberaFx.Converter.Gpu.Tests` "Shared CPU/GPU random rule" |
 

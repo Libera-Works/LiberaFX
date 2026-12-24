@@ -209,8 +209,9 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -229,10 +230,10 @@ uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
 }
 float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
-    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
-}
 )LFX"
-R"LFX(// An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
+R"LFX(    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
+}
+// An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
 // instanceSystemSeed.
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
@@ -446,11 +447,11 @@ vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, uint plan
     if (length(side) <= 0.000000000001)
     {
         vec3 axis = abs(tangent.x) <= abs(tangent.y) && abs(tangent.x) <= abs(tangent.z) ? vec3(1.0, 0.0, 0.0)
-            : (abs(tangent.y) <= abs(tangent.z) ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
+)LFX"
+R"LFX(            : (abs(tangent.y) <= abs(tangent.z) ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
         side = cross(tangent, axis);
     }
-)LFX"
-R"LFX(    side = LiberaTopologyStripSafeNormal(side, vec3(0.0, 0.0, 1.0));
+    side = LiberaTopologyStripSafeNormal(side, vec3(0.0, 0.0, 1.0));
     if (plane == 1u) side = LiberaTopologyStripSafeNormal(cross(tangent, side), side);
     return side;
 }
@@ -712,12 +713,12 @@ bool LiberaTopologyAlive(uint slot)
 // Chain links: the next live slot within 64, in ring order, when it was born later.
 uint LiberaTopologyNextAlive(uint slot)
 {
-    uint capacity = pc.Capacity;
+)LFX"
+R"LFX(    uint capacity = pc.Capacity;
     for (uint step = 1u; step <= 64u && step < capacity; ++step)
     {
         uint next = (slot + step) % capacity;
-)LFX"
-R"LFX(        if (LiberaTopologyAlive(next)) return next;
+        if (LiberaTopologyAlive(next)) return next;
     }
     return 0xffffffffu;
 }
@@ -1018,12 +1019,12 @@ void LiberaTopologyBuildPairs(uint slot, uint rule)
     if (rule == 4u)
     {
         float reach = LiberaTopologyReach(slot);
-        if (slot == LiberaTopologySeed() || reach < 0.0) return;
+)LFX"
+R"LFX(        if (slot == LiberaTopologySeed() || reach < 0.0) return;
         uint metric = LiberaTopologyMode(8u, 3u);
         uint best = 0xffffffffu;
         float bestReach = 0.0;
-)LFX"
-R"LFX(        for (uint other = 0u; other < capacity; ++other)
+        for (uint other = 0u; other < capacity; ++other)
         {
             if (other == slot || !LiberaTopologyAlive(other)) continue;
             float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
@@ -1286,11 +1287,11 @@ void NeighborsMain(uvec3 id)
     float nearest[64];
     uint slots[64];
     uint count = 0u;
-    for (uint other = 0u; alive && other < pc.Capacity; ++other)
+)LFX"
+R"LFX(    for (uint other = 0u; alive && other < pc.Capacity; ++other)
     {
         if (other == slot || !LiberaTopologyAlive(other)) continue;
-)LFX"
-R"LFX(        float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
+        float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
         if (d > radius) continue;
         if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
         uint at = count < wanted ? count : wanted - 1u;
@@ -1620,8 +1621,9 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -1640,10 +1642,10 @@ uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
 }
 float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
-    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
-}
 )LFX"
-R"LFX(// An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
+R"LFX(    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
+}
+// An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
 // instanceSystemSeed.
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
@@ -1857,11 +1859,11 @@ vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, uint plan
     if (length(side) <= 0.000000000001)
     {
         vec3 axis = abs(tangent.x) <= abs(tangent.y) && abs(tangent.x) <= abs(tangent.z) ? vec3(1.0, 0.0, 0.0)
-            : (abs(tangent.y) <= abs(tangent.z) ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
+)LFX"
+R"LFX(            : (abs(tangent.y) <= abs(tangent.z) ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
         side = cross(tangent, axis);
     }
-)LFX"
-R"LFX(    side = LiberaTopologyStripSafeNormal(side, vec3(0.0, 0.0, 1.0));
+    side = LiberaTopologyStripSafeNormal(side, vec3(0.0, 0.0, 1.0));
     if (plane == 1u) side = LiberaTopologyStripSafeNormal(cross(tangent, side), side);
     return side;
 }
@@ -2123,12 +2125,12 @@ bool LiberaTopologyAlive(uint slot)
 // Chain links: the next live slot within 64, in ring order, when it was born later.
 uint LiberaTopologyNextAlive(uint slot)
 {
-    uint capacity = pc.Capacity;
+)LFX"
+R"LFX(    uint capacity = pc.Capacity;
     for (uint step = 1u; step <= 64u && step < capacity; ++step)
     {
         uint next = (slot + step) % capacity;
-)LFX"
-R"LFX(        if (LiberaTopologyAlive(next)) return next;
+        if (LiberaTopologyAlive(next)) return next;
     }
     return 0xffffffffu;
 }
@@ -2429,12 +2431,12 @@ void LiberaTopologyBuildPairs(uint slot, uint rule)
     if (rule == 4u)
     {
         float reach = LiberaTopologyReach(slot);
-        if (slot == LiberaTopologySeed() || reach < 0.0) return;
+)LFX"
+R"LFX(        if (slot == LiberaTopologySeed() || reach < 0.0) return;
         uint metric = LiberaTopologyMode(8u, 3u);
         uint best = 0xffffffffu;
         float bestReach = 0.0;
-)LFX"
-R"LFX(        for (uint other = 0u; other < capacity; ++other)
+        for (uint other = 0u; other < capacity; ++other)
         {
             if (other == slot || !LiberaTopologyAlive(other)) continue;
             float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
@@ -2697,11 +2699,11 @@ void NeighborsMain(uvec3 id)
     float nearest[64];
     uint slots[64];
     uint count = 0u;
-    for (uint other = 0u; alive && other < pc.Capacity; ++other)
+)LFX"
+R"LFX(    for (uint other = 0u; alive && other < pc.Capacity; ++other)
     {
         if (other == slot || !LiberaTopologyAlive(other)) continue;
-)LFX"
-R"LFX(        float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
+        float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
         if (d > radius) continue;
         if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
         uint at = count < wanted ? count : wanted - 1u;
@@ -3031,8 +3033,9 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -3051,10 +3054,10 @@ uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
 }
 float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
-    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
-}
 )LFX"
-R"LFX(// An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
+R"LFX(    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
+}
+// An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
 // instanceSystemSeed.
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
@@ -3268,11 +3271,11 @@ vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, uint plan
     if (length(side) <= 0.000000000001)
     {
         vec3 axis = abs(tangent.x) <= abs(tangent.y) && abs(tangent.x) <= abs(tangent.z) ? vec3(1.0, 0.0, 0.0)
-            : (abs(tangent.y) <= abs(tangent.z) ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
+)LFX"
+R"LFX(            : (abs(tangent.y) <= abs(tangent.z) ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
         side = cross(tangent, axis);
     }
-)LFX"
-R"LFX(    side = LiberaTopologyStripSafeNormal(side, vec3(0.0, 0.0, 1.0));
+    side = LiberaTopologyStripSafeNormal(side, vec3(0.0, 0.0, 1.0));
     if (plane == 1u) side = LiberaTopologyStripSafeNormal(cross(tangent, side), side);
     return side;
 }
@@ -3534,12 +3537,12 @@ bool LiberaTopologyAlive(uint slot)
 // Chain links: the next live slot within 64, in ring order, when it was born later.
 uint LiberaTopologyNextAlive(uint slot)
 {
-    uint capacity = pc.Capacity;
+)LFX"
+R"LFX(    uint capacity = pc.Capacity;
     for (uint step = 1u; step <= 64u && step < capacity; ++step)
     {
         uint next = (slot + step) % capacity;
-)LFX"
-R"LFX(        if (LiberaTopologyAlive(next)) return next;
+        if (LiberaTopologyAlive(next)) return next;
     }
     return 0xffffffffu;
 }
@@ -3840,12 +3843,12 @@ void LiberaTopologyBuildPairs(uint slot, uint rule)
     if (rule == 4u)
     {
         float reach = LiberaTopologyReach(slot);
-        if (slot == LiberaTopologySeed() || reach < 0.0) return;
+)LFX"
+R"LFX(        if (slot == LiberaTopologySeed() || reach < 0.0) return;
         uint metric = LiberaTopologyMode(8u, 3u);
         uint best = 0xffffffffu;
         float bestReach = 0.0;
-)LFX"
-R"LFX(        for (uint other = 0u; other < capacity; ++other)
+        for (uint other = 0u; other < capacity; ++other)
         {
             if (other == slot || !LiberaTopologyAlive(other)) continue;
             float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
@@ -4108,11 +4111,11 @@ void NeighborsMain(uvec3 id)
     float nearest[64];
     uint slots[64];
     uint count = 0u;
-    for (uint other = 0u; alive && other < pc.Capacity; ++other)
+)LFX"
+R"LFX(    for (uint other = 0u; alive && other < pc.Capacity; ++other)
     {
         if (other == slot || !LiberaTopologyAlive(other)) continue;
-)LFX"
-R"LFX(        float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
+        float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
         if (d > radius) continue;
         if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
         uint at = count < wanted ? count : wanted - 1u;
@@ -4442,8 +4445,9 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -4462,10 +4466,10 @@ uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
 }
 float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
-    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
-}
 )LFX"
-R"LFX(// An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
+R"LFX(    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
+}
+// An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
 // instanceSystemSeed.
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
@@ -4679,11 +4683,11 @@ vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, uint plan
     if (length(side) <= 0.000000000001)
     {
         vec3 axis = abs(tangent.x) <= abs(tangent.y) && abs(tangent.x) <= abs(tangent.z) ? vec3(1.0, 0.0, 0.0)
-            : (abs(tangent.y) <= abs(tangent.z) ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
+)LFX"
+R"LFX(            : (abs(tangent.y) <= abs(tangent.z) ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
         side = cross(tangent, axis);
     }
-)LFX"
-R"LFX(    side = LiberaTopologyStripSafeNormal(side, vec3(0.0, 0.0, 1.0));
+    side = LiberaTopologyStripSafeNormal(side, vec3(0.0, 0.0, 1.0));
     if (plane == 1u) side = LiberaTopologyStripSafeNormal(cross(tangent, side), side);
     return side;
 }
@@ -4945,12 +4949,12 @@ bool LiberaTopologyAlive(uint slot)
 // Chain links: the next live slot within 64, in ring order, when it was born later.
 uint LiberaTopologyNextAlive(uint slot)
 {
-    uint capacity = pc.Capacity;
+)LFX"
+R"LFX(    uint capacity = pc.Capacity;
     for (uint step = 1u; step <= 64u && step < capacity; ++step)
     {
         uint next = (slot + step) % capacity;
-)LFX"
-R"LFX(        if (LiberaTopologyAlive(next)) return next;
+        if (LiberaTopologyAlive(next)) return next;
     }
     return 0xffffffffu;
 }
@@ -5251,12 +5255,12 @@ void LiberaTopologyBuildPairs(uint slot, uint rule)
     if (rule == 4u)
     {
         float reach = LiberaTopologyReach(slot);
-        if (slot == LiberaTopologySeed() || reach < 0.0) return;
+)LFX"
+R"LFX(        if (slot == LiberaTopologySeed() || reach < 0.0) return;
         uint metric = LiberaTopologyMode(8u, 3u);
         uint best = 0xffffffffu;
         float bestReach = 0.0;
-)LFX"
-R"LFX(        for (uint other = 0u; other < capacity; ++other)
+        for (uint other = 0u; other < capacity; ++other)
         {
             if (other == slot || !LiberaTopologyAlive(other)) continue;
             float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
@@ -5519,11 +5523,11 @@ void NeighborsMain(uvec3 id)
     float nearest[64];
     uint slots[64];
     uint count = 0u;
-    for (uint other = 0u; alive && other < pc.Capacity; ++other)
+)LFX"
+R"LFX(    for (uint other = 0u; alive && other < pc.Capacity; ++other)
     {
         if (other == slot || !LiberaTopologyAlive(other)) continue;
-)LFX"
-R"LFX(        float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
+        float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
         if (d > radius) continue;
         if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
         uint at = count < wanted ? count : wanted - 1u;
@@ -5853,8 +5857,9 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -5873,10 +5878,10 @@ uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
 }
 float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
-    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
-}
 )LFX"
-R"LFX(// An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
+R"LFX(    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
+}
+// An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
 // instanceSystemSeed.
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
@@ -6090,11 +6095,11 @@ vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, uint plan
     if (length(side) <= 0.000000000001)
     {
         vec3 axis = abs(tangent.x) <= abs(tangent.y) && abs(tangent.x) <= abs(tangent.z) ? vec3(1.0, 0.0, 0.0)
-            : (abs(tangent.y) <= abs(tangent.z) ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
+)LFX"
+R"LFX(            : (abs(tangent.y) <= abs(tangent.z) ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
         side = cross(tangent, axis);
     }
-)LFX"
-R"LFX(    side = LiberaTopologyStripSafeNormal(side, vec3(0.0, 0.0, 1.0));
+    side = LiberaTopologyStripSafeNormal(side, vec3(0.0, 0.0, 1.0));
     if (plane == 1u) side = LiberaTopologyStripSafeNormal(cross(tangent, side), side);
     return side;
 }
@@ -6356,12 +6361,12 @@ bool LiberaTopologyAlive(uint slot)
 // Chain links: the next live slot within 64, in ring order, when it was born later.
 uint LiberaTopologyNextAlive(uint slot)
 {
-    uint capacity = pc.Capacity;
+)LFX"
+R"LFX(    uint capacity = pc.Capacity;
     for (uint step = 1u; step <= 64u && step < capacity; ++step)
     {
         uint next = (slot + step) % capacity;
-)LFX"
-R"LFX(        if (LiberaTopologyAlive(next)) return next;
+        if (LiberaTopologyAlive(next)) return next;
     }
     return 0xffffffffu;
 }
@@ -6662,12 +6667,12 @@ void LiberaTopologyBuildPairs(uint slot, uint rule)
     if (rule == 4u)
     {
         float reach = LiberaTopologyReach(slot);
-        if (slot == LiberaTopologySeed() || reach < 0.0) return;
+)LFX"
+R"LFX(        if (slot == LiberaTopologySeed() || reach < 0.0) return;
         uint metric = LiberaTopologyMode(8u, 3u);
         uint best = 0xffffffffu;
         float bestReach = 0.0;
-)LFX"
-R"LFX(        for (uint other = 0u; other < capacity; ++other)
+        for (uint other = 0u; other < capacity; ++other)
         {
             if (other == slot || !LiberaTopologyAlive(other)) continue;
             float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
@@ -6930,11 +6935,11 @@ void NeighborsMain(uvec3 id)
     float nearest[64];
     uint slots[64];
     uint count = 0u;
-    for (uint other = 0u; alive && other < pc.Capacity; ++other)
+)LFX"
+R"LFX(    for (uint other = 0u; alive && other < pc.Capacity; ++other)
     {
         if (other == slot || !LiberaTopologyAlive(other)) continue;
-)LFX"
-R"LFX(        float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
+        float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
         if (d > radius) continue;
         if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
         uint at = count < wanted ? count : wanted - 1u;
@@ -7264,8 +7269,9 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -7284,10 +7290,10 @@ uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
 }
 float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
-    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
-}
 )LFX"
-R"LFX(// An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
+R"LFX(    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
+}
+// An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
 // instanceSystemSeed.
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
@@ -7501,11 +7507,11 @@ vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, uint plan
     if (length(side) <= 0.000000000001)
     {
         vec3 axis = abs(tangent.x) <= abs(tangent.y) && abs(tangent.x) <= abs(tangent.z) ? vec3(1.0, 0.0, 0.0)
-            : (abs(tangent.y) <= abs(tangent.z) ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
+)LFX"
+R"LFX(            : (abs(tangent.y) <= abs(tangent.z) ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
         side = cross(tangent, axis);
     }
-)LFX"
-R"LFX(    side = LiberaTopologyStripSafeNormal(side, vec3(0.0, 0.0, 1.0));
+    side = LiberaTopologyStripSafeNormal(side, vec3(0.0, 0.0, 1.0));
     if (plane == 1u) side = LiberaTopologyStripSafeNormal(cross(tangent, side), side);
     return side;
 }
@@ -7767,12 +7773,12 @@ bool LiberaTopologyAlive(uint slot)
 // Chain links: the next live slot within 64, in ring order, when it was born later.
 uint LiberaTopologyNextAlive(uint slot)
 {
-    uint capacity = pc.Capacity;
+)LFX"
+R"LFX(    uint capacity = pc.Capacity;
     for (uint step = 1u; step <= 64u && step < capacity; ++step)
     {
         uint next = (slot + step) % capacity;
-)LFX"
-R"LFX(        if (LiberaTopologyAlive(next)) return next;
+        if (LiberaTopologyAlive(next)) return next;
     }
     return 0xffffffffu;
 }
@@ -8073,12 +8079,12 @@ void LiberaTopologyBuildPairs(uint slot, uint rule)
     if (rule == 4u)
     {
         float reach = LiberaTopologyReach(slot);
-        if (slot == LiberaTopologySeed() || reach < 0.0) return;
+)LFX"
+R"LFX(        if (slot == LiberaTopologySeed() || reach < 0.0) return;
         uint metric = LiberaTopologyMode(8u, 3u);
         uint best = 0xffffffffu;
         float bestReach = 0.0;
-)LFX"
-R"LFX(        for (uint other = 0u; other < capacity; ++other)
+        for (uint other = 0u; other < capacity; ++other)
         {
             if (other == slot || !LiberaTopologyAlive(other)) continue;
             float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
@@ -8341,11 +8347,11 @@ void NeighborsMain(uvec3 id)
     float nearest[64];
     uint slots[64];
     uint count = 0u;
-    for (uint other = 0u; alive && other < pc.Capacity; ++other)
+)LFX"
+R"LFX(    for (uint other = 0u; alive && other < pc.Capacity; ++other)
     {
         if (other == slot || !LiberaTopologyAlive(other)) continue;
-)LFX"
-R"LFX(        float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
+        float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
         if (d > radius) continue;
         if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
         uint at = count < wanted ? count : wanted - 1u;

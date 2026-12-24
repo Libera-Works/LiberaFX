@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Write the CPU's and the GPU's form of the VM operations from their one source, Core/Shared/Vm/Formulas.lsl (#395):
-Core/Source/Vm/LbVmFormulas.generated.h and Core/Shared/Shaders/GpuShared/VmFormulas.generated.lsl.
+Core/Source/Vm/LbVmFormulas.generated.h, Core/Shared/Shaders/GpuShared/VmFormulas.generated.lsl and, for the nodes that the
+converter makes of several GPU instructions, Converter/Gpu/VmFormulas.generated.cs.
 
 The source says how an operation is described. Run this after editing it; --check writes nothing and fails when a
 generated file is old (ctest liberafx_vm_formulas_generated and the tool tests run it).
 """
+import ast
 import json
 import pathlib
 import re
@@ -14,16 +16,25 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "Core" / "Shared" / "Vm" / "Formulas.lsl"
 CPU_TARGET = ROOT / "Core" / "Source" / "Vm" / "LbVmFormulas.generated.h"
 GPU_TARGET = ROOT / "Core" / "Shared" / "Shaders" / "GpuShared" / "VmFormulas.generated.lsl"
+GRAPH_TARGET = ROOT / "Converter" / "Gpu" / "VmFormulas.generated.cs"
 OPERATIONS = ROOT / "Editor" / "Assets" / "Vm" / "Operations.json"
 NOTE = "// Generated from Core/Shared/Vm/Formulas.lsl by Tools/Write-VmFormulas.py. DO NOT EDIT."
-MAX_INPUTS = 4
+MAX_INPUTS = 5
 ERRORS = ("InvalidArgument", "DivideByZero", "NonFinite")
 
-OPERATION = re.compile(r"^// operation (\w+): nodes? (\d+(?:, \d+)*)$")
-FIELD = re.compile(r"^// (packet|shared|precision|allowed|error|result|terms|tolerance): (.+)$")
+OPERATION = re.compile(r"^// operation (\w+): (?:no node|nodes? (\d+(?:, \d+)*))$")
+FIELD = re.compile(r"^// (gpu|packet|shared|precision|allowed|error|result|terms|tolerance): (.+)$")
 FUNCTION = re.compile(r"^(float[34]?) LiberaFormula(\w+)\(([^)]*)\)")
 LANES = {"float": 1, "float3": 3, "float4": 4}
 FLOAT = re.compile(r"(?<![\w.])(\d+\.\d+(?:e[-+]?\d+)?)(?![\w.])")
+# The functions of LiberaMath.lsl and of the shader language in the converter's formula language (GpuDsl.cs); {0} is the input.
+GRAPH_SIGNS = {ast.Add: "Add", ast.Sub: "Sub", ast.Mult: "Mul", ast.Div: "Div"}
+GRAPH_FUNCTIONS = {"floor": "Floor", "ceil": "Ceil", "sin": "Sin", "cos": "Cos", "pow": "Pow", "log": "Log", "select": "Select",
+                   "lessthan": "LessThan", "greaterthan": "GreaterThan"}
+GRAPH_CALLS = {"floor": "floor({0})", "trunc": "select(greaterthan({0}, 0.0), floor({0}), ceil({0}))", "LiberaMathTan": "(sin({0}) / cos({0}))",
+               "LiberaMathExp2": "pow(2.0, {0})", "LiberaMathLog10": "(log({0}) * 0.4342944819032518)"}
+CALL = re.compile(r"\b(\w+)\((\w+)\)")
+CHOICE = re.compile(r"(\w+) < (\w+) \? ([^?:]+) : ([^?:]+)")
 
 
 class Problem(Exception):
@@ -39,7 +50,7 @@ def parse(text: str, gpu_numbers: dict[str, int]) -> list[dict]:
         if match := OPERATION.match(line):
             if current:
                 raise Problem(f"{current['name']}: no function follows its description")
-            current = {"name": match[1], "nodes": [int(node) for node in match[2].split(", ")]}
+            current = {"name": match[1], "nodes": [int(node) for node in (match[2] or "0").split(", ")]}
         elif current is not None and (match := FIELD.match(line)):
             if match[1] in current:
                 raise Problem(f"{current['name']}: {match[1]} is given twice")
@@ -62,7 +73,7 @@ def parse(text: str, gpu_numbers: dict[str, int]) -> list[dict]:
     if current:
         raise Problem(f"{current['name']}: no function follows its description")
     names = [operation["name"] for operation in operations]
-    nodes = [node for operation in operations for node in operation["nodes"]]
+    nodes = [node for operation in operations for node in operation["nodes"] if node != 0]
     for key, values in (("name", names), ("node", nodes)):
         if len(set(values)) != len(values):
             raise Problem(f"two operations have the same {key}")
@@ -89,9 +100,15 @@ def finish(operation: dict, result: str, parameters: str, gpu_numbers: dict[str,
         raise Problem(f"{name}: a function of {vector} has {'three nodes, for 2, 3 and 4 lanes' if lanes == 4 else 'one node'}")
     if lanes > 1 and (others := [key for key in ("packet", "shared", "allowed") if key in operation]):
         raise Problem(f"{name}: {others[0]} is only for functions of float")
-    packet, fixed = [], {}
-    for item in operation.get("packet", ", ".join(inputs)).split(","):
+    packet, fixed, operands = [], {}, []
+    for item in filter(str.strip, re.findall(r"\([^)]*\)|[^,()]+", operation.get("packet", ", ".join(inputs)))):
+        if pair := re.fullmatch(r"\((\w+), (\w+)\)", item.strip()):
+            operands.append(pair.groups())
+            packet += pair.groups()
+            continue
         parameter_name, equals, number = (part.strip() for part in item.partition("="))
+        if not equals:
+            operands.append((parameter_name,))
         if equals:
             if not FLOAT.fullmatch(number):
                 raise Problem(f"{name}: packet: {number!r} is not a number like 1.0")
@@ -110,13 +127,63 @@ def finish(operation: dict, result: str, parameters: str, gpu_numbers: dict[str,
         raise Problem(f"{name}: precision can only be `double`, for functions of float")
     if not operation.get("tolerance", "").isdigit():
         raise Problem(f"{name}: tolerance must be a whole number of float steps")
-    if name not in gpu_numbers:
-        raise Problem(f"{name}: no GPU instruction of that name in {OPERATIONS.name}")
-    return operation | {"type": vector, "lanes": lanes, "resultLanes": LANES[result], "inputs": inputs, "packet": packet, "fixed": fixed, "gpu": gpu_numbers[name], "tolerance": int(operation["tolerance"])}
+    if operation.get("gpu", "formula") not in ("formula", "none"):
+        raise Problem(f"{name}: gpu must be `formula` or `none`")
+    if ("gpu" in operation) == (name in gpu_numbers):
+        raise Problem(f"{name}: " + ("the GPU has an instruction of that name, so there is no `gpu:`" if name in gpu_numbers else
+                      f"no GPU instruction of that name in {OPERATIONS.name}; say `gpu: formula` or `gpu: none`"))
+    if "gpu" in operation and "packet" in operation:
+        raise Problem(f"{name}: packet is only for a GPU instruction")
+    graph = None
+    if operation.get("gpu") == "formula" or fixed or operation["nodes"] == [0]:
+        graph = graph_text(name, operation["body"], inputs)
+    return operation | {"type": vector, "lanes": lanes, "resultLanes": LANES[result], "inputs": inputs, "packet": packet, "fixed": fixed, "operands": operands, "graph": graph, "gpu": gpu_numbers.get(name), "tolerance": int(operation["tolerance"])}
+
+
+def graph_text(name: str, body: list[str], inputs: list[str]) -> str:
+    """The function, which has to be one expression, in the converter's formula language."""
+    match = re.fullmatch(r"[^{]*\{ return (.+); \}", " ".join(line.strip() for line in body))
+    if not match:
+        raise Problem(f"{name}: a function that the converter makes of GPU instructions is one `return`")
+    text = CHOICE.sub(r"select(lessthan(\1, \2), \3, \4)", match[1])
+
+    def call(found: re.Match) -> str:
+        if found[1] not in GRAPH_CALLS:
+            raise Problem(f"{name}: the converter knows no GPU instructions for {found[1]}")
+        return GRAPH_CALLS[found[1]].format(found[2])
+    text = text if text != match[1] else CALL.sub(call, text)
+    if left := re.search(r"[^\w\s.,()*/+-]", text):
+        raise Problem(f"{name}: {left[0]!r} is not in the converter's formula language")
+    return text
+
+
+def graph_steps(name: str, text: str, inputs: list[str]) -> list[str]:
+    """That text as the converter's instructions, each after the ones that it reads: the inputs are 0, 1, ..., then come the steps."""
+    steps = []
+
+    def number_of(node: ast.AST) -> int:
+        if isinstance(node, ast.Name) and node.id in inputs:
+            return inputs.index(node.id)
+        if isinstance(node, ast.Constant):
+            step = f"new(GpuOp.Constant, {node.value!r}, [])"
+        elif isinstance(node, ast.BinOp) and type(node.op) in GRAPH_SIGNS:
+            step = f"new(GpuOp.{GRAPH_SIGNS[type(node.op)]}, 0, [{number_of(node.left)}, {number_of(node.right)}])"
+        elif isinstance(node, ast.Call) and node.func.id in GRAPH_FUNCTIONS:
+            step = f"new(GpuOp.{GRAPH_FUNCTIONS[node.func.id]}, 0, [{', '.join(str(number_of(argument)) for argument in node.args)}])"
+        else:
+            raise Problem(f"{name}: the converter knows no GPU instruction for {ast.unparse(node)!r}")
+        steps.append(step)
+        return len(inputs) + len(steps) - 1
+    number_of(ast.parse(text, mode="eval").body)
+    return steps
 
 
 def cpp(text: str) -> str:
     return FLOAT.sub(r"\1f", text).replace("LIBERA_LOOP ", "")
+
+
+def own_functions(text: str) -> str:
+    return re.sub(r"\bLiberaMath(\w)(\w*)\(", lambda match: f"math::deterministic::{match[1].lower()}{match[2]}(", text)
 
 
 def cpu_body(operation: dict) -> list[str]:
@@ -128,7 +195,7 @@ def cpu_body(operation: dict) -> list[str]:
     text = "\n".join([rest, *operation["body"][1:]])
     text = re.sub(r"\bfloat\b", "double", text)
     text = re.sub(r"\b(max|sqrt|clamp)\(", r"std::\1(", text)
-    text = re.sub(r"\bLiberaMath(\w)(\w*)\(", lambda match: f"math::deterministic::{match[1].lower()}{match[2]}(", text)
+    text = own_functions(text)
     return (head.replace("float", "inline auto", 1) + brace + text).split("\n")
 
 
@@ -179,26 +246,26 @@ def render_cpu(operations: list[dict]) -> str:
                   *([f"    static bool allowed({signature(operation, allowed)}) noexcept {{ return {allowed}; }}"] if lanes == 1 else []),
                   *cpu_value(operation)]
         if "terms" in operation:
-            terms = cpp(operation["terms"])
+            terms = own_functions(cpp(operation["terms"]))
             lines += [f"    static float terms({signature(operation, terms)}) noexcept {{ return {terms}; }}",
                       f"    static float termsOf(const float* inputs) noexcept {{ return terms({numbers}); }}"]
         lines.append("};")
     lines += ["", "// For the recorded reference (Core/tests/Vm/FormulaTests.cpp). packet: which input each GPU operand is. fixedInput: the input",
               "// that has no operand (kLbVmNoInput: none), and the number that the GPU takes for it. terms: what gpuTolerance is measured",
               "// against, if not the result.",
-              "inline constexpr std::uint8_t kLbVmNoInput = 255;",
-              "struct LbVmFormulaInfo final", "{", "    const char* name;", "    std::uint8_t node;", "    std::uint16_t gpuInstruction;",
+              "inline constexpr std::uint8_t kLbVmNoInput = 255;", "inline constexpr std::uint16_t kLbVmNoInstruction = 65535;",
+              "struct LbVmFormulaInfo final", "{", "    const char* name;", "    std::uint8_t node; // 0: none, only the GPU has the operation", "    std::uint16_t gpuInstruction; // kLbVmNoInstruction: none",
               "    std::uint8_t lanes; // of an input: 1, or the whole vector that the node takes", "    std::uint8_t resultLanes;",
               "    std::uint8_t narrow[2]; // the nodes for 2 and 3 lanes, else 0",
               "    std::uint8_t inputCount;", "    std::uint8_t operandCount;",
-              f"    std::uint8_t packet[{MAX_INPUTS}];", "    std::uint8_t fixedInput;", "    float fixedValue;", "    bool finite;", "    Result error;",
+              f"    std::uint8_t packet[{MAX_INPUTS}];", "    std::uint8_t inputsPerOperand[4]; // 2: the input and the next one are the operand's x and y", "    std::uint8_t fixedInput;", "    float fixedValue;", "    bool finite;", "    Result error;",
               "    float (*terms)(const float* inputs) noexcept;", "    std::uint32_t gpuTolerance;", "};",
               f"inline constexpr LbVmFormulaInfo kLbVmFormulas[{len(operations)}] = {{"]
     for operation in operations:
-        order = [str(operation["inputs"].index(name)) for name in operation["packet"]]
+        order = [str(operation["inputs"].index(names[0])) for names in operation["operands"]]
         fixed = [(str(operation["inputs"].index(name)), cpp(number)) for name, number in operation["fixed"].items()] or [("kLbVmNoInput", "0.0f")]
-        lines.append(f'    {{"{operation["name"]}", {operation["nodes"][-1]}, {operation["gpu"]}, {operation["lanes"]}, {operation["resultLanes"]}, '
-                     f'{{{", ".join(map(str, operation["nodes"][:-1] or [0, 0]))}}}, {len(operation["inputs"])}, {len(order)}, {{{", ".join(order)}}}, '
+        lines.append(f'    {{"{operation["name"]}", {operation["nodes"][-1]}, {"kLbVmNoInstruction" if operation["gpu"] is None else operation["gpu"]}, {operation["lanes"]}, {operation["resultLanes"]}, '
+                     f'{{{", ".join(map(str, operation["nodes"][:-1] or [0, 0]))}}}, {len(operation["inputs"])}, {len(order)}, {{{", ".join(order)}}}, {{{", ".join(str(len(names)) for names in operation["operands"][:4])}}}, '
                      f'{fixed[0][0]}, {fixed[0][1]}, {"true" if "result" in operation else "false"}, '
                      f'Result::{operation.get("error", ERRORS[0])}, {operation["name"] + "::termsOf" if "terms" in operation else "nullptr"}, {operation["tolerance"]}}},')
     return "\n".join(lines + ["};", "} // namespace liberafx::vm_formula", ""])
@@ -211,17 +278,37 @@ def render_gpu(operations: list[dict]) -> str:
              "bool LiberaFinite(float3 v) { return LiberaFinite(v.x) && LiberaFinite(v.y) && LiberaFinite(v.z); }",
              "bool LiberaFinite(float4 v) { return LiberaFinite(v.x) && LiberaFinite(v.y) && LiberaFinite(v.z) && LiberaFinite(v.w); }"]
     for operation in operations:
+        if "gpu" not in operation or operation["gpu"] is None:
+            continue
         allowed = [f"LiberaFinite({name})" for name in operation["packet"]]
         if "allowed" in operation:
             allowed.append(operation["allowed"])
-        parameters = ", ".join(f"{operation['type']} {name}" for name in operation["packet"])
+        parameters = ", ".join(f"{operation['type']} {names[0]}" if len(names) == 1 else f"float2 {names[0]}To{names[1][0].upper()}{names[1][1:]}"
+                               for names in operation["operands"])
+        pairs = [f"    float {name} = {names[0]}To{names[1][0].upper()}{names[1][1:]}.{lane};" for names in operation["operands"] if len(names) == 2
+                 for name, lane in zip(names, "xy")]
         result = "float" if operation["resultLanes"] == 1 else operation["type"]
         zero = {1: "0.0", 3: "float3(0.0, 0.0, 0.0)", 4: "float4(0.0, 0.0, 0.0, 0.0)"}[operation["resultLanes"]]
         value = f"{' && '.join(allowed)} ? LiberaFormula{operation['name']}({', '.join(operation['inputs'])}) : {zero};"
         lines += ["", *operation["body"], f"{result} LiberaGpu{operation['name']}({parameters})", "{",
-                  *(f"    float {name} = {number};" for name, number in operation["fixed"].items())]
+                  *pairs, *(f"    float {name} = {number};" for name, number in operation["fixed"].items())]
         lines += [f"    return {value}", "}"] if "result" in operation else [f"    {result} value = {value}", f"    return LiberaFinite(value) ? value : {zero};", "}"]
     return "\n".join(lines + [""])
+
+
+def render_graph(operations: list[dict]) -> str:
+    lines = [NOTE, "namespace LiberaFx.Converter.Gpu;", "", "public static partial class VmFormulas", "{",
+             "    private static (string Name, string[] Inputs, string Text, Step[] Steps)[] Formulas =>", "    ["]
+    for operation in operations:
+        if operation["graph"]:
+            inputs = ", ".join(f'"{name}"' for name in operation["inputs"])
+            steps = ", ".join(graph_steps(operation["name"], operation["graph"], operation["inputs"]))
+            lines += [f'        ("{operation["name"]}", [{inputs}], "{operation["graph"]}",', f"            [{steps}]),"]
+    return "\n".join(lines + ["    ];", "}", ""])
+
+
+def targets(operations: list[dict]) -> tuple:
+    return (CPU_TARGET, render_cpu(operations)), (GPU_TARGET, render_gpu(operations)), (GRAPH_TARGET, render_graph(operations))
 
 
 def gpu_numbers() -> dict[str, int]:
@@ -230,7 +317,7 @@ def gpu_numbers() -> dict[str, int]:
 
 def reads() -> list[str]:
     """What --check reads, as globs of Tools/test-impact.json: the suite generated-code runs for a change to any of it."""
-    return ["Tools/Write-VmFormulas.py", *(path.relative_to(ROOT).as_posix() for path in (SOURCE, OPERATIONS, CPU_TARGET, GPU_TARGET))]
+    return ["Tools/Write-VmFormulas.py", *(path.relative_to(ROOT).as_posix() for path in (SOURCE, OPERATIONS, CPU_TARGET, GPU_TARGET, GRAPH_TARGET))]
 
 
 def main() -> int:
@@ -240,7 +327,7 @@ def main() -> int:
         print(f"{SOURCE}: {problem}", file=sys.stderr)
         return 1
     old = False
-    for target, content in ((CPU_TARGET, render_cpu(operations)), (GPU_TARGET, render_gpu(operations))):
+    for target, content in targets(operations):
         if "--check" not in sys.argv:
             target.write_text(content, encoding="utf-8", newline="\n")
         elif not target.exists() or target.read_text(encoding="utf-8") != content:

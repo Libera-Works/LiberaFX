@@ -400,8 +400,9 @@ float3 LiberaMathPow3(float3 x, float3 y) { return float3(LiberaMathPow(x.x, y.x
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -702,6 +703,17 @@ float LiberaGpuEase(float t, float type)
 {
     return LiberaFinite(t) && LiberaFinite(type) ? LiberaFormulaEase(t, type) : 0.0;
 }
+
+float LiberaFormulaRemap(float x, float low, float high, float toLow, float toHigh) { return toLow + (x - low) / (high - low) * (toHigh - toLow); }
+float LiberaGpuRemap(float x, float2 lowToHigh, float2 toLowToToHigh)
+{
+    float low = lowToHigh.x;
+    float high = lowToHigh.y;
+    float toLow = toLowToToHigh.x;
+    float toHigh = toLowToToHigh.y;
+    float value = LiberaFinite(x) && LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(toLow) && LiberaFinite(toHigh) && low != high ? LiberaFormulaRemap(x, low, high, toLow, toHigh) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
 #endif
 
 #ifndef LIBERA_IMPORT_GRADIENTNOISE
@@ -907,12 +919,6 @@ float4 LiberaGpuClamp(float4 a, float4 low, float4 high)
 }
 int LiberaGpuMod(int a, int b) { if (b == 0 || (a == (-2147483647 - 1) && b == -1)) return 0; return a % b; }
 uint LiberaGpuMod(uint a, uint b) { return b == 0u ? 0u : a % b; }
-float LiberaGpuRemap(float a, float2 sourceRange, float2 targetRange)
-{
-    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(sourceRange) || !LiberaGpuIsFinite(targetRange) || sourceRange.x == sourceRange.y) return 0.0;
-    float t = LiberaGpuDiv(a - sourceRange.x, sourceRange.y - sourceRange.x);
-    return LiberaGpuFiniteOrZero(targetRange.x + t * (targetRange.y - targetRange.x));
-}
 
 // #182 Decompose Transform (interpreter opcode 66): the CPU Decompose Transform (Core/Source/Math/LbTypedRotation.cpp
 // decompose, then quaternionFromEuler) on a matrix given as its rows (column vectors, translation in w). The columns are

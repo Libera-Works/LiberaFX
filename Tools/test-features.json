@@ -587,6 +587,8 @@
         "Core/Source/Math/LbFastMath.cpp",
         "Core/Source/Math/LbFastMath.generated.inl",
         "Core/Source/Math/FastMathCpp.cmake",
+        "Core/Source/Math/RandomCpp.cmake",
+        "Core/include/liberafx/engine/Math/LbRandom.generated.h",
         "Core/tests/Gpu/GpuMathParityTests.cpp",
         "Core/Shared/Shaders/GpuShared/LiberaMath.lsl",
         "Tests/DeterministicMathScanTests.cs",
@@ -597,6 +599,8 @@
         "Tools/Write-VmFormulas.py",
         "Tools/Test-VmFormulas.py",
         "Core/Source/Vm/LbVmFormulas.generated.h",
+        "Converter/Gpu/VmFormulas.cs",
+        "Converter/Gpu/VmFormulas.generated.cs",
         "Core/Source/Vm/LbVmFormulaNode.h",
         "Core/Shared/Shaders/GpuShared/VmFormulas.generated.lsl",
         "Core/tests/Vm/FormulaTests.cpp",
@@ -639,7 +643,7 @@
       "dependsOn": [],
       "tests": {
         "ctest": ["liberafx_deterministic_math_tests", "liberafx_typed_math_tests", "liberafx_vm_operations_generated",
-          "liberafx_gpu_math_parity_tests", "liberafx_fast_math_current", "liberafx_curve_lut_tests", "liberafx_interop_math_tests",
+          "liberafx_gpu_math_parity_tests", "liberafx_fast_math_current", "liberafx_random_current", "liberafx_curve_lut_tests", "liberafx_interop_math_tests",
           "liberafx_gpu_reference_tests", "liberafx_vm_formulas_generated", "liberafx_formula_tests"],
         "dotnet": ["--shader-sdk", "--curve-lut"],
         "unreal": ["Libera.Runtime.MathDeterminism"]

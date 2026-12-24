@@ -9,7 +9,7 @@ spec = importlib.util.spec_from_file_location("write_vm_formulas", TOOL)
 tool = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(tool)
 
-NUMBERS = {"Half": 7, "Step": 8, "Mix": 9, "Sum": 10, "Turn": 11, "Curve": 12}
+NUMBERS = {"Half": 7, "Step": 8, "Mix": 9, "Sum": 10, "Turn": 11, "Curve": 12, "Range": 13}
 HALF = "// operation Half: node 1\n// tolerance: 0\nfloat LiberaFormulaHalf(float x) { return x * 0.5; }\n"
 STEP = ("// operation Step: node 2\n// packet: edge, x\n// allowed: edge != 1.0e-3\n// tolerance: 4\n"
         "float LiberaFormulaStep(float x, float edge)\n{\n    return x > edge ? 1.0 : 0.0;\n}\n")
@@ -20,6 +20,12 @@ SUM = ("// operation Sum: nodes 4, 5, 6\n// terms: dot(abs(v), v)\n// tolerance:
 TURN = "// operation Turn: node 7\n// result: finite\n// tolerance: 0\nfloat3 LiberaFormulaTurn(float3 a, float3 b) { return a; }\n"
 CURVE = ("// operation Curve: node 8\n// precision: double\n// tolerance: 3\nfloat LiberaFormulaCurve(float x)\n{\n    float a = max(0.0, 1.5 * x);\n"
          "    return LiberaMathSin(x) + LiberaMathSin(a);\n}\n")
+CHOICE = "// operation Choice: node 9\n// gpu: formula\n// tolerance: 0\nfloat LiberaFormulaChoice(float x, float edge) { return x < edge ? 0.0 : 1.0; }\n"
+TANGENT = ("// operation Tangent: node 10\n// gpu: formula\n// precision: double\n// tolerance: 1\n"
+           "float LiberaFormulaTangent(float x) { return 2.0 / LiberaMathTan(x); }\n")
+ARC = "// operation Arc: node 11\n// gpu: none\n// precision: double\n// tolerance: 0\nfloat LiberaFormulaArc(float x) { return LiberaMathAtan(x); }\n"
+RANGE = ("// operation Range: no node\n// packet: x, (low, high)\n// tolerance: 1\n"
+         "float LiberaFormulaRange(float x, float low, float high) { return low + x * (high - low); }\n")
 
 
 class Formulas(unittest.TestCase):
@@ -33,7 +39,7 @@ class Formulas(unittest.TestCase):
         self.assertIn("inline float LiberaFormulaHalf(float x) { return x * 0.5f; }", cpu)
         self.assertIn("static bool allowed(float) noexcept { return true; }", cpu)
         self.assertIn("static bool allowed(float, float edge) noexcept { return edge != 1.0e-3f; }", cpu)
-        self.assertIn('{"Step", 2, 8, 1, 1, {0, 0}, 2, 2, {1, 0}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, nullptr, 4},', cpu)
+        self.assertIn('{"Step", 2, 8, 1, 1, {0, 0}, 2, 2, {1, 0}, {1, 1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, nullptr, 4},', cpu)
         self.assertIn("float LiberaGpuStep(float edge, float x)", gpu)
         self.assertIn("float value = LiberaFinite(edge) && LiberaFinite(x) && edge != 1.0e-3 ? LiberaFormulaStep(x, edge) : 0.0;", gpu)
         self.assertIn("return LiberaFinite(value) ? value : 0.0;", gpu)
@@ -42,7 +48,7 @@ class Formulas(unittest.TestCase):
     def test_an_input_that_the_gpu_does_not_have(self):
         operations = tool.parse(MIX, NUMBERS)
         cpu, gpu = tool.render_cpu(operations), tool.render_gpu(operations)
-        self.assertIn('{"Mix", 3, 9, 1, 1, {0, 0}, 3, 2, {0, 1}, 2, 0.5f, false, Result::DivideByZero, Mix::termsOf, 2},', cpu)
+        self.assertIn('{"Mix", 3, 9, 1, 1, {0, 0}, 3, 2, {0, 1}, {1, 1}, 2, 0.5f, false, Result::DivideByZero, Mix::termsOf, 2},', cpu)
         self.assertIn("static constexpr bool kShared = true;", cpu)
         self.assertIn("static float terms(float x, float y, float t) noexcept { return abs(x) + abs(y * t); }", cpu)
         self.assertIn("float LiberaGpuMix(float x, float y)\n{\n    float t = 0.5;\n", gpu)
@@ -59,8 +65,8 @@ class Formulas(unittest.TestCase):
     def test_vectors(self):
         operations = tool.parse(SUM + "\n" + TURN, NUMBERS)
         cpu, gpu = tool.render_cpu(operations), tool.render_gpu(operations)
-        self.assertIn('{"Sum", 6, 10, 4, 1, {4, 5}, 1, 1, {0}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, Sum::termsOf, 1},', cpu)
-        self.assertIn('{"Turn", 7, 11, 3, 3, {0, 0}, 2, 2, {0, 1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},', cpu)
+        self.assertIn('{"Sum", 6, 10, 4, 1, {4, 5}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, Sum::termsOf, 1},', cpu)
+        self.assertIn('{"Turn", 7, 11, 3, 3, {0, 0}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},', cpu)
         self.assertIn("static float4 value(const float4& v) noexcept { return float4(LiberaFormulaSum(v), 0.0f, 0.0f, 0.0f); }", cpu)
         self.assertIn("return terms(float4(inputs[0], inputs[1], inputs[2], inputs[3]));", cpu)
         self.assertIn("float LiberaGpuSum(float4 v)", gpu)
@@ -69,6 +75,28 @@ class Formulas(unittest.TestCase):
     def test_a_finite_result_is_not_looked_at_again(self):
         gpu = tool.render_gpu(tool.parse(HALF.replace("// tolerance", "// result: finite\n// tolerance"), NUMBERS))
         self.assertIn("return LiberaFinite(x) ? LiberaFormulaHalf(x) : 0.0;", gpu)
+
+    def test_a_node_without_a_gpu_instruction(self):
+        operations = tool.parse(CHOICE + "\n" + TANGENT + "\n" + ARC, NUMBERS)
+        cpu, gpu, graph = tool.render_cpu(operations), tool.render_gpu(operations), tool.render_graph(operations)
+        self.assertIn('{"Choice", 9, kLbVmNoInstruction, 1, 1,', cpu)
+        self.assertIn('("Choice", ["x", "edge"], "select(lessthan(x, edge), 0.0, 1.0)",\n            [new(GpuOp.LessThan, 0, [0, 1]), new(GpuOp.Constant, 0.0, []), '
+                      'new(GpuOp.Constant, 1.0, []), new(GpuOp.Select, 0, [2, 3, 4])]),', graph)
+        self.assertIn('("Tangent", ["x"], "2.0 / (sin(x) / cos(x))",', graph)
+        self.assertNotIn("Arc", graph)
+        for name in ("Choice", "Tangent", "Arc"):
+            self.assertNotIn(name, gpu)
+        self.refuse(CHOICE.replace("// gpu: formula\n", ""), "Choice: no GPU instruction")
+        self.refuse(CHOICE.replace("gpu: formula", "gpu: maybe"), "Choice: gpu must be")
+        self.refuse(HALF.replace("// tolerance", "// gpu: none\n// tolerance"), "Half: the GPU has an instruction")
+        self.refuse(TANGENT.replace("return", "float a = x; return"), "Tangent: .* one `return`")
+        self.refuse(ARC.replace("gpu: none", "gpu: formula"), "Arc: the converter knows no GPU instructions for LiberaMathAtan")
+
+    def test_an_operation_without_a_node(self):
+        operations = tool.parse(RANGE, NUMBERS)
+        cpu, gpu = tool.render_cpu(operations), tool.render_gpu(operations)
+        self.assertIn('{"Range", 0, 13, 1, 1, {0, 0}, 3, 2, {0, 1}, {1, 2}, kLbVmNoInput,', cpu)
+        self.assertIn("float LiberaGpuRange(float x, float2 lowToHigh)\n{\n    float low = lowToHigh.x;\n    float high = lowToHigh.y;\n", gpu)
 
     def test_refused(self):
         self.refuse(HALF.replace("// tolerance: 0\n", ""), "Half: tolerance")
@@ -92,7 +120,7 @@ class Formulas(unittest.TestCase):
 
     def test_the_checked_in_files_are_current(self):
         operations = tool.parse(tool.SOURCE.read_text(encoding="utf-8"), tool.gpu_numbers())
-        for target, content in ((tool.CPU_TARGET, tool.render_cpu(operations)), (tool.GPU_TARGET, tool.render_gpu(operations))):
+        for target, content in tool.targets(operations):
             self.assertEqual(target.read_text(encoding="utf-8"), content, f"{target.name} is old: run python Tools/Write-VmFormulas.py")
 
 

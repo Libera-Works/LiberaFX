@@ -18,16 +18,6 @@ inline auto validate(const CustomNodeInvocation& call) noexcept -> Result
     return Result::Ok;
 }
 
-inline auto store(CustomNodeInvocation& call, double value) noexcept -> Result
-{
-    if (!std::isfinite(value))
-    {
-        return Result::NonFinite;
-    }
-    call.outputs[0] = value;
-    return Result::Ok;
-}
-
 inline auto descriptor(std::uint8_t id, std::uint8_t inputCount, CustomNodeFunction function) noexcept
     -> CustomNodeDescriptor
 {

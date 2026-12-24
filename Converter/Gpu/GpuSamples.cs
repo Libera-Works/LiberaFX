@@ -187,6 +187,10 @@ public static class GpuSamples
             ("lerp", "@Position.x, @Position.y, @Position.z"), ("min", "@Position.x, @Position.y"), ("max", "@Position.x, @Position.y"),
             ("mod", "@Position.x, @Position.y"), ("pow", "@Position.x, @Position.y"), ("ease", "@Position.x, @Position.y") })
             kernels.Add(GpuDsl.Compile($"@Rotation = {name}({arguments}); @Age = 0; @Lifetime = 100;", name + "Edges", KernelStage.Update));
+        kernels.Add(GpuDsl.Compile("@Rotation = remap(@Position.x, float2(@Position.y, @Position.z), float2(@Velocity.x, @Velocity.y)); @Age = 0; @Lifetime = 100;", "remapEdges", KernelStage.Update));
+        // Those without an instruction; Floor has one, for whole numbers.
+        foreach (var name in VmFormulas.Names.Where(name => name is not ("Remap" or "Floor")))
+            kernels.Add(GpuDsl.Compile($"@Rotation = {VmFormulas.Text(name, "@Position.x", "@Position.y", "@Position.z")}; @Age = 0; @Lifetime = 100;", name.ToLowerInvariant() + "Edges", KernelStage.Update));
         kernels.Add(GpuDsl.Compile("@Rotation = dot(@Color, float4(@Position.x, @Position.y, @Position.z, @Velocity.x)); @Age = 0; @Lifetime = 100;", "dotEdges", KernelStage.Update));
         kernels.Add(GpuDsl.Compile("@Position = cross(@Position, @Velocity); @Age = 0; @Lifetime = 100;", "crossEdges", KernelStage.Update));
         kernels.Add(GpuDsl.Compile("@Rotation = length(@Color); @Age = 0; @Lifetime = 100;", "lengthEdges", KernelStage.Update));

@@ -11,7 +11,7 @@ layout(local_size_x=8,local_size_y=8,local_size_z=1) in;
 // kind tiles: the hash wraps its cell at the scale, for each axis. All numbers that move a cell are whole or a short
 // binary fraction, so both edges of a picture give the same bits. Hash values are divided by powers of two only: compilers
 // turn a division by a constant into a multiplication, which is exact for those. No hardware sine or integer remainder.
-// Needs GpuShared/LiberaMath.lsl. Compiled as C++ by liberafx_pixel_noise_tests.
+// Needs GpuShared/LiberaMath.lsl and Random.lsl. Compiled as C++ by liberafx_pixel_noise_tests.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 #endif
 #ifndef LIBERA_IMPORT_PIXELTILES_TYPES
@@ -265,10 +265,10 @@ vec2 LiberaMathReduce(float x)
 float LiberaMathKernelSin(float r)
 {
     float z = r * r;
-    return r + (r * z) * (-1.666665454e-01 + z * (8.332156058e-03 + z * -1.951463236e-04));
-}
 )LFX"
-R"LFX(float LiberaMathKernelCos(float r)
+R"LFX(    return r + (r * z) * (-1.666665454e-01 + z * (8.332156058e-03 + z * -1.951463236e-04));
+}
+float LiberaMathKernelCos(float r)
 {
     float z = r * r;
     return (1.0 - 0.5 * z) + (z * z) * (4.166664555e-02 + z * (-1.388730984e-03 + z * 2.443241027e-05));
@@ -414,6 +414,41 @@ float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : L
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
 #endif
 
+#ifndef LIBERA_IMPORT_RANDOM
+#define LIBERA_IMPORT_RANDOM
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
+// Imported before GpuSupport.lsl by the modules that use it. No bindings.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+uint LiberaGpuHash(uint x)
+{
+    x ^= x >> 16u;
+    x *= 0x7feb352du;
+    x ^= x >> 15u;
+    x *= 0x846ca68bu;
+    return x ^ (x >> 16u);
+}
+// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
+uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
+{
+    return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
+}
+float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
+{
+    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
+}
+// An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
+// instanceSystemSeed.
+uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
+// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
+uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
+// sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
+float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
+#endif
+
 #ifndef LIBERA_IMPORT_VMFORMULAS_GENERATED
 #define LIBERA_IMPORT_VMFORMULAS_GENERATED
 // Generated from Core/Shared/Vm/Formulas.lsl by Tools/Write-VmFormulas.py. DO NOT EDIT.
@@ -526,7 +561,8 @@ float LiberaGpuDot(vec4 x, vec4 y)
     return LiberaFinite(value) ? value : 0.0;
 }
 
-vec3 LiberaFormulaCross(vec3 x, vec3 y) { return cross(x, y); }
+)LFX"
+R"LFX(vec3 LiberaFormulaCross(vec3 x, vec3 y) { return cross(x, y); }
 vec3 LiberaGpuCross(vec3 x, vec3 y)
 {
     vec3 value = LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaCross(x, y) : vec3(0.0, 0.0, 0.0);
@@ -586,8 +622,7 @@ float LiberaGpuMod(float x, float y)
 float LiberaFormulaSin(float x) { return LiberaMathSin(x); }
 float LiberaGpuSin(float x)
 {
-)LFX"
-R"LFX(    return LiberaFinite(x) ? LiberaFormulaSin(x) : 0.0;
+    return LiberaFinite(x) ? LiberaFormulaSin(x) : 0.0;
 }
 
 float LiberaFormulaCos(float x) { return LiberaMathCos(x); }
@@ -685,6 +720,17 @@ float LiberaGpuEase(float t, float type)
 {
     return LiberaFinite(t) && LiberaFinite(type) ? LiberaFormulaEase(t, type) : 0.0;
 }
+
+float LiberaFormulaRemap(float x, float low, float high, float toLow, float toHigh) { return toLow + (x - low) / (high - low) * (toHigh - toLow); }
+float LiberaGpuRemap(float x, vec2 lowToHigh, vec2 toLowToToHigh)
+{
+    float low = lowToHigh.x;
+    float high = lowToHigh.y;
+    float toLow = toLowToToHigh.x;
+    float toHigh = toLowToToHigh.y;
+    float value = LiberaFinite(x) && LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(toLow) && LiberaFinite(toHigh) && low != high ? LiberaFormulaRemap(x, low, high, toLow, toHigh) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
 #endif
 
 #ifndef LIBERA_IMPORT_DISTORTION
@@ -772,17 +818,13 @@ vec3 LiberaExposureCompensation(vec3 light, float exposure, float compensation)
 uint LiberaNoiseHash(vec2 cell, vec2 period, uint seed)
 {
     vec2 wrapped = cell - floor((cell + 0.5) / period) * period;
-    uint h = (uint(wrapped.x) * 0x8da6b343u) ^ (uint(wrapped.y) * 0xd8163841u) ^ (seed * 0x9e3779b9u);
-    h = h ^ (h >> 16u);
-    h = h * 0x7feb352du;
-    h = h ^ (h >> 15u);
-    h = h * 0x846ca68bu;
-    return h ^ (h >> 16u);
+    return LiberaGpuHash((uint(wrapped.x) * 0x8da6b343u) ^ (uint(wrapped.y) * 0xd8163841u) ^ (seed * 0x9e3779b9u));
 }
 float LiberaNoiseUnit(uint h) { return float(h >> 8u) / 16777216.0; }
 vec2 LiberaNoisePair(uint h) { return vec2(float(h & 65535u), float(h >> 16u)) / 65536.0; }
 vec2 LiberaNoiseFade(vec2 t) { return t * t * t * (t * (t * 6.0 - 15.0) + 10.0); }
-// offset along a direction of any angle: half a turn from the upper bits, the other half by the sign.
+)LFX"
+R"LFX(// offset along a direction of any angle: half a turn from the upper bits, the other half by the sign.
 float LiberaNoiseGradient(uint h, vec2 offset)
 {
     float angle = (float(h >> 8u) / 16777216.0 - 0.5) * 3.14159265;
@@ -834,8 +876,7 @@ float LiberaNoiseSimplex(vec2 p, vec2 period, uint seed)
     float upper = f.x + f.y > 1.0 ? 1.0 : 0.0;
     return (LiberaNoiseSimplexCorner(cell + vec2(1.0, 0.0), p, period, seed) +
         LiberaNoiseSimplexCorner(cell + vec2(0.0, 1.0), p, period, seed) +
-)LFX"
-R"LFX(        LiberaNoiseSimplexCorner(cell + vec2(upper, upper), p, period, seed)) * 15.0;
+        LiberaNoiseSimplexCorner(cell + vec2(upper, upper), p, period, seed)) * 15.0;
 }
 
 float LiberaNoiseDistance(vec2 offset, uint metric)
@@ -1059,7 +1100,8 @@ vec4 LiberaTiles(vec2 uv, uint kind, vec2 repeat, uint seed, float shift, bool t
         float skewed = p.x - moved - up * 0.5;
         float column = floor(skewed);
         float right = skewed - column;
-        // The three edges as parts of the tile's height above each of them.
+)LFX"
+R"LFX(        // The three edges as parts of the tile's height above each of them.
         bool down = right + up >= 1.0;
         vec3 heights = down ? vec3(1.0 - up, 1.0 - right, right + up - 1.0) : vec3(up, right, 1.0 - right - up);
         float slope = length(vec2(repeat.x, repeat.y * 0.5));
@@ -1104,8 +1146,7 @@ vec4 LiberaTiles(vec2 uv, uint kind, vec2 repeat, uint seed, float shift, bool t
 // A polygon, or a star whose corners between the tips lie at `dent` of its size. (distance to the edge: 1 in the middle, 0 at the
 // edge, negative outside; how long 1 is, in UV; 0; 0). size: from the middle to a corner. A polygon stands on a flat side, whatever
 // the number of its corners; a star has a tip above. turn: in radians, clockwise. roundness 0 to 1: at 1 the shape is a circle.
-)LFX"
-R"LFX(vec4 LiberaShape(vec2 uv, bool star, vec2 middle, float size, float turn, float corners, float dent, float roundness)
+vec4 LiberaShape(vec2 uv, bool star, vec2 middle, float size, float turn, float corners, float dent, float roundness)
 {
     vec2 p = uv - middle;
     float halfSide = 3.14159265 / corners;
@@ -1269,7 +1310,8 @@ vec2 LiberaSpherePolar(vec2 uv, vec2 middle, float turn, float scale, bool asPla
     float part = (sideways == 0.0 ? 0.0 : LiberaMathAtan2(to.x, -to.y)) * 0.159154943 - turn;
     return vec2(part - floor(part), away);
 }
-#endif
+)LFX"
+R"LFX(#endif
 
 #ifndef LIBERA_IMPORT_PIXELINTERPRETER
 #define LIBERA_IMPORT_PIXELINTERPRETER
@@ -1325,8 +1367,7 @@ float ParticleCustomDecode(float raw, uint kind) { return ParticleCustomDecodeBi
 float ParticleMaterialBuiltinCustom(ParticleMaterialValues particle, uint channel)
 {
     if(channel>=16u) return 0.0;
-)LFX"
-R"LFX(    vec4 lanes=channel<4u?particle.custom0:channel<8u?particle.custom1:channel<12u?particle.custom2:particle.custom3;
+    vec4 lanes=channel<4u?particle.custom0:channel<8u?particle.custom1:channel<12u?particle.custom2:particle.custom3;
     return lanes[channel%4u];
 }
 #ifndef LIBERA_PARTICLE_CUSTOM_READ
@@ -1556,7 +1597,8 @@ vec4 PixelParticleParam(ParticleMaterialValues particle, uint table)
         {
             uint component = width == 1u ? 0u : c;
             float value = 0.0;
-            if (how.w == 1.0) value = ParticleMaterialLane(particle, uint(PixelLane(sources, component)), uint(PixelLane(kinds, component)));
+)LFX"
+R"LFX(            if (how.w == 1.0) value = ParticleMaterialLane(particle, uint(PixelLane(sources, component)), uint(PixelLane(kinds, component)));
             else value = PixelLane(block, min(uint(how.y) + component, 3u));
             v = PixelWithLane(v, c, value);
         }
@@ -1605,8 +1647,7 @@ vec2 PixelLineNear(vec2 p, vec2 a, vec2 b)
     from = from - along * t;
     return vec2(dot(from, from), t);
 }
-)LFX"
-R"LFX(// Whether a ray to the right crosses the line. The lower end comes first, so two pieces that share an end agree to the bit: no gap between them.
+// Whether a ray to the right crosses the line. The lower end comes first, so two pieces that share an end agree to the bit: no gap between them.
 bool PixelLineCrosses(vec2 p, vec2 a, vec2 b)
 {
     if ((a.y > p.y) == (b.y > p.y)) return false;
@@ -1822,7 +1863,8 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
         if (variant == 4u) v = LiberaSphereTiles(a.xy, max(floor(PixelNoiseScale(b).x * 0.2 + 0.5), 1.0), PixelNoiseSeed(b, c));
         else v = LiberaTiles(a.xy, variant, PixelNoiseScale(b), PixelNoiseSeed(b, c), clamp(c.x, 0.0, 1.0), c.y >= 0.5);
         break;
-    case 1054u: v = LiberaShape(a.xy, variant == 1u, b.xy, max(b.z, 0.0001), b.w * 0.0174532925199433, clamp(floor(c.x + 0.5), 3.0, 256.0), clamp(c.y, 0.01, 1.0), clamp(c.z, 0.0, 0.999)); break;
+)LFX"
+R"LFX(    case 1054u: v = LiberaShape(a.xy, variant == 1u, b.xy, max(b.z, 0.0001), b.w * 0.0174532925199433, clamp(floor(c.x + 0.5), 3.0, 256.0), clamp(c.y, 0.01, 1.0), clamp(c.z, 0.0, 0.999)); break;
     case 1055u: v = vec4(LiberaEdge(variant, a, PixelNoiseScale(b), max(c.x, 0.0), max(c.y, 0.0), pixelSize)); break;
     case 1056u:
     {
@@ -1856,8 +1898,7 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
 #else
 #define LIBERA_PIXEL_REGISTERS(uv) vec4 r0 = vec4(uv, 0.0, 1.0); vec4 r1 = zero; vec4 r2 = zero; vec4 r3 = zero; vec4 r4 = zero; vec4 r5 = zero; vec4 r6 = zero; vec4 r7 = zero;
 #define LIBERA_PIXEL_READ(to, at) if (at < 8) to = at < 4 ? (at < 2 ? (at == 0 ? r0 : r1) : (at == 2 ? r2 : r3)) : (at < 6 ? (at == 4 ? r4 : r5) : (at == 6 ? r6 : r7));
-)LFX"
-R"LFX(#define LIBERA_PIXEL_WRITE(at, value) if (at == 0u) r0 = value; else if (at == 1u) r1 = value; else if (at == 2u) r2 = value; else if (at == 3u) r3 = value; else if (at == 4u) r4 = value; else if (at == 5u) r5 = value; else if (at == 6u) r6 = value; else if (at == 7u) r7 = value;
+#define LIBERA_PIXEL_WRITE(at, value) if (at == 0u) r0 = value; else if (at == 1u) r1 = value; else if (at == 2u) r2 = value; else if (at == 3u) r3 = value; else if (at == 4u) r4 = value; else if (at == 5u) r5 = value; else if (at == 6u) r6 = value; else if (at == 7u) r7 = value;
 #endif
 // A register, a constant row (negative), or what it was for an input that is not there. Most steps have two inputs or fewer, and
 // the first question is what makes the others free: without it a step took up to 45 % longer (#357, measured with FXC on one GPU).

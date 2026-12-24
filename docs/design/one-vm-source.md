@@ -151,6 +151,10 @@ allowed inputs and the tolerance. `Tools/Write-VmFormulas.py` writes `LbVmFormul
 | Double on the CPU | Sin, Cos, Exp, Log, Pow, Ease | one source, two precisions; also in the pixel program |
 | Whole numbers | Mod | one source, exact; also in the pixel program |
 | Noises | Gradient Noise, FBM, Turbulence, Curl | one text for all shaders (`GradientNoise.lsl`); Core keeps its own form for four numbers at a time, a pair within 2e-6 (`liberafx_gpu_reference_tests`) |
+| Remap | Remap | one source; the CPU has no such operation, and the converter makes it there of the same text |
+| Made by the converter | DegToRad, RadToDeg, Tan, Truncate, InverseLerp, Step, Exp2, Log10, Mad, and Floor's step | one source; the GPU has no instruction, and the converter makes them of others by the text (`VmFormulas.generated.cs`) |
+| CPU only | ATan, ATan2, NormalizeRad, NormalizeDeg | in the same file, `gpu: none` |
+| Random | the mixer, the random word, the seeds of instances and particles | one source: `Random.lsl`, which `RandomCpp.cmake` writes as C++ (`LbRandom.generated.h`); same bits |
 | Table operations | Add, Subtract, Multiply, Divide | open |
 | Constraints | contacts, friction, the step of a link | open, after the extension below |
 
@@ -164,6 +168,10 @@ case: 31 curves on each side. Its powers are products now, and each kind of func
 
 Mod needs no pair. A graphics card has only `x - y * trunc(x / y)`, which is wrong by a whole `y` where the division rounds up (0.7 and 0.1 gave 0, and 0.1 is right). The formula divides the whole numbers of the
 two floats, so it is exact on both sides.
+
+**Operations that only one side has.** `gpu: formula` is for a node without a GPU instruction. It gets none: the generator writes the function, which has to be one
+expression, as a list of instructions, and the converter puts them into the program. Before, these compositions stood a second time in C#. `gpu: none`
+says that only the CPU has the node. `no node` is the other way round: Remap is one instruction on the GPU, and on the CPU the converter makes it of nodes, from the same text.
 
 Clamp with swapped limits was an error on the CPU and gave the upper limit on the GPU. The formula gives the upper limit on both, as Smoothstep got its falling curve: no effect
 that works today changes, and the GPU needs no test for it.

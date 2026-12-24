@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../Math/LbFloatPolicy.h"
+#include "liberafx/engine/Math/LbRandom.generated.h"
 
 #include <algorithm>
 #include <array>
@@ -22,11 +23,7 @@ using Float4 = std::array<float, 4>; // value, gradient xyz
 
 inline std::uint32_t hash(std::uint32_t x) noexcept
 {
-    x ^= x >> 16u;
-    x *= 0x7feb352du;
-    x ^= x >> 15u;
-    x *= 0x846ca68bu;
-    return x ^ (x >> 16u);
+    return math::random_rule::LiberaGpuHash(x);
 }
 
 inline Float3 latticeGradient(std::int32_t x, std::int32_t y, std::int32_t z, std::uint32_t seed) noexcept

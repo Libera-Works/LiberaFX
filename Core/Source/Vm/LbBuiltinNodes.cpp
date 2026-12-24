@@ -2,10 +2,6 @@
 #include "LbDelayNode.h"
 #include "LbVmFormulaNode.h"
 #include "liberafx/engine/Particles/LbCpuParticles.h"
-#include "../Math/ScalarNodes/LbExp2Node.h"
-#include "../Math/ScalarNodes/LbInverseLerpNode.h"
-#include "../Math/ScalarNodes/LbStepNode.h"
-#include "../Math/ScalarNodes/LbTruncateNode.h"
 #include "../Math/ScalarNodes/LbFastMathNodes.h"
 #include <algorithm>
 #include <array>
@@ -33,12 +29,11 @@ auto builtinNodes(std::size_t& count) noexcept -> const CustomNodeDescriptor*
         nodes[offset++] = makeDelayDescriptor();
         append(builtin_node_detail::forceNodeDescriptors());
         append(builtin_node_detail::phaseNodeDescriptors());
-        using namespace scalar_node_detail;
         const auto scalarNodes = std::array<CustomNodeDescriptor, builtin_node_detail::kLbScalarNodeCount>{
             vm_formula::descriptor<vm_formula::Mod>(48), vm_formula::descriptor<vm_formula::Frac>(49), vm_formula::descriptor<vm_formula::Ceil>(50),
-            vm_formula::descriptor<vm_formula::Exp>(51), descriptor(52, 1, exp2Value), vm_formula::descriptor<vm_formula::Smoothstep>(53),
-            descriptor(54, 3, inverseLerp), vm_formula::descriptor<vm_formula::Saturate>(55), descriptor(56, 2, step),
-            descriptor(57, 1, truncate), vm_formula::descriptor<vm_formula::Ease>(58)};
+            vm_formula::descriptor<vm_formula::Exp>(51), vm_formula::descriptor<vm_formula::Exp2>(52), vm_formula::descriptor<vm_formula::Smoothstep>(53),
+            vm_formula::descriptor<vm_formula::InverseLerp>(54), vm_formula::descriptor<vm_formula::Saturate>(55), vm_formula::descriptor<vm_formula::Step>(56),
+            vm_formula::descriptor<vm_formula::Truncate>(57), vm_formula::descriptor<vm_formula::Ease>(58)};
         append(scalarNodes);
         append(quaternion_random_node_detail::quaternionRandomNodeDescriptors());
         auto emitterCount = std::size_t{};

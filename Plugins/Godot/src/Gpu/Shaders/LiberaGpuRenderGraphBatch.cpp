@@ -421,8 +421,9 @@ vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), Liber
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -562,12 +563,12 @@ float LiberaFormulaDot(vec4 x, vec4 y) { return dot(x, y); }
 float LiberaGpuDot(vec4 x, vec4 y)
 {
     float value = LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaDot(x, y) : 0.0;
-    return LiberaFinite(value) ? value : 0.0;
+)LFX"
+R"LFX(    return LiberaFinite(value) ? value : 0.0;
 }
 
 vec3 LiberaFormulaCross(vec3 x, vec3 y) { return cross(x, y); }
-)LFX"
-R"LFX(vec3 LiberaGpuCross(vec3 x, vec3 y)
+vec3 LiberaGpuCross(vec3 x, vec3 y)
 {
     vec3 value = LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaCross(x, y) : vec3(0.0, 0.0, 0.0);
     return LiberaFinite(value) ? value : vec3(0.0, 0.0, 0.0);
@@ -724,6 +725,17 @@ float LiberaGpuEase(float t, float type)
 {
     return LiberaFinite(t) && LiberaFinite(type) ? LiberaFormulaEase(t, type) : 0.0;
 }
+
+float LiberaFormulaRemap(float x, float low, float high, float toLow, float toHigh) { return toLow + (x - low) / (high - low) * (toHigh - toLow); }
+float LiberaGpuRemap(float x, vec2 lowToHigh, vec2 toLowToToHigh)
+{
+    float low = lowToHigh.x;
+    float high = lowToHigh.y;
+    float toLow = toLowToToHigh.x;
+    float toHigh = toLowToToHigh.y;
+    float value = LiberaFinite(x) && LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(toLow) && LiberaFinite(toHigh) && low != high ? LiberaFormulaRemap(x, low, high, toLow, toHigh) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
 #endif
 
 #ifndef LIBERA_IMPORT_GRADIENTNOISE
@@ -824,7 +836,8 @@ void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDeriv
     n.x += w * v;
     n.yzw += w * g + v * weightDerivatives;
 }
-// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
+)LFX"
+R"LFX(// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 // the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
 // expressions and order, so n0, n1 and n2 equal three separate calls.
 void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
@@ -838,8 +851,7 @@ void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0
     ivec3 cell = ivec3(baseCell);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
-)LFX"
-R"LFX(    uint hy0 = LiberaGpuHash(uint(cell.y) ^ 0x9e3779b9u);
+    uint hy0 = LiberaGpuHash(uint(cell.y) ^ 0x9e3779b9u);
     uint hy1 = LiberaGpuHash(uint(cell.y + 1) ^ 0x9e3779b9u);
     uint hz0 = LiberaGpuHash(uint(cell.z) ^ 0x85ebca6bu);
     uint hz1 = LiberaGpuHash(uint(cell.z + 1) ^ 0x85ebca6bu);
@@ -930,12 +942,6 @@ vec4 LiberaGpuClamp(vec4 a, vec4 low, vec4 high)
 }
 int LiberaGpuMod(int a, int b) { if (b == 0 || (a == (-2147483647 - 1) && b == -1)) return 0; return a % b; }
 uint LiberaGpuMod(uint a, uint b) { return b == 0u ? 0u : a % b; }
-float LiberaGpuRemap(float a, vec2 sourceRange, vec2 targetRange)
-{
-    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(sourceRange) || !LiberaGpuIsFinite(targetRange) || sourceRange.x == sourceRange.y) return 0.0;
-    float t = LiberaGpuDiv(a - sourceRange.x, sourceRange.y - sourceRange.x);
-    return LiberaGpuFiniteOrZero(targetRange.x + t * (targetRange.y - targetRange.x));
-}
 
 // #182 Decompose Transform (interpreter opcode 66): the CPU Decompose Transform (Core/Source/Math/LbTypedRotation.cpp
 // decompose, then quaternionFromEuler) on a matrix given as its rows (column vectors, translation in w). The columns are
@@ -1031,14 +1037,14 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
 }
 #endif
 
-#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
+)LFX"
+R"LFX(#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED
 
 // Every reader and writer of the record uses these functions; only they know its rows.
 vec3 LiberaParticleGetPosition(LiberaParticle p) { return p.positionAge.xyz; }
 void LiberaParticleSetPosition(inout LiberaParticle p, vec3 value) { p.positionAge.xyz = value; }
-)LFX"
-R"LFX(vec3 LiberaParticleGetVelocity(LiberaParticle p) { return p.velocityLifetime.xyz; }
+vec3 LiberaParticleGetVelocity(LiberaParticle p) { return p.velocityLifetime.xyz; }
 void LiberaParticleSetVelocity(inout LiberaParticle p, vec3 value) { p.velocityLifetime.xyz = value; }
 vec4 LiberaParticleGetColor(LiberaParticle p) { return p.color; }
 void LiberaParticleSetColor(inout LiberaParticle p, vec4 value) { p.color = value; }
@@ -1270,14 +1276,14 @@ float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRan
 }
 
 // LiberaGpuExtendedScalar runs a lane at a time from one call site: four inlined copies of it made FXC (Unity)
-// several times slower on every shader that runs programs. Only the lanes the instruction stores are computed; the rest
+)LFX"
+R"LFX(// several times slower on every shader that runs programs. Only the lanes the instruction stores are computed; the rest
 // read zero. No dynamic index: SM5 cannot write a temporary's lanes that way in a loop.
 float LiberaGpuLane(vec4 v, uint lane)
 {
     return lane == 0u ? v.x : (lane == 1u ? v.y : (lane == 2u ? v.z : v.w));
 }
-)LFX"
-R"LFX(vec4 LiberaGpuWithLane(vec4 v, uint lane, float value)
+vec4 LiberaGpuWithLane(vec4 v, uint lane, float value)
 {
     return vec4(lane == 0u ? value : v.x, lane == 1u ? value : v.y, lane == 2u ? value : v.z, lane == 3u ? value : v.w);
 }

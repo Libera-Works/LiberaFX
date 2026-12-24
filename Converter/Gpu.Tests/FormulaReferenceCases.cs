@@ -20,11 +20,14 @@ internal static class FormulaReferenceCases
         var folder = Path.Combine(AppContext.BaseDirectory, "Formulas");
         var tolerances = new Dictionary<string, int>();
         var fixedInputs = new Dictionary<string, float>();
+        HashSet<string> formulas = [], onlyCpu = [];
         var name = "";
         foreach (var line in File.ReadLines(Path.Combine(folder, "Formulas.lsl")))
         {
-            if (Regex.Match(line, @"^// operation (\w+): nodes? ") is { Success: true } operation) name = operation.Groups[1].Value;
+            if (Regex.Match(line, @"^// operation (\w+): (?:no node$|nodes? )") is { Success: true } operation) name = operation.Groups[1].Value;
             if (Regex.Match(line, @"^// tolerance: (\d+)$") is { Success: true } steps) tolerances.Add(name, int.Parse(steps.Groups[1].Value, CultureInfo.InvariantCulture));
+            if (line == "// gpu: formula") formulas.Add(name);
+            if (line == "// gpu: none") onlyCpu.Add(name);
             // An input that the GPU instruction does not have: only the cases with the number that the GPU takes for it. It stands last.
             if (Regex.Match(line, @"^// packet: .+ = ([\d.]+)$") is { Success: true } without) fixedInputs.Add(name, float.Parse(without.Groups[1].Value, CultureInfo.InvariantCulture));
         }
@@ -33,6 +36,7 @@ internal static class FormulaReferenceCases
             .Select(line => line.Split(' ')).GroupBy(words => words[0]);
         foreach (var group in lines)
         {
+            if (onlyCpu.Contains(group.Key)) continue;
             // An error on the CPU is 0 on the graphics card. After ~ stands the size of a sum's terms; where they are too large for a float, a card
             // that rounds once less may still have a result.
             var values = group.Select(words => (Words: words, At: System.Array.IndexOf(words, "=")))
@@ -43,6 +47,9 @@ internal static class FormulaReferenceCases
             values = [.. values.Select(value => value with { Results = [.. value.Results, .. new float[lanes - value.Results.Length]] })];
             if (fixedInputs.TryGetValue(group.Key, out var only))
                 values = [.. values.Where(value => value.Inputs[^1] == only).Select(value => value with { Inputs = value.Inputs[..^1] })];
+            // The converter's instructions give 0 for a difference that is too large for a float, and a card may divide by multiplying.
+            if (formulas.Contains(group.Key) || group.Key == "Remap")
+                values = [.. values.Where(value => value.Inputs.All(input => MathF.Abs(input) <= LargestDivisor / 2))];
             // A float step is at most 2^-23 of the number.
             var relative = tolerances[group.Key] * MathF.Pow(2, -23);
             // So near to the largest float the card's own result may be infinite, and then it gives 0.
@@ -53,13 +60,13 @@ internal static class FormulaReferenceCases
             float Absolute(float terms) => SmallestNormal + relative * terms;
             // One number: four values a particle. More: one value a particle (the math probe holds 256). Of three numbers the last of the record, which are
             // the chosen edges; of two some from everywhere. Vectors: the pairs of the chosen vectors are more than that, so some from everywhere too.
-            if (count == 1)
+            if (count == 1 && !formulas.Contains(group.Key))
                 cases.AddRange(values.Chunk(4).Select(four => new Case(kernel, none, none,
                     [.. Enumerable.Range(0, 4).Select(lane => four[Math.Min(lane, four.Length - 1)].Inputs[0])], "Color",
                     [.. Enumerable.Range(0, 4).Select(lane => four[Math.Min(lane, four.Length - 1)].Results[0])], SmallestNormal, relative)));
-            else if (count is 2 or 3)
-                cases.AddRange((count == 2 ? Spread(values) : values.TakeLast(250)).Select(value => new Case(kernel + "Edges",
-                    [.. value.Inputs, .. new float[3 - count]], none, noColor, "Rotation", value.Results, Absolute(value.Terms), relative)));
+            else if (count is 1 or 2 or 3 or 5)
+                cases.AddRange((count == 3 ? values.TakeLast(250) : Spread(values)).Select(value => new Case(kernel + "Edges",
+                    [.. value.Inputs.Take(3), .. new float[Math.Max(0, 3 - count)]], count == 5 ? [value.Inputs[3], value.Inputs[4], 0] : none, noColor, "Rotation", value.Results, Absolute(value.Terms), relative)));
             else
                 cases.AddRange(Spread([.. values.Where(value => value.Inputs.All(input => MathF.Abs(input) <= LargestDivisor))]).Select(value => count switch
                 {

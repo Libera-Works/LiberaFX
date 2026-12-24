@@ -7,7 +7,7 @@
 // kind tiles: the hash wraps its cell at the scale, for each axis. All numbers that move a cell are whole or a short
 // binary fraction, so both edges of a picture give the same bits. Hash values are divided by powers of two only: compilers
 // turn a division by a constant into a multiplication, which is exact for those. No hardware sine or integer remainder.
-// Needs GpuShared/LiberaMath.lsl. Compiled as C++ by liberafx_pixel_noise_tests.
+// Needs GpuShared/LiberaMath.lsl and Random.lsl. Compiled as C++ by liberafx_pixel_noise_tests.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 #endif
 #ifndef LIBERA_IMPORT_PIXELTILES_TYPES
@@ -367,6 +367,41 @@ float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : L
 float3 LiberaMathPow3(float3 x, float3 y) { return float3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
 #endif
 
+#ifndef LIBERA_IMPORT_RANDOM
+#define LIBERA_IMPORT_RANDOM
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
+// Imported before GpuSupport.lsl by the modules that use it. No bindings.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+uint LiberaGpuHash(uint x)
+{
+    x ^= x >> 16u;
+    x *= 0x7feb352du;
+    x ^= x >> 15u;
+    x *= 0x846ca68bu;
+    return x ^ (x >> 16u);
+}
+// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
+uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
+{
+    return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
+}
+float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
+{
+    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
+}
+// An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
+// instanceSystemSeed.
+uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
+// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
+uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
+// sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
+float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
+#endif
+
 #ifndef LIBERA_IMPORT_VMFORMULAS_GENERATED
 #define LIBERA_IMPORT_VMFORMULAS_GENERATED
 // Generated from Core/Shared/Vm/Formulas.lsl by Tools/Write-VmFormulas.py. DO NOT EDIT.
@@ -637,6 +672,17 @@ float LiberaGpuEase(float t, float type)
 {
     return LiberaFinite(t) && LiberaFinite(type) ? LiberaFormulaEase(t, type) : 0.0;
 }
+
+float LiberaFormulaRemap(float x, float low, float high, float toLow, float toHigh) { return toLow + (x - low) / (high - low) * (toHigh - toLow); }
+float LiberaGpuRemap(float x, float2 lowToHigh, float2 toLowToToHigh)
+{
+    float low = lowToHigh.x;
+    float high = lowToHigh.y;
+    float toLow = toLowToToHigh.x;
+    float toHigh = toLowToToHigh.y;
+    float value = LiberaFinite(x) && LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(toLow) && LiberaFinite(toHigh) && low != high ? LiberaFormulaRemap(x, low, high, toLow, toHigh) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
 #endif
 
 #ifndef LIBERA_IMPORT_DISTORTION
@@ -724,12 +770,7 @@ float3 LiberaExposureCompensation(float3 light, float exposure, float compensati
 uint LiberaNoiseHash(float2 cell, float2 period, uint seed)
 {
     float2 wrapped = cell - floor((cell + 0.5) / period) * period;
-    uint h = (uint(wrapped.x) * 0x8da6b343u) ^ (uint(wrapped.y) * 0xd8163841u) ^ (seed * 0x9e3779b9u);
-    h = h ^ (h >> 16u);
-    h = h * 0x7feb352du;
-    h = h ^ (h >> 15u);
-    h = h * 0x846ca68bu;
-    return h ^ (h >> 16u);
+    return LiberaGpuHash((uint(wrapped.x) * 0x8da6b343u) ^ (uint(wrapped.y) * 0xd8163841u) ^ (seed * 0x9e3779b9u));
 }
 float LiberaNoiseUnit(uint h) { return float(h >> 8u) / 16777216.0; }
 float2 LiberaNoisePair(uint h) { return float2(float(h & 65535u), float(h >> 16u)) / 65536.0; }

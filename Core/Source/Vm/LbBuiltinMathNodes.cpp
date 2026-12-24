@@ -1,236 +1,69 @@
 #include "LbBuiltinNodesInternal.h"
 #include "LbVmFormulaNode.h"
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
-#include "../Math/LbDeterministicMath.h"
 #include <algorithm>
 #include <array>
-#include <cmath>
+#include <cstddef>
 #include <cstdint>
-#include <cstring>
 
 namespace liberafx::builtin_math_detail
 {
 constexpr auto pi = 3.14159265358979323846f;
-namespace det = liberafx::math::deterministic;
-enum class Op
-{
-    Log10,
-    Tan,
-    ATan,
-    ATan2,
-    DegToRad,
-    RadToDeg,
-    NormalizeRad,
-    NormalizeDeg,
-    Mad,
-    Pi,
-    TwoPi,
-    Compose
-};
 
-// One element-wise lane (Log10 ... Mad): the scalar call and the column loop share it, so both give the same bits.
-template <Op op> inline auto laneValue(float x, float y, float z) noexcept -> float
-{
-    auto value = 0.0f;
-    if constexpr (op == Op::Log10)
-    {
-        value = det::log10(x);
-    }
-    if constexpr (op == Op::Tan)
-    {
-        value = det::tan(x);
-    }
-    if constexpr (op == Op::ATan)
-    {
-        value = det::atan(x);
-    }
-    if constexpr (op == Op::ATan2)
-    {
-        value = det::atan2(x, y);
-    }
-    if constexpr (op == Op::DegToRad)
-    {
-        value = x * (pi / 180);
-    }
-    if constexpr (op == Op::RadToDeg)
-    {
-        value = x * (180 / pi);
-    }
-    if constexpr (op == Op::NormalizeRad || op == Op::NormalizeDeg)
-    {
-        auto half = op == Op::NormalizeRad ? pi : 180.0f;
-        value = std::fmod(x, 2 * half);
-        if (value >= half)
-        {
-            value -= 2 * half;
-        }
-        if (value < -half)
-        {
-            value += 2 * half;
-        }
-    }
-    if constexpr (op == Op::Mad)
-    {
-        value = x * y + z;
-    }
-    return value;
-}
-
-// Domain errors and non-finite inputs/results report NonFinite. Angles wrap to [-pi, pi) or [-180, 180).
-template <Op op, unsigned width> auto evaluate(CustomNodeInvocation& call) noexcept -> Result
-{
-    for (auto input = 0u; input < call.inputCount; ++input)
-    {
-        for (auto lane = 0u; lane < call.inputSlots[input].words; ++lane)
-        {
-            if (!std::isfinite(call.inputs[input * 4 + lane]))
-            {
-                return Result::NonFinite;
-            }
-        }
-    }
-    auto a = call.inputs;
-    auto b = call.inputs + 4;
-    auto c = call.inputs + 8;
-    if constexpr (op == Op::Pi || op == Op::TwoPi)
-    {
-        call.outputs[0] = op == Op::Pi ? pi : 2 * pi;
-    }
-    else if constexpr (op == Op::Compose)
-    {
-        for (auto lane = 0u; lane < 4; ++lane)
-        {
-            call.outputs[lane] = call.inputs[lane * 4];
-        }
-    }
-    else
-    {
-        for (auto lane = 0u; lane < width; ++lane)
-        {
-            call.outputs[lane] = laneValue<op>(a[lane], b[lane], c[lane]);
-        }
-    }
-    for (auto lane = 0u; lane < call.outputSlots[0].words; ++lane)
-    {
-        if (!std::isfinite(call.outputs[lane]))
-        {
-            return Result::NonFinite;
-        }
-    }
-    return Result::Ok;
-}
-
-// The SoA entry of the batch path (#144 stage 4): the scalar evaluation per particle, inlined into the column loop,
-// so batch and interpreter results are bit-identical.
-template <Op op, unsigned width>
-auto evaluateParticles(CustomNodeInvocation& call, std::size_t count, const float* const* inputColumns,
-    float* const* outputColumns) noexcept -> Result
-{
-    float inputs[16]{};
-    float outputs[4]{};
-    auto scalar = call;
-    scalar.inputs = inputs;
-    scalar.outputs = outputs;
-    for (auto particle = std::size_t{}; particle < count; ++particle)
-    {
-        auto column = 0u;
-        for (auto input = 0u; input < call.inputCount; ++input)
-            for (auto lane = 0u; lane < call.inputSlots[input].words; ++lane)
-                inputs[input * 4 + lane] = inputColumns[column++][particle];
-        const auto status = evaluate<op, width>(scalar);
-        if (status != Result::Ok) return status;
-        for (auto lane = 0u; lane < call.outputSlots[0].words; ++lane) outputColumns[lane][particle] = outputs[lane];
-    }
-    return Result::Ok;
-}
-
-template <Op op> constexpr auto columnFastPath = op == Op::Compose || op == Op::Log10 || op == Op::Tan || op == Op::ATan
-    || op == Op::ATan2 || op == Op::DegToRad || op == Op::RadToDeg || op == Op::NormalizeRad || op == Op::NormalizeDeg || op == Op::Mad;
-
-// #151: the same per-element operations column by column, without copying each particle through an invocation.
-// Only the all-valid block runs here: any non-finite input or output reruns the block per particle
-// (evaluateParticles), so the first error and its code stay those of the scalar order.
-template <Op op, unsigned width>
-auto evaluateColumns(CustomNodeInvocation& call, std::size_t count, const float* const* inputColumns,
-    float* const* outputColumns) noexcept -> Result
-{
-    if constexpr (!columnFastPath<op>)
-    {
-        return evaluateParticles<op, width>(call, count, inputColumns, outputColumns);
-    }
-    else
-    {
-        // The widest chunk a CPU particle batch passes (kLbBatchMaxWidth, #270 D); the zeros cover any count up to it.
-        constexpr auto kMaxCount = std::size_t{1024};
-        if (count > kMaxCount || call.inputCount > 4) return evaluateParticles<op, width>(call, count, inputColumns, outputColumns);
-        alignas(16) static constexpr float zeros[kMaxCount]{};
-        // words[input][lane]: the column of each input word, zeros past an input's width (the scalar path's zeros).
-        const float* words[4][4];
-        auto column = 0u;
-        for (auto input = 0u; input < 4; ++input)
-            for (auto lane = 0u; lane < 4; ++lane)
-                words[input][lane] = input < call.inputCount && lane < call.inputSlots[input].words ? inputColumns[column++] : zeros;
-        // Bit tests rather than std::isfinite: some MSVC toolsets call out per element.
-        const auto finiteColumn = [count](const float* column) noexcept {
-            auto bad = 0u;
-            for (auto particle = std::size_t{}; particle < count; ++particle)
-            {
-                auto bits = std::uint32_t{};
-                std::memcpy(&bits, column + particle, sizeof(bits));
-                bad |= (bits & 0x7f800000u) == 0x7f800000u ? 1u : 0u;
-            }
-            return bad == 0;
-        };
-        auto valid = true;
-        // #270: a batch plan that knows its inputs are finite says so; the scan would find nothing.
-        if (!call.inputsFinite)
-            for (auto input = 0u; input < call.inputCount; ++input)
-                for (auto lane = 0u; lane < call.inputSlots[input].words; ++lane)
-                    valid &= finiteColumn(words[input][lane]);
-        if (!valid) return evaluateParticles<op, width>(call, count, inputColumns, outputColumns);
-        const auto outputWords = call.outputSlots[0].words;
-        if constexpr (op == Op::Compose)
-        {
-            for (auto lane = 0u; lane < outputWords; ++lane)
-                std::copy_n(words[lane][0], count, outputColumns[lane]);
-        }
-        else
-        {
-            for (auto lane = 0u; lane < width; ++lane)
-            {
-                const auto* x = words[0][lane];
-                const auto* y = words[1][lane];
-                const auto* z = words[2][lane];
-                auto* out = outputColumns[lane];
-                for (auto particle = std::size_t{}; particle < count; ++particle)
-                    out[particle] = laneValue<op>(x[particle], y[particle], z[particle]);
-            }
-        }
-        for (auto lane = 0u; lane < outputWords; ++lane) valid &= finiteColumn(outputColumns[lane]);
-        return valid ? Result::Ok : evaluateParticles<op, width>(call, count, inputColumns, outputColumns);
-    }
-}
-
-template <Op op, unsigned width>
-auto makeDescriptor(unsigned id, unsigned inputCount, unsigned outputWidth) noexcept -> CustomNodeDescriptor
+auto constantDescriptor(std::uint8_t id, CustomNodeFunction function, CustomNodeBatchFunction batch) noexcept -> CustomNodeDescriptor
 {
     auto descriptor = CustomNodeDescriptor{};
     const std::uint8_t prefix[] = {0x74, 0x30, 0x5a, 0xc1, 0x91, 0xb2, 0x4c, 0x33, 0x8d, 0x44};
-    for (auto index = 0u; index < 10; ++index)
-    {
-        descriptor.typeId[index] = prefix[index];
-    }
-    descriptor.typeId[15] = static_cast<std::uint8_t>(id);
+    std::copy_n(prefix, sizeof prefix, descriptor.typeId);
+    descriptor.typeId[15] = id;
     descriptor.abiVersion = 1;
-    descriptor.inputCount = static_cast<std::uint8_t>(inputCount);
-    descriptor.inputTypes[0] = static_cast<std::uint8_t>(width);
-    descriptor.inputTypes[1] = static_cast<std::uint8_t>(width);
-    descriptor.inputTypes[2] = static_cast<std::uint8_t>(width);
-    descriptor.inputTypes[3] = static_cast<std::uint8_t>(width);
     descriptor.outputCount = 1;
-    descriptor.outputTypes[0] = static_cast<std::uint8_t>(outputWidth);
-    descriptor.function = evaluate<op, width>;
-    descriptor.functionBatch = evaluateColumns<op, width>;
+    descriptor.outputTypes[0] = 1;
+    descriptor.function = function;
+    descriptor.functionBatch = batch;
+    return descriptor;
+}
+
+template <int turns> auto piNode(CustomNodeInvocation& call) noexcept -> Result
+{
+    call.outputs[0] = turns * pi;
+    return Result::Ok;
+}
+
+template <int turns>
+auto piColumns(CustomNodeInvocation&, std::size_t count, const float* const*, float* const* outputColumns) noexcept -> Result
+{
+    std::fill_n(outputColumns[0], count, turns * pi);
+    return Result::Ok;
+}
+
+auto composeNode(CustomNodeInvocation& call) noexcept -> Result
+{
+    for (auto lane = 0u; lane < 4; ++lane)
+    {
+        if (!vm_formula::LiberaFinite(call.inputs[lane * 4])) return Result::NonFinite;
+        call.outputs[lane] = call.inputs[lane * 4];
+    }
+    return Result::Ok;
+}
+
+auto composeColumns(CustomNodeInvocation& call, std::size_t count, const float* const* inputColumns, float* const* outputColumns) noexcept -> Result
+{
+    for (auto lane = 0u; lane < 4; ++lane)
+    {
+        // The batch plan may know that the inputs are finite (#270).
+        if (!call.inputsFinite && !vm_formula::finiteColumn(count, inputColumns[lane])) return Result::NonFinite;
+        std::copy_n(inputColumns[lane], count, outputColumns[lane]);
+    }
+    return Result::Ok;
+}
+
+auto composeDescriptor(std::uint8_t id) noexcept -> CustomNodeDescriptor
+{
+    auto descriptor = constantDescriptor(id, composeNode, composeColumns);
+    descriptor.inputCount = 4;
+    std::fill_n(descriptor.inputTypes, 4, std::uint8_t{1});
+    descriptor.outputTypes[0] = 4;
     return descriptor;
 }
 
@@ -241,15 +74,15 @@ auto arithmeticNodeDescriptors() noexcept -> const builtin_node_detail::Arithmet
         vm_formula::descriptor<vm_formula::Abs, 1>(1),           vm_formula::descriptor<vm_formula::Floor, 1>(2),
         vm_formula::descriptor<vm_formula::Round, 1>(3),         vm_formula::descriptor<vm_formula::Sign, 1>(4),
         vm_formula::descriptor<vm_formula::Sqrt, 1>(5),          vm_formula::descriptor<vm_formula::Pow, 1>(6),
-        vm_formula::descriptor<vm_formula::Log, 1>(7),           makeDescriptor<Op::Log10, 1>(8, 1, 1),
+        vm_formula::descriptor<vm_formula::Log, 1>(7),           vm_formula::descriptor<vm_formula::Log10, 1>(8),
         vm_formula::descriptor<vm_formula::Sin, 1>(9),           vm_formula::descriptor<vm_formula::Cos, 1>(10),
-        makeDescriptor<Op::Tan, 1>(11, 1, 1),          makeDescriptor<Op::ATan, 1>(12, 1, 1),
-        makeDescriptor<Op::ATan2, 1>(13, 2, 1),        makeDescriptor<Op::DegToRad, 1>(14, 1, 1),
-        makeDescriptor<Op::RadToDeg, 1>(15, 1, 1),     makeDescriptor<Op::NormalizeRad, 1>(16, 1, 1),
-        makeDescriptor<Op::NormalizeDeg, 1>(17, 1, 1), vm_formula::descriptor<vm_formula::Min, 1>(18),
+        vm_formula::descriptor<vm_formula::Tan, 1>(11),          vm_formula::descriptor<vm_formula::ATan, 1>(12),
+        vm_formula::descriptor<vm_formula::ATan2, 1>(13),        vm_formula::descriptor<vm_formula::DegToRad, 1>(14),
+        vm_formula::descriptor<vm_formula::RadToDeg, 1>(15),     vm_formula::descriptor<vm_formula::NormalizeRad, 1>(16),
+        vm_formula::descriptor<vm_formula::NormalizeDeg, 1>(17), vm_formula::descriptor<vm_formula::Min, 1>(18),
         vm_formula::descriptor<vm_formula::Max, 1>(19),          vm_formula::descriptor<vm_formula::Clamp, 1>(20),
-        vm_formula::descriptor<vm_formula::Lerp, 1>(21),   makeDescriptor<Op::Mad, 1>(22, 3, 1),
-        makeDescriptor<Op::Pi, 1>(23, 0, 1),           makeDescriptor<Op::TwoPi, 1>(24, 0, 1),
+        vm_formula::descriptor<vm_formula::Lerp, 1>(21),   vm_formula::descriptor<vm_formula::Mad, 1>(22),
+        constantDescriptor(23, piNode<1>, piColumns<1>),           constantDescriptor(24, piNode<2>, piColumns<2>),
         vm_formula::descriptor<vm_formula::Length, 2>(25),       vm_formula::descriptor<vm_formula::Dot, 2>(26),
         vm_formula::descriptor<vm_formula::Normalize, 2>(27),    vm_formula::descriptor<vm_formula::Length, 3>(28),
         vm_formula::descriptor<vm_formula::Dot, 3>(29),          vm_formula::descriptor<vm_formula::Normalize, 3>(30),
@@ -261,7 +94,7 @@ auto arithmeticNodeDescriptors() noexcept -> const builtin_node_detail::Arithmet
         vm_formula::descriptor<vm_formula::Max, 3>(41),          vm_formula::descriptor<vm_formula::Lerp, 3>(42),
         vm_formula::descriptor<vm_formula::Abs, 4>(43),          vm_formula::descriptor<vm_formula::Min, 4>(44),
         vm_formula::descriptor<vm_formula::Max, 4>(45),          vm_formula::descriptor<vm_formula::Lerp, 4>(46),
-        makeDescriptor<Op::Compose, 1>(47, 4, 4)};
+        composeDescriptor(47)};
     return descriptors;
 }
 } // namespace liberafx::builtin_math_detail

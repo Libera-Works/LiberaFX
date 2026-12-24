@@ -18,12 +18,34 @@ internal static partial class Program
             Reject(WithWrite(One(C("id", LiberaFx.Converter.Gpu.GpuType.Float, 0), read with { Attribute = "Missing" }), "Velocity", "read"), "TypeMismatch");
             Reject(One(C("id", LiberaFx.Converter.Gpu.GpuType.Float, 0), read with { Op = LiberaFx.Converter.Gpu.GpuOp.ReadParticleFound, Type = LiberaFx.Converter.Gpu.GpuType.Bool }), "Payload");
         });
+        Run("formulas made of other instructions give the CPU's recorded results (#395)", () =>
+        {
+            var recorded = FormulaReferenceCases.Read().ToLookup(item => item.Kernel);
+            foreach (var name in LiberaFx.Converter.Gpu.VmFormulas.Names.Where(name => name != "Floor"))
+            {
+                var cases = recorded[name.ToLowerInvariant() + "Edges"].ToArray();
+                Check(cases.Length >= 20, $"{name} has recorded cases");
+                foreach (var item in cases)
+                {
+                    float[] numbers = [.. item.Position, .. item.Velocity];
+                    var inputs = numbers.Take(LiberaFx.Converter.Gpu.VmFormulas.InputCount(name)).Select(number => CoreGpu.F(number)).ToArray();
+                    var result = LiberaFx.Converter.Gpu.VmFormulas.Make(name, inputs, (op, number, values) =>
+                    {
+                        var type = op is LiberaFx.Converter.Gpu.GpuOp.LessThan or LiberaFx.Converter.Gpu.GpuOp.GreaterThan ? 3u : CoreGpu.FloatType;
+                        return op == LiberaFx.Converter.Gpu.GpuOp.Constant ? CoreGpu.F((float)number) : (type, CoreGpu.Pure((uint)op, type, 0, values));
+                    });
+                    var value = BitConverter.UInt32BitsToSingle(result.Item2[0]);
+                    Check(MathF.Abs(value - item.Expected[0]) <= item.Absolute + item.Relative * MathF.Abs(item.Expected[0]),
+                        $"{name}({string.Join(", ", numbers.Take(inputs.Length))}) = {value:R}, recorded {item.Expected[0]:R}");
+                }
+            }
+        });
         Run("new math policies and four-lane lowering", () =>
         {
             var p = LiberaFx.Converter.Gpu.GpuSamples.CreateMathProbe();
             Check(LiberaFx.Converter.Gpu.GpuCompiler.Validate(p).Count == 0, "Math fixture validates");
             var c = LiberaFx.Converter.Gpu.GpuCompiler.Compile(p);
-            Check(c.Kernels.Count == 18 + 2 + 7 + 5 + 12, "All common math extension operations, Sin, Cos, the seven Fast ops, the five Decompose Transform outputs and the edges of twelve shared formulas");
+            Check(c.Kernels.Count == 18 + 2 + 7 + 5 + 22, "All common math extension operations, Sin, Cos, the seven Fast ops, the five Decompose Transform outputs and the edges of 22 shared formulas");
             foreach (var op in LiberaFx.Converter.Gpu.GpuOperationRegistry.Operations.Keys.Where(o => (int)o >= 19 && o is not (LiberaFx.Converter.Gpu.GpuOp.ReadAttributeById or LiberaFx.Converter.Gpu.GpuOp.SampleField or LiberaFx.Converter.Gpu.GpuOp.WorldField or LiberaFx.Converter.Gpu.GpuOp.SceneDepth or LiberaFx.Converter.Gpu.GpuOp.SceneCollide or LiberaFx.Converter.Gpu.GpuOp.CollideShape or LiberaFx.Converter.Gpu.GpuOp.PointSetRead or LiberaFx.Converter.Gpu.GpuOp.DecomposeTransform or
                 LiberaFx.Converter.Gpu.GpuOp.Group or LiberaFx.Converter.Gpu.GpuOp.GroupOutput)))
             {

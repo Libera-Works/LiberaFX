@@ -314,7 +314,7 @@ int main()
     LIBERAFX_CHECK(evaluate(registry[68], input, output) == Result::DivideByZero);
     input[0] = 0; input[4] = -std::numeric_limits<float>::max();
     input[8] = std::numeric_limits<float>::max();
-    LIBERAFX_CHECK(evaluate(registry[68], input, output) == Result::NonFinite);
+    LIBERAFX_CHECK(evaluate(registry[68], input, output) == Result::DivideByZero);
     input = {}; input[0] = -2;
     LIBERAFX_CHECK(evaluate(registry[69], input, output) == Result::Ok && output[0] == 0);
     input[0] = 2;

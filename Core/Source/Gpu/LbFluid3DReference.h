@@ -216,6 +216,7 @@ inline auto add(uint& value, uint more) -> uint
 #define LIBERA_ATOMIC_ADD(resource, index, value) add(bound.resource[index], (value))
 #define LIBERA_ATOMIC_COMPARE_EXCHANGE(resource, index, compare, value) (bound.resource[index])
 #include "LiberaMath.lsl.inl"
+#include "Random.lsl.inl"
 #include "Fluid3D.lsl.inl"
 #undef LIBERA_CONST
 #undef LIBERA_TRANSFORM

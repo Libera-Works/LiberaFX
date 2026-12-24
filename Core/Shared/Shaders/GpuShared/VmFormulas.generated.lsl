@@ -266,3 +266,14 @@ float LiberaGpuEase(float t, float type)
 {
     return LiberaFinite(t) && LiberaFinite(type) ? LiberaFormulaEase(t, type) : 0.0;
 }
+
+float LiberaFormulaRemap(float x, float low, float high, float toLow, float toHigh) { return toLow + (x - low) / (high - low) * (toHigh - toLow); }
+float LiberaGpuRemap(float x, float2 lowToHigh, float2 toLowToToHigh)
+{
+    float low = lowToHigh.x;
+    float high = lowToHigh.y;
+    float toLow = toLowToToHigh.x;
+    float toHigh = toLowToToHigh.y;
+    float value = LiberaFinite(x) && LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(toLow) && LiberaFinite(toHigh) && low != high ? LiberaFormulaRemap(x, low, high, toLow, toHigh) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}

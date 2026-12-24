@@ -3,6 +3,8 @@
 // #416 (docs/design/game-seed.md): where seeds come from. Every number here is made from another number or from a name,
 // never from the time, the process or the operating system, so the same game can always play the same look again.
 // Integer arithmetic only (unsigned 32-bit, wrapping): the same on every platform.
+#include "LbRandom.generated.h"
+
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -11,19 +13,14 @@
 
 namespace liberafx::math
 {
-// The mixer and the word of the shared random rule (#213, docs/design/shared-random.md).
+// The mixer and the word of the shared random rule (#213, docs/design/shared-random.md), the text of Random.lsl.
 constexpr auto mixRandomWord(std::uint32_t value) noexcept -> std::uint32_t
 {
-    value ^= value >> 16;
-    value *= 0x7feb352du;
-    value ^= value >> 15;
-    value *= 0x846ca68bu;
-    value ^= value >> 16;
-    return value;
+    return random_rule::LiberaGpuHash(value);
 }
 constexpr auto randomWord(std::uint32_t seed, std::uint32_t sampleIndex, std::uint32_t stream = 0) noexcept -> std::uint32_t
 {
-    return mixRandomWord(seed ^ mixRandomWord(sampleIndex + 0x9e3779b9u) ^ mixRandomWord(stream + 0x85ebca6bu));
+    return random_rule::LiberaRandomWord(seed, sampleIndex, stream);
 }
 
 // The number of a name: FNV-1a over its bytes (ASCII), then the mixer.

@@ -17,6 +17,9 @@ endif()
 # file. Its accurate functions stay within the stated tolerance of LbDeterministicMath.
 add_test(NAME liberafx_fast_math_current
     COMMAND "${CMAKE_COMMAND}" -DCHECK=1 -P "${CMAKE_CURRENT_SOURCE_DIR}/Source/Math/FastMathCpp.cmake")
+# #395 Random.lsl as C++, the CPU's random rule.
+add_test(NAME liberafx_random_current
+    COMMAND "${CMAKE_COMMAND}" -DCHECK=1 -P "${CMAKE_CURRENT_SOURCE_DIR}/Source/Math/RandomCpp.cmake")
 add_executable(liberafx_gpu_math_parity_tests tests/Gpu/GpuMathParityTests.cpp)
 target_link_libraries(liberafx_gpu_math_parity_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_gpu_math_parity_tests COMMAND liberafx_gpu_math_parity_tests)

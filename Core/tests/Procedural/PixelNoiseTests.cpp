@@ -16,6 +16,7 @@ namespace liberafx::gpu_reference
 #define LIBERA_DECLARATIONS
 #define LIBERA_LOOP
 #include "LiberaMath.lsl.inl"
+#include "Random.lsl.inl"
 #include "PixelNoise.lsl.inl"
 #undef LIBERA_DECLARATIONS
 #undef LIBERA_LOOP

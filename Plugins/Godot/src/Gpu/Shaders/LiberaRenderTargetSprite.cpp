@@ -10,7 +10,7 @@ R"LFX(
 // kind tiles: the hash wraps its cell at the scale, for each axis. All numbers that move a cell are whole or a short
 // binary fraction, so both edges of a picture give the same bits. Hash values are divided by powers of two only: compilers
 // turn a division by a constant into a multiplication, which is exact for those. No hardware sine or integer remainder.
-// Needs GpuShared/LiberaMath.lsl. Compiled as C++ by liberafx_pixel_noise_tests.
+// Needs GpuShared/LiberaMath.lsl and Random.lsl. Compiled as C++ by liberafx_pixel_noise_tests.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 #endif
 #ifndef LIBERA_IMPORT_PIXELTILES_TYPES
@@ -251,9 +251,9 @@ float LiberaMathFLogKernel(float x)
     vec2 split = LiberaMathSplit(x);
     float f = split.y - 1.0;
     float s = f / (2.0 + f);
-    float z = s * s;
 )LFX"
-R"LFX(    float twoS = 2.0 * s;
+R"LFX(    float z = s * s;
+    float twoS = 2.0 * s;
     float fraction = twoS + (twoS * z) * (3.333339152e-01 + z * (1.998831355e-01 + z * 1.494919857e-01));
     return split.x * 0.693359375 + (split.x * -2.12194440e-4 + fraction);
 }
@@ -440,6 +440,41 @@ float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : L
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
 #endif
 
+#ifndef LIBERA_IMPORT_RANDOM
+#define LIBERA_IMPORT_RANDOM
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
+// Imported before GpuSupport.lsl by the modules that use it. No bindings.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+uint LiberaGpuHash(uint x)
+{
+    x ^= x >> 16u;
+    x *= 0x7feb352du;
+    x ^= x >> 15u;
+    x *= 0x846ca68bu;
+    return x ^ (x >> 16u);
+}
+// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
+uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
+{
+    return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
+}
+float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
+{
+    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
+}
+// An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
+// instanceSystemSeed.
+uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
+// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
+uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
+// sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
+float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
+#endif
+
 #ifndef LIBERA_IMPORT_VMFORMULAS_GENERATED
 #define LIBERA_IMPORT_VMFORMULAS_GENERATED
 // Generated from Core/Shared/Vm/Formulas.lsl by Tools/Write-VmFormulas.py. DO NOT EDIT.
@@ -511,7 +546,8 @@ float LiberaGpuClamp(float x, float low, float high)
 
 float LiberaFormulaLerp(float x, float y, float t) { return x * (1.0 - t) + y * t; }
 float LiberaGpuLerp(float x, float y, float t)
-{
+)LFX"
+R"LFX({
     float value = LiberaFinite(x) && LiberaFinite(y) && LiberaFinite(t) ? LiberaFormulaLerp(x, y, t) : 0.0;
     return LiberaFinite(value) ? value : 0.0;
 }
@@ -573,8 +609,7 @@ float LiberaGpuLength(vec4 v)
 
 vec4 LiberaFormulaNormalize(vec4 v)
 {
-)LFX"
-R"LFX(    float size = max(max(abs(v.x), abs(v.y)), max(abs(v.z), abs(v.w)));
+    float size = max(max(abs(v.x), abs(v.y)), max(abs(v.z), abs(v.w)));
     vec4 part = v / (size > 0.0 ? size : 1.0);
     float root = sqrt(dot(part, part));
     return part / (root > 0.0 ? root : 1.0);
@@ -711,6 +746,17 @@ float LiberaGpuEase(float t, float type)
 {
     return LiberaFinite(t) && LiberaFinite(type) ? LiberaFormulaEase(t, type) : 0.0;
 }
+
+float LiberaFormulaRemap(float x, float low, float high, float toLow, float toHigh) { return toLow + (x - low) / (high - low) * (toHigh - toLow); }
+float LiberaGpuRemap(float x, vec2 lowToHigh, vec2 toLowToToHigh)
+{
+    float low = lowToHigh.x;
+    float high = lowToHigh.y;
+    float toLow = toLowToToHigh.x;
+    float toHigh = toLowToToHigh.y;
+    float value = LiberaFinite(x) && LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(toLow) && LiberaFinite(toHigh) && low != high ? LiberaFormulaRemap(x, low, high, toLow, toHigh) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
 #endif
 
 #ifndef LIBERA_IMPORT_DISTORTION
@@ -779,7 +825,8 @@ vec2 LiberaDistortionOffset(vec2 quadUv, vec2 screenRight, vec2 screenUp, vec2 n
 // Light that does not depend on the camera's exposure (#284, docs/design/fluid-3d.md, "exposure compensation"): the one formula of every
 // exposure compensation in a material. light x a mix of 1 and 1 / exposure, by compensation: 0 follows the exposure, 1 looks the same
 // at every exposure. exposure is what the engine multiplies this view's light by; 0 or less is a view that has none, as 1.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
+)LFX"
+R"LFX(// Portable Libera shader source: see docs/design/shader-sdk.md.
 vec3 LiberaExposureCompensation(vec3 light, float exposure, float compensation)
 {
     float cancel = exposure > 0.0 ? 1.0 / exposure : 1.0;
@@ -798,12 +845,7 @@ vec3 LiberaExposureCompensation(vec3 light, float exposure, float compensation)
 uint LiberaNoiseHash(vec2 cell, vec2 period, uint seed)
 {
     vec2 wrapped = cell - floor((cell + 0.5) / period) * period;
-    uint h = (uint(wrapped.x) * 0x8da6b343u) ^ (uint(wrapped.y) * 0xd8163841u) ^ (seed * 0x9e3779b9u);
-    h = h ^ (h >> 16u);
-    h = h * 0x7feb352du;
-    h = h ^ (h >> 15u);
-    h = h * 0x846ca68bu;
-    return h ^ (h >> 16u);
+    return LiberaGpuHash((uint(wrapped.x) * 0x8da6b343u) ^ (uint(wrapped.y) * 0xd8163841u) ^ (seed * 0x9e3779b9u));
 }
 float LiberaNoiseUnit(uint h) { return float(h >> 8u) / 16777216.0; }
 vec2 LiberaNoisePair(uint h) { return vec2(float(h & 65535u), float(h >> 16u)) / 65536.0; }
@@ -835,8 +877,7 @@ float LiberaNoisePerlin(vec2 p, vec2 period, uint seed)
     vec2 cell = floor(p);
     vec2 f = p - cell;
     vec2 t = LiberaNoiseFade(f);
-)LFX"
-R"LFX(    float a = LiberaNoiseGradient(LiberaNoiseHash(cell, period, seed), f);
+    float a = LiberaNoiseGradient(LiberaNoiseHash(cell, period, seed), f);
     float b = LiberaNoiseGradient(LiberaNoiseHash(cell + vec2(1.0, 0.0), period, seed), f - vec2(1.0, 0.0));
     float c = LiberaNoiseGradient(LiberaNoiseHash(cell + vec2(0.0, 1.0), period, seed), f - vec2(0.0, 1.0));
     float d = LiberaNoiseGradient(LiberaNoiseHash(cell + vec2(1.0, 1.0), period, seed), f - vec2(1.0, 1.0));
@@ -1056,7 +1097,8 @@ float LiberaTileRadius(uint kind, vec2 repeat)
     return 0.5 / max(repeat.x, length(vec2(repeat.x * 0.5, repeat.y * 0.75)));
 }
 // Whole rows with an odd number are shifted by `shift` tiles.
-float LiberaTileShift(float row, float shift) { return row - floor(row * 0.5) * 2.0 >= 0.5 ? shift : 0.0; }
+)LFX"
+R"LFX(float LiberaTileShift(float row, float shift) { return row - floor(row * 0.5) * 2.0 >= 0.5 ? shift : 0.0; }
 
 // (distance to the edge: 0 at the edge, 1 in the middle; the tile's random value; its middle in UV, not wrapped).
 // shift: how far every second row of bricks is moved, in bricks. turned: the rows run upwards.
@@ -1109,8 +1151,7 @@ vec4 LiberaTiles(vec2 uv, uint kind, vec2 repeat, uint seed, float shift, bool t
     {
         // The nearer of the nearest middles in the two rows around the place.
         float low = floor(p.y);
-)LFX"
-R"LFX(        float lowMoved = LiberaTileShift(low, 0.5);
+        float lowMoved = LiberaTileShift(low, 0.5);
         float highMoved = 0.5 - lowMoved;
         vec2 lower = vec2(floor(p.x - lowMoved + 0.5) + lowMoved, low);
         vec2 upper = vec2(floor(p.x - highMoved + 0.5) + highMoved, low + 1.0);
@@ -1270,7 +1311,8 @@ vec4 LiberaSphereTiles(vec2 uv, float parts, uint seed)
     float outward = length(vec2(middle.x, middle.z));
     float middleU = (sector + 0.5) * 0.2 - (low ? 0.1 : 0.0);
     if (outward > 0.00001) middleU = middleU + side * LiberaMathAtan2(middle.z, middle.x) * 0.159154943;
-    float middleV = LiberaMathAtan2(outward, -middle.y) * 0.318309886;
+)LFX"
+R"LFX(    float middleV = LiberaMathAtan2(outward, -middle.y) * 0.318309886;
     if (low) middleV = 1.0 - middleV;
     middleU = middleU - floor(middleU - uv.x + 0.5);
     return vec4(saturate(edge), value, middleU, middleV);
@@ -1324,8 +1366,7 @@ struct ParticleMaterialValues
     vec4 custom3;
     float index;
     // The sprite renderer's flipbook (sprite-materials.md channels 4-15): the current and next cell rects and
-)LFX"
-R"LFX(    // (blend, frame position, frame count, phase). Zero without sprite data: a cell is then the whole texture.
+    // (blend, frame position, frame count, phase). Zero without sprite data: a cell is then the whole texture.
     vec4 spriteCurrent;
     vec4 spriteNext;
     vec4 spriteTime;
@@ -1541,7 +1582,8 @@ vec4 PixelColorRamp(float position, uint table, uint mode)
 // One number through a curve table of #270 (docs/design/vm-speed.md): whole-number interpolation of 16-bit levels.
 float PixelCurveAt(float position, vec4 range, vec4 levels, uint firstConstant)
 {
-    float last = (levels.x - 1.0) * 256.0;
+)LFX"
+R"LFX(    float last = (levels.x - 1.0) * 256.0;
     float q = (position - range.x) * range.y;
     if (levels.z >= 0.5) q = q - floor(q / last) * last;
     q = q >= 0.0 ? q : 0.0;
@@ -1597,8 +1639,7 @@ vec4 PixelParticleParam(ParticleMaterialValues particle, uint table)
             float value = 0.0;
             if (how.w == 1.0) value = ParticleMaterialLane(particle, uint(PixelLane(sources, component)), uint(PixelLane(kinds, component)));
             else value = PixelLane(block, min(uint(how.y) + component, 3u));
-)LFX"
-R"LFX(            v = PixelWithLane(v, c, value);
+            v = PixelWithLane(v, c, value);
         }
     }
     return v;
@@ -1815,7 +1856,8 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
         v = vec4(PixelLane(a, uint(lanes.x)), PixelLane(a, uint(lanes.y)), PixelLane(a, uint(lanes.z)), PixelLane(a, uint(lanes.w)));
         break;
     }
-    case 1042u: v = vec4(a.x, b.x, c.x, d.x); break;
+)LFX"
+R"LFX(    case 1042u: v = vec4(a.x, b.x, c.x, d.x); break;
     case 1043u: v = vec4(a.x, a.y, a.z, a.w * b.x); break;
     case 1044u:
     {
@@ -1862,8 +1904,7 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
         else v = LiberaTiles(a.xy, variant, PixelNoiseScale(b), PixelNoiseSeed(b, c), clamp(c.x, 0.0, 1.0), c.y >= 0.5);
         break;
     case 1054u: v = LiberaShape(a.xy, variant == 1u, b.xy, max(b.z, 0.0001), b.w * 0.0174532925199433, clamp(floor(c.x + 0.5), 3.0, 256.0), clamp(c.y, 0.01, 1.0), clamp(c.z, 0.0, 0.999)); break;
-)LFX"
-R"LFX(    case 1055u: v = vec4(LiberaEdge(variant, a, PixelNoiseScale(b), max(c.x, 0.0), max(c.y, 0.0), pixelSize)); break;
+    case 1055u: v = vec4(LiberaEdge(variant, a, PixelNoiseScale(b), max(c.x, 0.0), max(c.y, 0.0), pixelSize)); break;
     case 1056u:
     {
         // Variant 1 is on a sphere, 2 the place on it around the middle.
@@ -2054,7 +2095,8 @@ vec4 LiberaRenderTargetSpriteShade(SpriteVaryings varyings)
     particle.spriteCurrent = varyings.current;
     particle.spriteNext = varyings.next;
     particle.spriteTime = varyings.timing;
-    // A render-target pass reads no scene depth: Depth Fade and Camera Fade are 1 (soft-particles.md).
+)LFX"
+R"LFX(    // A render-target pass reads no scene depth: Depth Fade and Camera Fade are 1 (soft-particles.md).
     particle.view = vec4(65504.0, 65504.0, 0.0, 0.0);
     particle.lodFade = vec4(0.0, 0.0, 0.0, 0.0);
     particle.normal = vec3(0.0);
@@ -2086,7 +2128,7 @@ R"LFX(
 // kind tiles: the hash wraps its cell at the scale, for each axis. All numbers that move a cell are whole or a short
 // binary fraction, so both edges of a picture give the same bits. Hash values are divided by powers of two only: compilers
 // turn a division by a constant into a multiplication, which is exact for those. No hardware sine or integer remainder.
-// Needs GpuShared/LiberaMath.lsl. Compiled as C++ by liberafx_pixel_noise_tests.
+// Needs GpuShared/LiberaMath.lsl and Random.lsl. Compiled as C++ by liberafx_pixel_noise_tests.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 #endif
 #ifndef LIBERA_IMPORT_PIXELTILES_TYPES
@@ -2327,9 +2369,9 @@ float LiberaMathFLogKernel(float x)
     vec2 split = LiberaMathSplit(x);
     float f = split.y - 1.0;
     float s = f / (2.0 + f);
-    float z = s * s;
 )LFX"
-R"LFX(    float twoS = 2.0 * s;
+R"LFX(    float z = s * s;
+    float twoS = 2.0 * s;
     float fraction = twoS + (twoS * z) * (3.333339152e-01 + z * (1.998831355e-01 + z * 1.494919857e-01));
     return split.x * 0.693359375 + (split.x * -2.12194440e-4 + fraction);
 }
@@ -2516,6 +2558,41 @@ float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : L
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
 #endif
 
+#ifndef LIBERA_IMPORT_RANDOM
+#define LIBERA_IMPORT_RANDOM
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
+// Imported before GpuSupport.lsl by the modules that use it. No bindings.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+uint LiberaGpuHash(uint x)
+{
+    x ^= x >> 16u;
+    x *= 0x7feb352du;
+    x ^= x >> 15u;
+    x *= 0x846ca68bu;
+    return x ^ (x >> 16u);
+}
+// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
+uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
+{
+    return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
+}
+float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
+{
+    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
+}
+// An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
+// instanceSystemSeed.
+uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
+// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
+uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
+// sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
+float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
+#endif
+
 #ifndef LIBERA_IMPORT_VMFORMULAS_GENERATED
 #define LIBERA_IMPORT_VMFORMULAS_GENERATED
 // Generated from Core/Shared/Vm/Formulas.lsl by Tools/Write-VmFormulas.py. DO NOT EDIT.
@@ -2587,7 +2664,8 @@ float LiberaGpuClamp(float x, float low, float high)
 
 float LiberaFormulaLerp(float x, float y, float t) { return x * (1.0 - t) + y * t; }
 float LiberaGpuLerp(float x, float y, float t)
-{
+)LFX"
+R"LFX({
     float value = LiberaFinite(x) && LiberaFinite(y) && LiberaFinite(t) ? LiberaFormulaLerp(x, y, t) : 0.0;
     return LiberaFinite(value) ? value : 0.0;
 }
@@ -2649,8 +2727,7 @@ float LiberaGpuLength(vec4 v)
 
 vec4 LiberaFormulaNormalize(vec4 v)
 {
-)LFX"
-R"LFX(    float size = max(max(abs(v.x), abs(v.y)), max(abs(v.z), abs(v.w)));
+    float size = max(max(abs(v.x), abs(v.y)), max(abs(v.z), abs(v.w)));
     vec4 part = v / (size > 0.0 ? size : 1.0);
     float root = sqrt(dot(part, part));
     return part / (root > 0.0 ? root : 1.0);
@@ -2787,6 +2864,17 @@ float LiberaGpuEase(float t, float type)
 {
     return LiberaFinite(t) && LiberaFinite(type) ? LiberaFormulaEase(t, type) : 0.0;
 }
+
+float LiberaFormulaRemap(float x, float low, float high, float toLow, float toHigh) { return toLow + (x - low) / (high - low) * (toHigh - toLow); }
+float LiberaGpuRemap(float x, vec2 lowToHigh, vec2 toLowToToHigh)
+{
+    float low = lowToHigh.x;
+    float high = lowToHigh.y;
+    float toLow = toLowToToHigh.x;
+    float toHigh = toLowToToHigh.y;
+    float value = LiberaFinite(x) && LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(toLow) && LiberaFinite(toHigh) && low != high ? LiberaFormulaRemap(x, low, high, toLow, toHigh) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
 #endif
 
 #ifndef LIBERA_IMPORT_DISTORTION
@@ -2855,7 +2943,8 @@ vec2 LiberaDistortionOffset(vec2 quadUv, vec2 screenRight, vec2 screenUp, vec2 n
 // Light that does not depend on the camera's exposure (#284, docs/design/fluid-3d.md, "exposure compensation"): the one formula of every
 // exposure compensation in a material. light x a mix of 1 and 1 / exposure, by compensation: 0 follows the exposure, 1 looks the same
 // at every exposure. exposure is what the engine multiplies this view's light by; 0 or less is a view that has none, as 1.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
+)LFX"
+R"LFX(// Portable Libera shader source: see docs/design/shader-sdk.md.
 vec3 LiberaExposureCompensation(vec3 light, float exposure, float compensation)
 {
     float cancel = exposure > 0.0 ? 1.0 / exposure : 1.0;
@@ -2874,12 +2963,7 @@ vec3 LiberaExposureCompensation(vec3 light, float exposure, float compensation)
 uint LiberaNoiseHash(vec2 cell, vec2 period, uint seed)
 {
     vec2 wrapped = cell - floor((cell + 0.5) / period) * period;
-    uint h = (uint(wrapped.x) * 0x8da6b343u) ^ (uint(wrapped.y) * 0xd8163841u) ^ (seed * 0x9e3779b9u);
-    h = h ^ (h >> 16u);
-    h = h * 0x7feb352du;
-    h = h ^ (h >> 15u);
-    h = h * 0x846ca68bu;
-    return h ^ (h >> 16u);
+    return LiberaGpuHash((uint(wrapped.x) * 0x8da6b343u) ^ (uint(wrapped.y) * 0xd8163841u) ^ (seed * 0x9e3779b9u));
 }
 float LiberaNoiseUnit(uint h) { return float(h >> 8u) / 16777216.0; }
 vec2 LiberaNoisePair(uint h) { return vec2(float(h & 65535u), float(h >> 16u)) / 65536.0; }
@@ -2911,8 +2995,7 @@ float LiberaNoisePerlin(vec2 p, vec2 period, uint seed)
     vec2 cell = floor(p);
     vec2 f = p - cell;
     vec2 t = LiberaNoiseFade(f);
-)LFX"
-R"LFX(    float a = LiberaNoiseGradient(LiberaNoiseHash(cell, period, seed), f);
+    float a = LiberaNoiseGradient(LiberaNoiseHash(cell, period, seed), f);
     float b = LiberaNoiseGradient(LiberaNoiseHash(cell + vec2(1.0, 0.0), period, seed), f - vec2(1.0, 0.0));
     float c = LiberaNoiseGradient(LiberaNoiseHash(cell + vec2(0.0, 1.0), period, seed), f - vec2(0.0, 1.0));
     float d = LiberaNoiseGradient(LiberaNoiseHash(cell + vec2(1.0, 1.0), period, seed), f - vec2(1.0, 1.0));
@@ -3132,7 +3215,8 @@ float LiberaTileRadius(uint kind, vec2 repeat)
     return 0.5 / max(repeat.x, length(vec2(repeat.x * 0.5, repeat.y * 0.75)));
 }
 // Whole rows with an odd number are shifted by `shift` tiles.
-float LiberaTileShift(float row, float shift) { return row - floor(row * 0.5) * 2.0 >= 0.5 ? shift : 0.0; }
+)LFX"
+R"LFX(float LiberaTileShift(float row, float shift) { return row - floor(row * 0.5) * 2.0 >= 0.5 ? shift : 0.0; }
 
 // (distance to the edge: 0 at the edge, 1 in the middle; the tile's random value; its middle in UV, not wrapped).
 // shift: how far every second row of bricks is moved, in bricks. turned: the rows run upwards.
@@ -3185,8 +3269,7 @@ vec4 LiberaTiles(vec2 uv, uint kind, vec2 repeat, uint seed, float shift, bool t
     {
         // The nearer of the nearest middles in the two rows around the place.
         float low = floor(p.y);
-)LFX"
-R"LFX(        float lowMoved = LiberaTileShift(low, 0.5);
+        float lowMoved = LiberaTileShift(low, 0.5);
         float highMoved = 0.5 - lowMoved;
         vec2 lower = vec2(floor(p.x - lowMoved + 0.5) + lowMoved, low);
         vec2 upper = vec2(floor(p.x - highMoved + 0.5) + highMoved, low + 1.0);
@@ -3346,7 +3429,8 @@ vec4 LiberaSphereTiles(vec2 uv, float parts, uint seed)
     float outward = length(vec2(middle.x, middle.z));
     float middleU = (sector + 0.5) * 0.2 - (low ? 0.1 : 0.0);
     if (outward > 0.00001) middleU = middleU + side * LiberaMathAtan2(middle.z, middle.x) * 0.159154943;
-    float middleV = LiberaMathAtan2(outward, -middle.y) * 0.318309886;
+)LFX"
+R"LFX(    float middleV = LiberaMathAtan2(outward, -middle.y) * 0.318309886;
     if (low) middleV = 1.0 - middleV;
     middleU = middleU - floor(middleU - uv.x + 0.5);
     return vec4(saturate(edge), value, middleU, middleV);
@@ -3400,8 +3484,7 @@ struct ParticleMaterialValues
     vec4 custom3;
     float index;
     // The sprite renderer's flipbook (sprite-materials.md channels 4-15): the current and next cell rects and
-)LFX"
-R"LFX(    // (blend, frame position, frame count, phase). Zero without sprite data: a cell is then the whole texture.
+    // (blend, frame position, frame count, phase). Zero without sprite data: a cell is then the whole texture.
     vec4 spriteCurrent;
     vec4 spriteNext;
     vec4 spriteTime;
@@ -3617,7 +3700,8 @@ vec4 PixelColorRamp(float position, uint table, uint mode)
 // One number through a curve table of #270 (docs/design/vm-speed.md): whole-number interpolation of 16-bit levels.
 float PixelCurveAt(float position, vec4 range, vec4 levels, uint firstConstant)
 {
-    float last = (levels.x - 1.0) * 256.0;
+)LFX"
+R"LFX(    float last = (levels.x - 1.0) * 256.0;
     float q = (position - range.x) * range.y;
     if (levels.z >= 0.5) q = q - floor(q / last) * last;
     q = q >= 0.0 ? q : 0.0;
@@ -3673,8 +3757,7 @@ vec4 PixelParticleParam(ParticleMaterialValues particle, uint table)
             float value = 0.0;
             if (how.w == 1.0) value = ParticleMaterialLane(particle, uint(PixelLane(sources, component)), uint(PixelLane(kinds, component)));
             else value = PixelLane(block, min(uint(how.y) + component, 3u));
-)LFX"
-R"LFX(            v = PixelWithLane(v, c, value);
+            v = PixelWithLane(v, c, value);
         }
     }
     return v;
@@ -3891,7 +3974,8 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
         v = vec4(PixelLane(a, uint(lanes.x)), PixelLane(a, uint(lanes.y)), PixelLane(a, uint(lanes.z)), PixelLane(a, uint(lanes.w)));
         break;
     }
-    case 1042u: v = vec4(a.x, b.x, c.x, d.x); break;
+)LFX"
+R"LFX(    case 1042u: v = vec4(a.x, b.x, c.x, d.x); break;
     case 1043u: v = vec4(a.x, a.y, a.z, a.w * b.x); break;
     case 1044u:
     {
@@ -3938,8 +4022,7 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
         else v = LiberaTiles(a.xy, variant, PixelNoiseScale(b), PixelNoiseSeed(b, c), clamp(c.x, 0.0, 1.0), c.y >= 0.5);
         break;
     case 1054u: v = LiberaShape(a.xy, variant == 1u, b.xy, max(b.z, 0.0001), b.w * 0.0174532925199433, clamp(floor(c.x + 0.5), 3.0, 256.0), clamp(c.y, 0.01, 1.0), clamp(c.z, 0.0, 0.999)); break;
-)LFX"
-R"LFX(    case 1055u: v = vec4(LiberaEdge(variant, a, PixelNoiseScale(b), max(c.x, 0.0), max(c.y, 0.0), pixelSize)); break;
+    case 1055u: v = vec4(LiberaEdge(variant, a, PixelNoiseScale(b), max(c.x, 0.0), max(c.y, 0.0), pixelSize)); break;
     case 1056u:
     {
         // Variant 1 is on a sphere, 2 the place on it around the middle.
@@ -4131,7 +4214,8 @@ vec4 LiberaRenderTargetSpriteShade(SpriteVaryings varyings)
     particle.standard = ParticleMaterialStandard(varyings.misc.x, varyings.misc.z, varyings.misc.w);
     particle.spriteCurrent = varyings.current;
     particle.spriteNext = varyings.next;
-    particle.spriteTime = varyings.timing;
+)LFX"
+R"LFX(    particle.spriteTime = varyings.timing;
     // A render-target pass reads no scene depth: Depth Fade and Camera Fade are 1 (soft-particles.md).
     particle.view = vec4(65504.0, 65504.0, 0.0, 0.0);
     particle.lodFade = vec4(0.0, 0.0, 0.0, 0.0);

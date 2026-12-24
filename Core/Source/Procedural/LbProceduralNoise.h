@@ -1,5 +1,7 @@
 #pragma once
 
+#include "liberafx/engine/Math/LbRandom.generated.h"
+
 #include <cmath>
 #include <cstdint>
 
@@ -9,14 +11,9 @@ namespace liberafx::procedural_noise {
 // by the trusted texture shaders; sampling does not depend on engine RNG state.
 inline auto hash(std::int32_t x, std::int32_t y, std::int32_t z, std::uint32_t seed) -> std::uint32_t
 {
-    auto value = (static_cast<std::uint32_t>(x) & 4095u) * 0x8da6b343u ^
+    return math::random_rule::LiberaGpuHash((static_cast<std::uint32_t>(x) & 4095u) * 0x8da6b343u ^
         (static_cast<std::uint32_t>(y) & 4095u) * 0xd8163841u ^
-        (static_cast<std::uint32_t>(z) & 4095u) * 0xcb1ab31fu ^ seed * 0x9e3779b9u;
-    value ^= value >> 16;
-    value *= 0x7feb352du;
-    value ^= value >> 15;
-    value *= 0x846ca68bu;
-    return value ^ (value >> 16);
+        (static_cast<std::uint32_t>(z) & 4095u) * 0xcb1ab31fu ^ seed * 0x9e3779b9u);
 }
 
 inline auto unit(std::uint32_t value) -> float

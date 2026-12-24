@@ -161,8 +161,9 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -240,12 +241,12 @@ float LiberaFluid3DSurfaceEventsApart(ivec3 cell, vec3 velocity, ivec3 along, in
         if (distance > reach) break;
         vec4 there = LiberaFluid3DSurfaceEventsLoad(cell + along * distance);
         if (!(there.w >= 0.5)) break;
-        vec3 apart = velocity - there.xyz;
+)LFX"
+R"LFX(        vec3 apart = velocity - there.xyz;
         float square = dot(apart, apart);
         if (square > most) most = square;
     }
-)LFX"
-R"LFX(    return sqrt(most);
+    return sqrt(most);
 }
 
 

@@ -429,8 +429,9 @@ vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), Liber
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -557,11 +558,11 @@ float LiberaFormulaSmoothstep(float x, float low, float high)
 }
 float LiberaGpuSmoothstep(float low, float high, float x)
 {
-    return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
+)LFX"
+R"LFX(    return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
 }
 
-)LFX"
-R"LFX(float LiberaFormulaSaturate(float x) { return x > 0.0 ? (x < 1.0 ? x : 1.0) : 0.0; }
+float LiberaFormulaSaturate(float x) { return x > 0.0 ? (x < 1.0 ? x : 1.0) : 0.0; }
 float LiberaGpuSaturate(float x)
 {
     return LiberaFinite(x) ? LiberaFormulaSaturate(x) : 0.0;
@@ -732,6 +733,17 @@ float LiberaGpuEase(float t, float type)
 {
     return LiberaFinite(t) && LiberaFinite(type) ? LiberaFormulaEase(t, type) : 0.0;
 }
+
+float LiberaFormulaRemap(float x, float low, float high, float toLow, float toHigh) { return toLow + (x - low) / (high - low) * (toHigh - toLow); }
+float LiberaGpuRemap(float x, vec2 lowToHigh, vec2 toLowToToHigh)
+{
+    float low = lowToHigh.x;
+    float high = lowToHigh.y;
+    float toLow = toLowToToHigh.x;
+    float toHigh = toLowToToHigh.y;
+    float value = LiberaFinite(x) && LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(toLow) && LiberaFinite(toHigh) && low != high ? LiberaFormulaRemap(x, low, high, toLow, toHigh) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
 #endif
 
 #ifndef LIBERA_IMPORT_GRADIENTNOISE
@@ -822,7 +834,8 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
     return clamp(value / weight, 0.0, 1.0);
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
-// LiberaGpuLatticeGradient word), the same expressions in the same order.
+)LFX"
+R"LFX(// LiberaGpuLatticeGradient word), the same expressions in the same order.
 void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
@@ -834,8 +847,7 @@ void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDeriv
 }
 // #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 // the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
-)LFX"
-R"LFX(// expressions and order, so n0, n1 and n2 equal three separate calls.
+// expressions and order, so n0, n1 and n2 equal three separate calls.
 void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
 {
     n0 = vec4(0.0, 0.0, 0.0, 0.0);
@@ -938,12 +950,6 @@ vec4 LiberaGpuClamp(vec4 a, vec4 low, vec4 high)
 }
 int LiberaGpuMod(int a, int b) { if (b == 0 || (a == (-2147483647 - 1) && b == -1)) return 0; return a % b; }
 uint LiberaGpuMod(uint a, uint b) { return b == 0u ? 0u : a % b; }
-float LiberaGpuRemap(float a, vec2 sourceRange, vec2 targetRange)
-{
-    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(sourceRange) || !LiberaGpuIsFinite(targetRange) || sourceRange.x == sourceRange.y) return 0.0;
-    float t = LiberaGpuDiv(a - sourceRange.x, sourceRange.y - sourceRange.x);
-    return LiberaGpuFiniteOrZero(targetRange.x + t * (targetRange.y - targetRange.x));
-}
 
 // #182 Decompose Transform (interpreter opcode 66): the CPU Decompose Transform (Core/Source/Math/LbTypedRotation.cpp
 // decompose, then quaternionFromEuler) on a matrix given as its rows (column vectors, translation in w). The columns are
@@ -1030,12 +1036,12 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
     if (selector == 0u) return vec4(row0.w, row1.w, row2.w, 0.0);
     if (selector == 1u) return vec4(rotation, 0.0);
     if (selector == 2u) return vec4(scale, 0.0);
-    if (selector == 3u) return vec4(1.0, 0.0, 0.0, 0.0);
+)LFX"
+R"LFX(    if (selector == 3u) return vec4(1.0, 0.0, 0.0, 0.0);
     vec3 halfAngles = rotation * (0.5 * 0.017453292519943295);
     vec4 qx = vec4(LiberaMathSin(-halfAngles.x), 0.0, 0.0, LiberaMathCos(-halfAngles.x));
     vec4 qy = vec4(0.0, LiberaMathSin(-halfAngles.y), 0.0, LiberaMathCos(-halfAngles.y));
-)LFX"
-R"LFX(    vec4 qz = vec4(0.0, 0.0, LiberaMathSin(halfAngles.z), LiberaMathCos(halfAngles.z));
+    vec4 qz = vec4(0.0, 0.0, LiberaMathSin(halfAngles.z), LiberaMathCos(halfAngles.z));
     return LiberaGpuQuaternionMultiply(qz, LiberaGpuQuaternionMultiply(qy, qx));
 }
 #endif
@@ -1266,14 +1272,14 @@ float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRan
         if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b)) return 0.0;
         float r = 0.0;
         if (op == 70u) r = LiberaMathFSin(a);
-        else if (op == 71u) r = LiberaMathFCos(a);
+)LFX"
+R"LFX(        else if (op == 71u) r = LiberaMathFCos(a);
         else if (op == 72u) r = LiberaMathFTan(a);
         else if (op == 73u) r = LiberaMathFExp(a);
         else if (op == 74u) r = a > 0.0 ? LiberaMathFLog(a) : 0.0;
         else if (op == 75u) r = LiberaMathFAtan2(a, b);
         else r = LiberaMathFPow(a, b);
-)LFX"
-R"LFX(        return LiberaGpuFiniteOrZero(r);
+        return LiberaGpuFiniteOrZero(r);
     }
     return LiberaGpuSaturate(a);
 }
@@ -1510,13 +1516,13 @@ bool LiberaTopologyStripParallel(vec3 tangent, vec3 reference)
 vec3 LiberaTopologyStripSpareStep(vec3 carried, vec3 before, vec3 tangent)
 {
     vec3 turn = before - tangent * dot(before, tangent);
-    if (length(turn) <= 0.00001) turn = carried - tangent * dot(carried, tangent);
+)LFX"
+R"LFX(    if (length(turn) <= 0.00001) turn = carried - tangent * dot(carried, tangent);
     return length(turn) > 0.00001 ? turn / length(turn) : vec3(0.0, 0.0, 0.0);
 }
 
 // #409: the link that a point i of an interpolated strip lies on: Interpolate put pieces - 1 points between two built
-)LFX"
-R"LFX(// points, so the built ones are pieces apart. Gives the link's four points (the one before it, its two, the one after it)
+// points, so the built ones are pieces apart. Gives the link's four points (the one before it, its two, the one after it)
 // and the place t along it. It depends on i alone; the strip's last point is the end of its last link.
 uvec4 LiberaTopologyStripLink(uint i, uint first, uint last, bool closed, uint pieces, out float t)
 {
@@ -1748,7 +1754,8 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
         uint step = (i - first) % pieces;
         if (step == 0u) continue;
         LiberaRibbonSpareStore(i, LiberaTopologyStripSpare(asuint(_Points[(i - step) * 3u + 2u].y),
-            asuint(_Points[(i - step + pieces) * 3u + 2u].y), float(step) / float(pieces)));
+)LFX"
+R"LFX(            asuint(_Points[(i - step + pieces) * 3u + 2u].y), float(step) / float(pieces)));
     }
 }
 #endif
@@ -1756,8 +1763,7 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 #ifndef LIBERA_IMPORT_RIBBONSTRIPLENGTH
 #define LIBERA_IMPORT_RIBBONSTRIPLENGTH
 // #149, #409: what a ribbon Render Graph reads as a strip point's Age and Life. Age is the distance along the strip from
-)LFX"
-R"LFX(// its newest (last) point and Life the strip's length, so Normalized Age runs 0 (newest) .. 1 (oldest); a strip without
+// its newest (last) point and Life the strip's length, so Normalized Age runs 0 (newest) .. 1 (oldest); a strip without
 // length uses the point's place (life 1). The CPU twin is ribbon_adapter::Geometry::evaluateRenderGraph.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -2430,8 +2436,9 @@ vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), Liber
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -2558,11 +2565,11 @@ float LiberaFormulaSmoothstep(float x, float low, float high)
 }
 float LiberaGpuSmoothstep(float low, float high, float x)
 {
-    return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
+)LFX"
+R"LFX(    return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
 }
 
-)LFX"
-R"LFX(float LiberaFormulaSaturate(float x) { return x > 0.0 ? (x < 1.0 ? x : 1.0) : 0.0; }
+float LiberaFormulaSaturate(float x) { return x > 0.0 ? (x < 1.0 ? x : 1.0) : 0.0; }
 float LiberaGpuSaturate(float x)
 {
     return LiberaFinite(x) ? LiberaFormulaSaturate(x) : 0.0;
@@ -2733,6 +2740,17 @@ float LiberaGpuEase(float t, float type)
 {
     return LiberaFinite(t) && LiberaFinite(type) ? LiberaFormulaEase(t, type) : 0.0;
 }
+
+float LiberaFormulaRemap(float x, float low, float high, float toLow, float toHigh) { return toLow + (x - low) / (high - low) * (toHigh - toLow); }
+float LiberaGpuRemap(float x, vec2 lowToHigh, vec2 toLowToToHigh)
+{
+    float low = lowToHigh.x;
+    float high = lowToHigh.y;
+    float toLow = toLowToToHigh.x;
+    float toHigh = toLowToToHigh.y;
+    float value = LiberaFinite(x) && LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(toLow) && LiberaFinite(toHigh) && low != high ? LiberaFormulaRemap(x, low, high, toLow, toHigh) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
 #endif
 
 #ifndef LIBERA_IMPORT_GRADIENTNOISE
@@ -2823,7 +2841,8 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
     return clamp(value / weight, 0.0, 1.0);
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
-// LiberaGpuLatticeGradient word), the same expressions in the same order.
+)LFX"
+R"LFX(// LiberaGpuLatticeGradient word), the same expressions in the same order.
 void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
@@ -2835,8 +2854,7 @@ void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDeriv
 }
 // #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 // the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
-)LFX"
-R"LFX(// expressions and order, so n0, n1 and n2 equal three separate calls.
+// expressions and order, so n0, n1 and n2 equal three separate calls.
 void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
 {
     n0 = vec4(0.0, 0.0, 0.0, 0.0);
@@ -2939,12 +2957,6 @@ vec4 LiberaGpuClamp(vec4 a, vec4 low, vec4 high)
 }
 int LiberaGpuMod(int a, int b) { if (b == 0 || (a == (-2147483647 - 1) && b == -1)) return 0; return a % b; }
 uint LiberaGpuMod(uint a, uint b) { return b == 0u ? 0u : a % b; }
-float LiberaGpuRemap(float a, vec2 sourceRange, vec2 targetRange)
-{
-    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(sourceRange) || !LiberaGpuIsFinite(targetRange) || sourceRange.x == sourceRange.y) return 0.0;
-    float t = LiberaGpuDiv(a - sourceRange.x, sourceRange.y - sourceRange.x);
-    return LiberaGpuFiniteOrZero(targetRange.x + t * (targetRange.y - targetRange.x));
-}
 
 // #182 Decompose Transform (interpreter opcode 66): the CPU Decompose Transform (Core/Source/Math/LbTypedRotation.cpp
 // decompose, then quaternionFromEuler) on a matrix given as its rows (column vectors, translation in w). The columns are
@@ -3031,12 +3043,12 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
     if (selector == 0u) return vec4(row0.w, row1.w, row2.w, 0.0);
     if (selector == 1u) return vec4(rotation, 0.0);
     if (selector == 2u) return vec4(scale, 0.0);
-    if (selector == 3u) return vec4(1.0, 0.0, 0.0, 0.0);
+)LFX"
+R"LFX(    if (selector == 3u) return vec4(1.0, 0.0, 0.0, 0.0);
     vec3 halfAngles = rotation * (0.5 * 0.017453292519943295);
     vec4 qx = vec4(LiberaMathSin(-halfAngles.x), 0.0, 0.0, LiberaMathCos(-halfAngles.x));
     vec4 qy = vec4(0.0, LiberaMathSin(-halfAngles.y), 0.0, LiberaMathCos(-halfAngles.y));
-)LFX"
-R"LFX(    vec4 qz = vec4(0.0, 0.0, LiberaMathSin(halfAngles.z), LiberaMathCos(halfAngles.z));
+    vec4 qz = vec4(0.0, 0.0, LiberaMathSin(halfAngles.z), LiberaMathCos(halfAngles.z));
     return LiberaGpuQuaternionMultiply(qz, LiberaGpuQuaternionMultiply(qy, qx));
 }
 #endif
@@ -3267,14 +3279,14 @@ float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRan
         if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b)) return 0.0;
         float r = 0.0;
         if (op == 70u) r = LiberaMathFSin(a);
-        else if (op == 71u) r = LiberaMathFCos(a);
+)LFX"
+R"LFX(        else if (op == 71u) r = LiberaMathFCos(a);
         else if (op == 72u) r = LiberaMathFTan(a);
         else if (op == 73u) r = LiberaMathFExp(a);
         else if (op == 74u) r = a > 0.0 ? LiberaMathFLog(a) : 0.0;
         else if (op == 75u) r = LiberaMathFAtan2(a, b);
         else r = LiberaMathFPow(a, b);
-)LFX"
-R"LFX(        return LiberaGpuFiniteOrZero(r);
+        return LiberaGpuFiniteOrZero(r);
     }
     return LiberaGpuSaturate(a);
 }
@@ -3511,13 +3523,13 @@ bool LiberaTopologyStripParallel(vec3 tangent, vec3 reference)
 vec3 LiberaTopologyStripSpareStep(vec3 carried, vec3 before, vec3 tangent)
 {
     vec3 turn = before - tangent * dot(before, tangent);
-    if (length(turn) <= 0.00001) turn = carried - tangent * dot(carried, tangent);
+)LFX"
+R"LFX(    if (length(turn) <= 0.00001) turn = carried - tangent * dot(carried, tangent);
     return length(turn) > 0.00001 ? turn / length(turn) : vec3(0.0, 0.0, 0.0);
 }
 
 // #409: the link that a point i of an interpolated strip lies on: Interpolate put pieces - 1 points between two built
-)LFX"
-R"LFX(// points, so the built ones are pieces apart. Gives the link's four points (the one before it, its two, the one after it)
+// points, so the built ones are pieces apart. Gives the link's four points (the one before it, its two, the one after it)
 // and the place t along it. It depends on i alone; the strip's last point is the end of its last link.
 uvec4 LiberaTopologyStripLink(uint i, uint first, uint last, bool closed, uint pieces, out float t)
 {
@@ -3749,7 +3761,8 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
         uint step = (i - first) % pieces;
         if (step == 0u) continue;
         LiberaRibbonSpareStore(i, LiberaTopologyStripSpare(asuint(_Points[(i - step) * 3u + 2u].y),
-            asuint(_Points[(i - step + pieces) * 3u + 2u].y), float(step) / float(pieces)));
+)LFX"
+R"LFX(            asuint(_Points[(i - step + pieces) * 3u + 2u].y), float(step) / float(pieces)));
     }
 }
 #endif
@@ -3757,8 +3770,7 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 #ifndef LIBERA_IMPORT_RIBBONSTRIPLENGTH
 #define LIBERA_IMPORT_RIBBONSTRIPLENGTH
 // #149, #409: what a ribbon Render Graph reads as a strip point's Age and Life. Age is the distance along the strip from
-)LFX"
-R"LFX(// its newest (last) point and Life the strip's length, so Normalized Age runs 0 (newest) .. 1 (oldest); a strip without
+// its newest (last) point and Life the strip's length, so Normalized Age runs 0 (newest) .. 1 (oldest); a strip without
 // length uses the point's place (life 1). The CPU twin is ribbon_adapter::Geometry::evaluateRenderGraph.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -4431,8 +4443,9 @@ vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), Liber
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -4559,11 +4572,11 @@ float LiberaFormulaSmoothstep(float x, float low, float high)
 }
 float LiberaGpuSmoothstep(float low, float high, float x)
 {
-    return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
+)LFX"
+R"LFX(    return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
 }
 
-)LFX"
-R"LFX(float LiberaFormulaSaturate(float x) { return x > 0.0 ? (x < 1.0 ? x : 1.0) : 0.0; }
+float LiberaFormulaSaturate(float x) { return x > 0.0 ? (x < 1.0 ? x : 1.0) : 0.0; }
 float LiberaGpuSaturate(float x)
 {
     return LiberaFinite(x) ? LiberaFormulaSaturate(x) : 0.0;
@@ -4734,6 +4747,17 @@ float LiberaGpuEase(float t, float type)
 {
     return LiberaFinite(t) && LiberaFinite(type) ? LiberaFormulaEase(t, type) : 0.0;
 }
+
+float LiberaFormulaRemap(float x, float low, float high, float toLow, float toHigh) { return toLow + (x - low) / (high - low) * (toHigh - toLow); }
+float LiberaGpuRemap(float x, vec2 lowToHigh, vec2 toLowToToHigh)
+{
+    float low = lowToHigh.x;
+    float high = lowToHigh.y;
+    float toLow = toLowToToHigh.x;
+    float toHigh = toLowToToHigh.y;
+    float value = LiberaFinite(x) && LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(toLow) && LiberaFinite(toHigh) && low != high ? LiberaFormulaRemap(x, low, high, toLow, toHigh) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
 #endif
 
 #ifndef LIBERA_IMPORT_GRADIENTNOISE
@@ -4824,7 +4848,8 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
     return clamp(value / weight, 0.0, 1.0);
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
-// LiberaGpuLatticeGradient word), the same expressions in the same order.
+)LFX"
+R"LFX(// LiberaGpuLatticeGradient word), the same expressions in the same order.
 void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
@@ -4836,8 +4861,7 @@ void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDeriv
 }
 // #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 // the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
-)LFX"
-R"LFX(// expressions and order, so n0, n1 and n2 equal three separate calls.
+// expressions and order, so n0, n1 and n2 equal three separate calls.
 void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
 {
     n0 = vec4(0.0, 0.0, 0.0, 0.0);
@@ -4940,12 +4964,6 @@ vec4 LiberaGpuClamp(vec4 a, vec4 low, vec4 high)
 }
 int LiberaGpuMod(int a, int b) { if (b == 0 || (a == (-2147483647 - 1) && b == -1)) return 0; return a % b; }
 uint LiberaGpuMod(uint a, uint b) { return b == 0u ? 0u : a % b; }
-float LiberaGpuRemap(float a, vec2 sourceRange, vec2 targetRange)
-{
-    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(sourceRange) || !LiberaGpuIsFinite(targetRange) || sourceRange.x == sourceRange.y) return 0.0;
-    float t = LiberaGpuDiv(a - sourceRange.x, sourceRange.y - sourceRange.x);
-    return LiberaGpuFiniteOrZero(targetRange.x + t * (targetRange.y - targetRange.x));
-}
 
 // #182 Decompose Transform (interpreter opcode 66): the CPU Decompose Transform (Core/Source/Math/LbTypedRotation.cpp
 // decompose, then quaternionFromEuler) on a matrix given as its rows (column vectors, translation in w). The columns are
@@ -5032,12 +5050,12 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
     if (selector == 0u) return vec4(row0.w, row1.w, row2.w, 0.0);
     if (selector == 1u) return vec4(rotation, 0.0);
     if (selector == 2u) return vec4(scale, 0.0);
-    if (selector == 3u) return vec4(1.0, 0.0, 0.0, 0.0);
+)LFX"
+R"LFX(    if (selector == 3u) return vec4(1.0, 0.0, 0.0, 0.0);
     vec3 halfAngles = rotation * (0.5 * 0.017453292519943295);
     vec4 qx = vec4(LiberaMathSin(-halfAngles.x), 0.0, 0.0, LiberaMathCos(-halfAngles.x));
     vec4 qy = vec4(0.0, LiberaMathSin(-halfAngles.y), 0.0, LiberaMathCos(-halfAngles.y));
-)LFX"
-R"LFX(    vec4 qz = vec4(0.0, 0.0, LiberaMathSin(halfAngles.z), LiberaMathCos(halfAngles.z));
+    vec4 qz = vec4(0.0, 0.0, LiberaMathSin(halfAngles.z), LiberaMathCos(halfAngles.z));
     return LiberaGpuQuaternionMultiply(qz, LiberaGpuQuaternionMultiply(qy, qx));
 }
 #endif
@@ -5268,14 +5286,14 @@ float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRan
         if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b)) return 0.0;
         float r = 0.0;
         if (op == 70u) r = LiberaMathFSin(a);
-        else if (op == 71u) r = LiberaMathFCos(a);
+)LFX"
+R"LFX(        else if (op == 71u) r = LiberaMathFCos(a);
         else if (op == 72u) r = LiberaMathFTan(a);
         else if (op == 73u) r = LiberaMathFExp(a);
         else if (op == 74u) r = a > 0.0 ? LiberaMathFLog(a) : 0.0;
         else if (op == 75u) r = LiberaMathFAtan2(a, b);
         else r = LiberaMathFPow(a, b);
-)LFX"
-R"LFX(        return LiberaGpuFiniteOrZero(r);
+        return LiberaGpuFiniteOrZero(r);
     }
     return LiberaGpuSaturate(a);
 }
@@ -5512,13 +5530,13 @@ bool LiberaTopologyStripParallel(vec3 tangent, vec3 reference)
 vec3 LiberaTopologyStripSpareStep(vec3 carried, vec3 before, vec3 tangent)
 {
     vec3 turn = before - tangent * dot(before, tangent);
-    if (length(turn) <= 0.00001) turn = carried - tangent * dot(carried, tangent);
+)LFX"
+R"LFX(    if (length(turn) <= 0.00001) turn = carried - tangent * dot(carried, tangent);
     return length(turn) > 0.00001 ? turn / length(turn) : vec3(0.0, 0.0, 0.0);
 }
 
 // #409: the link that a point i of an interpolated strip lies on: Interpolate put pieces - 1 points between two built
-)LFX"
-R"LFX(// points, so the built ones are pieces apart. Gives the link's four points (the one before it, its two, the one after it)
+// points, so the built ones are pieces apart. Gives the link's four points (the one before it, its two, the one after it)
 // and the place t along it. It depends on i alone; the strip's last point is the end of its last link.
 uvec4 LiberaTopologyStripLink(uint i, uint first, uint last, bool closed, uint pieces, out float t)
 {
@@ -5750,7 +5768,8 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
         uint step = (i - first) % pieces;
         if (step == 0u) continue;
         LiberaRibbonSpareStore(i, LiberaTopologyStripSpare(asuint(_Points[(i - step) * 3u + 2u].y),
-            asuint(_Points[(i - step + pieces) * 3u + 2u].y), float(step) / float(pieces)));
+)LFX"
+R"LFX(            asuint(_Points[(i - step + pieces) * 3u + 2u].y), float(step) / float(pieces)));
     }
 }
 #endif
@@ -5758,8 +5777,7 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 #ifndef LIBERA_IMPORT_RIBBONSTRIPLENGTH
 #define LIBERA_IMPORT_RIBBONSTRIPLENGTH
 // #149, #409: what a ribbon Render Graph reads as a strip point's Age and Life. Age is the distance along the strip from
-)LFX"
-R"LFX(// its newest (last) point and Life the strip's length, so Normalized Age runs 0 (newest) .. 1 (oldest); a strip without
+// its newest (last) point and Life the strip's length, so Normalized Age runs 0 (newest) .. 1 (oldest); a strip without
 // length uses the point's place (life 1). The CPU twin is ribbon_adapter::Geometry::evaluateRenderGraph.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 

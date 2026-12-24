@@ -465,21 +465,221 @@ struct Ease final
     static float termsOf(const float* inputs) noexcept { return terms(inputs[0], inputs[1]); }
 };
 
+inline float LiberaFormulaRemap(float x, float low, float high, float toLow, float toHigh) { return toLow + (x - low) / (high - low) * (toHigh - toLow); }
+struct Remap final
+{
+    static constexpr unsigned kInputs = 5;
+    static constexpr bool kLimited = true;
+    static constexpr bool kFinite = false;
+    static constexpr bool kVector = false;
+    static constexpr bool kShared = false;
+    static constexpr Result kError = Result::DivideByZero;
+    static bool allowed(float, float low, float high, float, float) noexcept { return low != high; }
+    template <typename... Inputs> static float value(Inputs... inputs) noexcept { return LiberaFormulaRemap(inputs...); }
+    static float terms(float x, float low, float high, float toLow, float toHigh) noexcept { return abs(toLow) + abs((x - low) / (high - low)) * (abs(toLow) + abs(toHigh)); }
+    static float termsOf(const float* inputs) noexcept { return terms(inputs[0], inputs[1], inputs[2], inputs[3], inputs[4]); }
+};
+
+inline float LiberaFormulaInverseLerp(float x, float low, float high) { return (x - low) / (high - low); }
+struct InverseLerp final
+{
+    static constexpr unsigned kInputs = 3;
+    static constexpr bool kLimited = true;
+    static constexpr bool kFinite = false;
+    static constexpr bool kVector = false;
+    static constexpr bool kShared = false;
+    static constexpr Result kError = Result::DivideByZero;
+    static bool allowed(float, float low, float high) noexcept { return low != high && abs(high - low) <= 3.4028234e38f; }
+    template <typename... Inputs> static float value(Inputs... inputs) noexcept { return LiberaFormulaInverseLerp(inputs...); }
+};
+
+inline float LiberaFormulaStep(float x, float edge) { return x < edge ? 0.0f : 1.0f; }
+struct Step final
+{
+    static constexpr unsigned kInputs = 2;
+    static constexpr bool kLimited = false;
+    static constexpr bool kFinite = true;
+    static constexpr bool kVector = false;
+    static constexpr bool kShared = false;
+    static constexpr Result kError = Result::InvalidArgument;
+    static bool allowed(float, float) noexcept { return true; }
+    template <typename... Inputs> static float value(Inputs... inputs) noexcept { return LiberaFormulaStep(inputs...); }
+};
+
+inline float LiberaFormulaTruncate(float x) { return trunc(x); }
+struct Truncate final
+{
+    static constexpr unsigned kInputs = 1;
+    static constexpr bool kLimited = false;
+    static constexpr bool kFinite = true;
+    static constexpr bool kVector = false;
+    static constexpr bool kShared = false;
+    static constexpr Result kError = Result::InvalidArgument;
+    static bool allowed(float) noexcept { return true; }
+    template <typename... Inputs> static float value(Inputs... inputs) noexcept { return LiberaFormulaTruncate(inputs...); }
+};
+
+inline float LiberaFormulaMad(float x, float y, float z) { return x * y + z; }
+struct Mad final
+{
+    static constexpr unsigned kInputs = 3;
+    static constexpr bool kLimited = false;
+    static constexpr bool kFinite = false;
+    static constexpr bool kVector = false;
+    static constexpr bool kShared = false;
+    static constexpr Result kError = Result::InvalidArgument;
+    static bool allowed(float, float, float) noexcept { return true; }
+    template <typename... Inputs> static float value(Inputs... inputs) noexcept { return LiberaFormulaMad(inputs...); }
+    static float terms(float x, float y, float z) noexcept { return abs(x * y) + abs(z); }
+    static float termsOf(const float* inputs) noexcept { return terms(inputs[0], inputs[1], inputs[2]); }
+};
+
+inline float LiberaFormulaDegToRad(float x) { return x * 0.0174532924f; }
+struct DegToRad final
+{
+    static constexpr unsigned kInputs = 1;
+    static constexpr bool kLimited = false;
+    static constexpr bool kFinite = true;
+    static constexpr bool kVector = false;
+    static constexpr bool kShared = false;
+    static constexpr Result kError = Result::InvalidArgument;
+    static bool allowed(float) noexcept { return true; }
+    template <typename... Inputs> static float value(Inputs... inputs) noexcept { return LiberaFormulaDegToRad(inputs...); }
+};
+
+inline float LiberaFormulaRadToDeg(float x) { return x * 57.2957764f; }
+struct RadToDeg final
+{
+    static constexpr unsigned kInputs = 1;
+    static constexpr bool kLimited = false;
+    static constexpr bool kFinite = false;
+    static constexpr bool kVector = false;
+    static constexpr bool kShared = false;
+    static constexpr Result kError = Result::InvalidArgument;
+    static bool allowed(float) noexcept { return true; }
+    template <typename... Inputs> static float value(Inputs... inputs) noexcept { return LiberaFormulaRadToDeg(inputs...); }
+};
+
+inline auto LiberaFormulaTan(float x) { return math::deterministic::tan(x); }
+struct Tan final
+{
+    static constexpr unsigned kInputs = 1;
+    static constexpr bool kLimited = false;
+    static constexpr bool kFinite = false;
+    static constexpr bool kVector = false;
+    static constexpr bool kShared = false;
+    static constexpr Result kError = Result::InvalidArgument;
+    static bool allowed(float) noexcept { return true; }
+    template <typename... Inputs> static float value(Inputs... inputs) noexcept { return LiberaRounded(LiberaFormulaTan(inputs...)); }
+    static float terms(float x) noexcept { return abs(x) > 65536.0f ? 3.0e38f : 1.0f + math::deterministic::tan(x) * math::deterministic::tan(x); }
+    static float termsOf(const float* inputs) noexcept { return terms(inputs[0]); }
+};
+
+inline auto LiberaFormulaExp2(float x) { return math::deterministic::exp2(x); }
+struct Exp2 final
+{
+    static constexpr unsigned kInputs = 1;
+    static constexpr bool kLimited = false;
+    static constexpr bool kFinite = false;
+    static constexpr bool kVector = false;
+    static constexpr bool kShared = false;
+    static constexpr Result kError = Result::InvalidArgument;
+    static bool allowed(float) noexcept { return true; }
+    template <typename... Inputs> static float value(Inputs... inputs) noexcept { return LiberaRounded(LiberaFormulaExp2(inputs...)); }
+};
+
+inline auto LiberaFormulaLog10(float x) { return math::deterministic::log10(x); }
+struct Log10 final
+{
+    static constexpr unsigned kInputs = 1;
+    static constexpr bool kLimited = true;
+    static constexpr bool kFinite = true;
+    static constexpr bool kVector = false;
+    static constexpr bool kShared = false;
+    static constexpr Result kError = Result::NonFinite;
+    static bool allowed(float x) noexcept { return x > 0.0f; }
+    template <typename... Inputs> static float value(Inputs... inputs) noexcept { return LiberaRounded(LiberaFormulaLog10(inputs...)); }
+    static float terms(float) noexcept { return 1.0f; }
+    static float termsOf(const float* inputs) noexcept { return terms(inputs[0]); }
+};
+
+inline auto LiberaFormulaATan(float x) { return math::deterministic::atan(x); }
+struct ATan final
+{
+    static constexpr unsigned kInputs = 1;
+    static constexpr bool kLimited = false;
+    static constexpr bool kFinite = true;
+    static constexpr bool kVector = false;
+    static constexpr bool kShared = false;
+    static constexpr Result kError = Result::InvalidArgument;
+    static bool allowed(float) noexcept { return true; }
+    template <typename... Inputs> static float value(Inputs... inputs) noexcept { return LiberaRounded(LiberaFormulaATan(inputs...)); }
+};
+
+inline auto LiberaFormulaATan2(float y, float x) { return math::deterministic::atan2(y, x); }
+struct ATan2 final
+{
+    static constexpr unsigned kInputs = 2;
+    static constexpr bool kLimited = false;
+    static constexpr bool kFinite = true;
+    static constexpr bool kVector = false;
+    static constexpr bool kShared = false;
+    static constexpr Result kError = Result::InvalidArgument;
+    static bool allowed(float, float) noexcept { return true; }
+    template <typename... Inputs> static float value(Inputs... inputs) noexcept { return LiberaRounded(LiberaFormulaATan2(inputs...)); }
+};
+
+inline float LiberaFormulaNormalizeRad(float x)
+{
+    float rest = LiberaFormulaMod(x, 6.28318548f);
+    return rest >= 3.14159274f ? rest - 6.28318548f : (rest < -3.14159274f ? rest + 6.28318548f : rest);
+}
+struct NormalizeRad final
+{
+    static constexpr unsigned kInputs = 1;
+    static constexpr bool kLimited = false;
+    static constexpr bool kFinite = true;
+    static constexpr bool kVector = false;
+    static constexpr bool kShared = false;
+    static constexpr Result kError = Result::InvalidArgument;
+    static bool allowed(float) noexcept { return true; }
+    template <typename... Inputs> static float value(Inputs... inputs) noexcept { return LiberaFormulaNormalizeRad(inputs...); }
+};
+
+inline float LiberaFormulaNormalizeDeg(float x)
+{
+    float rest = LiberaFormulaMod(x, 360.0f);
+    return rest >= 180.0f ? rest - 360.0f : (rest < -180.0f ? rest + 360.0f : rest);
+}
+struct NormalizeDeg final
+{
+    static constexpr unsigned kInputs = 1;
+    static constexpr bool kLimited = false;
+    static constexpr bool kFinite = true;
+    static constexpr bool kVector = false;
+    static constexpr bool kShared = false;
+    static constexpr Result kError = Result::InvalidArgument;
+    static bool allowed(float) noexcept { return true; }
+    template <typename... Inputs> static float value(Inputs... inputs) noexcept { return LiberaFormulaNormalizeDeg(inputs...); }
+};
+
 // For the recorded reference (Core/tests/Vm/FormulaTests.cpp). packet: which input each GPU operand is. fixedInput: the input
 // that has no operand (kLbVmNoInput: none), and the number that the GPU takes for it. terms: what gpuTolerance is measured
 // against, if not the result.
 inline constexpr std::uint8_t kLbVmNoInput = 255;
+inline constexpr std::uint16_t kLbVmNoInstruction = 65535;
 struct LbVmFormulaInfo final
 {
     const char* name;
-    std::uint8_t node;
-    std::uint16_t gpuInstruction;
+    std::uint8_t node; // 0: none, only the GPU has the operation
+    std::uint16_t gpuInstruction; // kLbVmNoInstruction: none
     std::uint8_t lanes; // of an input: 1, or the whole vector that the node takes
     std::uint8_t resultLanes;
     std::uint8_t narrow[2]; // the nodes for 2 and 3 lanes, else 0
     std::uint8_t inputCount;
     std::uint8_t operandCount;
-    std::uint8_t packet[4];
+    std::uint8_t packet[5];
+    std::uint8_t inputsPerOperand[4]; // 2: the input and the next one are the operand's x and y
     std::uint8_t fixedInput;
     float fixedValue;
     bool finite;
@@ -487,30 +687,44 @@ struct LbVmFormulaInfo final
     float (*terms)(const float* inputs) noexcept;
     std::uint32_t gpuTolerance;
 };
-inline constexpr LbVmFormulaInfo kLbVmFormulas[24] = {
-    {"Abs", 1, 19, 1, 1, {0, 0}, 1, 1, {0}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
-    {"Sign", 4, 25, 1, 1, {0, 0}, 1, 1, {0}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
-    {"Floor", 2, 20, 1, 1, {0, 0}, 2, 1, {0}, 1, 1.0f, false, Result::DivideByZero, nullptr, 0},
-    {"Round", 3, 22, 1, 1, {0, 0}, 1, 1, {0}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
-    {"Sqrt", 5, 27, 1, 1, {0, 0}, 1, 1, {0}, kLbVmNoInput, 0.0f, true, Result::NonFinite, nullptr, 4},
-    {"Min", 18, 10, 1, 1, {0, 0}, 2, 2, {0, 1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
-    {"Max", 19, 11, 1, 1, {0, 0}, 2, 2, {0, 1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
-    {"Clamp", 20, 9, 1, 1, {0, 0}, 3, 3, {0, 1, 2}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
-    {"Lerp", 21, 30, 1, 1, {0, 0}, 3, 3, {0, 1, 2}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, Lerp::termsOf, 4},
-    {"Frac", 49, 23, 1, 1, {0, 0}, 1, 1, {0}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 1},
-    {"Ceil", 50, 21, 1, 1, {0, 0}, 1, 1, {0}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
-    {"Smoothstep", 53, 31, 1, 1, {0, 0}, 3, 3, {1, 2, 0}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 8},
-    {"Saturate", 55, 36, 1, 1, {0, 0}, 1, 1, {0}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
-    {"Dot", 32, 33, 4, 1, {26, 29}, 2, 2, {0, 1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, Dot::termsOf, 4},
-    {"Cross", 34, 34, 3, 3, {0, 0}, 2, 2, {0, 1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, Cross::termsOf, 4},
-    {"Length", 31, 13, 4, 1, {25, 28}, 1, 1, {0}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, nullptr, 8},
-    {"Normalize", 33, 12, 4, 4, {27, 30}, 1, 1, {0}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 12},
-    {"Mod", 48, 24, 1, 1, {0, 0}, 2, 2, {0, 1}, kLbVmNoInput, 0.0f, true, Result::DivideByZero, nullptr, 0},
-    {"Sin", 9, 7, 1, 1, {0, 0}, 1, 1, {0}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, Sin::termsOf, 4},
-    {"Cos", 10, 8, 1, 1, {0, 0}, 1, 1, {0}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, Cos::termsOf, 4},
-    {"Exp", 51, 28, 1, 1, {0, 0}, 1, 1, {0}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, nullptr, 8},
-    {"Log", 7, 29, 1, 1, {0, 0}, 1, 1, {0}, kLbVmNoInput, 0.0f, true, Result::NonFinite, Log::termsOf, 8},
-    {"Pow", 6, 26, 1, 1, {0, 0}, 2, 2, {0, 1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, nullptr, 256},
-    {"Ease", 58, 48, 1, 1, {0, 0}, 2, 2, {0, 1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, Ease::termsOf, 32},
+inline constexpr LbVmFormulaInfo kLbVmFormulas[38] = {
+    {"Abs", 1, 19, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
+    {"Sign", 4, 25, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
+    {"Floor", 2, 20, 1, 1, {0, 0}, 2, 1, {0}, {1}, 1, 1.0f, false, Result::DivideByZero, nullptr, 0},
+    {"Round", 3, 22, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
+    {"Sqrt", 5, 27, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::NonFinite, nullptr, 4},
+    {"Min", 18, 10, 1, 1, {0, 0}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
+    {"Max", 19, 11, 1, 1, {0, 0}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
+    {"Clamp", 20, 9, 1, 1, {0, 0}, 3, 3, {0, 1, 2}, {1, 1, 1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
+    {"Lerp", 21, 30, 1, 1, {0, 0}, 3, 3, {0, 1, 2}, {1, 1, 1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, Lerp::termsOf, 4},
+    {"Frac", 49, 23, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 1},
+    {"Ceil", 50, 21, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
+    {"Smoothstep", 53, 31, 1, 1, {0, 0}, 3, 3, {1, 2, 0}, {1, 1, 1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 8},
+    {"Saturate", 55, 36, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
+    {"Dot", 32, 33, 4, 1, {26, 29}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, Dot::termsOf, 4},
+    {"Cross", 34, 34, 3, 3, {0, 0}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, Cross::termsOf, 4},
+    {"Length", 31, 13, 4, 1, {25, 28}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, nullptr, 8},
+    {"Normalize", 33, 12, 4, 4, {27, 30}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 12},
+    {"Mod", 48, 24, 1, 1, {0, 0}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, true, Result::DivideByZero, nullptr, 0},
+    {"Sin", 9, 7, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, Sin::termsOf, 4},
+    {"Cos", 10, 8, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, Cos::termsOf, 4},
+    {"Exp", 51, 28, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, nullptr, 8},
+    {"Log", 7, 29, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::NonFinite, Log::termsOf, 8},
+    {"Pow", 6, 26, 1, 1, {0, 0}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, nullptr, 256},
+    {"Ease", 58, 48, 1, 1, {0, 0}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, Ease::termsOf, 32},
+    {"Remap", 0, 32, 1, 1, {0, 0}, 5, 3, {0, 1, 3}, {1, 2, 2}, kLbVmNoInput, 0.0f, false, Result::DivideByZero, Remap::termsOf, 8},
+    {"InverseLerp", 54, kLbVmNoInstruction, 1, 1, {0, 0}, 3, 3, {0, 1, 2}, {1, 1, 1}, kLbVmNoInput, 0.0f, false, Result::DivideByZero, nullptr, 4},
+    {"Step", 56, kLbVmNoInstruction, 1, 1, {0, 0}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
+    {"Truncate", 57, kLbVmNoInstruction, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
+    {"Mad", 22, kLbVmNoInstruction, 1, 1, {0, 0}, 3, 3, {0, 1, 2}, {1, 1, 1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, Mad::termsOf, 2},
+    {"DegToRad", 14, kLbVmNoInstruction, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 1},
+    {"RadToDeg", 15, kLbVmNoInstruction, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, nullptr, 1},
+    {"Tan", 11, kLbVmNoInstruction, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, Tan::termsOf, 16},
+    {"Exp2", 52, kLbVmNoInstruction, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, nullptr, 256},
+    {"Log10", 8, kLbVmNoInstruction, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::NonFinite, Log10::termsOf, 8},
+    {"ATan", 12, kLbVmNoInstruction, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
+    {"ATan2", 13, kLbVmNoInstruction, 1, 1, {0, 0}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
+    {"NormalizeRad", 16, kLbVmNoInstruction, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
+    {"NormalizeDeg", 17, kLbVmNoInstruction, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
 };
 } // namespace liberafx::vm_formula

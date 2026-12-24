@@ -127,16 +127,9 @@ bool LiberaFluid3DFinite3(float3 v)
 }
 
 // ---- Cell-force nodes: value noise with analytic derivatives (x value, yzw gradient).
-uint LiberaFluid3DHash(uint value)
-{
-    value ^= value >> 16u; value *= 0x7feb352du;
-    value ^= value >> 15u; value *= 0x846ca68bu;
-    return value ^ (value >> 16u);
-}
-
 float LiberaFluid3DCorner(int3 cell, uint seed)
 {
-    uint value = LiberaFluid3DHash(uint(cell.x) ^ LiberaFluid3DHash(uint(cell.y) ^ LiberaFluid3DHash(uint(cell.z) ^ LiberaFluid3DHash(seed))));
+    uint value = LiberaGpuHash(uint(cell.x) ^ LiberaGpuHash(uint(cell.y) ^ LiberaGpuHash(uint(cell.z) ^ LiberaGpuHash(seed))));
     return float(value & 0x00ffffffu) / 8388607.5 - 1.0;
 }
 
@@ -217,7 +210,7 @@ float3 LiberaFluid3DAuthoredForce(int3 cell, float density, float temperature)
             LIBERA_LOOP for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z + 0.5)) break;
-                uint seed = LiberaFluid3DHash(uint(noise.y) ^ uint(octave));
+                uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 float3 q = animated * frequency;
                 float4 nx = LiberaFluid3DNoise(q, seed);
                 float4 ny = LiberaFluid3DNoise(q, seed ^ 0x9e3779b9u);

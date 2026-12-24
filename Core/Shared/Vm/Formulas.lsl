@@ -1,15 +1,18 @@
 // #395: the one source of the VM's operations. Each formula is written here once; Tools/Write-VmFormulas.py makes from it
 //   Core/Source/Vm/LbVmFormulas.generated.h                         for the CPU VM (Core)
 //   Core/Shared/Shaders/GpuShared/VmFormulas.generated.lsl          for the GPU VM (every engine's shaders)
-// Never edit those two. After a change here run the tool, then `LiberaFxConverter shaders`; the CI refuses old files.
+//   Converter/Gpu/VmFormulas.generated.cs                           for the nodes without a GPU instruction of their own
+// Never edit those three. After a change here run the tool, then `LiberaFxConverter shaders`; the CI refuses old files.
 //
 // The language is the portable shader language (docs/design/shader-sdk.md). A function of floats is one lane: both VMs run it for
 // each lane of a vector. A function of float4 (or float3) is for whole vectors; a node with fewer lanes gives 0 for the others.
 // Above each function:
 //   operation NAME: id of the CPU node (of float4: the nodes for 2, 3 and 4 lanes); the GPU instruction has the same name in
-//              Editor/Assets/Vm/Operations.json
+//              Editor/Assets/Vm/Operations.json. `no node`: only the GPU has the operation as one
+//   gpu:       for a node without a GPU instruction. `formula`: the converter makes it of other instructions, so the function is one
+//              expression. `none`: only the CPU has the node
 //   packet:    the parameters in the order of the GPU instruction's operands, if it is another order. NAME = NUMBER: the
-//              instruction has no such operand, and the GPU always calculates with that number
+//              instruction has no such operand, and the GPU always calculates with that number. (LOW, HIGH): one operand, a float2
 //   shared:    the last parameter, when the node has one number of it for all lanes of a vector
 //   allowed:   the inputs that have a result, besides that every input is finite. Else the CPU stops with an error and the GPU gives 0
 //   error:     which error the CPU then gives: InvalidArgument (also when this line is missing), DivideByZero or NonFinite
@@ -287,4 +290,108 @@ float LiberaFormulaEase(float t, float type)
     else if (place >= 1.0 / 2.75) { place = place - 1.5 / 2.75; rise = 0.75; }
     float value = 7.5625 * place * place + rise;
     return k == 28 ? 1.0 - value : (k == 29 ? value : (first ? (1.0 - value) * 0.5 : (1.0 + value) * 0.5));
+}
+
+// From one range to another, not limited to it. A range without width has no result.
+// operation Remap: no node
+// packet: x, (low, high), (toLow, toHigh)
+// allowed: low != high
+// error: DivideByZero
+// terms: abs(toLow) + abs((x - low) / (high - low)) * (abs(toLow) + abs(toHigh))
+// tolerance: 8
+float LiberaFormulaRemap(float x, float low, float high, float toLow, float toHigh) { return toLow + (x - low) / (high - low) * (toHigh - toLow); }
+
+// operation InverseLerp: node 54
+// gpu: formula
+// allowed: low != high && abs(high - low) <= 3.4028234e38
+// error: DivideByZero
+// tolerance: 4
+float LiberaFormulaInverseLerp(float x, float low, float high) { return (x - low) / (high - low); }
+
+// operation Step: node 56
+// gpu: formula
+// result: finite
+// tolerance: 0
+float LiberaFormulaStep(float x, float edge) { return x < edge ? 0.0 : 1.0; }
+
+// operation Truncate: node 57
+// gpu: formula
+// result: finite
+// tolerance: 0
+float LiberaFormulaTruncate(float x) { return trunc(x); }
+
+// operation Mad: node 22
+// gpu: formula
+// terms: abs(x * y) + abs(z)
+// tolerance: 2
+float LiberaFormulaMad(float x, float y, float z) { return x * y + z; }
+
+// operation DegToRad: node 14
+// gpu: formula
+// result: finite
+// tolerance: 1
+float LiberaFormulaDegToRad(float x) { return x * 0.0174532924; }
+
+// operation RadToDeg: node 15
+// gpu: formula
+// tolerance: 1
+float LiberaFormulaRadToDeg(float x) { return x * 57.2957764; }
+
+// Near its poles a tangent grows with its square, and so does the card's error.
+// operation Tan: node 11
+// gpu: formula
+// precision: double
+// terms: abs(x) > 65536.0 ? 3.0e38 : 1.0 + LiberaMathTan(x) * LiberaMathTan(x)
+// tolerance: 16
+float LiberaFormulaTan(float x) { return LiberaMathTan(x); }
+
+// operation Exp2: node 52
+// gpu: formula
+// precision: double
+// tolerance: 256
+float LiberaFormulaExp2(float x) { return LiberaMathExp2(x); }
+
+// operation Log10: node 8
+// gpu: formula
+// precision: double
+// allowed: x > 0.0
+// error: NonFinite
+// result: finite
+// terms: 1.0
+// tolerance: 8
+float LiberaFormulaLog10(float x) { return LiberaMathLog10(x); }
+
+// operation ATan: node 12
+// gpu: none
+// precision: double
+// result: finite
+// tolerance: 0
+float LiberaFormulaATan(float x) { return LiberaMathAtan(x); }
+
+// operation ATan2: node 13
+// gpu: none
+// precision: double
+// result: finite
+// tolerance: 0
+float LiberaFormulaATan2(float y, float x) { return LiberaMathAtan2(y, x); }
+
+// From -pi (included) to pi.
+// operation NormalizeRad: node 16
+// gpu: none
+// result: finite
+// tolerance: 0
+float LiberaFormulaNormalizeRad(float x)
+{
+    float rest = LiberaFormulaMod(x, 6.28318548);
+    return rest >= 3.14159274 ? rest - 6.28318548 : (rest < -3.14159274 ? rest + 6.28318548 : rest);
+}
+
+// operation NormalizeDeg: node 17
+// gpu: none
+// result: finite
+// tolerance: 0
+float LiberaFormulaNormalizeDeg(float x)
+{
+    float rest = LiberaFormulaMod(x, 360.0);
+    return rest >= 180.0 ? rest - 360.0 : (rest < -180.0 ? rest + 360.0 : rest);
 }

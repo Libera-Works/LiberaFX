@@ -77,8 +77,13 @@ public static partial class GpuRenderGraph
             t.Output(t.Emit(output.Type, link.Operator.Descriptor.Op, [.. inputs.Select(input => t.Input(input.Port, input.Type))]));
         }
         private static Action<Translation> Constant(double value) => t => t.Output(t.Scalar(value));
-        /// <summary>Scales by a constant (Degrees to Radians and back).</summary>
-        private static Action<Translation> Scale(double factor) => t => t.Output(t.Emit(GpuOp.Mul, t.Input("a"), t.Scalar(factor)));
+        /// <summary>#395: a node whose formula the GPU has no instruction for; its input ports are a, b, c.</summary>
+        private static void VmFormula(Translation t)
+        {
+            var inputs = Enumerable.Range(0, VmFormulas.InputCount(t.Name)).Select(index => t.Input($"{(char)('a' + index)}")).ToArray();
+            t.Output(VmFormulas.Make(t.Name, inputs, (op, number, values) => op == GpuOp.Constant ? t.Scalar(number)
+                : t.Emit(op is GpuOp.LessThan or GpuOp.GreaterThan ? GpuType.Bool : t.Type, op, values)));
+        }
         private static Action<Translation> Uniform(string name, GpuType type) => t => t.Output(t.Builder.Emit(GpuOp.ReadUniform, type, uniform: name));
 
         /// <summary>Not in a Custom Topology of GPU particles, whose kernel has no such uniforms.</summary>
@@ -109,35 +114,9 @@ public static partial class GpuRenderGraph
             }, "LogicRuntimeSelectFloat", "LogicRuntimeSelectVector2", "LogicRuntimeSelectVector3", "LogicRuntimeSelectVector4", "LogicRuntimeSelectColor");
             Add(Constant(Math.PI), "PI");
             Add(Constant(2 * Math.PI), "TwoPI");
-            Add(Scale(Math.PI / 180), "DegToRad");
-            Add(Scale(180 / Math.PI), "RadToDeg");
-            Add(t => t.Output(t.Emit(GpuOp.Div, t.Emit(GpuOp.Sin, t.Input("a")), t.Emit(GpuOp.Cos, t.Input("a")))), "Tan");
-            Add(t =>
-            {
-                var value = t.Input("a");
-                var positive = t.Emit(GpuType.Bool, GpuOp.GreaterThan, value, t.Scalar(0));
-                t.Output(t.Emit(GpuOp.Select, positive, t.Emit(GpuOp.Floor, value), t.Emit(GpuOp.Ceil, value)));
-            }, "Truncate");
-            Add(t =>
-            {
-                var start = t.Input("b");
-                var part = t.Emit(GpuOp.Sub, t.Input("a"), start);
-                t.Output(t.Emit(GpuOp.Div, part, t.Emit(GpuOp.Sub, t.Input("c"), start)));
-            }, "InverseLerp");
-            Add(t =>
-            {
-                var below = t.Emit(GpuType.Bool, GpuOp.LessThan, t.Input("a"), t.Input("b"));
-                t.Output(t.Emit(GpuOp.Select, below, t.Scalar(0), t.Scalar(1)));
-            }, "Step");
+            // #395: Core/Shared/Vm/Formulas.lsl says what these are, for the CPU and here.
+            foreach (var name in (string[])["DegToRad", "RadToDeg", "Tan", "Truncate", "InverseLerp", "Step", "Exp2", "Log10", "Floor", "Mad"]) Add(VmFormula, name);
             Add(t => t.Output(t.Emit(GpuType.Float, GpuOp.Ease, t.Input("t", GpuType.Float), t.Scalar(t.Default("type", 1)[0]))), "Ease");
-            Add(t => t.Output(t.Emit(GpuOp.Pow, t.Builder.Constant(t.Type, Enumerable.Repeat(2d, Width(t.Type)).ToArray()), t.Input("a"))), "Exp2");
-            Add(t => t.Output(t.Emit(GpuOp.Mul, t.Emit(GpuOp.Log, t.Input("a")), t.Scalar(1 / Math.Log(10)))), "Log10");
-            Add(t =>
-            {
-                var step = t.Input("b");
-                t.Output(t.Emit(GpuOp.Mul, t.Emit(GpuOp.Floor, t.Emit(GpuOp.Div, t.Input("a"), step)), step));
-            }, "Floor");
-            Add(t => t.Output(t.Emit(GpuOp.Add, t.Emit(GpuOp.Mul, t.Input("a"), t.Input("b")), t.Input("c"))), "Mad");
 
             Add(Curve, "FloatFCurve");
             AddKernelNodes(Add);

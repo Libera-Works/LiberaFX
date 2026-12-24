@@ -2,7 +2,7 @@
 // kind tiles: the hash wraps its cell at the scale, for each axis. All numbers that move a cell are whole or a short
 // binary fraction, so both edges of a picture give the same bits. Hash values are divided by powers of two only: compilers
 // turn a division by a constant into a multiplication, which is exact for those. No hardware sine or integer remainder.
-// Needs GpuShared/LiberaMath.lsl. Compiled as C++ by liberafx_pixel_noise_tests.
+// Needs GpuShared/LiberaMath.lsl and Random.lsl. Compiled as C++ by liberafx_pixel_noise_tests.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 LIBERA_DECLARATIONS
 
@@ -14,12 +14,7 @@ LIBERA_DECLARATIONS
 uint LiberaNoiseHash(float2 cell, float2 period, uint seed)
 {
     float2 wrapped = cell - floor((cell + 0.5) / period) * period;
-    uint h = (uint(wrapped.x) * 0x8da6b343u) ^ (uint(wrapped.y) * 0xd8163841u) ^ (seed * 0x9e3779b9u);
-    h = h ^ (h >> 16u);
-    h = h * 0x7feb352du;
-    h = h ^ (h >> 15u);
-    h = h * 0x846ca68bu;
-    return h ^ (h >> 16u);
+    return LiberaGpuHash((uint(wrapped.x) * 0x8da6b343u) ^ (uint(wrapped.y) * 0xd8163841u) ^ (seed * 0x9e3779b9u));
 }
 float LiberaNoiseUnit(uint h) { return float(h >> 8u) / 16777216.0; }
 float2 LiberaNoisePair(uint h) { return float2(float(h & 65535u), float(h >> 16u)) / 65536.0; }

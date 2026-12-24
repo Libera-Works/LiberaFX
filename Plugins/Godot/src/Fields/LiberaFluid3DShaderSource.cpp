@@ -416,8 +416,9 @@ vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), Liber
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -537,11 +538,11 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+)LFX"
+R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
-)LFX"
-R"LFX(    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
@@ -791,11 +792,11 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
-    if (primitive == 1u)
+)LFX"
+R"LFX(    if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
-)LFX"
-R"LFX(        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
     if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
@@ -1057,9 +1058,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
-                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
 )LFX"
-R"LFX(            vec3 delta = core - p;
+R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
+            vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
@@ -1297,9 +1298,9 @@ R"LFX(            vec3 delta = core - p;
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
-            float tangentLength = length(tangent);
 )LFX"
-R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+R"LFX(            float tangentLength = length(tangent);
+            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -1627,16 +1628,9 @@ bool LiberaFluid3DFinite3(vec3 v)
 }
 
 // ---- Cell-force nodes: value noise with analytic derivatives (x value, yzw gradient).
-uint LiberaFluid3DHash(uint value)
-{
-    value ^= value >> 16u; value *= 0x7feb352du;
-    value ^= value >> 15u; value *= 0x846ca68bu;
-    return value ^ (value >> 16u);
-}
-
 float LiberaFluid3DCorner(ivec3 cell, uint seed)
 {
-    uint value = LiberaFluid3DHash(uint(cell.x) ^ LiberaFluid3DHash(uint(cell.y) ^ LiberaFluid3DHash(uint(cell.z) ^ LiberaFluid3DHash(seed))));
+    uint value = LiberaGpuHash(uint(cell.x) ^ LiberaGpuHash(uint(cell.y) ^ LiberaGpuHash(uint(cell.z) ^ LiberaGpuHash(seed))));
     return float(value & 0x00ffffffu) / 8388607.5 - 1.0;
 }
 
@@ -1717,7 +1711,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z + 0.5)) break;
-                uint seed = LiberaFluid3DHash(uint(noise.y) ^ uint(octave));
+                uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 q = animated * frequency;
                 vec4 nx = LiberaFluid3DNoise(q, seed);
                 vec4 ny = LiberaFluid3DNoise(q, seed ^ 0x9e3779b9u);
@@ -1856,12 +1850,12 @@ void ApplyForcesMain(uvec3 id)
     if (weight > 0.0) v = mix(v, pc.SourceVelocity.xyz, weight);
     if (model == 2u)
     {
-)LFX"
-R"LFX(        float speed = length(v);
+        float speed = length(v);
         float limit = pc.Time.w;
         if (speed > limit) v *= limit / speed;
     }
-    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
+)LFX"
+R"LFX(    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
 // Read0 velocity, Read1 state. Writes x divergence, y 1 where pressure is solved (water: liquid cells).
@@ -2507,8 +2501,9 @@ vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), Liber
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -2628,11 +2623,11 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+)LFX"
+R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
-)LFX"
-R"LFX(    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
@@ -2882,11 +2877,11 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
-    if (primitive == 1u)
+)LFX"
+R"LFX(    if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
-)LFX"
-R"LFX(        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
     if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
@@ -3148,9 +3143,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
-                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
 )LFX"
-R"LFX(            vec3 delta = core - p;
+R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
+            vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
@@ -3388,9 +3383,9 @@ R"LFX(            vec3 delta = core - p;
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
-            float tangentLength = length(tangent);
 )LFX"
-R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+R"LFX(            float tangentLength = length(tangent);
+            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -3718,16 +3713,9 @@ bool LiberaFluid3DFinite3(vec3 v)
 }
 
 // ---- Cell-force nodes: value noise with analytic derivatives (x value, yzw gradient).
-uint LiberaFluid3DHash(uint value)
-{
-    value ^= value >> 16u; value *= 0x7feb352du;
-    value ^= value >> 15u; value *= 0x846ca68bu;
-    return value ^ (value >> 16u);
-}
-
 float LiberaFluid3DCorner(ivec3 cell, uint seed)
 {
-    uint value = LiberaFluid3DHash(uint(cell.x) ^ LiberaFluid3DHash(uint(cell.y) ^ LiberaFluid3DHash(uint(cell.z) ^ LiberaFluid3DHash(seed))));
+    uint value = LiberaGpuHash(uint(cell.x) ^ LiberaGpuHash(uint(cell.y) ^ LiberaGpuHash(uint(cell.z) ^ LiberaGpuHash(seed))));
     return float(value & 0x00ffffffu) / 8388607.5 - 1.0;
 }
 
@@ -3808,7 +3796,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z + 0.5)) break;
-                uint seed = LiberaFluid3DHash(uint(noise.y) ^ uint(octave));
+                uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 q = animated * frequency;
                 vec4 nx = LiberaFluid3DNoise(q, seed);
                 vec4 ny = LiberaFluid3DNoise(q, seed ^ 0x9e3779b9u);
@@ -3947,12 +3935,12 @@ void ApplyForcesMain(uvec3 id)
     if (weight > 0.0) v = mix(v, pc.SourceVelocity.xyz, weight);
     if (model == 2u)
     {
-)LFX"
-R"LFX(        float speed = length(v);
+        float speed = length(v);
         float limit = pc.Time.w;
         if (speed > limit) v *= limit / speed;
     }
-    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
+)LFX"
+R"LFX(    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
 // Read0 velocity, Read1 state. Writes x divergence, y 1 where pressure is solved (water: liquid cells).
@@ -4598,8 +4586,9 @@ vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), Liber
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -4719,11 +4708,11 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+)LFX"
+R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
-)LFX"
-R"LFX(    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
@@ -4973,11 +4962,11 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
-    if (primitive == 1u)
+)LFX"
+R"LFX(    if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
-)LFX"
-R"LFX(        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
     if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
@@ -5239,9 +5228,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
-                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
 )LFX"
-R"LFX(            vec3 delta = core - p;
+R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
+            vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
@@ -5479,9 +5468,9 @@ R"LFX(            vec3 delta = core - p;
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
-            float tangentLength = length(tangent);
 )LFX"
-R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+R"LFX(            float tangentLength = length(tangent);
+            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -5809,16 +5798,9 @@ bool LiberaFluid3DFinite3(vec3 v)
 }
 
 // ---- Cell-force nodes: value noise with analytic derivatives (x value, yzw gradient).
-uint LiberaFluid3DHash(uint value)
-{
-    value ^= value >> 16u; value *= 0x7feb352du;
-    value ^= value >> 15u; value *= 0x846ca68bu;
-    return value ^ (value >> 16u);
-}
-
 float LiberaFluid3DCorner(ivec3 cell, uint seed)
 {
-    uint value = LiberaFluid3DHash(uint(cell.x) ^ LiberaFluid3DHash(uint(cell.y) ^ LiberaFluid3DHash(uint(cell.z) ^ LiberaFluid3DHash(seed))));
+    uint value = LiberaGpuHash(uint(cell.x) ^ LiberaGpuHash(uint(cell.y) ^ LiberaGpuHash(uint(cell.z) ^ LiberaGpuHash(seed))));
     return float(value & 0x00ffffffu) / 8388607.5 - 1.0;
 }
 
@@ -5899,7 +5881,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z + 0.5)) break;
-                uint seed = LiberaFluid3DHash(uint(noise.y) ^ uint(octave));
+                uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 q = animated * frequency;
                 vec4 nx = LiberaFluid3DNoise(q, seed);
                 vec4 ny = LiberaFluid3DNoise(q, seed ^ 0x9e3779b9u);
@@ -6038,12 +6020,12 @@ void ApplyForcesMain(uvec3 id)
     if (weight > 0.0) v = mix(v, pc.SourceVelocity.xyz, weight);
     if (model == 2u)
     {
-)LFX"
-R"LFX(        float speed = length(v);
+        float speed = length(v);
         float limit = pc.Time.w;
         if (speed > limit) v *= limit / speed;
     }
-    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
+)LFX"
+R"LFX(    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
 // Read0 velocity, Read1 state. Writes x divergence, y 1 where pressure is solved (water: liquid cells).
@@ -6689,8 +6671,9 @@ vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), Liber
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -6810,11 +6793,11 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+)LFX"
+R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
-)LFX"
-R"LFX(    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
@@ -7064,11 +7047,11 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
-    if (primitive == 1u)
+)LFX"
+R"LFX(    if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
-)LFX"
-R"LFX(        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
     if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
@@ -7330,9 +7313,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
-                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
 )LFX"
-R"LFX(            vec3 delta = core - p;
+R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
+            vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
@@ -7570,9 +7553,9 @@ R"LFX(            vec3 delta = core - p;
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
-            float tangentLength = length(tangent);
 )LFX"
-R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+R"LFX(            float tangentLength = length(tangent);
+            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -7900,16 +7883,9 @@ bool LiberaFluid3DFinite3(vec3 v)
 }
 
 // ---- Cell-force nodes: value noise with analytic derivatives (x value, yzw gradient).
-uint LiberaFluid3DHash(uint value)
-{
-    value ^= value >> 16u; value *= 0x7feb352du;
-    value ^= value >> 15u; value *= 0x846ca68bu;
-    return value ^ (value >> 16u);
-}
-
 float LiberaFluid3DCorner(ivec3 cell, uint seed)
 {
-    uint value = LiberaFluid3DHash(uint(cell.x) ^ LiberaFluid3DHash(uint(cell.y) ^ LiberaFluid3DHash(uint(cell.z) ^ LiberaFluid3DHash(seed))));
+    uint value = LiberaGpuHash(uint(cell.x) ^ LiberaGpuHash(uint(cell.y) ^ LiberaGpuHash(uint(cell.z) ^ LiberaGpuHash(seed))));
     return float(value & 0x00ffffffu) / 8388607.5 - 1.0;
 }
 
@@ -7990,7 +7966,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z + 0.5)) break;
-                uint seed = LiberaFluid3DHash(uint(noise.y) ^ uint(octave));
+                uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 q = animated * frequency;
                 vec4 nx = LiberaFluid3DNoise(q, seed);
                 vec4 ny = LiberaFluid3DNoise(q, seed ^ 0x9e3779b9u);
@@ -8129,12 +8105,12 @@ void ApplyForcesMain(uvec3 id)
     if (weight > 0.0) v = mix(v, pc.SourceVelocity.xyz, weight);
     if (model == 2u)
     {
-)LFX"
-R"LFX(        float speed = length(v);
+        float speed = length(v);
         float limit = pc.Time.w;
         if (speed > limit) v *= limit / speed;
     }
-    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
+)LFX"
+R"LFX(    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
 // Read0 velocity, Read1 state. Writes x divergence, y 1 where pressure is solved (water: liquid cells).
@@ -8780,8 +8756,9 @@ vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), Liber
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -8901,11 +8878,11 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+)LFX"
+R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
-)LFX"
-R"LFX(    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
@@ -9155,11 +9132,11 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
-    if (primitive == 1u)
+)LFX"
+R"LFX(    if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
-)LFX"
-R"LFX(        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
     if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
@@ -9421,9 +9398,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
-                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
 )LFX"
-R"LFX(            vec3 delta = core - p;
+R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
+            vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
@@ -9661,9 +9638,9 @@ R"LFX(            vec3 delta = core - p;
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
-            float tangentLength = length(tangent);
 )LFX"
-R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+R"LFX(            float tangentLength = length(tangent);
+            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -9991,16 +9968,9 @@ bool LiberaFluid3DFinite3(vec3 v)
 }
 
 // ---- Cell-force nodes: value noise with analytic derivatives (x value, yzw gradient).
-uint LiberaFluid3DHash(uint value)
-{
-    value ^= value >> 16u; value *= 0x7feb352du;
-    value ^= value >> 15u; value *= 0x846ca68bu;
-    return value ^ (value >> 16u);
-}
-
 float LiberaFluid3DCorner(ivec3 cell, uint seed)
 {
-    uint value = LiberaFluid3DHash(uint(cell.x) ^ LiberaFluid3DHash(uint(cell.y) ^ LiberaFluid3DHash(uint(cell.z) ^ LiberaFluid3DHash(seed))));
+    uint value = LiberaGpuHash(uint(cell.x) ^ LiberaGpuHash(uint(cell.y) ^ LiberaGpuHash(uint(cell.z) ^ LiberaGpuHash(seed))));
     return float(value & 0x00ffffffu) / 8388607.5 - 1.0;
 }
 
@@ -10081,7 +10051,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z + 0.5)) break;
-                uint seed = LiberaFluid3DHash(uint(noise.y) ^ uint(octave));
+                uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 q = animated * frequency;
                 vec4 nx = LiberaFluid3DNoise(q, seed);
                 vec4 ny = LiberaFluid3DNoise(q, seed ^ 0x9e3779b9u);
@@ -10220,12 +10190,12 @@ void ApplyForcesMain(uvec3 id)
     if (weight > 0.0) v = mix(v, pc.SourceVelocity.xyz, weight);
     if (model == 2u)
     {
-)LFX"
-R"LFX(        float speed = length(v);
+        float speed = length(v);
         float limit = pc.Time.w;
         if (speed > limit) v *= limit / speed;
     }
-    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
+)LFX"
+R"LFX(    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
 // Read0 velocity, Read1 state. Writes x divergence, y 1 where pressure is solved (water: liquid cells).
@@ -10871,8 +10841,9 @@ vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), Liber
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -10992,11 +10963,11 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+)LFX"
+R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
-)LFX"
-R"LFX(    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
@@ -11246,11 +11217,11 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
-    if (primitive == 1u)
+)LFX"
+R"LFX(    if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
-)LFX"
-R"LFX(        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
     if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
@@ -11512,9 +11483,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
-                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
 )LFX"
-R"LFX(            vec3 delta = core - p;
+R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
+            vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
@@ -11752,9 +11723,9 @@ R"LFX(            vec3 delta = core - p;
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
-            float tangentLength = length(tangent);
 )LFX"
-R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+R"LFX(            float tangentLength = length(tangent);
+            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -12082,16 +12053,9 @@ bool LiberaFluid3DFinite3(vec3 v)
 }
 
 // ---- Cell-force nodes: value noise with analytic derivatives (x value, yzw gradient).
-uint LiberaFluid3DHash(uint value)
-{
-    value ^= value >> 16u; value *= 0x7feb352du;
-    value ^= value >> 15u; value *= 0x846ca68bu;
-    return value ^ (value >> 16u);
-}
-
 float LiberaFluid3DCorner(ivec3 cell, uint seed)
 {
-    uint value = LiberaFluid3DHash(uint(cell.x) ^ LiberaFluid3DHash(uint(cell.y) ^ LiberaFluid3DHash(uint(cell.z) ^ LiberaFluid3DHash(seed))));
+    uint value = LiberaGpuHash(uint(cell.x) ^ LiberaGpuHash(uint(cell.y) ^ LiberaGpuHash(uint(cell.z) ^ LiberaGpuHash(seed))));
     return float(value & 0x00ffffffu) / 8388607.5 - 1.0;
 }
 
@@ -12172,7 +12136,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z + 0.5)) break;
-                uint seed = LiberaFluid3DHash(uint(noise.y) ^ uint(octave));
+                uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 q = animated * frequency;
                 vec4 nx = LiberaFluid3DNoise(q, seed);
                 vec4 ny = LiberaFluid3DNoise(q, seed ^ 0x9e3779b9u);
@@ -12311,12 +12275,12 @@ void ApplyForcesMain(uvec3 id)
     if (weight > 0.0) v = mix(v, pc.SourceVelocity.xyz, weight);
     if (model == 2u)
     {
-)LFX"
-R"LFX(        float speed = length(v);
+        float speed = length(v);
         float limit = pc.Time.w;
         if (speed > limit) v *= limit / speed;
     }
-    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
+)LFX"
+R"LFX(    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
 // Read0 velocity, Read1 state. Writes x divergence, y 1 where pressure is solved (water: liquid cells).
@@ -12962,8 +12926,9 @@ vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), Liber
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -13083,11 +13048,11 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+)LFX"
+R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
-)LFX"
-R"LFX(    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
@@ -13337,11 +13302,11 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
-    if (primitive == 1u)
+)LFX"
+R"LFX(    if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
-)LFX"
-R"LFX(        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
     if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
@@ -13603,9 +13568,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
-                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
 )LFX"
-R"LFX(            vec3 delta = core - p;
+R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
+            vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
@@ -13843,9 +13808,9 @@ R"LFX(            vec3 delta = core - p;
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
-            float tangentLength = length(tangent);
 )LFX"
-R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+R"LFX(            float tangentLength = length(tangent);
+            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -14173,16 +14138,9 @@ bool LiberaFluid3DFinite3(vec3 v)
 }
 
 // ---- Cell-force nodes: value noise with analytic derivatives (x value, yzw gradient).
-uint LiberaFluid3DHash(uint value)
-{
-    value ^= value >> 16u; value *= 0x7feb352du;
-    value ^= value >> 15u; value *= 0x846ca68bu;
-    return value ^ (value >> 16u);
-}
-
 float LiberaFluid3DCorner(ivec3 cell, uint seed)
 {
-    uint value = LiberaFluid3DHash(uint(cell.x) ^ LiberaFluid3DHash(uint(cell.y) ^ LiberaFluid3DHash(uint(cell.z) ^ LiberaFluid3DHash(seed))));
+    uint value = LiberaGpuHash(uint(cell.x) ^ LiberaGpuHash(uint(cell.y) ^ LiberaGpuHash(uint(cell.z) ^ LiberaGpuHash(seed))));
     return float(value & 0x00ffffffu) / 8388607.5 - 1.0;
 }
 
@@ -14263,7 +14221,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z + 0.5)) break;
-                uint seed = LiberaFluid3DHash(uint(noise.y) ^ uint(octave));
+                uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 q = animated * frequency;
                 vec4 nx = LiberaFluid3DNoise(q, seed);
                 vec4 ny = LiberaFluid3DNoise(q, seed ^ 0x9e3779b9u);
@@ -14402,12 +14360,12 @@ void ApplyForcesMain(uvec3 id)
     if (weight > 0.0) v = mix(v, pc.SourceVelocity.xyz, weight);
     if (model == 2u)
     {
-)LFX"
-R"LFX(        float speed = length(v);
+        float speed = length(v);
         float limit = pc.Time.w;
         if (speed > limit) v *= limit / speed;
     }
-    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
+)LFX"
+R"LFX(    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
 // Read0 velocity, Read1 state. Writes x divergence, y 1 where pressure is solved (water: liquid cells).
@@ -15053,8 +15011,9 @@ vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), Liber
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -15174,11 +15133,11 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+)LFX"
+R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
-)LFX"
-R"LFX(    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
@@ -15428,11 +15387,11 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
-    if (primitive == 1u)
+)LFX"
+R"LFX(    if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
-)LFX"
-R"LFX(        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
     if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
@@ -15694,9 +15653,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
-                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
 )LFX"
-R"LFX(            vec3 delta = core - p;
+R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
+            vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
@@ -15934,9 +15893,9 @@ R"LFX(            vec3 delta = core - p;
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
-            float tangentLength = length(tangent);
 )LFX"
-R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+R"LFX(            float tangentLength = length(tangent);
+            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -16264,16 +16223,9 @@ bool LiberaFluid3DFinite3(vec3 v)
 }
 
 // ---- Cell-force nodes: value noise with analytic derivatives (x value, yzw gradient).
-uint LiberaFluid3DHash(uint value)
-{
-    value ^= value >> 16u; value *= 0x7feb352du;
-    value ^= value >> 15u; value *= 0x846ca68bu;
-    return value ^ (value >> 16u);
-}
-
 float LiberaFluid3DCorner(ivec3 cell, uint seed)
 {
-    uint value = LiberaFluid3DHash(uint(cell.x) ^ LiberaFluid3DHash(uint(cell.y) ^ LiberaFluid3DHash(uint(cell.z) ^ LiberaFluid3DHash(seed))));
+    uint value = LiberaGpuHash(uint(cell.x) ^ LiberaGpuHash(uint(cell.y) ^ LiberaGpuHash(uint(cell.z) ^ LiberaGpuHash(seed))));
     return float(value & 0x00ffffffu) / 8388607.5 - 1.0;
 }
 
@@ -16354,7 +16306,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z + 0.5)) break;
-                uint seed = LiberaFluid3DHash(uint(noise.y) ^ uint(octave));
+                uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 q = animated * frequency;
                 vec4 nx = LiberaFluid3DNoise(q, seed);
                 vec4 ny = LiberaFluid3DNoise(q, seed ^ 0x9e3779b9u);
@@ -16493,12 +16445,12 @@ void ApplyForcesMain(uvec3 id)
     if (weight > 0.0) v = mix(v, pc.SourceVelocity.xyz, weight);
     if (model == 2u)
     {
-)LFX"
-R"LFX(        float speed = length(v);
+        float speed = length(v);
         float limit = pc.Time.w;
         if (speed > limit) v *= limit / speed;
     }
-    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
+)LFX"
+R"LFX(    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
 // Read0 velocity, Read1 state. Writes x divergence, y 1 where pressure is solved (water: liquid cells).
@@ -17144,8 +17096,9 @@ vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), Liber
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -17265,11 +17218,11 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+)LFX"
+R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
-)LFX"
-R"LFX(    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
@@ -17519,11 +17472,11 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
-    if (primitive == 1u)
+)LFX"
+R"LFX(    if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
-)LFX"
-R"LFX(        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
     if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
@@ -17785,9 +17738,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
-                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
 )LFX"
-R"LFX(            vec3 delta = core - p;
+R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
+            vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
@@ -18025,9 +17978,9 @@ R"LFX(            vec3 delta = core - p;
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
-            float tangentLength = length(tangent);
 )LFX"
-R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+R"LFX(            float tangentLength = length(tangent);
+            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -18355,16 +18308,9 @@ bool LiberaFluid3DFinite3(vec3 v)
 }
 
 // ---- Cell-force nodes: value noise with analytic derivatives (x value, yzw gradient).
-uint LiberaFluid3DHash(uint value)
-{
-    value ^= value >> 16u; value *= 0x7feb352du;
-    value ^= value >> 15u; value *= 0x846ca68bu;
-    return value ^ (value >> 16u);
-}
-
 float LiberaFluid3DCorner(ivec3 cell, uint seed)
 {
-    uint value = LiberaFluid3DHash(uint(cell.x) ^ LiberaFluid3DHash(uint(cell.y) ^ LiberaFluid3DHash(uint(cell.z) ^ LiberaFluid3DHash(seed))));
+    uint value = LiberaGpuHash(uint(cell.x) ^ LiberaGpuHash(uint(cell.y) ^ LiberaGpuHash(uint(cell.z) ^ LiberaGpuHash(seed))));
     return float(value & 0x00ffffffu) / 8388607.5 - 1.0;
 }
 
@@ -18445,7 +18391,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z + 0.5)) break;
-                uint seed = LiberaFluid3DHash(uint(noise.y) ^ uint(octave));
+                uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 q = animated * frequency;
                 vec4 nx = LiberaFluid3DNoise(q, seed);
                 vec4 ny = LiberaFluid3DNoise(q, seed ^ 0x9e3779b9u);
@@ -18584,12 +18530,12 @@ void ApplyForcesMain(uvec3 id)
     if (weight > 0.0) v = mix(v, pc.SourceVelocity.xyz, weight);
     if (model == 2u)
     {
-)LFX"
-R"LFX(        float speed = length(v);
+        float speed = length(v);
         float limit = pc.Time.w;
         if (speed > limit) v *= limit / speed;
     }
-    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
+)LFX"
+R"LFX(    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
 // Read0 velocity, Read1 state. Writes x divergence, y 1 where pressure is solved (water: liquid cells).
@@ -19235,8 +19181,9 @@ vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), Liber
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -19356,11 +19303,11 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+)LFX"
+R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
-)LFX"
-R"LFX(    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
@@ -19610,11 +19557,11 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
-    if (primitive == 1u)
+)LFX"
+R"LFX(    if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
-)LFX"
-R"LFX(        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
     if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
@@ -19876,9 +19823,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
-                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
 )LFX"
-R"LFX(            vec3 delta = core - p;
+R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
+            vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
@@ -20116,9 +20063,9 @@ R"LFX(            vec3 delta = core - p;
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
-            float tangentLength = length(tangent);
 )LFX"
-R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+R"LFX(            float tangentLength = length(tangent);
+            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -20446,16 +20393,9 @@ bool LiberaFluid3DFinite3(vec3 v)
 }
 
 // ---- Cell-force nodes: value noise with analytic derivatives (x value, yzw gradient).
-uint LiberaFluid3DHash(uint value)
-{
-    value ^= value >> 16u; value *= 0x7feb352du;
-    value ^= value >> 15u; value *= 0x846ca68bu;
-    return value ^ (value >> 16u);
-}
-
 float LiberaFluid3DCorner(ivec3 cell, uint seed)
 {
-    uint value = LiberaFluid3DHash(uint(cell.x) ^ LiberaFluid3DHash(uint(cell.y) ^ LiberaFluid3DHash(uint(cell.z) ^ LiberaFluid3DHash(seed))));
+    uint value = LiberaGpuHash(uint(cell.x) ^ LiberaGpuHash(uint(cell.y) ^ LiberaGpuHash(uint(cell.z) ^ LiberaGpuHash(seed))));
     return float(value & 0x00ffffffu) / 8388607.5 - 1.0;
 }
 
@@ -20536,7 +20476,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z + 0.5)) break;
-                uint seed = LiberaFluid3DHash(uint(noise.y) ^ uint(octave));
+                uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 q = animated * frequency;
                 vec4 nx = LiberaFluid3DNoise(q, seed);
                 vec4 ny = LiberaFluid3DNoise(q, seed ^ 0x9e3779b9u);
@@ -20675,12 +20615,12 @@ void ApplyForcesMain(uvec3 id)
     if (weight > 0.0) v = mix(v, pc.SourceVelocity.xyz, weight);
     if (model == 2u)
     {
-)LFX"
-R"LFX(        float speed = length(v);
+        float speed = length(v);
         float limit = pc.Time.w;
         if (speed > limit) v *= limit / speed;
     }
-    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
+)LFX"
+R"LFX(    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
 // Read0 velocity, Read1 state. Writes x divergence, y 1 where pressure is solved (water: liquid cells).
@@ -21326,8 +21266,9 @@ vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), Liber
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -21447,11 +21388,11 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+)LFX"
+R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
-)LFX"
-R"LFX(    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
@@ -21701,11 +21642,11 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
-    if (primitive == 1u)
+)LFX"
+R"LFX(    if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
-)LFX"
-R"LFX(        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
     if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
@@ -21967,9 +21908,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
-                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
 )LFX"
-R"LFX(            vec3 delta = core - p;
+R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
+            vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
@@ -22207,9 +22148,9 @@ R"LFX(            vec3 delta = core - p;
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
-            float tangentLength = length(tangent);
 )LFX"
-R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+R"LFX(            float tangentLength = length(tangent);
+            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -22537,16 +22478,9 @@ bool LiberaFluid3DFinite3(vec3 v)
 }
 
 // ---- Cell-force nodes: value noise with analytic derivatives (x value, yzw gradient).
-uint LiberaFluid3DHash(uint value)
-{
-    value ^= value >> 16u; value *= 0x7feb352du;
-    value ^= value >> 15u; value *= 0x846ca68bu;
-    return value ^ (value >> 16u);
-}
-
 float LiberaFluid3DCorner(ivec3 cell, uint seed)
 {
-    uint value = LiberaFluid3DHash(uint(cell.x) ^ LiberaFluid3DHash(uint(cell.y) ^ LiberaFluid3DHash(uint(cell.z) ^ LiberaFluid3DHash(seed))));
+    uint value = LiberaGpuHash(uint(cell.x) ^ LiberaGpuHash(uint(cell.y) ^ LiberaGpuHash(uint(cell.z) ^ LiberaGpuHash(seed))));
     return float(value & 0x00ffffffu) / 8388607.5 - 1.0;
 }
 
@@ -22627,7 +22561,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z + 0.5)) break;
-                uint seed = LiberaFluid3DHash(uint(noise.y) ^ uint(octave));
+                uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 q = animated * frequency;
                 vec4 nx = LiberaFluid3DNoise(q, seed);
                 vec4 ny = LiberaFluid3DNoise(q, seed ^ 0x9e3779b9u);
@@ -22766,12 +22700,12 @@ void ApplyForcesMain(uvec3 id)
     if (weight > 0.0) v = mix(v, pc.SourceVelocity.xyz, weight);
     if (model == 2u)
     {
-)LFX"
-R"LFX(        float speed = length(v);
+        float speed = length(v);
         float limit = pc.Time.w;
         if (speed > limit) v *= limit / speed;
     }
-    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
+)LFX"
+R"LFX(    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
 // Read0 velocity, Read1 state. Writes x divergence, y 1 where pressure is solved (water: liquid cells).
@@ -23417,8 +23351,9 @@ vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), Liber
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -23538,11 +23473,11 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+)LFX"
+R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
-)LFX"
-R"LFX(    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
@@ -23792,11 +23727,11 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
-    if (primitive == 1u)
+)LFX"
+R"LFX(    if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
-)LFX"
-R"LFX(        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
     if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
@@ -24058,9 +23993,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
-                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
 )LFX"
-R"LFX(            vec3 delta = core - p;
+R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
+            vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
@@ -24298,9 +24233,9 @@ R"LFX(            vec3 delta = core - p;
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
-            float tangentLength = length(tangent);
 )LFX"
-R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+R"LFX(            float tangentLength = length(tangent);
+            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -24628,16 +24563,9 @@ bool LiberaFluid3DFinite3(vec3 v)
 }
 
 // ---- Cell-force nodes: value noise with analytic derivatives (x value, yzw gradient).
-uint LiberaFluid3DHash(uint value)
-{
-    value ^= value >> 16u; value *= 0x7feb352du;
-    value ^= value >> 15u; value *= 0x846ca68bu;
-    return value ^ (value >> 16u);
-}
-
 float LiberaFluid3DCorner(ivec3 cell, uint seed)
 {
-    uint value = LiberaFluid3DHash(uint(cell.x) ^ LiberaFluid3DHash(uint(cell.y) ^ LiberaFluid3DHash(uint(cell.z) ^ LiberaFluid3DHash(seed))));
+    uint value = LiberaGpuHash(uint(cell.x) ^ LiberaGpuHash(uint(cell.y) ^ LiberaGpuHash(uint(cell.z) ^ LiberaGpuHash(seed))));
     return float(value & 0x00ffffffu) / 8388607.5 - 1.0;
 }
 
@@ -24718,7 +24646,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z + 0.5)) break;
-                uint seed = LiberaFluid3DHash(uint(noise.y) ^ uint(octave));
+                uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 q = animated * frequency;
                 vec4 nx = LiberaFluid3DNoise(q, seed);
                 vec4 ny = LiberaFluid3DNoise(q, seed ^ 0x9e3779b9u);
@@ -24857,12 +24785,12 @@ void ApplyForcesMain(uvec3 id)
     if (weight > 0.0) v = mix(v, pc.SourceVelocity.xyz, weight);
     if (model == 2u)
     {
-)LFX"
-R"LFX(        float speed = length(v);
+        float speed = length(v);
         float limit = pc.Time.w;
         if (speed > limit) v *= limit / speed;
     }
-    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
+)LFX"
+R"LFX(    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
 // Read0 velocity, Read1 state. Writes x divergence, y 1 where pressure is solved (water: liquid cells).
@@ -25508,8 +25436,9 @@ vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), Liber
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -25629,11 +25558,11 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+)LFX"
+R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
-)LFX"
-R"LFX(    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
@@ -25883,11 +25812,11 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
-    if (primitive == 1u)
+)LFX"
+R"LFX(    if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
-)LFX"
-R"LFX(        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
     if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
@@ -26149,9 +26078,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
-                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
 )LFX"
-R"LFX(            vec3 delta = core - p;
+R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
+            vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
@@ -26389,9 +26318,9 @@ R"LFX(            vec3 delta = core - p;
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
-            float tangentLength = length(tangent);
 )LFX"
-R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+R"LFX(            float tangentLength = length(tangent);
+            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -26719,16 +26648,9 @@ bool LiberaFluid3DFinite3(vec3 v)
 }
 
 // ---- Cell-force nodes: value noise with analytic derivatives (x value, yzw gradient).
-uint LiberaFluid3DHash(uint value)
-{
-    value ^= value >> 16u; value *= 0x7feb352du;
-    value ^= value >> 15u; value *= 0x846ca68bu;
-    return value ^ (value >> 16u);
-}
-
 float LiberaFluid3DCorner(ivec3 cell, uint seed)
 {
-    uint value = LiberaFluid3DHash(uint(cell.x) ^ LiberaFluid3DHash(uint(cell.y) ^ LiberaFluid3DHash(uint(cell.z) ^ LiberaFluid3DHash(seed))));
+    uint value = LiberaGpuHash(uint(cell.x) ^ LiberaGpuHash(uint(cell.y) ^ LiberaGpuHash(uint(cell.z) ^ LiberaGpuHash(seed))));
     return float(value & 0x00ffffffu) / 8388607.5 - 1.0;
 }
 
@@ -26809,7 +26731,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
             for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z + 0.5)) break;
-                uint seed = LiberaFluid3DHash(uint(noise.y) ^ uint(octave));
+                uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 q = animated * frequency;
                 vec4 nx = LiberaFluid3DNoise(q, seed);
                 vec4 ny = LiberaFluid3DNoise(q, seed ^ 0x9e3779b9u);
@@ -26948,12 +26870,12 @@ void ApplyForcesMain(uvec3 id)
     if (weight > 0.0) v = mix(v, pc.SourceVelocity.xyz, weight);
     if (model == 2u)
     {
-)LFX"
-R"LFX(        float speed = length(v);
+        float speed = length(v);
         float limit = pc.Time.w;
         if (speed > limit) v *= limit / speed;
     }
-    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
+)LFX"
+R"LFX(    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
 // Read0 velocity, Read1 state. Writes x divergence, y 1 where pressure is solved (water: liquid cells).

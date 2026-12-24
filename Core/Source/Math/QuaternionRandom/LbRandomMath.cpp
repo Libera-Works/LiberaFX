@@ -8,18 +8,17 @@ namespace liberafx::math
 auto randomUnit(std::uint32_t seed, std::uint32_t sampleIndex, std::uint32_t stream) noexcept -> double
 {
     // 24 bits, so the value is the same in a binary32 GPU register (#213).
-    return static_cast<double>(randomWord(seed, sampleIndex, stream) >> 8) * (1.0 / 16777216.0);
+    return static_cast<double>(random_rule::LiberaRandomUnit(seed, sampleIndex, stream));
 }
 
 auto instanceSystemSeed(std::uint32_t systemSeed, std::uint32_t instanceSeed) noexcept -> std::uint32_t
 {
-    return randomWord(systemSeed, instanceSeed, kLbInstanceSeedStream);
+    return random_rule::LiberaInstanceSystemSeed(systemSeed, instanceSeed);
 }
 
 auto particleSeed(std::uint32_t systemSeed, std::uint64_t id) noexcept -> std::uint32_t
 {
-    return randomWord(systemSeed ^ static_cast<std::uint32_t>(id >> 32), static_cast<std::uint32_t>(id),
-        kLbParticleSeedStream) >> 8;
+    return random_rule::LiberaParticleSeed(systemSeed ^ static_cast<std::uint32_t>(id >> 32), static_cast<std::uint32_t>(id));
 }
 
 auto randomInteger(std::uint32_t seed, std::uint32_t sampleIndex, std::int32_t low, std::int32_t high,

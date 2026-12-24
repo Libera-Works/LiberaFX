@@ -16,7 +16,7 @@ add_test(NAME liberafx_pixel_shader_current
     COMMAND "${CMAKE_COMMAND}" -DCHECK=1 -P "${CMAKE_CURRENT_SOURCE_DIR}/Source/Procedural/PixelShaderCpp.cmake")
 # #357, #348 the noises and tiles of the image nodes (Procedural/PixelNoise.lsl, PixelTiles.lsl), compiled as C++ from the shader source.
 include("${CMAKE_CURRENT_SOURCE_DIR}/Source/Gpu/LslToCpp.cmake")
-foreach(shader GpuShared/LiberaMath Procedural/PixelNoise Procedural/PixelTiles)
+foreach(shader GpuShared/LiberaMath GpuShared/Random Procedural/PixelNoise Procedural/PixelTiles)
     get_filename_component(name "${shader}" NAME)
     liberafx_lsl_to_cpp("${CMAKE_CURRENT_SOURCE_DIR}/Shared/Shaders/${shader}.lsl"
         "${CMAKE_CURRENT_BINARY_DIR}/generated/pixel-noise/${name}.lsl.inl")

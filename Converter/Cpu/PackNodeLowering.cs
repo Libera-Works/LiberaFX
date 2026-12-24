@@ -130,12 +130,10 @@ internal static class PackNodeLowering
                     var t = Node("Saturate", 1, ("a", Divide(Subtract(v[2], v[0]), Subtract(v[1], v[0]))));
                     return Multiply(Multiply(t, t), Subtract(Number(3), Multiply(Number(2), t)));
                 case GpuOp.Remap:
-                    var (start, target) = (Lane(v[1], 0), Lane(v[2], 0));
                     // An empty source range gives 0, not the target's start.
                     if (v[1].Constant is { } range && (float)range[0] == (float)range[1]) return Number(0);
-                    var length = Subtract(Lane(v[1], 1), start);
-                    var mapped = Add(target, Multiply(Divide(Subtract(v[0], start), length), Subtract(Lane(v[2], 1), target)));
-                    return v[1].Constant is null ? Multiply(mapped, NotZero(length)) : mapped;
+                    var mapped = VmFormula("Remap", v[0], Lane(v[1], 0), Lane(v[1], 1), Lane(v[2], 0), Lane(v[2], 1));
+                    return v[1].Constant is null ? Multiply(mapped, NotZero(Subtract(Lane(v[1], 1), Lane(v[1], 0)))) : mapped;
                 case GpuOp.Ease:
                     var ease = _builder.Node("Ease", Role(), ("type", "enum:74305ac1-91b2-4c33-8d44-00000000013a", EaseType(v[1].Constant![0])));
                     _builder.Wire(v[0].Source, ease, "t");
@@ -146,6 +144,10 @@ internal static class PackNodeLowering
                 default: throw new InvalidDataException($"'{node.Name}' ({link.Name}): '{op}' has no node on the CPU.");
             }
         }
+
+        /// <summary>#395: an operation that is no node, by its formula in Core/Shared/Vm/Formulas.lsl.</summary>
+        private Value VmFormula(string name, params Value[] numbers) => VmFormulas.Make(name, numbers, (op, number, values) =>
+            Make(new() { Op = op, Type = op is GpuOp.LessThan or GpuOp.GreaterThan ? GpuType.Bool : GpuType.Float, Value = [number] }, values));
 
         /// <summary>A number that is no type is Linear, on both sides.</summary>
         private static int EaseType(double type) => Math.Round(type, MidpointRounding.AwayFromZero) is >= 0 and <= 30 and var known ? (int)known : 0;

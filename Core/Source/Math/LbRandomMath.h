@@ -6,8 +6,8 @@
 
 namespace liberafx::math
 {
-// #213: the one random rule of LIBERA FX, shared value for value by the CPU (here), the GPU interpreter
-// (Core/Shared/Shaders/GpuShared/Random.lsl) and the tools, through the C ABI (libera_random_*, #291).
+// #213: the one random rule of LIBERA FX. Its one source is Core/Shared/Shaders/GpuShared/Random.lsl, for the GPU interpreter
+// and, as LbRandom.generated.h, for the CPU (#395); the tools ask the C ABI (libera_random_*, #291).
 // Integer arithmetic only (unsigned 32-bit, wrapping); see docs/design/shared-random.md.
 //   word(seed, sample, stream) = mix(seed ^ mix(sample + 0x9e3779b9) ^ mix(stream + 0x85ebca6b))
 //   unit(seed, sample, stream) = (word >> 8) * 2^-24, in [0, 1), exact in binary32 and binary64
@@ -31,7 +31,6 @@ auto randomSpherePoint(std::uint32_t seed, std::uint32_t sampleIndex, std::uint3
 // An instance's system Seed (#213): the authored system Seed (CPU Particle Seed, GPU program Seed) mixed with the
 // instance seed (docs/design/game-seed.md), so instances vary and
 // the same instance seed repeats. The GPU mixes its EmitterSeed uniform the same way.
-inline constexpr std::uint32_t kLbInstanceSeedStream = 0x494e5354u;
 auto instanceSystemSeed(std::uint32_t systemSeed, std::uint32_t instanceSeed) noexcept -> std::uint32_t;
 // A spawned instance's own number from the generator pool's 64-bit spawn seed (its slot and container).
 constexpr auto instanceSeedOf(std::uint64_t spawnSeed) noexcept -> std::uint32_t
@@ -48,7 +47,6 @@ constexpr auto spawnedInstanceSeed(std::uint64_t spawnSeed, std::uint32_t seedOf
 
 // A particle's Seed: 24 bits (exact in a binary32 register), from the system Seed and the particle's id, the 1-based
 // order of its birth in the system. The GPU computes the same number for the same birth order.
-inline constexpr std::uint32_t kLbParticleSeedStream = 0x53454544u;
 auto particleSeed(std::uint32_t systemSeed, std::uint64_t id) noexcept -> std::uint32_t;
 // Built-in draws of a particle use these Sample Indices with the particle's Seed (reserved; a Random node never
 // needs them): the emitter shape (streams 0-2), the Point Set sample (stream 3 × stream setting + 0..2) and the

@@ -406,8 +406,9 @@ vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), Liber
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -536,9 +537,9 @@ void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDeriv
     n.x += w * v;
     n.yzw += w * g + v * weightDerivatives;
 }
-// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 )LFX"
-R"LFX(// the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
+R"LFX(// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
+// the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
 // expressions and order, so n0, n1 and n2 equal three separate calls.
 void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
 {
@@ -795,11 +796,11 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
     return p.y;
 }
 
-float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
+)LFX"
+R"LFX(float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
-)LFX"
-R"LFX(    if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
+    if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
     if (op == 2u || (op == 5u && k <= 0.0)) return max(a, b);
     if (op == 3u)
     {
@@ -1055,12 +1056,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (shell > 0.0 && shell < reach)
             {
                 // A shell: strongest halfway through the band [reach - shell, reach].
-                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
+)LFX"
+R"LFX(                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-)LFX"
-R"LFX(            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
             else if (mode > 0.5) push = pushAxis;
             else if (gap > 0.0) push = delta / gap;
             else push = LiberaWorldFieldNormalize(at - p);
@@ -1295,13 +1296,13 @@ R"LFX(            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxi
     else if (kind == 8u)
     {
         // Fluid Field: the engines' fluid grids; velocities and temperatures add, the strongest density is the influence.
-       for (uint i = 0u; i < count; ++i)
+)LFX"
+R"LFX(       for (uint i = 0u; i < count; ++i)
         {
             vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-)LFX"
-R"LFX(            fluidDensity = max(fluidDensity, v.w);
+            fluidDensity = max(fluidDensity, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -1570,11 +1571,11 @@ vec2 LiberaFluidConfinement0(ivec2 cell)
         abs(LiberaFluidCurl0(cell + ivec2(1, 0))) - abs(LiberaFluidCurl0(cell - ivec2(1, 0))),
         abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
     float magnitude = length(gradient);
-    vec2 direction = gradient / max(magnitude, 0.000001);
+)LFX"
+R"LFX(    vec2 direction = gradient / max(magnitude, 0.000001);
     // N cross (0,0,curl). Cell-size scaling keeps the user coefficient independent of grid resolution.
     return pc.Grid.w * min(cellSize.x, cellSize.y) *
-)LFX"
-R"LFX(        LiberaFluidCurl0(cell) * vec2(direction.y, -direction.x);
+        LiberaFluidCurl0(cell) * vec2(direction.y, -direction.x);
 }
 float LiberaFluidSourceWeight(ivec2 cell)
 {
@@ -1824,12 +1825,12 @@ void ApplyForcesMain(uvec3 id)
     if (LiberaFluidModelId() == 1)
         velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
     else if (LiberaFluidModelId() == 3)
-        velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
+)LFX"
+R"LFX(        velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
     else
         velocity.y += pc.Grid.z * pc.Force.z * density;
     velocity += pc.Grid.z * LiberaFluidConfinement0(cell);
-)LFX"
-R"LFX(    velocity += pc.Grid.z * LiberaFluidAuthoredForce(cell, LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).z : density,
+    velocity += pc.Grid.z * LiberaFluidAuthoredForce(cell, LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).z : density,
         LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).y : 0.0);
     velocity += pc.Grid.z * LiberaFluidWorldForce(cell);
     _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
@@ -2100,13 +2101,13 @@ void RenderColorMain(uvec3 id)
     {
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
-    }
+)LFX"
+R"LFX(    }
     else if (LiberaFluidModelId() == 2)
     {
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
-)LFX"
-R"LFX(        alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
+        alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 3)
@@ -2533,8 +2534,9 @@ vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), Liber
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -2663,9 +2665,9 @@ void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDeriv
     n.x += w * v;
     n.yzw += w * g + v * weightDerivatives;
 }
-// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 )LFX"
-R"LFX(// the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
+R"LFX(// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
+// the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
 // expressions and order, so n0, n1 and n2 equal three separate calls.
 void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
 {
@@ -2922,11 +2924,11 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
     return p.y;
 }
 
-float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
+)LFX"
+R"LFX(float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
-)LFX"
-R"LFX(    if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
+    if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
     if (op == 2u || (op == 5u && k <= 0.0)) return max(a, b);
     if (op == 3u)
     {
@@ -3182,12 +3184,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (shell > 0.0 && shell < reach)
             {
                 // A shell: strongest halfway through the band [reach - shell, reach].
-                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
+)LFX"
+R"LFX(                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-)LFX"
-R"LFX(            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
             else if (mode > 0.5) push = pushAxis;
             else if (gap > 0.0) push = delta / gap;
             else push = LiberaWorldFieldNormalize(at - p);
@@ -3422,13 +3424,13 @@ R"LFX(            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxi
     else if (kind == 8u)
     {
         // Fluid Field: the engines' fluid grids; velocities and temperatures add, the strongest density is the influence.
-       for (uint i = 0u; i < count; ++i)
+)LFX"
+R"LFX(       for (uint i = 0u; i < count; ++i)
         {
             vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-)LFX"
-R"LFX(            fluidDensity = max(fluidDensity, v.w);
+            fluidDensity = max(fluidDensity, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -3697,11 +3699,11 @@ vec2 LiberaFluidConfinement0(ivec2 cell)
         abs(LiberaFluidCurl0(cell + ivec2(1, 0))) - abs(LiberaFluidCurl0(cell - ivec2(1, 0))),
         abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
     float magnitude = length(gradient);
-    vec2 direction = gradient / max(magnitude, 0.000001);
+)LFX"
+R"LFX(    vec2 direction = gradient / max(magnitude, 0.000001);
     // N cross (0,0,curl). Cell-size scaling keeps the user coefficient independent of grid resolution.
     return pc.Grid.w * min(cellSize.x, cellSize.y) *
-)LFX"
-R"LFX(        LiberaFluidCurl0(cell) * vec2(direction.y, -direction.x);
+        LiberaFluidCurl0(cell) * vec2(direction.y, -direction.x);
 }
 float LiberaFluidSourceWeight(ivec2 cell)
 {
@@ -3951,12 +3953,12 @@ void ApplyForcesMain(uvec3 id)
     if (LiberaFluidModelId() == 1)
         velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
     else if (LiberaFluidModelId() == 3)
-        velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
+)LFX"
+R"LFX(        velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
     else
         velocity.y += pc.Grid.z * pc.Force.z * density;
     velocity += pc.Grid.z * LiberaFluidConfinement0(cell);
-)LFX"
-R"LFX(    velocity += pc.Grid.z * LiberaFluidAuthoredForce(cell, LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).z : density,
+    velocity += pc.Grid.z * LiberaFluidAuthoredForce(cell, LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).z : density,
         LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).y : 0.0);
     velocity += pc.Grid.z * LiberaFluidWorldForce(cell);
     _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
@@ -4227,13 +4229,13 @@ void RenderColorMain(uvec3 id)
     {
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
-    }
+)LFX"
+R"LFX(    }
     else if (LiberaFluidModelId() == 2)
     {
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
-)LFX"
-R"LFX(        alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
+        alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 3)
@@ -4660,8 +4662,9 @@ vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), Liber
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -4790,9 +4793,9 @@ void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDeriv
     n.x += w * v;
     n.yzw += w * g + v * weightDerivatives;
 }
-// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 )LFX"
-R"LFX(// the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
+R"LFX(// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
+// the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
 // expressions and order, so n0, n1 and n2 equal three separate calls.
 void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
 {
@@ -5049,11 +5052,11 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
     return p.y;
 }
 
-float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
+)LFX"
+R"LFX(float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
-)LFX"
-R"LFX(    if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
+    if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
     if (op == 2u || (op == 5u && k <= 0.0)) return max(a, b);
     if (op == 3u)
     {
@@ -5309,12 +5312,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (shell > 0.0 && shell < reach)
             {
                 // A shell: strongest halfway through the band [reach - shell, reach].
-                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
+)LFX"
+R"LFX(                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-)LFX"
-R"LFX(            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
             else if (mode > 0.5) push = pushAxis;
             else if (gap > 0.0) push = delta / gap;
             else push = LiberaWorldFieldNormalize(at - p);
@@ -5549,13 +5552,13 @@ R"LFX(            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxi
     else if (kind == 8u)
     {
         // Fluid Field: the engines' fluid grids; velocities and temperatures add, the strongest density is the influence.
-       for (uint i = 0u; i < count; ++i)
+)LFX"
+R"LFX(       for (uint i = 0u; i < count; ++i)
         {
             vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-)LFX"
-R"LFX(            fluidDensity = max(fluidDensity, v.w);
+            fluidDensity = max(fluidDensity, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -5824,11 +5827,11 @@ vec2 LiberaFluidConfinement0(ivec2 cell)
         abs(LiberaFluidCurl0(cell + ivec2(1, 0))) - abs(LiberaFluidCurl0(cell - ivec2(1, 0))),
         abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
     float magnitude = length(gradient);
-    vec2 direction = gradient / max(magnitude, 0.000001);
+)LFX"
+R"LFX(    vec2 direction = gradient / max(magnitude, 0.000001);
     // N cross (0,0,curl). Cell-size scaling keeps the user coefficient independent of grid resolution.
     return pc.Grid.w * min(cellSize.x, cellSize.y) *
-)LFX"
-R"LFX(        LiberaFluidCurl0(cell) * vec2(direction.y, -direction.x);
+        LiberaFluidCurl0(cell) * vec2(direction.y, -direction.x);
 }
 float LiberaFluidSourceWeight(ivec2 cell)
 {
@@ -6078,12 +6081,12 @@ void ApplyForcesMain(uvec3 id)
     if (LiberaFluidModelId() == 1)
         velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
     else if (LiberaFluidModelId() == 3)
-        velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
+)LFX"
+R"LFX(        velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
     else
         velocity.y += pc.Grid.z * pc.Force.z * density;
     velocity += pc.Grid.z * LiberaFluidConfinement0(cell);
-)LFX"
-R"LFX(    velocity += pc.Grid.z * LiberaFluidAuthoredForce(cell, LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).z : density,
+    velocity += pc.Grid.z * LiberaFluidAuthoredForce(cell, LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).z : density,
         LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).y : 0.0);
     velocity += pc.Grid.z * LiberaFluidWorldForce(cell);
     _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
@@ -6354,13 +6357,13 @@ void RenderColorMain(uvec3 id)
     {
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
-    }
+)LFX"
+R"LFX(    }
     else if (LiberaFluidModelId() == 2)
     {
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
-)LFX"
-R"LFX(        alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
+        alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 3)
@@ -6787,8 +6790,9 @@ vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), Liber
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -6917,9 +6921,9 @@ void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDeriv
     n.x += w * v;
     n.yzw += w * g + v * weightDerivatives;
 }
-// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 )LFX"
-R"LFX(// the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
+R"LFX(// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
+// the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
 // expressions and order, so n0, n1 and n2 equal three separate calls.
 void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
 {
@@ -7176,11 +7180,11 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
     return p.y;
 }
 
-float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
+)LFX"
+R"LFX(float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
-)LFX"
-R"LFX(    if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
+    if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
     if (op == 2u || (op == 5u && k <= 0.0)) return max(a, b);
     if (op == 3u)
     {
@@ -7436,12 +7440,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (shell > 0.0 && shell < reach)
             {
                 // A shell: strongest halfway through the band [reach - shell, reach].
-                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
+)LFX"
+R"LFX(                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-)LFX"
-R"LFX(            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
             else if (mode > 0.5) push = pushAxis;
             else if (gap > 0.0) push = delta / gap;
             else push = LiberaWorldFieldNormalize(at - p);
@@ -7676,13 +7680,13 @@ R"LFX(            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxi
     else if (kind == 8u)
     {
         // Fluid Field: the engines' fluid grids; velocities and temperatures add, the strongest density is the influence.
-       for (uint i = 0u; i < count; ++i)
+)LFX"
+R"LFX(       for (uint i = 0u; i < count; ++i)
         {
             vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-)LFX"
-R"LFX(            fluidDensity = max(fluidDensity, v.w);
+            fluidDensity = max(fluidDensity, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -7951,11 +7955,11 @@ vec2 LiberaFluidConfinement0(ivec2 cell)
         abs(LiberaFluidCurl0(cell + ivec2(1, 0))) - abs(LiberaFluidCurl0(cell - ivec2(1, 0))),
         abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
     float magnitude = length(gradient);
-    vec2 direction = gradient / max(magnitude, 0.000001);
+)LFX"
+R"LFX(    vec2 direction = gradient / max(magnitude, 0.000001);
     // N cross (0,0,curl). Cell-size scaling keeps the user coefficient independent of grid resolution.
     return pc.Grid.w * min(cellSize.x, cellSize.y) *
-)LFX"
-R"LFX(        LiberaFluidCurl0(cell) * vec2(direction.y, -direction.x);
+        LiberaFluidCurl0(cell) * vec2(direction.y, -direction.x);
 }
 float LiberaFluidSourceWeight(ivec2 cell)
 {
@@ -8205,12 +8209,12 @@ void ApplyForcesMain(uvec3 id)
     if (LiberaFluidModelId() == 1)
         velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
     else if (LiberaFluidModelId() == 3)
-        velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
+)LFX"
+R"LFX(        velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
     else
         velocity.y += pc.Grid.z * pc.Force.z * density;
     velocity += pc.Grid.z * LiberaFluidConfinement0(cell);
-)LFX"
-R"LFX(    velocity += pc.Grid.z * LiberaFluidAuthoredForce(cell, LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).z : density,
+    velocity += pc.Grid.z * LiberaFluidAuthoredForce(cell, LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).z : density,
         LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).y : 0.0);
     velocity += pc.Grid.z * LiberaFluidWorldForce(cell);
     _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
@@ -8481,13 +8485,13 @@ void RenderColorMain(uvec3 id)
     {
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
-    }
+)LFX"
+R"LFX(    }
     else if (LiberaFluidModelId() == 2)
     {
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
-)LFX"
-R"LFX(        alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
+        alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 3)
@@ -8914,8 +8918,9 @@ vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), Liber
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -9044,9 +9049,9 @@ void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDeriv
     n.x += w * v;
     n.yzw += w * g + v * weightDerivatives;
 }
-// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 )LFX"
-R"LFX(// the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
+R"LFX(// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
+// the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
 // expressions and order, so n0, n1 and n2 equal three separate calls.
 void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
 {
@@ -9303,11 +9308,11 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
     return p.y;
 }
 
-float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
+)LFX"
+R"LFX(float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
-)LFX"
-R"LFX(    if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
+    if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
     if (op == 2u || (op == 5u && k <= 0.0)) return max(a, b);
     if (op == 3u)
     {
@@ -9563,12 +9568,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (shell > 0.0 && shell < reach)
             {
                 // A shell: strongest halfway through the band [reach - shell, reach].
-                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
+)LFX"
+R"LFX(                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-)LFX"
-R"LFX(            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
             else if (mode > 0.5) push = pushAxis;
             else if (gap > 0.0) push = delta / gap;
             else push = LiberaWorldFieldNormalize(at - p);
@@ -9803,13 +9808,13 @@ R"LFX(            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxi
     else if (kind == 8u)
     {
         // Fluid Field: the engines' fluid grids; velocities and temperatures add, the strongest density is the influence.
-       for (uint i = 0u; i < count; ++i)
+)LFX"
+R"LFX(       for (uint i = 0u; i < count; ++i)
         {
             vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-)LFX"
-R"LFX(            fluidDensity = max(fluidDensity, v.w);
+            fluidDensity = max(fluidDensity, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -10078,11 +10083,11 @@ vec2 LiberaFluidConfinement0(ivec2 cell)
         abs(LiberaFluidCurl0(cell + ivec2(1, 0))) - abs(LiberaFluidCurl0(cell - ivec2(1, 0))),
         abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
     float magnitude = length(gradient);
-    vec2 direction = gradient / max(magnitude, 0.000001);
+)LFX"
+R"LFX(    vec2 direction = gradient / max(magnitude, 0.000001);
     // N cross (0,0,curl). Cell-size scaling keeps the user coefficient independent of grid resolution.
     return pc.Grid.w * min(cellSize.x, cellSize.y) *
-)LFX"
-R"LFX(        LiberaFluidCurl0(cell) * vec2(direction.y, -direction.x);
+        LiberaFluidCurl0(cell) * vec2(direction.y, -direction.x);
 }
 float LiberaFluidSourceWeight(ivec2 cell)
 {
@@ -10332,12 +10337,12 @@ void ApplyForcesMain(uvec3 id)
     if (LiberaFluidModelId() == 1)
         velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
     else if (LiberaFluidModelId() == 3)
-        velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
+)LFX"
+R"LFX(        velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
     else
         velocity.y += pc.Grid.z * pc.Force.z * density;
     velocity += pc.Grid.z * LiberaFluidConfinement0(cell);
-)LFX"
-R"LFX(    velocity += pc.Grid.z * LiberaFluidAuthoredForce(cell, LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).z : density,
+    velocity += pc.Grid.z * LiberaFluidAuthoredForce(cell, LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).z : density,
         LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).y : 0.0);
     velocity += pc.Grid.z * LiberaFluidWorldForce(cell);
     _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
@@ -10608,13 +10613,13 @@ void RenderColorMain(uvec3 id)
     {
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
-    }
+)LFX"
+R"LFX(    }
     else if (LiberaFluidModelId() == 2)
     {
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
-)LFX"
-R"LFX(        alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
+        alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 3)
@@ -11041,8 +11046,9 @@ vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), Liber
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -11171,9 +11177,9 @@ void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDeriv
     n.x += w * v;
     n.yzw += w * g + v * weightDerivatives;
 }
-// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 )LFX"
-R"LFX(// the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
+R"LFX(// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
+// the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
 // expressions and order, so n0, n1 and n2 equal three separate calls.
 void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
 {
@@ -11430,11 +11436,11 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
     return p.y;
 }
 
-float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
+)LFX"
+R"LFX(float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
-)LFX"
-R"LFX(    if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
+    if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
     if (op == 2u || (op == 5u && k <= 0.0)) return max(a, b);
     if (op == 3u)
     {
@@ -11690,12 +11696,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (shell > 0.0 && shell < reach)
             {
                 // A shell: strongest halfway through the band [reach - shell, reach].
-                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
+)LFX"
+R"LFX(                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-)LFX"
-R"LFX(            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
             else if (mode > 0.5) push = pushAxis;
             else if (gap > 0.0) push = delta / gap;
             else push = LiberaWorldFieldNormalize(at - p);
@@ -11930,13 +11936,13 @@ R"LFX(            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxi
     else if (kind == 8u)
     {
         // Fluid Field: the engines' fluid grids; velocities and temperatures add, the strongest density is the influence.
-       for (uint i = 0u; i < count; ++i)
+)LFX"
+R"LFX(       for (uint i = 0u; i < count; ++i)
         {
             vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-)LFX"
-R"LFX(            fluidDensity = max(fluidDensity, v.w);
+            fluidDensity = max(fluidDensity, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -12205,11 +12211,11 @@ vec2 LiberaFluidConfinement0(ivec2 cell)
         abs(LiberaFluidCurl0(cell + ivec2(1, 0))) - abs(LiberaFluidCurl0(cell - ivec2(1, 0))),
         abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
     float magnitude = length(gradient);
-    vec2 direction = gradient / max(magnitude, 0.000001);
+)LFX"
+R"LFX(    vec2 direction = gradient / max(magnitude, 0.000001);
     // N cross (0,0,curl). Cell-size scaling keeps the user coefficient independent of grid resolution.
     return pc.Grid.w * min(cellSize.x, cellSize.y) *
-)LFX"
-R"LFX(        LiberaFluidCurl0(cell) * vec2(direction.y, -direction.x);
+        LiberaFluidCurl0(cell) * vec2(direction.y, -direction.x);
 }
 float LiberaFluidSourceWeight(ivec2 cell)
 {
@@ -12459,12 +12465,12 @@ void ApplyForcesMain(uvec3 id)
     if (LiberaFluidModelId() == 1)
         velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
     else if (LiberaFluidModelId() == 3)
-        velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
+)LFX"
+R"LFX(        velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
     else
         velocity.y += pc.Grid.z * pc.Force.z * density;
     velocity += pc.Grid.z * LiberaFluidConfinement0(cell);
-)LFX"
-R"LFX(    velocity += pc.Grid.z * LiberaFluidAuthoredForce(cell, LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).z : density,
+    velocity += pc.Grid.z * LiberaFluidAuthoredForce(cell, LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).z : density,
         LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).y : 0.0);
     velocity += pc.Grid.z * LiberaFluidWorldForce(cell);
     _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
@@ -12735,13 +12741,13 @@ void RenderColorMain(uvec3 id)
     {
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
-    }
+)LFX"
+R"LFX(    }
     else if (LiberaFluidModelId() == 2)
     {
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
-)LFX"
-R"LFX(        alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
+        alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 3)
@@ -13168,8 +13174,9 @@ vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), Liber
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -13298,9 +13305,9 @@ void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDeriv
     n.x += w * v;
     n.yzw += w * g + v * weightDerivatives;
 }
-// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 )LFX"
-R"LFX(// the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
+R"LFX(// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
+// the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
 // expressions and order, so n0, n1 and n2 equal three separate calls.
 void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
 {
@@ -13557,11 +13564,11 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
     return p.y;
 }
 
-float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
+)LFX"
+R"LFX(float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
-)LFX"
-R"LFX(    if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
+    if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
     if (op == 2u || (op == 5u && k <= 0.0)) return max(a, b);
     if (op == 3u)
     {
@@ -13817,12 +13824,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (shell > 0.0 && shell < reach)
             {
                 // A shell: strongest halfway through the band [reach - shell, reach].
-                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
+)LFX"
+R"LFX(                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-)LFX"
-R"LFX(            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
             else if (mode > 0.5) push = pushAxis;
             else if (gap > 0.0) push = delta / gap;
             else push = LiberaWorldFieldNormalize(at - p);
@@ -14057,13 +14064,13 @@ R"LFX(            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxi
     else if (kind == 8u)
     {
         // Fluid Field: the engines' fluid grids; velocities and temperatures add, the strongest density is the influence.
-       for (uint i = 0u; i < count; ++i)
+)LFX"
+R"LFX(       for (uint i = 0u; i < count; ++i)
         {
             vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-)LFX"
-R"LFX(            fluidDensity = max(fluidDensity, v.w);
+            fluidDensity = max(fluidDensity, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -14332,11 +14339,11 @@ vec2 LiberaFluidConfinement0(ivec2 cell)
         abs(LiberaFluidCurl0(cell + ivec2(1, 0))) - abs(LiberaFluidCurl0(cell - ivec2(1, 0))),
         abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
     float magnitude = length(gradient);
-    vec2 direction = gradient / max(magnitude, 0.000001);
+)LFX"
+R"LFX(    vec2 direction = gradient / max(magnitude, 0.000001);
     // N cross (0,0,curl). Cell-size scaling keeps the user coefficient independent of grid resolution.
     return pc.Grid.w * min(cellSize.x, cellSize.y) *
-)LFX"
-R"LFX(        LiberaFluidCurl0(cell) * vec2(direction.y, -direction.x);
+        LiberaFluidCurl0(cell) * vec2(direction.y, -direction.x);
 }
 float LiberaFluidSourceWeight(ivec2 cell)
 {
@@ -14586,12 +14593,12 @@ void ApplyForcesMain(uvec3 id)
     if (LiberaFluidModelId() == 1)
         velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
     else if (LiberaFluidModelId() == 3)
-        velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
+)LFX"
+R"LFX(        velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
     else
         velocity.y += pc.Grid.z * pc.Force.z * density;
     velocity += pc.Grid.z * LiberaFluidConfinement0(cell);
-)LFX"
-R"LFX(    velocity += pc.Grid.z * LiberaFluidAuthoredForce(cell, LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).z : density,
+    velocity += pc.Grid.z * LiberaFluidAuthoredForce(cell, LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).z : density,
         LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).y : 0.0);
     velocity += pc.Grid.z * LiberaFluidWorldForce(cell);
     _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
@@ -14862,13 +14869,13 @@ void RenderColorMain(uvec3 id)
     {
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
-    }
+)LFX"
+R"LFX(    }
     else if (LiberaFluidModelId() == 2)
     {
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
-)LFX"
-R"LFX(        alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
+        alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 3)
@@ -15295,8 +15302,9 @@ vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), Liber
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -15425,9 +15433,9 @@ void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDeriv
     n.x += w * v;
     n.yzw += w * g + v * weightDerivatives;
 }
-// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 )LFX"
-R"LFX(// the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
+R"LFX(// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
+// the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
 // expressions and order, so n0, n1 and n2 equal three separate calls.
 void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
 {
@@ -15684,11 +15692,11 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
     return p.y;
 }
 
-float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
+)LFX"
+R"LFX(float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
-)LFX"
-R"LFX(    if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
+    if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
     if (op == 2u || (op == 5u && k <= 0.0)) return max(a, b);
     if (op == 3u)
     {
@@ -15944,12 +15952,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (shell > 0.0 && shell < reach)
             {
                 // A shell: strongest halfway through the band [reach - shell, reach].
-                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
+)LFX"
+R"LFX(                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-)LFX"
-R"LFX(            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
             else if (mode > 0.5) push = pushAxis;
             else if (gap > 0.0) push = delta / gap;
             else push = LiberaWorldFieldNormalize(at - p);
@@ -16184,13 +16192,13 @@ R"LFX(            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxi
     else if (kind == 8u)
     {
         // Fluid Field: the engines' fluid grids; velocities and temperatures add, the strongest density is the influence.
-       for (uint i = 0u; i < count; ++i)
+)LFX"
+R"LFX(       for (uint i = 0u; i < count; ++i)
         {
             vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-)LFX"
-R"LFX(            fluidDensity = max(fluidDensity, v.w);
+            fluidDensity = max(fluidDensity, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -16459,11 +16467,11 @@ vec2 LiberaFluidConfinement0(ivec2 cell)
         abs(LiberaFluidCurl0(cell + ivec2(1, 0))) - abs(LiberaFluidCurl0(cell - ivec2(1, 0))),
         abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
     float magnitude = length(gradient);
-    vec2 direction = gradient / max(magnitude, 0.000001);
+)LFX"
+R"LFX(    vec2 direction = gradient / max(magnitude, 0.000001);
     // N cross (0,0,curl). Cell-size scaling keeps the user coefficient independent of grid resolution.
     return pc.Grid.w * min(cellSize.x, cellSize.y) *
-)LFX"
-R"LFX(        LiberaFluidCurl0(cell) * vec2(direction.y, -direction.x);
+        LiberaFluidCurl0(cell) * vec2(direction.y, -direction.x);
 }
 float LiberaFluidSourceWeight(ivec2 cell)
 {
@@ -16713,12 +16721,12 @@ void ApplyForcesMain(uvec3 id)
     if (LiberaFluidModelId() == 1)
         velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
     else if (LiberaFluidModelId() == 3)
-        velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
+)LFX"
+R"LFX(        velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
     else
         velocity.y += pc.Grid.z * pc.Force.z * density;
     velocity += pc.Grid.z * LiberaFluidConfinement0(cell);
-)LFX"
-R"LFX(    velocity += pc.Grid.z * LiberaFluidAuthoredForce(cell, LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).z : density,
+    velocity += pc.Grid.z * LiberaFluidAuthoredForce(cell, LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).z : density,
         LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).y : 0.0);
     velocity += pc.Grid.z * LiberaFluidWorldForce(cell);
     _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
@@ -16989,13 +16997,13 @@ void RenderColorMain(uvec3 id)
     {
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
-    }
+)LFX"
+R"LFX(    }
     else if (LiberaFluidModelId() == 2)
     {
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
-)LFX"
-R"LFX(        alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
+        alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 3)
@@ -17422,8 +17430,9 @@ vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), Liber
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -17552,9 +17561,9 @@ void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDeriv
     n.x += w * v;
     n.yzw += w * g + v * weightDerivatives;
 }
-// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 )LFX"
-R"LFX(// the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
+R"LFX(// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
+// the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
 // expressions and order, so n0, n1 and n2 equal three separate calls.
 void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
 {
@@ -17811,11 +17820,11 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
     return p.y;
 }
 
-float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
+)LFX"
+R"LFX(float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
-)LFX"
-R"LFX(    if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
+    if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
     if (op == 2u || (op == 5u && k <= 0.0)) return max(a, b);
     if (op == 3u)
     {
@@ -18071,12 +18080,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (shell > 0.0 && shell < reach)
             {
                 // A shell: strongest halfway through the band [reach - shell, reach].
-                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
+)LFX"
+R"LFX(                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-)LFX"
-R"LFX(            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
             else if (mode > 0.5) push = pushAxis;
             else if (gap > 0.0) push = delta / gap;
             else push = LiberaWorldFieldNormalize(at - p);
@@ -18311,13 +18320,13 @@ R"LFX(            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxi
     else if (kind == 8u)
     {
         // Fluid Field: the engines' fluid grids; velocities and temperatures add, the strongest density is the influence.
-       for (uint i = 0u; i < count; ++i)
+)LFX"
+R"LFX(       for (uint i = 0u; i < count; ++i)
         {
             vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-)LFX"
-R"LFX(            fluidDensity = max(fluidDensity, v.w);
+            fluidDensity = max(fluidDensity, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -18586,11 +18595,11 @@ vec2 LiberaFluidConfinement0(ivec2 cell)
         abs(LiberaFluidCurl0(cell + ivec2(1, 0))) - abs(LiberaFluidCurl0(cell - ivec2(1, 0))),
         abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
     float magnitude = length(gradient);
-    vec2 direction = gradient / max(magnitude, 0.000001);
+)LFX"
+R"LFX(    vec2 direction = gradient / max(magnitude, 0.000001);
     // N cross (0,0,curl). Cell-size scaling keeps the user coefficient independent of grid resolution.
     return pc.Grid.w * min(cellSize.x, cellSize.y) *
-)LFX"
-R"LFX(        LiberaFluidCurl0(cell) * vec2(direction.y, -direction.x);
+        LiberaFluidCurl0(cell) * vec2(direction.y, -direction.x);
 }
 float LiberaFluidSourceWeight(ivec2 cell)
 {
@@ -18840,12 +18849,12 @@ void ApplyForcesMain(uvec3 id)
     if (LiberaFluidModelId() == 1)
         velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
     else if (LiberaFluidModelId() == 3)
-        velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
+)LFX"
+R"LFX(        velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
     else
         velocity.y += pc.Grid.z * pc.Force.z * density;
     velocity += pc.Grid.z * LiberaFluidConfinement0(cell);
-)LFX"
-R"LFX(    velocity += pc.Grid.z * LiberaFluidAuthoredForce(cell, LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).z : density,
+    velocity += pc.Grid.z * LiberaFluidAuthoredForce(cell, LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).z : density,
         LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).y : 0.0);
     velocity += pc.Grid.z * LiberaFluidWorldForce(cell);
     _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
@@ -19116,13 +19125,13 @@ void RenderColorMain(uvec3 id)
     {
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
-    }
+)LFX"
+R"LFX(    }
     else if (LiberaFluidModelId() == 2)
     {
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
-)LFX"
-R"LFX(        alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
+        alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 3)
@@ -19549,8 +19558,9 @@ vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), Liber
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -19679,9 +19689,9 @@ void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDeriv
     n.x += w * v;
     n.yzw += w * g + v * weightDerivatives;
 }
-// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 )LFX"
-R"LFX(// the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
+R"LFX(// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
+// the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
 // expressions and order, so n0, n1 and n2 equal three separate calls.
 void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
 {
@@ -19938,11 +19948,11 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
     return p.y;
 }
 
-float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
+)LFX"
+R"LFX(float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
-)LFX"
-R"LFX(    if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
+    if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
     if (op == 2u || (op == 5u && k <= 0.0)) return max(a, b);
     if (op == 3u)
     {
@@ -20198,12 +20208,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (shell > 0.0 && shell < reach)
             {
                 // A shell: strongest halfway through the band [reach - shell, reach].
-                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
+)LFX"
+R"LFX(                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-)LFX"
-R"LFX(            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
             else if (mode > 0.5) push = pushAxis;
             else if (gap > 0.0) push = delta / gap;
             else push = LiberaWorldFieldNormalize(at - p);
@@ -20438,13 +20448,13 @@ R"LFX(            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxi
     else if (kind == 8u)
     {
         // Fluid Field: the engines' fluid grids; velocities and temperatures add, the strongest density is the influence.
-       for (uint i = 0u; i < count; ++i)
+)LFX"
+R"LFX(       for (uint i = 0u; i < count; ++i)
         {
             vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-)LFX"
-R"LFX(            fluidDensity = max(fluidDensity, v.w);
+            fluidDensity = max(fluidDensity, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -20713,11 +20723,11 @@ vec2 LiberaFluidConfinement0(ivec2 cell)
         abs(LiberaFluidCurl0(cell + ivec2(1, 0))) - abs(LiberaFluidCurl0(cell - ivec2(1, 0))),
         abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
     float magnitude = length(gradient);
-    vec2 direction = gradient / max(magnitude, 0.000001);
+)LFX"
+R"LFX(    vec2 direction = gradient / max(magnitude, 0.000001);
     // N cross (0,0,curl). Cell-size scaling keeps the user coefficient independent of grid resolution.
     return pc.Grid.w * min(cellSize.x, cellSize.y) *
-)LFX"
-R"LFX(        LiberaFluidCurl0(cell) * vec2(direction.y, -direction.x);
+        LiberaFluidCurl0(cell) * vec2(direction.y, -direction.x);
 }
 float LiberaFluidSourceWeight(ivec2 cell)
 {
@@ -20967,12 +20977,12 @@ void ApplyForcesMain(uvec3 id)
     if (LiberaFluidModelId() == 1)
         velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
     else if (LiberaFluidModelId() == 3)
-        velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
+)LFX"
+R"LFX(        velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
     else
         velocity.y += pc.Grid.z * pc.Force.z * density;
     velocity += pc.Grid.z * LiberaFluidConfinement0(cell);
-)LFX"
-R"LFX(    velocity += pc.Grid.z * LiberaFluidAuthoredForce(cell, LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).z : density,
+    velocity += pc.Grid.z * LiberaFluidAuthoredForce(cell, LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).z : density,
         LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).y : 0.0);
     velocity += pc.Grid.z * LiberaFluidWorldForce(cell);
     _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
@@ -21243,13 +21253,13 @@ void RenderColorMain(uvec3 id)
     {
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
-    }
+)LFX"
+R"LFX(    }
     else if (LiberaFluidModelId() == 2)
     {
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
-)LFX"
-R"LFX(        alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
+        alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 3)
@@ -21676,8 +21686,9 @@ vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), Liber
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -21806,9 +21817,9 @@ void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDeriv
     n.x += w * v;
     n.yzw += w * g + v * weightDerivatives;
 }
-// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 )LFX"
-R"LFX(// the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
+R"LFX(// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
+// the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
 // expressions and order, so n0, n1 and n2 equal three separate calls.
 void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
 {
@@ -22065,11 +22076,11 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
     return p.y;
 }
 
-float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
+)LFX"
+R"LFX(float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
-)LFX"
-R"LFX(    if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
+    if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
     if (op == 2u || (op == 5u && k <= 0.0)) return max(a, b);
     if (op == 3u)
     {
@@ -22325,12 +22336,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (shell > 0.0 && shell < reach)
             {
                 // A shell: strongest halfway through the band [reach - shell, reach].
-                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
+)LFX"
+R"LFX(                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-)LFX"
-R"LFX(            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
             else if (mode > 0.5) push = pushAxis;
             else if (gap > 0.0) push = delta / gap;
             else push = LiberaWorldFieldNormalize(at - p);
@@ -22565,13 +22576,13 @@ R"LFX(            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxi
     else if (kind == 8u)
     {
         // Fluid Field: the engines' fluid grids; velocities and temperatures add, the strongest density is the influence.
-       for (uint i = 0u; i < count; ++i)
+)LFX"
+R"LFX(       for (uint i = 0u; i < count; ++i)
         {
             vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-)LFX"
-R"LFX(            fluidDensity = max(fluidDensity, v.w);
+            fluidDensity = max(fluidDensity, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -22840,11 +22851,11 @@ vec2 LiberaFluidConfinement0(ivec2 cell)
         abs(LiberaFluidCurl0(cell + ivec2(1, 0))) - abs(LiberaFluidCurl0(cell - ivec2(1, 0))),
         abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
     float magnitude = length(gradient);
-    vec2 direction = gradient / max(magnitude, 0.000001);
+)LFX"
+R"LFX(    vec2 direction = gradient / max(magnitude, 0.000001);
     // N cross (0,0,curl). Cell-size scaling keeps the user coefficient independent of grid resolution.
     return pc.Grid.w * min(cellSize.x, cellSize.y) *
-)LFX"
-R"LFX(        LiberaFluidCurl0(cell) * vec2(direction.y, -direction.x);
+        LiberaFluidCurl0(cell) * vec2(direction.y, -direction.x);
 }
 float LiberaFluidSourceWeight(ivec2 cell)
 {
@@ -23094,12 +23105,12 @@ void ApplyForcesMain(uvec3 id)
     if (LiberaFluidModelId() == 1)
         velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
     else if (LiberaFluidModelId() == 3)
-        velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
+)LFX"
+R"LFX(        velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
     else
         velocity.y += pc.Grid.z * pc.Force.z * density;
     velocity += pc.Grid.z * LiberaFluidConfinement0(cell);
-)LFX"
-R"LFX(    velocity += pc.Grid.z * LiberaFluidAuthoredForce(cell, LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).z : density,
+    velocity += pc.Grid.z * LiberaFluidAuthoredForce(cell, LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).z : density,
         LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).y : 0.0);
     velocity += pc.Grid.z * LiberaFluidWorldForce(cell);
     _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
@@ -23370,13 +23381,13 @@ void RenderColorMain(uvec3 id)
     {
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
-    }
+)LFX"
+R"LFX(    }
     else if (LiberaFluidModelId() == 2)
     {
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
-)LFX"
-R"LFX(        alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
+        alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 3)
@@ -23803,8 +23814,9 @@ vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), Liber
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -23933,9 +23945,9 @@ void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDeriv
     n.x += w * v;
     n.yzw += w * g + v * weightDerivatives;
 }
-// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 )LFX"
-R"LFX(// the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
+R"LFX(// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
+// the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
 // expressions and order, so n0, n1 and n2 equal three separate calls.
 void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
 {
@@ -24192,11 +24204,11 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
     return p.y;
 }
 
-float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
+)LFX"
+R"LFX(float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
-)LFX"
-R"LFX(    if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
+    if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
     if (op == 2u || (op == 5u && k <= 0.0)) return max(a, b);
     if (op == 3u)
     {
@@ -24452,12 +24464,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (shell > 0.0 && shell < reach)
             {
                 // A shell: strongest halfway through the band [reach - shell, reach].
-                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
+)LFX"
+R"LFX(                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-)LFX"
-R"LFX(            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
             else if (mode > 0.5) push = pushAxis;
             else if (gap > 0.0) push = delta / gap;
             else push = LiberaWorldFieldNormalize(at - p);
@@ -24692,13 +24704,13 @@ R"LFX(            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxi
     else if (kind == 8u)
     {
         // Fluid Field: the engines' fluid grids; velocities and temperatures add, the strongest density is the influence.
-       for (uint i = 0u; i < count; ++i)
+)LFX"
+R"LFX(       for (uint i = 0u; i < count; ++i)
         {
             vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-)LFX"
-R"LFX(            fluidDensity = max(fluidDensity, v.w);
+            fluidDensity = max(fluidDensity, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -24967,11 +24979,11 @@ vec2 LiberaFluidConfinement0(ivec2 cell)
         abs(LiberaFluidCurl0(cell + ivec2(1, 0))) - abs(LiberaFluidCurl0(cell - ivec2(1, 0))),
         abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
     float magnitude = length(gradient);
-    vec2 direction = gradient / max(magnitude, 0.000001);
+)LFX"
+R"LFX(    vec2 direction = gradient / max(magnitude, 0.000001);
     // N cross (0,0,curl). Cell-size scaling keeps the user coefficient independent of grid resolution.
     return pc.Grid.w * min(cellSize.x, cellSize.y) *
-)LFX"
-R"LFX(        LiberaFluidCurl0(cell) * vec2(direction.y, -direction.x);
+        LiberaFluidCurl0(cell) * vec2(direction.y, -direction.x);
 }
 float LiberaFluidSourceWeight(ivec2 cell)
 {
@@ -25221,12 +25233,12 @@ void ApplyForcesMain(uvec3 id)
     if (LiberaFluidModelId() == 1)
         velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
     else if (LiberaFluidModelId() == 3)
-        velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
+)LFX"
+R"LFX(        velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
     else
         velocity.y += pc.Grid.z * pc.Force.z * density;
     velocity += pc.Grid.z * LiberaFluidConfinement0(cell);
-)LFX"
-R"LFX(    velocity += pc.Grid.z * LiberaFluidAuthoredForce(cell, LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).z : density,
+    velocity += pc.Grid.z * LiberaFluidAuthoredForce(cell, LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).z : density,
         LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).y : 0.0);
     velocity += pc.Grid.z * LiberaFluidWorldForce(cell);
     _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
@@ -25497,13 +25509,13 @@ void RenderColorMain(uvec3 id)
     {
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
-    }
+)LFX"
+R"LFX(    }
     else if (LiberaFluidModelId() == 2)
     {
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
-)LFX"
-R"LFX(        alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
+        alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 3)
@@ -25930,8 +25942,9 @@ vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), Liber
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -26060,9 +26073,9 @@ void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDeriv
     n.x += w * v;
     n.yzw += w * g + v * weightDerivatives;
 }
-// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 )LFX"
-R"LFX(// the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
+R"LFX(// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
+// the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
 // expressions and order, so n0, n1 and n2 equal three separate calls.
 void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
 {
@@ -26319,11 +26332,11 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
     return p.y;
 }
 
-float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
+)LFX"
+R"LFX(float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
-)LFX"
-R"LFX(    if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
+    if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
     if (op == 2u || (op == 5u && k <= 0.0)) return max(a, b);
     if (op == 3u)
     {
@@ -26579,12 +26592,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (shell > 0.0 && shell < reach)
             {
                 // A shell: strongest halfway through the band [reach - shell, reach].
-                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
+)LFX"
+R"LFX(                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-)LFX"
-R"LFX(            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
             else if (mode > 0.5) push = pushAxis;
             else if (gap > 0.0) push = delta / gap;
             else push = LiberaWorldFieldNormalize(at - p);
@@ -26819,13 +26832,13 @@ R"LFX(            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxi
     else if (kind == 8u)
     {
         // Fluid Field: the engines' fluid grids; velocities and temperatures add, the strongest density is the influence.
-       for (uint i = 0u; i < count; ++i)
+)LFX"
+R"LFX(       for (uint i = 0u; i < count; ++i)
         {
             vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-)LFX"
-R"LFX(            fluidDensity = max(fluidDensity, v.w);
+            fluidDensity = max(fluidDensity, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -27094,11 +27107,11 @@ vec2 LiberaFluidConfinement0(ivec2 cell)
         abs(LiberaFluidCurl0(cell + ivec2(1, 0))) - abs(LiberaFluidCurl0(cell - ivec2(1, 0))),
         abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
     float magnitude = length(gradient);
-    vec2 direction = gradient / max(magnitude, 0.000001);
+)LFX"
+R"LFX(    vec2 direction = gradient / max(magnitude, 0.000001);
     // N cross (0,0,curl). Cell-size scaling keeps the user coefficient independent of grid resolution.
     return pc.Grid.w * min(cellSize.x, cellSize.y) *
-)LFX"
-R"LFX(        LiberaFluidCurl0(cell) * vec2(direction.y, -direction.x);
+        LiberaFluidCurl0(cell) * vec2(direction.y, -direction.x);
 }
 float LiberaFluidSourceWeight(ivec2 cell)
 {
@@ -27348,12 +27361,12 @@ void ApplyForcesMain(uvec3 id)
     if (LiberaFluidModelId() == 1)
         velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
     else if (LiberaFluidModelId() == 3)
-        velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
+)LFX"
+R"LFX(        velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
     else
         velocity.y += pc.Grid.z * pc.Force.z * density;
     velocity += pc.Grid.z * LiberaFluidConfinement0(cell);
-)LFX"
-R"LFX(    velocity += pc.Grid.z * LiberaFluidAuthoredForce(cell, LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).z : density,
+    velocity += pc.Grid.z * LiberaFluidAuthoredForce(cell, LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).z : density,
         LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).y : 0.0);
     velocity += pc.Grid.z * LiberaFluidWorldForce(cell);
     _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
@@ -27624,13 +27637,13 @@ void RenderColorMain(uvec3 id)
     {
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
-    }
+)LFX"
+R"LFX(    }
     else if (LiberaFluidModelId() == 2)
     {
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
-)LFX"
-R"LFX(        alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
+        alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 3)
@@ -28057,8 +28070,9 @@ vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), Liber
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -28187,9 +28201,9 @@ void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDeriv
     n.x += w * v;
     n.yzw += w * g + v * weightDerivatives;
 }
-// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 )LFX"
-R"LFX(// the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
+R"LFX(// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
+// the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
 // expressions and order, so n0, n1 and n2 equal three separate calls.
 void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
 {
@@ -28446,11 +28460,11 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
     return p.y;
 }
 
-float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
+)LFX"
+R"LFX(float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
-)LFX"
-R"LFX(    if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
+    if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
     if (op == 2u || (op == 5u && k <= 0.0)) return max(a, b);
     if (op == 3u)
     {
@@ -28706,12 +28720,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (shell > 0.0 && shell < reach)
             {
                 // A shell: strongest halfway through the band [reach - shell, reach].
-                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
+)LFX"
+R"LFX(                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-)LFX"
-R"LFX(            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
             else if (mode > 0.5) push = pushAxis;
             else if (gap > 0.0) push = delta / gap;
             else push = LiberaWorldFieldNormalize(at - p);
@@ -28946,13 +28960,13 @@ R"LFX(            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxi
     else if (kind == 8u)
     {
         // Fluid Field: the engines' fluid grids; velocities and temperatures add, the strongest density is the influence.
-       for (uint i = 0u; i < count; ++i)
+)LFX"
+R"LFX(       for (uint i = 0u; i < count; ++i)
         {
             vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-)LFX"
-R"LFX(            fluidDensity = max(fluidDensity, v.w);
+            fluidDensity = max(fluidDensity, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -29221,11 +29235,11 @@ vec2 LiberaFluidConfinement0(ivec2 cell)
         abs(LiberaFluidCurl0(cell + ivec2(1, 0))) - abs(LiberaFluidCurl0(cell - ivec2(1, 0))),
         abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
     float magnitude = length(gradient);
-    vec2 direction = gradient / max(magnitude, 0.000001);
+)LFX"
+R"LFX(    vec2 direction = gradient / max(magnitude, 0.000001);
     // N cross (0,0,curl). Cell-size scaling keeps the user coefficient independent of grid resolution.
     return pc.Grid.w * min(cellSize.x, cellSize.y) *
-)LFX"
-R"LFX(        LiberaFluidCurl0(cell) * vec2(direction.y, -direction.x);
+        LiberaFluidCurl0(cell) * vec2(direction.y, -direction.x);
 }
 float LiberaFluidSourceWeight(ivec2 cell)
 {
@@ -29475,12 +29489,12 @@ void ApplyForcesMain(uvec3 id)
     if (LiberaFluidModelId() == 1)
         velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
     else if (LiberaFluidModelId() == 3)
-        velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
+)LFX"
+R"LFX(        velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
     else
         velocity.y += pc.Grid.z * pc.Force.z * density;
     velocity += pc.Grid.z * LiberaFluidConfinement0(cell);
-)LFX"
-R"LFX(    velocity += pc.Grid.z * LiberaFluidAuthoredForce(cell, LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).z : density,
+    velocity += pc.Grid.z * LiberaFluidAuthoredForce(cell, LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).z : density,
         LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).y : 0.0);
     velocity += pc.Grid.z * LiberaFluidWorldForce(cell);
     _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
@@ -29751,13 +29765,13 @@ void RenderColorMain(uvec3 id)
     {
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
-    }
+)LFX"
+R"LFX(    }
     else if (LiberaFluidModelId() == 2)
     {
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
-)LFX"
-R"LFX(        alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
+        alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 3)
@@ -30184,8 +30198,9 @@ vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), Liber
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
-// (Core/Source/Math/LbRandomMath.h); the tools read it from Core (libera_random_*). Integer operations only.
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -30314,9 +30329,9 @@ void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDeriv
     n.x += w * v;
     n.yzw += w * g + v * weightDerivatives;
 }
-// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 )LFX"
-R"LFX(// the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
+R"LFX(// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
+// the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
 // expressions and order, so n0, n1 and n2 equal three separate calls.
 void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
 {
@@ -30573,11 +30588,11 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
     return p.y;
 }
 
-float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
+)LFX"
+R"LFX(float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
-)LFX"
-R"LFX(    if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
+    if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
     if (op == 2u || (op == 5u && k <= 0.0)) return max(a, b);
     if (op == 3u)
     {
@@ -30833,12 +30848,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (shell > 0.0 && shell < reach)
             {
                 // A shell: strongest halfway through the band [reach - shell, reach].
-                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
+)LFX"
+R"LFX(                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-)LFX"
-R"LFX(            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
             else if (mode > 0.5) push = pushAxis;
             else if (gap > 0.0) push = delta / gap;
             else push = LiberaWorldFieldNormalize(at - p);
@@ -31073,13 +31088,13 @@ R"LFX(            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxi
     else if (kind == 8u)
     {
         // Fluid Field: the engines' fluid grids; velocities and temperatures add, the strongest density is the influence.
-       for (uint i = 0u; i < count; ++i)
+)LFX"
+R"LFX(       for (uint i = 0u; i < count; ++i)
         {
             vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-)LFX"
-R"LFX(            fluidDensity = max(fluidDensity, v.w);
+            fluidDensity = max(fluidDensity, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -31348,11 +31363,11 @@ vec2 LiberaFluidConfinement0(ivec2 cell)
         abs(LiberaFluidCurl0(cell + ivec2(1, 0))) - abs(LiberaFluidCurl0(cell - ivec2(1, 0))),
         abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
     float magnitude = length(gradient);
-    vec2 direction = gradient / max(magnitude, 0.000001);
+)LFX"
+R"LFX(    vec2 direction = gradient / max(magnitude, 0.000001);
     // N cross (0,0,curl). Cell-size scaling keeps the user coefficient independent of grid resolution.
     return pc.Grid.w * min(cellSize.x, cellSize.y) *
-)LFX"
-R"LFX(        LiberaFluidCurl0(cell) * vec2(direction.y, -direction.x);
+        LiberaFluidCurl0(cell) * vec2(direction.y, -direction.x);
 }
 float LiberaFluidSourceWeight(ivec2 cell)
 {
@@ -31602,12 +31617,12 @@ void ApplyForcesMain(uvec3 id)
     if (LiberaFluidModelId() == 1)
         velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
     else if (LiberaFluidModelId() == 3)
-        velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
+)LFX"
+R"LFX(        velocity.y += pc.Grid.z * pc.Force.z * max(LiberaFluidLoad1(cell).y - 0.1 * LiberaFluidLoad1(cell).z, 0.0);
     else
         velocity.y += pc.Grid.z * pc.Force.z * density;
     velocity += pc.Grid.z * LiberaFluidConfinement0(cell);
-)LFX"
-R"LFX(    velocity += pc.Grid.z * LiberaFluidAuthoredForce(cell, LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).z : density,
+    velocity += pc.Grid.z * LiberaFluidAuthoredForce(cell, LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).z : density,
         LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).y : 0.0);
     velocity += pc.Grid.z * LiberaFluidWorldForce(cell);
     _Write0[index]=vec4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, 0);
@@ -31878,13 +31893,13 @@ void RenderColorMain(uvec3 id)
     {
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
-    }
+)LFX"
+R"LFX(    }
     else if (LiberaFluidModelId() == 2)
     {
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
-)LFX"
-R"LFX(        alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
+        alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 3)

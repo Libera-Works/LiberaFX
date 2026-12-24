@@ -130,6 +130,9 @@ Results and nodes that change in the next release (#389, #359, #192, #402 and pi
 - **Sin and Cos of a number that is not finite give 0 on the GPU** (#395), like the other operations. Before, they gave a number that is not finite.
 - **Ease Out Circ is smooth at its start on the GPU** (#395), and the last digits of the other Ease curves may differ there. The CPU's results stay.
 - **Shader kit: the noise functions are in `GpuShared/GradientNoise.lsl`** (#395). A shader module that imports `WorldField.lsl` has to import `Random.lsl` and `GradientNoise.lsl` before it. The results are the same.
+- **RadToDeg on the GPU has the CPU's constant** (#395): the last digit of a result may differ there.
+- **InverseLerp between two numbers that lie further apart than the largest float reports a division by zero on the CPU** (#395), no longer a number that is not finite. Both stop the effect.
+- **Shader kit: a module that imports `Procedural/PixelNoise.lsl` has to import `GpuShared/Random.lsl` before it** (#395). The results are the same.
 - **Lerp has the CPU's formula on the GPU too** (#395): the last digits of a result may differ from before, and at 1 it gives the second input exactly.
 - **Min, Max and Clamp on the GPU give 0 for a number that is not finite** (#395), like the other operations. Before, it passed through or was ignored.
 - **Clamp with Min above Max gives Max on the CPU too** (#395), as the GPU always did. Before, it stopped the effect with an error there.

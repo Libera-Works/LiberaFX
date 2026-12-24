@@ -5,7 +5,7 @@
 //   liberafx_formula_tests FILE --write    records. Only together with a decision that a result may change
 //   liberafx_formula_tests FILE --write-shader    writes what the shader's text gives, to compare two versions of it
 //   liberafx_formula_tests FILE --time     nanoseconds for each particle of a batch, for work on the kernels
-#include "../../Source/Vm/LbVmFormulas.generated.h"
+#include "../../Source/Vm/LbVmFormulaNode.h"
 #include "../TestCheck.h"
 #include "CustomInvocationFixture.h"
 #ifdef LIBERAFX_FORMULA_TESTS_GPU
@@ -56,6 +56,13 @@ auto sameBits(const float* left, const float* right, unsigned count) -> bool { r
 // id: of a node that takes the formula's inputs, or fewer lanes of them.
 auto nodeOf(const LbVmFormulaInfo& formula, unsigned id) -> const CustomNodeDescriptor&
 {
+    // An operation that only the GPU has as one: as a node of its own here, so the same tests run.
+    static const auto remap = vm_formula::descriptor<vm_formula::Remap>(0);
+    if (id == 0)
+    {
+        LIBERAFX_CHECK(std::string{formula.name} == "Remap");
+        return remap;
+    }
     const std::uint8_t prefix[] = {0x74, 0x30, 0x5a, 0xc1, 0x91, 0xb2, 0x4c, 0x33, 0x8d, 0x44, 0, 0, 0, 0, 0};
     auto count = std::size_t{};
     const auto* nodes = builtinNodes(count);
@@ -108,7 +115,7 @@ auto inputsOf(const LbVmFormulaInfo& formula) -> std::vector<Case>
         0x3f000001, 0xbeffffff, 0x40000000, 0xc0000000, 0x3fffffff, 0x40000001, 0xbfffffff, 0xc0000001, 0x4affffff, 0xcaffffff,
         0x4b800000, 0x33800000, 0xb3000000, 0xb3800000, 0x807fffff, 0xffc00000};
     auto values = std::vector<float>{};
-    const auto edgeCount = formula.inputCount == 1 ? std::size(edges) : std::size_t{formula.inputCount == 2 ? 20u : 12u};
+    const auto edgeCount = formula.inputCount == 1 ? std::size(edges) : std::size_t{formula.inputCount == 2 ? 20u : formula.inputCount == 3 ? 12u : 4u};
     for (auto index = std::size_t{}; index < edgeCount; ++index) values.push_back(fromBits(edges[index]));
     auto cases = std::vector<Case>{};
     auto total = std::size_t{1};
@@ -142,6 +149,28 @@ auto inputsOf(const LbVmFormulaInfo& formula) -> std::vector<Case>
         for (const auto x : {0.7f, 0.3f, 1.0f, 6.0f, 12345.678f, 16777215.0f, 1e10f, 1e30f, 3.4e38f})
             for (const auto y : {0.1f, 0.3f, 3.0f, 0.7f, 7.5f, 1e-3f, 1e9f, fromBits(3), fromBits(0x00800001)})
                 for (const auto sign : {1.0f, -1.0f}) cases.push_back({{x * sign, y}}), cases.push_back({{x * sign, -y}});
+    if (std::string{formula.name} == "Remap")
+    {
+        for (auto input = 0u; input < 5; ++input)
+            for (const auto x : {std::numeric_limits<float>::infinity(), -std::numeric_limits<float>::infinity(), std::numeric_limits<float>::quiet_NaN()})
+            {
+                auto entry = Case{{0.5f, 0.0f, 1.0f, 2.0f, 3.0f}};
+                entry.inputs[input] = x;
+                cases.push_back(entry);
+            }
+        for (const auto x : {-1.0f, 0.0f, 0.25f, 1.0f, 3.0f})
+            for (const auto low : {-1.0f, 0.0f, 1.0f})
+                for (const auto high : {-2.0f, 0.0f, 1.0f, 1e6f})
+                    for (const auto toLow : {-7.5f, 0.0f, 10.0f})
+                        for (const auto toHigh : {-7.5f, 0.3f, 1e4f}) cases.push_back({{x, low, high, toLow, toHigh}});
+    }
+    if (std::string{formula.name}.rfind("Normalize", 0) == 0)
+        // At and beside each half turn.
+        for (auto half = -9; half <= 9; ++half)
+        {
+            const auto angle = static_cast<float>(half) * (formula.name[9] == 'D' ? 180.0f : 3.14159274f);
+            for (const auto x : {angle, std::nextafter(angle, -1e9f), std::nextafter(angle, 1e9f)}) cases.push_back({{x}});
+        }
     auto state = 395u;
     for (auto index = 0; index < 100; ++index)
     {
@@ -158,7 +187,7 @@ auto inputsOf(const LbVmFormulaInfo& formula) -> std::vector<Case>
 
 void evaluateNode(const LbVmFormulaInfo& formula, const CustomNodeDescriptor& node, Case& entry)
 {
-    auto inputs = std::vector<float>(16);
+    auto inputs = std::vector<float>(32);
     for (auto input = 0u; input < node.inputCount; ++input)
         std::copy_n(entry.inputs + input * formula.lanes, node.inputTypes[input], inputs.begin() + input * 4);
     auto outputs = std::vector<float>(4);
@@ -300,11 +329,16 @@ auto shaderValues(const LbVmFormulaInfo& formula, const Case& entry) -> Case
 {
     // The value types of a packet: 0 a float, 4 to 6 two to four lanes.
     const auto type = [](unsigned lanes) { return lanes == 1 ? 0u : lanes + 2u; };
-    const auto word = type(formula.lanes) << 24;
-    const std::uint32_t instruction[8] = {formula.gpuInstruction | type(formula.resultLanes) << 16, 0, word, word | 1u, word | 2u, word | 3u, 0, 0};
+    const auto word = [&](unsigned operand)
+    {
+        const auto inputs = operand < formula.operandCount ? unsigned{formula.inputsPerOperand[operand]} : 1u;
+        return type(formula.lanes * inputs) << 24 | operand;
+    };
+    LIBERAFX_CHECK(formula.gpuInstruction != vm_formula::kLbVmNoInstruction);
+    const std::uint32_t instruction[8] = {formula.gpuInstruction | type(formula.resultLanes) << 16, 0, word(0), word(1), word(2), word(3), 0, 0};
     std::uint32_t operands[16]{};
     for (auto operand = 0u; operand < formula.operandCount; ++operand)
-        for (auto lane = 0u; lane < formula.lanes; ++lane) operands[operand * 4 + lane] = bitsOf(entry.inputs[formula.packet[operand] * formula.lanes + lane]);
+        for (auto lane = 0u; lane < formula.lanes * formula.inputsPerOperand[operand]; ++lane) operands[operand * 4 + lane] = bitsOf(entry.inputs[formula.packet[operand] * formula.lanes + lane]);
     std::uint32_t result[4]{};
     LIBERAFX_CHECK(libera_gpu_pure_operation(instruction, operands, nullptr, 0, result) == LIBERA_OK);
     auto made = entry;
@@ -315,6 +349,8 @@ auto shaderValues(const LbVmFormulaInfo& formula, const Case& entry) -> Case
 
 auto compareShader(const LbVmFormulaInfo& formula, const Case& entry) -> bool
 {
+    // LiberaFx.Converter.Gpu.Tests compares what the converter makes of other instructions with the record.
+    if (formula.gpuInstruction == vm_formula::kLbVmNoInstruction) return true;
     if (formula.fixedInput != vm_formula::kLbVmNoInput && entry.inputs[formula.fixedInput] != formula.fixedValue) return true;
     const auto shader = shaderValues(formula, entry);
     const auto terms = formula.terms == nullptr ? 0.0 : double{formula.terms(entry.inputs)};
@@ -435,7 +471,7 @@ auto run(int argc, char** argv) -> int
         {
             evaluateNode(formula, node, entry);
 #ifdef LIBERAFX_FORMULA_TESTS_GPU
-            if (mode == "--write-shader") entry = shaderValues(formula, entry);
+            if (mode == "--write-shader" && formula.gpuInstruction != vm_formula::kLbVmNoInstruction) entry = shaderValues(formula, entry);
 #endif
             lines.push_back(lineOf(formula, entry));
             if (entry.status == Result::Ok) valid.push_back(entry);
