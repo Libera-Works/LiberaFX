@@ -124,6 +124,9 @@ auto RibbonRenderer::create(godot::Node3D& scope,
     server->instance_set_scenario(instance->instance_.get(),
         world.is_valid() ? world->get_scenario() : godot::RID{});
     server->instance_set_transform(instance->instance_.get(), scope.get_global_transform());
+    // As every other renderer. A ribbon changes in each frame: as a shadow caster it made Godot draw the shadow map of every
+    // lamp near it again in each frame (#476).
+    server->instance_geometry_set_cast_shadows_setting(instance->instance_.get(), godot::RenderingServer::SHADOW_CASTING_SETTING_OFF);
     server->instance_set_visible(instance->instance_.get(), false);
     output = std::move(instance);
     return true;
