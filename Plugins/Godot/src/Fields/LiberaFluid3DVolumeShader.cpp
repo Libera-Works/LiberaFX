@@ -543,15 +543,16 @@ vec4 VolumePixelMain(VolumeVaryings varyings)
                 float facing = saturate(dot(normal, -direction));
                 float fresnel = 0.04 + 0.96 * LiberaMathPow(1.0 - facing, 5.0);
                 float diffuse = 0.35 + 0.65 * saturate(dot(normal, light));
-                vec3 halfway = normalize(light - direction);
+                vec3 halfway = light - direction;
+                halfway = halfway / max(length(halfway), 0.000001); // zero when one looks exactly along the light
                 float highlight = LiberaMathPow(saturate(dot(normal, halfway)), 64.0);
                 float speed = length(LiberaFluid3DVolumeSampleFields(surface).xyz);
                 float foam = cut ? 0.0 : saturate(speed * 0.25 * pc.Look.w); // foam floats: there is none inside the water
                 // Depth below the surface darkens the water towards its tint.
                 vec3 water = pc.Color.rgb * diffuse;
-                vec3 colour = mix(water, vec3(0.8, 0.9, 1.0), fresnel) + highlight + foam * vec3(0.9, 0.95, 1.0);
 )LFX"
-R"LFX(                float opacity = saturate(pc.Color.a * (0.65 + 0.35 * fresnel) + foam * 0.5);
+R"LFX(                vec3 colour = mix(water, vec3(0.8, 0.9, 1.0), fresnel) + highlight + foam * vec3(0.9, 0.95, 1.0);
+                float opacity = saturate(pc.Color.a * (0.65 + 0.35 * fresnel) + foam * 0.5);
                 accumulated = colour * opacity;
                 alpha = opacity;
                 break;
@@ -1133,14 +1134,15 @@ vec4 VolumePixelMain(VolumeVaryings varyings)
                 float facing = saturate(dot(normal, -direction));
                 float fresnel = 0.04 + 0.96 * LiberaMathPow(1.0 - facing, 5.0);
                 float diffuse = 0.35 + 0.65 * saturate(dot(normal, light));
-                vec3 halfway = normalize(light - direction);
+                vec3 halfway = light - direction;
+                halfway = halfway / max(length(halfway), 0.000001); // zero when one looks exactly along the light
                 float highlight = LiberaMathPow(saturate(dot(normal, halfway)), 64.0);
                 float speed = length(LiberaFluid3DVolumeSampleFields(surface).xyz);
                 float foam = cut ? 0.0 : saturate(speed * 0.25 * pc.Look.w); // foam floats: there is none inside the water
                 // Depth below the surface darkens the water towards its tint.
-                vec3 water = pc.Color.rgb * diffuse;
 )LFX"
-R"LFX(                vec3 colour = mix(water, vec3(0.8, 0.9, 1.0), fresnel) + highlight + foam * vec3(0.9, 0.95, 1.0);
+R"LFX(                vec3 water = pc.Color.rgb * diffuse;
+                vec3 colour = mix(water, vec3(0.8, 0.9, 1.0), fresnel) + highlight + foam * vec3(0.9, 0.95, 1.0);
                 float opacity = saturate(pc.Color.a * (0.65 + 0.35 * fresnel) + foam * 0.5);
                 accumulated = colour * opacity;
                 alpha = opacity;

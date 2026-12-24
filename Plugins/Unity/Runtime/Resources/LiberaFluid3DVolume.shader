@@ -522,7 +522,8 @@ float4 VolumePixelMain(VolumeVaryings varyings)
                 float facing = saturate(dot(normal, -direction));
                 float fresnel = 0.04 + 0.96 * LiberaMathPow(1.0 - facing, 5.0);
                 float diffuse = 0.35 + 0.65 * saturate(dot(normal, light));
-                float3 halfway = normalize(light - direction);
+                float3 halfway = light - direction;
+                halfway = halfway / max(length(halfway), 0.000001); // zero when one looks exactly along the light
                 float highlight = LiberaMathPow(saturate(dot(normal, halfway)), 64.0);
                 float speed = length(LiberaFluid3DVolumeSampleFields(surface).xyz);
                 float foam = cut ? 0.0 : saturate(speed * 0.25 * _Look.w); // foam floats: there is none inside the water
