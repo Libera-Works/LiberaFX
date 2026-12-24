@@ -49,6 +49,8 @@ The Render Graph ([Decal contract](render-graph.md#decal-contract)) places one b
 
 The material's picture lies the same way in every engine: its **right side points along X Axis** and its **top along Z Axis**. With the default axes, seen from above, right is +X and top is +Z. To turn a mark, turn X Axis and Z Axis together; a Direct Draw can also turn it with its Draw Matrix. A footprint whose toes are at the top of the picture walks along Z Axis. On a box that is not square, the picture's width follows Size X and its height Size Z.
 
+X Axis, Y Axis and Z Axis are directions of the **world**, not of the object that plays the effect. Fixed values therefore stay as they are when that object turns. In the card's default Render Graph the axes come from the **Draw Matrix**, so a matrix with a rotation there turns the box.
+
 <a id="one-camera"></a>
 
 A decal is one object in the scene, and every camera shows the same one. If its Render Graph reads the camera (**Render View**, **Facing** a camera), the decal follows **one camera**: the one that [Render View](render-graph.md#engine-support) uses for decals. With one camera on screen nothing is special. In split screen, or with a second camera that draws the effect, every camera shows the decal as placed for that one camera. The card shows a note about it, and the game logs a warning once when more than one camera draws such a decal.
