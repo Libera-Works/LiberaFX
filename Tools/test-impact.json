@@ -530,6 +530,11 @@
       "suites": []
     },
     {
+      "name": "The writers of the engines' animation samples (#449: each needs its engine; the engines' own tests check the files they wrote)",
+      "globs": ["Tools/Write-AnimationSamples.py", "Tools/write-godot-animation-sample.gd", "Tools/Write-UnrealClipSample.py", "Tools/import-humanoid.py"],
+      "suites": []
+    },
+    {
       "name": "Pictures of the bundled samples (#368: for people to look through, never checked here)",
       "globs": ["Tools/Write-SampleSheets.py", "Tools/sample-sheets.gd", "Tools/sample-sheets.json"],
       "suites": ["docs-links"]

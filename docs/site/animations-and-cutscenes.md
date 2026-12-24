@@ -45,6 +45,8 @@ A clip plays there as everywhere, only without drawing, so the Signals of the ef
 
 Every plugin comes with the same small scene: a figure walks with dust at each step, then it strikes three times with a trail on its blade.
 
+![The walking figure with dust behind its foot, and the figure at the end of a strike with the trail behind the blade](images/effects-in-animations.png)
+
 | Engine | Open | Where the effects are |
 |---|---|---|
 | Godot | `addons/liberafx/samples/animations/effects_in_animations.tscn`, and press **Run Current Scene** | tracks in the clips of the figure's **AnimationPlayer**. The import script `humanoid_import.gd` adds them. |

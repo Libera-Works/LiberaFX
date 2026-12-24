@@ -11,8 +11,8 @@ public static partial class ParticleSamples
 
     private const string BladeTopology = "Blade";
     // The middle of the ribbon is the way of the tip, so the edge of the trail is as round as that way. The half beyond the tip stays empty.
-    // A ribbon stands square to its way, not exactly along the blade: as wide as the blade is long, it would fold at the hand in a tight bend.
-    private const double BladeLength = .9, RibbonWidth = 2 * .65;
+    // A ribbon stands square to its way, not exactly along the blade: wider than the tightest bend of the tip is round (0.54 m here), it would fold.
+    private const double BladeLength = .9, RibbonWidth = 2 * .5;
     // Metres a second of the tip: slower than the first there is no trail, from the second on it is as wide and bright as it can be.
     private const double SlowTip = 10, FastTip = 60;
 
@@ -21,8 +21,8 @@ public static partial class ParticleSamples
     {
         Operations =
         [
-            Pixel(4, 0, 0, [0, -2, 2]), Pixel(27, 1, 0, [0, 0, 0, 0, 1, 1, 1, 1, .02f, .9f]), Pixel(23, 2, 0, [1.6f]),
-            Pixel(27, 1, 0, [1, 1, 1, 1, 0, 0, 0, 0, .74f, 1]), Pixel(18, 3, 4, []),
+            Pixel(4, 0, 0, [0, -2, 2]), Pixel(27, 1, 0, [0, 0, 0, 0, 1, 1, 1, 1, 0, .88f]), Pixel(23, 2, 0, [1.2f]),
+            Pixel(27, 1, 0, [1, 1, 1, 1, 0, 0, 0, 0, .66f, 1]), Pixel(18, 3, 4, []),
             Pixel(4, 0, 0, [1, 0, 0]), Pixel(27, 6, 0, [0, 0, 0, 0, 1, 1, 1, 1, 0, .9f]), Pixel(23, 7, 0, [1.4f]), // 8: 1 at the blade
             Pixel(18, 5, 8, []), Pixel(24, 9, 0, []), Pixel(1, 0, 0, [1, 1, 1, 1]), Pixel(29, 11, 10, [])
         ],
@@ -46,10 +46,10 @@ public static partial class ParticleSamples
         });
         root.Comment("SwordTrail · for a range of an animation (Finish at its end)\nPut the effect at the middle of the blade, with the " +
             "blade along its Z axis (the tip at 0.45 m). While it plays, a particle is born at the tip in each frame (240 a second at most) and keeps the direction of the blade in its color; the Topology Graph joins them in birth order, Interpolate makes the line round " +
-            "between the frames, and a CPU Ribbon Renderer draws them with the way of the tip in its middle: the half toward the hand is up to 0.65 m wide, and the material leaves the other half empty. Its Render Graph takes the direction out of the color again, lays the ribbon along the blade with it (Normal), and gives the ribbon its real color. " +
+            "between the frames, and a CPU Ribbon Renderer draws them with the way of the tip in its middle: the half toward the hand is up to 0.5 m wide, and the material leaves the other half empty. Its Render Graph takes the direction out of the color again, lays the ribbon along the blade with it (Normal), and gives the ribbon its real color. " +
             "So every swing fits, in any direction.\nThe speed of the tip gives the width and the brightness: the trail begins and ends as nothing, always at the tip. For slower or faster swings, change Low and High of 'Strength of the trail' (metres a second). At Finish nothing new is born and the trail runs out in 0.24 s.\n" +
             "アニメーションの区間に置くエフェクトです（終わりで Finish）。刃の真ん中に、刃を Z 軸に合わせて付けます（先端は 0.45 m）。再生中はフレームごとに 1 粒が先端に生まれ（1 秒に最大 240 粒）、刃の向きを色に入れて持ちます。" +
-            "Topology Graph が生まれた順につなぎ、Interpolate がフレームの間の線を丸くし、CPU Ribbon Renderer が剣先の道を真ん中にして描きます。手元側の半分は最大 0.65 m の幅で、反対側の半分はマテリアルが空にします。Render Graph は色から向きを取り出し、リボンを刃に沿わせ（Normal）、本当の色を付けます。だから、どの向きの振りにも合います。\n先端の速さが幅と明るさを決めます。軌跡は先端で無から始まり、無で終わります。もっと遅い振りや速い振りには、「Strength of the trail」の Low と High（毎秒何 m か）を変えてください。" +
+            "Topology Graph が生まれた順につなぎ、Interpolate がフレームの間の線を丸くし、CPU Ribbon Renderer が剣先の道を真ん中にして描きます。手元側の半分は最大 0.5 m の幅で、反対側の半分はマテリアルが空にします。Render Graph は色から向きを取り出し、リボンを刃に沿わせ（Normal）、本当の色を付けます。だから、どの向きの振りにも合います。\n先端の速さが幅と明るさを決めます。軌跡は先端で無から始まり、無で終わります。もっと遅い振りや速い振りには、「Strength of the trail」の Low と High（毎秒何 m か）を変えてください。" +
             "Finish のあとは新しい粒が生まれず、軌跡は 0.24 秒で消えます。");
         var strength = StrengthOfTheTip(root);
         var graph = WithStrength(KeepingDirection(OneBirthPerFrame(WithoutSprite(root.Graph, blade), blade), blade), blade, strength);

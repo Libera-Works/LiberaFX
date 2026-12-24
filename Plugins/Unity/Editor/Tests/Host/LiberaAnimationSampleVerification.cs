@@ -183,7 +183,7 @@ namespace LiberaFx.Unity.Editor
                 bool Soon(double time, double should) => time >= should - 0.001 && time <= should + step;
                 var landings = table.Landings().OrderBy(landing => landing.Time).ToArray();
                 var expected = table.Cuts().ToArray();
-                Require(landings.Length == 9 && expected.Length == 3, "The show has 9 landings and 3 cuts.");
+                Require(landings.Length == 7 && expected.Length == 3, "The show has 7 landings and 3 cuts.");
                 Require(Math.Abs(before - table.TheShow.length) < 0.05, told + $"One round: {before}");
                 Require(landed.Count == landings.Length, told + "Dust at " + string.Join(", ", landed.Select(each => each.Time.ToString("0.000"))));
                 for (var index = 0; index < landings.Length; ++index)

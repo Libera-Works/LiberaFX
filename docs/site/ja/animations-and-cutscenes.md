@@ -45,6 +45,8 @@ title: アニメーションとカットシーンのエフェクト
 
 どのプラグインにも、同じ小さなシーンが入っています。人形が 1 歩ごとに砂ぼこりを立てて歩き、そのあと刃の軌跡を引きながら剣を 3 回振ります。
 
+![砂ぼこりを立てて歩く人形と、刃のあとに軌跡を残して剣を振り終えた人形](../images/effects-in-animations.png)
+
 | エンジン | 開くもの | エフェクトの場所 |
 |---|---|---|
 | Godot | `addons/liberafx/samples/animations/effects_in_animations.tscn` を開き、**現在のシーンを実行**を押します | 人形の **AnimationPlayer** のクリップにあるトラック。インポートスクリプト `humanoid_import.gd` が付けます。 |

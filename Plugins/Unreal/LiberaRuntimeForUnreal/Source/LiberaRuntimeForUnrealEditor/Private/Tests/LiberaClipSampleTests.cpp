@@ -232,7 +232,7 @@ bool FLiberaClipSampleShippedTest::RunTest(const FString&)
     FLiberaHumanoidTable table;
     if (!TestTrue(TEXT("Read Humanoid.glb"), table.Read(FPaths::Combine(directory, TEXT("Humanoid.glb"))))) return false;
     const auto expected = expect(table);
-    TestTrue(TEXT("the show has landings and cuts"), expected.Landings.Num() == 9 && expected.Cuts.Num() == 3);
+    TestTrue(TEXT("the show has landings and cuts"), expected.Landings.Num() == 7 && expected.Cuts.Num() == 3);
     for (const auto rate : {60, 30, 47}) play(*this, table, expected, rate);
     return !HasAnyErrors();
 }

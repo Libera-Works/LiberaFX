@@ -17,12 +17,14 @@ LANDINGS = {
     "SwordCombo": ((5 / 30, "r", 1.0), (47 / 30, "l", 1.6)),
 }
 BLADE = {"bone": "weapon_r", "tip": "weapon_tip_r"}
-# Three walks of 1.125 m/s, a short stand, and the combo, whose last pose stays. A clip goes over into the next where their times overlap.
+# Two walks of 1.125 m/s, a short stand, and the combo, whose last pose stays. A clip goes over into the next where their times overlap.
+WALK = 64 / 30  # two rounds of the clip
 SHOW = {
-    "length": 7.6,
-    "clips": [{"clip": "Walk", "from": 0.0, "to": 3.45}, {"clip": "Idle", "from": 3.2, "to": 4.0}, {"clip": "SwordCombo", "from": 3.9, "to": 7.6}],
-    "way": [{"time": time, "z": z} for time, z in ((0.0, -3.6), (3.2, 0.0), (3.325, 0.105), (3.45, 0.14), (7.6, 0.14))],
-    "camera": {"eye": [6.2, 1.8, 3.4], "at": [0.0, 1.05, 0.6], "fov": 38.0},
+    "length": round(WALK + 4.4, 4),
+    "clips": [{"clip": "Walk", "from": 0.0, "to": round(WALK + 0.25, 4)}, {"clip": "Idle", "from": round(WALK, 4), "to": round(WALK + 0.8, 4)},
+              {"clip": "SwordCombo", "from": round(WALK + 0.7, 4), "to": round(WALK + 4.4, 4)}],
+    "way": [{"time": round(time, 4), "z": z} for time, z in ((0.0, -2.4), (WALK, 0.0), (WALK + 0.125, 0.105), (WALK + 0.25, 0.14), (WALK + 4.4, 0.14))],
+    "camera": {"eye": [6.2, 1.8, 3.4], "at": [0.0, 1.0, 1.7], "fov": 28.0},
 }
 SOLE = 0.012  # metres above the lowest point: what touches the ground
 

@@ -24,6 +24,20 @@ SAMPLE = Path("Content/Samples/Animations")
 FIGURE = ROOT / "Editor/Assets/Samples/Humanoid.glb"
 
 
+def run_editor(arguments):
+    """Runs the editor to its end. The shader workers of an editor that crashed or was stopped stay and keep their memory: stop its own, no other."""
+    editor = subprocess.Popen(arguments)
+    try:
+        if editor.wait():
+            sys.exit(f"The editor ended with {editor.returncode}.")
+    finally:
+        if editor.poll() is None:
+            editor.kill()
+            editor.wait()
+        subprocess.run(["powershell", "-NoProfile", "-Command", "Get-CimInstance Win32_Process -Filter "
+            f"\"Name='ShaderCompileWorker.exe' AND ParentProcessId={editor.pid}\" | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -Confirm:$false }}"], check=False)
+
+
 def main():
     version = json.loads((ROOT / "SDK/compatibility.json").read_text(encoding="utf-8"))["unreal"]["minimumEditor"]
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -46,8 +60,8 @@ def main():
         editor = [options.unreal_engine_root / "Engine/Binaries/Win64/UnrealEditor-Cmd.exe", project]
         quiet = ["-unattended", "-nopause", "-nosplash", "-nullrhi", "-stdout"]
         script = ROOT / "Tools/import-humanoid.py"
-        subprocess.run([*editor, "-run=pythonscript", f"-script={script.as_posix()} {FIGURE.as_posix()} /{PLUGIN}/Samples/Animations", *quiet], check=True)
-        subprocess.run([*editor, "-run=LiberaClipSample", f"-Packages={project.parent}", f"-Model={FIGURE}", *quiet], check=True)
+        run_editor([*editor, "-run=pythonscript", f"-script={script.as_posix()} {FIGURE.as_posix()} /{PLUGIN}/Samples/Animations", *quiet])
+        run_editor([*editor, "-run=LiberaClipSample", f"-Packages={project.parent}", f"-Model={FIGURE}", *quiet])
         made = sorted((plugin / SAMPLE).iterdir())
         target = ROOT / "Plugins/Unreal" / PLUGIN / SAMPLE
         shutil.rmtree(target, ignore_errors=True)
