@@ -324,6 +324,265 @@ bool IsActive(const Sphere& s) {
         s.radius > 0.0f && s.weight > 0.0f;
 }
 
+// The grid of points over the balls. Its points are kept in bricks of 8 x 8 x 8, and only bricks that a ball reaches exist
+// (#499): everywhere else the field is 0 and no triangle can be.
+constexpr std::int32_t kBrick = 8;
+constexpr std::int32_t kBrickRows = kBrick * kBrick;
+constexpr std::int32_t kBrickPoints = kBrickRows * kBrick;
+constexpr std::int32_t kMaxAxis = 96;
+
+struct Grid {
+    float origin[3]{};
+    float voxel = 0.0f;
+    std::int32_t size[3]{};
+    std::int32_t bricks[3]{};
+
+    float coordinate(int axis, std::int32_t point) const { return origin[axis] + static_cast<float>(point) * voxel; }
+    std::size_t brickAt(std::int32_t x, std::int32_t y, std::int32_t z) const {
+        return static_cast<std::size_t>(x) + static_cast<std::size_t>(bricks[0]) * (static_cast<std::size_t>(y) + static_cast<std::size_t>(bricks[1]) * static_cast<std::size_t>(z));
+    }
+};
+
+bool MakeGrid(const Sphere* spheres, std::size_t count, const Settings& settings, Grid& grid) {
+    if (!spheres || count == 0 || !std::isfinite(settings.isoLevel) || !std::isfinite(settings.voxelSize) ||
+        settings.isoLevel <= 0.0f || settings.voxelSize <= 0.0f) {
+        return false;
+    }
+    const std::int32_t maxRes = std::clamp(settings.maxGridResolution, 8, kMaxAxis);
+    float minP[3]{std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), std::numeric_limits<float>::max()};
+    float maxP[3]{std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest()};
+    bool anyActive = false;
+    for (std::size_t i = 0; i < count; ++i) {
+        const auto& s = spheres[i];
+        if (!IsActive(s)) continue;
+        anyActive = true;
+        for (int a = 0; a < 3; ++a) {
+            minP[a] = std::min(minP[a], s.position[a] - s.radius);
+            maxP[a] = std::max(maxP[a], s.position[a] + s.radius);
+        }
+    }
+    if (!anyActive) return false;
+
+    float voxel = settings.voxelSize;
+    for (int a = 0; a < 3; ++a) {
+        minP[a] -= voxel;
+        maxP[a] += voxel;
+        voxel = std::max(voxel, (maxP[a] - minP[a]) / static_cast<float>(maxRes - 1));
+    }
+    // Finite but huge spheres can still overflow the bounds to infinity.
+    for (int a = 0; a < 3; ++a)
+        if (!std::isfinite(minP[a]) || !std::isfinite(maxP[a])) return false;
+    if (!std::isfinite(voxel) || voxel <= 0.0f) return false;
+
+    grid.voxel = voxel;
+    for (int a = 0; a < 3; ++a) {
+        grid.origin[a] = minP[a];
+        grid.size[a] = std::clamp(static_cast<std::int32_t>(std::ceil((maxP[a] - minP[a]) / voxel)) + 1, 2, maxRes);
+        grid.bricks[a] = (grid.size[a] + kBrick - 1) / kBrick;
+    }
+    return true;
+}
+
+// The squared distances of a ball's centre to the 8 points of a brick along one axis.
+void SquaredDistances(const Grid& grid, const Sphere& s, int axis, std::int32_t brick, float (&out)[kBrick]) {
+    for (std::int32_t i = 0; i < kBrick; ++i) {
+        const float d = grid.coordinate(axis, brick * kBrick + i) - s.position[axis];
+        out[i] = d * d;
+    }
+}
+
+// The field of one ball along a brick's row of 8 points. Without a branch, so that the compiler can do several at once.
+void RowField(const float (&dx2)[kBrick], float dy2, float dz2, float invR2, float weight, float (&out)[kBrick]) {
+    for (std::int32_t i = 0; i < kBrick; ++i) {
+        const float q = 1.0f - (dx2[i] + dy2 + dz2) * invR2;
+        const float inside = q > 0.0f ? q : 0.0f;
+        out[i] = weight * inside * inside * inside;
+    }
+}
+
+// Which balls reach which brick, the balls of a brick in their given order: every sum below then adds in that order,
+// whoever does the brick.
+struct Bricks {
+    struct Place { std::int32_t x, y, z; };
+    std::vector<std::int32_t> table;       // brick of the grid -> index of an existing brick, or -1
+    std::vector<Place> places;             // x fastest, then y, then z
+    std::vector<std::uint32_t> firstBall;  // places.size() + 1
+    std::vector<std::uint32_t> balls;
+    std::vector<float> density;            // kBrickPoints a brick
+    std::vector<float> color;              // 4 x kBrickPoints a brick, one channel after the other
+};
+
+void FindBricks(const Sphere* spheres, std::size_t count, const Grid& grid, Bricks& out) {
+    struct Reach { std::uint32_t brick, ball; };
+    std::vector<Reach> reaches;
+    std::vector<std::uint32_t> counts(grid.brickAt(0, 0, grid.bricks[2]), 0u);
+    float nearest[3][kMaxAxis / kBrick]{};
+    for (std::size_t i = 0; i < count; ++i) {
+        const auto& s = spheres[i];
+        if (!IsActive(s)) continue;
+        const float invR2 = 1.0f / (s.radius * s.radius);
+        std::int32_t first[3], last[3];
+        for (int a = 0; a < 3; ++a) {
+            const auto low = std::max<std::int32_t>(0, static_cast<std::int32_t>(std::floor((s.position[a] - s.radius - grid.origin[a]) / grid.voxel)));
+            const auto high = std::min<std::int32_t>(grid.size[a] - 1, static_cast<std::int32_t>(std::ceil((s.position[a] + s.radius - grid.origin[a]) / grid.voxel)));
+            first[a] = low / kBrick;
+            last[a] = high / kBrick;
+            for (std::int32_t b = first[a]; b <= last[a]; ++b) {
+                float d2[kBrick];
+                SquaredDistances(grid, s, a, b, d2);
+                nearest[a][b] = *std::min_element(d2, d2 + kBrick);
+            }
+        }
+        for (std::int32_t z = first[2]; z <= last[2]; ++z)
+            for (std::int32_t y = first[1]; y <= last[1]; ++y)
+                for (std::int32_t x = first[0]; x <= last[0]; ++x) {
+                    // The same sum as for a point, of the least of each axis: no point of the brick is nearer.
+                    if (!((nearest[0][x] + nearest[1][y] + nearest[2][z]) * invR2 < 1.0f)) continue;
+                    const auto brick = static_cast<std::uint32_t>(grid.brickAt(x, y, z));
+                    reaches.push_back({brick, static_cast<std::uint32_t>(i)});
+                    ++counts[brick];
+                }
+    }
+    out.table.assign(counts.size(), -1);
+    out.firstBall.push_back(0);
+    for (std::int32_t z = 0; z < grid.bricks[2]; ++z)
+        for (std::int32_t y = 0; y < grid.bricks[1]; ++y)
+            for (std::int32_t x = 0; x < grid.bricks[0]; ++x) {
+                const auto brick = grid.brickAt(x, y, z);
+                if (counts[brick] == 0) continue;
+                out.table[brick] = static_cast<std::int32_t>(out.places.size());
+                out.places.push_back({x, y, z});
+                out.firstBall.push_back(out.firstBall.back() + counts[brick]);
+            }
+    out.balls.resize(reaches.size());
+    std::vector<std::uint32_t> next(out.firstBall.begin(), out.firstBall.end() - 1);
+    for (const auto& reach : reaches) out.balls[next[static_cast<std::size_t>(out.table[reach.brick])]++] = reach.ball;
+}
+
+// add(row, field, ball) for each row of the brick that the ball reaches; rows(row) says which rows are asked for.
+template <typename Rows, typename Add>
+void ForBallRows(const Sphere* spheres, const Grid& grid, const Bricks& bricks, std::size_t brick, Rows&& rows, Add&& add) {
+    const auto& place = bricks.places[brick];
+    for (std::uint32_t b = bricks.firstBall[brick]; b < bricks.firstBall[brick + 1]; ++b) {
+        const auto& s = spheres[bricks.balls[b]];
+        const float invR2 = 1.0f / (s.radius * s.radius);
+        float dx2[kBrick], dy2[kBrick], dz2[kBrick], field[kBrick];
+        SquaredDistances(grid, s, 0, place.x, dx2);
+        SquaredDistances(grid, s, 1, place.y, dy2);
+        SquaredDistances(grid, s, 2, place.z, dz2);
+        for (std::int32_t row = 0; row < kBrickRows; ++row) {
+            const float y2 = dy2[row % kBrick], z2 = dz2[row / kBrick];
+            if (!rows(row) || !((y2 + z2) * invR2 < 1.0f)) continue;
+            RowField(dx2, y2, z2, invR2, s.weight, field);
+            add(row, field, s);
+        }
+    }
+}
+
+int CountBits(std::uint64_t v) {
+    v -= v >> 1 & 0x5555555555555555ull;
+    v = (v & 0x3333333333333333ull) + (v >> 2 & 0x3333333333333333ull);
+    return static_cast<int>(((v + (v >> 4)) & 0x0f0f0f0f0f0f0f0full) * 0x0101010101010101ull >> 56);
+}
+
+// One bit for each point along x.
+struct RowBits {
+    std::uint64_t word[2]{};
+
+    void setByte(std::int32_t index, std::uint8_t value) { word[index / 8] |= static_cast<std::uint64_t>(value) << (index % 8 * 8); }
+    std::uint8_t byte(std::int32_t index) const { return static_cast<std::uint8_t>(word[index / 8] >> (index % 8 * 8)); }
+    int bit(std::int32_t x) const { return static_cast<int>(word[x / 64] >> (x % 64) & 1u); }
+    bool any() const { return (word[0] | word[1]) != 0; }
+    // Each point gets the bit of the point after it / before it.
+    RowBits after() const { return {{word[0] >> 1 | word[1] << 63, word[1] >> 1}}; }
+    RowBits before() const { return {{word[0] << 1, word[1] << 1 | word[0] >> 63}}; }
+    friend RowBits operator|(RowBits a, RowBits b) { return {{a.word[0] | b.word[0], a.word[1] | b.word[1]}}; }
+    friend RowBits operator&(RowBits a, RowBits b) { return {{a.word[0] & b.word[0], a.word[1] & b.word[1]}}; }
+    friend RowBits operator^(RowBits a, RowBits b) { return {{a.word[0] ^ b.word[0], a.word[1] ^ b.word[1]}}; }
+    // The first count points.
+    static RowBits first(std::int32_t count) {
+        const auto low = [](std::int32_t n) { return n <= 0 ? 0ull : n >= 64 ? ~0ull : (1ull << n) - 1; };
+        return {{low(count), low(count - 64)}};
+    }
+    template <typename Visit> void each(Visit&& visit) const {
+        for (int w = 0; w < 2; ++w)
+            for (auto rest = word[w]; rest != 0; rest &= rest - 1) visit(w * 64 + CountBits((rest & (~rest + 1)) - 1));
+    }
+};
+
+// Which points are inside the surface, a row of bits for each (y, z).
+struct Inside {
+    std::int32_t ny = 0, nz = 0;
+    std::vector<RowBits> rows;
+    RowBits& at(std::int32_t y, std::int32_t z) { return rows[static_cast<std::size_t>(z) * static_cast<std::size_t>(ny) + static_cast<std::size_t>(y)]; }
+    const RowBits& at(std::int32_t y, std::int32_t z) const { return const_cast<Inside*>(this)->at(y, z); }
+};
+
+struct Cell { std::uint8_t x, y, z, cube; };
+
+// Everything a vertex reads: the field, its slope and the colours at a point of the grid.
+struct Field {
+    const Grid& grid;
+    const Bricks& bricks;
+
+    // The point's place in the bricks, or -1 where no ball is.
+    std::ptrdiff_t find(std::int32_t x, std::int32_t y, std::int32_t z) const {
+        const auto brick = bricks.table[grid.brickAt(x / kBrick, y / kBrick, z / kBrick)];
+        if (brick < 0) return -1;
+        return static_cast<std::ptrdiff_t>(brick) * kBrickPoints + (z % kBrick * kBrick + y % kBrick) * kBrick + x % kBrick;
+    }
+    float density(std::int32_t x, std::int32_t y, std::int32_t z) const {
+        const auto at = find(std::clamp(x, 0, grid.size[0] - 1), std::clamp(y, 0, grid.size[1] - 1), std::clamp(z, 0, grid.size[2] - 1));
+        return at < 0 ? 0.0f : bricks.density[static_cast<std::size_t>(at)];
+    }
+    std::array<float, 3> normal(std::int32_t x, std::int32_t y, std::int32_t z) const {
+        const float gx = density(x - 1, y, z) - density(x + 1, y, z);
+        const float gy = density(x, y - 1, z) - density(x, y + 1, z);
+        const float gz = density(x, y, z - 1) - density(x, y, z + 1);
+        const float len = std::sqrt(gx * gx + gy * gy + gz * gz);
+        if (len > 1e-6f) return {gx / len, gy / len, gz / len};
+        return {0.0f, 1.0f, 0.0f};
+    }
+    float colorSum(std::ptrdiff_t at, int channel) const {
+        const auto brick = static_cast<std::size_t>(at) / kBrickPoints, point = static_cast<std::size_t>(at) % kBrickPoints;
+        return bricks.color[(brick * 4 + static_cast<std::size_t>(channel)) * kBrickPoints + point];
+    }
+
+    // The surface between the neighbouring points a and b, one inside and one outside.
+    Vertex vertex(const std::int32_t (&a)[3], const std::int32_t (&b)[3], float iso) const {
+        const auto ia = find(a[0], a[1], a[2]), ib = find(b[0], b[1], b[2]);
+        const float da = ia < 0 ? 0.0f : bricks.density[static_cast<std::size_t>(ia)];
+        const float db = ib < 0 ? 0.0f : bricks.density[static_cast<std::size_t>(ib)];
+        float t = 0.5f;
+        const float denom = db - da;
+        if (std::abs(denom) > 1e-6f) t = std::clamp((iso - da) / denom, 0.0f, 1.0f);
+
+        Vertex v;
+        for (int k = 0; k < 3; ++k)
+            v.position[k] = grid.origin[k] + (static_cast<float>(a[k]) + t * static_cast<float>(b[k] - a[k])) * grid.voxel;
+        const auto na = normal(a[0], a[1], a[2]);
+        const auto nb = normal(b[0], b[1], b[2]);
+        const float n0 = na[0] + t * (nb[0] - na[0]);
+        const float n1 = na[1] + t * (nb[1] - na[1]);
+        const float n2 = na[2] + t * (nb[2] - na[2]);
+        const float nlen = std::sqrt(n0 * n0 + n1 * n1 + n2 * n2);
+        if (nlen > 1e-6f) {
+            v.normal[0] = n0 / nlen;
+            v.normal[1] = n1 / nlen;
+            v.normal[2] = n2 / nlen;
+        }
+        v.uv[0] = v.position[0];
+        v.uv[1] = v.position[2];
+        for (int c = 0; c < 4; ++c) {
+            const float ca = da > 1e-6f ? colorSum(ia, c) / da : (c == 3 ? 1.0f : 0.0f);
+            const float cb = db > 1e-6f ? colorSum(ib, c) / db : (c == 3 ? 1.0f : 0.0f);
+            const float blended = (da > 1e-6f && db > 1e-6f) ? (ca + t * (cb - ca)) : (da > 1e-6f ? ca : cb);
+            v.color[c] = std::clamp(blended, 0.0f, 1.0f);
+        }
+        return v;
+    }
+};
+
 } // namespace metaball_mesher_detail
 using namespace metaball_mesher_detail;
 
@@ -333,200 +592,108 @@ const int* TriTable() {
 
 Mesh BuildMesh(const Sphere* spheres, std::size_t count, const Settings& settings) {
     Mesh mesh;
-    if (!spheres || count == 0 || !std::isfinite(settings.isoLevel) || !std::isfinite(settings.voxelSize) ||
-        settings.isoLevel <= 0.0f || settings.voxelSize <= 0.0f) {
-        return mesh;
-    }
-
-    const std::int32_t maxRes = std::clamp(settings.maxGridResolution, 8, 96);
-    float minP[3]{std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), std::numeric_limits<float>::max()};
-    float maxP[3]{std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest()};
-    bool anyActive = false;
-
-    for (std::size_t i = 0; i < count; ++i) {
-        if (!IsActive(spheres[i])) {
-            continue;
-        }
-        const auto& s = spheres[i];
-        anyActive = true;
-        for (int a = 0; a < 3; ++a) {
-            minP[a] = std::min(minP[a], s.position[a] - s.radius);
-            maxP[a] = std::max(maxP[a], s.position[a] + s.radius);
-        }
-    }
-    if (!anyActive) {
-        return mesh;
-    }
-
-    float voxel = settings.voxelSize;
-    for (int a = 0; a < 3; ++a) {
-        minP[a] -= voxel;
-        maxP[a] += voxel;
-        const float span = maxP[a] - minP[a];
-        const float minVoxelForAxis = span / static_cast<float>(maxRes - 1);
-        if (minVoxelForAxis > voxel) {
-            voxel = minVoxelForAxis;
-        }
-    }
-    // Finite but huge spheres can still overflow the bounds to infinity.
-    for (int a = 0; a < 3; ++a) {
-        if (!std::isfinite(minP[a]) || !std::isfinite(maxP[a])) {
-            return mesh;
-        }
-    }
-    if (!std::isfinite(voxel) || voxel <= 0.0f) {
-        return mesh;
-    }
-
-    const std::int32_t nx = std::clamp(static_cast<std::int32_t>(std::ceil((maxP[0] - minP[0]) / voxel)) + 1, 2, maxRes);
-    const std::int32_t ny = std::clamp(static_cast<std::int32_t>(std::ceil((maxP[1] - minP[1]) / voxel)) + 1, 2, maxRes);
-    const std::int32_t nz = std::clamp(static_cast<std::int32_t>(std::ceil((maxP[2] - minP[2]) / voxel)) + 1, 2, maxRes);
-    const std::size_t totalVerts = static_cast<std::size_t>(nx) * ny * nz;
-
-    std::vector<float> density(totalVerts, 0.0f);
-    std::vector<float> colorSum(totalVerts * 4, 0.0f);
-
-    auto gridIndex = [nx, ny](std::int32_t x, std::int32_t y, std::int32_t z) -> std::size_t {
-        return static_cast<std::size_t>(x) + static_cast<std::size_t>(nx) * (static_cast<std::size_t>(y) + static_cast<std::size_t>(ny) * static_cast<std::size_t>(z));
-    };
-
-    for (std::size_t i = 0; i < count; ++i) {
-        const auto& s = spheres[i];
-        if (!IsActive(s)) continue;
-        const float r = s.radius;
-        const float invR2 = 1.0f / (r * r);
-        const std::int32_t x0 = std::max<std::int32_t>(0, static_cast<std::int32_t>(std::floor((s.position[0] - r - minP[0]) / voxel)));
-        const std::int32_t y0 = std::max<std::int32_t>(0, static_cast<std::int32_t>(std::floor((s.position[1] - r - minP[1]) / voxel)));
-        const std::int32_t z0 = std::max<std::int32_t>(0, static_cast<std::int32_t>(std::floor((s.position[2] - r - minP[2]) / voxel)));
-        const std::int32_t x1 = std::min<std::int32_t>(nx - 1, static_cast<std::int32_t>(std::ceil((s.position[0] + r - minP[0]) / voxel)));
-        const std::int32_t y1 = std::min<std::int32_t>(ny - 1, static_cast<std::int32_t>(std::ceil((s.position[1] + r - minP[1]) / voxel)));
-        const std::int32_t z1 = std::min<std::int32_t>(nz - 1, static_cast<std::int32_t>(std::ceil((s.position[2] + r - minP[2]) / voxel)));
-
-        for (std::int32_t z = z0; z <= z1; ++z) {
-            const float pz = minP[2] + static_cast<float>(z) * voxel - s.position[2];
-            for (std::int32_t y = y0; y <= y1; ++y) {
-                const float py = minP[1] + static_cast<float>(y) * voxel - s.position[1];
-                for (std::int32_t x = x0; x <= x1; ++x) {
-                    const float px = minP[0] + static_cast<float>(x) * voxel - s.position[0];
-                    const float d2 = (px * px + py * py + pz * pz) * invR2;
-                    if (d2 >= 1.0f) continue;
-                    const float q = 1.0f - d2;
-                    const float f = s.weight * q * q * q;
-                    const std::size_t idx = gridIndex(x, y, z);
-                    density[idx] += f;
-                    colorSum[idx * 4 + 0] += f * s.color[0];
-                    colorSum[idx * 4 + 1] += f * s.color[1];
-                    colorSum[idx * 4 + 2] += f * s.color[2];
-                    colorSum[idx * 4 + 3] += f * s.color[3];
-                }
-            }
-        }
-    }
-
-    auto sampleDensity = [&](std::int32_t x, std::int32_t y, std::int32_t z) -> float {
-        x = std::clamp(x, 0, nx - 1);
-        y = std::clamp(y, 0, ny - 1);
-        z = std::clamp(z, 0, nz - 1);
-        return density[gridIndex(x, y, z)];
-    };
-
-    std::vector<std::array<float, 3>> normals(totalVerts);
-    for (std::int32_t z = 0; z < nz; ++z) {
-        for (std::int32_t y = 0; y < ny; ++y) {
-            for (std::int32_t x = 0; x < nx; ++x) {
-                const float gx = sampleDensity(x - 1, y, z) - sampleDensity(x + 1, y, z);
-                const float gy = sampleDensity(x, y - 1, z) - sampleDensity(x, y + 1, z);
-                const float gz = sampleDensity(x, y, z - 1) - sampleDensity(x, y, z + 1);
-                const float len = std::sqrt(gx * gx + gy * gy + gz * gz);
-                const std::size_t idx = gridIndex(x, y, z);
-                if (len > 1e-6f) {
-                    normals[idx] = {gx / len, gy / len, gz / len};
-                } else {
-                    normals[idx] = {0.0f, 1.0f, 0.0f};
-                }
-            }
-        }
-    }
-
+    Grid grid;
+    if (!MakeGrid(spheres, count, settings, grid)) return mesh;
+    Bricks bricks;
+    FindBricks(spheres, count, grid, bricks);
+    const auto brickCount = bricks.places.size();
     const float iso = settings.isoLevel;
-    auto interpVertex = [&](std::int32_t ax, std::int32_t ay, std::int32_t az,
-                            std::int32_t bx, std::int32_t by, std::int32_t bz) -> Vertex {
-        const std::size_t ia = gridIndex(ax, ay, az);
-        const std::size_t ib = gridIndex(bx, by, bz);
-        const float da = density[ia];
-        const float db = density[ib];
-        float t = 0.5f;
-        const float denom = db - da;
-        if (std::abs(denom) > 1e-6f) {
-            t = std::clamp((iso - da) / denom, 0.0f, 1.0f);
-        }
 
-        Vertex v;
-        v.position[0] = minP[0] + (static_cast<float>(ax) + t * static_cast<float>(bx - ax)) * voxel;
-        v.position[1] = minP[1] + (static_cast<float>(ay) + t * static_cast<float>(by - ay)) * voxel;
-        v.position[2] = minP[2] + (static_cast<float>(az) + t * static_cast<float>(bz - az)) * voxel;
-
-        const auto& na = normals[ia];
-        const auto& nb = normals[ib];
-        float n0 = na[0] + t * (nb[0] - na[0]);
-        float n1 = na[1] + t * (nb[1] - na[1]);
-        float n2 = na[2] + t * (nb[2] - na[2]);
-        const float nlen = std::sqrt(n0 * n0 + n1 * n1 + n2 * n2);
-        if (nlen > 1e-6f) {
-            v.normal[0] = n0 / nlen;
-            v.normal[1] = n1 / nlen;
-            v.normal[2] = n2 / nlen;
-        }
-
-        v.uv[0] = v.position[0];
-        v.uv[1] = v.position[2];
-
-        for (int c = 0; c < 4; ++c) {
-            const float ca = da > 1e-6f ? (colorSum[ia * 4 + c] / da) : (c == 3 ? 1.0f : 0.0f);
-            const float cb = db > 1e-6f ? (colorSum[ib * 4 + c] / db) : (c == 3 ? 1.0f : 0.0f);
-            const float blended = (da > 1e-6f && db > 1e-6f) ? (ca + t * (cb - ca))
-                : (da > 1e-6f ? ca : cb);
-            v.color[c] = std::clamp(blended, 0.0f, 1.0f);
-        }
-        return v;
+    // The field, and which points are inside.
+    Inside inside{grid.size[1], grid.size[2], std::vector<RowBits>(static_cast<std::size_t>(grid.size[1]) * static_cast<std::size_t>(grid.size[2]))};
+    bricks.density.assign(brickCount * kBrickPoints, 0.0f);
+    const auto inGrid = [&](const Bricks::Place& place, std::int32_t row) {
+        return place.y * kBrick + row % kBrick < grid.size[1] && place.z * kBrick + row / kBrick < grid.size[2];
     };
-
-    for (std::int32_t z = 0; z < nz - 1; ++z) {
-        for (std::int32_t y = 0; y < ny - 1; ++y) {
-            for (std::int32_t x = 0; x < nx - 1; ++x) {
-                int cubeIndex = 0;
-                for (int c = 0; c < 8; ++c) {
-                    const float val = density[gridIndex(x + kCornerOffset[c][0], y + kCornerOffset[c][1], z + kCornerOffset[c][2])];
-                    if (val >= iso) {
-                        cubeIndex |= (1 << c);
-                    }
-                }
-                const int edgeMask = kEdgeTable[cubeIndex];
-                if (edgeMask == 0) continue;
-
-                std::array<Vertex, 12> edgeVerts{};
-                for (int e = 0; e < 12; ++e) {
-                    if ((edgeMask & (1 << e)) == 0) continue;
-                    const int c0 = kEdgeCorners[e][0];
-                    const int c1 = kEdgeCorners[e][1];
-                    edgeVerts[e] = interpVertex(
-                        x + kCornerOffset[c0][0], y + kCornerOffset[c0][1], z + kCornerOffset[c0][2],
-                        x + kCornerOffset[c1][0], y + kCornerOffset[c1][1], z + kCornerOffset[c1][2]);
-                }
-
-                for (int i = 0; kTriTable[cubeIndex][i] != -1; i += 3) {
-                    const std::uint32_t base = static_cast<std::uint32_t>(mesh.vertices.size());
-                    mesh.vertices.push_back(edgeVerts[kTriTable[cubeIndex][i]]);
-                    mesh.vertices.push_back(edgeVerts[kTriTable[cubeIndex][i + 1]]);
-                    mesh.vertices.push_back(edgeVerts[kTriTable[cubeIndex][i + 2]]);
-                    mesh.indices.push_back(base);
-                    mesh.indices.push_back(base + 1);
-                    mesh.indices.push_back(base + 2);
-                }
-            }
+    const auto points = RowBits::first(grid.size[0]);
+    for (std::size_t brick = 0; brick < brickCount; ++brick) {
+        float* density = bricks.density.data() + brick * kBrickPoints;
+        ForBallRows(spheres, grid, bricks, brick, [](std::int32_t) { return true; },
+            [&](std::int32_t row, const float (&field)[kBrick], const Sphere&) {
+                float* out = density + row * kBrick;
+                for (std::int32_t i = 0; i < kBrick; ++i) out[i] += field[i];
+            });
+        const auto& place = bricks.places[brick];
+        for (std::int32_t row = 0; row < kBrickRows; ++row) {
+            if (!inGrid(place, row)) continue;
+            unsigned bits = 0;
+            for (std::int32_t i = 0; i < kBrick; ++i) bits |= static_cast<unsigned>(density[row * kBrick + i] >= iso) << i;
+            inside.at(place.y * kBrick + row % kBrick, place.z * kBrick + row / kBrick)
+                .setByte(place.x, static_cast<std::uint8_t>(bits & points.byte(place.x)));
         }
     }
 
+    // Colours only for the points next to the surface.
+    const auto nextToSurface = [&](std::int32_t y, std::int32_t z) {
+        const auto row = inside.at(y, z);
+        auto out = ((row ^ row.after()) & RowBits::first(grid.size[0] - 1));
+        out = out | out.before();
+        if (y > 0) out = out | (row ^ inside.at(y - 1, z));
+        if (y + 1 < grid.size[1]) out = out | (row ^ inside.at(y + 1, z));
+        if (z > 0) out = out | (row ^ inside.at(y, z - 1));
+        if (z + 1 < grid.size[2]) out = out | (row ^ inside.at(y, z + 1));
+        return out;
+    };
+    bricks.color.assign(brickCount * kBrickPoints * 4, 0.0f);
+    for (std::size_t brick = 0; brick < brickCount; ++brick) {
+        const auto& place = bricks.places[brick];
+        std::uint64_t asked = 0;
+        for (std::int32_t row = 0; row < kBrickRows; ++row)
+            if (inGrid(place, row) && nextToSurface(place.y * kBrick + row % kBrick, place.z * kBrick + row / kBrick).byte(place.x) != 0)
+                asked |= 1ull << row;
+        if (asked == 0) continue;
+        float* color = bricks.color.data() + brick * kBrickPoints * 4;
+        ForBallRows(spheres, grid, bricks, brick, [asked](std::int32_t row) { return (asked >> row & 1u) != 0; },
+            [&](std::int32_t row, const float (&field)[kBrick], const Sphere& s) {
+                for (int c = 0; c < 4; ++c) {
+                    float* out = color + c * kBrickPoints + row * kBrick;
+                    for (std::int32_t i = 0; i < kBrick; ++i) out[i] += field[i] * s.color[c];
+                }
+            });
+    }
+
+    // The cells that the surface passes through, x fastest, then y, then z.
+    std::vector<Cell> cells;
+    std::size_t corners = 0;
+    const auto cellsOfRow = RowBits::first(grid.size[0] - 1);
+    for (std::int32_t z = 0; z < grid.size[2] - 1; ++z)
+        for (std::int32_t y = 0; y < grid.size[1] - 1; ++y) {
+            const RowBits rows[4]{inside.at(y, z), inside.at(y, z + 1), inside.at(y + 1, z), inside.at(y + 1, z + 1)};
+            const auto any = rows[0] | rows[1] | rows[2] | rows[3];
+            if (!any.any()) continue;
+            const auto all = rows[0] & rows[1] & rows[2] & rows[3];
+            const auto mixed = ((any | any.after()) ^ (all & all.after())) & cellsOfRow;
+            mixed.each([&](std::int32_t x) {
+                int cube = 0;
+                for (int c = 0; c < 8; ++c)
+                    cube |= rows[kCornerOffset[c][1] * 2 + kCornerOffset[c][2]].bit(x + kCornerOffset[c][0]) << c;
+                cells.push_back({static_cast<std::uint8_t>(x), static_cast<std::uint8_t>(y), static_cast<std::uint8_t>(z), static_cast<std::uint8_t>(cube)});
+                for (int i = 0; kTriTable[cube][i] != -1; ++i) ++corners;
+            });
+        }
+
+    const Field field{grid, bricks};
+    mesh.vertices.reserve(corners);
+    mesh.indices.reserve(corners);
+    for (const auto& cell : cells) {
+        std::array<Vertex, 12> edgeVerts{};
+        const int edgeMask = kEdgeTable[cell.cube];
+        for (int e = 0; e < 12; ++e) {
+            if ((edgeMask & (1 << e)) == 0) continue;
+            std::int32_t ends[2][3];
+            for (int k = 0; k < 2; ++k) {
+                const auto& offset = kCornerOffset[kEdgeCorners[e][k]];
+                ends[k][0] = cell.x + offset[0];
+                ends[k][1] = cell.y + offset[1];
+                ends[k][2] = cell.z + offset[2];
+            }
+            edgeVerts[static_cast<std::size_t>(e)] = field.vertex(ends[0], ends[1], iso);
+        }
+        for (int i = 0; kTriTable[cell.cube][i] != -1; ++i) {
+            mesh.indices.push_back(static_cast<std::uint32_t>(mesh.vertices.size()));
+            mesh.vertices.push_back(edgeVerts[static_cast<std::size_t>(kTriTable[cell.cube][i])]);
+        }
+    }
     return mesh;
 }
 
