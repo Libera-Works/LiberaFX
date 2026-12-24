@@ -454,6 +454,25 @@
       }
     },
     {
+      "id": "converted-packages",
+      "title": "Packages of the Command Line Converter",
+      "group": "core",
+      "summary": "#74: samples that LiberaFxConverter batch writes without the editor are imported and played in Unreal and Unity: GPU particles, a Fluid 2D, GPU with CPU particles.",
+      "paths": [
+        "Converter/Cli/Program.cs",
+        "Tests/Fixtures/converted-effects.txt",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaConvertedPackagesTests.cpp",
+        "Plugins/Unity/Editor/Tests/Host/LiberaConvertedPackagesVerification.cs"
+      ],
+      "dependsOn": ["vfx-program", "spawnable-package"],
+      "tests": {
+        "dotnet": ["--effect-binary", "--linked-standard-modules"],
+        "unreal": ["Libera.Runtime.ConvertedPackages"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaConvertedPackagesVerification.Run"],
+        "godot": ["smoke", "node_pack_sample_smoke"]
+      }
+    },
+    {
       "id": "builtin-nodes",
       "title": "Built-in Math Nodes",
       "group": "core",

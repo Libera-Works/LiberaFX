@@ -29,6 +29,7 @@ flowchart LR
     graph_model["Graph Model and Schema"]
     shader_sdk["Shader SDK"]
     vfx_program["VFX Program Compiler and VM"]
+    converted_packages["Packages of the Command Line Converter"]
     builtin_nodes["Built-in Math Nodes"]
     vm_typed_math["VM Typed Math and Determinism"]
     large_worlds["Large Worlds and Exact Time"]
@@ -163,6 +164,8 @@ flowchart LR
   end
   vfx_program --> graph_model
   vfx_program --> format_versions
+  converted_packages --> vfx_program
+  converted_packages --> spawnable_package
   builtin_nodes --> vfx_program
   large_worlds --> runtime_host
   large_worlds --> game_io
@@ -514,7 +517,7 @@ Portable .lsl shader modules and the generator/backends that emit HLSL, Unreal .
 Lowers a graph to the bytecode VfxProgram (custom nodes, time outputs, reroutes, groups) and runs it in the native instance VM.
 
 - Depends on: `graph-model`, `format-versions`
-- Used by: `builtin-nodes`, `graph-groups`, `lifecycle-signals`, `render-graph`, `runtime-host`, `spawnable-package`, `world-field`
+- Used by: `builtin-nodes`, `converted-packages`, `graph-groups`, `lifecycle-signals`, `render-graph`, `runtime-host`, `spawnable-package`, `world-field`
 - Files: `Core/tests/cmake/vfx-program.cmake`, `docs/design/bytecode.md`, `Converter/Cpu/VfxProgram*.cs`, `Converter/Cpu/VmOperations.generated.cs`, `Tests/LfxbReader.cs`, `Tests/VmIrReportTool.cs`, `Tests/VmIrPassTests.cs`, `Converter/Cpu/EffectBinary.cs`, `Converter/Cpu/RerouteLowering.cs`, `Converter/Cpu/TimeOutputLowering.cs`, `Converter/Cli/Program.cs`, `Converter/Cli/LiberaFx.Converter.csproj`, `Core/Source/Vm/LbVfxProgram.cpp`, `Core/Source/Vm/LbVfxProgramAccess.h`, `Core/Source/Vm/LbVfxInstance*.cpp`, `Core/Source/Vm/LbVfxRuntime*Internal.h`, `Core/Source/Interop/LbInteropInstance.cpp`, `Core/include/liberafx/engine/Vm/LbVfxRuntime.h`, `Core/include/liberafx/engine/Vm/LbCustomNodePolicy.h`, `Core/include/liberafx/engine/Host/LbProjectNodes.h`, `Core/include/liberafx/engine/Host/LbRuntimeResult.h`, `Core/examples/**`, `Plugins/Unreal/Examples/**`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Vm/LbUnrealVfxInstance*.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Vm/LiberaRuntimeCoreNative.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LiberaRuntimeCoreModule.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/LiberaRuntimeCore.Build.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaNativeNodes*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Transport/LiberaNativeNodes.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaNativeState.h`, `Tests/EffectBinaryTests.cs`, `Tests/EffectBinaryConverterTests.cs`, `Tests/CustomNodeCompilationTests.cs`, `Tests/TimeContractTests.cs`, `Tests/Int32CompilationTests.cs`, `Tests/BoolCompilationTests.cs`, `Tests/VectorArithmeticTests.cs`, `Core/tests/Vm/VfxRuntimeTests.cpp`, `Core/tests/Vm/Int32RuntimeTests.cpp`, `Core/tests/Vm/ProgramFixture.h`, `Core/tests/Vm/CustomNodeProgramFixture.h`, `Core/tests/Vm/ProgramLayoutValidationTests.cpp`, `Plugins/Godot/Tests/smoke.gd`, `Plugins/Godot/Tests/clock.lfxproj`, `Editor/Assets/Nodes/Comment.json`, `Editor/Assets/Nodes/NamedRerouteDeclaration.json`, `Editor/Assets/Nodes/NamedRerouteUsage.json`, `Editor/Assets/Nodes/Reroute.json`, `Editor/Assets/Nodes/String.json`
 
 | Layer | Kind | Tests |
@@ -522,6 +525,21 @@ Lowers a graph to the bytecode VfxProgram (custom nodes, time outputs, reroutes,
 | Logic | .NET | `--effect-binary` (smoke), `--int32`, `--custom-node-compilation`, `--time-contract`, `--editor-checks` |
 | Native | ctest | `liberafx_runtime_tests` (smoke), `liberafx_int32_tests`, `liberafx_program_layout_validation_tests` (smoke) |
 | Engine | Godot | `smoke` (smoke) |
+
+#### Packages of the Command Line Converter (`converted-packages`)
+
+#74: samples that LiberaFxConverter batch writes without the editor are imported and played in Unreal and Unity: GPU particles, a Fluid 2D, GPU with CPU particles.
+
+- Depends on: `vfx-program`, `spawnable-package`
+- Used by: nothing
+- Files: `Converter/Cli/Program.cs`, `Tests/Fixtures/converted-effects.txt`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaConvertedPackagesTests.cpp`, `Plugins/Unity/Editor/Tests/Host/LiberaConvertedPackagesVerification.cs`
+
+| Layer | Kind | Tests |
+| --- | --- | --- |
+| Logic | .NET | `--effect-binary`, `--linked-standard-modules` |
+| Engine | Unreal | `Libera.Runtime.ConvertedPackages` |
+| Engine | Godot | `smoke`, `node_pack_sample_smoke` |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaConvertedPackagesVerification.Run` |
 
 #### Built-in Math Nodes (`builtin-nodes`)
 
@@ -592,7 +610,7 @@ Matrix nodes, coordinate bases, Owner Matrix / Spawn Input Matrix lowering and w
 Compiles a Spawnable Group (nested spawnables, sequences, scoped CPU programs) into the binary .lfxp package and reads it natively.
 
 - Depends on: `vfx-program`, `format-versions`
-- Used by: `bake`, `dependency-graph`, `effect-node`, `engine-resources`, `gpu-particles`, `import-assets`, `live-preview`, `past-assets`, `project-renderers`, `runtime-host`, `shared-libraries`
+- Used by: `bake`, `converted-packages`, `dependency-graph`, `effect-node`, `engine-resources`, `gpu-particles`, `import-assets`, `live-preview`, `past-assets`, `project-renderers`, `runtime-host`, `shared-libraries`
 - Files: `Converter/Cpu/PackageGpuContainers.cs`, `Converter/Cpu/SpawnableGroupPackage.cs`, `Converter/Cpu/SpawnableGroupPackageBinary.cs`, `Editor/Models/Graph/SpawnableGroupSchema.cs`, `Editor/Models/Graph/SequenceSchema.cs`, `Core/Source/Package/LbSpawnablePackage.cpp`, `Core/include/liberafx/engine/Package/LbSpawnablePackage.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Package/LbUnrealSpawnablePackage.cpp`, `Tests/SpawnableGroupTests.cs`, `Tests/SpawnableHierarchyTests.cs`, `Tests/SpawnablePackageBinaryTests.cs`, `Tests/SequenceNodeTests.cs`, `Tests/ContainingSpawnableInspectorTests.cs`, `Tests/RootLifecycleInspectorTests.cs`, `Editor/ViewModels/Panels/NodePropertiesPaneViewModel.Lifecycle.cs`, `Tests/LifecycleNodePresentationTests.cs`, `Tests/SpawnableAdapterFixtureTests.cs`, `Core/tests/Package/SpawnablePackageTests.cpp`, `Core/tests/Host/NestedSpawnableTests.cpp`, `Plugins/Unity/Editor/Tests/Host/LiberaFxHierarchyVerification.cs`, `Plugins/Godot/Tests/nested_cpu_render_smoke.gd`, `Editor/Assets/Nodes/Spawn*.json`, `Editor/Assets/Nodes/Sequence.json`, `Editor/Assets/Nodes/Source.json`
 
 | Layer | Kind | Tests |

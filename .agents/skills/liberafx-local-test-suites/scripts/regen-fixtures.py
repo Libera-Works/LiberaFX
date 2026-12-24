@@ -220,6 +220,8 @@ def add_fixtures(steps: Steps, program: Path) -> None:
     converter, gpu_tests = ([['dotnet', 'run', *no_build, '-c', 'Release', '--project', str(repo / project), '--'] for no_build in ([], ['--no-build'])]
                             for project in ('Converter/Cli', 'Converter/Gpu.Tests'))
     built = [Step('converter: clock', [*converter[0], 'convert', str(tests / 'clock.lfxproj'), str(out / 'clock/clock.lfxp')])]
+    # #74: samples as a user converts them without the editor, for the engines to import and play.
+    built.append(Step('converter: samples', [*converter[1], 'batch', '--list', str(repo / 'Tests/Fixtures/converted-effects.txt'), str(out / 'converted')]))
     for name in ('good', 'broken', 'changed'):   # #326: the interpreter with the shader function of the pack that the writer left there
         pack = out / 'project-shader' / name
         for engine, folder in (('godot', pack), ('unity', pack / 'unity/Resources')):

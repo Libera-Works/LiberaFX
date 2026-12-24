@@ -1,7 +1,7 @@
 #pragma once
 
 // The world, the effect and the camera of the tests that look at a package (LiberaScopeTests, LiberaPlacedPictureTests,
-// LiberaPostProcessBlurTests).
+// LiberaConvertedPackagesTests, LiberaPostProcessBlurTests).
 #include "CoreMinimal.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -67,6 +67,12 @@ struct FScopeScene
         if (endByHand) bytes[28] = 0;
         auto* package = NewObject<ULiberaSpawnableAsset>();
         if (!Test.TestEqual(*FString::Printf(TEXT("Accept %s"), file), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
+        Use(package);
+        return true;
+    }
+
+    void Use(ULiberaSpawnableAsset* package)
+    {
         Actor = World->SpawnActor<AActor>();
         auto* root = NewObject<USceneComponent>(Actor);
         Actor->SetRootComponent(root);
@@ -75,7 +81,6 @@ struct FScopeScene
         Effect->bAutoPlay = false;
         Effect->bSkipUnseenDraws = false;
         Effect->Package = package;
-        return true;
     }
 
     // A place of the effect (metres) in the world.

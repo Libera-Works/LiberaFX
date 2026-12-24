@@ -192,6 +192,16 @@
       "timeoutSeconds": 900,
       "$comment": "#377: effects with Point Sets, topologies and constraints look the same in a placed Effect node as with their owner there. #408: a half transparent GPU ribbon 1000 m from the origin looks like a near one, without dots."
     },
+    "LiberaFx.Unity.Editor.LiberaConvertedPackagesVerification.Run": {
+      "group": true,
+      "loop": true,
+      "env": {
+        "LIBERAFX_UNITY_CONVERTED_FIXTURES": "{fixtures}/converted"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "$comment": "#74: packages of the command line converter (GPU particles, a Fluid 2D, GPU with CPU particles) are imported, seen, gone after Stop and seen again."
+    },
     "LiberaFx.Unity.Editor.LiberaManyRenderersVerification.Run": {
       "pipelines": ["urp"],
       "env": {

@@ -1,0 +1,5 @@
+# #74: the samples that the command line converter writes for Libera.Runtime.ConvertedPackages (Unreal) and
+# LiberaConvertedPackagesVerification (Unity): regen-fixtures.py, "batch --list". One project a line.
+../../Editor/Assets/Samples/GpuFireworks.lfxproj
+../../Editor/Assets/Samples/GpuFluidVelocity.lfxproj
+../../Editor/Assets/Samples/GpuRibbonDust.lfxproj

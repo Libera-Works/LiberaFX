@@ -42,7 +42,7 @@ _NAMES_FOLDER = re.compile(r'^[^/]*(?:/(?!/)[^/]*)*?"(Plugins|Tools|docs|\.agent
 PRODUCER = '.agents/skills/liberafx-local-test-suites/scripts/regen-fixtures.py'
 _NAMES_CHECKOUT = re.compile(r'^[^#]*\b(repo|tests|REPOSITORY)\b')   # the same for what the producer hands to a program
 REVIEWED = {
-    PRODUCER: 10,
+    PRODUCER: 11,
     'SDK/LiberaFx.Shaders.Backends/BuiltInBackends.cs': 3, 'Tests/ConstraintTests.cs': 1, 'Tests/EngineCoordinateTests.cs': 5, 'Tests/EngineRendererTests.cs': 4,
     'Tests/GodotEditorPreviewTests.cs': 1, 'Tests/NodePackHandlerSampleTests.cs': 1, 'Tests/NoiseDocumentationCapture.cs': 1, 'Tests/GodotPackagePreviewTests.cs': 2, 'Tests/GpuProgramExportTests.cs': 1,
     'Tests/MaterialParameterFixtures.cs': 1, 'Tests/NodeAvailabilityTests.cs': 1, 'Tests/RenderParticleCustomTests.cs': 2,

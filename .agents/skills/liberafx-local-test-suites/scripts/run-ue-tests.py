@@ -68,6 +68,7 @@ FIXTURES = {
     'LiberaDrawOrderFixtures': 'draw-order',
     'LiberaBoundsFixtures': 'bounds',
     'LiberaEffectNodeFixtures': 'effect-node',
+    'LiberaConvertedFixtures': 'converted',
     'LiberaEmitterDeltaFixtures': 'emitter-delta',
     'LiberaGpuModulesFixtures': 'gpu-modules',
     'LiberaMovingHomeFixtures': 'moving-home',
