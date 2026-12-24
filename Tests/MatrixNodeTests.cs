@@ -320,15 +320,17 @@ internal static class MatrixNodeTests
     private static void VerifyPointOperations(string? directory)
     {
         var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
-        var rotate = workspace.CreateNode(new("RotatePoint"));
-        var translate = workspace.CreateNode(new("TranslatePoint"));
+        var rotation = workspace.CreateNode(new("Transform"));
+        var rotate = workspace.CreateNode(new("TransformPoint"));
+        var translate = workspace.CreateNode(new("AddVector3"));
         workspace.SetParameter(rotate, "point", JsonSerializer.SerializeToElement(new[] { 1d, 0, 0 }));
-        workspace.SetParameter(rotate, "rotation", JsonSerializer.SerializeToElement(new[] { 0d, 0, 90 }));
-        workspace.SetParameter(translate, "translation", JsonSerializer.SerializeToElement(new[] { 10d, 20, 30 }));
-        Require(workspace.TryConnectNodes(rotate, translate, out _, "point", "value"),
-            "Rotate Point must connect directly to Translate Point.");
-        Require(workspace.History.Undo() && workspace.Connections.Count == 0 &&
-            workspace.History.Redo() && workspace.Connections.Count == 1,
+        workspace.SetParameter(rotation, "rotation", JsonSerializer.SerializeToElement(new[] { 0d, 0, 90 }));
+        workspace.SetParameter(translate, "b", JsonSerializer.SerializeToElement(new[] { 10d, 20, 30 }));
+        Require(workspace.TryConnectNodes(rotation, rotate, out _, "matrix", "value") &&
+            workspace.TryConnectNodes(rotate, translate, out _, "a", "value"),
+            "A rotated point must connect directly to Add.");
+        Require(workspace.History.Undo() && workspace.Connections.Count == 1 &&
+            workspace.History.Redo() && workspace.Connections.Count == 2,
             "Point operation connections must support undo and redo.");
         var graph = workspace.CreateSnapshot();
         using var stream = new MemoryStream();
@@ -338,12 +340,14 @@ internal static class MatrixNodeTests
         Require(GraphSnapshot.ContentEquals(graph, loaded),
             "Point operations and their named wiring must survive project save/load.");
 
-        var defaultRotation = Node("RotatePoint", "default rotation", ("point", "vector3", new[] { 2d, 3, 4 }));
-        var defaultTranslation = Node("TranslatePoint", "default translation", ("point", "vector3", new[] { -2d, 3, 4 }));
+        var still = Node("Transform", "default rotation");
+        var defaultRotation = Node("TransformPoint", "default rotation", ("point", "vector3", new[] { 2d, 3, 4 }));
         var angles = Node("FloatX3", "connected angles", ("value", "vector3", new[] { 0d, 0, -90 }));
-        var connectedRotation = Node("RotatePoint", "connected rotation", ("point", "vector3", new[] { 1d, 0, 0 }));
-        graph = new GraphSnapshot([.. graph.Nodes, defaultRotation, defaultTranslation, angles, connectedRotation],
-            [.. graph.Connections, new(angles.Id, connectedRotation.Id, "rotation")]);
+        var turned = Node("Transform", "connected rotation");
+        var connectedRotation = Node("TransformPoint", "connected rotation", ("point", "vector3", new[] { 1d, 0, 0 }));
+        graph = new GraphSnapshot([.. graph.Nodes, still, defaultRotation, angles, turned, connectedRotation],
+            [.. graph.Connections, new(still.Id, defaultRotation.Id, "matrix", "value"), new(angles.Id, turned.Id, "rotation"),
+                new(turned.Id, connectedRotation.Id, "matrix", "value")]);
         GraphValidator.Validate(graph);
         Require(GraphTypeDiagnostics.Analyze(graph).Count == 0, "Point operations must retain typed connections.");
         var lowered = GraphPolymorphism.LowerWithOutputs(graph);
@@ -352,9 +356,8 @@ internal static class MatrixNodeTests
             "Point operation lowering must be idempotent.");
         Export(directory, "point-operations", graph, [
             (rotate.Id, "value", new[] { 0d, 1, 0 }),
-            (translate.Id, "value", new[] { 10d, 21, 30 }),
+            (translate.Id, null, new[] { 10d, 21, 30 }),
             (defaultRotation.Id, "value", new[] { 2d, 3, 4 }),
-            (defaultTranslation.Id, "value", new[] { -2d, 3, 4 }),
             (connectedRotation.Id, "value", new[] { 0d, -1, 0 })
         ]);
         _ = VfxProgram.Compile(graph);
@@ -363,7 +366,7 @@ internal static class MatrixNodeTests
         var draw = DrawJson.DirectDrawOf(workspace, RenderNodeAuthoring.CreateModel(workspace, asset));
         translate = workspace.GetNode(translate.Id);
         var placement = workspace.CreateNode(new("Transform"));
-        Require(workspace.TryConnectNodes(translate, placement, out _, "position", "value") &&
+        Require(workspace.TryConnectNodes(translate, placement, out _, "position") &&
             workspace.TryConnectNodes(placement, draw, out _, "drawMatrix", "value"),
             "The point operation result must drive a rendered position.");
         var renderGraph = workspace.CreateSnapshot();

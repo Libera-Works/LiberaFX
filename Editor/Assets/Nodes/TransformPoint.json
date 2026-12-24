@@ -3,6 +3,7 @@
   "typeId": "b0af61d2-29f6-4cc9-a71e-000000000105",
   "namespace": "LiberaFx", "kind": "TransformPoint", "name": "Transform Point",
   "displayNameKey": "Matrix.Node.Point", "group": "Matrices", "groupNameKey": "Matrix.Group",
+  "keywords": ["Rotate Point", "Translate Point"],
   "portType": "FloatX3", "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },
   "inputPorts": [

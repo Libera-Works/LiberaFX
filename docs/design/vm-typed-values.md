@@ -433,8 +433,8 @@ Not equivalent and stated as such: the timing runs in the Editor's Play Mode (th
 - Edits are addressed per lane (node, input slot, component, double).
 - A Matrix Compose edit sends four row ids and 16 doubles.
 - Stage 3 (done): edits address the authored node's PMAP slot; a Compose Matrix row edit is four lane updates on
-  the compose node itself (slot = row). Transform with a parent, Rotate Point and Translate Point map to the typed
-  nodes they become (`PackageParameterDelta.TryResolveMatrixInput`).
+  the compose node itself (slot = row). Transform with a parent maps to the hidden local
+  Transform (`PackageParameterDelta.MatrixInputOwner`).
 
 **Live Game Restart**
 - `IsCurrentProgram` hard-codes header 16, instruction size 256 and version 1.

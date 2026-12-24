@@ -420,8 +420,6 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-000000000106")] = "TransformDirection",
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-000000000107")] = "MatrixInverse",
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-000000000108")] = "DecomposeTransform",
-        [Guid.Parse("b0af61d2-29f6-4cc9-a71e-000000000109")] = "RotatePoint",
-        [Guid.Parse("b0af61d2-29f6-4cc9-a71e-00000000010a")] = "TranslatePoint",
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-00000000010b")] = "OwnerMatrix",
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-000000000262")] = "InstanceMatrix",
         [Guid.Parse("5c7e0112-0000-4a11-9d00-000000000001")] = "PostProcessScreen",

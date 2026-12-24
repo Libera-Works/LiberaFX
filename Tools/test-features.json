@@ -751,8 +751,6 @@
         "Editor/Assets/Nodes/DecomposeTransform.json",
         "Editor/Assets/Nodes/ExtractTRMatrix.json",
         "Editor/Assets/Nodes/OwnerMatrix.json",
-        "Editor/Assets/Nodes/RotatePoint.json",
-        "Editor/Assets/Nodes/TranslatePoint.json",
         "Editor/Assets/Nodes/TwoPointTransform.json",
         "Editor/Assets/Enums/TwoPointLengthAxis.json",
         "Editor/Assets/Enums/TwoPointPivot.json",

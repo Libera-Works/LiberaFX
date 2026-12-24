@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 498 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 496 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -38,7 +38,7 @@ title: 標準ノード図鑑
     - [ベクトル演算 (24)](#family-18-arithmetic)
     - [成分と型変換 (20)](#family-18-components)
     - [幾何演算 (10)](#family-18-geometry)
-  - [行列 / Transform (16)](#family-10)
+  - [行列 / Transform (14)](#family-10)
   - [向き (2)](#family-12)
   - [クォータニオン (13)](#family-group-quaternion)
   - [乱数 (5)](#family-group-random)
@@ -2055,18 +2055,6 @@ title: 標準ノード図鑑
 - **出力:** Matrix `value`: `Matrix`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Attribute、Local Field、パーティクルの Constraint、プレビューの動きのグラフ
 
-<span id="node-rotatepoint"></span>
-#### 座標を回転
-
-`RotatePoint` — 点を原点の周りに回転します。
-
-- **入力:** Point `point`: `FloatX3`, Rotation `rotation`: `FloatX3`
-- **出力:** Point `value`: `FloatX3`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
-- **設定と既定値:**
-  - 座標 `point` (`vector3`): `[0, 0, 0]`
-  - 回転 (度数: X ロール・Y ピッチ・Z ヨー) `rotation` (`vector3`): `[0, 0, 0]`
-
 <span id="node-tomatrix3x3"></span>
 #### 3x3 行列に変換
 
@@ -2123,25 +2111,14 @@ title: 標準ノード図鑑
 <span id="node-transformpoint"></span>
 #### 座標を変換
 
-`TransformPoint` — 平行移動を含めて点を変換します。
+`TransformPoint` — 平行移動を含めて点を変換します。回転だけを入れた **Transform** とつなぐと、点を原点の周りに回転します。点をずらすだけなら **Add** を使います。
 
 - **入力:** Matrix `matrix`: `Matrix`, Point (W=1) `point`: `FloatX3`
 - **出力:** Point `value`: `FloatX3`, W `w`: `Float`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **検索でも見つかる語:** `Rotate Point`, `Translate Point`
 - **設定と既定値:**
   - 座標 `point` (`vector3`): `[0, 0, 0]`
-
-<span id="node-translatepoint"></span>
-#### 座標を平行移動
-
-`TranslatePoint` — 点に平行移動を加えます。
-
-- **入力:** Point `point`: `FloatX3`, Offset `translation`: `FloatX3`
-- **出力:** Point `value`: `FloatX3`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
-- **設定と既定値:**
-  - 座標 `point` (`vector3`): `[0, 0, 0]`
-  - 移動量 `translation` (`vector3`): `[0, 0, 0]`
 
 <span id="node-twopointtransform"></span>
 #### 2 点の間の変換

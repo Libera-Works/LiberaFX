@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 498 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 496 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -38,7 +38,7 @@ This reference covers 498 built-in authoring definitions. Some typed variants ar
     - [Vector arithmetic (24)](#family-18-arithmetic)
     - [Components and conversions (20)](#family-18-components)
     - [Geometry (10)](#family-18-geometry)
-  - [Matrices / Transforms (16)](#family-10)
+  - [Matrices / Transforms (14)](#family-10)
   - [Orientation (2)](#family-12)
   - [Quaternion (13)](#family-group-quaternion)
   - [Random (5)](#family-group-random)
@@ -2055,18 +2055,6 @@ This reference covers 498 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Matrix `value`: `Matrix`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Attribute, Local Field, particle's Constraint, Motion graph of the preview
 
-<span id="node-rotatepoint"></span>
-#### Rotate Point
-
-`RotatePoint` — Rotate a point about the origin.
-
-- **Inputs:** Point `point`: `FloatX3`, Rotation `rotation`: `FloatX3`
-- **Outputs:** Point `value`: `FloatX3`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
-- **Settings and defaults:**
-  - Point `point` (`vector3`): `[0, 0, 0]`
-  - Rotation (degrees: X roll, Y pitch, Z yaw) `rotation` (`vector3`): `[0, 0, 0]`
-
 <span id="node-tomatrix3x3"></span>
 #### To Matrix 3x3
 
@@ -2123,25 +2111,14 @@ This reference covers 498 built-in authoring definitions. Some typed variants ar
 <span id="node-transformpoint"></span>
 #### Transform Point
 
-`TransformPoint` — Transform a point, including translation.
+`TransformPoint` — Transform a point, including translation. With a **Transform** that only has a rotation, it turns the point around the origin. To move a point by an offset, use **Add**.
 
 - **Inputs:** Matrix `matrix`: `Matrix`, Point (W=1) `point`: `FloatX3`
 - **Outputs:** Point `value`: `FloatX3`, W `w`: `Float`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Also found by:** `Rotate Point`, `Translate Point`
 - **Settings and defaults:**
   - Point `point` (`vector3`): `[0, 0, 0]`
-
-<span id="node-translatepoint"></span>
-#### Translate Point
-
-`TranslatePoint` — Offset a point by a translation.
-
-- **Inputs:** Point `point`: `FloatX3`, Offset `translation`: `FloatX3`
-- **Outputs:** Point `value`: `FloatX3`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
-- **Settings and defaults:**
-  - Point `point` (`vector3`): `[0, 0, 0]`
-  - Translation `translation` (`vector3`): `[0, 0, 0]`
 
 <span id="node-twopointtransform"></span>
 #### Transform Between Points

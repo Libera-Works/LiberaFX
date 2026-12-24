@@ -153,13 +153,6 @@ public static class GraphTypedMatrixLowering
                 return created;
             }
 
-            double[] Vector(GraphNodeSnapshot node, string id)
-            {
-                var parameter = node.Parameters?.FirstOrDefault(item => item.Id == id && item.Type == "vector3")?.Value
-                    ?? Definition(node).Parameters.Single(item => item.Id == id).DefaultValue;
-                return parameter.EnumerateArray().Select(item => item.GetDouble()).ToArray();
-            }
-
             void Move(GraphNodeSnapshot node, string fromPort, Guid target, string toPort)
             {
                 if (Edge(node.Id, fromPort) is { } edge) edges.Add(edge with { TargetNodeId = target, TargetPortId = toPort });
@@ -253,27 +246,6 @@ public static class GraphTypedMatrixLowering
                     edges.Add(new(decompose.Id, transform.Id, "position", "position"));
                     edges.Add(new(decompose.Id, transform.Id, "rotation", "rotation"));
                     redirect[(node.Id, "value")] = (transform.Id, "value");
-                }
-                else if (kind == "RotatePoint")
-                {
-                    removed.Add(node.Id);
-                    var rotation = Create("Transform", Derived(node.Id, "rotation"), $"{node.Name}: rotation", node,
-                        ("rotation", "vector3", Vector(node, "rotation")));
-                    types[rotation.Id] = GraphMatrixTypes.Matrix3x4;
-                    Move(node, "rotation", rotation.Id, "rotation");
-                    var point = Create("TransformPoint", node.Id, node.Name, node, ("point", "vector3", Vector(node, "point")));
-                    types[point.Id] = GraphMatrixTypes.Matrix3x4;
-                    edges.Add(new(rotation.Id, point.Id, "matrix", "value"));
-                    Move(node, "point", point.Id, "point");
-                }
-                else if (kind == "TranslatePoint")
-                {
-                    removed.Add(node.Id);
-                    var add = Create("AddVector3", node.Id, node.Name, node,
-                        ("a", "vector3", Vector(node, "point")), ("b", "vector3", Vector(node, "translation")));
-                    Move(node, "point", add.Id, "a");
-                    Move(node, "translation", add.Id, "b");
-                    redirect[(node.Id, "value")] = (add.Id, null);
                 }
                 else
                 {

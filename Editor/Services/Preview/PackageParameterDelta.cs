@@ -85,10 +85,11 @@ internal static class PackageParameterDelta
             {
                 // #144: typed matrix nodes keep their ids and PMAP slots; only the nodes the VM path splits move.
                 var scope = FindGraph(current, change.GraphPath);
-                if (scope is null || !TryResolveMatrixInput(scope, node, change.ParameterId, ref inputSlot, out targetId))
+                if (scope is null)
                 {
                     return false;
                 }
+                targetId = MatrixInputOwner(scope, node);
             }
             var nodeId = targetId.ToString("D");
             if (isInt32)
@@ -189,30 +190,10 @@ internal static class PackageParameterDelta
         return current;
     }
 
-    private static bool TryResolveMatrixInput(GraphSnapshot scope, GraphNodeSnapshot node,
-        string parameterId, ref uint inputSlot, out Guid runtimeId)
-    {
-        runtimeId = node.Id;
-        Guid Derived(string key) => new(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.matrix:{node.Id:D}:{key}")).AsSpan(0, 16));
-        switch (node.Kind.Value)
-        {
-            // Transform with a parent: the local Transform is hidden and the Matrix Multiply keeps the id.
-            case "Transform" when scope.Connections.Any(edge => edge.TargetNodeId == node.Id && edge.TargetPortId == "parent"):
-                runtimeId = Derived("local");
-                return true;
-            // Rotate Point: a hidden Transform (rotation, slot 1) feeds a Transform Point that keeps the id (point, slot 1).
-            case "RotatePoint":
-                runtimeId = parameterId == "rotation" ? Derived("rotation") : node.Id;
-                inputSlot = 1;
-                return parameterId is "rotation" or "point";
-            // Translate Point: an Add (Vector3) with the id; point is A, translation is B.
-            case "TranslatePoint":
-                inputSlot = parameterId == "point" ? 0u : 1u;
-                return parameterId is "point" or "translation";
-            default:
-                return true;
-        }
-    }
+    /// <summary>The runtime node that holds a matrix node's input: Transform with a parent hides its local Transform, and the Matrix Multiply keeps the id.</summary>
+    private static Guid MatrixInputOwner(GraphSnapshot scope, GraphNodeSnapshot node) => node.Kind.Value == "Transform" &&
+        scope.Connections.Any(edge => edge.TargetNodeId == node.Id && edge.TargetPortId == "parent")
+            ? new(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.matrix:{node.Id:D}:local")).AsSpan(0, 16)) : node.Id;
 
     private static GraphNodeSnapshot? FindNode(GraphSnapshot graph, IReadOnlyList<Guid> path, Guid nodeId, out string containerId)
     {
