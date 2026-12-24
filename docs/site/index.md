@@ -98,20 +98,26 @@ Forces, flows and densities that fill a space. Fluids are Fields too.
 </div>
 <div class="doc-card" markdown="1">
 
-[Topology](particle-topology.md)
+[Topology](topology.md)
 {: .doc-card-title}
 
 Join points into lines: trails, chains, webs and paths.
 {: .doc-card-desc}
 
+[Topology Graph](particle-topology.md)
+{: .doc-card-links}
+
 </div>
 <div class="doc-card" markdown="1">
 
-[Constraint](constraints.md)
+[Constraint](constraint.md)
 {: .doc-card-title}
 
 Keep joined points at their distance: ropes, cloth, chains that break.
 {: .doc-card-desc}
+
+[Constraint Solver](constraints.md)
+{: .doc-card-links}
 
 </div>
 <div class="doc-card" markdown="1">

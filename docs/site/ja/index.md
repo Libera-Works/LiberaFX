@@ -98,20 +98,26 @@ LIBERA FX は、リアルタイム VFX のための、ゲームエンジンか�
 </div>
 <div class="doc-card" markdown="1">
 
-[Topology](particle-topology.md)
+[Topology](topology.md)
 {: .doc-card-title}
 
 点と点をつないで線にする。軌跡・鎖・網・道筋。
 {: .doc-card-desc}
 
+[Topology Graph](particle-topology.md)
+{: .doc-card-links}
+
 </div>
 <div class="doc-card" markdown="1">
 
-[Constraint](constraints.md)
+[Constraint](constraint.md)
 {: .doc-card-title}
 
 つないだ点の距離を保つ。ロープ・布・ちぎれる鎖。
 {: .doc-card-desc}
+
+[Constraint Solver](constraints.md)
+{: .doc-card-links}
 
 </div>
 <div class="doc-card" markdown="1">

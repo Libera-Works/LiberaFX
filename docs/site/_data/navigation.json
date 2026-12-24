@@ -90,9 +90,14 @@
       "ja": "Topology",
       "items": [
         {
+          "path": "topology.html",
+          "en": "Overview",
+          "ja": "概要"
+        },
+        {
           "path": "particle-topology.html",
-          "en": "Topology",
-          "ja": "Topology"
+          "en": "Topology Graph",
+          "ja": "Topology Graph"
         }
       ]
     },
@@ -101,9 +106,14 @@
       "ja": "Constraint",
       "items": [
         {
+          "path": "constraint.html",
+          "en": "Overview",
+          "ja": "概要"
+        },
+        {
           "path": "constraints.html",
-          "en": "Constraint",
-          "ja": "Constraint"
+          "en": "Constraint Solver",
+          "ja": "Constraint Solver"
         }
       ]
     },

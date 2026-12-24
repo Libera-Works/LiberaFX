@@ -257,11 +257,24 @@ An attribute is 0 until something writes it, and takes 4 bytes per particle for 
 
 ## Send particles to a goal
 
-Each particle can remember a **Target**, a **Target Color** and its **Home** (the advanced pins of Particle Stage Output and Input). **Spring** pulls it back toward one of them and **Arrive** makes it land on the target at a set time. See [Goals](particle-goals.md).
+Scattered particles can gather into letters, a logo or a ball. They can also break up and return to where they were.
+
+Give each particle a place to go to (**Target**), the colour it has there (**Target Color**) and its own place (**Home**). **Spring** pulls it there like a spring, with some swing; **Arrive** lets it land at the time you set.
+
+More: [Goals](particle-goals.md)
 
 ## Constraints
 
-The particle's **Constraint** card, between Update and Topology, opens a small graph of its own. A **Constraint Solver** in it keeps the distances between the particles that a ◆ topology links, so a line becomes a rope and a sheet becomes cloth. **InvMass** (an advanced pin of Particle Stage Output and Input) pins particles: 0 holds a particle in place. **Constraint Shape** cards above the solver are a floor, a ball or a box it keeps the particles out of. See [Constraints](constraints.md).
+Make a rope that swings, a cloth that falls over a ball, or a chain that breaks, all from particles. The particles keep their distance, so when you pull one, its neighbours follow.
+
+1. On the **Topology** card, join the particles with lines. One row becomes a rope; rows and columns become a cloth.
+2. Open the **Constraint** card, add a **Constraint Solver** and choose those lines.
+3. Set **InvMass** to 0 for the particles that you want to pin. They stay where they are, and the others hang from them.
+4. For a floor or a ball to fall on, put a **Constraint Shape** above the Constraint Solver.
+
+Raise **Compliance** and the rope gives like rubber; lower it and it is as firm as a chain. With more **Damping** it stops swinging sooner.
+
+[Constraint](constraint.md) shows what the settings do to the picture. [Constraint Solver](constraints.md) shows how to build it step by step.
 
 ## Draw particles as a ribbon
 

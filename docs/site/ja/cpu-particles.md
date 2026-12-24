@@ -261,11 +261,24 @@ CPU Particle、またはそのステージの中の Particle Stage Input / Outpu
 
 ## 目標へ向かわせる
 
-各パーティクルは **Target**・**Target Color**・**Home**（Particle Stage Output / Input の詳細ピン）を覚えられます。**Spring** でそこへ引き戻し、**Arrive** で決めた時間に目標へ到着させます。[Goal](particle-goals.md) を参照してください。
+散らばった粒を集めて、文字やロゴ、球の形にできます。形を崩してから、もとの場所へ戻すこともできます。
+
+粒ごとに、行き先（**Target**）、着いたときの色（**Target Color**）、もとの場所（**Home**）を覚えさせます。ばねのように揺れながら寄せるなら **Spring**、決めた時間にぴたりと着かせるなら **Arrive** を使います。
+
+詳しく：[Goal](particle-goals.md)
 
 ## Constraint
 
-更新とトポロジーの間にある **Constraint** カードは、小さな専用のグラフを開きます。そこに置く **Constraint Solver** は、◆ トポロジーがつないだ粒どうしの距離を保ちます。一列の粒はロープに、面の粒は布になります。**InvMass**（Particle Stage Output / Input の詳細ピン）で粒を固定できます。0 にした粒はその場にとどまります。Constraint Solver の上に **Constraint Shape** を並べると、床・球・箱が粒を押さえます。[Constraint](constraints.md) を参照してください。
+揺れるロープ、ボールにかぶさる布、ちぎれる鎖を、粒で作れます。粒どうしの間隔が保たれるので、1 つを引くと、となりもついてきます。
+
+1. **トポロジー** カードで、粒を線でつなぎます。1 列につなげばロープ、縦横につなげば布になります。
+2. **Constraint** カードを開き、**Constraint Solver** を置いて、その線を選びます。
+3. 留めたい粒の **InvMass** を 0 にします。その粒は動かず、残りがぶら下がります。
+4. 床やボールに当てるときは、Constraint Solver の上に **Constraint Shape** を置きます。
+
+**伸びやすさ** を上げるとゴムのように伸び、下げると鎖のように張ります。**減衰** を上げると、揺れが早く収まります。
+
+見た目の決め方は [Constraint](constraint.md)、組み立ての手順は [Constraint Solver](constraints.md) にあります。
 
 <a id="draw-particles-as-a-ribbon"></a>
 

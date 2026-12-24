@@ -1,14 +1,14 @@
 ---
-title: Constraints
+title: Constraint Solver
 ---
 
-[Home](index.md) · [CPU particles](cpu-particles.md) · [GPU particles](gpu-particles.md) · [Topology](particle-topology.md)
+[Home](index.md) · [Constraint](constraint.md) · [Topology Graph](particle-topology.md) · [CPU Particle](cpu-particles.md)
 
-# Constraints
+# Constraint Solver
 
-A **Constraint** keeps points together. It reads which points are linked from a **topology** (◆ name), and every step pulls linked points back to the distance they had when the link first appeared. A line of particles becomes a rope or a chain, a sheet becomes cloth, and the rim of a disk becomes a rubber band. Points can be pinned in place, links can snap when they stretch too far, and the points can rest on a plane.
+> **For:** effect artists who make ropes, cloth and chains. What is in the samples, how to build one, every setting, and how much can be joined. To see what you can make, start with [Constraint](constraint.md).
 
-The Constraint only corrects positions. It does not decide which points are linked (that is the Topology's job), add forces (Update and Field do that) or draw (Render Graph and Direct Draw do that). The same solver serves particles and Point Sets.
+The **Constraint Solver** pulls joined points back to the distance they had when their link first appeared. It reads from a ◆ topology which points are joined, and it serves particles and Point Sets.
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
@@ -39,13 +39,13 @@ Spawn them all at once with **Burst** set to the particle count (and Rate 0), so
 - **Rope:** put particle `k` at `k × spacing` along a line.
 - **Cloth:** with rows of `width` particles, the column is `k mod width` (**Modulo**) and the row is `(k − column) / width`. Put the particle at `(column × spacing, −row × spacing, 0)`.
 
-### 2. Link them with a topology
+### 2. Link them with a topology {#link}
 
 Open the particle's **Topology Graph** (or the World Topology) and build a ◆ topology over the particles: **Chain** for a rope, **Custom Topology** (Link To) for a grid, **Spatial** for whatever is near, and so on. Every rule that joins two points gives links: Chain, Point Order, Spatial, Propagation, Shortest Path, Sequential and Custom. **Trail** and **Radial** join no particle pairs and are refused. A **Merge** of several rules gives all their links.
 
 The Constraint reads the links the topology built at the end of the previous step, so a new link takes hold one step after it appears. A link's rest length is the distance between its two particles in the first step it is used (after that step's Update), so the layout is the shape the constraint keeps.
 
-### 3. Pin particles with InvMass
+### 3. Pin particles with InvMass {#pin}
 
 Open the advanced pins of **Particle Stage Output** in Spawn and wire **InvMass** (inverse mass). 1 is the default: the particle moves freely. 0 pins it: the solver never moves it. Values in between make a particle heavier. A negative or non-finite value also pins the particle.
 
@@ -56,7 +56,7 @@ A pinned particle still runs its own Update, so you can animate it. To keep it s
 
 The advanced pin **RestScale** beside it scales the rest length of a particle's links: a link uses the mean of its two ends. 1 is the default, 0.5 on every particle halves the links, and a negative value counts as 0. Write it in Update to tighten or loosen a rope over time.
 
-### 4. Put a Constraint Solver into the particle's Constraint
+### 4. Put a Constraint Solver into the particle's Constraint {#solver}
 
 In the particle's Flow, open the **Constraint** card between **Update** and **Topology** with **Edit Graph**, and add a **Constraint Solver**. Pick the ◆ topology under **Stretch links**.
 

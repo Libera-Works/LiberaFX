@@ -1,14 +1,14 @@
 ---
-title: Constraint
+title: Constraint Solver
 ---
 
-[ホーム](index.md) · [CPU パーティクル](cpu-particles.md) · [GPU パーティクル](gpu-particles.md) · [Topology](particle-topology.md)
+[ホーム](index.md) · [Constraint](constraint.md) · [Topology Graph](particle-topology.md) · [CPU Particle](cpu-particles.md)
 
-# Constraint
+# Constraint Solver
 
-**Constraint** は点どうしをつなぎとめます。どの点がつながっているかを **トポロジー**（◆ 名前）から読み、毎ステップ、つながった点どうしをつながりが最初に現れたときの距離へ引き戻します。一列のパーティクルはロープや鎖に、面は布に、円盤の縁はゴムひもになります。点を固定したり、伸びすぎたつながりを切ったり、平面の上に乗せたりもできます。
+> **対象：** ロープ・布・鎖を作るエフェクトアーティスト・デザイナー。サンプルの中身、組み立て方、すべての設定、数の上限を説明します。何が作れるかは、先に [Constraint](constraint.md) を見てください。
 
-Constraint が行うのは位置の補正だけです。どの点をつなぐかは Topology、力を加えるのは Update と Field、描くのは Render Graph と Direct Draw の役目です。同じソルバーがパーティクルにも Point Set にも使われます。
+**Constraint Solver** は、つながった点どうしを、つながりが最初に現れたときの距離へ引き戻します。つなぐ相手は、◆ トポロジーから読みます。パーティクルにも、Point Set にも使えます。
 
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
@@ -39,13 +39,13 @@ Constraint が行うのは位置の補正だけです。どの点をつなぐか
 - **ロープ：** 粒 `k` を直線上の `k × 間隔` に置きます。
 - **布：** 1 行 `width` 粒なら、列は `k mod width`（**剰余**（Modulo））、行は `(k − 列) / width`。粒を `(列 × 間隔, −行 × 間隔, 0)` に置きます。
 
-### 2. トポロジーでつなぐ
+### 2. トポロジーでつなぐ {#link}
 
 パーティクルの **Topology Graph**（または World Topology）で粒の ◆ トポロジーを作ります。ロープなら **Chain**、格子なら **カスタムトポロジー**（Custom Topology）（Link To）、近くの粒どうしなら **Spatial** などです。2 点をつなぐルールはすべてつながりになります：Chain、Point Order、Spatial、Propagation、Shortest Path、Sequential、Custom。**Trail** と **Radial** は粒の組を作らないので使えません。**Merge** は複数のルールのつながりをすべて合わせます。
 
 Constraint はトポロジーが前のステップの終わりに作ったつながりを読むので、新しいつながりは現れた 1 ステップ後に効きます。休止長は、そのつながりを初めて使うステップ（その Update の後）での 2 粒の距離です。並べた形がそのまま保たれる形になります。
 
-### 3. InvMass で粒を固定する
+### 3. InvMass で粒を固定する {#pin}
 
 Spawn の **パーティクルステージ出力**（Particle Stage Output）の詳細ピンを開き、**InvMass**（質量の逆数）をつなぎます。1 が既定で自由に動き、0 で固定されてソルバーは動かしません。間の値は重い粒になります。負の値や有限でない値も固定です。
 
@@ -56,7 +56,7 @@ Spawn の **パーティクルステージ出力**（Particle Stage Output）の
 
 隣の詳細ピン **RestScale** は、粒のつながりの静止長の倍率です。つながりは両端の平均を使います。既定は 1 で、すべての粒を 0.5 にすると長さが半分になり、負の値は 0 と同じです。Update で書くと、ロープを時間とともに縮めたりゆるめたりできます。
 
-### 4. Update に Constraint Solver を置く
+### 4. Constraint Solver を置く {#solver}
 
 パーティクルの Flow で、**更新** と **トポロジー** の間にある **Constraint** カードの **グラフを編集** を押し、**Constraint Solver** を追加します。**伸びのつながり** で ◆ トポロジーを選びます。
 
@@ -162,7 +162,7 @@ GPU パーティクルでは、GPU パーティクルのプログラムにある
 
 ## 次のステップ
 
-- 点をつなぐルールは [Topology](particle-topology.md)。
-- Spawn と Update の基本は [CPU パーティクル](cpu-particles.md)。
+- 点をつなぐルールは [Topology](topology.md)。
+- Spawn と Update の基本は [CPU Particle](cpu-particles.md)。
 - 目標へバネで戻すには [Goal](particle-goals.md)。
 - [ノードを調べる](node-reference.md)。
