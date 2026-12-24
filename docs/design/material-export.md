@@ -158,7 +158,7 @@ the way back when a shader does not compile.
 **Gives**
 
 - *Speed.* The size of it is **not known yet**: the run in Unity compares the interpreter, literals and values in the same
-  rounds, for the twelve programs of section 4. The result goes here.
+  rounds, for the twelve programs of section 4. The result goes here. What the interpreter costs in Godot is measured: section 6.1.
 - *No limit of 8 registers.* The compiler of the shader finds its own. But a material that has only a generated form play on the
   interpreter of a game; sections 7.4 and 7.5 say what happens then.
 - *Imported models (#380).* Mostly not a question of the generator: the interpreter needs the same shader around it for
@@ -167,6 +167,44 @@ the way back when a shader does not compile.
   vertex stage, only in the materials that use it. With the interpreter, every shader gets a second copy or a second set.
 - *An artist goes on with the material in the engine.* True for Unity and Godot text. In Unreal the picture is a call in a Custom node,
   not a graph of nodes, so there is little to edit. An edited copy is no longer updated by LIBERA FX in any engine.
+
+### 6.1 What the interpreter costs in Godot
+
+Godot 4.8, Forward+, AMD Radeon RX 6700 XT, 1280 × 720, 2026-12-25. The PC did other work at the same time (builds and other
+engines), so take the times as an order of size. **No written shader was measured**: this says what there is to gain, not how much of it
+a written shader gets.
+
+*The price of a pixel.* Four transparent cards, each larger than the picture, so 3.7 million pixels a frame. The same picture without
+them takes 0.80 ms, which is taken off. Steps are those of the compiled program. Each value is the middle of 120 frames; where two runs
+differed, both are given.
+
+| Material of the cards | Steps | Frame | For the cards | For one pixel of one card |
+| --- | --- | --- | --- | --- |
+| None: the built-in sprite | (its own shader) | 1.44 ms | 0.6 ms | 0.17 ns |
+| One colour | 0 | 2.18 ms | 1.4 ms | 0.4 ns |
+| Soft round light | 4 | 6.4 ms | 5.6 ms | 1.5 ns |
+| Cloud, with a noise texture | 12 | 10.6 to 11.2 ms | 9.8 to 10.4 ms | 2.7 to 2.8 ns |
+| Bolt, with a texture of distances | 12 | 10.9 to 11.5 ms | 10.1 to 10.7 ms | 2.7 to 2.9 ns |
+| Flame, with a noise texture and Depth Fade | 14 | 11.4 to 11.9 ms | 10.6 to 11.1 ms | 2.9 to 3.0 ns |
+| Streak | 16 | 12.8 to 14.3 ms | 12.0 to 13.5 ms | 3.3 to 3.7 ns |
+
+So a pixel costs about 0.4 ns, and 0.2 to 0.3 ns more for each step. One card of 12 steps over the whole picture takes about 2.6 ms
+at 1280 × 720. The built-in sprite takes 0.16 ms for the same card.
+
+*What it does to an effect.* The weather of a short film, the slowest frame of each part. Each frame has 1.34 ms in it for the
+letters behind and the bloom.
+
+| Part | Before | After | What was changed |
+| --- | --- | --- | --- |
+| Light from the sky | 9.3 ms | 1.8 ms | the wide cards are built-in sprites: about 200 thin strips, and the bloom makes them soft |
+| Lightning, two strikes at a time | 9.4 ms | 3.3 ms | a program of 12 steps instead of one of 72, a smaller halo, no size after the last drawing |
+| Clouds | 5.8 ms | 3.3 ms | 44 cards instead of 130, no Depth Fade |
+| Rain and its rings on the floor | 2.4 ms | 1.5 ms | the drops are built-in sprites (1,000, before 800), fewer rings |
+| Nine cuts of a sword | 2.2 ms | 1.6 ms | an arc has no size while it is dark |
+
+- More than the material changed in most rows, so they show what an author can reach today and not the share of the interpreter.
+- With the cards out of view the cost is gone, and without MSAA it is nearly the same: it is the work for each pixel.
+- A sprite whose colour has no strength costs as much as a bright one. A size of 0 costs nothing.
 
 ## 7. Four ways
 

@@ -90,6 +90,10 @@ kilobytes of counts. **No** costs nothing. Sorting orders whole
 particles, so it cannot fix crossed quads or particles that cut through each other
 ([What sorting cannot fix](cpu-particles.md#sort-particles)).
 
+### Large transparent sprites
+
+A [Procedural Material](procedural-resources.md) works out its picture again for every pixel, so a large transparent sprite, or many that overlap, costs far more with one than without: when the look allows it, leave the sprite renderer's **Material** pin unconnected, and it draws with the plain built-in sprite.
+
 ### Scene depth for CPU particles
 
 **Collide Scene Depth** ([Collide with what the camera sees](cpu-particles.md#collide-with-the-scene-depth)) costs
