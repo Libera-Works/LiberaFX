@@ -2257,6 +2257,7 @@
         "Converter/Cpu/ConstraintMatrixLowering.cs",
         "Core/Source/Constraints/LbConstraintShapes.h",
         "Core/Source/Constraints/LbCpuParticleConstraints.cpp",
+        "Core/Source/Constraints/LbCpuParticleConstraints.h",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Constraints/LbUnrealCpuParticleConstraints.cpp",
         "Converter/Cpu/PointSetConstraintCompilation.cs",
         "Core/Source/Constraints/LbCpuParticleConstrainedPoints.cpp",
