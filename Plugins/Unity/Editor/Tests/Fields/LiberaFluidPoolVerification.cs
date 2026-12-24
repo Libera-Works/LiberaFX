@@ -26,6 +26,29 @@ namespace LiberaFx.Unity.Editor
         public static void Run()
         {
             File.WriteAllText(ResultPath, "STARTED\n");
+            waitStart = EditorApplication.timeSinceStartup;
+            EditorApplication.update += WaitForEarlierFluids;
+        }
+
+        // A stopped fluid gives its grids back when the GPU is done with them, some 0.3 s later (LiberaGpuRetirement). In a
+        // shared editor the test before may have stopped one just now. One that still has them after 10 s is a leak.
+        static void WaitForEarlierFluids()
+        {
+            var waited = EditorApplication.timeSinceStartup - waitStart;
+            var earlier = LiberaFxFluidPool.Statistics;
+            if (earlier.live != 0 && waited < 10) return;
+            EditorApplication.update -= WaitForEarlierFluids;
+            Note($"before, after {waited:F2} s", earlier);
+            try
+            {
+                Require(earlier.live == 0, "A fluid from before this test still holds its grids after 10 s");
+                Begin();
+            }
+            catch (Exception error) { Finish(error); }
+        }
+
+        static void Begin()
+        {
             try
             {
                 var samples = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_FLUID_SAMPLES");
