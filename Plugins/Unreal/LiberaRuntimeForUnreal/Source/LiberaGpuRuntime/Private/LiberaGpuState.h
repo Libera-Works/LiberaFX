@@ -106,6 +106,7 @@ struct FLiberaGpuFluid2DConfiguration
     bool bRequiresInvertibleMapping = false;
     FMatrix44f EffectToHost = FMatrix44f::Identity;
     FLiberaGpuFluidField FluidField;
+    TStrongObjectPtr<UTexture2D> Texture; // of a Flow Map
 };
 
 template<typename Shader>
@@ -113,9 +114,11 @@ inline void AddLiberaFluidComputePass(FRDGBuilder& graph,
     const TShaderMapRef<Shader>& shader, const liberafx::gpu::Fluid2DDispatch& dispatch,
     const liberafx::gpu::Fluid2DUniforms& uniforms,
     const TArray<FRDGBufferRef>& fields, FRDGTextureRef output,
-    uint32 width, uint32 height, const TCHAR* eventName, FRDGBufferRef worldFields = nullptr)
+    uint32 width, uint32 height, const TCHAR* eventName, FRDGBufferRef worldFields = nullptr, FRHITexture* sourceMap = nullptr)
 {
     auto parameters = graph.AllocParameters<typename Shader::FParameters>();
+    parameters->LiberaFluidSourceMap = sourceMap; // FlowMap only
+    parameters->LiberaFluidSourceMapSampler = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
     // Every kernel declares the module's World Field buffer.
     if (!worldFields)
     {
@@ -448,6 +451,10 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     TArray<TRefCountPtr<FRDGPooledBuffer>> Programs;
     bool bFluid2D = false;
     liberafx::gpu::Fluid2DSettings FluidSettings;
+    // A Flow Map: its texture, whether all of it is there (a streamed one may come in later), and the readers whose grid was made.
+    FTextureReferenceRHIRef FluidTexture;
+    std::atomic<bool> bFluidTextureWhole{false};
+    uint32 FluidServed = 0;
     float FluidSizeScale = 100;
     FMatrix44f FluidLocalToWorld = FMatrix44f::Identity;
     bool bFluidVisible = true;

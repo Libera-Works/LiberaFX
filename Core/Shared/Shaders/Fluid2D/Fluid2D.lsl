@@ -573,6 +573,20 @@ void LiberaFluidReduce(uint3 id, int axisCells, int cells)
 void FieldGridMain(uint3 id) { LiberaFluidReduce(id, 64, 32768); }
 void FieldGridGpuMain(uint3 id) { LiberaFluidReduce(id, 256, 262144); }
 
+// Model 4, a Flow Map: red and green (0.5 = no flow) are the velocity along the two axes, Force.xy what full means; Source.w is
+// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
+void FlowMapMain(uint3 id)
+{
+    if (id.x >= uint(LIBERA_CONST(Grid).x) || id.y >= uint(LIBERA_CONST(Grid).y)) return;
+    uint index = LiberaFluidIndex(int2(id.xy));
+    float2 uv = (float2(id.xy) + float2(0.5, 0.5)) / LIBERA_CONST(Grid).xy;
+    if (LIBERA_CONST(Reaction).x > 0.5) uv.y = 1.0 - uv.y;
+    float2 flow = LIBERA_SAMPLE_LEVEL(SourceMap, uv, 0.0).xy * 2.0 - 1.0;
+    bool finite = isfinite(flow.x) && isfinite(flow.y);
+    LIBERA_STORE(Write0, index, finite ? float4(flow * LIBERA_CONST(Force).xy, 0.0, 0.0) : float4(0.0, 0.0, 0.0, 0.0));
+    LIBERA_STORE(Write1, index, float4(0.0, 0.0, 0.0, LIBERA_CONST(Source).w));
+}
+
 void RenderColorMain(uint3 id)
 {
     if (id.x >= uint(LIBERA_CONST(Grid).x) || id.y >= uint(LIBERA_CONST(Grid).y)) return;

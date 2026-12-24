@@ -1649,8 +1649,17 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, float3 q)
     return value + length(q - clamped);
 }
 
+// The part of a Noise that a Carry's reading takes, in cells (LbWorldFieldKinds.h anewReading).
+float3 LiberaWorldFieldAnew(uint number)
+{
+    uint3 part = uint3(number * 3518319155u, number * 2882110345u, number * 2360945575u) >> 16u;
+    return float3(part) * (3.0 / 65536.0) - 1.5;
+}
+
 // A Field's whole sample at a world position (no Composite: LiberaWorldFieldRead folds those), world space.
-LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, float3 p)
+// anew: how far another part of a Noise is away, in cells, and the metres that the flow goes in the Carry's seconds.
+// gain: on a Noise, for the contrast of the mix of two readings (LbWorldFieldKinds.h AnewReading).
+LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, float3 p, float4 anew, float gain)
 {
     uint d = 32u + field * 24u;
     uint kind = LiberaWorldFieldWord(d);
@@ -1977,11 +1986,15 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, float3 p)
         {
             float drift = LiberaWorldFieldFloat(d + 14u) * LiberaWorldFieldFloat(d + 17u);
             float3 q = r * cell + float3(drift, drift, drift); // word 11 = frequency
+            float closeness = min(anew.w * abs(cell), 1.0);
+            float apart = closeness * closeness * (3.0 - 2.0 * closeness);
+            q += anew.xyz * apart;
+            float louder = 1.0 + (gain - 1.0) * apart;
             int octaves = int(dims.x);                          // word 12
             uint seed = dims.y;                                 // word 13
-            worldForce = LiberaGpuCurlNoise(q, seed, octaves, 0.5) * strength;
+            worldForce = LiberaGpuCurlNoise(q, seed, octaves, 0.5) * strength * louder;
             worldDirection = LiberaWorldFieldNormalize(worldForce);
-            influence = (LiberaGpuFbm(q, LiberaGpuHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
+            influence = (LiberaGpuFbm(q, LiberaGpuHash(seed ^ 0x5bd1e995u), octaves, 0.5) * louder + 1.0) * 0.5;
             inside = 1.0;
             found = 1.0;
             distanceOut = 0.0;
@@ -2197,7 +2210,7 @@ float4 LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition)
     // Composite: a list of readings: first, then up to 8 steps of 4 words (op + 256 * by, b, weight or 0xffffffff, blend). In
     // the order of the list, reading 0 is the first Field; step i has reading 1 + 2i, its weight Field (skipped for a fixed
     // blend), and 2 + 2i, its b.
-    // Carry (step `carry` from 1; words 5, b, phase, seconds): everything before it is read twice, where the velocity of its b
+    // Carry (step `carry` from 1; words 5 + 256 * turn, b, phase, seconds): everything before it is read twice, where the velocity of its b
     // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
     // the mix of both, and the readings after it.
     bool composite = LiberaWorldFieldWord(d) == 5u;
@@ -2209,6 +2222,8 @@ float4 LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition)
     uint count = carry > 0u ? 2u * before + 2u * (steps - carry) + 2u : 1u + 2u * steps;
     float phase = carry > 0u ? LiberaWorldFieldFloat(carryWord + 2u) : 0.0;
     float seconds = carry > 0u ? LiberaWorldFieldFloat(carryWord + 3u) : 0.0;
+    float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
+    float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
     float3 flow = float3(0.0, 0.0, 0.0);
     LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
     LiberaWorldFieldSample early = s;
@@ -2220,6 +2235,7 @@ float4 LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition)
         bool second = carry > 0u && e > before && !mixes;
         uint reading = readsFlow || mixes ? 0u : e; // its number in the order of the list
         float3 at = p;
+        float4 anew = float4(0.0, 0.0, 0.0, 0.0);
         if (carry > 0u && !readsFlow && !mixes)
         {
             if (e > 2u * before) reading = e - before; // after the Carry, whose own two numbers the flow and the mix take
@@ -2228,6 +2244,8 @@ float4 LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition)
                 reading = second ? e - 1u - before : e - 1u;
                 float turn = second ? phase + 0.5 : phase;
                 at = p - flow * ((turn - floor(turn)) * seconds);
+                uint number = (LiberaWorldFieldWord(carryWord) >> 8u) + uint(floor(turn));
+                anew = float4(LiberaWorldFieldAnew(number * 2u + (second ? 1u : 0u)), length(flow) * seconds);
             }
         }
         uint stepWord = reading > 0u ? stepData + ((reading - 1u) / 2u) * 4u : 0u;
@@ -2242,7 +2260,7 @@ float4 LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition)
             continue;
         }
         LiberaWorldFieldSample r = s;
-        if (!mixes) r = LiberaWorldFieldEvaluate(target, at);
+        if (!mixes) r = LiberaWorldFieldEvaluate(target, at, anew, gain);
         uint step = reading > 0u ? LiberaWorldFieldWord(stepWord) : 0u;
         uint op = step & 255u;
         uint by = step >> 8u;
@@ -2256,7 +2274,7 @@ float4 LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition)
         else if (weightStep) t = answer;
         else
         {
-            if (mixes) { op = 2u; t = abs(2.0 * phase - 1.0); }
+            if (mixes) { op = 2u; t = share; }
             else if (op == 1u) t = answer;
             LiberaWorldFieldSample onto = s;
             if (mixes) onto = early;

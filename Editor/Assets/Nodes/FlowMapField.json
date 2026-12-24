@@ -9,9 +9,12 @@
   "group": "GPU",
   "portType": "Float",
   "portCategory": "Parameter",
+  "needs": ["fluids"],
   "places": { "localField": "usable" },
   "inputPorts": [],
-  "outputPorts": [],
+  "outputPorts": [
+    { "id": "field", "name": "Field", "portType": "Field", "category": "Parameter", "displayNameKey": "Field.Port.Field" }
+  ],
   "parameters": [
     { "id": "assetPath", "name": "Texture", "displayNameKey": "LocalField.FlowMap.Texture", "type": "string", "defaultValue": "" },
     { "id": "axisU", "name": "U axis (0 X, 1 Y, 2 Z)", "displayNameKey": "LocalField.FlowMap.AxisU", "type": "int", "defaultValue": 0 },
@@ -19,6 +22,7 @@
     { "id": "worldMinimum", "name": "World minimum (U, V)", "displayNameKey": "LocalField.FlowMap.Minimum", "type": "vector2", "defaultValue": [-1, -1] },
     { "id": "worldMaximum", "name": "World maximum (U, V)", "displayNameKey": "LocalField.FlowMap.Maximum", "type": "vector2", "defaultValue": [1, 1] },
     { "id": "scale", "name": "Scale (m/s at full)", "displayNameKey": "LocalField.FlowMap.Scale", "type": "float", "defaultValue": 1 },
+    { "id": "cells", "name": "Cells", "displayNameKey": "LocalField.FlowMap.Cells", "type": "int", "defaultValue": 128 },
     { "id": "bakeField", "name": "Bake from World Field", "displayNameKey": "LocalField.FlowMap.BakeField", "type": "string", "defaultValue": "" },
     { "id": "bakeTime", "name": "Bake at time (s)", "displayNameKey": "LocalField.FlowMap.BakeTime", "type": "float", "defaultValue": 0 },
     { "id": "bakeHeight", "name": "Bake plane height", "displayNameKey": "LocalField.FlowMap.BakeHeight", "type": "float", "defaultValue": 0 },

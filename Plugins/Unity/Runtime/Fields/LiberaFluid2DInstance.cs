@@ -15,7 +15,7 @@ namespace LiberaFx.Unity
             "Clear", "AdvectVelocity", "ApplyForces",
             "Divergence", "Jacobi", "ProjectVelocity",
             "AdvectDye", "Publish", "RenderDye",
-            "InitializeWater", "ShallowWater", "RenderFields", "RenderColor", "FieldGrid", "FieldGridGpu"
+            "InitializeWater", "ShallowWater", "RenderFields", "RenderColor", "FieldGrid", "FieldGridGpu", "FlowMap"
         };
         private static readonly int GridId = Shader.PropertyToID("_Grid"), DomainId = Shader.PropertyToID("_Domain"),
             SourceId = Shader.PropertyToID("_Source"), ForceId = Shader.PropertyToID("_Force"), ColorId = Shader.PropertyToID("_Color"),
@@ -31,6 +31,9 @@ namespace LiberaFx.Unity
         private readonly Vector4[] forceUniforms = new Vector4[25];
         private readonly Vector4[] placementUniforms = new Vector4[5];
         private readonly double[] domainColumns = new double[16];
+        // A Flow Map (model 4): its texture, and the readers whose grid was made from all of it.
+        private readonly Texture sourceMap;
+        private uint served;
         private ComputeBuffer worldFieldData, worldFieldStandIn;
         private int worldFieldWords;
         private readonly LiberaFluidGridReader fluidGrids;
@@ -92,6 +95,7 @@ namespace LiberaFx.Unity
             settings = prepared.settings;
             fluidGrids = new LiberaFluidGridReader(settings.inLoop != 0);
             sizeScale = prepared.sizeScale;
+            sourceMap = prepared.texture;
             drawRows = prepared.drawMatrixRowNodeBytes;
             var native = settings.Native();
             NativeFluid.Require(NativeFluid.libera_fluid2d_validate(ref native), "libera_fluid2d_validate");
@@ -152,6 +156,7 @@ namespace LiberaFx.Unity
         {
             if (disposed) throw new ObjectDisposedException(nameof(LiberaFluid2DInstance));
             simulationTime = 0;
+            served = 0;
             Uniforms(0);
             // Zeroed grids (water fills its depth), then every output rendered once.
             for (var i = 0; i < 7; i++) Dispatch(NativeFluid.Pass2DClear, -1, -1, i, -1);
@@ -175,6 +180,8 @@ namespace LiberaFx.Unity
             LastSubsteps = (int)frame.substeps;
             DiscardedDelta = frame.discardedDelta;
             if (LastSubsteps == 0) return;
+            // A Flow Map stands still: it is made once for each of its readers.
+            if (settings.ModelId == 4 && ((FluidField?.Readers ?? 0) & ~served) == 0) return;
             if (worldFieldWords > 0) fluidGrids.Place(worldFieldData);
             FluidField?.BeginStep();
             for (var step = 0; step < LastSubsteps; step++)
@@ -186,13 +193,16 @@ namespace LiberaFx.Unity
             // Fluid Field: once per frame while a Field collects the tags, the coarse grid into the Divergence
             // scratch (rewritten by the next step's Divergence pass), for its readers.
             if (FluidField == null) return;
+            var whole = !(sourceMap is Texture2D streamed) || !streamed.streamingMipmaps || streamed.loadedMipmapLevel == 0;
             if (FluidField.ForCpu)
             {
+                if (whole) served |= NativeInstance.NativeSpawnableHostBase.FluidReadByCpu;
                 Reduce(NativeFluid.Pass2DFieldGrid, FluidField.Grid);
                 FluidField.Download(buffers[NativeFluid.FieldDivergence], domainToEffect);
             }
             if (FluidField.ForGpu)
             {
+                if (whole) served |= NativeInstance.NativeSpawnableHostBase.FluidReadByGpu;
                 Reduce(NativeFluid.Pass2DFieldGridGpu, FluidField.Grid.gpu);
                 FluidField.Made(buffers[NativeFluid.FieldDivergence], domainToEffect);
             }
@@ -217,7 +227,8 @@ namespace LiberaFx.Unity
             compute.SetVector(ForceId, Vector(v, 3));
             compute.SetVector(ColorId, Vector(v, 4));
             compute.SetVector(ModelVectorId, Vector(v, 5));
-            compute.SetVector(ReactionId, Vector(v, 6));
+            // Unity's textures start at the bottom, a Flow Map at the first row of the picture.
+            compute.SetVector(ReactionId, settings.ModelId == 4 ? new Vector4(1, 0, 0, 0) : Vector(v, 6));
             for (var index = 0; index < forceUniforms.Length; index++) forceUniforms[index] = Vector(v, 7 + index);
             for (var index = 0; index < placementUniforms.Length; index++) placementUniforms[index] = Vector(v, 32 + index);
             compute.SetVectorArray(ForceNodesId, forceUniforms);
@@ -265,6 +276,7 @@ namespace LiberaFx.Unity
             if (write0 >= 0) compute.SetBuffer(kernel, "_Write0", buffers[write0]);
             if (write1 >= 0) compute.SetBuffer(kernel, "_Write1", buffers[write1]);
             compute.SetBuffer(kernel, "_WorldFieldData", worldFieldWords > 0 ? worldFieldData : worldFieldStandIn);
+            if (pass == NativeFluid.Pass2DFlowMap) compute.SetTexture(kernel, "_SourceMap", sourceMap);
             if (pass == NativeFluid.Pass2DRenderDye) compute.SetTexture(kernel, "_Output", output);
             if (pass == NativeFluid.Pass2DRenderFields) compute.SetTexture(kernel, "_Output", fieldOutput);
             if (pass == NativeFluid.Pass2DRenderColor) compute.SetTexture(kernel, "_Output", colorOutput);

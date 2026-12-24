@@ -222,7 +222,16 @@ namespace LiberaFx.Unity
             return scopes;
         }
 
-        private static unsafe LiberaFxPreparedFluidProgram Fluid2D(NativeGpuPayload payload, uint index)
+        // The texture of a Flow Map; null for a fluid that flows.
+        private Texture FlowMapTexture(string identity)
+        {
+            if (string.IsNullOrEmpty(identity)) return null;
+            if (!renderAssets.TryGetValue(identity, out var binding) || !binding.texture)
+                throw new InvalidOperationException("No Unity Texture binding exists for the Flow Map texture '" + identity + "'.");
+            return binding.texture;
+        }
+
+        private unsafe LiberaFxPreparedFluidProgram Fluid2D(NativeGpuPayload payload, uint index)
         {
             var info = payload.Fluid(0, index);
             return new LiberaFxPreparedFluidProgram
@@ -233,7 +242,8 @@ namespace LiberaFx.Unity
                 automaticPlane = (info.flags & NativeDescriptions.FluidAutomaticPlane) != 0,
                 drawMatrixRowNodeBytes = (info.flags & NativeDescriptions.FluidHasDrawMatrix) != 0
                     ? NativeDescriptions.Rows(info.drawMatrixRows, 4) : null,
-                fluidField = FluidField(payload, info, NativeDescriptions.StringFluid2DFieldTag, index)
+                fluidField = FluidField(payload, info, NativeDescriptions.StringFluid2DFieldTag, index),
+                texture = FlowMapTexture(payload.String(NativeDescriptions.StringFluid2DTexture, index))
             };
         }
 

@@ -11,6 +11,7 @@
 
 class AActor;
 class UTexture;
+class UTexture2D;
 class UTextureRenderTarget2D;
 class FSceneView;
 
@@ -163,7 +164,7 @@ public:
     // effectToHost is the owner's effect space in Unreal world (pushing Fields read World Fields there).
     bool SetFluid2D(const liberafx::gpu::Fluid2DSettings& settings, float sizeScale,
         const FMatrix44f& localToWorld, bool visible, bool automaticPlane = true,
-        const FMatrix44f& effectToHost = FMatrix44f::Identity);
+        const FMatrix44f& effectToHost = FMatrix44f::Identity, UTexture2D* texture = nullptr);
     // output: the producer's fluid output, as Core's payload reader gives it (it must match the resource's).
     bool BindGeneratedTexture(const FString& resourceId, ULiberaGpuEffectRuntime* producer,
         liberafx::gpu_payload::GeneratedOutput output);

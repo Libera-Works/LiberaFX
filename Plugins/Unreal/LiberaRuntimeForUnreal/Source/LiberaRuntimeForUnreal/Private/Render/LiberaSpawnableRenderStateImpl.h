@@ -255,6 +255,7 @@ struct FFluidProgram
     float SizeScale = 100;
     bool bAutomaticPlane = true;
     FLiberaGpuFluidField FluidField;
+    TStrongObjectPtr<UTexture2D> Texture; // of a Flow Map
 };
 
 // Fluid 3D (docs/design/fluid-3d.md): one fluid3DPrograms entry.

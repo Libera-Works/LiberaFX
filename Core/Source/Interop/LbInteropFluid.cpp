@@ -46,6 +46,7 @@ static_assert(LIBERA_FLUID3D_MAXIMUM_CELLS == gpu::kLbFluid3DMaximumCells);
 static_assert(LIBERA_FLUID2D_PASS_FIELD_GRID == static_cast<int>(gpu::Fluid2DPass::FieldGrid));
 static_assert(LIBERA_FLUID3D_PASS_FIELD_GRID == static_cast<int>(gpu::Fluid3DPass::FieldGrid));
 static_assert(LIBERA_FLUID2D_PASS_FIELD_GRID_GPU == static_cast<int>(gpu::Fluid2DPass::FieldGridGpu));
+static_assert(LIBERA_FLUID2D_PASS_FLOW_MAP == static_cast<int>(gpu::Fluid2DPass::FlowMap));
 static_assert(LIBERA_FLUID3D_PASS_FIELD_GRID_GPU == static_cast<int>(gpu::Fluid3DPass::FieldGridGpu));
 
 template <class Settings, class C>

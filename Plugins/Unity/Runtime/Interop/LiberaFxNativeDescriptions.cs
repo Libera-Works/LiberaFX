@@ -308,7 +308,8 @@ namespace LiberaFx.Unity
             StringRendererModelAsset = 12, StringTopologyMaterial = 14, StringTopologyTargetSlot = 15,
             StringFieldSourceTag = 16, StringFluid2DMaterial = 17, StringFluid2DFieldTag = 18, StringFluid3DSourceTag = 19,
             StringFluid3DFieldTag = 20, StringGeneratedDrawName = 21, StringRendererMaterialParameter = 22, // #300
-            StringNodePack = 23, StringNodePackExported = 24, StringNodePackRunning = 25; // #327
+            StringNodePack = 23, StringNodePackExported = 24, StringNodePackRunning = 25, // #327
+            StringFluid2DTexture = 26;
         internal const uint ValuesParentScopes = 1, ValuesKernelPacket = 2, ValuesRendererRenderGraph = 3,
             ValuesRendererSpriteAnimation = 4, ValuesTopologyCustomPacket = 5, ValuesTopologyCustomInputs = 6,
             ValuesTopologyRenderGraph = 7, ValuesRendererMaterialParameters = 8; // #300

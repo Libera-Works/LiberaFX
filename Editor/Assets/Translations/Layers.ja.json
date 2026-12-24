@@ -122,6 +122,7 @@
   "LocalField.FlowMap.Minimum": "ワールド最小（U, V）",
   "LocalField.FlowMap.Maximum": "ワールド最大（U, V）",
   "LocalField.FlowMap.Scale": "スケール（最大で m/s）",
+  "LocalField.FlowMap.Cells": "一辺のセル数（8～256）",
   "LocalField.FlowMap.BakeField": "焼き込み元の World Field",
   "LocalField.FlowMap.BakeTime": "焼き込む時刻（秒）",
   "LocalField.FlowMap.BakeHeight": "焼き込む平面の高さ",

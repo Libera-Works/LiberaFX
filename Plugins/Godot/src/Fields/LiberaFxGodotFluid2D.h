@@ -53,6 +53,7 @@ struct Fluid2DProgram final {
     bool automaticPlane = true;
     // Fluid Field (field-kinds.md §7.1): the coarse grid Collect Libera Fluids Fields read by these tags.
     gpu_detail::FluidFieldConfig fluidField;
+    godot::Ref<godot::Texture2D> texture; // of a Flow Map
 };
 
 struct Fluid2DTemplate final {

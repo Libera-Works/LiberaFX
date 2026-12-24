@@ -113,7 +113,7 @@ public partial class GpuWorkspaceView
         NodeInspector.Children.Add(new TextBlock { Text = text.Get("Fluid.SimulationModel") });
         var model = new ComboBox
         {
-            Name = "FluidSimulationModel", ItemsSource = Enum.GetValues<Fluid2DModel>().Select(value => text.Get("Fluid.Model." + value)).ToArray(),
+            Name = "FluidSimulationModel", ItemsSource = Fluid2DPresets.Models.Select(value => text.Get("Fluid.Model." + value)).ToArray(),
             SelectedIndex = (int)settings.Model, IsEnabled = !vm.Graph.IsReadOnly
         };
         model.SelectionChanged += (_, _) =>

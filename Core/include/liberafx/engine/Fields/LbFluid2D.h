@@ -38,7 +38,7 @@ struct Fluid2DSettings {
     float sourceVelocityY = 2;
     float buoyancy = 1;
     float vorticity = 0;
-    std::uint32_t model = 0; // Smoke, FreeSurface, ShallowWater, Combustion.
+    std::uint32_t model = 0; // Smoke, FreeSurface, ShallowWater, Combustion, FlowMap (no simulation: a texture is the velocity, #455).
     float gravity = 9.81f;
     float initialWaterDepth = 0.25f;
     float maximumWaterSpeed = 4;
@@ -70,7 +70,8 @@ enum class Fluid2DPass {
     Clear, AdvectVelocity, ApplyForces, Divergence, Jacobi, ProjectVelocity, AdvectDye, Publish, RenderDye,
     InitializeWater, ShallowWater, RenderFields, RenderColor,
     FieldGrid, // after a frame's steps while a Fluid Field reads it on the CPU (LbFluidField.h)
-    FieldGridGpu // and on the GPU
+    FieldGridGpu, // and on the GPU
+    FlowMap // model 4: the texture into the velocity
 };
 struct Fluid2DDispatch {
     Fluid2DPass pass = Fluid2DPass::Clear;
@@ -150,7 +151,7 @@ inline auto validFluid2DSettings(const Fluid2DSettings& settings) noexcept -> bo
     return settings.version == 1 && settings.width >= 8 && settings.width <= 1024 &&
         settings.height >= 8 && settings.height <= 1024 &&
         settings.pressureIterations >= 1 && settings.pressureIterations <= 128 &&
-        settings.maximumSubsteps >= 1 && settings.maximumSubsteps <= 64 && settings.model <= 3 &&
+        settings.maximumSubsteps >= 1 && settings.maximumSubsteps <= 64 && settings.model <= 4 &&
         range(settings.gravity, 0.001f, 100) && range(settings.initialWaterDepth, 0.0001f, 1000) &&
         range(settings.maximumWaterSpeed, 0.001f, 1000) && range(settings.fuelBurnRate, 0, 100) &&
         range(settings.ignitionTemperature, 0.001f, 100) && range(settings.heatYield, 0, 100) &&
@@ -179,6 +180,12 @@ inline auto makeFluid2DPlan(const Fluid2DSettings& settings, Fluid2DPlan& out) n
                          Field write0 = Field::None, Field write1 = Field::None) {
         plan.passes[plan.count++] = {pass, read0, read1, write0, write1};
     };
+    if (settings.model == 4)
+    {
+        add(Pass::FlowMap, Field::None, Field::None, Field::Velocity, Field::Dye);
+        out = plan;
+        return true;
+    }
     if (settings.model == 2)
     {
         add(Pass::ShallowWater, Field::Dye, Field::None, Field::DyeScratch);
@@ -278,6 +285,7 @@ inline auto makeFluid2DUniforms(const Fluid2DSettings& settings, float delta, do
             settings.model == 3 ? settings.sourceTemperature : settings.maximumWaterSpeed},
         {settings.fuelBurnRate, settings.ignitionTemperature, settings.heatYield, settings.coolingRate}
     };
+    if (settings.model == 4) uniforms.reaction = {}; // its x turns the picture (Fluid2D.lsl)
     uniforms.forceNodes[0] = {static_cast<float>(settings.forceCount), static_cast<float>(std::fmod(time, 4096)),
         static_cast<float>(settings.pushedBy + 1), 0};
     // Identity until the engine sets the domain placement (setFluid2DDomainToEffect).

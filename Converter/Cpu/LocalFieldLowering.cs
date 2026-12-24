@@ -30,8 +30,9 @@ public static class LocalFieldLowering
         var edges = graph.Connections.ToList();
         foreach (var node in graph.Nodes)
         {
-            if (node.Kind == GraphLayers.LocalFieldKind && node.ChildGraph is { } local && local.Nodes.Any(item => LocalFieldScopes.IsProvider(item.Kind)))
+            if (node.Kind == GraphLayers.LocalFieldKind && node.ChildGraph is { } authored && authored.Nodes.Any(item => LocalFieldScopes.IsProvider(item.Kind)))
             {
+                var local = FlowMapFluid.Lower(authored);
                 var moved = Moved(local);
                 var fluids = local.Nodes.Where(item => WorldFieldTable.IsFluid(item.Kind.Value)).Select(item => item.Id).ToHashSet();
                 string Name(Guid id) => local.Nodes.FirstOrDefault(item => item.Id == id)?.Name ?? "?";

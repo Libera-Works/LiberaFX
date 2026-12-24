@@ -869,8 +869,17 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
     return value + length(q - clamped);
 }
 
+// The part of a Noise that a Carry's reading takes, in cells (LbWorldFieldKinds.h anewReading).
+vec3 LiberaWorldFieldAnew(uint number)
+{
+    uvec3 part = uvec3(number * 3518319155u, number * 2882110345u, number * 2360945575u) >> 16u;
+    return vec3(part) * (3.0 / 65536.0) - 1.5;
+}
+
 // A Field's whole sample at a world position (no Composite: LiberaWorldFieldRead folds those), world space.
-LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
+// anew: how far another part of a Noise is away, in cells, and the metres that the flow goes in the Carry's seconds.
+// gain: on a Noise, for the contrast of the mix of two readings (LbWorldFieldKinds.h AnewReading).
+LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, float gain)
 {
     uint d = 32u + field * 24u;
     uint kind = LiberaWorldFieldWord(d);
@@ -1050,7 +1059,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
-            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+)LFX"
+R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
@@ -1058,8 +1068,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
-)LFX"
-R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
+                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
@@ -1198,11 +1207,15 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         {
             float drift = LiberaWorldFieldFloat(d + 14u) * LiberaWorldFieldFloat(d + 17u);
             vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
+            float closeness = min(anew.w * abs(cell), 1.0);
+            float apart = closeness * closeness * (3.0 - 2.0 * closeness);
+            q += anew.xyz * apart;
+            float louder = 1.0 + (gain - 1.0) * apart;
             int octaves = int(dims.x);                          // word 12
             uint seed = dims.y;                                 // word 13
-            worldForce = LiberaGpuCurlNoise(q, seed, octaves, 0.5) * strength;
+            worldForce = LiberaGpuCurlNoise(q, seed, octaves, 0.5) * strength * louder;
             worldDirection = LiberaWorldFieldNormalize(worldForce);
-            influence = (LiberaGpuFbm(q, LiberaGpuHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
+            influence = (LiberaGpuFbm(q, LiberaGpuHash(seed ^ 0x5bd1e995u), octaves, 0.5) * louder + 1.0) * 0.5;
             inside = 1.0;
             found = 1.0;
             distanceOut = 0.0;
@@ -1284,7 +1297,8 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+)LFX"
+R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -1298,8 +1312,7 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
-)LFX"
-R"LFX(            float tangentLength = length(tangent);
+            float tangentLength = length(tangent);
             push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
@@ -1419,7 +1432,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     // Composite: a list of readings: first, then up to 8 steps of 4 words (op + 256 * by, b, weight or 0xffffffff, blend). In
     // the order of the list, reading 0 is the first Field; step i has reading 1 + 2i, its weight Field (skipped for a fixed
     // blend), and 2 + 2i, its b.
-    // Carry (step `carry` from 1; words 5, b, phase, seconds): everything before it is read twice, where the velocity of its b
+    // Carry (step `carry` from 1; words 5 + 256 * turn, b, phase, seconds): everything before it is read twice, where the velocity of its b
     // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
     // the mix of both, and the readings after it.
     bool composite = LiberaWorldFieldWord(d) == 5u;
@@ -1431,6 +1444,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uint count = carry > 0u ? 2u * before + 2u * (steps - carry) + 2u : 1u + 2u * steps;
     float phase = carry > 0u ? LiberaWorldFieldFloat(carryWord + 2u) : 0.0;
     float seconds = carry > 0u ? LiberaWorldFieldFloat(carryWord + 3u) : 0.0;
+    float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
+    float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
     vec3 flow = vec3(0.0, 0.0, 0.0);
     LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
     LiberaWorldFieldSample early = s;
@@ -1442,6 +1457,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         bool second = carry > 0u && e > before && !mixes;
         uint reading = readsFlow || mixes ? 0u : e; // its number in the order of the list
         vec3 at = p;
+        vec4 anew = vec4(0.0, 0.0, 0.0, 0.0);
         if (carry > 0u && !readsFlow && !mixes)
         {
             if (e > 2u * before) reading = e - before; // after the Carry, whose own two numbers the flow and the mix take
@@ -1450,6 +1466,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
                 reading = second ? e - 1u - before : e - 1u;
                 float turn = second ? phase + 0.5 : phase;
                 at = p - flow * ((turn - floor(turn)) * seconds);
+                uint number = (LiberaWorldFieldWord(carryWord) >> 8u) + uint(floor(turn));
+                anew = vec4(LiberaWorldFieldAnew(number * 2u + (second ? 1u : 0u)), length(flow) * seconds);
             }
         }
         uint stepWord = reading > 0u ? stepData + ((reading - 1u) / 2u) * 4u : 0u;
@@ -1464,7 +1482,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             continue;
         }
         LiberaWorldFieldSample r = s;
-        if (!mixes) r = LiberaWorldFieldEvaluate(target, at);
+        if (!mixes) r = LiberaWorldFieldEvaluate(target, at, anew, gain);
         uint step = reading > 0u ? LiberaWorldFieldWord(stepWord) : 0u;
         uint op = step & 255u;
         uint by = step >> 8u;
@@ -1478,7 +1496,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         else if (weightStep) t = answer;
         else
         {
-            if (mixes) { op = 2u; t = abs(2.0 * phase - 1.0); }
+            if (mixes) { op = 2u; t = share; }
             else if (op == 1u) t = answer;
             LiberaWorldFieldSample onto = s;
             if (mixes) onto = early;
@@ -1543,7 +1561,8 @@ vec4 LiberaFluid3DLoad0(ivec3 cell)
     return _Read0[LiberaFluid3DIndex(cell)];
 }
 
-vec4 LiberaFluid3DLoad1(ivec3 cell)
+)LFX"
+R"LFX(vec4 LiberaFluid3DLoad1(ivec3 cell)
 {
     return _Read1[LiberaFluid3DIndex(cell)];
 }
@@ -1572,8 +1591,7 @@ vec4 LiberaFluid3DSample0(vec3 position)
     vec4 c001 = LiberaFluid3DLoad0(lower + ivec3(0, 0, 1));
     vec4 c101 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 1));
     vec4 c011 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 1));
-)LFX"
-R"LFX(    vec4 c111 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 1));
+    vec4 c111 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 1));
     vec4 a = mix(mix(c000, c100, f.x), mix(c010, c110, f.x), f.y);
     vec4 b = mix(mix(c001, c101, f.x), mix(c011, c111, f.x), f.y);
     return mix(a, b, f.z);
@@ -1740,32 +1758,15 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
     return total;
 }
 
-// World Field forces, sampled at the cell centre in effect space, returned in domain axes.
-vec3 LiberaFluid3DWorldForce(ivec3 cell)
+// Pushed by (docs/design/fluid-fields.md section 6): the Force of a Field at the cell centre, returned in domain axes.
+vec3 LiberaFluid3DPush(ivec3 cell)
 {
-    int count = int(pc.Time.z);
-    if (count <= 0 || pc.WorldFieldWordCount == 0u) return vec3(0.0, 0.0, 0.0);
+    int field = int(pc.Time.z + 0.5); // its index plus 1, 0 for none
+    if (field <= 0 || pc.WorldFieldWordCount == 0u) return vec3(0.0, 0.0, 0.0);
     vec3 effectPosition = (pc.DomainToEffect*vec4(LiberaFluid3DCentre(cell), 1.0)).xyz;
-    vec3 total = vec3(0.0, 0.0, 0.0);
-    for (int index = 0; index < 4; ++index)
-    {
-        if (index >= count) break;
-        vec4 force = _Nodes[32u + uint(index)];
-        uint field = uint(force.x + 0.5);
-        // One call site for the World Field read (#195): each inlined copy of LiberaWorldFieldRead costs minutes of
-        // shader compile. Part 0 reads the force (10) or the wind direction (4); part 1 the wind strength (0).
-        vec3 value = vec3(0.0, 0.0, 0.0);
-        float scale = 1.0;
-        for (uint part = 0u; part < 2u; ++part)
-        {
-            if (part == 1u && force.y < 0.5) break;
-            vec4 read = LiberaWorldFieldRead(field, part == 1u ? 0u : (force.y < 0.5 ? 10u : 4u), effectPosition);
-            if (part == 0u) value = read.xyz;
-            else scale = read.x;
-        }
-        total += value * scale * force.z;
-    }
-    vec3 domainForce = (pc.EffectToDomain*vec4(total, 0.0)).xyz;
+    // One call site for the World Field read (#195): each inlined copy costs minutes of shader compile.
+    vec3 push = LiberaWorldFieldRead(uint(field - 1), 10u, effectPosition).xyz;
+    vec3 domainForce = (pc.EffectToDomain*vec4(push, 0.0)).xyz;
     return LiberaFluid3DFinite3(domainForce) ? domainForce : vec3(0.0, 0.0, 0.0);
 }
 
@@ -1849,12 +1850,12 @@ void ApplyForcesMain(uvec3 id)
         if (magnitude > 0.00001)
         {
             vec3 n = gradient / magnitude;
-            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
+)LFX"
+R"LFX(            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
     acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
-)LFX"
-R"LFX(    acceleration += LiberaFluid3DWorldForce(cell);
+    acceleration += LiberaFluid3DPush(cell);
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
     if (model == 2u) weight = LiberaFluid3DPourWeight(weight);
@@ -2976,8 +2977,17 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
     return value + length(q - clamped);
 }
 
+// The part of a Noise that a Carry's reading takes, in cells (LbWorldFieldKinds.h anewReading).
+vec3 LiberaWorldFieldAnew(uint number)
+{
+    uvec3 part = uvec3(number * 3518319155u, number * 2882110345u, number * 2360945575u) >> 16u;
+    return vec3(part) * (3.0 / 65536.0) - 1.5;
+}
+
 // A Field's whole sample at a world position (no Composite: LiberaWorldFieldRead folds those), world space.
-LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
+// anew: how far another part of a Noise is away, in cells, and the metres that the flow goes in the Carry's seconds.
+// gain: on a Noise, for the contrast of the mix of two readings (LbWorldFieldKinds.h AnewReading).
+LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, float gain)
 {
     uint d = 32u + field * 24u;
     uint kind = LiberaWorldFieldWord(d);
@@ -3157,7 +3167,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
-            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+)LFX"
+R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
@@ -3165,8 +3176,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
-)LFX"
-R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
+                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
@@ -3305,11 +3315,15 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         {
             float drift = LiberaWorldFieldFloat(d + 14u) * LiberaWorldFieldFloat(d + 17u);
             vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
+            float closeness = min(anew.w * abs(cell), 1.0);
+            float apart = closeness * closeness * (3.0 - 2.0 * closeness);
+            q += anew.xyz * apart;
+            float louder = 1.0 + (gain - 1.0) * apart;
             int octaves = int(dims.x);                          // word 12
             uint seed = dims.y;                                 // word 13
-            worldForce = LiberaGpuCurlNoise(q, seed, octaves, 0.5) * strength;
+            worldForce = LiberaGpuCurlNoise(q, seed, octaves, 0.5) * strength * louder;
             worldDirection = LiberaWorldFieldNormalize(worldForce);
-            influence = (LiberaGpuFbm(q, LiberaGpuHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
+            influence = (LiberaGpuFbm(q, LiberaGpuHash(seed ^ 0x5bd1e995u), octaves, 0.5) * louder + 1.0) * 0.5;
             inside = 1.0;
             found = 1.0;
             distanceOut = 0.0;
@@ -3391,7 +3405,8 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+)LFX"
+R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -3405,8 +3420,7 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
-)LFX"
-R"LFX(            float tangentLength = length(tangent);
+            float tangentLength = length(tangent);
             push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
@@ -3526,7 +3540,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     // Composite: a list of readings: first, then up to 8 steps of 4 words (op + 256 * by, b, weight or 0xffffffff, blend). In
     // the order of the list, reading 0 is the first Field; step i has reading 1 + 2i, its weight Field (skipped for a fixed
     // blend), and 2 + 2i, its b.
-    // Carry (step `carry` from 1; words 5, b, phase, seconds): everything before it is read twice, where the velocity of its b
+    // Carry (step `carry` from 1; words 5 + 256 * turn, b, phase, seconds): everything before it is read twice, where the velocity of its b
     // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
     // the mix of both, and the readings after it.
     bool composite = LiberaWorldFieldWord(d) == 5u;
@@ -3538,6 +3552,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uint count = carry > 0u ? 2u * before + 2u * (steps - carry) + 2u : 1u + 2u * steps;
     float phase = carry > 0u ? LiberaWorldFieldFloat(carryWord + 2u) : 0.0;
     float seconds = carry > 0u ? LiberaWorldFieldFloat(carryWord + 3u) : 0.0;
+    float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
+    float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
     vec3 flow = vec3(0.0, 0.0, 0.0);
     LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
     LiberaWorldFieldSample early = s;
@@ -3549,6 +3565,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         bool second = carry > 0u && e > before && !mixes;
         uint reading = readsFlow || mixes ? 0u : e; // its number in the order of the list
         vec3 at = p;
+        vec4 anew = vec4(0.0, 0.0, 0.0, 0.0);
         if (carry > 0u && !readsFlow && !mixes)
         {
             if (e > 2u * before) reading = e - before; // after the Carry, whose own two numbers the flow and the mix take
@@ -3557,6 +3574,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
                 reading = second ? e - 1u - before : e - 1u;
                 float turn = second ? phase + 0.5 : phase;
                 at = p - flow * ((turn - floor(turn)) * seconds);
+                uint number = (LiberaWorldFieldWord(carryWord) >> 8u) + uint(floor(turn));
+                anew = vec4(LiberaWorldFieldAnew(number * 2u + (second ? 1u : 0u)), length(flow) * seconds);
             }
         }
         uint stepWord = reading > 0u ? stepData + ((reading - 1u) / 2u) * 4u : 0u;
@@ -3571,7 +3590,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             continue;
         }
         LiberaWorldFieldSample r = s;
-        if (!mixes) r = LiberaWorldFieldEvaluate(target, at);
+        if (!mixes) r = LiberaWorldFieldEvaluate(target, at, anew, gain);
         uint step = reading > 0u ? LiberaWorldFieldWord(stepWord) : 0u;
         uint op = step & 255u;
         uint by = step >> 8u;
@@ -3585,7 +3604,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         else if (weightStep) t = answer;
         else
         {
-            if (mixes) { op = 2u; t = abs(2.0 * phase - 1.0); }
+            if (mixes) { op = 2u; t = share; }
             else if (op == 1u) t = answer;
             LiberaWorldFieldSample onto = s;
             if (mixes) onto = early;
@@ -3650,7 +3669,8 @@ vec4 LiberaFluid3DLoad0(ivec3 cell)
     return _Read0[LiberaFluid3DIndex(cell)];
 }
 
-vec4 LiberaFluid3DLoad1(ivec3 cell)
+)LFX"
+R"LFX(vec4 LiberaFluid3DLoad1(ivec3 cell)
 {
     return _Read1[LiberaFluid3DIndex(cell)];
 }
@@ -3679,8 +3699,7 @@ vec4 LiberaFluid3DSample0(vec3 position)
     vec4 c001 = LiberaFluid3DLoad0(lower + ivec3(0, 0, 1));
     vec4 c101 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 1));
     vec4 c011 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 1));
-)LFX"
-R"LFX(    vec4 c111 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 1));
+    vec4 c111 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 1));
     vec4 a = mix(mix(c000, c100, f.x), mix(c010, c110, f.x), f.y);
     vec4 b = mix(mix(c001, c101, f.x), mix(c011, c111, f.x), f.y);
     return mix(a, b, f.z);
@@ -3847,32 +3866,15 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
     return total;
 }
 
-// World Field forces, sampled at the cell centre in effect space, returned in domain axes.
-vec3 LiberaFluid3DWorldForce(ivec3 cell)
+// Pushed by (docs/design/fluid-fields.md section 6): the Force of a Field at the cell centre, returned in domain axes.
+vec3 LiberaFluid3DPush(ivec3 cell)
 {
-    int count = int(pc.Time.z);
-    if (count <= 0 || pc.WorldFieldWordCount == 0u) return vec3(0.0, 0.0, 0.0);
+    int field = int(pc.Time.z + 0.5); // its index plus 1, 0 for none
+    if (field <= 0 || pc.WorldFieldWordCount == 0u) return vec3(0.0, 0.0, 0.0);
     vec3 effectPosition = (pc.DomainToEffect*vec4(LiberaFluid3DCentre(cell), 1.0)).xyz;
-    vec3 total = vec3(0.0, 0.0, 0.0);
-    for (int index = 0; index < 4; ++index)
-    {
-        if (index >= count) break;
-        vec4 force = _Nodes[32u + uint(index)];
-        uint field = uint(force.x + 0.5);
-        // One call site for the World Field read (#195): each inlined copy of LiberaWorldFieldRead costs minutes of
-        // shader compile. Part 0 reads the force (10) or the wind direction (4); part 1 the wind strength (0).
-        vec3 value = vec3(0.0, 0.0, 0.0);
-        float scale = 1.0;
-        for (uint part = 0u; part < 2u; ++part)
-        {
-            if (part == 1u && force.y < 0.5) break;
-            vec4 read = LiberaWorldFieldRead(field, part == 1u ? 0u : (force.y < 0.5 ? 10u : 4u), effectPosition);
-            if (part == 0u) value = read.xyz;
-            else scale = read.x;
-        }
-        total += value * scale * force.z;
-    }
-    vec3 domainForce = (pc.EffectToDomain*vec4(total, 0.0)).xyz;
+    // One call site for the World Field read (#195): each inlined copy costs minutes of shader compile.
+    vec3 push = LiberaWorldFieldRead(uint(field - 1), 10u, effectPosition).xyz;
+    vec3 domainForce = (pc.EffectToDomain*vec4(push, 0.0)).xyz;
     return LiberaFluid3DFinite3(domainForce) ? domainForce : vec3(0.0, 0.0, 0.0);
 }
 
@@ -3956,12 +3958,12 @@ void ApplyForcesMain(uvec3 id)
         if (magnitude > 0.00001)
         {
             vec3 n = gradient / magnitude;
-            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
+)LFX"
+R"LFX(            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
     acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
-)LFX"
-R"LFX(    acceleration += LiberaFluid3DWorldForce(cell);
+    acceleration += LiberaFluid3DPush(cell);
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
     if (model == 2u) weight = LiberaFluid3DPourWeight(weight);
@@ -5083,8 +5085,17 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
     return value + length(q - clamped);
 }
 
+// The part of a Noise that a Carry's reading takes, in cells (LbWorldFieldKinds.h anewReading).
+vec3 LiberaWorldFieldAnew(uint number)
+{
+    uvec3 part = uvec3(number * 3518319155u, number * 2882110345u, number * 2360945575u) >> 16u;
+    return vec3(part) * (3.0 / 65536.0) - 1.5;
+}
+
 // A Field's whole sample at a world position (no Composite: LiberaWorldFieldRead folds those), world space.
-LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
+// anew: how far another part of a Noise is away, in cells, and the metres that the flow goes in the Carry's seconds.
+// gain: on a Noise, for the contrast of the mix of two readings (LbWorldFieldKinds.h AnewReading).
+LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, float gain)
 {
     uint d = 32u + field * 24u;
     uint kind = LiberaWorldFieldWord(d);
@@ -5264,7 +5275,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
-            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+)LFX"
+R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
@@ -5272,8 +5284,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
-)LFX"
-R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
+                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
@@ -5412,11 +5423,15 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         {
             float drift = LiberaWorldFieldFloat(d + 14u) * LiberaWorldFieldFloat(d + 17u);
             vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
+            float closeness = min(anew.w * abs(cell), 1.0);
+            float apart = closeness * closeness * (3.0 - 2.0 * closeness);
+            q += anew.xyz * apart;
+            float louder = 1.0 + (gain - 1.0) * apart;
             int octaves = int(dims.x);                          // word 12
             uint seed = dims.y;                                 // word 13
-            worldForce = LiberaGpuCurlNoise(q, seed, octaves, 0.5) * strength;
+            worldForce = LiberaGpuCurlNoise(q, seed, octaves, 0.5) * strength * louder;
             worldDirection = LiberaWorldFieldNormalize(worldForce);
-            influence = (LiberaGpuFbm(q, LiberaGpuHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
+            influence = (LiberaGpuFbm(q, LiberaGpuHash(seed ^ 0x5bd1e995u), octaves, 0.5) * louder + 1.0) * 0.5;
             inside = 1.0;
             found = 1.0;
             distanceOut = 0.0;
@@ -5498,7 +5513,8 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+)LFX"
+R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -5512,8 +5528,7 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
-)LFX"
-R"LFX(            float tangentLength = length(tangent);
+            float tangentLength = length(tangent);
             push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
@@ -5633,7 +5648,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     // Composite: a list of readings: first, then up to 8 steps of 4 words (op + 256 * by, b, weight or 0xffffffff, blend). In
     // the order of the list, reading 0 is the first Field; step i has reading 1 + 2i, its weight Field (skipped for a fixed
     // blend), and 2 + 2i, its b.
-    // Carry (step `carry` from 1; words 5, b, phase, seconds): everything before it is read twice, where the velocity of its b
+    // Carry (step `carry` from 1; words 5 + 256 * turn, b, phase, seconds): everything before it is read twice, where the velocity of its b
     // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
     // the mix of both, and the readings after it.
     bool composite = LiberaWorldFieldWord(d) == 5u;
@@ -5645,6 +5660,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uint count = carry > 0u ? 2u * before + 2u * (steps - carry) + 2u : 1u + 2u * steps;
     float phase = carry > 0u ? LiberaWorldFieldFloat(carryWord + 2u) : 0.0;
     float seconds = carry > 0u ? LiberaWorldFieldFloat(carryWord + 3u) : 0.0;
+    float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
+    float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
     vec3 flow = vec3(0.0, 0.0, 0.0);
     LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
     LiberaWorldFieldSample early = s;
@@ -5656,6 +5673,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         bool second = carry > 0u && e > before && !mixes;
         uint reading = readsFlow || mixes ? 0u : e; // its number in the order of the list
         vec3 at = p;
+        vec4 anew = vec4(0.0, 0.0, 0.0, 0.0);
         if (carry > 0u && !readsFlow && !mixes)
         {
             if (e > 2u * before) reading = e - before; // after the Carry, whose own two numbers the flow and the mix take
@@ -5664,6 +5682,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
                 reading = second ? e - 1u - before : e - 1u;
                 float turn = second ? phase + 0.5 : phase;
                 at = p - flow * ((turn - floor(turn)) * seconds);
+                uint number = (LiberaWorldFieldWord(carryWord) >> 8u) + uint(floor(turn));
+                anew = vec4(LiberaWorldFieldAnew(number * 2u + (second ? 1u : 0u)), length(flow) * seconds);
             }
         }
         uint stepWord = reading > 0u ? stepData + ((reading - 1u) / 2u) * 4u : 0u;
@@ -5678,7 +5698,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             continue;
         }
         LiberaWorldFieldSample r = s;
-        if (!mixes) r = LiberaWorldFieldEvaluate(target, at);
+        if (!mixes) r = LiberaWorldFieldEvaluate(target, at, anew, gain);
         uint step = reading > 0u ? LiberaWorldFieldWord(stepWord) : 0u;
         uint op = step & 255u;
         uint by = step >> 8u;
@@ -5692,7 +5712,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         else if (weightStep) t = answer;
         else
         {
-            if (mixes) { op = 2u; t = abs(2.0 * phase - 1.0); }
+            if (mixes) { op = 2u; t = share; }
             else if (op == 1u) t = answer;
             LiberaWorldFieldSample onto = s;
             if (mixes) onto = early;
@@ -5757,7 +5777,8 @@ vec4 LiberaFluid3DLoad0(ivec3 cell)
     return _Read0[LiberaFluid3DIndex(cell)];
 }
 
-vec4 LiberaFluid3DLoad1(ivec3 cell)
+)LFX"
+R"LFX(vec4 LiberaFluid3DLoad1(ivec3 cell)
 {
     return _Read1[LiberaFluid3DIndex(cell)];
 }
@@ -5786,8 +5807,7 @@ vec4 LiberaFluid3DSample0(vec3 position)
     vec4 c001 = LiberaFluid3DLoad0(lower + ivec3(0, 0, 1));
     vec4 c101 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 1));
     vec4 c011 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 1));
-)LFX"
-R"LFX(    vec4 c111 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 1));
+    vec4 c111 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 1));
     vec4 a = mix(mix(c000, c100, f.x), mix(c010, c110, f.x), f.y);
     vec4 b = mix(mix(c001, c101, f.x), mix(c011, c111, f.x), f.y);
     return mix(a, b, f.z);
@@ -5954,32 +5974,15 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
     return total;
 }
 
-// World Field forces, sampled at the cell centre in effect space, returned in domain axes.
-vec3 LiberaFluid3DWorldForce(ivec3 cell)
+// Pushed by (docs/design/fluid-fields.md section 6): the Force of a Field at the cell centre, returned in domain axes.
+vec3 LiberaFluid3DPush(ivec3 cell)
 {
-    int count = int(pc.Time.z);
-    if (count <= 0 || pc.WorldFieldWordCount == 0u) return vec3(0.0, 0.0, 0.0);
+    int field = int(pc.Time.z + 0.5); // its index plus 1, 0 for none
+    if (field <= 0 || pc.WorldFieldWordCount == 0u) return vec3(0.0, 0.0, 0.0);
     vec3 effectPosition = (pc.DomainToEffect*vec4(LiberaFluid3DCentre(cell), 1.0)).xyz;
-    vec3 total = vec3(0.0, 0.0, 0.0);
-    for (int index = 0; index < 4; ++index)
-    {
-        if (index >= count) break;
-        vec4 force = _Nodes[32u + uint(index)];
-        uint field = uint(force.x + 0.5);
-        // One call site for the World Field read (#195): each inlined copy of LiberaWorldFieldRead costs minutes of
-        // shader compile. Part 0 reads the force (10) or the wind direction (4); part 1 the wind strength (0).
-        vec3 value = vec3(0.0, 0.0, 0.0);
-        float scale = 1.0;
-        for (uint part = 0u; part < 2u; ++part)
-        {
-            if (part == 1u && force.y < 0.5) break;
-            vec4 read = LiberaWorldFieldRead(field, part == 1u ? 0u : (force.y < 0.5 ? 10u : 4u), effectPosition);
-            if (part == 0u) value = read.xyz;
-            else scale = read.x;
-        }
-        total += value * scale * force.z;
-    }
-    vec3 domainForce = (pc.EffectToDomain*vec4(total, 0.0)).xyz;
+    // One call site for the World Field read (#195): each inlined copy costs minutes of shader compile.
+    vec3 push = LiberaWorldFieldRead(uint(field - 1), 10u, effectPosition).xyz;
+    vec3 domainForce = (pc.EffectToDomain*vec4(push, 0.0)).xyz;
     return LiberaFluid3DFinite3(domainForce) ? domainForce : vec3(0.0, 0.0, 0.0);
 }
 
@@ -6063,12 +6066,12 @@ void ApplyForcesMain(uvec3 id)
         if (magnitude > 0.00001)
         {
             vec3 n = gradient / magnitude;
-            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
+)LFX"
+R"LFX(            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
     acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
-)LFX"
-R"LFX(    acceleration += LiberaFluid3DWorldForce(cell);
+    acceleration += LiberaFluid3DPush(cell);
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
     if (model == 2u) weight = LiberaFluid3DPourWeight(weight);
@@ -7190,8 +7193,17 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
     return value + length(q - clamped);
 }
 
+// The part of a Noise that a Carry's reading takes, in cells (LbWorldFieldKinds.h anewReading).
+vec3 LiberaWorldFieldAnew(uint number)
+{
+    uvec3 part = uvec3(number * 3518319155u, number * 2882110345u, number * 2360945575u) >> 16u;
+    return vec3(part) * (3.0 / 65536.0) - 1.5;
+}
+
 // A Field's whole sample at a world position (no Composite: LiberaWorldFieldRead folds those), world space.
-LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
+// anew: how far another part of a Noise is away, in cells, and the metres that the flow goes in the Carry's seconds.
+// gain: on a Noise, for the contrast of the mix of two readings (LbWorldFieldKinds.h AnewReading).
+LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, float gain)
 {
     uint d = 32u + field * 24u;
     uint kind = LiberaWorldFieldWord(d);
@@ -7371,7 +7383,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
-            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+)LFX"
+R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
@@ -7379,8 +7392,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
-)LFX"
-R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
+                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
@@ -7519,11 +7531,15 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         {
             float drift = LiberaWorldFieldFloat(d + 14u) * LiberaWorldFieldFloat(d + 17u);
             vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
+            float closeness = min(anew.w * abs(cell), 1.0);
+            float apart = closeness * closeness * (3.0 - 2.0 * closeness);
+            q += anew.xyz * apart;
+            float louder = 1.0 + (gain - 1.0) * apart;
             int octaves = int(dims.x);                          // word 12
             uint seed = dims.y;                                 // word 13
-            worldForce = LiberaGpuCurlNoise(q, seed, octaves, 0.5) * strength;
+            worldForce = LiberaGpuCurlNoise(q, seed, octaves, 0.5) * strength * louder;
             worldDirection = LiberaWorldFieldNormalize(worldForce);
-            influence = (LiberaGpuFbm(q, LiberaGpuHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
+            influence = (LiberaGpuFbm(q, LiberaGpuHash(seed ^ 0x5bd1e995u), octaves, 0.5) * louder + 1.0) * 0.5;
             inside = 1.0;
             found = 1.0;
             distanceOut = 0.0;
@@ -7605,7 +7621,8 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+)LFX"
+R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -7619,8 +7636,7 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
-)LFX"
-R"LFX(            float tangentLength = length(tangent);
+            float tangentLength = length(tangent);
             push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
@@ -7740,7 +7756,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     // Composite: a list of readings: first, then up to 8 steps of 4 words (op + 256 * by, b, weight or 0xffffffff, blend). In
     // the order of the list, reading 0 is the first Field; step i has reading 1 + 2i, its weight Field (skipped for a fixed
     // blend), and 2 + 2i, its b.
-    // Carry (step `carry` from 1; words 5, b, phase, seconds): everything before it is read twice, where the velocity of its b
+    // Carry (step `carry` from 1; words 5 + 256 * turn, b, phase, seconds): everything before it is read twice, where the velocity of its b
     // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
     // the mix of both, and the readings after it.
     bool composite = LiberaWorldFieldWord(d) == 5u;
@@ -7752,6 +7768,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uint count = carry > 0u ? 2u * before + 2u * (steps - carry) + 2u : 1u + 2u * steps;
     float phase = carry > 0u ? LiberaWorldFieldFloat(carryWord + 2u) : 0.0;
     float seconds = carry > 0u ? LiberaWorldFieldFloat(carryWord + 3u) : 0.0;
+    float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
+    float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
     vec3 flow = vec3(0.0, 0.0, 0.0);
     LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
     LiberaWorldFieldSample early = s;
@@ -7763,6 +7781,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         bool second = carry > 0u && e > before && !mixes;
         uint reading = readsFlow || mixes ? 0u : e; // its number in the order of the list
         vec3 at = p;
+        vec4 anew = vec4(0.0, 0.0, 0.0, 0.0);
         if (carry > 0u && !readsFlow && !mixes)
         {
             if (e > 2u * before) reading = e - before; // after the Carry, whose own two numbers the flow and the mix take
@@ -7771,6 +7790,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
                 reading = second ? e - 1u - before : e - 1u;
                 float turn = second ? phase + 0.5 : phase;
                 at = p - flow * ((turn - floor(turn)) * seconds);
+                uint number = (LiberaWorldFieldWord(carryWord) >> 8u) + uint(floor(turn));
+                anew = vec4(LiberaWorldFieldAnew(number * 2u + (second ? 1u : 0u)), length(flow) * seconds);
             }
         }
         uint stepWord = reading > 0u ? stepData + ((reading - 1u) / 2u) * 4u : 0u;
@@ -7785,7 +7806,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             continue;
         }
         LiberaWorldFieldSample r = s;
-        if (!mixes) r = LiberaWorldFieldEvaluate(target, at);
+        if (!mixes) r = LiberaWorldFieldEvaluate(target, at, anew, gain);
         uint step = reading > 0u ? LiberaWorldFieldWord(stepWord) : 0u;
         uint op = step & 255u;
         uint by = step >> 8u;
@@ -7799,7 +7820,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         else if (weightStep) t = answer;
         else
         {
-            if (mixes) { op = 2u; t = abs(2.0 * phase - 1.0); }
+            if (mixes) { op = 2u; t = share; }
             else if (op == 1u) t = answer;
             LiberaWorldFieldSample onto = s;
             if (mixes) onto = early;
@@ -7864,7 +7885,8 @@ vec4 LiberaFluid3DLoad0(ivec3 cell)
     return _Read0[LiberaFluid3DIndex(cell)];
 }
 
-vec4 LiberaFluid3DLoad1(ivec3 cell)
+)LFX"
+R"LFX(vec4 LiberaFluid3DLoad1(ivec3 cell)
 {
     return _Read1[LiberaFluid3DIndex(cell)];
 }
@@ -7893,8 +7915,7 @@ vec4 LiberaFluid3DSample0(vec3 position)
     vec4 c001 = LiberaFluid3DLoad0(lower + ivec3(0, 0, 1));
     vec4 c101 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 1));
     vec4 c011 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 1));
-)LFX"
-R"LFX(    vec4 c111 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 1));
+    vec4 c111 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 1));
     vec4 a = mix(mix(c000, c100, f.x), mix(c010, c110, f.x), f.y);
     vec4 b = mix(mix(c001, c101, f.x), mix(c011, c111, f.x), f.y);
     return mix(a, b, f.z);
@@ -8061,32 +8082,15 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
     return total;
 }
 
-// World Field forces, sampled at the cell centre in effect space, returned in domain axes.
-vec3 LiberaFluid3DWorldForce(ivec3 cell)
+// Pushed by (docs/design/fluid-fields.md section 6): the Force of a Field at the cell centre, returned in domain axes.
+vec3 LiberaFluid3DPush(ivec3 cell)
 {
-    int count = int(pc.Time.z);
-    if (count <= 0 || pc.WorldFieldWordCount == 0u) return vec3(0.0, 0.0, 0.0);
+    int field = int(pc.Time.z + 0.5); // its index plus 1, 0 for none
+    if (field <= 0 || pc.WorldFieldWordCount == 0u) return vec3(0.0, 0.0, 0.0);
     vec3 effectPosition = (pc.DomainToEffect*vec4(LiberaFluid3DCentre(cell), 1.0)).xyz;
-    vec3 total = vec3(0.0, 0.0, 0.0);
-    for (int index = 0; index < 4; ++index)
-    {
-        if (index >= count) break;
-        vec4 force = _Nodes[32u + uint(index)];
-        uint field = uint(force.x + 0.5);
-        // One call site for the World Field read (#195): each inlined copy of LiberaWorldFieldRead costs minutes of
-        // shader compile. Part 0 reads the force (10) or the wind direction (4); part 1 the wind strength (0).
-        vec3 value = vec3(0.0, 0.0, 0.0);
-        float scale = 1.0;
-        for (uint part = 0u; part < 2u; ++part)
-        {
-            if (part == 1u && force.y < 0.5) break;
-            vec4 read = LiberaWorldFieldRead(field, part == 1u ? 0u : (force.y < 0.5 ? 10u : 4u), effectPosition);
-            if (part == 0u) value = read.xyz;
-            else scale = read.x;
-        }
-        total += value * scale * force.z;
-    }
-    vec3 domainForce = (pc.EffectToDomain*vec4(total, 0.0)).xyz;
+    // One call site for the World Field read (#195): each inlined copy costs minutes of shader compile.
+    vec3 push = LiberaWorldFieldRead(uint(field - 1), 10u, effectPosition).xyz;
+    vec3 domainForce = (pc.EffectToDomain*vec4(push, 0.0)).xyz;
     return LiberaFluid3DFinite3(domainForce) ? domainForce : vec3(0.0, 0.0, 0.0);
 }
 
@@ -8170,12 +8174,12 @@ void ApplyForcesMain(uvec3 id)
         if (magnitude > 0.00001)
         {
             vec3 n = gradient / magnitude;
-            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
+)LFX"
+R"LFX(            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
     acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
-)LFX"
-R"LFX(    acceleration += LiberaFluid3DWorldForce(cell);
+    acceleration += LiberaFluid3DPush(cell);
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
     if (model == 2u) weight = LiberaFluid3DPourWeight(weight);
@@ -9297,8 +9301,17 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
     return value + length(q - clamped);
 }
 
+// The part of a Noise that a Carry's reading takes, in cells (LbWorldFieldKinds.h anewReading).
+vec3 LiberaWorldFieldAnew(uint number)
+{
+    uvec3 part = uvec3(number * 3518319155u, number * 2882110345u, number * 2360945575u) >> 16u;
+    return vec3(part) * (3.0 / 65536.0) - 1.5;
+}
+
 // A Field's whole sample at a world position (no Composite: LiberaWorldFieldRead folds those), world space.
-LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
+// anew: how far another part of a Noise is away, in cells, and the metres that the flow goes in the Carry's seconds.
+// gain: on a Noise, for the contrast of the mix of two readings (LbWorldFieldKinds.h AnewReading).
+LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, float gain)
 {
     uint d = 32u + field * 24u;
     uint kind = LiberaWorldFieldWord(d);
@@ -9478,7 +9491,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
-            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+)LFX"
+R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
@@ -9486,8 +9500,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
-)LFX"
-R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
+                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
@@ -9626,11 +9639,15 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         {
             float drift = LiberaWorldFieldFloat(d + 14u) * LiberaWorldFieldFloat(d + 17u);
             vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
+            float closeness = min(anew.w * abs(cell), 1.0);
+            float apart = closeness * closeness * (3.0 - 2.0 * closeness);
+            q += anew.xyz * apart;
+            float louder = 1.0 + (gain - 1.0) * apart;
             int octaves = int(dims.x);                          // word 12
             uint seed = dims.y;                                 // word 13
-            worldForce = LiberaGpuCurlNoise(q, seed, octaves, 0.5) * strength;
+            worldForce = LiberaGpuCurlNoise(q, seed, octaves, 0.5) * strength * louder;
             worldDirection = LiberaWorldFieldNormalize(worldForce);
-            influence = (LiberaGpuFbm(q, LiberaGpuHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
+            influence = (LiberaGpuFbm(q, LiberaGpuHash(seed ^ 0x5bd1e995u), octaves, 0.5) * louder + 1.0) * 0.5;
             inside = 1.0;
             found = 1.0;
             distanceOut = 0.0;
@@ -9712,7 +9729,8 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+)LFX"
+R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -9726,8 +9744,7 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
-)LFX"
-R"LFX(            float tangentLength = length(tangent);
+            float tangentLength = length(tangent);
             push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
@@ -9847,7 +9864,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     // Composite: a list of readings: first, then up to 8 steps of 4 words (op + 256 * by, b, weight or 0xffffffff, blend). In
     // the order of the list, reading 0 is the first Field; step i has reading 1 + 2i, its weight Field (skipped for a fixed
     // blend), and 2 + 2i, its b.
-    // Carry (step `carry` from 1; words 5, b, phase, seconds): everything before it is read twice, where the velocity of its b
+    // Carry (step `carry` from 1; words 5 + 256 * turn, b, phase, seconds): everything before it is read twice, where the velocity of its b
     // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
     // the mix of both, and the readings after it.
     bool composite = LiberaWorldFieldWord(d) == 5u;
@@ -9859,6 +9876,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uint count = carry > 0u ? 2u * before + 2u * (steps - carry) + 2u : 1u + 2u * steps;
     float phase = carry > 0u ? LiberaWorldFieldFloat(carryWord + 2u) : 0.0;
     float seconds = carry > 0u ? LiberaWorldFieldFloat(carryWord + 3u) : 0.0;
+    float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
+    float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
     vec3 flow = vec3(0.0, 0.0, 0.0);
     LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
     LiberaWorldFieldSample early = s;
@@ -9870,6 +9889,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         bool second = carry > 0u && e > before && !mixes;
         uint reading = readsFlow || mixes ? 0u : e; // its number in the order of the list
         vec3 at = p;
+        vec4 anew = vec4(0.0, 0.0, 0.0, 0.0);
         if (carry > 0u && !readsFlow && !mixes)
         {
             if (e > 2u * before) reading = e - before; // after the Carry, whose own two numbers the flow and the mix take
@@ -9878,6 +9898,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
                 reading = second ? e - 1u - before : e - 1u;
                 float turn = second ? phase + 0.5 : phase;
                 at = p - flow * ((turn - floor(turn)) * seconds);
+                uint number = (LiberaWorldFieldWord(carryWord) >> 8u) + uint(floor(turn));
+                anew = vec4(LiberaWorldFieldAnew(number * 2u + (second ? 1u : 0u)), length(flow) * seconds);
             }
         }
         uint stepWord = reading > 0u ? stepData + ((reading - 1u) / 2u) * 4u : 0u;
@@ -9892,7 +9914,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             continue;
         }
         LiberaWorldFieldSample r = s;
-        if (!mixes) r = LiberaWorldFieldEvaluate(target, at);
+        if (!mixes) r = LiberaWorldFieldEvaluate(target, at, anew, gain);
         uint step = reading > 0u ? LiberaWorldFieldWord(stepWord) : 0u;
         uint op = step & 255u;
         uint by = step >> 8u;
@@ -9906,7 +9928,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         else if (weightStep) t = answer;
         else
         {
-            if (mixes) { op = 2u; t = abs(2.0 * phase - 1.0); }
+            if (mixes) { op = 2u; t = share; }
             else if (op == 1u) t = answer;
             LiberaWorldFieldSample onto = s;
             if (mixes) onto = early;
@@ -9971,7 +9993,8 @@ vec4 LiberaFluid3DLoad0(ivec3 cell)
     return _Read0[LiberaFluid3DIndex(cell)];
 }
 
-vec4 LiberaFluid3DLoad1(ivec3 cell)
+)LFX"
+R"LFX(vec4 LiberaFluid3DLoad1(ivec3 cell)
 {
     return _Read1[LiberaFluid3DIndex(cell)];
 }
@@ -10000,8 +10023,7 @@ vec4 LiberaFluid3DSample0(vec3 position)
     vec4 c001 = LiberaFluid3DLoad0(lower + ivec3(0, 0, 1));
     vec4 c101 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 1));
     vec4 c011 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 1));
-)LFX"
-R"LFX(    vec4 c111 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 1));
+    vec4 c111 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 1));
     vec4 a = mix(mix(c000, c100, f.x), mix(c010, c110, f.x), f.y);
     vec4 b = mix(mix(c001, c101, f.x), mix(c011, c111, f.x), f.y);
     return mix(a, b, f.z);
@@ -10168,32 +10190,15 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
     return total;
 }
 
-// World Field forces, sampled at the cell centre in effect space, returned in domain axes.
-vec3 LiberaFluid3DWorldForce(ivec3 cell)
+// Pushed by (docs/design/fluid-fields.md section 6): the Force of a Field at the cell centre, returned in domain axes.
+vec3 LiberaFluid3DPush(ivec3 cell)
 {
-    int count = int(pc.Time.z);
-    if (count <= 0 || pc.WorldFieldWordCount == 0u) return vec3(0.0, 0.0, 0.0);
+    int field = int(pc.Time.z + 0.5); // its index plus 1, 0 for none
+    if (field <= 0 || pc.WorldFieldWordCount == 0u) return vec3(0.0, 0.0, 0.0);
     vec3 effectPosition = (pc.DomainToEffect*vec4(LiberaFluid3DCentre(cell), 1.0)).xyz;
-    vec3 total = vec3(0.0, 0.0, 0.0);
-    for (int index = 0; index < 4; ++index)
-    {
-        if (index >= count) break;
-        vec4 force = _Nodes[32u + uint(index)];
-        uint field = uint(force.x + 0.5);
-        // One call site for the World Field read (#195): each inlined copy of LiberaWorldFieldRead costs minutes of
-        // shader compile. Part 0 reads the force (10) or the wind direction (4); part 1 the wind strength (0).
-        vec3 value = vec3(0.0, 0.0, 0.0);
-        float scale = 1.0;
-        for (uint part = 0u; part < 2u; ++part)
-        {
-            if (part == 1u && force.y < 0.5) break;
-            vec4 read = LiberaWorldFieldRead(field, part == 1u ? 0u : (force.y < 0.5 ? 10u : 4u), effectPosition);
-            if (part == 0u) value = read.xyz;
-            else scale = read.x;
-        }
-        total += value * scale * force.z;
-    }
-    vec3 domainForce = (pc.EffectToDomain*vec4(total, 0.0)).xyz;
+    // One call site for the World Field read (#195): each inlined copy costs minutes of shader compile.
+    vec3 push = LiberaWorldFieldRead(uint(field - 1), 10u, effectPosition).xyz;
+    vec3 domainForce = (pc.EffectToDomain*vec4(push, 0.0)).xyz;
     return LiberaFluid3DFinite3(domainForce) ? domainForce : vec3(0.0, 0.0, 0.0);
 }
 
@@ -10277,12 +10282,12 @@ void ApplyForcesMain(uvec3 id)
         if (magnitude > 0.00001)
         {
             vec3 n = gradient / magnitude;
-            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
+)LFX"
+R"LFX(            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
     acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
-)LFX"
-R"LFX(    acceleration += LiberaFluid3DWorldForce(cell);
+    acceleration += LiberaFluid3DPush(cell);
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
     if (model == 2u) weight = LiberaFluid3DPourWeight(weight);
@@ -11404,8 +11409,17 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
     return value + length(q - clamped);
 }
 
+// The part of a Noise that a Carry's reading takes, in cells (LbWorldFieldKinds.h anewReading).
+vec3 LiberaWorldFieldAnew(uint number)
+{
+    uvec3 part = uvec3(number * 3518319155u, number * 2882110345u, number * 2360945575u) >> 16u;
+    return vec3(part) * (3.0 / 65536.0) - 1.5;
+}
+
 // A Field's whole sample at a world position (no Composite: LiberaWorldFieldRead folds those), world space.
-LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
+// anew: how far another part of a Noise is away, in cells, and the metres that the flow goes in the Carry's seconds.
+// gain: on a Noise, for the contrast of the mix of two readings (LbWorldFieldKinds.h AnewReading).
+LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, float gain)
 {
     uint d = 32u + field * 24u;
     uint kind = LiberaWorldFieldWord(d);
@@ -11585,7 +11599,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
-            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+)LFX"
+R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
@@ -11593,8 +11608,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
-)LFX"
-R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
+                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
@@ -11733,11 +11747,15 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         {
             float drift = LiberaWorldFieldFloat(d + 14u) * LiberaWorldFieldFloat(d + 17u);
             vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
+            float closeness = min(anew.w * abs(cell), 1.0);
+            float apart = closeness * closeness * (3.0 - 2.0 * closeness);
+            q += anew.xyz * apart;
+            float louder = 1.0 + (gain - 1.0) * apart;
             int octaves = int(dims.x);                          // word 12
             uint seed = dims.y;                                 // word 13
-            worldForce = LiberaGpuCurlNoise(q, seed, octaves, 0.5) * strength;
+            worldForce = LiberaGpuCurlNoise(q, seed, octaves, 0.5) * strength * louder;
             worldDirection = LiberaWorldFieldNormalize(worldForce);
-            influence = (LiberaGpuFbm(q, LiberaGpuHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
+            influence = (LiberaGpuFbm(q, LiberaGpuHash(seed ^ 0x5bd1e995u), octaves, 0.5) * louder + 1.0) * 0.5;
             inside = 1.0;
             found = 1.0;
             distanceOut = 0.0;
@@ -11819,7 +11837,8 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+)LFX"
+R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -11833,8 +11852,7 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
-)LFX"
-R"LFX(            float tangentLength = length(tangent);
+            float tangentLength = length(tangent);
             push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
@@ -11954,7 +11972,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     // Composite: a list of readings: first, then up to 8 steps of 4 words (op + 256 * by, b, weight or 0xffffffff, blend). In
     // the order of the list, reading 0 is the first Field; step i has reading 1 + 2i, its weight Field (skipped for a fixed
     // blend), and 2 + 2i, its b.
-    // Carry (step `carry` from 1; words 5, b, phase, seconds): everything before it is read twice, where the velocity of its b
+    // Carry (step `carry` from 1; words 5 + 256 * turn, b, phase, seconds): everything before it is read twice, where the velocity of its b
     // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
     // the mix of both, and the readings after it.
     bool composite = LiberaWorldFieldWord(d) == 5u;
@@ -11966,6 +11984,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uint count = carry > 0u ? 2u * before + 2u * (steps - carry) + 2u : 1u + 2u * steps;
     float phase = carry > 0u ? LiberaWorldFieldFloat(carryWord + 2u) : 0.0;
     float seconds = carry > 0u ? LiberaWorldFieldFloat(carryWord + 3u) : 0.0;
+    float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
+    float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
     vec3 flow = vec3(0.0, 0.0, 0.0);
     LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
     LiberaWorldFieldSample early = s;
@@ -11977,6 +11997,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         bool second = carry > 0u && e > before && !mixes;
         uint reading = readsFlow || mixes ? 0u : e; // its number in the order of the list
         vec3 at = p;
+        vec4 anew = vec4(0.0, 0.0, 0.0, 0.0);
         if (carry > 0u && !readsFlow && !mixes)
         {
             if (e > 2u * before) reading = e - before; // after the Carry, whose own two numbers the flow and the mix take
@@ -11985,6 +12006,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
                 reading = second ? e - 1u - before : e - 1u;
                 float turn = second ? phase + 0.5 : phase;
                 at = p - flow * ((turn - floor(turn)) * seconds);
+                uint number = (LiberaWorldFieldWord(carryWord) >> 8u) + uint(floor(turn));
+                anew = vec4(LiberaWorldFieldAnew(number * 2u + (second ? 1u : 0u)), length(flow) * seconds);
             }
         }
         uint stepWord = reading > 0u ? stepData + ((reading - 1u) / 2u) * 4u : 0u;
@@ -11999,7 +12022,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             continue;
         }
         LiberaWorldFieldSample r = s;
-        if (!mixes) r = LiberaWorldFieldEvaluate(target, at);
+        if (!mixes) r = LiberaWorldFieldEvaluate(target, at, anew, gain);
         uint step = reading > 0u ? LiberaWorldFieldWord(stepWord) : 0u;
         uint op = step & 255u;
         uint by = step >> 8u;
@@ -12013,7 +12036,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         else if (weightStep) t = answer;
         else
         {
-            if (mixes) { op = 2u; t = abs(2.0 * phase - 1.0); }
+            if (mixes) { op = 2u; t = share; }
             else if (op == 1u) t = answer;
             LiberaWorldFieldSample onto = s;
             if (mixes) onto = early;
@@ -12078,7 +12101,8 @@ vec4 LiberaFluid3DLoad0(ivec3 cell)
     return _Read0[LiberaFluid3DIndex(cell)];
 }
 
-vec4 LiberaFluid3DLoad1(ivec3 cell)
+)LFX"
+R"LFX(vec4 LiberaFluid3DLoad1(ivec3 cell)
 {
     return _Read1[LiberaFluid3DIndex(cell)];
 }
@@ -12107,8 +12131,7 @@ vec4 LiberaFluid3DSample0(vec3 position)
     vec4 c001 = LiberaFluid3DLoad0(lower + ivec3(0, 0, 1));
     vec4 c101 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 1));
     vec4 c011 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 1));
-)LFX"
-R"LFX(    vec4 c111 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 1));
+    vec4 c111 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 1));
     vec4 a = mix(mix(c000, c100, f.x), mix(c010, c110, f.x), f.y);
     vec4 b = mix(mix(c001, c101, f.x), mix(c011, c111, f.x), f.y);
     return mix(a, b, f.z);
@@ -12275,32 +12298,15 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
     return total;
 }
 
-// World Field forces, sampled at the cell centre in effect space, returned in domain axes.
-vec3 LiberaFluid3DWorldForce(ivec3 cell)
+// Pushed by (docs/design/fluid-fields.md section 6): the Force of a Field at the cell centre, returned in domain axes.
+vec3 LiberaFluid3DPush(ivec3 cell)
 {
-    int count = int(pc.Time.z);
-    if (count <= 0 || pc.WorldFieldWordCount == 0u) return vec3(0.0, 0.0, 0.0);
+    int field = int(pc.Time.z + 0.5); // its index plus 1, 0 for none
+    if (field <= 0 || pc.WorldFieldWordCount == 0u) return vec3(0.0, 0.0, 0.0);
     vec3 effectPosition = (pc.DomainToEffect*vec4(LiberaFluid3DCentre(cell), 1.0)).xyz;
-    vec3 total = vec3(0.0, 0.0, 0.0);
-    for (int index = 0; index < 4; ++index)
-    {
-        if (index >= count) break;
-        vec4 force = _Nodes[32u + uint(index)];
-        uint field = uint(force.x + 0.5);
-        // One call site for the World Field read (#195): each inlined copy of LiberaWorldFieldRead costs minutes of
-        // shader compile. Part 0 reads the force (10) or the wind direction (4); part 1 the wind strength (0).
-        vec3 value = vec3(0.0, 0.0, 0.0);
-        float scale = 1.0;
-        for (uint part = 0u; part < 2u; ++part)
-        {
-            if (part == 1u && force.y < 0.5) break;
-            vec4 read = LiberaWorldFieldRead(field, part == 1u ? 0u : (force.y < 0.5 ? 10u : 4u), effectPosition);
-            if (part == 0u) value = read.xyz;
-            else scale = read.x;
-        }
-        total += value * scale * force.z;
-    }
-    vec3 domainForce = (pc.EffectToDomain*vec4(total, 0.0)).xyz;
+    // One call site for the World Field read (#195): each inlined copy costs minutes of shader compile.
+    vec3 push = LiberaWorldFieldRead(uint(field - 1), 10u, effectPosition).xyz;
+    vec3 domainForce = (pc.EffectToDomain*vec4(push, 0.0)).xyz;
     return LiberaFluid3DFinite3(domainForce) ? domainForce : vec3(0.0, 0.0, 0.0);
 }
 
@@ -12384,12 +12390,12 @@ void ApplyForcesMain(uvec3 id)
         if (magnitude > 0.00001)
         {
             vec3 n = gradient / magnitude;
-            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
+)LFX"
+R"LFX(            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
     acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
-)LFX"
-R"LFX(    acceleration += LiberaFluid3DWorldForce(cell);
+    acceleration += LiberaFluid3DPush(cell);
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
     if (model == 2u) weight = LiberaFluid3DPourWeight(weight);
@@ -13511,8 +13517,17 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
     return value + length(q - clamped);
 }
 
+// The part of a Noise that a Carry's reading takes, in cells (LbWorldFieldKinds.h anewReading).
+vec3 LiberaWorldFieldAnew(uint number)
+{
+    uvec3 part = uvec3(number * 3518319155u, number * 2882110345u, number * 2360945575u) >> 16u;
+    return vec3(part) * (3.0 / 65536.0) - 1.5;
+}
+
 // A Field's whole sample at a world position (no Composite: LiberaWorldFieldRead folds those), world space.
-LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
+// anew: how far another part of a Noise is away, in cells, and the metres that the flow goes in the Carry's seconds.
+// gain: on a Noise, for the contrast of the mix of two readings (LbWorldFieldKinds.h AnewReading).
+LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, float gain)
 {
     uint d = 32u + field * 24u;
     uint kind = LiberaWorldFieldWord(d);
@@ -13692,7 +13707,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
-            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+)LFX"
+R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
@@ -13700,8 +13716,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
-)LFX"
-R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
+                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
@@ -13840,11 +13855,15 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         {
             float drift = LiberaWorldFieldFloat(d + 14u) * LiberaWorldFieldFloat(d + 17u);
             vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
+            float closeness = min(anew.w * abs(cell), 1.0);
+            float apart = closeness * closeness * (3.0 - 2.0 * closeness);
+            q += anew.xyz * apart;
+            float louder = 1.0 + (gain - 1.0) * apart;
             int octaves = int(dims.x);                          // word 12
             uint seed = dims.y;                                 // word 13
-            worldForce = LiberaGpuCurlNoise(q, seed, octaves, 0.5) * strength;
+            worldForce = LiberaGpuCurlNoise(q, seed, octaves, 0.5) * strength * louder;
             worldDirection = LiberaWorldFieldNormalize(worldForce);
-            influence = (LiberaGpuFbm(q, LiberaGpuHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
+            influence = (LiberaGpuFbm(q, LiberaGpuHash(seed ^ 0x5bd1e995u), octaves, 0.5) * louder + 1.0) * 0.5;
             inside = 1.0;
             found = 1.0;
             distanceOut = 0.0;
@@ -13926,7 +13945,8 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+)LFX"
+R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -13940,8 +13960,7 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
-)LFX"
-R"LFX(            float tangentLength = length(tangent);
+            float tangentLength = length(tangent);
             push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
@@ -14061,7 +14080,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     // Composite: a list of readings: first, then up to 8 steps of 4 words (op + 256 * by, b, weight or 0xffffffff, blend). In
     // the order of the list, reading 0 is the first Field; step i has reading 1 + 2i, its weight Field (skipped for a fixed
     // blend), and 2 + 2i, its b.
-    // Carry (step `carry` from 1; words 5, b, phase, seconds): everything before it is read twice, where the velocity of its b
+    // Carry (step `carry` from 1; words 5 + 256 * turn, b, phase, seconds): everything before it is read twice, where the velocity of its b
     // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
     // the mix of both, and the readings after it.
     bool composite = LiberaWorldFieldWord(d) == 5u;
@@ -14073,6 +14092,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uint count = carry > 0u ? 2u * before + 2u * (steps - carry) + 2u : 1u + 2u * steps;
     float phase = carry > 0u ? LiberaWorldFieldFloat(carryWord + 2u) : 0.0;
     float seconds = carry > 0u ? LiberaWorldFieldFloat(carryWord + 3u) : 0.0;
+    float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
+    float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
     vec3 flow = vec3(0.0, 0.0, 0.0);
     LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
     LiberaWorldFieldSample early = s;
@@ -14084,6 +14105,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         bool second = carry > 0u && e > before && !mixes;
         uint reading = readsFlow || mixes ? 0u : e; // its number in the order of the list
         vec3 at = p;
+        vec4 anew = vec4(0.0, 0.0, 0.0, 0.0);
         if (carry > 0u && !readsFlow && !mixes)
         {
             if (e > 2u * before) reading = e - before; // after the Carry, whose own two numbers the flow and the mix take
@@ -14092,6 +14114,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
                 reading = second ? e - 1u - before : e - 1u;
                 float turn = second ? phase + 0.5 : phase;
                 at = p - flow * ((turn - floor(turn)) * seconds);
+                uint number = (LiberaWorldFieldWord(carryWord) >> 8u) + uint(floor(turn));
+                anew = vec4(LiberaWorldFieldAnew(number * 2u + (second ? 1u : 0u)), length(flow) * seconds);
             }
         }
         uint stepWord = reading > 0u ? stepData + ((reading - 1u) / 2u) * 4u : 0u;
@@ -14106,7 +14130,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             continue;
         }
         LiberaWorldFieldSample r = s;
-        if (!mixes) r = LiberaWorldFieldEvaluate(target, at);
+        if (!mixes) r = LiberaWorldFieldEvaluate(target, at, anew, gain);
         uint step = reading > 0u ? LiberaWorldFieldWord(stepWord) : 0u;
         uint op = step & 255u;
         uint by = step >> 8u;
@@ -14120,7 +14144,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         else if (weightStep) t = answer;
         else
         {
-            if (mixes) { op = 2u; t = abs(2.0 * phase - 1.0); }
+            if (mixes) { op = 2u; t = share; }
             else if (op == 1u) t = answer;
             LiberaWorldFieldSample onto = s;
             if (mixes) onto = early;
@@ -14185,7 +14209,8 @@ vec4 LiberaFluid3DLoad0(ivec3 cell)
     return _Read0[LiberaFluid3DIndex(cell)];
 }
 
-vec4 LiberaFluid3DLoad1(ivec3 cell)
+)LFX"
+R"LFX(vec4 LiberaFluid3DLoad1(ivec3 cell)
 {
     return _Read1[LiberaFluid3DIndex(cell)];
 }
@@ -14214,8 +14239,7 @@ vec4 LiberaFluid3DSample0(vec3 position)
     vec4 c001 = LiberaFluid3DLoad0(lower + ivec3(0, 0, 1));
     vec4 c101 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 1));
     vec4 c011 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 1));
-)LFX"
-R"LFX(    vec4 c111 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 1));
+    vec4 c111 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 1));
     vec4 a = mix(mix(c000, c100, f.x), mix(c010, c110, f.x), f.y);
     vec4 b = mix(mix(c001, c101, f.x), mix(c011, c111, f.x), f.y);
     return mix(a, b, f.z);
@@ -14382,32 +14406,15 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
     return total;
 }
 
-// World Field forces, sampled at the cell centre in effect space, returned in domain axes.
-vec3 LiberaFluid3DWorldForce(ivec3 cell)
+// Pushed by (docs/design/fluid-fields.md section 6): the Force of a Field at the cell centre, returned in domain axes.
+vec3 LiberaFluid3DPush(ivec3 cell)
 {
-    int count = int(pc.Time.z);
-    if (count <= 0 || pc.WorldFieldWordCount == 0u) return vec3(0.0, 0.0, 0.0);
+    int field = int(pc.Time.z + 0.5); // its index plus 1, 0 for none
+    if (field <= 0 || pc.WorldFieldWordCount == 0u) return vec3(0.0, 0.0, 0.0);
     vec3 effectPosition = (pc.DomainToEffect*vec4(LiberaFluid3DCentre(cell), 1.0)).xyz;
-    vec3 total = vec3(0.0, 0.0, 0.0);
-    for (int index = 0; index < 4; ++index)
-    {
-        if (index >= count) break;
-        vec4 force = _Nodes[32u + uint(index)];
-        uint field = uint(force.x + 0.5);
-        // One call site for the World Field read (#195): each inlined copy of LiberaWorldFieldRead costs minutes of
-        // shader compile. Part 0 reads the force (10) or the wind direction (4); part 1 the wind strength (0).
-        vec3 value = vec3(0.0, 0.0, 0.0);
-        float scale = 1.0;
-        for (uint part = 0u; part < 2u; ++part)
-        {
-            if (part == 1u && force.y < 0.5) break;
-            vec4 read = LiberaWorldFieldRead(field, part == 1u ? 0u : (force.y < 0.5 ? 10u : 4u), effectPosition);
-            if (part == 0u) value = read.xyz;
-            else scale = read.x;
-        }
-        total += value * scale * force.z;
-    }
-    vec3 domainForce = (pc.EffectToDomain*vec4(total, 0.0)).xyz;
+    // One call site for the World Field read (#195): each inlined copy costs minutes of shader compile.
+    vec3 push = LiberaWorldFieldRead(uint(field - 1), 10u, effectPosition).xyz;
+    vec3 domainForce = (pc.EffectToDomain*vec4(push, 0.0)).xyz;
     return LiberaFluid3DFinite3(domainForce) ? domainForce : vec3(0.0, 0.0, 0.0);
 }
 
@@ -14491,12 +14498,12 @@ void ApplyForcesMain(uvec3 id)
         if (magnitude > 0.00001)
         {
             vec3 n = gradient / magnitude;
-            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
+)LFX"
+R"LFX(            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
     acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
-)LFX"
-R"LFX(    acceleration += LiberaFluid3DWorldForce(cell);
+    acceleration += LiberaFluid3DPush(cell);
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
     if (model == 2u) weight = LiberaFluid3DPourWeight(weight);
@@ -15618,8 +15625,17 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
     return value + length(q - clamped);
 }
 
+// The part of a Noise that a Carry's reading takes, in cells (LbWorldFieldKinds.h anewReading).
+vec3 LiberaWorldFieldAnew(uint number)
+{
+    uvec3 part = uvec3(number * 3518319155u, number * 2882110345u, number * 2360945575u) >> 16u;
+    return vec3(part) * (3.0 / 65536.0) - 1.5;
+}
+
 // A Field's whole sample at a world position (no Composite: LiberaWorldFieldRead folds those), world space.
-LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
+// anew: how far another part of a Noise is away, in cells, and the metres that the flow goes in the Carry's seconds.
+// gain: on a Noise, for the contrast of the mix of two readings (LbWorldFieldKinds.h AnewReading).
+LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, float gain)
 {
     uint d = 32u + field * 24u;
     uint kind = LiberaWorldFieldWord(d);
@@ -15799,7 +15815,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
-            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+)LFX"
+R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
@@ -15807,8 +15824,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
-)LFX"
-R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
+                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
@@ -15947,11 +15963,15 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         {
             float drift = LiberaWorldFieldFloat(d + 14u) * LiberaWorldFieldFloat(d + 17u);
             vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
+            float closeness = min(anew.w * abs(cell), 1.0);
+            float apart = closeness * closeness * (3.0 - 2.0 * closeness);
+            q += anew.xyz * apart;
+            float louder = 1.0 + (gain - 1.0) * apart;
             int octaves = int(dims.x);                          // word 12
             uint seed = dims.y;                                 // word 13
-            worldForce = LiberaGpuCurlNoise(q, seed, octaves, 0.5) * strength;
+            worldForce = LiberaGpuCurlNoise(q, seed, octaves, 0.5) * strength * louder;
             worldDirection = LiberaWorldFieldNormalize(worldForce);
-            influence = (LiberaGpuFbm(q, LiberaGpuHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
+            influence = (LiberaGpuFbm(q, LiberaGpuHash(seed ^ 0x5bd1e995u), octaves, 0.5) * louder + 1.0) * 0.5;
             inside = 1.0;
             found = 1.0;
             distanceOut = 0.0;
@@ -16033,7 +16053,8 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+)LFX"
+R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -16047,8 +16068,7 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
-)LFX"
-R"LFX(            float tangentLength = length(tangent);
+            float tangentLength = length(tangent);
             push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
@@ -16168,7 +16188,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     // Composite: a list of readings: first, then up to 8 steps of 4 words (op + 256 * by, b, weight or 0xffffffff, blend). In
     // the order of the list, reading 0 is the first Field; step i has reading 1 + 2i, its weight Field (skipped for a fixed
     // blend), and 2 + 2i, its b.
-    // Carry (step `carry` from 1; words 5, b, phase, seconds): everything before it is read twice, where the velocity of its b
+    // Carry (step `carry` from 1; words 5 + 256 * turn, b, phase, seconds): everything before it is read twice, where the velocity of its b
     // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
     // the mix of both, and the readings after it.
     bool composite = LiberaWorldFieldWord(d) == 5u;
@@ -16180,6 +16200,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uint count = carry > 0u ? 2u * before + 2u * (steps - carry) + 2u : 1u + 2u * steps;
     float phase = carry > 0u ? LiberaWorldFieldFloat(carryWord + 2u) : 0.0;
     float seconds = carry > 0u ? LiberaWorldFieldFloat(carryWord + 3u) : 0.0;
+    float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
+    float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
     vec3 flow = vec3(0.0, 0.0, 0.0);
     LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
     LiberaWorldFieldSample early = s;
@@ -16191,6 +16213,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         bool second = carry > 0u && e > before && !mixes;
         uint reading = readsFlow || mixes ? 0u : e; // its number in the order of the list
         vec3 at = p;
+        vec4 anew = vec4(0.0, 0.0, 0.0, 0.0);
         if (carry > 0u && !readsFlow && !mixes)
         {
             if (e > 2u * before) reading = e - before; // after the Carry, whose own two numbers the flow and the mix take
@@ -16199,6 +16222,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
                 reading = second ? e - 1u - before : e - 1u;
                 float turn = second ? phase + 0.5 : phase;
                 at = p - flow * ((turn - floor(turn)) * seconds);
+                uint number = (LiberaWorldFieldWord(carryWord) >> 8u) + uint(floor(turn));
+                anew = vec4(LiberaWorldFieldAnew(number * 2u + (second ? 1u : 0u)), length(flow) * seconds);
             }
         }
         uint stepWord = reading > 0u ? stepData + ((reading - 1u) / 2u) * 4u : 0u;
@@ -16213,7 +16238,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             continue;
         }
         LiberaWorldFieldSample r = s;
-        if (!mixes) r = LiberaWorldFieldEvaluate(target, at);
+        if (!mixes) r = LiberaWorldFieldEvaluate(target, at, anew, gain);
         uint step = reading > 0u ? LiberaWorldFieldWord(stepWord) : 0u;
         uint op = step & 255u;
         uint by = step >> 8u;
@@ -16227,7 +16252,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         else if (weightStep) t = answer;
         else
         {
-            if (mixes) { op = 2u; t = abs(2.0 * phase - 1.0); }
+            if (mixes) { op = 2u; t = share; }
             else if (op == 1u) t = answer;
             LiberaWorldFieldSample onto = s;
             if (mixes) onto = early;
@@ -16292,7 +16317,8 @@ vec4 LiberaFluid3DLoad0(ivec3 cell)
     return _Read0[LiberaFluid3DIndex(cell)];
 }
 
-vec4 LiberaFluid3DLoad1(ivec3 cell)
+)LFX"
+R"LFX(vec4 LiberaFluid3DLoad1(ivec3 cell)
 {
     return _Read1[LiberaFluid3DIndex(cell)];
 }
@@ -16321,8 +16347,7 @@ vec4 LiberaFluid3DSample0(vec3 position)
     vec4 c001 = LiberaFluid3DLoad0(lower + ivec3(0, 0, 1));
     vec4 c101 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 1));
     vec4 c011 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 1));
-)LFX"
-R"LFX(    vec4 c111 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 1));
+    vec4 c111 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 1));
     vec4 a = mix(mix(c000, c100, f.x), mix(c010, c110, f.x), f.y);
     vec4 b = mix(mix(c001, c101, f.x), mix(c011, c111, f.x), f.y);
     return mix(a, b, f.z);
@@ -16489,32 +16514,15 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
     return total;
 }
 
-// World Field forces, sampled at the cell centre in effect space, returned in domain axes.
-vec3 LiberaFluid3DWorldForce(ivec3 cell)
+// Pushed by (docs/design/fluid-fields.md section 6): the Force of a Field at the cell centre, returned in domain axes.
+vec3 LiberaFluid3DPush(ivec3 cell)
 {
-    int count = int(pc.Time.z);
-    if (count <= 0 || pc.WorldFieldWordCount == 0u) return vec3(0.0, 0.0, 0.0);
+    int field = int(pc.Time.z + 0.5); // its index plus 1, 0 for none
+    if (field <= 0 || pc.WorldFieldWordCount == 0u) return vec3(0.0, 0.0, 0.0);
     vec3 effectPosition = (pc.DomainToEffect*vec4(LiberaFluid3DCentre(cell), 1.0)).xyz;
-    vec3 total = vec3(0.0, 0.0, 0.0);
-    for (int index = 0; index < 4; ++index)
-    {
-        if (index >= count) break;
-        vec4 force = _Nodes[32u + uint(index)];
-        uint field = uint(force.x + 0.5);
-        // One call site for the World Field read (#195): each inlined copy of LiberaWorldFieldRead costs minutes of
-        // shader compile. Part 0 reads the force (10) or the wind direction (4); part 1 the wind strength (0).
-        vec3 value = vec3(0.0, 0.0, 0.0);
-        float scale = 1.0;
-        for (uint part = 0u; part < 2u; ++part)
-        {
-            if (part == 1u && force.y < 0.5) break;
-            vec4 read = LiberaWorldFieldRead(field, part == 1u ? 0u : (force.y < 0.5 ? 10u : 4u), effectPosition);
-            if (part == 0u) value = read.xyz;
-            else scale = read.x;
-        }
-        total += value * scale * force.z;
-    }
-    vec3 domainForce = (pc.EffectToDomain*vec4(total, 0.0)).xyz;
+    // One call site for the World Field read (#195): each inlined copy costs minutes of shader compile.
+    vec3 push = LiberaWorldFieldRead(uint(field - 1), 10u, effectPosition).xyz;
+    vec3 domainForce = (pc.EffectToDomain*vec4(push, 0.0)).xyz;
     return LiberaFluid3DFinite3(domainForce) ? domainForce : vec3(0.0, 0.0, 0.0);
 }
 
@@ -16598,12 +16606,12 @@ void ApplyForcesMain(uvec3 id)
         if (magnitude > 0.00001)
         {
             vec3 n = gradient / magnitude;
-            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
+)LFX"
+R"LFX(            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
     acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
-)LFX"
-R"LFX(    acceleration += LiberaFluid3DWorldForce(cell);
+    acceleration += LiberaFluid3DPush(cell);
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
     if (model == 2u) weight = LiberaFluid3DPourWeight(weight);
@@ -17725,8 +17733,17 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
     return value + length(q - clamped);
 }
 
+// The part of a Noise that a Carry's reading takes, in cells (LbWorldFieldKinds.h anewReading).
+vec3 LiberaWorldFieldAnew(uint number)
+{
+    uvec3 part = uvec3(number * 3518319155u, number * 2882110345u, number * 2360945575u) >> 16u;
+    return vec3(part) * (3.0 / 65536.0) - 1.5;
+}
+
 // A Field's whole sample at a world position (no Composite: LiberaWorldFieldRead folds those), world space.
-LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
+// anew: how far another part of a Noise is away, in cells, and the metres that the flow goes in the Carry's seconds.
+// gain: on a Noise, for the contrast of the mix of two readings (LbWorldFieldKinds.h AnewReading).
+LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, float gain)
 {
     uint d = 32u + field * 24u;
     uint kind = LiberaWorldFieldWord(d);
@@ -17906,7 +17923,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
-            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+)LFX"
+R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
@@ -17914,8 +17932,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
-)LFX"
-R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
+                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
@@ -18054,11 +18071,15 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         {
             float drift = LiberaWorldFieldFloat(d + 14u) * LiberaWorldFieldFloat(d + 17u);
             vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
+            float closeness = min(anew.w * abs(cell), 1.0);
+            float apart = closeness * closeness * (3.0 - 2.0 * closeness);
+            q += anew.xyz * apart;
+            float louder = 1.0 + (gain - 1.0) * apart;
             int octaves = int(dims.x);                          // word 12
             uint seed = dims.y;                                 // word 13
-            worldForce = LiberaGpuCurlNoise(q, seed, octaves, 0.5) * strength;
+            worldForce = LiberaGpuCurlNoise(q, seed, octaves, 0.5) * strength * louder;
             worldDirection = LiberaWorldFieldNormalize(worldForce);
-            influence = (LiberaGpuFbm(q, LiberaGpuHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
+            influence = (LiberaGpuFbm(q, LiberaGpuHash(seed ^ 0x5bd1e995u), octaves, 0.5) * louder + 1.0) * 0.5;
             inside = 1.0;
             found = 1.0;
             distanceOut = 0.0;
@@ -18140,7 +18161,8 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+)LFX"
+R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -18154,8 +18176,7 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
-)LFX"
-R"LFX(            float tangentLength = length(tangent);
+            float tangentLength = length(tangent);
             push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
@@ -18275,7 +18296,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     // Composite: a list of readings: first, then up to 8 steps of 4 words (op + 256 * by, b, weight or 0xffffffff, blend). In
     // the order of the list, reading 0 is the first Field; step i has reading 1 + 2i, its weight Field (skipped for a fixed
     // blend), and 2 + 2i, its b.
-    // Carry (step `carry` from 1; words 5, b, phase, seconds): everything before it is read twice, where the velocity of its b
+    // Carry (step `carry` from 1; words 5 + 256 * turn, b, phase, seconds): everything before it is read twice, where the velocity of its b
     // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
     // the mix of both, and the readings after it.
     bool composite = LiberaWorldFieldWord(d) == 5u;
@@ -18287,6 +18308,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uint count = carry > 0u ? 2u * before + 2u * (steps - carry) + 2u : 1u + 2u * steps;
     float phase = carry > 0u ? LiberaWorldFieldFloat(carryWord + 2u) : 0.0;
     float seconds = carry > 0u ? LiberaWorldFieldFloat(carryWord + 3u) : 0.0;
+    float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
+    float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
     vec3 flow = vec3(0.0, 0.0, 0.0);
     LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
     LiberaWorldFieldSample early = s;
@@ -18298,6 +18321,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         bool second = carry > 0u && e > before && !mixes;
         uint reading = readsFlow || mixes ? 0u : e; // its number in the order of the list
         vec3 at = p;
+        vec4 anew = vec4(0.0, 0.0, 0.0, 0.0);
         if (carry > 0u && !readsFlow && !mixes)
         {
             if (e > 2u * before) reading = e - before; // after the Carry, whose own two numbers the flow and the mix take
@@ -18306,6 +18330,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
                 reading = second ? e - 1u - before : e - 1u;
                 float turn = second ? phase + 0.5 : phase;
                 at = p - flow * ((turn - floor(turn)) * seconds);
+                uint number = (LiberaWorldFieldWord(carryWord) >> 8u) + uint(floor(turn));
+                anew = vec4(LiberaWorldFieldAnew(number * 2u + (second ? 1u : 0u)), length(flow) * seconds);
             }
         }
         uint stepWord = reading > 0u ? stepData + ((reading - 1u) / 2u) * 4u : 0u;
@@ -18320,7 +18346,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             continue;
         }
         LiberaWorldFieldSample r = s;
-        if (!mixes) r = LiberaWorldFieldEvaluate(target, at);
+        if (!mixes) r = LiberaWorldFieldEvaluate(target, at, anew, gain);
         uint step = reading > 0u ? LiberaWorldFieldWord(stepWord) : 0u;
         uint op = step & 255u;
         uint by = step >> 8u;
@@ -18334,7 +18360,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         else if (weightStep) t = answer;
         else
         {
-            if (mixes) { op = 2u; t = abs(2.0 * phase - 1.0); }
+            if (mixes) { op = 2u; t = share; }
             else if (op == 1u) t = answer;
             LiberaWorldFieldSample onto = s;
             if (mixes) onto = early;
@@ -18399,7 +18425,8 @@ vec4 LiberaFluid3DLoad0(ivec3 cell)
     return _Read0[LiberaFluid3DIndex(cell)];
 }
 
-vec4 LiberaFluid3DLoad1(ivec3 cell)
+)LFX"
+R"LFX(vec4 LiberaFluid3DLoad1(ivec3 cell)
 {
     return _Read1[LiberaFluid3DIndex(cell)];
 }
@@ -18428,8 +18455,7 @@ vec4 LiberaFluid3DSample0(vec3 position)
     vec4 c001 = LiberaFluid3DLoad0(lower + ivec3(0, 0, 1));
     vec4 c101 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 1));
     vec4 c011 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 1));
-)LFX"
-R"LFX(    vec4 c111 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 1));
+    vec4 c111 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 1));
     vec4 a = mix(mix(c000, c100, f.x), mix(c010, c110, f.x), f.y);
     vec4 b = mix(mix(c001, c101, f.x), mix(c011, c111, f.x), f.y);
     return mix(a, b, f.z);
@@ -18596,32 +18622,15 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
     return total;
 }
 
-// World Field forces, sampled at the cell centre in effect space, returned in domain axes.
-vec3 LiberaFluid3DWorldForce(ivec3 cell)
+// Pushed by (docs/design/fluid-fields.md section 6): the Force of a Field at the cell centre, returned in domain axes.
+vec3 LiberaFluid3DPush(ivec3 cell)
 {
-    int count = int(pc.Time.z);
-    if (count <= 0 || pc.WorldFieldWordCount == 0u) return vec3(0.0, 0.0, 0.0);
+    int field = int(pc.Time.z + 0.5); // its index plus 1, 0 for none
+    if (field <= 0 || pc.WorldFieldWordCount == 0u) return vec3(0.0, 0.0, 0.0);
     vec3 effectPosition = (pc.DomainToEffect*vec4(LiberaFluid3DCentre(cell), 1.0)).xyz;
-    vec3 total = vec3(0.0, 0.0, 0.0);
-    for (int index = 0; index < 4; ++index)
-    {
-        if (index >= count) break;
-        vec4 force = _Nodes[32u + uint(index)];
-        uint field = uint(force.x + 0.5);
-        // One call site for the World Field read (#195): each inlined copy of LiberaWorldFieldRead costs minutes of
-        // shader compile. Part 0 reads the force (10) or the wind direction (4); part 1 the wind strength (0).
-        vec3 value = vec3(0.0, 0.0, 0.0);
-        float scale = 1.0;
-        for (uint part = 0u; part < 2u; ++part)
-        {
-            if (part == 1u && force.y < 0.5) break;
-            vec4 read = LiberaWorldFieldRead(field, part == 1u ? 0u : (force.y < 0.5 ? 10u : 4u), effectPosition);
-            if (part == 0u) value = read.xyz;
-            else scale = read.x;
-        }
-        total += value * scale * force.z;
-    }
-    vec3 domainForce = (pc.EffectToDomain*vec4(total, 0.0)).xyz;
+    // One call site for the World Field read (#195): each inlined copy costs minutes of shader compile.
+    vec3 push = LiberaWorldFieldRead(uint(field - 1), 10u, effectPosition).xyz;
+    vec3 domainForce = (pc.EffectToDomain*vec4(push, 0.0)).xyz;
     return LiberaFluid3DFinite3(domainForce) ? domainForce : vec3(0.0, 0.0, 0.0);
 }
 
@@ -18705,12 +18714,12 @@ void ApplyForcesMain(uvec3 id)
         if (magnitude > 0.00001)
         {
             vec3 n = gradient / magnitude;
-            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
+)LFX"
+R"LFX(            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
     acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
-)LFX"
-R"LFX(    acceleration += LiberaFluid3DWorldForce(cell);
+    acceleration += LiberaFluid3DPush(cell);
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
     if (model == 2u) weight = LiberaFluid3DPourWeight(weight);
@@ -19832,8 +19841,17 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
     return value + length(q - clamped);
 }
 
+// The part of a Noise that a Carry's reading takes, in cells (LbWorldFieldKinds.h anewReading).
+vec3 LiberaWorldFieldAnew(uint number)
+{
+    uvec3 part = uvec3(number * 3518319155u, number * 2882110345u, number * 2360945575u) >> 16u;
+    return vec3(part) * (3.0 / 65536.0) - 1.5;
+}
+
 // A Field's whole sample at a world position (no Composite: LiberaWorldFieldRead folds those), world space.
-LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
+// anew: how far another part of a Noise is away, in cells, and the metres that the flow goes in the Carry's seconds.
+// gain: on a Noise, for the contrast of the mix of two readings (LbWorldFieldKinds.h AnewReading).
+LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, float gain)
 {
     uint d = 32u + field * 24u;
     uint kind = LiberaWorldFieldWord(d);
@@ -20013,7 +20031,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
-            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+)LFX"
+R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
@@ -20021,8 +20040,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
-)LFX"
-R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
+                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
@@ -20161,11 +20179,15 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         {
             float drift = LiberaWorldFieldFloat(d + 14u) * LiberaWorldFieldFloat(d + 17u);
             vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
+            float closeness = min(anew.w * abs(cell), 1.0);
+            float apart = closeness * closeness * (3.0 - 2.0 * closeness);
+            q += anew.xyz * apart;
+            float louder = 1.0 + (gain - 1.0) * apart;
             int octaves = int(dims.x);                          // word 12
             uint seed = dims.y;                                 // word 13
-            worldForce = LiberaGpuCurlNoise(q, seed, octaves, 0.5) * strength;
+            worldForce = LiberaGpuCurlNoise(q, seed, octaves, 0.5) * strength * louder;
             worldDirection = LiberaWorldFieldNormalize(worldForce);
-            influence = (LiberaGpuFbm(q, LiberaGpuHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
+            influence = (LiberaGpuFbm(q, LiberaGpuHash(seed ^ 0x5bd1e995u), octaves, 0.5) * louder + 1.0) * 0.5;
             inside = 1.0;
             found = 1.0;
             distanceOut = 0.0;
@@ -20247,7 +20269,8 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+)LFX"
+R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -20261,8 +20284,7 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
-)LFX"
-R"LFX(            float tangentLength = length(tangent);
+            float tangentLength = length(tangent);
             push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
@@ -20382,7 +20404,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     // Composite: a list of readings: first, then up to 8 steps of 4 words (op + 256 * by, b, weight or 0xffffffff, blend). In
     // the order of the list, reading 0 is the first Field; step i has reading 1 + 2i, its weight Field (skipped for a fixed
     // blend), and 2 + 2i, its b.
-    // Carry (step `carry` from 1; words 5, b, phase, seconds): everything before it is read twice, where the velocity of its b
+    // Carry (step `carry` from 1; words 5 + 256 * turn, b, phase, seconds): everything before it is read twice, where the velocity of its b
     // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
     // the mix of both, and the readings after it.
     bool composite = LiberaWorldFieldWord(d) == 5u;
@@ -20394,6 +20416,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uint count = carry > 0u ? 2u * before + 2u * (steps - carry) + 2u : 1u + 2u * steps;
     float phase = carry > 0u ? LiberaWorldFieldFloat(carryWord + 2u) : 0.0;
     float seconds = carry > 0u ? LiberaWorldFieldFloat(carryWord + 3u) : 0.0;
+    float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
+    float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
     vec3 flow = vec3(0.0, 0.0, 0.0);
     LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
     LiberaWorldFieldSample early = s;
@@ -20405,6 +20429,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         bool second = carry > 0u && e > before && !mixes;
         uint reading = readsFlow || mixes ? 0u : e; // its number in the order of the list
         vec3 at = p;
+        vec4 anew = vec4(0.0, 0.0, 0.0, 0.0);
         if (carry > 0u && !readsFlow && !mixes)
         {
             if (e > 2u * before) reading = e - before; // after the Carry, whose own two numbers the flow and the mix take
@@ -20413,6 +20438,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
                 reading = second ? e - 1u - before : e - 1u;
                 float turn = second ? phase + 0.5 : phase;
                 at = p - flow * ((turn - floor(turn)) * seconds);
+                uint number = (LiberaWorldFieldWord(carryWord) >> 8u) + uint(floor(turn));
+                anew = vec4(LiberaWorldFieldAnew(number * 2u + (second ? 1u : 0u)), length(flow) * seconds);
             }
         }
         uint stepWord = reading > 0u ? stepData + ((reading - 1u) / 2u) * 4u : 0u;
@@ -20427,7 +20454,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             continue;
         }
         LiberaWorldFieldSample r = s;
-        if (!mixes) r = LiberaWorldFieldEvaluate(target, at);
+        if (!mixes) r = LiberaWorldFieldEvaluate(target, at, anew, gain);
         uint step = reading > 0u ? LiberaWorldFieldWord(stepWord) : 0u;
         uint op = step & 255u;
         uint by = step >> 8u;
@@ -20441,7 +20468,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         else if (weightStep) t = answer;
         else
         {
-            if (mixes) { op = 2u; t = abs(2.0 * phase - 1.0); }
+            if (mixes) { op = 2u; t = share; }
             else if (op == 1u) t = answer;
             LiberaWorldFieldSample onto = s;
             if (mixes) onto = early;
@@ -20506,7 +20533,8 @@ vec4 LiberaFluid3DLoad0(ivec3 cell)
     return _Read0[LiberaFluid3DIndex(cell)];
 }
 
-vec4 LiberaFluid3DLoad1(ivec3 cell)
+)LFX"
+R"LFX(vec4 LiberaFluid3DLoad1(ivec3 cell)
 {
     return _Read1[LiberaFluid3DIndex(cell)];
 }
@@ -20535,8 +20563,7 @@ vec4 LiberaFluid3DSample0(vec3 position)
     vec4 c001 = LiberaFluid3DLoad0(lower + ivec3(0, 0, 1));
     vec4 c101 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 1));
     vec4 c011 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 1));
-)LFX"
-R"LFX(    vec4 c111 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 1));
+    vec4 c111 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 1));
     vec4 a = mix(mix(c000, c100, f.x), mix(c010, c110, f.x), f.y);
     vec4 b = mix(mix(c001, c101, f.x), mix(c011, c111, f.x), f.y);
     return mix(a, b, f.z);
@@ -20703,32 +20730,15 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
     return total;
 }
 
-// World Field forces, sampled at the cell centre in effect space, returned in domain axes.
-vec3 LiberaFluid3DWorldForce(ivec3 cell)
+// Pushed by (docs/design/fluid-fields.md section 6): the Force of a Field at the cell centre, returned in domain axes.
+vec3 LiberaFluid3DPush(ivec3 cell)
 {
-    int count = int(pc.Time.z);
-    if (count <= 0 || pc.WorldFieldWordCount == 0u) return vec3(0.0, 0.0, 0.0);
+    int field = int(pc.Time.z + 0.5); // its index plus 1, 0 for none
+    if (field <= 0 || pc.WorldFieldWordCount == 0u) return vec3(0.0, 0.0, 0.0);
     vec3 effectPosition = (pc.DomainToEffect*vec4(LiberaFluid3DCentre(cell), 1.0)).xyz;
-    vec3 total = vec3(0.0, 0.0, 0.0);
-    for (int index = 0; index < 4; ++index)
-    {
-        if (index >= count) break;
-        vec4 force = _Nodes[32u + uint(index)];
-        uint field = uint(force.x + 0.5);
-        // One call site for the World Field read (#195): each inlined copy of LiberaWorldFieldRead costs minutes of
-        // shader compile. Part 0 reads the force (10) or the wind direction (4); part 1 the wind strength (0).
-        vec3 value = vec3(0.0, 0.0, 0.0);
-        float scale = 1.0;
-        for (uint part = 0u; part < 2u; ++part)
-        {
-            if (part == 1u && force.y < 0.5) break;
-            vec4 read = LiberaWorldFieldRead(field, part == 1u ? 0u : (force.y < 0.5 ? 10u : 4u), effectPosition);
-            if (part == 0u) value = read.xyz;
-            else scale = read.x;
-        }
-        total += value * scale * force.z;
-    }
-    vec3 domainForce = (pc.EffectToDomain*vec4(total, 0.0)).xyz;
+    // One call site for the World Field read (#195): each inlined copy costs minutes of shader compile.
+    vec3 push = LiberaWorldFieldRead(uint(field - 1), 10u, effectPosition).xyz;
+    vec3 domainForce = (pc.EffectToDomain*vec4(push, 0.0)).xyz;
     return LiberaFluid3DFinite3(domainForce) ? domainForce : vec3(0.0, 0.0, 0.0);
 }
 
@@ -20812,12 +20822,12 @@ void ApplyForcesMain(uvec3 id)
         if (magnitude > 0.00001)
         {
             vec3 n = gradient / magnitude;
-            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
+)LFX"
+R"LFX(            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
     acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
-)LFX"
-R"LFX(    acceleration += LiberaFluid3DWorldForce(cell);
+    acceleration += LiberaFluid3DPush(cell);
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
     if (model == 2u) weight = LiberaFluid3DPourWeight(weight);
@@ -21939,8 +21949,17 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
     return value + length(q - clamped);
 }
 
+// The part of a Noise that a Carry's reading takes, in cells (LbWorldFieldKinds.h anewReading).
+vec3 LiberaWorldFieldAnew(uint number)
+{
+    uvec3 part = uvec3(number * 3518319155u, number * 2882110345u, number * 2360945575u) >> 16u;
+    return vec3(part) * (3.0 / 65536.0) - 1.5;
+}
+
 // A Field's whole sample at a world position (no Composite: LiberaWorldFieldRead folds those), world space.
-LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
+// anew: how far another part of a Noise is away, in cells, and the metres that the flow goes in the Carry's seconds.
+// gain: on a Noise, for the contrast of the mix of two readings (LbWorldFieldKinds.h AnewReading).
+LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, float gain)
 {
     uint d = 32u + field * 24u;
     uint kind = LiberaWorldFieldWord(d);
@@ -22120,7 +22139,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
-            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+)LFX"
+R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
@@ -22128,8 +22148,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
-)LFX"
-R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
+                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
@@ -22268,11 +22287,15 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         {
             float drift = LiberaWorldFieldFloat(d + 14u) * LiberaWorldFieldFloat(d + 17u);
             vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
+            float closeness = min(anew.w * abs(cell), 1.0);
+            float apart = closeness * closeness * (3.0 - 2.0 * closeness);
+            q += anew.xyz * apart;
+            float louder = 1.0 + (gain - 1.0) * apart;
             int octaves = int(dims.x);                          // word 12
             uint seed = dims.y;                                 // word 13
-            worldForce = LiberaGpuCurlNoise(q, seed, octaves, 0.5) * strength;
+            worldForce = LiberaGpuCurlNoise(q, seed, octaves, 0.5) * strength * louder;
             worldDirection = LiberaWorldFieldNormalize(worldForce);
-            influence = (LiberaGpuFbm(q, LiberaGpuHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
+            influence = (LiberaGpuFbm(q, LiberaGpuHash(seed ^ 0x5bd1e995u), octaves, 0.5) * louder + 1.0) * 0.5;
             inside = 1.0;
             found = 1.0;
             distanceOut = 0.0;
@@ -22354,7 +22377,8 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+)LFX"
+R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -22368,8 +22392,7 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
-)LFX"
-R"LFX(            float tangentLength = length(tangent);
+            float tangentLength = length(tangent);
             push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
@@ -22489,7 +22512,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     // Composite: a list of readings: first, then up to 8 steps of 4 words (op + 256 * by, b, weight or 0xffffffff, blend). In
     // the order of the list, reading 0 is the first Field; step i has reading 1 + 2i, its weight Field (skipped for a fixed
     // blend), and 2 + 2i, its b.
-    // Carry (step `carry` from 1; words 5, b, phase, seconds): everything before it is read twice, where the velocity of its b
+    // Carry (step `carry` from 1; words 5 + 256 * turn, b, phase, seconds): everything before it is read twice, where the velocity of its b
     // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
     // the mix of both, and the readings after it.
     bool composite = LiberaWorldFieldWord(d) == 5u;
@@ -22501,6 +22524,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uint count = carry > 0u ? 2u * before + 2u * (steps - carry) + 2u : 1u + 2u * steps;
     float phase = carry > 0u ? LiberaWorldFieldFloat(carryWord + 2u) : 0.0;
     float seconds = carry > 0u ? LiberaWorldFieldFloat(carryWord + 3u) : 0.0;
+    float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
+    float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
     vec3 flow = vec3(0.0, 0.0, 0.0);
     LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
     LiberaWorldFieldSample early = s;
@@ -22512,6 +22537,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         bool second = carry > 0u && e > before && !mixes;
         uint reading = readsFlow || mixes ? 0u : e; // its number in the order of the list
         vec3 at = p;
+        vec4 anew = vec4(0.0, 0.0, 0.0, 0.0);
         if (carry > 0u && !readsFlow && !mixes)
         {
             if (e > 2u * before) reading = e - before; // after the Carry, whose own two numbers the flow and the mix take
@@ -22520,6 +22546,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
                 reading = second ? e - 1u - before : e - 1u;
                 float turn = second ? phase + 0.5 : phase;
                 at = p - flow * ((turn - floor(turn)) * seconds);
+                uint number = (LiberaWorldFieldWord(carryWord) >> 8u) + uint(floor(turn));
+                anew = vec4(LiberaWorldFieldAnew(number * 2u + (second ? 1u : 0u)), length(flow) * seconds);
             }
         }
         uint stepWord = reading > 0u ? stepData + ((reading - 1u) / 2u) * 4u : 0u;
@@ -22534,7 +22562,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             continue;
         }
         LiberaWorldFieldSample r = s;
-        if (!mixes) r = LiberaWorldFieldEvaluate(target, at);
+        if (!mixes) r = LiberaWorldFieldEvaluate(target, at, anew, gain);
         uint step = reading > 0u ? LiberaWorldFieldWord(stepWord) : 0u;
         uint op = step & 255u;
         uint by = step >> 8u;
@@ -22548,7 +22576,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         else if (weightStep) t = answer;
         else
         {
-            if (mixes) { op = 2u; t = abs(2.0 * phase - 1.0); }
+            if (mixes) { op = 2u; t = share; }
             else if (op == 1u) t = answer;
             LiberaWorldFieldSample onto = s;
             if (mixes) onto = early;
@@ -22613,7 +22641,8 @@ vec4 LiberaFluid3DLoad0(ivec3 cell)
     return _Read0[LiberaFluid3DIndex(cell)];
 }
 
-vec4 LiberaFluid3DLoad1(ivec3 cell)
+)LFX"
+R"LFX(vec4 LiberaFluid3DLoad1(ivec3 cell)
 {
     return _Read1[LiberaFluid3DIndex(cell)];
 }
@@ -22642,8 +22671,7 @@ vec4 LiberaFluid3DSample0(vec3 position)
     vec4 c001 = LiberaFluid3DLoad0(lower + ivec3(0, 0, 1));
     vec4 c101 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 1));
     vec4 c011 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 1));
-)LFX"
-R"LFX(    vec4 c111 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 1));
+    vec4 c111 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 1));
     vec4 a = mix(mix(c000, c100, f.x), mix(c010, c110, f.x), f.y);
     vec4 b = mix(mix(c001, c101, f.x), mix(c011, c111, f.x), f.y);
     return mix(a, b, f.z);
@@ -22810,32 +22838,15 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
     return total;
 }
 
-// World Field forces, sampled at the cell centre in effect space, returned in domain axes.
-vec3 LiberaFluid3DWorldForce(ivec3 cell)
+// Pushed by (docs/design/fluid-fields.md section 6): the Force of a Field at the cell centre, returned in domain axes.
+vec3 LiberaFluid3DPush(ivec3 cell)
 {
-    int count = int(pc.Time.z);
-    if (count <= 0 || pc.WorldFieldWordCount == 0u) return vec3(0.0, 0.0, 0.0);
+    int field = int(pc.Time.z + 0.5); // its index plus 1, 0 for none
+    if (field <= 0 || pc.WorldFieldWordCount == 0u) return vec3(0.0, 0.0, 0.0);
     vec3 effectPosition = (pc.DomainToEffect*vec4(LiberaFluid3DCentre(cell), 1.0)).xyz;
-    vec3 total = vec3(0.0, 0.0, 0.0);
-    for (int index = 0; index < 4; ++index)
-    {
-        if (index >= count) break;
-        vec4 force = _Nodes[32u + uint(index)];
-        uint field = uint(force.x + 0.5);
-        // One call site for the World Field read (#195): each inlined copy of LiberaWorldFieldRead costs minutes of
-        // shader compile. Part 0 reads the force (10) or the wind direction (4); part 1 the wind strength (0).
-        vec3 value = vec3(0.0, 0.0, 0.0);
-        float scale = 1.0;
-        for (uint part = 0u; part < 2u; ++part)
-        {
-            if (part == 1u && force.y < 0.5) break;
-            vec4 read = LiberaWorldFieldRead(field, part == 1u ? 0u : (force.y < 0.5 ? 10u : 4u), effectPosition);
-            if (part == 0u) value = read.xyz;
-            else scale = read.x;
-        }
-        total += value * scale * force.z;
-    }
-    vec3 domainForce = (pc.EffectToDomain*vec4(total, 0.0)).xyz;
+    // One call site for the World Field read (#195): each inlined copy costs minutes of shader compile.
+    vec3 push = LiberaWorldFieldRead(uint(field - 1), 10u, effectPosition).xyz;
+    vec3 domainForce = (pc.EffectToDomain*vec4(push, 0.0)).xyz;
     return LiberaFluid3DFinite3(domainForce) ? domainForce : vec3(0.0, 0.0, 0.0);
 }
 
@@ -22919,12 +22930,12 @@ void ApplyForcesMain(uvec3 id)
         if (magnitude > 0.00001)
         {
             vec3 n = gradient / magnitude;
-            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
+)LFX"
+R"LFX(            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
     acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
-)LFX"
-R"LFX(    acceleration += LiberaFluid3DWorldForce(cell);
+    acceleration += LiberaFluid3DPush(cell);
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
     if (model == 2u) weight = LiberaFluid3DPourWeight(weight);
@@ -24046,8 +24057,17 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
     return value + length(q - clamped);
 }
 
+// The part of a Noise that a Carry's reading takes, in cells (LbWorldFieldKinds.h anewReading).
+vec3 LiberaWorldFieldAnew(uint number)
+{
+    uvec3 part = uvec3(number * 3518319155u, number * 2882110345u, number * 2360945575u) >> 16u;
+    return vec3(part) * (3.0 / 65536.0) - 1.5;
+}
+
 // A Field's whole sample at a world position (no Composite: LiberaWorldFieldRead folds those), world space.
-LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
+// anew: how far another part of a Noise is away, in cells, and the metres that the flow goes in the Carry's seconds.
+// gain: on a Noise, for the contrast of the mix of two readings (LbWorldFieldKinds.h AnewReading).
+LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, float gain)
 {
     uint d = 32u + field * 24u;
     uint kind = LiberaWorldFieldWord(d);
@@ -24227,7 +24247,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
-            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+)LFX"
+R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
@@ -24235,8 +24256,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
-)LFX"
-R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
+                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
@@ -24375,11 +24395,15 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         {
             float drift = LiberaWorldFieldFloat(d + 14u) * LiberaWorldFieldFloat(d + 17u);
             vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
+            float closeness = min(anew.w * abs(cell), 1.0);
+            float apart = closeness * closeness * (3.0 - 2.0 * closeness);
+            q += anew.xyz * apart;
+            float louder = 1.0 + (gain - 1.0) * apart;
             int octaves = int(dims.x);                          // word 12
             uint seed = dims.y;                                 // word 13
-            worldForce = LiberaGpuCurlNoise(q, seed, octaves, 0.5) * strength;
+            worldForce = LiberaGpuCurlNoise(q, seed, octaves, 0.5) * strength * louder;
             worldDirection = LiberaWorldFieldNormalize(worldForce);
-            influence = (LiberaGpuFbm(q, LiberaGpuHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
+            influence = (LiberaGpuFbm(q, LiberaGpuHash(seed ^ 0x5bd1e995u), octaves, 0.5) * louder + 1.0) * 0.5;
             inside = 1.0;
             found = 1.0;
             distanceOut = 0.0;
@@ -24461,7 +24485,8 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+)LFX"
+R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -24475,8 +24500,7 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
-)LFX"
-R"LFX(            float tangentLength = length(tangent);
+            float tangentLength = length(tangent);
             push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
@@ -24596,7 +24620,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     // Composite: a list of readings: first, then up to 8 steps of 4 words (op + 256 * by, b, weight or 0xffffffff, blend). In
     // the order of the list, reading 0 is the first Field; step i has reading 1 + 2i, its weight Field (skipped for a fixed
     // blend), and 2 + 2i, its b.
-    // Carry (step `carry` from 1; words 5, b, phase, seconds): everything before it is read twice, where the velocity of its b
+    // Carry (step `carry` from 1; words 5 + 256 * turn, b, phase, seconds): everything before it is read twice, where the velocity of its b
     // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
     // the mix of both, and the readings after it.
     bool composite = LiberaWorldFieldWord(d) == 5u;
@@ -24608,6 +24632,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uint count = carry > 0u ? 2u * before + 2u * (steps - carry) + 2u : 1u + 2u * steps;
     float phase = carry > 0u ? LiberaWorldFieldFloat(carryWord + 2u) : 0.0;
     float seconds = carry > 0u ? LiberaWorldFieldFloat(carryWord + 3u) : 0.0;
+    float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
+    float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
     vec3 flow = vec3(0.0, 0.0, 0.0);
     LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
     LiberaWorldFieldSample early = s;
@@ -24619,6 +24645,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         bool second = carry > 0u && e > before && !mixes;
         uint reading = readsFlow || mixes ? 0u : e; // its number in the order of the list
         vec3 at = p;
+        vec4 anew = vec4(0.0, 0.0, 0.0, 0.0);
         if (carry > 0u && !readsFlow && !mixes)
         {
             if (e > 2u * before) reading = e - before; // after the Carry, whose own two numbers the flow and the mix take
@@ -24627,6 +24654,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
                 reading = second ? e - 1u - before : e - 1u;
                 float turn = second ? phase + 0.5 : phase;
                 at = p - flow * ((turn - floor(turn)) * seconds);
+                uint number = (LiberaWorldFieldWord(carryWord) >> 8u) + uint(floor(turn));
+                anew = vec4(LiberaWorldFieldAnew(number * 2u + (second ? 1u : 0u)), length(flow) * seconds);
             }
         }
         uint stepWord = reading > 0u ? stepData + ((reading - 1u) / 2u) * 4u : 0u;
@@ -24641,7 +24670,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             continue;
         }
         LiberaWorldFieldSample r = s;
-        if (!mixes) r = LiberaWorldFieldEvaluate(target, at);
+        if (!mixes) r = LiberaWorldFieldEvaluate(target, at, anew, gain);
         uint step = reading > 0u ? LiberaWorldFieldWord(stepWord) : 0u;
         uint op = step & 255u;
         uint by = step >> 8u;
@@ -24655,7 +24684,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         else if (weightStep) t = answer;
         else
         {
-            if (mixes) { op = 2u; t = abs(2.0 * phase - 1.0); }
+            if (mixes) { op = 2u; t = share; }
             else if (op == 1u) t = answer;
             LiberaWorldFieldSample onto = s;
             if (mixes) onto = early;
@@ -24720,7 +24749,8 @@ vec4 LiberaFluid3DLoad0(ivec3 cell)
     return _Read0[LiberaFluid3DIndex(cell)];
 }
 
-vec4 LiberaFluid3DLoad1(ivec3 cell)
+)LFX"
+R"LFX(vec4 LiberaFluid3DLoad1(ivec3 cell)
 {
     return _Read1[LiberaFluid3DIndex(cell)];
 }
@@ -24749,8 +24779,7 @@ vec4 LiberaFluid3DSample0(vec3 position)
     vec4 c001 = LiberaFluid3DLoad0(lower + ivec3(0, 0, 1));
     vec4 c101 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 1));
     vec4 c011 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 1));
-)LFX"
-R"LFX(    vec4 c111 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 1));
+    vec4 c111 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 1));
     vec4 a = mix(mix(c000, c100, f.x), mix(c010, c110, f.x), f.y);
     vec4 b = mix(mix(c001, c101, f.x), mix(c011, c111, f.x), f.y);
     return mix(a, b, f.z);
@@ -24917,32 +24946,15 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
     return total;
 }
 
-// World Field forces, sampled at the cell centre in effect space, returned in domain axes.
-vec3 LiberaFluid3DWorldForce(ivec3 cell)
+// Pushed by (docs/design/fluid-fields.md section 6): the Force of a Field at the cell centre, returned in domain axes.
+vec3 LiberaFluid3DPush(ivec3 cell)
 {
-    int count = int(pc.Time.z);
-    if (count <= 0 || pc.WorldFieldWordCount == 0u) return vec3(0.0, 0.0, 0.0);
+    int field = int(pc.Time.z + 0.5); // its index plus 1, 0 for none
+    if (field <= 0 || pc.WorldFieldWordCount == 0u) return vec3(0.0, 0.0, 0.0);
     vec3 effectPosition = (pc.DomainToEffect*vec4(LiberaFluid3DCentre(cell), 1.0)).xyz;
-    vec3 total = vec3(0.0, 0.0, 0.0);
-    for (int index = 0; index < 4; ++index)
-    {
-        if (index >= count) break;
-        vec4 force = _Nodes[32u + uint(index)];
-        uint field = uint(force.x + 0.5);
-        // One call site for the World Field read (#195): each inlined copy of LiberaWorldFieldRead costs minutes of
-        // shader compile. Part 0 reads the force (10) or the wind direction (4); part 1 the wind strength (0).
-        vec3 value = vec3(0.0, 0.0, 0.0);
-        float scale = 1.0;
-        for (uint part = 0u; part < 2u; ++part)
-        {
-            if (part == 1u && force.y < 0.5) break;
-            vec4 read = LiberaWorldFieldRead(field, part == 1u ? 0u : (force.y < 0.5 ? 10u : 4u), effectPosition);
-            if (part == 0u) value = read.xyz;
-            else scale = read.x;
-        }
-        total += value * scale * force.z;
-    }
-    vec3 domainForce = (pc.EffectToDomain*vec4(total, 0.0)).xyz;
+    // One call site for the World Field read (#195): each inlined copy costs minutes of shader compile.
+    vec3 push = LiberaWorldFieldRead(uint(field - 1), 10u, effectPosition).xyz;
+    vec3 domainForce = (pc.EffectToDomain*vec4(push, 0.0)).xyz;
     return LiberaFluid3DFinite3(domainForce) ? domainForce : vec3(0.0, 0.0, 0.0);
 }
 
@@ -25026,12 +25038,12 @@ void ApplyForcesMain(uvec3 id)
         if (magnitude > 0.00001)
         {
             vec3 n = gradient / magnitude;
-            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
+)LFX"
+R"LFX(            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
     acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
-)LFX"
-R"LFX(    acceleration += LiberaFluid3DWorldForce(cell);
+    acceleration += LiberaFluid3DPush(cell);
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
     if (model == 2u) weight = LiberaFluid3DPourWeight(weight);
@@ -26153,8 +26165,17 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
     return value + length(q - clamped);
 }
 
+// The part of a Noise that a Carry's reading takes, in cells (LbWorldFieldKinds.h anewReading).
+vec3 LiberaWorldFieldAnew(uint number)
+{
+    uvec3 part = uvec3(number * 3518319155u, number * 2882110345u, number * 2360945575u) >> 16u;
+    return vec3(part) * (3.0 / 65536.0) - 1.5;
+}
+
 // A Field's whole sample at a world position (no Composite: LiberaWorldFieldRead folds those), world space.
-LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
+// anew: how far another part of a Noise is away, in cells, and the metres that the flow goes in the Carry's seconds.
+// gain: on a Noise, for the contrast of the mix of two readings (LbWorldFieldKinds.h AnewReading).
+LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, float gain)
 {
     uint d = 32u + field * 24u;
     uint kind = LiberaWorldFieldWord(d);
@@ -26334,7 +26355,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
-            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+)LFX"
+R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
@@ -26342,8 +26364,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
                 core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
-)LFX"
-R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
+                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
             if (!(gap < reach)) continue;
@@ -26482,11 +26503,15 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         {
             float drift = LiberaWorldFieldFloat(d + 14u) * LiberaWorldFieldFloat(d + 17u);
             vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
+            float closeness = min(anew.w * abs(cell), 1.0);
+            float apart = closeness * closeness * (3.0 - 2.0 * closeness);
+            q += anew.xyz * apart;
+            float louder = 1.0 + (gain - 1.0) * apart;
             int octaves = int(dims.x);                          // word 12
             uint seed = dims.y;                                 // word 13
-            worldForce = LiberaGpuCurlNoise(q, seed, octaves, 0.5) * strength;
+            worldForce = LiberaGpuCurlNoise(q, seed, octaves, 0.5) * strength * louder;
             worldDirection = LiberaWorldFieldNormalize(worldForce);
-            influence = (LiberaGpuFbm(q, LiberaGpuHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
+            influence = (LiberaGpuFbm(q, LiberaGpuHash(seed ^ 0x5bd1e995u), octaves, 0.5) * louder + 1.0) * 0.5;
             inside = 1.0;
             found = 1.0;
             distanceOut = 0.0;
@@ -26568,7 +26593,8 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+)LFX"
+R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -26582,8 +26608,7 @@ R"LFX(                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
-)LFX"
-R"LFX(            float tangentLength = length(tangent);
+            float tangentLength = length(tangent);
             push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
@@ -26703,7 +26728,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     // Composite: a list of readings: first, then up to 8 steps of 4 words (op + 256 * by, b, weight or 0xffffffff, blend). In
     // the order of the list, reading 0 is the first Field; step i has reading 1 + 2i, its weight Field (skipped for a fixed
     // blend), and 2 + 2i, its b.
-    // Carry (step `carry` from 1; words 5, b, phase, seconds): everything before it is read twice, where the velocity of its b
+    // Carry (step `carry` from 1; words 5 + 256 * turn, b, phase, seconds): everything before it is read twice, where the velocity of its b
     // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
     // the mix of both, and the readings after it.
     bool composite = LiberaWorldFieldWord(d) == 5u;
@@ -26715,6 +26740,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     uint count = carry > 0u ? 2u * before + 2u * (steps - carry) + 2u : 1u + 2u * steps;
     float phase = carry > 0u ? LiberaWorldFieldFloat(carryWord + 2u) : 0.0;
     float seconds = carry > 0u ? LiberaWorldFieldFloat(carryWord + 3u) : 0.0;
+    float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
+    float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
     vec3 flow = vec3(0.0, 0.0, 0.0);
     LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
     LiberaWorldFieldSample early = s;
@@ -26726,6 +26753,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         bool second = carry > 0u && e > before && !mixes;
         uint reading = readsFlow || mixes ? 0u : e; // its number in the order of the list
         vec3 at = p;
+        vec4 anew = vec4(0.0, 0.0, 0.0, 0.0);
         if (carry > 0u && !readsFlow && !mixes)
         {
             if (e > 2u * before) reading = e - before; // after the Carry, whose own two numbers the flow and the mix take
@@ -26734,6 +26762,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
                 reading = second ? e - 1u - before : e - 1u;
                 float turn = second ? phase + 0.5 : phase;
                 at = p - flow * ((turn - floor(turn)) * seconds);
+                uint number = (LiberaWorldFieldWord(carryWord) >> 8u) + uint(floor(turn));
+                anew = vec4(LiberaWorldFieldAnew(number * 2u + (second ? 1u : 0u)), length(flow) * seconds);
             }
         }
         uint stepWord = reading > 0u ? stepData + ((reading - 1u) / 2u) * 4u : 0u;
@@ -26748,7 +26778,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             continue;
         }
         LiberaWorldFieldSample r = s;
-        if (!mixes) r = LiberaWorldFieldEvaluate(target, at);
+        if (!mixes) r = LiberaWorldFieldEvaluate(target, at, anew, gain);
         uint step = reading > 0u ? LiberaWorldFieldWord(stepWord) : 0u;
         uint op = step & 255u;
         uint by = step >> 8u;
@@ -26762,7 +26792,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         else if (weightStep) t = answer;
         else
         {
-            if (mixes) { op = 2u; t = abs(2.0 * phase - 1.0); }
+            if (mixes) { op = 2u; t = share; }
             else if (op == 1u) t = answer;
             LiberaWorldFieldSample onto = s;
             if (mixes) onto = early;
@@ -26827,7 +26857,8 @@ vec4 LiberaFluid3DLoad0(ivec3 cell)
     return _Read0[LiberaFluid3DIndex(cell)];
 }
 
-vec4 LiberaFluid3DLoad1(ivec3 cell)
+)LFX"
+R"LFX(vec4 LiberaFluid3DLoad1(ivec3 cell)
 {
     return _Read1[LiberaFluid3DIndex(cell)];
 }
@@ -26856,8 +26887,7 @@ vec4 LiberaFluid3DSample0(vec3 position)
     vec4 c001 = LiberaFluid3DLoad0(lower + ivec3(0, 0, 1));
     vec4 c101 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 1));
     vec4 c011 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 1));
-)LFX"
-R"LFX(    vec4 c111 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 1));
+    vec4 c111 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 1));
     vec4 a = mix(mix(c000, c100, f.x), mix(c010, c110, f.x), f.y);
     vec4 b = mix(mix(c001, c101, f.x), mix(c011, c111, f.x), f.y);
     return mix(a, b, f.z);
@@ -27024,32 +27054,15 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
     return total;
 }
 
-// World Field forces, sampled at the cell centre in effect space, returned in domain axes.
-vec3 LiberaFluid3DWorldForce(ivec3 cell)
+// Pushed by (docs/design/fluid-fields.md section 6): the Force of a Field at the cell centre, returned in domain axes.
+vec3 LiberaFluid3DPush(ivec3 cell)
 {
-    int count = int(pc.Time.z);
-    if (count <= 0 || pc.WorldFieldWordCount == 0u) return vec3(0.0, 0.0, 0.0);
+    int field = int(pc.Time.z + 0.5); // its index plus 1, 0 for none
+    if (field <= 0 || pc.WorldFieldWordCount == 0u) return vec3(0.0, 0.0, 0.0);
     vec3 effectPosition = (pc.DomainToEffect*vec4(LiberaFluid3DCentre(cell), 1.0)).xyz;
-    vec3 total = vec3(0.0, 0.0, 0.0);
-    for (int index = 0; index < 4; ++index)
-    {
-        if (index >= count) break;
-        vec4 force = _Nodes[32u + uint(index)];
-        uint field = uint(force.x + 0.5);
-        // One call site for the World Field read (#195): each inlined copy of LiberaWorldFieldRead costs minutes of
-        // shader compile. Part 0 reads the force (10) or the wind direction (4); part 1 the wind strength (0).
-        vec3 value = vec3(0.0, 0.0, 0.0);
-        float scale = 1.0;
-        for (uint part = 0u; part < 2u; ++part)
-        {
-            if (part == 1u && force.y < 0.5) break;
-            vec4 read = LiberaWorldFieldRead(field, part == 1u ? 0u : (force.y < 0.5 ? 10u : 4u), effectPosition);
-            if (part == 0u) value = read.xyz;
-            else scale = read.x;
-        }
-        total += value * scale * force.z;
-    }
-    vec3 domainForce = (pc.EffectToDomain*vec4(total, 0.0)).xyz;
+    // One call site for the World Field read (#195): each inlined copy costs minutes of shader compile.
+    vec3 push = LiberaWorldFieldRead(uint(field - 1), 10u, effectPosition).xyz;
+    vec3 domainForce = (pc.EffectToDomain*vec4(push, 0.0)).xyz;
     return LiberaFluid3DFinite3(domainForce) ? domainForce : vec3(0.0, 0.0, 0.0);
 }
 
@@ -27133,12 +27146,12 @@ void ApplyForcesMain(uvec3 id)
         if (magnitude > 0.00001)
         {
             vec3 n = gradient / magnitude;
-            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
+)LFX"
+R"LFX(            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
     acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
-)LFX"
-R"LFX(    acceleration += LiberaFluid3DWorldForce(cell);
+    acceleration += LiberaFluid3DPush(cell);
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
     if (model == 2u) weight = LiberaFluid3DPourWeight(weight);

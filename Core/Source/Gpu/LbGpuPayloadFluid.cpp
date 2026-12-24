@@ -163,6 +163,7 @@ auto settings2D(Reader& reader, const json::Value& values, const std::string& wh
         else if (model == "FreeSurface") settings.model = 1;
         else if (model == "ShallowWater") settings.model = 2;
         else if (model == "Combustion") settings.model = 3;
+        else if (model == "FlowMap") settings.model = 4;
         else return invalid("model");
     }
     if (!forces(reader, values, where + ".forces", settings.forces, settings.forceCount, false))
@@ -286,6 +287,9 @@ auto fluid2D(Reader& reader, const json::Value& entry, const std::string& where,
         !fieldGrid(reader, entry, where + ".fieldGrid", gpu::kLbFluid2DFieldGrid(out.settings),
             gpu::kLbFluid2DFieldGrid(out.settings, gpu::kLbFluidFieldGpuLimit), out.field))
         return false;
+    out.texture = std::string(entry["texture"].string());
+    if ((out.settings.model == 4) != !out.texture.empty() || (out.settings.model == 4 && (out.automaticPlane || out.settings.pushedBy >= 0)))
+        return reader.fail(where + ".texture", "a Flow Map, and nothing else, needs a texture; it is not drawn or pushed");
     // The model's own built-in material.
     const auto* expected = out.settings.model == 3 ? "builtin:fluid-fire"
         : out.settings.model == 1 || out.settings.model == 2 ? "builtin:fluid-water" : "builtin:fluid-alpha";

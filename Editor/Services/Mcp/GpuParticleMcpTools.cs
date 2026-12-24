@@ -143,9 +143,9 @@ public sealed class GpuParticleMcpTools
         fluid2D = new
         {
             kind = "Fluid2D", node = "Create a Fluid2D node in the scope's Local Field graph (libera_graph_enter nodeId \"localField\" first; fluids are not usable in the Effect Graph); it always simulates a fluid and provides fields to GPU Particles of that scope and the scopes below.", settings = new Fluid2DSettings(),
-            models = Enum.GetNames<Fluid2DModel>(), forceKinds = Enum.GetNames<Fluid2DForceKind>(),
+            models = Fluid2DPresets.Models, forceKinds = Enum.GetNames<Fluid2DForceKind>(),
             pushedBy = PushedByHelp,
-            presets = Enum.GetValues<Fluid2DModel>().Select(model => new
+            presets = Fluid2DPresets.Models.Select(model => new
             {
                 model, settings = Fluid2DPresets.Create(model), material = Fluid2DPresets.RendererMaterial(model)
             }),

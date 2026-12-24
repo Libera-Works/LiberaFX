@@ -402,6 +402,12 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
         program.SizeScale = static_cast<float>(fluid.sizeScale);
         program.bAutomaticPlane = fluid.automaticPlane;
         program.FluidField = LiberaGpuFluidFieldFrom(fluid.field);
+        if (!fluid.texture.empty())
+        {
+            const auto path = FString(UTF8_TO_TCHAR(fluid.texture.c_str()));
+            program.Texture = TStrongObjectPtr<UTexture2D>(Resolve<UTexture2D>(path, ELiberaPackageResourceKind::Texture));
+            if (!program.Texture) return Fail(TEXT("Flow Map texture not found or wrong type: ") + path);
+        }
         const auto fluidBytes = uint64(program.Settings.width) * program.Settings.height * 144;
         if (fluidBytes > ULiberaGpuEffectAsset::MaximumGpuBytes - definition.GpuBytes)
             return Fail(TEXT("GPU fluid scope exceeds the 256 MiB buffer and texture budget."));

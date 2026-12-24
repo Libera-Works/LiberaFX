@@ -172,7 +172,7 @@ struct PackageFluid2DRenderer::Impl {
         if (!liberafx::gpu::makeFluid2DPlan(program.settings, state->plan)) {
             return error(detail, "Invalid Fluid2D settings or dispatch plan", Result::InvalidArgument);
         }
-        const auto result = bridge->allocate(program.settings, state->plan, state->resources, detail);
+        const auto result = bridge->allocate(program.settings, state->plan, state->resources, detail, program.texture);
         if (result == kLbFluid2DDroppedByPool) {
             if (!reportedDrop) {
                 UtilityFunctions::push_warning("LIBERA FX: a Fluid 2D domain was dropped: ", detail,

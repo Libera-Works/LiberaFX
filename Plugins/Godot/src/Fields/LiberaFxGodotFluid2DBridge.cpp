@@ -1,4 +1,5 @@
 #include "LiberaFxGodotFluid2DBridge.h"
+#include "../Gpu/LiberaFxGodotGpuDetail.h"
 #include "../Gpu/LiberaFxGodotShaderCache.h"
 #include "../Gpu/LiberaFxGodotTestReadback.h"
 #include "LiberaFluid2DShaderSource.h"
@@ -31,6 +32,7 @@ auto fluid2DComputeSource(liberafx::gpu::Fluid2DPass pass) noexcept -> const cha
     case Fluid2DPass::RenderColor: return shaders::kLbFluid2DRenderColor;
     case Fluid2DPass::FieldGrid: return shaders::kLbFluid2DFieldGrid;
     case Fluid2DPass::FieldGridGpu: return shaders::kLbFluid2DFieldGridGpu;
+    case Fluid2DPass::FlowMap: return shaders::kLbFluid2DFlowMap;
     }
     return "";
 }
@@ -111,13 +113,13 @@ auto FluidRenderBridge::initialize(String& detail) -> Result
 }
 
 auto FluidRenderBridge::allocate(const Fluid2DSettings& settings, const Fluid2DPlan& plan,
-    FluidResources& output, String& error) -> Result
+    FluidResources& output, String& error, const Ref<Texture2D>& texture) -> Result
 {
     auto result = std::make_shared<Result>(Result::NotReady);
     auto message = std::make_shared<String>();
     auto resources = std::make_shared<FluidResources>();
-    enqueue([this, settings, plan, resources, result, message]() {
-        *result = allocateOnRenderThread(settings, plan, *resources, *message);
+    enqueue([this, settings, plan, resources, result, message, texture]() {
+        *result = allocateOnRenderThread(settings, plan, texture, *resources, *message);
     });
     if (auto* server = RenderingServer::get_singleton()) {
         server->force_sync();
@@ -186,7 +188,8 @@ auto FluidRenderBridge::testRebuildUniformSets(FluidResources& resources, const 
             bindings.append(storageUniform(2, fieldRid(resources.fields, dispatch.write0, dummy_)));
             bindings.append(storageUniform(3, fieldRid(resources.fields, dispatch.write1, dummy_)));
             bindings.append(storageUniform(5, resources.worldFields.is_valid() ? resources.worldFields : dummy_));
-        bindings.append(bufferUniform(6, resources.uniforms));
+        bindings.append(bufferUniform(kLbUniformBinding, resources.uniforms));
+        bindings.append(gpu_detail::samplerUniform(kLbSourceMapBinding, sampler_, resources.sourceMap.is_valid() ? resources.sourceMap : dummyMap_));
             bindings.append(imageUniform(4, dispatch.pass == Fluid2DPass::RenderFields ? resources.fieldOutput : dispatch.pass == Fluid2DPass::RenderColor ? resources.colorOutput : resources.output));
             const auto set = device_->uniform_set_create(bindings, shaders_[pass], 0);
             if (!set.is_valid()) {
@@ -305,7 +308,23 @@ auto FluidRenderBridge::initializeOnRenderThread(String& detail) -> Result
     }
     zero.fill(0);
     dummy_ = device_->storage_buffer_create(16, zero);
-    if (!dummy_.is_valid()) {
+    auto sampler = Ref<RDSamplerState>{};
+    sampler.instantiate();
+    sampler->set_min_filter(RenderingDevice::SAMPLER_FILTER_LINEAR);
+    sampler->set_mag_filter(RenderingDevice::SAMPLER_FILTER_LINEAR);
+    sampler->set_repeat_u(RenderingDevice::SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE);
+    sampler->set_repeat_v(RenderingDevice::SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE);
+    sampler_ = device_->sampler_create(sampler);
+    auto format = Ref<RDTextureFormat>{};
+    format.instantiate();
+    format->set_format(RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT);
+    format->set_usage_bits(RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT);
+    auto view = Ref<RDTextureView>{};
+    view.instantiate();
+    auto texels = TypedArray<PackedByteArray>{};
+    texels.append(zero);
+    dummyMap_ = device_->texture_create(format, view, texels);
+    if (!dummy_.is_valid() || !sampler_.is_valid() || !dummyMap_.is_valid()) {
         detail = "Could not create Fluid2D dummy storage";
         releasePipelineResources();
         return Result::NotReady;
@@ -314,7 +333,7 @@ auto FluidRenderBridge::initializeOnRenderThread(String& detail) -> Result
 }
 
 auto FluidRenderBridge::allocateOnRenderThread(const Fluid2DSettings& settings, const Fluid2DPlan& plan,
-    FluidResources& resources, String& detail) -> Result
+    const Ref<Texture2D>& texture, FluidResources& resources, String& detail) -> Result
 {
     if (!device_) {
         return error(detail, "Godot Fluid2D RenderingDevice is not initialized");
@@ -375,6 +394,15 @@ auto FluidRenderBridge::allocateOnRenderThread(const Fluid2DSettings& settings, 
         releaseOnRenderThread(resources);
         return error(detail, "Could not allocate Fluid2D uniform buffer", Result::NotReady);
     }
+    if (settings.model == 4) {
+        auto bytes = std::uint64_t{};
+        const auto uploaded = texture.is_valid() ? gpu_detail::uploadFlowMap(*device_, texture, resources.sourceMap, bytes, detail)
+            : error(detail, "A Flow Map has no texture", Result::InvalidArgument);
+        if (uploaded != Result::Ok) {
+            releaseOnRenderThread(resources);
+            return uploaded;
+        }
+    }
     // Pushing Fields (#191): no World Field buffer yet; the first frame with words makes one of that size.
     if (!createPassSets(resources, plan, resources.uniformSets, resources.fieldGridSet)) {
         releaseOnRenderThread(resources);
@@ -395,7 +423,8 @@ auto FluidRenderBridge::allocateOnRenderThread(const Fluid2DSettings& settings, 
             bindings.append(storageUniform(2, index == 0 ? resources.fields[2] : dummy_));
             bindings.append(storageUniform(3, dummy_));
             bindings.append(storageUniform(5, resources.worldFields.is_valid() ? resources.worldFields : dummy_));
-        bindings.append(bufferUniform(6, resources.uniforms));
+        bindings.append(bufferUniform(kLbUniformBinding, resources.uniforms));
+        bindings.append(gpu_detail::samplerUniform(kLbSourceMapBinding, sampler_, resources.sourceMap.is_valid() ? resources.sourceMap : dummyMap_));
             bindings.append(imageUniform(4, index == 2 ? resources.fieldOutput : index == 3 ? resources.colorOutput : resources.output));
             initializationSets[index] = device_->uniform_set_create(bindings, shaders_[index == 0 ? initialize : index == 1 ? render : index == 2 ? renderFields : renderColor], 0);
             if (!initializationSets[index].is_valid())
@@ -435,7 +464,8 @@ auto FluidRenderBridge::createPassSets(const FluidResources& resources, const Fl
         bindings.append(storageUniform(2, fieldRid(resources.fields, dispatch.write0, dummy_)));
         bindings.append(storageUniform(3, fieldRid(resources.fields, dispatch.write1, dummy_)));
         bindings.append(storageUniform(5, resources.worldFields.is_valid() ? resources.worldFields : dummy_));
-        bindings.append(bufferUniform(6, resources.uniforms));
+        bindings.append(bufferUniform(kLbUniformBinding, resources.uniforms));
+        bindings.append(gpu_detail::samplerUniform(kLbSourceMapBinding, sampler_, resources.sourceMap.is_valid() ? resources.sourceMap : dummyMap_));
         bindings.append(imageUniform(4, image));
         return device_->uniform_set_create(bindings, shaders_[pass], 0);
     };
@@ -533,6 +563,10 @@ void FluidRenderBridge::dispatchOnRenderThread(const FluidResources& resources, 
     if (!device_ || frame.substeps == 0) {
         return;
     }
+    // A Flow Map stands still: it is made once for each of its readers.
+    const auto readers = resources.fluidField ? resources.fluidField->readers.load() : 0u;
+    if (liberafx::gpu::fluid2DStandsStill(settings, readers, *resources.served)) return;
+    *resources.served |= readers;
     const auto uploadWords = static_cast<std::uint32_t>(worldFields.size() / 4);
     const auto worldWords = static_cast<std::uint32_t>(liberafx::world_field_pack::blockWords(
         reinterpret_cast<const std::uint32_t*>(worldFields.ptr()), uploadWords));
@@ -639,6 +673,10 @@ void FluidRenderBridge::releaseOnRenderThread(FluidResources& resources)
     if (resources.uniforms.is_valid()) {
         device_->free_rid(resources.uniforms);
         resources.uniforms = RID{};
+    }
+    if (resources.sourceMap.is_valid()) {
+        device_->free_rid(resources.sourceMap);
+        resources.sourceMap = RID{};
     }
     if (resources.worldFields.is_valid()) {
         device_->free_rid(resources.worldFields);
@@ -774,6 +812,14 @@ void FluidRenderBridge::releasePipelineResources()
     if (dummy_.is_valid()) {
         device_->free_rid(dummy_);
         dummy_ = RID{};
+    }
+    if (dummyMap_.is_valid()) {
+        device_->free_rid(dummyMap_);
+        dummyMap_ = RID{};
+    }
+    if (sampler_.is_valid()) {
+        device_->free_rid(sampler_);
+        sampler_ = RID{};
     }
 }
 

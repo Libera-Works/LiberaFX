@@ -189,7 +189,9 @@ class FLiberaGpuRecordedReceiptCS : public FGlobalShader
     SHADER_PARAMETER_ARRAY(FVector4f, LiberaFluidForceNodes, [25]) \
     SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaFluidWorldFieldData) \
     SHADER_PARAMETER_ARRAY(FVector4f, LiberaFluidPlacement, [5]) \
-    SHADER_PARAMETER(uint32, LiberaFluidWorldFieldWordCount)
+    SHADER_PARAMETER(uint32, LiberaFluidWorldFieldWordCount) \
+    SHADER_PARAMETER_TEXTURE(Texture2D, LiberaFluidSourceMap) \
+    SHADER_PARAMETER_SAMPLER(SamplerState, LiberaFluidSourceMapSampler)
 
 #define LIBERA_DECLARE_FLUID_SHADER(ClassName) \
 class ClassName final : public FGlobalShader \
@@ -218,6 +220,7 @@ LIBERA_DECLARE_FLUID_SHADER(FLiberaFluidRenderFieldsCS)
 LIBERA_DECLARE_FLUID_SHADER(FLiberaFluidRenderColorCS)
 LIBERA_DECLARE_FLUID_SHADER(FLiberaFluidFieldGridCS)
 LIBERA_DECLARE_FLUID_SHADER(FLiberaFluidFieldGridGpuCS)
+LIBERA_DECLARE_FLUID_SHADER(FLiberaFluidFlowMapCS)
 
 #undef LIBERA_DECLARE_FLUID_SHADER
 #undef LIBERA_FLUID_PARAMETERS

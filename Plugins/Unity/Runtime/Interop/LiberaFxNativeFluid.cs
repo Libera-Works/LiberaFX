@@ -143,7 +143,7 @@ namespace LiberaFx.Unity
             FieldPressure = 5, FieldPressureScratch = 6, FieldPublished = 7;
         // LIBERA_FLUID2D_PASS_* (the Fluid 2D compute kernels, in this order).
         internal const uint Pass2DClear = 0, Pass2DPublish = 7, Pass2DRenderDye = 8, Pass2DInitializeWater = 9,
-            Pass2DRenderFields = 11, Pass2DRenderColor = 12, Pass2DFieldGrid = 13, Pass2DFieldGridGpu = 14;
+            Pass2DRenderFields = 11, Pass2DRenderColor = 12, Pass2DFieldGrid = 13, Pass2DFieldGridGpu = 14, Pass2DFlowMap = 15;
         // LIBERA_FLUID3D_PASS_* (the Fluid3D module kernels; 10 is Collect).
         internal const uint Pass3DInitializeWater = 1, Pass3DOutput = 9, Pass3DCollect = 10, Pass3DFieldGrid = 11, Pass3DFieldGridGpu = 12;
         // LIBERA_FLUID_GRID_* and the pool outcomes.

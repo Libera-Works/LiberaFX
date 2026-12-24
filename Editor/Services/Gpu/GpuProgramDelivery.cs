@@ -224,6 +224,9 @@ public sealed record GpuFluidProgram(Guid NodeId, Fluid2DSettings Settings, GpuF
     /// <summary>Its coarse grid for Collect Libera Fluids (field-kinds.md §7.1), when it writes to World Fields.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public GpuFluidField? FieldGrid { get; init; }
+    /// <summary>The engine asset that a Flow Map is filled from (model FlowMap).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Texture { get; init; }
 }
 /// <summary>
 /// A Fluid 3D simulation (docs/design/fluid-3d.md): the fixed SDK kernels (module fluid-3d) run the
@@ -280,9 +283,6 @@ public sealed record GpuAncestorFluid(GraphNodeSnapshot Node, Guid? ContainerId)
 /// <summary>What a nested scope sees above it: the fluids of its ancestors and the ancestor scopes, nearest first.</summary>
 public sealed record GpuAncestorContext(IReadOnlyList<GpuAncestorFluid> Fluids, IReadOnlyList<Guid?> ParentScopes)
 {
-    /// <summary>Flow Map Fields of the ancestor scopes; lowered at compile time, never seen by a runtime.</summary>
-    public IReadOnlyList<GraphNodeSnapshot> FlowMaps { get; init; } = [];
-
     public static readonly GpuAncestorContext Root = new([], []);
 }
 
@@ -309,6 +309,10 @@ public static class GpuProgramDeliveryService
         if (state.IsFluid) throw new InvalidDataException("Emitter Matrix applies to particle emitter shapes. Use Draw Matrix to place a fluid domain.");
         return state with { Program = state.Program with { TransformEmitterShape = true } };
     }
+    private static string FlowMapTexture(GraphNodeSnapshot node, GpuEditorState state) =>
+        state.ResourceAssetPaths.GetValueOrDefault(FlowMapFluid.Texture) is { } path && !string.IsNullOrWhiteSpace(path) ? path
+            : throw new InvalidDataException($"Flow Map Field '{node.Name}' needs a texture.");
+
     private const int MaximumProgramsPerScope = 16;
     private static readonly JsonSerializerOptions PayloadJson = new(JsonSerializerDefaults.Web)
     {
@@ -571,7 +575,8 @@ public static class GpuProgramDeliveryService
             {
                 AutomaticPlane = item.State.FluidAutomaticPlane ?? (consumers.Contains(item.Node.Id) ? false : null),
                 PushedBy = push.PushedBy < 0 ? null : push.PushedBy, StepOrder = push.StepOrder, InLoop = push.InLoop,
-                FieldGrid = GpuFluidField.For(GpuFieldReadback.Tags(item.Node), item.State.Fluid2D!)
+                FieldGrid = GpuFluidField.For(GpuFieldReadback.Tags(item.Node), item.State.Fluid2D!),
+                Texture = FlowMapFluid.Is(item.State) ? FlowMapTexture(item.Node, item.State) : null
             };
         }).ToArray();
         var volumes = states.Where(item => item.State.Fluid3D is not null).Select(item =>

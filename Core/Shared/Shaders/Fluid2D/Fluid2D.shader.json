@@ -18,7 +18,10 @@
     // RenderDye and RenderColor: rgba16f colour. RenderFields: rgba32f (velocity, density, temperature).
     { "name": "Output", "kind": "rwTexture2D", "format": "rgba16f" },
     // The packed World Field bindings (world_field::pack), one uint per word.
-    { "name": "WorldFieldData", "kind": "buffer", "type": "uint" }
+    { "name": "WorldFieldData", "kind": "buffer", "type": "uint" },
+    // The texture of a Flow Map (FlowMap only).
+    { "name": "SourceMapSampler", "kind": "sampler" },
+    { "name": "SourceMap", "kind": "texture2D", "sampler": "SourceMapSampler" }
   ],
   "constants": [
     // xy cells, z step (seconds), w vorticity confinement.
@@ -61,7 +64,8 @@
     // scratch) the coarse grid, one float4 per coarse cell (domain-axis velocity xy, 0, density).
     { "name": "FieldGrid", "threads": [8, 8, 1] },
     // The same for GPU readers, finer.
-    { "name": "FieldGridGpu", "threads": [8, 8, 1] }
+    { "name": "FieldGridGpu", "threads": [8, 8, 1] },
+    { "name": "FlowMap", "threads": [8, 8, 1] }
   ],
   "profiles": {
     "compute": {

@@ -55,7 +55,8 @@
     <Compile Include="..\Cpu\TimeOutputLowering.cs" Link="Services\TimeOutputLowering.cs" />
     <Compile Include="..\Cpu\SystemSeedLowering.cs" Link="Services\SystemSeedLowering.cs" />
     <Compile Include="..\Cpu\PostProcessLowering.cs" Link="Services\PostProcessLowering.cs" />
-    <Compile Include="..\Cpu\FlowMapFieldLowering.cs" Link="Services\FlowMapFieldLowering.cs" />
+    <Compile Include="..\Cpu\FluidPushes.cs" Link="Services\FluidPushes.cs" />
+    <Compile Include="..\Cpu\FlowMapFluid.cs" Link="Services\FlowMapFieldLowering.cs" />
     <Compile Include="..\Cpu\LocalFieldLowering.cs" Link="Services\LocalFieldLowering.cs" />
     <Compile Include="..\..\Editor\Models\Graph\FlowMapFieldSchema.cs" Link="Models\FlowMapFieldSchema.cs" />
     <Compile Include="..\..\Editor\Models\Graph\BuiltInAssets.cs" Link="Models\BuiltInAssets.cs" />

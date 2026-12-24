@@ -156,6 +156,7 @@ namespace LiberaFx.Unity
         public byte[][] drawMatrixRowNodeBytes;
         internal bool automaticPlane = true;
         internal LiberaFluidFieldGrid fluidField;
+        internal Texture texture; // of a Flow Map
     }
 
     internal sealed class LiberaFxPreparedScope

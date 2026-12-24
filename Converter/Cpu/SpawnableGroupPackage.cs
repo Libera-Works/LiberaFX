@@ -360,7 +360,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         graph = EachFieldTable(graph, (own, effect) =>
         {
             if (effect is { } placed && Fields(effect).HasTaggedSystem(own)) taggedEffects.Add(placed);
-            return GpuFieldReadback.Bind(own, Fields(effect));
+            return FlowMapFluid.RemoveUnread(GpuFieldReadback.Bind(own, Fields(effect)));
         });
         // GPU particle systems that feed Particle Fields gather on the GPU and read the grid back (#120 §10.6).
         graph = EachFieldTable(graph, (own, effect) => GpuParticleFieldBinding.Bind(own, Fields(effect)));
@@ -401,12 +401,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             // Local Field: nested scopes see this scope's fluids and every ancestor's; this scope is their nearest parent.
             var visibleToChildren = new GpuAncestorContext(
                 ancestors.Fluids.Concat(GpuProgramDeliveryService.ScopeFluids(source, ownerContainerId)).ToArray(),
-                [ownerContainerId, .. ancestors.ParentScopes])
-            {
-                FlowMaps = [.. ancestors.FlowMaps, .. FlowMapFieldLowering.ScopeFlowMaps(source)]
-            };
-            // Flow Map Fields become each reading particle's FlowMap2D resource.
-            source = FlowMapFieldLowering.Lower(source, ancestors.FlowMaps);
+                [ownerContainerId, .. ancestors.ParentScopes]);
             var emissionScope = GroupBoundaryLowering.Lower(source);
             // #290: in a scope that ends when idle (the root, #369 an Effect node) an emission that only counts events
             // or bursts from its start (EmissionEnds) ends with them. In a Spawnable Group it counts as one that may go on: it does not wait for its GPU particles.
@@ -498,7 +493,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                 var childBuild = isEffect
                     ? BuildScope(body, node.Id, childResources, visibleToChildren, bodyNodes[body].Id, InstanceMatrixLowering.InputOf(bodyNodes[body]))
                     : BuildScope(body, node.Id, childResources, visibleToChildren, effect, OwnerMatrixLowering.InputOf(node.Id, body), publishesPointSets: false);
-                var gpuChild = HostReadOutputLowering.Lower(FlowMapFieldLowering.Lower(body, visibleToChildren.FlowMaps));
+                var gpuChild = HostReadOutputLowering.Lower(body);
                 var life = childBuild.Graph.Nodes.Where(item => item.Kind.Value == "LifeTime").ToArray();
                 var onStart = childBuild.Graph.Nodes.Where(item => item.Kind.Value == "OnStart").ToArray();
                 var ownerDestroy = childBuild.Graph.Nodes.Where(item => item.Kind.Value == "OwnerDestroy").ToArray();

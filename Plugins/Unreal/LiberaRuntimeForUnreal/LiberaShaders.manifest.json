@@ -145,6 +145,16 @@
           "slot": -1
         },
         {
+          "name": "SourceMapSampler",
+          "engineName": "LiberaFluidSourceMapSampler",
+          "slot": -1
+        },
+        {
+          "name": "SourceMap",
+          "engineName": "LiberaFluidSourceMap",
+          "slot": -1
+        },
+        {
           "name": "Grid",
           "engineName": "LiberaFluidGrid",
           "slot": -1
@@ -185,8 +195,8 @@
           "slot": -1
         },
         {
-          "name": "WorldForces",
-          "engineName": "LiberaFluidWorldForces",
+          "name": "Placement",
+          "engineName": "LiberaFluidPlacement",
           "slot": -1
         },
         {
@@ -1407,7 +1417,7 @@
       "moduleVersion": 9,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuInterpreter.usf",
-      "textHash": "034a2654c170371548a162bb949f1ed36655d97176cca04c2df911fb705dfa85",
+      "textHash": "9fb4444234c53eafcd7dfe1890d8b8549c717bf84077d14508013cebd299b2c9",
       "bindings": [
         {
           "name": "Particles",

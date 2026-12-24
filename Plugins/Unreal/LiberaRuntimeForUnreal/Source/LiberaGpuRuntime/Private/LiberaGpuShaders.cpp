@@ -26,6 +26,7 @@ IMPLEMENT_GLOBAL_SHADER(FLiberaFluidRenderFieldsCS, "/LiberaGpu/Private/LiberaFl
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluidRenderColorCS, "/LiberaGpu/Private/LiberaFluid2D.usf", "RenderColor", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluidFieldGridCS, "/LiberaGpu/Private/LiberaFluid2D.usf", "FieldGrid", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluidFieldGridGpuCS, "/LiberaGpu/Private/LiberaFluid2D.usf", "FieldGridGpu", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLiberaFluidFlowMapCS, "/LiberaGpu/Private/LiberaFluid2D.usf", "FlowMap", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluidPlaneVS, "/LiberaGpu/Private/LiberaFluid2DSurface.usf", "SurfaceVS", SF_Vertex);
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluidPlanePS, "/LiberaGpu/Private/LiberaFluid2DSurface.usf", "SurfacePS", SF_Pixel);
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuRenderGraphCS, "/LiberaGpu/Private/LiberaGpuRenderGraph.usf", "Render", SF_Compute);

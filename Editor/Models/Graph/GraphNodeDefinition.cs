@@ -810,7 +810,7 @@ public sealed record GraphNodeDefinition(
                    builtInKind is "OutputProperty" or "OutputSignal" or "SpawnOutputSignal" or
                        "InstanceOutputProperty" or "InstanceOutputSignal" or "PostProcessScreen" or "DebugText" or "DebugModel" or
                        "CpuParticle" or "CpuParticleSpawn" or "CpuParticleUpdate" or "CpuParticleSpriteDraw" or
-                       VariableSchema.DeclarationKind or "RenderOutput" or "ImageResult" or "GeometryResult" or "Fluid2D" or "Fluid3D" or "FlowMapField" or GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or GraphLayers.AttributeLayerKind or GraphLayers.LocalFieldLayerKind or "PointSetOutput" or
+                       VariableSchema.DeclarationKind or "RenderOutput" or "ImageResult" or "GeometryResult" or "Fluid2D" or "Fluid3D" or GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or GraphLayers.AttributeLayerKind or GraphLayers.LocalFieldLayerKind or "PointSetOutput" or
                        "WorldFieldCollectParticles" or "WorldFieldPublishAttractor" or "WorldFieldCollectFields" or "WorldFieldSceneDepth" or "WorldFieldCollectExternal" or "WorldFieldCollectFluids" or "TopologyOutput")))
                 throw new InvalidDataException("Output port definitions must not be empty.");
         }

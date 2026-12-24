@@ -36,8 +36,7 @@ public static class FlowMapBaker
         var field = table.Find(settings.FieldName);
         if (field < 0) throw new InvalidDataException($"'{settings.FieldName}' is not a World Field of this effect.");
         var flow = FlowMapFieldSchema.Settings(flowMap);
-        var (u, v) = ((int)flow.AxisU, (int)flow.AxisV);
-        if (u == v) throw new InvalidDataException($"Flow Map Field '{flowMap.Name}': the U and V axes must differ.");
+        var (u, v) = (flow.AxisU, flow.AxisV);
         var w = 3 - u - v;
         var n = settings.Resolution;
         var positions = new double[n * n * 3];
@@ -47,8 +46,8 @@ public static class FlowMapBaker
                 // Texel centres. The shader reads uv = (p - minimum) / size with v = 0 at the image's first row,
                 // so row 0 is V minimum.
                 var at = (row * n + column) * 3;
-                positions[at + u] = flow.WorldMinimumU + (column + 0.5) / n * (flow.WorldMaximumU - flow.WorldMinimumU);
-                positions[at + v] = flow.WorldMinimumV + (row + 0.5) / n * (flow.WorldMaximumV - flow.WorldMinimumV);
+                positions[at + u] = flow.MinimumU + (column + 0.5) / n * (flow.MaximumU - flow.MinimumU);
+                positions[at + v] = flow.MinimumV + (row + 0.5) / n * (flow.MaximumV - flow.MinimumV);
                 positions[at + w] = settings.Height;
             }
         var package = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
@@ -81,8 +80,8 @@ public static class FlowMapBaker
             rgba[index * 4 + 3] = 255;
         }
         var header = new BakeFile.Header(BakeFile.BakeKind.FlowMap, 2, [n, n, 1], 1, 0, false, [1, 1, 0, 0],
-            [flow.WorldMinimumU, flow.WorldMinimumV, settings.Height],
-            [flow.WorldMaximumU - flow.WorldMinimumU, flow.WorldMaximumV - flow.WorldMinimumV, 0], scale,
+            [flow.MinimumU, flow.MinimumV, settings.Height],
+            [flow.MaximumU - flow.MinimumU, flow.MaximumV - flow.MinimumV, 0], scale,
             BakeFile.SourceHash(SourceDescription(graph, flowMap)));
         return new Result(PngWriter.Rgba8(n, n, rgba), BakeFile.Write(header, values), scale);
     }

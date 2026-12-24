@@ -55,6 +55,13 @@ inline auto unpackFluidCell(float cell) noexcept -> FluidCellState
 // copy of it on the GPU (LbWorldFieldPack.h).
 inline constexpr std::uint32_t kLbFluidReadByCpu = 1, kLbFluidReadByGpu = 2;
 
+// A Flow Map (model 4) stands still: once its grid was made for each of its readers, it has nothing more to do. The engine keeps
+// `served` and sets it after a step whose texture was whole (a streamed texture may come in later).
+inline auto fluid2DStandsStill(const Fluid2DSettings& settings, std::uint32_t readers, std::uint32_t served) noexcept -> bool
+{
+    return settings.model == 4 && (readers & ~served) == 0;
+}
+
 // The largest coarse grids. That of the CPU is read back and handed over each frame, so it is small. That of the GPU is
 // only copied there: 64 x 64 x 64 cells of a Fluid 3D, 256 x 256 of a Fluid 2D. The kernels FieldGrid and FieldGridGpu
 // have the same numbers (Fluid2D.lsl, Fluid3D.lsl), and the editor has those of the CPU (GpuFluidField.cs); a test compares them.

@@ -62,6 +62,16 @@
           "slot": -1
         },
         {
+          "name": "SourceMapSampler",
+          "engineName": "_SourceMapSampler_linear_clamp",
+          "slot": -1
+        },
+        {
+          "name": "SourceMap",
+          "engineName": "_SourceMap",
+          "slot": -1
+        },
+        {
           "name": "Grid",
           "engineName": "_Grid",
           "slot": -1
@@ -102,8 +112,8 @@
           "slot": -1
         },
         {
-          "name": "WorldForces",
-          "engineName": "_WorldForces",
+          "name": "Placement",
+          "engineName": "_Placement",
           "slot": -1
         },
         {
@@ -1352,7 +1362,7 @@
       "moduleVersion": 9,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuParticle.compute",
-      "textHash": "d8496828d1c7646b17cb4e06fba6cf0a4e6a520ab9c0ae7eaf5aecaef9c7b504",
+      "textHash": "caf0b55a1dde9222e05e1ff4f3be280d2294b5f43fdd0ca81062f081614ae721",
       "bindings": [
         {
           "name": "Particles",

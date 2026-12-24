@@ -137,9 +137,14 @@
           "slot": 5
         },
         {
+          "name": "SourceMap",
+          "engineName": "_SourceMap",
+          "slot": 6
+        },
+        {
           "name": "Parameters",
           "engineName": "Parameters",
-          "slot": 6
+          "slot": 7
         },
         {
           "name": "Grid",
@@ -182,8 +187,8 @@
           "slot": -1
         },
         {
-          "name": "WorldForces",
-          "engineName": "pc.WorldForces",
+          "name": "Placement",
+          "engineName": "pc.Placement",
           "slot": -1
         },
         {

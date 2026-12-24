@@ -180,6 +180,12 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const
     auto frame = Fluid2DFrame{};
 
     if (!makeFluid2DFrame(FluidSettings, gpuFrame.Delta, frame)) return;
+    const auto readers = FluidField ? FluidField->Readers.load() : 0u;
+    if (fluid2DStandsStill(FluidSettings, readers, FluidServed))
+    {
+        if (FluidField) FluidField->BeginStep(); // takes the read-back when it is there
+        return;
+    }
     FluidDiscardedDelta += frame.discardedDelta;
     auto firstUse = FluidFields.Num() != 7 || !FluidFields.IsValidIndex(0) || !FluidFields[0];
     if (firstUse)
@@ -325,6 +331,10 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const
                 break;
             case Fluid2DPass::InitializeWater:
                 break;
+            case Fluid2DPass::FlowMap:
+                AddLiberaFluidComputePass(graph, TShaderMapRef<FLiberaFluidFlowMapCS>(GetGlobalShaderMap(GMaxRHIFeatureLevel)), dispatch, uniforms,
+                    fields, output, FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.FlowMap"), worldFields, FluidTexture.GetReference());
+                break;
             case Fluid2DPass::RenderFields:
                 AddLiberaFluidComputePass(graph, renderFieldsShader, dispatch, uniforms, fields, fieldOutput,
                     FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.RenderFields"), worldFields);
@@ -353,6 +363,7 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const
             AddLiberaFluidComputePass(graph, shader, kLbFluid2DFieldGridDispatch, uniforms, fields, output,
                 FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.FieldGrid"), worldFields);
             FluidField->Enqueue(graph, free, cells, matrix);
+            if (bFluidTextureWhole.load() && frame.substeps != 0) FluidServed |= kLbFluidReadByCpu;
         }
         if (FluidField->ReadByGpu())
         {
@@ -360,6 +371,7 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const
             AddLiberaFluidComputePass(graph, shader, kLbFluid2DFieldGridGpuDispatch, uniforms, fields, output,
                 FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.FieldGridGpu"), worldFields);
             FluidField->GridMade(graph, cells, matrix);
+            if (bFluidTextureWhole.load() && frame.substeps != 0) FluidServed |= kLbFluidReadByGpu;
         }
     }
     for (auto index = 0; index < FluidFields.Num(); ++index)

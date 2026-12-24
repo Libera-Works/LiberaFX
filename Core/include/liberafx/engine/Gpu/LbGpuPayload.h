@@ -354,6 +354,7 @@ struct Fluid2D final {
     Id nodeId{};
     gpu::Fluid2DSettings settings{};
     std::string material; // builtin:fluid-alpha, builtin:fluid-water or builtin:fluid-fire (the model's)
+    std::string texture;  // model 4 (Flow Map): the engine asset that fills it
     double sizeScale = 100;
     bool automaticPlane = true;
     std::optional<MatrixRows> drawMatrix;

@@ -103,6 +103,7 @@ auto scopeAssets(const std::vector<std::uint8_t>& render, const std::vector<std:
         if (error) *error = "A GPU scope does not read: " + failure.message;
         return result;
     }
+    for (const auto& fluid : payload.fluids2D) list.add(EngineAssetKind::Texture, fluid.texture); // a Flow Map
     for (const auto& program : payload.programs) {
         for (const auto& resource : program.resources) list.add(EngineAssetKind::Texture, resource.path);
         for (const auto& topology : program.topologyDraws) list.addMaterials(topology.materials, topology.textures);

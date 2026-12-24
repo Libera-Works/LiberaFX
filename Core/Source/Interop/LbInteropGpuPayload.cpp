@@ -869,6 +869,9 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_string(LiberaGpuPayloadHandl
     case LIBERA_GPU_STRING_FLUID2D_MATERIAL:
         text = at(scope.fluids2D, index) ? &scope.fluids2D[index].material : nullptr;
         break;
+    case LIBERA_GPU_STRING_FLUID2D_TEXTURE:
+        text = at(scope.fluids2D, index) ? &scope.fluids2D[index].texture : nullptr;
+        break;
     case LIBERA_GPU_STRING_FLUID2D_FIELD_TAG:
         text = at(scope.fluids2D, index) ? tagOf(scope.fluids2D[index].field.tags) : nullptr;
         break;

@@ -244,22 +244,22 @@ internal static class LocalFieldTests
         finally { window.Close(); }
     }
 
-    // Flow Map Field: a texture Local Field, lowered at compile time into each reading particle's FlowMap2D resource.
+    // Flow Map Field: a Field like the others. For the engines it is a Fluid 2D that stands still, filled once from the texture (#455).
     private static void VerifyFlowMap(GraphWorkspaceViewModel factory, GraphNodeSnapshot spawn)
     {
         const string path = "Game/Textures/Wind";
-        GraphNodeSnapshot FlowMap(string texture) => Node(FlowMapFieldSchema.Kind, null) with
+        GraphNodeSnapshot FlowMap(string texture, params NodeParameterSnapshot[] more) => Node(FlowMapFieldSchema.Kind, null) with
         {
             Name = "Wind map",
             Parameters =
             [
                 new NodeParameterSnapshot("assetPath", "string", JsonSerializer.SerializeToElement(texture)),
-                new NodeParameterSnapshot("worldMinimum", "vector2", JsonSerializer.SerializeToElement(new[] { -5.0, -5.0 })),
-                new NodeParameterSnapshot("worldMaximum", "vector2", JsonSerializer.SerializeToElement(new[] { 5.0, 5.0 }))
+                new NodeParameterSnapshot("worldMinimum", "vector2", JsonSerializer.SerializeToElement(new[] { -5.0, -1.0 })),
+                new NodeParameterSnapshot("worldMaximum", "vector2", JsonSerializer.SerializeToElement(new[] { 5.0, 3.0 })), .. more
             ]
         };
         var flow = FlowMap(path);
-        var consumer = Consumer(factory, LiberaFx.Converter.Gpu.Fields.FieldProviders.FlowMap[0], (flow.Id, "wind"));
+        var consumer = Reader(factory, "@Velocity = worldField(\"Wind map:velocity\", @Position);");
         var groupId = Guid.NewGuid();
         GraphSnapshot Document(GraphNodeSnapshot map, GraphNodeSnapshot reader) =>
             new GraphSnapshot([spawn, LocalFieldTestGraphs.Container(map), Spawnable("A", new GraphSnapshot([reader], [])) with { Id = groupId }],
@@ -267,30 +267,34 @@ internal static class LocalFieldTests
         var document = Document(flow, consumer);
 
         var tree = LocalFieldScopes.Build(document, "Root");
-        Require(tree.Fields.Single().Node.Id == flow.Id && tree.Children.Single().VisibleFields().Single().Field.Node.Id == flow.Id,
-            "A Flow Map Field is a Local Field of its scope, visible to child scopes.");
+        Require(tree.Fields.Single().Node.Id == flow.Id, "A Flow Map Field is a Local Field of its scope.");
         var package = SpawnableGroupPackage.Compile(document);
         var lowered = GpuParticleEditorService.ReadState(package.Templates.Single().GpuContainers.Single());
-        var resource = lowered.Program.Resources.SingleOrDefault(item => item.Id == "wind");
-        Require(resource is { Kind: LiberaFx.Converter.Gpu.ResourceKind.FlowMap2D, FlowMap: { WorldMinimumU: -5, WorldMaximumV: 5 } } &&
-            lowered.ResourceAssetPaths["wind"] == path && lowered.Program.Fields is null &&
-            lowered.Program.Kernels.SelectMany(kernel => kernel.Nodes).Any(node => node.Op == LiberaFx.Converter.Gpu.GpuOp.SampleFlowMap && node.Resource == "wind") &&
-            !lowered.Program.Kernels.SelectMany(kernel => kernel.Nodes).Any(node => node.Op == LiberaFx.Converter.Gpu.GpuOp.SampleField),
-            "The child's field becomes a FlowMap2D resource 'wind' with the texture and world rectangle, read by Sample Flow Map.");
-        var scaled = SpawnableGroupPackage.Compile(Document(flow with
+        Require(lowered.Program.Resources.Count == 0 && lowered.Program.Fields is null, "The reader of a Flow Map takes no texture slot.");
+        JsonElement Only(GraphSnapshot graph)
         {
-            Parameters = [.. flow.Parameters!, new NodeParameterSnapshot("scale", "float", JsonSerializer.SerializeToElement(2.5))]
-        }, consumer));
-        var scaledNodes = GpuParticleEditorService.ReadState(scaled.Templates.Single().GpuContainers.Single()).Program.Kernels.SelectMany(kernel => kernel.Nodes).ToArray();
-        Require(scaledNodes.Any(node => node.Op == LiberaFx.Converter.Gpu.GpuOp.Constant && node.Value.SequenceEqual([2.5])) &&
-            scaledNodes.Any(node => node.Op == LiberaFx.Converter.Gpu.GpuOp.Mul && node.Inputs.Any(input => scaledNodes.Any(n => n.Id == input && n.Op == LiberaFx.Converter.Gpu.GpuOp.SampleFlowMap))) &&
-            !lowered.Program.Kernels.SelectMany(kernel => kernel.Nodes).Any(node => node.Op == LiberaFx.Converter.Gpu.GpuOp.Mul && node.Id.EndsWith(".flowMapScale")),
-            "A Flow Map Field's Scale multiplies the sampled flow (Scale 1 adds nothing).");
-        using (var payload = JsonDocument.Parse(package.Templates.Single().GpuPrograms))
-            Require(!payload.RootElement.TryGetProperty("ancestorProducers", out _), "A lowered flow map needs no runtime ancestor lookup.");
-        Require(Throws(() => SpawnableGroupPackage.Compile(Document(FlowMap(""), consumer))), "A Flow Map Field without a texture is an error.");
-        var rootReadsChild = new GraphSnapshot([spawn, Consumer(factory, LiberaFx.Converter.Gpu.Fields.FieldProviders.FlowMap[0], (flow.Id, "wind")),
-            Spawnable("A", new GraphSnapshot([LocalFieldTestGraphs.Container(flow)], []))], []) { AutoDestroyWhenIdle = false };
+            using var payload = JsonDocument.Parse(SpawnableGroupPackage.Compile(graph).RootGpuPrograms);
+            var fluids = payload.RootElement.GetProperty("fluidPrograms");
+            Require(fluids.GetArrayLength() == 1, "A Flow Map that is read makes one fluid.");
+            return fluids[0].Clone();
+        }
+        var fluid = Only(document);
+        Require(fluid.GetProperty("settings").GetProperty("model").GetString() == "FlowMap" && fluid.GetProperty("texture").GetString() == path &&
+            fluid.GetProperty("settings").GetProperty("width").GetInt32() == FlowMapFluid.DefaultCells && fluid.GetProperty("settings").GetProperty("domainWidth").GetDouble() == 10 &&
+            fluid.GetProperty("settings").GetProperty("domainHeight").GetDouble() == 4 && fluid.GetProperty("settings").GetProperty("sourceVelocityX").GetDouble() == 1 &&
+            fluid.TryGetProperty("fieldGrid", out _), "It has the texture, its rectangle and a grid for its readers.");
+        fluid = Only(Document(FlowMap(path, new NodeParameterSnapshot("scale", "float", JsonSerializer.SerializeToElement(2.5)),
+            new NodeParameterSnapshot("cells", "int", JsonSerializer.SerializeToElement(64))), consumer));
+        Require(fluid.GetProperty("settings").GetProperty("sourceVelocityX").GetDouble() == 2.5 && fluid.GetProperty("settings").GetProperty("sourceVelocityY").GetDouble() == 2.5 &&
+            fluid.GetProperty("settings").GetProperty("width").GetInt32() == 64, "Scale is the speed that full red or green means, and Cells the size of the grid.");
+        var idle = Reader(factory, "@Velocity = float3(0,1,0);");
+        using (var payload = JsonDocument.Parse(SpawnableGroupPackage.Compile(Document(FlowMap(""), idle)) is { RootGpuPrograms.Length: > 0 } unread
+            ? unread.RootGpuPrograms : "{}"u8.ToArray()))
+            Require(!payload.RootElement.TryGetProperty("fluidPrograms", out var none) || none.GetArrayLength() == 0,
+                "A Flow Map that nobody reads costs nothing and needs no texture.");
+        Require(Throws(() => SpawnableGroupPackage.Compile(Document(FlowMap(""), consumer))), "A Flow Map Field that is read needs a texture.");
+        var rootReadsChild = new GraphSnapshot([spawn, consumer, Spawnable("A", new GraphSnapshot([LocalFieldTestGraphs.Container(flow)], []))], [])
+        { AutoDestroyWhenIdle = false };
         Require(Throws(() => SpawnableGroupPackage.Compile(rootReadsChild)), "The root cannot read a child scope's Flow Map Field.");
 
         var history = new UndoRedoManager();
@@ -306,6 +310,17 @@ internal static class LocalFieldTests
     }
 
     private static GraphNodeSnapshot Snapshot(GraphWorkspaceViewModel graph, Guid id) => LocalFieldTestGraphs.Find(graph, id);
+
+    private static GraphNodeSnapshot Reader(GraphWorkspaceViewModel graph, string update)
+    {
+        graph.EnterScopeGraph([]);
+        var reader = GpuParticleEditorService.Create(graph, 420, 80);
+        GpuParticleEditorService.Apply(graph, reader.Id, [new() { Action = "capacity", Capacity = 1 },
+            new() { Action = "text", KernelId = "spawn", Text =
+                "@Position = float3(0,0,0); @Velocity = float3(0,0,0); @Lifetime = 100; @Size = float2(.1,.1); @Color = float4(1,1,1,1);" },
+            new() { Action = "text", KernelId = "update", Text = update }], requireValid: false);
+        return Snapshot(graph, reader.Id);
+    }
 
     private static GraphNodeSnapshot Consumer(GraphWorkspaceViewModel graph, params (Guid Producer, string Name)[] fields) =>
         Consumer(graph, LiberaFx.Converter.Gpu.Fields.FieldProviders.Fluid2D[0], fields);

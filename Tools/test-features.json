@@ -2931,7 +2931,7 @@
         "Tests/LocalFieldTestGraphs.cs",
         "Editor/Models/Graph/LocalFieldScopes.cs",
         "Editor/Models/Graph/FlowMapFieldSchema.cs",
-        "Converter/Cpu/FlowMapFieldLowering.cs",
+        "Converter/Cpu/FlowMapFluid.cs",
         "Editor/Services/Gpu/GpuFlowVisualization.cs",
         "Editor/Views/Graph/LocalFieldView.cs",
         "Editor/Views/Gpu/GpuWorkspaceView.LocalField.cs",

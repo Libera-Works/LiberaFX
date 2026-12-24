@@ -133,7 +133,7 @@ internal static partial class Program
         });
         Run("water and combustion model contracts", () =>
         {
-            foreach (var model in Enum.GetValues<Fluid2DModel>())
+            foreach (var model in Fluid2DPresets.Models)
             {
                 var settings = new Fluid2DSettings { Model = model, Width = 24, Height = 40,
                     DomainWidth = 10, DomainHeight = 10, MaximumSubsteps = 16, InitialWaterDepth = .25f };

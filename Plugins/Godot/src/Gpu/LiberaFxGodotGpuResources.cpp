@@ -161,6 +161,57 @@ auto verifyEmitterOwnership() -> bool
     });
 }
 
+auto uploadFlowMap(RenderingDevice& device, const Ref<Texture2D>& texture, RID& rid, std::uint64_t& bytesUsed, String& error) -> Result
+{
+    const auto width = texture->get_width();
+    const auto height = texture->get_height();
+    if (width <= 0 || height <= 0 || width > 4096 || height > 4096) {
+        return fail(error, "Invalid Godot GPU FlowMap dimensions");
+    }
+    const auto bytes = static_cast<std::uint64_t>(width) * height * 16;
+    if (bytes + bytesUsed > kLbMaxFlowBytes) {
+        return fail(error, "Godot GPU FlowMap storage budget exceeded", Result::InsufficientWork);
+    }
+    auto image = texture->get_image();
+    if (image.is_null() || image->is_empty() || image->get_width() != width || image->get_height() != height) {
+        return fail(error, "Godot GPU FlowMap requires a readable Texture2D image", Result::InvalidArgument);
+    }
+    auto copy = image->duplicate();
+    auto* linear = Object::cast_to<Image>(copy.ptr());
+    if (!linear || (linear->is_compressed() && linear->decompress() != OK)) {
+        return fail(error, "Could not decompress Godot GPU FlowMap", Result::UnsupportedBinary);
+    }
+    linear->clear_mipmaps();
+    linear->convert(Image::FORMAT_RGBAF);
+    auto samples = linear->get_data();
+    if (static_cast<std::uint64_t>(samples.size()) != bytes) {
+        return fail(error, "Could not stage Godot GPU FlowMap texels", Result::InsufficientWork);
+    }
+    for (auto pixel = std::uint64_t{}; pixel < bytes / 16; ++pixel) {
+        const auto* input = samples.ptr() + pixel * 16;
+        if (!std::isfinite(floatWord(input)) || !std::isfinite(floatWord(input + 4))) {
+            return fail(error, "Godot GPU FlowMap contains nonfinite RG data", Result::NonFinite);
+        }
+    }
+    auto format = Ref<RDTextureFormat>{};
+    format.instantiate();
+    format->set_format(RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT);
+    format->set_width(width); format->set_height(height); format->set_depth(1);
+    format->set_array_layers(1); format->set_mipmaps(1);
+    format->set_texture_type(RenderingDevice::TEXTURE_TYPE_2D);
+    format->set_usage_bits(RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT);
+    auto view = Ref<RDTextureView>{};
+    view.instantiate();
+    auto data = TypedArray<PackedByteArray>{};
+    data.append(samples);
+    rid = device.texture_create(format, view, data);
+    if (!rid.is_valid()) {
+        return fail(error, "Could not upload Godot GPU FlowMap texture", Result::NotReady);
+    }
+    bytesUsed += bytes;
+    return Result::Ok;
+}
+
 auto uploadFlowMaps(RenderingDevice& device, EmitterConfig& emitter, std::array<RID, kLbMaxFlowResources>& flowMaps,
     std::vector<RID>& owned, std::uint64_t& bytesUsed, String& error) -> Result
 {
@@ -170,52 +221,8 @@ auto uploadFlowMaps(RenderingDevice& device, EmitterConfig& emitter, std::array<
         if (texture.is_null()) {
             continue;
         }
-        const auto width = texture->get_width();
-        const auto height = texture->get_height();
-        if (width <= 0 || height <= 0 || width > 4096 || height > 4096) {
-            return fail(error, "Invalid Godot GPU FlowMap dimensions");
-        }
-        const auto bytes = static_cast<std::uint64_t>(width) * height * 16;
-        if (bytes + bytesUsed > kLbMaxFlowBytes) {
-            return fail(error, "Godot GPU FlowMap storage budget exceeded", Result::InsufficientWork);
-        }
-        auto image = texture->get_image();
-        if (image.is_null() || image->is_empty() || image->get_width() != width || image->get_height() != height) {
-            return fail(error, "Godot GPU FlowMap requires a readable Texture2D image", Result::InvalidArgument);
-        }
-        auto copy = image->duplicate();
-        auto* linear = Object::cast_to<Image>(copy.ptr());
-        if (!linear || (linear->is_compressed() && linear->decompress() != OK)) {
-            return fail(error, "Could not decompress Godot GPU FlowMap", Result::UnsupportedBinary);
-        }
-        linear->clear_mipmaps();
-        linear->convert(Image::FORMAT_RGBAF);
-        auto samples = linear->get_data();
-        if (static_cast<std::uint64_t>(samples.size()) != bytes) {
-            return fail(error, "Could not stage Godot GPU FlowMap texels", Result::InsufficientWork);
-        }
-        for (auto pixel = std::uint64_t{}; pixel < bytes / 16; ++pixel) {
-            const auto* input = samples.ptr() + pixel * 16;
-            if (!std::isfinite(floatWord(input)) || !std::isfinite(floatWord(input + 4))) {
-                return fail(error, "Godot GPU FlowMap contains nonfinite RG data", Result::NonFinite);
-            }
-        }
-        auto format = Ref<RDTextureFormat>{};
-        format.instantiate();
-        format->set_format(RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT);
-        format->set_width(width); format->set_height(height); format->set_depth(1);
-        format->set_array_layers(1); format->set_mipmaps(1);
-        format->set_texture_type(RenderingDevice::TEXTURE_TYPE_2D);
-        format->set_usage_bits(RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT);
-        auto view = Ref<RDTextureView>{};
-        view.instantiate();
-        auto data = TypedArray<PackedByteArray>{};
-        data.append(samples);
-        const auto rid = device.texture_create(format, view, data);
-        if (!rid.is_valid()) {
-            return fail(error, "Could not upload Godot GPU FlowMap texture", Result::NotReady);
-        }
-        bytesUsed += bytes;
+        auto rid = RID{};
+        if (const auto uploaded = uploadFlowMap(device, texture, rid, bytesUsed, error); uploaded != Result::Ok) return uploaded;
         owned.push_back(rid);
         flowMaps[slot] = rid;
         texture.unref();

@@ -76,7 +76,7 @@ public static class LocalFieldScopes
 
     /// <summary>The field outputs a Local Field provider publishes.</summary>
     public static IReadOnlyList<LiberaFx.Converter.Gpu.Fields.FieldProviderOutput> Outputs(GraphNodeKind kind) =>
-        FlowMapFieldSchema.Is(kind) ? LiberaFx.Converter.Gpu.Fields.FieldProviders.FlowMap
+        FlowMapFieldSchema.Is(kind) ? [] // read as a Field only
         : GpuParticleEditorService.IsFluid3D(kind) ? LiberaFx.Converter.Gpu.Fields.FieldProviders.Fluid3D
         : LiberaFx.Converter.Gpu.Fields.FieldProviders.Fluid2D;
 

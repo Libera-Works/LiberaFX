@@ -153,6 +153,8 @@ auto verifyEmitterOwnership() -> bool;
 
 // Flow maps become immutable RGBA32F textures sampled bilinearly by the interpreter (the red and
 // green channels; signed normalized like every engine). Unused slots stay invalid.
+// The texels of a texture as RGBA32F (at most 4096 x 4096), which the caller owns.
+auto uploadFlowMap(RenderingDevice& device, const Ref<Texture2D>& texture, RID& rid, std::uint64_t& bytesUsed, String& error) -> Result;
 auto uploadFlowMaps(RenderingDevice& device, EmitterConfig& emitter, std::array<RID, kLbMaxFlowResources>& flowMaps,
     std::vector<RID>& owned, std::uint64_t& bytesUsed, String& error) -> Result;
 

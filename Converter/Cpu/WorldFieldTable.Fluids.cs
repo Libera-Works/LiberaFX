@@ -12,7 +12,7 @@ public sealed partial record WorldFieldTable
     public const string FluidRowKind = "WorldFieldFluidRow";
     public const string FluidPort = "field", FluidStrengthParameter = "fieldStrength";
 
-    public static bool IsFluid(string kind) => kind is "Fluid2D" or "Fluid3D" or FluidRowKind;
+    public static bool IsFluid(string kind) => kind is "Fluid2D" or "Fluid3D" or "FlowMapField" or FluidRowKind;
 
     /// <summary>The internal tag that joins a fluid with its row.</summary>
     public static string FluidTag(Guid fluid) => $"{LiberaTag.InternalRoot}.fluid.{fluid:N}";

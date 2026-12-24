@@ -3,7 +3,9 @@ using System.Text.Json.Serialization;
 
 namespace LiberaFx.Converter.Gpu;
 
-public enum Fluid2DModel { Smoke, FreeSurface, ShallowWater, Combustion }
+/// <summary>FlowMap: nothing moves; the velocity comes from a texture, once (FlowMapFluid). Source Velocity is what full red and
+/// full green mean, and Source Density is everywhere. No card offers it.</summary>
+public enum Fluid2DModel { Smoke, FreeSurface, ShallowWater, Combustion, FlowMap }
 
 public sealed record Fluid2DSettings
 {
@@ -72,7 +74,7 @@ public enum Fluid2DField
 public enum Fluid2DPass
 {
     Clear, AdvectVelocity, ApplyForces, Divergence, Jacobi, ProjectVelocity, AdvectDye, Publish, RenderDye,
-    InitializeWater, ShallowWater, RenderFields, RenderColor
+    InitializeWater, ShallowWater, RenderFields, RenderColor, FlowMap
 }
 
 public sealed record Fluid2DResource(string Id, string Kind, string Format, uint Width, uint Height, ulong Bytes);
@@ -184,6 +186,7 @@ public static class Fluid2DCompiler
     public static IReadOnlyList<Fluid2DDispatch> Step(Fluid2DSettings settings)
     {
         Validate(settings);
+        if (settings.Model == Fluid2DModel.FlowMap) return [new(Fluid2DPass.FlowMap, Write0: Fluid2DField.Velocity, Write1: Fluid2DField.Dye)];
         if (settings.Model == Fluid2DModel.ShallowWater)
             return new Fluid2DDispatch[]
             {

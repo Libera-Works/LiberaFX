@@ -22,6 +22,7 @@
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/shader.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
+#include <godot_cpp/classes/texture2d.hpp>
 #include <godot_cpp/classes/texture2drd.hpp>
 #include <godot_cpp/classes/thread.hpp>
 #include <godot_cpp/classes/viewport.hpp>
@@ -57,7 +58,9 @@ using liberafx::gpu::Fluid2DPlan;
 using liberafx::gpu::Fluid2DSettings;
 using liberafx::gpu::Fluid2DUniforms;
 
-constexpr auto kLbPassCount = 15u; // Fluid2DPass order, FieldGridGpu last
+constexpr auto kLbPassCount = 16u; // Fluid2DPass order, FlowMap last
+// The generated GLSL of the module: resources 0 to 5, the texture of a Flow Map, the constants.
+constexpr auto kLbSourceMapBinding = 6, kLbUniformBinding = 7;
 constexpr auto kLbFieldCount = 7u;
 constexpr auto kLbUniformBytes = sizeof(Fluid2DUniforms);
 constexpr auto kLbMaximumActiveFluids = 16u;
@@ -82,6 +85,8 @@ struct FluidResources final {
     RID fieldOutput;
     RID colorOutput;
     RID uniforms;
+    RID sourceMap; // the texture of a Flow Map (model 4), owned
+    std::shared_ptr<std::uint32_t> served = std::make_shared<std::uint32_t>(0); // render thread: its readers whose grid was made
     // Pushing Fields (world-layers.md §4.6, #191): the packed World Fields, worldFieldCapacity words; the
     // empty stand-in (dummy) until a frame has words. reserveWorldFields makes it the first frame's size and
     // grows it geometrically, rebuilding the sets. worldFieldWords: the newest frame's count (main thread).
@@ -115,7 +120,7 @@ public:
     auto initialize(String& detail) -> Result;
 
     auto allocate(const Fluid2DSettings& settings, const Fluid2DPlan& plan,
-        FluidResources& output, String& error) -> Result;
+        FluidResources& output, String& error, const Ref<Texture2D>& texture = {}) -> Result;
 
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
     auto testReadFields(const FluidResources& resources, std::uint64_t fieldBytes,
@@ -184,7 +189,7 @@ private:
     auto initializeOnRenderThread(String& detail) -> Result;
 
     auto allocateOnRenderThread(const Fluid2DSettings& settings, const Fluid2DPlan& plan,
-        FluidResources& resources, String& detail) -> Result;
+        const Ref<Texture2D>& texture, FluidResources& resources, String& detail) -> Result;
 
     void dispatchOnRenderThread(const FluidResources& resources, const Fluid2DSettings& settings,
         const Fluid2DPlan& plan, const Fluid2DFrame& frame, const PackedByteArray& worldFields,
@@ -209,7 +214,10 @@ private:
     RenderingDevice* device_ = nullptr; // The renderer owns the global device.
     std::array<RID, kLbPassCount> shaders_{};
     std::array<RID, kLbPassCount> pipelines_{};
-    RID dummy_;};
+    RID dummy_;
+    RID sampler_;
+    RID dummyMap_;
+};
 
 // #123: the one initialized bridge (compiled pipelines) all Fluid 2D renderers share; created on first need
 // or by LiberaFxFluidPool.prewarm, released at extension uninitialize. Main thread.

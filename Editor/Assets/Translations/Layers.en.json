@@ -122,6 +122,7 @@
   "LocalField.FlowMap.Minimum": "World minimum (U, V)",
   "LocalField.FlowMap.Maximum": "World maximum (U, V)",
   "LocalField.FlowMap.Scale": "Scale (m/s at full)",
+  "LocalField.FlowMap.Cells": "Cells of a side (8 to 256)",
   "LocalField.FlowMap.BakeField": "Bake from World Field",
   "LocalField.FlowMap.BakeTime": "Bake at time (s)",
   "LocalField.FlowMap.BakeHeight": "Bake plane height",

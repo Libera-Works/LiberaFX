@@ -2,6 +2,9 @@ namespace LiberaFx.Converter.Gpu;
 
 public static class Fluid2DPresets
 {
+    /// <summary>What a Fluid 2D node can be. A Flow Map comes from its own node (FlowMapFluid).</summary>
+    public static IReadOnlyList<Fluid2DModel> Models { get; } = [.. Enum.GetValues<Fluid2DModel>().Where(model => model != Fluid2DModel.FlowMap)];
+
     public static string RendererMaterial(Fluid2DModel model) => model switch
     {
         Fluid2DModel.FreeSurface or Fluid2DModel.ShallowWater => "builtin:fluid-water",

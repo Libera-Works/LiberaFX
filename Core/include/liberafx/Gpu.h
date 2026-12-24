@@ -169,7 +169,8 @@ enum {
     /* #327 (docs/design/shared-contracts.md 8.8): program, index = node pack */
     LIBERA_GPU_STRING_NODE_PACK = 23,
     LIBERA_GPU_STRING_NODE_PACK_EXPORTED = 24,       /* its version when the effect was exported */
-    LIBERA_GPU_STRING_NODE_PACK_RUNNING = 25         /* its version in this game's shaders */
+    LIBERA_GPU_STRING_NODE_PACK_RUNNING = 25,        /* its version in this game's shaders */
+    LIBERA_GPU_STRING_FLUID2D_TEXTURE = 26           /* index = Fluid 2D: the asset that fills a Flow Map (#455), or empty */
 };
 /* Values (libera_gpu_payload_values), with their element type. */
 enum {

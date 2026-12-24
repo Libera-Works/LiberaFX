@@ -337,10 +337,10 @@ bool ULiberaGpuEffectRuntime::SetEffect(ULiberaGpuEffectAsset* newEffect)
 }
 
 bool ULiberaGpuEffectRuntime::SetFluid2D(const liberafx::gpu::Fluid2DSettings& settings,
-    float sizeScale, const FMatrix44f& localToWorld, bool visible, bool automaticPlane, const FMatrix44f& effectToHost)
+    float sizeScale, const FMatrix44f& localToWorld, bool visible, bool automaticPlane, const FMatrix44f& effectToHost, UTexture2D* texture)
 {
     check(IsInGameThread());
-    if (!liberafx::gpu::validFluid2DSettings(settings) || !FMath::IsFinite(sizeScale) ||
+    if (!liberafx::gpu::validFluid2DSettings(settings) || (settings.model == 4 && !texture) || !FMath::IsFinite(sizeScale) ||
         sizeScale <= 0 || sizeScale > 10000 || !IsFiniteAffineDrawTransform(localToWorld) ||
         !IsFiniteAffineDrawTransform(effectToHost))
     {
@@ -357,6 +357,7 @@ bool ULiberaGpuEffectRuntime::SetFluid2D(const liberafx::gpu::Fluid2DSettings& s
     FluidConfiguration->bVisible = visible;
     FluidConfiguration->bAutomaticPlane = automaticPlane;
     FluidConfiguration->EffectToHost = effectToHost;
+    FluidConfiguration->Texture = TStrongObjectPtr<UTexture2D>(texture);
     LastError.Reset();
     return true;
 }
@@ -376,6 +377,7 @@ bool ULiberaGpuEffectRuntime::SetFluidPresentation(const FMatrix44f& localToWorl
     if (effectToHost) FluidConfiguration->EffectToHost = *effectToHost;
     if (State)
     {
+        if (const auto* texture = FluidConfiguration->Texture.Get()) State->bFluidTextureWhole.store(texture->IsFullyStreamedIn());
         auto state = State;
         auto nextTransform = localToWorld;
         ENQUEUE_RENDER_COMMAND(LiberaGpuFluidPresentation)(
@@ -856,6 +858,11 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
         state->bFluid2D = true;
         state->FluidSettings = FluidConfiguration->Settings;
         state->FluidSizeScale = FluidConfiguration->SizeScale;
+        if (auto* texture = FluidConfiguration->Texture.Get())
+        {
+            state->FluidTexture = texture->TextureReference.TextureReferenceRHI;
+            state->bFluidTextureWhole.store(texture->IsFullyStreamedIn());
+        }
         state->FluidLocalToWorld = FluidConfiguration->LocalToWorld;
         state->FluidEffectToHost = FluidConfiguration->EffectToHost;
         state->bFluidVisible = FluidConfiguration->bVisible && FluidConfiguration->bAutomaticPlane;

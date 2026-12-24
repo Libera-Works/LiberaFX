@@ -89,6 +89,7 @@ void WarmFluidPipelines(FRHICommandListImmediate& commandList, bool fluid2D, boo
         WarmComputePipeline<FLiberaFluidRenderColorCS>(commandList);
         WarmComputePipeline<FLiberaFluidFieldGridCS>(commandList);
         WarmComputePipeline<FLiberaFluidFieldGridGpuCS>(commandList);
+        WarmComputePipeline<FLiberaFluidFlowMapCS>(commandList);
     }
     if (fluid3D)
     {

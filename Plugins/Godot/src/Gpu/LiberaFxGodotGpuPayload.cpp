@@ -337,6 +337,12 @@ auto readGpuScope(const Bytes& containers, const Bytes& manifest, const Bytes& r
         program.settings = fluid.settings;
         program.sizeScale = static_cast<float>(fluid.sizeScale);
         program.automaticPlane = fluid.automaticPlane;
+        if (!fluid.texture.empty())
+        {
+            program.texture = lookup(textures, fluid.texture);
+            if (program.texture.is_null())
+                return fail(error, "No Texture2D for the Flow Map texture " + String::utf8(fluid.texture.c_str()), Result::NotReady);
+        }
         program.fluidField = fluidField(fluid.field);
         if (fluid.drawMatrix)
         {

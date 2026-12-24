@@ -382,7 +382,7 @@ internal static class Fluid2DAuthoringTests
 
     private static void VerifyModelsAndDrawBindings()
     {
-        foreach (var model in Enum.GetValues<Fluid2DModel>())
+        foreach (var model in Fluid2DPresets.Models)
         {
             var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
             var (fluidGraph, producer) = LocalFieldTestGraphs.AddFluid(graph);
@@ -645,7 +645,7 @@ internal static class Fluid2DAuthoringTests
         try
         {
             foreach (var id in new[] { "en", "ja" })
-            foreach (var model in Enum.GetValues<Fluid2DModel>())
+            foreach (var model in Fluid2DPresets.Models)
             {
                 text.SelectedLanguage = text.Languages.Single(item => item.Id == id);
                 var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
