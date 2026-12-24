@@ -88,9 +88,9 @@ title: 用語集
 | ドローコール / バッチ化 / インスタンシング | ドローコールは GPU への描画命令です。バッチ化は互換性のある描画処理をまとめること、インスタンシングは同じメッシュを位置などの対応する値だけ変えてまとめて描くことです。マテリアルや透明物の描画順によっては、まとめられません。 |
 | リボン / 点の履歴 | リボンは点列を結んだ帯状の形です。点の履歴は入力位置を時間に沿って記録するため、動かした位置の軌跡を作れます。[リボンレンダラー](ribbon-renderer.md)が点列を描画用の三角形に変換します。 |
 | Target・レンダーターゲットのスロット | レンダラーはどれも Target に描きます。目に見える画面の Framebuffer か、プロジェクトで名前を付けた画面バッファー（Distortion などのスロット）である Render Texture です。Render Texture はポストプロセスが読みます。[Render Target](render-targets.md)を参照してください。 |
-| Draw Order・Draw Stack | エフェクトのレンダラーカードを描く順番です。ドキュメントのカード画面にある Draw Order カードから Draw Stack を開き、スコープ（エフェクト本体と各 Spawnable Group）ごとのリストでレンダラーをドラッグして並べます。リストの上ほど先に（奥に）描かれます。[描画順](draw-order.md)を参照してください。 |
-| Sort Group・Global Order | Sort Group は、1 つのスコープのレンダラーをまとめて、ほかのエフェクトに対して一緒に並べる単位です。Global Order（−128 ～ 127）が大きいほど、距離に関係なく手前に描かれます。グループの中は Draw Stack の順番に従います。[描画順](draw-order.md)を参照してください。 |
-| バウンズ（Bounds） | レンダラーの描画が収まる箱です。エンジンはこれでカリングと並べ替えをします。レンダラーカードごとに**自動**（エンジンが描いたインスタンスを測り、余白を足す）か**固定ボックス**（中心と半サイズを、スコープのオーナーの空間でメートル指定）を選びます。GPU のレンダラーは常に固定です。[描画順](draw-order.md#bounds)を参照してください。 |
+| Draw Order・Draw Stack | エフェクトのレンダラーカードを描く順番です。ドキュメントのカード画面にある Draw Order カードから Draw Stack を開き、スコープ（エフェクト本体と各 Spawnable Group）ごとのリストでレンダラーをドラッグして並べます。リストの上ほど先に（奥に）描かれます。[Draw Order](draw-order.md)を参照してください。 |
+| Sort Group・Global Order | Sort Group は、1 つのスコープのレンダラーをまとめて、ほかのエフェクトに対して一緒に並べる単位です。Global Order（−128 ～ 127）が大きいほど、距離に関係なく手前に描かれます。グループの中は Draw Stack の順番に従います。[Draw Order](draw-order.md)を参照してください。 |
+| バウンズ（Bounds） | レンダラーの描画が収まる箱です。エンジンはこれでカリングと並べ替えをします。レンダラーカードごとに**自動**（エンジンが描いたインスタンスを測り、余白を足す）か**固定ボックス**（中心と半サイズを、スコープのオーナーの空間でメートル指定）を選びます。GPU のレンダラーは常に固定です。[Draw Order](draw-order.md#bounds)を参照してください。 |
 
 <span id="world"></span>
 
@@ -123,7 +123,7 @@ title: 用語集
 | Spawn / Update / ビルボード | GPU の **Spawn** はパーティクルの初期値を決め、**Update** が時間とともに値を変えます。**RenderSprite** はパーティクルを平面として描き、各ビューへの向きは Render Graph で決めます。GPU の Spawn はパーティクルの初期化で、Spawnable Group がインスタンスを作る処理とは別です。 |
 | シェーダー | GPU で実行するコードで、出力したソースだけではエフェクトは再生できません。 |
 
-2つの編集画面は[GPU パーティクル制作](gpu-particles.md)で紹介しています。
+2つの編集画面は[GPU Particle](gpu-particles.md)で紹介しています。
 
 <span id="cpu"></span>
 
@@ -137,7 +137,7 @@ title: 用語集
 | Target / Home / Spring / Arrive | パーティクルが覚える目標（Target、Target Color）と生まれた位置（Home）。Spring は減衰付きのバネのように目標へ引き、Arrive は決めた時間に目標へ到着させます。[Goal](particle-goals.md) を参照。 |
 | Constraint Solver / InvMass | ◆ トポロジーでつながった粒（Stretch と、必要なら Bend のつながり）の距離を保つ、CPU パーティクルの Constraint のいちばん下に置くカード。GPU パーティクルでは同じソルバーを Constraints カードで使います。ロープ・鎖・布を作れます。InvMass（質量の逆数、既定 1）は粒の動きやすさで、0 なら固定されます。[Constraint](constraints.md) を参照。 |
 
-対応ノード、やり取りの規則、制限は[CPU パーティクル制作](cpu-particles.md)を参照してください。
+対応ノード、やり取りの規則、制限は[CPU Particle](cpu-particles.md)を参照してください。
 
 <span id="editor"></span>
 

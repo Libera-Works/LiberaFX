@@ -61,7 +61,7 @@ You build an effect by connecting these seven parts.
 <div class="doc-card-grid" markdown="1">
 <div class="doc-card" markdown="1">
 
-[Particle](cpu-particles.md)
+[Particle](particle.md)
 {: .doc-card-title}
 
 Emit particles and move them. CPU for fine control, GPU for very many.
@@ -75,11 +75,14 @@ Emit particles and move them. CPU for fine control, GPU for very many.
 </div>
 <div class="doc-card" markdown="1">
 
-[Attribute](point-sets.md)
+[Attribute](attribute.md)
 {: .doc-card-title}
 
 Points and their values. Take points from meshes, splines and letters, and hand them to the other domains.
 {: .doc-card-desc}
+
+[Point Set](point-sets.md)
+{: .doc-card-links}
 
 </div>
 <div class="doc-card" markdown="1">
@@ -122,7 +125,7 @@ Keep joined points at their distance: ropes, cloth, chains that break.
 </div>
 <div class="doc-card" markdown="1">
 
-[Procedural](procedural-resources.md)
+[Procedural](procedural.md)
 {: .doc-card-title}
 
 Make meshes, textures and materials with nodes.

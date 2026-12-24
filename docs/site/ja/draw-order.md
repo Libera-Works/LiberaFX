@@ -1,10 +1,10 @@
 ---
-title: 描画順
+title: Draw Order
 ---
 
-[ホーム](index.md) · [CPU パーティクル](cpu-particles.md) · [GPU パーティクル](gpu-particles.md) · [Direct Draw](direct-draw.md) · [Render Target](render-targets.md)
+[ホーム](index.md) · [CPU Particle](cpu-particles.md) · [GPU Particle](gpu-particles.md) · [Direct Draw](direct-draw.md) · [Render Target](render-targets.md)
 
-# 描画順
+# Draw Order
 
 > **対象：** エフェクトアーティスト・デザイナー向け — エフェクトの中でどのレンダラーから描くか（煙の手前に火花、その手前に閃光）と、ほかのエフェクトとの前後関係を決めます。
 
@@ -22,7 +22,7 @@ title: 描画順
 
 ルートのカード画面の下端に、横長の **Draw** カードがあります。
 描画はフローの最後の段階なので、Effect Graph カードから矢印がつながっています。
-その左半分が **Draw Order** カードです（右半分は[品質とLOD](quality-lod.md)）。スコープごとの概要が出ます。Sort Group ごとのレンダラー数と、
+その左半分が **Draw Order** カードです（右半分は[Quality and LOD](quality-lod.md)）。スコープごとの概要が出ます。Sort Group ごとのレンダラー数と、
 Render Texture スロットごとの数です。
 
 たとえば `Effect: Default (6)` は、エフェクト自身のスコープに Sort Group が 1 つあり、

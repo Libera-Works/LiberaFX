@@ -1,10 +1,10 @@
 ---
-title: マテリアルパラメーター
+title: Material Parameters
 ---
 
-[ホーム](index.md) · [Render Graph](render-graph.md) · [CPU パーティクル](cpu-particles.md) · [GPU パーティクル](gpu-particles.md) · [エンジン連携](engine-integration.md)
+[ホーム](index.md) · [Render Graph](render-graph.md) · [CPU Particle](cpu-particles.md) · [GPU Particle](gpu-particles.md) · [エンジン連携](engine-integration.md)
 
-# マテリアルパラメーター
+# Material Parameters
 
 > **対象：** エフェクトアーティスト・テクニカルアーティスト向け — エンジンで作ったマテリアルから、光の色や溶ける量など、パーティクルごとの値を読みます。
 

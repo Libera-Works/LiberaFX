@@ -157,9 +157,8 @@ A Point Set name that is not in the Attribute Graph stops the compile with a mes
 
 ### Constraints {#gpu-constraints}
 
-The **Constraints** card in a GPU particle's Flow (after Update) keeps the distance between particles
-that a ◆ topology of this particle links, as the CPU [Constraint Solver](constraints.md) does. It runs after
-Update and before rendering, so renderers and topology see the constrained positions.
+Make ropes and cloth from GPU particles: joined particles keep their distance, as with CPU particles. What you can
+make, and what the settings do to the picture, is in [Constraint](constraint.md). On GPU particles you set it up like this:
 
 1. Build the links in the particle's **Topology Graph**: for a rope, Source → **Chain** → Topology Output
    (set **Break longer than** so separate strands do not join); for cloth, **Custom Topology** rules that

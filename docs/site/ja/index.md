@@ -61,7 +61,7 @@ LIBERA FX は、リアルタイム VFX のための、ゲームエンジンか�
 <div class="doc-card-grid" markdown="1">
 <div class="doc-card" markdown="1">
 
-[Particle](cpu-particles.md)
+[Particle](particle.md)
 {: .doc-card-title}
 
 粒を出して動かす。CPU は細かい制御、GPU は大量の粒に。
@@ -75,11 +75,14 @@ LIBERA FX は、リアルタイム VFX のための、ゲームエンジンか�
 </div>
 <div class="doc-card" markdown="1">
 
-[Attribute](point-sets.md)
+[Attribute](attribute.md)
 {: .doc-card-title}
 
 点とその値。メッシュ・スプライン・文字から点を取り、ほかのドメインへ渡す。
 {: .doc-card-desc}
+
+[Point Set](point-sets.md)
+{: .doc-card-links}
 
 </div>
 <div class="doc-card" markdown="1">
@@ -122,7 +125,7 @@ LIBERA FX は、リアルタイム VFX のための、ゲームエンジンか�
 </div>
 <div class="doc-card" markdown="1">
 
-[Procedural](procedural-resources.md)
+[Procedural](procedural.md)
 {: .doc-card-title}
 
 メッシュ・テクスチャ・マテリアルをノードで作る。

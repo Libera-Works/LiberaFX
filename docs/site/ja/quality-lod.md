@@ -1,10 +1,10 @@
 ---
-title: 品質とLOD
+title: Quality and LOD
 ---
 
-[ホーム](index.md) · [描画順](draw-order.md) · [品質とプラットフォームの上限](scalability.md)
+[ホーム](index.md) · [Draw Order](draw-order.md) · [品質とプラットフォームの上限](scalability.md)
 
-# 品質とLOD
+# Quality and LOD
 
 > **対象:** エフェクトアーティスト・デザイナー — 品質ティアとカメラ距離ごとに、エフェクトのどのレンダラーを描画するかを決めます。プログラマー向け: 品質ティアはゲームが渡します（[品質とプラットフォームの上限](scalability.md#provide-the-quality-tier)）。
 

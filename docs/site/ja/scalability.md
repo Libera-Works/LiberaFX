@@ -32,7 +32,7 @@ title: 品質とプラットフォームの上限
 
 ### GPU パーティクルで使う {#in-gpu-particles}
 
-[GPU パーティクル](gpu-particles.md) の Spawn と Update のグラフでも、同じ 2 つが使えます。
+[GPU Particle](gpu-particles.md) の Spawn と Update のグラフでも、同じ 2 つが使えます。
 
 - **Scalability**（GPU ノードパレット）は入力を持ちません。インスペクターで 5 つの値を入れると、CPU のノードと同じくティアにその場で追従する Float を出します。テキストでは `scalability(0.25, 0.5, 1, 1, 1)`（Low、Medium、High、Ultra、Cinematic の順）です。
 - **Uniformを読む → 品質ティア**（テキストでは `qualityTier`）は、ティアを Float で出します（0 Low … 4 Cinematic）。
@@ -119,7 +119,7 @@ maxCpuParticles = 8000
 
 ゲームが何も渡さないときは、プロファイルの `defaultTier`、次にプロジェクトの既定のティア（**設定 ▸ プロジェクト ▸ 品質とLOD**。コンパイル時に各エフェクトに保存されます）、それもなければ **High** を使います。品質による分岐、スケーラビリティ、LODの帯はすべてこのティアを使います。
 
-ティアとカメラ距離ごとにどのレンダラーを描画するかは、エフェクトごとに [品質とLOD](quality-lod.md) のページで決めます。
+ティアとカメラ距離ごとにどのレンダラーを描画するかは、エフェクトごとに [Quality and LOD](quality-lod.md) のページで決めます。
 
 ### バジェット (任意) {#budget}
 
@@ -142,7 +142,7 @@ effects = 10
 budgetEffects = unlimited
 ```
 
-上限を超えている間は、重要度の低いエフェクトから、各エフェクトの**バジェット超過時**の設定どおり非表示か停止にします ([品質と LOD](quality-lod.md#budget))。距離にはエンジンがゲームのカメラを渡します。ゲームはインスタンスの優先度を上書きでき (`libera_spawnable_host_set_budget_priority`)、状態とワールドの使用量を読めます (`libera_spawnable_host_budget`、`libera_effect_world_budget_usage`、グループごとには `libera_effect_world_budget_groups` と `libera_effect_world_budget_group_usage`)。バジェットを外す (プロファイル 0) と、減らされていたインスタンスはすべてすぐに戻ります。エディターの統計カードで、プロファイルのバジェットが 1 つのエフェクトをどう扱うかを確認できます ([品質と LOD](quality-lod.md#budget))。
+上限を超えている間は、重要度の低いエフェクトから、各エフェクトの**バジェット超過時**の設定どおり非表示か停止にします ([Quality and LOD](quality-lod.md#budget))。距離にはエンジンがゲームのカメラを渡します。ゲームはインスタンスの優先度を上書きでき (`libera_spawnable_host_set_budget_priority`)、状態とワールドの使用量を読めます (`libera_spawnable_host_budget`、`libera_effect_world_budget_usage`、グループごとには `libera_effect_world_budget_groups` と `libera_effect_world_budget_group_usage`)。バジェットを外す (プロファイル 0) と、減らされていたインスタンスはすべてすぐに戻ります。エディターの統計カードで、プロファイルのバジェットが 1 つのエフェクトをどう扱うかを確認できます ([Quality and LOD](quality-lod.md#budget))。
 
 ### 入りきらないとき
 

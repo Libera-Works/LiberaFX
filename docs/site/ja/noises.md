@@ -2,7 +2,7 @@
 title: ノイズの一覧
 ---
 
-[トップ](index.md) · [プロシージャル素材](procedural-resources.md) · [ノードで炎を描く](flame-picture.md)
+[トップ](index.md) · [Procedural Resources](procedural-resources.md) · [ノードで炎を描く](flame-picture.md)
 
 # ノイズの一覧
 
@@ -107,4 +107,4 @@ title: ノイズの一覧
 ## 次に読む
 
 - [ノードで炎を描く](flame-picture.md)：fBm、ウォーリー F1、ディスプレイスを組み合わせた例です。
-- [プロシージャル素材](procedural-resources.md#noise)：スクロール、シード、PNG での保存。
+- [Procedural Resources](procedural-resources.md#noise)：スクロール、シード、PNG での保存。

@@ -46,7 +46,7 @@ LIBERA FX は、エフェクトにどれだけコストがかかっているか�
 | `fields-per-effect` | 本当の制約 | 256 Field |
 | `constraint-shapes` | 本当の制約 | Constraint 1 つにつき [Constraint Shape](constraints.md#constraint-shapes) 8 つ |
 | `fluid-memory-cap` | 本当の制約 | プラットフォームプロファイルの `fluidMemoryMiB`（[品質とプラットフォームの上限](scalability.md)） |
-| `fluid-light-grid-cells` | 本当の制約 | [Fluid 3D に当たる光](fluid.md#light)：1 軸 64 セル、全体で 32768 セル、最大 512 KiB。大きなフルイドでは影がやわらかくなります。光を当てなければ格子も負荷もありません |
+| `fluid-light-grid-cells` | 本当の制約 | [Fluid 3D に当たる光](fluid.md#light)：1 軸 64 セル、全体で 32768 セル、最大 512 KiB。大きな Fluid では影がやわらかくなります。光を当てなければ格子も負荷もありません |
 | `gpu-particle-capacity` | 本当の制約 | 各 GPU パーティクルシステムの容量 |
 | `gpu-registers` | 本当の制約 | カーネルあたり 512 ワードのレジスタ（Float は 1 ワード、Float3 は 3 ワード。読まれなくなった値のワードは再利用され、定数はレジスタを使わない） |
 | `gpu-texture-slots` | 本当の制約 | GPU パーティクルあたりテクスチャ 4 枚（フローマップ、Fluid 2D と Fluid 3D の Field、Scene Depth） |
@@ -134,7 +134,7 @@ Godot のゲームでは、compute シェーダーの分がプレイヤーの PC
 | `fieldTruncations` | ソースを省いた Field のバインド | `field-max-sources` |
 | `particleFieldTruncations` | 65536 パーティクルを超えた Particle Field の収集 | `particle-field-points` |
 | `fluidDrops` | 動かなかった流体 | `fluid-memory-cap` |
-| `visibilitySkips` | 見えていないので省いた描画データの作成 | なし（損失ではありません: [描画順](draw-order.md#bounds)） |
+| `visibilitySkips` | 見えていないので省いた描画データの作成 | なし（損失ではありません: [Draw Order](draw-order.md#bounds)） |
 | `qualityStopSpawns` | Spawnable Group が品質ティアで止まっているあいだに捨てた Spawn | なし（設定どおり: [オフのとき](quality-lod.md#when-off)） |
 | `signalValueRejects` | 1 フレームの上限を超えて断られた、値を持つシグナルの発火 | `game-signal-values-per-frame` |
 | `groupInstanceRejects` | Spawnable Group のインスタンスが上限まで動いていたため、作られなかった Spawn | `group-instances` |
@@ -157,7 +157,7 @@ Godot のゲームでは、compute シェーダーの分がプレイヤーの PC
 6. <a id="unmerged-draws"></a>まとめて描けないレンダラーを確認します。同じテンプレートのエフェクトはマテリアルを共有するので、たくさん出してもまとめて描けます（[描画のバッチ化](engine-integration.md#draw-batching)）。`Not merged: Sparks: /Game/M_Spark: animated material parameter Glow: ...` のような行は、エンジンマテリアルのパラメーターをグラフで動かしているという意味です。この場合はエフェクトごとに別のマテリアルになり、描画もまとまりません。パラメーターを定数にするか、パーティクルの色を使うとまとまります。MCP の `libera_statistics` も同じ内容を `unmerged` で返します。
 7. <a id="unwritten-attributes"></a>GPU Particle のカスタム属性が 0 のままなら、`GPU Sparks: nothing writes Heat, so it is not stored and reads 0` のような行を探します。Spawn か Update のカーネルでその属性に書き込んでください。書き込むまではメモリーを使いません。MCP `libera_statistics` では `gpuUnwrittenAttributes` に同じ内容が入ります。
 8. <a id="gpu-instructions"></a>GPU が 1 粒ごとに実行する命令の数を確認します。`GPU Sparks: Spawn 15, Update 17, Render Graph 36 instructions per particle` のような行です（数字は例です）。書き出したパッケージに入る命令をそのまま数えています。Render Graph は、CPU Particle の粒も含めて、描く粒ごとに動きます。レンダラーが複数あるシステムでは、レンダラーごとの数が並びます。グラフの 2 つの版を比べるための数で、時間ではありません。ノイズ 1 回は、足し算 1 回よりずっと重い命令です。前の版で書き出したエフェクトには、もっと多くの命令が入っていることがあります。その場合は書き出し直してください。MCP `libera_statistics` では `gpuInstructions` に同じ内容が入ります。
-9. 任意（バジェット）: **計測** の前に **予算プロファイル** にランタイムプロファイル（`.lfxprofile`）を入れると、そのバジェットの下で再生します。非表示や停止になるか、いつからか、どの上限（全体か予算グループ）を超えたかを、それぞれの使用量と上限と一緒に表示します（[品質と LOD](quality-lod.md#budget)）。バジェットは使うときだけです。プロファイルがなければ何も制限されません。
+9. 任意（バジェット）: **計測** の前に **予算プロファイル** にランタイムプロファイル（`.lfxprofile`）を入れると、そのバジェットの下で再生します。非表示や停止になるか、いつからか、どの上限（全体か予算グループ）を超えたかを、それぞれの使用量と上限と一緒に表示します（[Quality and LOD](quality-lod.md#budget)）。バジェットは使うときだけです。プロファイルがなければ何も制限されません。
 10. 続けて、下の **このマシンでの CPU** を確認します。
 
 <a id="cpu-on-this-machine"></a>

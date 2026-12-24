@@ -2,7 +2,7 @@
 title: Direct Draw
 ---
 
-[トップ](index.md) · [Render Graph](render-graph.md) · [プロシージャル素材](procedural-resources.md)
+[トップ](index.md) · [Render Graph](render-graph.md) · [Procedural Resources](procedural-resources.md)
 
 # Direct Draw
 
@@ -44,7 +44,7 @@ Direct Draw には独自の寿命がなく、所属するスコープが動い�
 1. Effect Graph を右クリックし、**Direct Draw を追加** を選びます。最初は **Direct Sprite Renderer** のカードが 1 つ入っています。
 2. Direct Draw をダブルクリックしてカードを開きます。**＋ 描画 (Renderer) を追加** で **Direct Model Renderer** を追加し、スプライトが要らなければそのカードの **削除** を押します。
 3. Effect Graph に戻ると、Direct Draw に **Model** と **Material** のピンがあります。モデルをつなぎます。
-   * **プロシージャルモデル**（エンジンのアセット不要。[プロシージャル素材](procedural-resources.md) を参照）、または
+   * **プロシージャルモデル**（エンジンのアセット不要。[Procedural Resources](procedural-resources.md) を参照）、または
    * **エンジンモデル (Engine Model)**：ノードを選び、**表示 → コンテンツ** の *接続エンジンのアセット* からモデルをドラッグするか、インスペクターで割り当てます。マテリアルスロットとそのパラメーターがインスペクターに表示されます。エンジンのアセット一覧にはエンジンの接続が必要です。
 4. **Material** にマテリアルをつなぎます。**プロシージャルマテリアル** か **エンジンマテリアル (Engine Material)**（割り当て方は同じ）です。レンダラーはテクスチャをマテリアル経由でしか受け取りません。
 5. **親の行列** を **描画行列** につなぐと、エフェクトを再生しているオブジェクトにモデルが付いていきます。何もつながなければ Draw Matrix はワールドの原点です。
@@ -91,7 +91,7 @@ Render Graph には Effect Graph からの入力がありません。グラフ�
 
 ## 制限
 
-* Direct Draw に入れられるのは、レンダラーカード、その Material/Model 入力、コメントだけです。Emission・Spawn・Update はありません。たくさん描くときは [CPU](cpu-particles.md) か [GPU パーティクル](gpu-particles.md) を使います。
+* Direct Draw に入れられるのは、レンダラーカード、その Material/Model 入力、コメントだけです。Emission・Spawn・Update はありません。たくさん描くときは [CPU](cpu-particles.md) か [GPU Particle](gpu-particles.md) を使います。
 * 描かれるものに寿命はなく、スコープが動いている間だけ描かれ、スコープの終わりに従います。Spawnable インスタンスは自分の **寿命** で終わり、その中の Direct Draw も一緒に消えます。ルートの Direct Draw はエフェクトを引き止めません。**アイドル時に自動終了** なら、パーティクルと Spawnable が終われば Direct Draw があってもエフェクトは終わります。Finish（ほかに何も残っていないとき）や Stop でも消えます（[エフェクトの終わり方](signals-and-lifecycle.md#how-an-effect-ends)）。ルートに Direct Draw だけがあるエフェクトには、自分で終わるものがないので、寿命がありません。**アイドル時に自動終了** がオンでも、ゲームが止めるまで残ります。早めに消したいときは、Render Graph でフェードアウトさせるか、寿命を付けた Spawnable Group に入れます。
 * ルート、Graph Group、Spawnable Group に置けます。パーティクルのステージの中には置けません。
 * ゲームコードからメッシュやテクスチャを割り当てる方法は [SDK・ランタイムの詳細](engine-integration.md) を参照してください。
@@ -99,5 +99,5 @@ Render Graph には Effect Graph からの入力がありません。グラフ�
 ## 次のステップ
 
 * [Render Graph](render-graph.md)：コンテキストノードとレンダラーの契約の一覧。
-* [プロシージャル素材](procedural-resources.md)：モデル・テクスチャ・マテリアルをエディターで作る。
+* [Procedural Resources](procedural-resources.md)：モデル・テクスチャ・マテリアルをエディターで作る。
 * [Graph Group と Spawnable Group](groups.md)：ヒットごとに Direct Draw を生成する。

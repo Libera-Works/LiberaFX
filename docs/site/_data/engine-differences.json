@@ -80,7 +80,7 @@
     },
     {
       "en": "[Quality and LOD](quality-lod.md): each camera draws its own LOD band",
-      "ja": "[品質とLOD](quality-lod.md)：カメラごとに自分のLOD帯で描画",
+      "ja": "[Quality and LOD](quality-lod.md)：カメラごとに自分のLOD帯で描画",
       "Unreal": {"is": "limited", "check": "unreal:Libera.Runtime.LodViews"},
       "Unity": {"is": "limited", "check": "unity:LiberaFx.Unity.Editor.LiberaLodViewVerification.Run"},
       "Godot": {"is": "limited", "check": "godot:lod_view_smoke"}

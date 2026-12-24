@@ -10,7 +10,7 @@ title: Decal
 
 **デカールのレンダラー**（Decal renderer）は、箱の中にある面へマテリアルを投影します。地面・壁・小物など、形を問わず貼り付きます。Sprite や Model と同じレンダラーカードで、置ける場所は 3 つです。
 
-* CPU パーティクルの **CPU Decal Renderer**：生きているパーティクルごとに 1 枚のデカールを描きます。たとえば火花が落ちた場所ごとの焦げ跡です。[CPU パーティクル](cpu-particles.md)を見てください。
+* CPU パーティクルの **CPU Decal Renderer**：生きているパーティクルごとに 1 枚のデカールを描きます。たとえば火花が落ちた場所ごとの焦げ跡です。[CPU Particle](cpu-particles.md)を見てください。
 * [Direct Draw](direct-draw.md) の **Direct Decal Renderer**：1 枚のデカールを描きます。たとえば爆発の下の焦げ跡や、魔法陣の下の光です。
 * GPU パーティクルの **GPU Decal Renderer**：CPU のカードと同じく、生きているパーティクルごとに 1 枚描きます。下の [GPU パーティクル](#gpu-particles)を見てください。
 

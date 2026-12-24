@@ -10,7 +10,7 @@ title: Light
 
 **Light のレンダラー**は、パーティクル 1 つ 1 つを光にします。Sprite や Decal と同じ描画カードで、2 か所で使えます。
 
-* CPU パーティクルの **CPU Light Renderer**：生きているパーティクルが、それぞれ近くの物を照らします。パーティクル自身を描くカードと並べて置きます。[CPU パーティクル](cpu-particles.md)を参照してください。
+* CPU パーティクルの **CPU Light Renderer**：生きているパーティクルが、それぞれ近くの物を照らします。パーティクル自身を描くカードと並べて置きます。[CPU Particle](cpu-particles.md)を参照してください。
 * [Direct Draw](direct-draw.md) の **Direct Light Renderer**：光を 1 つ置きます。爆発の閃光などに使います。
 
 > **今できること：** Godot で光ります。Unreal Engine と Unity では、このカードだけを描かずに飛ばします。エフェクトの残りは再生され、ログに 1 回だけ出て、エフェクトの統計で数えられます。

@@ -2,7 +2,7 @@
 title: Godot のパーティクルから移る
 ---
 
-[トップ](index.md) · [CPU パーティクル](cpu-particles.md) · [Render Graph](render-graph.md)
+[トップ](index.md) · [CPU Particle](cpu-particles.md) · [Render Graph](render-graph.md)
 
 # Godot のパーティクルから移る
 
@@ -54,7 +54,7 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 | Speed Scale | ↔ 別のやり方 | ゲームが自分の時間でエフェクトを進める（一時停止・スローも従う）。グラフの中にエフェクトごとの速さの設定はない。 |
 | Randomness / Seed | ✓ あり | パーティクルの **Seed**。同じグラフと Seed なら同じ結果（[時間と決定性](time-and-determinism.md)）。 |
 | Fixed FPS / Interpolate | ↔ 別のやり方 | エフェクトのルートの **固定ステップ**：30・60・120 Hz、既定はオフ（[固定ステップ](time-and-determinism.md#fixed-step)）。CPU・GPU パーティクルと流体が対象で、パーティクルは最後の 2 ステップの間を補間して描く（1 ステップ遅れ、ゲーム側で切れる）。流体は最後のステップを描く。 |
-| Visibility AABB | ✓ あり | [描画順](draw-order.md#bounds) のカードの Bounds。 |
+| Visibility AABB | ✓ あり | [Draw Order](draw-order.md#bounds) のカードの Bounds。 |
 | Local Coords | ↔ 別のやり方 | パーティクルはエフェクトの空間で動く。**Emitter 行列**（Emitter Matrix）に変換をつなぎ、Update に **Emitter 追従 (Follow Emitter)** を足すとエミッターと一緒に動く。 |
 | Emission Shape: Point, Sphere, Box, Ring | ✓ あり | Spawn の **形状から放出**（新規: 球・箱・円）と、標準モジュール **Sphere / Box / Torus / Cone Location**。 |
 | Emission Shape: Points / Directed Points (from mesh) | ✓ あり | [Point Set](point-sets.md)：Procedural Model・Engine Mesh・Skeletal Mesh の上で **Point Set Sample**（ボーンのグループ・セクション・重み）。 |
@@ -91,7 +91,7 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 | Particle billboard mode | ✓ あり | **CPU / GPU Sprite Renderer** のカードと、その [Render Graph](render-graph.md)。 |
 | Align Y to Velocity | ✓ あり | Render Graph の向きのプリセット：**Camera Billboard（カメラを向く）**・**Particle Facing（速度の向き）**・**Target LookAt（対象を向く）**。固定の軸は **Facing** ノード。 |
 | Trails (ribbon / tube) | ✓ あり | パーティクルのトレイルに沿う **CPU/GPU Ribbon Renderer**、またはリボン点履歴を描く **Direct Ribbon Renderer**。軌跡の長さを一定に保つ（**長さ（距離）** / **最大の長さ**）、テクスチャをワールドに固定する（UV モード **タイル (ワールド)**）、長さに沿って細く・薄くする（Render Graph の **Normalized Age**）ことができる。[リボンレンダラー](ribbon-renderer.md) を参照。リボンそのものの筒の形はまだない。決まった曲線に沿う筒は、[Sweep](procedural-resources.md#sweep-along-a-spline) から始まる **プロシージャルモデル**（Procedural Model）で作る（#192）。 |
-| Draw Order (View Depth, Lifetime) | ✓ あり | CPU・GPU の Sprite / Model Renderer の **パーティクルの並べ替え**：奥行き・距離・古い順・新しい順（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。正確か、速い近似の[並べ替えの方法](cpu-particles.md#sort-method)を選べる。レンダラー・エフェクトどうしの順番は [描画順](draw-order.md)。 |
+| Draw Order (View Depth, Lifetime) | ✓ あり | CPU・GPU の Sprite / Model Renderer の **パーティクルの並べ替え**：奥行き・距離・古い順・新しい順（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。正確か、速い近似の[並べ替えの方法](cpu-particles.md#sort-method)を選べる。レンダラー・エフェクトどうしの順番は [Draw Order](draw-order.md)。 |
 | Proximity Fade / Distance Fade | ✓ あり | [Procedural Material](procedural-resources.md#soft-particles) の **深度フェード**（ソフトパーティクル）と **カメラフェード** をアルファに掛ける。Engine Material でもできる。Material をつながないスプライトのレンダラーでは、**ソフト距離** と **カメラフェード** の設定で同じことができる。 |
 | Decal node | ✓ あり | Direct Draw の **Direct Decal Renderer**。パーティクルごとに 1 枚なら **CPU Decal Renderer**。[デカールのレンダラー](decal-renderer.md)を参照。 |
 | Lights in particles | ✓ あり | パーティクルのほかの描画カードと並べる **CPU Light Renderer**、または Direct Draw の **Direct Light Renderer**。影は出ない。[Light のレンダラー](light-renderer.md)を参照。 |
@@ -139,5 +139,5 @@ Effect Graph だけではまだ作れないものと、その課題です。近�
 ## 次に読む
 
 * [最初の噴水を作る](first-fountain.md)：Spawn・Update・レンダラーを 1 つずつ触ります。
-* [CPU パーティクル](cpu-particles.md)・[GPU パーティクル](gpu-particles.md)：ステージ・標準モジュール・上限。
+* [CPU Particle](cpu-particles.md)・[GPU Particle](gpu-particles.md)：ステージ・標準モジュール・上限。
 * [Render Graph](render-graph.md)：向き・色・サイズを描く直前に決めます。

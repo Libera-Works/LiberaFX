@@ -2,7 +2,7 @@
 title: 自分のノードを作る
 ---
 
-[ホーム](index.md) · [GPU パーティクル](gpu-particles.md) · [CPU パーティクル](cpu-particles.md) · [シェーダー言語](shader-language.md) · [一括変換](batch-conversion.md)
+[ホーム](index.md) · [GPU Particle](gpu-particles.md) · [CPU Particle](cpu-particles.md) · [シェーダー言語](shader-language.md) · [一括変換](batch-conversion.md)
 
 # 自分のノードを作る
 

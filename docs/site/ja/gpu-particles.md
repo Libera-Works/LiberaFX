@@ -1,10 +1,10 @@
 ---
-title: GPU パーティクル制作
+title: GPU Particle
 ---
 
 [トップ](index.md) · [画面リファレンス](editor-reference.md) · [標準ノード図鑑](node-reference.md)
 
-# GPU パーティクル制作
+# GPU Particle
 
 > **対象：** エフェクトアーティスト・デザイナー向け — 大量のパーティクルを GPU 上で高速にシミュレーションします。
 
@@ -47,7 +47,7 @@ Flow の先頭には、このパーティクルが読める Field を一覧す�
 ### カールとタービュランスでパーティクルを動かす
 
 渦に沿って漂う青いパーティクル雲を作るサンプルです。**Curl Noise** が流れる方向を作り、
-**Turbulence** が場所や時間によって速さを変えます。フルイドの計算は使いません。
+**Turbulence** が場所や時間によって速さを変えます。Fluid の計算は使いません。
 
 1. **ファイル → 開く** で `Assets/Samples/GpuCurlTurbulence.lfxproj` を開き、
    **Save As** で作業用のコピーを保存します。`GpuCurlTurbulence` をダブルクリックします。
@@ -81,19 +81,19 @@ Flow の先頭には、このパーティクルが読める Field を一覧す�
 
 1. `Assets/Samples/GpuFluidVelocity.lfxproj` を開き、別名で保存します。
    `Particles following fluid` は Effect Graph に、`Fluid 2D smoke` ノードはルートの [Local Field グラフ](local-field.md#open-the-local-field-graph) にあります。
-   両方は同じスコープにあり、パーティクル側がフルイドの Field を名前で読むため、グラフの線は不要です。
+   両方は同じスコープにあり、パーティクル側が Fluid の Field を名前で読むため、グラフの線は不要です。
 2. `Particles following fluid` を開きます。Flow の先頭の **Local Field** カードに `velocity` と
    `density` があり、`Fluid 2D smoke` の速度と密度の Field を読みます。流体の範囲外では 0 を読みます。
-   フルイドの計算は同じフレームでパーティクルより先に実行されます。
+   Fluid の計算は同じフレームでパーティクルより先に実行されます。
 3. **Update → グラフを編集** で **カーネルグラフ**を確認します。
    **パーティクルステージ入力** の `Position` から `Sample Field · velocity` へ線がつながり、
-   その位置のフルイドの速度を読みます。速度は `Velocity` に出力され、
+   その位置の Fluid の速度を読みます。速度は `Velocity` に出力され、
    **Emitter State Input** の `DeltaTime` と掛け合わせて位置を進める計算にも使われます。
    `Sample Field · density` は煙の濃い所でパーティクルの不透明度を上げます。
    Spawn は煙の発生源近くにパーティクルを置きます。上限 `2048`、毎秒 `100` パーティクル、寿命 `4` 秒です。
 4. 対応エンジンに接続し、`60` FPS・`0–600` フレームで再生します。
    黄色いパーティクルが煙に運ばれ、煙の濃い所で明るくなります。パーティクルを見やすくするため
-   フルイドの出力面はオフにしています。煙と比べたいときはフルイド画面の **出力面** をオンにします。
+   Fluid の出力面はオフにしています。煙と比べたいときは Fluid 画面の **出力面** をオンにします。
 
 パーティクルを流れにゆっくり追従させるには、Update のノードを次のように変更します。
 線は出力ピンから入力ピンへ（または入力ピンから出力ピンへ）ドラッグしてつなぎます。
@@ -148,9 +148,8 @@ Attribute Graph にない Point Set 名を使うと、その名前を示すメ�
 
 ### Constraint {#gpu-constraints}
 
-GPU パーティクルの Flow（Update の後）にある **コンストレイント** カードは、このパーティクルの ◆ トポロジーで
-つながったパーティクル同士の距離を、CPU の [Constraint Solver](constraints.md) と同じように保ちます。
-Update の後、描画の前に動くので、レンダラーやトポロジーには拘束後の位置が届きます。
+GPU の粒でも、ロープや布を作れます。つないだ粒どうしの間隔が保たれるのは、CPU の粒と同じです。何が作れて、
+設定で見た目がどう変わるかは [Constraint](constraint.md) にあります。GPU の粒では、次の手順で組み立てます。
 
 1. パーティクルの **Topology Graph** でつながりを作ります。ロープなら Source → **Chain** → Topology Output
    （別々の束がつながらないよう **これより離れたら切る**（Break longer than）を設定）、布なら行の隣と 1 行下をつなぐ

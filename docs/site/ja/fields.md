@@ -11,7 +11,7 @@ translation_url: /fields/
 
 **World Field** を使うと、エフェクトがほかのエフェクトやゲーム世界に反応できます。流れの近くで光る火花、エネルギーの粒が届くと光る水晶、煙や葉を吹き流す風、プラズマを押しのける手などです。エフェクト同士は配線ではなく **タグ** で見つけ合います。
 
-フルイドの速度や自分の粒を巻く渦のように、エフェクトが自分で作って自分だけで読むフィールドは [Local Field](local-field.md) です。スコープの Local Field グラフには、World Field のグラフと同じ Primitive・Procedural・Composite・SDF・Derived の Field ノードをタグ無しで置けます。エフェクト自身のタグ付きの Point Set とパーティクルだけを集める **Collect Libera Particles** も置けます（[このエフェクトの点を集める](local-field.md#local-collect)）。ひとつのエフェクトの中だけの点と線は [Local Topology](local-field.md#local-topology) です。
+Fluid の速度や自分の粒を巻く渦のように、エフェクトが自分で作って自分だけで読むフィールドは [Local Field](local-field.md) です。スコープの Local Field グラフには、World Field のグラフと同じ Primitive・Procedural・Composite・SDF・Derived の Field ノードをタグ無しで置けます。エフェクト自身のタグ付きの Point Set とパーティクルだけを集める **Collect Libera Particles** も置けます（[このエフェクトの点を集める](local-field.md#local-collect)）。ひとつのエフェクトの中だけの点と線は [Local Topology](local-field.md#local-topology) です。
 
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
@@ -232,7 +232,7 @@ CPU Particle の生成・更新ステージに **World Field** を置き、フ�
 | **Along**・**Tangent** | リボン形のフィールドで、リボンに沿った 0〜1 の位置とその向き。 |
 | **Captured**・**Time Since Captured**・**Capture Order** | 覚えるフィールドで、一番近いパーティクルが捕まったか、何秒前か、何番目か（0 が最初）。 |
 
-**World Field (Scalar)** と **World Field (Vector3)** は、出力を 1 つだけ値として読みます。GPU パーティクルはカーネルの中で同じ出力を読めます。Fluid 2D と Fluid 3D では World の力として使えます。[GPU パーティクル](gpu-particles.md)・[Fluid](fluid.md#push-the-fluid-with-world-fields-wind) を参照してください。
+**World Field (Scalar)** と **World Field (Vector3)** は、出力を 1 つだけ値として読みます。GPU パーティクルはカーネルの中で同じ出力を読めます。Fluid 2D と Fluid 3D では World の力として使えます。[GPU Particle](gpu-particles.md)・[Fluid](fluid.md#push-the-fluid-with-world-fields-wind) を参照してください。
 
 <span id="surfaces-sdf-field"></span>
 

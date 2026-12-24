@@ -32,6 +32,11 @@
       "ja": "Particle",
       "items": [
         {
+          "path": "particle.html",
+          "en": "Overview",
+          "ja": "概要"
+        },
+        {
           "path": "cpu-particles.html",
           "en": "CPU Particle",
           "ja": "CPU Particle"
@@ -52,6 +57,11 @@
       "en": "Attribute",
       "ja": "Attribute",
       "items": [
+        {
+          "path": "attribute.html",
+          "en": "Overview",
+          "ja": "概要"
+        },
         {
           "path": "point-sets.html",
           "en": "Point Set",
@@ -121,6 +131,11 @@
       "en": "Procedural",
       "ja": "Procedural",
       "items": [
+        {
+          "path": "procedural.html",
+          "en": "Overview",
+          "ja": "概要"
+        },
         {
           "path": "procedural-resources.html",
           "en": "Procedural Resources",

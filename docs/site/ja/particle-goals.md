@@ -2,7 +2,7 @@
 title: Goal
 ---
 
-[ホーム](index.md) · [CPU パーティクル](cpu-particles.md) · [GPU パーティクル](gpu-particles.md)
+[ホーム](index.md) · [CPU Particle](cpu-particles.md) · [GPU Particle](gpu-particles.md)
 
 # Goal
 
@@ -124,5 +124,5 @@ Goal は、粒が生きている間に変えられます。サンプル `CpuDron
 
 ## 次に進む
 
-- [CPU パーティクル](cpu-particles.md) と [GPU パーティクル](gpu-particles.md)
+- [CPU Particle](cpu-particles.md) と [GPU Particle](gpu-particles.md)
 - [ノードを調べる](node-reference.md)

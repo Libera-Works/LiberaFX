@@ -123,4 +123,4 @@ Effect Graph に **プロシージャルテクスチャ** と **プロシージ�
 | ただの四角に見える | 描画にマテリアルがつながっているか。 |
 | 上限を超える | 量か寿命を減らすか、上限を増やします。目安は 量 × 寿命 です。 |
 
-続きは [CPU パーティクル](cpu-particles.md)、[エディターツアー](workspace-tour.md)、[ノードリファレンス](node-reference.md)へ。
+続きは [CPU Particle](cpu-particles.md)、[エディターツアー](workspace-tour.md)、[ノードリファレンス](node-reference.md)へ。

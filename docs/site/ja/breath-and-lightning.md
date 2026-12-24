@@ -2,7 +2,7 @@
 title: 炎のブレスと落雷を作る
 ---
 
-[トップ](index.md) · [プロシージャル素材](procedural-resources.md) · [CPU パーティクル](cpu-particles.md)
+[トップ](index.md) · [Procedural Resources](procedural-resources.md) · [CPU Particle](cpu-particles.md)
 
 # 炎のブレスと落雷を作る
 

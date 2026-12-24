@@ -1,10 +1,10 @@
 ---
-title: 頂点アニメーション
+title: Vertex Animation
 ---
 
-[ホーム](index.md) · [Render Graph](render-graph.md) · [CPU パーティクル](cpu-particles.md) · [Direct Draw](direct-draw.md)
+[ホーム](index.md) · [Render Graph](render-graph.md) · [CPU Particle](cpu-particles.md) · [Direct Draw](direct-draw.md)
 
-# 頂点アニメーション
+# Vertex Animation
 
 > **対象:** エフェクトアーティスト・デザイナー — なびく旗やこわれる箱のように、自分で動くモデルを使います。
 

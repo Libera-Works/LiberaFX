@@ -2,7 +2,7 @@
 title: ノードで炎を描く
 ---
 
-[トップ](index.md) · [プロシージャル素材](procedural-resources.md) · [CPU パーティクル](cpu-particles.md)
+[トップ](index.md) · [Procedural Resources](procedural-resources.md) · [CPU Particle](cpu-particles.md)
 
 # ノードで炎を描く
 

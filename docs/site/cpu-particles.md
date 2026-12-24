@@ -50,6 +50,7 @@ Update runs for every living particle on every simulation step. The default grap
 
 [![Update graph with Integrate Motion and its Inspector](images/editor/cpu-particles-update-en.png)](images/editor/cpu-particles-update-en.png)
 
+<a id="5-renderers-choose-how-particles-look"></a>
 ### 5. Renderers: choose how particles look
 
 The renderer cards come last. Choose **+ Add Renderer** to add another, and **Remove** to delete one:
@@ -200,7 +201,7 @@ All particles read the positions from the start of the step, so the order of par
 
 ## React to other particles and effects (World Field)
 
-A **World Field** node in Spawn or Update reads a field from the file's World Field graph: how close the particle is to particles of other effects (or of this one), the pull of attractors, or a ribbon made of collected particles. For example, sparks can glow while they drift near a stream. See [Sparks that glow near a stream](fields.md#glow-near-a-stream) and [World Fields](fields.md).
+Let sparks glow while they drift near a stream, let a blast throw them, or let dust follow a ribbon of another effect. Put a **World Field** node into Spawn or Update and choose a Field; it tells each particle how strongly it is pushed and how near it is. [Field](field.md) shows what you can make, and [Sparks that glow near a stream](fields.md#glow-near-a-stream) is a first example.
 
 Other effects see this particle's particles only when **Write to World Field** is on in the CPU Particle's Inspector (off by default). It then publishes them, with the effect's and its own tags, to the World Field graphs that collect Libera particles.
 

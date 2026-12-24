@@ -24,7 +24,7 @@ title: Sprite Animation
 
 **ローカル画像はプレビュー用**です。適用時には選択したエンジンのテクスチャを使います。同じ画像・ピクセル寸法のアトラスをエンジン側へ取り込み、割り当ててください。ローカルの PNG が自動的にエフェクトへ埋め込まれるわけではありません。
 
-LIBERA FX が[テクスチャ](procedural-resources.md#write-pictures)や[フルイド](fluid.md#pictures)から書き出したシートは、セルとコマが並んだ状態で開きます。
+LIBERA FX が[テクスチャ](procedural-resources.md#write-pictures)や[Fluid](fluid.md#pictures)から書き出したシートは、セルとコマが並んだ状態で開きます。
 
 ## 3. セルを切り出し、トラックに並べる
 
@@ -44,7 +44,7 @@ LIBERA FX が[テクスチャ](procedural-resources.md#write-pictures)や[フル
 2. エンジンのテクスチャと画像寸法が一致していることを確認し、**選択ノードに適用** を押します。アニメーションはパーティクルの Sprite レンダラーに保存され、テクスチャはそのマテリアルに入ります。
    * Material ピンに何もつないでいない：組み込みの **Sprite マテリアル** ノードを新しく作ってつなぎ、テクスチャを設定します（アルファ合成）。
    * Engine Material：最初のテクスチャパラメーターを置き換えます。
-   * Procedural Material：マテリアルはそのまま残り、アニメーションだけを保存します。マテリアルは自分のテクスチャを使います。アニメーションを再生するには、**スプライトのフリップブック** の処理でテクスチャを読みます（[プロシージャルリソース](procedural-resources.md#play-a-sprites-flipbook-in-a-procedural-material)）。
+   * Procedural Material：マテリアルはそのまま残り、アニメーションだけを保存します。マテリアルは自分のテクスチャを使います。アニメーションを再生するには、**スプライトのフリップブック** の処理でテクスチャを読みます（[Procedural Resources](procedural-resources.md#play-a-sprites-flipbook-in-a-procedural-material)）。
 3. 接続したエンジンでエフェクトを再生します。先に生まれたパーティクルと後から生まれたパーティクルが、それぞれ生成時からアニメーションを始めることを確認します。
 
 **確認：** **選択ノードの設定を読み込む** で開き直し、セル・コマ順・長さ・再生範囲が戻ることを確かめます。
@@ -78,11 +78,11 @@ LIBERA FX が[テクスチャ](procedural-resources.md#write-pictures)や[フル
 CPU・GPU パーティクルのどちらでも、Sprite エディターのアニメーションとパーツ合成は Sprite レンダラーのマテリアルで再生します。
 
 * 組み込みの **Sprite マテリアル** は、そのままアニメーションを再生します。
-* **Procedural Material** では **スプライトのフリップブック** の処理を使うと再生します（[プロシージャルリソース](procedural-resources.md#play-a-sprites-flipbook-in-a-procedural-material)）。
+* **Procedural Material** では **スプライトのフリップブック** の処理を使うと再生します（[Procedural Resources](procedural-resources.md#play-a-sprites-flipbook-in-a-procedural-material)）。
 * 自作の **Engine Material** で再生するには、エンジン側のシェーダーでフリップブックの値を読む必要があります（シェーダーの仕様は [エンジンのマテリアル](engine-integration.md#engine-materials) を参照してください）。これらを使わないマテリアルは、テクスチャ全体を表示します。
 * Sprite レンダラーの **フレームブレンド** をオンにすると、コマ間をなめらかにつなぎます。スローモーションで効果があります。
 
-レンダラーについては [CPU パーティクル](cpu-particles.md)・[GPU パーティクル](gpu-particles.md)を参照してください。
+レンダラーについては [CPU Particle](cpu-particles.md)・[GPU Particle](gpu-particles.md)を参照してください。
 
 ## 次に進む
 
