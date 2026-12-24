@@ -1,0 +1,51 @@
+"""What happens in the movements at which moment, and the scene of the samples (#449, #287). Every engine reads it from the extras of Humanoid.glb.
+
+In the extras of a clip, all in the space of the figure as the file has it (Y up, the front is +Z, metres and seconds):
+  trail: ranges in which the blade cuts, where the samples draw its trail;
+  landings: when a foot comes down, which one, the place on the ground, and how big its dust is.
+In the extras of the scene:
+  blade: the bone in the hand and the bone at the tip; the blade lies between them;
+  show: the scene that every engine plays: the clips, the way of the figure along Z, and the camera.
+"""
+TRAILS = {
+    "SwordSwing": ((0.19, 0.33),),
+    "SwordCombo": ((0.19, 0.33), (0.67, 0.81), (1.50, 1.63)),
+}
+# Seconds, foot, size of the dust. In Walk the heels, in the sword movements the beginning of a stand after a big step (PLANTS in transfer.py).
+LANDINGS = {
+    "Walk": ((0.0, "l", 0.7), (32 / 60, "r", 0.7)),
+    "SwordSwing": ((5 / 30, "r", 1.0), (26 / 30, "l", 0.8)),
+    "SwordCombo": ((5 / 30, "r", 1.0), (47 / 30, "l", 1.6)),
+}
+BLADE = {"bone": "weapon_r", "tip": "weapon_tip_r"}
+# Three walks of 1.125 m/s, a short stand, and the combo, whose last pose stays. A clip goes over into the next where their times overlap.
+SHOW = {
+    "length": 7.6,
+    "clips": [{"clip": "Walk", "from": 0.0, "to": 3.45}, {"clip": "Idle", "from": 3.2, "to": 4.0}, {"clip": "SwordCombo", "from": 3.9, "to": 7.6}],
+    "way": [{"time": time, "z": z} for time, z in ((0.0, -3.6), (3.2, 0.0), (3.325, 0.105), (3.45, 0.14), (7.6, 0.14))],
+    "camera": {"eye": [6.2, 1.8, 3.4], "at": [0.0, 1.05, 0.6], "fov": 38.0},
+}
+SOLE = 0.012  # metres above the lowest point: what touches the ground
+
+
+def landings(title, movement, sole_points):
+    """The landings of a clip with their places: the middle of what touches the ground. sole_points(frame, end) gives the points of a sole, Z up."""
+    result = []
+    for time, end, size in LANDINGS.get(title, ()):
+        points = sole_points(movement[round(time * 60)], "_" + end)
+        low = min(point.z for point in points)
+        if low > 0.004:
+            raise SystemExit(f"{title}: the foot '{end}' is {low * 1000:.0f} mm above the ground at {time:.3f} s, where it lands")
+        down = [point for point in points if point.z < low + SOLE]
+        middle = [(min(point[axis] for point in down) + max(point[axis] for point in down)) / 2 for axis in (0, 1)]
+        result.append({"time": round(time, 4), "foot": end, "place": [round(middle[0], 3), 0.0, round(-middle[1], 3)], "size": size})
+    return result
+
+
+def notes(title, movement, sole_points):
+    found = {}
+    if title in TRAILS:
+        found["trail"] = [{"from": begin, "to": end} for begin, end in TRAILS[title]]
+    if title in LANDINGS:
+        found["landings"] = landings(title, movement, sole_points)
+    return found

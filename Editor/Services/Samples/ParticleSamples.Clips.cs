@@ -1,3 +1,4 @@
+using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 
@@ -27,11 +28,11 @@ public static partial class ParticleSamples
     private static GraphSnapshot SwordTrail()
     {
         var root = new Builder();
-        // One particle is born at the middle of the blade in each step and stays there. Its size is the length of the blade.
+        // One particle is born at the middle of the blade in each frame and stays there. Its size is the length of the blade.
         var blade = AddLayer(root, new Layer("Blade")
         {
-            Capacity = 64, Rate = 60, Shape = EmitShape.Sphere, ShapeSize = [.0001], Life = (.24, .24), Size = [BladeLength, BladeLength],
-            ColorStart = [.7, 1.4, 3.4, 1], ColorEnd = [.12, .35, 1.8, 1], Alpha = [(0, 1), (.35, .75), (1, 0)]
+            Capacity = 64, Rate = 240, Shape = EmitShape.Sphere, ShapeSize = [.0001], Life = (.24, .24), Size = [BladeLength, BladeLength],
+            Alpha = [(0, 1), (.35, .75), (1, 0)]
         });
         AddLayer(root, new Layer("Sparks from the blade")
         {
@@ -40,21 +41,21 @@ public static partial class ParticleSamples
             Alpha = [(0, 1), (.6, 1), (1, 0)], AlongVelocity = true
         });
         root.Comment("SwordTrail · for a range of an animation (Finish at its end)\nPut the effect at the middle of the blade, with the " +
-            "blade along its Z axis. While it plays, a particle is born there in each frame (60 a second at most); the Topology Graph joins them in birth order, Interpolate makes the line round, and " +
-            "a CPU Ribbon Renderer draws them as wide as the blade is long, flat in the plane of the swing: Ribbon Facing with the Fixed " +
-            "axis (0, 1, 0) fits a level swing from the right to the left; (0, -1, 0) one from the left to the right. At Finish nothing new is born and the trail runs out in 0.24 s.\n" +
-            "アニメーションの区間に置くエフェクトです（終わりで Finish）。刃の真ん中に、刃を Z 軸に合わせて付けます。再生中はフレームごとに 1 粒がそこに生まれ（1 秒に最大 60 粒）、" +
-            "Topology Graph が生まれた順につなぎ、Interpolate が線を丸くし、CPU Ribbon Renderer が刃の長さの幅で、振る面に沿って描きます。Ribbon Facing の固定の軸 (0, 1, 0) は右から左への水平の振りに合います。左から右へ振るときは (0, -1, 0) にします。" +
+            "blade along its Z axis (the tip at 0.45 m). While it plays, a particle is born there in each frame (240 a second at most) and keeps the direction of the blade in its color; the Topology Graph joins them in birth order, Interpolate makes the line round " +
+            "between the frames, and a CPU Ribbon Renderer draws them as wide as the blade is long. Its Render Graph takes the direction out of the color again, lays the ribbon along the blade with it (Normal), and gives the ribbon its real color. " +
+            "So every swing fits, in any direction. At Finish nothing new is born and the trail runs out in 0.24 s.\n" +
+            "アニメーションの区間に置くエフェクトです（終わりで Finish）。刃の真ん中に、刃を Z 軸に合わせて付けます（先端は 0.45 m）。再生中はフレームごとに 1 粒がそこに生まれ（1 秒に最大 240 粒）、刃の向きを色に入れて持ちます。" +
+            "Topology Graph が生まれた順につなぎ、Interpolate がフレームの間の線を丸くし、CPU Ribbon Renderer が刃の長さの幅で描きます。Render Graph は色から向きを取り出し、リボンを刃に沿わせ（Normal）、本当の色を付けます。だから、どの向きの振りにも合います。" +
             "Finish のあとは新しい粒が生まれず、軌跡は 0.24 秒で消えます。");
-        var graph = OneBirthPerFrame(WithoutSprite(root.Graph, blade), blade);
+        var graph = KeepingDirection(OneBirthPerFrame(WithoutSprite(root.Graph, blade), blade), blade);
         var ribbon = new Builder();
         ribbon.Add(RibbonRendererSchema.CpuKindName, "Blade ribbon", (TopologyLayer.DrawParameter, "string", BladeTopology));
         var card = ribbon.Graph.Nodes.Single();
-        card = card with { ChildGraph = RenderGraphPresets.Apply(card.Kind, card.ChildGraph, RenderGraphPresets.AlongGround, [0, 1, 0]) };
+        card = card with { ChildGraph = AlongTheBlade(card.Kind) };
         graph = WithRuleRibbon(graph, blade, BladeTopology, rules =>
         {
             var chain = rules.Add(TopologyLayer.ChainKind.Value, "Join in birth order");
-            var round = rules.Add(TopologyLayer.InterpolateKind.Value, "Round between the points", ("pieces", "int", 4));
+            var round = rules.Add(TopologyLayer.InterpolateKind.Value, "Round between the points", ("pieces", "int", 16));
             rules.Wire(chain, round, TopologyLayer.DrawPort);
             return round;
         }, card);
@@ -66,6 +67,99 @@ public static partial class ParticleSamples
         {
             Nodes = [.. graph.Nodes, .. material.Graph.Nodes],
             Connections = [.. graph.Connections, new(id, blade, CpuParticleSchema.PortId(pin), "value")]
+        };
+    }
+
+    // The color of a particle has no use before it is drawn: red, green and blue hold where the blade points, alpha how much is left of the trail.
+    private static GraphSnapshot KeepingDirection(GraphSnapshot graph, Guid particleId) => graph with
+    {
+        Nodes = [.. graph.Nodes.Select(node => node.Id != particleId ? node : node with
+        {
+            ChildGraph = node.ChildGraph! with { Nodes = [.. node.ChildGraph.Nodes.Select(stage => CpuParticleSchema.Name(stage.Kind) switch
+            {
+                "CpuParticleSpawn" => WithColor(stage, (nodes, _) =>
+                {
+                    var along = nodes.Add("TransformDirection", "Where the blade points", ("direction", "vector3", new double[] { 0, 0, 1 }));
+                    nodes.Wire(nodes.Add("CpuParticleEmitterInput", "Emitter input"), along, "matrix", "matrix");
+                    var color = nodes.Add("Vector3ToVector4", "Direction and alpha 1", ("fill", "float", 1d));
+                    nodes.Wire(along, color, "a", "value");
+                    return (color, null);
+                }),
+                "CpuParticleUpdate" => WithColor(stage, (nodes, faded) =>
+                {
+                    var before = nodes.Add("BreakVector4", "Direction");
+                    nodes.Wire(Vector(nodes, nodes.Add("CpuParticleAttributesInput", "Particle attributes"), "color"), before, "a");
+                    var now = nodes.Add("BreakVector4", "Alpha over life");
+                    nodes.Wire(Vector(nodes, faded.SourceNodeId, faded.SourcePortId), now, "a");
+                    var color = nodes.Add("ComposeVector4", "Direction and alpha");
+                    foreach (var (from, to) in new[] { ("x", "r"), ("y", "g"), ("z", "b") }) nodes.Wire(before, color, to, from);
+                    nodes.Wire(now, color, "a", "w");
+                    return (color, "value");
+                }),
+                _ => stage
+            })] }
+        })]
+    };
+
+    // A stage whose output gets another color. make(nodes, the wire that the color has now) adds nodes and returns the vector.
+    private static GraphNodeSnapshot WithColor(GraphNodeSnapshot stage, Func<Builder, GraphConnectionSnapshot, (Guid Node, string? Port)> make)
+    {
+        var graph = stage.ChildGraph!;
+        var output = graph.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput").Id;
+        var wire = graph.Connections.Single(edge => edge.TargetNodeId == output && edge.TargetPortId == "color");
+        var nodes = new Builder();
+        var (vector, port) = make(nodes, wire);
+        var color = nodes.Add("Vector4ToColor", "Color");
+        nodes.Wire(vector, color, "a", port);
+        nodes.Wire(color, output, "color");
+        return stage with
+        {
+            ChildGraph = graph with
+            {
+                Nodes = [.. graph.Nodes, .. nodes.Graph.Nodes.Select(node => node with { Y = node.Y + 900 })],
+                Connections = [.. graph.Connections.Where(edge => edge != wire), .. nodes.Graph.Connections]
+            }
+        };
+    }
+
+    private static Guid Vector(Builder nodes, Guid color, string? port)
+    {
+        var vector = nodes.Add("ColorToVector4", "Color as a vector");
+        nodes.Wire(color, vector, "a", port);
+        return vector;
+    }
+
+    // The Render Graph of the blade's ribbon. The ribbon is as wide as the blade is long and lies on it: its width runs along Tangent x Normal,
+    // and with Normal = blade x Tangent that is the blade itself, as far as it stands across the way.
+    private static GraphSnapshot AlongTheBlade(GraphNodeKind card)
+    {
+        var render = RenderGraphSchema.CreateDefault(card);
+        var particle = render.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.ParticleKind).Id;
+        var output = render.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind).Id;
+        var nodes = new Builder();
+        var kept = Vector(nodes, particle, "color");
+        var blade = nodes.Add("Vector4ToVector3", "Where the blade points");
+        nodes.Wire(kept, blade, "a");
+        var normal = nodes.Add("CrossVector3", "Across the blade and the way"); // in this order the bright edge runs along the tip
+        nodes.Wire(particle, normal, "a", "tangent");
+        nodes.Wire(blade, normal, "b");
+        nodes.Wire(normal, output, "normal", "value");
+        var left = nodes.Add("BreakVector4", "What is left");
+        nodes.Wire(kept, left, "a");
+        var tint = nodes.Add("LerpVector4", "Color of the trail", ("a", "vector4", new[] { .12, .35, 1.8, 1 }), ("b", "vector4", new[] { .7, 1.4, 3.4, 1 }));
+        nodes.Wire(left, tint, "c", "w");
+        var parts = nodes.Add("BreakVector4", "Red, green, blue");
+        nodes.Wire(tint, parts, "a", "value");
+        var color = nodes.Add("ComposeVector4", "Color and alpha");
+        foreach (var (from, to) in new[] { ("x", "r"), ("y", "g"), ("z", "b") }) nodes.Wire(parts, color, to, from);
+        nodes.Wire(left, color, "a", "w");
+        var drawn = nodes.Add("Vector4ToColor", "Color");
+        nodes.Wire(color, drawn, "a", "value");
+        nodes.Wire(drawn, output, "color");
+        return render with
+        {
+            Nodes = [.. render.Nodes, .. nodes.Graph.Nodes.Select(node => node with { Y = node.Y + 500 })],
+            Connections = [.. render.Connections.Where(edge => !(edge.TargetNodeId == output && edge.TargetPortId == "color")), .. nodes.Graph.Connections]
         };
     }
 
@@ -85,7 +179,8 @@ public static partial class ParticleSamples
         var most = rate.Parameters!.Single(value => value.Id == "rate").Value.GetDouble();
         var frame = ParticleEmission.Node("EmitterContext", Guid.NewGuid(), -1400, 40);
         var time = ParticleEmission.Node("Max", Guid.NewGuid(), -920, 40, ("b", .004)) with { Name = "Time of the frame" }; // 0 in the first one
-        var once = ParticleEmission.Node("Divide", Guid.NewGuid(), -440, 40, ("a", .999)) with { Name = "One a frame" }; // never 2 by rounding
+        // A little more than one, so that no rounding leaves a frame without its particle; a second one would come after 100 frames, a cut has 34 at most.
+        var once = ParticleEmission.Node("Divide", Guid.NewGuid(), -440, 40, ("a", 1.01)) with { Name = "One a frame" };
         var limited = ParticleEmission.Node("Min", Guid.NewGuid(), 40, 40, ("b", most)) with { Name = "Particles a second" };
         return stage with
         {

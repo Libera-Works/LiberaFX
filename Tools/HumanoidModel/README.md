@@ -27,10 +27,18 @@ Consider supporting me on Patreon!
 https://www.patreon.com/quaternius
 ```
 
+## What happens when
+
+`events.py` holds the moments of the movements: the ranges in which the blade cuts, the landings of the feet, and the scene that the samples of all
+three engines play. The script writes them into the extras of `Humanoid.glb`, and works out the place of each landing from the model. Change them only there.
+
 ## Writing the file again
 
 Download the standard version, unpack it, and give the script the folder to write to and the library's file:
 
 ```
-blender --background --factory-startup --python-exit-code 3 --python Tools/Write-HumanoidModel.py -- Editor/Assets/Samples <...>/UAL2_Standard_RM.glb
+blender --background --factory-startup --python-exit-code 3 --python Tools/Write-HumanoidModel.py -- Editor/Assets/Samples <...>/UAL2_Standard_RM.glb [<folder for Unity>]
 ```
+
+The last folder gets `Humanoid.fbx`, the same figure for Unity, which reads no glTF by itself, and the ground of the scene. Then write the samples of the
+plugins again: `Tools/Write-AnimationSamples.py` and `Tools/Write-UnrealClipSample.py`.

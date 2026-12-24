@@ -18,6 +18,8 @@ internal static class ParticleSamplesTests
             File.WriteAllBytes(Path.Combine(output, name + ".lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleSamples.Create(name))));
         }
+        // The figure of the animation samples, with the table of what happens when.
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", "Humanoid.glb"), Path.Combine(output, "Humanoid.glb"), true);
         // Libera.Runtime.SceneColour: the smoke that looks the same at every exposure.
         File.WriteAllBytes(Path.Combine(output, "Fluid3DSmokeCompensated.lfxp"), SpawnableGroupPackageBinary.Serialize(
             SpawnableGroupPackage.Compile(WithExposureCompensation(ParticleSamples.Create("Fluid3DSmoke"), 1))));

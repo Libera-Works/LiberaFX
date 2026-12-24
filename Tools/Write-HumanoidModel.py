@@ -2,7 +2,8 @@
 
 The shape, the bones, the weights and the movements Idle, Walk and Cast are made here, from numbers. The two sword movements are taken over from a library
 of movements that is free for everybody (CC0) and not in this repository: HumanoidModel/README.md says where it is and what is taken.
-Usage: blender --background --factory-startup --python-exit-code 3 --python Tools/Write-HumanoidModel.py -- <the folder to write to> <UAL2_Standard_RM.glb>
+Usage: blender --background --factory-startup --python-exit-code 3 --python Tools/Write-HumanoidModel.py -- <the folder to write to> <UAL2_Standard_RM.glb> [<folder for Unity>]
+The third folder gets Humanoid.fbx, the same figure for Unity, which reads no glTF by itself, and the ground of the scene, Ground.fbx.
 
 The figure is 1.8 m tall. In these scripts X is its left, -Y its front and Z is up; the files have Y up and look along +Z, as glTF says.
 A pose is written as the turn of each bone since the resting pose, in the axes of the figure, so no line here depends on how a bone is rolled.
@@ -10,6 +11,7 @@ HumanoidModel/figure.py has the bones and shapes, rig.py makes a pose, movements
 
 There are 60 keys a second. Idle and Walk are loops. SwordSwing, SwordCombo and Cast begin and end in the first pose of Idle, so they join.
 The sword movements go forwards: the bone 'root' travels with the figure, and the extras of the clip say how far (travel, metres) and when it hits (hits, seconds).
+HumanoidModel/events.py adds the ranges of the trail, the landings of the feet, and the scene that the samples of all engines play.
 Walk stays on its place: the ground runs back with WALK_SPEED, and so must whoever moves the figure.
 The script measures what it made (feet, legs, the ground, the way of the blade) and fails when a foot slides or a leg is torn.
 """
@@ -24,6 +26,7 @@ from mathutils import Matrix, Vector
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from HumanoidModel.events import BLADE, SHOW, notes as events_of
 from HumanoidModel.figure import MATERIALS, Skeleton, figure, sword
 from HumanoidModel.movements import RATE, WALK_SPEED, frames
 from HumanoidModel.rig import Figure
@@ -90,7 +93,15 @@ def mesh_object(title, shape, materials):
     return made
 
 
-def build(path, library):
+def sole(bones, shape, pose, end):
+    """The points under a foot in one pose."""
+    turned, hips, *_ = pose
+    place = places(bones, turned, hips)
+    found = ((next(iter(weights)), point) for point, weights in zip(shape.points, shape.weights))
+    return [place[bone] + turned[bone] @ (point - bones.head[bone]) for bone, point in found if bone in ("foot" + end, "toes" + end)]
+
+
+def build(path, library, fbx=None):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.render.fps = RATE
@@ -147,8 +158,9 @@ def build(path, library):
         movement, plan = sword_frames(maker, library, title, idle, RATE) if title in CLIPS else (frames(maker, title), {})
         measure(bones, shape, title, movement, maker.stretch)
         action(rig, bones, rest, title, movement)
+        notes[title] = events_of(title, movement, lambda pose, end: sole(bones, shape, pose, end))
         if "travel" in plan:  # in the axes of the file: X to its left, Z to the front; the bone 'root' goes this way
-            notes[title] = {"travel": [round(plan["travel"][0], 4), 0.0, round(-plan["travel"][1], 4)], "hits": [round(hit, 4) for hit in plan["hits"]]}
+            notes[title] |= {"travel": [round(plan["travel"][0], 4), 0.0, round(-plan["travel"][1], 4)], "hits": [round(hit, 4) for hit in plan["hits"]]}
     scene.frame_start, scene.frame_end = 0, RATE * 4
 
     triangles = [sum(len(polygon.vertices) - 2 for polygon in one.data.polygons) for one in (skin, blade)]
@@ -157,6 +169,27 @@ def build(path, library):
         export_rest_position_armature=True, export_texcoords=False, export_extras=True, export_apply=False, export_morph=False, export_cameras=False, export_lights=False)
     note(path, notes)
     print(f"{path}: {path.stat().st_size} bytes, {triangles[0]} triangles and {triangles[1]} of the weapon, {len(skin.data.vertices)} vertices, {len(bones.order)} bones")
+    if fbx:
+        # Every movement is a take named after it.
+        for track in rig.animation_data.nla_tracks:
+            track.mute = False
+        export_fbx(fbx / "Humanoid.fbx", bake_anim=True, bake_anim_use_nla_strips=True, bake_anim_use_all_actions=False, bake_anim_use_all_bones=True,
+            bake_anim_force_startend_keying=True, bake_anim_step=1.0, bake_anim_simplify_factor=0.02)
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        bpy.ops.mesh.primitive_plane_add(size=400)  # its end stays out of the picture
+        dark = bpy.data.materials.new("Ground")
+        surface = next(node for node in dark.node_tree.nodes if node.type == "BSDF_PRINCIPLED")
+        surface.inputs["Base Color"].default_value = (0.02, 0.017, 0.014, 1)  # dark, so that the dust shows
+        surface.inputs["Roughness"].default_value = 1
+        bpy.context.object.name = "Ground"
+        bpy.context.object.data.materials.append(dark)
+        export_fbx(fbx / "Ground.fbx", bake_anim=False)
+
+
+def export_fbx(path, **movement):
+    """For Unity. Without bones at the ends of the chains, which the exporter would invent."""
+    bpy.ops.export_scene.fbx(filepath=str(path), object_types={"ARMATURE", "MESH"}, mesh_smooth_type="FACE", add_leaf_bones=False, apply_scale_options="FBX_SCALE_ALL", **movement)
+    print(f"{path}: {path.stat().st_size} bytes")
 
 
 def action(rig, bones, rest, title, movement):
@@ -196,13 +229,14 @@ def action(rig, bones, rest, title, movement):
 
 
 def note(path, notes):
-    """Writes the extras of the clips into the file: the exporter leaves them out when it makes clips of tracks."""
+    """Writes the extras of the clips and of the scene into the file: the exporter leaves them out when it makes clips of tracks."""
     data = path.read_bytes()
     size = struct.unpack_from("<I", data, 12)[0]
     document = json.loads(data[20:20 + size])
     for clip in document["animations"]:
-        if clip["name"] in notes:
+        if notes.get(clip["name"]):
             clip["extras"] = notes[clip["name"]]
+    document["scenes"][0]["extras"] = {"blade": BLADE, "show": SHOW}
     text = json.dumps(document, separators=(",", ":"), ensure_ascii=False).encode()
     text += b" " * (-len(text) % 4)
     rest = data[20 + size:]
@@ -211,6 +245,6 @@ def note(path, notes):
 
 if __name__ == "__main__":
     arguments = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    if len(arguments) != 2:
-        raise SystemExit("Give the folder to write to and the library's UAL2_Standard_RM.glb after --")
-    build(Path(arguments[0]).resolve() / "Humanoid.glb", Library(Path(arguments[1]).resolve()))
+    if len(arguments) not in (2, 3):
+        raise SystemExit("Give the folder to write to, the library's UAL2_Standard_RM.glb and perhaps the folder for Unity after --")
+    build(Path(arguments[0]).resolve() / "Humanoid.glb", Library(Path(arguments[1]).resolve()), Path(arguments[2]).resolve() if len(arguments) == 3 else None)
