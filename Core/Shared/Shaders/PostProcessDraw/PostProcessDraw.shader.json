@@ -1,0 +1,44 @@
+{
+  // The Post Process composite drawn instead of computed (docs/design/post-process.md #387). The arithmetic and the constants
+  // are those of the module post-process.
+  "schemaVersion": 1,
+  "id": "post-process-draw",
+  "version": 1,
+  "prefix": "LiberaPostProcessDraw",
+  "source": "PostProcessDraw.lsl",
+  "imports": [ "../GpuShared/LiberaMath.lsl", "../PostProcess/PostProcessColour.lsl" ],
+  "resources": [
+    { "name": "SceneColor", "kind": "texture2D", "sampler": "LinearClamp" },
+    { "name": "Distortion", "kind": "texture2D", "sampler": "LinearClamp" },
+    { "name": "LinearClamp", "kind": "sampler" }
+  ],
+  "constants": [
+    { "name": "Size", "type": "uint4" },
+    { "name": "InverseSize", "type": "float4" },
+    { "name": "Block0", "type": "float4" },
+    { "name": "Block1", "type": "float4" },
+    { "name": "Block2", "type": "float4" },
+    { "name": "Block3", "type": "float4" },
+    // x, y, z as in post-process; w = the light that a 1 in the scene colour stands for.
+    { "name": "Options", "type": "float4" }
+  ],
+  "passes": [
+    {
+      "name": "Composite",
+      "varyings": [ { "name": "unused", "type": "float" } ],
+      "state": { "blend": "opaque", "cull": "off", "depthWrite": false, "depthTest": "always" }
+    },
+    {
+      "name": "Copy",
+      "varyings": [ { "name": "unused", "type": "float" } ],
+      "state": { "blend": "opaque", "cull": "off", "depthWrite": false, "depthTest": "always" }
+    }
+  ],
+  "profiles": {
+    "raster": {
+      "outputs": {
+        "godot": { "path": "src/Gpu/Shaders/LiberaPostProcessDraw.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "postProcessDraw" }
+      }
+    }
+  }
+}

@@ -1,5 +1,6 @@
 // LiberaPostProcessEffect (#112, docs/design/post-process.md §1.2, §2): the composite pass for one camera.
 #include "LiberaFxGodotPostProcess.h"
+#include "LiberaFxGodotColourTarget.h"
 #include "LiberaFxGodotShaderCache.h"
 #include "LiberaFxGodotRenderTargetPass.h"
 #include "Shaders/LiberaPostProcess.h"
@@ -68,6 +69,7 @@ LiberaPostProcessEffect::~LiberaPostProcessEffect()
 {
     renderTargets_.reset();
     if (auto* rd = device()) {
+        draw_.release(*rd);
         freeRid(*rd, source_);
         freeRid(*rd, distortion_);
         freeRid(*rd, sampler_);
@@ -88,6 +90,19 @@ bool LiberaPostProcessEffect::ensurePipeline()
     if (!liberafx::godot_adapter::sharedCompute(*rd, liberafx::gpu::shaders::kLbPostProcess, "LiberaFX Post Process", shader_, pipeline_, error)) {
         failed_ = true;
         UtilityFunctions::push_error("Libera FX Post Process: ", error);
+        return false;
+    }
+    return true;
+}
+
+// What both passes read with: the sampler, and the texture that stands for no distortion.
+bool LiberaPostProcessEffect::ensureShared()
+{
+    if (sampler_.is_valid()) {
+        return true;
+    }
+    auto* rd = device();
+    if (failed_ || !rd) {
         return false;
     }
     auto samplerState = Ref<RDSamplerState>{};
@@ -112,19 +127,19 @@ bool LiberaPostProcessEffect::ensurePipeline()
     auto data = TypedArray<PackedByteArray>{};
     data.append(zero);
     distortion_ = rd->texture_create(format, view, data);
-    if (!pipeline_.is_valid() || !sampler_.is_valid() || !distortion_.is_valid()) {
+    if (!sampler_.is_valid() || !distortion_.is_valid()) {
         failed_ = true;
-        UtilityFunctions::push_error("Libera FX Post Process: could not create the composite pipeline.");
+        UtilityFunctions::push_error("Libera FX Post Process: could not create the composite's sampler and texture.");
         return false;
     }
     return true;
 }
 
 // The intermediate image: the composite writes it from the scene colour, then a neutral composite writes it back
-// (Forward+ scene colour is sampled and storage, but not a copy source).
-bool LiberaPostProcessEffect::ensureSource(int width, int height, std::int64_t dataFormat)
+// (the scene colour is sampled, and storage or a colour attachment, but not a copy source).
+bool LiberaPostProcessEffect::ensureSource(int width, int height, std::int64_t dataFormat, bool drawn)
 {
-    if (source_.is_valid() && sourceWidth_ == width && sourceHeight_ == height) {
+    if (source_.is_valid() && sourceWidth_ == width && sourceHeight_ == height && sourceFormat_ == dataFormat) {
         return true;
     }
     auto* rd = device();
@@ -138,7 +153,8 @@ bool LiberaPostProcessEffect::ensureSource(int width, int height, std::int64_t d
     format->set_format(static_cast<RenderingDevice::DataFormat>(dataFormat));
     format->set_width(width);
     format->set_height(height);
-    format->set_usage_bits(RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_STORAGE_BIT);
+    format->set_usage_bits(BitField<RenderingDevice::TextureUsageBits>(RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT |
+        (drawn ? RenderingDevice::TEXTURE_USAGE_COLOR_ATTACHMENT_BIT : RenderingDevice::TEXTURE_USAGE_STORAGE_BIT)));
     auto view = Ref<RDTextureView>{};
     view.instantiate();
     source_ = rd->texture_create(format, view);
@@ -147,6 +163,7 @@ bool LiberaPostProcessEffect::ensureSource(int width, int height, std::int64_t d
     }
     sourceWidth_ = width;
     sourceHeight_ = height;
+    sourceFormat_ = dataFormat;
     return true;
 }
 
@@ -195,7 +212,7 @@ void LiberaPostProcessEffect::_render_callback(int32_t type, RenderData* data)
     }
     // Bloom (parameter 14) is not here: Godot's glow comes after this callback (LiberaFxGodotPostProcessBloom).
     const auto size = buffers->get_internal_size();
-    if (size.x <= 0 || size.y <= 0 || !ensurePipeline()) {
+    if (size.x <= 0 || size.y <= 0 || !ensureShared()) {
         return;
     }
     const auto color = buffers->get_color_texture(false);
@@ -206,19 +223,22 @@ void LiberaPostProcessEffect::_render_callback(int32_t type, RenderData* data)
     if (colorFormat.is_null()) {
         return;
     }
-    // The generated shader stores rgba16f; the scene colour must be that format, sampled and writable as storage
-    // (Forward+). Other renderers skip the pass.
+    // Forward+: the generated compute shader stores rgba16f, so the scene colour must be that and writable as storage. Mobile:
+    // the scene colour can only be drawn to.
     const auto usage = colorFormat->get_usage_bits();
-    if (colorFormat->get_format() != RenderingDevice::DATA_FORMAT_R16G16B16A16_SFLOAT ||
-        !usage.has_flag(RenderingDevice::TEXTURE_USAGE_STORAGE_BIT) || !usage.has_flag(RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT)) {
+    const auto sampled = usage.has_flag(RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT);
+    const auto computed = sampled && usage.has_flag(RenderingDevice::TEXTURE_USAGE_STORAGE_BIT) &&
+        colorFormat->get_format() == RenderingDevice::DATA_FORMAT_R16G16B16A16_SFLOAT;
+    if (!computed && (!sampled || !usage.has_flag(RenderingDevice::TEXTURE_USAGE_COLOR_ATTACHMENT_BIT))) {
         if (!warnedFormat_) {
             warnedFormat_ = true;
-            UtilityFunctions::push_warning("Libera FX Post Process needs an RGBA16F storage scene colour (Forward+); skipped. Format ",
+            UtilityFunctions::push_warning("Libera FX Post Process can neither compute nor draw to this scene colour; skipped. Format ",
                 static_cast<std::int64_t>(colorFormat->get_format()), ", usage ", static_cast<std::int64_t>(usage));
         }
         return;
     }
-    if (!ensureSource(size.x, size.y, static_cast<std::int64_t>(colorFormat->get_format()))) {
+    if (!(computed ? ensurePipeline() : draw_.ensure(*rd)) ||
+        !ensureSource(size.x, size.y, static_cast<std::int64_t>(colorFormat->get_format()), !computed)) {
         return;
     }
 
@@ -230,7 +250,9 @@ void LiberaPostProcessEffect::_render_callback(int32_t type, RenderData* data)
         slotDistortion.is_valid() ? 1.0f / float(std::max(distortionSize.x, 1)) : 1.0f,
         slotDistortion.is_valid() ? 1.0f / float(std::max(distortionSize.y, 1)) : 1.0f};
     // Options.x = 1: this pass applies the colour part; Options.y = 1: a distortion buffer is bound.
-    const float options[4] = {1, slotDistortion.is_valid() ? 1.0f : 0.0f, 0, 0};
+    // Options.w: the light that a 1 in the scene colour stands for. Mobile keeps half the light in its 10 bit colour.
+    const auto light = 1.0f / colourTargetLight(*rd, color);
+    const float options[4] = {1, slotDistortion.is_valid() ? 1.0f : 0.0f, 0, light};
     std::memcpy(constants.ptrw(), sizeWords, 16);
     std::memcpy(constants.ptrw() + 16, inverseSize, 16);
     std::memcpy(constants.ptrw() + 32, block.data(), sizeof(float) * post_process::kLbParameters);
@@ -246,6 +268,11 @@ void LiberaPostProcessEffect::_render_callback(int32_t type, RenderData* data)
     for (auto view = 0u; view < views; ++view) {
         const auto target = buffers->get_color_layer(view, false);
         if (!target.is_valid()) {
+            continue;
+        }
+        if (!computed) {
+            draw_.draw(*rd, PostProcessDraw::Composite, target, source_, slotDistortion.is_valid() ? slotDistortion : distortion_, sampler_, constants);
+            draw_.draw(*rd, PostProcessDraw::Copy, source_, target, distortion_, sampler_, constants);
             continue;
         }
         dispatch(*rd, target, source_, constants, size.x, size.y, slotDistortion);

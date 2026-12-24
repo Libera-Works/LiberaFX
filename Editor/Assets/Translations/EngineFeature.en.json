@@ -35,7 +35,7 @@
   "EngineWhy.needsUrpDepthTexture": "Needs Depth Texture in the URP asset.",
   "EngineWhy.needsUrpFeature": "The URP renderer needs the LIBERA FX Post Process feature.",
   "EngineWhy.gpuSurfaceShader": "The material must be a shader that includes libera_metaball.gdshaderinc. Any other material gets the built-in look.",
-  "EngineWhy.sceneColorNotWritable": "An effect cannot write the picture of the scene there.",
+  "EngineWhy.lightAboveTwo": "Light above 2 is cut.",
   "EngineWhy.stillTextureFile": "Plays from the picture file that the import makes.",
   "EngineWhy.movingTexture": "Use a texture without time and without connected inputs.",
   "EngineThen.leftOut": "The other parts of the effect play.",

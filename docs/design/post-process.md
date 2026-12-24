@@ -221,12 +221,19 @@ by the slot's blend (Add and Max are order independent; Alpha follows draw order
   Options.x = 0 skips the colour part for Unreal, which applies it natively) (2026-12-10).
 - [x] Unreal radial blur: `AddLiberaPostProcessPass` in LiberaGpuRuntime from `PrePostProcessPass_RenderThread`;
   blocks reach the render thread per `FSceneView::GetViewKey()` (`FLiberaPostProcessViewBlocks`).
-- [x] Godot: `LiberaPostProcessEffect` (CompositorEffect, POST_TRANSPARENT, RGBA16F colour), players publish entries
+- [x] Godot: `LiberaPostProcessEffect` (CompositorEffect, POST_TRANSPARENT), players publish entries
   per camera after each advance. #387: every drawing camera of the effect's world (`viewports::drawing()`, #386) gets the
   entries of its own place, unless the game names a camera. Bloom (`LiberaFxGodotPostProcessBloom`): Godot's glow runs after
   the composite, from the Environment, so a camera with a bloom change draws with a copy of its Environment
   (`camera_set_environment`), which follows the original every frame; the game's resource is never written. Comparing its 98 properties
   costs at most about 0.01 ms of CPU time for each such camera and frame (11 µs measured from GDScript on a desktop).
+  Forward+ computes the composite. Mobile's scene colour cannot be written by a compute shader, so there the same
+  arithmetic (`PostProcessColour.lsl`) is drawn as a full-screen triangle into a copy and the copy back
+  (`LiberaFxGodotPostProcessDraw`, module `post-process-draw`). Its 10 bit colour stores half the light: Options.w undoes
+  that before the maths and does it again after it. Below a light of 2 both renderers give the same picture
+  (`post_process_views_smoke`); above it the light is cut. On a desktop GPU the two draws were lost in the noise (about
+  0.1 to 0.2 ms at 1920 × 1080); on a phone nothing has been measured. Without a Screen or a Distortion draw no
+  compositor effect is added.
 - [x] Unity: built-in command buffer (`CameraEvent.BeforeImageEffects`) and URP 17 `LiberaFxPostProcessFeature`
   (Render Graph compute pass, bloom delta on the volume stack); HDRP not covered.
 - [x] HitFlash sample (flash, radial blur, aberration, vignette); MCP sample list and operator skill.
@@ -270,7 +277,7 @@ by the slot's blend (Add and Max are order independent; Alpha follows draw order
     sprites (the MultiMesh buffer and `spriteCustom`, no copy) to a mutex registry per frame; their scene instances
     are hidden. `LiberaPostProcessEffect` draws every bound slot of its view first (`RenderTargetPass`: one pipeline
     per blend, ordered by `target.order`, depth test against the view's depth texture) and feeds the Distortion slot
-    to the composite (Forward+ only; a distortion without a Screen runs the composite with a neutral block). In Use
+    to the composite (a distortion without a Screen runs the composite with a neutral block). In Use
     is implemented here: kept while draws exist, cleared once when none. Test: `render_target_smoke.gd` (game
     texture read back and upright, scene distorted, nothing drawn into the scene).
 - [ ] R4 shock-wave sample; Ribbon and Model under Render Texture targets in each engine; Engine Materials into

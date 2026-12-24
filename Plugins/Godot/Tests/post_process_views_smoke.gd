@@ -43,6 +43,7 @@ func run() -> void:
 		camera.make_current()
 		views.append(viewport)
 	await no_screen()
+	await numbers()
 	await each_view("cameras")
 	# One WorldEnvironment draws both cameras with one Compositor.
 	for viewport in views:
@@ -64,6 +65,40 @@ func no_screen() -> void:
 	for viewport in views:
 		expect(viewport.get_camera_3d().compositor == null, "An effect without a Screen adds nothing to a camera")
 	player.free()
+
+
+# The same picture in Forward+ (computed) and Mobile (drawn into a 10 bit colour that keeps half the light), up to a light of 2:
+# one set of numbers for both renderers. The runner's --fixed-fps 60 makes the flash the same in every run.
+func numbers() -> void:
+	var environment := world.environment
+	environment.background_energy_multiplier = 10.0
+	environment.tonemap_exposure = 0.5
+	await frames(4)
+	var plain := [await corner_free(NEAR), await pixel(NEAR, Vector2i(2, 2))]
+	var player: Variant = play("post-process", NEAR)
+	await frames(20)
+	var seen := [await corner_free(NEAR), await pixel(NEAR, Vector2i(2, 2)), await pixel(FAR, Vector2i(2, 2))]
+	print("OBS: numbers: plain ", plain, " with the Screens ", seen, " time ", player.get_effect_time())
+	for item in [[plain[0], Color(0.639, 0.639, 0.639)], [seen[0], Color(0.953, 0.871, 0.871)], [seen[1], Color(0.761, 0.639, 0.639)], [seen[2], Color(0.467, 0.467, 0.467)]]:
+		var gap := maxf(absf(item[0].r - item[1].r), maxf(absf(item[0].g - item[1].g), absf(item[0].b - item[1].b)))
+		expect(gap < 0.012, "Every renderer shows %s (%s)" % [item[1], item[0]])
+	player.free()
+	# HDR 2D gives Mobile a picture that keeps light above 2 (about 2.9 here, shown times 0.25); MSAA is resolved before the pass.
+	views[NEAR].use_hdr_2d = true
+	views[NEAR].msaa_3d = Viewport.MSAA_4X
+	environment.background_energy_multiplier = 20.0
+	environment.tonemap_exposure = 0.25
+	player = play("post-process", NEAR)
+	await frames(20)
+	var bright := await corner_free(NEAR)
+	print("OBS: HDR 2D and MSAA: ", bright)
+	expect(bright.g > 0.6 and bright.r > bright.g, "HDR 2D keeps the light above 2")
+	player.free()
+	views[NEAR].use_hdr_2d = false
+	views[NEAR].msaa_3d = Viewport.MSAA_DISABLED
+	environment.background_energy_multiplier = 1.0
+	environment.tonemap_exposure = 1.0
+	await frames(4)
 
 
 func each_view(name: String) -> void:

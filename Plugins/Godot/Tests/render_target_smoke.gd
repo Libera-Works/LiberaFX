@@ -7,7 +7,7 @@ extends SceneTree
 # Each distortion fixture plays twice in front of a checkerboard: once with the game's own RenderingDevice texture
 # registered for the slot (LiberaRenderTargets.register_render_target; its texels are read back), once with the
 # runtime-owned texture (the default). Both times the scene must change only through the distortion composite
-# (Forward+; the Mobile renderer has no composite, so its scene must not change at all).
+# (computed in Forward+, drawn in Mobile).
 # #132: slot-direct-model, slot-direct-ribbon, slot-gpu-model and slot-engine-material.lfxp put a Direct model, a
 # Direct ribbon, a GPU model and an Engine Material sprite under the Distortion target. Godot draws them with their own
 # materials into the slot's layer view; the slot texels (game texture) must hold their values, signed ones included,
@@ -172,9 +172,6 @@ func distortion(name: String, game_texture: bool) -> bool:
 			return false
 	if not check(drawn_in_scene == 0, label + ": nothing under the target draws into the scene (%d)" % drawn_in_scene):
 		return false
-	# The composite needs an RGBA16F storage scene colour (Forward+); the Mobile renderer skips it (and says so).
-	if RenderingServer.get_current_rendering_method() != "forward_plus":
-		return check(changed == 0, label + ": without the composite the scene stays as it was (%d)" % changed)
 	return check(changed > 20, label + ": the distortion composite moves scene pixels (%d)" % changed)
 
 

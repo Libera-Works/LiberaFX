@@ -4686,6 +4686,7 @@
       ],
       "repoFiles": [],
       "renderers": [
+        "mobile",
         "forward_plus"
       ],
       "window": true,
@@ -4715,6 +4716,7 @@
       ],
       "repoFiles": [],
       "renderers": [
+        "mobile",
         "forward_plus"
       ],
       "window": true,

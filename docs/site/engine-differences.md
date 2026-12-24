@@ -98,10 +98,10 @@ of node: a Procedural Texture that moves is not recognized yet.
 | [Fluid texture in a decal's material](decal-renderer.md#material) | ✓ | ? | ✗\* (1) | ✓ | ✗\* (9) | ✗ (11) | ✗ (11) | ✗\* (11) |
 | [Lights](light-renderer.md) | ✗\* (12) | ✗\* (12) | ✗\* (12) | ✗\* (12) | ✗\* (12) | ✓ | △ (13) | △ (14) |
 | [Scene Depth collision](fields.md#collide-with-the-scene-scene-depth) | ✓ | ? | ✗\* | ✓ | ✓ | ✓ | ✓ | ✗\* |
-| [Post Process Screen](engine-integration.md#post-process) | ✓ | ? | ? | ✓ (15) | △ (16) | ✓ | ✗\* (17) | ✗\* |
+| [Post Process Screen](engine-integration.md#post-process) | ✓ | ? | ? | ✓ (15) | △ (16) | ✓ | △ (17) | ✗\* |
 | [Render Target: sprites](render-targets.md) | ✓ | ? | ✗\* | ✓ | ✓ | ✓ | ✓ | ? |
 | [Render Target: models, ribbons and metaballs](render-targets.md) | △ (18) | ? | ✗\* | ✓ | ✓ | ✓ | △ (19) | ? |
-| [Distortion](render-targets.md) | ✓ | ? | ✗\* | ✓ (15) | ✓ | ✓ | ✗ (17) | ✗\* |
+| [Distortion](render-targets.md) | ✓ | ? | ✗\* | ✓ (15) | ✓ | ✓ | ✓ | ✗\* |
 
 1. Needs Shader Model 5. The whole effect does not start.
 2. The material must be a shader that includes libera_metaball.gdshaderinc. Any other material gets the built-in look.
@@ -119,7 +119,7 @@ of node: a Procedural Texture that moves is not recognized yet.
 14. A Fake Light is an engine light there.
 15. The URP renderer needs the LIBERA FX Post Process feature.
 16. The bloom change has no effect.
-17. An effect cannot write the picture of the scene there.
+17. Light above 2 is cut.
 18. Only unlit or translucent materials draw into the target.
 19. Negative values and the depth test need Forward+.
 <!-- renderer-table:end -->
@@ -256,9 +256,10 @@ An engine of your own states its renderers in the
   Godot does not tell whether it draws. Unity's GPU cards are evaluated for
   any camera that sees them, even while skipped.
 * **Post Process Screen:** Unity draws it in the built-in pipeline and in URP
-  with `LiberaFxPostProcessFeature`; HDRP is not supported. Godot needs the
-  Forward+ renderer: on Mobile the pass cannot write the scene colour, so it
-  is skipped with a warning. The bloom change goes to the engine's own bloom:
+  with `LiberaFxPostProcessFeature`; HDRP is not supported. Godot draws it
+  in Forward+ and Mobile, not in Compatibility. On Mobile light above 2 is cut,
+  because the picture keeps no more, unless **HDR 2D** is on; below that both
+  renderers show the same. The cost on a phone has not been measured. The bloom change goes to the engine's own bloom:
   Unreal, URP and Godot (its Glow) have one, the built-in pipeline does not.
 * **Render targets:** Unreal and Unity (built-in pipeline and URP with
   `LiberaFxPostProcessFeature`) draw CPU, GPU and Direct sprites with a
@@ -274,8 +275,8 @@ An engine of your own states its renderers in the
   Metaball and Ribbon renderers and Engine Material sprites into their slot
   through a layer view (their own Godot materials; signed values and the depth
   test need Forward+; a lit material, such as the built-in metaball surface,
-  gets the directional, omni and spot lights the camera sees, but no ambient light). Godot's Distortion composite needs Forward+ (on Mobile the slots
-  are drawn but the composite is skipped). All three keep **InUse** slots
+  gets the directional, omni and spot lights the camera sees, but no ambient light). Godot runs the Distortion composite in Forward+ and
+  Mobile; its cost on a phone has not been measured. All three keep **InUse** slots
   while something draws into them. Framebuffer renderers draw as usual
   everywhere.
 * **Draw order:** Global Order becomes Unreal's translucency sort priority,

@@ -7,7 +7,7 @@ extends SceneTree
 # vignette .5. LiberaPostProcessEffect is added to the camera automatically and applies the block with the
 # shared composite shader.
 # Fixture: CommentImageSmokeTests --post-process-fixtures <new dir>; copy post-process.lfxp next to this
-# script. Needs a real RenderingDevice with an RGBA16F scene colour: run with --rendering-method forward_plus
+# script. Needs a real RenderingDevice: run with --rendering-method forward_plus or mobile
 # (not headless, not gl_compatibility).
 
 const SIZE := Vector2i(256, 160)

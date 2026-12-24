@@ -2,9 +2,10 @@
 // Screens as seen by each camera that draws it (main thread, after each advance); LiberaPostProcessEffect (a
 // CompositorEffect, after transparent and before tone mapping) merges every player's entries for its camera and
 // applies the whole block with the shared composite shader (Shader SDK post-process, Options.x = 1: Godot has no
-// native equivalent for most of the colour part). The views live in a mutex-guarded registry because the
+// native equivalent for most of the colour part): computed in Forward+, drawn in Mobile (#387). The views live in a mutex-guarded registry because the
 // compositor runs on the render thread.
 #pragma once
+#include "LiberaFxGodotPostProcessDraw.h"
 #include "liberafx/engine/Renderer/LbPostProcess.h"
 #include <godot_cpp/classes/compositor_effect.hpp>
 #include <godot_cpp/classes/ref_counted.hpp>
@@ -51,14 +52,17 @@ void shutdownPostProcess();
 class LiberaPostProcessEffect final : public godot::CompositorEffect {
     GDCLASS(LiberaPostProcessEffect, godot::CompositorEffect)
     godot::RID shader_, pipeline_, sampler_, distortion_, source_;
+    PostProcessDraw draw_;
     int sourceWidth_ = 0, sourceHeight_ = 0;
+    std::int64_t sourceFormat_ = 0;
     std::int64_t camera_ = 0; // Camera3D instance id; 0 = match the published view by camera transform
     // The World3D scenario its camera draws (render target draws of other worlds are skipped); 0 = any.
     std::atomic<std::uint64_t> scenario_{0};
     std::unique_ptr<render_targets::RenderTargetPass> renderTargets_;
     bool failed_ = false, warnedFormat_ = false;
+    bool ensureShared();
     bool ensurePipeline();
-    bool ensureSource(int width, int height, std::int64_t format);
+    bool ensureSource(int width, int height, std::int64_t format, bool drawn);
     void dispatch(godot::RenderingDevice& rd, const godot::RID& from, const godot::RID& to,
         const godot::PackedByteArray& constants, int width, int height, const godot::RID& distortion);
 protected:

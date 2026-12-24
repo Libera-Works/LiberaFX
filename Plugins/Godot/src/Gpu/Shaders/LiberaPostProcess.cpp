@@ -5,8 +5,13 @@ const char* const kLbPostProcess =
 R"LFX(
 #version 450
 layout(local_size_x=8,local_size_y=8,local_size_z=1) in;
-// Post Process composite (docs/design/post-process.md #112): distortion, radial blur, chromatic
-// aberration, then the colour part, on linear HDR scene colour.
+#ifndef LIBERA_IMPORT_POSTPROCESSCOLOUR_TYPES
+#define LIBERA_IMPORT_POSTPROCESSCOLOUR_TYPES
+// The arithmetic of the Post Process composite (docs/design/post-process.md #112): distortion, radial blur, chromatic
+// aberration, then the colour part, on linear HDR scene colour. PostProcess computes it, PostProcessDraw draws it (#387).
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
+// Post Process composite (docs/design/post-process.md #112) as a compute pass; the arithmetic is PostProcessColour.lsl.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
 layout(set=0,binding=0) uniform sampler2D _SceneColor;
@@ -286,7 +291,8 @@ float LiberaMathExpKernel(float x)
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
     float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
-        r * (8.369419230e-03 + r * 1.381313600e-03))));
+)LFX"
+R"LFX(        r * (8.369419230e-03 + r * 1.381313600e-03))));
     return LiberaMathScale(p, int(n));
 }
 float LiberaMathExp(float x)
@@ -297,8 +303,7 @@ float LiberaMathExp(float x)
     return LiberaMathExpKernel(x);
 }
 float LiberaMathExp2(float x) { return LiberaMathExp(x * 0.693147181); }
-)LFX"
-R"LFX(// y * log(x) for a finite x > 0, with the exponent term kept apart so large y keep their accuracy.
+// y * log(x) for a finite x > 0, with the exponent term kept apart so large y keep their accuracy.
 float LiberaMathLogPrecise(float x, float y)
 {
     vec2 split = LiberaMathSplit(x);
@@ -389,7 +394,8 @@ float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : L
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
 #endif
 
-
+#ifndef LIBERA_IMPORT_POSTPROCESSCOLOUR
+#define LIBERA_IMPORT_POSTPROCESSCOLOUR
 
 vec2 LiberaPostProcessSceneUv(vec2 viewUv)
 {
@@ -407,26 +413,24 @@ vec3 LiberaPostProcessFetch(vec2 viewUv, vec2 fromCentre, float aberration)
     return colour;
 }
 
-void CompositeMain(uvec3 id)
+// The composite at an output texel. `light` is what a 1 in the scene colour stands for: Godot's Mobile renderer keeps half the
+// light in its 10 bit colour. The result is light too.
+vec4 LiberaPostProcessColour(uvec2 pixel, float light)
 {
     uvec4 size = pc.Size;
-    if (id.x >= size.x || id.y >= size.y)
-    {
-        return;
-    }
     vec4 block0 = pc.Block0;
     vec4 block1 = pc.Block1;
     vec4 block2 = pc.Block2;
     vec4 block3 = pc.Block3;
     vec4 options = pc.Options;
     vec2 viewSize = vec2(float(size.x), float(size.y));
-    vec2 uv = (vec2(id.xy) + vec2(0.5, 0.5)) / viewSize;
+    vec2 uv = (vec2(pixel) + vec2(0.5, 0.5)) / viewSize;
 
     // Distortion: the buffer holds the UV offset to sample from (additive draws), scaled by parameter 15. Its V grows
     // down the screen in every engine; where the texels run from the bottom row up, V is turned here.
     if (options.y != 0.0)
     {
-        vec2 distortionTexel = (vec2(id.xy) + vec2(0.5, 0.5) + vec2(float(size.z), float(size.w))) * pc.InverseSize.zw;
+        vec2 distortionTexel = (vec2(pixel) + vec2(0.5, 0.5) + vec2(float(size.z), float(size.w))) * pc.InverseSize.zw;
         vec2 offset = textureLod(_Distortion,distortionTexel,float(0)).rg;
         offset.y *= 1.0 - 2.0 * options.z;
         uv = saturate(uv - offset * (1.0 + block3.w));
@@ -446,7 +450,7 @@ void CompositeMain(uvec3 id)
         float along = blur * 0.25 * float(tap) / 12.0;
         colour += LiberaPostProcessFetch(mix(uv, centre, along), fromCentre, aberration);
     }
-    colour /= 12.0;
+    colour = colour / 12.0 * light;
     float alpha = textureLod(_SceneColor,LiberaPostProcessSceneUv(uv),float(0)).a;
 
     if (options.x != 0.0)
@@ -462,7 +466,20 @@ void CompositeMain(uvec3 id)
         colour *= 1.0 - saturate(block1.z) * smoothstep(0.35, 1.0, edge);
         colour += max(vec3(0.0, 0.0, 0.0), block2.xyz);
     }
-    imageStore(_Output,ivec2(id.xy),vec4(colour, alpha));
+    return vec4(colour, alpha);
+}
+#endif
+
+
+
+void CompositeMain(uvec3 id)
+{
+    uvec4 size = pc.Size;
+    if (id.x >= size.x || id.y >= size.y)
+    {
+        return;
+    }
+    imageStore(_Output,ivec2(id.xy),LiberaPostProcessColour(id.xy, 1.0));
 }
 void main()
 {

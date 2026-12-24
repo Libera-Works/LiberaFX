@@ -416,7 +416,7 @@ because its kind can change to an engine light. The size of the sum, way 5 and l
 **Is it simpler to build on the slots of #112?** Partly. They already have a texture per view, a list of draws, clearing, a scale, and "nobody draws, nothing runs". Stage 2 should use these parts instead of a second set. Four things differ:
 
 - Slots are drawn and composited **after** translucent objects in all three engines. The light needs the picture before them.
-- In Godot Mobile the composite of a slot is skipped today, and only Unity's slots follow the Render View.
+- Only Unity's slots follow the Render View today.
 - Enlarging with the depth, and the end pass once per MSAA sample, are new.
 - The game may own, resize or leave out a slot's texture. "Light" must work without the game doing anything.
 
