@@ -341,7 +341,7 @@ void FLiberaClipSample::Place(UWorld& World, USkeletalMeshComponent*& Fighter, U
     };
     Fighter = character(150, SwingMontage);
     Walker = character(-150, WalkMontage);
-    block(TEXT("Plane.Plane"), FTransform(FQuat::Identity, FVector::ZeroVector, FVector(kLbGroundSide, kLbGroundSide, 1)), nullptr, NAME_None, Ground); // its end stays out of the picture
+    block(TEXT("Plane.Plane"), FTransform(FQuat::Identity, FVector::ZeroVector, FVector(LiberaClipSample_detail::kLbGroundSide, LiberaClipSample_detail::kLbGroundSide, 1)), nullptr, NAME_None, Ground); // its end stays out of the picture
     // The blade, and the grip in the hand. The cube is 100 cm long.
     block(TEXT("Cube.Cube"), FTransform(Blade.GetRotation(), Blade.GetLocation(), FVector(LiberaClipSample_detail::kLbBladeLength / 100, 0.045, 0.012)),
         Fighter->GetOwner(), TEXT("hand_r"));
