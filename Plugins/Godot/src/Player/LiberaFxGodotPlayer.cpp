@@ -469,7 +469,7 @@ int LiberaFxEffect::complete_shared(uint64_t generation, double elapsed, Result 
                 }
                 if (result != Result::Ok) {
                     if (!gpuError_.is_empty()) {
-                        release(STATE_FAILED);
+                        release(STATE_FAILED, result);
                     }
                     return code(result);
                 }
@@ -485,7 +485,7 @@ int LiberaFxEffect::complete_shared(uint64_t generation, double elapsed, Result 
                     result = playback_->gpu->advanceFrame(*playback_->packageHost, clock.effectTime, clock.effectDelta, gpuError_,
                         gpuSpawnPerSecond_);
                     if (result != Result::Ok) {
-                        release(STATE_FAILED);
+                        release(STATE_FAILED, result);
                         return code(result);
                     }
                     playback_->gpu->submitRenderTargets(); // #131: GPU sprites under Render Texture targets
@@ -523,7 +523,7 @@ void LiberaFxEffect::complete_shared_frame(uint64_t generation, double elapsed, 
     if (!current && completed == code(Result::NotReady) && gpuError_.is_empty()) return;
     godot::UtilityFunctions::push_error(String("Libera FX package advance failed: ") + String::num_int64(completed) +
         (gpuError_.is_empty() ? String() : String(": ") + gpuError_));
-    if (current) release(STATE_FAILED);
+    if (current) release(STATE_FAILED, result);
 }
 
 PackedFloat64Array LiberaFxEffect::read_value(const String& nodeId)
@@ -756,7 +756,7 @@ void LiberaFxEffect::process(double delta)
     if (cpuPlayback && result != code(Result::Ok)) {
         godot::UtilityFunctions::push_error(
             String("Libera FX CPU package advance failed: ") + String::num_int64(result));
-        if (playback_) release(STATE_FAILED);
+        if (playback_) release(STATE_FAILED, static_cast<Result>(result));
         else set_process_internal(false);
     }
 }

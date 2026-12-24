@@ -2,8 +2,8 @@
 
 Status, 2026-12-25. Built: **Finish** (§6), the six defect fixes (§1.6), **A1** (§7), **A2** (one object per engine, its states and the names
 of §3), hearing a Signal by name (§8, §9), the global scope in the engines (**G3**), the clips (**C1** to **C4**) and **R4**.
-Built from **A3**: the initial values on each component, and the ports before Play (#424); the Finished event, "when finished"
-(§10). Not built from it: an error event in Godot, a World Position or a Matrix on the component, starting late, spawn helpers in Unity and Godot, hiding or freezing one effect by itself. **A4** is not built:
+Built from **A3**: the initial values on each component, and the ports before Play (#424); the Finished event, "when finished" and
+the error event in Godot (§10). Not built from it: a World Position or a Matrix on the component, starting late, spawn helpers in Unity and Godot, hiding or freezing one effect by itself. **A4** is not built:
 advancing by hand is in Core and the C ABI only. Of **S**, the page is written (`docs/site/control-from-the-game.md`).
 
 **§0.1 and §1 describe the engines before A2** and stay as the reason for the names of §3. What an engine has today is in the
@@ -1083,7 +1083,7 @@ first use or the first effect with a global port.
 | | Unreal | Unity | Godot |
 | --- | --- | --- | --- |
 | The event | `OnFinished(Reason)` | `Finished(reason)` | `finished(reason)` |
-| Why it failed, before it | `OnError(Result, Message)` | `Error(result, message)` | not yet; `get_gpu_error()` |
+| Why it failed, before it | `OnError(Result, Message)` | `Error(result, message)` | `failed(code, message)` |
 | What happens then | `WhenFinished`: Nothing, Hide, Destroy | `WhenFinished`: None, Disable, Destroy | `when_finished`: Nothing, Hide, Free |
 
 Reasons, with the words of the State Signal and the same numbers everywhere: **Ended 0**, **Stopped 1**, **Failed 2**.

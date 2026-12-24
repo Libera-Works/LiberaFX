@@ -583,6 +583,13 @@
 				The range of an animation has ended, with the values of [method _clip_ending].
 			</description>
 		</signal>
+		<signal name="failed">
+			<param index="0" name="code" type="int" />
+			<param index="1" name="message" type="String" />
+			<description>
+				The effect could not start, or could not go on. [signal finished] with [constant REASON_FAILED] follows.
+			</description>
+		</signal>
 		<signal name="finished">
 			<param index="0" name="reason" type="int" />
 			<description>
@@ -647,7 +654,7 @@
 			[method stop], [method restart], or another package ended it.
 		</constant>
 		<constant name="REASON_FAILED" value="2" enum="FinishReason">
-			It could not start, or not go on. See [method get_gpu_error].
+			It could not start, or not go on. [signal failed] says why.
 		</constant>
 		<constant name="WHEN_FINISHED_NOTHING" value="0" enum="WhenFinished">
 			The node stays as it is.

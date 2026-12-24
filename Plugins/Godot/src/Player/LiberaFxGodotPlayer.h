@@ -213,7 +213,7 @@ public:
     void set_when_finished(int choice);
     int get_when_finished() const { return whenFinished_; }
     // Of LiberaFxGlobals, at the end of the effects' frame. The node may be gone after it.
-    void tellEnd(std::uint64_t play, int reason);
+    void tellEnd(std::uint64_t play, int reason, Result result, const String& message);
 
     // LiberaFxGodotPlayerClip.cpp (#370, docs/design/clips.md): what an AnimationPlayer keys. true plays, false finishes.
     void set_active(bool on);
@@ -688,9 +688,9 @@ private:
     void waitForLibraries();
     void pollLibraries();
     int prewarmBytes(const PackedByteArray& bytes, int capacity, int workers);
-    void release(State state);
+    void release(State state, Result why = Result::Ok); // why: of STATE_FAILED
     void openPlay();
-    void closePlay(FinishReason reason);
+    void closePlay(FinishReason reason, Result why);
     static void bindFinishedMethods();
     std::uint64_t playNumber_ = 0;
     bool playOpen_ = false; // play() was called in the game, and its end is not on its way yet

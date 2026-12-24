@@ -1,6 +1,6 @@
 extends SceneTree
 
-# #290: the signal finished, and when_finished. The same rows as Unreal's Libera.Runtime.FinishedEvent and Unity's
+# #290: the signals finished and failed, and when_finished. The same rows as Unreal's Libera.Runtime.FinishedEvent and Unity's
 # LiberaGameApiVerification.Finished. RootGameIo.lfxp plays until it is stopped; StartSignalOver.lfxp sends one signal and is over.
 
 const PackageScript := preload("res://liberafx_package.gd")
@@ -21,7 +21,7 @@ func run() -> void:
 	await plays_in_a_handler()
 	await when_finished()
 	if failures == 0:
-		print("PASS: finished and when_finished")
+		print("PASS: finished, failed and when_finished")
 	quit(1 if failures > 0 else 0)
 
 
@@ -60,7 +60,7 @@ func fails() -> void:
 	check(effect.play() != 0, "nothing to play")
 	told("a failed start, not inside the call", [])
 	await frames(2)
-	told("a failed start", ["finished 2 state 5"])
+	told("a failed start: first why", ["failed 1 it has no package, or an empty one", "finished 2 state 5"])
 	effect.free()
 	effect = placed("RootGameIo")
 	effect.play()
@@ -68,7 +68,7 @@ func fails() -> void:
 	if effect.has_method("_test_break_clock"):
 		effect.call("_test_break_clock")
 		await frames(3)
-		told("an error while it plays", ["finished 2 state 5"])
+		check(heard.size() == 2 and heard[0].begins_with("failed ") and heard[1] == "finished 2 state 5", "an error while it plays: %s" % [heard])
 	effect.free()
 
 
@@ -130,7 +130,7 @@ func plays_in_a_handler() -> void:
 	effect.finished.connect(func(_reason: int) -> void: effect.play()) # it fails again each time
 	effect.play()
 	await frames(4)
-	check(heard.size() >= 2 and heard.size() <= 5, "one end a frame, and the frames go on: %d" % heard.size())
+	check(heard.size() >= 4 and heard.size() <= 10, "one end a frame, and the frames go on: %d" % heard.size())
 	effect.free()
 
 
@@ -169,6 +169,7 @@ func placed(name: String, listens := true) -> LiberaFxEffect:
 	if listens:
 		heard.clear()
 		effect.signal_received.connect(func(_event: RefCounted) -> void: heard.append("signal"))
+		effect.failed.connect(func(code: int, message: String) -> void: heard.append("failed %d %s" % [code, message]))
 		effect.finished.connect(func(reason: int) -> void: heard.append("finished %d state %d" % [reason, effect.get_state()]))
 	return effect
 

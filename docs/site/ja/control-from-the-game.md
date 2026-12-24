@@ -172,7 +172,7 @@ fx.finished.connect(func(reason: int): print(reason)) # REASON_ENDED、REASON_ST
 | --- | --- |
 | **Ended** | 自分で最後まで終わった。Finish や、Signal を付けた Stop のあとも同じです。 |
 | **Stopped** | **Stop** で止めた。**Restart** も、前の再生をこの理由で終えます。 |
-| **Failed** | 再生できなかった。理由はエラーのイベントに届きます。Unity は `Error`、Unreal は **On Error**、Godot は `get_gpu_error()` で調べます。 |
+| **Failed** | 再生できなかった。理由はエラーのイベントに届きます。Unity は `Error`、Unreal は **On Error**、Godot は `failed` です。 |
 
 - ずっと繰り返すエフェクトは、自分では終わりません。先に **Finish** を呼びます。
 - イベントはフレームの終わりに届きます。Stop の呼び出しの中では届きません。
@@ -197,7 +197,7 @@ fx.finished.connect(func(reason: int): print(reason)) # REASON_ENDED、REASON_ST
 | *NodeNotFound* | その名前の入力がありません。大文字と小文字は区別されます。`GetGameIoPorts()`（Godot は `get_game_io_ports()`）で名前の一覧が見られます。名前を変えたあとは、エフェクトを書き出し直します。 |
 | *InvalidValueType* | 値の数が合っていません。色に数値を 1 つだけ渡した場合などです。 |
 | *Busy* | 別のスレッドから呼ばれました。エンジンのメインスレッドから呼びます。 |
-| 状態が **Failed** | 理由は `LastError`（Godot は `get_gpu_error()`）にあります。 |
+| 状態が **Failed** | 理由はエラーのイベントと `LastError`（Godot は `failed` と `get_gpu_error()`）でわかります。 |
 | 状態が **Loading** | まだ読み込まれていないものを待っています。そろえば自分で始まります。足りないライブラリの名前は `LastError` にあります。 |
 
 ## 次のステップ

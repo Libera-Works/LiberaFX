@@ -172,7 +172,7 @@ fx.finished.connect(func(reason: int): print(reason)) # REASON_ENDED, REASON_STO
 | --- | --- |
 | **Ended** | It ran out by itself, also after Finish or a Stop with a Signal. |
 | **Stopped** | By **Stop**, or by **Restart**, which ends the play before it. |
-| **Failed** | It could not play. The error event says why: `Error` in Unity, **On Error** in Unreal; `get_gpu_error()` in Godot. |
+| **Failed** | It could not play. The error event says why: `Error` in Unity, **On Error** in Unreal, `failed` in Godot. |
 
 - An effect that repeats for ever never ends by itself. Call **Finish** first.
 - The event comes at the end of a frame, never inside your own call of Stop.
@@ -197,7 +197,7 @@ Most calls return a result. *Ok* (`0` in Godot) means that the call was taken.
 | *NodeNotFound* | The effect has no input of this name. Capital letters count. `GetGameIoPorts()` (Godot: `get_game_io_ports()`) lists the names; export the effect again after a rename. |
 | *InvalidValueType* | The value has the wrong number of parts, for example one number for a colour. |
 | *Busy* | The call came from another thread. Call from the engine's main thread. |
-| The state is **Failed** | `LastError` (Godot: `get_gpu_error()`) says why. |
+| The state is **Failed** | The error event and `LastError` (Godot: `failed` and `get_gpu_error()`) say why. |
 | The state is **Loading** | It waits for something that is not loaded yet and then starts by itself. `LastError` names a missing library. |
 
 ## Next steps

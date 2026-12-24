@@ -59,7 +59,7 @@ public:
     bool has_store();
     void join(LiberaFxEffect& effect, SpawnableHost& host, LiberaSharedEffectWorld* world);
     void deliver(); // the end of a frame: the global Signals, what is gone, and the ends of the plays
-    void queueEnd(const LiberaFxEffect& effect, std::uint64_t play, int reason);
+    void queueEnd(const LiberaFxEffect& effect, std::uint64_t play, int reason, Result result, const godot::String& message);
     godot::Variant eventProperty(std::uint64_t delivery, const godot::String& name) const;
 
 protected:
@@ -101,6 +101,8 @@ private:
     struct End final { // LiberaFxGodotPlayerFinished.cpp
         std::uint64_t node = 0, play = 0;
         int reason = 0;
+        Result result = Result::Ok;
+        godot::String message;
     };
     std::vector<End> ends_;
     bool tellingEnds_ = false;

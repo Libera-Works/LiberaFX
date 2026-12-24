@@ -175,9 +175,9 @@ void LiberaFxEffect::set_paused(bool on)
     if (playback_) set_process_internal(!on); // Loading goes on; the effect then starts paused
 }
 
-void LiberaFxEffect::release(State state)
+void LiberaFxEffect::release(State state, Result why)
 {
-    closePlay(state == STATE_FAILED ? REASON_FAILED : state == STATE_FINISHED ? REASON_ENDED : REASON_STOPPED);
+    closePlay(state == STATE_FAILED ? REASON_FAILED : state == STATE_FINISHED ? REASON_ENDED : REASON_STOPPED, why);
     endStates(state == STATE_FAILED ? GoneReason::Failed : GoneReason::Stopped); // unless it is told already
     if (playback_) ++playbackGeneration_;
     // #290: a handler that stops the effect still reads the properties of its event.
@@ -232,13 +232,13 @@ void LiberaFxEffect::chooseSeed(const PackedByteArray& packageBytes, bool inGame
 int LiberaFxEffect::startBytes(const PackedByteArray& packageBytes)
 {
     const auto result = startPlayback(packageBytes);
-    if (result != code(Result::Ok) && !playback_) release(STATE_FAILED);
+    if (result != code(Result::Ok) && !playback_) release(STATE_FAILED, static_cast<Result>(result));
     return result;
 }
 
 int LiberaFxEffect::failPlay(Result result)
 {
-    release(STATE_FAILED);
+    release(STATE_FAILED, result);
     godot::UtilityFunctions::push_error("LIBERA FX ", get_name(), " does not play: ",
         gpuError_.is_empty() ? String("result ") + String::num_int64(code(result)) : gpuError_);
     return code(result);
