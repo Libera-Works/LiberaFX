@@ -146,7 +146,7 @@ public:
     void JoinStates(ULiberaSpawnableComponent& component, liberafx::SpawnableHost& host); // when its Play begins
     void LeaveStates(uint64 effect);
     void DeliverStates(); // before the first Signal of a frame
-    void QueueEnd(ULiberaEffectComponent& effect, ELiberaFinishReason reason); // #290 On Finished of an effect
+    void QueueEnd(ULiberaEffectComponent& effect, uint32 play, ELiberaFinishReason reason); // #290 On Finished of an effect
     ELiberaRuntimeResult GetEventProperty(const FLiberaGameIoEvent& event, const FString& name, TArray<double>& values) const;
     ELiberaRuntimeResult GetEventPropertyInWorld(const FLiberaGameIoEvent& event, const FString& name, ELiberaSpatialValueKind kind,
         TArray<double>& world) const;
@@ -191,6 +191,7 @@ private:
     struct FEnd
     {
         TWeakObjectPtr<ULiberaEffectComponent> Effect;
+        uint32 Play = 0;
         ELiberaFinishReason Reason{};
     };
     TArray<FEnd> Ends; // LiberaEffectFinished.cpp

@@ -90,13 +90,13 @@ namespace LiberaFx.Unity
 
         // ---- The Finished event of each effect (#290, docs/design/game-api.md §10) ----
 
-        private static List<(LiberaFxEffect effect, LiberaFxFinishReason reason)> ends = new(), endsToTell = new();
+        private static List<(LiberaFxEffect effect, uint play, LiberaFxFinishReason reason)> ends = new(), endsToTell = new();
         private static bool tellingEnds;
 
-        internal static void QueueEnd(LiberaFxEffect effect, LiberaFxFinishReason reason)
+        internal static void QueueEnd(LiberaFxEffect effect, uint play, LiberaFxFinishReason reason)
         {
             lock (gate) if (!running) return;
-            ends.Add((effect, reason));
+            ends.Add((effect, play, reason));
             LiberaFxSharedSimulation.KeepAlive(); // its LateUpdate delivers
         }
 
@@ -109,8 +109,8 @@ namespace LiberaFx.Unity
             tellingEnds = true;
             try
             {
-                foreach (var (effect, reason) in endsToTell)
-                    if (effect) effect.TellEnd(reason);
+                foreach (var (effect, play, reason) in endsToTell)
+                    if (effect) effect.TellEnd(play, reason);
             }
             finally
             {

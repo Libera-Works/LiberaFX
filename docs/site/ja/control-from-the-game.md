@@ -138,22 +138,33 @@ Godot の `send_signal` は、エフェクトへ送る呼び出しです。Godot
 
 ## 終わったことを知り、片づける {#over}
 
-エフェクトが終わっても、オブジェクトは残ります。もう一度再生できるようにするためです。1 回のヒットのために作ったコピーは、ゲームが消してください。
+エフェクトが終わっても、オブジェクトは残ります。もう一度再生できるようにするためです。1 回のヒットのために作ったコピーは、終わったあとにどうするかを **When Finished** で選びます。プレハブ、Blueprint、シーンの中でも、コードでも選べます。
+
+| When Finished | Unity | Unreal Engine | Godot |
+| --- | --- | --- | --- |
+| 何もしない（始まりの設定） | **None** | **Nothing** | **Nothing** |
+| 見えなくする。また使える | **Disable**：GameObject をオフにする | **Hide**。次の Play でまた見える | **Hide**。次の play でまた見える |
+| 消す | **Destroy**：GameObject を消す | **Destroy**：コンポーネントを消す。Libera Effect アクターなら、アクターも消す | **Free**：ノードを消す |
+
+Unreal でそのほかのアクターを消すときは、アクターの **Auto Destroy When Finished** をオンにするか、次のイベントの中で消します。
 
 ゲームが知らせを受け取ることもできます。イベント **Finished** は、1 回の Play につき 1 回、エフェクトの最後の知らせとして届きます。この中で、もう一度再生しても、何を消してもかまいません。
 
 ```csharp
 // Unity
+fx.WhenFinished = LiberaFxWhenFinished.Destroy;
 fx.Finished += reason => Debug.Log(reason); // Ended、Stopped、Failed のどれか
 ```
 
 ```cpp
 // Unreal。Blueprint では、コンポーネントのイベント On Finished
+Effect->WhenFinished = ELiberaWhenFinished::Destroy;
 Effect->OnFinished.AddDynamic(this, &AHitSpot::OnHitOver); // UFUNCTION() void OnHitOver(ELiberaFinishReason Reason);
 ```
 
 ```gdscript
 # Godot
+fx.when_finished = LiberaFxEffect.WHEN_FINISHED_FREE
 fx.finished.connect(func(reason: int): print(reason)) # REASON_ENDED、REASON_STOPPED、REASON_FAILED のどれか
 ```
 

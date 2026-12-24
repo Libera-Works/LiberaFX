@@ -2,13 +2,14 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
+#include "LiberaEffectActor.h"
 #include "LiberaTestSkip.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "UObject/StrongObjectPtr.h"
 #include "UObject/UObjectIterator.h"
 
-// #290: On Finished. The same rows as Unity's LiberaGameApiVerification.Finished and Godot's
+// #290: On Finished and When Finished. The same rows as Unity's LiberaGameApiVerification.Finished and Godot's
 // finished_event_smoke. RootGameIo.lfxp plays until it is stopped; StartSignalOver.lfxp sends one Signal and is over.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaFinishedEventTest, "Libera.Runtime.FinishedEvent",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -156,6 +157,36 @@ static void EndsInAHandler(FEndScene& scene, ULiberaSpawnableAsset* brief)
     scene.Frames(3);
     scene.Test.TestEqual(TEXT("One end a frame, and the frames go on"), scene.Ends.Num(), 3);
 }
+
+static void WhenFinished(FEndScene& scene, ULiberaSpawnableAsset* endless, ULiberaSpawnableAsset* brief)
+{
+    scene.PlaceHeard(brief);
+    scene.Check(scene.Effect->WhenFinished == ELiberaWhenFinished::Nothing, TEXT("Nothing, unless it is chosen"));
+    scene.Effect->WhenFinished = ELiberaWhenFinished::Hide;
+    if (!scene.Play()) return;
+    scene.Frames(4);
+    scene.Check(scene.Effect->bHiddenInGame, TEXT("Hide hides the component"));
+    if (!scene.Play()) return;
+    scene.Check(!scene.Effect->bHiddenInGame, TEXT("The next Play shows it again"));
+
+    scene.PlaceHeard(endless);
+    scene.Effect->WhenFinished = ELiberaWhenFinished::Destroy;
+    if (!scene.Play()) return;
+    scene.Frames(1);
+    scene.Effect->Restart();
+    scene.Frames(3);
+    scene.Check(IsValid(scene.Effect) && scene.Effect->IsPlaying(), TEXT("A Restart does not destroy it"));
+    scene.Effect->Stop();
+    scene.Frames(1);
+    scene.Check(!IsValid(scene.Effect) && IsValid(scene.Actor), TEXT("Destroy, after Stop too: the component, not an actor of the game"));
+
+    auto* placed = scene.World->SpawnActor<ALiberaEffectActor>();
+    placed->EffectComponent->SetPackage(brief);
+    placed->EffectComponent->WhenFinished = ELiberaWhenFinished::Destroy;
+    placed->EffectComponent->Play();
+    scene.Frames(4);
+    scene.Check(!IsValid(placed), TEXT("A Libera Effect actor goes with its effect"));
+}
 }
 
 bool FLiberaFinishedEventTest::RunTest(const FString&)
@@ -183,6 +214,7 @@ bool FLiberaFinishedEventTest::RunTest(const FString&)
     if (!endless || !brief) return false;
     TellsItsEnd(scene, endless.Get(), brief.Get());
     EndsInAHandler(scene, brief.Get());
+    WhenFinished(scene, endless.Get(), brief.Get());
     return !HasAnyErrors();
 }
 #endif

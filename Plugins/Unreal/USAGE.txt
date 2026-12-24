@@ -269,7 +269,8 @@ Effect package playback
   the Input Properties with the value each starts with (Libera Input Properties); a
   changed one counts for this component only. GetState says what
   the effect does. OnFinished tells once for each Play that it is over, and why
-  (Ended, Stopped, Failed), at the end of the frame. Finish follows the package's natural
+  (Ended, Stopped, Failed), at the end of the frame; WhenFinished can hide or
+  destroy the component then. Finish follows the package's natural
   lifecycle; Stop is explicit and never publishes natural Destroy.
   Play resumes a paused effect without replacing its scopes and does nothing on
   a playing one; Restart plays it from 0.

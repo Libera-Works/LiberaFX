@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace LiberaFx.Unity.Editor
 {
-    // #290: the Finished event. The same rows as Unreal's Libera.Runtime.FinishedEvent and
+    // #290: the Finished event and what happens to the object then. The same rows as Unreal's Libera.Runtime.FinishedEvent and
     // Godot's finished_event_smoke. RootGameIo.lfxp plays until it is stopped; StartSignalOver.lfxp sends one Signal and is over.
     public static partial class LiberaGameApiVerification
     {
@@ -113,6 +113,31 @@ namespace LiberaFx.Unity.Editor
             effect.Play();
             for (var frame = 0; frame < 3; ++frame) yield return null;
             Require(ends.Count >= 2 && ends.Count <= 4, "One end a frame, and the frames go on: " + ends.Count);
+        }
+
+        static IEnumerator<object> WhenFinished()
+        {
+            PlaceHeard(ShortEffect());
+            Require(effect.WhenFinished == LiberaFxWhenFinished.None, "Nothing, unless it is chosen.");
+            effect.WhenFinished = LiberaFxWhenFinished.Disable;
+            Play();
+            for (var frame = 0; frame < 4; ++frame) yield return null;
+            Require(effect && !effect.gameObject.activeSelf, "Disable switches the object off.");
+            effect.gameObject.SetActive(true);
+            Play();
+            for (var frame = 0; frame < 4; ++frame) yield return null;
+            Heard("It plays again when it is switched on", "signal", "Ended Finished", "signal", "Ended Finished");
+
+            PlaceHeard(gameIo);
+            effect.WhenFinished = LiberaFxWhenFinished.Destroy;
+            Play();
+            yield return null;
+            Require(Ok(effect.Restart()), "Restart.");
+            for (var frame = 0; frame < 3; ++frame) yield return null;
+            Require(effect && effect.IsPlaying, "A Restart does not destroy the object.");
+            Require(Ok(effect.Stop()), "Stop.");
+            for (var frame = 0; frame < 2; ++frame) yield return null;
+            Require(!effect, "Destroy, after Stop too.");
         }
     }
 }

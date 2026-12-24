@@ -358,7 +358,7 @@ goes on when paused and leaves a playing effect alone; `Restart()` starts again.
 inside the call that caused them; `Stop()` drops what still waits.
 `State` says what the effect does: Idle, Loading, Playing, Ending, Finished, Failed.
 `Finished` tells once for each Play that it is over, and why (Ended, Stopped, Failed), at
-the end of the frame.
+the end of the frame; `WhenFinished` can disable or destroy the GameObject then.
 The component feeds a package's Owner Matrix every frame from its Transform.
 Nothing is placed at the owner implicitly: an unconnected Draw or Emitter
 Matrix is the world origin, so an effect follows its owner only through a

@@ -2,8 +2,8 @@
 
 Status, 2026-12-25. Built: **Finish** (§6), the six defect fixes (§1.6), **A1** (§7), **A2** (one object per engine, its states and the names
 of §3), hearing a Signal by name (§8, §9), the global scope in the engines (**G3**), the clips (**C1** to **C4**) and **R4**.
-Built from **A3**: the initial values on each component, and the ports before Play (#424); the Finished event
-(§10). Not built from it: "when finished", an error event in Godot, a World Position or a Matrix on the component, starting late, spawn helpers in Unity and Godot, hiding or freezing one effect by itself. **A4** is not built:
+Built from **A3**: the initial values on each component, and the ports before Play (#424); the Finished event, "when finished"
+(§10). Not built from it: an error event in Godot, a World Position or a Matrix on the component, starting late, spawn helpers in Unity and Godot, hiding or freezing one effect by itself. **A4** is not built:
 advancing by hand is in Core and the C ABI only. Of **S**, the page is written (`docs/site/control-from-the-game.md`).
 
 **§0.1 and §1 describe the engines before A2** and stay as the reason for the names of §3. What an engine has today is in the
@@ -261,7 +261,7 @@ the point in 1.2. C ABI names start with `libera_spawnable_host_` unless the fun
 | Warm the pool while loading | `Prewarm` | same | `prewarm()` | `pool_create` |
 | When finished: **nothing** / hide the object / destroy it | `WhenFinished` | `whenFinished` | `when_finished` | the caller releases |
 
-- `WhenFinished` is Nothing by default. The `Spawn…` helpers set Destroy, as a fire-and-forget effect has no owner.
+- `WhenFinished` is Nothing by default (§10), also for `SpawnEffectAttached`: the game holds what it returns.
 - Pooling stays inside: the native instance is pooled, so stopping and playing again reuses it. A game that pools its
   own objects needs nothing extra. The documents keep recommending one component and Signals (#257).
 - `LiberaInstanceOptions` gains, after `gameTags`: a flags word saying which fields are set, `seed`, `timeScale`,
@@ -1084,6 +1084,7 @@ first use or the first effect with a global port.
 | --- | --- | --- | --- |
 | The event | `OnFinished(Reason)` | `Finished(reason)` | `finished(reason)` |
 | Why it failed, before it | `OnError(Result, Message)` | `Error(result, message)` | not yet; `get_gpu_error()` |
+| What happens then | `WhenFinished`: Nothing, Hide, Destroy | `WhenFinished`: None, Disable, Destroy | `when_finished`: Nothing, Hide, Free |
 
 Reasons, with the words of the State Signal and the same numbers everywhere: **Ended 0**, **Stopped 1**, **Failed 2**.
 
@@ -1096,7 +1097,10 @@ Reasons, with the words of the State Signal and the same numbers everywhere: **E
    frame, not an endless loop.
 4. **An object that goes says nothing**: destroyed, switched off (Unity) or out of the tree (Godot). The game did that itself; the
    State Signal says Owner Gone for those who must know.
-5. **Only in a running game**, not in the previews of the editors.
-6. While the scene tree is paused in Godot, the effects have no frame: the event waits for it.
+5. **Only in a running game**, not in the previews of the editors: "Destroy" must not touch what is being edited.
+6. **When finished acts after the event**, and not when the effect plays again by then, so Restart destroys nothing. It acts for each
+   reason. What Hide has hidden, the next Play shows. Unreal's Destroy takes the component, and the actor when it is a
+   `ALiberaEffectActor`; for any other actor the engine has its own switch, "Auto Destroy When Finished", which asks the component.
+7. While the scene tree is paused in Godot, the effects have no frame: the event waits for it.
 
 Tests, the same rows in each engine: `Libera.Runtime.FinishedEvent`, `finished_event_smoke`, `LiberaGameApiVerification`.

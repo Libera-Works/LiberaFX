@@ -206,10 +206,14 @@ public:
     // The same six in every engine, in this order. Paused is not a state: a paused effect is Playing or Ending.
     enum State { STATE_IDLE = 0, STATE_LOADING, STATE_PLAYING, STATE_ENDING, STATE_FINISHED, STATE_FAILED };
 
-    // LiberaFxGodotPlayerFinished.cpp (#290, docs/design/game-api.md §10): why a play is over, the same numbers in every engine.
+    // LiberaFxGodotPlayerFinished.cpp (#290, docs/design/game-api.md §10): why a play is over, the same numbers in every
+    // engine, and what happens to the node then.
     enum FinishReason { REASON_ENDED = 0, REASON_STOPPED, REASON_FAILED };
+    enum WhenFinished { WHEN_FINISHED_NOTHING = 0, WHEN_FINISHED_HIDE, WHEN_FINISHED_FREE };
+    void set_when_finished(int choice);
+    int get_when_finished() const { return whenFinished_; }
     // Of LiberaFxGlobals, at the end of the effects' frame. The node may be gone after it.
-    void tellEnd(int reason);
+    void tellEnd(std::uint64_t play, int reason);
 
     // LiberaFxGodotPlayerClip.cpp (#370, docs/design/clips.md): what an AnimationPlayer keys. true plays, false finishes.
     void set_active(bool on);
@@ -688,7 +692,10 @@ private:
     void openPlay();
     void closePlay(FinishReason reason);
     static void bindFinishedMethods();
+    std::uint64_t playNumber_ = 0;
     bool playOpen_ = false; // play() was called in the game, and its end is not on its way yet
+    bool hiddenByEnd_ = false;
+    int whenFinished_ = WHEN_FINISHED_NOTHING;
     void endStates(GoneReason reason);
     friend class LiberaSharedEffectWorld;
     void stopUnlessBack(bool last);
@@ -902,4 +909,5 @@ private:
 
 VARIANT_ENUM_CAST(liberafx::godot_adapter::LiberaFxEffect::State);
 VARIANT_ENUM_CAST(liberafx::godot_adapter::LiberaFxEffect::FinishReason);
+VARIANT_ENUM_CAST(liberafx::godot_adapter::LiberaFxEffect::WhenFinished);
 VARIANT_ENUM_CAST(liberafx::godot_adapter::LiberaFxEffect::ClipEnd);

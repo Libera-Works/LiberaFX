@@ -1222,7 +1222,7 @@
       "testHooks": false
     },
     "finished_event_smoke": {
-      "$comment": "#290 finished: once for each play, at the end of the frame; a handler frees the node.",
+      "$comment": "#290 finished and when_finished: once for each play, at the end of the frame; a handler frees the node.",
       "files": [
         {
           "from": "gameio/RootGameIo.lfxp",

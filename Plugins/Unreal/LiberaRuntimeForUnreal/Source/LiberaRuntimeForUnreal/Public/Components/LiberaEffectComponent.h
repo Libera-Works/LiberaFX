@@ -92,7 +92,13 @@ public:
     UPROPERTY(BlueprintAssignable, Category = "Libera Runtime")
     FOnLiberaFinished OnFinished;
 
-    void TellEnd(ELiberaFinishReason reason); // of ULiberaGlobals, at the end of the effects' frame
+    /** #290 what happens to this component when its effect is over; not when it plays again by then. For another actor than a
+        Libera Effect use On Finished, or the actor's Auto Destroy When Finished. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime")
+    ELiberaWhenFinished WhenFinished = ELiberaWhenFinished::Nothing;
+
+    virtual bool IsReadyForOwnerToAutoDestroy() const override { return IsOver() && !bPlayOpen; }
+    void TellEnd(uint32 play, ELiberaFinishReason reason); // of ULiberaGlobals, at the end of the effects' frame
 
     /** C++ only: an instance was born or ended. */
     UPROPERTY()
@@ -602,7 +608,9 @@ private:
     void ClosePlay(ELiberaFinishReason reason);
     void ClosePlayIfOver();
     ELiberaRuntimeResult StartChosen();
+    uint32 PlayNumber = 0;
     bool bPlayOpen = false; // Play was called in the game, and its end is not on its way yet
+    bool bHiddenByEnd = false;
     bool bStopping = false;
     bool bStartFailed = false; // Play failed before the package playback took over
     bool bGpuStarted = false; // the standalone GPU effect plays, paused or not

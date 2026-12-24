@@ -87,7 +87,7 @@ namespace LiberaFx.Unity.Editor
         static IEnumerator<object> Script()
         {
             for (var frame = 0; frame < 2; ++frame) yield return null; // until frames have the length set above
-            foreach (var part in new[] { PlayAndPause(), Names(), InitialValues(), Places(), StartStep(), OverAtOnce(), PausesQueued(), ForcesAGroup(), BindsSignals(), Stops(), Threads(), Finishes(), Fails(), FailsWhilePlaying(), TellsItsEnd(), EndsInAHandler(), CountsLeftOut(), WaitsForLibrary() })
+            foreach (var part in new[] { PlayAndPause(), Names(), InitialValues(), Places(), StartStep(), OverAtOnce(), PausesQueued(), ForcesAGroup(), BindsSignals(), Stops(), Threads(), Finishes(), Fails(), FailsWhilePlaying(), TellsItsEnd(), EndsInAHandler(), WhenFinished(), CountsLeftOut(), WaitsForLibrary() })
                 while (part.MoveNext()) yield return null;
         }
 

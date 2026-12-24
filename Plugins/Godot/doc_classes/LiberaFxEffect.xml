@@ -571,6 +571,9 @@
 		<member name="topology_backend" type="int" setter="set_topology_backend" getter="get_topology_backend" default="-1">
 			Where ribbons and meshes of CPU particles are built: 0 on the CPU, 1 on the GPU, -1 as in the project settings.
 		</member>
+		<member name="when_finished" type="int" setter="set_when_finished" getter="get_when_finished" default="0">
+			What happens to this node when the effect is over: a value of [enum WhenFinished]. Nothing happens when the effect plays again by then.
+		</member>
 	</members>
 	<signals>
 		<signal name="clip_ended">
@@ -645,6 +648,15 @@
 		</constant>
 		<constant name="REASON_FAILED" value="2" enum="FinishReason">
 			It could not start, or not go on. See [method get_gpu_error].
+		</constant>
+		<constant name="WHEN_FINISHED_NOTHING" value="0" enum="WhenFinished">
+			The node stays as it is.
+		</constant>
+		<constant name="WHEN_FINISHED_HIDE" value="1" enum="WhenFinished">
+			The node is hidden, with its children. The next [method play] shows it again.
+		</constant>
+		<constant name="WHEN_FINISHED_FREE" value="2" enum="WhenFinished">
+			The node is freed, with its children.
 		</constant>
 	</constants>
 </class>

@@ -138,22 +138,33 @@ Which end is right: [Finish and Stop](signals-and-lifecycle.md#finish).
 
 ## Know when it is over, and clean up {#over}
 
-The object stays when its effect is over, so that you can play it again. A copy that you created for one hit must be removed by the game.
+The object stays when its effect is over, so that you can play it again. For a copy that you created for one hit, choose what happens then with **When Finished**, in the prefab, the Blueprint or the scene, or in code:
+
+| When Finished | Unity | Unreal Engine | Godot |
+| --- | --- | --- | --- |
+| Nothing happens (the start value) | **None** | **Nothing** | **Nothing** |
+| It goes out of sight, to be used again | **Disable**: the GameObject is switched off | **Hide**. The next Play shows it again | **Hide**. The next play shows it again |
+| It is removed | **Destroy**: the GameObject | **Destroy**: the component, and a Libera Effect actor with it | **Free**: the node |
+
+For another actor in Unreal, turn on the actor's **Auto Destroy When Finished**, or destroy it in the event below.
 
 The game can also be told. The event **Finished** comes once for each Play, as the last thing that the effect says. In it you may play the effect again or destroy anything.
 
 ```csharp
 // Unity
+fx.WhenFinished = LiberaFxWhenFinished.Destroy;
 fx.Finished += reason => Debug.Log(reason); // Ended, Stopped or Failed
 ```
 
 ```cpp
 // Unreal. In Blueprint: the event On Finished of the component
+Effect->WhenFinished = ELiberaWhenFinished::Destroy;
 Effect->OnFinished.AddDynamic(this, &AHitSpot::OnHitOver); // UFUNCTION() void OnHitOver(ELiberaFinishReason Reason);
 ```
 
 ```gdscript
 # Godot
+fx.when_finished = LiberaFxEffect.WHEN_FINISHED_FREE
 fx.finished.connect(func(reason: int): print(reason)) # REASON_ENDED, REASON_STOPPED or REASON_FAILED
 ```
 

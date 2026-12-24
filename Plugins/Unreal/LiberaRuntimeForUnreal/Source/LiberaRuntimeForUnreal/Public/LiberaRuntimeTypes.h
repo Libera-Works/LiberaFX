@@ -184,6 +184,17 @@ enum class ELiberaFinishReason : uint8
     Failed = 2
 };
 
+/** #290 what happens to the component when its effect is over. */
+UENUM(BlueprintType)
+enum class ELiberaWhenFinished : uint8
+{
+    Nothing = 0,
+    /** Hidden in Game, with what is attached to it. The next Play shows it again. */
+    Hide = 1,
+    /** The component is destroyed. A Libera Effect actor, as a package dragged into the level makes it, goes with it. */
+    Destroy = 2
+};
+
 /** #352 why an effect or an instance is gone. There may be more later. */
 UENUM(BlueprintType)
 enum class ELiberaGoneReason : uint8

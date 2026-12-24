@@ -1,6 +1,6 @@
 extends SceneTree
 
-# #290: the signal finished. The same rows as Unreal's Libera.Runtime.FinishedEvent and Unity's
+# #290: the signal finished, and when_finished. The same rows as Unreal's Libera.Runtime.FinishedEvent and Unity's
 # LiberaGameApiVerification.Finished. RootGameIo.lfxp plays until it is stopped; StartSignalOver.lfxp sends one signal and is over.
 
 const PackageScript := preload("res://liberafx_package.gd")
@@ -19,8 +19,9 @@ func run() -> void:
 	await goes_without_a_word()
 	await frees_in_a_handler()
 	await plays_in_a_handler()
+	await when_finished()
 	if failures == 0:
-		print("PASS: finished")
+		print("PASS: finished and when_finished")
 	quit(1 if failures > 0 else 0)
 
 
@@ -131,6 +132,29 @@ func plays_in_a_handler() -> void:
 	await frames(4)
 	check(heard.size() >= 2 and heard.size() <= 5, "one end a frame, and the frames go on: %d" % heard.size())
 	effect.free()
+
+
+func when_finished() -> void:
+	var effect := placed("StartSignalOver")
+	check(effect.when_finished == LiberaFxEffect.WHEN_FINISHED_NOTHING, "nothing, unless it is chosen")
+	effect.when_finished = LiberaFxEffect.WHEN_FINISHED_HIDE
+	effect.play()
+	await frames(5)
+	check(not effect.visible, "hide hides the node")
+	effect.play()
+	check(effect.visible, "the next play shows it again")
+	effect.free()
+
+	effect = placed("RootGameIo")
+	effect.when_finished = LiberaFxEffect.WHEN_FINISHED_FREE
+	effect.play()
+	await frames(2)
+	effect.restart()
+	await frames(4)
+	check(is_instance_valid(effect) and effect.is_playing(), "a restart does not free it")
+	effect.stop()
+	await frames(3)
+	check(not is_instance_valid(effect), "free, after stop too")
 
 
 # An effect in the tree that writes what it says into heard.
