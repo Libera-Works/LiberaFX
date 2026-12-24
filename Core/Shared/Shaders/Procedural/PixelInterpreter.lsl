@@ -3,7 +3,8 @@
 // Core/include/liberafx/engine/Procedural/LbPixelProgram.h; Core checks a program before any engine sees it.
 // Core runs this same text as C++ (Core/Source/Procedural/LbPixelShader.generated.inl, written by PixelShaderCpp.cmake), so
 // float literals have a digit on both sides of the point here.
-// Needs GpuShared/LiberaMath.lsl, Distortion/Distortion.lsl, Exposure/Exposure.lsl, PixelNoise.lsl and PixelTiles.lsl.
+// The formulas that it shares with the CPU VM and the GPU VM (LiberaFormula..., #395) are those of Core/Shared/Vm/Formulas.lsl.
+// Needs GpuShared/LiberaMath.lsl, GpuShared/VmFormulas.generated.lsl, Distortion/Distortion.lsl, Exposure/Exposure.lsl, PixelNoise.lsl and PixelTiles.lsl.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 LIBERA_DECLARATIONS
 LIBERA_INSERT(registers)
@@ -102,8 +103,7 @@ float4 PixelWithLane(float4 v, uint lane, float value)
 }
 float PixelSmooth(float lo, float hi, float value)
 {
-    float t = hi == lo ? (value >= hi ? 1.0 : 0.0) : saturate((value - lo) / (hi - lo));
-    return t * t * (3.0 - 2.0 * t);
+    return hi == lo ? (value >= hi ? 1.0 : 0.0) : LiberaFormulaSmoothstep(value, lo, hi);
 }
 float2 PixelDirection(float degrees)
 {
@@ -124,15 +124,9 @@ float PixelScalar(uint op, float a, float b, float c)
     if (op == 6u) return b == 0.0 ? 0.0 : a / b;
     if (op == 7u) return LiberaMathSin(a);
     if (op == 8u) return LiberaMathCos(a);
-    if (op == 22u)
-    {
-        float whole = floor(abs(a));
-        float rest = abs(a) - whole;
-        if (rest > 0.5 || (rest == 0.5 && fmod(whole, 2.0) != 0.0)) whole = whole + 1.0;
-        return a < 0.0 ? -whole : whole;
-    }
+    if (op == 22u) return LiberaFormulaRound(a);
     if (op == 24u) return b == 0.0 ? 0.0 : fmod(a, b);
-    if (op == 25u) return a > 0.0 ? 1.0 : a < 0.0 ? -1.0 : 0.0;
+    if (op == 25u) return LiberaFormulaSign(a);
     if (op == 26u)
     {
         if (a == 0.0) return b == 0.0 ? 1.0 : 0.0;
@@ -140,15 +134,10 @@ float PixelScalar(uint op, float a, float b, float c)
         float v = LiberaMathPow(abs(a), b);
         return a < 0.0 && fmod(abs(b), 2.0) == 1.0 ? -v : v;
     }
-    if (op == 27u) return a > 0.0 ? sqrt(a) : 0.0;
+    if (op == 27u) return a > 0.0 ? LiberaFormulaSqrt(a) : 0.0;
     if (op == 28u) return LiberaMathExp(a);
     if (op == 29u) return a > 0.0 ? LiberaMathLog(a) : 0.0;
-    if (op == 31u)
-    {
-        if (a == b) return 0.0;
-        float t = saturate((c - a) / (b - a));
-        return t * t * (3.0 - 2.0 * t);
-    }
+    if (op == 31u) return a == b ? 0.0 : LiberaFormulaSmoothstep(c, a, b);
     if (op == 42u) return a > b ? 1.0 : 0.0;
     return a < b ? 1.0 : 0.0; // 43
 }
@@ -166,7 +155,7 @@ float4 PixelMaths(uint op, float4 a, float4 b, float4 c, float4 d)
     if (op == 20u) return floor(a);
     if (op == 21u) return ceil(a);
     if (op == 23u) return a - floor(a);
-    if (op == 30u) return a + (b - a) * c;
+    if (op == 30u) return float4(LiberaFormulaLerp(a.x, b.x, c.x), LiberaFormulaLerp(a.y, b.y, c.y), LiberaFormulaLerp(a.z, b.z, c.z), LiberaFormulaLerp(a.w, b.w, c.w));
     if (op == 36u) return saturate(a);
     // Several steps in one (#357): the compiler makes them, no card has them. The inner limits are those of the separate steps,
     // so the result has the same bits.

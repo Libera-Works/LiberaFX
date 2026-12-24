@@ -8,7 +8,7 @@
   // The interpreter is PixelInterpreter.lsl (also imported by RenderTargetSprite for Godot); builtin:distortion-ring's
   // ring (operation 1037) is the Distortion module's LiberaDistortionRing. RibbonMaterialValues.lsl: on a ribbon (#341).
   "imports": [
-    "../GpuShared/LiberaMath.lsl", "../Distortion/Distortion.lsl", "../Exposure/Exposure.lsl", "PixelNoise.lsl", "PixelTiles.lsl", "PixelInterpreter.lsl", "Surface.lsl", "../GpuShared/RibbonMaterialValues.lsl"
+    "../GpuShared/LiberaMath.lsl", "../GpuShared/VmFormulas.generated.lsl", "../Distortion/Distortion.lsl", "../Exposure/Exposure.lsl", "PixelNoise.lsl", "PixelTiles.lsl", "PixelInterpreter.lsl", "Surface.lsl", "../GpuShared/RibbonMaterialValues.lsl"
   ],
   "resources": [
     // The rows of the program (LbPixelProgram.h): two for each step, then the constant rows.

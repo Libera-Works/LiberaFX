@@ -109,7 +109,8 @@ internal static class PixelProgramFusing
             case PixelStepKind.Subtract when step.A == step.B:
             case PixelStepKind.Multiply when Is(a, 0) || Is(b, 0): return PixelProgramValues.Constant(values.Rows([default]));
             case PixelStepKind.Min or PixelStepKind.Max when step.A == step.B && Made(step.A): return step.A;
-            case PixelStepKind.Lerp when Made(step.A) && (step.A == step.B || Is(c, 0) && Limited(values, step.B)): return step.A;
+            // Not where A is B: a * (1 - t) + a * t may differ from a in its last bit (#395).
+            case PixelStepKind.Lerp when Made(step.A) && Is(c, 0) && Limited(values, step.B): return step.A;
             case PixelStepKind.Saturate when Made(step.A) && FromZeroToOne(values, known, step.A): return step.A;
         }
         var kind = step.Kind;

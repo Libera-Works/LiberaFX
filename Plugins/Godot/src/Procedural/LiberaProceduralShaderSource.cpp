@@ -29,7 +29,8 @@ layout(local_size_x=8,local_size_y=8,local_size_z=1) in;
 // Core/include/liberafx/engine/Procedural/LbPixelProgram.h; Core checks a program before any engine sees it.
 // Core runs this same text as C++ (Core/Source/Procedural/LbPixelShader.generated.inl, written by PixelShaderCpp.cmake), so
 // float literals have a digit on both sides of the point here.
-// Needs GpuShared/LiberaMath.lsl, Distortion/Distortion.lsl, Exposure/Exposure.lsl, PixelNoise.lsl and PixelTiles.lsl.
+// The formulas that it shares with the CPU VM and the GPU VM (LiberaFormula..., #395) are those of Core/Shared/Vm/Formulas.lsl.
+// Needs GpuShared/LiberaMath.lsl, GpuShared/VmFormulas.generated.lsl, Distortion/Distortion.lsl, Exposure/Exposure.lsl, PixelNoise.lsl and PixelTiles.lsl.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 #endif
 layout(set=0,binding=0,std430) readonly buffer RowsBlock { vec4 _Rows[]; };
@@ -271,11 +272,11 @@ float LiberaMathSin(float x)
     if (!LiberaMathFinite(x)) return LiberaMathNaN();
     if (x == 0.0) return x;
     vec2 reduced = LiberaMathReduce(x);
-    uint q = uint(reduced.y);
+)LFX"
+R"LFX(    uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelSin(reduced.x);
     if (q == 1u) return LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    if (q == 2u) return -LiberaMathKernelSin(reduced.x);
+    if (q == 2u) return -LiberaMathKernelSin(reduced.x);
     return -LiberaMathKernelCos(reduced.x);
 }
 float LiberaMathCos(float x)
@@ -414,6 +415,150 @@ vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y)
 vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 #endif
 
+#ifndef LIBERA_IMPORT_VMFORMULAS_GENERATED
+#define LIBERA_IMPORT_VMFORMULAS_GENERATED
+// Generated from Core/Shared/Vm/Formulas.lsl by Tools/Write-VmFormulas.py. DO NOT EDIT.
+// LiberaGpuNAME is the GPU VM's rule for errors around the formula: 0 for an input that is not allowed and for a result that is not finite.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+bool LiberaFinite(float x) { return (asuint(x) & 0x7f800000u) != 0x7f800000u; }
+bool LiberaFinite(vec3 v) { return LiberaFinite(v.x) && LiberaFinite(v.y) && LiberaFinite(v.z); }
+bool LiberaFinite(vec4 v) { return LiberaFinite(v.x) && LiberaFinite(v.y) && LiberaFinite(v.z) && LiberaFinite(v.w); }
+
+float LiberaFormulaAbs(float x) { return abs(x); }
+float LiberaGpuAbs(float x)
+{
+    return LiberaFinite(x) ? LiberaFormulaAbs(x) : 0.0;
+}
+
+float LiberaFormulaSign(float x) { return (x > 0.0 ? 1.0 : 0.0) - (x < 0.0 ? 1.0 : 0.0); }
+float LiberaGpuSign(float x)
+{
+    return LiberaFinite(x) ? LiberaFormulaSign(x) : 0.0;
+}
+
+float LiberaFormulaFloor(float x, float size) { return floor(x / size) * size; }
+float LiberaGpuFloor(float x)
+{
+    float size = 1.0;
+    float value = LiberaFinite(x) && size != 0.0 ? LiberaFormulaFloor(x, size) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
+
+float LiberaFormulaRound(float x)
+{
+    float whole = trunc(x);
+    float rest = x - whole;
+    return whole + trunc(rest + rest);
+}
+float LiberaGpuRound(float x)
+{
+    return LiberaFinite(x) ? LiberaFormulaRound(x) : 0.0;
+}
+
+float LiberaFormulaSqrt(float x) { return sqrt(x); }
+float LiberaGpuSqrt(float x)
+{
+    return LiberaFinite(x) && x >= 0.0 ? LiberaFormulaSqrt(x) : 0.0;
+}
+
+float LiberaFormulaMin(float x, float y) { return y < x ? y : x; }
+float LiberaGpuMin(float x, float y)
+{
+    return LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaMin(x, y) : 0.0;
+}
+
+float LiberaFormulaMax(float x, float y) { return x < y ? y : x; }
+float LiberaGpuMax(float x, float y)
+{
+    return LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaMax(x, y) : 0.0;
+}
+
+float LiberaFormulaClamp(float x, float low, float high)
+{
+    x = low < x ? x : low;
+    return high < x ? high : x;
+}
+float LiberaGpuClamp(float x, float low, float high)
+{
+    return LiberaFinite(x) && LiberaFinite(low) && LiberaFinite(high) ? LiberaFormulaClamp(x, low, high) : 0.0;
+}
+
+float LiberaFormulaLerp(float x, float y, float t) { return x * (1.0 - t) + y * t; }
+float LiberaGpuLerp(float x, float y, float t)
+{
+    float value = LiberaFinite(x) && LiberaFinite(y) && LiberaFinite(t) ? LiberaFormulaLerp(x, y, t) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
+
+float LiberaFormulaFrac(float x) { return x - floor(x); }
+float LiberaGpuFrac(float x)
+{
+    return LiberaFinite(x) ? LiberaFormulaFrac(x) : 0.0;
+}
+
+float LiberaFormulaCeil(float x) { return ceil(x); }
+float LiberaGpuCeil(float x)
+{
+    return LiberaFinite(x) ? LiberaFormulaCeil(x) : 0.0;
+}
+
+float LiberaFormulaSmoothstep(float x, float low, float high)
+{
+    float t = (x - low) / (high - low);
+    t = t > 0.0 ? (t < 1.0 ? t : 1.0) : 0.0;
+    return t * t * (3.0 - 2.0 * t);
+}
+float LiberaGpuSmoothstep(float low, float high, float x)
+{
+    return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
+}
+
+float LiberaFormulaSaturate(float x) { return x > 0.0 ? (x < 1.0 ? x : 1.0) : 0.0; }
+float LiberaGpuSaturate(float x)
+{
+    return LiberaFinite(x) ? LiberaFormulaSaturate(x) : 0.0;
+}
+
+float LiberaFormulaDot(vec4 x, vec4 y) { return dot(x, y); }
+float LiberaGpuDot(vec4 x, vec4 y)
+{
+    float value = LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaDot(x, y) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
+
+vec3 LiberaFormulaCross(vec3 x, vec3 y) { return cross(x, y); }
+vec3 LiberaGpuCross(vec3 x, vec3 y)
+{
+    vec3 value = LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaCross(x, y) : vec3(0.0, 0.0, 0.0);
+    return LiberaFinite(value) ? value : vec3(0.0, 0.0, 0.0);
+}
+
+float LiberaFormulaLength(vec4 v)
+{
+    float size = max(max(abs(v.x), abs(v.y)), max(abs(v.z), abs(v.w)));
+    vec4 part = v / (size > 0.0 ? size : 1.0);
+    return size * sqrt(dot(part, part));
+}
+float LiberaGpuLength(vec4 v)
+{
+    float value = LiberaFinite(v) ? LiberaFormulaLength(v) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
+
+vec4 LiberaFormulaNormalize(vec4 v)
+{
+    float size = max(max(abs(v.x), abs(v.y)), max(abs(v.z), abs(v.w)));
+    vec4 part = v / (size > 0.0 ? size : 1.0);
+    float root = sqrt(dot(part, part));
+    return part / (root > 0.0 ? root : 1.0);
+}
+vec4 LiberaGpuNormalize(vec4 v)
+{
+    return LiberaFinite(v) ? LiberaFormulaNormalize(v) : vec4(0.0, 0.0, 0.0, 0.0);
+}
+#endif
+
 #ifndef LIBERA_IMPORT_DISTORTION
 #define LIBERA_IMPORT_DISTORTION
 // Distortion: the shock-wave ring of builtin:distortion-ring (a Procedural Material operation, imported by the
@@ -431,7 +576,8 @@ vec2 LiberaDistortionAxis(vec2 axis, vec2 fallback)
 // The shock-wave ring at one quad UV (0..1, top-left origin): the offset direction and amount in the quad's
 // Right / Up basis (x along Right, y along Up), pushing outwards from the quad centre with a smooth bump at
 // ringRadius (a fraction of the quad's half size) of half width ringWidth, faded out at the quad's edge.
-vec2 LiberaDistortionRing(vec2 quadUv, float ringRadius, float ringWidth)
+)LFX"
+R"LFX(vec2 LiberaDistortionRing(vec2 quadUv, float ringRadius, float ringWidth)
 {
     vec2 p = vec2(quadUv.x * 2.0 - 1.0, 1.0 - quadUv.y * 2.0);
     float r = length(p);
@@ -522,8 +668,7 @@ float LiberaNoiseWhite(vec2 p, vec2 period, uint seed) { return LiberaNoiseUnit(
 float LiberaNoiseValue(vec2 p, vec2 period, uint seed)
 {
     vec2 cell = floor(p);
-)LFX"
-R"LFX(    vec2 t = LiberaNoiseFade(p - cell);
+    vec2 t = LiberaNoiseFade(p - cell);
     float a = LiberaNoiseUnit(LiberaNoiseHash(cell, period, seed));
     float b = LiberaNoiseUnit(LiberaNoiseHash(cell + vec2(1.0, 0.0), period, seed));
     float c = LiberaNoiseUnit(LiberaNoiseHash(cell + vec2(0.0, 1.0), period, seed));
@@ -684,7 +829,8 @@ float LiberaNoiseOctaves(vec2 p, vec2 period, uint seed, uint octaves, float gai
         if (mode == 1u) n = abs(n);
         if (mode == 2u)
         {
-            n = max(1.0 - abs(n) * 1.3, 0.0);
+)LFX"
+R"LFX(            n = max(1.0 - abs(n) * 1.3, 0.0);
             n = n * n * carried;
             carried = min(n * 2.0, 1.0);
         }
@@ -794,8 +940,7 @@ vec4 LiberaTiles(vec2 uv, uint kind, vec2 repeat, uint seed, float shift, bool t
         // The place that is equally far from all three edges.
         float above = LiberaTileRadius(kind, repeat) * repeat.y;
         middle = vec2(column + moved + (down ? 1.0 : 0.5), row + (down ? 1.0 - above : above));
-)LFX"
-R"LFX(        cell = vec2(column * 2.0 + (down ? 1.0 : 0.0), row);
+        cell = vec2(column * 2.0 + (down ? 1.0 : 0.0), row);
     }
     else if (kind == 3u)
     {
@@ -922,7 +1067,8 @@ vec4 LiberaSphereTiles(vec2 uv, float parts, uint seed)
     // The face, and the weights of its three corners: that at the pole, the two between the equator and the pole, two below the equator.
     vec3 weights = vec3(place.y - 0.618033989 * place.x, 0.690983006 * place.x - 0.951056516 * place.z, 0.690983006 * place.x + 0.951056516 * place.z);
     vec3 first = vec3(0.0, 1.0, 0.0);
-    vec3 second = vec3(0.723606798, 0.447213595, -0.525731112);
+)LFX"
+R"LFX(    vec3 second = vec3(0.723606798, 0.447213595, -0.525731112);
     vec3 third = vec3(0.723606798, 0.447213595, 0.525731112);
     bool cap = weights.x >= 0.0;
     bool pointsUp = false;
@@ -1012,8 +1158,7 @@ vec2 LiberaSpherePolar(vec2 uv, vec2 middle, float turn, float scale, bool asPla
 
 struct ParticleMaterialValues
 {
-)LFX"
-R"LFX(    vec4 standard;
+    vec4 standard;
     vec4 color;
     vec4 custom0;
     vec4 custom1;
@@ -1110,8 +1255,7 @@ vec4 PixelWithLane(vec4 v, uint lane, float value)
 }
 float PixelSmooth(float lo, float hi, float value)
 {
-    float t = hi == lo ? (value >= hi ? 1.0 : 0.0) : saturate((value - lo) / (hi - lo));
-    return t * t * (3.0 - 2.0 * t);
+    return hi == lo ? (value >= hi ? 1.0 : 0.0) : LiberaFormulaSmoothstep(value, lo, hi);
 }
 vec2 PixelDirection(float degrees)
 {
@@ -1132,15 +1276,9 @@ float PixelScalar(uint op, float a, float b, float c)
     if (op == 6u) return b == 0.0 ? 0.0 : a / b;
     if (op == 7u) return LiberaMathSin(a);
     if (op == 8u) return LiberaMathCos(a);
-    if (op == 22u)
-    {
-        float whole = floor(abs(a));
-        float rest = abs(a) - whole;
-        if (rest > 0.5 || (rest == 0.5 && fmod(whole, 2.0) != 0.0)) whole = whole + 1.0;
-        return a < 0.0 ? -whole : whole;
-    }
+    if (op == 22u) return LiberaFormulaRound(a);
     if (op == 24u) return b == 0.0 ? 0.0 : fmod(a, b);
-    if (op == 25u) return a > 0.0 ? 1.0 : a < 0.0 ? -1.0 : 0.0;
+    if (op == 25u) return LiberaFormulaSign(a);
     if (op == 26u)
     {
         if (a == 0.0) return b == 0.0 ? 1.0 : 0.0;
@@ -1148,15 +1286,10 @@ float PixelScalar(uint op, float a, float b, float c)
         float v = LiberaMathPow(abs(a), b);
         return a < 0.0 && fmod(abs(b), 2.0) == 1.0 ? -v : v;
     }
-    if (op == 27u) return a > 0.0 ? sqrt(a) : 0.0;
+    if (op == 27u) return a > 0.0 ? LiberaFormulaSqrt(a) : 0.0;
     if (op == 28u) return LiberaMathExp(a);
     if (op == 29u) return a > 0.0 ? LiberaMathLog(a) : 0.0;
-    if (op == 31u)
-    {
-        if (a == b) return 0.0;
-        float t = saturate((c - a) / (b - a));
-        return t * t * (3.0 - 2.0 * t);
-    }
+    if (op == 31u) return a == b ? 0.0 : LiberaFormulaSmoothstep(c, a, b);
     if (op == 42u) return a > b ? 1.0 : 0.0;
     return a < b ? 1.0 : 0.0; // 43
 }
@@ -1174,7 +1307,7 @@ vec4 PixelMaths(uint op, vec4 a, vec4 b, vec4 c, vec4 d)
     if (op == 20u) return floor(a);
     if (op == 21u) return ceil(a);
     if (op == 23u) return a - floor(a);
-    if (op == 30u) return a + (b - a) * c;
+    if (op == 30u) return vec4(LiberaFormulaLerp(a.x, b.x, c.x), LiberaFormulaLerp(a.y, b.y, c.y), LiberaFormulaLerp(a.z, b.z, c.z), LiberaFormulaLerp(a.w, b.w, c.w));
     if (op == 36u) return saturate(a);
     // Several steps in one (#357): the compiler makes them, no card has them. The inner limits are those of the separate steps,
     // so the result has the same bits.
@@ -1183,7 +1316,8 @@ vec4 PixelMaths(uint op, vec4 a, vec4 b, vec4 c, vec4 d)
     if (op == 1002u) return PixelLimit(a * b) * c;
     if (op == 1003u) return PixelLimit(PixelLimit(a * b) * c) * d;
     if (op == 1004u) return PixelLimit(PixelLimit(a + b) + c) + d;
-    if (op == 1005u) return max(max(a, b), max(c, d));
+)LFX"
+R"LFX(    if (op == 1005u) return max(max(a, b), max(c, d));
     vec4 r = vec4(0.0, 0.0, 0.0, 0.0);
     for (uint lane = 0u; lane < 4u; ++lane)
     {
@@ -1304,8 +1438,7 @@ vec4 PixelParticleParam(ParticleMaterialValues particle, uint table)
             if (how.w == 1.0) value = ParticleMaterialLane(particle, uint(PixelLane(sources, component)), uint(PixelLane(kinds, component)));
             else value = PixelLane(block, min(uint(how.y) + component, 3u));
             v = PixelWithLane(v, c, value);
-)LFX"
-R"LFX(        }
+        }
     }
     return v;
 }
@@ -1467,7 +1600,8 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
     float blend = 0.0;
     switch (op)
     {
-    case 1024u: v = vec4(pixelSize, 0.0, 0.0); break;
+)LFX"
+R"LFX(    case 1024u: v = vec4(pixelSize, 0.0, 0.0); break;
     case 1025u: v = vec4(pc.LocalTime); break;
     case 1026u:
     {
@@ -1568,8 +1702,7 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
         else v = LiberaTiles(a.xy, variant, PixelNoiseScale(b), PixelNoiseSeed(b, c), clamp(c.x, 0.0, 1.0), c.y >= 0.5);
         break;
     case 1054u: v = LiberaShape(a.xy, variant == 1u, b.xy, max(b.z, 0.0001), b.w * 0.0174532925199433, clamp(floor(c.x + 0.5), 3.0, 256.0), clamp(c.y, 0.01, 1.0), clamp(c.z, 0.0, 0.999)); break;
-)LFX"
-R"LFX(    case 1055u: v = vec4(LiberaEdge(variant, a, PixelNoiseScale(b), max(c.x, 0.0), max(c.y, 0.0), pixelSize)); break;
+    case 1055u: v = vec4(LiberaEdge(variant, a, PixelNoiseScale(b), max(c.x, 0.0), max(c.y, 0.0), pixelSize)); break;
     case 1056u:
     {
         // Variant 1 is on a sphere, 2 the place on it around the middle.
@@ -1687,7 +1820,8 @@ void GenerateMain(uvec3 id)
     particle.spriteCurrent=particle.standard; particle.spriteNext=particle.standard; particle.spriteTime=particle.standard;
     // A texture bake sees no scene: depth and camera are far, so Depth Fade and Camera Fade are 1.
     particle.view=vec4(65504.0,65504.0,0,0);
-    particle.lodFade=vec4(0,0,0,0);
+)LFX"
+R"LFX(    particle.lodFade=vec4(0,0,0,0);
     particle.normal=vec3(0,0,0); particle.toward=vec3(0,0,0);
     imageStore(_Output,ivec2(texel),EvaluatePixel((vec2(texel)+.5)/float(pc.Resolution),particle));
 }

@@ -314,6 +314,148 @@ float4 LiberaMathPow4(float4 x, float4 y)
 float4 LiberaMathSin4(float4 x) { return float4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
 float4 LiberaMathCos4(float4 x) { return float4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
 
+// ==== GpuShared/VmFormulas.generated.lsl
+// Generated from Core/Shared/Vm/Formulas.lsl by Tools/Write-VmFormulas.py. DO NOT EDIT.
+// LiberaGpuNAME is the GPU VM's rule for errors around the formula: 0 for an input that is not allowed and for a result that is not finite.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+bool LiberaFinite(float x) { return (asuint(x) & 0x7f800000u) != 0x7f800000u; }
+bool LiberaFinite(float3 v) { return LiberaFinite(v.x) && LiberaFinite(v.y) && LiberaFinite(v.z); }
+bool LiberaFinite(float4 v) { return LiberaFinite(v.x) && LiberaFinite(v.y) && LiberaFinite(v.z) && LiberaFinite(v.w); }
+
+float LiberaFormulaAbs(float x) { return abs(x); }
+float LiberaGpuAbs(float x)
+{
+    return LiberaFinite(x) ? LiberaFormulaAbs(x) : 0.0f;
+}
+
+float LiberaFormulaSign(float x) { return (x > 0.0f ? 1.0f : 0.0f) - (x < 0.0f ? 1.0f : 0.0f); }
+float LiberaGpuSign(float x)
+{
+    return LiberaFinite(x) ? LiberaFormulaSign(x) : 0.0f;
+}
+
+float LiberaFormulaFloor(float x, float size) { return floor(x / size) * size; }
+float LiberaGpuFloor(float x)
+{
+    float size = 1.0f;
+    float value = LiberaFinite(x) && size != 0.0f ? LiberaFormulaFloor(x, size) : 0.0f;
+    return LiberaFinite(value) ? value : 0.0f;
+}
+
+float LiberaFormulaRound(float x)
+{
+    float whole = trunc(x);
+    float rest = x - whole;
+    return whole + trunc(rest + rest);
+}
+float LiberaGpuRound(float x)
+{
+    return LiberaFinite(x) ? LiberaFormulaRound(x) : 0.0f;
+}
+
+float LiberaFormulaSqrt(float x) { return sqrt(x); }
+float LiberaGpuSqrt(float x)
+{
+    return LiberaFinite(x) && x >= 0.0f ? LiberaFormulaSqrt(x) : 0.0f;
+}
+
+float LiberaFormulaMin(float x, float y) { return y < x ? y : x; }
+float LiberaGpuMin(float x, float y)
+{
+    return LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaMin(x, y) : 0.0f;
+}
+
+float LiberaFormulaMax(float x, float y) { return x < y ? y : x; }
+float LiberaGpuMax(float x, float y)
+{
+    return LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaMax(x, y) : 0.0f;
+}
+
+float LiberaFormulaClamp(float x, float low, float high)
+{
+    x = low < x ? x : low;
+    return high < x ? high : x;
+}
+float LiberaGpuClamp(float x, float low, float high)
+{
+    return LiberaFinite(x) && LiberaFinite(low) && LiberaFinite(high) ? LiberaFormulaClamp(x, low, high) : 0.0f;
+}
+
+float LiberaFormulaLerp(float x, float y, float t) { return x * (1.0f - t) + y * t; }
+float LiberaGpuLerp(float x, float y, float t)
+{
+    float value = LiberaFinite(x) && LiberaFinite(y) && LiberaFinite(t) ? LiberaFormulaLerp(x, y, t) : 0.0f;
+    return LiberaFinite(value) ? value : 0.0f;
+}
+
+float LiberaFormulaFrac(float x) { return x - floor(x); }
+float LiberaGpuFrac(float x)
+{
+    return LiberaFinite(x) ? LiberaFormulaFrac(x) : 0.0f;
+}
+
+float LiberaFormulaCeil(float x) { return ceil(x); }
+float LiberaGpuCeil(float x)
+{
+    return LiberaFinite(x) ? LiberaFormulaCeil(x) : 0.0f;
+}
+
+float LiberaFormulaSmoothstep(float x, float low, float high)
+{
+    float t = (x - low) / (high - low);
+    t = t > 0.0f ? (t < 1.0f ? t : 1.0f) : 0.0f;
+    return t * t * (3.0f - 2.0f * t);
+}
+float LiberaGpuSmoothstep(float low, float high, float x)
+{
+    return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37f ? LiberaFormulaSmoothstep(x, low, high) : 0.0f;
+}
+
+float LiberaFormulaSaturate(float x) { return x > 0.0f ? (x < 1.0f ? x : 1.0f) : 0.0f; }
+float LiberaGpuSaturate(float x)
+{
+    return LiberaFinite(x) ? LiberaFormulaSaturate(x) : 0.0f;
+}
+
+float LiberaFormulaDot(float4 x, float4 y) { return dot(x, y); }
+float LiberaGpuDot(float4 x, float4 y)
+{
+    float value = LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaDot(x, y) : 0.0f;
+    return LiberaFinite(value) ? value : 0.0f;
+}
+
+float3 LiberaFormulaCross(float3 x, float3 y) { return cross(x, y); }
+float3 LiberaGpuCross(float3 x, float3 y)
+{
+    float3 value = LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaCross(x, y) : float3(0.0f, 0.0f, 0.0f);
+    return LiberaFinite(value) ? value : float3(0.0f, 0.0f, 0.0f);
+}
+
+float LiberaFormulaLength(float4 v)
+{
+    float size = max(max(abs(v.x), abs(v.y)), max(abs(v.z), abs(v.w)));
+    float4 part = v / (size > 0.0f ? size : 1.0f);
+    return size * sqrt(dot(part, part));
+}
+float LiberaGpuLength(float4 v)
+{
+    float value = LiberaFinite(v) ? LiberaFormulaLength(v) : 0.0f;
+    return LiberaFinite(value) ? value : 0.0f;
+}
+
+float4 LiberaFormulaNormalize(float4 v)
+{
+    float size = max(max(abs(v.x), abs(v.y)), max(abs(v.z), abs(v.w)));
+    float4 part = v / (size > 0.0f ? size : 1.0f);
+    float root = sqrt(dot(part, part));
+    return part / (root > 0.0f ? root : 1.0f);
+}
+float4 LiberaGpuNormalize(float4 v)
+{
+    return LiberaFinite(v) ? LiberaFormulaNormalize(v) : float4(0.0f, 0.0f, 0.0f, 0.0f);
+}
+
 // ==== Distortion/Distortion.lsl
 // Distortion: the shock-wave ring of builtin:distortion-ring (a Procedural Material operation, imported by the
 // Procedural module) and the screen offset of one fragment of a distortion quad.
@@ -907,7 +1049,8 @@ float2 LiberaSpherePolar(float2 uv, float2 middle, float turn, float scale, bool
 // Core/include/liberafx/engine/Procedural/LbPixelProgram.h; Core checks a program before any engine sees it.
 // Core runs this same text as C++ (Core/Source/Procedural/LbPixelShader.generated.inl, written by PixelShaderCpp.cmake), so
 // float literals have a digit on both sides of the point here.
-// Needs GpuShared/LiberaMath.lsl, Distortion/Distortion.lsl, Exposure/Exposure.lsl, PixelNoise.lsl and PixelTiles.lsl.
+// The formulas that it shares with the CPU VM and the GPU VM (LiberaFormula..., #395) are those of Core/Shared/Vm/Formulas.lsl.
+// Needs GpuShared/LiberaMath.lsl, GpuShared/VmFormulas.generated.lsl, Distortion/Distortion.lsl, Exposure/Exposure.lsl, PixelNoise.lsl and PixelTiles.lsl.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 LIBERA_DECLARATIONS
 LIBERA_INSERT(registers)
@@ -1006,8 +1149,7 @@ float4 PixelWithLane(float4 v, uint lane, float value)
 }
 float PixelSmooth(float lo, float hi, float value)
 {
-    float t = hi == lo ? (value >= hi ? 1.0f : 0.0f) : saturate((value - lo) / (hi - lo));
-    return t * t * (3.0f - 2.0f * t);
+    return hi == lo ? (value >= hi ? 1.0f : 0.0f) : LiberaFormulaSmoothstep(value, lo, hi);
 }
 float2 PixelDirection(float degrees)
 {
@@ -1028,15 +1170,9 @@ float PixelScalar(uint op, float a, float b, float c)
     if (op == 6u) return b == 0.0f ? 0.0f : a / b;
     if (op == 7u) return LiberaMathSin(a);
     if (op == 8u) return LiberaMathCos(a);
-    if (op == 22u)
-    {
-        float whole = floor(abs(a));
-        float rest = abs(a) - whole;
-        if (rest > 0.5f || (rest == 0.5f && fmod(whole, 2.0f) != 0.0f)) whole = whole + 1.0f;
-        return a < 0.0f ? -whole : whole;
-    }
+    if (op == 22u) return LiberaFormulaRound(a);
     if (op == 24u) return b == 0.0f ? 0.0f : fmod(a, b);
-    if (op == 25u) return a > 0.0f ? 1.0f : a < 0.0f ? -1.0f : 0.0f;
+    if (op == 25u) return LiberaFormulaSign(a);
     if (op == 26u)
     {
         if (a == 0.0f) return b == 0.0f ? 1.0f : 0.0f;
@@ -1044,15 +1180,10 @@ float PixelScalar(uint op, float a, float b, float c)
         float v = LiberaMathPow(abs(a), b);
         return a < 0.0f && fmod(abs(b), 2.0f) == 1.0f ? -v : v;
     }
-    if (op == 27u) return a > 0.0f ? sqrt(a) : 0.0f;
+    if (op == 27u) return a > 0.0f ? LiberaFormulaSqrt(a) : 0.0f;
     if (op == 28u) return LiberaMathExp(a);
     if (op == 29u) return a > 0.0f ? LiberaMathLog(a) : 0.0f;
-    if (op == 31u)
-    {
-        if (a == b) return 0.0f;
-        float t = saturate((c - a) / (b - a));
-        return t * t * (3.0f - 2.0f * t);
-    }
+    if (op == 31u) return a == b ? 0.0f : LiberaFormulaSmoothstep(c, a, b);
     if (op == 42u) return a > b ? 1.0f : 0.0f;
     return a < b ? 1.0f : 0.0f; // 43
 }
@@ -1070,7 +1201,7 @@ float4 PixelMaths(uint op, float4 a, float4 b, float4 c, float4 d)
     if (op == 20u) return floor(a);
     if (op == 21u) return ceil(a);
     if (op == 23u) return a - floor(a);
-    if (op == 30u) return a + (b - a) * c;
+    if (op == 30u) return float4(LiberaFormulaLerp(a.x, b.x, c.x), LiberaFormulaLerp(a.y, b.y, c.y), LiberaFormulaLerp(a.z, b.z, c.z), LiberaFormulaLerp(a.w, b.w, c.w));
     if (op == 36u) return saturate(a);
     // Several steps in one (#357): the compiler makes them, no card has them. The inner limits are those of the separate steps,
     // so the result has the same bits.

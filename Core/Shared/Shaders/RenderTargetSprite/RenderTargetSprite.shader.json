@@ -74,7 +74,7 @@
         // Godot's RenderingDevice GLSL has no include: the Procedural module's pixel interpreter is imported here,
         // reading its program from the Program texture and its counts from ProgramInfo.
         "godot": {
-          "imports": [ "../GpuShared/LiberaMath.lsl", "../Distortion/Distortion.lsl", "../Exposure/Exposure.lsl", "../Procedural/PixelNoise.lsl", "../Procedural/PixelTiles.lsl",
+          "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/VmFormulas.generated.lsl", "../Distortion/Distortion.lsl", "../Exposure/Exposure.lsl", "../Procedural/PixelNoise.lsl", "../Procedural/PixelTiles.lsl",
             "../Procedural/PixelInterpreter.lsl" ],
           "inserts": { "registers": "snippets/registers-material.lsl", "customRead": "snippets/godot-custom-read.lsl", "spriteCell": "snippets/sprite-cell.lsl" },
           "loads": { "Rows": "LiberaRenderTargetSpriteReadRow({0})" },

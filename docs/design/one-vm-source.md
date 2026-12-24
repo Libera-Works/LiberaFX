@@ -29,7 +29,7 @@ materials. The third already has one source: its CPU form is generated from the 
 | Operators that the GPU converter replaces before the packet | 20 |
 | Pixel operations | 24 with the number and meaning of a GPU instruction, 33 of its own, 7 fused |
 
-The 24 are written twice inside the shaders as well: `PixelInterpreter.lsl` and `GpuSupport.lsl`.
+The 24 were written twice inside the shaders as well: `PixelInterpreter.lsl` and `GpuSupport.lsl` (for what is left, see "Where stage 1 stands").
 
 The 49 pure GPU instructions against the CPU, read from the source:
 
@@ -147,7 +147,7 @@ allowed inputs and the tolerance. `Tools/Write-VmFormulas.py` writes `LbVmFormul
 | One number | Floor, Round, Sqrt, Min, Max, Clamp, Lerp | one source, all widths of their nodes |
 | Vectors | Dot, Cross, Length, Normalize, Distance | one source, for 2, 3 and 4 lanes |
 | Fast functions | FSin, FCos, FTan, FExp, FLog, FAtan2, FPow | open |
-| Pixel program | its copies of the above | open |
+| Pixel program | Round, Sign, Sqrt, Lerp, Smoothstep | one source; Sin, Cos, Pow, Exp, Log and Mod wait for their pair |
 | Pairs with a tolerance | Sin, Cos, Exp, Log, Pow, Ease, Mod, the noises | open |
 | Table operations | Add, Subtract, Multiply, Divide | open |
 | Constraints | contacts, friction, the step of a link | open, after the extension below |
@@ -186,6 +186,10 @@ The CPU's results keep their bits, except that Normalize of -0 gives -0. Same me
 
 The interpreters lose 72 instructions, because one function serves all widths: Simulate 12,217 to 12,145, Render 5,485 to 5,413, Topology 5,614 to 5,542. An instruction count
 is not a time: a Length now has a division more than before, and no GPU was timed.
+
+The pixel program calls `LiberaFormula...` directly and not the GPU's wrappers: it has its own rule for a lane without an answer. Its Abs, Floor, Ceil, Frac, Min, Max, Clamp
+and Saturate are each one call of the shader language on four lanes, so there is no formula to share. The bake kernel keeps its 4,094 instructions (FXC). On the CPU a step costs as much as before, but
+Round costs 44 ns instead of 39.
 
 ### Formulas outside the VM (#174: more kinds of constraints)
 

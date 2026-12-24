@@ -124,6 +124,7 @@ Results and nodes that change in the next release (#389, #359, #192, #402 and pi
 - **Smoothstep with Low above High gives a falling curve on the CPU too** (#395), from 1 down to 0. Before, it stopped the effect with an error there; GPU particles already had the falling curve. Equal Low and High are still an error on the CPU and 0 on the GPU.
 - **Smoothstep with Low and High more than about 8.0e37 apart** (#395) is an error on the CPU and 0 on the GPU, because some graphics cards cannot calculate it.
 - **On the GPU, Round takes a half away from 0** (#395, results change), as on the CPU: 2.5 gives 3 and -2.5 gives -3. Before, a half went to the even number. A formula of a node pack does the same on both sides.
+- **Round in procedural textures and materials takes a half away from 0 too** (#395, results change), and the last digits of their Lerp may differ.
 - **Lerp has the CPU's formula on the GPU too** (#395): the last digits of a result may differ from before, and at 1 it gives the second input exactly.
 - **Min, Max and Clamp on the GPU give 0 for a number that is not finite** (#395), like the other operations. Before, it passed through or was ignored.
 - **Clamp with Min above Max gives Max on the CPU too** (#395), as the GPU always did. Before, it stopped the effect with an error there.

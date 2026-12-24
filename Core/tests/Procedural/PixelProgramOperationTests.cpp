@@ -102,7 +102,7 @@ void expect(const char* what, const Row& got, const Row& wanted, float tolerance
 }
 auto all(float value) -> Row { return {value, value, value, value}; }
 
-// The operations of the shared table: four lanes, one of them without an answer.
+// The operations of the shared table: four lanes, one of them without an answer. Round takes a half away from 0, as both VMs do (#395).
 void testMaths()
 {
     struct Case final
@@ -118,7 +118,7 @@ void testMaths()
         {"Div", 6, 2, {2, -1.25f, 0, -0.5f}}, {"Sin", 7, 1, {std::sin(4.0f), std::sin(-2.5f), 0, std::sin(0.5f)}},
         {"Cos", 8, 1, {std::cos(4.0f), std::cos(2.5f), 1, std::cos(0.5f)}}, {"Clamp", 9, 3, {3, 0.5f, 0, 0.25f}},
         {"Min", 10, 2, {2, -2.5f, 0, -1}}, {"Max", 11, 2, {4, 2, 0, 0.5f}}, {"Abs", 19, 1, {4, 2.5f, 0, 0.5f}},
-        {"Floor", 20, 1, {4, -3, 0, 0}}, {"Ceil", 21, 1, {4, -2, 0, 1}}, {"Round", 22, 1, {4, -2, 0, 0}},
+        {"Floor", 20, 1, {4, -3, 0, 0}}, {"Ceil", 21, 1, {4, -2, 0, 1}}, {"Round", 22, 1, {4, -3, 0, 1}},
         {"Frac", 23, 1, {0, 0.5f, 0, 0.5f}}, {"Mod", 24, 2, {0, -0.5f, 0, 0.5f}}, {"Sign", 25, 1, {1, -1, 0, 1}},
         {"Pow", 26, 2, {16, 6.25f, 1, 2}}, {"Sqrt", 27, 1, {2, 0, 0, std::sqrt(0.5f)}},
         {"Exp", 28, 1, {std::exp(4.0f), std::exp(-2.5f), 1, std::exp(0.5f)}}, {"Log", 29, 1, {std::log(4.0f), 0, 0, std::log(0.5f)}},
