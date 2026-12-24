@@ -56,14 +56,14 @@ bool FLiberaCpuSpriteBatchTest::RunTest(const FString&)
     for (auto frame = 0; frame < 90; ++frame) host->advance(time += 1.0 / 60.0, 1.0 / 60.0);
     const auto customSlots = static_cast<int32>(found->renderGraph->customSlotCount());
     auto count = std::size_t{};
-    host->cpuParticleCount(liberafx::SpawnableScope{}, found->nodeId.data(), count);
+    host->cpuParticleCount(liberafx::SpawnableScope{}, found->systemNodeId.data(), count);
     if (!TestTrue(TEXT("The fountain has particles"), count > 16)) return false;
     auto particles = TArray<liberafx::RenderParticle>{};
     auto custom = TArray<double>{};
     particles.SetNum(int32(count));
     custom.SetNumZeroed(int32(count) * customSlots);
     auto written = std::size_t{};
-    if (!TestTrue(TEXT("Particles read"), host->cpuParticleReadRender(liberafx::SpawnableScope{}, found->nodeId.data(), 0,
+    if (!TestTrue(TEXT("Particles read"), host->cpuParticleReadRender(liberafx::SpawnableScope{}, found->systemNodeId.data(), 0,
             particles.GetData(), count, written, customSlots ? custom.GetData() : nullptr, std::size_t(customSlots)) ==
             liberafx::Result::Ok && written == count))
         return false;

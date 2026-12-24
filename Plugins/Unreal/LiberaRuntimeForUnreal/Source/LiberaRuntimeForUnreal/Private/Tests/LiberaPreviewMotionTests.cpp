@@ -276,7 +276,8 @@ bool FLiberaPreviewWarmupTest::RunTest(const FString&)
         const auto before = sequence++;
         TestTrue(TEXT("Playback is accepted"), connection->ApplyMessageForTest(Frame(2, sequence, before, time, 0, {})));
         for (auto tick = 0; tick < 8; ++tick) connection->TickComponent(0, LEVELTICK_All, nullptr);
-        TestTrue(FString::Printf(TEXT("At %.2f s the preview shows %.4f s, the Warmup of 3.5 s included"), time, effect->GetEffectTime()),
+        TestTrue(FString::Printf(TEXT("At %.2f s the preview shows %.4f s, the Warmup of 3.5 s included (state %d, result %d, %s / %s)"), time,
+                effect->GetEffectTime(), static_cast<int32>(effect->GetState()), static_cast<int32>(effect->LastResult), *connection->Status, *effect->LastError),
             FMath::IsNearlyEqual(effect->GetEffectTime(), 3.5 + time, 1e-4));
     }
     connection->DisconnectFromEditor();
