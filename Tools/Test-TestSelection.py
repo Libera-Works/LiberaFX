@@ -146,12 +146,12 @@ def selected(registered: set[str], labelled: set[str]) -> None:
         own = graph.tests(feature, 'ctest')
         # docs-links runs this check itself; nothing else (no engine, .NET or packaging suite) may come along, except the
         # fixture-reading tests' suite and its fixtures when the feature has such tests (#255).
-        expected = {'native-ctest', 'docs-links', *(('fixtures-regen', 'native-fixture-ctest') if labelled & set(own) else ())}
+        expected = {'native-ctest', 'core-compile', 'docs-links', *(('fixtures-regen', 'native-fixture-ctest') if labelled & set(own) else ())}
         check(set(found.selected) == expected, f'{path} selects {found.selected}; expected only {sorted(expected)}.')
         check(set(own) <= set(found.scope['ctest']), f"{path} does not select its own tests {set(own) - set(found.scope['ctest'])}.")
         check(len(found.scope['ctest']) < len(registered), f'{path} selects every ctest.')
     everything = selection('Core/CMakeLists.txt')
-    for suite in ('native-ctest', 'dotnet-smoke', 'unreal', 'godot', 'unity', 'packaging-verify'):
+    for suite in ('native-ctest', 'core-compile', 'dotnet-smoke', 'unreal', 'godot', 'unity', 'packaging-verify'):
         check(suite in everything.selected, f'Core/CMakeLists.txt no longer selects {suite}.')
     # #246: everyday runs use one version per engine; the others follow their everyday suite when asked for.
     engines = ('Unreal', 'Godot', 'Unity', 'Unreal58', 'Unity7')

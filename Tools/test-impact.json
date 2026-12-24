@@ -139,6 +139,7 @@
         { "run": ["{python}", "Tools/Test-UeAutomationLog.py"] },
         { "run": ["{python}", "Tools/Test-TestCaptures.py"] },
         { "run": ["{python}", "Tools/Test-UnityCompile.py"] },
+        { "run": ["{python}", "Tools/Test-CoreCompile.py"] },
         { "run": ["{python}", "Tools/Test-UnrealShippedPlugin.py"] },
         { "run": ["{python}", "Tools/Test-Packaging.py"] },
         { "run": ["{python}", "Tools/Test-CheckRelease.py"] },
@@ -174,6 +175,13 @@
           "run": ["ctest", "--test-dir", "{nativeBuild}", "-C", "Release", "--output-on-failure", "--no-tests=error", "-R", "{ctestRegex}", "-LE", "fixture"],
           "failPattern": "\\*\\*\\*Skipped|The following tests did not run"
         }
+      ]
+    },
+    "core-compile": {
+      "tier": "L1",
+      "title": "Core and its native tests compiled with GCC and with Clang, and all of Core as one file, as GitHub does after a push (#462); the tests without fixtures run with GCC. A compiler that is not installed is a named skip",
+      "steps": [
+        { "run": ["{python}", "Tools/Compile-Core.py", "--output", "{work}/core-compile"] }
       ]
     },
     "fixtures-regen": {
@@ -345,7 +353,7 @@
   "groups": {
     "@engines": ["unreal", "godot", "unity"],
     "@allButPackaging": ["dotnet-smoke", "shader-sdk", "gpu-core", "engine-parity", "local-ci", "generated-code", "docs-links", "docs-pages", "native-ctest", "fixtures-regen", "native-fixture-ctest", "unreal", "godot", "unity"],
-    "@all": ["dotnet-smoke", "shader-sdk", "gpu-core", "engine-parity", "local-ci", "generated-code", "docs-links", "docs-pages", "native-ctest", "fixtures-regen", "native-fixture-ctest", "packaging-verify", "unreal", "unreal-ship", "godot", "unity"]
+    "@all": ["dotnet-smoke", "shader-sdk", "gpu-core", "engine-parity", "local-ci", "generated-code", "docs-links", "docs-pages", "native-ctest", "core-compile", "fixtures-regen", "native-fixture-ctest", "packaging-verify", "unreal", "unreal-ship", "godot", "unity"]
   },
   "rules": [
     {
@@ -438,6 +446,13 @@
       "name": "Native tests, tools and benchmarks",
       "globs": ["Core/tests/**", "Core/tools/**", "Core/benchmarks/**"],
       "suites": ["native-ctest"]
+    },
+    {
+      "name": "What GCC and Clang compile beside Core's own sources (#462)",
+      "globs": ["Core/tests/**", "Core/examples/**", "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/**/LbUnreal*.cpp",
+        "Tools/Compile-Core.py", "Tools/liberatools/core_compile.py", "Tools/test-skip-allowlist.json"],
+      "exclude": ["**/*.md", "**/*.txt"],
+      "suites": ["core-compile"]
     },
     {
       "name": "Native test registration per feature (Core/tests/cmake, #238)",
@@ -641,7 +656,7 @@
     {
       "name": "Test selection data, the feature graph and its page",
       "$comment": "The three .ps1 went with #315 stage 3; named so that a change that deletes or still edits them does not select everything.",
-      "globs": ["Tools/test-impact.json", "Tools/Select-Tests.py", "Tools/Select-Tests.ps1", "Tools/Test-TestSelection.py", "Tools/Test-FixtureCache.py", "Tools/Test-TestSelection.ps1", "Tools/TestSpecs.ps1", "Tools/ProgramSwitchBlocks.ps1", "Tools/liberatools/**", "Tools/LiberaToolsBridge.py", "Tools/Invoke-WithEngineLock.py", "Tools/Test-LiberaToolsBridge.py", "Tools/Test-EngineLock.py", "Tools/Test-EngineLockCancel.py", "Tools/Test-EngineLockSlots.py", "Tools/Test-QuietMachine.py", "Tools/Test-CrashDialogs.py", "Tools/Test-UnityCompile.py", "Tools/Compile-UnityPackage.py", "Tools/Test-UnrealShippedPlugin.py", "Tools/Test-Packaging.py", "Tools/Check-Release.py", "Tools/Test-CheckRelease.py", "Tools/Build-UnrealShippedPlugin.py", "Tools/test-features.json", "Tools/Write-FeatureGraph.py", "docs/design/feature-graph.md"],
+      "globs": ["Tools/test-impact.json", "Tools/Select-Tests.py", "Tools/Select-Tests.ps1", "Tools/Test-TestSelection.py", "Tools/Test-FixtureCache.py", "Tools/Test-TestSelection.ps1", "Tools/TestSpecs.ps1", "Tools/ProgramSwitchBlocks.ps1", "Tools/liberatools/**", "Tools/LiberaToolsBridge.py", "Tools/Invoke-WithEngineLock.py", "Tools/Test-LiberaToolsBridge.py", "Tools/Test-EngineLock.py", "Tools/Test-EngineLockCancel.py", "Tools/Test-EngineLockSlots.py", "Tools/Test-QuietMachine.py", "Tools/Test-CrashDialogs.py", "Tools/Test-UnityCompile.py", "Tools/Compile-UnityPackage.py", "Tools/Test-CoreCompile.py", "Tools/Compile-Core.py", "Tools/Test-UnrealShippedPlugin.py", "Tools/Test-Packaging.py", "Tools/Check-Release.py", "Tools/Test-CheckRelease.py", "Tools/Build-UnrealShippedPlugin.py", "Tools/test-features.json", "Tools/Write-FeatureGraph.py", "docs/design/feature-graph.md"],
       "suites": ["docs-links"]
     },
     {
