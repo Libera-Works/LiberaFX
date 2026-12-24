@@ -441,9 +441,9 @@ public static partial class TopologyLayerTests
     }
 
     // W6-2: a GPU particle system as the Source; its program builds and draws the strips.
-    internal static GraphSnapshot GpuParticles(GraphNodeSnapshot rule, uint capacity = 2048)
+    internal static GraphSnapshot GpuParticles(GraphNodeSnapshot rule, uint capacity = 2048, GraphSnapshot? of = null)
     {
-        var sample = LiberaFx.Services.Samples.ParticleSamples.Create("GpuCurlTurbulence");
+        var sample = of ?? LiberaFx.Services.Samples.ParticleSamples.Create("GpuCurlTurbulence");
         var system = sample.Nodes.First(node => TopologyLayer.IsGpuParticleProducer(node.Kind));
         var state = LiberaFx.Services.Gpu.GpuParticleEditorService.ReadState(system);
         state = state with { Program = state.Program with { Capacity = capacity } };
@@ -655,8 +655,10 @@ public static partial class TopologyLayerTests
             File.AppendAllText(Path.Combine(directory, "gpu-topology.txt"), $"{name} {system.Id:D}" + Environment.NewLine);
         }
         // Libera.Runtime.SceneColour: the gpu-trail that looks the same at every exposure (not in gpu-topology.txt: same strips).
+        // Its particles are small and dim, those of the frozen sample: they follow the exposure, and the checks measure the ribbon.
+        var dim = LiberaFx.Services.Assets.EffectNodeAssets.Load(Path.Combine(AppContext.BaseDirectory, "PastAssets", "GpuCurlTurbulence", "GpuCurlTurbulence.lfxproj")).Root;
         File.WriteAllBytes(Path.Combine(directory, "gpu-trail-compensated.lfxp"), SpawnableGroupPackageBinary.Serialize(
-            SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(WithExposureCompensation(GpuParticles(trail), 1)))));
+            SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(WithExposureCompensation(GpuParticles(trail, of: dim), 1)))));
         // #181: GPU Trails with a Material on the Ribbon card's pin (gpu-ribbon-material.txt: name and GPU node id).
         foreach (var (name, graph) in GpuRibbonMaterialFixtures(trail))
         {
