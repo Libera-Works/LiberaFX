@@ -1,9 +1,11 @@
+#include "../../Math/LbFloat4.h"
 #include "liberafx/engine/Renderer/LbMetaballMesher.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <limits>
+#include <memory>
 #include <type_traits>
 
 namespace liberafx::metaball {
@@ -387,13 +389,15 @@ void SquaredDistances(const Grid& grid, const Sphere& s, int axis, std::int32_t 
     }
 }
 
-// The field of one ball along a brick's row of 8 points. Without a branch, so that the compiler can do several at once.
-void RowField(const float (&dx2)[kBrick], float dy2, float dz2, float invR2, float weight, float (&out)[kBrick]) {
-    for (std::int32_t i = 0; i < kBrick; ++i) {
-        const float q = 1.0f - (dx2[i] + dy2 + dz2) * invR2;
-        const float inside = q > 0.0f ? q : 0.0f;
-        out[i] = weight * inside * inside * inside;
-    }
+// A brick's row of 8 points.
+struct Row8 {
+    math::Float4 half[2];
+    static Row8 load(const float* from) { return {{math::Float4::load(from), math::Float4::load(from + 4)}}; }
+};
+
+// to += row * scale
+void AddRow(float* to, const Row8& row, math::Float4 scale) {
+    for (int i = 0; i < 2; ++i) (math::Float4::load(to + i * 4) + row.half[i] * scale).store(to + i * 4);
 }
 
 // Which balls reach which brick, the balls of a brick in their given order: every sum below then adds in that order,
@@ -404,8 +408,8 @@ struct Bricks {
     std::vector<Place> places;             // x fastest, then y, then z
     std::vector<std::uint32_t> firstBall;  // places.size() + 1
     std::vector<std::uint32_t> balls;
-    std::vector<float> density;            // kBrickPoints a brick
-    std::vector<float> color;              // 4 x kBrickPoints a brick, one channel after the other
+    std::unique_ptr<float[]> density;      // kBrickPoints a brick
+    std::unique_ptr<float[]> color;        // 4 x kBrickPoints a brick, one channel after the other; only next to the surface
 };
 
 void FindBricks(const Sphere* spheres, std::size_t count, const Grid& grid, Bricks& out) {
@@ -462,14 +466,20 @@ void ForBallRows(const Sphere* spheres, const Grid& grid, const Bricks& bricks, 
     for (std::uint32_t b = bricks.firstBall[brick]; b < bricks.firstBall[brick + 1]; ++b) {
         const auto& s = spheres[bricks.balls[b]];
         const float invR2 = 1.0f / (s.radius * s.radius);
-        float dx2[kBrick], dy2[kBrick], dz2[kBrick], field[kBrick];
+        float dx2[kBrick], dy2[kBrick], dz2[kBrick];
         SquaredDistances(grid, s, 0, place.x, dx2);
         SquaredDistances(grid, s, 1, place.y, dy2);
         SquaredDistances(grid, s, 2, place.z, dz2);
+        const auto x2 = Row8::load(dx2);
+        const auto inverse = math::Float4::all(invR2), one = math::Float4::all(1.0f), weight = math::Float4::all(s.weight);
         for (std::int32_t row = 0; row < kBrickRows; ++row) {
             const float y2 = dy2[row % kBrick], z2 = dz2[row / kBrick];
             if (!rows(row) || !((y2 + z2) * invR2 < 1.0f)) continue;
-            RowField(dx2, y2, z2, invR2, s.weight, field);
+            Row8 field;
+            for (int i = 0; i < 2; ++i) {
+                const auto q = (one - (x2.half[i] + math::Float4::all(y2) + math::Float4::all(z2)) * inverse).positive();
+                field.half[i] = weight * q * q * q;
+            }
             add(row, field, s);
         }
     }
@@ -642,19 +652,17 @@ Mesh BuildMesh(const Sphere* spheres, std::size_t count, const Settings& setting
 
     // The field, and which points are inside.
     Inside inside{grid.size[1], grid.size[2], std::vector<RowBits>(static_cast<std::size_t>(grid.size[1]) * static_cast<std::size_t>(grid.size[2]))};
-    bricks.density.assign(brickCount * kBrickPoints, 0.0f);
+    bricks.density.reset(new float[brickCount * kBrickPoints]);
     const auto inGrid = [&](const Bricks::Place& place, std::int32_t row) {
         return place.y * kBrick + row % kBrick < grid.size[1] && place.z * kBrick + row / kBrick < grid.size[2];
     };
     const auto points = RowBits::first(grid.size[0]);
     std::vector<std::uint8_t> insideBytes(brickCount * kBrickRows);
     ForEach(threads, brickCount, [&](std::size_t brick) {
-        float* density = bricks.density.data() + brick * kBrickPoints;
+        float* density = bricks.density.get() + brick * kBrickPoints;
+        std::fill_n(density, kBrickPoints, 0.0f);
         ForBallRows(spheres, grid, bricks, brick, [](std::int32_t) { return true; },
-            [&](std::int32_t row, const float (&field)[kBrick], const Sphere&) {
-                float* out = density + row * kBrick;
-                for (std::int32_t i = 0; i < kBrick; ++i) out[i] += field[i];
-            });
+            [&](std::int32_t row, const Row8& field, const Sphere&) { AddRow(density + row * kBrick, field, math::Float4::all(1.0f)); });
         for (std::int32_t row = 0; row < kBrickRows; ++row) {
             unsigned bits = 0;
             for (std::int32_t i = 0; i < kBrick; ++i) bits |= static_cast<unsigned>(density[row * kBrick + i] >= iso) << i;
@@ -672,31 +680,34 @@ Mesh BuildMesh(const Sphere* spheres, std::size_t count, const Settings& setting
     }
 
     // Colours only for the points next to the surface.
-    const auto nextToSurface = [&](std::int32_t y, std::int32_t z) {
-        const auto row = inside.at(y, z);
-        auto out = ((row ^ row.after()) & RowBits::first(grid.size[0] - 1));
-        out = out | out.before();
-        if (y > 0) out = out | (row ^ inside.at(y - 1, z));
-        if (y + 1 < grid.size[1]) out = out | (row ^ inside.at(y + 1, z));
-        if (z > 0) out = out | (row ^ inside.at(y, z - 1));
-        if (z + 1 < grid.size[2]) out = out | (row ^ inside.at(y, z + 1));
-        return out;
-    };
-    bricks.color.assign(brickCount * kBrickPoints * 4, 0.0f);
+    Inside nextToSurface{inside.ny, inside.nz, std::vector<RowBits>(inside.rows.size())};
+    ForEach(threads, static_cast<std::size_t>(inside.nz), [&](std::size_t layer) {
+        const auto z = static_cast<std::int32_t>(layer);
+        for (std::int32_t y = 0; y < inside.ny; ++y) {
+            const auto row = inside.at(y, z);
+            const auto along = PairsAlong(inside, grid.size[0], 0, y, z);
+            auto out = along | along.before();
+            if (y > 0) out = out | (row ^ inside.at(y - 1, z));
+            if (y + 1 < inside.ny) out = out | (row ^ inside.at(y + 1, z));
+            if (z > 0) out = out | (row ^ inside.at(y, z - 1));
+            if (z + 1 < inside.nz) out = out | (row ^ inside.at(y, z + 1));
+            nextToSurface.at(y, z) = out;
+        }
+    });
+    bricks.color.reset(new float[brickCount * kBrickPoints * 4]);
     ForEach(threads, brickCount, [&](std::size_t brick) {
         const auto& place = bricks.places[brick];
         std::uint64_t asked = 0;
         for (std::int32_t row = 0; row < kBrickRows; ++row)
-            if (inGrid(place, row) && nextToSurface(place.y * kBrick + row % kBrick, place.z * kBrick + row / kBrick).byte(place.x) != 0)
+            if (inGrid(place, row) && nextToSurface.at(place.y * kBrick + row % kBrick, place.z * kBrick + row / kBrick).byte(place.x) != 0)
                 asked |= 1ull << row;
         if (asked == 0) return;
-        float* color = bricks.color.data() + brick * kBrickPoints * 4;
+        float* color = bricks.color.get() + brick * kBrickPoints * 4;
+        for (std::int32_t row = 0; row < kBrickRows; ++row)
+            for (int c = 0; (asked >> row & 1u) != 0 && c < 4; ++c) std::fill_n(color + c * kBrickPoints + row * kBrick, kBrick, 0.0f);
         ForBallRows(spheres, grid, bricks, brick, [asked](std::int32_t row) { return (asked >> row & 1u) != 0; },
-            [&](std::int32_t row, const float (&field)[kBrick], const Sphere& s) {
-                for (int c = 0; c < 4; ++c) {
-                    float* out = color + c * kBrickPoints + row * kBrick;
-                    for (std::int32_t i = 0; i < kBrick; ++i) out[i] += field[i] * s.color[c];
-                }
+            [&](std::int32_t row, const Row8& field, const Sphere& s) {
+                for (int c = 0; c < 4; ++c) AddRow(color + c * kBrickPoints + row * kBrick, field, math::Float4::all(s.color[c]));
             });
     });
 

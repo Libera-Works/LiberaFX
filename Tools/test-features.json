@@ -4528,6 +4528,7 @@
       "paths": [
         "Core/tests/cmake/metaball.cmake",
         "Core/Source/Renderer/Metaball/LbMetaballMesher.cpp",
+        "Core/Source/Math/LbFloat4.h",
         "Core/Source/Interop/LbInteropMetaball.cpp",
         "Core/include/liberafx/engine/Renderer/LbMetaballMemory.h",
         "Core/include/liberafx/engine/Renderer/LbMetaballMesher.h",

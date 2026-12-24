@@ -7,8 +7,11 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
+#include <memory>
 #include <random>
 #include <set>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -151,9 +154,38 @@ void TestNeighboursShareTheirVertices() {
     LIBERAFX_CHECK(mesh.vertices.size() == mesh.indices.size() / 6 + 2); // one closed ball-like surface (Euler)
 }
 
+// The threads of the game change the time, not one bit of the mesh.
+void TestTheSameMeshWithAnyThreads() {
+    std::mt19937 random(7);
+    const auto pick = [&](float low, float high) { return low + (high - low) * static_cast<float>(random() % 65536u) / 65535.0f; };
+    for (const std::uint32_t workers : {1u, 3u, 7u}) {
+        std::unique_ptr<liberafx::WorkerThreads> pool;
+        LIBERAFX_CHECK(liberafx::WorkerThreads::create(workers, pool) == liberafx::Result::Ok);
+        std::vector<std::thread> own;
+        for (std::uint32_t i = 0; i < workers; ++i) own.emplace_back([&pool, i] { pool->workerMain(i); });
+        for (int round = 0; round < 25; ++round) {
+            std::vector<Sphere> balls(static_cast<std::size_t>(round == 0 ? 2 : 300));
+            for (auto& ball : balls) {
+                for (auto& p : ball.position) p = pick(-1.5f, 1.5f);
+                ball.radius = pick(0.1f, 0.4f);
+                for (auto& c : ball.color) c = pick(0.0f, 1.0f);
+            }
+            const Settings settings{0.5f, 0.05f, 64};
+            const auto alone = BuildMesh(balls.data(), balls.size(), settings);
+            const auto together = BuildMesh(balls.data(), balls.size(), settings, pool->threads());
+            LIBERAFX_CHECK(!alone.indices.empty() && alone.indices == together.indices);
+            LIBERAFX_CHECK(alone.vertices.size() == together.vertices.size());
+            LIBERAFX_CHECK(std::memcmp(alone.vertices.data(), together.vertices.data(), alone.vertices.size() * sizeof(Vertex)) == 0);
+        }
+        pool->stop();
+        for (auto& thread : own) thread.join();
+    }
+}
+
 } // namespace
 
 int main() {
+    TestTheSameMeshWithAnyThreads();
     TestTheSurfaceOfThePlainWay();
     TestNeighboursShareTheirVertices();
     std::printf("MetaballSurfaceTests passed.\n");
