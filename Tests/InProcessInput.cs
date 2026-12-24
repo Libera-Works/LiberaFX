@@ -77,7 +77,7 @@ internal static class InProcessInput
     }
 
     /// <summary>Moves onto, presses and releases the left button at a point of the control, routed from the control the hit test finds there.</summary>
-    public static void Click(Control control, Window window, Point? positionInControl = null, Action? pump = null)
+    public static void Click(Control control, Window window, Point? positionInControl = null, Action? pump = null, int clickCount = 1)
     {
         var point = control.TranslatePoint(positionInControl ?? new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)
             ?? throw new InvalidOperationException("The control is not in the window.");
@@ -93,7 +93,7 @@ internal static class InProcessInput
         source.RaiseEvent(new PointerEventArgs(InputElement.PointerMovedEvent, source, pointer, window, point, ++_time,
             new(RawInputModifiers.None, PointerUpdateKind.Other), KeyModifiers.None));
         source.RaiseEvent(new PointerPressedEventArgs(source, pointer, window, point, ++_time,
-            new(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed), KeyModifiers.None, 1));
+            new(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed), KeyModifiers.None, clickCount));
         // Read the focus the press gave before pumping: Windows can deactivate the window during the pump (another
         // suite's window or an engine takes the activation), which clears Avalonia's focus.
         var pressedFocus = window.FocusManager?.GetFocusedElement() as InputElement;

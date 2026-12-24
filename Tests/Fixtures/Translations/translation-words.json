@@ -71,6 +71,7 @@
   "Rows": { "reason": "Rows of a table, their number, and the number of rows of tiles.", "japanese": ["段の数", "行", "行数"] },
   "Seconds": { "reason": "The unit, and a number of seconds.", "japanese": ["秒", "秒数"] },
   "Segments": { "reason": "Parts of a line, and the number of parts of a sweep.", "japanese": ["セグメント", "道すじの分割数"] },
+  "Set": { "reason": "Writes a variable, and the group of strips that share an output.", "japanese": ["書く", "組"] },
   "Shape": { "reason": "形状, except for the list of polygons and stars and for the basic mesh.", "japanese": ["図形の種類", "基本形状", "形状"] },
   "Shapes": { "reason": "The pins that take shapes, and a set of them.", "japanese": ["Shapes", "形", "形状"] },
   "Sphere": { "reason": "The shape, and a motion along it.", "japanese": ["球", "球面移動"] },

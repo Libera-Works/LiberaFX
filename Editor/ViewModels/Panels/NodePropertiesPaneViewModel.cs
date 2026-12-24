@@ -164,8 +164,16 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
     public bool CanCloneGroup => CanManageGroup && IsStandardGroup && _graph.GroupAssets?.HasLibraryDirectory == true;
     public bool CanConfigureGroupItems => HasExposedItems && !IsInspectingContainingSpawnable && !IsPinned;
     public ObservableCollection<NodeParameterEditorViewModel> Parameters { get; } = [];
-    public IReadOnlyList<NodeParameterEditorViewModel> VisibleParameters =>
-        Parameters.Where(parameter => parameter.IsInUse && (!parameter.IsAdvanced || _node?.IsAdvancedExpanded == true || parameter.HasConnection)).ToArray();
+    /// <summary>The same list while the same parameters are shown: another one makes the Inspector build its editors again, and they lose the keyboard and what is selected in them.</summary>
+    public IReadOnlyList<NodeParameterEditorViewModel> VisibleParameters
+    {
+        get
+        {
+            NodeParameterEditorViewModel[] now = [.. Parameters.Where(parameter => parameter.IsInUse && (!parameter.IsAdvanced || _node?.IsAdvancedExpanded == true || parameter.HasConnection))];
+            return _visibleParameters.SequenceEqual(now) ? _visibleParameters : _visibleParameters = now;
+        }
+    }
+    private NodeParameterEditorViewModel[] _visibleParameters = [];
     public string GroupExposedDiagnostics => string.Join(Environment.NewLine,
         _unavailableExposedItems.Select(name => LocalizationService.Shared.Get("Panels.GroupExposedUnavailable", name)));
     public IRelayCommand SaveGroupCommand { get; }

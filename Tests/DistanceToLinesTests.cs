@@ -36,6 +36,7 @@ internal static partial class DistanceToLinesTests
         Limits();
         Preview();
         OfPointSets(captureDirectory);
+        DrawnInTheEditor(captureDirectory);
         LineDistanceFixture.Check();
         SpawnableGroupPackage.Compile(LineDistanceFixture.Create());
         if (captureDirectory is not null) Capture(captureDirectory);

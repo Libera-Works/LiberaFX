@@ -535,17 +535,25 @@ Open the **HitShield** sample: send the Signal `ShieldHit` with the position of 
 picture. Lightning, cracks and magic circles are bands of this one number.
 
 1. Add **Distance to Lines** in a Procedural Texture.
-2. Write the lines into **Strips**. A strip is a list of points `[across, down, width]`, from 0 to 1 in the picture; a width of 0 is a hairline end:
-   `[{"points": [[0.3, 0.05, 0.06], [0.56, 0.42, 0.045], [0.66, 0.95, 0]]}]`. A branch is a strip that begins at a point of another one.
+2. Draw the lines in the Inspector, under **Strips**. A strip is one line through its points.
+   - Drag a point to move it. Near a point of another strip it holds to that one.
+   - Double-click a line to add a point there. Double-click beside the lines to continue the selected strip.
+   - Press Delete or right-click to remove a point.
+   - **Add strip** begins a new strip at the selected point. That is how you make a branch.
+
+   ![The Inspector of Distance to Lines: a line with four points and a branch, and the numbers of the selected point](images/editor/draw-lines-en.png){: width="440"}
+
 3. Connect **Distance** to a **Color Ramp**: light below 0, the rim around 0, the core above it.
 
 | Value | What it does |
 | --- | --- |
 | **Corners** | Sharp or round corners and ends. |
 | **Reach** | The largest distance that is measured. Light can go no farther. |
-| fourth number of a point | Light fall: how much faster the distance grows outside. 2 makes the light half as wide there. |
-| `"closed": true` | The last point joins the first one. |
-| `"set": 1` | The strip belongs to another output: up to four pictures, such as four poses, in one texture (**All four**). |
+| **Across**, **Down** | The place of the selected point, from 0 to 1 in the picture. |
+| **Width** | The full width of the line at this point, in widths of the picture. 0 is a hairline end. |
+| **Light fall** | How much faster the distance grows outside. 2 makes the light half as wide there. |
+| **Closed** | The last point of the strip joins the first one. |
+| **Set** | The strip belongs to another output: up to four pictures, such as four poses, in one texture (**All four**). |
 
 The lines are measured only when the texture is computed; drawing it costs one texture read. So keep this texture still, and move, colour or
 fade it in the material that reads it: see [when a texture is computed](#when-a-texture-is-computed). A material cannot have this node. One node

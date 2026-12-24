@@ -377,6 +377,16 @@ public sealed class ParameterEditorHost : ContentControl
             };
             return curve;
         }
+        if (parameter.Type == LineStripsParameter.Type)
+        {
+            var strips = new ViewModels.Procedural.LineStripsViewModel(LineStripsParameter.Parse(parameter.InspectorValue));
+            strips.Committed += edited => parameter.TrySetInspectorValue(LineStripsParameter.ToJson(edited));
+            parameter.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is null or "" or nameof(parameter.JsonValue) or nameof(parameter.ValueText)) strips.Strips = LineStripsParameter.Parse(parameter.InspectorValue);
+            };
+            return new Procedural.LineStripsView(strips);
+        }
         if (parameter.Type == "color")
         {
             var button = new Button { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch };
