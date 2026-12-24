@@ -184,9 +184,12 @@ Focused package coverage in `Tests/package_smoke.gd` checks package playback, re
 
 Named Game I/O is available for packages:
 
-* get_game_io_ports() returns dictionaries with name, kind, kind_name, width
-  and is_color. Kinds are input_property, input_signal, output_property,
+* get_game_io_ports() returns dictionaries with name, kind, kind_name, width,
+  is_color and is_bool, also before Play. Kinds are input_property, input_signal, output_property,
   output_signal, owner_matrix and post_process.
+* The Inspector lists the Input Properties under Properties, each with the value
+  it starts with; a changed one counts for this node only. From a script:
+  set_initial_property(name, value), clear_initial_property(name).
 * set_property(name, value), get_property(name), clear_property(name) and
   send_signal(name, value = null) use a bool, number, Vector2, Vector3, Vector4,
   Color or Transform3D; an array of numbers is taken as it is. A Vector3 for a

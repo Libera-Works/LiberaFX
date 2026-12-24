@@ -268,6 +268,28 @@ struct FLiberaGameIoPort
 
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
     bool bIsColor = false;
+
+    /** One number that is 0 or 1. */
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
+    bool bIsBool = false;
+
+    /** #424 what the package starts an Input Property with. Empty: not an Input Property that a component can give a value of
+        its own (Set Initial Property Values). */
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
+    TArray<double> InitialValues;
+};
+
+/** #424 what a component gives an Input Property of its effect to start with. */
+USTRUCT(BlueprintType)
+struct FLiberaInitialProperty
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime")
+    FString Name;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime")
+    TArray<double> Values;
 };
 
 /** #128 one counter of an effect (drops, truncations, skips) and the limit that caused it. */

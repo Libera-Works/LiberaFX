@@ -432,6 +432,7 @@ public static partial class ParticleSamples
         {
             FormatVersion = LiberaFx.Models.FormatVersions.Project,
             AutoDestroyWhenIdle = graph.AutoDestroyWhenIdle,
+            Seed = graph.Seed,
             Nodes = graph.Nodes.Select(node => new LiberaFxProjectNode(node.Id, node.Name, node.Kind.Value,
                 node.X, node.Y, node.Curve, node.ChildGraph, node.Parameters)).ToList(),
             Connections = graph.Connections.Select(edge => new LiberaFxProjectConnection(edge.SourceNodeId,

@@ -139,6 +139,7 @@ target_sources(liberafx_runtime PRIVATE Source/Host/LbSpawnableHostScope.cpp Sou
 target_sources(liberafx_runtime PRIVATE Source/Host/LbSpawnableHostSignalProperties.cpp) # #290
 target_sources(liberafx_runtime PRIVATE Source/Host/LbGlobalGameIo.cpp Source/Host/LbGlobalGameIoReader.cpp) # #290
 target_sources(liberafx_runtime PRIVATE Source/Host/LbStateSignals.cpp) # #352
+target_sources(liberafx_runtime PRIVATE Source/Package/LbPackageGameIo.cpp) # #424
 target_sources(liberafx_runtime PRIVATE Source/Vm/LbLogicalNodes.cpp)
 target_sources(liberafx_runtime PRIVATE Source/Vm/LbPhasePrimitives.cpp)
 target_sources(liberafx_runtime PRIVATE Source/Renderer/Metaball/LbMetaballMesher.cpp)

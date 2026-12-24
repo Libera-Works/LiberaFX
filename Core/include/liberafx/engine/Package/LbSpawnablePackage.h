@@ -107,6 +107,23 @@ struct SpawnablePackageGameIoPort final {
     std::optional<std::vector<std::array<std::uint8_t, 16>>> runtimeNodeIds;
 };
 
+// #424: a root Game I/O port as an engine's editor needs it, read without a host.
+struct PackageGameIoPort final {
+    std::string name;
+    std::uint8_t kind = 0; // NamedIoKind
+    std::uint8_t width = 0; // 1, 2, 3, 4 or 16; 0 for a Signal
+    bool isColor = false;
+    bool isBool = false;
+    bool isWorld = false;
+    bool signalValue = false; // the value of the Signal of this name, right before it
+    // An Input Property that a placed effect can give a value of its own: no global, no value of a Signal, none the engine
+    // fills in, and no place in the world (a World Position, a Matrix), which only the game knows.
+    bool settable = false;
+    std::array<double, 16> initial{}; // of an Input Property, as the package has it (a World Position: from the effect's place)
+};
+LIBERA_RUNTIME_CORE_API auto readPackageGameIo(const std::uint8_t* bytes, std::size_t count, std::vector<PackageGameIoPort>& out)
+    -> Result;
+
 struct SpawnablePackageDestroyRoute final {
     std::array<std::uint8_t, 16> sourceContainerId{};
     std::array<std::uint8_t, 16> targetContainerId{};

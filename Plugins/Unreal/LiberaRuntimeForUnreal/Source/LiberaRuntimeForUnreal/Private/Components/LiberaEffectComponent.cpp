@@ -300,5 +300,6 @@ void ULiberaEffectComponent::Deactivate()
 void ULiberaEffectComponent::PostEditChangeProperty(FPropertyChangedEvent& event)
 {
     Super::PostEditChangeProperty(event);
+    if (PackagePlayback) PackagePlayback->SetInitialProperties(InitialProperties); // #424: a playing effect follows
 }
 #endif

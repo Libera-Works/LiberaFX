@@ -1133,7 +1133,9 @@
         "docs/design/instance-game-io.md",
         "Editor/Models/Graph/GameIoSchema.cs",
         "Editor/Models/Graph/InnerGameIoLowering.cs",
-        "Tests/PreviewValueTests.cs",
+        "Tests/InitialValueTests.cs",
+        "Core/Source/Package/LbPackageGameIo.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Package/LbUnrealPackageGameIo.cpp",
         "Converter/Cpu/SpawnableGroupPackageBinary.ValueRoutes.cs",
         "Core/Source/Host/LbNamedIo*",
         "Core/Source/Interop/LbInteropGameIo.cpp",
@@ -1182,7 +1184,7 @@
       ],
       "dependsOn": ["runtime-host"],
       "tests": {
-        "dotnet": ["--preview-value", "--game-io", "--inner-game-io", "--inner-game-io-played", "--signal-positions", "--signal-properties", "--particle-signals", "--state-signals", "--source-batch-contracts", "--editor-checks"],
+        "dotnet": ["--initial-value", "--game-io", "--inner-game-io", "--inner-game-io-played", "--signal-positions", "--signal-properties", "--particle-signals", "--state-signals", "--source-batch-contracts", "--editor-checks"],
         "ctest": ["liberafx_instance_game_io_tests", "liberafx_inner_signal_tests", "liberafx_late_signal_tests", "liberafx_state_signal_tests", "liberafx_scene_binding_tests", "liberafx_global_game_io_tests", "liberafx_global_game_io_reentry_tests"],
         "unreal": ["Libera.Runtime.Spawnable.GameIoRendering", "Libera.Runtime.Spawnable.InstanceGameIoFacade", "Libera.Runtime.Spawnable.SignalValues", "Libera.Runtime.Spawnable.InstanceLimit", "Libera.Runtime.Spawnable.FullEventQueue", "Libera.Runtime.Spawnable.SharedModelMemory"],
         "godot": ["instance_property_smoke", "signal_value_smoke", "instance_limit_smoke"],
@@ -2521,13 +2523,19 @@
         "Plugins/Godot/Tests/game_api_smoke.gd",
         "Plugins/Unity/Runtime/Components/LiberaFxEffect.GameIo.cs",
         "Plugins/Unity/Runtime/Components/LiberaFxEffect.State.cs",
-        "Plugins/Unity/Editor/Tests/Host/LiberaGameApiVerification.cs"
+        "Plugins/Unity/Editor/Tests/Host/LiberaGameApiVerification.cs",
+        "Plugins/Unity/Editor/Tests/Host/LiberaGameApiVerification.InitialValues.cs",
+        "Plugins/Unity/Editor/Inspectors/LiberaFxEffectEditor.cs",
+        "Plugins/Godot/src/Player/LiberaFxGodotPlayerInitial.cpp",
+        "Plugins/Godot/Tests/initial_values_smoke.gd",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Assets/LiberaEffectComponentDetails.*",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaInitialValueTests.cpp"
       ],
       "dependsOn": ["runtime-host", "game-io", "fixed-step-engines"],
       "tests": {
         "ctest": ["liberafx_interop_game_api_tests"],
-        "unreal": ["Libera.Runtime.GameApi"],
-        "godot": ["game_api_smoke", "game_api_handlers_smoke", "reparent_smoke"],
+        "unreal": ["Libera.Runtime.GameApi", "Libera.Runtime.InitialValues"],
+        "godot": ["game_api_smoke", "initial_values_smoke", "game_api_handlers_smoke", "reparent_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaGameApiVerification.Run"]
       },
       "smoke": {

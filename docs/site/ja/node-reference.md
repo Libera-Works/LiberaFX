@@ -2734,7 +2734,7 @@ title: 標準ノード図鑑
   - スコープ `scope` (`string`): `"Effect"`
   - 名前 `name` (`string`): `""`
   - 種類 `valueType` (`PropertyValueType`): Float (0) — 選択肢: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / 真偽値 / ワールド位置
-  - プレビューの値 `previewValue` (`float`): `0`
+  - 初期値 `initialValue` (`float`): `0`
 
 <span id="node-inputsignal"></span>
 #### 入力 Signal
@@ -2798,7 +2798,7 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - 名前 `name` (`string`): `""`
   - 種類 `valueType` (`PropertyValueType`): Float (0) — 選択肢: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / 真偽値 / ワールド位置
-  - プレビューの値 `previewValue` (`float`): `0`
+  - 初期値 `initialValue` (`float`): `0`
 
 <span id="node-instanceinputsignal"></span>
 #### インスタンス入力Signal

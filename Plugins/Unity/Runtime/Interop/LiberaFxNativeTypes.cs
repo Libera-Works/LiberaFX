@@ -371,6 +371,8 @@ namespace LiberaFx.Unity
         internal static extern NativeResult libera_spawnable_host_get_game_property(ulong host, byte* name, double* values, out uint width);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_clear_game_property(ulong host, byte* name);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_spawnable_host_set_start_game_property(ulong host, byte* name, double* values, uint width);
         // #144 stage 5: values is a 3x4 (12 doubles, row-major, translation at 3, 7, 11); 16 lanes are also read as 12.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_set_owner_matrix(ulong host, double* values);

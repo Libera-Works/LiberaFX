@@ -1409,10 +1409,10 @@ internal static class Program
             Console.WriteLine("Host-read output tests passed.");
             return;
         }
-        if (args is ["--preview-value"])
+        if (args is ["--initial-value"])
         {
             InitializeIsolatedUi();
-            PreviewValueTests.Run();
+            InitialValueTests.Run();
             return;
         }
         if (args is ["--common-modules"])

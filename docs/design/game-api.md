@@ -2,7 +2,8 @@
 
 Status, 2026-12-24. Built: **Finish** (§6), the six defect fixes (§1.6), **A1** (§7), **A2** (one object per engine, its states and the names
 of §3), hearing a Signal by name (§8, §9), the global scope in the engines (**G3**), the clips (**C1** to **C4**) and **R4**.
-Not built, from **A3**: values before Play, a Finished event, an Error event outside Unreal and Unity, "when finished", starting late,
+Built from **A3**: the initial values on each component, and the ports before Play (#424). Not built from it: a World Position or a
+Matrix on the component, a Finished event, an Error event outside Unreal and Unity, "when finished", starting late,
 spawn helpers in Unity and Godot, hiding or freezing one effect by itself. **A4** is not built:
 advancing by hand is in Core and the C ABI only. Of **S**, the page "Control an effect from the game" is not written.
 
@@ -458,7 +459,8 @@ where Unreal and Unity raise it today for almost every result that is not `Ok`.
 | Connect | Blueprint nodes; names are picked from the assigned package | UnityEvents for Finished and for Signals; `Play()`, `Finish()`, `SendSignal(string)` callable from a UnityEvent or Animation Event | `finished` and `signal_received` in the Node dock; methods in a Call Method track |
 | Cutscene | Sequencer event track and property track | Timeline signal track | AnimationPlayer |
 
-- Initial values make "this torch is green" possible without a new package or a line of code; today it needs a script.
+- Initial values make "this torch is green" possible without a new package or a line of code. Built with #424: the order is the game's value, the
+  component's, the package's Initial value. World Position and Matrix are not in the list; they are places in the world.
 - Cutscene tools play, finish, send Signals and key properties through the engines' generic tracks [assumed: not tried].
   Clips of our own for montages and cutscenes: [clips.md](clips.md).
 - An MCP tool may list a package's ports for the game programmer; it adds no runtime path.
@@ -585,8 +587,8 @@ Each returns the engine's result type; doing what is already done returns Ok.
   (`QueueRejected`); the engine reads them and advances again in the same frame. Three errors can still leave a Signal half
   run: its instruction budget is used up, a custom node returns an error, or memory runs out.
 - **Without a package** Play returns `NotReady` and the state is Failed. With a broken one it returns the reader's result.
-- **`GetGameIoPorts`**: Unreal gives name, kind and width at any time. Godot gives them, and Unity only the names, while the
-  effect plays: reading them before Play needs an addition to the C ABI for Unity. That is A3, with the initial values.
+- **`GetGameIoPorts`**: Unreal gives name, kind and width at any time. Since #424 Unity and Godot do too, through
+  `libera_package_read_game_io_port`, each port with its Initial value.
 
 ### 3.5 Time, quality, tags
 

@@ -355,6 +355,16 @@ auto SpawnableHost::setNodeParameters(const host::ParameterDeltaUpdate *updates,
       store.items.swap(item.values.items);
       store.views.swap(item.values.views);
     }
+    // #424: the start value of an Input Property is a parameter of its node in the effect's own graph.
+    for (auto index = std::size_t{}, write = std::size_t{}; impl_->gameIo && index < count; ++index)
+    {
+      const auto &update = updates[index];
+      if (update.isCurve || isNonzero(update.containerId.data())) continue;
+      while (writes[write].state) ++write;
+      const auto &made = writes[write++];
+      impl_->gameIo->editProperty(update.nodeId.data(), static_cast<std::uint8_t>(update.component),
+          made.isInt32 ? static_cast<double>(made.intValue) : made.floatValue, impl_->parentProgram);
+    }
     return Result::Ok;
   }
   catch (const std::bad_alloc &)
@@ -567,6 +577,11 @@ auto SpawnableHost::gameValuePort(const char *name) const noexcept -> const Name
 auto SpawnableHost::clearGameProperty(const char *name) -> Result {
   if (impl_->rootScope.forced || !impl_->gameIo) return Result::NotReady;
   return impl_->gameIo->clearProperty(name, impl_->parentProgram);
+}
+
+auto SpawnableHost::setStartGameProperty(const char *name, const double *values, std::size_t width) -> Result {
+  if (impl_->rootScope.forced || !impl_->gameIo) return Result::NotReady;
+  return impl_->gameIo->setStartProperty(name, values, width, impl_->parentProgram);
 }
 
 auto SpawnableHost::setInstanceProperty(const SpawnableDebugTarget &target,

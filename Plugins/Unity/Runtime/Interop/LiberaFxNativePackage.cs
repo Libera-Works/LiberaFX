@@ -16,6 +16,18 @@ namespace LiberaFx.Unity
         public uint softLibraryCount, missingLibraryCount; // #215
     }
 
+    // #424 (liberafx/Package.h): one root Game I/O port.
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe struct NativePackageGameIoPort
+    {
+        internal const byte Color = 1, Bool = 2, World = 4, SignalValue = 8, Settable = 16; // LIBERA_GAME_IO_PORT_*
+        public uint structSize;
+        public byte kind, width, flags, reserved;
+        public fixed double initial[16];
+        public uint nameLength;
+        public fixed byte name[132];
+    }
+
     // #215 (liberafx/Package.h): a soft Point Set library file's header.
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe struct NativeLibraryInfo
@@ -127,6 +139,40 @@ namespace LiberaFx.Unity
         }
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "libera_package_read_dependency")]
         private static extern unsafe NativeResult ReadDependency(byte* bytes, ulong count, uint index, NativePackageDependency* dependency);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "libera_package_read_game_io_port")]
+        private static extern unsafe NativeResult ReadGameIoPort(byte* bytes, ulong count, uint index, NativePackageGameIoPort* port);
+
+        /// <summary>#424: the Signals and properties of a package, read without a playing effect; empty when it is none.</summary>
+        public static unsafe List<LiberaFxGameIoPort> ReadGameIoPorts(byte[] bytes)
+        {
+            var ports = new List<LiberaFxGameIoPort>();
+            if (bytes == null || bytes.Length == 0) return ports;
+            fixed (byte* data = bytes)
+            {
+                for (var index = 0u; ; ++index)
+                {
+                    var entry = new NativePackageGameIoPort { structSize = (uint)sizeof(NativePackageGameIoPort) };
+                    if (ReadGameIoPort(data, (ulong)bytes.LongLength, index, &entry) != NativeResult.Ok) return ports;
+                    var name = Encoding.UTF8.GetString(entry.name, (int)Math.Min(entry.nameLength, 131u));
+                    // The value or the position of the Signal of this name, not a property of the game.
+                    if (ports.Count != 0 && ports[ports.Count - 1] is var last && last.Name == name && last.IsSignal)
+                    {
+                        if (last.Width == 0 && (entry.flags & NativePackageGameIoPort.SignalValue) != 0)
+                            ports[ports.Count - 1] = new LiberaFxGameIoPort(name, last.Kind, entry.width, (entry.flags & NativePackageGameIoPort.Color) != 0, false, null);
+                        continue;
+                    }
+                    double[] initial = null;
+                    if ((entry.flags & NativePackageGameIoPort.Settable) != 0)
+                    {
+                        initial = new double[entry.width];
+                        for (var lane = 0; lane < initial.Length; ++lane) initial[lane] = entry.initial[lane];
+                    }
+                    ports.Add(new LiberaFxGameIoPort(name, (LiberaFxGameIoPortKind)entry.kind, entry.width, (entry.flags & NativePackageGameIoPort.Color) != 0,
+                        (entry.flags & NativePackageGameIoPort.Bool) != 0, initial));
+                }
+            }
+        }
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "libera_library_read_info")]
         private static extern unsafe NativeResult ReadLibraryInfo(byte* bytes, ulong count, NativeLibraryInfo* info);

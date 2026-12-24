@@ -164,6 +164,9 @@ public static class InnerGameIoLowering
             var first = cards[0];
             if (cards.FirstOrDefault(card => Describe(card) != Describe(first)) is { } other)
                 throw new InvalidDataException($"Game I/O '{Name(first)}' is used as {Describe(first)} ('{first.Name}') and as {Describe(other)} ('{other.Name}') in one effect. One name has one kind and one type; choose another name for one of them.");
+            // #424: the game sets one value under this name, so it has one to start with.
+            if (cards.FirstOrDefault(card => !SameStart(card, first)) is { } start)
+                throw new InvalidDataException($"Input Property '{Name(first)}' starts at {StartText(first)} on '{first.Name}' and at {StartText(start)} on '{start.Name}'. Give its cards the same Initial value, or choose another name for one of them.");
             var global = GlobalGameIoCard.IsGlobal(first);
             // Global cards at the root are joined by GlobalGameIoLowering.Fold; two of the root's own cards stay an error.
             if (authored is not null && (global || cards.Count(card => authored.Contains(card.Id)) > 1)) continue;
@@ -186,6 +189,21 @@ public static class InnerGameIoLowering
         }
         return groups.Count == 0 ? graph : GlobalGameIoLowering.Join(graph, groups);
     }
+
+    private static bool SameStart(GraphNodeSnapshot left, GraphNodeSnapshot right) => StartText(left) == StartText(right);
+
+    private static string StartText(GraphNodeSnapshot card)
+    {
+        if (!IsProperty(card)) return "";
+        var value = GameIoSchema.InitialValue(card) ?? GameIoSchema.Effective(GraphNodeDefinition.Find(card.Kind)!, card.Parameters)
+            .Parameters.FirstOrDefault(item => item.Id == "initialValue")?.DefaultValue;
+        if (value is not { } start) return "nothing";
+        // As numbers: 1 and 1.0 are the same value.
+        return start.ValueKind == JsonValueKind.Array ? $"({string.Join(", ", start.EnumerateArray().Select(Number))})" : Number(start);
+        static string Number(JsonElement item) => item.ValueKind == JsonValueKind.Number ? item.GetDouble().ToString("R", System.Globalization.CultureInfo.InvariantCulture) : item.ToString();
+    }
+
+    private static bool IsProperty(GraphNodeSnapshot card) => card.Kind == GraphNodeKind.InputProperty && !GlobalGameIoCard.IsGlobal(card);
 
     // Kind and type, as the message says them.
     private static string Describe(GraphNodeSnapshot card)

@@ -114,6 +114,9 @@ public static partial class EffectNodeAssets
                 kind != "SpawnInputSignal"
                 ? [new("bindingMode", "enum:c06d13eb-4717-411e-ae92-92ea8ee57b65", JsonSerializer.SerializeToElement(1))]
                 : null;
+            // #424: without a wire the pin gives what the property starts with.
+            if (GameIoSchema.InitialValue(node) is { } initial && target.Parameters.FirstOrDefault(item => item.Id == "value") is { } start)
+                parameters = [new(start.Id, start.Type, initial.Clone()), .. parameters ?? []];
             if (GameIoSchema.SignalValueType(definitions[node.Kind], node.Parameters) is { } type)
             {
                 // A Signal's value is a pin beside it: live on the way in, sent with the Signal on the way out.

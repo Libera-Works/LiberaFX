@@ -38,7 +38,7 @@ The nodes are in the **Game I/O** group of the Node List. Each one has a **Name*
 * Put Game I/O nodes in the root Effect Graph, in a **Graph Group** or in a **Spawnable Group**, not in a particle, a renderer or one of their stages. Wherever it sits, the node is an entry of the effect: the game uses the same name and the same calls. [Inside a Spawnable Group](#inside-a-spawnable-group) says what that means for several instances. To talk to **one** instance use [Instance Game I/O](#talk-to-one-spawned-instance).
 * Every Game I/O node needs a name: 1–128 bytes of UTF-8, no control characters, no leading or trailing space. A name stands for one kind and one Value Type, inputs and outputs together. In the root, each node needs a name of its own; nodes in groups may [share a name](#inside-a-spawnable-group). `OwnerMatrix` is reserved when the effect uses Owner Matrix.
 * An effect has at most 256 Game I/O ports.
-* An Input Property starts at its type's default (0, false, or white for Color) and keeps the last value the game set. The game must send exactly the number of values the type has: 1 for Float and Bool, 2, 3 or 4 for the vectors, 4 for Color, 16 for Matrix and 3 for World Position. Values must be finite numbers.
+* An Input Property starts with its **Initial value**, in the preview and in the game, and keeps the last value the game set. Nodes that share a name need the same Initial value. A Matrix starts as the identity. The game must send exactly the number of values the type has: 1 for Float and Bool, 2, 3 or 4 for the vectors, 4 for Color, 16 for Matrix and 3 for World Position. Values must be finite numbers.
 * **World Position** is a point in world coordinates. The game sends and receives absolute positions; inside the effect the value is relative to the effect's origin, so it stays precise far from the world origin. See [Large worlds and long play](large-worlds.md#world-position-properties).
 * Game I/O is part of the compiled `.lfxp` package (**File → Export VFX...** or the converter). Export again after renaming a port; the engine only knows the names that were exported.
 
@@ -87,7 +87,7 @@ In Unreal, use **Send Signal Location** (cm, converted once), **Send Signal Floa
 * **Signal with a value.** A valued Input Signal has a **Preview Value** (up to four numbers; the first ones are used for Float, Vector2 and Vector3). Preview Signal keys and the ▶ button fire it with that value. It is not exported; the game always sends its own. A Matrix signal previews with the identity.
 * **Input Signal with timeline keys.** Select the Input Signal, then in the **Timeline** use **+ Preview Signal key**. The preview fires the signal at that time, as if the game had sent it. Preview keys are not exported. (**+ Runtime Signal key** is different: it is exported and fires on its own every time the effect plays; see [Signals and lifecycle](signals-and-lifecycle.md).)
 * **Send button.** With an engine viewer connected through the engine connection, the ▶ button on an Input Signal (or Signal) node sends it once at the current playhead, also while paused. It does not change the project. Without a connected viewer the Signal is not sent. It is not available inside a Spawnable Group.
-* **Input Property.** Its **Preview Value** in the Inspector stands in for the game until the game sets a value: a slider for a Float, a tick for a Bool, a colour for a Color. The preview follows a change without starting over; a card inside a group starts it again. The value is not exported: in the game the property begins with its type's default. A Matrix and a global property have no Preview Value.
+* **Input Property.** Change its **Initial value** in the Inspector: a slider for a Float, a tick for a Bool, a colour for a Color. The preview follows without starting over; a card inside a group starts it again. The game starts with the same value, so what you see is what the game shows until it sets one. A **World Position** is counted from the place of the effect. A Matrix and a global property have no Initial value. On an **Effect node** the pin of the property starts with it too; it counts when nothing is wired.
 
 ## 3. Call it from the engine
 
@@ -96,12 +96,23 @@ In Unreal, use **Send Signal Location** (cm, converted once), **Send Signal Floa
 | Fire an Input Signal | `SendSignal("Impact")` | **Send Signal** (Blueprint category *Libera Runtime \| Game I/O*) | `send_signal("Impact")` |
 | Fire a signal with a value, as it is | `SendSignal(name, double[])`, `SendSignal(name, float)`, `SendSignal(name, Color)` | **Send Signal Values / Float / Color** | `send_signal(name, value)` |
 | Fire a signal with a position, direction or transform in engine coordinates | `SendSignal(name, Vector3 worldPosition)`, `SendSignal(name, Matrix4x4)`, `SendSignalSpatial(name, kind, values)` | **Send Signal Location**, **Send Signal Transform**, **Send Signal Spatial** | `send_signal(name, position)` for a World Position signal, `send_signal_spatial(name, kind, values)` |
-| Set an Input Property | `SetProperty("Charge", 0.8f)`, also with `bool`, `Color` or `double[]`; `ClearProperty(name)` goes back to the package's value | **Set Property Float**, **Set Property Bool**, **Set Property Color**, or **Set Property Values** with an array of doubles | `set_property("Charge", 0.8)`; `get_property(name)` reads it, `clear_property(name)` puts the package's value back |
+| Set an Input Property | `SetProperty("Charge", 0.8f)`, also with `bool`, `Color` or `double[]`; `ClearProperty(name)` goes back to the [start value](#start-values) | **Set Property Float**, **Set Property Bool**, **Set Property Color**, or **Set Property Values** with an array of doubles | `set_property("Charge", 0.8)`; `get_property(name)` reads it, `clear_property(name)` puts the [start value](#start-values) back |
 | Set a position, direction or transform in engine coordinates ([converted to metres, Y up](engine-differences.md#units)) | `SetProperty(name, Vector3 worldPosition)`, `SetProperty(name, Matrix4x4)`, `SetPropertySpatial(name, kind, values)` | **Set Property Spatial**, **Set Property Location**, **Set Property Transform** | `set_property(name, value)` with a `Vector3` for a World Position or a `Transform3D` for a Matrix; `set_property_spatial(name, kind, values)` for the others |
 | Receive outputs | `SignalReceived` and `PropertyChanged` events (`LiberaFxGameIoEvent`: `Name`, `Values`, `ContainerId`, `InstanceId`); the answer to a `SendSignal` comes with the effect's next frame, never inside the call; `TryGetProperty(name, out …)` reads a property at any time | **On Signal** and **On Property Changed** (`Name`, `Values`, `Container Id`, `Instance Id`) | `signal_received(event)` and `property_changed(event)` signals (`LiberaFxGameIoEvent`: `name`, `values`, `container_id`, `instance_id`) |
 | Hear one Output Signal | `BindSignal("Hit", handler)`, `UnbindSignal(name, handler)` | **Bind Signal**, **Unbind Signal** | `bind_signal("Hit", handler)`, `unbind_signal(name, handler)` |
 | Turn an output position, direction or transform into engine coordinates | `ConvertEffectToWorld(kind, values, out world)`, `EffectPositionToWorld(position)` | **Convert Effect To World** (kind, values), **Effect Location To World** | `convert_coordinates(values, kind, true)`, then add `get_effect_origin()` to a position |
 | List the ports | `GetGameIoPorts()` | **Get Game Io Ports** | `get_game_io_ports()` |
+
+<a id="start-values"></a>
+### Another start value for one object, without code
+
+The component of each engine lists the Input Properties of its effect, each with its Initial value. Change one there, and this one object starts with your value: the same torch in green, without another package. The arrow, or the menu of the row, goes back to the Initial value.
+
+| Unity | Unreal | Godot |
+| --- | --- | --- |
+| **Input Properties** in the Inspector; `SetInitialProperty(name, value)`, `ClearInitialProperty(name)` | **Libera Input Properties** in the Details; **Set Initial Property Values**, **Clear Initial Property** | **Properties** in the Inspector; `set_initial_property(name, value)`, `clear_initial_property(name)` |
+
+A value that the game sets while the effect plays replaces it; clearing the property brings it back. World Position and Matrix are not in the list: they are places in the world, which the game sets.
 
 ```csharp
 // Unity

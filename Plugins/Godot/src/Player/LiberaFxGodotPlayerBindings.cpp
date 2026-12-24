@@ -228,6 +228,8 @@ void LiberaFxEffect::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("set_property", "name", "value"), &LiberaFxEffect::set_property);
     godot::ClassDB::bind_method(godot::D_METHOD("get_property", "name"), &LiberaFxEffect::get_property);
     godot::ClassDB::bind_method(godot::D_METHOD("clear_property", "name"), &LiberaFxEffect::clear_property);
+    godot::ClassDB::bind_method(godot::D_METHOD("set_initial_property", "name", "value"), &LiberaFxEffect::set_initial_property);
+    godot::ClassDB::bind_method(godot::D_METHOD("clear_initial_property", "name"), &LiberaFxEffect::clear_initial_property);
     godot::ClassDB::bind_method(godot::D_METHOD("send_signal", "name", "value"), &LiberaFxEffect::send_signal, DEFVAL(godot::Variant()));
     godot::ClassDB::bind_method(godot::D_METHOD("send_signal_spatial", "name", "kind", "values"), &LiberaFxEffect::send_signal_spatial);
     godot::ClassDB::bind_method(godot::D_METHOD("finish", "seconds"), &LiberaFxEffect::finish, DEFVAL(-1.0));

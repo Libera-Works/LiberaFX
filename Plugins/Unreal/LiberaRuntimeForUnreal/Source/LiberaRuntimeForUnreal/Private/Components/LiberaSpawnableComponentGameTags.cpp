@@ -67,8 +67,24 @@ liberafx::SpawnableHost* ULiberaSpawnableComponent::GetGameTagHost() const
 liberafx::Result ULiberaSpawnableComponent::ApplyInstanceOptions(liberafx::SpawnableHost& host)
 {
     if (bUseRealTime) SetTickableWhenPaused(true); // a real-time effect runs through the game's pause
+    // #424. A value for a property that this package does not have, or has with another type, waits for a package that does.
+    for (const auto& item : InitialProperties)
+        static_cast<void>(host.setStartGameProperty(FTCHARToUTF8(*item.Name).Get(), item.Values.GetData(), static_cast<std::size_t>(item.Values.Num())));
     const auto tags = LiberaGameTagsDetail::FUtf8Strings(GameTags);
     return host.setGameTags(tags.Pointers.data(), tags.Pointers.size());
+}
+
+void ULiberaSpawnableComponent::SetInitialProperties(const TArray<FLiberaInitialProperty>& Values)
+{
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
+    check(IsInGameThread());
+    const auto previous = MoveTemp(InitialProperties);
+    InitialProperties = Values;
+    if (!NativeHost) return;
+    for (const auto& item : previous)
+        static_cast<void>(NativeHost->setStartGameProperty(FTCHARToUTF8(*item.Name).Get(), nullptr, 0));
+    for (const auto& item : InitialProperties)
+        static_cast<void>(NativeHost->setStartGameProperty(FTCHARToUTF8(*item.Name).Get(), item.Values.GetData(), static_cast<std::size_t>(item.Values.Num())));
 }
 
 float ULiberaSpawnableComponent::TimeSourceDelta(float deltaTime) const

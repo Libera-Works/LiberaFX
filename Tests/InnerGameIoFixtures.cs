@@ -160,6 +160,21 @@ internal static class InnerGameIoFixtures
 
     private static IEnumerable<Case> Properties(string folder)
     {
+        // #424: an effect starts its property with its Initial value where nothing is wired to the pin; a wire counts before it.
+        var starts = ChildOf(folder, "initial", graph => graph with
+        {
+            Nodes = [.. graph.Nodes.Select(node => node.Kind.Value != "InputProperty" ? node : node with { Parameters = [.. node.Parameters!, FinishFixtures.Parameter("initialValue", "float", 7)] })]
+        }, Heat());
+        var (free, wired) = (Placed(starts), Placed(starts));
+        yield return Make("property-effect-initial", "B", Playing([free, wired], [.. Sets(wired, "Power", "Power"), .. Gets(free, "Heat", "HeatFree"), .. Gets(wired, "Heat", "HeatWired")]), """
+            step 3
+            value HeatFree 7
+            value HeatWired 0
+            set Power 3
+            step 3
+            quiet HeatFree
+            value HeatWired 3
+            """);
         const string youngest = """
             set Life 10
             step 1

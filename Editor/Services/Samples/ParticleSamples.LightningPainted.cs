@@ -47,10 +47,10 @@ public static partial class ParticleSamples
         StrikeSparks(root, true);
         root.Comment((outlined ? "LightningStrikeInk" : "LightningStrikeToon") + " · one painted strike from the sky, 9 m high, over after 1 s (#357)\n" +
             "The bolt hits the place of the effect after 2 drawings (0.08 s). It keeps one shape, blinks in it, and at the end breaks into pieces. It never fades. Time sheet says which drawing is on show in each 24th of a second: 0 is dark, 1 a first thin sign, 2 the strongest, 3 the other colour, 4 full, 5 thinner, 6 in pieces, 7 smaller pieces, 8 the last ones. From 5 on nothing gets wider or brighter again. It has a row for each second: 0 to 3 are four strikes with other pauses, and row 4 never goes dark. Change its keys to change the rhythm.\n" +
-            "Steady Light is an input for the game: when it is on, the bolt stays lit and only breaks into pieces at the end. Quick flashes that fill much of the screen can cause seizures in people with photosensitive epilepsy: offer it in the options of your game, and turn it on where many strikes come one after another.\n" +
+            "Flicker is an input for the game, on at first: when it is off, the bolt stays lit and only breaks into pieces at the end. Quick flashes that fill much of the screen can cause seizures in people with photosensitive epilepsy: offer it in the options of your game, and turn it off where many strikes come one after another.\n" +
             "The bolt is one sprite. Bolt lines has four drawn shapes, measured once as distances to their edges, and Bolt material makes the white core, the rim and the light from that one number.\n" +
             "2 コマ（0.08 秒）のあと、エフェクトの位置へ落ちます。形は 1 つのままで点滅し、最後はちぎれて消えます。だんだん暗くはなりません。Time sheet が、24 分の 1 秒ごとにどの絵を出すかを決めます。0 は真っ暗、1 は細い前ぶれ、2 は一番強い絵、3 は別の色、4 は全体、5 は少し細い絵、6 はちぎれた絵、7 は小さくなったかけら、8 は最後のかけらです。5 からあとは、どこも太くも明るくもなりません。1 秒ごとに 1 行あり、0〜3 行目は間の違う 4 種類、4 行目は消えない行です。キーを変えるとリズムが変わります。\n" +
-            "Steady Light はゲームからの入力です。オンにすると点滅せず、光ったまま最後にちぎれます。画面の広い範囲が速く点滅すると、光過敏性てんかんの人に発作が起きることがあります。ゲームの設定で選べるようにし、続けて何本も落とす場面ではオンにしてください。\n" +
+            "Flicker はゲームからの入力で、初めはオンです。オフにすると点滅せず、光ったまま最後にちぎれます。画面の広い範囲が速く点滅すると、光過敏性てんかんの人に発作が起きることがあります。ゲームの設定で選べるようにし、続けて何本も落とす場面ではオフにしてください。\n" +
             "稲妻は 1 枚のスプライトです。Bolt lines に 4 つの形の線があり、縁までの距離を 1 度だけ計算します。Bolt material はその 1 つの数から、白い芯、縁、光を作ります。");
         return root.Graph;
     }
@@ -58,12 +58,12 @@ public static partial class ParticleSamples
     // Instance Age and one of the rows give the number of the drawing that is on show now.
     private static Guid PaintedTimes(Builder root)
     {
-        var steady = root.Add("InputProperty", "Steady Light", ("name", "string", "Steady Light"), ("valueType", "enum:1e309707-1fa0-4d38-aed9-42d000000001", 6));
-        var calm = root.Add("BoolToFloat", "1 when it is on");
-        root.Wire(steady, calm, "a", "value");
-        var row = root.Add("Lerp", "Which row", ("b", "float", TimeSheet.Length - 1.0));
-        root.Wire(root.Add("RandomInt", "One of four rhythms", ("sampleIndex", "float", 1d), ("min", "float", 0d), ("max", "float", TimeSheet.Length - 2.0)), row, "a", "value");
-        root.Wire(calm, row, "c");
+        var flicker = root.Add("InputProperty", "Flicker", ("name", "string", "Flicker"), ("valueType", "enum:1e309707-1fa0-4d38-aed9-42d000000001", 6), ("initialValue", "bool", true));
+        var blinks = root.Add("BoolToFloat", "1 when it is on");
+        root.Wire(flicker, blinks, "a", "value");
+        var row = root.Add("Lerp", "Which row", ("a", "float", TimeSheet.Length - 1.0));
+        root.Wire(root.Add("RandomInt", "One of four rhythms", ("sampleIndex", "float", 1d), ("min", "float", 0d), ("max", "float", TimeSheet.Length - 2.0)), row, "b", "value");
+        root.Wire(blinks, row, "c");
         var second = root.Add("Min", "Stays in its row", ("b", "float", .95));
         root.Wire(root.Add("InstanceAge", "Seconds since the start"), second, "a", "value");
         var place = root.Add("Add", "Place in the time sheet");

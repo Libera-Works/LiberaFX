@@ -52,6 +52,11 @@ internal static class ParticleSamplesTests
             Console.WriteLine("Validating particle sample: " + name);
             var graph = ParticleSamples.Create(name);
             GraphValidator.ValidateDocument(graph);
+            using var saved = new MemoryStream();
+            ParticleSamples.SaveAsync(saved, name).GetAwaiter().GetResult();
+            if (JsonSerializer.Deserialize<LiberaFx.Models.Project.LiberaFxProjectDocument>(saved.ToArray(),
+                    new JsonSerializerOptions { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } })!.Seed != graph.Seed)
+                throw new InvalidOperationException(name + " loses its seed when it is written.");
             // MCP libera_create_particle_sample pastes the sample into the open graph.
             var workspace = new LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel(new LiberaFx.Models.Commands.UndoRedoManager());
             try { workspace.PasteDocument(graph, 40, 40); }

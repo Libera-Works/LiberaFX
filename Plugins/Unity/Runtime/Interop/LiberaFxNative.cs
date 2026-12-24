@@ -204,6 +204,16 @@ namespace LiberaFx.Unity
                     return result;
                 }
 
+                /// <summary>#424: what this placed effect starts the property with; null: the package's Initial value again.</summary>
+                public NativeResult SetStartGameProperty(string name, double[] values)
+                {
+                    if (name == null) return NativeResult.InvalidArgument;
+                    var bytes = System.Text.Encoding.UTF8.GetBytes(name + "\0");
+                    fixed (byte* pointer = bytes)
+                    fixed (double* lanes = values)
+                        return Native.libera_spawnable_host_set_start_game_property(Alive, pointer, lanes, (uint)(values?.Length ?? 0));
+                }
+
                 /// <summary>#290: a root Input Property goes back to the package's value.</summary>
                 public NativeResult ClearGameProperty(string name)
                 {

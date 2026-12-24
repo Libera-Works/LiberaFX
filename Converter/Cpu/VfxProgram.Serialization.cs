@@ -162,7 +162,7 @@ public sealed partial class VfxProgram
             bytes[offset + 65] = checked((byte)port.Width);
             // Flags: bit 0 Color, bit 1 World (#144 stage 5), bit 2 the value of the signal before it (#196),
             // bit 3 its position (#290, after the value), bit 4 with bit 3: only for Signals that bring one.
-            bytes[offset + 66] = (byte)((port.IsColor ? 1 : 0) | (port.IsWorld ? 2 : 0) | (port.IsSignalValue ? 4 : 0) |
+            bytes[offset + 66] = (byte)((port.IsColor ? 1 : 0) | (port.IsWorld ? 2 : 0) | (port.IsSignalValue ? 4 : 0) | (port.IsBool ? 32 : 0) |
                 port.SignalPosition switch { SignalPosition.None => 0, SignalPosition.Always => 8, _ => 24 });
             bytes[offset + 67] = checked((byte)runtimeNodeIds.Count);
             BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(offset + 68), checked((ushort)name.Length));

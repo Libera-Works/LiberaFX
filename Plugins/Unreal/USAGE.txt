@@ -263,7 +263,9 @@ Effect package playback
   through its internal `ULiberaSpawnableComponent`. The internal helper drives
   the engine-neutral SpawnableHost on the game thread using scaled TimeSeconds and the unscaled
   Unreal frame delta. OnSignal and OnPropertyChanged tell what the effect
-  sends; SendSignal, SetProperty and GetProperty take a name. GetState says what
+  sends; SendSignal, SetProperty and GetProperty take a name. The Details list
+  the Input Properties with the value each starts with (Libera Input Properties); a
+  changed one counts for this component only. GetState says what
   the effect does. Finish follows the package's natural
   lifecycle; Stop is explicit and never publishes natural Destroy.
   Play resumes a paused effect without replacing its scopes and does nothing on

@@ -72,16 +72,17 @@ inline auto validGameIoMetadata(const ProgramLayout &layout, std::size_t size,
     // Flags: bit 0 Color, bit 1 world (#144 stage 5: a World Position Float3 or a world transform Matrix property),
     // bit 2 signal value (#196: the value of the Input / Output Signal record right before it, with the same name),
     // bit 3 signal position (#290: of the Output Signal, after its value; same name, a World Position), bit 4 with
-    // bit 3: only for Signals that bring one.
+    // bit 3: only for Signals that bring one, bit 5 Bool (#424: a number that is 0 or 1).
     auto flags = record[66];
     auto isColor = flags & 1u;
     auto isWorld = (flags >> 1) & 1u;
     auto signalValue = (flags >> 2) & 1u;
-    auto signalPosition = flags >> 3;
+    auto signalPosition = (flags >> 3) & 3u;
     auto bindingCount = record[67];
     auto nameLength = read16(record + 68);
     auto matrix = width == 16;
-    if (kind > 5 || flags > 31 || signalPosition == 2 || nameLength == 0 ||
+    if (kind > 5 || flags > 63 || signalPosition == 2 || nameLength == 0 ||
+        ((flags & 32u) && ((kind != 0 && kind != 2) || width != 1 || signalPosition)) ||
         (isWorld && ((kind != 0 && kind != 2) || (width != 3 && width != 16))) ||
         nameLength > 128 || read16(record + 70) != 0 ||
         bindingCount != (matrix ? 4 : 1) ||

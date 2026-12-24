@@ -4,26 +4,34 @@ using UnityEngine;
 
 namespace LiberaFx.Unity
 {
-    /// <summary>A Game I/O port of an effect: the name its Signals and properties are called by.</summary>
+    public enum LiberaFxGameIoPortKind : byte { InputProperty, InputSignal, OutputProperty, OutputSignal, OwnerMatrix, PostProcess }
+
+    /// <summary>A Game I/O port of an effect: the name its Signals and properties are called by, and what it takes.</summary>
     public readonly struct LiberaFxGameIoPort
     {
         public string Name { get; }
-        internal LiberaFxGameIoPort(string name) => Name = name;
+        public LiberaFxGameIoPortKind Kind { get; }
+        /// <summary>How many numbers its value has: 1, 2, 3, 4 or 16; 0 for a Signal without a value.</summary>
+        public int Width { get; }
+        public bool IsColor { get; }
+        /// <summary>One number that is 0 or 1.</summary>
+        public bool IsBool { get; }
+        /// <summary>#424: what the package starts an Input Property with. Null: not an Input Property that a placed effect can
+        /// give a value of its own (<see cref="LiberaFxEffect.SetInitialProperty"/>).</summary>
+        public IReadOnlyList<double> InitialValue { get; }
+        internal bool IsSignal => Kind == LiberaFxGameIoPortKind.InputSignal || Kind == LiberaFxGameIoPortKind.OutputSignal;
+        internal LiberaFxGameIoPort(string name, LiberaFxGameIoPortKind kind, int width, bool isColor, bool isBool, double[] initial) =>
+            (Name, Kind, Width, IsColor, IsBool, InitialValue) = (name, kind, width, isColor, isBool, initial);
     }
 
     // Signals and properties by name (docs/design/game-api.md §3.3). A Vector3 is a position and a Matrix4x4 a transform in
     // Unity's world, converted once with the effect's coordinate basis; plain numbers are effect space (metres, Y up).
     public sealed partial class LiberaFxEffect
     {
-        /// <summary>The root's Game I/O ports; empty while nothing plays.</summary>
-        public IReadOnlyList<LiberaFxGameIoPort> GetGameIoPorts()
-        {
-            var ports = new List<LiberaFxGameIoPort>();
-            if (WrongThread(nameof(GetGameIoPorts)) || host == null) return ports;
-            for (var index = 0u; host.GetGameIoPortName(index, out var name) == NativeResult.Ok; ++index)
-                ports.Add(new LiberaFxGameIoPort(name));
-            return ports;
-        }
+        /// <summary>The Signals and properties of the package, also when nothing plays.</summary>
+        public IReadOnlyList<LiberaFxGameIoPort> GetGameIoPorts() =>
+            WrongThread(nameof(GetGameIoPorts)) || !package || package.PackageBytes == null || package.PackageBytes.Length == 0
+                ? new List<LiberaFxGameIoPort>() : LiberaFxPackage.ReadGameIoPorts(LiberaFxAssetOverride.PlayedPackage(package.PackageBytes));
 
         // ---- Signals to the effect ----
 
@@ -105,7 +113,72 @@ namespace LiberaFx.Unity
             return result == NativeResult.Ok ? result : Report(result, "Setting the property failed: " + result + ".");
         }
 
-        /// <summary>Puts an Input Property back to the package's value; the next step reads it.</summary>
+        // ---- What this effect gives its Input Properties to start with (#424) ----
+
+        [Serializable]
+        private struct InitialProperty
+        {
+            public string name;
+            public double[] values;
+        }
+        // The Inspector shows them with the type of the property (LiberaFxEffectEditor).
+        [SerializeField, HideInInspector] private List<InitialProperty> initialProperties = new List<InitialProperty>();
+
+        /// <summary>#424: what this effect gives an Input Property to start with, in place of the package's Initial value: 1 to 4
+        /// numbers as they are. It can be set before Play and stays over Stop and Play; SetProperty replaces it while the effect
+        /// plays, ClearProperty goes back to it. A World Position and a Matrix have none.</summary>
+        public NativeResult SetInitialProperty(string name, double[] values)
+        {
+            if (WrongThread(nameof(SetInitialProperty))) return NativeResult.Busy;
+            if (string.IsNullOrEmpty(name) || values == null || values.Length == 0 || values.Length > 4) return NativeResult.InvalidArgument;
+            // Without a package the value waits for one.
+            var ports = GetGameIoPorts();
+            if (ports.Count != 0)
+            {
+                var width = 0;
+                foreach (var port in ports) if (port.Name == name && port.InitialValue != null) width = port.Width;
+                if (width != values.Length) return width == 0 ? NativeResult.NodeNotFound : NativeResult.InvalidValueType;
+            }
+            var result = host == null ? NativeResult.Ok : host.SetStartGameProperty(name, values);
+            if (result != NativeResult.Ok) return result;
+            var own = new InitialProperty { name = name, values = (double[])values.Clone() };
+            var at = initialProperties.FindIndex(item => item.name == name);
+            if (at < 0) initialProperties.Add(own);
+            else initialProperties[at] = own;
+            return result;
+        }
+
+        public NativeResult SetInitialProperty(string name, bool value) => SetInitialProperty(name, new double[] { value ? 1 : 0 });
+
+        public NativeResult SetInitialProperty(string name, float value) => SetInitialProperty(name, new double[] { value });
+
+        public NativeResult SetInitialProperty(string name, Color color) => SetInitialProperty(name, Numbers(color));
+
+        /// <summary>#424: the Input Property starts with the package's Initial value again.</summary>
+        public NativeResult ClearInitialProperty(string name)
+        {
+            if (WrongThread(nameof(ClearInitialProperty))) return NativeResult.Busy;
+            if (initialProperties.RemoveAll(item => item.name == name) != 0) host?.SetStartGameProperty(name, null);
+            return NativeResult.Ok;
+        }
+
+        // A value for a property that this package does not have, or has with another type, waits for a package that does.
+        private void ApplyInitialProperties(NativeSpawnableHost target)
+        {
+            foreach (var item in initialProperties)
+                if (item.values != null && item.values.Length != 0) target.SetStartGameProperty(item.name, item.values);
+        }
+
+        /// <summary>The Inspector changed the list: the playing effect follows.</summary>
+        internal void RefreshInitialProperties()
+        {
+            if (host == null) return;
+            foreach (var port in GetGameIoPorts())
+                if (port.InitialValue != null) host.SetStartGameProperty(port.Name, initialProperties.Find(item => item.name == port.Name).values);
+        }
+
+        /// <summary>Puts an Input Property back to what it started with (<see cref="SetInitialProperty(string, double[])"/>, else the
+        /// package's Initial value); the next step reads it.</summary>
         public NativeResult ClearProperty(string name)
         {
             if (WrongThread(nameof(ClearProperty))) return NativeResult.Busy;

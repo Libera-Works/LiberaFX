@@ -129,6 +129,21 @@ public:
     UFUNCTION(BlueprintPure, Category = "Libera Runtime|Random")
     int64 GetInstanceSeed() const;
 
+    /** #424: what this component gives the effect's Input Properties to start with, in place of the package's Initial values. The
+        Details panel shows every Input Property here, with the Initial value as the value to reset to. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime|Input Properties")
+    TArray<FLiberaInitialProperty> InitialProperties;
+
+    /** #424: what this component gives an Input Property to start with: 1 to 4 values as they are. It can be set before Play and
+        stays over Stop and Play; Set Property replaces it while the effect plays, Clear Property goes back to it. A World
+        Position and a Matrix have none. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult SetInitialPropertyValues(const FString& Name, const TArray<double>& Values);
+
+    /** #424: the Input Property starts with the package's Initial value again. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult ClearInitialProperty(const FString& Name);
+
     /** #289: this effect's game tags (the team's rules, e.g. Battle.Enemy), added to the asset's Game Tags when it
         starts playing. The Libera Game Tags functions act on effects by these tags. Applies from the next Play. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Game Tags")
@@ -377,7 +392,8 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
     ELiberaRuntimeResult GetPropertyTransform(const FString& name, FTransform& transform) const;
 
-    /** #290 from the next step an Input Property has the effect's own value again, as if the game had never set it. */
+    /** #290 from the next step an Input Property has the value it started with again (Initial Properties, else the package's), as if
+        the game had never set it. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
     ELiberaRuntimeResult ClearProperty(const FString& name);
 

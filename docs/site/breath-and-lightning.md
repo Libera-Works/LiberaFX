@@ -105,7 +105,7 @@ Each second of the Curve is one row. Rows 0 to 3 are four strikes with other pau
 
 ### Quick flashes and players {#steady-light}
 
-Quick flashes that fill much of the screen can cause seizures in people with photosensitive epilepsy. The painted strikes have an input for the game, **Steady Light**. When it is on, the strike plays row 4 of the time sheet: it stays lit and only breaks into pieces at the end. Offer it in the options of your game, and turn it on where many strikes come one after another ([values from the game](game-io.md)).
+Quick flashes that fill much of the screen can cause seizures in people with photosensitive epilepsy. The painted strikes have an input for the game, **Flicker**, which is on at first. When it is off, the strike plays row 4 of the time sheet: it stays lit and only breaks into pieces at the end. Offer it in the options of your game, and turn it off where many strikes come one after another ([values from the game](game-io.md)).
 
 ### They stand on the ground {#on-the-ground}
 

@@ -98,6 +98,12 @@ public:
     Result property(const char* name, double values[16], std::uint8_t& width) const noexcept;
     // #290: an Input Property back to the program's own value.
     Result clearProperty(const char* name, const Program& program) noexcept;
+    // #424: what this placed effect starts the property with in place of the program's value; null: the program's again. It
+    // holds until the game sets one, and clearProperty goes back to it. Not for a place in the world (InvalidValueType).
+    Result setStartProperty(const char* name, const double* values, std::size_t width, const Program& program) noexcept;
+    // An editor changed one number of the package's value while the effect plays: clearProperty goes back to it, and a value
+    // that this placed effect has of its own stays.
+    void editProperty(const std::uint8_t nodeId[16], std::uint8_t component, double value, const Program& program) noexcept;
     // values: a 3x4 (width 12) or a 4x4 whose row 3 is (0, 0, 0, 1) (width 16), row-major, column vectors, absolute
     // effect-basis coordinates; the origin is subtracted from the translation.
     Result setOwnerMatrix(const double* values, std::size_t width) noexcept;

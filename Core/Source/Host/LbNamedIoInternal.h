@@ -31,6 +31,13 @@ struct Port final {
     // while there is no ownerPlace.
     std::array<double, 16> previous{};
     bool published = false;
+    // #424, an Input Property: the value of this placed effect in place of the package's, and whether the game set one since.
+    std::array<double, 4> start{};
+    // The package's value as an editor changed it since the effect was loaded, for the lanes in editedLanes.
+    std::array<double, 16> edited{};
+    std::uint16_t editedLanes = 0;
+    bool hasStart = false;
+    bool fromGame = false;
     std::uint64_t sent = 0; // #352: an Output Signal: how often it was sent since the effect started
 };
 

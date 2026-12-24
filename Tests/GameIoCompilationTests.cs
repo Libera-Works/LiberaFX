@@ -336,6 +336,7 @@ public static class GameIoCompilationTests
             Directory.CreateDirectory(fixtureDirectory);
             File.WriteAllBytes(Path.Combine(fixtureDirectory, "WorldPosition.lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+            InitialValueTests.WriteFixture(fixtureDirectory);
         }
         VerifyWorldAnchored(fixtureDirectory);
     }

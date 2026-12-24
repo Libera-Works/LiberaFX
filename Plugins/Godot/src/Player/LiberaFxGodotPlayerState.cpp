@@ -90,6 +90,7 @@ void LiberaFxEffect::set_package(const Ref<godot::Resource>& package)
 {
     package_ = package;
     packageChanged_ = true;
+    notify_property_list_changed(); // #424: its Input Properties
 }
 
 bool LiberaFxEffect::offMainThread(const char* call, std::set<std::string>& told)

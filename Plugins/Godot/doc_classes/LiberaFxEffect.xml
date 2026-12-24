@@ -68,11 +68,18 @@
 				Removes a binding of [method set_mesh_binding].
 			</description>
 		</method>
+		<method name="clear_initial_property">
+			<return type="int" />
+			<param index="0" name="name" type="String" />
+			<description>
+				The Input Property starts with the package's Initial value again.
+			</description>
+		</method>
 		<method name="clear_property">
 			<return type="int" />
 			<param index="0" name="name" type="String" />
 			<description>
-				Gives an Input Property the value of the package again.
+				Gives an Input Property the value it started with again: that of this node ([method set_initial_property]) or else the package's Initial value.
 			</description>
 		</method>
 		<method name="clear_seed">
@@ -166,7 +173,7 @@
 		<method name="get_game_io_ports" qualifiers="const">
 			<return type="Array" />
 			<description>
-				The Signals and properties of the playing effect: dictionaries with [code]name[/code], [code]kind[/code], [code]kind_name[/code], [code]width[/code] and [code]is_color[/code].
+				The Signals and properties of the effect, also when it does not play: dictionaries with [code]name[/code], [code]kind[/code], [code]kind_name[/code], [code]width[/code], [code]is_color[/code] and [code]is_bool[/code]. An Input Property that this node can give a value of its own also has [code]initial_value[/code].
 			</description>
 		</method>
 		<method name="get_gpu_error" qualifiers="const">
@@ -356,6 +363,14 @@
 			<param index="0" name="world_position" type="Vector3" />
 			<description>
 				The origin for the next play, in place of the position of the node.
+			</description>
+		</method>
+		<method name="set_initial_property">
+			<return type="int" />
+			<param index="0" name="name" type="String" />
+			<param index="1" name="value" type="Variant" />
+			<description>
+				What this node gives an Input Property to start with, in place of the package's Initial value. The Inspector shows it as [code]properties/&lt;name&gt;[/code]. It can be set before [method play] and stays over [method stop] and [method restart]; [method set_property] replaces it while the effect plays. A World Position and a Matrix have none.
 			</description>
 		</method>
 		<method name="set_instance_property">

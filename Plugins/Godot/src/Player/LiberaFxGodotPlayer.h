@@ -414,6 +414,9 @@ public:
     PackedFloat64Array read_value(const String& nodeId);
 
     Array get_game_io_ports() const;
+    // #424: what this node gives an Input Property to start with, in place of the package's Initial value.
+    int set_initial_property(const String& name, const godot::Variant& value);
+    int clear_initial_property(const String& name);
 
     // #290: value is a bool, a number, a Vector2/3/4, a Color, a Transform3D or an array of numbers. What the port
     // declares decides: a Vector3 for a World Position is a Godot position and a Transform3D for a Matrix a Godot
@@ -604,6 +607,12 @@ public:
 protected:
     static void _bind_methods();
     void _validate_property(godot::PropertyInfo& property) const;
+    // LiberaFxGodotPlayerInitial.cpp. #424: "properties/<name>", what this node gives the effect's Input Properties to start with.
+    void _get_property_list(godot::List<godot::PropertyInfo>* list) const;
+    bool _get(const godot::StringName& property, godot::Variant& value) const;
+    bool _set(const godot::StringName& property, const godot::Variant& value);
+    bool _property_can_revert(const godot::StringName& property) const;
+    bool _property_get_revert(const godot::StringName& property, godot::Variant& value) const;
     void _notification(int what);
 
 private:
@@ -834,6 +843,12 @@ private:
     godot::Vector2 placeSize_;
     bool drawsViews_ = false; // it plays and draws on the layer of a view besides Game (render_views::setPlaying)
     void applyPlaceSize(SpawnableHost& host) const;
+    // #424: this node's values by name, as they were given, and the ports of the package they belong to.
+    Dictionary initialProperties_;
+    void applyInitialProperties(SpawnableHost& host) const;
+    const std::vector<PackageGameIoPort>& packagePorts() const;
+    mutable std::vector<PackageGameIoPort> packagePorts_;
+    mutable PackedByteArray packagePortsOf_; // the bytes they were read from
     // #289: game tags given to every playback, the time source, and the last real-time sample.
     godot::PackedStringArray gameTags_;
     bool ignoreTimeScale_ = false;

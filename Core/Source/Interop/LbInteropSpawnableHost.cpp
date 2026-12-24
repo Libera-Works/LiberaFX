@@ -369,6 +369,16 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_clear_game_property(
   });
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_start_game_property(
+    LiberaSpawnableHostHandle host, const char *name, const double *values, uint32_t width) {
+  if (!name)
+    return LIBERA_INVALID_ARGUMENT;
+  return guardedSpawnable(host, [&]() -> LiberaResult {
+    auto native = findSpawnableHost(host);
+    return native ? toLiberaResult(native->setStartGameProperty(name, values, width)) : LIBERA_INVALID_HANDLE;
+  });
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cpu_particle_drops(
     LiberaSpawnableHostHandle host, uint64_t* spawns, uint64_t* events, uint64_t* signals) {
   if (!spawns || !events || !signals) return LIBERA_INVALID_ARGUMENT;

@@ -22,25 +22,6 @@ int LiberaFxEffect::set_property_spatial(const String& name, int kind, const Pac
         static_cast<SpatialValueKind>(kind), source.data(), static_cast<std::size_t>(values.size())));
 }
 
-Array LiberaFxEffect::get_game_io_ports() const
-{
-    auto ports = Array{};
-    const auto* host = wrongThread("get_game_io_ports") ? nullptr : valueHost();
-    if (!host) {
-        return ports;
-    }
-    for (const auto& port : host->package().gameIoPorts) {
-        auto item = Dictionary{};
-        item["name"] = String::utf8(port.name.c_str());
-        item["kind"] = static_cast<std::int64_t>(port.kind);
-        item["kind_name"] = ioKindName(port.kind);
-        item["width"] = static_cast<std::int64_t>(port.width);
-        item["is_color"] = port.isColor;
-        ports.push_back(item);
-    }
-    return ports;
-}
-
 bool readGameValue(const godot::Variant& value, GameValue& out)
 {
     const auto put = [&out](std::initializer_list<double> lanes) {

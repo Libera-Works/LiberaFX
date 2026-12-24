@@ -368,6 +368,10 @@ public:
     UPROPERTY(EditAnywhere, Category = "Libera Runtime|Game Tags")
     TArray<FString> GameTags;
 
+    // #424: of the effect component; a playing effect follows a change that comes through SetInitialProperties.
+    TArray<FLiberaInitialProperty> InitialProperties;
+    void SetInitialProperties(const TArray<FLiberaInitialProperty>& Values);
+
     /** #289 time source: advance by the world's real (undilated) delta instead of the game delta (Global Time
         Dilation x the owner's Custom Time Dilation), and keep advancing while the game is paused (the component then
         ticks even when paused). Off, the effect stands still while paused (still drawn) unless the engine's own Tick

@@ -705,12 +705,89 @@ void noGraphicsWarning(const std::filesystem::path &root)
     is("samples/GpuCollideDebris.lfxp", empty + "Point Set of GPU particles.");
 }
 
+// #424: what an engine's component shows of a package without playing it, and the values it gives a placed effect.
+void initialValues(const Bytes &bytes)
+{
+    struct Expected final
+    {
+        const char *name;
+        std::uint32_t flags;
+        std::vector<double> initial;
+    };
+    const auto settable = std::uint32_t{LIBERA_GAME_IO_PORT_SETTABLE};
+    const std::vector<Expected> expected{{"Rate", settable, {0.25}}, {"Lit", settable | LIBERA_GAME_IO_PORT_BOOL, {1}},
+        {"Tint", settable | LIBERA_GAME_IO_PORT_COLOR, {1, 0.5, 0.25, 1}}, {"Size", settable, {2, 3}}, {"Offset", settable, {1, 2, 3}},
+        {"Weights", settable, {1, 2, 3, 4}}, {"Plain", settable, {0}}, {"Target", LIBERA_GAME_IO_PORT_WORLD, {4, 5, 6}}};
+    auto found = std::size_t{};
+    for (auto index = std::uint32_t{};; ++index)
+    {
+        auto port = LiberaPackageGameIoPort{};
+        port.structSize = sizeof(port);
+        const auto result = libera_package_read_game_io_port(bytes.data(), bytes.size(), index, &port);
+        if (result == LIBERA_NODE_NOT_FOUND || result == LIBERA_INVALID_ARGUMENT) break;
+        check(result, "read a port");
+        require(port.nameLength == std::strlen(port.name), "The length of a name.");
+        for (const auto &item : expected)
+        {
+            if (std::string(port.name) != item.name) continue;
+            ++found;
+            require(port.width == item.initial.size() && port.flags == item.flags && std::equal(item.initial.begin(), item.initial.end(), port.initial),
+                    std::string(item.name) + ": its width, flags and Initial value.");
+        }
+        if (std::string(port.name) == "Frame" || std::string(port.name) == "Heard")
+            require((port.flags & LIBERA_GAME_IO_PORT_SETTABLE) == 0, "A Matrix and an output have no value of a placed effect.");
+    }
+    require(found == expected.size(), "Every Input Property is listed once.");
+    auto port = LiberaPackageGameIoPort{};
+    require(libera_package_read_game_io_port(bytes.data(), bytes.size(), 0, &port) == LIBERA_INVALID_ARGUMENT &&
+                libera_package_read_game_io_port(nullptr, 0, 0, &port) == LIBERA_INVALID_ARGUMENT,
+            "A struct without its size and no package are refused.");
+    port.structSize = sizeof(port);
+    require(libera_package_read_game_io_port(bytes.data(), bytes.size() / 2, 0, &port) != LIBERA_OK, "Half a package is refused.");
+
+    const auto is = [](LiberaSpawnableHostHandle host, const char *name, double value) {
+        const auto held = get(host, name);
+        return held.result == LIBERA_OK && held.values[0] == value;
+    };
+    const double own = 0.5, game = 0.75, wide[2]{1, 2};
+    auto pool = LiberaSpawnableHostPoolHandle{};
+    check(libera_spawnable_host_pool_create(bytes.data(), bytes.size(), nullptr, &pool), "pool");
+    const auto settings = LiberaInstanceOptions{sizeof(LiberaInstanceOptions), {nullptr, 0}};
+    for (auto round = 0; round < 3; ++round)
+    {
+        auto host = LiberaSpawnableHostHandle{};
+        check(libera_spawnable_host_pool_acquire_with_options(pool, &settings, &host), "acquire");
+        require(is(host, "Rate", 0.25), "The package's value first, also for the pool's next user.");
+        check(libera_spawnable_host_set_start_game_property(host, "Rate", &own, 1), "own");
+        check(libera_spawnable_host_advance(host, 0, 0), "start");
+        require(is(host, "Rate", own) && is(host, "Heard", own), "The start step sees the value of the placed effect.");
+        check(libera_spawnable_host_set_game_property(host, "Rate", &game, 1), "game");
+        check(libera_spawnable_host_set_start_game_property(host, "Rate", nullptr, 0), "taken back");
+        require(is(host, "Rate", game), "The game's value counts first.");
+        check(libera_spawnable_host_set_start_game_property(host, "Rate", &own, 1), "own again");
+        check(libera_spawnable_host_clear_game_property(host, "Rate"), "clear");
+        require(is(host, "Rate", own), "Cleared, it has the placed effect's value.");
+        require(libera_spawnable_host_set_start_game_property(host, "Rate", wide, 2) == LIBERA_INVALID_VALUE_TYPE &&
+                    libera_spawnable_host_set_start_game_property(host, "Rate", &kLbNan, 1) == LIBERA_NON_FINITE &&
+                    libera_spawnable_host_set_start_game_property(host, "Target", wide, 2) == LIBERA_INVALID_VALUE_TYPE &&
+                    libera_spawnable_host_set_start_game_property(host, "Heard", &own, 1) == LIBERA_NODE_NOT_FOUND,
+                "Mistakes are refused.");
+        check(libera_spawnable_host_set_start_game_property(host, "Rate", nullptr, 0), "taken back");
+        check(libera_spawnable_host_advance(host, 1, 1), "advance");
+        require(is(host, "Heard", 0.25), "Without it the package's value holds again.");
+        check(libera_spawnable_host_set_start_game_property(host, "Rate", &own, 1), "for the next user");
+        check(libera_spawnable_host_release(host), "release");
+    }
+    check(libera_spawnable_host_pool_release(pool), "release the pool");
+}
+
 void run(const std::filesystem::path &root)
 {
     const auto listener = read(root / "batch" / "CpuPool-gameio.lfxp"), fountain = read(root / "batch" / "CpuFountain-aot-100.lfxp");
     options(listener);
     states(read(root / "finish" / "finish.lfxp"));
     properties(read(root / "gameio" / "WorldPosition.lfxp"));
+    initialValues(read(root / "gameio" / "InitialValues.lfxp"));
     signalBeforeStart(listener);
     noGraphicsWarning(root);
     std::cout << "PASS: options, states and properties of one effect\n";

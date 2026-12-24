@@ -278,7 +278,10 @@ internal static class EffectPlaceLowering
         private World Incoming(GraphNodeSnapshot node)
         {
             if (WorldOriginLowering.IsProvider(node) || IsMatrixInput(_owner!, node)) return World.Place;
-            if (_isEffect && SpawnableGroupSchema.IsInput(node.Kind)) return Marked(node);
+            // #424: a place without a wire starts from this effect, like the Initial value of the effect that is played.
+            if (_isEffect && SpawnableGroupSchema.IsInput(node.Kind))
+                return node.PortType == "FloatX3" && !_parent!._edges.Any(edge => edge.TargetNodeId == _owner!.Id && edge.TargetPortId == SpawnableGroupSchema.PortId(node.Id))
+                    ? World.None : Marked(node);
             return node.Kind.Value == "InstanceInputProperty" && GameIoSchema.HoldsWorldPosition(node) ? World.Place : World.None;
         }
 

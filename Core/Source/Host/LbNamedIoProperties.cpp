@@ -149,7 +149,10 @@ auto NamedIo::setProperty(const char* name, const double* values, std::size_t wi
         return Result::Busy;
     }
     auto port = impl_->find(name, NamedIoKind::InputProperty);
-    return port ? impl_->writeProperty(*port, values, width) : Result::NodeNotFound;
+    if (!port) return Result::NodeNotFound;
+    const auto result = impl_->writeProperty(*port, values, width);
+    port->fromGame = port->fromGame || result == Result::Ok;
+    return result;
 }
 
 auto NamedIo::Impl::writeProperty(named_io_detail::Port& port, const double* values,
@@ -257,9 +260,15 @@ auto NamedIo::clearProperty(const char* name, const Program& program) noexcept -
         return Result::NodeNotFound;
     }
     auto values = std::array<double, 16>{};
+    std::copy_n(port->start.data(), port->start.size(), values.data());
     const auto rowWidth = port->width == 16 ? 4u : port->width;
-    for (auto lane = 0u; lane < port->width; ++lane)
+    for (auto lane = 0u; lane < port->width && !port->hasStart; ++lane)
     {
+        if (port->editedLanes >> lane & 1u)
+        {
+            values[lane] = port->edited[lane];
+            continue;
+        }
         const auto result = Instance::defaultParameter(program, port->nodeIds[lane / rowWidth].data(), 0,
                                                        static_cast<std::uint8_t>(lane % rowWidth), values[lane]);
         if (result != Result::Ok)
@@ -271,8 +280,41 @@ auto NamedIo::clearProperty(const char* name, const Program& program) noexcept -
     if (result == Result::Ok)
     {
         port->published = false;
+        port->fromGame = false;
     }
     return result;
+}
+
+auto NamedIo::setStartProperty(const char* name, const double* values, std::size_t width, const Program& program) noexcept
+    -> Result
+{
+    if (impl_->executing) return Result::Busy;
+    auto port = impl_->find(name, NamedIoKind::InputProperty);
+    if (!port) return Result::NodeNotFound;
+    if (port->isWorld || port->width > port->start.size() || (values && width != port->width)) return Result::InvalidValueType;
+    for (auto lane = std::size_t{}; values && lane < width; ++lane)
+        if (!std::isfinite(values[lane]) || !std::isfinite(static_cast<float>(values[lane]))) return Result::NonFinite;
+    port->hasStart = values != nullptr;
+    if (values) std::copy_n(values, width, port->start.data());
+    return port->fromGame ? Result::Ok : clearProperty(name, program);
+}
+
+void NamedIo::editProperty(const std::uint8_t nodeId[16], std::uint8_t component, double value, const Program& program) noexcept
+{
+    for (auto& port : impl_->ports)
+    {
+        if (port.kind != NamedIoKind::InputProperty) continue;
+        const auto rowWidth = port.width == 16 ? 4u : port.width;
+        for (auto row = 0u; row < port.nodeCount && component < rowWidth; ++row)
+        {
+            if (std::memcmp(port.nodeIds[row].data(), nodeId, 16) != 0) continue;
+            const auto lane = row * rowWidth + component;
+            port.edited[lane] = value;
+            port.editedLanes = static_cast<std::uint16_t>(port.editedLanes | 1u << lane);
+            if (port.hasStart && !port.fromGame) (void)clearProperty(port.name.c_str(), program);
+            return;
+        }
+    }
 }
 
 // #196: the firing's value goes to the parameters (it stays the value until the next firing) and straight into the

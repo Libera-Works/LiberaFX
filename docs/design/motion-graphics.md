@@ -125,6 +125,9 @@ places, bit for bit (written with the lights of `CpuOneByOne`, `--common-modules
 
 ### Stage 2: Preview Value
 
+**Since #424 (2026-12-24) this is the Initial value:** the preview and the game start with the same number, and it is exported. How a change reaches the preview
+is as below.
+
 Input Signal already has a **Preview Value** that is never exported. Input Property gets the same: the value it has in the preview until the game sets one. For a Float the Inspector shows a
 slider, so the author pulls `Progress` to and fro and sees the letters come and go.
 

@@ -191,6 +191,30 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_package_seed_source(
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_package_read_dependency(
     const uint8_t* bytes, uint64_t byteCount, uint32_t index, LiberaPackageDependency* dependency);
 
+/* #424: root Game I/O port index (0 .. gameIoPortCount-1) of a package, read without a host: what an engine's editor shows of
+   an effect that does not play. structSize first, as above. */
+enum {
+    LIBERA_GAME_IO_PORT_COLOR = 1u << 0,
+    LIBERA_GAME_IO_PORT_BOOL = 1u << 1,         /* a number that is 0 or 1 */
+    LIBERA_GAME_IO_PORT_WORLD = 1u << 2,        /* a place in the world */
+    LIBERA_GAME_IO_PORT_SIGNAL_VALUE = 1u << 3, /* the value of the Signal of this name, right before it */
+    /* An Input Property that a placed effect can give a value of its own (libera_spawnable_host_set_start_game_property): no
+       global, none the engine fills in, no World Position and no Matrix. */
+    LIBERA_GAME_IO_PORT_SETTABLE = 1u << 4
+};
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaPackageGameIoPort {
+    uint32_t structSize;
+    uint8_t kind;  /* 0 Input Property, 1 Input Signal, 2 Output Property, 3 Output Signal, 4 Owner Matrix, 5 Post Process */
+    uint8_t width; /* 1, 2, 3, 4 or 16; 0 for a Signal */
+    uint8_t flags; /* LIBERA_GAME_IO_PORT_* */
+    uint8_t reserved;
+    double initial[16]; /* an Input Property's Initial value (a World Position: counted from the effect's place) */
+    uint32_t nameLength;
+    char name[132]; /* UTF-8, NUL-terminated, at most 128 bytes */
+} LiberaPackageGameIoPort;
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_package_read_game_io_port(
+    const uint8_t* bytes, uint64_t byteCount, uint32_t index, LiberaPackageGameIoPort* port);
+
 /* #215/#244 (docs/design/shared-libraries.md §5.3): a soft Point Set library file (.lfxpts): one Point Set Output of a
    library. structSize first, as above. */
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaLibraryInfo {

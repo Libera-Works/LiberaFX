@@ -2,6 +2,7 @@
 #include "LbVfxRuntimeInternal.h"
 #include "../Math/LbCurveLut.h"
 
+#include <array>
 #include <vector>
 
 namespace liberafx::vfx_program_detail
@@ -774,6 +775,51 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
     return Result::Ok;
 }
 
+auto Program::readGameIo(const void* bytes, std::size_t size, Program& target) noexcept -> Result
+{
+    if (bytes == nullptr || size < kLbHeaderSize) return Result::InvalidArgument;
+    auto data = static_cast<const std::uint8_t*>(bytes);
+    if (std::memcmp(data, "LFXB", 4) != 0) return Result::InvalidBinary;
+    if (read16(data + 4) != formatVersions::kLbVfxProgram) return Result::UnsupportedBinary;
+    const auto count = read32(data + 8);
+    const auto constantWords = read32(data + 16);
+    if (count > kLbMaxNodes || constantWords > kLbMaxWords) return Result::InvalidBinary;
+    constexpr const char* tags[] = {"NODE", "SMAP", "CODE", "CNST", "VALS", "PMAP", "TYPE", "CURV", "CLUT"};
+    auto blocks = std::array<Block, 9>{};
+    auto cursor = kLbHeaderSize;
+    for (auto block = 0u; block < blocks.size(); ++block)
+        if (!readBlock(data, size, cursor, tags[block], blocks[block])) return Result::InvalidBinary;
+    if (blocks[0].bytes != std::size_t{count} * 16 || blocks[1].bytes != std::size_t{count} * kLbNodeRecordSize ||
+        blocks[3].bytes != std::size_t{constantWords} * 4 || blocks[4].bytes % kLbValueRecordSize != 0 ||
+        blocks[5].bytes % kLbParameterRecordSize != 0)
+        return Result::InvalidBinary;
+    const auto layout = ProgramLayout{data, count, blocks[0].offset, blocks[1].offset, blocks[4].offset,
+                                      static_cast<std::uint32_t>(blocks[4].bytes / kLbValueRecordSize)};
+    auto out = Program{};
+    auto end = std::size_t{0};
+    if (!validEnumBranchMetadata(layout, size, cursor, end, out.enumSelectRecordsOffset_, out.enumGuardRecordsOffset_,
+                                 out.enumGuardValuesOffset_, out.enumValueCount_, out.enumSelectCount_, out.branchGuardCount_))
+        return Result::InvalidBinary;
+    cursor = end;
+    if (cursor < size && size - cursor >= 4 && std::memcmp(data + cursor, "LFIO", 4) == 0)
+    {
+        if (!validGameIoMetadata(layout, size, cursor, end)) return Result::InvalidBinary;
+        out.gameIoMetadataOffset_ = cursor;
+        out.gameIoPortCount_ = read16(data + cursor + 4);
+    }
+    out.bytes_ = data;
+    out.size_ = size;
+    out.nodeCount_ = count;
+    out.nodeIdsOffset_ = blocks[0].offset;
+    out.nodeMapOffset_ = blocks[1].offset;
+    out.constantsOffset_ = blocks[3].offset;
+    out.constantWords_ = constantWords;
+    out.parametersOffset_ = blocks[5].offset;
+    out.parameterCount_ = static_cast<std::uint32_t>(blocks[5].bytes / kLbParameterRecordSize);
+    target = out;
+    return Result::Ok;
+}
+
 auto Program::gameIoPort(std::size_t index, ProgramGameIoPort& out) const noexcept -> bool
 {
     out = {};
@@ -791,7 +837,8 @@ auto Program::gameIoPort(std::size_t index, ProgramGameIoPort& out) const noexce
     out.isColor = record[66] & 1u;
     out.isWorld = (record[66] >> 1) & 1u;
     out.signalValue = (record[66] >> 2) & 1u;
-    out.signalPosition = record[66] >> 3;
+    out.signalPosition = (record[66] >> 3) & 3u;
+    out.isBool = (record[66] >> 5) & 1u;
     if (out.signalPosition == 3) out.signalPosition = 2;
     out.nodeCount = record[67];
     for (auto row = 1u; row < out.nodeCount; ++row) std::memcpy(out.additionalNodeIds[row - 1], record + row * 16, 16);

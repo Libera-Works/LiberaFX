@@ -52,7 +52,7 @@ A game often wants to turn round half way, wait, or begin with everything in pla
 
 1. Put an [Input Property](game-io.md) in the Effect Graph, a Float with the name `Progress`.
 2. In Update, put a **Particle Input Float** in the place of **Time**. It becomes a pin on the CPU Particle node; wire the property to it.
-3. Pull the property's **Preview Value** in the Inspector, and the copies come and go.
+3. Pull the property's **Initial value** in the Inspector, and the copies come and go.
 
 | The game wants | The game does |
 | --- | --- |

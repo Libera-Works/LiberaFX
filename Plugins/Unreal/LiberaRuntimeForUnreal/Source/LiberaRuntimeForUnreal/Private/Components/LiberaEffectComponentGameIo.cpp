@@ -8,6 +8,8 @@
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 
+#include <vector>
+
 auto ULiberaEffectComponent::SetPropertyFloat(const FString& name, double value) -> ELiberaRuntimeResult
 {
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
@@ -121,9 +123,9 @@ auto ULiberaEffectComponent::GetGameIoPorts() const -> TArray<FLiberaGameIoPort>
     auto ports = TArray<FLiberaGameIoPort>{};
     if (!Package) return ports;
     const auto played = LiberaPlayedPackage(*Package);
-    auto package = liberafx::SpawnablePackage{};
-    if (liberafx::loadSpawnablePackage(played.Bytes.GetData(), played.Bytes.Num(), package) != liberafx::Result::Ok) return ports;
-    for (const auto& port : package.gameIoPorts)
+    auto found = std::vector<liberafx::PackageGameIoPort>{};
+    if (liberafx::readPackageGameIo(played.Bytes.GetData(), played.Bytes.Num(), found) != liberafx::Result::Ok) return ports;
+    for (const auto& port : found)
     {
         const auto kind = static_cast<ELiberaGameIoEventKind>(port.kind);
         const auto name = FString(UTF8_TO_TCHAR(port.name.c_str()));
@@ -144,8 +146,42 @@ auto ULiberaEffectComponent::GetGameIoPorts() const -> TArray<FLiberaGameIoPort>
         item.Kind = kind;
         item.Width = signal ? 0 : static_cast<int32>(port.width);
         item.bIsColor = port.isColor;
+        item.bIsBool = port.isBool;
+        if (port.settable) item.InitialValues.Append(port.initial.data(), port.width);
     }
     return ports;
+}
+
+auto ULiberaEffectComponent::SetInitialPropertyValues(const FString& Name, const TArray<double>& Values) -> ELiberaRuntimeResult
+{
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
+    if (Name.IsEmpty() || Values.IsEmpty() || Values.Num() > 4) return LastResult = ELiberaRuntimeResult::InvalidArgument;
+    for (const auto value : Values)
+        if (!FMath::IsFinite(value)) return LastResult = ELiberaRuntimeResult::InvalidArgument;
+    // Without a package the value waits for one.
+    if (const auto ports = GetGameIoPorts(); !ports.IsEmpty())
+    {
+        const auto* port = ports.FindByPredicate([&](const auto& item) { return !item.InitialValues.IsEmpty() && item.Name.Equals(Name, ESearchCase::CaseSensitive); });
+        if (!port) return LastResult = ELiberaRuntimeResult::NodeNotFound;
+        if (port->InitialValues.Num() != Values.Num()) return LastResult = ELiberaRuntimeResult::InvalidValueType;
+    }
+    auto* item = InitialProperties.FindByPredicate([&](const auto& entry) { return entry.Name.Equals(Name, ESearchCase::CaseSensitive); });
+    if (!item)
+    {
+        item = &InitialProperties.AddDefaulted_GetRef();
+        item->Name = Name;
+    }
+    item->Values = Values;
+    if (PackagePlayback) PackagePlayback->SetInitialProperties(InitialProperties);
+    return LastResult = ELiberaRuntimeResult::Ok;
+}
+
+auto ULiberaEffectComponent::ClearInitialProperty(const FString& Name) -> ELiberaRuntimeResult
+{
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
+    InitialProperties.RemoveAll([&](const auto& entry) { return entry.Name.Equals(Name, ESearchCase::CaseSensitive); });
+    if (PackagePlayback) PackagePlayback->SetInitialProperties(InitialProperties);
+    return LastResult = ELiberaRuntimeResult::Ok;
 }
 
 auto ULiberaEffectComponent::SetTimeScale(double ratio) -> ELiberaRuntimeResult

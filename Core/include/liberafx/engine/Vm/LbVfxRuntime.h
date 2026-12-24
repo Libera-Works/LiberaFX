@@ -211,6 +211,7 @@ struct ProgramGameIoPort final {
     // #290: the World Position of the Output Signal before it (after its value). 1: of every Signal; 2: only of those
     // that bring one out of a group, the others are sent from the effect's place.
     std::uint8_t signalPosition = 0;
+    std::uint8_t isBool = 0; // #424: a number that is 0 or 1
 };
 
 // Immutable process-lifetime descriptors. IDs use Guid.TryWriteBytes(bigEndian: true).
@@ -303,6 +304,9 @@ public:
     std::uint16_t version() const noexcept { return version_; }
     std::size_t gameIoPortCount() const noexcept { return gameIoPortCount_; }
     bool gameIoPort(std::size_t index, ProgramGameIoPort& out) const noexcept;
+    // #424: only the Game I/O ports and the constants, so it needs no registry: what an engine's editor shows of an effect
+    // that does not play. Such a Program runs no Instance.
+    static Result readGameIo(const void* bytes, std::size_t size, Program& out) noexcept;
     // #369: whether the value of node follows from those of the sources within a call (Instance::overrideValue refreshes
     // them); node null: only whether everything that follows from them can. UnsupportedBinary: something that follows
     // has its new value only at the next evaluation. For the creation of a host, not for a frame.

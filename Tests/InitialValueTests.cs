@@ -6,9 +6,9 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Services.Preview;
 using LiberaFx.ViewModels.Graph;
 
-// #138 Preview Value of an Input Property: the preview's package starts with it, a changed one reaches a playing host as a
-// parameter delta, the game's value replaces it, and an exported package never has it.
-internal static class PreviewValueTests
+// #424 Initial value of an Input Property: the preview and the exported package start with it, a changed one reaches a playing
+// host as a parameter delta, what a placed effect gives (its start value) counts before it, and the game's value before both.
+internal static class InitialValueTests
 {
     private static readonly (int Type, string ValueType, object Value, double[] Lanes, object Other, double[] OtherLanes)[] Cases =
     [
@@ -28,7 +28,8 @@ internal static class PreviewValueTests
         try { foreach (var item in Cases) VerifyPreview(library, item.Type, item.ValueType, item.Value, item.Lanes, item.Other, item.OtherLanes); }
         finally { NativeLibrary.Free(library); }
         VerifyBoolNode();
-        Console.WriteLine($"  Preview Value: {Cases.Length} types in the package, as a delta, and never exported");
+        VerifyOneStart();
+        Console.WriteLine($"  Initial value: {Cases.Length} types in the package, as a delta, on a placed effect, one per name");
     }
 
     private static void VerifyPreview(nint library, int type, string valueType, object value, double[] lanes, object other, double[] otherLanes)
@@ -37,15 +38,15 @@ internal static class PreviewValueTests
         var definition = GraphNodeDefinition.Find(GraphNodeKind.InputProperty)!;
         var plain = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, "Progress", 0, 0, definition.PortType, definition.PortCategory, Parameters:
             [new("name", "string", JsonSerializer.SerializeToElement("progress")), new("valueType", definition.Parameters.Single(item => item.Id == "valueType").Type, JsonSerializer.SerializeToElement(type))]);
-        GraphSnapshot With(object shown) => new([plain with { Parameters = [.. plain.Parameters!, new("previewValue", valueType, JsonSerializer.SerializeToElement(shown))] }], [])
+        GraphSnapshot With(object shown) => new([plain with { Parameters = [.. plain.Parameters!, new("initialValue", valueType, JsonSerializer.SerializeToElement(shown))] }], [])
             { AutoDestroyWhenIdle = false };
         byte[] Bytes(GraphSnapshot graph, bool preview) => SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph, includePreviewSignalKeys: preview));
 
         var graph = With(value);
         var bare = new GraphSnapshot([plain], []) { AutoDestroyWhenIdle = false };
-        Require(Bytes(graph, false).AsSpan().SequenceEqual(Bytes(bare, false)), $"{valueType}: an exported package must not know the Preview Value.");
-
-        var package = Bytes(graph, true);
+        var package = Bytes(graph, false);
+        Require(package.AsSpan().SequenceEqual(Bytes(graph, true)), $"{valueType}: the preview and the game must start with the same value.");
+        Require(!package.AsSpan().SequenceEqual(Bytes(bare, false)), $"{valueType}: an exported package must have the Initial value.");
         Check(Export<CreateHost>("libera_spawnable_host_create")(package, (ulong)package.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
         try
         {
@@ -59,19 +60,89 @@ internal static class PreviewValueTests
                     $"{valueType} (type {type}): {message}: {string.Join(", ", values.Take((int)width))} instead of {string.Join(", ", wanted)}.");
             }
             Check(advance(host, 0, 0));
-            Expect(lanes, "the preview starts with the Preview Value");
-            Require(PackageParameterDelta.TryCreatePayload(graph, With(other), 2, out var payload), $"{valueType}: a changed Preview Value must not need a new package.");
+            Expect(lanes, "the effect starts with the Initial value");
+            Require(PackageParameterDelta.TryCreatePayload(graph, With(other), 2, out var payload), $"{valueType}: a changed Initial value must not need a new package.");
             var json = payload!.AsSpan(CompiledPreviewProtocol.HeaderSize).ToArray();
             Check(Export<ApplyDelta>("libera_spawnable_host_apply_parameter_delta")(host, json, (ulong)json.Length));
             Check(advance(host, 1 / 60d, 1 / 60d));
-            Expect(otherLanes, "a changed Preview Value reaches the playing effect");
+            Expect(otherLanes, "a changed Initial value reaches the playing effect");
             Check(Export<SetProperty>("libera_spawnable_host_set_game_property")(host, "progress", lanes, (uint)lanes.Length));
             Check(advance(host, 2 / 60d, 1 / 60d));
             Expect(lanes, "the game's value replaces it");
+            var start = Export<SetProperty>("libera_spawnable_host_set_start_game_property");
+            var clear = Export<ClearProperty>("libera_spawnable_host_clear_game_property");
+            void Step(int index) => Check(advance(host, index / 60d, 1 / 60d));
+            // A World Position is a place in the world, which only the game knows: a placed effect has none of its own.
+            const int invalidValueType = 11;
+            var world = type == 7;
+            var given = start(host, "progress", lanes, (uint)lanes.Length);
+            Require(world ? given == invalidValueType : given == 0, $"{valueType} (type {type}): the placed effect's own value: {given}.");
+            Check(clear(host, "progress"));
+            Step(3);
+            Expect(world ? otherLanes : lanes, "cleared, it has the placed effect's value, or else the package's");
+            if (!world)
+            {
+                Check(start(host, "progress", null, 0));
+                Step(4);
+                Expect(otherLanes, "taken back, the package's value holds again");
+                Check(Export<SetProperty>("libera_spawnable_host_set_game_property")(host, "progress", lanes, (uint)lanes.Length));
+                Check(start(host, "progress", otherLanes, (uint)otherLanes.Length));
+                Step(5);
+                Expect(lanes, "the game's value counts before the placed effect's");
+            }
+            if (!world)
+            {
+                // An edit of the package does not replace what the placed effect has of its own.
+                Check(clear(host, "progress"));
+                Check(Export<ApplyDelta>("libera_spawnable_host_apply_parameter_delta")(host, json, (ulong)json.Length));
+                Check(start(host, "progress", lanes, (uint)lanes.Length));
+                Check(Export<ApplyDelta>("libera_spawnable_host_apply_parameter_delta")(host, json, (ulong)json.Length));
+                Step(6);
+                Expect(lanes, "the placed effect's value stays when the package's is edited");
+            }
             // Taking the edit back (Undo to the default) is a delta, too.
             Require(PackageParameterDelta.TryCreatePayload(graph, bare, 3, out _), $"{valueType}: the default comes back without a new package.");
         }
         finally { Check(Export<Release>("libera_spawnable_host_release")(host)); }
+    }
+
+    // One name is one property for the game, so its cards in and out of groups start with one value.
+    private static void VerifyOneStart()
+    {
+        GraphNodeSnapshot Card(object? value) => Property("Power", 0, value);
+        GraphSnapshot Two(object? inside) => new([Card(.5), LiberaFx.Tests.InnerGameIoTests.Group([Card(inside)])], []);
+        _ = SpawnableGroupPackage.Compile(Two(.5));
+        foreach (var other in new object?[] { .75, null })
+            try
+            {
+                _ = SpawnableGroupPackage.Compile(Two(other));
+                Require(false, "Cards of one name with two Initial values must be refused.");
+            }
+            catch (InvalidDataException error) { Require(error.Message.Contains("'Power' starts at 0.5"), "The message must name the property: " + error.Message); }
+    }
+
+    private static GraphNodeSnapshot Property(string name, int type, object? initial, string kind = "InputProperty")
+    {
+        var definition = GraphNodeDefinition.Find(new(kind))!;
+        List<NodeParameterSnapshot> parameters = [new("name", "string", JsonSerializer.SerializeToElement(name)),
+            new("valueType", definition.Parameters.Single(item => item.Id == "valueType").Type, JsonSerializer.SerializeToElement(type))];
+        var node = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, name, 0, 0, definition.PortType, definition.PortCategory, Parameters: parameters);
+        if (initial is null) return node;
+        var value = GameIoSchema.Effective(definition, parameters).Parameters.Single(item => item.Id == "initialValue");
+        return node with { Parameters = [.. parameters, new(value.Id, value.Type, JsonSerializer.SerializeToElement(initial))] };
+    }
+
+    /// <summary>What a component shows: an Input Property of each type with its Initial value, one without, and two places in the
+    /// world, which it does not show. Heard is what the effect reads of Rate.</summary>
+    internal static void WriteFixture(string folder)
+    {
+        var rate = Property("Rate", 0, .25);
+        var heard = Property("Heard", 0, null, "OutputProperty");
+        var graph = new GraphSnapshot([rate, Property("Lit", 6, true), Property("Tint", 4, new[] { 1, .5, .25, 1 }), Property("Size", 1, new[] { 2d, 3 }),
+            Property("Offset", 2, new[] { 1d, 2, 3 }), Property("Weights", 3, new[] { 1d, 2, 3, 4 }), Property("Plain", 0, null),
+            Property("Target", 7, new[] { 4d, 5, 6 }), Property("Frame", 5, null), heard], [new(rate.Id, heard.Id, "value", "value")]) { AutoDestroyWhenIdle = false };
+        GraphValidator.Validate(graph);
+        File.WriteAllBytes(Path.Combine(folder, "InitialValues.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
     }
 
     // Core keeps a Bool as a Float and refuses a whole number for it, so a Bool node's edit is sent as one, too.
@@ -94,16 +165,16 @@ internal static class PreviewValueTests
         {
             var declared = GraphNodeDefinition.Find(new(kind))!;
             NodeParameterDefinition? Shown(int type) => GameIoSchema.Effective(declared, [new("valueType", declared.Parameters.Single(item => item.Id == "valueType").Type,
-                JsonSerializer.SerializeToElement(type))]).Parameters.SingleOrDefault(item => item.Id == "previewValue");
+                JsonSerializer.SerializeToElement(type))]).Parameters.SingleOrDefault(item => item.Id == "initialValue");
             Require(Shown(0) is { Type: "float", Editor.Kind: "slider" }, kind + ": a Float has a slider.");
             foreach (var item in Cases) Require(Shown(item.Type)?.Type == item.ValueType, $"{kind}: type {item.Type} shows a {item.ValueType}.");
             Require(Shown(5) is null, kind + ": a Matrix has no Preview Value.");
         }
         var node = graph.CreateNode(GraphNodeKind.InputProperty);
-        graph.SetParameter(node, "previewValue", JsonSerializer.SerializeToElement(.5));
+        graph.SetParameter(node, "initialValue", JsonSerializer.SerializeToElement(.5));
         graph.SetParameter(node, "valueType", JsonSerializer.SerializeToElement(2));
-        graph.SetParameter(node, "previewValue", JsonSerializer.SerializeToElement(new[] { 1d, 2, 3 }));
-        Require(node.Parameters!.Single(item => item.Id == "previewValue").Type == "vector3", "Another type starts a Preview Value of that type.");
+        graph.SetParameter(node, "initialValue", JsonSerializer.SerializeToElement(new[] { 1d, 2, 3 }));
+        Require(node.Parameters!.Single(item => item.Id == "initialValue").Type == "vector3", "Another type starts a Preview Value of that type.");
         GraphValidator.ValidateDocument(graph.CreateSnapshot());
     }
 
@@ -115,5 +186,6 @@ internal static class PreviewValueTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ApplyDelta(ulong host, byte[] json, ulong length);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GetProperty(ulong host, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, [Out] double[] values, out uint width);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetProperty(ulong host, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, double[] values, uint width);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetProperty(ulong host, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, double[]? values, uint width);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ClearProperty(ulong host, [MarshalAs(UnmanagedType.LPUTF8Str)] string name);
 }

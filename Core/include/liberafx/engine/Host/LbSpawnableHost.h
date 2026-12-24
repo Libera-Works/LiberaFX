@@ -235,8 +235,11 @@ public:
     // #290: what the package declares for the value of that name, a property's or a valued Signal's (isWorld: it is a place
     // in the world), or null. Valid as long as the host.
     const NamedIoPort* gameValuePort(const char* name) const noexcept;
-    // Back to the package's value, read by the next step.
+    // Back to the value of the placed effect (setStartGameProperty) or else the package's, read by the next step.
     Result clearGameProperty(const char* name);
+    // #424: the value this placed effect gives an Input Property in place of the package's Initial value; null: the package's
+    // again. It holds until the game sets one. PackageGameIoPort::settable says which properties take one.
+    Result setStartGameProperty(const char* name, const double* values, std::size_t width);
     Result setInstanceProperty(const SpawnableDebugTarget& target, const char* name,
                                const double* values, std::size_t width);
     Result instanceProperty(const SpawnableDebugTarget& target, const char* name,

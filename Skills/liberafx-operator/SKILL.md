@@ -284,8 +284,9 @@ its value before Then runs, so wire Value into the Spawn Input of the Spawnable
 that Then spawns when every spawn needs its own value (two hits in one frame).
 A valued Output Signal gets a **value** input pin and its events carry it. Use
 a property when only the latest state matters. An Input Property's
-**previewValue** (its own type; none for Matrix or a global property) is what
-the editor preview plays until the game sets one; never exported. Preview keys use **previewValue**
+**initialValue** (its own type; none for Matrix or a global property) is what
+the preview and the game start with, until the game sets one; cards that share a
+name need the same one. A Signal's preview keys use **previewValue**
 (Vector4). The game must fire with exactly the type's value count; 256
 valued firings per frame unless the platform profile's `signalValuesPerFrame`
 (1-65536) sets another limit; one more returns QueueRejected and is counted
@@ -811,7 +812,7 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   (the same painted strike, light blue with a dark line). A painted one keeps one of
   four drawn shapes (`Bolt lines`, a Distance to Lines) and blinks in it: `Time sheet`
   says which drawing is on in each 24th of a second (0 dark, 5 and later vanishing).
-  Offer its input `Steady Light` to players who cannot take flashes.
+  Its input `Flicker` is on at first: let players who cannot take flashes turn it off.
 - To emit from a model or a scan in a file (#115): add a **Point File** node
   (`PointSetFile`) to the Attribute Graph, wire it to a Point Set Output and
   call `libera_point_file` (nodeId, file, up, front, metresPerUnit). OBJ and PLY

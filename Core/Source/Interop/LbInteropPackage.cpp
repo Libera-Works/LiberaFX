@@ -78,6 +78,31 @@ LiberaResult LIBERA_INTEROP_CALL libera_package_read_dependency(
     return LIBERA_OK;
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_package_read_game_io_port(
+    const uint8_t* bytes, uint64_t byteCount, uint32_t index, LiberaPackageGameIoPort* port)
+{
+    if (!bytes || !port || port->structSize < sizeof(uint32_t) || byteCount > SIZE_MAX) return LIBERA_INVALID_ARGUMENT;
+    auto ports = std::vector<liberafx::PackageGameIoPort>{};
+    const auto result = liberafx::readPackageGameIo(bytes, static_cast<std::size_t>(byteCount), ports);
+    if (result != liberafx::Result::Ok) return static_cast<LiberaResult>(result);
+    if (index >= ports.size()) return LIBERA_INVALID_ARGUMENT;
+    const auto& item = ports[index];
+    LiberaPackageGameIoPort full{};
+    full.structSize = std::min<std::uint32_t>(port->structSize, sizeof(LiberaPackageGameIoPort));
+    full.kind = item.kind;
+    full.width = item.width;
+    full.flags = static_cast<std::uint8_t>((item.isColor ? LIBERA_GAME_IO_PORT_COLOR : 0u) |
+        (item.isBool ? LIBERA_GAME_IO_PORT_BOOL : 0u) | (item.isWorld ? LIBERA_GAME_IO_PORT_WORLD : 0u) |
+        (item.signalValue ? LIBERA_GAME_IO_PORT_SIGNAL_VALUE : 0u) | (item.settable ? LIBERA_GAME_IO_PORT_SETTABLE : 0u));
+    std::copy(item.initial.begin(), item.initial.end(), full.initial);
+    // A port's name has at most 128 bytes, so it always fits with its NUL.
+    const auto length = std::min<std::size_t>(item.name.size(), sizeof(full.name) - 1);
+    full.nameLength = static_cast<std::uint32_t>(length);
+    std::memcpy(full.name, item.name.data(), length);
+    std::memcpy(port, &full, full.structSize);
+    return LIBERA_OK;
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_library_read_info(const uint8_t* bytes, uint64_t byteCount, LiberaLibraryInfo* info)
 {
     if (!bytes || !info || info->structSize < sizeof(uint32_t) || byteCount > SIZE_MAX) return LIBERA_INVALID_ARGUMENT;

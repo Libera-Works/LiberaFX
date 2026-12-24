@@ -1172,6 +1172,24 @@
           "to": "finish-cpu-rockets.lfxp"
         },
         {
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 120,
+      "testHooks": false
+    },
+    "initial_values_smoke": {
+      "$comment": "#424 what a node gives the effect's Input Properties to start with: the Inspector's properties/<name>, play, a saved scene.",
+      "files": [
+        {
+          "from": "gameio/InitialValues.lfxp",
+          "to": "InitialValues.lfxp"
+        }
+      ],
+      "repoFiles": [],
           "from": "point-set/gpu-point-set-library-soft.lfxbundle",
           "to": "gpu-point-set-library-soft.lfxbundle"
         }

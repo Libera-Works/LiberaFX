@@ -88,9 +88,15 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_ga
    start step. LIBERA_NOT_READY once stopped; a finished effect still answers. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_get_game_property(
     LiberaSpawnableHostHandle host, const char* name, double values[16], uint32_t* outWidth);
-/* A root Input Property goes back to the package's value; the next step reads it. */
+/* A root Input Property goes back to the value of the placed effect (set_start_game_property) or else the package's Initial
+   value; the next step reads it. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_clear_game_property(
     LiberaSpawnableHostHandle host, const char* name);
+/* #424: the value that this placed effect gives an Input Property in place of the package's Initial value. It holds until the
+   game sets one, and clear_game_property goes back to it. values NULL: the package's again. For the properties that
+   libera_package_read_game_io_port calls SETTABLE; LIBERA_INVALID_VALUE_TYPE for another width or a place in the world. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_start_game_property(
+    LiberaSpawnableHostHandle host, const char* name, const double* values, uint32_t width);
 /* Instance ports are distinct from shared root Game I/O. Acquire generation
    for a live (container,instance) target; include it in all subsequent calls.
    Values are 1..4 lanes or a row-major 16-lane matrix. Set takes effect at the

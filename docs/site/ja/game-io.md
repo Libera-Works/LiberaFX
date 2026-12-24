@@ -38,7 +38,7 @@ title: ゲーム I/O
 * ゲーム I/O ノードは、ルートの Effect Graph、**Graph Group**、**Spawnable Group** の中に置けます。パーティクルやレンダラーと、そのステージの中には置けません。どこに置いても、そのエフェクトの項目です。ゲームからは同じ名前と同じ呼び出しで使います。インスタンスが複数あるときの動きは [Spawnable Group の中に置く](#inside-a-spawnable-group) を見てください。**1 つの** インスタンスとやり取りするには [インスタンス別ゲーム I/O](#talk-to-one-spawned-instance) を使います。
 * どのノードにも名前が必要です。UTF-8 で 1〜128 バイト、制御文字なし、先頭と末尾に空白なし。1 つの名前が表すのは、入力と出力を合わせて、1 つの種類と 1 つの値の型だけです。ルートに置いたノードは、それぞれ別の名前にします。グループの中のノードは[同じ名前を共有](#inside-a-spawnable-group)できます。親の行列を使うエフェクトでは `OwnerMatrix` が予約されています。
 * 1 つのエフェクトのゲーム I/O ポートは最大 256 個です。
-* 入力プロパティの初期値は種類ごとの既定値（0、false、Color は白）で、ゲームが最後に設定した値を保ちます。ゲームは種類に合った個数の値を渡します：Float と Bool は 1、ベクトルは 2・3・4、Color は 4、Matrix は 16、World Position は 3。値は有限の数値である必要があります。
+* 入力プロパティは、プレビューでもゲームでも **初期値** から始まり、ゲームが最後に設定した値を保ちます。同じ名前を共有するノードは、初期値も同じにします。Matrix は単位行列から始まります。ゲームは種類に合った個数の値を渡します：Float と Bool は 1、ベクトルは 2・3・4、Color は 4、Matrix は 16、World Position は 3。値は有限の数値である必要があります。
 * **World Position** はワールド座標の点です。ゲームは絶対位置を送受信し、エフェクト内ではエフェクトの原点からの相対値になるので、ワールド原点から遠くても精度を保ちます。[広いワールドと長時間プレイ](large-worlds.md#world-position-properties) を見てください。
 * ゲーム I/O はコンパイル済みの `.lfxp` パッケージに含まれます（**ファイル → VFX を書き出す...** またはコンバーター）。ポート名を変えたら書き出し直してください。エンジンが知っているのは書き出したときの名前だけです。
 
@@ -87,7 +87,7 @@ Unreal では **Send Signal Location**（cm を 1 回だけ変換）、**Send Si
 * **値を持つ Signal。** 値を持つ入力 Signal には **プレビューの値**（数値 4 つまで。Float・Vector2・Vector3 では先頭から使います）があります。プレビューSignalキーと ▶ ボタンは、この値で発火させます。書き出しには含まれず、ゲームは常に自分の値を送ります。Matrix の Signal は単位行列でプレビューします。
 * **タイムラインのキーで入力 Signal を送る。** 入力 Signal を選び、**タイムライン** で **＋ プレビューSignalキー** を使います。プレビューではその時刻に、ゲームから送られたのと同じように Signal が届きます。プレビュー用のキーは書き出されません（**＋ 実行用Signalキー** は別物で、書き出され、エフェクトを再生するたびに自動で発火します。[Signal とライフサイクル](signals-and-lifecycle.md) を参照）。
 * **送信ボタン。** エンジン接続でエンジンのビューアーがつながっていれば、入力 Signal（または Signal）ノードの ▶ ボタンで、現在の再生位置に 1 回だけ送れます。一時停止中でも使え、プロジェクトは変わりません。ビューアーがつながっていない場合は送信されません。Spawnable Group の中では使えません。
-* **入力プロパティ。** インスペクターの **プレビューの値** が、ゲームが値を入れるまでの代わりになります。Float はスライダー、Bool はチェック、Color は色で決めます。値を変えても、プレビューは最初に戻らずに続きます（グループの中のカードでは、最初から再生し直します）。この値は書き出しに入らず、ゲームでは種類の既定値から始まります。Matrix とグローバルのプロパティにはプレビューの値がありません。
+* **入力プロパティ。** インスペクターで **初期値** を変えます。Float はスライダー、Bool はチェック、Color は色で決めます。値を変えても、プレビューは最初に戻らずに続きます（グループの中のカードでは、最初から再生し直します）。ゲームも同じ値から始まるので、ゲームが値を入れるまでは、見えているとおりになります。**World Position** は、エフェクトの位置から数えます。Matrix とグローバルのプロパティには初期値がありません。**Effect ノード** のピンも、この値から始まります。何もつないでいないときに使われます。
 
 ## 3. エンジンから呼び出す
 
@@ -96,12 +96,23 @@ Unreal では **Send Signal Location**（cm を 1 回だけ変換）、**Send Si
 | 入力 Signal を送る | `SendSignal("Impact")` | **Send Signal**（Blueprint カテゴリー *Libera Runtime \| Game I/O*） | `send_signal("Impact")` |
 | 値を持つ Signal を、値をそのまま渡して送る | `SendSignal(name, double[])`、`SendSignal(name, float)`、`SendSignal(name, Color)` | **Send Signal Values / Float / Color** | `send_signal(name, value)` |
 | 位置・向き・トランスフォームをエンジンの座標で渡して送る | `SendSignal(name, Vector3 worldPosition)`、`SendSignal(name, Matrix4x4)`、`SendSignalSpatial(name, kind, values)` | **Send Signal Location**、**Send Signal Transform**、**Send Signal Spatial** | `send_signal(name, position)`（World Position の Signal）、`send_signal_spatial(name, kind, values)` |
-| 入力プロパティを設定 | `SetProperty("Charge", 0.8f)`。`bool`・`Color`・`double[]` も渡せます。`ClearProperty(name)` でパッケージの値に戻ります | **Set Property Float**・**Set Property Bool**・**Set Property Color**、または **Set Property Values**（double の配列） | `set_property("Charge", 0.8)`。読むのは `get_property(name)`、パッケージの値に戻すのは `clear_property(name)` |
+| 入力プロパティを設定 | `SetProperty("Charge", 0.8f)`。`bool`・`Color`・`double[]` も渡せます。`ClearProperty(name)` で[始まりの値](#start-values)に戻ります | **Set Property Float**・**Set Property Bool**・**Set Property Color**、または **Set Property Values**（double の配列） | `set_property("Charge", 0.8)`。読むのは `get_property(name)`、[始まりの値](#start-values)に戻すのは `clear_property(name)` |
 | 位置・向き・トランスフォームをエンジンの座標で設定（[メートル・Y が上に変換](engine-differences.md#units)） | `SetProperty(name, Vector3 worldPosition)`、`SetProperty(name, Matrix4x4)`、`SetPropertySpatial(name, kind, values)` | **Set Property Spatial**、**Set Property Location**、**Set Property Transform** | World Position には `Vector3`、Matrix には `Transform3D` を `set_property(name, value)` で渡す。それ以外は `set_property_spatial(name, kind, values)` |
 | 出力を受け取る | `SignalReceived` と `PropertyChanged` イベント（`LiberaFxGameIoEvent`：`Name`・`Values`・`ContainerId`・`InstanceId`）。`SendSignal` への答えは呼び出しの中ではなく、エフェクトの次のフレームで届きます。`TryGetProperty(name, out …)` ならいつでもプロパティを読めます | **On Signal** と **On Property Changed**（`Name`・`Values`・`Container Id`・`Instance Id`） | `signal_received(event)` と `property_changed(event)` シグナル（`LiberaFxGameIoEvent`：`name`・`values`・`container_id`・`instance_id`） |
 | 出力Signal を 1 つだけ受け取る | `BindSignal("Hit", handler)`、`UnbindSignal(name, handler)` | **Bind Signal**、**Unbind Signal** | `bind_signal("Hit", handler)`、`unbind_signal(name, handler)` |
 | 出力の位置・向き・トランスフォームをエンジンの座標にする | `ConvertEffectToWorld(kind, values, out world)`、`EffectPositionToWorld(position)` | **Convert Effect To World**（kind、values）、**Effect Location To World** | `convert_coordinates(values, kind, true)` のあと、位置には `get_effect_origin()` を足す |
 | ポートの一覧 | `GetGameIoPorts()` | **Get Game Io Ports** | `get_game_io_ports()` |
+
+<a id="start-values"></a>
+### 置いたもの 1 つだけ、始まりの値を変える（コードなし）
+
+どのエンジンでも、コンポーネントにエフェクトの入力プロパティが並び、それぞれの初期値が見えます。そこで値を変えると、そのオブジェクトだけがその値から始まります。たとえば、同じたいまつを、パッケージを増やさずに緑にできます。戻す矢印、または行のメニューで、初期値に戻ります。
+
+| Unity | Unreal | Godot |
+| --- | --- | --- |
+| インスペクターの **Input Properties**。`SetInitialProperty(name, value)`、`ClearInitialProperty(name)` | 詳細パネルの **Libera Input Properties**。**Set Initial Property Values**、**Clear Initial Property** | インスペクターの **Properties**。`set_initial_property(name, value)`、`clear_initial_property(name)` |
+
+再生中にゲームが値を入れると、その値に変わります。プロパティをクリアすると、ここで決めた値に戻ります。World Position と Matrix は一覧に出ません。ワールドの中の場所なので、ゲームが入れます。
 
 ```csharp
 // Unity

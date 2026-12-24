@@ -2734,7 +2734,7 @@ This reference covers 504 built-in authoring definitions. Some typed variants ar
   - Scope `scope` (`string`): `"Effect"`
   - Name `name` (`string`): `""`
   - Type `valueType` (`PropertyValueType`): Float (0) — Options: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / Bool / World Position
-  - Preview Value `previewValue` (`float`): `0`
+  - Initial value `initialValue` (`float`): `0`
 
 <span id="node-inputsignal"></span>
 #### Input Signal
@@ -2798,7 +2798,7 @@ This reference covers 504 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Name `name` (`string`): `""`
   - Type `valueType` (`PropertyValueType`): Float (0) — Options: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / Bool / World Position
-  - Preview Value `previewValue` (`float`): `0`
+  - Initial value `initialValue` (`float`): `0`
 
 <span id="node-instanceinputsignal"></span>
 #### Instance Input Signal

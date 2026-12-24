@@ -347,7 +347,9 @@ Setting it to zero or pausing Unity time holds lifecycle and GPU scope
 time. Explicit Stop retires scopes without natural Destroy. Host callbacks and
 render updates run on Unity's main thread. Emitted game-I/O events include
 their port name. `SendSignal`, `SetProperty`, `TryGetProperty`, `ClearProperty`,
-`SetOwnerMatrix` and `Finish` are available on the component. `Play()` starts from 0,
+`SetOwnerMatrix` and `Finish` are available on the component. Its Inspector lists the
+Input Properties with the value each starts with; a changed one counts for this object
+only (`SetInitialProperty`, `ClearInitialProperty`). `Play()` starts from 0,
 goes on when paused and leaves a playing effect alone; `Restart()` starts again.
 `SignalReceived` and `PropertyChanged` come with a completed frame of the effect, never
 inside the call that caused them; `Stop()` drops what still waits.

@@ -272,8 +272,8 @@ internal static class PackageParameterDelta
         {
             inputSlot = (uint)portIndex;
         }
-        // #138: the lowered property is one value node with the card's id; the Preview Value is what it holds.
-        else if (GameIoSchema.IsPreviewValue(definition.Kind, parameterId) && !GlobalGameIoCard.IsGlobal(node))
+        // #424: the lowered property is one value node with the card's id; the Initial value is what it holds.
+        else if (GameIoSchema.IsInitialValue(definition.Kind, parameterId) && !GlobalGameIoCard.IsGlobal(node))
         {
             inputSlot = 0;
         }

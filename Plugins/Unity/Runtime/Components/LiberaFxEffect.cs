@@ -692,6 +692,7 @@ namespace LiberaFx.Unity
                 if (playSeed is { } chosen) NativeInstance.Check(candidate.SetSeed(chosen)); // #213: before the first advance
                 if (playTrulyRandom is { } drawn) NativeInstance.Check(candidate.SetTrulyRandomSeed(drawn));
                 NativeInstance.Check(LiberaFxGameTags.SetTags(candidate, gameTags)); // #289
+                ApplyInitialProperties(candidate); // #424
                 ApplyRenderInterpolation(candidate); // #250
                 NativeInstance.Check(candidate.InstanceSeed(out var rootSeed));
                 // #162: the shared world converts Fields with its effects' basis from the start, not after the first tick.

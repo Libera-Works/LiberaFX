@@ -19,10 +19,11 @@ public enum GameIoPortKind : byte
 /// discontinuity matrices). The runtime subtracts the instance origin on input and adds it back on output.</param>
 /// <param name="IsSignalValue">#196: the value of the signal port with the same name, written right after it (an
 /// Input Property for an Input Signal, an Output Property for an Output Signal).</param>
+/// <param name="IsBool">#424: a number that is 0 or 1, so the engines show a tick.</param>
 /// <param name="SignalPosition">#290: the World Position an Output Signal is sent with, after its value.</param>
 public sealed record GameIoPort(Guid NodeId, string Name, GameIoPortKind Kind, int Width, bool IsColor,
     IReadOnlyList<Guid>? RuntimeNodeIds = null, bool IsWorld = false, bool IsSignalValue = false,
-    SignalPosition SignalPosition = SignalPosition.None);
+    SignalPosition SignalPosition = SignalPosition.None, bool IsBool = false);
 
 /// <summary>None: the port is no position. Always: every Signal has it. Travelling: only Signals out of a Spawnable Group
 /// that bring one; the others are sent from the effect's place.</summary>
@@ -68,7 +69,8 @@ public static class GameIoSchema
     private const string NameParameterId = "name";
     private const string PropertyTypeEnum = "enum:1e309707-1fa0-4d38-aed9-42d000000001";
     private const string SignalValueTypeEnum = "enum:1e309707-1fa0-4d38-aed9-42d000000002";
-    private const string PreviewValueParameterId = "previewValue";
+    private const string PreviewValueParameterId = "previewValue"; // of an Input Signal with a value
+    private const string InitialValueParameterId = "initialValue"; // #424: of an Input Property
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
     public static bool IsInstanceNode(GraphNodeKind kind) => kind.Value is
@@ -118,20 +120,20 @@ public static class GameIoSchema
             {
                 PortType = type,
                 OutputPorts = [new GraphOutputPortDefinition("value", "Value", type, GraphPortCategory.Parameter)],
-                Parameters = WithPreviewValue(definition.Parameters, type)
+                Parameters = WithInitialValue(definition.Parameters, type)
             }
             : definition with { PortType = type, InputPorts = [port] };
     }
 
-    // #138: an Input Property's Preview Value has the property's own type; a Matrix has none. The node file declares the Float.
-    private static IReadOnlyList<NodeParameterDefinition> WithPreviewValue(IReadOnlyList<NodeParameterDefinition> parameters, string type) =>
+    // #424: an Input Property's Initial value has the property's own type; a Matrix has none. The node file declares the Float.
+    private static IReadOnlyList<NodeParameterDefinition> WithInitialValue(IReadOnlyList<NodeParameterDefinition> parameters, string type) =>
         type == "Float" ? parameters :
-        PreviewValueType(type) is not { } valueType ? [.. parameters.Where(item => item.Id != PreviewValueParameterId)] :
-        [.. parameters.Select(item => item.Id != PreviewValueParameterId ? item
+        ValueParameterType(type) is not { } valueType ? [.. parameters.Where(item => item.Id != InitialValueParameterId)] :
+        [.. parameters.Select(item => item.Id != InitialValueParameterId ? item
             : new NodeParameterDefinition(item.Id, item.Name, valueType, GraphNodeDefinition.All.Single(node => node.Namespace == "LiberaFx" && node.TypeName == type).Parameters.Single().DefaultValue)
                 { DisplayNameKey = item.DisplayNameKey, EnabledWhen = item.EnabledWhen })];
 
-    private static string? PreviewValueType(string portType) => portType switch
+    private static string? ValueParameterType(string portType) => portType switch
     {
         "Float" => "float",
         "Bool" => "bool",
@@ -142,9 +144,18 @@ public static class GameIoSchema
         _ => null
     };
 
-    /// <summary>#138: whether a parameter of an Input Property is the value it has in the editor preview until the game sets one.</summary>
-    public static bool IsPreviewValue(GraphNodeKind kind, string parameterId) =>
-        parameterId == PreviewValueParameterId && SharedKind(kind) == GraphNodeKind.InputProperty;
+    /// <summary>#424: whether a parameter of an Input Property is the value it has until the game sets one.</summary>
+    public static bool IsInitialValue(GraphNodeKind kind, string parameterId) =>
+        parameterId == InitialValueParameterId && SharedKind(kind) == GraphNodeKind.InputProperty;
+
+    /// <summary>#424: what an Input Property starts with, or null: no value of its own (its type's default), a Matrix, a global
+    /// card (the project's list has its value).</summary>
+    public static JsonElement? InitialValue(GraphNodeSnapshot node)
+    {
+        if (SharedKind(node.Kind) != GraphNodeKind.InputProperty || GlobalGameIoCard.IsGlobal(node)) return null;
+        var type = ValueParameterType(PropertyType(GraphNodeDefinition.Find(node.Kind)!, node.Parameters));
+        return node.Parameters?.FirstOrDefault(item => item.Id == InitialValueParameterId && item.Type == type)?.Value;
+    }
 
     public static JsonElement? ValueTypeValue(GraphNodeDefinition definition,
         IReadOnlyList<NodeParameterSnapshot>? nodeParameters)
@@ -311,7 +322,7 @@ public static class GameIoSchema
     {
         var parameter = definition.Parameters.Single(item => item.Id == PreviewValueParameterId);
         var value = nodeParameters?.FirstOrDefault(item => item.Id == parameter.Id)?.Value ?? parameter.DefaultValue;
-        return new(PreviewValueParameterId, PreviewValueType(valueType)!, PreviewComponents(value, valueType));
+        return new(InitialValueParameterId, ValueParameterType(valueType)!, PreviewComponents(value, valueType));
     }
 
     public static (GraphSnapshot Graph, IReadOnlyList<GameIoPort> Ports) Lower(GraphSnapshot graph,
@@ -380,10 +391,9 @@ public static class GameIoSchema
             if (sharedKind == GraphNodeKind.InputProperty && GlobalGameIoCard.Read(node) is { Type: { } globalType } global &&
                 parameters.Length == 1 && parameters[0].Id == "value")
                 parameters = [parameters[0] with { Value = GlobalGameIo.Value(globalType, global.Initial) }];
-            // #196, #138: in the editor preview, an input signal's value and an input property start at their Preview Value.
-            else if (previewValues && sharedKind == GraphNodeKind.InputProperty && parameters.Length == 1 && parameters[0].Id == "value" &&
-                node.Parameters?.FirstOrDefault(item => item.Id == PreviewValueParameterId && item.Type == PreviewValueType(valueType)) is { } preview)
-                parameters = [parameters[0] with { Value = preview.Value.Clone() }];
+            // #424: an input property starts at its Initial value (#196: in the editor preview, a Signal's value at its Preview Value).
+            else if (parameters.Length == 1 && parameters[0].Id == "value" && InitialValue(node) is { } initial)
+                parameters = [parameters[0] with { Value = initial.Clone() }];
             return node with
             {
                 Kind = valueDefinition.Kind,
@@ -530,7 +540,7 @@ public static class GameIoSchema
                 (IsWorldPosition(definition, node.Parameters) ||
                  type == "Matrix" && text is DiscontinuityPreviousProperty or DiscontinuityNextProperty or
                      WorldOriginLowering.PortName);
-            ports.Add(new(node.Id, text, kind, width, type == "Color", IsWorld: isWorld));
+            ports.Add(new(node.Id, text, kind, width, type == "Color", IsWorld: isWorld, IsBool: type == "Bool"));
             // #196: a signal's value port follows it, with the same name.
             if (signalValues.TryGetValue(node.Id, out var valueNode))
             {

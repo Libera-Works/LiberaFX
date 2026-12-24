@@ -246,7 +246,7 @@ auto NamedIo::resetBindings() noexcept -> Result
     auto& value=*impl_;
     if (value.executing || value.dispatching) return Result::Busy;
     for (auto& port : value.ports) {
-        port.previous={}; port.published=false;
+        port.previous={}; port.published=false; port.hasStart=port.fromGame=false; port.editedLanes=0;
         const auto width=port.width==16 ? 4u : port.width;
         auto status=Result::Ok;
         if (port.kind==NamedIoKind::InputProperty || port.kind==NamedIoKind::OwnerMatrix) {
