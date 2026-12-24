@@ -2,7 +2,7 @@
   "asset": "CpuRibbonFaceTarget",
   "load": {
     "problems": [],
-    "nodes": 35,
+    "nodes": 36,
     "connections": 23,
     "historyEntries": 1
   },
@@ -19,8 +19,8 @@
     }
   },
   "info": {
-    "packageBytes": 11745,
-    "packageSha256": "fee44a02c311e2bc1dbf5de39f0733bb667eaf6658e26a71a4a922f9f835d685"
+    "packageBytes": 11767,
+    "packageSha256": "d30df66c75b321fd587ec7805b8a7b1340865eedbcee2a358df5e6ab6b008be8"
   },
   "play": {
     "step": "1/60",

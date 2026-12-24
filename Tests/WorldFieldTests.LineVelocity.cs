@@ -225,16 +225,7 @@ internal static partial class WorldFieldTests
         var source = container.ChildGraph!.Nodes.Single(node => node.Kind == TopologyLayer.SourceKind);
         var trail = Node(TopologyLayer.TrailKind.Value, Parameter("points", "int", 256), Parameter("maxAge", "float", maxAge));
         var named = Node(TopologyLayer.OutputKind.Value, Parameter(TopologyLayer.OutputParameter, "string", topology));
-        return heads with
-        {
-            ChildGraph = heads.ChildGraph! with
-            {
-                Nodes = heads.ChildGraph.Nodes.Select(node => node.Id != container.Id ? node : container with
-                {
-                    ChildGraph = new GraphSnapshot([source, trail, named],
-                        [new(source.Id, trail.Id, TopologyLayer.DrawPort), new(trail.Id, named.Id, TopologyLayer.DrawPort)])
-                }).ToArray()
-            }
-        };
+        return ParticleConnect.WithGraph(heads, container.Id, new GraphSnapshot([source, trail, named],
+            [new(source.Id, trail.Id, TopologyLayer.DrawPort), new(trail.Id, named.Id, TopologyLayer.DrawPort)]));
     }
 }

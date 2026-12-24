@@ -59,7 +59,6 @@ public partial class GpuWorkspaceView
         {
             if (!e.GetCurrentPoint(card).Properties.IsLeftButtonPressed) return;
             _selectedLocalFields = true;
-            _selectedConstraints = false;
             _selectedRenderFlow = null;
             _selectedRibbonId = null;
             _selection = null;

@@ -93,12 +93,13 @@ public static partial class ParticleSamples
         var ruleGraph = rules.Graph;
         var topologyGraph = new GraphSnapshot([source, .. ruleGraph.Nodes.Select(node => node with { Y = node.Y + 200 })],
             [.. ruleGraph.Nodes.Where(node => ruleGraph.Connections.All(edge => edge.TargetNodeId != node.Id)).Select(node => new GraphConnectionSnapshot(source.Id, node.Id, TopologyLayer.DrawPort)), .. ruleGraph.Connections]);
+        withTopology = ParticleConnect.WithGraph(withTopology, container.Id, topologyGraph);
         var child = withTopology.ChildGraph!;
         var updated = withTopology with
         {
             ChildGraph = Builder.WithRendererInputs(child with
             {
-                Nodes = [.. child.Nodes.Select(node => node.Id == container.Id ? container with { ChildGraph = topologyGraph } : node),
+                Nodes = [.. child.Nodes,
                     .. cards.Select((card, index) => card with { X = 720, Y = 600 + index * 400 })]
             })
         };

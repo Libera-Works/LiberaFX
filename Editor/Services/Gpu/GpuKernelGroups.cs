@@ -60,19 +60,24 @@ public static partial class GpuKernelGroups
         return changed is null ? graph : graph with { Nodes = changed };
     }
 
-    /// <summary>A GPU Particle whose program has the operators of its groups instead of their cards.</summary>
+    /// <summary>A GPU Particle whose program has the operators of its groups instead of their cards, and the Constraints of its Connect.</summary>
     public static GraphNodeSnapshot Expand(GraphNodeSnapshot particle)
     {
         if (particle.Kind != GpuParticleEditorService.Kind) return particle;
         var state = GpuParticleEditorService.ReadState(particle);
-        if (!GpuGroupCards.HasAny(state.Program)) return particle;
-        try { return GpuParticleEditorService.WithState(particle, Expand(state, particle.ChildGraph)) with { ChildGraph = WithoutGroups(particle) }; }
+        var constrained = GpuConstraintLinks.WithCards(state, particle.ChildGraph, particle.Name);
+        if (!GpuGroupCards.HasAny(state.Program)) return ReferenceEquals(constrained, state) ? particle : GpuParticleEditorService.WithState(particle, constrained);
+        try { return GpuParticleEditorService.WithState(particle, Expand(constrained, particle.ChildGraph)) with { ChildGraph = WithoutGroups(particle) }; }
         catch (InvalidDataException error) when (!NodeAvailability.TryGetNode(error, out _, out _)) { throw new InvalidDataException($"'{particle.Name}': {error.Message}", error); }
     }
 
-    /// <summary>The state with the operators of the groups in <paramref name="child"/>, the graph of its GPU Particle, instead of their cards.</summary>
-    public static GpuEditorState Expand(GpuEditorState state, GraphSnapshot? child) =>
-        state.IsFluid || !GpuGroupCards.HasAny(state.Program) ? state : state with { Program = Expand(child, state.Program) };
+    /// <summary>The state with the operators of the groups in <paramref name="child"/>, the graph of its GPU Particle, instead of their cards,
+    /// and with the Constraints of its Connect.</summary>
+    public static GpuEditorState Expand(GpuEditorState state, GraphSnapshot? child)
+    {
+        state = GpuConstraintLinks.WithCards(state, child, "GPU Particle");
+        return state.IsFluid || !GpuGroupCards.HasAny(state.Program) ? state : state with { Program = Expand(child, state.Program) };
+    }
 
     /// <summary>What is wrong with the groups in the kernels, each at its card.</summary>
     public static IReadOnlyList<GpuDiagnostic> Problems(GpuEditorState state, GraphSnapshot? child)

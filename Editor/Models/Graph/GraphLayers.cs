@@ -21,16 +21,19 @@ public static class GraphLayers
     public const string AttributeLayerKind = "AttributeLayer";
     public static readonly Guid AttributeLayerTypeId = Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c04");
     public static readonly GraphNodeKind AttributeKind = new(AttributeLayerKind);
-    // A particle's own Topology Graph: a hidden container directly inside a CPU / GPU
-    // particle's child graph. Its Sources mean "this particle"; compilation moves its
+    // A particle's stage Connect (#469, ParticleConnect): a hidden container directly inside a CPU / GPU particle's child
+    // graph. It holds the Topology and Constraint cards below, in their order.
+    public const string ParticleConnectLayerKind = "ParticleConnectLayer";
+    public static readonly GraphNodeKind ParticleConnectKind = new(ParticleConnectLayerKind);
+    public static readonly Guid ParticleConnectLayerTypeId = Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c0a");
+    // One Topology card of Connect. Its Sources mean "this particle"; compilation moves its
     // nodes into the root topology (TopologyLayer.HoistParticleTopologies).
     public const string ParticleTopologyLayerKind = "ParticleTopologyLayer";
     public static readonly GraphNodeKind ParticleTopologyKind = new(ParticleTopologyLayerKind);
     public static readonly Guid ParticleTopologyLayerTypeId = Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c03");
-    // A CPU particle's Constraint graph (#193, constraint-domain.md §12): a hidden container directly inside the particle's
-    // child graph. Its cards run from the Constraint Shapes down to the one Constraint Solver; compilation puts the solver
-    // behind the Update stage (CpuParticleCompilation.LowerConstraintLayer). It holds no values that change: InvMass and
-    // RestScale are written in Spawn and Update.
+    // One Constraint card of Connect (#193, constraint-domain.md §12). Its cards run from the Constraint Shapes down to the
+    // one Constraint Solver, which the package lists with the particle (CpuParticleCompilation.PlanConstraints). It holds no
+    // values that change: InvMass and RestScale are written in Spawn and Update.
     public const string ParticleConstraintLayerKind = "ParticleConstraintLayer";
     public static readonly GraphNodeKind ParticleConstraintKind = new(ParticleConstraintLayerKind);
     public static readonly Guid ParticleConstraintLayerTypeId = Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c07");
@@ -58,11 +61,11 @@ public static class GraphLayers
         node.Kind.Value is "PointSet" or "PointSetSample" or "EmitFromShape" or "PointSetRead" or "CpuParticleConstraintSolver" or "PointSetReadAttribute" or "PointSetInfo" or "PointSetCurveSample" or "PointSetCurveFollow" or "PointSetCount" || node.ChildGraph is { } child && ContainsPointSets(child));
 
     public static bool IsLayer(GraphNodeKind kind) => kind == FieldKind || kind == TopologyKind || kind == AttributeKind;
-    // Containers no canvas shows: the root layers, and a particle's Topology and Constraint graphs.
+    // Containers no canvas shows: the root layers, and a particle's stage Connect with its cards.
     public static bool IsHidden(GraphNodeKind kind) => IsLayer(kind) || IsParticleGraph(kind) || kind == LocalFieldKind || kind == LocalTopologyKind || PreviewMotionGraph.Is(kind);
 
-    /// <summary>A particle's own container (its Topology or Constraint graph): directly inside the particle.</summary>
-    public static bool IsParticleGraph(GraphNodeKind kind) => kind == ParticleTopologyKind || kind == ParticleConstraintKind;
+    /// <summary>A container of a particle's stage Connect: the stage, or one of its cards.</summary>
+    public static bool IsParticleGraph(GraphNodeKind kind) => kind == ParticleConnectKind || ParticleConnect.IsCard(kind);
 
     /// <summary>A graph of cards where Owner Matrix may sit: it places a fluid (#183) or a Constraint Shape (#461).</summary>
     public static bool TakesOwnerMatrix(GraphNodeKind? kind) => kind == LocalFieldKind || kind == ParticleConstraintKind || kind == AttributeKind;
@@ -123,12 +126,6 @@ public static class GraphLayers
         return changed ? graph with { Nodes = nodes } : graph;
     }
     public static bool IsParticle(GraphNodeKind kind) => kind.Value is "CpuParticle" or "GpuParticle";
-
-    public static GraphNodeSnapshot? ParticleTopology(GraphNodeSnapshot particle) =>
-        particle.ChildGraph?.Nodes.FirstOrDefault(node => node.Kind == ParticleTopologyKind);
-
-    public static GraphNodeSnapshot? ParticleConstraint(GraphNodeSnapshot particle) =>
-        particle.ChildGraph?.Nodes.FirstOrDefault(node => node.Kind == ParticleConstraintKind);
 
     // Node tags anywhere also need the layered format (older editors reject the parameter type).
     public static bool Contains(GraphSnapshot graph) => graph.Nodes.Any(node => IsHidden(node.Kind) ||
@@ -259,38 +256,15 @@ public static class GraphLayers
         return missing.Length == 0 ? scope : scope with { Nodes = [.. scope.Nodes, .. missing] };
     }
 
-    // Adds a particle's Topology Graph (with its Source: this particle) when it has none yet.
+    /// <summary>The first Topology card of a particle's Connect; added above the first Constraint when there is none yet.</summary>
     public static GraphNodeSnapshot EnsureParticleTopology(GraphNodeSnapshot particle, out GraphNodeSnapshot container)
     {
-        if (!IsParticle(particle.Kind)) throw new InvalidOperationException("Only CPU and GPU particles have a Topology Graph.");
-        if (ParticleTopology(particle) is { } existing)
+        if (ParticleConnect.Topologies(particle).FirstOrDefault() is { } existing)
         {
             container = existing;
             return particle;
         }
-        var definition = GraphNodeDefinition.Find(ParticleTopologyKind)!;
-        var source = GraphNodeDefinition.Find(TopologyLayer.SourceKind)!;
-        var sourceNode = new GraphNodeSnapshot(Guid.NewGuid(), source.Kind, source.Name, 0, 0, source.PortType, source.PortCategory);
-        container = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType,
-            definition.PortCategory, ChildGraph: new GraphSnapshot([sourceNode], []));
-        var child = particle.ChildGraph ?? new GraphSnapshot([], []);
-        return particle with { ChildGraph = child with { Nodes = [.. child.Nodes, container] } };
-    }
-
-    /// <summary>Adds an empty Constraint graph to a CPU particle when it has none yet. Without a Constraint Solver it does nothing.</summary>
-    public static GraphNodeSnapshot EnsureParticleConstraint(GraphNodeSnapshot particle, out GraphNodeSnapshot container)
-    {
-        if (!CpuParticleSchema.IsContainer(particle.Kind)) throw new InvalidOperationException("Only CPU particles have a Constraint graph.");
-        if (ParticleConstraint(particle) is { } existing)
-        {
-            container = existing;
-            return particle;
-        }
-        var definition = GraphNodeDefinition.Find(ParticleConstraintKind)!;
-        container = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType,
-            definition.PortCategory, ChildGraph: new GraphSnapshot([], []));
-        var child = particle.ChildGraph ?? new GraphSnapshot([], []);
-        return particle with { ChildGraph = child with { Nodes = [.. child.Nodes, container] } };
+        return ParticleConnect.Add(particle, ParticleTopologyKind, out container, 0);
     }
 
     public static IReadOnlyList<string> ReadTags(GraphNodeSnapshot? node) =>
@@ -343,24 +317,18 @@ public static class GraphLayers
         {
             foreach (var node in scope.Nodes)
             {
-                if (node.Kind == ParticleTopologyKind)
+                if (node.Kind == ParticleConnectKind)
                 {
                     if (layer != GraphLayer.Effect || owner is null || !IsParticle(owner.Kind))
-                        throw new InvalidDataException("A particle's Topology Graph belongs directly inside a CPU or GPU particle.");
-                    if (scope.Nodes.Count(item => item.Kind == ParticleTopologyKind) > 1)
-                        throw new InvalidDataException("A particle has at most one Topology Graph.");
-                    if (node.ChildGraph is null) throw new InvalidDataException("A particle's Topology Graph container has no graph.");
-                    CheckScope(node.ChildGraph, GraphLayer.Topology, node);
-                    continue;
-                }
-                if (node.Kind == ParticleConstraintKind)
-                {
-                    if (layer != GraphLayer.Effect || owner is null || !CpuParticleSchema.IsContainer(owner.Kind))
-                        throw new InvalidDataException("A particle's Constraint graph belongs directly inside a CPU particle.");
-                    if (scope.Nodes.Count(item => item.Kind == ParticleConstraintKind) > 1)
-                        throw new InvalidDataException("A particle has at most one Constraint graph.");
-                    if (node.ChildGraph is null) throw new InvalidDataException("A particle's Constraint graph container has no graph.");
-                    CheckScope(node.ChildGraph, GraphLayer.Constraint, node);
+                        throw new InvalidDataException("The stage Connect belongs directly inside a CPU or GPU particle.");
+                    if (scope.Nodes.Count(item => item.Kind == ParticleConnectKind) > 1)
+                        throw new InvalidDataException("A particle has one stage Connect.");
+                    foreach (var card in node.ChildGraph?.Nodes ?? [])
+                    {
+                        if (!ParticleConnect.IsCard(card.Kind)) throw new InvalidDataException("The stage Connect holds Topology and Constraint cards.");
+                        if (card.ChildGraph is null) throw new InvalidDataException("A card of the stage Connect has no graph.");
+                        CheckScope(card.ChildGraph, card.Kind == ParticleTopologyKind ? GraphLayer.Topology : GraphLayer.Constraint, card);
+                    }
                     continue;
                 }
                 if (node.Kind == LocalFieldKind)
@@ -402,10 +370,10 @@ public static class GraphLayers
                 throw new InvalidDataException("Field, Topology and Attribute graphs belong directly in the document root.");
             if (IsLayer(node.Kind)) return;
             if (PreviewMotionGraph.Is(node.Kind)) throw new InvalidDataException("The preview's Motion graph belongs directly in the document root.");
-            if (node.Kind == ParticleTopologyKind)
-                throw new InvalidDataException("A particle's Topology Graph belongs directly inside a CPU or GPU particle.");
-            if (node.Kind == ParticleConstraintKind)
-                throw new InvalidDataException("A particle's Constraint graph belongs directly inside a CPU particle.");
+            if (ParticleConnect.IsCard(node.Kind))
+                throw new InvalidDataException("This project was saved before particles had the stage Connect, and it cannot be opened. Make the Topology and the Constraint of its particles again as cards of Connect.");
+            if (node.Kind == ParticleConnectKind)
+                throw new InvalidDataException("The stage Connect belongs directly inside a CPU or GPU particle.");
             if (node.Kind == LocalTopologyKind)
             {
                 if (layer != GraphLayer.Effect) throw new InvalidDataException("A Local Topology graph belongs directly in the Effect Graph root or in a Spawnable Group.");
@@ -421,7 +389,7 @@ public static class GraphLayers
             if (layer == GraphLayer.Effect && LocalFieldScopes.IsProvider(node.Kind)) return;
             if (GraphNodeDefinition.Find(node.Kind) is { } definition && !Allows(definition, layer))
                 throw new InvalidDataException(CpuParticleSchema.IsConstraintCard(node.Kind)
-                    ? $"'{definition.Name}' belongs in the Constraint graph of its CPU particle."
+                    ? $"'{definition.Name}' belongs in a Constraint card of its particle's Connect."
                     : $"'{definition.Name}' cannot be placed in the {Name(layer)} graph.");
         }
     }
@@ -436,7 +404,7 @@ public static class GraphLayers
             GraphLayer.Field => $"'{definition.Name}' belongs in the Effect Graph. The World Field graph holds fields and their sources.",
             GraphLayer.Topology => $"'{definition.Name}' belongs in the Effect Graph. The World Topology graph holds point sources and connection rules.",
             GraphLayer.Attribute => $"'{definition.Name}' belongs in the Effect Graph. The Attribute Graph holds Point Sets and their sources.",
-            GraphLayer.Constraint => $"'{definition.Name}' cannot be placed in a particle's Constraint graph. It holds Constraint Shapes with the matrices that place them, and the Constraint Solver; math belongs in Spawn and Update.",
+            GraphLayer.Constraint => $"'{definition.Name}' cannot be placed in a particle's Constraint. It holds Constraint Shapes with the matrices that place them, and the Constraint Solver; math belongs in Spawn and Update.",
             GraphLayer.LocalField => $"'{definition.Name}' cannot be placed in a Local Field graph. It holds Primitive, Procedural, Composite, SDF, Derived, Line Velocity and Particle Fields, fluids, Flow Map Fields and Owner Matrix.",
             _ => $"'{definition.Name}' belongs in the {(definition.Layers.Contains("field") ? "World Field" : definition.Layers.Contains("topology") ? "World Topology" : definition.Layers.Contains("localField") ? "Local Field" : definition.Layers.Contains("constraint") ? "particle's Constraint" : "Attribute")} graph."
         };

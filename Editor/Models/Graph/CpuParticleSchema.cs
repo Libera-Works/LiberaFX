@@ -26,7 +26,7 @@ public static class CpuParticleSchema
     public static bool IsRibbonRenderer(GraphNodeKind kind) => RibbonRendererSchema.Is(kind);
     public static bool IsStageOnly(GraphNodeKind kind) => Name(kind).StartsWith(Prefix, StringComparison.Ordinal) &&
         !HasChild(kind) && !IsRenderer(kind) && !IsRendererInput(kind) && !IsConstraintCard(kind);
-    /// <summary>A card of the particle's Constraint graph (#193): the Constraint Solver or a Constraint Shape.</summary>
+    /// <summary>A card inside a Constraint of a particle's Connect (#193): the Constraint Solver or a Constraint Shape.</summary>
     public static bool IsConstraintCard(GraphNodeKind kind) => Name(kind) is "CpuParticleConstraintSolver" or "CpuParticleConstraintShape";
     /// <summary>A renderer input pin node inside a particle or Direct Draw: Input Material or Input Model.</summary>
     public static bool IsRendererInput(GraphNodeKind kind) => Name(kind) is "CpuParticleInputMaterial" or "CpuParticleInputModel";
@@ -191,7 +191,7 @@ public static class CpuParticleSchema
                     node.ChildGraph!.Nodes.Any(item => !IsStage(item.Kind) &&
                         !IsRenderer(item.Kind) && !IsRibbonRenderer(item.Kind) && !ParticleEmission.IsStage(item.Kind) &&
                         !IsRendererInput(item.Kind) &&
-                        item.Kind != GraphNodeKind.Comment && !GraphLayers.IsParticleGraph(item.Kind)) ||
+                        item.Kind != GraphNodeKind.Comment && item.Kind != GraphLayers.ParticleConnectKind) ||
                     !validContainerConnections)
                 {
                     throw new InvalidDataException("CPU Particle requires exactly one Spawn stage and one Update stage; its graph holds renderers. Edit numeric/Signal work inside its stages.");

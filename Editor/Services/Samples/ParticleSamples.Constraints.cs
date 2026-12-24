@@ -1,3 +1,4 @@
+using LiberaFx.Services.Gpu;
 using LiberaFx.Models.Graph;
 
 namespace LiberaFx.Services.Samples;
@@ -205,17 +206,39 @@ public static partial class ParticleSamples
         return cards.Graph;
     }
 
-    /// <summary>#193: gives a CPU particle a Constraint graph with these cards.</summary>
+    /// <summary>#193: gives a particle a Constraint card with this graph, at the end of its Connect.</summary>
     private static GraphNodeSnapshot WithConstraintCards(GraphNodeSnapshot particle, GraphSnapshot cards)
     {
-        var owner = GraphLayers.EnsureParticleConstraint(particle, out var container);
-        return owner with
+        var owner = ParticleConnect.Add(particle, GraphLayers.ParticleConstraintKind, out var container);
+        return ParticleConnect.WithGraph(owner, container.Id, cards);
+    }
+
+    /// <summary>#469: a GPU particle that runs <paramref name="program"/>, with its Constraints as cards of the Connect, each below the
+    /// Topology card <paramref name="topologies"/> has for it (none: it links with a card above).</summary>
+    public static GraphNodeSnapshot WithGpuConstraints(GraphNodeSnapshot particle, LiberaFx.Converter.Gpu.GpuProgram program,
+        IReadOnlyList<IReadOnlyList<(string Name, int Reach)>> topologies, double maxSegment, int width)
+    {
+        var state = GpuParticleEditorService.ReadState(particle);
+        particle = GpuParticleEditorService.WithState(particle, state with { Program = program with { Constraints = null } });
+        foreach (var (settings, index) in (program.Constraints ?? []).Select((item, index) => (item, index)))
         {
-            ChildGraph = owner.ChildGraph! with
+            if (topologies[index].Count > 0)
             {
-                Nodes = owner.ChildGraph.Nodes.Select(node => node.Id == container.Id ? container with { ChildGraph = cards } : node).ToArray()
+                particle = ParticleConnect.Add(particle, GraphLayers.ParticleTopologyKind, out var card);
+                particle = ParticleConnect.WithGraph(particle, card.Id, LinkTopologyGraph(card, topologies[index], maxSegment, width));
             }
-        };
+            var cards = new Builder();
+            var shapes = settings.Shapes.Select(shape => cards.Add(ParticleConnect.ShapeKind, shape.Shape, ("shape", "string", shape.Shape), ("normal", "vector3", shape.Normal),
+                ("offset", "float", shape.Offset), ("center", "vector3", shape.Center), ("radius", "float", shape.Radius), ("halfSize", "vector3", shape.HalfSize),
+                ("inside", "bool", shape.Inside))).ToList();
+            shapes.Add(cards.Add(ParticleConnect.SolverKind, "Constraint Solver", ("stretchTopology", "string", settings.StretchTopology), ("bendTopology", "string", settings.BendTopology),
+                ("iterations", "int", settings.Iterations), ("substeps", "int", settings.Substeps), ("compliance", "float", settings.Compliance),
+                ("bendCompliance", "float", settings.BendCompliance), ("damping", "float", settings.Damping), ("breakStretch", "float", settings.BreakStretch),
+                ("collideRadius", "float", settings.CollideRadius), ("collideFriction", "float", settings.CollideFriction)));
+            for (var shape = 1; shape < shapes.Count; shape++) cards.Wire(shapes[shape - 1], shapes[shape], "shapes");
+            particle = WithConstraintCards(particle, cards.Graph);
+        }
+        return particle;
     }
 
     // The particle's Topology Graph: the rope's Chain (also drawn by a Ribbon renderer), or the cloth's Custom Topologies.
@@ -243,6 +266,11 @@ public static partial class ParticleSamples
         double maxSegment, int width)
     {
         var withTopology = GraphLayers.EnsureParticleTopology(particle, out var container);
+        return ParticleConnect.WithGraph(withTopology, container.Id, LinkTopologyGraph(container, topologies, maxSegment, width));
+    }
+
+    private static GraphSnapshot LinkTopologyGraph(GraphNodeSnapshot container, IReadOnlyList<(string Name, int Reach)> topologies, double maxSegment, int width)
+    {
         var source = container.ChildGraph!.Nodes.Single(node => node.Kind == TopologyLayer.SourceKind);
         var rules = new Builder();
         var roots = new List<Guid>();
@@ -270,11 +298,8 @@ public static partial class ParticleSamples
             }
         }
         var ruleGraph = rules.Graph;
-        var topologyGraph = new GraphSnapshot([source, .. ruleGraph.Nodes.Select(node => node with { Y = node.Y + 200 })],
+        return new GraphSnapshot([source, .. ruleGraph.Nodes.Select(node => node with { Y = node.Y + 200 })],
             [.. roots.Select(target => new GraphConnectionSnapshot(source.Id, target, TopologyLayer.DrawPort)), .. ruleGraph.Connections]);
-        var built = container with { ChildGraph = topologyGraph };
-        var child = withTopology.ChildGraph!;
-        return withTopology with { ChildGraph = child with { Nodes = child.Nodes.Select(node => node.Id == built.Id ? built : node).ToArray() } };
     }
 
     // A Custom Topology rule: Link To = the particle `reach` further along the row (-1 past the row's end), or `reach`

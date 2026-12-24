@@ -2,7 +2,7 @@
   "asset": "CpuCurveOrbit",
   "load": {
     "problems": [],
-    "nodes": 36,
+    "nodes": 37,
     "connections": 25,
     "historyEntries": 1
   },
@@ -19,8 +19,8 @@
     }
   },
   "info": {
-    "packageBytes": 13682,
-    "packageSha256": "7434d21388997c1d3719c59e86e359ed94d080adb023ee466a64525faffcf05b"
+    "packageBytes": 13680,
+    "packageSha256": "dc2bd5fcb4ee40540ecbbe3d94376db7550507972a34d279ffd08e17bc8329d5"
   },
   "play": {
     "step": "1/60",

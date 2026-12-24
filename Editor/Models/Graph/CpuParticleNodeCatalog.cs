@@ -59,9 +59,8 @@ public static class CpuParticleNodeCatalog
             ("076", "CollideSceneDepth"),
             // Particle Goal (#99, docs/design/particle-goal.md): compile-time nodes lowered to math and custom channels.
             ("0b0", "CpuParticleSpring"), ("0b1", "CpuParticleArrive"),
-            // Constraint System (#108, docs/design/constraints.md): the Solver a user places and the runtime op it lowers to.
-            ("0c0", "CpuParticleConstraintSolver"), ("0c1", "CpuParticleConstraintRuntime"),
-            ("0c2", "CpuParticleConstraintRuntimeScaled"), ("0c3", "CpuParticleConstraintShape")
+            // Constraint System (#108, docs/design/constraints.md): the cards of a particle's Constraint.
+            ("0c0", "CpuParticleConstraintSolver"), ("0c3", "CpuParticleConstraintShape")
         };
         foreach (var (suffix, name) in entries)
         {

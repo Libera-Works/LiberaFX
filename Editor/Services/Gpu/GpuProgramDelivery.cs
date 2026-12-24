@@ -149,6 +149,11 @@ public sealed record GpuTopologyDraw(Guid NodeId, string Rule, int TrailPoints, 
     /// <summary>#193: a Constraint Solver link topology (publish-only, no Point Set entry): 1 Stretch links, 2 Bend links.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int Links { get; init; }
+    /// <summary>#469: of a link topology, the Constraint it feeds, and how many Constraints run before it is built (0: before Update).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Constraint { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Group { get; init; }
     /// <summary>#186 Loop: every strip of 3 or more points is drawn closed (its last point joins its first).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Loop { get; init; }
@@ -445,6 +450,7 @@ public static class GpuProgramDeliveryService
     }
     public static IReadOnlyList<GpuProgramDelivery> Create(GraphSnapshot graph, long programSequence)
     {
+        graph = GpuKernelGroups.Expand(graph);
         if (Containers(graph).Any(n => ParticleEmission.Stage(n.ChildGraph) is not null && !ParticleEmission.TryStaticDefaults(n.ChildGraph, out _, out _)))
             throw new InvalidDataException("Emission graphs require whole-effect package delivery; shader-only export cannot execute the host emission graph.");
         if (GroupBoundaryLowering.Lower(graph).Connections.Any(edge =>
@@ -462,6 +468,8 @@ public static class GpuProgramDeliveryService
             }
             if (state.GeneratedResources is { Count: > 0 })
                 throw new InvalidDataException("Generated resources require whole-effect package delivery.");
+            if (state.Program.Constraints is { Count: > 0 })
+                throw new InvalidDataException($"The Constraints of '{node.Name}' need whole-effect package delivery: their links are topologies of the effect.");
             var compiled = GpuParticleEditorService.Compile(state);
             RequireBudget(node.Id, compiled);
             var flat = GroupBoundaryLowering.Lower(graph);
@@ -625,7 +633,7 @@ public static class GpuProgramDeliveryService
             }
             if (GpuEventSpawnLowering.Read(node) is { } eventSpawn)
             {
-                if (delivery.Metadata.Constraints is not null)
+                if (delivery.Metadata.Constraints is { Count: > 0 })
                     throw new InvalidDataException($"GPU particles '{node.Name}' spawn children per GPU event and have Constraints: constraints count births on the host, which never sees these children. Use one or the other.");
                 delivery = delivery with { EventSpawn = new GpuEventSpawnDelivery(eventSpawn.Set, eventSpawn.PerEvent) };
             }

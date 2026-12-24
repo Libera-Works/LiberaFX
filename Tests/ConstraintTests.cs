@@ -27,6 +27,7 @@ public static partial class ConstraintTests
         VerifyChannelLayout();
         VerifyCompileErrors();
         VerifyConstraintGraph();
+        VerifyConnect();
         VerifyRuntime();
         VerifyBrokenLinks();
         VerifyShapeMatrix();
@@ -81,7 +82,7 @@ public static partial class ConstraintTests
     private static void VerifyCompileErrors()
     {
         Reject(EditSolver(Rope(), ("stretchTopology", "string", "")), "needs its links");
-        Reject(EditSolver(Rope(), ("stretchTopology", "string", "Nowhere")), "there is no topology");
+        Reject(EditSolver(Rope(), ("stretchTopology", "string", "Nowhere")), "◆ Nowhere is not in this Connect");
         var group = Node("SpawnableGroup") with { ChildGraph = Rope() };
         Reject(new GraphSnapshot([group], []), "not supported inside a Spawnable Group yet");
         Reject(EditSolver(Rope(), ("bendTopology", "string", RopeTopology)), "both Stretch and Bend");
@@ -98,11 +99,11 @@ public static partial class ConstraintTests
         // The cards live in the particle's Constraint graph only; a shape needs a solver below it and a wire down to it.
         foreach (var stageName in new[] { "CpuParticleSpawn", "CpuParticleUpdate" })
             foreach (var card in new[] { Shape("plane"), Node(CpuParticleCompilation.ConstraintSolverKind) })
-                Reject(EditStage(Rope(), stageName, stage => stage with { Nodes = [.. stage.Nodes, card] }), "It belongs in the Constraint graph of its CPU particle");
+                Reject(EditStage(Rope(), stageName, stage => stage with { Nodes = [.. stage.Nodes, card] }), "It belongs in a Constraint card of its particle's Connect");
         Reject(EditCards(Rope(), cards => cards with { Nodes = [.. cards.Nodes, Shape("plane") with { Name = "Loose" }] }), "Connect 'Loose'");
-        Reject(EditCards(Rope(), cards => cards with { Nodes = [.. cards.Nodes, Node("Float")] }), "is not usable in a particle's Constraint graph");
+        Reject(EditCards(Rope(), cards => cards with { Nodes = [.. cards.Nodes, Node("Float")] }), "is not usable in a particle's Constraint");
         Reject(EditCards(WithShapes(Rope(), Shape("plane")), cards => new([.. cards.Nodes.Where(node => node.Kind.Value != CpuParticleCompilation.ConstraintSolverKind)], [])),
-            "belongs to a Constraint Solver");
+            "has no Constraint Solver");
         Reject(EditSolver(Rope(), ("iterations", "int", 0)), "Iterations");
         Reject(EditSolver(Rope(), ("substeps", "int", 9)), "Substeps");
         Reject(EditSolver(Rope(), ("damping", "float", 1.5)), "Damping");
@@ -112,16 +113,16 @@ public static partial class ConstraintTests
         var saved = EditStage(Rope(), "CpuParticleUpdate", stage => stage with { Nodes = [.. stage.Nodes,
             Node(CpuParticleCompilation.ConstraintSolverKind) with { PortType = "Signal", PortCategory = GraphPortCategory.Signal }] });
         try { GraphValidator.ValidateDocument(saved); Require(false, "A solver saved in Update is not read."); }
-        catch (InvalidDataException error) { Require(error.Message.Contains("make the constraint again in the particle's Constraint graph", StringComparison.Ordinal), error.Message); }
+        catch (InvalidDataException error) { Require(error.Message.Contains("make the constraint again in a Constraint card of the particle's Connect", StringComparison.Ordinal), error.Message); }
         // Two solvers in one system.
         Reject(EditCards(Rope(), cards => cards with { Nodes = [.. cards.Nodes, Node(CpuParticleCompilation.ConstraintSolverKind)] }), "one Constraint Solver");
-        // An empty Constraint graph is no Constraint.
+        // An empty Constraint card is no Constraint.
         var plain = CpuParticleCompilationTests.Fixture();
-        var opened = plain with { Nodes = plain.Nodes.Select(node => CpuParticleSchema.IsContainer(node.Kind) ? GraphLayers.EnsureParticleConstraint(node, out _) : node).ToArray() };
+        var opened = EditCards(EditConnect(plain, node => ParticleConnect.Add(node, GraphLayers.ParticleConstraintKind, out _)), _ => new([], []));
         Require(SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(plain)).SequenceEqual(SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(opened))),
             "A Constraint graph without a solver leaves the package as it is without the graph.");
         // InvMass with no solver.
-        Reject(EditCards(Rope(), _ => new([], [])), "InvMass, RestScale and Tension belong to the Constraint Solver");
+        Reject(EditCards(Rope(), _ => new([], [])), "InvMass, RestScale and Tension belong to a Constraint");
     }
 
     // The particle's Constraint graph in the editor: created when it is opened, a top-to-bottom flow that holds only its own
@@ -129,18 +130,19 @@ public static partial class ConstraintTests
     private static void VerifyConstraintGraph()
     {
         var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
-        workspace.InitializeFromSnapshot(WithoutLayer(Rope()));
+        workspace.InitializeFromSnapshot(EditConnect(Rope(), node => ParticleConnect.Remove(node, ParticleConnect.Constraints(node).Single().Id)));
         var particle = workspace.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Definition.Kind)).Id;
-        Require(workspace.ParticleConstraint(particle) is (null, 0), "Without the graph there is no solver.");
+        Require(workspace.ConnectCards(particle).Single().Card.Kind == GraphLayers.ParticleTopologyKind, "Only the Topology is left.");
         Require(workspace.EnterParticleConstraint([], particle) && workspace.IsConstraintLayer && workspace.IsLayerFlow &&
-            !workspace.IsParticleTopologyGraph && workspace.CurrentPlace == NodePlace.Constraint && workspace.Nodes.Count == 0, "The Constraint graph opens as an empty card flow.");
+            !workspace.IsParticleTopologyGraph && workspace.CurrentPlace == NodePlace.Constraint && workspace.Nodes.Count == 1, "A new Constraint opens as a card flow with its solver.");
+        Require(TopologyLayer.Text(ParticleConnect.Solver(workspace.ConnectCards(particle)[1].Card)!, "stretchTopology") == RopeTopology, "It takes the ◆ above it.");
         Require(workspace.AvailableNodeDefinitions.Where(item => item.Layers.SequenceEqual(["constraint"])).Select(item => item.TypeName).Order(StringComparer.Ordinal)
             .SequenceEqual(["CpuParticleConstraintShape", "CpuParticleConstraintSolver"]), "Only the Constraint Shape and the Constraint Solver belong to it.");
         RequireThrows(() => workspace.CreateNode(new GraphNodeKind("Float")), "Math does not go into the Constraint graph.");
         var shape = workspace.CreateNode(new GraphNodeKind("CpuParticleConstraintShape"));
-        var solver = workspace.CreateNode(new GraphNodeKind(CpuParticleCompilation.ConstraintSolverKind));
+        var solver = workspace.Nodes.Single(node => CpuParticleSchema.Name(node.Definition.Kind) == CpuParticleCompilation.ConstraintSolverKind);
         Require(workspace.TryConnectNodes(shape, solver, out var error, targetPortId: "shapes"), "A shape connects down to the solver: " + error);
-        Require(workspace.ParticleConstraint(particle) is ({ } found, 1) && found.Id == solver.Id, "The flow card reads the solver and the shapes.");
+        Require(workspace.ConnectCards(particle)[1] is { Problem: ParticleConnect.Problem.None, Card.ChildGraph.Nodes.Count: 2 }, "The flow card reads the solver and the shapes.");
         workspace.NavigateToGraph(0);
         Require(workspace.EnterGraph(workspace.Nodes.Single(node => node.Id == particle)) &&
             workspace.Nodes.All(node => !GraphLayers.IsHidden(node.Definition.Kind)), "The particle's own level does not show the container as a node.");
@@ -185,10 +187,9 @@ public static partial class ConstraintTests
         // with no break stretch the same launch is held together.
         var broken = native.Run(Rope(breakStretch: 1.5, spread: 24), 30)[^1];
         Require(Distance(broken[RopeParticles - 1], broken[RopeParticles]) > RopeSpacing * 3, "Links past Break Stretch break for good.");
-        // The links arrive one frame after the burst (the topology of the previous frame), so the rest length is captured
-        // after the first frame's Update: RopeSpacing + 12 m/s / 60.
+        // The links are made in the step of the burst, so the rest length is the distance at birth, not RopeSpacing + 12 m/s / 60.
         var held = native.Run(Rope(spread: 12), 30)[^1];
-        Require(Distance(held[RopeParticles - 1], held[RopeParticles]) < (RopeSpacing + 12 / 60.0) * 1.5, "Without Break Stretch the launch is held together.");
+        Require(Distance(held[RopeParticles - 1], held[RopeParticles]) < RopeSpacing * 1.05, "Without Break Stretch the launch is held at the length it was born with.");
         // RestScale: 0.5 on every particle holds the rope at half its links' length; a negative value counts as 0; a
         // value written in Update only starts at 1 (the default), so it ends the same; 1 changes nothing.
         double Link(GraphSnapshot graph) => native.Run(graph, 120)[^1] is var end ? Distance(end[RopeParticles - 1], end[RopeParticles]) : 0;
@@ -377,12 +378,12 @@ public static partial class ConstraintTests
             };
         }
         var lines = Lines(snapping);
-        Require(PointSetTable.Extract(lines).Find("Snaps")!.TopologyRoute is { Torn: true } && PointSetTable.Extract(Lines(Rope())).Find("Snaps")!.TopologyRoute is { Torn: false },
+        Require(PointSetTable.Extract(lines).Find("Snaps")!.TopologyRoute is { Tear: 1 } && PointSetTable.Extract(Lines(Rope())).Find("Snaps")!.TopologyRoute is { Tear: 0 },
             "Topology Points of the rope's links are torn once they can break.");
         var drawn = native.Points(lines, (uint)PointSetTable.Extract(lines).IndexOf("Snaps"), 30).Select(points => points.Length / 12).ToArray();
         Require(drawn[0] == RopeParticles && drawn[^1] < RopeParticles, $"The lines end at the broken links ({string.Join(",", drawn)}).");
 
-        Reject(WithEvents(Rope(), SystemName(Rope()), PointSetTable.BrokenEventsValue), "never breaks a link");
+        Reject(WithEvents(Rope(), SystemName(Rope()), PointSetTable.BrokenEventsValue), "never break a link");
         Reject(WithEvents(snapping, "", PointSetTable.BrokenEventsValue), "choose the particle system or the Point Set");
         Reject(WithEvents(snapping, "Nowhere", PointSetTable.BrokenEventsValue), "not a particle system or a Point Set of this effect");
         Reject(WithEvents(snapping, "Snaps", PointSetTable.BrokenEventsValue), "has no Constraint");
@@ -465,14 +466,8 @@ public static partial class ConstraintTests
         var system = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, 80, 80, definition.PortType, definition.PortCategory,
             ChildGraph: child,
             Parameters: [Parameter("rate", "float", 0d), Parameter("burst", "int", RopeParticles), Parameter("capacity", "int", 16)]);
-        system = GraphLayers.EnsureParticleConstraint(system, out var cards);
-        system = system with
-        {
-            ChildGraph = system.ChildGraph! with
-            {
-                Nodes = system.ChildGraph.Nodes.Select(node => node.Id == cards.Id ? cards with { ChildGraph = new([solver], []) } : node).ToArray()
-            }
-        };
+        system = ParticleConnect.Add(system, GraphLayers.ParticleConstraintKind, out var cards);
+        system = ParticleConnect.WithGraph(system, cards.Id, new([solver], []));
         // The links: the particle's Topology Graph joins it in birth order (Chain) as ◆ RopeTopology.
         system = GraphLayers.EnsureParticleTopology(system, out var container);
         var source = container.ChildGraph!.Nodes.Single(node => node.Kind == TopologyLayer.SourceKind);
@@ -480,14 +475,7 @@ public static partial class ConstraintTests
         var named = Node(TopologyLayer.OutputKind.Value, (TopologyLayer.OutputParameter, "string", RopeTopology));
         var topology = new GraphSnapshot([source, join, named],
             [new(source.Id, join.Id, TopologyLayer.DrawPort), new(join.Id, named.Id, TopologyLayer.DrawPort)]);
-        system = system with
-        {
-            ChildGraph = system.ChildGraph! with
-            {
-                Nodes = system.ChildGraph.Nodes.Select(node => node.Id == container.Id ? container with { ChildGraph = topology } : node).ToArray()
-            }
-        };
-        return new GraphSnapshot([system], []);
+        return new GraphSnapshot([ParticleConnect.WithGraph(system, container.Id, topology)], []);
     }
 
     // RestScale = value for every particle, written by the stage's Particle Stage Output.
@@ -523,14 +511,11 @@ public static partial class ConstraintTests
         });
 
     private static GraphSnapshot EditCards(GraphSnapshot graph, Func<GraphSnapshot, GraphSnapshot> edit) =>
-        EditStage(graph, GraphLayers.ParticleConstraintLayerKind, edit);
+        EditConnect(graph, system => ParticleConnect.WithGraph(system, ParticleConnect.Constraints(system).First().Id, edit(ParticleConnect.Constraints(system).First().ChildGraph!)));
 
-    private static GraphSnapshot WithoutLayer(GraphSnapshot graph) => graph with
+    private static GraphSnapshot EditConnect(GraphSnapshot graph, Func<GraphNodeSnapshot, GraphNodeSnapshot> edit) => graph with
     {
-        Nodes = graph.Nodes.Select(node => node.ChildGraph is not { } child ? node : node with
-        {
-            ChildGraph = child with { Nodes = child.Nodes.Where(item => item.Kind != GraphLayers.ParticleConstraintKind).ToArray() }
-        }).ToArray()
+        Nodes = graph.Nodes.Select(node => CpuParticleSchema.IsContainer(node.Kind) ? edit(node) : node).ToArray()
     };
 
     private static double BoxGap(double[] position, double[] center, double[] half) =>

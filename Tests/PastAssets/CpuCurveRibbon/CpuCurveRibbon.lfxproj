@@ -360,9 +360,9 @@
             "KindDomain": "Cpu"
           },
           {
-            "Id": "6eccae9c-ef87-4903-8451-ff635eea5864",
-            "Kind": "ParticleTopologyLayer",
-            "Name": "Topology Graph",
+            "Id": "ec6a75a5-6ace-54f8-a79c-5bfcd7431dba",
+            "Kind": "ParticleConnectLayer",
+            "Name": "Connect",
             "X": 0,
             "Y": 0,
             "PortType": "Float",
@@ -371,86 +371,107 @@
             "ChildGraph": {
               "Nodes": [
                 {
-                  "Id": "38de2947-02e0-4068-b7e0-ed3ab90beb7b",
-                  "Kind": "TopologySource",
-                  "Name": "Source",
+                  "Id": "6eccae9c-ef87-4903-8451-ff635eea5864",
+                  "Kind": "ParticleTopologyLayer",
+                  "Name": "Topology Graph",
                   "X": 0,
                   "Y": 0,
-                  "PortType": "Topology",
+                  "PortType": "Float",
                   "PortCategory": "Parameter",
                   "Curve": null,
-                  "ChildGraph": null,
+                  "ChildGraph": {
+                    "Nodes": [
+                      {
+                        "Id": "38de2947-02e0-4068-b7e0-ed3ab90beb7b",
+                        "Kind": "TopologySource",
+                        "Name": "Source",
+                        "X": 0,
+                        "Y": 0,
+                        "PortType": "Topology",
+                        "PortCategory": "Parameter",
+                        "Curve": null,
+                        "ChildGraph": null,
+                        "Parameters": null,
+                        "GroupAsset": null,
+                        "IsPolymorphic": false,
+                        "GroupOverrides": null,
+                        "SignalKeys": null,
+                        "KindDomain": "Cpu"
+                      },
+                      {
+                        "Id": "02653507-1fd9-44ee-96a1-605dbcc5d757",
+                        "Kind": "TopologyChain",
+                        "Name": "Join in birth order",
+                        "X": 0,
+                        "Y": 200,
+                        "PortType": "Topology",
+                        "PortCategory": "Parameter",
+                        "Curve": null,
+                        "ChildGraph": null,
+                        "Parameters": [],
+                        "GroupAsset": null,
+                        "IsPolymorphic": false,
+                        "GroupOverrides": null,
+                        "SignalKeys": null,
+                        "KindDomain": "Cpu"
+                      },
+                      {
+                        "Id": "a302012a-efe9-4e0e-9b08-674367514b7a",
+                        "Kind": "TopologyOutput",
+                        "Name": "Topology Output",
+                        "X": 400,
+                        "Y": 200,
+                        "PortType": "TopologyOutput",
+                        "PortCategory": "Parameter",
+                        "Curve": null,
+                        "ChildGraph": null,
+                        "Parameters": [
+                          {
+                            "Id": "name",
+                            "Type": "string",
+                            "Value": "Rail"
+                          }
+                        ],
+                        "GroupAsset": null,
+                        "IsPolymorphic": false,
+                        "GroupOverrides": null,
+                        "SignalKeys": null,
+                        "KindDomain": "Cpu"
+                      }
+                    ],
+                    "Connections": [
+                      {
+                        "SourceNodeId": "38de2947-02e0-4068-b7e0-ed3ab90beb7b",
+                        "TargetNodeId": "02653507-1fd9-44ee-96a1-605dbcc5d757",
+                        "TargetPortId": "points",
+                        "SourcePortId": null
+                      },
+                      {
+                        "SourceNodeId": "02653507-1fd9-44ee-96a1-605dbcc5d757",
+                        "TargetNodeId": "a302012a-efe9-4e0e-9b08-674367514b7a",
+                        "TargetPortId": "points",
+                        "SourcePortId": null
+                      }
+                    ],
+                    "ExposedItems": null,
+                    "AutoDestroyWhenIdle": true,
+                    "WarmupTime": 0,
+                    "WarmupFps": 60,
+                    "ResourceIdentities": null,
+                    "TargetEngines": null,
+                    "SortGroups": null,
+                    "RenderView": null,
+                    "AssetId": null
+                  },
                   "Parameters": null,
                   "GroupAsset": null,
                   "IsPolymorphic": false,
                   "GroupOverrides": null,
                   "SignalKeys": null,
                   "KindDomain": "Cpu"
-                },
-                {
-                  "Id": "02653507-1fd9-44ee-96a1-605dbcc5d757",
-                  "Kind": "TopologyChain",
-                  "Name": "Join in birth order",
-                  "X": 0,
-                  "Y": 200,
-                  "PortType": "Topology",
-                  "PortCategory": "Parameter",
-                  "Curve": null,
-                  "ChildGraph": null,
-                  "Parameters": [],
-                  "GroupAsset": null,
-                  "IsPolymorphic": false,
-                  "GroupOverrides": null,
-                  "SignalKeys": null,
-                  "KindDomain": "Cpu"
-                },
-                {
-                  "Id": "a302012a-efe9-4e0e-9b08-674367514b7a",
-                  "Kind": "TopologyOutput",
-                  "Name": "Topology Output",
-                  "X": 400,
-                  "Y": 200,
-                  "PortType": "TopologyOutput",
-                  "PortCategory": "Parameter",
-                  "Curve": null,
-                  "ChildGraph": null,
-                  "Parameters": [
-                    {
-                      "Id": "name",
-                      "Type": "string",
-                      "Value": "Rail"
-                    }
-                  ],
-                  "GroupAsset": null,
-                  "IsPolymorphic": false,
-                  "GroupOverrides": null,
-                  "SignalKeys": null,
-                  "KindDomain": "Cpu"
                 }
               ],
-              "Connections": [
-                {
-                  "SourceNodeId": "38de2947-02e0-4068-b7e0-ed3ab90beb7b",
-                  "TargetNodeId": "02653507-1fd9-44ee-96a1-605dbcc5d757",
-                  "TargetPortId": "points",
-                  "SourcePortId": null
-                },
-                {
-                  "SourceNodeId": "02653507-1fd9-44ee-96a1-605dbcc5d757",
-                  "TargetNodeId": "a302012a-efe9-4e0e-9b08-674367514b7a",
-                  "TargetPortId": "points",
-                  "SourcePortId": null
-                }
-              ],
-              "ExposedItems": null,
-              "AutoDestroyWhenIdle": true,
-              "WarmupTime": 0,
-              "WarmupFps": 60,
-              "ResourceIdentities": null,
-              "TargetEngines": null,
-              "SortGroups": null,
-              "RenderView": null,
-              "AssetId": null
+              "Connections": []
             },
             "Parameters": null,
             "GroupAsset": null,
@@ -1154,9 +1175,9 @@
                     "KindDomain": "Cpu"
                   },
                   {
-                    "Id": "6eccae9c-ef87-4903-8451-ff635eea5864",
-                    "Kind": "ParticleTopologyLayer",
-                    "Name": "Topology Graph",
+                    "Id": "ec6a75a5-6ace-54f8-a79c-5bfcd7431dba",
+                    "Kind": "ParticleConnectLayer",
+                    "Name": "Connect",
                     "X": 0,
                     "Y": 0,
                     "PortType": "Float",
@@ -1165,86 +1186,107 @@
                     "ChildGraph": {
                       "Nodes": [
                         {
-                          "Id": "38de2947-02e0-4068-b7e0-ed3ab90beb7b",
-                          "Kind": "TopologySource",
-                          "Name": "Source",
+                          "Id": "6eccae9c-ef87-4903-8451-ff635eea5864",
+                          "Kind": "ParticleTopologyLayer",
+                          "Name": "Topology Graph",
                           "X": 0,
                           "Y": 0,
-                          "PortType": "Topology",
+                          "PortType": "Float",
                           "PortCategory": "Parameter",
                           "Curve": null,
-                          "ChildGraph": null,
+                          "ChildGraph": {
+                            "Nodes": [
+                              {
+                                "Id": "38de2947-02e0-4068-b7e0-ed3ab90beb7b",
+                                "Kind": "TopologySource",
+                                "Name": "Source",
+                                "X": 0,
+                                "Y": 0,
+                                "PortType": "Topology",
+                                "PortCategory": "Parameter",
+                                "Curve": null,
+                                "ChildGraph": null,
+                                "Parameters": null,
+                                "GroupAsset": null,
+                                "IsPolymorphic": false,
+                                "GroupOverrides": null,
+                                "SignalKeys": null,
+                                "KindDomain": "Cpu"
+                              },
+                              {
+                                "Id": "02653507-1fd9-44ee-96a1-605dbcc5d757",
+                                "Kind": "TopologyChain",
+                                "Name": "Join in birth order",
+                                "X": 0,
+                                "Y": 200,
+                                "PortType": "Topology",
+                                "PortCategory": "Parameter",
+                                "Curve": null,
+                                "ChildGraph": null,
+                                "Parameters": [],
+                                "GroupAsset": null,
+                                "IsPolymorphic": false,
+                                "GroupOverrides": null,
+                                "SignalKeys": null,
+                                "KindDomain": "Cpu"
+                              },
+                              {
+                                "Id": "a302012a-efe9-4e0e-9b08-674367514b7a",
+                                "Kind": "TopologyOutput",
+                                "Name": "Topology Output",
+                                "X": 400,
+                                "Y": 200,
+                                "PortType": "TopologyOutput",
+                                "PortCategory": "Parameter",
+                                "Curve": null,
+                                "ChildGraph": null,
+                                "Parameters": [
+                                  {
+                                    "Id": "name",
+                                    "Type": "string",
+                                    "Value": "Rail"
+                                  }
+                                ],
+                                "GroupAsset": null,
+                                "IsPolymorphic": false,
+                                "GroupOverrides": null,
+                                "SignalKeys": null,
+                                "KindDomain": "Cpu"
+                              }
+                            ],
+                            "Connections": [
+                              {
+                                "SourceNodeId": "38de2947-02e0-4068-b7e0-ed3ab90beb7b",
+                                "TargetNodeId": "02653507-1fd9-44ee-96a1-605dbcc5d757",
+                                "TargetPortId": "points",
+                                "SourcePortId": null
+                              },
+                              {
+                                "SourceNodeId": "02653507-1fd9-44ee-96a1-605dbcc5d757",
+                                "TargetNodeId": "a302012a-efe9-4e0e-9b08-674367514b7a",
+                                "TargetPortId": "points",
+                                "SourcePortId": null
+                              }
+                            ],
+                            "ExposedItems": null,
+                            "AutoDestroyWhenIdle": true,
+                            "WarmupTime": 0,
+                            "WarmupFps": 60,
+                            "ResourceIdentities": null,
+                            "TargetEngines": null,
+                            "SortGroups": null,
+                            "RenderView": null,
+                            "AssetId": null
+                          },
                           "Parameters": null,
                           "GroupAsset": null,
                           "IsPolymorphic": false,
                           "GroupOverrides": null,
                           "SignalKeys": null,
                           "KindDomain": "Cpu"
-                        },
-                        {
-                          "Id": "02653507-1fd9-44ee-96a1-605dbcc5d757",
-                          "Kind": "TopologyChain",
-                          "Name": "Join in birth order",
-                          "X": 0,
-                          "Y": 200,
-                          "PortType": "Topology",
-                          "PortCategory": "Parameter",
-                          "Curve": null,
-                          "ChildGraph": null,
-                          "Parameters": [],
-                          "GroupAsset": null,
-                          "IsPolymorphic": false,
-                          "GroupOverrides": null,
-                          "SignalKeys": null,
-                          "KindDomain": "Cpu"
-                        },
-                        {
-                          "Id": "a302012a-efe9-4e0e-9b08-674367514b7a",
-                          "Kind": "TopologyOutput",
-                          "Name": "Topology Output",
-                          "X": 400,
-                          "Y": 200,
-                          "PortType": "TopologyOutput",
-                          "PortCategory": "Parameter",
-                          "Curve": null,
-                          "ChildGraph": null,
-                          "Parameters": [
-                            {
-                              "Id": "name",
-                              "Type": "string",
-                              "Value": "Rail"
-                            }
-                          ],
-                          "GroupAsset": null,
-                          "IsPolymorphic": false,
-                          "GroupOverrides": null,
-                          "SignalKeys": null,
-                          "KindDomain": "Cpu"
                         }
                       ],
-                      "Connections": [
-                        {
-                          "SourceNodeId": "38de2947-02e0-4068-b7e0-ed3ab90beb7b",
-                          "TargetNodeId": "02653507-1fd9-44ee-96a1-605dbcc5d757",
-                          "TargetPortId": "points",
-                          "SourcePortId": null
-                        },
-                        {
-                          "SourceNodeId": "02653507-1fd9-44ee-96a1-605dbcc5d757",
-                          "TargetNodeId": "a302012a-efe9-4e0e-9b08-674367514b7a",
-                          "TargetPortId": "points",
-                          "SourcePortId": null
-                        }
-                      ],
-                      "ExposedItems": null,
-                      "AutoDestroyWhenIdle": true,
-                      "WarmupTime": 0,
-                      "WarmupFps": 60,
-                      "ResourceIdentities": null,
-                      "TargetEngines": null,
-                      "SortGroups": null,
-                      "RenderView": null,
-                      "AssetId": null
+                      "Connections": []
                     },
                     "Parameters": null,
                     "GroupAsset": null,

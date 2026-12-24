@@ -107,10 +107,7 @@ public static partial class ParticleSamples
                 """), GpuParticleEditorService.Json)));
         root.System(false, 0, 30, 1, [1, .2, .2, 1], pointSet: GpuEventLinks, pointSetDomain: "vertex", name: GpuEventLinkEcho, size: .05);
         var pairsState = GpuPointSetState("pairs", 8, "@Lifetime = 1;", "@Velocity = float3(0, 0, 0);");
-        pairsState = pairsState with
-        {
-            Program = GpuConstraintSamples.CreateSnap() with { Resources = pairsState.Program.Resources, Flow = pairsState.Program.Flow }
-        };
+        var snap = GpuConstraintSamples.CreateSnap() with { Resources = pairsState.Program.Resources, Flow = pairsState.Program.Flow };
         var pairs = root.AddChild("GpuParticle", GpuEventPairs, new GraphSnapshot([ParticleEmission.Create(Guid.NewGuid(), 0, 8)], []),
             (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(pairsState, GpuParticleEditorService.Json)));
         root.SetParameter(pairs, TopologyLayer.ProducerParameter, "string", GpuEventPairs);
@@ -142,7 +139,7 @@ public static partial class ParticleSamples
         return graph with
         {
             Nodes = graph.Nodes.Select(node => node.Id == pairs
-                ? WithLinkTopologies(node, [(GpuConstraintSamples.Links, 0)], GpuConstraintSamples.ChainBreak, 2) : node).ToArray()
+                ? WithGpuConstraints(node, snap, [[(GpuConstraintSamples.Links, 0)]], GpuConstraintSamples.ChainBreak, 2) : node).ToArray()
         };
     }
 

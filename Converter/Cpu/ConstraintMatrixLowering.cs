@@ -5,7 +5,7 @@ namespace LiberaFx.Converter.Cpu;
 
 /// <summary>
 /// #461 The Matrix pin of a Constraint Shape (docs/design/constraint-domain.md §12). The nodes that feed it (Owner Matrix,
-/// Transform, Compose, Multiply) are authored next to the shape, in a particle's Constraint graph or the Attribute Graph. This pass
+/// Transform, Compose, Multiply) are authored next to the shape, in a Constraint card of a particle or the Attribute Graph. This pass
 /// moves them into the graph that holds the particle or the Attribute Graph, so that they are ordinary nodes of the effect to
 /// every pass after it (Owner Matrix, the place of a placed effect), and gives each such shape four rows there. The runtime reads the rows by
 /// their ids, which come from the shape's own (<see cref="Rows"/>). An effect without a wired pin is not changed.
@@ -38,9 +38,13 @@ public static class ConstraintMatrixLowering
             GraphSnapshot lowered;
             if (node.Kind == GraphLayers.AttributeKind) lowered = TakeOut(child, moved, edges, shapes);
             else if (CpuParticleSchema.IsContainer(node.Kind))
-                lowered = GraphLayers.ParticleConstraint(node) is { ChildGraph: { } cards } layer && TakeOut(cards, moved, edges, shapes) is var kept && !ReferenceEquals(kept, cards)
-                    ? child with { Nodes = child.Nodes.Select(item => item.Id == layer.Id ? item with { ChildGraph = kept } : item).ToArray() }
-                    : child;
+            {
+                var particle = node;
+                foreach (var card in ParticleConnect.Constraints(node))
+                    if (card.ChildGraph is { } cards && TakeOut(cards, moved, edges, shapes) is var kept && !ReferenceEquals(kept, cards))
+                        particle = ParticleConnect.WithGraph(particle, card.Id, kept);
+                lowered = particle.ChildGraph!;
+            }
             else lowered = Lower(child);
             if (ReferenceEquals(lowered, child)) continue;
             nodes ??= [.. graph.Nodes];

@@ -23,7 +23,22 @@ public static partial class ConstraintTests
         // The same floor, by its settings and by its matrix.
         var plain = native.Run(graph, 120);
         var placed = native.Run(WithMatrix(WithShapes(Rope(), Shape("plane")), Node("Transform", ("position", "vector3", new[] { 0, -.4, 0 }))), 120);
-        Require(plain.Zip(placed).All(pair => pair.First.All(item => Distance(item.Value, pair.Second[item.Key]) < 1e-5)), "A Transform places the shape.");
+        // The Transform's -0.4 is a float, the setting's a double: 3e-8 m at the first touch, which grows while the rope slides.
+        static double Apart(List<Dictionary<ulong, double[]>> one, List<Dictionary<ulong, double[]>> other) =>
+            one.Zip(other).Max(pair => pair.First.Max(item => Distance(item.Value, pair.Second[item.Key])));
+        Require(Apart(plain, placed) < 1e-4, $"A Transform places the shape ({Apart(plain, placed):E1} m).");
+
+        // In the second Constraint of a Connect (#469): the same floor by its settings and by its matrix.
+        var second = native.Run(WithSecond(Rope(), [Shape("plane", ("offset", "float", -.4))]), 120);
+        var moved = native.Run(EditConnect(WithSecond(Rope(), [Shape("plane")]), system =>
+        {
+            var card = ParticleConnect.Constraints(system).Last();
+            var (cards, matrix) = (card.ChildGraph!, Node("Transform", ("position", "vector3", new[] { 0, -.4, 0 })));
+            var shape = cards.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == CpuParticleCompilation.ConstraintShapeKind);
+            return ParticleConnect.WithGraph(system, card.Id, new([.. cards.Nodes, matrix], [.. cards.Connections, new(matrix.Id, shape.Id, "matrix", "value")]));
+        }), 120);
+        Require(second[^1].Values.Any(position => position[1] < -.39) && Apart(second, moved) < 1e-4,
+            $"A Matrix places a shape of any Constraint of the particle ({Apart(second, moved):E1} m).");
 
         // The floor follows the owner: it goes up from below and lifts the rope, and with friction it takes the rope along.
         var follows = WithMatrix(WithShapes(EditSolver(Rope(), ("collideFriction", "float", .9)), Shape("plane", ("offset", "float", -.4))), Node("OwnerMatrix"));
@@ -49,7 +64,7 @@ public static partial class ConstraintTests
 
         // In the editor: a matrix node goes into the Constraint graph and connects to the pin.
         var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
-        workspace.InitializeFromSnapshot(WithoutLayer(Rope()));
+        workspace.InitializeFromSnapshot(EditConnect(Rope(), system => ParticleConnect.Remove(system, ParticleConnect.Constraints(system).Single().Id)));
         workspace.EnterParticleConstraint([], workspace.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Definition.Kind)).Id);
         var shape = workspace.CreateNode(new GraphNodeKind("CpuParticleConstraintShape"));
         var owner = workspace.CreateNode(new GraphNodeKind("OwnerMatrix"));

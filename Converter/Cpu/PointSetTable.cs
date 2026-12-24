@@ -653,7 +653,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
                 {
                     TopologyRoute = torn with
                     {
-                        Torn = sets[index].TopologyBranch < 0 && (torn.PointSet >= 0 ? sets[torn.PointSet].Constraint?.Tears(joined) == true : torn.Torn)
+                        Tear = sets[index].TopologyBranch >= 0 ? 0 : torn.PointSet < 0 ? torn.Tear : sets[torn.PointSet].Constraint?.Tears(joined) == true ? 1u : 0u
                     }
                 };
         // #193 Broken links: the Constraint they come from (a set's card is known only now).
@@ -858,21 +858,11 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
         if (systems.Length == 0)
             throw new InvalidDataException($"Point Set '{set.Name}' reads the broken links of '{source}', which is not a particle system or a Point Set of this effect.");
         if (systems.Length > 1) throw new InvalidDataException($"Point Set '{set.Name}': more than one particle system is named '{source}'. Rename one.");
-        if (Services.Gpu.GpuPointSetSources.IsGpuSystem(systems[0]))
-        {
-            // A GPU system's Constraint is a section of its program; a fluid has none.
-            var constraints = Services.Gpu.GpuParticleEditorService.IsFluid(systems[0].Kind) ? null
-                : Services.Gpu.GpuParticleEditorService.ReadState(systems[0]).Program.Constraints;
-            if (constraints is null)
-                throw new InvalidDataException($"Point Set '{set.Name}' reads the broken links of '{source}', which has no Constraint. Add the Constraints section to its GPU program.");
-            if (constraints.BreakStretch == 0)
-                throw new InvalidDataException($"Point Set '{set.Name}' reads the broken links of '{source}', but its Constraints section never breaks a link. Set Break Stretch above 1.");
-            return set with { ParticleSystem = source };
-        }
-        var solver = CpuParticleCompilation.FindConstraintSolver(systems[0])
-            ?? throw new InvalidDataException($"Point Set '{set.Name}' reads the broken links of '{source}', which has no Constraint. Put a Constraint Solver in its Update.");
-        if (EffectiveValue(solver, "breakStretch") is { ValueKind: System.Text.Json.JsonValueKind.Number } stretch && stretch.GetDouble() == 0)
-            throw new InvalidDataException($"Point Set '{set.Name}' reads the broken links of '{source}', but its Constraint Solver never breaks a link. Set Break Stretch above 1.");
+        var solvers = ParticleConnect.Constraints(systems[0]).Select(ParticleConnect.Solver).OfType<GraphNodeSnapshot>().ToArray();
+        if (solvers.Length == 0)
+            throw new InvalidDataException($"Point Set '{set.Name}' reads the broken links of '{source}', which has no Constraint. Add a Constraint to its Connect.");
+        if (!solvers.Any(CpuParticleCompilation.Breaks))
+            throw new InvalidDataException($"Point Set '{set.Name}' reads the broken links of '{source}', but its Constraints never break a link. Set Break Stretch above 1.");
         return set with { ParticleSystem = source };
     }
 

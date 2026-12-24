@@ -31,9 +31,7 @@ PLACE_NAMES = {
 }
 INTERNAL_PREFIXES = ("MatrixRuntime", "LifecycleRuntime", "LogicRuntime", "MathRuntime", "VariableRuntime", "GameIoRuntime", "TemporalPrevious",
                      # What Point Set nodes lower to.
-                     "CpuParticlePointSetRuntime", "CpuParticleLocationRuntime", "CpuParticleEmitterRuntime",
-                     # What the Constraint Solver lowers to.
-                     "CpuParticleConstraintRuntime")
+                     "CpuParticlePointSetRuntime", "CpuParticleLocationRuntime", "CpuParticleEmitterRuntime")
 INTERNAL_KINDS = {"FinishStateActive", "FinishStateTime", "FinishStateProgress", "RuntimeEffectAge", "RealEffectAge", "RealInstanceAge", "RealDeltaTime",
                   "CpuParticleNeighborScalar", "CpuParticleNeighborVec3", "CpuParticleNeighborBool",
                   "CpuParticleReadByIdScalar", "CpuParticleReadByIdVec2", "CpuParticleReadByIdVec3", "CpuParticleReadByIdColor",
@@ -41,7 +39,7 @@ INTERNAL_KINDS = {"FinishStateActive", "FinishStateTime", "FinishStateProgress",
                   # Unreleased until its Break-segment semantics pass review.
                   "CpuParticlePathPosition",
                   # Graph containers of the file's cards and a particle's Topology and Constraint graphs, not placeable nodes.
-                  "FieldLayer", "TopologyLayer", "AttributeLayer", "ParticleTopologyLayer", "ParticleConstraintLayer", "LocalFieldLayer",
+                  "FieldLayer", "TopologyLayer", "AttributeLayer", "ParticleConnectLayer", "ParticleTopologyLayer", "ParticleConstraintLayer", "LocalFieldLayer",
                   "LocalTopologyLayer", "PreviewMotionLayer"}
 
 OPERATIONS = {

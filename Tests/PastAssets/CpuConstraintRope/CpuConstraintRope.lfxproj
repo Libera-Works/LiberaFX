@@ -1010,9 +1010,9 @@
             "KindDomain": "Cpu"
           },
           {
-            "Id": "e8b07a2a-bab1-4207-9911-8c4e89449f1c",
-            "Kind": "ParticleTopologyLayer",
-            "Name": "Topology Graph",
+            "Id": "816bb871-b287-5f8c-b23f-f2c6c1bda6bd",
+            "Kind": "ParticleConnectLayer",
+            "Name": "Connect",
             "X": 0,
             "Y": 0,
             "PortType": "Float",
@@ -1021,15 +1021,103 @@
             "ChildGraph": {
               "Nodes": [
                 {
-                  "Id": "e1e3562f-9478-409f-9f4e-d90881160b83",
-                  "Kind": "TopologySource",
-                  "Name": "Source",
+                  "Id": "e8b07a2a-bab1-4207-9911-8c4e89449f1c",
+                  "Kind": "ParticleTopologyLayer",
+                  "Name": "Topology Graph",
                   "X": 0,
                   "Y": 0,
-                  "PortType": "Topology",
+                  "PortType": "Float",
                   "PortCategory": "Parameter",
                   "Curve": null,
-                  "ChildGraph": null,
+                  "ChildGraph": {
+                    "Nodes": [
+                      {
+                        "Id": "e1e3562f-9478-409f-9f4e-d90881160b83",
+                        "Kind": "TopologySource",
+                        "Name": "Source",
+                        "X": 0,
+                        "Y": 0,
+                        "PortType": "Topology",
+                        "PortCategory": "Parameter",
+                        "Curve": null,
+                        "ChildGraph": null,
+                        "Parameters": null,
+                        "GroupAsset": null,
+                        "IsPolymorphic": false,
+                        "GroupOverrides": null,
+                        "SignalKeys": null,
+                        "KindDomain": "Cpu"
+                      },
+                      {
+                        "Id": "b5a60caa-28d8-402b-a885-afc5a203bc71",
+                        "Kind": "TopologyChain",
+                        "Name": "Join in birth order",
+                        "X": 0,
+                        "Y": 200,
+                        "PortType": "Topology",
+                        "PortCategory": "Parameter",
+                        "Curve": null,
+                        "ChildGraph": null,
+                        "Parameters": [],
+                        "GroupAsset": null,
+                        "IsPolymorphic": false,
+                        "GroupOverrides": null,
+                        "SignalKeys": null,
+                        "KindDomain": "Cpu"
+                      },
+                      {
+                        "Id": "3c037b78-2e3d-4227-a566-715776b5266c",
+                        "Kind": "TopologyOutput",
+                        "Name": "Rope links",
+                        "X": 400,
+                        "Y": 200,
+                        "PortType": "TopologyOutput",
+                        "PortCategory": "Parameter",
+                        "Curve": null,
+                        "ChildGraph": null,
+                        "Parameters": [
+                          {
+                            "Id": "name",
+                            "Type": "string",
+                            "Value": "Rope links"
+                          }
+                        ],
+                        "GroupAsset": null,
+                        "IsPolymorphic": false,
+                        "GroupOverrides": null,
+                        "SignalKeys": null,
+                        "KindDomain": "Cpu"
+                      }
+                    ],
+                    "Connections": [
+                      {
+                        "SourceNodeId": "e1e3562f-9478-409f-9f4e-d90881160b83",
+                        "TargetNodeId": "b5a60caa-28d8-402b-a885-afc5a203bc71",
+                        "TargetPortId": "points",
+                        "SourcePortId": null
+                      },
+                      {
+                        "SourceNodeId": "b5a60caa-28d8-402b-a885-afc5a203bc71",
+                        "TargetNodeId": "3c037b78-2e3d-4227-a566-715776b5266c",
+                        "TargetPortId": "points",
+                        "SourcePortId": null
+                      }
+                    ],
+                    "ExposedItems": null,
+                    "AutoDestroyWhenIdle": true,
+                    "WarmupTime": 0,
+                    "WarmupFps": 60,
+                    "FixedStepRate": 0,
+                    "FixedStepMaxSteps": 4,
+                    "PreviewRange": null,
+                    "PreviewMotion": null,
+                    "ResourceIdentities": null,
+                    "TargetEngines": null,
+                    "SortGroups": null,
+                    "RenderView": null,
+                    "AssetId": null,
+                    "EndWhenIdle": false
+                  },
                   "Parameters": null,
                   "GroupAsset": null,
                   "IsPolymorphic": false,
@@ -1038,74 +1126,65 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "b5a60caa-28d8-402b-a885-afc5a203bc71",
-                  "Kind": "TopologyChain",
-                  "Name": "Join in birth order",
+                  "Id": "f1f4de5c-a4d9-37e6-db08-f00e61ce6602",
+                  "Kind": "ParticleConstraintLayer",
+                  "Name": "Constraint",
                   "X": 0,
-                  "Y": 200,
-                  "PortType": "Topology",
+                  "Y": 0,
+                  "PortType": "Float",
                   "PortCategory": "Parameter",
                   "Curve": null,
-                  "ChildGraph": null,
-                  "Parameters": [],
+                  "ChildGraph": {
+                    "Nodes": [
+                      {
+                        "Id": "409c5e44-d334-402d-b25e-d5b00080fe1c",
+                        "Kind": "CpuParticleConstraintSolver",
+                        "Name": "Rope solver",
+                        "X": 2000,
+                        "Y": 0,
+                        "PortType": "ConstraintSolver",
+                        "PortCategory": "Parameter",
+                        "Curve": null,
+                        "ChildGraph": null,
+                        "Parameters": [
+                          {
+                            "Id": "stretchTopology",
+                            "Type": "string",
+                            "Value": "Rope links"
+                          },
+                          {
+                            "Id": "iterations",
+                            "Type": "int",
+                            "Value": 16
+                          },
+                          {
+                            "Id": "substeps",
+                            "Type": "int",
+                            "Value": 2
+                          },
+                          {
+                            "Id": "damping",
+                            "Type": "float",
+                            "Value": 0.005
+                          }
+                        ],
+                        "GroupAsset": null,
+                        "IsPolymorphic": false,
+                        "GroupOverrides": null,
+                        "SignalKeys": null,
+                        "KindDomain": "Cpu"
+                      }
+                    ],
+                    "Connections": []
+                  },
+                  "Parameters": null,
                   "GroupAsset": null,
                   "IsPolymorphic": false,
                   "GroupOverrides": null,
-                  "SignalKeys": null,
-                  "KindDomain": "Cpu"
-                },
-                {
-                  "Id": "3c037b78-2e3d-4227-a566-715776b5266c",
-                  "Kind": "TopologyOutput",
-                  "Name": "Rope links",
-                  "X": 400,
-                  "Y": 200,
-                  "PortType": "TopologyOutput",
-                  "PortCategory": "Parameter",
-                  "Curve": null,
-                  "ChildGraph": null,
-                  "Parameters": [
-                    {
-                      "Id": "name",
-                      "Type": "string",
-                      "Value": "Rope links"
-                    }
-                  ],
-                  "GroupAsset": null,
-                  "IsPolymorphic": false,
-                  "GroupOverrides": null,
-                  "SignalKeys": null,
-                  "KindDomain": "Cpu"
+                  "SignalKeys": null
                 }
               ],
-              "Connections": [
-                {
-                  "SourceNodeId": "e1e3562f-9478-409f-9f4e-d90881160b83",
-                  "TargetNodeId": "b5a60caa-28d8-402b-a885-afc5a203bc71",
-                  "TargetPortId": "points",
-                  "SourcePortId": null
-                },
-                {
-                  "SourceNodeId": "b5a60caa-28d8-402b-a885-afc5a203bc71",
-                  "TargetNodeId": "3c037b78-2e3d-4227-a566-715776b5266c",
-                  "TargetPortId": "points",
-                  "SourcePortId": null
-                }
-              ],
-              "ExposedItems": null,
-              "AutoDestroyWhenIdle": true,
-              "WarmupTime": 0,
-              "WarmupFps": 60,
-              "FixedStepRate": 0,
-              "FixedStepMaxSteps": 4,
-              "PreviewRange": null,
-              "PreviewMotion": null,
-              "ResourceIdentities": null,
-              "TargetEngines": null,
-              "SortGroups": null,
-              "RenderView": null,
-              "AssetId": null,
-              "EndWhenIdle": false
+              "Connections": []
             },
             "Parameters": null,
             "GroupAsset": null,
@@ -1275,64 +1354,6 @@
             "GroupOverrides": null,
             "SignalKeys": null,
             "KindDomain": "Cpu"
-          },
-          {
-            "Id": "f1f4de5c-a4d9-37e6-db08-f00e61ce6602",
-            "Kind": "ParticleConstraintLayer",
-            "Name": "Constraint",
-            "X": 0,
-            "Y": 0,
-            "PortType": "Float",
-            "PortCategory": "Parameter",
-            "Curve": null,
-            "ChildGraph": {
-              "Nodes": [
-                {
-                  "Id": "409c5e44-d334-402d-b25e-d5b00080fe1c",
-                  "Kind": "CpuParticleConstraintSolver",
-                  "Name": "Rope solver",
-                  "X": 2000,
-                  "Y": 0,
-                  "PortType": "ConstraintSolver",
-                  "PortCategory": "Parameter",
-                  "Curve": null,
-                  "ChildGraph": null,
-                  "Parameters": [
-                    {
-                      "Id": "stretchTopology",
-                      "Type": "string",
-                      "Value": "Rope links"
-                    },
-                    {
-                      "Id": "iterations",
-                      "Type": "int",
-                      "Value": 16
-                    },
-                    {
-                      "Id": "substeps",
-                      "Type": "int",
-                      "Value": 2
-                    },
-                    {
-                      "Id": "damping",
-                      "Type": "float",
-                      "Value": 0.005
-                    }
-                  ],
-                  "GroupAsset": null,
-                  "IsPolymorphic": false,
-                  "GroupOverrides": null,
-                  "SignalKeys": null,
-                  "KindDomain": "Cpu"
-                }
-              ],
-              "Connections": []
-            },
-            "Parameters": null,
-            "GroupAsset": null,
-            "IsPolymorphic": false,
-            "GroupOverrides": null,
-            "SignalKeys": null
           }
         ],
         "Connections": [
@@ -2504,9 +2525,9 @@
                     "KindDomain": "Cpu"
                   },
                   {
-                    "Id": "e8b07a2a-bab1-4207-9911-8c4e89449f1c",
-                    "Kind": "ParticleTopologyLayer",
-                    "Name": "Topology Graph",
+                    "Id": "816bb871-b287-5f8c-b23f-f2c6c1bda6bd",
+                    "Kind": "ParticleConnectLayer",
+                    "Name": "Connect",
                     "X": 0,
                     "Y": 0,
                     "PortType": "Float",
@@ -2515,15 +2536,103 @@
                     "ChildGraph": {
                       "Nodes": [
                         {
-                          "Id": "e1e3562f-9478-409f-9f4e-d90881160b83",
-                          "Kind": "TopologySource",
-                          "Name": "Source",
+                          "Id": "e8b07a2a-bab1-4207-9911-8c4e89449f1c",
+                          "Kind": "ParticleTopologyLayer",
+                          "Name": "Topology Graph",
                           "X": 0,
                           "Y": 0,
-                          "PortType": "Topology",
+                          "PortType": "Float",
                           "PortCategory": "Parameter",
                           "Curve": null,
-                          "ChildGraph": null,
+                          "ChildGraph": {
+                            "Nodes": [
+                              {
+                                "Id": "e1e3562f-9478-409f-9f4e-d90881160b83",
+                                "Kind": "TopologySource",
+                                "Name": "Source",
+                                "X": 0,
+                                "Y": 0,
+                                "PortType": "Topology",
+                                "PortCategory": "Parameter",
+                                "Curve": null,
+                                "ChildGraph": null,
+                                "Parameters": null,
+                                "GroupAsset": null,
+                                "IsPolymorphic": false,
+                                "GroupOverrides": null,
+                                "SignalKeys": null,
+                                "KindDomain": "Cpu"
+                              },
+                              {
+                                "Id": "b5a60caa-28d8-402b-a885-afc5a203bc71",
+                                "Kind": "TopologyChain",
+                                "Name": "Join in birth order",
+                                "X": 0,
+                                "Y": 200,
+                                "PortType": "Topology",
+                                "PortCategory": "Parameter",
+                                "Curve": null,
+                                "ChildGraph": null,
+                                "Parameters": [],
+                                "GroupAsset": null,
+                                "IsPolymorphic": false,
+                                "GroupOverrides": null,
+                                "SignalKeys": null,
+                                "KindDomain": "Cpu"
+                              },
+                              {
+                                "Id": "3c037b78-2e3d-4227-a566-715776b5266c",
+                                "Kind": "TopologyOutput",
+                                "Name": "Rope links",
+                                "X": 400,
+                                "Y": 200,
+                                "PortType": "TopologyOutput",
+                                "PortCategory": "Parameter",
+                                "Curve": null,
+                                "ChildGraph": null,
+                                "Parameters": [
+                                  {
+                                    "Id": "name",
+                                    "Type": "string",
+                                    "Value": "Rope links"
+                                  }
+                                ],
+                                "GroupAsset": null,
+                                "IsPolymorphic": false,
+                                "GroupOverrides": null,
+                                "SignalKeys": null,
+                                "KindDomain": "Cpu"
+                              }
+                            ],
+                            "Connections": [
+                              {
+                                "SourceNodeId": "e1e3562f-9478-409f-9f4e-d90881160b83",
+                                "TargetNodeId": "b5a60caa-28d8-402b-a885-afc5a203bc71",
+                                "TargetPortId": "points",
+                                "SourcePortId": null
+                              },
+                              {
+                                "SourceNodeId": "b5a60caa-28d8-402b-a885-afc5a203bc71",
+                                "TargetNodeId": "3c037b78-2e3d-4227-a566-715776b5266c",
+                                "TargetPortId": "points",
+                                "SourcePortId": null
+                              }
+                            ],
+                            "ExposedItems": null,
+                            "AutoDestroyWhenIdle": true,
+                            "WarmupTime": 0,
+                            "WarmupFps": 60,
+                            "FixedStepRate": 0,
+                            "FixedStepMaxSteps": 4,
+                            "PreviewRange": null,
+                            "PreviewMotion": null,
+                            "ResourceIdentities": null,
+                            "TargetEngines": null,
+                            "SortGroups": null,
+                            "RenderView": null,
+                            "AssetId": null,
+                            "EndWhenIdle": false
+                          },
                           "Parameters": null,
                           "GroupAsset": null,
                           "IsPolymorphic": false,
@@ -2532,74 +2641,65 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "b5a60caa-28d8-402b-a885-afc5a203bc71",
-                          "Kind": "TopologyChain",
-                          "Name": "Join in birth order",
+                          "Id": "f1f4de5c-a4d9-37e6-db08-f00e61ce6602",
+                          "Kind": "ParticleConstraintLayer",
+                          "Name": "Constraint",
                           "X": 0,
-                          "Y": 200,
-                          "PortType": "Topology",
+                          "Y": 0,
+                          "PortType": "Float",
                           "PortCategory": "Parameter",
                           "Curve": null,
-                          "ChildGraph": null,
-                          "Parameters": [],
+                          "ChildGraph": {
+                            "Nodes": [
+                              {
+                                "Id": "409c5e44-d334-402d-b25e-d5b00080fe1c",
+                                "Kind": "CpuParticleConstraintSolver",
+                                "Name": "Rope solver",
+                                "X": 2000,
+                                "Y": 0,
+                                "PortType": "ConstraintSolver",
+                                "PortCategory": "Parameter",
+                                "Curve": null,
+                                "ChildGraph": null,
+                                "Parameters": [
+                                  {
+                                    "Id": "stretchTopology",
+                                    "Type": "string",
+                                    "Value": "Rope links"
+                                  },
+                                  {
+                                    "Id": "iterations",
+                                    "Type": "int",
+                                    "Value": 16
+                                  },
+                                  {
+                                    "Id": "substeps",
+                                    "Type": "int",
+                                    "Value": 2
+                                  },
+                                  {
+                                    "Id": "damping",
+                                    "Type": "float",
+                                    "Value": 0.005
+                                  }
+                                ],
+                                "GroupAsset": null,
+                                "IsPolymorphic": false,
+                                "GroupOverrides": null,
+                                "SignalKeys": null,
+                                "KindDomain": "Cpu"
+                              }
+                            ],
+                            "Connections": []
+                          },
+                          "Parameters": null,
                           "GroupAsset": null,
                           "IsPolymorphic": false,
                           "GroupOverrides": null,
-                          "SignalKeys": null,
-                          "KindDomain": "Cpu"
-                        },
-                        {
-                          "Id": "3c037b78-2e3d-4227-a566-715776b5266c",
-                          "Kind": "TopologyOutput",
-                          "Name": "Rope links",
-                          "X": 400,
-                          "Y": 200,
-                          "PortType": "TopologyOutput",
-                          "PortCategory": "Parameter",
-                          "Curve": null,
-                          "ChildGraph": null,
-                          "Parameters": [
-                            {
-                              "Id": "name",
-                              "Type": "string",
-                              "Value": "Rope links"
-                            }
-                          ],
-                          "GroupAsset": null,
-                          "IsPolymorphic": false,
-                          "GroupOverrides": null,
-                          "SignalKeys": null,
-                          "KindDomain": "Cpu"
+                          "SignalKeys": null
                         }
                       ],
-                      "Connections": [
-                        {
-                          "SourceNodeId": "e1e3562f-9478-409f-9f4e-d90881160b83",
-                          "TargetNodeId": "b5a60caa-28d8-402b-a885-afc5a203bc71",
-                          "TargetPortId": "points",
-                          "SourcePortId": null
-                        },
-                        {
-                          "SourceNodeId": "b5a60caa-28d8-402b-a885-afc5a203bc71",
-                          "TargetNodeId": "3c037b78-2e3d-4227-a566-715776b5266c",
-                          "TargetPortId": "points",
-                          "SourcePortId": null
-                        }
-                      ],
-                      "ExposedItems": null,
-                      "AutoDestroyWhenIdle": true,
-                      "WarmupTime": 0,
-                      "WarmupFps": 60,
-                      "FixedStepRate": 0,
-                      "FixedStepMaxSteps": 4,
-                      "PreviewRange": null,
-                      "PreviewMotion": null,
-                      "ResourceIdentities": null,
-                      "TargetEngines": null,
-                      "SortGroups": null,
-                      "RenderView": null,
-                      "AssetId": null,
-                      "EndWhenIdle": false
+                      "Connections": []
                     },
                     "Parameters": null,
                     "GroupAsset": null,
@@ -2769,64 +2869,6 @@
                     "GroupOverrides": null,
                     "SignalKeys": null,
                     "KindDomain": "Cpu"
-                  },
-                  {
-                    "Id": "f1f4de5c-a4d9-37e6-db08-f00e61ce6602",
-                    "Kind": "ParticleConstraintLayer",
-                    "Name": "Constraint",
-                    "X": 0,
-                    "Y": 0,
-                    "PortType": "Float",
-                    "PortCategory": "Parameter",
-                    "Curve": null,
-                    "ChildGraph": {
-                      "Nodes": [
-                        {
-                          "Id": "409c5e44-d334-402d-b25e-d5b00080fe1c",
-                          "Kind": "CpuParticleConstraintSolver",
-                          "Name": "Rope solver",
-                          "X": 2000,
-                          "Y": 0,
-                          "PortType": "ConstraintSolver",
-                          "PortCategory": "Parameter",
-                          "Curve": null,
-                          "ChildGraph": null,
-                          "Parameters": [
-                            {
-                              "Id": "stretchTopology",
-                              "Type": "string",
-                              "Value": "Rope links"
-                            },
-                            {
-                              "Id": "iterations",
-                              "Type": "int",
-                              "Value": 16
-                            },
-                            {
-                              "Id": "substeps",
-                              "Type": "int",
-                              "Value": 2
-                            },
-                            {
-                              "Id": "damping",
-                              "Type": "float",
-                              "Value": 0.005
-                            }
-                          ],
-                          "GroupAsset": null,
-                          "IsPolymorphic": false,
-                          "GroupOverrides": null,
-                          "SignalKeys": null,
-                          "KindDomain": "Cpu"
-                        }
-                      ],
-                      "Connections": []
-                    },
-                    "Parameters": null,
-                    "GroupAsset": null,
-                    "IsPolymorphic": false,
-                    "GroupOverrides": null,
-                    "SignalKeys": null
                   }
                 ],
                 "Connections": [

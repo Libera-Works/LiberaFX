@@ -77,7 +77,7 @@ public static class GraphValidator
                 throw new InvalidDataException("Group boundary nodes must be directly inside a Graph Group.");
             if (node is not null && node.PortType == "Signal" && CpuParticleSchema.IsConstraintCard(node.Kind))
                 throw new InvalidDataException($"'{node.Name}' was saved in a particle's Update stage. It cannot be read any more: " +
-                    "delete it there, and make the constraint again in the particle's Constraint graph.");
+                    "delete it there, and make the constraint again in a Constraint card of the particle's Connect.");
             if (node is null || node.Id == Guid.Empty || !allIds.Add(node.Id) ||
                 string.IsNullOrWhiteSpace(node.Name) || !double.IsFinite(node.X) || !double.IsFinite(node.Y) ||
                 !definitions.TryGetValue(node.Kind, out var definition) ||

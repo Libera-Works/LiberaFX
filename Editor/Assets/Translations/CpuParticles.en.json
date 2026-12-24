@@ -97,7 +97,7 @@
   "Cpu.Texture.White": "White square",
   "Cpu.Texture.RadialGlow": "Radial glow",
   "Cpu.Flow.Title": "CPU Particle Flow",
-  "Cpu.Flow.Summary": "Emission → Spawn → Update → Constraint → Topology → Renderers, in this fixed order. Each card opens an ordinary graph or the Inspector.",
+  "Cpu.Flow.Summary": "Emission → Spawn → Update → Connect → Renderers, in this fixed order. Each card opens an ordinary graph or the Inspector.",
   "Cpu.Flow.Spawn": "Spawn",
   "Cpu.Flow.SpawnDetail": "Runs once when each particle is born. Set its initial position, velocity, color, size and life.",
   "Cpu.Flow.Update": "Update",

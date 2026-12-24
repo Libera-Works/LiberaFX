@@ -82,7 +82,7 @@ public sealed class GpuParticleMcpTools
             "fluid-settings", "fluid-renderer", "fluid-output",
             "fluid-force-add", "fluid-force-update", "fluid-force-remove", "fluid-consumer-bind", "fluid-consumer-remove",
             "fluid3d-settings", "resource-plan", "resource-plan-reset", "attribute-add", "attribute-rename", "attribute-remove",
-            "constraints", "constraints-remove", "group-add" },
+            "group-add" },
         billboardMaterials = new[] { "builtin:default-sprite-alpha" },
         builtinTextures = new[] { "builtin:white" },
         editSchema = new
@@ -103,31 +103,17 @@ public sealed class GpuParticleMcpTools
             generatedResource = "{producerNodeId,outputId}; replaces assetPath for a same-scope generated source",
             automaticPlane = "null=automatic, true=on, false=off",
             generatedConsumer = "{targetNodeId,parameterId,outputId} for fluid-consumer-bind/remove",
-            fluidForce = "{id,kind,x,y,strength,frequency,seed,octaves,roughness,animationSpeed,inputA?,inputB?}; inputs refer to earlier node IDs",
-            constraints = "Full GpuConstraintSettings for the constraints action (see constraints.settings); constraints-remove takes nothing"
+            fluidForce = "{id,kind,x,y,strength,frequency,seed,octaves,roughness,animationSpeed,inputA?,inputB?}; inputs refer to earlier node IDs"
         },
         constraints = new
         {
-            summary = "Constraints (#108, #193): an XPBD distance solver that runs after Update and before rendering. Its links come from Topology: " +
-                "stretchTopology (required) and bendTopology (optional) name ◆ topologies in this GPU particle's Topology Graph whose Source is this particle " +
-                "(Chain, Spatial, Shortest Path, Propagation or Custom Topology; not Trail or Radial; a Merge builds each branch, at most 8 topologies per system with Ribbon renderers and Topology Points). " +
-                "The topology built at the end of a step links the next step (the same one-step delay as CPU particles). A link keeps its rest length while the topology gives it, " +
-                "takes it in the first step both ends are alive (after that step's Update), is forgotten when the topology drops it, and stays broken while both ends live.",
-            settings = new GpuConstraintSettings { StretchTopology = GpuConstraintSamples.Links },
-            pins = $"Declare and write {GpuConstraints.InvMassAttribute} (Float) in Spawn: 0 (or negative / non-finite) = pinned, 1 = free (default; the constraints action declares it). Scale forces by it to keep pins still. " +
-                "Only particles with a live link are solved and damped; unlinked or fully broken ones keep their Update position and velocity, as on CPU.",
-            attributes = $"Optional Float attributes: {GpuConstraints.RestScaleAttribute} (read; a link's rest length × the mean of its ends' RestScale) and " +
-                $"{GpuConstraints.TensionAttribute} (written after each step: the largest |length / rest - 1| over the particle's live links, 0 without one).",
-            bend = "bendTopology links with bendCompliance (e.g. a Custom Topology joining particles two apart); a pair in both topologies is a Stretch link.",
-            shapes = $"shapes: Constraint Shapes, at most {ConstraintShapes.Maximum}, that hold linked particles in every iteration, in their order: " +
-                "{ shape: \"plane\", normal, offset }, { shape: \"sphere\", center, radius, inside } or { shape: \"box\", center, halfSize, inside } (metres; inside true keeps particles in it). " +
-                "collideRadius (>= 0, metres kept from every surface) and collideFriction (0-1, the share of its sliding a resting particle loses a step) count for all of them.",
-            shapeSettings = new ConstraintShapeSettings(),
-            breaking = "breakStretch 0 never breaks; > 1 breaks a link for good when its length exceeds rest × breakStretch.",
-            velocity = "After the solve every bound particle gets velocity = (position - position before Update) / dt × (1 - damping).",
-            limits = "iterations 1-32, substeps 1-8, compliance and bendCompliance >= 0, damping 0-1, at most 8 links per particle (more are dropped, the lowest partner ids kept). Attributes starting with __Constraint are reserved.",
-            cost = "particles × 8 links × iterations × substeps per step plus the link topologies' builds; gpu_compile metadata.constraints carries the lowered offsets.",
-            engines = "Unreal, Godot and Unity run it with the GpuConstraint shader module (Begin, Solve, Finish, then Reset / Gather / Link over the link topologies)."
+            summary = "Ropes and cloth (#108, #469): a Constraint card in the particle's stage Connect (libera_graph_particle_connect add kind constraint, then libera_graph_enter with the cardId), " +
+                "the same card, nodes and rules as on a CPU Particle: Constraint Shapes above one Constraint Solver, which links with a ◆ of a Topology card above it. gpu_edit has no action for it.",
+            pins = $"The first Constraint declares {GpuConstraints.InvMassAttribute} (Float). Write it in Spawn: 0 (or negative / non-finite) = pinned, 1 = free (default). Scale forces by it to keep pins still.",
+            attributes = $"Optional Float attributes, one each a particle: {GpuConstraints.RestScaleAttribute} (read; a link's rest length × the mean of its ends' RestScale) and " +
+                $"{GpuConstraints.TensionAttribute} (written after each step: the largest |length / rest - 1| over the live links of all Constraints, 0 without one). Attributes starting with {GpuConstraints.ReservedPrefix} are reserved.",
+            limits = $"At most 8 links a particle and Constraint (more are dropped, the lowest partner ids kept), and at most 8 topologies a system: Ribbon renderers, Topology Points and the link topologies of its Constraints (one a merged branch). Not together with GPU Event Spawn.",
+            cost = "For each Constraint particles × 8 links × iterations × substeps a step, plus the builds of its link topologies; gpu_compile metadata.constraints lists them with the lowered offsets."
         },
         fields = new
         {

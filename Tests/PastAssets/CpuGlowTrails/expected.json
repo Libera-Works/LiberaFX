@@ -2,7 +2,7 @@
   "asset": "CpuGlowTrails",
   "load": {
     "problems": [],
-    "nodes": 93,
+    "nodes": 94,
     "connections": 89,
     "historyEntries": 1
   },
@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 43336,
-    "packageSha256": "2de94e79574cd440f4bf9368b68a1bb927b932e9308a94a0cbc276aa0d1e8372"
+    "packageBytes": 40632,
+    "packageSha256": "8556fcb9b9ffa364cc7ad13055d2885e83d91409c73cd707cb88c4149ad43645"
   },
   "play": {
     "step": "1/60",

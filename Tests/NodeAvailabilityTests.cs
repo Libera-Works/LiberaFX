@@ -422,7 +422,7 @@ internal static class NodeAvailabilityTests
             root = GraphLayers.Ensure(root, GraphLayer.Topology, out var topology);
             root = GraphLayers.Ensure(root, GraphLayer.Attribute, out var attribute);
             root = GraphLayers.EnsureLocalField(root, out var localField);
-            var withConstraint = GraphLayers.EnsureParticleConstraint(root.Nodes.Single(node => node.Id == cpu.Id), out var constraint);
+            var withConstraint = ParticleConnect.Add(root.Nodes.Single(node => node.Id == cpu.Id), GraphLayers.ParticleConstraintKind, out var constraint);
             root = root with { Nodes = root.Nodes.Select(node => node.Id == cpu.Id ? withConstraint : node).ToArray() };
             var custom = WithRule(GraphNodeDefinition.Find(TopologyLayer.CustomKind)!);
             var points = WithRule(GraphNodeDefinition.Find(new GraphNodeKind(PointAttributeCompilation.OwnerKind))!);
@@ -456,7 +456,7 @@ internal static class NodeAvailabilityTests
                 [NodePlace.Topology] = [topology.Id],
                 [NodePlace.Attribute] = [attribute.Id],
                 [NodePlace.LocalField] = [localField.Id],
-                [NodePlace.Constraint] = [cpu.Id, constraint.Id],
+                [NodePlace.Constraint] = [cpu.Id, ParticleConnect.Stage(cpuNode)!.Id, constraint.Id],
                 [NodePlace.ProceduralTexture] = [texture.Id],
                 [NodePlace.ProceduralMaterial] = [material.Id],
                 [NodePlace.PreviewMotion] = [motion.Id],

@@ -191,7 +191,8 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
 
     private IReadOnlyList<NodeParameterChoice> TopologyChoices()
     {
-        var names = _graph.Document.TopologyNames().ToList();
+        // A Constraint of a particle's Connect links with a ◆ above it (#469).
+        var names = (_graph.ConstraintChoices(_graph.CurrentGraphPath) ?? _graph.Document.TopologyNames()).ToList();
         var current = Value.ValueKind == JsonValueKind.String ? Value.GetString() ?? "" : "";
         if (current.Length > 0 && !names.Contains(current, StringComparer.Ordinal)) names.Add(current); // kept, so it can be seen and changed
         return [new NodeParameterChoice("", LocalizationService.Shared.Get("Ribbon.TopologyNone")),

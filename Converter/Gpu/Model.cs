@@ -46,9 +46,10 @@ public sealed record GpuProgram
     public List<string>? PointSets { get; init; }
     public List<KernelGraph> Kernels { get; init; } = [];
     public List<FlowStep> Flow { get; init; } = [];
-    /// <summary>Constraint solver after Update (#108, docs/design/constraints.md); null = none.</summary>
+    /// <summary>The Constraints after Update in the order they run (#108, #469, docs/design/constraints.md), set when the effect is
+    /// compiled from the Constraint cards of the particle's stage Connect. Null while authoring.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public GpuConstraintSettings? Constraints { get; init; }
+    public IReadOnlyList<GpuConstraintSettings>? Constraints { get; init; }
 }
 public sealed record AttributeDeclaration(string Id, GpuType Type)
 {

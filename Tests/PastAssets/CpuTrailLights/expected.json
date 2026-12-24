@@ -2,7 +2,7 @@
   "asset": "CpuTrailLights",
   "load": {
     "problems": [],
-    "nodes": 96,
+    "nodes": 97,
     "connections": 86,
     "historyEntries": 1
   },
@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 37438,
-    "packageSha256": "711eff0ad3ebef9085bbb474c8e5acf59804b9fdd748cbf6f971013ea95dc58c"
+    "packageBytes": 36144,
+    "packageSha256": "77d7ac861dd40614ed7aec77de732f231566d31934c3cab0fc6fa0ec48b0e8f0"
   },
   "play": {
     "step": "1/60",

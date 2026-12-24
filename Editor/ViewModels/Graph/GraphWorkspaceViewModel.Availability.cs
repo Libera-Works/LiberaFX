@@ -132,9 +132,9 @@ public sealed partial class GraphWorkspaceViewModel
     /// <summary>#409: how many points an Interpolate node of this particle's Topology Graph makes at most.</summary>
     private IEnumerable<(Guid NodeId, string Note)> InterpolateNotes(GraphSnapshot level)
     {
-        if (!IsParticleTopologyGraph || _graphPath.Count < 2 || level.Nodes.All(node => node.Kind != TopologyLayer.InterpolateKind) ||
-            GraphAt(_document._rootSnapshot, _graphPath.Take(_graphPath.Count - 2).ToArray())?.Nodes
-                .FirstOrDefault(node => node.Id == _graphPath[^2]) is not { } particle)
+        if (!IsParticleTopologyGraph || _graphPath.Count < 3 || level.Nodes.All(node => node.Kind != TopologyLayer.InterpolateKind) ||
+            GraphAt(_document._rootSnapshot, _graphPath.Take(_graphPath.Count - 3).ToArray())?.Nodes
+                .FirstOrDefault(node => node.Id == _graphPath[^3]) is not { } particle)
             return [];
         return TopologyLayer.Interpolations(particle, level).Select(item => (item.NodeId, item.Gpu
             ? LocalizationService.Shared.Get("Topology.InterpolateNote.Gpu", item.Built, item.Pieces, item.Points, ProceduralResourceSchema.MemoryText(item.GpuBytes))

@@ -91,8 +91,9 @@ public static partial class TopologyLayer
         public string? InterpolateNode { get; init; }
         // #183 Point Order: every strip is a ring (Core's per-strip closed flag); false for the other rules.
         public bool Closed { get; init; }
-        // #193: a Constraint of the source links with this topology and can break links: the strips end at broken ones.
-        public bool Torn { get; init; }
+        // #193: the Constraints of the source that link with this topology and can break links: the strips end at broken ones.
+        // Bit k is the particle's k-th Constraint (bit 31 that one and all below); 1 for a Point Set's. 0: none.
+        public uint Tear { get; init; }
         // Custom rule: the LFTP binary (base64) of the rule graph; on GPU particles, its register packet.
         public string? Program { get; init; }
         public LiberaFx.Converter.Cpu.CustomTopologyCompilation.GpuProgram? GpuProgram { get; init; }
@@ -127,14 +128,13 @@ public static partial class TopologyLayer
     /// <summary>#183 root overview: the particle systems (any scope) that own a Topology Graph, by name.</summary>
     public static IReadOnlyList<string> TopologyGraphOwners(GraphSnapshot scope) => scope.Nodes
         .Where(node => !GraphLayers.IsLayer(node.Kind))
-        .SelectMany(node => GraphLayers.ParticleTopology(node) is not null ? [node.Name]
+        .SelectMany(node => ParticleConnect.Topologies(node).Any() ? [node.Name]
             : node.ChildGraph is { } child ? TopologyGraphOwners(child) : [])
         .ToArray();
 
-    /// <summary>Topology Output names of one particle's Topology Graph.</summary>
+    /// <summary>The ◆ names of one particle's Connect, top to bottom.</summary>
     public static IReadOnlyList<string> ParticleNames(GraphNodeSnapshot particle) =>
-        (GraphLayers.ParticleTopology(particle)?.ChildGraph?.Nodes ?? []).Where(node => node.Kind == OutputKind)
-            .Select(node => Text(node, OutputParameter)).Where(name => name.Length > 0).ToArray();
+        ParticleConnect.Topologies(particle).SelectMany(ParticleConnect.Names).ToArray();
 
     private static IEnumerable<GraphNodeSnapshot> ParticleTopologyNodes(GraphSnapshot scope) => scope.Nodes
         .Where(node => !GraphLayers.IsLayer(node.Kind))
@@ -142,7 +142,7 @@ public static partial class TopologyLayer
             : node.ChildGraph is { } child ? ParticleTopologyNodes(child) : []);
 
     /// <summary>
-    /// For compilation: each particle's Topology Graph moves into the root topology. Its
+    /// For compilation: the graph of each particle's Topology cards moves into the root topology. Its
     /// Sources take the particle's Source name (an internal one when the particle has
     /// none), so the rest of lowering sees ordinary World Topology routes.
     /// </summary>
@@ -161,14 +161,14 @@ public static partial class TopologyLayer
     }
 
     private static bool HasParticleTopology(GraphSnapshot scope) => scope.Nodes.Any(node =>
-        node.Kind == GraphLayers.ParticleTopologyKind || !GraphLayers.IsLayer(node.Kind) && node.ChildGraph is { } child && HasParticleTopology(child));
+        node.Kind == GraphLayers.ParticleTopologyKind && node.ChildGraph is { Nodes.Count: > 0 } || !GraphLayers.IsLayer(node.Kind) && node.ChildGraph is { } child && HasParticleTopology(child));
 
     private static GraphSnapshot HoistScope(GraphSnapshot scope, List<GraphNodeSnapshot> nodes, List<GraphConnectionSnapshot> connections) => scope with
     {
         Nodes = scope.Nodes.Select(node =>
         {
             if (GraphLayers.IsLayer(node.Kind) || node.ChildGraph is not { } child) return node;
-            if (GraphLayers.IsParticle(node.Kind) && GraphLayers.ParticleTopology(node) is { } container)
+            if (GraphLayers.IsParticle(node.Kind) && ParticleConnect.Topologies(node).Any(card => card.ChildGraph is { Nodes.Count: > 0 }))
             {
                 var name = Text(node, ProducerParameter);
                 var parameters = node.Parameters;
@@ -178,14 +178,18 @@ public static partial class TopologyLayer
                     parameters = [.. (parameters ?? []).Where(parameter => parameter.Id != ProducerParameter),
                         new NodeParameterSnapshot(ProducerParameter, "string", JsonSerializer.SerializeToElement(name))];
                 }
-                var local = container.ChildGraph ?? new GraphSnapshot([], []);
-                nodes.AddRange(local.Nodes.Select(item => item.Kind == SourceKind
-                    ? item with { Parameters = [.. (item.Parameters ?? []).Where(parameter => parameter.Id != SourceParameter),
-                        new NodeParameterSnapshot(SourceParameter, "string", JsonSerializer.SerializeToElement(name))] }
-                    : item));
-                connections.AddRange(local.Connections);
-                child = child with { Nodes = child.Nodes.Where(item => item.Id != container.Id).ToArray() };
-                return node with { Parameters = parameters, ChildGraph = HoistScope(child, nodes, connections) };
+                foreach (var card in ParticleConnect.Topologies(node))
+                {
+                    var local = card.ChildGraph ?? new GraphSnapshot([], []);
+                    nodes.AddRange(local.Nodes.Select(item => item.Kind == SourceKind
+                        ? item with { Parameters = [.. (item.Parameters ?? []).Where(parameter => parameter.Id != SourceParameter),
+                            new NodeParameterSnapshot(SourceParameter, "string", JsonSerializer.SerializeToElement(name))] }
+                        : item));
+                    connections.AddRange(local.Connections);
+                }
+                var rest = ParticleConnect.WithCards(node, ParticleConnect.Cards(node).Select(card =>
+                    card.Kind == GraphLayers.ParticleTopologyKind && card.ChildGraph is { Nodes.Count: > 0 } ? ParticleConnect.Hoisted(card) : card).ToArray());
+                return rest with { Parameters = parameters, ChildGraph = HoistScope(rest.ChildGraph!, nodes, connections) };
             }
             return node with { ChildGraph = HoistScope(child, nodes, connections) };
         }).ToArray()
@@ -375,7 +379,7 @@ public static partial class TopologyLayer
                 var system = nodes.FirstOrDefault(node => IsParticleProducer(node.Kind) && node.Name == systemName);
                 if (system is not null) points = (int)Math.Clamp(Number(system, "capacity", 1024), 1, LIBERA_TOPOLOGY_MAX);
             }
-            var setRoute = Rule(setRule, name, points) with { PointSet = pointSetIndex, Torn = set.Constraint?.Tears(name) == true };
+            var setRoute = Rule(setRule, name, points) with { PointSet = pointSetIndex, Tear = set.Constraint?.Tears(name) == true ? 1u : 0u };
             rest.Add(new NodeParameterSnapshot(ParticleParameter, "string", JsonSerializer.SerializeToElement(Styled(setRoute).Encode())));
             return draw with { Parameters = rest };
         }
@@ -422,7 +426,7 @@ public static partial class TopologyLayer
             if (route.Rule is not { } rule)
                 throw new InvalidDataException($"Topology '{name}' uses the particles of '{sourceName}': put a Trail, Chain or Radial (or another topology rule) between its Source and Output.");
             rest.Add(new NodeParameterSnapshot(ParticleParameter, "string",
-                JsonSerializer.SerializeToElement(Styled(Particle(producer, rule, name) with { Torn = LiberaFx.Converter.Cpu.CpuParticleCompilation.ConstraintTears(producer, name) }).Encode())));
+                JsonSerializer.SerializeToElement(Styled(Particle(producer, rule, name) with { Tear = LiberaFx.Converter.Cpu.CpuParticleCompilation.ConstraintTears(producer, name) }).Encode())));
         }
         else
         {

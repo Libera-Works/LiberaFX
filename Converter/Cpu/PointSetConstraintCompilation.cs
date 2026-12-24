@@ -48,7 +48,12 @@ public static class PointSetConstraintCompilation
 
     /// <summary>Reads and checks Constraint Shape cards (either kind), in their order. <paramref name="constraint"/> names
     /// the Constraint they belong to.</summary>
-    public static IReadOnlyList<ConstraintShape> ReadShapes(IReadOnlyList<GraphNodeSnapshot> cards, string constraint)
+    public static IReadOnlyList<ConstraintShape> ReadShapes(IReadOnlyList<GraphNodeSnapshot> cards, string constraint) =>
+        ShapeSettings(cards, constraint).Select((shape, index) =>
+            ConstraintShapes.Compile(shape, $"'{cards[index].Name}' of {constraint}") with { Rows = ConstraintMatrixLowering.Rows(cards[index]) }).ToArray();
+
+    /// <summary>The cards as authored; their number is checked here, their values by ConstraintShapes.Compile.</summary>
+    public static IReadOnlyList<ConstraintShapeSettings> ShapeSettings(IReadOnlyList<GraphNodeSnapshot> cards, string constraint)
     {
         static double Number(GraphNodeSnapshot card, string id) =>
             PointSetTable.EffectiveValue(card, id) is { ValueKind: JsonValueKind.Number } value ? value.GetDouble() : double.NaN;
@@ -56,12 +61,12 @@ public static class PointSetConstraintCompilation
             ? value.EnumerateArray().Select(lane => lane.ValueKind == JsonValueKind.Number ? lane.GetDouble() : double.NaN).ToArray() : [];
         if (cards.Count > ConstraintShapes.Maximum)
             throw new InvalidDataException(ConstraintShapes.TooMany($"'{cards[ConstraintShapes.Maximum].Name}'", constraint) + LimitRegistry.Cite("constraint-shapes"));
-        return cards.Select(card => ConstraintShapes.Compile(new ConstraintShapeSettings
+        return cards.Select(card => new ConstraintShapeSettings
         {
             Shape = Text(card, "shape"), Normal = Vector(card, "normal"), Offset = Number(card, "offset"), Center = Vector(card, "center"),
             Radius = Number(card, "radius"), HalfSize = Vector(card, "halfSize"),
             Inside = PointSetTable.EffectiveValue(card, "inside").ValueKind == JsonValueKind.True
-        }, $"'{card.Name}' of {constraint}") with { Rows = ConstraintMatrixLowering.Rows(card) }).ToArray();
+        }).ToArray();
     }
 
     /// <summary>Reads and checks a Constrain Points card and the Constraint Shape cards of its chain.</summary>
@@ -148,18 +153,13 @@ public static class PointSetConstraintCompilation
         };
     }
 
-    /// <summary>The table bytes after the sort (Core readSuffix): u8 0, u8 1 and the settings (ConstrainedPoints::read), u8 3 and
-    /// the same with a Field's row and strength after them, or u8 2 and the shapes of the Constraint Solver whose first Stretch
-    /// links the set is.</summary>
-    public static void Write(BinaryWriter writer, string pointSet, PointSetConstraint? constraint, IReadOnlyList<ConstraintShape>? solverShapes, WorldFieldTable fields)
+    /// <summary>The table bytes after the sort (Core readSuffix): u8 0, u8 1 and the settings (ConstrainedPoints::read), u8 2 and
+    /// the same with a Field's row and strength after them.</summary>
+    public static void Write(BinaryWriter writer, string pointSet, PointSetConstraint? constraint, WorldFieldTable fields)
     {
         var field = constraint is { Field.Length: > 0 } ? FieldRow(fields, constraint.Field, pointSet) : -1;
-        writer.Write((byte)(constraint is not null ? field >= 0 ? 3 : 1 : solverShapes is { Count: > 0 } ? 2 : 0));
-        if (constraint is null)
-        {
-            if (solverShapes is { Count: > 0 }) WriteShapes(writer, solverShapes);
-            return;
-        }
+        writer.Write((byte)(constraint is null ? 0 : field >= 0 ? 2 : 1));
+        if (constraint is null) return;
         writer.Write((uint)constraint.StretchFirst);
         writer.Write((uint)constraint.StretchCount);
         writer.Write(constraint.BendCount == 0 ? uint.MaxValue : (uint)constraint.BendFirst);
@@ -191,7 +191,7 @@ public static class PointSetConstraintCompilation
     }
 
     // Core readConstraintShapes.
-    private static void WriteShapes(BinaryWriter writer, IReadOnlyList<ConstraintShape> shapes)
+    internal static void WriteShapes(BinaryWriter writer, IReadOnlyList<ConstraintShape> shapes)
     {
         writer.Write(shapes.Count);
         foreach (var shape in shapes)

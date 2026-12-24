@@ -54,7 +54,7 @@ public static class NodeAvailability
         if (owner == GraphLayers.TopologyKind || owner == GraphLayers.ParticleTopologyKind || owner == GraphLayers.LocalTopologyKind) return NodePlace.Topology;
         if (owner == GraphLayers.AttributeKind) return NodePlace.Attribute;
         if (owner == GraphLayers.ParticleConstraintKind) return NodePlace.Constraint;
-        if (owner == GraphNodeKind.GraphGroup) return parent;
+        if (owner == GraphNodeKind.GraphGroup || owner == GraphLayers.ParticleConnectKind) return parent;
         if (owner == GraphNodeKind.SpawnableGroup) return NodePlace.Spawnable;
         if (ParticleEmission.IsStage(owner)) return NodePlace.Emission;
         if (CpuParticleSchema.IsStage(owner)) return CpuParticleSchema.Name(owner) == "CpuParticleSpawn" ? NodePlace.CpuSpawn : NodePlace.CpuUpdate;
@@ -148,7 +148,7 @@ public static class NodeAvailability
         NodePlace.Topology => "a Topology Graph",
         NodePlace.Attribute => "the Attribute Graph",
         NodePlace.LocalField => "a Local Field graph",
-        NodePlace.Constraint => "a particle's Constraint graph",
+        NodePlace.Constraint => "a particle's Constraint",
         NodePlace.ProceduralTexture => "a Procedural Texture's graph",
         NodePlace.ProceduralMaterial => "a Procedural Material's graph",
         NodePlace.ProceduralModel => "a Procedural Model's graph",
@@ -236,7 +236,7 @@ public static class NodeAvailability
             : problem.Place == NodePlace.CpuSpawn && VariableSchema.Is(problem.Node.Kind)
                 ? " Spawn runs once, so there is no later step to remember for. To pass a value from Spawn to another place, use an attribute."
             : CpuParticleSchema.IsConstraintCard(problem.Node.Kind)
-                ? " It belongs in the Constraint graph of its CPU particle, the card between Update and Topology."
+                ? " It belongs in a Constraint card of its particle's Connect, the stage after Update."
                 : "";
 
     /// <summary>Compile check: every node of the document is usable where it is. Throws for the first that is not.</summary>

@@ -117,7 +117,7 @@ public sealed partial class LiberaFxMcpTools
     [Description("Open a child graph for editing: a Graph Group, a Spawnable Group, a particle or its stages, a layer container (FieldLayer, TopologyLayer, AttributeLayer), a card that owns a graph (material, texture, model, Custom Topology, Point Attributes), or by name \"localField\", \"localTopology\" or \"constraint\". Returns the graph like libera_graph_read. In the help: which nodes belong into the Local Field and Local Topology graphs.")]
     [McpToolHelp("Navigate into an existing editable child graph: a Graph Group, a Spawnable Group, a layer container (FieldLayer, TopologyLayer, AttributeLayer), the scope's Local Field graph (nodeId \"localField\": the Effect Graph root's or the current Spawnable Group's, created when missing; it holds Primitive, Procedural, Composite, SDF, Derived, Line Velocity and Particle Fields without tags, read by name with World Field nodes in that scope and the scopes below, and the scope's Fluid2D, Fluid3D and FlowMapField nodes with the Owner Matrix / Transform / Matrix Compose / Matrix Multiply nodes that place them; fluids and Flow Map Fields can be added only there; a Local Field Collect Libera Particles collects only this effect's own tagged Point Sets and particle systems and pulls toward them), the scope's Local Topology graph (nodeId \"localTopology\": the Effect Graph root's or the current Spawnable Group's, created when missing; Topology Source / rules / Topology Output like World Topology, Sources naming Point Sets, remembering Fields the scope can read or particle systems; its ◆ names are drawn only in that scope and the scopes below, and Topology Points in the Attribute Graph read only the root's) or a card that owns a graph (Custom Topology, Point Attributes: its per-point value graph, with Point Set Point, Point Noise and Point Texture (the colour of a Procedural Texture wired into it, or of an engine texture, at the point's UV); its Render Output's pointAttributes text declares your own columns, e.g. Glow:Float, each an attr_<Name> pin, read on particles by Read Point Attribute). This changes editor navigation only; it creates no runtime instance.")]
     public static async Task<string> EnterGraph(ActiveGraphProvider activeGraph,
-        [Description("Group or Spawnable Group node GUID in the current graph, \"localField\" for the scope's Local Field graph, \"localTopology\" for its Local Topology graph, or \"constraint\" for the Constraint graph of the CPU Particle the open graph belongs to.")] string nodeId) =>
+        [Description("Group or Spawnable Group node GUID in the current graph, \"localField\" for the scope's Local Field graph, \"localTopology\" for its Local Topology graph, a cardId of the stage Connect of the particle the open graph belongs to (libera_graph_particle_connect), or \"constraint\" for its first Constraint (created when missing).")] string nodeId) =>
         await ChatMcpExecution.InvokeAsync(() =>
         {
             var graph = activeGraph.Graph;
@@ -133,7 +133,12 @@ public sealed partial class LiberaFxMcpTools
             }
             if (nodeId == "constraint")
             {
-                if (!graph.EnterCurrentParticleConstraint()) throw new McpException("The Constraint graph cannot be opened (read-only document?).");
+                if (!graph.EnterCurrentParticleConstraint()) throw new McpException("The Constraint cannot be opened (read-only document?).");
+                return EncodeGraph(graph.CreateCurrentSnapshot()).ToJsonString(JsonOptions);
+            }
+            if (ConnectCard(graph, nodeId) is { } card && graph.CurrentParticle() is { } particle)
+            {
+                graph.EnterConnectCard(particle.ParentPath, particle.Particle.Id, card);
                 return EncodeGraph(graph.CreateCurrentSnapshot()).ToJsonString(JsonOptions);
             }
             var node = FindNode(graph, nodeId);

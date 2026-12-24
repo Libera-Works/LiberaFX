@@ -21,7 +21,7 @@
   "NodeAvailability.Place.Attribute": "the Attribute Graph",
   "NodeAvailability.Place.PreviewMotion": "the preview's Motion graph",
   "NodeAvailability.Place.LocalField": "a Local Field graph",
-  "NodeAvailability.Place.Constraint": "a particle's Constraint graph",
+  "NodeAvailability.Place.Constraint": "a particle's Constraint",
   "NodeAvailability.Place.ProceduralTexture": "a Procedural Texture's graph",
   "NodeAvailability.Place.ProceduralMaterial": "a Procedural Material's graph",
   "NodeAvailability.Place.ProceduralModel": "a Procedural Model's graph",

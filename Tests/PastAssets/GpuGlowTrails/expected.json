@@ -2,7 +2,7 @@
   "asset": "GpuGlowTrails",
   "load": {
     "problems": [],
-    "nodes": 36,
+    "nodes": 37,
     "connections": 29,
     "historyEntries": 1
   },

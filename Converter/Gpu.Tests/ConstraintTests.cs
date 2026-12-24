@@ -5,8 +5,8 @@ using LiberaFx.Converter.Gpu;
 // Constraint System (#108, #193 stage C, docs/design/constraint-domain.md) on GPU particles: settings validation,
 // lowering (InvMass, hidden solver words), export metadata, and a managed twin of the GpuConstraint kernels
 // (Core/Shared/Shaders/GpuConstraint/GpuConstraint.lsl) that runs the sample programs step by step on
-// slot-addressed buffers laid out by the compiled metadata, in float32 like the GPU. The links come from a topology the
-// twin builds at the end of every step, as an engine builds the link topology draws: a GPU Chain (ring order, younger
+// slot-addressed buffers laid out by the compiled metadata, in float32 like the GPU. The links come from topologies the
+// twin builds before Update (the first Constraint) and before each further Constraint, as an engine builds the link topology draws: a GPU Chain (ring order, younger
 // next, segments past ChainBreak split) or the cloth's grid; Reset, Gather and Link then fill the link slots.
 internal static partial class Program
 {
@@ -15,25 +15,25 @@ internal static partial class Program
         // Validation.
         var rope = GpuConstraintSamples.CreateRope();
         Check(GpuCompiler.Validate(rope).Count == 0, "The rope sample validates.");
-        Reject(rope with { Constraints = rope.Constraints! with { StretchTopology = " " } }, "ConstraintLinks");
-        Reject(rope with { Constraints = rope.Constraints! with { BendTopology = GpuConstraintSamples.Links } }, "ConstraintBendTopology");
-        Reject(rope with { Constraints = rope.Constraints! with { Shapes = [new() { Normal = [0, 0, 0] }] } }, "ConstraintShape");
-        Reject(rope with { Constraints = rope.Constraints! with { Shapes = [new() { Offset = double.NaN }] } }, "ConstraintShape");
-        Reject(rope with { Constraints = rope.Constraints! with { Shapes = [new() { Shape = "cone" }] } }, "ConstraintShape");
-        Reject(rope with { Constraints = rope.Constraints! with { Shapes = [new() { Shape = "sphere", Radius = -1 }] } }, "ConstraintShape");
-        Reject(rope with { Constraints = rope.Constraints! with { Shapes = [.. Enumerable.Repeat(new ConstraintShapeSettings(), 9)] } }, "ConstraintShapes");
-        Check(GpuCompiler.Validate(rope with { Constraints = rope.Constraints! with { Shapes = [.. Enumerable.Repeat(new ConstraintShapeSettings(), 8)] } }).Count == 0,
+        Reject(rope with { Constraints = [rope.Constraints![0] with { StretchTopology = " " }] }, "ConstraintLinks");
+        Reject(rope with { Constraints = [rope.Constraints![0] with { BendTopology = GpuConstraintSamples.Links }] }, "ConstraintBendTopology");
+        Reject(rope with { Constraints = [rope.Constraints![0] with { Shapes = [new() { Normal = [0, 0, 0] }] }] }, "ConstraintShape");
+        Reject(rope with { Constraints = [rope.Constraints![0] with { Shapes = [new() { Offset = double.NaN }] }] }, "ConstraintShape");
+        Reject(rope with { Constraints = [rope.Constraints![0] with { Shapes = [new() { Shape = "cone" }] }] }, "ConstraintShape");
+        Reject(rope with { Constraints = [rope.Constraints![0] with { Shapes = [new() { Shape = "sphere", Radius = -1 }] }] }, "ConstraintShape");
+        Reject(rope with { Constraints = [rope.Constraints![0] with { Shapes = [.. Enumerable.Repeat(new ConstraintShapeSettings(), 9)] }] }, "ConstraintShapes");
+        Check(GpuCompiler.Validate(rope with { Constraints = [rope.Constraints![0] with { Shapes = [.. Enumerable.Repeat(new ConstraintShapeSettings(), 8)] }] }).Count == 0,
             "Eight shapes are allowed.");
-        Reject(rope with { Constraints = rope.Constraints! with { CollideRadius = -0.1 } }, "ConstraintCollideRadius");
-        Reject(rope with { Constraints = rope.Constraints! with { CollideFriction = 1.1 } }, "ConstraintCollideFriction");
+        Reject(rope with { Constraints = [rope.Constraints![0] with { CollideRadius = -0.1 }] }, "ConstraintCollideRadius");
+        Reject(rope with { Constraints = [rope.Constraints![0] with { CollideFriction = 1.1 }] }, "ConstraintCollideFriction");
         Reject(rope with { Attributes = [.. rope.Attributes, new(GpuConstraints.TensionAttribute, GpuType.Float3)] }, "ConstraintAttribute");
-        Reject(rope with { Constraints = rope.Constraints! with { Iterations = 0 } }, "ConstraintIterations");
-        Reject(rope with { Constraints = rope.Constraints! with { Iterations = 33 } }, "ConstraintIterations");
-        Reject(rope with { Constraints = rope.Constraints! with { Substeps = 9 } }, "ConstraintSubsteps");
-        Reject(rope with { Constraints = rope.Constraints! with { Compliance = -1 } }, "ConstraintCompliance");
-        Reject(rope with { Constraints = rope.Constraints! with { BendCompliance = double.NaN } }, "ConstraintCompliance");
-        Reject(rope with { Constraints = rope.Constraints! with { Damping = 1.5 } }, "ConstraintDamping");
-        Reject(rope with { Constraints = rope.Constraints! with { BreakStretch = 1 } }, "ConstraintBreak");
+        Reject(rope with { Constraints = [rope.Constraints![0] with { Iterations = 0 }] }, "ConstraintIterations");
+        Reject(rope with { Constraints = [rope.Constraints![0] with { Iterations = 33 }] }, "ConstraintIterations");
+        Reject(rope with { Constraints = [rope.Constraints![0] with { Substeps = 9 }] }, "ConstraintSubsteps");
+        Reject(rope with { Constraints = [rope.Constraints![0] with { Compliance = -1 }] }, "ConstraintCompliance");
+        Reject(rope with { Constraints = [rope.Constraints![0] with { BendCompliance = double.NaN }] }, "ConstraintCompliance");
+        Reject(rope with { Constraints = [rope.Constraints![0] with { Damping = 1.5 }] }, "ConstraintDamping");
+        Reject(rope with { Constraints = [rope.Constraints![0] with { BreakStretch = 1 }] }, "ConstraintBreak");
         Reject(rope with { Flow = rope.Flow.Where(f => f.Kind != FlowKind.Update).ToList(),
             Kernels = rope.Kernels.Where(k => k.Stage != KernelStage.Update).ToList() }, "ConstraintFlow");
         Reject(rope with { Attributes = [.. rope.Attributes.Where(a => a.Id != GpuConstraints.InvMassAttribute),
@@ -44,7 +44,7 @@ internal static partial class Program
 
         // Lowering and metadata.
         var compiled = GpuCompiler.Compile(rope);
-        var metadata = compiled.Constraints!;
+        var metadata = compiled.Constraints!.Single();
         Check(compiled.CustomFloatStride == 1 + 1 + 3 + 8 + 8, "InvMass, id, start position, eight link words and eight rest lengths are 21 custom words.");
         Check(metadata.RestOffset + 8 <= compiled.CustomFloatStride && metadata.LinkOffset + 8 <= compiled.CustomFloatStride &&
             metadata.PrevOffset + 3 <= compiled.CustomFloatStride &&
@@ -55,13 +55,13 @@ internal static partial class Program
         var withShapes = GpuCompiler.Compile(rope with
         {
             Attributes = [.. rope.Attributes, new(GpuConstraints.TensionAttribute, GpuType.Float), new(GpuConstraints.RestScaleAttribute, GpuType.Float)],
-            Constraints = rope.Constraints! with
+            Constraints = [rope.Constraints![0] with
             {
                 Substeps = 2, CollideRadius = 0.1, CollideFriction = 0.75,
                 Shapes = [new() { Normal = [0, 2, 0], Offset = -0.5 }, new() { Shape = "sphere", Center = [1, 2, 3], Radius = 4, Inside = true },
                     new() { Shape = "box", Center = [1, 2, 3], HalfSize = [4, 5, -6] }]
-            }
-        }).Constraints!;
+            }]
+        }).Constraints!.Single();
         Check(withShapes.Shapes[0].SequenceEqual([0, -0.5, 0, 0, 0, 1, 0, 0]) && withShapes.Shapes[1].SequenceEqual([1, 2, 3, 5, 4, 0, 0, 0]) &&
             withShapes.Shapes[2].SequenceEqual([1, 2, 3, 2, 4, 5, 0, 0]) && withShapes.CollideRadius == 0.1 &&
             Math.Abs(withShapes.CollideFriction - 0.5) < 1e-12 && withShapes.TensionOffset >= 0 && withShapes.RestScaleOffset >= 0,
@@ -72,14 +72,14 @@ internal static partial class Program
         Check(RestScaleWrites(rope).Length == 0 && RestScaleWrites(rope with { Attributes = [.. rope.Attributes, new(GpuConstraints.RestScaleAttribute, GpuType.Float)] }).Length == 1,
             "Spawn writes a declared RestScale once, and nothing when the program has none.");
         var json = JsonNode.Parse(compiled.ExportMetadataJson())!;
-        Check(json["constraints"]?["restOffset"]?.GetValue<int>() == metadata.RestOffset && json["version"]!.GetValue<int>() == GpuExportMetadata.CurrentVersion,
-            "The export metadata has a constraints object (metadata version 1).");
+        Check(json["constraints"]?[0]?["restOffset"]?.GetValue<int>() == metadata.RestOffset && json["version"]!.GetValue<int>() == GpuExportMetadata.CurrentVersion,
+            "The export metadata has a list of constraints (metadata version 1).");
         Check(!GpuCompiler.Serialize(rope).Contains(GpuConstraints.IdAttribute, StringComparison.Ordinal),
             "The authored program JSON keeps no hidden solver attributes.");
         Check(GpuCompiler.Compile(plain).Constraints is null && !GpuCompiler.Compile(plain).ExportMetadataJson().Contains("constraints"),
             "A program without constraints has no constraint metadata.");
         // Spawn writes InvMass = 1 when it does not write it (and keeps an authored write).
-        var noInvMass = plain with { Constraints = new GpuConstraintSettings { StretchTopology = GpuConstraintSamples.Links } };
+        var noInvMass = plain with { Constraints = [new GpuConstraintSettings { StretchTopology = GpuConstraintSamples.Links }] };
         var lowered = GpuConstraints.Lower(noInvMass);
         var spawn = lowered.Kernels.Single(k => k.Stage == KernelStage.Spawn);
         var write = spawn.Writes.Single(w => w.Attribute == GpuConstraints.InvMassAttribute);
@@ -87,6 +87,15 @@ internal static partial class Program
         Check(GpuConstraints.Lower(rope).Kernels.Single(k => k.Stage == KernelStage.Spawn).Writes.Count(w => w.Attribute == GpuConstraints.InvMassAttribute) == 1,
             "An authored InvMass write is kept.");
         Check(GpuCompiler.Compile(noInvMass).Constraints is not null, "Constraints compile without an authored InvMass.");
+
+        // Two Constraints (#469): 16 more words, the particle's other words are shared.
+        var two = GpuCompiler.Compile(GpuConstraintSamples.CreateTwo());
+        Check(two.CustomFloatStride == compiled.CustomFloatStride + 16 && two.Constraints is [var first, var second] && first.IdOffset == second.IdOffset &&
+            first.PrevOffset == second.PrevOffset && first.InvMassOffset == second.InvMassOffset &&
+            new[] { first.LinkOffset, first.RestOffset, second.LinkOffset, second.RestOffset }.Order().ToArray() is var words &&
+            words.Zip(words.Skip(1)).All(pair => pair.Second - pair.First >= 8), "Each Constraint has link words of its own.");
+        Reject(rope with { Constraints = [.. Enumerable.Repeat(rope.Constraints![0], 9)] }, "ConstraintCount");
+        Reject(rope with { Constraints = [rope.Constraints![0], rope.Constraints[0] with { Damping = 2 }] }, "ConstraintDamping");
 
         Check(GpuConstraints.Cost(GpuConstraintSamples.CreateCloth()) == 64UL * 8 * 16, "Cost = particles x 8 links x iterations x substeps.");
     }
@@ -123,7 +132,7 @@ internal static partial class Program
         for (var column = 0; column < 8; column++)
             Check(Vector3.Distance(cloth.Position(column), new Vector3(column * 0.1f, 0, 0)) < 1e-6f, "The top row stays pinned.");
         var substepped = new ConstraintTwin(GpuConstraintSamples.CreateRope(strand: 8, strands: 1) is var r
-            ? r with { Constraints = r.Constraints! with { Substeps = 4, Iterations = 4, Compliance = 1e-6 } } : r, ConstraintTwin.Chain);
+            ? r with { Constraints = [r.Constraints![0] with { Substeps = 4, Iterations = 4, Compliance = 1e-6 }] } : r, ConstraintTwin.Chain);
         substepped.Run(120, 1f / 60);
         Check(substepped.WorstStretch() < 0.1f && substepped.AllFinite(), "Substeps with a small compliance converge.");
 
@@ -132,7 +141,7 @@ internal static partial class Program
         float SoftSag(int iterations)
         {
             var soft = new ConstraintTwin(GpuConstraintSamples.CreateRope(strand: 8, strands: 1) is var o
-                ? o with { Constraints = o.Constraints! with { Iterations = iterations, Compliance = 1e-3 } } : o, ConstraintTwin.Unbroken);
+                ? o with { Constraints = [o.Constraints![0] with { Iterations = iterations, Compliance = 1e-3 }] } : o, ConstraintTwin.Unbroken);
             soft.Run(240, 1f / 60);
             return soft.Position(7).Y;
         }
@@ -143,7 +152,7 @@ internal static partial class Program
 
         // A Plane shape holds the linked particles (the pins never move).
         var floored = new ConstraintTwin(GpuConstraintSamples.CreateRope(strand: 8, strands: 1) is var f
-            ? f with { Constraints = f.Constraints! with { Shapes = [new() { Offset = -0.3 }] } } : f, ConstraintTwin.Chain);
+            ? f with { Constraints = [f.Constraints![0] with { Shapes = [new() { Offset = -0.3 }] }] } : f, ConstraintTwin.Chain);
         floored.Run(180, 1f / 60);
         Check(Enumerable.Range(1, 7).All(i => floored.Position(i).Y >= -0.3f - 1e-4f) && floored.Position(7).Y < -0.29f,
             $"The rope lies on the plane (end y {floored.Position(7).Y}).");
@@ -155,14 +164,20 @@ internal static partial class Program
         Check(gaps.Min() is > -1e-3f and < 1e-2f, $"The rope lies on the ball (nearest {gaps.Min()}).");
         Check(Enumerable.Range(0, 7).All(i => MathF.Abs((draped.Position(i) - draped.Position(i + 1)).Length() - 0.1f) < 0.008f), "Its links keep their length within 8%.");
 
-        // Break: links appear in step 2 (the topology of step 1) and capture their rest length (0.1); the push from
-        // step 3 stretches them past 1.5 x rest.
+        // Two Constraints: the second one's floor wins over the first one's ball, and its links hold too (gpu-constraint-two).
+        var two = new ConstraintTwin(GpuConstraintSamples.CreateTwo(), ConstraintTwin.Chain, ConstraintTwin.Chain);
+        two.Run(120, 1f / 60);
+        Console.WriteLine($"  two constraints: end {two.Position(7)}, worst stretch {two.WorstStretch():P3}");
+        Check(Enumerable.Range(1, 7).All(i => two.Position(i).Y >= -0.4f - 1e-4f) && two.Position(7).Y < -0.39f && draped.Position(7).Y < -0.45f,
+            $"The floor of the lower Constraint holds the rope's end (y {two.Position(7).Y}, without it {draped.Position(7).Y}).");
+        Check(two.LinkCount(3) == 2 && two.LinkCount(3, 1) == 2 && two.WorstStretch() < 0.1f, "Both Constraints hold links of their own.");
+
+        // Break: links rest at the distance of the birth (0.1); the push from step 3 stretches them past 1.5 x rest.
         var pairs = new ConstraintTwin(GpuConstraintSamples.CreateBreak(), ConstraintTwin.Chain);
         pairs.Run(1, 1f / 60);
-        Check(pairs.LinkCount(1) == 1 && pairs.Rest(1, 0) == GpuConstraints.NotCaptured, "The first step's topology gives the link (not captured yet).");
-        pairs.Run(1, 1f / 60);
+        Check(pairs.LinkCount(1) == 1, "The first step's topology gives the link.");
         Check(MathF.Abs(pairs.Rest(1, 0) - 0.1f) < 1e-5f && MathF.Abs(pairs.Rest(0, 0) - 0.1f) < 1e-5f, "Both ends capture the same rest length.");
-        pairs.Run(1, 1f / 60);
+        pairs.Run(2, 1f / 60);
         Check(pairs.Rest(1, 0) == GpuConstraints.Broken && pairs.Rest(0, 0) == GpuConstraints.Broken, "Both ends break the link in the same pass.");
         pairs.Run(8, 1f / 60);
         Check(MathF.Abs(pairs.Position(1).X - 1.0f) < 1e-4f, $"After breaking the particle moves freely ({pairs.Position(1).X}).");
@@ -196,31 +211,34 @@ internal static partial class Program
     }
 
     /// <summary>
-    /// Runs a constraint program like an engine: Spawn, Begin, Update, Solve x passes, Finish, then the link topology
-    /// (a pair list in slots, as the engines' link topology draws give it) through Reset, Gather and Link.
+    /// Runs a constraint program like an engine: Spawn, Begin, the links of the first Constraint (a topology's pair list in slots, as the
+    /// engines' link topology draws give it, through Reset, Gather and Link), Update, Solve x passes, Finish; then each further
+    /// Constraint's links, Solve and Finish.
     /// </summary>
     private sealed class ConstraintTwin
     {
         private readonly GpuProgram program;
         private readonly KernelGraph spawnKernel, updateKernel;
-        private readonly GpuConstraintMetadata? constraint;
-        private readonly Func<ConstraintTwin, IEnumerable<(int A, int B, bool Bend)>> topology;
+        private readonly IReadOnlyList<GpuConstraintMetadata> constraints;
+        private GpuConstraintMetadata? constraint; // the one that runs
+        private readonly Func<ConstraintTwin, IEnumerable<(int A, int B, bool Bend)>>[] topologies; // one a Constraint
         private readonly int capacity, stride;
         private readonly Dictionary<string, (int Offset, GpuType Type)> customs = new(StringComparer.Ordinal);
         private readonly Vector4[] positionAge, velocityLifetime, scratch;
         private readonly bool[] alive;
         private readonly uint[] custom, links;
-        private uint cursor, total, pendingBurst;
+        private uint cursor, total, pendingBurst, firstNew = 1;
         private float time;
 
-        public ConstraintTwin(GpuProgram source, Func<ConstraintTwin, IEnumerable<(int A, int B, bool Bend)>> topology)
+        public ConstraintTwin(GpuProgram source, params Func<ConstraintTwin, IEnumerable<(int A, int B, bool Bend)>>[] topologies)
         {
             var compiled = GpuCompiler.Compile(source);
             program = GpuConstraints.Lower(GpuGoalLowering.Lower(source));
             spawnKernel = program.Kernels.Single(k => k.Stage == KernelStage.Spawn);
             updateKernel = program.Kernels.Single(k => k.Stage == KernelStage.Update);
-            constraint = compiled.Constraints;
-            this.topology = topology;
+            constraints = compiled.Constraints ?? [];
+            constraint = constraints.FirstOrDefault();
+            this.topologies = topologies;
             capacity = (int)program.Capacity;
             stride = compiled.CustomFloatStride;
             foreach (var (id, value) in ParticleAbi.ComputeExtendedLayout(program.Attributes).Offsets) customs[id] = (value.FloatOffset, value.Type);
@@ -276,7 +294,7 @@ internal static partial class Program
         public int SlotOfId(int slot, long id) => Enumerable.Range(0, 8).FirstOrDefault(l => (LinkWord(slot, l) & ~GpuConstraints.BendBit) == id + 1, -1);
         /// <summary>The link slot naming the particle in <paramref name="partner"/> (bound ids = slots in a burst), or -1.</summary>
         public int Slot(int slot, int partner) => SlotOfId(slot, BoundId(partner));
-        public int LinkCount(int slot) => Enumerable.Range(0, 8).Count(l => LinkWord(slot, l) != 0);
+        public int LinkCount(int slot, int of = 0) => Enumerable.Range(0, 8).Count(l => custom[slot * stride + constraints[of].LinkOffset + l] != 0);
         public bool Bend(int slot, int partner) => Slot(slot, partner) is var l && l >= 0 && (LinkWord(slot, l) & GpuConstraints.BendBit) != 0;
         public void Kill(int slot) => alive[slot] = false;
         public bool AllFinite() => Enumerable.Range(0, capacity).All(i => !alive[i] || float.IsFinite(positionAge[i].X + positionAge[i].Y + positionAge[i].Z));
@@ -324,32 +342,45 @@ internal static partial class Program
             {
                 if (spawn && pendingBurst > 0) { Spawn(pendingBurst); pendingBurst = 0; }
                 time += dt;
-                if (constraint is not null) for (var i = 0; i < capacity; i++) Begin(i);
+                constraint = constraints.FirstOrDefault();
+                if (constraint is not null)
+                {
+                    for (var i = 0; i < capacity; i++) Begin(i);
+                    LinkUp(0);
+                }
                 for (var i = 0; i < capacity; i++)
                 {
                     if (!alive[i]) continue;
                     positionAge[i].W += dt;
                     Evaluate(updateKernel, i, dt);
                 }
-                if (constraint is null) continue;
-                var passes = constraint.Iterations * constraint.Substeps;
-                for (var pass = 0; pass < passes; pass++)
+                for (var k = 0; k < constraints.Count; k++)
                 {
+                    constraint = constraints[k];
+                    if (k > 0) LinkUp(k);
+                    var passes = constraint.Iterations * constraint.Substeps;
                     // Jacobi: every slot reads the previous pass and writes its own entry of the other half.
-                    for (var i = 0; i < capacity; i++) Solve(i, (uint)pass, dt);
+                    for (var pass = 0; pass < passes; pass++)
+                        for (var i = 0; i < capacity; i++) Solve(i, (uint)pass, dt);
+                    for (var i = 0; i < capacity; i++) Finish(i, (uint)passes, dt);
                 }
-                for (var i = 0; i < capacity; i++) Finish(i, (uint)passes, dt);
-                // The link topology of this step's end: Reset, Gather (both ends), Link.
-                links[0] = 0;
-                for (var i = 0; i < capacity; i++) links[LinkRow(i)] = 0;
-                foreach (var (a, b, bend) in topology(this))
-                {
-                    var flag = bend ? GpuConstraints.BendBit : 0u;
-                    Append(a, (uint)b | flag);
-                    Append(b, (uint)a | flag);
-                }
-                for (var i = 0; i < capacity; i++) Link(i);
+                constraint = constraints.FirstOrDefault();
+                firstNew = total + 1;
             }
+        }
+
+        // A Constraint's link topology through Reset, Gather (both ends) and Link.
+        private void LinkUp(int k)
+        {
+            links[0] = 0;
+            for (var i = 0; i < capacity; i++) links[LinkRow(i)] = 0;
+            foreach (var (a, b, bend) in topologies[k](this))
+            {
+                var flag = bend ? GpuConstraints.BendBit : 0u;
+                Append(a, (uint)b | flag);
+                Append(b, (uint)a | flag);
+            }
+            for (var i = 0; i < capacity; i++) Link(i);
         }
 
         private uint Word(int slot, int offset) => custom[slot * stride + offset];
@@ -416,6 +447,9 @@ internal static partial class Program
                     }
                     word = id | (bend << 31);
                     if (rest > -1.5f) degree++;
+                    // A link of a particle born in this step rests at the distance of the birth places.
+                    if (rest == GpuConstraints.NotCaptured && Math.Max(id, Word(i, c.IdOffset)) >= firstNew &&
+                        Vector3.Distance(StepStart(i), StepStart((int)((id - 1) % (uint)capacity))) is var born && float.IsFinite(born)) rest = born;
                 }
                 Store(i, c.LinkOffset + k, word);
                 Store(i, c.RestOffset + k, BitConverter.SingleToUInt32Bits(rest));
@@ -431,11 +465,6 @@ internal static partial class Program
                 if (total == 0 || i > total - 1) return;
                 var k = total - 1 - (total - 1 - (uint)i) % (uint)capacity;
                 Store(i, constraint.IdOffset, k + 1);
-                for (var link = 0; link < 8; link++)
-                {
-                    Store(i, constraint.LinkOffset + link, 0);
-                    Store(i, constraint.RestOffset + link, BitConverter.SingleToUInt32Bits(GpuConstraints.NotCaptured));
-                }
             }
             Store(i, constraint.PrevOffset, BitConverter.SingleToUInt32Bits(positionAge[i].X));
             Store(i, constraint.PrevOffset + 1, BitConverter.SingleToUInt32Bits(positionAge[i].Y));

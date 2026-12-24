@@ -78,37 +78,11 @@ public partial class GpuWorkspaceView : UserControl
             var flow = step.Flow;
             if (!topologyShown && flow.Kind == FlowKind.RenderSprite)
             {
-                // #108: the constraint solver runs after Update, before rendering.
-                if (!vm.State.IsFluid)
-                {
-                    if (FlowPanel.Children.Count > 0) FlowPanel.Children.Add(MutedArrow());
-                    AddConstraintsCard(vm);
-                }
                 topologyShown = true;
                 if (FlowPanel.Children.Count > 0) FlowPanel.Children.Add(MutedArrow());
-                var topology = new StackPanel { Spacing = 6 };
-                // The particle's own Topology Graph (Trail / Chain / Radial from this particle).
-                topology.Children.Add(new TextBlock
-                {
-                    Text = resourceText.Get("Particle.Topology.Title"),
-                    FontWeight = FontWeight.SemiBold
-                });
-                var topologyNames = vm.Graph.ParticleTopologyNames(vm.ContainerId);
-                topology.Children.Add(new TextBlock
-                {
-                    Text = topologyNames.Count == 0 ? resourceText.Get("Particle.Topology.Empty")
-                        : resourceText.Get("Particle.Topology.Names", string.Join(", ", topologyNames.Select(name => "◆ " + name))),
-                    TextWrapping = TextWrapping.Wrap
-                });
-                var topologyActions = new WrapPanel { Orientation = Avalonia.Layout.Orientation.Horizontal };
-                void AddTopologyAction(Control control)
-                {
-                    control.Margin = new Avalonia.Thickness(0, 0, 8, 6);
-                    topologyActions.Children.Add(control);
-                }
-                var editTopology = Button(resourceText.Get("Layers.EditGraph"), () =>
-                    this.FindAncestorOfType<LiberaFx.Views.Graph.GraphEditorView>()?.OpenTopologyWorkspace(vm.Graph, vm.ContainerId));
-                AddTopologyAction(editTopology);
+                // #469: the particle's Topology and Constraint cards, in the order they run.
+                FlowPanel.Children.Add(new ConnectStageView(vm.Graph, vm.Graph.GraphPath, vm.ContainerId, resourceText.Get("Layers.ParticleConnect"),
+                    card => this.FindAncestorOfType<GraphEditorView>()?.OpenConnectCard(vm.Graph, vm.ContainerId, card)));
                 // A legacy Trail / Chain draft blocks compilation; it can only be removed.
                 if (topologyDraft is { Kind: ParticleTopologySettingsKind.Draft } activeDraft)
                 {
@@ -120,17 +94,10 @@ public partial class GpuWorkspaceView : UserControl
                             throw new InvalidOperationException(resourceText.Get("SharedRibbon.DraftUnavailable"));
                         vm.Graph.SetParticleTopology(current, ParticleTopology.Encode(null));
                     }));
+                    delete.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
                     delete.IsEnabled = canEditShared;
-                    AddTopologyAction(delete);
+                    FlowPanel.Children.Add(delete);
                 }
-                topology.Children.Add(topologyActions);
-                var topologyCard = new Border
-                {
-                    Child = topology,
-                    HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch
-                };
-                topologyCard.Classes.Add("flow-card");
-                FlowPanel.Children.Add(topologyCard);
             }
             if (i != 0 && flow.Kind != FlowKind.RenderSprite)
                 FlowPanel.Children.Add(MutedArrow());
@@ -263,7 +230,6 @@ public partial class GpuWorkspaceView : UserControl
                 if (flow.Kind is FlowKind.Spawn or FlowKind.RenderSprite)
                 {
                     _selectedLocalFields = false;
-                    _selectedConstraints = false;
                     InspectRenderFlow(flow.Id);
                     e.Handled = true;
                 }
@@ -420,7 +386,6 @@ public partial class GpuWorkspaceView : UserControl
                 _selectedRibbonId = id;
                 _selectedRenderFlow = null;
                 _selectedLocalFields = false;
-                _selectedConstraints = false;
                 InspectRibbon(vm, id);
                 BuildFlow();
                 e.Handled = true;

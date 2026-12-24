@@ -62,6 +62,7 @@ LAYOUT = [
     ('dead slots x60 heavy Update', 'gpu-live-16384-2-curl.lfxp', 60),
     ('solver rope', 'gpu-constraint/gpu-constraint-rope.lfxp', 0),
     ('solver cloth', 'gpu-constraint/gpu-constraint-cloth.lfxp', 0),
+    ('solver ropes 16k', 'gpu-constraint-ropes-16384.lfxp', 0),
     ('many named values', 'gpu-live-named.lfxp', 0),
     ('sorted x16', 'draw-order/gpu-children-sorted.lfxp', 16),
 ]

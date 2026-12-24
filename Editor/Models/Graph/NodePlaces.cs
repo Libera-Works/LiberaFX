@@ -41,7 +41,7 @@ public enum NodePlace
     Attribute,
     /// <summary>A scope's Local Field graph (#120): Field kinds read only inside the effect, without tags.</summary>
     LocalField,
-    /// <summary>A CPU particle's Constraint graph (#193): Constraint Shapes above the Constraint Solver.</summary>
+    /// <summary>The graph of a Constraint card of a particle's Connect (#193): Constraint Shapes above the Constraint Solver.</summary>
     Constraint,
     /// <summary>A Procedural Texture's graph of image nodes (#114).</summary>
     ProceduralTexture,

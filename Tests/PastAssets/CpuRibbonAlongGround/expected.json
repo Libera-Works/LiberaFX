@@ -2,7 +2,7 @@
   "asset": "CpuRibbonAlongGround",
   "load": {
     "problems": [],
-    "nodes": 35,
+    "nodes": 36,
     "connections": 23,
     "historyEntries": 1
   },
@@ -19,8 +19,8 @@
     }
   },
   "info": {
-    "packageBytes": 11618,
-    "packageSha256": "6d2606445d663edd19b33a41300c591449948e6eefe0856696ba8b4261c15c82"
+    "packageBytes": 11640,
+    "packageSha256": "9fa74418217cf39717c2b0601ecc53c3b4c3582ca19f03b2f81e31d729ba620e"
   },
   "play": {
     "step": "1/60",

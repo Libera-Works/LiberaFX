@@ -49,8 +49,6 @@ public static partial class CpuParticleCompilation
         var pointSets = gpuPointSets || topologyPointSets || countPointSets || geometryPointSets || publishesPointSets ||
             systems.Any(system => system.ChildGraph is { } child && GraphLayers.ContainsPointSets(child));
         var pointSetsUsed = new HashSet<string>(StringComparer.Ordinal);
-        // #193: each Constraint Solver's shapes, by the name of the hidden set that builds its first Stretch links.
-        var solverShapes = new Dictionary<string, IReadOnlyList<LiberaFx.Converter.Gpu.ConstraintShape>>(StringComparer.Ordinal);
         // A GPU-only effect still needs the CPU world, which collects and packs the Fields and Point Sets its GPU particles read.
         if (systems.Length == 0 && options?.WorldFields?.NeedsWorld != true && !gpuPointSets && !topologyPointSets && !countPointSets && !geometryPointSets && !publishesPointSets)
         {
@@ -140,7 +138,9 @@ public static partial class CpuParticleCompilation
                 }
                 return (Stage: stage, StageGraph: stageGraph, Entry: entry, Flattened: flattened);
             }).ToArray();
-            stageGraphs[1].Flattened = LowerConstraintLayer(system, stageGraphs[0].Flattened, stageGraphs[1].Flattened, solverShapes);
+            var constraints = PlanConstraints(system);
+            if (constraints.Count == 0 && stageGraphs.Any(stage => UsesConstraintChannel(stage.Flattened)))
+                throw new InvalidDataException($"InvMass, RestScale and Tension belong to a Constraint. Add a Constraint to the Connect of '{system.Name}', or disconnect them.");
             // Particle Goal: Home records the Spawn position when a stage reads it and Spawn does not write it.
             var recordHome = stageGraphs.Any(item => GoalReadsHome(item.Flattened)) && !GoalWritesHome(stageGraphs[0].Flattened);
             // #102 Source Color likewise records the colour Spawn leaves.
@@ -183,9 +183,9 @@ public static partial class CpuParticleCompilation
             // #359: the variables' channels.
             var variableGraphs = AssignVariableSlots(stageEntries.Select(entry => entry.LoweredAttrs).ToArray(), ref customCount);
             stageEntries = stageEntries.Select((entry, index) => entry with { LoweredAttrs = variableGraphs[index] }).ToArray();
-            // Constraint Solver channels come last (RestScale 1 when used, PrevPosition 3, InvMass 1, Tension 1); the runtime finds them there.
+            // The Constraints' channels come last (RestScale 1 when used, PrevPosition 3, InvMass 1, Tension 1); the runtime finds them there.
             var constraintGraphs = AssignConstraintSlots(stageEntries.Select(entry => entry.LoweredAttrs).ToArray(), ref customCount,
-                system.Id, pointSetTable, pointSetsUsed);
+                constraints.Count > 0, out var restScales);
             stageEntries = stageEntries.Select((entry, index) => entry with { LoweredAttrs = constraintGraphs[index] }).ToArray();
             writer.Write((uint)customCount);
             {
@@ -317,10 +317,11 @@ public static partial class CpuParticleCompilation
                 // #127: the custom channels of Rotation and Orientation (0xffffffff when unused).
                 writer.Write(renderChannels[RenderRotation]);
                 writer.Write(renderChannels[RenderOrientation]);
+                WriteConstraints(writer, constraints, restScales, system.Id, pointSetTable, pointSetsUsed);
             }
         }
         world.WriteFields(writer);
-        WritePointSetTable(writer, pointSetTable, publishesPointSets, pointSets, gpuPointSets, systems, pointSetOwnerRows, graph, solverShapes, world);
+        WritePointSetTable(writer, pointSetTable, publishesPointSets, pointSets, gpuPointSets, systems, pointSetOwnerRows, graph, world);
         world.WriteLocalFields(writer, options?.FieldScopes);
         writer.Flush();
         return (graph with { Nodes = nodes, Connections = edges }, stream.ToArray(), types);

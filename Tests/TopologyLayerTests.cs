@@ -576,13 +576,7 @@ public static partial class TopologyLayerTests
         {
             Nodes = layer.ChildGraph!.Nodes.Select(node => node.Kind == TopologyLayer.SourceKind ? node with { Parameters = null } : node).ToArray()
         };
-        var particle = withContainer with
-        {
-            ChildGraph = withContainer.ChildGraph! with
-            {
-                Nodes = withContainer.ChildGraph.Nodes.Select(node => node.Id == container.Id ? node with { ChildGraph = local } : node).ToArray()
-            }
-        };
+        var particle = ParticleConnect.WithGraph(withContainer, container.Id, local);
         return graph with { Nodes = graph.Nodes.Where(node => node.Id != layer.Id).Select(node => node.Id == system.Id ? particle : node).ToArray() };
     }
 

@@ -98,8 +98,6 @@ public sealed record GpuEdit
     public bool? AutomaticPlane { get; init; }
     public Fluid2DForceNode? FluidForce { get; init; }
     public GpuGeneratedTextureConsumer? GeneratedConsumer { get; init; }
-    /// <summary>constraints (set the whole Constraints section, #108) / constraints-remove.</summary>
-    public GpuConstraintSettings? Constraints { get; init; }
 }
 
 /// <summary>Portable program plus non-portable authoring state, committed as one CPU undo command.</summary>
@@ -210,10 +208,13 @@ public static class GpuParticleEditorService
 #endif
     public static GpuProgram ReadProgram(GraphNodeSnapshot node) => ReadState(node).Program;
 
-    /// <summary>#294: the first GPU node of a saved state whose operator name cannot be read; null when all can.</summary>
+    /// <summary>What a saved state has that cannot be read: the first GPU node with an unknown operator name (#294), or a Constraints
+    /// section, which became the Constraint cards of the particle's Connect (#469). Null when there is neither.</summary>
     public static string? OperatorProblem(JsonElement state) =>
-        state.ValueKind == JsonValueKind.Object && state.TryGetProperty("program", out var program)
-            ? GpuOperatorNames.Problem(program) : null;
+        state.ValueKind != JsonValueKind.Object || !state.TryGetProperty("program", out var program) ? null
+            : program.ValueKind == JsonValueKind.Object && program.TryGetProperty("constraints", out var constraints) && constraints.ValueKind == JsonValueKind.Object
+                ? "the project has the Constraints section of an older preview. A GPU particle now takes a Constraint card in its Connect: make the particle and its Constraint again."
+                : GpuOperatorNames.Problem(program);
 
     /// <summary>#320: the GPU nodes anywhere in a graph whose operator no installed node pack has (they are kept, as UnknownNodes are).</summary>
     public static IEnumerable<(GraphNodeSnapshot Particle, GpuNode Node)> MissingOperators(GraphSnapshot graph)
@@ -595,15 +596,6 @@ public static class GpuParticleEditorService
                 p.Flow[p.Flow.IndexOf(flow)] = flow with { Resource = null };
             return state;
         }
-        if (edit.Action == "constraints")
-        {
-            // InvMass is declared so Spawn can write it (pins); Spawn writes 1 when it does not.
-            if (!p.Attributes.Any(a => a.Id == GpuConstraints.InvMassAttribute))
-                p.Attributes.Add(new AttributeDeclaration(GpuConstraints.InvMassAttribute, GpuType.Float));
-            return state with { Program = p with { Constraints = edit.Constraints ?? throw new ArgumentException("Constraint settings required.") } };
-        }
-        if (edit.Action == "constraints-remove")
-            return state with { Program = p with { Constraints = null } };
         if (edit.Action == "capacity")
             return state with { Program = p with { Capacity = edit.Capacity ?? throw new ArgumentException("Capacity required.") } };
         if (edit.Action == "seed")

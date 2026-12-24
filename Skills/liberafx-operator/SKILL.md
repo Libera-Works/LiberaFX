@@ -687,9 +687,11 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   counted, the rest of the effect runs). When asked about first-play hitches or
   fluid memory, point to "Preallocate fluid grids" in
   docs/site/engine-integration.md instead of lowering the resolution.
-- To draw lines: each CPU/GPU Particle's child graph holds its **Topology
-  Graph** (a `ParticleTopologyLayer` container). Enter it with
-  `libera_graph_enter`, then create ordinary nodes (`TopologySource`, rules
+- To draw lines: each CPU/GPU Particle has a stage **Connect** after Update
+  (Emission → Spawn → Update → Connect → Renderers) with any number of
+  Topology and Constraint cards, run top to bottom.
+  `libera_graph_particle_connect` lists, adds, moves and removes them;
+  `libera_graph_enter` with a `cardId` opens one. In a Topology card create ordinary nodes (`TopologySource`, rules
   such as `TopologyTrail` / `TopologyChain` / `TopologySpatial` /
   `TopologyCustom`, and `TopologyOutput`) and wire them through their
   `points` ports, top to bottom. The Topology Output's `name` is the ◆ name;
@@ -890,16 +892,23 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   follows), not by Fields, and Spring toward it: scattered particles rejoin
   the path they would have followed (sample `CpuDriftHome`).
 - Ropes, chains and cloth (CPU particles): put a **Constraint Solver**
-  (`CpuParticleConstraintSolver`, one per system) into the particle's
-  Constraint graph: `libera_graph_enter` with nodeId `"constraint"` from
-  inside the CPU Particle opens it (created when missing). It runs once after
-  Update for all particles; nothing is wired to it from Update, and the graph
-  holds no math. Without a solver there is no Constraint. It builds no links: `stretchTopology` names a ◆
-  topology over this system's particles (its Topology Graph: Source → Chain /
+  (`CpuParticleConstraintSolver`, one per card) into a Constraint card of the
+  particle's Connect: `libera_graph_particle_connect` action `add`, kind
+  `constraint` (it brings its solver and takes the nearest ◆ above), or
+  `libera_graph_enter` with nodeId `"constraint"` for the first one. Any number
+  of Constraints; each runs once a step in its place for all particles, and a
+  lower one wins. To keep every particle out of a floor, give all of them the
+  same shapes: a lower Constraint without the floor can push a particle through
+  it. Nothing is wired to a Constraint from Update, and its graph
+  holds no math. It builds no links: `stretchTopology` names a ◆
+  of a Topology card ABOVE it in the same Connect (Source → Chain /
   Custom Topology (Link To) / Spatial … → Topology Output; Merge combines
   rules; Trail and Radial are refused) and every pair it joins is a link;
-  optional `bendTopology` names a second, softer one (`bendCompliance`). Links
-  are read from the topology of the previous frame. Also `iterations` 1–32,
+  optional `bendTopology` names a second, softer one (`bendCompliance`). The
+  Topologies above a Constraint join the particles at the places where the step
+  began (or where the Constraint above left them); ribbons draw every ◆ at the
+  final places, so drawing needs no second Topology below. Problems `NoTopology`
+  and `Below` have a way out: action `repair`. Also `iterations` 1–32,
   `substeps` 1–8, `compliance` (0 = rigid), `damping` 0–1, `breakStretch`
   (0 = never, else > 1). **Constraint Shape** nodes
   (`CpuParticleConstraintShape`, `shape` plane/sphere/box, at most 8) go above
@@ -1460,23 +1469,17 @@ own Flow and workspace, not as CPU Spawn/Update graphs.
   and add to Velocity with other forces), `Arrive` (position) and
   `ArriveProgress` (eased 0..1). Their unconnected inputs are constants, so
   wire Position, Velocity, Age and the attribute reads explicitly in a plan.
-- Ropes and cloth on GPU (see `gpu_describe` → `constraints`): first build
-  the links in the particle's Topology Graph (rope: Source → Chain with
-  `maxSegment` → Topology Output; cloth: Custom Topology rules to the row
-  neighbour and the row below). Then one `constraints` edit with full settings
-  (`stretchTopology` = that ◆ name, optional `bendTopology`, `iterations` 1-32,
-  `substeps` 1-8, `compliance`, `bendCompliance`, `damping`, `breakStretch`,
-  `shapes` = at most 8 of `{shape: plane|sphere|box, ...}`, `collideRadius`,
-  `collideFriction`) adds an XPBD solver after
-  Update and declares `InvMass`; `constraints-remove` removes it. The topology
-  built at the end of a step links the next step; at most 8 links a particle
-  (lowest partner ids kept) and 8 Ribbon / Topology Points / link topologies
-  (one a merged branch) a system. Trail and Radial topologies are refused.
-  Write `@InvMass = 0` in Spawn to pin a particle, and scale forces by
-  `@InvMass`. Rest lengths come from the first step both ends are alive
-  (positions after that step's Update); optional Float `RestScale` and
-  `Tension` work as on CPU; CPU and GPU solve by the same rules.
-  Attributes starting with `__Constraint` are reserved.
+- Ropes and cloth on GPU (see `gpu_describe` → `constraints`): the same cards as
+  on a CPU Particle. Build the links in a Topology card of the particle's Connect
+  (rope: Source → Chain with `maxSegment` → Topology Output; cloth: Custom
+  Topology rules to the row neighbour and the row below), then add a Constraint
+  card below it (`libera_graph_particle_connect`, `add`, `constraint`) and set its
+  Constraint Solver. The first Constraint declares the attribute `InvMass`: write
+  `@InvMass = 0` in Spawn to pin a particle, and scale forces by `@InvMass`.
+  Optional Float `RestScale` and `Tension` work as on CPU. At most 8 links a
+  particle and Constraint (lowest partner ids kept) and 8 Ribbon / Topology
+  Points / link topologies (one a merged branch) a system. Attributes starting
+  with `__Constraint` are reserved.
 
 ## Optimize an effect without changing its design
 

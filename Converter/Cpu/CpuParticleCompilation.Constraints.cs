@@ -3,17 +3,15 @@ using LiberaFx.Models.Graph;
 
 namespace LiberaFx.Converter.Cpu;
 
-// Constraint domain (#108, #193; docs/design/constraint-domain.md). The Constraint Solver node lowers to the runtime op
-// CpuParticleConstraintRuntime (0xC1) in the Update program; its parameters travel as four Vector4 constants. Its links
-// come from Topology: the ◆ names it picks (Stretch, and optionally Bend) are built by hidden Topology Points sets of the
-// scope's Point Set table (ConstraintTopologies), and the op names those sets by index. The solver's per-particle state
-// takes five custom channels after every other channel: PrevPosition 3, InvMass 1, Tension 1. A system that uses RestScale
-// has one more, just before them, and a runtime node of its own (ConstraintScaledRuntimeKind).
+// Constraint domain (#108, #193, #469; docs/design/constraint-domain.md). The Constraint cards of a particle's stage Connect
+// become a list in its package record: the settings of each solver, its shapes and its links. The links come from the ◆
+// topologies it picks (Stretch, and optionally Bend) from the Topology cards above it, built by hidden Topology Points sets
+// of the scope's Point Set table (ConstraintTopologies); the record names those sets by index. The per-particle state takes
+// five custom channels after every other channel: PrevPosition 3, InvMass 1, Tension 1. A system that uses RestScale has one
+// more, just before them.
 public static partial class CpuParticleCompilation
 {
-    internal const string ConstraintSolverKind = "CpuParticleConstraintSolver";
-    internal const string ConstraintRuntimeKind = "CpuParticleConstraintRuntime";
-    internal const string ConstraintScaledRuntimeKind = "CpuParticleConstraintRuntimeScaled";
+    internal const string ConstraintSolverKind = ParticleConnect.SolverKind;
     // Compile-time placeholders for the InvMass, RestScale and Tension pins (no node definition); AssignConstraintSlots replaces them.
     internal const string InvMassReadKind = "CpuParticleInvMassRead";
     internal const string InvMassWriteKind = "CpuParticleInvMassWrite";
@@ -35,19 +33,24 @@ public static partial class CpuParticleCompilation
     internal static GraphNodeSnapshot TensionPlaceholder(Guid id, GraphNodeSnapshot near) =>
         new(id, new GraphNodeKind(TensionReadKind), "Tension read", near.X, near.Y, "Float", GraphPortCategory.Parameter);
 
-    internal const string ConstraintShapeKind = "CpuParticleConstraintShape";
+    internal const string ConstraintShapeKind = ParticleConnect.ShapeKind;
     private static bool IsConstraintShape(GraphNodeSnapshot node) => CpuParticleSchema.Name(node.Kind) == ConstraintShapeKind;
 
     private static bool IsConstraintSolver(GraphNodeSnapshot node) => CpuParticleSchema.Name(node.Kind) == ConstraintSolverKind;
 
-    /// <summary>The Constraint Solver in a CPU particle system's Constraint graph, or null.</summary>
-    internal static GraphNodeSnapshot? FindConstraintSolver(GraphNodeSnapshot system) =>
-        GraphLayers.ParticleConstraint(system)?.ChildGraph?.Nodes.FirstOrDefault(IsConstraintSolver);
-
-    /// <summary>Whether the system's Constraint Solver links with ◆ <paramref name="topology"/> and can break its links.</summary>
-    internal static bool ConstraintTears(GraphNodeSnapshot system, string topology) =>
-        FindConstraintSolver(system) is { } solver && new[] { "stretchTopology", "bendTopology" }.Any(id => ParameterText(solver, id, "").Trim() == topology) &&
+    /// <summary>Whether a Constraint Solver can break its links.</summary>
+    internal static bool Breaks(GraphNodeSnapshot solver) =>
         PointSetTable.EffectiveValue(solver, "breakStretch") is { ValueKind: JsonValueKind.Number } stretch && stretch.GetDouble() > 0;
+
+    // The Constraint cards that run: an empty one does nothing.
+    private static IEnumerable<GraphNodeSnapshot> SolvedConstraints(GraphNodeSnapshot system) =>
+        ParticleConnect.Constraints(system).Where(card => card.ChildGraph is { Nodes.Count: > 0 });
+
+    /// <summary>The Constraints of the system that link with ◆ <paramref name="topology"/> and can break its links
+    /// (TopologyLayer.ParticleRoute.Tear).</summary>
+    internal static uint ConstraintTears(GraphNodeSnapshot system, string topology) =>
+        SolvedConstraints(system).Select((card, index) => ParticleConnect.Links(card).Contains(topology, StringComparer.Ordinal) &&
+            Breaks(ParticleConnect.Solver(card)!) ? 1u << Math.Min(index, 31) : 0u).Aggregate(0u, (all, bit) => all | bit);
 
     private static bool IsRestScalePlaceholder(GraphNodeSnapshot node) => node.Kind.Value is RestScaleReadKind or RestScaleWriteKind;
     private static bool IsConstraintPlaceholder(GraphNodeSnapshot node) =>
@@ -62,7 +65,7 @@ public static partial class CpuParticleCompilation
 
     /// <summary>The name of the hidden Topology Points set that builds branch <paramref name="branch"/> of ◆ topology's links.</summary>
     public static string ConstraintPointSetName(string topology, int branch) => $"{LiberaTag.InternalRoot}.constraint.{topology}#{branch}";
-    // The most merged branches one link topology may have (the op packs the counts into one lane).
+    // The most merged branches one link topology may have (Core ConstraintSolver::read).
     internal const int MaximumConstraintBranches = 64;
 
     /// <summary>
@@ -78,7 +81,7 @@ public static partial class CpuParticleCompilation
             foreach (var node in graph.Nodes)
             {
                 if (IsConstraintSolver(node))
-                    foreach (var id in new[] { "stretchTopology", "bendTopology" })
+                    foreach (var id in ParticleConnect.LinkParameters)
                     {
                         var name = ParameterText(node, id, "").Trim();
                         if (name.Length > 0 && !names.Contains(name, StringComparer.Ordinal)) names.Add(name);
@@ -135,7 +138,7 @@ public static partial class CpuParticleCompilation
         }
         var stretch = ParameterText(solver, "stretchTopology", "").Trim();
         if (stretch.Length == 0)
-            throw new InvalidDataException("Constraint Solver needs its links: pick a ◆ topology of this particle under Stretch links. Build one in the particle's Topology Graph, for example Source → Chain → Topology Output.");
+            throw new InvalidDataException("Constraint Solver needs its links: pick a ◆ topology of this particle under Stretch links. Build one in a Topology card above it, for example Source → Chain → Topology Output.");
         var bend = ParameterText(solver, "bendTopology", "").Trim();
         if (bend == stretch) throw new InvalidDataException($"Constraint Solver: ◆ {stretch} is picked as both Stretch and Bend links. Pick a different topology for Bend, or none.");
         var damping = Real("damping", "Damping");
@@ -151,27 +154,68 @@ public static partial class CpuParticleCompilation
             Real("collideRadius", "Collide radius"), friction);
     }
 
-    /// <summary>
-    /// The particle's Constraint graph (#193): its solver goes behind the Update stage, where the runtime takes its settings
-    /// (op 0xC1) before it solves the whole system, and the Constraint Shapes above it become the solver's list, top to bottom.
-    /// Without a solver there is no Constraint, and nothing may use its channels.
-    /// </summary>
-    private static GraphSnapshot LowerConstraintLayer(GraphNodeSnapshot system, GraphSnapshot spawn, GraphSnapshot update,
-        Dictionary<string, IReadOnlyList<LiberaFx.Converter.Gpu.ConstraintShape>> solverShapes)
+    // One Constraint of the package: its solver, its shapes, and the ◆ of the Topology cards that run just before it.
+    private sealed record PlannedConstraint(ConstraintSetup Setup, IReadOnlyList<GraphNodeSnapshot> Shapes, string ShapeOwner, IReadOnlyList<string> Before);
+
+    /// <summary>The Constraints of a GPU particle from top to bottom, as its program takes them, each with the ◆ that are built just
+    /// before it (GpuConstraintLinks): the same cards, rules and errors as a CPU particle's.</summary>
+    internal static IReadOnlyList<(LiberaFx.Converter.Gpu.GpuConstraintSettings Settings, IReadOnlyList<string> Before)> GpuConstraints(GraphNodeSnapshot system)
     {
-        var layer = GraphLayers.ParticleConstraint(system)?.ChildGraph ?? new GraphSnapshot([], []);
+        // #461 the matrix of a shape is an input of the CPU solver only.
+        foreach (var card in ParticleConnect.Constraints(system))
+            if (card.ChildGraph is { } layer && layer.Nodes.FirstOrDefault(node => IsConstraintShape(node) &&
+                    layer.Connections.Any(edge => edge.TargetNodeId == node.Id && edge.TargetPortId == ConstraintMatrixLowering.Port)) is { } moved)
+                throw new InvalidDataException($"'{moved.Name}' in the Connect of '{system.Name}': its Matrix pin does nothing on a GPU particle. CPU particles and Point Sets can move a shape. Remove the wire, or use a CPU particle.");
+        return PlanConstraints(system).Select(item => (new LiberaFx.Converter.Gpu.GpuConstraintSettings
+        {
+            StretchTopology = item.Setup.Stretch, BendTopology = item.Setup.Bend, Iterations = item.Setup.Iterations, Substeps = item.Setup.Substeps,
+            Compliance = item.Setup.Compliance, BendCompliance = item.Setup.BendCompliance, Damping = item.Setup.Damping,
+            BreakStretch = item.Setup.BreakStretch, CollideRadius = item.Setup.CollideRadius, CollideFriction = item.Setup.CollideFriction,
+            Shapes = PointSetConstraintCompilation.ShapeSettings(item.Shapes, item.ShapeOwner)
+        }, item.Before)).ToArray();
+    }
+
+    /// <summary>
+    /// The particle's Constraints from top to bottom (#469). A ◆ is built at the place of its card, and only when that Constraint
+    /// or one below it links with it: a ribbon applies the rule itself, at the final places.
+    /// </summary>
+    private static IReadOnlyList<PlannedConstraint> PlanConstraints(GraphNodeSnapshot system)
+    {
+        var solved = SolvedConstraints(system).ToArray();
+        var linked = solved.SelectMany(ParticleConnect.Links).ToHashSet(StringComparer.Ordinal);
+        var plan = new List<PlannedConstraint>();
+        var before = new List<string>();
+        foreach (var card in ParticleConnect.Cards(system))
+        {
+            if (card.Kind == GraphLayers.ParticleTopologyKind) before.AddRange(ParticleConnect.Names(card).Where(linked.Contains));
+            else if (solved.Contains(card))
+            {
+                plan.Add(PlanConstraint(system, card, before));
+                before = [];
+            }
+        }
+        return plan;
+    }
+
+    private static PlannedConstraint PlanConstraint(GraphNodeSnapshot system, GraphNodeSnapshot card, IReadOnlyList<string> before)
+    {
+        var layer = card.ChildGraph!;
+        var where = $"'{card.Name}' in the Connect of '{system.Name}'";
         var solvers = layer.Nodes.Where(IsConstraintSolver).ToArray();
         if (solvers.Length > 1)
-            throw new InvalidDataException($"The Constraint of '{system.Name}' has one Constraint Solver. Remove the extra ones.");
+            throw new InvalidDataException($"{where} has one Constraint Solver. Move the others to Constraint cards of their own, or remove them.");
         if (solvers.Length == 0)
-        {
-            if (layer.Nodes.FirstOrDefault(IsConstraintShape) is { } lone)
-                throw new InvalidDataException($"'{lone.Name}' belongs to a Constraint Solver. Add a Constraint Solver below it in the Constraint of '{system.Name}', or remove the shape.");
-            if (UsesConstraintChannel(spawn) || UsesConstraintChannel(update))
-                throw new InvalidDataException($"InvMass, RestScale and Tension belong to the Constraint Solver. Add a Constraint Solver to the Constraint of '{system.Name}', or disconnect them.");
-            return update;
-        }
+            throw new InvalidDataException($"{where} has no Constraint Solver. Add one below '{layer.Nodes[0].Name}', or remove the card.");
         var solver = solvers[0];
+        var (problem, topology) = ParticleConnect.Check(system, card);
+        if (problem != ParticleConnect.Problem.None && problem != ParticleConnect.Problem.NotChosen)
+            throw new InvalidDataException(problem switch
+            {
+                ParticleConnect.Problem.NoTopology => $"{where} needs links. Put a Topology above it.",
+                ParticleConnect.Problem.Below => $"{where}: ◆ {topology} is below. A Constraint uses only the Topologies above it. Move the Topology up.",
+                ParticleConnect.Problem.NotHere => $"{where}: ◆ {topology} is not in this Connect. Make it in a Topology card above.",
+                _ => $"{where}: ◆ {topology} uses a Trail or a Radial, which join no particle pairs. Use Chain, Spatial, Shortest Path, Propagation, Sequential or Custom Topology."
+            });
         var setup = ConstraintSettings(solver);
         var nodes = layer.Nodes.ToDictionary(node => node.Id);
         var shapes = new List<GraphNodeSnapshot>();
@@ -179,34 +223,45 @@ public static partial class CpuParticleCompilation
              nodes.TryGetValue(edge.SourceNodeId, out var above) && IsConstraintShape(above) && !shapes.Contains(above); below = above.Id)
             shapes.Insert(0, above);
         if (layer.Nodes.FirstOrDefault(node => IsConstraintShape(node) && !shapes.Contains(node)) is { } loose)
-            throw new InvalidDataException($"Connect '{loose.Name}' in the Constraint of '{system.Name}': the cards run from shape to shape down to the Constraint Solver.");
-        if (shapes.Count > 0)
-            solverShapes[ConstraintPointSetName(setup.Stretch, 0)] =
-                PointSetConstraintCompilation.ReadShapes(shapes, $"the Constraint Solver of '{system.Name}'");
-        return update with
-        {
-            Nodes = [.. update.Nodes, solver],
-            Connections = [.. update.Connections, new GraphConnectionSnapshot(UpdateEnd(system, update), solver.Id, "signal", "then")]
-        };
+            throw new InvalidDataException($"Connect '{loose.Name}' in {where}: the cards run from shape to shape down to the Constraint Solver.");
+        var owner = $"the Constraint Solver of '{system.Name}'";
+        PointSetConstraintCompilation.ReadShapes(shapes, owner); // checks them
+        return new(setup, shapes, owner, before);
     }
 
-    // The last Particle Stage Output that Update's Stage Event reaches, or the event itself. A stage has no branches: a node
-    // whose Signal arrives runs for every particle, so the solver gets its settings wherever it hangs.
-    private static Guid UpdateEnd(GraphNodeSnapshot system, GraphSnapshot update)
+    // Core ConstraintSolver::read: u32 the bytes of the record (0: no Constraint), then the record.
+    private static void WriteConstraints(BinaryWriter package, IReadOnlyList<PlannedConstraint> constraints, bool restScales, Guid system,
+        PointSetTable table, HashSet<string> used)
     {
-        var start = update.Nodes.FirstOrDefault(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleStageEvent")
-            ?? throw new InvalidDataException($"The Constraint of '{system.Name}' needs the Update event in its Update stage.");
-        var nodes = update.Nodes.ToDictionary(node => node.Id);
-        var end = start.Id;
-        var seen = new HashSet<Guid> { start.Id };
-        var open = new Queue<Guid>(seen);
-        while (open.TryDequeue(out var id))
+        using var record = new MemoryStream();
+        using var writer = new BinaryWriter(record);
+        if (constraints.Count > 0)
         {
-            if (CpuParticleSchema.Name(nodes[id].Kind) == "CpuParticleAttributesOutput") end = id;
-            foreach (var edge in update.Connections.Where(edge => edge.SourceNodeId == id && edge.TargetPortId == "signal"))
-                if (seen.Add(edge.TargetNodeId)) open.Enqueue(edge.TargetNodeId);
+            writer.Write((byte)(restScales ? 1 : 0));
+            writer.Write((uint)constraints.Count);
         }
-        return end;
+        foreach (var constraint in constraints)
+        {
+            var setup = constraint.Setup;
+            var stretch = ConstraintSource(setup.Stretch, "Stretch", system, table, used);
+            var bend = setup.Bend.Length == 0 ? (First: -1, Count: 0) : ConstraintSource(setup.Bend, "Bend", system, table, used);
+            var topologies = constraint.Before.Select(name => ConstraintSource(name, "", system, table, used)).ToArray();
+            writer.Write((uint)stretch.First);
+            writer.Write((uint)stretch.Count);
+            writer.Write(unchecked((uint)bend.First));
+            writer.Write((uint)bend.Count);
+            writer.Write((uint)setup.Iterations);
+            writer.Write((uint)setup.Substeps);
+            foreach (var value in new[] { setup.Compliance, setup.BendCompliance, setup.Damping, setup.BreakStretch, setup.CollideRadius, setup.CollideFriction })
+                writer.Write(value);
+            writer.Write((uint)topologies.Sum(item => item.Count));
+            foreach (var (first, count) in topologies)
+                for (var set = 0; set < count; set++) writer.Write((uint)(first + set));
+            PointSetConstraintCompilation.WriteShapes(writer, PointSetConstraintCompilation.ReadShapes(constraint.Shapes, constraint.ShapeOwner));
+        }
+        writer.Flush();
+        package.Write((uint)record.Length);
+        package.Write(record.ToArray());
     }
 
     // The table index of the first hidden set that builds ◆ topology and their count (one a merged branch), each checked
@@ -215,7 +270,7 @@ public static partial class CpuParticleCompilation
     {
         var first = table.IndexOf(ConstraintPointSetName(topology, 0));
         if (first < 0)
-            throw new InvalidDataException($"Constraint Solver {role} links: there is no topology ◆ {topology}. Pick one from this particle's Topology Graph.");
+            throw new InvalidDataException($"Constraint Solver {role} links: there is no topology ◆ {topology}. Pick one from a Topology card above it.");
         var count = 0;
         while (first + count < table.Sets.Count && table.Sets[first + count].Name == ConstraintPointSetName(topology, count))
         {
@@ -232,55 +287,38 @@ public static partial class CpuParticleCompilation
     }
 
     /// <summary>
-    /// Places the solver's five channels after <paramref name="customCount"/> when Update holds a Constraint Solver,
-    /// lowers it to the runtime op and turns the InvMass, RestScale and Tension pins into custom reads and writes.
-    /// The runtime finds the channels at customCount − 5 and checks the op's base against it; RestScale, only when a stage
-    /// uses it, is the channel before them.
+    /// Places the Constraints' five channels after <paramref name="customCount"/> when the particle has a Constraint, and turns the
+    /// InvMass, RestScale and Tension pins into custom reads and writes. The runtime finds the channels at customCount − 5;
+    /// RestScale, only when a stage uses it (<paramref name="restScales"/>), is the channel before them.
     /// </summary>
-    private static GraphSnapshot[] AssignConstraintSlots(GraphSnapshot[] stages, ref int customCount, Guid system, PointSetTable table,
-        HashSet<string> used)
+    private static GraphSnapshot[] AssignConstraintSlots(GraphSnapshot[] stages, ref int customCount, bool constrained, out bool restScales)
     {
-        if (!stages.Any(stage => stage.Nodes.Any(IsConstraintSolver))) return stages;
-        var scaled = stages.Any(stage => stage.Nodes.Any(IsRestScalePlaceholder));
-        var first = customCount + (scaled ? 1 : 0);
+        restScales = false;
+        if (!constrained) return stages;
+        restScales = stages.Any(stage => stage.Nodes.Any(IsRestScalePlaceholder));
+        var first = customCount + (restScales ? 1 : 0);
         customCount = first + ConstraintChannels;
-        return stages.Select(stage => ExpandConstraints(stage, first, scaled, system, table, used)).ToArray();
+        return stages.Select(stage => ExpandConstraints(stage, first)).ToArray();
     }
 
-    private static GraphSnapshot ExpandConstraints(GraphSnapshot graph, int first, bool scaled, Guid system, PointSetTable table, HashSet<string> used)
+    private static GraphSnapshot ExpandConstraints(GraphSnapshot graph, int first)
     {
-        if (!graph.Nodes.Any(node => IsConstraintSolver(node) || IsConstraintPlaceholder(node))) return graph;
+        if (!graph.Nodes.Any(IsConstraintPlaceholder)) return graph;
         var invMass = JsonSerializer.SerializeToElement(first + ConstraintInvMassChannel);
         var restScale = JsonSerializer.SerializeToElement(first - 1);
         var tension = JsonSerializer.SerializeToElement(first + ConstraintTensionChannel);
         var read = GraphNodeDefinition.Find(new GraphNodeKind("CpuParticleCustomRead"))!;
         var write = GraphNodeDefinition.Find(new GraphNodeKind("CpuParticleCustomWrite"))!;
-        var runtime = GraphNodeDefinition.Find(new GraphNodeKind(scaled ? ConstraintScaledRuntimeKind : ConstraintRuntimeKind))!;
-        // Same node ids: the placeholders' and the solver's edges (signal, value, then) keep working.
+        // Same node ids: the placeholders' edges (signal, value, then) keep working.
         return graph with
         {
-            Nodes = graph.Nodes.Select(node =>
+            Nodes = graph.Nodes.Select(node => node.Kind.Value switch
             {
-                if (node.Kind.Value is InvMassReadKind or RestScaleReadKind or TensionReadKind)
-                    return new GraphNodeSnapshot(node.Id, read.Kind, read.Name, node.X, node.Y, read.PortType, read.PortCategory,
-                        Parameters: [new NodeParameterSnapshot("slot", "int", node.Kind.Value switch { TensionReadKind => tension, RestScaleReadKind => restScale, _ => invMass })]);
-                if (node.Kind.Value is InvMassWriteKind or RestScaleWriteKind)
-                    return new GraphNodeSnapshot(node.Id, write.Kind, write.Name, node.X, node.Y, write.PortType, write.PortCategory,
-                        Parameters: [new NodeParameterSnapshot("slot", "int", node.Kind.Value == RestScaleWriteKind ? restScale : invMass)]);
-                if (!IsConstraintSolver(node)) return node;
-                var setup = ConstraintSettings(node);
-                var stretch = ConstraintSource(setup.Stretch, "Stretch", system, table, used);
-                var bend = setup.Bend.Length == 0 ? (First: -1, Count: 0) : ConstraintSource(setup.Bend, "Bend", system, table, used);
-                NodeParameterSnapshot Vector(string id, params double[] lanes) => new(id, "vector4", JsonSerializer.SerializeToElement(lanes));
-                return new GraphNodeSnapshot(node.Id, runtime.Kind, runtime.Name, node.X, node.Y, runtime.PortType, runtime.PortCategory,
-                    Parameters:
-                    [
-                        // Branch counts: Stretch + 256 × Bend.
-                        Vector("layout", stretch.First, bend.First, stretch.Count + 256 * bend.Count, first),
-                        Vector("solve", setup.Iterations, setup.Substeps, setup.Compliance, setup.BendCompliance),
-                        Vector("response", setup.Damping, setup.BreakStretch, 0, 0),
-                        Vector("collide", setup.CollideRadius, setup.CollideFriction, 0, 0)
-                    ]);
+                InvMassReadKind or RestScaleReadKind or TensionReadKind => new GraphNodeSnapshot(node.Id, read.Kind, read.Name, node.X, node.Y, read.PortType, read.PortCategory,
+                    Parameters: [new NodeParameterSnapshot("slot", "int", node.Kind.Value switch { TensionReadKind => tension, RestScaleReadKind => restScale, _ => invMass })]),
+                InvMassWriteKind or RestScaleWriteKind => new GraphNodeSnapshot(node.Id, write.Kind, write.Name, node.X, node.Y, write.PortType, write.PortCategory,
+                    Parameters: [new NodeParameterSnapshot("slot", "int", node.Kind.Value == RestScaleWriteKind ? restScale : invMass)]),
+                _ => node
             }).ToArray()
         };
     }

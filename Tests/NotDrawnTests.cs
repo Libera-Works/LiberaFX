@@ -142,7 +142,7 @@ internal static class NotDrawnTests
             {
                 Nodes = [.. root.Nodes.Select(node =>
                     node.Id == field.Id ? node with { ChildGraph = new GraphSnapshot([.. node.ChildGraph!.Nodes, Snapshot("WorldFieldSceneDepth")], []) } :
-                    node.Id == cpu ? GraphLayers.EnsureParticleConstraint(node, out _) : node), group]
+                    node.Id == cpu ? ParticleConnect.Add(node, GraphLayers.ParticleConstraintKind, out _) : node), group]
             };
             var opened = new GraphWorkspaceViewModel(new UndoRedoManager());
             opened.InitializeFromSnapshot(root);

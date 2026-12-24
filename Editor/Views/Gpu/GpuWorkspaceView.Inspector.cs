@@ -52,7 +52,7 @@ public partial class GpuWorkspaceView : UserControl
 
     internal void InspectRenderFlow(string flow)
     {
-        _selectedRenderFlow = flow; _selectedLocalFields = false; _selectedConstraints = false; _selectedRibbonId = null; _selection = null; BuildInspector(); BuildFlow();
+        _selectedRenderFlow = flow; _selectedLocalFields = false; _selectedRibbonId = null; _selection = null; BuildInspector(); BuildFlow();
     }
 
     private void BuildInspector()
@@ -69,15 +69,10 @@ public partial class GpuWorkspaceView : UserControl
         // whatever was clicked in the Fluid Flow (canvas, card or Show settings).
         if (vm.State.Fluid3D is not null) { BuildFluid3DInspector(); return; }
         if (vm.State.IsFluid) { BuildFluidInspector(); return; }
-        if (vm.Kernel is not null) { _selectedRenderFlow = null; _selectedLocalFields = false; _selectedConstraints = false; }
+        if (vm.Kernel is not null) { _selectedRenderFlow = null; _selectedLocalFields = false; }
         if (_selectedLocalFields && !vm.State.IsFluid)
         {
             InspectLocalFields(vm);
-            return;
-        }
-        if (_selectedConstraints && !vm.State.IsFluid)
-        {
-            InspectConstraints(vm);
             return;
         }
         if (_selectedRenderFlow is { } spawnFlowId &&
@@ -621,7 +616,7 @@ public partial class GpuWorkspaceView : UserControl
             row.Children.Add(removeCustom);
             WritesPanel.Children.Add(row);
         }
-        var storedAttributes = GpuStoredAttributes.Of(vm.State.Program);
+        var storedAttributes = GpuStoredAttributes.Of(vm.ExpandedState.Program);
         foreach (var customAttr in vm.State.Program.Attributes.Where(a => !ParticleAbi.IsBuiltinAttribute(a.Id)))
         {
             var attrId = customAttr.Id;

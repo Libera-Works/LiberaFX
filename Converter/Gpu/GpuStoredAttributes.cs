@@ -26,8 +26,8 @@ public static class GpuStoredAttributes
         var used = program.Kernels.SelectMany(kernel => kernel.Writes).Select(write => write.Attribute).ToHashSet(StringComparer.Ordinal);
         // The solver is the only writer outside the program. It also treats a missing Rest Scale as 1 and not as 0, so a
         // declared one stays.
-        if (program.Constraints is not null)
-            used.UnionWith([.. GpuConstraints.HiddenAttributes.Select(attribute => attribute.Id), GpuConstraints.InvMassAttribute,
+        if (program.Constraints is { Count: > 0 } constraints)
+            used.UnionWith([.. GpuConstraints.HiddenAttributes(constraints.Count).Select(attribute => attribute.Id), GpuConstraints.InvMassAttribute,
                 GpuConstraints.TensionAttribute, GpuConstraints.RestScaleAttribute]);
         var unwritten = program.Attributes.Where(attribute => !ParticleAbi.IsBuiltinAttribute(attribute.Id) && !used.Contains(attribute.Id))
             .Select(attribute => attribute.Id).ToHashSet(StringComparer.Ordinal);

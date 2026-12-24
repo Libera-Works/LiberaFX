@@ -149,12 +149,13 @@ public static partial class ParticleSamples
         flow.Add(cardKind, gpu ? "GPU Ribbon Renderer" : "CPU Ribbon Renderer", [.. values]);
         var card = flow.Graph.Nodes.Single();
         var ribbon = card with { X = 720, Y = 600, ChildGraph = gpu ? TaperAlongRibbon(card.ChildGraph!) : GlowAlongRibbon(card.ChildGraph!, under: .08) };
+        withTopology = ParticleConnect.WithGraph(withTopology, container.Id, topologyGraph);
         var child = withTopology.ChildGraph!;
         var updated = withTopology with
         {
             ChildGraph = Builder.WithRendererInputs(child with
             {
-                Nodes = [.. child.Nodes.Select(node => node.Id == container.Id ? container with { ChildGraph = topologyGraph } : node), ribbon]
+                Nodes = [.. child.Nodes, ribbon]
             })
         };
         return graph with { Nodes = graph.Nodes.Select(node => node.Id == particleId ? updated : node).ToArray() };

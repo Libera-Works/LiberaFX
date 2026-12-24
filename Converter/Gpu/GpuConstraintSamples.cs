@@ -63,8 +63,7 @@ public static class GpuConstraintSamples
 
     /// <summary>
     /// Pairs: particle 0 of each pair is pinned; from the third step on (Age past 1/24 s) Update pushes particle 1
-    /// +X by 6 m/s. The links come from the first step's topology and capture their rest length (0.1) in the second
-    /// step; at 60 Hz the third step stretches them to 0.2 &gt; rest x 1.5, so both ends break them and particle 1
+    /// +X by 6 m/s. The links rest at the distance of the birth (0.1); at 60 Hz the third step stretches them to 0.2 &gt; rest x 1.5, so both ends break them and particle 1
     /// moves freely.
     /// </summary>
     public static GpuProgram CreateBreak(int pairs = 4)
@@ -111,11 +110,22 @@ public static class GpuConstraintSamples
     public static GpuProgram CreateBall() => CreateRope(strand: 8, strands: 1) is var rope ? rope with
     {
         Id = "constraintBall",
-        Constraints = rope.Constraints! with
+        Constraints = [rope.Constraints![0] with
         {
             CollideRadius = 0.02, CollideFriction = 0.2,
             Shapes = [new() { Shape = "sphere", Center = [0.2, -0.3, 0], Radius = 0.15 }]
-        }
+        }]
+    } : throw new InvalidOperationException();
+
+    /// <summary>The ◆ of the second Topology card of <see cref="CreateTwo"/>.</summary>
+    public const string SecondLinks = "Second links";
+
+    /// <summary>Two Constraints (#469): the rope of <see cref="CreateBall"/> over the ball in the first one, and below it a second one
+    /// with links of its own (<see cref="SecondLinks"/>, joined where the first one left the particles) and a floor at y = -0.4.</summary>
+    public static GpuProgram CreateTwo() => CreateBall() is var ball ? ball with
+    {
+        Id = "constraintTwo",
+        Constraints = [ball.Constraints![0], new() { StretchTopology = SecondLinks, Iterations = 8, Shapes = [new() { Offset = -0.4 }] }]
     } : throw new InvalidOperationException();
 
     // Pairs 0.1 apart along +X, 0.5 from one to the next in Z; the first particle of each is pinned.
@@ -135,7 +145,7 @@ public static class GpuConstraintSamples
         @Position += @Velocity * dt;
         """, "update", KernelStage.Update, options: Options);
 
-    private static GpuProgram Program(string id, uint count, KernelGraph spawn, KernelGraph update, GpuConstraintSettings constraints) =>
+    private static GpuProgram Program(string id, uint count, KernelGraph spawn, KernelGraph update, GpuConstraintSettings constraint) =>
         GpuSamples.CreateEmitter(count) with
         {
             Id = id,
@@ -143,6 +153,6 @@ public static class GpuConstraintSamples
             SpawnRate = 0,
             Attributes = Options.AttributeDeclarations!.ToList(),
             Kernels = [spawn, update],
-            Constraints = constraints
+            Constraints = [constraint]
         };
 }

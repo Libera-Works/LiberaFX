@@ -395,10 +395,10 @@ public static class RibbonRendererCompiler
             plane = curved;
         }
         // #193: written only for a topology whose Constraint can break links (the strips end there).
-        if (particles is { Torn: true })
+        if (particles is { Tear: not 0 })
         {
             var torn = System.Text.Json.JsonSerializer.SerializeToNode(plane)!;
-            torn["topology"]!["tear"] = 1;
+            torn["topology"]!["tear"] = particles.Tear;
             plane = torn;
         }
         // A Ribbon with a Render Graph (Direct Draw's Ribbon card): each list or history point is evaluated as a

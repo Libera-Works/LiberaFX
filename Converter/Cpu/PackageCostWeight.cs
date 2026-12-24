@@ -43,9 +43,9 @@ public static class PackageCostWeight
     // #114: the image nodes of a Procedural Texture or Material run on the GPU per pixel, not as nodes of the program.
     private static GraphSnapshot? WorkGraph(GraphNodeSnapshot node) => ProceduralGraph.IsOwner(node.Kind) ? null : node.ChildGraph;
 
-    // The cards of a particle's Constraint graph count as nodes of Update, where the solver's op runs; their container does not.
+    // The cards inside a Constraint count, as the nodes of a stage do; the containers around them do not.
     private static int Count(GraphSnapshot? graph) =>
-        graph?.Nodes?.Sum(node => node is null || node.Kind == GraphNodeKind.Comment ? 0 : (node.Kind == GraphLayers.ParticleConstraintKind ? 0 : 1) + Count(WorkGraph(node))) ?? 0;
+        graph?.Nodes?.Sum(node => node is null || node.Kind == GraphNodeKind.Comment ? 0 : (node.Kind == GraphLayers.ParticleConstraintKind || node.Kind == GraphLayers.ParticleConnectKind ? 0 : 1) + Count(WorkGraph(node))) ?? 0;
 
     private static int Capacity(GraphNodeSnapshot node)
     {

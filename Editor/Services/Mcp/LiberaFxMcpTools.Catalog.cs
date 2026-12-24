@@ -16,14 +16,14 @@ namespace LiberaFx.Services.Mcp;
 public sealed partial class LiberaFxMcpTools
 {
     [McpServerTool(Name = "libera_graph_particle_capabilities", ReadOnly = true, OpenWorld = false)]
-    [Description("Explain how particle lines (topologies) and Constraints are authored now: the Topology Graph of each CPU/GPU Particle, the World Topology graph, its node kinds and how ◆ names are drawn, and the Constraint graph of each CPU Particle. trailChain describes the legacy per-particle Trail/Chain draft parameter, which has no authoring, compilation or playback path.")]
+    [Description("Explain how particle lines (topologies) and Constraints are authored now: the Topology Graph of each CPU/GPU Particle, the World Topology graph, its node kinds and how ◆ names are drawn, and the Constraints of each CPU/GPU Particle. trailChain describes the legacy per-particle Trail/Chain draft parameter, which has no authoring, compilation or playback path.")]
     public static string ParticleCapabilities() =>
         JsonSerializer.Serialize(new
         {
             trailChain = ParticleAuthoringCapabilities.TrailChain,
             topologyGraph = new
             {
-                where = "Each CPU or GPU Particle's child graph holds a ParticleTopologyLayer container (its Topology Graph). Enter it with libera_graph_enter; its Source means this particle. The document root's TopologyLayer container is the World Topology graph, whose Sources name World Fields or Point Sets.",
+                where = "Each CPU or GPU Particle has a stage Connect after Update with any number of Topology cards (libera_graph_particle_connect lists, adds, moves and removes them; libera_graph_enter with the cardId opens one). The Source in it means this particle. The document root's TopologyLayer container is the World Topology graph, whose Sources name World Fields or Point Sets.",
                 nodeKinds = new[]
                 {
                     TopologyLayer.SourceKind.Value, TopologyLayer.TrailKind.Value, TopologyLayer.ChainKind.Value,
@@ -37,9 +37,9 @@ public sealed partial class LiberaFxMcpTools
             },
             constraintGraph = new
             {
-                where = "Each CPU Particle's child graph can hold a ParticleConstraintLayer container (its Constraint graph), shown between Update and Topology. Open it with libera_graph_enter nodeId \"constraint\" from inside the particle; it is created when missing. It runs once after Update, for all particles together.",
+                where = "A CPU or GPU Particle's Connect also takes any number of Constraint cards (libera_graph_particle_connect; libera_graph_enter nodeId \"constraint\" opens the first one, created when missing). The cards run from top to bottom, each once a step for all particles together. A Constraint links with a ◆ of a Topology card above it; a lower Constraint wins where two disagree.",
                 nodeKinds = new[] { "CpuParticleConstraintShape", "CpuParticleConstraintSolver" },
-                wiring = "The cards flow top to bottom: up to 8 Constraint Shapes, each connected to the 'shapes' port of the next card, down to the one Constraint Solver. Nothing is wired from Update. InvMass and RestScale are pins of Particle Stage Output in Spawn or Update. GPU particles have a Constraints section on the program instead."
+                wiring = "The cards flow top to bottom: up to 8 Constraint Shapes, each connected to the 'shapes' port of the next card, down to the one Constraint Solver of the card. To hold a floor for good, give every Constraint the same shapes. Nothing is wired from Update. On a CPU Particle InvMass and RestScale are pins of Particle Stage Output in Spawn or Update; on a GPU Particle they are attributes of these names (gpu_describe, constraints)."
             },
             legacyDrafts = new
             {

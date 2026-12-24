@@ -250,7 +250,7 @@ public static partial class CpuParticleCompilation
     private static readonly Guid PointSetOwnerKey = Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5d01");
 
     private static void WritePointSetTable(BinaryWriter writer, PointSetTable table, bool publishes, bool used, bool gpu, GraphNodeSnapshot[] systems,
-        Guid[] ownerRows, GraphSnapshot scope, IReadOnlyDictionary<string, IReadOnlyList<LiberaFx.Converter.Gpu.ConstraintShape>> solverShapes, WorldFieldTable world)
+        Guid[] ownerRows, GraphSnapshot scope, WorldFieldTable world)
     {
         if (!used || table.Sets.Count == 0)
         {
@@ -354,20 +354,22 @@ public static partial class CpuParticleCompilation
                     else if (set.TopologyRoute is { } route)
                     {
                         // 2 Topology Points: u8 what it joins (0 a system, 1 a Field, 2 a Point Set; + 0x80 when its lines end
-                        // at the links a Constraint broke, #193; + 0x40 when a Line Velocity Field reads them, #350), the id
+                        // at the links Constraints broke, #193, and u32 which follows; + 0x40 when a Line Velocity Field reads them, #350), the id
                         // or index, then the rule.
                         source_.Write((byte)2);
-                        var flags = (route.Torn ? 0x80 : 0) | (set.Velocities ? 0x40 : 0);
+                        var flags = (route.Tear != 0 ? 0x80 : 0) | (set.Velocities ? 0x40 : 0);
                         if (route.System != Guid.Empty)
                         {
                             if (!systems.Any(system => system.Id == route.System))
                                 throw new InvalidDataException($"Point Set '{set.Name}': topology '{set.Topology}' reads a particle system of another scope. Put Topology Points next to that system.");
                             source_.Write((byte)flags);
+                            if (route.Tear != 0) source_.Write(route.Tear);
                             GuidId(source_, route.System);
                         }
                         else
                         {
                             source_.Write((byte)(route.Field >= 0 ? 1 | flags & 0x40 : 2 | flags));
+                            if (route.Field < 0 && route.Tear != 0) source_.Write(route.Tear);
                             source_.Write(route.Field >= 0 ? route.Field : route.PointSet);
                         }
                         WriteTopologyRule(source_, route);
@@ -516,7 +518,7 @@ public static partial class CpuParticleCompilation
                     table_.Write(sort.StripStep);
                 }
                 // #193 Constrain Points' settings, or a Constraint Solver's shapes on its first Stretch links.
-                PointSetConstraintCompilation.Write(table_, set.Name, set.Constraint, solverShapes.GetValueOrDefault(set.Name), world);
+                PointSetConstraintCompilation.Write(table_, set.Name, set.Constraint, world);
             }
         }
         RequirePointSetSize(stream.Length);

@@ -274,6 +274,7 @@ public sealed partial class GraphWorkspaceViewModel
         for (var depth = 0; depth < _graphPath.Count; ++depth)
         {
             var node = graph.Nodes.First(item => item.Id == _graphPath[depth]);
+            if (node.Kind == GraphLayers.ParticleConnectKind) { graph = node.ChildGraph!; continue; } // no page of its own (#469)
             var icon = node.Kind == GraphNodeKind.SpawnableGroup ? Models.Appearance.EditorIcon.Play :
                 CardGraph.IsOwner(node.Kind) ? Models.Appearance.EditorIcon.Image :
                 CpuParticleSchema.HasChild(node.Kind) ? Models.Appearance.EditorIcon.Settings : Models.Appearance.EditorIcon.Group;
@@ -441,6 +442,8 @@ public sealed partial class GraphWorkspaceViewModel
 
         if (validDepth < _graphPath.Count)
         {
+            // The open card of a particle's Connect is gone: the stage is no page of its own (#469).
+            if (validDepth > 0 && ParticleConnect.IsStageGraph(graph)) graph = GraphAt(snapshot, _graphPath.Take(--validDepth).ToArray())!;
             _graphPath.RemoveRange(validDepth, _graphPath.Count - validDepth);
         }
 

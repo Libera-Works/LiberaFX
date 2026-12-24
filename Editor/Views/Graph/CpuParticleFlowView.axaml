@@ -22,10 +22,7 @@
                     PointerReleased="OnStageCardPointerReleased"
                     ContextRequested="OnStageContextRequested">
                 <viewsControls:NotDrawnSurface.IsGrey>
-                    <MultiBinding Converter="{x:Static BoolConverters.Or}">
-                        <Binding Path="Node.IsNotDrawn" FallbackValue="False" />
-                        <Binding Path="IsInsideNotDrawn" />
-                    </MultiBinding>
+                    <Binding Path="Node.IsNotDrawn" FallbackValue="False" />
                 </viewsControls:NotDrawnSurface.IsGrey>
                 <StackPanel Spacing="8">
                     <DockPanel>
@@ -43,7 +40,6 @@
                             </ToggleButton>
                         </StackPanel>
                         <viewsControls:NotDrawnMark DockPanel.Dock="Left" State="{Binding Node.NotDrawn, FallbackValue={x:Null}}" Open="OnNotDrawnOpen" />
-                        <viewsControls:NotDrawnMark DockPanel.Dock="Left" State="{Binding Inside}" Open="OnNotDrawnOpen" />
                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center" />
                     </DockPanel>
                     <TextBlock Text="{Binding Node.DisplayName}"
@@ -79,8 +75,9 @@
                             <TextBlock Text="↓" IsVisible="{Binding HasPredecessor}" FontSize="20"
                                        HorizontalAlignment="Center"
                                        Foreground="{DynamicResource EffectMutedForegroundBrush}" />
-                            <ContentControl Content="{Binding}" IsVisible="{Binding !IsTarget}"
+                            <ContentControl Content="{Binding}" IsVisible="{Binding IsCard}"
                                             ContentTemplate="{StaticResource FlowCardTemplate}" />
+                            <ContentControl Content="{Binding Connect}" IsVisible="{Binding IsConnect}" />
                             <Border Classes="flow-target-group" IsVisible="{Binding IsTarget}"
                                     PointerPressed="OnStageCardPointerPressed"
                                     ContextRequested="OnStageContextRequested">

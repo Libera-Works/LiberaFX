@@ -1,11 +1,10 @@
 namespace LiberaFx.Converter.Gpu;
 
 /// <summary>
-/// The Constraints section of a GPU program (#108, #193 stage C): an XPBD distance solver that runs after the
+/// One Constraint of a GPU program (#108, #193 stage C, #469): an XPBD distance solver that runs after the
 /// Update kernel, S substeps x N Jacobi iterations, each thread writing only its own particle. Its links come from
-/// Topology: <see cref="StretchTopology"/> (and optionally <see cref="BendTopology"/>) name ◆ topologies of this
-/// system's particles; the package builds them every step and the solver reads the pairs of the previous step
-/// (docs/design/constraint-domain.md). Names and defaults are the shared CPU/GPU contract.
+/// Topology: <see cref="StretchTopology"/> (and optionally <see cref="BendTopology"/>) name ◆ topologies of the cards above
+/// it in the particle's stage Connect (docs/design/constraint-domain.md). Names and defaults are the shared CPU/GPU contract.
 /// </summary>
 public sealed record GpuConstraintSettings
 {
@@ -31,11 +30,11 @@ public sealed record GpuConstraintSettings
     public double CollideFriction { get; init; }
 }
 
-/// <summary>What the engines need to dispatch the GpuConstraint kernels: the settings and where the solver state
+/// <summary>What the engines need to dispatch the GpuConstraint kernels for one Constraint: the settings and where the solver state
 /// lives in each particle's custom words (offsets count 32-bit words; -1 = the program has no such attribute).
 /// Shapes: eight numbers a Constraint Shape, as the Solve kernel reads them (center, kind, size, 0); CollideFriction is the
-/// share a substep takes. The link topologies are resolved by the
-/// package (GpuProgramDelivery.ConstraintLinks names the topology draws that build them).</summary>
+/// share a substep takes. LinkOffset and RestOffset are this Constraint's own words, the others the particle's. The topology draws
+/// that build the links name the Constraint by its place in the list (GpuConstraintLinks).</summary>
 public sealed record GpuConstraintMetadata(
     string StretchTopology, string BendTopology, int Iterations, int Substeps,
     double Compliance, double BendCompliance, double Damping, double BreakStretch,
@@ -50,9 +49,9 @@ public sealed record GpuConstraintMetadata(
 
 /// <summary>
 /// Validation, lowering and export metadata of <see cref="GpuProgram.Constraints"/>. The compiled snapshot gains
-/// a Float <c>InvMass</c> (written 1 in Spawn unless the Spawn kernel writes it, as is a declared <c>RestScale</c>) and five hidden custom attributes:
-/// the bound spawn id + 1 (0 = not bound yet; Spawn zeroes custom words), the position at the start of the step,
-/// eight link words (partner spawn id + 1, bit 31 = Bend; 0 = empty) and eight rest lengths (-1 not captured,
+/// a Float <c>InvMass</c> (written 1 in Spawn unless the Spawn kernel writes it, as is a declared <c>RestScale</c>) and hidden custom attributes:
+/// the bound spawn id + 1 (0 = not bound yet; Spawn zeroes custom words), the position at the start of the step, and for each
+/// Constraint eight link words (partner spawn id + 1, bit 31 = Bend; 0 = empty) and eight rest lengths (-1 not captured,
 /// -2 broken, else the captured length). Optional Float attributes <c>RestScale</c> (read) and <c>Tension</c>
 /// (written by the solver after each step) work as on CPU.
 /// </summary>
@@ -64,10 +63,8 @@ public static class GpuConstraints
     public const string ReservedPrefix = "__Constraint";
     public const string IdAttribute = "__ConstraintId";
     public const string PrevAttribute = "__ConstraintPrev";
-    public const string LinkAttribute0 = "__ConstraintLink0";
-    public const string LinkAttribute1 = "__ConstraintLink1";
-    public const string RestAttribute0 = "__ConstraintRest0";
-    public const string RestAttribute1 = "__ConstraintRest1";
+    /// <summary>The most Constraints of one system: each needs at least one of its eight topology draws.</summary>
+    public const int Maximum = 8;
     public const int MaximumLinks = 8;
     public const int MaximumIterations = 32;
     public const int MaximumSubsteps = 8;
@@ -81,45 +78,58 @@ public static class GpuConstraints
     /// <summary>Bit 31 of a link word: the link is a Bend link.</summary>
     public const uint BendBit = 0x80000000u;
 
-    public static IReadOnlyList<AttributeDeclaration> HiddenAttributes { get; } = Array.AsReadOnly(new[]
-    {
-        new AttributeDeclaration(IdAttribute, GpuType.UInt), new(PrevAttribute, GpuType.Float3),
-        new(LinkAttribute0, GpuType.Float4), new(LinkAttribute1, GpuType.Float4),
-        new(RestAttribute0, GpuType.Float4), new(RestAttribute1, GpuType.Float4)
-    });
+    // The first (half 0) or last four link words or rest lengths of a Constraint. The layout puts them in the order of the names.
+    private static string LinkAttribute(int constraint, int half) => $"{ReservedPrefix}Link{constraint}_{half}";
+    private static string RestAttribute(int constraint, int half) => $"{ReservedPrefix}Rest{constraint}_{half}";
+
+    /// <summary>The attributes the solver keeps for a system with <paramref name="constraints"/> Constraints.</summary>
+    public static IReadOnlyList<AttributeDeclaration> HiddenAttributes(int constraints) =>
+        [new(IdAttribute, GpuType.UInt), new(PrevAttribute, GpuType.Float3), .. Enumerable.Range(0, constraints).SelectMany(k => new AttributeDeclaration[]
+        {
+            new(LinkAttribute(k, 0), GpuType.Float4), new(LinkAttribute(k, 1), GpuType.Float4),
+            new(RestAttribute(k, 0), GpuType.Float4), new(RestAttribute(k, 1), GpuType.Float4)
+        })];
 
     /// <summary>Link evaluations per step at full capacity (an upper bound): particles x 8 links x iterations x substeps.</summary>
-    public static ulong Cost(GpuProgram program) => program.Constraints is { } s
-        ? (ulong)program.Capacity * MaximumLinks * (ulong)Math.Max(s.Iterations, 0) * (ulong)Math.Max(s.Substeps, 0)
-        : 0;
+    public static ulong Cost(GpuProgram program) => (program.Constraints ?? []).Aggregate(0ul, (sum, s) =>
+        sum + (ulong)program.Capacity * MaximumLinks * (ulong)Math.Max(s.Iterations, 0) * (ulong)Math.Max(s.Substeps, 0));
 
     internal static void Validate(GpuProgram p, IReadOnlyDictionary<string, GpuType> attributes, List<GpuDiagnostic> d)
     {
         void Add(string code, string message) => d.Add(new(code, message));
+        var count = p.Constraints?.Count ?? 0;
         foreach (var (id, type) in attributes)
         {
             if (!id.StartsWith(ReservedPrefix, StringComparison.Ordinal)) continue;
-            var hidden = HiddenAttributes.FirstOrDefault(a => a.Id == id);
-            if (p.Constraints is null || hidden is null || hidden.Type != type)
+            var hidden = HiddenAttributes(count).FirstOrDefault(a => a.Id == id);
+            if (count == 0 || hidden is null || hidden.Type != type)
                 Add("ConstraintAttribute", $"Attribute names starting with '{ReservedPrefix}' are reserved for the constraint solver ('{id}').");
         }
-        if (p.Constraints is not { } s) return;
+        if (count == 0) return;
         if (attributes.TryGetValue(InvMassAttribute, out var invMass) && invMass != GpuType.Float)
             Add("ConstraintAttribute", "InvMass must be a Float attribute (1 moves freely, 0 pins the particle).");
+        foreach (var (name, label) in new[] { (RestScaleAttribute, "RestScale"), (TensionAttribute, "Tension") })
+            if (attributes.TryGetValue(name, out var type) && type != GpuType.Float)
+                Add("ConstraintAttribute", $"{label} must be a Float attribute.");
+        if (count > Maximum) Add("ConstraintCount", $"A GPU particle has at most {Maximum} Constraints.");
+        foreach (var settings in p.Constraints!) Validate(settings, Add);
+        if (p.Flow is not null && !p.Flow.Any(f => f?.Kind == FlowKind.Update))
+            Add("ConstraintFlow", "The constraint solver runs after the Update kernel; add an Update step.");
+    }
+
+    private static void Validate(GpuConstraintSettings s, Action<string, string> Add)
+    {
         if (string.IsNullOrWhiteSpace(s.StretchTopology))
             Add("ConstraintLinks", "The constraint solver needs its links: name a ◆ topology of these particles as Stretch links (for example Source → Chain → Topology Output).");
         else if (s.BendTopology.Trim() == s.StretchTopology.Trim())
             Add("ConstraintBendTopology", $"◆ {s.StretchTopology.Trim()} is both the Stretch and the Bend links. Pick a different topology for Bend, or none.");
-        foreach (var (name, label) in new[] { (RestScaleAttribute, "RestScale"), (TensionAttribute, "Tension") })
-            if (attributes.TryGetValue(name, out var type) && type != GpuType.Float)
-                Add("ConstraintAttribute", $"{label} must be a Float attribute.");
         if (s.Shapes is null)
             Add("ConstraintShapes", "The constraint solver's shapes must be a list.");
         else if (s.Shapes.Count > ConstraintShapes.Maximum)
-            Add("ConstraintShapes", ConstraintShapes.TooMany($"Shape {ConstraintShapes.Maximum + 1}", "the Constraints section"));
+            Add("ConstraintShapes", ConstraintShapes.TooMany($"Shape {ConstraintShapes.Maximum + 1}", "the Constraint"));
         else
             for (var index = 0; index < s.Shapes.Count; index++)
-                try { ConstraintShapes.Compile(s.Shapes[index], $"Shape {index + 1} of the Constraints section"); }
+                try { ConstraintShapes.Compile(s.Shapes[index], $"Shape {index + 1} of the Constraint"); }
                 catch (InvalidDataException problem) { Add("ConstraintShape", problem.Message); }
         if (!Finite(s.CollideRadius) || s.CollideRadius < 0)
             Add("ConstraintCollideRadius", "Collide radius must be 0 or more.");
@@ -135,8 +145,6 @@ public static class GpuConstraints
             Add("ConstraintDamping", "Constraint damping must be 0 to 1.");
         if (!Finite(s.BreakStretch) || s.BreakStretch != 0 && s.BreakStretch <= 1)
             Add("ConstraintBreak", "Break stretch is 0 (never) or more than 1.");
-        if (p.Flow is not null && !p.Flow.Any(f => f?.Kind == FlowKind.Update))
-            Add("ConstraintFlow", "The constraint solver runs after the Update kernel; add an Update step.");
     }
 
     private static bool Finite(double value) => double.IsFinite(value) && float.IsFinite((float)value);
@@ -144,10 +152,10 @@ public static class GpuConstraints
     /// <summary>Adds InvMass and the hidden solver attributes; Spawn writes InvMass and a declared RestScale 1 unless authored.</summary>
     public static GpuProgram Lower(GpuProgram program)
     {
-        if (program.Constraints is null) return program;
+        if (program.Constraints is not { Count: > 0 } constraints) return program;
         var attributes = program.Attributes.ToList();
         if (!attributes.Any(a => a.Id == InvMassAttribute)) attributes.Add(new(InvMassAttribute, GpuType.Float));
-        foreach (var hidden in HiddenAttributes)
+        foreach (var hidden in HiddenAttributes(constraints.Count))
             if (!attributes.Any(a => a.Id == hidden.Id)) attributes.Add(hidden);
         var kernels = program.Kernels.ToList();
         var spawn = program.Flow.FirstOrDefault(flow => flow.Kind == FlowKind.Spawn);
@@ -174,22 +182,28 @@ public static class GpuConstraints
         return program with { Attributes = attributes, Kernels = kernels };
     }
 
-    /// <summary>The engines' dispatch contract for a lowered program, or null without constraints.</summary>
-    public static GpuConstraintMetadata? Metadata(GpuProgram lowered)
+    /// <summary>The engines' dispatch contract for a lowered program: its Constraints in the order they run, or null without any.</summary>
+    public static IReadOnlyList<GpuConstraintMetadata>? Metadata(GpuProgram lowered)
     {
-        if (lowered.Constraints is not { } s) return null;
+        if (lowered.Constraints is not { Count: > 0 } constraints) return null;
         var offsets = ParticleAbi.ComputeExtendedLayout(lowered.Attributes).Offsets;
-        var rest0 = offsets[RestAttribute0].FloatOffset;
-        var link0 = offsets[LinkAttribute0].FloatOffset;
-        if (offsets[RestAttribute1].FloatOffset != rest0 + 4 || offsets[LinkAttribute1].FloatOffset != link0 + 4)
-            throw new InvalidOperationException("Constraint link words and rest lengths must be contiguous custom words.");
         int Optional(string id) => offsets.TryGetValue(id, out var o) && o.Type == GpuType.Float ? o.FloatOffset : -1;
-        double[][] shapes = [.. s.Shapes.Select((shape, index) => ConstraintShapes.Compile(shape, $"Shape {index + 1}"))
-            .Select(shape => (double[])[.. shape.Center, shape.Kind, .. shape.Size, 0])];
-        return new GpuConstraintMetadata(s.StretchTopology.Trim(), s.BendTopology.Trim(), s.Iterations, s.Substeps,
-            s.Compliance, s.BendCompliance, s.Damping, s.BreakStretch,
-            s.CollideRadius, 1 - Math.Pow(1 - s.CollideFriction, 1.0 / s.Substeps), shapes,
-            offsets[IdAttribute].FloatOffset, offsets[PrevAttribute].FloatOffset, link0, rest0, offsets[InvMassAttribute].FloatOffset,
-            Optional(RestScaleAttribute), Optional(TensionAttribute));
+        int Eight(string first, string second)
+        {
+            var start = offsets[first].FloatOffset;
+            return offsets[second].FloatOffset == start + 4 ? start
+                : throw new InvalidOperationException("Constraint link words and rest lengths must be contiguous custom words.");
+        }
+        return constraints.Select((s, k) =>
+        {
+            double[][] shapes = [.. s.Shapes.Select((shape, index) => ConstraintShapes.Compile(shape, $"Shape {index + 1}"))
+                .Select(shape => (double[])[.. shape.Center, shape.Kind, .. shape.Size, 0])];
+            return new GpuConstraintMetadata(s.StretchTopology.Trim(), s.BendTopology.Trim(), s.Iterations, s.Substeps,
+                s.Compliance, s.BendCompliance, s.Damping, s.BreakStretch,
+                s.CollideRadius, 1 - Math.Pow(1 - s.CollideFriction, 1.0 / s.Substeps), shapes,
+                offsets[IdAttribute].FloatOffset, offsets[PrevAttribute].FloatOffset, Eight(LinkAttribute(k, 0), LinkAttribute(k, 1)),
+                Eight(RestAttribute(k, 0), RestAttribute(k, 1)), offsets[InvMassAttribute].FloatOffset,
+                Optional(RestScaleAttribute), Optional(TensionAttribute));
+        }).ToArray();
     }
 }

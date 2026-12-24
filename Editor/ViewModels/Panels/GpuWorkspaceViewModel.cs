@@ -57,6 +57,8 @@ public sealed partial class GpuWorkspaceViewModel : ObservableObject, IDisposabl
     }
     /// <summary>The graph of this GPU Particle: its renderers, and the Graph Groups of its kernels.</summary>
     public GraphSnapshot? ParticleGraph => Graph.Nodes.FirstOrDefault(node => node.Id == ContainerId)?.ChildGraph;
+    private string _connect;
+    private GraphNodeSnapshot? Particle => Graph.ParticleAt(Graph.GraphPath, ContainerId);
     public event EventHandler? Refreshed;
     public event EventHandler? LayoutChanged;
     public event EventHandler? StatusChanged;
@@ -67,6 +69,7 @@ public sealed partial class GpuWorkspaceViewModel : ObservableObject, IDisposabl
         _stateValue = StateValue(graph.GetNode(container));
         _topologyValue = TopologyValue(graph.GetNode(container));
         _particleGraph = ParticleGraph;
+        _connect = Views.Graph.ConnectStageView.Signature(Particle);
         _canRemoveTopologyDraft = CanRemoveTopologyDraft;
         graph.History.StateChanged += OnHistoryChanged;
         graph.PropertyChanged += OnGraphChanged;
@@ -103,6 +106,10 @@ public sealed partial class GpuWorkspaceViewModel : ObservableObject, IDisposabl
             Status = "";
             StatusChanged?.Invoke(this, EventArgs.Empty);
         }
+        // #469: an edit of the stage Connect, also one that is undone.
+        var connect = Views.Graph.ConnectStageView.Signature(Particle);
+        var connectChanged = connect != _connect;
+        _connect = connect;
         var canRemove = CanRemoveTopologyDraft;
         var canRemoveChanged = canRemove != _canRemoveTopologyDraft;
         _canRemoveTopologyDraft = canRemove;
@@ -111,10 +118,10 @@ public sealed partial class GpuWorkspaceViewModel : ObservableObject, IDisposabl
         _particleGraph = node.ChildGraph;
         if (Same(_stateValue, value) && !groupsChanged)
         {
-            if (topologyChanged || canRemoveChanged) Refreshed?.Invoke(this, EventArgs.Empty);
+            if (topologyChanged || canRemoveChanged || connectChanged) Refreshed?.Invoke(this, EventArgs.Empty);
             return;
         }
-        var layoutOnly = !groupsChanged && !topologyChanged && !canRemoveChanged && SameProperty(_stateValue, value, "program") &&
+        var layoutOnly = !groupsChanged && !connectChanged && !topologyChanged && !canRemoveChanged && SameProperty(_stateValue, value, "program") &&
             SameProperty(_stateValue, value, "drafts") && SameProperty(_stateValue, value, "resourceAssetPaths") &&
             SameProperty(_stateValue, value, "rendererSettings") &&
             SameOptionalProperty(_stateValue, value, "fluid2D") &&

@@ -135,6 +135,7 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c71")] = "PointSetFile",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c72")] = "PointSetText",
         [Guid.Parse("5a1c3510-9e47-4d2b-8f60-351000000001")] = "VertexAnimation",
+        [GraphLayers.ParticleConnectLayerTypeId] = GraphLayers.ParticleConnectLayerKind,
         [GraphLayers.ParticleTopologyLayerTypeId] = GraphLayers.ParticleTopologyLayerKind,
         [GraphLayers.ParticleConstraintLayerTypeId] = GraphLayers.ParticleConstraintLayerKind,
         [GraphLayers.LocalFieldLayerTypeId] = GraphLayers.LocalFieldLayerKind,
@@ -494,11 +495,10 @@ public sealed record GraphNodeDefinition(
          TypeName is "CpuParticleReadByIdScalar" or "CpuParticleReadByIdVec2" or "CpuParticleReadByIdVec3" or "CpuParticleReadByIdColor" ||
          TypeName is "CpuParticleReadByIdBool" or "CpuParticlePathScalar" or "CpuParticlePathBool" ||
          TypeName is "CpuParticleWorldFieldScalar" or "CpuParticleWorldFieldVec3" or "CpuParticleWorldFieldColor" ||
-         TypeName is PreviewMotionGraph.ContainerKind or GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or GraphLayers.AttributeLayerKind or GraphLayers.ParticleTopologyLayerKind or GraphLayers.ParticleConstraintLayerKind or GraphLayers.LocalFieldLayerKind ||
+         TypeName is PreviewMotionGraph.ContainerKind or GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or GraphLayers.AttributeLayerKind or GraphLayers.ParticleConnectLayerKind or GraphLayers.ParticleTopologyLayerKind or GraphLayers.ParticleConstraintLayerKind or GraphLayers.LocalFieldLayerKind ||
          TypeName.StartsWith("CpuParticlePointSetRuntime", StringComparison.Ordinal) ||
          TypeName.StartsWith("CpuParticleLocationRuntime", StringComparison.Ordinal) ||
          TypeName.StartsWith("CpuParticleEmitterRuntime", StringComparison.Ordinal) ||
-         TypeName is "CpuParticleConstraintRuntime" or "CpuParticleConstraintRuntimeScaled" ||
          TypeName.StartsWith("GameIoRuntime", StringComparison.Ordinal));
     public string? DisplayNameKey { get; init; }
     /// <summary>#117: the definition file a project node type was loaded from (not part of the definition itself).</summary>

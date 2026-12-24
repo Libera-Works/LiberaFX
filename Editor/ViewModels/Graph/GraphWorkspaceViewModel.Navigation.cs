@@ -190,6 +190,9 @@ public sealed partial class GraphWorkspaceViewModel
         {
             return;
         }
+        // The stage Connect is no page of its own: its cards are in the particle's Flow (#469).
+        if (depth > 0 && depth < _graphPath.Count && GraphAt(_document._rootSnapshot, _graphPath.Take(depth).ToArray()) is { } level &&
+            ParticleConnect.IsStageGraph(level)) depth--;
         LeaveRootOverview();
         if (depth == _graphPath.Count)
         {

@@ -34,7 +34,8 @@ internal static partial class McpToolContractTests
             await WrongArguments(client);
             await RightArguments(client);
             await RefusedEdits(client);
-            await WireLostOutside(client);
+            await ConnectStage(client);
+        await WireLostOutside(client);
             await GroupSettings(client);
         }
         finally
@@ -130,6 +131,30 @@ internal static partial class McpToolContractTests
         await Refused(client, "libera_graph_delete_node", new { nodeId = declaration }, "Named Reroute 'Colours' is still read by 1 usage nodes: " + usage);
         await client.CallAsync("libera_graph_delete_node", new { nodeId = usage });
         await client.CallAsync("libera_graph_delete_node", new { nodeId = declaration });
+    }
+
+    // #469: the cards of a particle's Connect, in their order, with the way out of a Constraint without links.
+    private static async Task ConnectStage(LocalPreviewMcpClient client)
+    {
+        async Task<JsonElement> Call(string tool, object arguments) { using var answer = JsonDocument.Parse(await client.CallAsync(tool, arguments)); return answer.RootElement.Clone(); }
+        var particle = (await Call("libera_graph_create_node", new { kind = "CpuParticle" })).GetProperty("id").GetString()!;
+        async Task<JsonElement[]> Cards(object arguments) => (await Call("libera_graph_particle_connect", arguments)).GetProperty("cards").EnumerateArray().ToArray();
+        Require((await Cards(new { nodeId = particle })).Length == 0, "A new particle joins nothing.");
+        var alone = await Cards(new { nodeId = particle, action = "add", kind = "constraint" });
+        Require(alone.Single().GetProperty("problem").GetString() == "NoTopology", "A Constraint alone has no links.");
+        var id = alone[0].GetProperty("cardId").GetString();
+        var repaired = await Cards(new { nodeId = particle, action = "repair", cardId = id });
+        Require(repaired.Length == 2 && repaired[0].GetProperty("topologies")[0].GetString() == "Links" && repaired[1].GetProperty("links")[0].GetString() == "Links" &&
+            repaired[1].GetProperty("problem").ValueKind == JsonValueKind.Null, "repair puts a Topology above it.");
+        var below = await Cards(new { nodeId = particle, action = "move", cardId = id, index = 0 });
+        Require(below[0].GetProperty("problem").GetString() == "Below" && below[0].GetProperty("problemTopology").GetString() == "Links", "A Constraint above its Topology says so.");
+        await Refused(client, "libera_graph_particle_connect", new { nodeId = particle, action = "remove", cardId = particle }, "cardId must be a card");
+        await client.CallAsync("libera_graph_enter", new { nodeId = particle });
+        Require((await Call("libera_graph_enter", new { nodeId = id })).GetProperty("nodes").EnumerateArray().Single().GetProperty("kind").GetString() == "CpuParticleConstraintSolver",
+            "libera_graph_enter opens a card.");
+        Require((await Cards(new { action = "remove", cardId = id })).Length == 1, "Without nodeId it is the particle of the open graph.");
+        await client.CallAsync("libera_graph_up", new { }); // the open card is gone, so this is the particle's level
+        await client.CallAsync("libera_graph_delete_node", new { nodeId = particle });
     }
 
     // Deleting the only sample of a texture inside a material removes the wire to it in the parent graph: the answer, the status and the compiler say so.

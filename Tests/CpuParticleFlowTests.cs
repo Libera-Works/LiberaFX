@@ -1,8 +1,10 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using LiberaFx.Models.Commands;
@@ -43,9 +45,117 @@ internal static class CpuParticleFlowTests
         finally { window.Close(); }
     }
 
+    // #469: the stage Connect in the Flow of a CPU and a GPU particle: "+", dragging, the menu, the way out of an error, Undo.
+    private static void CheckConnect()
+    {
+        var text = LocalizationService.Shared;
+        foreach (var kind in new[] { "CpuParticle", "GpuParticle" })
+        {
+            var history = new UndoRedoManager();
+            var graph = new GraphWorkspaceViewModel(history);
+            var particle = kind == "CpuParticle" ? graph.CreateNode(new GraphNodeKind(kind), 80, 80).Id : LiberaFx.Services.Gpu.GpuParticleEditorService.Create(graph).Id;
+            var editor = new GraphEditorView { DataContext = graph };
+            var window = new Window { Width = 1000, Height = 1600, Content = editor };
+            window.Show();
+            try
+            {
+                Pump();
+                void Enter()
+                {
+                    if (kind == "CpuParticle") Require(graph.EnterGraph(graph.GetNode(particle)), "The particle opens.");
+                    else graph.OpenGpuEditor(graph.GetNode(particle));
+                    Pump();
+                }
+                Enter();
+                ConnectStageView View() => editor.GetVisualDescendants().OfType<ConnectStageView>().Single(view => view.IsEffectivelyVisible);
+                Border[] Cards() => View().GetVisualDescendants().OfType<Border>().Where(card => card.Classes.Contains("flow-card")).ToArray();
+                Button Named(string name) => View().GetVisualDescendants().OfType<Button>().Single(button => button.Name == name);
+                string Order() => string.Concat(graph.ConnectCards(particle).Select(item => item.Card.Kind == GraphLayers.ParticleTopologyKind ? "T" : "C"));
+                void Add(GraphNodeKind card)
+                {
+                    var button = Named("AddConnectCard");
+                    Invoke(button);
+                    Pump();
+                    var menu = (MenuFlyout)button.Flyout!;
+                    menu.Items.OfType<MenuItem>().Single(item => Equals(item.Tag, card)).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+                    menu.Hide();
+                    Pump();
+                }
+                void Drag(Border card, double y)
+                {
+                    var from = card.TranslatePoint(new Avalonia.Point(120, 16), window)!.Value;
+                    var to = View().TranslatePoint(new Avalonia.Point(130, y), window)!.Value;
+                    var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
+                    var held = new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.Other);
+                    card.RaiseEvent(new PointerPressedEventArgs(card, pointer, window, from, 0, new(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed), KeyModifiers.None));
+                    foreach (var at in new[] { from + new Avalonia.Point(0, 12), to })
+                        card.RaiseEvent(new PointerEventArgs(InputElement.PointerMovedEvent, card, pointer, window, at, 1, held, KeyModifiers.None));
+                    card.RaiseEvent(new PointerReleasedEventArgs(card, pointer, window, to, 2, new(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased), KeyModifiers.None, MouseButton.Left));
+                    Pump();
+                }
+                Require(Cards().Length == 0, $"A new {kind} joins nothing.");
+                Add(GraphLayers.ParticleTopologyKind);
+                Require(Order() == "T" && Cards().Length == 1, $"{kind}: + adds a Topology and the Flow shows it.");
+                Add(kind == "CpuParticle" ? GraphLayers.ParticleConstraintKind : GraphLayers.ParticleTopologyKind);
+                Require(Cards().Length == 2, $"{kind}: + adds the second card below.");
+                var before = graph.ConnectCards(particle).Select(item => item.Card.Id).ToArray();
+                Drag(Cards()[1], 40);
+                Require(graph.ConnectCards(particle).Select(item => item.Card.Id).SequenceEqual(before.Reverse()), $"{kind}: dragging a card up moves it.");
+                Require(history.Undo(), "A move is one undo step.");
+                Pump();
+                Require(graph.ConnectCards(particle).Select(item => item.Card.Id).SequenceEqual(before) &&
+                    View().GetVisualDescendants().OfType<Button>().Where(button => button.Name == "OpenConnectCard").Select(button => (Guid)button.Tag!).SequenceEqual(before),
+                    $"{kind}: Undo puts the card back, also in the Flow.");
+                if (kind == "CpuParticle")
+                {
+                    // The Topology of a new card has no ◆ yet: the Constraint says so, and its button adds a Topology that has one.
+                    Require(graph.ConnectCards(particle)[1].Problem == ParticleConnect.Problem.NoTopology &&
+                        View().GetVisualDescendants().OfType<TextBlock>().Single(block => block.Name == "ConnectProblem").Text == text.Get("Particle.Connect.Problem.NoTopology"),
+                        "The Constraint says that it has no links.");
+                    Invoke(Named("RepairConstraint"));
+                    Pump();
+                    Require(Order() == "TTC" && View().GetVisualDescendants().OfType<TextBlock>().All(block => block.Name != "ConnectProblem"), "The button adds a Topology above it.");
+                    Require(history.Undo(), "That is one undo step.");
+                    Pump();
+                    Require(Order() == "TC", "Undo takes the Topology away.");
+                    // The other way out: the Topology of the links is below, and a click moves it up.
+                    Invoke(Named("RepairConstraint"));
+                    Pump();
+                    Drag(Cards()[1], 5000);
+                    Require(Order() == "TCT" && graph.ConnectCards(particle)[1].Problem == ParticleConnect.Problem.Below, "The Topology of the links is below the Constraint.");
+                    Invoke(Named("RepairConstraint"));
+                    Pump();
+                    Require(Order() == "TTC" && View().GetVisualDescendants().OfType<TextBlock>().All(block => block.Name != "ConnectProblem"), "The button moves the Topology up.");
+                    while (Order() != "TC") { Require(history.Undo(), "Each click is one undo step."); Pump(); }
+                }
+                var last = Cards()[1];
+                last.RaiseEvent(new Avalonia.Input.ContextRequestedEventArgs());
+                Pump();
+                var items = last.ContextMenu!.Items.OfType<MenuItem>().ToArray();
+                Require(items[0].IsEnabled && !items[1].IsEnabled, "The last card can only move up.");
+                items[2].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+                last.ContextMenu?.Close();
+                Pump();
+                Require(Order() == "T" && Cards().Length == 1, $"{kind}: Remove takes the card away.");
+                Invoke(Named("OpenConnectCard"));
+                Pump();
+                Require(graph.IsParticleTopologyGraph && graph.CurrentGraphPath.Count == 3, $"{kind}: Edit Graph opens the card's graph.");
+            }
+            finally { window.Close(); }
+
+            void Pump()
+            {
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                Dispatcher.UIThread.RunJobs();
+            }
+        }
+    }
+
     public static void Run()
     {
         CheckMaterialConnectionPreservedAcrossOverview();
+        CheckConnect();
         var text = LocalizationService.Shared;
         var language = text.SelectedLanguage;
         var history = new UndoRedoManager();
@@ -68,7 +178,7 @@ internal static class CpuParticleFlowTests
             Require(flow.IsEffectivelyVisible && !editor.FindControl<ScrollViewer>("GraphScrollViewer")!.IsVisible,
                 "The CPU overview must display Flow cards instead of structural graph nodes.");
             var originalIds = graph.Nodes.Select(node => node.Id).Order().ToArray();
-            Require(Buttons().Length == 6, "CPU Flow must show Emission, Spawn, Update, Constraint, Topology and Draw.");
+            Require(Buttons().Length == 4, "CPU Flow must show Emission, Spawn, Update and Draw; Connect has cards of its own.");
             var beforeNavigation = graph.CreateSnapshot();
             Open("ParticleEmission");
             Require(!graph.IsCpuParticleOverview && graph.CurrentGraphPath.Count == 2,
@@ -201,7 +311,7 @@ internal static class CpuParticleFlowTests
             editor = new GraphEditorView { DataContext = inline };
             window.Content = editor;
             Pump();
-            Require(inline.IsCpuParticleOverview && Buttons().Length == 6,
+            Require(inline.IsCpuParticleOverview && Buttons().Length == 4,
                 "Inline CPU systems must expose the same Flow projection.");
             Open("CpuParticleSpawn");
             Require(inline.CurrentGraphPath.Count == 2 && !inline.IsCpuParticleOverview,
@@ -214,7 +324,7 @@ internal static class CpuParticleFlowTests
                 "A removed inline system must not retain actionable stale Flow cards.");
             Require(history.Undo(), "Removing an inline CPU system must remain undoable.");
             Pump();
-            Require(!inline.IsReadOnly && inline.IsCpuParticleOverview && Buttons().Length == 6,
+            Require(!inline.IsReadOnly && inline.IsCpuParticleOverview && Buttons().Length == 4,
                 "Undo must reconnect the inline Flow to the restored stage identities.");
         }
         finally

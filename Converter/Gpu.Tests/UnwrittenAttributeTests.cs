@@ -46,7 +46,7 @@ internal static partial class Program
         var rope = GpuConstraintSamples.CreateRope();
         AttributeDeclaration[] solver = [new(GpuConstraints.TensionAttribute, GpuType.Float), new(GpuConstraints.RestScaleAttribute, GpuType.Float)];
         var solved = GpuCompiler.Compile(rope with { Attributes = [.. rope.Attributes, .. solver, new("Spare", GpuType.Float)] });
-        Check(solved.CustomFloatStride == GpuCompiler.Compile(rope).CustomFloatStride + 2 && solved.Constraints is { TensionOffset: >= 0, RestScaleOffset: >= 0 } &&
+        Check(solved.CustomFloatStride == GpuCompiler.Compile(rope).CustomFloatStride + 2 && solved.Constraints is [{ TensionOffset: >= 0, RestScaleOffset: >= 0 }] &&
             solved.UnwrittenAttributes.Select(item => item.Id).SequenceEqual(["Spare"]), "The solver's attributes are stored; only Spare is not.");
         var free = GpuCompiler.Compile(With(solver, "@Lifetime = 1;", "@Rotation = @Tension;"));
         Check(free.CustomFloatStride == 0, "Without a solver nothing writes Tension.");

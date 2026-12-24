@@ -64,10 +64,11 @@ internal static class GpuDocumentationCapture
         };
         var ribbon = Node(RibbonRendererSchema.GpuKind, 720, 600, (TopologyLayer.DrawParameter, "Trail"),
             (RendererBounds.ModeParameterId, RendererBounds.Fixed)) with { Name = "GPU Ribbon Renderer" };
+        withTopology = ParticleConnect.WithGraph(withTopology, topology.Id, topology.ChildGraph!);
         var child = withTopology.ChildGraph!;
         particle = withTopology with
         {
-            ChildGraph = child with { Nodes = [.. child.Nodes.Select(node => node.Id == container.Id ? topology : node), ribbon] }
+            ChildGraph = child with { Nodes = [.. child.Nodes, ribbon] }
         };
         var graph = sample with { Nodes = sample.Nodes.Select(node => node.Id == particle.Id ? particle : node).ToArray() };
         GraphValidator.ValidateDocument(graph);

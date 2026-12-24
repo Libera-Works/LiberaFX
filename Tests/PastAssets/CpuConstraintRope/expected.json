@@ -2,7 +2,7 @@
   "asset": "CpuConstraintRope",
   "load": {
     "problems": [],
-    "nodes": 52,
+    "nodes": 53,
     "connections": 47,
     "historyEntries": 1
   },
@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 23435,
-    "packageSha256": "420607cc5440a74fb06ac44a76c9dbbd622dcb586d8948288e18c6df43c3397d"
+    "packageBytes": 20085,
+    "packageSha256": "97dbdf97c017b9eaed7ea09ea7a021202fc952d7a2ff70faba26c38a8ed583d0"
   },
   "play": {
     "step": "1/60",
@@ -74,7 +74,7 @@
             ],
             "mean": [
               -0.4258,
-              -1.3045,
+              -1.3044,
               0
             ]
           }
@@ -128,7 +128,7 @@
             ],
             "mean": [
               0.958,
-              -1.0057,
+              -1.0056,
               0
             ]
           }

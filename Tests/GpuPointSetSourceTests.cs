@@ -179,22 +179,12 @@ internal static class GpuPointSetSourceTests
             "Pairs publishes its broken links (events 4), 8 x 8 points: " + linkPublish);
         foreach (var kernel in pairs.GetProperty("registerKernels").EnumerateArray())
             Require(BitConverter.ToUInt32(Convert.FromBase64String(kernel.GetProperty("base64").GetString()!), 56) == 0, "Pairs' packets record no events.");
-        GraphSnapshot WithPairs(Func<GpuConstraintSettings, GpuConstraintSettings?> change) => graph with
+        GraphSnapshot WithPairs(Func<GraphNodeSnapshot, GraphNodeSnapshot> change) => graph with
         {
-            Nodes = graph.Nodes.Select(node =>
-            {
-                if (node.Name != ParticleSamples.GpuEventPairs) return node;
-                var state = LiberaFx.Services.Gpu.GpuParticleEditorService.ReadState(node);
-                state = state with { Program = state.Program with { Constraints = change(state.Program.Constraints!) } };
-                return node with
-                {
-                    Parameters = node.Parameters!.Select(parameter => parameter.Id == LiberaFx.Services.Gpu.GpuParticleEditorService.ParameterId
-                        ? parameter with { Value = JsonSerializer.SerializeToElement(state, LiberaFx.Services.Gpu.GpuParticleEditorService.Json) } : parameter).ToArray()
-                };
-            }).ToArray()
+            Nodes = graph.Nodes.Select(node => node.Name == ParticleSamples.GpuEventPairs ? change(node) : node).ToArray()
         };
-        Expect(() => PointSetTable.Extract(WithPairs(_ => null)), "which has no Constraint");
-        Expect(() => PointSetTable.Extract(WithPairs(item => item with { BreakStretch = 0 })), "never breaks a link");
+        Expect(() => PointSetTable.Extract(WithPairs(node => ParticleConnect.Remove(node, ParticleConnect.Constraints(node).Single().Id))), "which has no Constraint");
+        Expect(() => PointSetTable.Extract(WithPairs(node => ParticleSamples.WithGpuConstraints(ParticleConnect.WithCards(node, []), GpuConstraintSamples.CreateRope(), [[(GpuConstraintSamples.Links, 0)]], 0, 2))), "never break a link");
 
         // The running count of GPU events is not available on the CPU; this frame's points are.
         Expect(() => PointSetCountBinding.Bind(WithEventCount(graph, "events"), table), "running count (Events) is not available on the CPU");

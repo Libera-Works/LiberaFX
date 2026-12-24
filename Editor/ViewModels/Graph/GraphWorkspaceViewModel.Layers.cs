@@ -173,47 +173,6 @@ public sealed partial class GraphWorkspaceViewModel
         return true;
     }
 
-    // A particle's Topology Graph (a hidden container inside the particle): created as one
-    // undoable step the first time, then entered like any graph level.
-    public bool EnterParticleTopology(IReadOnlyList<Guid> parentPath, Guid particleId) => EnterParticleGraph(parentPath, particleId,
-        "Topology Graph", GraphLayers.ParticleTopology, particle => GraphLayers.EnsureParticleTopology(particle, out _));
-
-    /// <summary>A CPU particle's Constraint graph (#193), created and entered in the same way.</summary>
-    public bool EnterParticleConstraint(IReadOnlyList<Guid> parentPath, Guid particleId) => EnterParticleGraph(parentPath, particleId,
-        "Constraint", GraphLayers.ParticleConstraint, particle => GraphLayers.EnsureParticleConstraint(particle, out _));
-
-    /// <summary>Opens the Constraint graph of the CPU particle the open graph belongs to (MCP "constraint").</summary>
-    public bool EnterCurrentParticleConstraint()
-    {
-        if (!ReferenceEquals(_document, this)) return _document.EnterCurrentParticleConstraint();
-        var root = CreateSnapshot();
-        for (var depth = _graphPath.Count; depth > 0; --depth)
-            if (GraphAt(root, [.. _graphPath.Take(depth - 1)])?.Nodes.FirstOrDefault(node => node.Id == _graphPath[depth - 1]) is { } owner &&
-                CpuParticleSchema.IsContainer(owner.Kind))
-                return EnterParticleConstraint([.. _graphPath.Take(depth - 1)], owner.Id);
-        throw new InvalidOperationException("Open a CPU Particle first: the Constraint graph belongs to one particle system.");
-    }
-
-    private bool EnterParticleGraph(IReadOnlyList<Guid> parentPath, Guid particleId, string title,
-        Func<GraphNodeSnapshot, GraphNodeSnapshot?> find, Func<GraphNodeSnapshot, GraphNodeSnapshot> ensure)
-    {
-        if (!ReferenceEquals(_document, this)) return _document.EnterParticleGraph(parentPath, particleId, title, find, ensure);
-        var before = CreateSnapshot();
-        var particle = GraphAt(before, parentPath)?.Nodes.FirstOrDefault(node => node.Id == particleId)
-            ?? throw new ArgumentException("The particle is not in that graph.", nameof(particleId));
-        if (find(particle) is null)
-        {
-            var added = ensure(particle);
-            if (IsReadOnly) return false;
-            ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, MapNode(before, particleId, _ => added), $"Add {particle.Name}: {title}"));
-        }
-        var container = find(GraphAt(_rootSnapshot, parentPath)!.Nodes.First(node => node.Id == particleId))!;
-        LeaveRootOverview();
-        NavigateToNode([.. parentPath, particleId, container.Id], Guid.Empty, frameSelection: false);
-        RaiseLayerChanged();
-        return _graphPath.Count == parentPath.Count + 2 && _graphPath[^1] == container.Id;
-    }
-
     // World Field, World Topology, the Attribute Graph (#106) and particle Topology Graphs show the
     // top-to-bottom card flow; the graph inside a card (Custom Topology, Point Attributes) is a node canvas.
     public bool IsLayerFlow => ReferenceEquals(_document, this) && !IsInlineWorkspace && _navigationSpecializedNode is null &&
@@ -226,15 +185,6 @@ public sealed partial class GraphWorkspaceViewModel
     // The Topology Output names of a particle's Topology Graph (for its Flow card).
     public IReadOnlyList<string> ParticleTopologyNames(Guid particleId) =>
         FindSnapshotNode(_document.CreateSnapshot(), particleId) is { } particle ? TopologyLayer.ParticleNames(particle) : [];
-
-    /// <summary>A particle's Constraint Solver and the number of its Constraint Shapes (for its Flow card).</summary>
-    public (GraphNodeSnapshot? Solver, int Shapes) ParticleConstraint(Guid particleId)
-    {
-        var cards = FindSnapshotNode(_document.CreateSnapshot(), particleId) is { } particle
-            ? GraphLayers.ParticleConstraint(particle)?.ChildGraph?.Nodes ?? [] : [];
-        return (cards.FirstOrDefault(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleConstraintSolver"),
-            cards.Count(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleConstraintShape"));
-    }
 
     private static GraphNodeSnapshot? FindSnapshotNode(GraphSnapshot scope, Guid id)
     {

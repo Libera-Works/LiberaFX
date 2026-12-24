@@ -165,14 +165,16 @@ public partial class GraphEditorView
         document.ActivateEditingWorkspace();
     }
 
-    // A particle's Topology Graph: an ordinary graph level inside the particle (hidden container).
-    internal void OpenTopologyWorkspace(object? sender, Guid nodeId)
+    // A particle's first Topology, or a card of its Connect: an ordinary graph level inside the particle.
+    private void OpenTopologyWorkspace(object? sender, Guid nodeId) => OpenConnectCard(sender, nodeId, null);
+
+    internal void OpenConnectCard(object? sender, Guid nodeId, Guid? card)
     {
         if (sender is not GraphWorkspaceViewModel source || _specializedDocument is not { } document ||
             !ReferenceEquals(source.Document, document)) return;
         var path = source.GraphPath.ToArray();
         CloseSpecializedWorkspace();
-        document.RunAuthoringAction(() => document.EnterParticleTopology(path, nodeId));
+        document.RunAuthoringAction(() => _ = card is { } id ? document.EnterConnectCard(path, nodeId, id) : document.EnterParticleTopology(path, nodeId));
         document.ActivateEditingWorkspace();
     }
 

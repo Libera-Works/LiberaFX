@@ -2,7 +2,7 @@
   "asset": "CpuRibbonFaceCamera",
   "load": {
     "problems": [],
-    "nodes": 35,
+    "nodes": 36,
     "connections": 23,
     "historyEntries": 1
   },
@@ -19,8 +19,8 @@
     }
   },
   "info": {
-    "packageBytes": 13702,
-    "packageSha256": "d7a9a78dc3ded6a857e3780238b4233f2293cb9d8ed5e118864c1cecaf9b9bd8"
+    "packageBytes": 13725,
+    "packageSha256": "f145e6c84c51957e5288921107274774da347e02b099ca310e3ef234357d094e"
   },
   "play": {
     "step": "1/60",

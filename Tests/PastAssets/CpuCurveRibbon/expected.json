@@ -2,7 +2,7 @@
   "asset": "CpuCurveRibbon",
   "load": {
     "problems": [],
-    "nodes": 34,
+    "nodes": 35,
     "connections": 22,
     "historyEntries": 1
   },
@@ -19,8 +19,8 @@
     }
   },
   "info": {
-    "packageBytes": 9121,
-    "packageSha256": "4098cfa4ac939a05062b39d3a0b99971f201d39a4362d55c761b7080d7792937"
+    "packageBytes": 9143,
+    "packageSha256": "62dce9565fc0fa28a6e70cef985421331957bb9798e3b85ad0b65d40062fa8bd"
   },
   "play": {
     "step": "1/60",

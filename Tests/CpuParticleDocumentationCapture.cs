@@ -72,6 +72,14 @@ internal static class CpuParticleDocumentationCapture
                 Save("root");
                 Enter(system);
                 Save("stages");
+                // Connect (#469): a Constraint without links with its way out, then what the button makes, and a second card below.
+                Guid[] effect = [.. workspace.CurrentGraphPath.SkipLast(1)];
+                var constraint = workspace.AddConnectCard(effect, system.Id, GraphLayers.ParticleConstraintKind);
+                Save("connect-problem", connect: true);
+                workspace.RepairConstraint(effect, system.Id, constraint);
+                workspace.AddConnectCard(effect, system.Id, GraphLayers.ParticleTopologyKind);
+                Save("connect", connect: true);
+                foreach (var item in workspace.ConnectCards(system.Id)) workspace.RemoveConnectCard(effect, system.Id, item.Card.Id);
                 var spawn = Find("CpuParticleSpawn");
                 Enter(spawn);
                 workspace.SelectNode(Find("CpuParticleAttributesOutput"));
@@ -101,7 +109,7 @@ internal static class CpuParticleDocumentationCapture
                     throw new InvalidOperationException("The CPU documentation graph was not navigable.");
                 }
             }
-            void Save(string name, bool scrollToEnd = false)
+            void Save(string name, bool scrollToEnd = false, bool connect = false)
             {
                 Pump();
                 editor.FrameAll();
@@ -109,6 +117,12 @@ internal static class CpuParticleDocumentationCapture
                 if (scrollToEnd)
                     foreach (var scroll in editor.GetVisualDescendants().OfType<ScrollViewer>().Where(s => s.Name == "FlowContent"))
                         scroll.ScrollToEnd();
+                if (connect)
+                {
+                    var stage = editor.GetVisualDescendants().OfType<ConnectStageView>().Single(view => view.IsEffectivelyVisible);
+                    var scroll = stage.FindAncestorOfType<ScrollViewer>()!;
+                    scroll.Offset = new Vector(0, scroll.Offset.Y + stage.TranslatePoint(default, scroll)!.Value.Y - 24);
+                }
                 Pump();
                 if (workspace.IsCpuParticleOverview)
                 {

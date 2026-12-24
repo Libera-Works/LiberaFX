@@ -61,10 +61,11 @@ internal static class RibbonDocumentationCapture
                 [new(source.Id, trail.Id, TopologyLayer.DrawPort), new(trail.Id, output.Id, TopologyLayer.DrawPort)])
         };
         var ribbon = Node(RibbonRendererSchema.CpuKind, 720, 600, (TopologyLayer.DrawParameter, "Wake")) with { Name = "CPU Ribbon Renderer" };
+        withTopology = ParticleConnect.WithGraph(withTopology, topology.Id, topology.ChildGraph!);
         var child = withTopology.ChildGraph!;
         particle = withTopology with
         {
-            ChildGraph = child with { Nodes = [.. child.Nodes.Select(node => node.Id == container.Id ? topology : node), ribbon] }
+            ChildGraph = child with { Nodes = [.. child.Nodes, ribbon] }
         };
         var graph = sample with { Nodes = sample.Nodes.Select(node => node.Id == particle.Id ? particle : node).ToArray() };
         GraphValidator.ValidateDocument(graph);

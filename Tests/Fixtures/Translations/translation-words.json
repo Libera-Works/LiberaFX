@@ -83,6 +83,7 @@
   "Tile": { "reason": "Repeats a texture, and a way to lay it along a ribbon.", "japanese": ["くり返す", "タイル"] },
   "Tiles": { "reason": "The kind of tiles, and the picture node.", "japanese": ["タイル", "タイルの種類"] },
   "Top": { "reason": "The view from above, and the outermost graph.", "japanese": ["上", "最上位"] },
+  "Topology": { "reason": "The card of a particle's stage Connect keeps the English name beside Constraint (#469); elsewhere it is the word for joined points.", "japanese": ["Topology", "トポロジー"] },
   "Transform": { "reason": "The node that makes a matrix, and a modifier that moves a mesh.", "japanese": ["位置・回転・スケール", "移動・回転・拡大"] },
   "True": { "reason": "A check box, and the value of a condition.", "japanese": ["はい", "真"] },
   "Twist": { "reason": "A modifier, and an angle.", "japanese": ["ねじる", "ねじれ"] },

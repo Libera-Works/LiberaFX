@@ -176,10 +176,11 @@ public static partial class ParticleSamples
         flow.Add(RibbonRendererSchema.GpuKindName, "GPU Ribbon Renderer", (TopologyLayer.DrawParameter, "string", "Trails"), ("width", "float", 1d));
         var card = flow.Graph.Nodes.Single();
         var ribbon = card with { X = 720, Y = 600, ChildGraph = GlowAlongRibbon(card.ChildGraph!, under: .09) };
+        particle = ParticleConnect.WithGraph(particle, container.Id, topology);
         var child = particle.ChildGraph!;
         child = Builder.WithRendererInputs(child with
         {
-            Nodes = [.. child.Nodes.Select(node => node.Id == container.Id ? container with { ChildGraph = topology } : node), ribbon]
+            Nodes = [.. child.Nodes, ribbon]
         });
         root.Replace(system, particle with { ChildGraph = child });
         var pin = child.Connections.Single(edge => edge.TargetNodeId == ribbon.Id && edge.TargetPortId == RendererInputs.MaterialPort).SourceNodeId;

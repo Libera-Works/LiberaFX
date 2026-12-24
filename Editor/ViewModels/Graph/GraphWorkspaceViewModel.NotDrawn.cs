@@ -88,12 +88,12 @@ public sealed partial class GraphWorkspaceViewModel
             () => OpenNextNotDrawn(key, all.SelectMany(item => judge.Found(item.Node, item.Level, item.Path, item.Scope)).Select(found => found.Path)));
     }
 
-    /// <summary>The Constraint or Topology graph of the particle that is open; its card stands for a graph no canvas shows.</summary>
-    internal (NotDrawnState? State, Action Open) NotDrawnInParticle(GraphNodeKind container)
+    /// <summary>One card of the Connect of the particle that is open; it stands for a graph no canvas shows.</summary>
+    internal (NotDrawnState? State, Action Open) NotDrawnInConnect(GraphNodeSnapshot card)
     {
         var root = RendererJudge is null ? null : _document.CreateSnapshot();
-        return NotDrawnTile(root, _graphPath.Count == 0 ? Guid.Empty : _graphPath[^1],
-            root is null ? [] : Below(_graphPath.ToArray(), GraphAt(root, _graphPath)?.Nodes.FirstOrDefault(node => node.Kind == container)));
+        var stage = root is null ? null : GraphAt(root, _graphPath)?.Nodes.FirstOrDefault(node => node.Kind == GraphLayers.ParticleConnectKind);
+        return NotDrawnTile(root, card.Id, stage is null ? [] : Below([.. _graphPath, stage.Id], card));
     }
 
     // The tiles of the root page need keys of their own.

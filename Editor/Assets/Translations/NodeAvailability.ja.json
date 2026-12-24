@@ -21,7 +21,7 @@
   "NodeAvailability.Place.Attribute": "Attribute Graph",
   "NodeAvailability.Place.PreviewMotion": "プレビューの動きのグラフ",
   "NodeAvailability.Place.LocalField": "Local Field グラフ",
-  "NodeAvailability.Place.Constraint": "パーティクルの Constraint グラフ",
+  "NodeAvailability.Place.Constraint": "パーティクルの Constraint",
   "NodeAvailability.Place.ProceduralTexture": "Procedural Texture のグラフ",
   "NodeAvailability.Place.ProceduralMaterial": "Procedural Material のグラフ",
   "NodeAvailability.Place.ProceduralModel": "Procedural Model のグラフ",

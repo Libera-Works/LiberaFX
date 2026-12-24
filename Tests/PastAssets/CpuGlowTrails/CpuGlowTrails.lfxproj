@@ -618,9 +618,9 @@
             "KindDomain": "Cpu"
           },
           {
-            "Id": "77c69403-39b2-4805-81e2-684f34f11aa7",
-            "Kind": "ParticleTopologyLayer",
-            "Name": "Topology Graph",
+            "Id": "c9307913-1650-5184-817e-d286f78ca203",
+            "Kind": "ParticleConnectLayer",
+            "Name": "Connect",
             "X": 0,
             "Y": 0,
             "PortType": "Float",
@@ -629,112 +629,133 @@
             "ChildGraph": {
               "Nodes": [
                 {
-                  "Id": "d98f185a-b484-4022-ab03-5aeb41c49fc1",
-                  "Kind": "TopologySource",
-                  "Name": "Source",
+                  "Id": "77c69403-39b2-4805-81e2-684f34f11aa7",
+                  "Kind": "ParticleTopologyLayer",
+                  "Name": "Topology Graph",
                   "X": 0,
                   "Y": 0,
-                  "PortType": "Topology",
+                  "PortType": "Float",
                   "PortCategory": "Parameter",
                   "Curve": null,
-                  "ChildGraph": null,
+                  "ChildGraph": {
+                    "Nodes": [
+                      {
+                        "Id": "d98f185a-b484-4022-ab03-5aeb41c49fc1",
+                        "Kind": "TopologySource",
+                        "Name": "Source",
+                        "X": 0,
+                        "Y": 0,
+                        "PortType": "Topology",
+                        "PortCategory": "Parameter",
+                        "Curve": null,
+                        "ChildGraph": null,
+                        "Parameters": null,
+                        "GroupAsset": null,
+                        "IsPolymorphic": false,
+                        "GroupOverrides": null,
+                        "SignalKeys": null,
+                        "KindDomain": "Cpu"
+                      },
+                      {
+                        "Id": "0b6ce4b1-e9b4-41f5-9fdb-4b4b5bd66c11",
+                        "Kind": "TopologyTrail",
+                        "Name": "Trail of each head",
+                        "X": 0,
+                        "Y": 200,
+                        "PortType": "Topology",
+                        "PortCategory": "Parameter",
+                        "Curve": null,
+                        "ChildGraph": null,
+                        "Parameters": [
+                          {
+                            "Id": "points",
+                            "Type": "int",
+                            "Value": 64
+                          },
+                          {
+                            "Id": "maxAge",
+                            "Type": "float",
+                            "Value": 4
+                          },
+                          {
+                            "Id": "maxLength",
+                            "Type": "float",
+                            "Value": 2.5
+                          },
+                          {
+                            "Id": "tailWidth",
+                            "Type": "float",
+                            "Value": 1
+                          },
+                          {
+                            "Id": "tailAlpha",
+                            "Type": "float",
+                            "Value": 1
+                          }
+                        ],
+                        "GroupAsset": null,
+                        "IsPolymorphic": false,
+                        "GroupOverrides": null,
+                        "SignalKeys": null,
+                        "KindDomain": "Cpu"
+                      },
+                      {
+                        "Id": "9e0e8445-57f1-4e8c-82db-64b7730946a8",
+                        "Kind": "TopologyOutput",
+                        "Name": "Topology Output",
+                        "X": 400,
+                        "Y": 200,
+                        "PortType": "TopologyOutput",
+                        "PortCategory": "Parameter",
+                        "Curve": null,
+                        "ChildGraph": null,
+                        "Parameters": [
+                          {
+                            "Id": "name",
+                            "Type": "string",
+                            "Value": "Glow"
+                          }
+                        ],
+                        "GroupAsset": null,
+                        "IsPolymorphic": false,
+                        "GroupOverrides": null,
+                        "SignalKeys": null,
+                        "KindDomain": "Cpu"
+                      }
+                    ],
+                    "Connections": [
+                      {
+                        "SourceNodeId": "d98f185a-b484-4022-ab03-5aeb41c49fc1",
+                        "TargetNodeId": "0b6ce4b1-e9b4-41f5-9fdb-4b4b5bd66c11",
+                        "TargetPortId": "points",
+                        "SourcePortId": null
+                      },
+                      {
+                        "SourceNodeId": "0b6ce4b1-e9b4-41f5-9fdb-4b4b5bd66c11",
+                        "TargetNodeId": "9e0e8445-57f1-4e8c-82db-64b7730946a8",
+                        "TargetPortId": "points",
+                        "SourcePortId": null
+                      }
+                    ],
+                    "ExposedItems": null,
+                    "AutoDestroyWhenIdle": true,
+                    "WarmupTime": 0,
+                    "WarmupFps": 60,
+                    "ResourceIdentities": null,
+                    "TargetEngines": null,
+                    "SortGroups": null,
+                    "RenderView": null,
+                    "AssetId": null
+                  },
                   "Parameters": null,
                   "GroupAsset": null,
                   "IsPolymorphic": false,
                   "GroupOverrides": null,
                   "SignalKeys": null,
                   "KindDomain": "Cpu"
-                },
-                {
-                  "Id": "0b6ce4b1-e9b4-41f5-9fdb-4b4b5bd66c11",
-                  "Kind": "TopologyTrail",
-                  "Name": "Trail of each head",
-                  "X": 0,
-                  "Y": 200,
-                  "PortType": "Topology",
-                  "PortCategory": "Parameter",
-                  "Curve": null,
-                  "ChildGraph": null,
-                  "Parameters": [
-                    {
-                      "Id": "points",
-                      "Type": "int",
-                      "Value": 64
-                    },
-                    {
-                      "Id": "maxAge",
-                      "Type": "float",
-                      "Value": 4
-                    },
-                    {
-                      "Id": "maxLength",
-                      "Type": "float",
-                      "Value": 2.5
-                    },
-                    {
-                      "Id": "tailWidth",
-                      "Type": "float",
-                      "Value": 1
-                    },
-                    {
-                      "Id": "tailAlpha",
-                      "Type": "float",
-                      "Value": 1
-                    }
-                  ],
-                  "GroupAsset": null,
-                  "IsPolymorphic": false,
-                  "GroupOverrides": null,
-                  "SignalKeys": null,
-                  "KindDomain": "Cpu"
-                },
-                {
-                  "Id": "9e0e8445-57f1-4e8c-82db-64b7730946a8",
-                  "Kind": "TopologyOutput",
-                  "Name": "Topology Output",
-                  "X": 400,
-                  "Y": 200,
-                  "PortType": "TopologyOutput",
-                  "PortCategory": "Parameter",
-                  "Curve": null,
-                  "ChildGraph": null,
-                  "Parameters": [
-                    {
-                      "Id": "name",
-                      "Type": "string",
-                      "Value": "Glow"
-                    }
-                  ],
-                  "GroupAsset": null,
-                  "IsPolymorphic": false,
-                  "GroupOverrides": null,
-                  "SignalKeys": null,
-                  "KindDomain": "Cpu"
                 }
               ],
-              "Connections": [
-                {
-                  "SourceNodeId": "d98f185a-b484-4022-ab03-5aeb41c49fc1",
-                  "TargetNodeId": "0b6ce4b1-e9b4-41f5-9fdb-4b4b5bd66c11",
-                  "TargetPortId": "points",
-                  "SourcePortId": null
-                },
-                {
-                  "SourceNodeId": "0b6ce4b1-e9b4-41f5-9fdb-4b4b5bd66c11",
-                  "TargetNodeId": "9e0e8445-57f1-4e8c-82db-64b7730946a8",
-                  "TargetPortId": "points",
-                  "SourcePortId": null
-                }
-              ],
-              "ExposedItems": null,
-              "AutoDestroyWhenIdle": true,
-              "WarmupTime": 0,
-              "WarmupFps": 60,
-              "ResourceIdentities": null,
-              "TargetEngines": null,
-              "SortGroups": null,
-              "RenderView": null,
-              "AssetId": null
+              "Connections": []
             },
             "Parameters": null,
             "GroupAsset": null,
@@ -3025,9 +3046,9 @@
                     "KindDomain": "Cpu"
                   },
                   {
-                    "Id": "77c69403-39b2-4805-81e2-684f34f11aa7",
-                    "Kind": "ParticleTopologyLayer",
-                    "Name": "Topology Graph",
+                    "Id": "c9307913-1650-5184-817e-d286f78ca203",
+                    "Kind": "ParticleConnectLayer",
+                    "Name": "Connect",
                     "X": 0,
                     "Y": 0,
                     "PortType": "Float",
@@ -3036,112 +3057,133 @@
                     "ChildGraph": {
                       "Nodes": [
                         {
-                          "Id": "d98f185a-b484-4022-ab03-5aeb41c49fc1",
-                          "Kind": "TopologySource",
-                          "Name": "Source",
+                          "Id": "77c69403-39b2-4805-81e2-684f34f11aa7",
+                          "Kind": "ParticleTopologyLayer",
+                          "Name": "Topology Graph",
                           "X": 0,
                           "Y": 0,
-                          "PortType": "Topology",
+                          "PortType": "Float",
                           "PortCategory": "Parameter",
                           "Curve": null,
-                          "ChildGraph": null,
+                          "ChildGraph": {
+                            "Nodes": [
+                              {
+                                "Id": "d98f185a-b484-4022-ab03-5aeb41c49fc1",
+                                "Kind": "TopologySource",
+                                "Name": "Source",
+                                "X": 0,
+                                "Y": 0,
+                                "PortType": "Topology",
+                                "PortCategory": "Parameter",
+                                "Curve": null,
+                                "ChildGraph": null,
+                                "Parameters": null,
+                                "GroupAsset": null,
+                                "IsPolymorphic": false,
+                                "GroupOverrides": null,
+                                "SignalKeys": null,
+                                "KindDomain": "Cpu"
+                              },
+                              {
+                                "Id": "0b6ce4b1-e9b4-41f5-9fdb-4b4b5bd66c11",
+                                "Kind": "TopologyTrail",
+                                "Name": "Trail of each head",
+                                "X": 0,
+                                "Y": 200,
+                                "PortType": "Topology",
+                                "PortCategory": "Parameter",
+                                "Curve": null,
+                                "ChildGraph": null,
+                                "Parameters": [
+                                  {
+                                    "Id": "points",
+                                    "Type": "int",
+                                    "Value": 64
+                                  },
+                                  {
+                                    "Id": "maxAge",
+                                    "Type": "float",
+                                    "Value": 4
+                                  },
+                                  {
+                                    "Id": "maxLength",
+                                    "Type": "float",
+                                    "Value": 2.5
+                                  },
+                                  {
+                                    "Id": "tailWidth",
+                                    "Type": "float",
+                                    "Value": 1
+                                  },
+                                  {
+                                    "Id": "tailAlpha",
+                                    "Type": "float",
+                                    "Value": 1
+                                  }
+                                ],
+                                "GroupAsset": null,
+                                "IsPolymorphic": false,
+                                "GroupOverrides": null,
+                                "SignalKeys": null,
+                                "KindDomain": "Cpu"
+                              },
+                              {
+                                "Id": "9e0e8445-57f1-4e8c-82db-64b7730946a8",
+                                "Kind": "TopologyOutput",
+                                "Name": "Topology Output",
+                                "X": 400,
+                                "Y": 200,
+                                "PortType": "TopologyOutput",
+                                "PortCategory": "Parameter",
+                                "Curve": null,
+                                "ChildGraph": null,
+                                "Parameters": [
+                                  {
+                                    "Id": "name",
+                                    "Type": "string",
+                                    "Value": "Glow"
+                                  }
+                                ],
+                                "GroupAsset": null,
+                                "IsPolymorphic": false,
+                                "GroupOverrides": null,
+                                "SignalKeys": null,
+                                "KindDomain": "Cpu"
+                              }
+                            ],
+                            "Connections": [
+                              {
+                                "SourceNodeId": "d98f185a-b484-4022-ab03-5aeb41c49fc1",
+                                "TargetNodeId": "0b6ce4b1-e9b4-41f5-9fdb-4b4b5bd66c11",
+                                "TargetPortId": "points",
+                                "SourcePortId": null
+                              },
+                              {
+                                "SourceNodeId": "0b6ce4b1-e9b4-41f5-9fdb-4b4b5bd66c11",
+                                "TargetNodeId": "9e0e8445-57f1-4e8c-82db-64b7730946a8",
+                                "TargetPortId": "points",
+                                "SourcePortId": null
+                              }
+                            ],
+                            "ExposedItems": null,
+                            "AutoDestroyWhenIdle": true,
+                            "WarmupTime": 0,
+                            "WarmupFps": 60,
+                            "ResourceIdentities": null,
+                            "TargetEngines": null,
+                            "SortGroups": null,
+                            "RenderView": null,
+                            "AssetId": null
+                          },
                           "Parameters": null,
                           "GroupAsset": null,
                           "IsPolymorphic": false,
                           "GroupOverrides": null,
                           "SignalKeys": null,
                           "KindDomain": "Cpu"
-                        },
-                        {
-                          "Id": "0b6ce4b1-e9b4-41f5-9fdb-4b4b5bd66c11",
-                          "Kind": "TopologyTrail",
-                          "Name": "Trail of each head",
-                          "X": 0,
-                          "Y": 200,
-                          "PortType": "Topology",
-                          "PortCategory": "Parameter",
-                          "Curve": null,
-                          "ChildGraph": null,
-                          "Parameters": [
-                            {
-                              "Id": "points",
-                              "Type": "int",
-                              "Value": 64
-                            },
-                            {
-                              "Id": "maxAge",
-                              "Type": "float",
-                              "Value": 4
-                            },
-                            {
-                              "Id": "maxLength",
-                              "Type": "float",
-                              "Value": 2.5
-                            },
-                            {
-                              "Id": "tailWidth",
-                              "Type": "float",
-                              "Value": 1
-                            },
-                            {
-                              "Id": "tailAlpha",
-                              "Type": "float",
-                              "Value": 1
-                            }
-                          ],
-                          "GroupAsset": null,
-                          "IsPolymorphic": false,
-                          "GroupOverrides": null,
-                          "SignalKeys": null,
-                          "KindDomain": "Cpu"
-                        },
-                        {
-                          "Id": "9e0e8445-57f1-4e8c-82db-64b7730946a8",
-                          "Kind": "TopologyOutput",
-                          "Name": "Topology Output",
-                          "X": 400,
-                          "Y": 200,
-                          "PortType": "TopologyOutput",
-                          "PortCategory": "Parameter",
-                          "Curve": null,
-                          "ChildGraph": null,
-                          "Parameters": [
-                            {
-                              "Id": "name",
-                              "Type": "string",
-                              "Value": "Glow"
-                            }
-                          ],
-                          "GroupAsset": null,
-                          "IsPolymorphic": false,
-                          "GroupOverrides": null,
-                          "SignalKeys": null,
-                          "KindDomain": "Cpu"
                         }
                       ],
-                      "Connections": [
-                        {
-                          "SourceNodeId": "d98f185a-b484-4022-ab03-5aeb41c49fc1",
-                          "TargetNodeId": "0b6ce4b1-e9b4-41f5-9fdb-4b4b5bd66c11",
-                          "TargetPortId": "points",
-                          "SourcePortId": null
-                        },
-                        {
-                          "SourceNodeId": "0b6ce4b1-e9b4-41f5-9fdb-4b4b5bd66c11",
-                          "TargetNodeId": "9e0e8445-57f1-4e8c-82db-64b7730946a8",
-                          "TargetPortId": "points",
-                          "SourcePortId": null
-                        }
-                      ],
-                      "ExposedItems": null,
-                      "AutoDestroyWhenIdle": true,
-                      "WarmupTime": 0,
-                      "WarmupFps": 60,
-                      "ResourceIdentities": null,
-                      "TargetEngines": null,
-                      "SortGroups": null,
-                      "RenderView": null,
-                      "AssetId": null
+                      "Connections": []
                     },
                     "Parameters": null,
                     "GroupAsset": null,

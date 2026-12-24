@@ -2,7 +2,7 @@
   "asset": "CpuConstraintClothOnBall",
   "load": {
     "problems": [],
-    "nodes": 94,
+    "nodes": 95,
     "connections": 90,
     "historyEntries": 1
   },
@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 57752,
-    "packageSha256": "2b468d5a8cfd382bea72d8ca86f9fecf80f47fdca4822844b8c1df6f1114d127"
+    "packageBytes": 51783,
+    "packageSha256": "62f9d08bb76447ddfb3dbf13a202a1e0add72d06227cbc5fa56d50099106372e"
   },
   "play": {
     "step": "1/60",

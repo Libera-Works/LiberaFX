@@ -27,10 +27,10 @@ public sealed record GpuExportMetadata
     public bool EmitterDeltaMatrix { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? SpawnRate { get; init; }
-    /// <summary>Constraint solver dispatch (#108): the engines run GpuConstraint Begin before Update, then
-    /// Solve substeps x iterations times and Finish after it.</summary>
+    /// <summary>Constraint solver dispatch (#108, #469): GpuConstraint Begin and the first one's links before Update, then for each
+    /// Constraint Solve substeps x iterations times and Finish (from the second on, its links first).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public GpuConstraintMetadata? Constraints { get; init; }
+    public IReadOnlyList<GpuConstraintMetadata>? Constraints { get; init; }
     public int Version { get; init; } = CurrentVersion;
     public CompilationPurpose Purpose { get; init; } = CompilationPurpose.SourceExport;
     public bool RuntimeExecuted { get; init; }
@@ -63,8 +63,8 @@ public sealed class CompiledGpuProgram
     public IReadOnlyList<string> WorldFields { get; }
     /// <summary>The Point Set table Point Set reads index.</summary>
     public IReadOnlyList<string> PointSets { get; }
-    /// <summary>The constraint solver contract (#108), or null.</summary>
-    public GpuConstraintMetadata? Constraints => GpuConstraints.Metadata(snapshot);
+    /// <summary>The constraint solver contract (#108), one entry a Constraint, or null.</summary>
+    public IReadOnlyList<GpuConstraintMetadata>? Constraints => GpuConstraints.Metadata(snapshot);
     public IReadOnlyList<GpuDiagnostic> Diagnostics { get; } = Array.AsReadOnly(Array.Empty<GpuDiagnostic>());
     private readonly GpuProgram snapshot;
     /// <summary>#225: the named attributes nothing writes. They take no space and every reader gets 0.</summary>
