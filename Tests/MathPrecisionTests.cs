@@ -43,6 +43,7 @@ internal static class MathPrecisionTests
             OneNodeEach();
             ProjectAndNode();
             InsideGroups();
+            AfterSignal();
             Values();
             SettingsFile(root);
             CommandLine(root);
@@ -110,6 +111,19 @@ internal static class MathPrecisionTests
         var lowered = MathPrecision.Lower(new([Use("exact"), Use("fast"), Use("")], []));
         Require(lowered.Nodes.Select(node => node.ChildGraph!.Nodes.Single().Kind.Value).SequenceEqual(["Sin", "MathRuntimeFastSin", "MathRuntimeFastSin"]),
             "the values of a group's uses are lost: " + string.Join(", ", lowered.Nodes.Select(node => node.ChildGraph!.Nodes.Single().Kind.Value)));
+    }
+
+    // A value that a Signal of the same frame changes goes through every arithmetic node, whichever formula it takes.
+    private static void AfterSignal()
+    {
+        var arithmetic = GraphNodeDefinition.All.Where(item => item.TypeId.ToString("D").StartsWith("74305ac1-91b2-4c33-8d44-", StringComparison.Ordinal) &&
+            item.Runtime is not null && item.GetInputPortType("a") == "Float").ToArray();
+        Require(arithmetic.Length > 20, $"only {arithmetic.Length} arithmetic nodes.");
+        foreach (var definition in arithmetic)
+        {
+            var (count, node) = (Node("SignalToNumber"), Node(definition.TypeName));
+            _ = VfxProgram.Compile(new([count, node], [new(count.Id, node.Id, "a", "value")]));
+        }
     }
 
     // Both formulas give the same function of the same inputs: ATan2 takes Y first in both.
