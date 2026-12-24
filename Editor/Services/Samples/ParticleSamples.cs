@@ -194,6 +194,13 @@ public static partial class ParticleSamples
               "一度だけの放出：Radial burst → Emission で、Emission Start → Then → Emit が開始時に一度だけ Initial Burst（Count 256）を発火します。" +
               "連続放出 Emitter は 0 なので後は続かず、最後の粒が消える（3 秒）とエフェクトは自動で終わります。" +
               "後の Signal でもう一度出すには、Emission グラフに Group Input（Signal）と Burst を足し、Radial burst にできたピンへ Signal をつなぎます。"
+            : name == "GpuCurl100k"
+            ? "GpuCurl100k · 100,000 GPU particles · X right / Y up / Z forward · metres\n" +
+              "Curl Noise moves every particle in Update, and the speed gives the colour: dark blue is slow, light is quick. " +
+              "12,500 particles are born per second and live for 12 s, so the Capacity of 100,000 is full after 8 s. So many are work for the GPU; a CPU particle system is for thousands.\n" +
+              "Preview: 60 FPS, frames 0–1200.\n" +
+              "Update で Curl Noise が全部の粒を動かし、速さが色になります。暗い青は遅く、明るいほど速い粒です。" +
+              "毎秒 12,500 個が生まれて 12 秒生きるので、8 秒で上限の 100,000 個になります。この数は GPU の仕事です。CPU の粒は数千個までに向いています。"
             : name + " · X right / Y up / Z forward · metres\n" +
             "CPU samples use a generated radial glow texture; no image import is required.\n" +
             "GPU Curl: capacity 100,000; particles fill gradually. Fluid2D: edit typed Flow controls.\n" +

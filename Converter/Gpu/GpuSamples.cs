@@ -9,17 +9,18 @@ public static class GpuSamples
             @Position = emitterPosition;
             @Velocity = float3(0, 0, 0);
             @Lifetime = 12;
-            @Size = float2(0.05, 0.05);
-            @Color = float4(0.12, 0.65, 1, 0.4);
+            @Size = float2(0.022, 0.022);
+            @Color = float4(0.01, 0.03, 0.16, 0);
             """, "spawn", KernelStage.Spawn);
         var update = GpuDsl.Compile("""
             let frequency = 0.65;
             let strength = 1.2;
             let drift = float3(0, 0.3, 0);
-            let animatedPosition = @Position * frequency + float3(0, time * 0.1, 0);
+            let animatedPosition = @Position * frequency + drift * time * 0.33;
             @Velocity = curlnoise(animatedPosition, 17u, 3i, 0.5) * strength + drift;
             @Position += @Velocity * dt;
-            @Color.a = 0.4 * clamp(@Age, 0, 1) * clamp(@Lifetime - @Age, 0, 1);
+            let quick = 0.3 * dot(@Velocity, @Velocity);
+            @Color = float4(0.03, quick, 0.25 + quick, clamp(@Age, 0, 1) * clamp(@Lifetime - @Age, 0, 1));
             """, "update", KernelStage.Update);
         return program with { Id = "curlCloud100k", SpawnRate = capacity / 8d,
             Kernels = [spawn, update], Flow = program.Flow.Select(flow => flow.Kind == FlowKind.Spawn
