@@ -439,6 +439,8 @@ internal static class DockLayoutTests
                     window.Width = width;
                     Dispatcher.UIThread.RunJobs();
                     window.UpdateLayout();
+                    var connection = window.FindControl<Button>("PreviewConnectionsButton")!.Content as string;
+                    Check(connection == localization.Get("Connections.Disconnected"), $"The status line stays in the language before: \"{connection}\" ({id}).");
                     foreach (var name in new[] { "FileStatusText", "WindowLayoutStatusText", "PreviewConnectionsButton" })
                     {
                         var control = window.FindControl<Control>(name)!;

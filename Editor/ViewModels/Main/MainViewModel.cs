@@ -164,6 +164,7 @@ public partial class MainViewModel : ViewModelBase
 
     private void RefreshLocalizedStatuses()
     {
+        OnPropertyChanged(nameof(PreviewConnectionSummary));
         OnPropertyChanged(nameof(PreviewEndpointHelp));
         if (_mcpStatusKey is { } mcpKey)
             SetProperty(ref _mcpStatus, LocalizationService.Shared.Get(mcpKey, _mcpStatusArgs), nameof(McpStatus));
