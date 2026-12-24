@@ -33,9 +33,10 @@ internal static partial class EmitShapeTests
         return workspace;
     }
 
+    // The points are counted in the background; until then the editor does not know which picks fit. The count always ends.
     private static void Measure(GraphNodeSnapshot shape)
     {
-        for (var spin = 0; spin < 2000 && PointSetCardStats.Get(shape) is null; spin++) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(5); }
+        while (!PointSetCardStats.TryGet(shape, out _)) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(5); }
     }
 
     // The two editors as the Inspector shows them; they are made anew after an undo, which makes the nodes anew.
@@ -144,7 +145,9 @@ internal static partial class EmitShapeTests
     private static void VerifyGpuEditor()
     {
         var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
-        workspace.InitializeFromSnapshot(Shapes(Shape("Leaf", "Leaf", ShapeCards.Recipe("Leaf"))));
+        var leaf = Shape("Leaf", "Leaf", ShapeCards.Recipe("Leaf"));
+        workspace.InitializeFromSnapshot(Shapes(leaf));
+        Measure(leaf);
         var particle = GpuParticleEditorService.Create(workspace).Id;
         GpuSpawnShapeSettings Current() => GpuParticleEditorService.ReadState(workspace.GetNode(particle)).Program.Flow.Single(step => step.Kind == FlowKind.Spawn).SpawnShape!;
         var (window, view) = GpuInspector(workspace, particle);
