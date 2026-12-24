@@ -11,7 +11,7 @@
       "CpuSplineBeam": { "spline": { "slot": "Path", "knots": [[-2, 0, 0], [-0.7, 0.9, 0.4], [0.7, -0.3, -0.4], [2, 0.6, 0]] }, "note": "needs a spline of the game (made by the script)" },
       "ReferenceTrail": {}, "CpuGlowTrails": {}, "CpuTrailLights": { "ground": true },
       "CpuRibbonFaceCamera": {}, "ProceduralSlash": { "times": [0.05, 0.1, 0.17, 0.27], "pitch": 38, "yaw": 160 },
-      "LightningStrike": { "ground": true, "times": [0.05, 0.2, 0.4, 1.0] }, "LightningStrikeToon": { "ground": true, "times": [0.05, 0.2, 0.4, 1.0] }, "LightningStrikeInk": { "ground": true, "times": [0.05, 0.2, 0.4, 1.0] },
+      "LightningStrike": { "ground": true, "times": [0.05, 0.2, 0.4, 1.0] }, "LightningStrikeToon": { "ground": true, "times": [0.27, 0.35, 0.45, 0.6] }, "LightningStrikeInk": { "ground": true, "times": [0.27, 0.35, 0.45, 0.6] },
       "SwordTrail": { "note": "for an animation: it stands still here, so only its sparks show" } } },
     { "name": "Hits", "samples": {
       "HitMarkBasic": {}, "HitMarkCritical": {}, "HitMarkFire": {},
@@ -37,7 +37,7 @@
       "CpuLogoMorph": {}, "CpuTextBurst": { "yaw": 0, "pitch": 0, "times": [0.6, 1.6, 3.2, 4.6] }, "CpuTextReveal": { "yaw": 0, "pitch": 0, "times": [0.45, 1.6, 4.4, 5.4] }, "CpuPointSetFireworks": {}, "CpuMeshSurface": {}, "CpuPointAttributes": {},
       "CpuPointSetTopology": {}, "CpuScanDome": { "ground": true, "times": [0.5, 1, 4, 6.2] }, "CpuCurveSweep": {},
       "DirectPointSetRings": { "pitch": 35 }, "DirectRubberBand": { "pitch": 35 }, "CpuConstraintRope": {}, "CpuConstraintCloth": {},
-      "CpuConstraintClothOnBall": { "ground": true }, "CpuPointFile": {}, "CpuButterflies": { "ground": true },
+      "CpuConstraintClothOnBall": { "ground": true }, "CpuPointFile": {}, "CpuButterflies": { "ground": true, "eye": [0, 1.3, -2.6], "look": [0, 1, 0] },
       "CpuSharedChandelier": { "shared": "SM_Chandelier/Candles", "chandeliers": [[-1.5, 0, 0], [0, 0.6, 0], [1.5, 0, 0]], "note": "needs a scene: chandeliers with candles (points by the script)" },
       "DirectSharedChains": { "shared": "SM_Chandelier/Chain", "chandeliers": [[-1.5, 0, 0], [0, 0.6, 0], [1.5, 0, 0]], "note": "needs a scene: chandeliers with chains (points by the script)" } } },
     { "name": "Field", "samples": {
