@@ -24,6 +24,10 @@ Work goes in **batches of about five issues**, not "a slot frees up, start the n
 
 1. **Pick the batch.** Label **今やる** first, then **RC前** (`gh issue list --label <label>`); do not start issues the user has parked. About five issues, of similar size; issues that touch the same files go to one agent (for example #216 + #217, #215 + #227). Tell the user the batch.
    - **Every batch takes at least one of the small issues of #293** (node packs, #318 to #329; user, 2026-12-19). One is the minimum, not the size: take several together when they belong together (same files, or one is only useful or provable with the other), and split where a result must be seen first. Planned groups: #318 + #319; #320 + #321 + #322; #323 + #324; #326 alone (the prototype decides how to go on); then #327, #325, #328; #329 last.
+   - **Small faults go together** (user, 2026-12-24): one agent, one branch, one build, one test run, one commit per issue. A branch, a build and an engine
+     run for each cost far more than the faults themselves.
+   - **Look first whether it is still true.** Several old issues were repaired by other work; an agent's first step is to show the fault on today's batch branch.
+   - The same small thing never goes to two agents; the brief names what others are doing nearby.
 2. **Create the batch branch** from `main`: `git branch batch/<N> main`, and each agent's worktree from it: `git worktree add -q -b feat/<n>-<short> G:/libera_agent_test_work_space/b<N>/wt<n> batch/<N>` (the batch's own folder, §1.7).
 3. **Agents run quick tests only** (§2): `--check --base batch/<N>`, the .NET and native suites the selector picks, and the engine tests of what they changed, in their own copies. No full `--include-engines` run per branch.
 4. **Integrate as each finishes**: rebase onto `batch/<N>` in the agent's worktree, `--check --base batch/<N>`, `git branch -f`/fast-forward `batch/<N>` to it (§4). Do not touch `main`, do not push.
@@ -81,6 +85,10 @@ fought over the engines, and a one-minute test waited up to an hour for a lock.
   head that goes to `main`: no second full run.
 - **When a red's cause is known, stop the runner** (`stop --now`) instead of letting it search. Repair on the commit of the request that caused it, hand
   the repair in as its own request, and run the red test by hand on the new combination while the fast suites of the next run already go.
+- **Gather, then start.** A change of Core or of the converter selects nearly everything, so five requests in one run cost the same as one. When a run has just begun with a
+  single request and others are minutes away: `stop --now`, gather, start again.
+- **Landings before trials.** Try runs are taken first when both wait; hold them until the landing is through.
+- **Never stack a hand-in on an unproven commit of another agent**, and do not hold a request that others stand on: `submit` refuses what is stacked on a held one.
 - **The runner is a script**, not an agent: queue, collecting, running and results are fixed steps. An agent is used only when a
   failure cannot be traced to one change.
 - **Collecting:** when idle, the runner waits at most 15 minutes for more requests; what arrives during a run goes into the next one.
@@ -136,6 +144,9 @@ Engine tests go through the local CI; do not start engines or take engine locks 
 2. Hand in: python Tools/LocalCi.py submit --commit HEAD --batch batch/<N> --by wt<n> --note '<what>' --tests godot:<smoke>,unreal:<test path>,unity:<Class.Method>
    The tests your change selects run anyway; --tests adds to them. Your change repairs a test that is red in the run going on: add --repairs <test>,
    and the runner takes it into that run instead of searching for the cause. Exit 1 = nothing was queued (conflict, misspelt test): fix and repeat.
+   Before it, whichever applies: a new .cs file is listed in Converter/Cli/LiberaFx.Converter.csproj and the converter was built; suite:fixtures-regen after a converter or
+   sample change; suite:gpu-core after a fluid or shader change; suite:core-compile (GCC, Clang, Core as one file) after a C++ change; dotnet:--operator-skill when a page
+   gets a picture; Godot's canonical GPU values after a formula change. A behaviour that changed on purpose: search the old expectation in ALL suites, each engine's too.
 3. Wait in the background: python Tools/LocalCi.py wait --id <id>
    0 = green, it lands after the coordinator's review. 1 = not green: the text names the failed tests, the proof and the logs.
    3 = no runner is alive: tell the coordinator; the request stays queued.
@@ -238,6 +249,16 @@ Run every step joined with `&&`, never `;` — a rebase that stops on a conflict
 - **When a test is red, print both sides before changing either.** Compare the seen value with what each explanation predicts (this frame, the frame before, twice
   the step). The one that fits to the last digit is the cause; a wider tolerance would have hidden it.
 - **A change of a bundled sample can break tests elsewhere** (batch 15, three reds): search `Tests/` for its name, also in fixture builders. See "Past assets" in `liberafx-local-test-suites`.
+- **"Drawn at last" can be late for one of two views** (batch 16, #485): work put off until a camera needs it is asked again by a second camera, and by the same camera moved within
+  one frame. A test with two views in one frame finds it.
+- **An agent's "done" and "does not exist" are claims.** Search the samples and nodes before telling the user that something has to be made; look at the red run of a new test.
+- **Read the list of files of a commit against the project files**, not only its lines: a missing entry in a .csproj passed the review and turned nine suites red (batch 16).
+- **Split a cost before believing its cause.** Water drawn from metaballs was slow in the CPU mesher and because the mesh was built twice, not where everybody looked: from 35 to about 5 ms
+  a frame with the same picture. A sample made in earnest finds such things; follow it up.
+- **An effect is judged in motion, at real speed** (user, 2026-12-24), not by its best stills. Two ways side by side in one film make a choice easy.
+- **Sketch a film or a look cheaply first.** Flat shapes and one table of times (a Python script) settled story, order and size of a 34 s film in a few rounds; only then were nodes built.
+- **Picture tests compare numbers**, not ">" alone, and play in even steps (`Time.captureFramerate` and its like).
+- **A lock for measuring stops everybody.** Collect timings for one quiet window, tell the user when it begins and ends.
 - **The weekly limit** (user, 2026-12-24): at about 85 % start nothing new, put all that waits into one last landing, and say which work moves to the next batch.
 - **Waiting on the user:** #199 (docs review) and #200 (screenshots, after #199) start only when the user says so. #243 is closed: the user decided not to report the Godot bug upstream (2026-12-16); keep the workaround.
 - **Synthetic load only inside your own engine slot** (batch 10, 2026-12-18): an agent that loads the machine on purpose (to reproduce a failure under load) starts that load only while it holds an engine lock slot, which keeps measure-lock timings out. Load started outside a slot ran during another agent's timing and spoiled it; those timings were thrown away.
