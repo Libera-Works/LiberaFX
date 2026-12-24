@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -37,8 +38,8 @@ internal static class EditorInterfaceTests
         {
             ("Float", "float", new[] { .45 }, new[] { .45.ToString() }),
             ("Float", "float", [-9.81], [(-9.81).ToString()]),
-            ("Float", "float", [.1 + .2], [(.1 + .2).ToString()]), // all its digits are needed
-            ("FloatX3", "vector3", [.45, -9.81, 1d / 3], [.45.ToString(), (-9.81).ToString(), (1d / 3).ToString()])
+            ("Float", "float", [.1 + .2], [.3.ToString()]), // #457: the shortest text of the 32-bit value
+            ("FloatX3", "vector3", [.45, -9.81, 1d / 3], [.45.ToString(), (-9.81).ToString(), "0" + CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator + "33333334"])
         })
         {
             var made = new GraphWorkspaceViewModel(new UndoRedoManager());
