@@ -1,0 +1,211 @@
+---
+title: Procedural
+---
+
+[Home](index.md) · [Procedural Resources](procedural-resources.md) · [All kinds of noise](noises.md) · [Draw a flame with nodes](flame-picture.md)
+
+# Procedural
+
+> **For:** effect artists. How to make models, pictures and materials with nodes, and what you see when you change the settings.
+
+**Procedural** means that you make a model or a picture by steps. Think of a recipe: you do not keep the finished dish, you write down "mix, roll out, bake". Change an ingredient or the time, and you have another dish at once. In the same way one number changes how a flame flickers or how wide a tornado is.
+
+![How the picture of a flame is made: a soft shape gets noise, is bent, and its rim begins to glow, in eight steps](images/flame-picture-steps.png)
+
+A soft shape gets some noise, is bent upward, and takes its colours at the end: a flame (sample `DarkFlame`, [how it is made](flame-picture.md)).
+
+<details class="page-toc" markdown="1">
+<summary>On this page</summary>
+
+* TOC
+{:toc}
+
+</details>
+
+## Which one do I need? {#which}
+
+| I want… | Use |
+| --- | --- |
+| a petal that bends, a band that twists, a skin that waves | [Change a shape](#deform) |
+| petals in a ring, thorns on a surface | [Array and Copy to Points](#repeat) |
+| a tornado, a tentacle, a neon tube, a vine that grows | [Sweep](#sweep) |
+| clouds, smoke, spots | [Noise](#noise) |
+| tongues of fire, shimmer, ripples | [Displace](#displace) |
+| the colours of fire or poison on a grey picture | [ColorRamp](#color-ramp) |
+| something that glows, is transparent, or has a hard edge | [Blend](#blend) |
+| only the rim of a shield or a bubble to glow | [Fresnel](#fresnel) |
+| no hard line where smoke meets the ground | [Depth Fade](#soft) |
+
+## Make one and use it {#use}
+
+1. **Choose what to make.** Put a **Procedural Model** (a shape), a **Procedural Texture** (a picture) or a **Procedural Material** (the look of a surface) into the Effect Graph, and double-click it.
+2. **Add steps.** Right-click and add cards from top to bottom. Each card can show its own result.
+3. **Connect it.** A texture goes into a material; materials and models go into the pins of a renderer.
+4. **Play it.** Put it on particles, or place a single one with [Direct Draw](direct-draw.md).
+
+**Tip:** you can switch between **Stack** and **Nodes**. Stack is quick for steps in a row; Nodes is clearer when the steps branch.
+
+More: [Create and connect resources](procedural-resources.md#create-and-connect-resources) · [Stack and Nodes](procedural-resources.md#stack-and-nodes)
+
+## Make a model {#models}
+
+### Change a shape: Bend, Twist, Noise {#deform}
+
+Start with a **Shape** such as a sphere, a plane or a leaf, and put changes below it.
+
+**Use it for:** petals that open, a twisted band of light, a trembling ball of energy.
+
+| Setting | Small | Large |
+| --- | --- | --- |
+| **Angle** (Bend) | It lies open and flat | It closes like a bud |
+| **Amplitude** (Noise) | At 0 the shape stays as it is | It leans and sways far |
+| **Frequency** (Noise) | The whole shape bends slowly | A rough, ragged surface |
+
+**Tip:** give it a **Speed**, and the shape keeps moving by itself. If a bend shows corners, give the Shape more segments.
+
+More: [Build a model from several shapes](procedural-resources.md#merge-and-copy-to-points)
+
+### Array and Copy to Points {#repeat}
+
+Make many out of one. **Array** puts copies in a row or a ring; **Copy to Points** puts them onto another shape.
+
+**Use it for:** flowers, ornaments of a magic circle, ice thorns, scales.
+
+| Setting | Small | Large |
+| --- | --- | --- |
+| **Count** (Array) | You see each one by itself | They overlap without a gap |
+| The difference between **Scale from** and **Scale to** (Copy to Points) | All have one size | Large and small are mixed, which looks natural |
+
+**Tip:** put petals in a ring, and copy that flower to the points of a sphere: a bouquet. Sample: `DirectPetals`
+
+More: [Copy to Points](procedural-resources.md#merge-and-copy-to-points)
+
+### Sweep {#sweep}
+
+Moves a section along a path and makes a tube or a band of it.
+
+**Use it for:** tornadoes, tentacles, neon letters, vines that grow.
+
+| Setting | Small | Large |
+| --- | --- | --- |
+| **Radius** | A thin string | A thick tube |
+| **Segments**, **Sides** | It has corners, like folded paper | It is smooth |
+| **End** | Near 0 you see only the root | At 1 you see all of it |
+
+**Tip:** move **End** from 0 to 1 over time, and it grows. A curve along the path makes it thicker or thinner from place to place. Samples: `DirectTornado`, `DirectVine`
+
+More: [Sweep](procedural-resources.md#sweep)
+
+## Make pictures and materials {#pictures}
+
+### Noise {#noise}
+
+A random pattern in which everything still flows together. Smoke, fire and water begin here.
+
+**Use it for:** clouds, smoke, fire, edges that dissolve, cracks.
+
+| Setting | Small | Large |
+| --- | --- | --- |
+| **Scale** | A few large, calm shapes | Many small ones, close together |
+| **Octaves** | Smooth, blurred shapes | Fine, frayed detail on top of the large shapes |
+
+| 1 | 3 | 7 |
+| --- | --- | --- |
+| ![Noise with 1 octave: blurred](images/editor/noise-value-octaves-1.png){: width="192"} | ![Noise with 3 octaves](images/editor/noise-value-octaves-3.png){: width="192"} | ![Noise with 7 octaves: fine, frayed detail](images/editor/noise-value-octaves-7.png){: width="192"} |
+
+Only the number of octaves is different here.
+
+**Tip:** the left edge meets the right one, so it can flow for ever without a seam. If you cannot decide on a kind, begin with **Presets**.
+
+More: [All kinds of noise](noises.md) · [Make a noise](procedural-resources.md#noise)
+
+### Displace {#displace}
+
+Shifts a picture by the brightness of another one.
+
+**Use it for:** tongues of fire, heat haze, ink that bleeds.
+
+| Setting | Small | Large |
+| --- | --- | --- |
+| **Strength** | The shape stays and trembles a little | The shape is torn, and pieces fly off |
+
+**Tip:** shift a soft shape by a noise that flows upward, and you have a flame. With too much, nobody can see the shape any more.
+
+More: [Colours, curves and displacement](procedural-resources.md#shape-a-picture)
+
+### ColorRamp {#color-ramp}
+
+Says which colour each brightness gets, from dark to light.
+
+**Use it for:** fire, poison, ice, flat colours as in a comic.
+
+| Between the keys | What you see |
+| --- | --- |
+| **Smooth**, **Linear** | The colours flow into each other |
+| **Step** | The colours have hard borders: a toon look |
+
+**Tip:** bring only the bright end close to white, and the core looks hot. One and the same flame can look quite different with other colours (samples `DarkFlame` and `ToonFlame`).
+
+More: [Colours, curves and displacement](procedural-resources.md#shape-a-picture)
+
+### Blend {#blend}
+
+Chooses how the picture mixes with what is behind it.
+
+| **Blend** | What you see | Good for |
+| --- | --- | --- |
+| **Alpha** | The colour lies on top, and thin places let you see through | Smoke, dust, spray |
+| **Additive** | It gets brighter where it overlaps; black is invisible | Sparks, magic, beams |
+| **Opaque** | You cannot see through it | Debris, stones |
+| **Masked** | Either solid or nothing, with a sharp edge | Toon flames, torn cloth |
+
+For Masked, a small **Cutoff** leaves a full shape, and a large one eats it away until it is thin.
+
+**Tip:** Additive is hard to see in front of a bright sky. For a light in daytime, put a strong colour with Alpha under it.
+
+More: [Blending](procedural-resources.md#blending)
+
+### Fresnel {#fresnel}
+
+Lights only the rim of a model, where its surface turns away from you.
+
+**Use it for:** shields, bubbles, ghosts, balls of energy.
+
+| Setting | Small | Large |
+| --- | --- | --- |
+| **Exponent** | The light reaches far inward | A thin line at the rim |
+
+**Tip:** use it on round models. A flat picture that faces the camera has no rim, so nothing glows.
+
+More: [Light the rim of a surface](procedural-resources.md#fresnel)
+
+### Depth Fade {#soft}
+
+Softens the place where a picture of smoke meets the ground or a wall.
+
+**Use it for:** smoke along the ground, fog, flames at the feet.
+
+| Setting | Small | Large |
+| --- | --- | --- |
+| **Fade distance** | You see a line where they meet | The line is gone; with too much, all of the smoke gets thin |
+
+**Tip:** if the camera goes through the smoke, add **Camera Fade** as well. Then the pictures do not vanish suddenly before your eyes.
+
+More: [Soften where particles meet the scene](procedural-resources.md#soft-particles)
+
+## Together with the other domains {#together}
+
+| Domain | Example |
+| --- | --- |
+| [Particle](particle.md) | Put noise smoke on particles, and let each one show another part of the noise. |
+| [Attribute](attribute.md) | Emit from the surface of your model. Sweep a tube along a curve. |
+| [Field](field.md) | Make a picture of a flow from a Field. |
+| [Topology](topology.md) | Let a noise flow along the Ribbon that draws the joined lines. |
+| [Renderer](draw.md) | Bring your model and material to the screen. |
+
+## Next steps
+
+- Open the sample `DarkFlame`, set the **Strength** of Tongues to 0 and to 1, and compare the flames.
+- [Draw a flame with nodes](flame-picture.md), to make one flame step by step.
+- [All kinds of noise](noises.md), to choose a noise by its picture.
+- [Procedural Resources](procedural-resources.md), for every part and setting.
