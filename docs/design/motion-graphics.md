@@ -1,6 +1,6 @@
 # Motion graphics: letters, logos and UI that move by the clock (#138)
 
-Status, 2026-12-23: One by One with the sample `CpuOneByOne`, Preview Value, the manual section on `Progress` with its test, and the sample `CpuTextReveal` are written. The decisions are in §7. Statements marked **[code]** were read in this
+Status, 2026-12-24: One by One with the sample `CpuOneByOne`, Preview Value, the manual section on `Progress` with its test, and the sample `CpuTextReveal` are written. The decisions are in §7. Statements marked **[code]** were read in this
 repository at `4babe265c` or, for the Text card, on the branch of #116.
 
 ## In short
@@ -109,9 +109,14 @@ A standard module, as *Start / Loop / End* is. It is a locked group of existing 
 
 **The sample CpuOneByOne** needs no text: 24 lights rise one after the other, stand, and leave in the same order. It does not use `Progress`.
 
-**The sample CpuTextReveal** (last, with `Progress`; it needs the Text card of #116). A word of points. Each letter turns up around its own centre, stands, and goes back the way it came, the last letter first. Update reads only `Progress`; in the
-sample a curve makes `Progress` from Time (up, wait, down), and its comment says what a game puts there instead. One
-glance shows both halves of this page: one after the other, and backwards without anything extra.
+**The sample CpuTextReveal** (last, with `Progress`; it needs the Text card of #116). The words LIBERA FX as points. From 0 to 1 each letter turns up around its own centre; from 1 to 2 the letters
+turn to dust, the last one first, and drift off with a slow curl noise; then all of it goes back the way it came. Update reads only `Progress`; in the
+sample a curve makes `Progress` from Time (up, wait, on, back, down), and its comment says what a game puts there instead. The user asked for the dust and chose, from two films (2026-12-24), that every letter goes and not only the last.
+
+The dust needs no velocity. Its way is three steps through a **Curl Noise** that does not change with time: each step reads the flow where the last one ended. Each point enters the flow a little
+beside its place, so neighbours leave together and part later. Spawn works the way out once and keeps the three places, the second at which the point lets go, and its colour as custom attributes
+(14 numbers, 56 bytes a particle); Update moves the point along one smooth curve by `Progress`. So the same number gives the same place, and a falling `Progress` brings the dust home. The first form
+asked four noises in every Update: 3.6 ms a frame for 3640 particles against 1.5 ms now (2026-12-24, median of 690 frames, Release, simulation only, other work on the machine).
 
 **Tests:** Amount against numbers written by hand, before, during and after each turn, with Duration 0; the same `Progress` reached from below and from above gives the same
 places, bit for bit (written with the lights of `CpuOneByOne`, `--common-modules`); the sample becomes a past asset.

@@ -28,9 +28,12 @@ between the two gives the movement its character.
 `CpuOneByOne` has 24 lights. They rise one after the other, stand, and leave in the same order. The particles are born once and never die; Update works out
 each place from the time and the number.
 
-`CpuTextReveal` does it with the letters of a word. They stand up one after the other, and after one second the word can be read. Then they lie down again, last
-letter first. Its particles are the points of a [Text](point-sets.md#text) card: `Letter` goes into **Number**, and each letter turns around its own
-`LetterCenter`. Update reads one number, `Progress`, from a curve. The way back is the same movement with a falling number.
+`CpuTextReveal` does it with the letters of a word, twice. First they stand up one after the other, and after about a second the word can be read. Then they turn
+to dust, the last letter first: the points let go at one edge and drift off with a slow swirl. After that everything comes home the way it went. Its
+particles are the points of a [Text](point-sets.md#text) card: `Letter` goes into **Number**, and each letter turns around its own `LetterCenter`.
+`Letter` does not count spaces, so nothing waits for the gap between two words.
+
+Update reads one number, `Progress`, from a curve: 0 is nothing, 1 the whole word, 2 the word gone. The way back is the same movement with a falling number, for the dust too.
 
 ## Other orders
 
@@ -60,6 +63,16 @@ A game often wants to turn round half way, wait, or begin with everything in pla
 
 The number is in seconds here, as **Time** was. For a number from 0 to 1, multiply it by the length of the whole movement:
 (*N* − 1) × **Delay** + **Duration**. Every engine has a tool that moves a number over time and can turn round; the effect only shows the number.
+
+**Dust that comes home.** Dust usually moves by its velocity, and then it cannot go back. In `CpuTextReveal` its place is worked out from the number alone.
+Spawn walks three steps through a **Curl Noise**, each step from where the last one ended, and keeps the three places as [custom attributes](cpu-particles.md) of the
+particle. Update moves the point along a smooth curve that follows them: a larger number is further along the same way, a smaller one is on the way home.
+
+**A flow that does not change with time is worked out once, at birth.** Asking the noise again in every frame gave the same places, and the whole effect took more than twice as
+long. The same goes for everything else that never changes: the second at which a point lets go, and its colour.
+
+In Spawn, the group **When it lets go** has the seconds between two letters, and **Its way with the flow** has the size of the swirls and the distance. Select the group and change
+them in the Inspector. With as many seconds between two letters as the whole drift takes, only the last letter goes.
 
 Sparks do not fly back. Give them a second particle system in the same effect, which lives by the time as always.
 

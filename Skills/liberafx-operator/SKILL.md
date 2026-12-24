@@ -776,7 +776,7 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   shape moves the goal, Spring → Target flies there; the last shape is the first).
   One after the other: the module **One by One** (Time and Number in, Delay and
   Duration as settings, Amount 0-1 out, then Ease and Lerp), sample `CpuOneByOne`;
-  letters that stand up in turn and go back, from one number: `CpuTextReveal`.
+  letters that stand up in turn, drift away as dust and come back, from one number: `CpuTextReveal`.
   Avoid, break, fall: `CpuDroneShowBreak` (World Field push added to the Spring;
   attribute `Broken for` = seconds since the hit; broken = gravity + Collide Plane, no Spring).
 - Hit marks (#354): start from `HitMarkBasic`, `HitMarkFire` (torn flames, black

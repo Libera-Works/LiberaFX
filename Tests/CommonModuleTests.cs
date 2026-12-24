@@ -157,14 +157,24 @@ internal static class CommonModuleTests
                 Require(At(1).Any(item => item.Value.Position != At(Steps / 2)[item.Key].Position), "Progress moves the lights.");
             }
 
-            // #138 CpuTextReveal: the word stands after one second, and goes back the way it came (its Progress falls from 3.2 s to 4.2 s).
+            // #138 CpuTextReveal: Progress 0 to 1 in 1.2 s, the word stands; 1 to 2 from 2.2 s to 7.4 s, the letters drift away, the last one
+            // first; back from 7.5 s to 10.5 s; the word lies down from 11.3 s to 12.5 s. The same Progress shows the same places on both ways.
             void VerifyReveal()
             {
-                var frames = Play(ParticleSamples.Create(ParticleSamples.TextRevealName), 252);
+                var graph = ParticleSamples.Create(ParticleSamples.TextRevealName);
+                static IEnumerable<GraphNodeSnapshot> All(GraphSnapshot graph) => graph.Nodes.SelectMany(node => node.ChildGraph is { } child ? All(child).Prepend(node) : [node]);
+                int Noises(string stage) => All(All(graph).Single(node => CpuParticleSchema.Name(node.Kind) == stage).ChildGraph!).Count(node => GraphNodeDefinition.Find(node.Kind)?.TypeName == "CurlNoise");
+                Require(Noises("CpuParticleSpawn") == 3 && Noises("CpuParticleUpdate") == 0, "The flow is asked once, at birth, and not in Update.");
+                var frames = Play(graph, 750);
                 float Apart(int one, int other) => frames[one].Max(item => Vector3.Distance(item.Value.Position, frames[other][item.Key].Position));
-                Require(frames[60].Count > 500 && Apart(60, 192) < 1e-4f && Apart(30, 60) > .1f, $"The word stands after a second and stays ({frames[60].Count} points).");
-                foreach (var frame in new[] { 6, 15, 30, 45 })
-                    Require(Apart(frame, 252 - frame) < 2e-3f, $"CpuTextReveal, frame {frame}: {Apart(frame, 252 - frame):F4} m from the same Progress on the way back.");
+                var word = frames[75];
+                var middle = (word.Values.Max(item => item.Position.X) + word.Values.Min(item => item.Position.X)) / 2;
+                Require(word.Count > 1500 && Apart(75, 130) < 1e-4f && Apart(75, 660) < 1e-4f && Apart(30, 75) > .1f, $"The word stands after 1.2 s, and again after the drift ({word.Count} points).");
+                int Gone(int frame, bool right) => word.Count(item => item.Value.Position.X > middle == right && Vector3.Distance(item.Value.Position, frames[frame][item.Key].Position) > .02f);
+                Require(Gone(200, true) > 100 && Gone(200, false) == 0, $"The last letter drifts away first ({Gone(200, true)} points right of the middle, {Gone(200, false)} left).");
+                Require(frames[446].Values.All(item => item.Size.X < .03f), "Every point is small, and dark, at Progress 2.");
+                foreach (var (there, back) in new[] { (12, 738), (36, 714), (184, 600), (236, 570), (288, 540), (340, 510), (392, 480) })
+                    Require(Apart(there, back) < 5e-3f, $"CpuTextReveal, frame {there}: {Apart(there, back):F4} m from the same Progress on the way back.");
             }
 
             var free = Play(Effect(false), 40);
