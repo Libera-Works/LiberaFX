@@ -2,6 +2,8 @@
 
 #include "liberafx/LiberaFX.h"
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 
 namespace liberafx::ribbon {
 
@@ -23,7 +25,23 @@ inline auto normalized(Vec3 value) -> Vec3
     return {value.x / magnitude, value.y / magnitude, value.z / magnitude};
 }
 
-struct Frame { Vec3 tangent, side, reference; };
+// What a Render Graph gives each point of a strip, 3 floats per point, either may be null: the surface's normal (#127) and the
+// width direction (#494).
+struct StripAxes final {
+    const float* normals = nullptr;
+    const float* widthDirections = nullptr;
+    auto from(std::size_t point) const -> StripAxes
+    {
+        return {normals ? normals + point * 3 : nullptr, widthDirections ? widthDirections + point * 3 : nullptr};
+    }
+};
+inline auto axisAt(const float* axes, uint32_t point) -> Vec3
+{
+    return axes ? Vec3{axes[point * 3], axes[point * 3 + 1], axes[point * 3 + 2]} : Vec3{};
+}
+
+// given: the side is the point's own width direction, as its author wrote it.
+struct Frame { Vec3 tangent, side, reference; bool given; };
 inline auto frameDot(Vec3 a, Vec3 b) -> double { return a.x * b.x + a.y * b.y + a.z * b.z; }
 
 // The strip direction at current (unit, or zero for a strip of one distinct point). previous/current/next are
@@ -64,11 +82,7 @@ inline auto heldReach(double reach, Vec3 outward, Vec3 facing, Vec3 beyond, Vec3
 inline auto referenceAt(const LiberaRibbonPoint* points, uint32_t current, const LiberaRibbonOptions& options,
     const float* normals) -> Vec3
 {
-    if (normals)
-    {
-        const auto normal = Vec3{normals[current * 3], normals[current * 3 + 1], normals[current * 3 + 2]};
-        if (length(normal) > 1e-12) return normal;
-    }
+    if (const auto normal = axisAt(normals, current); length(normal) > 1e-12) return normal;
     return options.facing == 0 ? Vec3{options.upX, options.upY, options.upZ}
         : options.facing == 2 ? Vec3{options.cameraX, options.cameraY, options.cameraZ}
         : subtract(Vec3{options.cameraX, options.cameraY, options.cameraZ}, position(points[current]));
@@ -102,17 +116,19 @@ inline auto leadingSide(uint32_t count, Vec3 reference, const TangentOf& tangent
     return {};
 }
 
-// normals (#127, 3 floats per point, may be null): a nonzero normal is the ribbon surface's normal at that point and
-// replaces the facing reference (side = tangent x normal). previousSide (#128, may be null or zero): the side of the
+// axes.normals (#127): a nonzero normal is the ribbon surface's normal at that point and replaces the facing reference
+// (side = tangent x normal). axes.widthDirections (#494): a nonzero one is the side itself, slanted to the tangent or not, and
+// wins over the normal; it keeps the sign its author gave it. previousSide (#128, may be null or zero): the side of the
 // previous point of the strip. With it the side keeps its sign along the strip (a side that would turn more than 90
 // degrees from the previous one is reversed: the same surface, no bow-tie), and a point without a side of its own (the
 // reference parallel to the tangent, or zero) takes the previous side, made perpendicular to its tangent.
 inline auto frame(const LiberaRibbonPoint* points, uint32_t previous, uint32_t current,
-    uint32_t next, const LiberaRibbonOptions& options, const float* normals = nullptr,
+    uint32_t next, const LiberaRibbonOptions& options, const StripAxes& axes = {},
     const Vec3* previousSide = nullptr) -> Frame
 {
     auto tangent = tangentAt(points, previous, current, next);
-    const auto reference = referenceAt(points, current, options, normals);
+    const auto reference = referenceAt(points, current, options, axes.normals);
+    if (const auto given = normalized(axisAt(axes.widthDirections, current)); length(given) > 0) return {tangent, given, reference, true};
     const auto hasPrevious = previousSide && length(*previousSide) > 1e-12;
     auto side = hasPrevious && parallel(tangent, reference) ? Vec3{} : normalized(cross(tangent, reference));
     if (length(side) <= 1e-12 && hasPrevious)
@@ -131,7 +147,7 @@ inline auto frame(const LiberaRibbonPoint* points, uint32_t previous, uint32_t c
     {
         side = {-side.x, -side.y, -side.z};
     }
-    return {tangent, side, reference};
+    return {tangent, side, reference, false};
 }
 
 }

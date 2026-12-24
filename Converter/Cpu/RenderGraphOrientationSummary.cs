@@ -31,10 +31,11 @@ public sealed record RenderGraphOrientationSummary(
         var slots = new List<RenderGraphOrientationSlot>();
         foreach (var id in RenderGraphPresets.Slots(shape))
         {
-            var slot = contract.Find(id)!;
+            if (contract.Find(id) is not { } slot) continue;
             var sources = new List<string>();
             var edge = output is null ? null : graph.Connections.FirstOrDefault(item => item.TargetNodeId == output.Id && item.TargetPortId == id);
             if (edge is not null) Walk(edge.SourceNodeId, edge.SourcePortId, graph, byId, sources, reads, []);
+            if (edge is null && slot.Optional) continue;
             slots.Add(new(id, slot.Name, sources));
         }
         string? fallback = null;

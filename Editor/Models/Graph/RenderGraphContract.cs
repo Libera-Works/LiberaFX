@@ -30,6 +30,8 @@ public sealed record RenderGraphOutputDefinition(
     RenderGraphOutputDefault Default)
 {
     public string? DisplayNameKey { get; init; }
+    /// <summary>#494: with nothing connected the compiled graph has no such output at all: who never uses it pays nothing.</summary>
+    public bool Optional { get; init; }
     public int Width => RenderGraphContract.Width(PortType);
 }
 
@@ -128,9 +130,12 @@ public sealed record RenderGraphContract(IReadOnlyList<RenderGraphOutputDefiniti
                 }
                 value = new(null, constant);
             }
+            if (output.Optional && value.Particle is not null)
+                throw new InvalidDataException($"Render Output '{output.Id}' is optional, so its default must be a constant.");
             parsed.Add(new RenderGraphOutputDefinition(output.Id, output.Name, output.PortType, space, value)
             {
-                DisplayNameKey = output.DisplayNameKey
+                DisplayNameKey = output.DisplayNameKey,
+                Optional = output.Optional
             });
         }
         return new RenderGraphContract(parsed.AsReadOnly());
@@ -149,6 +154,7 @@ public sealed record RenderGraphContract(IReadOnlyList<RenderGraphOutputDefiniti
         public string? DisplayNameKey { get; set; }
         public string? PortType { get; set; }
         public string? Space { get; set; }
+        public bool Optional { get; set; }
         public RenderGraphDefaultFile? Default { get; set; }
     }
 

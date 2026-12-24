@@ -985,13 +985,13 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_generate_points(
     LiberaSpriteVertex* vertices, uint32_t vertexCapacity, uint32_t* indices, uint32_t indexCapacity,
     LiberaRibbonCounts* counts)
 {
-    return libera_ribbon_topology_generate_strips(topology, points, pointCount, normals, options, ribbonMode, 0,
+    return libera_ribbon_topology_generate_strips(topology, points, pointCount, normals, nullptr, options, ribbonMode, 0,
         widthScale, tint, vertices, vertexCapacity, indices, indexCapacity, counts);
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_generate_strips(
     LiberaRibbonTopologyHandle topology, const LiberaRibbonPoint* points, uint32_t pointCount, const float* normals,
-    const LiberaRibbonOptions* options, uint32_t ribbonMode, uint32_t stripFlags, float widthScale, const float tint[4],
+    const float* widthDirections, const LiberaRibbonOptions* options, uint32_t ribbonMode, uint32_t stripFlags, float widthScale, const float tint[4],
     LiberaSpriteVertex* vertices, uint32_t vertexCapacity, uint32_t* indices, uint32_t indexCapacity,
     LiberaRibbonCounts* counts)
 {
@@ -1030,7 +1030,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_generate_strips(
             auto part = LiberaRibbonCounts{};
             auto* made = topology->meshIndices.data() + totalIndices;
             const auto result = liberafx::ribbon::writeStrip(scaled.data() + first, end - first,
-                normals ? normals + std::size_t{first} * 3 : nullptr, optionsOf(*topology, *options, strip), ribbonMode,
+                liberafx::ribbon::StripAxes{normals, widthDirections}.from(first), optionsOf(*topology, *options, strip), ribbonMode,
                 liberafx::ribbon_topology::drawnFlags(stripFlags, liberafx::ribbon_topology::stripFlags(*topology, strip)),
                 topology->meshVertices.data() + total, made, part);
             if (result != LIBERA_OK) return result;

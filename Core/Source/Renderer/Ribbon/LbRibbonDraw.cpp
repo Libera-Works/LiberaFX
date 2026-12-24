@@ -94,7 +94,7 @@ auto distinctPoints(const LiberaRibbonPoint* points, uint32_t pointCount, bool c
 // ring again with U at the full length) and one quad per segment.
 auto generatePass(const LiberaRibbonPoint* points, const uint32_t* order, uint32_t count, bool ring,
                   const LiberaRibbonOptions& options, uint32_t ribbonMode, double total,
-                  LiberaSpriteVertex* vertices, uint32_t* indices, const float* normals) -> bool
+                  LiberaSpriteVertex* vertices, uint32_t* indices, const StripAxes& axes) -> bool
 {
     const auto rings = ring ? count + 1u : count;
     auto emitPlane = [&](uint32_t planeIndex, uint32_t vertexOffset, uint32_t indexOffset) -> bool
@@ -106,8 +106,7 @@ auto generatePass(const LiberaRibbonPoint* points, const uint32_t* order, uint32
                 k + 1 < count ? order[k + 1] : ring ? order[0] : order[k]);
         };
         // A Normal settles its own side (as GpuTopologyRender's Frame does), so only a facing reference looks ahead.
-        const auto firstNormal = normals ? Vec3{normals[order[0] * 3], normals[order[0] * 3 + 1], normals[order[0] * 3 + 2]} : Vec3{};
-        auto previousSide = length(firstNormal) > 1e-12 ? Vec3{}
+        auto previousSide = length(axisAt(axes.normals, order[0])) > 1e-12 ? Vec3{}
             : leadingSide(count, referenceAt(points, order[0], options, nullptr), tangentOf);
         auto previousPlaneSide = Vec3{}; // #301: this plane's side at the previous point
         for (auto k = 0u; k < rings; ++k)
@@ -127,7 +126,7 @@ auto generatePass(const LiberaRibbonPoint* points, const uint32_t* order, uint32
             }
             else
             {
-                auto f = frame(points, previous, current, next, options, normals, &previousSide);
+                auto f = frame(points, previous, current, next, options, axes, &previousSide);
                 previousSide = f.side;
                 auto side = planeIndex == 0 ? f.side : normalized(cross(f.tangent, f.side));
                 // #301: the cross ribbon's second plane keeps its sign along the strip as the first does (a fold back
@@ -147,6 +146,7 @@ auto generatePass(const LiberaRibbonPoint* points, const uint32_t* order, uint32
                 const auto held = [&](Vec3 outward)
                 {
                     auto reach = half;
+                    if (f.given) return reach; // #494: the author's own edge
                     if (before) reach = heldReach(reach, outward, facing, at(k + count - 2), at(k + count - 1), p);
                     if (after) reach = heldReach(reach, outward, facing, at(k + 2), at(k + 1), p);
                     return reach;
@@ -206,7 +206,7 @@ auto generatePass(const LiberaRibbonPoint* points, const uint32_t* order, uint32
 }
 
 // The checks of a strip's arguments, before anything is computed.
-auto validStrip(const LiberaRibbonPoint* points, uint32_t pointCount, const float* normals, const LiberaRibbonOptions& options,
+auto validStrip(const LiberaRibbonPoint* points, uint32_t pointCount, const StripAxes& axes, const LiberaRibbonOptions& options,
     uint32_t ribbonMode, uint32_t stripFlags) -> bool
 {
     if (ribbonMode > 1 || pointCount > LIBERA_RIBBON_MAX_POINTS || (pointCount && !points) ||
@@ -218,10 +218,10 @@ auto validStrip(const LiberaRibbonPoint* points, uint32_t pointCount, const floa
     {
         return false;
     }
+    const auto finiteAxis = [](Vec3 axis) { return std::isfinite(axis.x) && std::isfinite(axis.y) && std::isfinite(axis.z); };
     for (auto i = 0u; i < pointCount; ++i)
     {
-        if (!finitePoint(points[i]) || (normals && (!std::isfinite(normals[i * 3]) ||
-            !std::isfinite(normals[i * 3 + 1]) || !std::isfinite(normals[i * 3 + 2]))))
+        if (!finitePoint(points[i]) || !finiteAxis(axisAt(axes.normals, i)) || !finiteAxis(axisAt(axes.widthDirections, i)))
         {
             return false;
         }
@@ -266,15 +266,15 @@ auto stripCounts(const StripWalk& walk, uint32_t ribbonMode) -> LiberaRibbonCoun
     return counts;
 }
 
-auto writeStrip(const LiberaRibbonPoint* points, uint32_t pointCount, const float* normals, const LiberaRibbonOptions& options,
+auto writeStrip(const LiberaRibbonPoint* points, uint32_t pointCount, const StripAxes& axes, const LiberaRibbonOptions& options,
     uint32_t ribbonMode, uint32_t stripFlags, LiberaSpriteVertex* vertices, uint32_t* indices, LiberaRibbonCounts& counts) -> LiberaResult
 {
     counts = {};
-    if (!validStrip(points, pointCount, normals, options, ribbonMode, stripFlags)) return LIBERA_INVALID_ARGUMENT;
+    if (!validStrip(points, pointCount, axes, options, ribbonMode, stripFlags)) return LIBERA_INVALID_ARGUMENT;
     StripWalk walk;
     walkStrip(points, pointCount, stripFlags, walk);
     if (walk.count < 2) return LIBERA_OK;
-    if (!generatePass(points, walk.order, walk.count, walk.ring, options, ribbonMode, walk.total, vertices, indices, normals))
+    if (!generatePass(points, walk.order, walk.count, walk.ring, options, ribbonMode, walk.total, vertices, indices, axes))
         return LIBERA_ARITHMETIC_OVERFLOW;
     counts = stripCounts(walk, ribbonMode);
     return LIBERA_OK;
@@ -359,13 +359,13 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_ribbon_normals(
     uint32_t ribbonMode, LiberaSpriteVertex* vertices, uint32_t vertexCapacity,
     uint32_t* indices, uint32_t indexCapacity, LiberaRibbonCounts* counts)
 {
-    return libera_ribbon_generate_strip(points, pointCount, normals, options, ribbonMode, 0, vertices, vertexCapacity,
+    return libera_ribbon_generate_strip(points, pointCount, normals, nullptr, options, ribbonMode, 0, vertices, vertexCapacity,
         indices, indexCapacity, counts);
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_strip(
-    const LiberaRibbonPoint* points, uint32_t pointCount, const float* normals, const LiberaRibbonOptions* options,
-    uint32_t ribbonMode, uint32_t stripFlags, LiberaSpriteVertex* vertices, uint32_t vertexCapacity,
+    const LiberaRibbonPoint* points, uint32_t pointCount, const float* normals, const float* widthDirections,
+    const LiberaRibbonOptions* options, uint32_t ribbonMode, uint32_t stripFlags, LiberaSpriteVertex* vertices, uint32_t vertexCapacity,
     uint32_t* indices, uint32_t indexCapacity, LiberaRibbonCounts* counts)
 {
     using namespace liberafx::ribbon;
@@ -374,7 +374,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_strip(
         return LIBERA_INVALID_ARGUMENT;
     }
     *counts = {};
-    if (!options || !validStrip(points, pointCount, normals, *options, ribbonMode, stripFlags)) return LIBERA_INVALID_ARGUMENT;
+    const auto axes = StripAxes{normals, widthDirections};
+    if (!options || !validStrip(points, pointCount, axes, *options, ribbonMode, stripFlags)) return LIBERA_INVALID_ARGUMENT;
     StripWalk walk;
     walkStrip(points, pointCount, stripFlags, walk);
     if (walk.count < 2)
@@ -382,7 +383,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_strip(
         return LIBERA_OK;
     }
     // The first pass writes nothing: the caller's storage does not change when a corner overflows.
-    if (!generatePass(points, walk.order, walk.count, walk.ring, *options, ribbonMode, walk.total, nullptr, nullptr, normals))
+    if (!generatePass(points, walk.order, walk.count, walk.ring, *options, ribbonMode, walk.total, nullptr, nullptr, axes))
     {
         return LIBERA_ARITHMETIC_OVERFLOW;
     }
@@ -392,7 +393,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_strip(
     {
         return LIBERA_INSUFFICIENT_WORK;
     }
-    generatePass(points, walk.order, walk.count, walk.ring, *options, ribbonMode, walk.total, vertices, indices, normals);
+    generatePass(points, walk.order, walk.count, walk.ring, *options, ribbonMode, walk.total, vertices, indices, axes);
     return LIBERA_OK;
 }
 

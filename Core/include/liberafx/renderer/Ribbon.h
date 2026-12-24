@@ -109,9 +109,12 @@ LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_ribbon
 
 /* #186: libera_ribbon_generate_ribbon_normals with strip flags (LIBERA_RIBBON_STRIP_*). A closed strip of n distinct
    points makes n segments: n + 1 vertex rings per plane, the last one at the first point's place with U at the loop
-   length, and 6n indices per plane. */
+   length, and 6n indices per plane.
+   #494: widthDirections (3 floats per point, may be null): where it is not zero, the two edges are the point -/+ its unit
+   direction times half the width, slanted to the strip or not. It wins over the normal, keeps its sign, and a tight bend does
+   not shorten it. */
 LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_strip(
-    const LiberaRibbonPoint* points, uint32_t pointCount, const float* normals,
+    const LiberaRibbonPoint* points, uint32_t pointCount, const float* normals, const float* widthDirections,
     const LiberaRibbonOptions* options, uint32_t ribbonMode, uint32_t stripFlags,
     LiberaSpriteVertex* vertices, uint32_t vertexCapacity,
     uint32_t* indices, uint32_t indexCapacity, LiberaRibbonCounts* counts);
@@ -279,9 +282,11 @@ LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_genera
     LiberaSpriteVertex* vertices, uint32_t vertexCapacity, uint32_t* indices, uint32_t indexCapacity,
     LiberaRibbonCounts* counts);
 /* #186: libera_ribbon_topology_generate_points where stripFlags (LIBERA_RIBBON_STRIP_*) apply to every strip on top
-   of its own flags: the Ribbon renderer's Loop passes LIBERA_RIBBON_STRIP_CLOSED. */
+   of its own flags: the Ribbon renderer's Loop passes LIBERA_RIBBON_STRIP_CLOSED.
+   widthDirections (#494) as in libera_ribbon_generate_strip. */
 LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_generate_strips(
     LiberaRibbonTopologyHandle topology, const LiberaRibbonPoint* points, uint32_t pointCount, const float* normals,
+    const float* widthDirections,
     const LiberaRibbonOptions* options, uint32_t ribbonMode, uint32_t stripFlags, float widthScale, const float tint[4],
     LiberaSpriteVertex* vertices, uint32_t vertexCapacity, uint32_t* indices, uint32_t indexCapacity,
     LiberaRibbonCounts* counts);

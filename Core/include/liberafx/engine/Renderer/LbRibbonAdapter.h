@@ -34,6 +34,7 @@ class Geometry final {
     bool grouped_ = false;                       // groups_ belongs to the topology as last built (a Point Set's only)
     std::vector<double> renderOutputs_;
     std::vector<float> normals_;                 // #127: 3 per point when the graph writes a normal
+    std::vector<float> widthDirections_;         // #494: the same for a width direction
     std::vector<LiberaRibbonPoint> stripPoints_; // #127: a topology's strip points, then the graph's outputs
     std::vector<float> tangents_;                // #128: 3 per point, Render Particle Tangent
     std::vector<double> alongs_;                 // #149: 2 per point, Render Particle Age / Life along the strip
@@ -62,7 +63,7 @@ class Geometry final {
     } last_;
     std::vector<double> variantOutputs_;
     std::vector<LiberaRibbonPoint> variantPoints_;
-    std::vector<float> variantNormals_;
+    std::vector<float> variantNormals_, variantDirections_;
     // #341: rows of the last update; particleRows_ as read, pointValues_ per strip point, the rest scratch.
     MaterialRows material_;
     std::vector<float> particleRows_, pointValues_;
@@ -345,21 +346,28 @@ class Geometry final {
         if (evaluator_->evaluate(renderParticles_.data(), count, graphValues_.data(), program.customSlotCount(), renderOutputs_.data(),
                 groups_.get(groups)) != Result::Ok)
             return LIBERA_NON_FINITE;
-        return applyOutputs(program, renderOutputs_, points, count, normals_);
+        return applyOutputs(program, renderOutputs_, points, count, normals_, widthDirections_);
     }
 
-    // The Render Graph's outputs (position, size, color, optional normal) replace each point; normals fills 3 per point
-    // when the graph writes a normal (else it is emptied).
+    static auto dataOf(const std::vector<float>& values) -> const float* { return values.empty() ? nullptr : values.data(); }
+
+    // The Render Graph's outputs (position, size, color, optional normal and width direction) replace each point; normals and
+    // directions get 3 per point when the graph writes them (else they are emptied).
     static auto applyOutputs(const RenderGraphProgram& program, const std::vector<double>& outputs, LiberaRibbonPoint* points,
-                             std::uint32_t count, std::vector<float>& normals) -> LiberaResult
+                             std::uint32_t count, std::vector<float>& normals, std::vector<float>& directions) -> LiberaResult
     {
         const auto stride = program.stride();
         const auto offset = [&program](const char* id) {
             return program.output(static_cast<std::size_t>(program.find(id)))->offset;
         };
         const auto position = offset("position"), size = offset("size"), color = offset("color");
-        const auto normal = program.find("normal") >= 0 ? static_cast<int>(offset("normal")) : -1;
-        normals.assign(normal >= 0 ? static_cast<std::size_t>(count) * 3 : 0, 0.0f);
+        struct Axis final { int offset; std::vector<float>& target; };
+        const auto axisOf = [&](const char* id, std::vector<float>& target) {
+            const auto written = program.find(id) >= 0;
+            target.assign(written ? static_cast<std::size_t>(count) * 3 : 0, 0.0f);
+            return Axis{written ? static_cast<int>(offset(id)) : -1, target};
+        };
+        const Axis axes[] = {axisOf("normal", normals), axisOf("widthDirection", directions)};
         for (auto index = 0u; index < count; ++index)
         {
             const auto* out = outputs.data() + static_cast<std::size_t>(index) * stride;
@@ -370,11 +378,12 @@ class Geometry final {
             points[index] = {static_cast<float>(values[0]), static_cast<float>(values[1]), static_cast<float>(values[2]),
                 static_cast<float>(values[3]), static_cast<float>(values[4]), static_cast<float>(values[5]),
                 static_cast<float>(values[6]), static_cast<float>(values[7])};
-            for (auto lane = 0; normal >= 0 && lane < 3; ++lane)
-            {
-                if (!finiteFloat(out[normal + lane])) return LIBERA_ARITHMETIC_OVERFLOW;
-                normals[index * 3 + lane] = static_cast<float>(out[normal + lane]);
-            }
+            for (const auto& axis : axes)
+                for (auto lane = 0; axis.offset >= 0 && lane < 3; ++lane)
+                {
+                    if (!finiteFloat(out[axis.offset + lane])) return LIBERA_ARITHMETIC_OVERFLOW;
+                    axis.target[static_cast<std::size_t>(index) * 3 + lane] = static_cast<float>(out[axis.offset + lane]);
+                }
         }
         return LIBERA_OK;
     }
@@ -601,15 +610,16 @@ class Geometry final {
             points = stripPoints_.data();
             pointCount = static_cast<std::uint32_t>(stripPoints_.size());
         }
-        const auto* normals = normals_.empty() ? nullptr : normals_.data();
-        result = libera_ribbon_topology_generate_strips(topology_.get(), points, pointCount, normals, &options, mode,
+        const auto* normals = dataOf(normals_);
+        const auto* directions = dataOf(widthDirections_);
+        result = libera_ribbon_topology_generate_strips(topology_.get(), points, pointCount, normals, directions, &options, mode,
             loopFlags, widthScale, color, vertices_.data(), static_cast<std::uint32_t>(vertices_.size()), indices_.data(),
             static_cast<std::uint32_t>(indices_.size()), &counts_);
         if (result == LIBERA_INSUFFICIENT_WORK)
         {
             if (vertices_.size() < counts_.vertices) vertices_.resize(counts_.vertices);
             if (indices_.size() < counts_.indices) indices_.resize(counts_.indices);
-            result = libera_ribbon_topology_generate_strips(topology_.get(), points, pointCount, normals, &options, mode,
+            result = libera_ribbon_topology_generate_strips(topology_.get(), points, pointCount, normals, directions, &options, mode,
                 loopFlags, widthScale, color, vertices_.data(), static_cast<std::uint32_t>(vertices_.size()), indices_.data(),
                 static_cast<std::uint32_t>(indices_.size()), &counts_);
         }
@@ -625,6 +635,7 @@ class Geometry final {
     auto finishUpdate(const Definition& definition, const Read& read, double time, const Camera& camera) -> LiberaResult
     {
         normals_.clear();
+        widthDirections_.clear();
         last_.valid = false;
         pending_.time = time;
         pending_.valid = true;
@@ -647,7 +658,7 @@ class Geometry final {
         auto options = withCamera(definition.options, camera);
         options.uvOrigin = liberafx::ribbon::uvOriginOf(options, pending_.emitted);
         const auto mode = definition.crossRibbon ? 1u : 0u;
-        const auto result = libera_ribbon_generate_strip(points_.data(), count, normals_.empty() ? nullptr : normals_.data(),
+        const auto result = libera_ribbon_generate_strip(points_.data(), count, dataOf(normals_), dataOf(widthDirections_),
             &options, mode, loopFlags, vertices_.data(), static_cast<std::uint32_t>(vertices_.size()), indices_.data(),
             static_cast<std::uint32_t>(indices_.size()), &counts_);
         if (result == LIBERA_OK)
@@ -840,7 +851,8 @@ public:
         out.material.clear();
         if (!last_.valid || !valid(camera)) return LIBERA_INVALID_ARGUMENT;
         const auto* points = last_.points;
-        const auto* normals = normals_.empty() ? nullptr : normals_.data();
+        const auto* normals = dataOf(normals_);
+        const auto* directions = dataOf(widthDirections_);
         auto result = LiberaResult{LIBERA_OK};
         if (last_.graph && evaluator_->program().readsView())
         {
@@ -855,10 +867,11 @@ public:
                     variantOutputs_.data(), groups_.get(groups)) != Result::Ok)
                 return LIBERA_NON_FINITE;
             variantPoints_.resize(last_.count);
-            result = applyOutputs(program, variantOutputs_, variantPoints_.data(), last_.count, variantNormals_);
+            result = applyOutputs(program, variantOutputs_, variantPoints_.data(), last_.count, variantNormals_, variantDirections_);
             if (result != LIBERA_OK) return result;
             points = variantPoints_.data();
-            normals = variantNormals_.empty() ? nullptr : variantNormals_.data();
+            normals = dataOf(variantNormals_);
+            directions = dataOf(variantDirections_);
         }
         auto options = last_.options;
         options.facing = last_.facing; // withCamera turns 1 into 2 for an orthographic camera
@@ -866,10 +879,10 @@ public:
         const auto generate = [&](LiberaSpriteVertex* vertices, std::uint32_t vertexCount, std::uint32_t* indices,
                                   std::uint32_t indexCount) {
             return last_.topology
-                ? libera_ribbon_topology_generate_strips(topology_.get(), points, last_.count, normals,
+                ? libera_ribbon_topology_generate_strips(topology_.get(), points, last_.count, normals, directions,
                       &options, last_.mode, last_.loopFlags, last_.width, last_.color, vertices, vertexCount, indices,
                       indexCount, &out.counts)
-                : libera_ribbon_generate_strip(points, last_.count, normals, &options, last_.mode,
+                : libera_ribbon_generate_strip(points, last_.count, normals, directions, &options, last_.mode,
                       last_.loopFlags, vertices, vertexCount, indices, indexCount, &out.counts);
         };
         out.vertices.resize(std::max(out.vertices.size(), vertices_.size()));

@@ -253,9 +253,14 @@ Life は帯の長さなので、Normalized Age はいちばん新しい点で 0�
 | 幅（X） | Vector2 | Length | 点の幅 |
 | Color | Color | — | 点の色 |
 | 法線（ねじれ） | Vector3 | Direction | (0, 0, 0) |
+| 幅の向き | Vector3 | Direction | (0, 0, 0) |
 
 法線はその点での帯の面の向きです。ゼロでない法線を出すと、帯がそこで進む向きを軸に回ります（ねじれ）。
 ゼロならリボンの Facing 設定のままです。幅は Vector2 スロットの X です。
+**幅の向き**（Width Direction）は、リボンの両端の位置を決めます。点から両側へ、この向きに幅の半分ずつ離れたところが端になります。
+進む向きに対して斜めでもよいので、刃や翼に沿ったリボンを作れます。長さは関係なく、向きだけを使います。
+ゼロでない点では、法線や Facing 設定より優先します。向きが自動で反転することはなく、きつい曲がりでも幅は細くなりません。
+リボンの途中で符号を変えないでください。変わったところでリボンが交差します。
 GPU パーティクルのリボンは、トポロジーを作ったあと、作った帯の点ごとに GPU でグラフを評価します。点は Position、Size（幅, 幅）、Color、Tangent をエフェクトのワールドで持つ Render Particle です。ノードは GPU の Render Graph で使えるものに限られ、Render Particle の ID と Seed、Render Particle Custom は使えません。既定のグラフは評価しません。
 
 **CPU パーティクル** の Ribbon カードでは、**描画パーティクルのカスタム属性**（Render Particle Custom）で、

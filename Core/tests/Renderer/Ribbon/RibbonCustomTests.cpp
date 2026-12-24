@@ -119,6 +119,44 @@ void verifyRibbonCustom(const std::filesystem::path& folder)
     for (auto index = 0u; index < trail.counts().vertices; ++index)
         require(std::abs(std::abs(trail.vertices()[index].z) - (1 + 2 * trail.vertices()[index].x) / 2) < 1e-5, "A Trail point keeps its values.");
 }
+
+// #494: the Width Direction (3, 0, 4) of a graph reaches both kinds of strips over its Normal (0, 1, 0): the edges lie half the
+// width along (0.6, 0, 0.8) from each point.
+void verifyWidthDirection(const std::filesystem::path& folder)
+{
+    using namespace liberafx::ribbon_adapter;
+    auto definition = Definition{};
+    definition.source[15] = 9;
+    definition.particles = true;
+    definition.topology = {LIBERA_RIBBON_TOPOLOGY_CHAIN, 0, 0, 0, 300, 1, 1, 0, 1};
+    definition.options = {0, 0, 0, 0, 1, 0, 0, 0, 1};
+    definition.inputs = {{"width", {}, {1, 0, 0, 0}, 1, 0, false}, {"tint", {}, {1, 1, 1, 1}, 4, 0, false}};
+    require(loadRenderGraph(base64(folder / "RibbonWidthDirection.lfrg"), definition), "The slanted graph loads.");
+    auto geometry = Geometry(definition);
+    auto scope = HistoryScope{};
+    const auto readLive = ReadParticles{[](std::uint32_t first, LiberaCpuParticleSnapshot* output, std::uint32_t, std::uint32_t& written) -> LiberaResult {
+        for (written = 0; first + written < 3; ++written) {
+            output[written] = {};
+            output[written].id = first + written + 1;
+            output[written].position[0] = first + written;
+            output[written].size[0] = 2;
+        }
+        return LIBERA_OK;
+    }};
+    const auto slanted = [](const LiberaSpriteVertex* vertices, std::uint32_t count) {
+        for (auto index = 0u; index < count; ++index) {
+            const auto side = index % 2 ? 1.0 : -1.0;
+            require(std::abs(vertices[index].x - (index / 2 + 0.6 * side)) < 1e-5 && std::abs(vertices[index].y) < 1e-6 &&
+                std::abs(vertices[index].z - 0.8 * side) < 1e-5, "Both edges lie along the Width Direction.");
+        }
+    };
+    require(geometry.update(definition, scope, Read{}, 0, cameraAt(0, 5, 5), readLive) == LIBERA_OK && geometry.counts().vertices == 6,
+        "The slanted ribbon is drawn.");
+    slanted(geometry.vertices().data(), 6);
+    auto view = Geometry::Mesh{};
+    require(geometry.buildView(cameraAt(3, 1, -5), view) == LIBERA_OK && view.counts.vertices == 6, "Another view draws it.");
+    slanted(view.vertices.data(), 6);
+}
 }
 
 auto main(int argc, char** argv) -> int
@@ -129,6 +167,7 @@ auto main(int argc, char** argv) -> int
     }
     try {
         verifyRibbonCustom(argv[1]);
+        verifyWidthDirection(argv[1]);
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
         return 1;

@@ -206,7 +206,7 @@ auto ribbonCrossPass(const LiberaRibbonPoint* points, std::uint32_t pointCount,
     auto previousPlaneSide = Vec3{};
     for (auto i = 0u; i < pointCount; ++i)
     {
-        auto f = frame(points, i ? i - 1 : i, i, i + 1 < pointCount ? i + 1 : i, options, nullptr, &previousSide);
+        auto f = frame(points, i ? i - 1 : i, i, i + 1 < pointCount ? i + 1 : i, options, {}, &previousSide);
         previousSide = f.side;
         auto side = cross(f.tangent, f.side);
         // As generatePass: the second plane keeps its sign where a fold back reverses the tangent (#301).

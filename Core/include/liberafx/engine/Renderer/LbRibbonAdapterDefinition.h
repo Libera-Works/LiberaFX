@@ -94,7 +94,8 @@ struct Definition {
     std::int32_t field = -1;
     // Render Graph: each list / history point, or each strip point of a particle / Field / Point Set topology
     // (#127), is evaluated as a particle (position, size = (width, width), color) and its position, size.x and
-    // color outputs replace the point; a nonzero normal output twists the ribbon there (its surface normal).
+    // color outputs replace the point; a nonzero normal output twists the ribbon there (its surface normal), and a nonzero
+    // widthDirection is the line its two edges lie on (#494).
     // List / history points are evaluated in the ribbon's own space with the Draw Matrix rows (drawRows) as
     // context; topology strip points are already in effect world (identity context).
     std::shared_ptr<const RenderGraphProgram> renderGraph;
@@ -133,7 +134,7 @@ struct Definition {
 inline auto decodeBase64(const std::string& text, std::vector<std::uint8_t>& out) -> bool;
 
 // Loads the payload's base64 "renderGraph" (empty text: none). A ribbon Render Graph declares
-// position (3), size (2) and color (4), optionally normal (3, #127). Custom attributes (#494) are read only where the points are
+// position (3), size (2) and color (4), optionally normal (3, #127) and widthDirection (3, #494). Custom attributes (#494) are read only where the points are
 // a CPU particle system's: a list, a Field and a Point Set have none.
 inline auto loadRenderGraph(const std::string& base64, Definition& definition) -> bool
 {
@@ -151,7 +152,8 @@ inline auto loadRenderGraph(const std::string& base64, Definition& definition) -
         const auto index = program->find(id);
         return index >= 0 && program->output(static_cast<std::size_t>(index))->width == width;
     };
-    if (!has("position", 3) || !has("size", 2) || !has("color", 4) || program->find("normal") >= 0 && !has("normal", 3))
+    if (!has("position", 3) || !has("size", 2) || !has("color", 4) || program->find("normal") >= 0 && !has("normal", 3) ||
+        program->find("widthDirection") >= 0 && !has("widthDirection", 3))
         return false;
     definition.graphSlots = program->customSlots();
     definition.renderGraph = std::move(program);

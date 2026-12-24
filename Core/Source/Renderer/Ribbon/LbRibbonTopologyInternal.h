@@ -1,6 +1,7 @@
 #pragma once
 
 #include "liberafx/LiberaFX.h"
+#include "LbRibbonFrame.h"
 #include "LbRibbonTopologyCustom.h"
 #include <algorithm>
 #include <array>
@@ -104,7 +105,7 @@ class UniqueIds final {
 namespace liberafx::ribbon {
 // #487 (LbRibbonDraw.cpp): the mesh of libera_ribbon_generate_strip in one pass, its indices from 0. vertices and indices hold what
 // (pointCount + 1) rings need; after a failure their content is undefined.
-auto writeStrip(const LiberaRibbonPoint* points, std::uint32_t pointCount, const float* normals, const LiberaRibbonOptions& options,
+auto writeStrip(const LiberaRibbonPoint* points, std::uint32_t pointCount, const StripAxes& axes, const LiberaRibbonOptions& options,
     std::uint32_t ribbonMode, std::uint32_t stripFlags, LiberaSpriteVertex* vertices, std::uint32_t* indices, LiberaRibbonCounts& counts)
     -> LiberaResult;
 }

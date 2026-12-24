@@ -214,7 +214,7 @@ public static class RenderGraphCompilation
             }
         }
 
-        // Render Output: one value node per declared slot. Unconnected slots use the declared default.
+        // Render Output: one value node per declared slot. Unconnected slots use the declared default; an optional one is left out.
         var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
         nodes.Remove(output);
         var outputs = new List<RenderGraphOutputBinding>();
@@ -227,6 +227,7 @@ public static class RenderGraphCompilation
             {
                 throw new InvalidDataException($"Render Output '{slot.Name}' has more than one source.");
             }
+            if (slot.Optional && incoming.Length == 0) continue;
             if (slot.PortType == "Matrix")
             {
                 // #187: a matrix leaves as its three axes and its place, four Float3 outputs; the caller puts it together again.

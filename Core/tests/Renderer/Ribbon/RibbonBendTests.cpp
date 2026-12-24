@@ -117,10 +117,10 @@ std::vector<Edge> cpu(const Shape& shape, uint32_t mode)
     const auto count = uint32_t(shape.points.size());
     const auto flags = shape.ring ? uint32_t(LIBERA_RIBBON_STRIP_CLOSED) : 0u;
     LiberaRibbonCounts counts{};
-    libera_ribbon_generate_strip(shape.points.data(), count, nullptr, &options, mode, flags, nullptr, 0, nullptr, 0, &counts);
+    libera_ribbon_generate_strip(shape.points.data(), count, nullptr, nullptr, &options, mode, flags, nullptr, 0, nullptr, 0, &counts);
     std::vector<LiberaSpriteVertex> vertices(counts.vertices);
     std::vector<uint32_t> indices(counts.indices);
-    check(libera_ribbon_generate_strip(shape.points.data(), count, nullptr, &options, mode, flags, vertices.data(), counts.vertices,
+    check(libera_ribbon_generate_strip(shape.points.data(), count, nullptr, nullptr, &options, mode, flags, vertices.data(), counts.vertices,
               indices.data(), counts.indices, &counts) == LIBERA_OK && counts.vertices == count * 2 * (mode + 1), shape.name + ": the CPU strip");
     std::vector<Edge> edges;
     for (auto k = 0u; k < counts.vertices / 2; ++k)

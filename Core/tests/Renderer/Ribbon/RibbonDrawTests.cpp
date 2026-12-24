@@ -234,6 +234,38 @@ int main()
         LIBERAFX_CHECK(libera_ribbon_generate_ribbon_normals(strip, 2, bad, &up, 0, plain.data(), 4, plainIndices.data(), 6,
             &plainCounts) == LIBERA_INVALID_ARGUMENT);
     }
+    // #494: a width direction is the line the two edges lie on, whatever its length: slanted to the strip, over a normal, with
+    // the author's sign at every point, and as wide as asked in a bend that holds other corners (#412). Zero changes nothing.
+    {
+        const LiberaRibbonPoint strip[4] = {{0, 0, 0, 2, 1, 1, 1, 1}, {1, 0, 0, 2, 1, 1, 1, 1}, {1, 1, 0, 2, 1, 1, 1, 1}, {0, 1, 0, 2, 1, 1, 1, 1}};
+        auto up = LiberaRibbonOptions{};
+        up.upZ = 1;
+        const float normals[12] = {0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0};
+        const float directions[12] = {3, 0, 4, 3, 0, 4, -.3f, 0, -.4f, 3, 0, 4};
+        const float zero[12] = {};
+        auto counts = LiberaRibbonCounts{};
+        const auto make = [&](const float* given, const float* across) {
+            auto vertices = std::array<LiberaSpriteVertex, 8>{};
+            auto indices = std::array<uint32_t, 18>{};
+            LIBERAFX_CHECK(libera_ribbon_generate_strip(strip, 4, given, across, &up, 0, 0, vertices.data(), 8, indices.data(), 18,
+                &counts) == LIBERA_OK && counts.vertices == 8);
+            return vertices;
+        };
+        const auto slanted = make(normals, directions);
+        for (auto index = 0; index < 4; ++index) {
+            const auto sign = index == 2 ? -1.0f : 1.0f;
+            const auto &left = slanted[index * 2], &right = slanted[index * 2 + 1];
+            const auto near = [](float a, float b) { return std::abs(a - b) < 1e-6f; };
+            LIBERAFX_CHECK(near(left.x, strip[index].x - .6f * sign) && near(left.y, strip[index].y) && near(left.z, -.8f * sign));
+            LIBERAFX_CHECK(near(right.x, strip[index].x + .6f * sign) && near(right.y, strip[index].y) && near(right.z, .8f * sign));
+            LIBERAFX_CHECK(left.v == 0 && right.v == 1);
+        }
+        const auto plain = make(normals, nullptr), same = make(normals, zero);
+        LIBERAFX_CHECK(std::memcmp(plain.data(), same.data(), sizeof(plain)) == 0);
+        float bad[12] = {};
+        bad[7] = std::numeric_limits<float>::infinity();
+        LIBERAFX_CHECK(libera_ribbon_generate_strip(strip, 4, nullptr, bad, &up, 0, 0, nullptr, 0, nullptr, 0, &counts) == LIBERA_INVALID_ARGUMENT);
+    }
     // #128: libera_ribbon_tangents is the generator's strip direction: smoothed inside, one-sided at the ends, a
     // repeated point takes its predecessor's, a single point gets zero.
     {

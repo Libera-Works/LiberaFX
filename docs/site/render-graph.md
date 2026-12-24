@@ -252,9 +252,16 @@ Velocity is 0.
 | Width (X) | Vector2 | Length | Point width |
 | Color | Color | — | Point color |
 | Normal (twist) | Vector3 | Direction | (0, 0, 0) |
+| Width Direction | Vector3 | Direction | (0, 0, 0) |
 
 Normal is the ribbon's surface normal at the point: a nonzero Normal turns the
 strip around its path there (a twist); zero keeps the ribbon's Facing setting.
+**Width Direction** says where the two edges are: half the width along it on each
+side of the point. It may be slanted to the path, so a ribbon can follow the edge of
+a blade or the span of a wing. Its length does not matter, only the way it points.
+Where it is not zero, it wins over Normal and the Facing setting, it is never turned
+around, and a tight bend does not make the ribbon narrower. Keep its sign the same
+along the ribbon: if it changes, the ribbon crosses itself there.
 Width is the X lane of a Vector2 slot. A ribbon of GPU particles evaluates its
 graph on the GPU for each built strip point, after the topology is built: the
 point is a Render Particle with Position, Size (width, width), Color and

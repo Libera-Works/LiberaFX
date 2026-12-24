@@ -102,7 +102,7 @@ std::vector<V3> checkCpu(const Case& c)
     for (auto mode = 0u; mode < 2u; ++mode)
     {
         LiberaRibbonCounts counts{};
-        const auto sizing = libera_ribbon_generate_strip(c.points.data(), uint32_t(c.points.size()), nullptr, &options,
+        const auto sizing = libera_ribbon_generate_strip(c.points.data(), uint32_t(c.points.size()), nullptr, nullptr, &options,
             mode, 0, nullptr, 0, nullptr, 0, &counts);
         if (sizing != LIBERA_OK && sizing != LIBERA_INSUFFICIENT_WORK)
         {
@@ -111,7 +111,7 @@ std::vector<V3> checkCpu(const Case& c)
         }
         std::vector<LiberaSpriteVertex> vertices(counts.vertices);
         std::vector<uint32_t> indices(counts.indices);
-        const auto result = libera_ribbon_generate_strip(c.points.data(), uint32_t(c.points.size()), nullptr, &options,
+        const auto result = libera_ribbon_generate_strip(c.points.data(), uint32_t(c.points.size()), nullptr, nullptr, &options,
             mode, 0, vertices.data(), counts.vertices, indices.data(), counts.indices, &counts);
         if (result != LIBERA_OK)
         {

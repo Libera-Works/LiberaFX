@@ -248,8 +248,15 @@ internal static class RenderGraphTests
         // #127 step 7: every CPU particle / Field / Point Set ribbon carries its Render Graph (with a Normal slot);
         // GPU ribbons evaluate any other graph on the GPU (#128).
         var ribbon = Definition(RibbonRendererSchema.CpuKindName).RenderGraph!;
-        Require(string.Join(",", ribbon.Outputs.Select(item => item.Id)) == "position,size,color,normal" &&
-                ribbon.Find("normal")!.Space == RenderGraphSpace.Direction, "The ribbon contract adds a Normal direction.");
+        Require(string.Join(",", ribbon.Outputs.Select(item => item.Id)) == "position,size,color,normal,widthDirection" &&
+                ribbon.Find("normal")!.Space == RenderGraphSpace.Direction, "The ribbon contract adds a Normal and a Width Direction.");
+        // #494: a Width Direction that nothing is connected to leaves nothing in the compiled graph.
+        static string Written(GraphNodeSnapshot node) => string.Join(",", RenderGraphCompilation.Compile(node).Outputs.Select(item => $"{item.Id}@{item.Offset}"));
+        Require(Written(TwistedRibbon()) == "position@0,size@3,color@5,normal@9" &&
+                Written(SlantedRibbon()) == "position@0,size@3,color@5,normal@9,widthDirection@12", "Only a connected Width Direction is compiled.");
+        var faced = RenderGraphPresets.Apply(Definition(RibbonRendererSchema.CpuKindName).Kind, SlantedRibbon().ChildGraph, RenderGraphPresets.FaceCamera);
+        Require(faced.Connections.All(edge => edge.TargetPortId != "widthDirection") && faced.Connections.Any(edge => edge.TargetPortId == "normal"),
+            "A facing preset takes the place of a Width Direction.");
         var topology = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(LiberaFx.Tests.RouteFixtures.TopologyRibbons()));
         var ribbons = JsonNode.Parse(Encoding.UTF8.GetString(topology.RootRenderConfiguration))!["cpuParticles"]!.AsArray()
             .Where(node => node?["kind"]?.GetValue<string>() == "ribbon" && node["ribbon"]?["topology"] is not null).ToArray();
@@ -307,6 +314,8 @@ internal static class RenderGraphTests
         File.WriteAllBytes(Path.Combine(directory, "ModelOrientation.lfrg"), RenderGraphCompilation.Compile(ModelRenderer()).Binary);
         // #127: a ribbon whose Render Graph writes Normal = (0, 1, 0) (the ribbon twists to lie in the XZ plane).
         File.WriteAllBytes(Path.Combine(directory, "RibbonNormal.lfrg"), RenderGraphCompilation.Compile(TwistedRibbon()).Binary);
+        // #494: Normal = (0, 1, 0) and Width Direction = (3, 0, 4): the direction wins.
+        File.WriteAllBytes(Path.Combine(directory, "RibbonWidthDirection.lfrg"), RenderGraphCompilation.Compile(SlantedRibbon()).Binary);
         // #494: Normal = (0, slot 2, 0) and Size = slot 5 of the particles a ribbon joins.
         File.WriteAllBytes(Path.Combine(directory, "RibbonCustom.lfrg"), RenderGraphCompilation.Compile(CustomRibbon()).Binary);
         // #128: Ribbon Facing toward the camera, and along a fixed axis (0, 0, 1) twisted a quarter turn around the Tangent.
@@ -411,6 +420,17 @@ internal static class RenderGraphTests
         var normal = Node("FloatX3", ("value", (object)new double[] { 0, 1, 0 }));
         return new GraphNodeSnapshot(Guid.NewGuid(), renderer.Kind, "Ribbon", 0, 0, renderer.PortType, renderer.PortCategory,
             ChildGraph: graph with { Nodes = [.. graph.Nodes, normal], Connections = [.. graph.Connections, new(normal.Id, output.Id, "normal", null)] });
+    }
+
+    /// <summary>#494: the twisted ribbon with a constant Width Direction (3, 0, 4) beside its Normal.</summary>
+    internal static GraphNodeSnapshot SlantedRibbon()
+    {
+        var twisted = TwistedRibbon();
+        var graph = twisted.ChildGraph!;
+        var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+        var direction = Node("FloatX3", ("value", (object)new double[] { 3, 0, 4 }));
+        return twisted with { ChildGraph = graph with { Nodes = [.. graph.Nodes, direction],
+            Connections = [.. graph.Connections, new(direction.Id, output.Id, "widthDirection", null)] } };
     }
 
     internal static GraphNodeSnapshot CustomRibbon()

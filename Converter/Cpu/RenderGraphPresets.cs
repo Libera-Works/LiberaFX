@@ -69,7 +69,7 @@ public static class RenderGraphPresets
     {
         Shape.Sprite => ["right", "up"],
         Shape.Model => ["xAxis", "yAxis", "zAxis"],
-        _ => ["normal"]
+        _ => ["normal", "widthDirection"] // a wired Width Direction would win over the preset's Normal (#494)
     };
 
     /// <summary>The presets a renderer offers (empty when its contract has no orientation pins).</summary>
