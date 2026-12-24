@@ -1,6 +1,7 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
-using Avalonia.Markup.Xaml.MarkupExtensions;
+using Avalonia.Data;
 using Avalonia.Media;
 using LiberaFx.Models.Appearance;
 using Path = Avalonia.Controls.Shapes.Path;
@@ -22,7 +23,8 @@ public sealed class EditorIconView : Path
         StrokeLineCap = PenLineCap.Round;
         StrokeJoin = PenLineJoin.Round;
         IsHitTestVisible = false;
-        this.Bind(StrokeProperty, new DynamicResourceExtension("EffectForegroundBrush"));
+        // Below a value that a view sets: an icon on a picture keeps its colour when the colour scheme changes.
+        this.Bind(StrokeProperty, this.GetResourceObservable("EffectForegroundBrush"), BindingPriority.Style);
         Data = IconButton.CreateGeometry(Icon);
     }
 

@@ -34,6 +34,7 @@ internal static partial class ReferencePictureTests
         Cards(output);
         Kernels(output);
         Fields(output);
+        WhilePlaying(output);
         if (output is not null) Sheet(output);
         Console.WriteLine("Reference pictures passed: wires, reroutes and names, one drawing for each source, only after an edit, folding.");
     }

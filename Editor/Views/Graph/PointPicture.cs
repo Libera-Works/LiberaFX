@@ -14,6 +14,9 @@ internal static class PointPicture
     /// <summary>The background that the colour of the points is made for.</summary>
     public static IBrush Background { get; } = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Color.FromRgb(16, 18, 24));
 
+    /// <summary>Icons and words in the place of a picture.</summary>
+    public static IBrush Quiet { get; } = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Color.FromRgb(200, 205, 216));
+
     /// <summary>The points fitted into a picture of this size, or null without points.</summary>
     public static IImage? Create(PointSetStats stats, double width, double height)
     {

@@ -6,5 +6,6 @@ public enum EditorIcon
     Close, Add, Remove, Open, Copy, Cut, Paste, Undo, Redo, Settings, Help,
     Info, Play, Stop, Export, Check, Pin, Unpin, Image, Link, Disconnect, Reset, Pause, Edit,
     Document, Previous, Next, StepBack, StepForward, Clock, SignalPreview, SignalRuntime, Solo, Mute,
-    Model, Material, NotDrawn
+    Model, Material, NotDrawn,
+    Particles, Burst, Topology, Skeleton, Spline, Gamepad
 }

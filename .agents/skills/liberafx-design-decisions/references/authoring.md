@@ -11,6 +11,7 @@
 ## Nodes and graphs
 
 - **Menus show only nodes that work in the current place** (#121, 2026-12-10): right-click, Add Node, search, wire-drop and MCP create all filter by it. A node that arrives anyway (paste, load) stays with a red frame and the reason. Where a node may be used lives in the node JSON, shared by editor, compiler, MCP and docs — never only in a compiler switch, and never left to a compile error.
+- **An icon stands where a picture cannot be known** (#363, 2026-12-24): a card whose points come only while the game runs shows the icon of their kind.
 - A new node is a domain's entrance or exit, not a single-purpose effect node (`liberafx-new-feature` §1.7).
 - **Root of an effect is a card view** (2026-12-07): no Field / Topology / Effect tabs; navigation by breadcrumb; World Field → Effect Graph, World Field → World Topology → Effect Graph; every card that enters a graph has an "Edit Graph" button.
 - Connections can start from an input port as well as an output port; settings use a category tree on the left (2026-12-08).
