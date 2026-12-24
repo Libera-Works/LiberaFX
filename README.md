@@ -1,9 +1,11 @@
 <p align="center">
-  <img src="docs/images/libera-fx-text.webp" width="1100" alt="LIBERA FX, written in particles that drift away and come back">
+  <a href="https://www.youtube.com/watch?v=2ZgtmED3XB4">
+    <img src="docs/images/libera-fx-text.webp" width="1100" alt="LIBERA FX, written in particles that drift away and come back">
+  </a>
 </p>
 <h1 align="center">LIBERA FX</h1>
 <p align="center"><strong>Author effects in graphs. Play them in-engine.</strong></p>
-<p align="center"><sub>The film shows the bundled sample <code>CpuTextReveal</code>, in real time.</sub></p>
+<p align="center"><sub>The film shows the bundled sample <code>CpuTextReveal</code>, in real time. Click it for the full film on YouTube.</sub></p>
 
 <hr>
 
