@@ -118,6 +118,7 @@ namespace LiberaFx.Unity
                 }
                 topology.Build(state.particles, program.capacity, time, drawRows, ownView, effectToWorld, qualityTier, finish,
                     stage, stage == LiberaGpuTopologyStage.Frame ? DrawParticles(state) : null);
+                MeasureStrips(topology, ownView); // #413
             }
         }
 

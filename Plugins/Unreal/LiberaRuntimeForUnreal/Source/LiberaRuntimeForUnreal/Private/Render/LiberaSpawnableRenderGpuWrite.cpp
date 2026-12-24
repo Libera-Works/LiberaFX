@@ -4,6 +4,7 @@
 #include "LiberaSpriteMaterials.h"
 #include "LiberaProceduralMaterial.h"
 #include "LiberaProceduralScope.h"
+#include "Gpu/LiberaGpuDrawBoxes.h"
 #include "Engine/StaticMesh.h"
 #include "SceneInterface.h"
 
@@ -134,6 +135,7 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
     const auto visible = actor && !actor->IsHidden() && !BudgetHidden() && (!root || root->IsVisible());
     for (const auto& instance : Instances)
     {
+        PlaceStripBoxes(*instance); // #413
         if (!instance->GpuModels.IsEmpty()) readCamera(instance->Definition->RenderView);
         for (auto index = 0; index < instance->GpuModels.Num(); ++index)
         {
@@ -307,8 +309,11 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
             {
                 build(0, primitive, [&]
                 {
+                    auto box = FLiberaGpuDrawBoxPlace{}; // #413
+                    const auto measured = ModelBoxPlace(*instance, index, box);
                     runtime->WriteModelInstances(primitive->GetScene(), primitive->GetSceneDesc(),
-                        model.FlowId, inverseView, origin, projection, time, model.WordChannel / 4, model.WordVectors);
+                        model.FlowId, inverseView, origin, projection, time, model.WordChannel / 4, model.WordVectors,
+                        measured ? &box : nullptr);
                 });
                 if (variants)
                     for (auto group = 0; group < variants->Num(); ++group)

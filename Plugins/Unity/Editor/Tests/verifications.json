@@ -219,6 +219,15 @@
       "timeoutSeconds": 600,
       "$comment": "#135 visibility skip (docs/design/sort-order.md §4): CPU sprite cards outside the camera frustum skip their render data after 2 frames and build again when seen (built-in pipeline)."
     },
+    "LiberaFx.Unity.Editor.LiberaGpuDrawBoxVerification.Run": {
+      "group": true,
+      "env": {
+        "LIBERAFX_BOUNDS_FIXTURES": "{fixtures}/bounds"
+      },
+      "draws": true,
+      "timeoutSeconds": 900,
+      "$comment": "#413 where GPU sprites, models and ribbons are drawn, against their Bounds (docs/design/bounds.md §5): the box in the space of the Bounds, and the preview's message."
+    },
     "LiberaFx.Unity.Editor.LiberaEngineMeshPreviewVerification.Run": {
       "group": true,
       "env": {},

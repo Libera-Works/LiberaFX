@@ -1,5 +1,6 @@
 // GPU Topology build and draw passes (W6-2).
 #include "LiberaGpuTopology.h"
+#include "LiberaGpuDrawBoxPass.h"
 #include "LiberaGpuState.h"
 
 // Custom Topology: rank by birth, run the rule graph per particle, then emit one strip per link.
@@ -302,8 +303,10 @@ void AddLiberaGpuTopologyDrawPass(FRDGBuilder& graph, const FSceneView& view, co
     const auto& draw = topology.Draw;
     // #128: a Ribbon renderer with a Render Graph draws this view's evaluated copy of the points.
     const auto rendered = AddLiberaGpuTopologyRenderPasses(graph, topology, render, profileName);
+    const auto points = rendered ? rendered : graph.RegisterExternalBuffer(topology.Points);
+    AddLiberaGpuStripBoxPass(graph, topology, points, render); // #413
     auto parameters = graph.AllocParameters<FLiberaGpuTopologyDrawPassParameters>();
-    parameters->VS.LiberaGpuTopologyDrawPoints = graph.CreateSRV(rendered ? rendered : graph.RegisterExternalBuffer(topology.Points));
+    parameters->VS.LiberaGpuTopologyDrawPoints = graph.CreateSRV(points);
     parameters->VS.LiberaGpuTopologyDrawSegments = graph.CreateSRV(graph.RegisterExternalBuffer(topology.Segments));
     parameters->VS.LiberaGpuTopologyDrawCounters = graph.CreateSRV(graph.RegisterExternalBuffer(topology.Counters));
     // The generated shader applies matrices to row vectors (LIBERA_TRANSFORM = mul(v, M)), as Unreal uploads them.

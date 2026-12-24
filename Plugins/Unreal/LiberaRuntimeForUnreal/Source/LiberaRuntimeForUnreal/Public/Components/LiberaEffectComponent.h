@@ -465,6 +465,7 @@ public:
     void ReadGroupLimits(TArray<FLiberaGroupLimit>& Groups) const; // #376
     FString GetPreviewReport() const; // #445, #352
     bool bKeepsPreviewReport = false; // set by the editor connection
+    TSharedPtr<FLiberaGpuDrawBoxLog, ESPMode::ThreadSafe> DrawBoxes; // #413, set by the editor connection
     /** #285: this effect's limits and costs (see ULiberaSpawnableComponent::GetStatistics), NotDrawn included. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Performance")
     bool GetStatistics(FLiberaEffectStatistics& Statistics) const;

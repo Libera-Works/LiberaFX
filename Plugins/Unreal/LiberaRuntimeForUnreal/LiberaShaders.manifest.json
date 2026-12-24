@@ -813,6 +813,44 @@
       ]
     },
     {
+      "module": "gpu-draw-box",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LiberaGpuDrawBox.usf",
+      "bindings": [
+        {
+          "name": "Instances",
+          "engineName": "LiberaGpuDrawBoxInstances",
+          "slot": -1
+        },
+        {
+          "name": "Box",
+          "engineName": "LiberaGpuDrawBoxBox",
+          "slot": -1
+        },
+        {
+          "name": "InstanceCount",
+          "engineName": "LiberaGpuDrawBoxInstanceCount",
+          "slot": -1
+        },
+        {
+          "name": "MeshCentre",
+          "engineName": "LiberaGpuDrawBoxMeshCentre",
+          "slot": -1
+        },
+        {
+          "name": "MeshExtent",
+          "engineName": "LiberaGpuDrawBoxMeshExtent",
+          "slot": -1
+        },
+        {
+          "name": "ToBox",
+          "engineName": "LiberaGpuDrawBoxToBox",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-field-gather",
       "moduleVersion": 1,
       "profile": "compute",
@@ -1847,6 +1885,49 @@
         {
           "name": "Rows",
           "engineName": "LiberaGpuSpriteRows",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "gpu-strip-box",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LiberaGpuStripBox.usf",
+      "bindings": [
+        {
+          "name": "Points",
+          "engineName": "LiberaGpuStripBoxPoints",
+          "slot": -1
+        },
+        {
+          "name": "Segments",
+          "engineName": "LiberaGpuStripBoxSegments",
+          "slot": -1
+        },
+        {
+          "name": "Counters",
+          "engineName": "LiberaGpuStripBoxCounters",
+          "slot": -1
+        },
+        {
+          "name": "Box",
+          "engineName": "LiberaGpuStripBoxBox",
+          "slot": -1
+        },
+        {
+          "name": "SegmentCapacity",
+          "engineName": "LiberaGpuStripBoxSegmentCapacity",
+          "slot": -1
+        },
+        {
+          "name": "HalfWidth",
+          "engineName": "LiberaGpuStripBoxHalfWidth",
+          "slot": -1
+        },
+        {
+          "name": "ToBox",
+          "engineName": "LiberaGpuStripBoxToBox",
           "slot": -1
         }
       ]

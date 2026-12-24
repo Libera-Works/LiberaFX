@@ -1985,15 +1985,15 @@ Per-renderer bounds (#133): boundsMode / boundsPadding / boundsCenter / boundsEx
 
 - Depends on: `render-targets`, `draw-order`
 - Used by: `camera-weather`, `past-assets`
-- Files: `Editor/Models/Graph/RendererBounds.cs`, `Editor/Models/Graph/RendererParameters.cs`, `Editor/Models/Graph/RendererBoxCheck.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.DrawnBoxes.cs`, `Editor/ViewModels/Panels/NodePropertiesPaneViewModel.Bounds.cs`, `Editor/Views/Gpu/RendererBoxNote.cs`, `Core/include/liberafx/engine/Renderer/LbDrawnBox.h`, `Core/Shared/Shaders/GpuDrawBox/**`, `Core/Shared/Shaders/GpuStripBox/**`, `Tests/BoundsTests.cs`, `Tests/RendererBoxTests.cs`, `Plugins/Godot/src/Renderer/LiberaFxGodotBounds.*`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuDrawBox.*`, `Plugins/Godot/Tests/bounds_smoke.gd`, `Plugins/Godot/Tests/draw_box_smoke.gd`, `Plugins/Unity/Runtime/Renderer/LiberaFxDrawOrder.cs`, `Plugins/Unity/Editor/Tests/Renderer/LiberaDrawOrderVerification.cs`
+- Files: `Editor/Models/Graph/RendererBounds.cs`, `Editor/Models/Graph/RendererParameters.cs`, `Editor/Models/Graph/RendererBoxCheck.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.DrawnBoxes.cs`, `Editor/ViewModels/Panels/NodePropertiesPaneViewModel.Bounds.cs`, `Editor/Views/Gpu/RendererBoxNote.cs`, `Core/include/liberafx/engine/Renderer/LbDrawnBox.h`, `Core/Shared/Shaders/GpuDrawBox/**`, `Core/Shared/Shaders/GpuStripBox/**`, `Tests/BoundsTests.cs`, `Tests/RendererBoxTests.cs`, `Plugins/Godot/src/Renderer/LiberaFxGodotBounds.*`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuDrawBox.*`, `Plugins/Godot/Tests/bounds_smoke.gd`, `Plugins/Godot/Tests/draw_box_smoke.gd`, `Plugins/Unity/Runtime/Renderer/LiberaFxDrawOrder.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuDrawBoxes.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Gpu/LiberaGpuDrawBoxes.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuDrawBox*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderDrawBoxes.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaGpuDrawBoxTests.cpp`, `Plugins/Unity/Editor/Tests/Renderer/LiberaDrawOrderVerification.cs`, `Plugins/Unity/Editor/Tests/Gpu/LiberaGpuDrawBoxVerification.cs`
 - Translations: `Bounds.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--bounds` (smoke) |
-| Engine | Unreal | `Libera.Runtime.DrawOrder` |
+| Engine | Unreal | `Libera.Runtime.DrawOrder`, `Libera.Runtime.GpuDrawBoxes` |
 | Engine | Godot | `bounds_smoke`, `draw_box_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaDrawOrderVerification.Run` |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaDrawOrderVerification.Run`, `LiberaFx.Unity.Editor.LiberaGpuDrawBoxVerification.Run` |
 
 #### Sort particles (`particle-sort`)
 

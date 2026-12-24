@@ -42,7 +42,8 @@ namespace LiberaFx.Unity
         internal int InstanceCount => effect ? 1 + copies.Count : 0;
         internal LiberaFxEffect Instance(int index) => index == 0 ? effect : copies[index - 1];
         /// <summary>#263: the "statistics" message for the effect and its copies, or null when nothing plays.</summary>
-        internal string StatisticsMessage(ulong programSequence) => LiberaFxPreviewStatistics.Build(Instances(), programSequence, failedStart);
+        internal string StatisticsMessage(ulong programSequence) => LiberaFxPreviewStatistics.Build(Instances(), programSequence, failedStart, drawBoxes);
+        private LiberaGpuDrawBoxes drawBoxes; // #413: of this program, over all its replays
         private string failedStart; // #445: the report of an effect that stopped in its first step
         internal bool IsSeeking => effect && effect.State != LiberaFxEffectState.Finished && effect.SteppedSeconds + 1e-6 < targetTime;
         internal double TargetTime => targetTime;
@@ -231,6 +232,7 @@ namespace LiberaFx.Unity
             package = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             package.hideFlags = HideFlags.HideAndDontSave;
             package.SetPackageBytes(payload.AsSpan(8 + size).ToArray());
+            drawBoxes = new LiberaGpuDrawBoxes();
             Restart();
             client.ResetClock();
             return NativeResult.Ok;
@@ -297,6 +299,7 @@ namespace LiberaFx.Unity
             instance.EffectCameraOverride = SceneCamera?.Invoke();
             instance.PreviewQualityTier = qualityTier;
             instance.KeepsPreviewReport = true;
+            instance.DrawBoxes = drawBoxes;
             if (instance.ConfigureForSession(package, bindings, true) != NativeResult.Ok)
             {
                 throw new InvalidOperationException("Could not configure Unity preview.");
@@ -348,6 +351,8 @@ namespace LiberaFx.Unity
         internal void Clear()
         {
             DestroyEffect();
+            drawBoxes?.Dispose();
+            drawBoxes = null;
             if (package)
             {
                 UnityEngine.Object.DestroyImmediate(package);

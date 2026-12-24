@@ -1,6 +1,7 @@
 #include "LiberaEditorConnectionStatistics.h"
 
 #include "LiberaEffectComponent.h"
+#include "Gpu/LiberaGpuDrawBoxes.h"
 #include "Dom/JsonObject.h"
 #include "Policies/CondensedJsonPrintPolicy.h"
 #include "Serialization/JsonSerializer.h"
@@ -25,7 +26,10 @@ bool LiberaBuildPreviewStatistics(TConstArrayView<const ULiberaEffectComponent*>
             effect->ReadGroupLimits(groups);
         }
     }
-    if (!read && reports.IsEmpty()) return false;
+    // #413: one log for the target and its copies.
+    const auto* measured = Effects.FindByPredicate([](const auto* effect) { return effect && effect->DrawBoxes; });
+    const auto boxes = measured ? (*measured)->DrawBoxes->Read() : TArray<FLiberaGpuDrawBoxLog::FBox>{};
+    if (!read && reports.IsEmpty() && boxes.IsEmpty()) return false;
     counters.KeySort(TLess<FString>());
     Out.Reset();
     auto writer = TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
@@ -54,6 +58,30 @@ bool LiberaBuildPreviewStatistics(TConstArrayView<const ULiberaEffectComponent*>
             writer->WriteRawJSONValue(TEXT("rejected"), LexToString(groups[index].Rejected));
             writer->WriteRawJSONValue(TEXT("limit"), LexToString(groups[index].Limit));
             writer->WriteValue(TEXT("memory"), groups[index].bMemory);
+            writer->WriteObjectEnd();
+        }
+        writer->WriteArrayEnd();
+    }
+    if (!boxes.IsEmpty())
+    {
+        const auto corner = [&writer](const TCHAR* name, const std::array<double, 3>& place)
+        {
+            writer->WriteArrayStart(name);
+            for (const auto value : place) writer->WriteValue(value);
+            writer->WriteArrayEnd();
+        };
+        writer->WriteArrayStart(TEXT("boxes"));
+        for (auto index = 0; index < FMath::Min(boxes.Num(), 64); ++index)
+        {
+            const auto& box = boxes[index];
+            writer->WriteObjectStart();
+            writer->WriteValue(TEXT("node"), box.Key.Node);
+            writer->WriteValue(TEXT("renderer"), box.Key.Renderer);
+            writer->WriteValue(TEXT("camera"), box.Key.bCamera);
+            corner(TEXT("min"), box.Seen.box.min);
+            corner(TEXT("max"), box.Seen.box.max);
+            corner(TEXT("nearMin"), box.Seen.nearCamera.min);
+            corner(TEXT("nearMax"), box.Seen.nearCamera.max);
             writer->WriteObjectEnd();
         }
         writer->WriteArrayEnd();

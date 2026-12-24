@@ -2,6 +2,7 @@
 #if defined(LIBERA_INTEROP_BUILD)
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Renderer/LbDrawPlacement.h"
+#include "liberafx/engine/Renderer/LbDrawnBox.h"
 #include "liberafx/engine/Host/LbFrameInputs.h"
 #include "LbInteropInternal.h"
 
@@ -227,5 +228,27 @@ LiberaResult LIBERA_INTEROP_CALL libera_draw_bounds_resolve(LiberaSpawnableHostH
         std::copy(result.max.begin(), result.max.end(), out + 3);
         return LIBERA_OK;
     });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_drawn_box_add(LiberaDrawnBoxSeen* seen, const uint32_t words[6], const double camera[3])
+{
+    if (!seen || !words || !camera) return LIBERA_INVALID_ARGUMENT;
+    for (auto axis = 0; axis < 3; ++axis)
+        if (!std::isfinite(camera[axis])) return LIBERA_INVALID_ARGUMENT;
+    auto drawn = liberafx::host::Box{};
+    if (!liberafx::host::decodeDrawnBox(words, drawn)) return LIBERA_OK;
+    auto all = liberafx::host::DrawnBoxSeen{};
+    all.any = seen->any != 0;
+    std::copy(seen->min, seen->min + 3, all.box.min.begin());
+    std::copy(seen->max, seen->max + 3, all.box.max.begin());
+    std::copy(seen->nearMin, seen->nearMin + 3, all.nearCamera.min.begin());
+    std::copy(seen->nearMax, seen->nearMax + 3, all.nearCamera.max.begin());
+    all.add(drawn, {camera[0], camera[1], camera[2]});
+    seen->any = 1;
+    std::copy(all.box.min.begin(), all.box.min.end(), seen->min);
+    std::copy(all.box.max.begin(), all.box.max.end(), seen->max);
+    std::copy(all.nearCamera.min.begin(), all.nearCamera.min.end(), seen->nearMin);
+    std::copy(all.nearCamera.max.begin(), all.nearCamera.max.end(), seen->nearMax);
+    return LIBERA_OK;
 }
 #endif

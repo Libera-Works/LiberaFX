@@ -758,6 +758,44 @@
       ]
     },
     {
+      "module": "gpu-draw-box",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Runtime/Resources/LiberaGpuDrawBox.compute",
+      "bindings": [
+        {
+          "name": "Instances",
+          "engineName": "_Instances",
+          "slot": -1
+        },
+        {
+          "name": "Box",
+          "engineName": "_Box",
+          "slot": -1
+        },
+        {
+          "name": "InstanceCount",
+          "engineName": "_InstanceCount",
+          "slot": -1
+        },
+        {
+          "name": "MeshCentre",
+          "engineName": "_MeshCentre",
+          "slot": -1
+        },
+        {
+          "name": "MeshExtent",
+          "engineName": "_MeshExtent",
+          "slot": -1
+        },
+        {
+          "name": "ToBox",
+          "engineName": "_ToBox",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-field-gather",
       "moduleVersion": 1,
       "profile": "compute",
@@ -1792,6 +1830,49 @@
         {
           "name": "Rows",
           "engineName": "_Rows",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "gpu-strip-box",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Runtime/Resources/LiberaGpuStripBox.compute",
+      "bindings": [
+        {
+          "name": "Points",
+          "engineName": "_Points",
+          "slot": -1
+        },
+        {
+          "name": "Segments",
+          "engineName": "_Segments",
+          "slot": -1
+        },
+        {
+          "name": "Counters",
+          "engineName": "_Counters",
+          "slot": -1
+        },
+        {
+          "name": "Box",
+          "engineName": "_Box",
+          "slot": -1
+        },
+        {
+          "name": "SegmentCapacity",
+          "engineName": "_SegmentCapacity",
+          "slot": -1
+        },
+        {
+          "name": "HalfWidth",
+          "engineName": "_HalfWidth",
+          "slot": -1
+        },
+        {
+          "name": "ToBox",
+          "engineName": "_ToBox",
           "slot": -1
         }
       ]

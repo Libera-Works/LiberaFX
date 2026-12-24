@@ -258,6 +258,7 @@ namespace LiberaFx.Unity
             modelKernel.SetVectorArray(RowsId, modelRows);
             state.MarkSubmitted();
             modelKernel.Dispatch(modelKernelIndex, (program.capacity + 63) / 64, 1, 1);
+            MeasureParticles(modelInstances, program.capacity, modelMesh); // #413
             DispatchParameters(1);
             if (parameterRows != null)
                 foreach (var block in modelProperties) parameterRows.Bind(block);

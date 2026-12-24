@@ -156,6 +156,7 @@ namespace LiberaFx.Unity
             spriteKernel.SetVectorArray(RowsId, spriteRows);
             state.MarkSubmitted();
             spriteKernel.Dispatch(spriteKernelIndex, (SpriteInstanceCount + 63) / 64, 1, 1);
+            MeasureParticles(spriteInstances, SpriteInstanceCount, presentation.quad); // #413
             DispatchParameters(spriteParts);
         }
 

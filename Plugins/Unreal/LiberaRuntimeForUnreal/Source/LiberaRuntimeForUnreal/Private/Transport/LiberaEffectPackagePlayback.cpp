@@ -125,6 +125,7 @@ void ULiberaEffectComponent::SyncSettings()
     if (!PackagePlayback) return;
     PackagePlayback->TimeScale = TimeScale;
     PackagePlayback->bKeepsPreviewReport = bKeepsPreviewReport;
+    PackagePlayback->DrawBoxes = DrawBoxes;
     PackagePlayback->EffectCameraOverride = EffectCameraOverride;
     PackagePlayback->FluidLight = FluidLight;
     PackagePlayback->CameraCutDistance = CameraCutDistance;

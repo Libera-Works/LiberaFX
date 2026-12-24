@@ -100,6 +100,9 @@ struct FLiberaDrawPlacement
     // The true box before anchoring: measured (Legacy), measured + padding (Auto), the authored box + padding (Fixed)
     // or the authored box + padding at the drawing camera (Camera).
     FBox TrueBox(const UObject* owner, const FBox& measured) const;
+    // #413: host world to the space the authored box is given in (that of the owner without one, or around the drawing
+    // camera), the inverse of what TrueBox does with the box, and the drawing camera there. False when there is no such space.
+    bool WorldToBox(const UObject* owner, FMatrix& matrix, FVector& eye) const;
 };
 
 namespace LiberaDrawPlacement

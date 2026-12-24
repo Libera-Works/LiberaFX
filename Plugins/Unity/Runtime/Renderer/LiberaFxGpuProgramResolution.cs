@@ -166,6 +166,7 @@ namespace LiberaFx.Unity
                 topologyDraws = topologyDraws,
                 topologyMaterials = topologyMaterials,
                 nodeId = nodeId, nodeIdBytes = NativeDescriptions.Bytes(info.nodeId),
+                rendererId = payload.String(NativeDescriptions.StringRendererFlowId, index, 0),
                 binding = configured,
                 program = gpuProgram,
                 packageMetadata = metadata,

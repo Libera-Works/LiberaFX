@@ -526,7 +526,7 @@ namespace LiberaFx.Unity
             nextStatistics = EditorApplication.timeSinceStartup + 1.0;
             var message = preview.StatisticsMessage(sequence);
             if (message == null || message == lastStatistics || failed != 0 && !message.Contains("\"failure\":")) return;
-            if (lastStatistics == null && message.Contains("\"counters\":{}") && !message.Contains("\"effects\":")) return;
+            if (lastStatistics == null && message.Contains("\"counters\":{}") && !message.Contains("\"effects\":") && !message.Contains("\"boxes\":")) return;
             lastStatistics = message;
             _ = SendResponseAsync(client, message, stop.Token);
         }

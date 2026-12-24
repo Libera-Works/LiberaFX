@@ -2,6 +2,7 @@
 #include "Hash/CityHash.h"
 #include "GameFramework/Actor.h"
 #include "LiberaGpuState.h"
+#include "Gpu/LiberaGpuDrawBoxes.h"
 #include "LiberaGpuSceneColour.h"
 #include "LiberaGpuSceneDepth.h"
 #include "Render/LiberaRenderViewTokens.h"
@@ -682,6 +683,17 @@ bool ULiberaGpuEffectRuntime::SetTopologyDrawTransforms(const TArray<FMatrix44f>
         });
     }
     return true;
+}
+
+void ULiberaGpuEffectRuntime::SetTopologyDrawBoxes(const TArray<TOptional<FLiberaGpuDrawBoxPlace>>& places)
+{
+    check(IsInGameThread());
+    if (!State) return;
+    ENQUEUE_RENDER_COMMAND(LiberaGpuSetTopologyDrawBoxes)([state = State, places](FRHICommandListImmediate&)
+    {
+        for (auto index = 0; index < state->Topologies.Num() && index < places.Num(); ++index)
+            state->Topologies[index].Box = places[index];
+    });
 }
 
 void ULiberaGpuEffectRuntime::LoadSoftEffect()

@@ -2,6 +2,7 @@
 #include "LiberaEditorConnectionStatistics.h"
 #include "Render/LiberaLodViews.h"
 #include "Transport/LiberaQualityContext.h"
+#include "Gpu/LiberaGpuDrawBoxes.h"
 
 #include "Components/SceneComponent.h"
 #include "GameFramework/Actor.h"
@@ -255,6 +256,7 @@ bool SyncPreviewInstances(FLiberaEditorConnectionState& state, ULiberaSpawnableA
         copy->Stop();
         state.previewCopies.Add(copy);
         copy->bKeepsPreviewReport = true;
+        copy->DrawBoxes = target->DrawBoxes;
         if (copy->SetPackage(package) != ELiberaRuntimeResult::Ok) return false;
         copy->TimeScale = target->TimeScale;
         if (copy->Restart() != ELiberaRuntimeResult::Ok) return false;
@@ -335,7 +337,9 @@ void SendStatistics(FLiberaEditorConnectionState& state, int64 programSequence, 
     if (!LiberaBuildPreviewStatistics(effects, programSequence, text) || text == state.lastStatistics) return;
     if (failed && !text.Contains(TEXT("\"failure\":"))) return;
     // Nothing to report until a counter is nonzero; afterwards every change, a return to zero included.
-    if (state.lastStatistics.IsEmpty() && text.Contains(TEXT("\"counters\":{}")) && !text.Contains(TEXT("\"effects\":"))) return;
+    if (state.lastStatistics.IsEmpty() && text.Contains(TEXT("\"counters\":{}")) && !text.Contains(TEXT("\"effects\":")) &&
+        !text.Contains(TEXT("\"boxes\":")))
+        return;
     if (state.transport.QueueText(text)) state.lastStatistics = MoveTemp(text);
 }
 
@@ -746,6 +750,7 @@ auto ULiberaEditorConnectionComponent::ApplyMessage(TConstArrayView<uint8> messa
             {
                 target->TimeScale = frame.playbackRate;
                 target->bKeepsPreviewReport = true;
+                target->DrawBoxes = MakeShared<FLiberaGpuDrawBoxLog, ESPMode::ThreadSafe>(); // #413: a new program starts with nothing
                 result = target->Restart();
                 // The editor is told at once what the effect waits for (LastError), instead of a preview that never moves.
                 if (target->GetState() == ELiberaEffectState::Loading) result = ELiberaRuntimeResult::NotReady;

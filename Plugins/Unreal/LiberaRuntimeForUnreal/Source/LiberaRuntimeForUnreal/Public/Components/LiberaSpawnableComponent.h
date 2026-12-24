@@ -27,6 +27,7 @@ class FLiberaSpawnableRenderState;
 struct FLiberaPrepareDraws;
 class FLiberaSpawnableDebugState;
 struct LiberaParticleMaterialValues;
+struct FLiberaGpuDrawBoxLog;
 
 // Keep deletion of these private runtime types out of the UHT-generated
 // vtable-helper translation unit, where only forward declarations are visible.
@@ -770,6 +771,9 @@ public:
         played. An effect of the preview sets bKeepsPreviewReport: it keeps what it had to tell when it ends. */
     FString GetPreviewReport() const;
     bool bKeepsPreviewReport = false;
+    /** #413: the editor's preview sets it before Play, to learn where the GPU draws are against their Bounds
+        (docs/design/bounds.md); null in a game: nothing is measured. */
+    TSharedPtr<FLiberaGpuDrawBoxLog, ESPMode::ThreadSafe> DrawBoxes;
 
     /** #153 the prepared playback pools of this component's world: hosts, idle hosts, growth and estimated bytes.
         False outside a game world. Also in "stat LiberaFX". */

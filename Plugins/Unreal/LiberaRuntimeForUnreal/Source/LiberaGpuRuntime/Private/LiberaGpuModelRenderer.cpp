@@ -8,6 +8,7 @@
 //   3. LiberaGpuModelSceneWriter.usf writes them into the ISM primitive's GPU Scene instances
 //      (the FScene::UpdatePrimitiveInstancesFromCompute pattern of Engine/Plugins/PCG).
 #include "LiberaGpuState.h"
+#include "LiberaGpuDrawBoxPass.h"
 #include "LiberaGpuStages.h"
 #include "GPUSceneWriter.h"
 #include "Misc/EngineVersionComparison.h"
@@ -299,6 +300,7 @@ struct FLiberaGpuInstanceWork
     float Time = 0;
     int32 Instances = 0; // of the primitive: every slot and sprite part
     int32 WordFirstVector = 0, WordVectors = 0; // #340
+    TOptional<FLiberaGpuDrawBoxPlace> Box; // #413
 };
 
 // The instance buffers of one write; Instances is null when there is nothing to draw.
@@ -400,10 +402,22 @@ FLiberaGpuBuiltInstances TakeLiberaGpuInstances(FRDGBuilder& graph,
         group.Add(other.ToSharedRef());
         return true;
     });
-    if (group.Num() == 1) return BuildLiberaGpuInstances(graph, *work, nullptr);
+    const auto measure = [&graph](const FLiberaGpuInstanceWork& item, const FLiberaGpuBuiltInstances& instances) // #413
+    {
+        if (item.Box && instances.Instances)
+            AddLiberaGpuDrawBoxPass(graph, *item.Box, instances.State.Get(), instances.Instances, instances.Count,
+                instances.State->HostOrigin);
+    };
+    if (group.Num() == 1)
+    {
+        result = BuildLiberaGpuInstances(graph, *work, nullptr);
+        measure(*work, result);
+        return result;
+    }
     auto stages = FLiberaGpuStages{};
     for (const auto& item : group) built.Add(&item.Get(), BuildLiberaGpuInstances(graph, *item, &stages));
     stages.Flush(graph);
+    for (const auto& item : group) measure(*item, built.FindChecked(&item.Get()));
     built.RemoveAndCopyValue(&work.Get(), result);
     return result;
 }
@@ -411,7 +425,7 @@ FLiberaGpuBuiltInstances TakeLiberaGpuInstances(FRDGBuilder& graph,
 
 bool ULiberaGpuEffectRuntime::WriteModelInstances(FSceneInterface* scene, FPrimitiveSceneDesc* primitive,
     const FString& flowId, const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection,
-    float time, int32 wordFirstVector, int32 wordVectors)
+    float time, int32 wordFirstVector, int32 wordVectors, const FLiberaGpuDrawBoxPlace* box)
 {
     check(IsInGameThread());
     if (!State || !scene || !primitive || !primitive->GetSceneProxy() || !bIsPlaying ||
@@ -428,6 +442,7 @@ bool ULiberaGpuEffectRuntime::WriteModelInstances(FSceneInterface* scene, FPrimi
     work->Instances = GetStepInstanceCount(flowId);
     work->WordFirstVector = wordFirstVector;
     work->WordVectors = wordVectors;
+    if (box) work->Box = *box;
     ENQUEUE_RENDER_COMMAND(LiberaGpuPendingInstances)(
         [pending = TWeakPtr<FLiberaGpuInstanceWork, ESPMode::ThreadSafe>(work)](FRHICommandListImmediate&)
     {

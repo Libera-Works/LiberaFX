@@ -391,6 +391,8 @@ namespace LiberaFx.Unity
         }
 
         internal bool Built => built;
+        internal string NodeId => draw.nodeId;
+        internal float SizeScale => draw.sizeScale;
         internal bool PublishOnly => draw.publishOnly;
         internal uint Links => draw.links;
         /// <summary>#254: no camera's band draws this ribbon this step (set before Build).</summary>

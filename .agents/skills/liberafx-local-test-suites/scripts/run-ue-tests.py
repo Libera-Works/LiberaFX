@@ -66,6 +66,7 @@ FIXTURES = {
     'LiberaPostProcessFixtures': 'pp',
     'LiberaRenderTargetFixtures': 'rt',
     'LiberaDrawOrderFixtures': 'draw-order',
+    'LiberaBoundsFixtures': 'bounds',
     'LiberaEffectNodeFixtures': 'effect-node',
     'LiberaEmitterDeltaFixtures': 'emitter-delta',
     'LiberaGpuModulesFixtures': 'gpu-modules',

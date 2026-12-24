@@ -340,6 +340,14 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
         // #181: the ribbons' Material pins (in the asset's GetTopologyDraws() order).
         for (std::size_t index = 0; index < program.topologyDraws.size(); ++index)
             if (!ReadGpuTopologyMaterial(program.topologyDraws[index], gpuIndex, int32(index), definition)) return false;
+        auto& strips = definition.GpuStrips.AddDefaulted_GetRef(); // #413
+        for (const auto& draw : program.topologyDraws)
+        {
+            auto& strip = strips.AddDefaulted_GetRef();
+            strip.Node = IdText(draw.nodeId);
+            strip.bDrawn = !draw.publishOnly;
+            if (strip.bDrawn && !ReadPlacement(draw.target, draw.bounds, definition, strip.Placement)) return false;
+        }
         auto error = FString{};
         auto asset = TStrongObjectPtr<ULiberaGpuEffectAsset>(ULiberaGpuEffectAsset::CreateInMemory(&Owner, program,
             [this](const FString& identity) { return Resolve<UTexture2D>(identity, ELiberaPackageResourceKind::Texture); }, error));

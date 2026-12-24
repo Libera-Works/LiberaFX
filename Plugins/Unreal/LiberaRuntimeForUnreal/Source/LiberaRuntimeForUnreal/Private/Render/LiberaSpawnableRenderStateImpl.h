@@ -436,6 +436,15 @@ struct FDefinition
     bool bGpuParts = false; // GPU particles or a fluid, also where they do not run (#390)
     TArray<TStrongObjectPtr<ULiberaGpuEffectAsset>> Gpu;
     TArray<FGuid> GpuNodeIds;
+    // #413: the Ribbon renderers of each GPU program (index into Gpu; GetTopologyDraws() order), for the boxes that an
+    // editor's preview measures.
+    struct FGpuStrip
+    {
+        FString Node;
+        bool bDrawn = false;
+        FLiberaDrawPlacement Placement;
+    };
+    TArray<TArray<FGpuStrip>> GpuStrips;
     TArray<FFluidProgram> FluidPrograms;
     TArray<FFluid3DProgram> Fluid3DPrograms;
     TArray<FGeneratedDrawTexture> GeneratedDrawTextures;
@@ -809,6 +818,11 @@ struct FLiberaSpawnableRenderState::FImpl
     bool ReadGpuTopologyMaterial(const liberafx::gpu_payload::TopologyDraw& draw, int32 gpuIndex, int32 topologyIndex,
         FDefinition& definition);
     void WriteGpuModels();
+    // #413 (LiberaSpawnableRenderDrawBoxes.cpp): where a renderer's draws are, seen from its Bounds; false when nothing measures.
+    bool DrawBoxPlace(const FInstance& instance, const FLiberaDrawPlacement& placement, int32 gpuIndex, const FString& renderer,
+        FLiberaGpuDrawBoxPlace& out) const;
+    bool ModelBoxPlace(const FInstance& instance, int32 index, FLiberaGpuDrawBoxPlace& out) const;
+    void PlaceStripBoxes(const FInstance& instance);
     // A model's Material pin inputs wired to graph values: this instance's source values, every frame.
     bool UpdateModelMaterialInputs(const FInstance& instance, const FDraw& draw,
         const TArray<TStrongObjectPtr<UMaterialInterface>>& materials);

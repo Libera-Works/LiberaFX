@@ -186,6 +186,7 @@ namespace LiberaFx.Unity
                         LiberaFxCpuParticleRenderInstance.Create(
                             renderParent, cpuParticle, statistics, scope.proceduralResources, Resolve, metresPerUnit));
                 }
+                var drawBoxes = prepared.gpuPrograms.Length == 0 ? null : renderParent.GetComponentInParent<LiberaFxEffect>(true)?.DrawBoxes;
                 foreach (var gpu in prepared.gpuPrograms)
                 {
                     var textures = new List<LiberaGpuTextureBinding>(gpu.binding.textures ?? Array.Empty<LiberaGpuTextureBinding>());
@@ -232,6 +233,7 @@ namespace LiberaFx.Unity
                     runtime.ConfigureRenderTarget(gpu.sort);
                     runtime.ConfigureFieldSource(gpu.fieldSource);
                     runtime.ConfigureParticleFields(gpu.particleFields);
+                    if (drawBoxes != null) runtime.MeasureDrawBoxes(drawBoxes, gpu.nodeId, gpu.rendererId); // #413
                     scope.gpuPrograms.Add(runtime);
                     scope.gpuDrawTransforms.Add(runtime, gpu);
                 }

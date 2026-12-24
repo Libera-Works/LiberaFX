@@ -5,6 +5,7 @@
 // the spawnable component's primitive draws them with the material (FLiberaGpuMetaballSurface::Draw). The particle values a
 // Procedural Material reads are copied into a texture for it (GetTopologyValues, LiberaGpuRibbonValues.usf).
 #include "LiberaGpuState.h"
+#include "LiberaGpuDrawBoxPass.h"
 #include "LiberaGpuSurfaceState.h"
 #include "LiberaGpuTopology.h"
 #include "Engine/TextureRenderTarget2D.h"
@@ -146,11 +147,13 @@ bool ULiberaGpuEffectRuntime::WriteTopologySurface(const TSharedPtr<FLiberaGpuMe
                 const auto render = state->RenderView(cameraInverseView, cameraOrigin, time, topologyStep, cameraProjection);
                 // #128: a Ribbon renderer with a Render Graph expands this camera's evaluated copy of the points.
                 const auto rendered = AddLiberaGpuTopologyRenderPasses(graph, topology, render, *state->ProfileName);
+                const auto points = rendered ? rendered : graph.RegisterExternalBuffer(topology.Points);
+                AddLiberaGpuStripBoxPass(graph, topology, points, render); // #413
                 AddValueRowsPass(graph, topology, shaderMap);
                 drawArgs = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(uint32), 4), TEXT("LiberaGpu.RibbonSurfaceDrawArgs"));
                 vertices = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(64, maxVertices), TEXT("LiberaGpu.RibbonSurfaceVertices"));
                 auto* parameters = graph.AllocParameters<FLiberaGpuTopologySurfaceExpandCS::FParameters>();
-                parameters->LiberaGpuTopologySurfacePoints = graph.CreateSRV(rendered ? rendered : graph.RegisterExternalBuffer(topology.Points));
+                parameters->LiberaGpuTopologySurfacePoints = graph.CreateSRV(points);
                 parameters->LiberaGpuTopologySurfaceSegments = graph.CreateSRV(graph.RegisterExternalBuffer(topology.Segments));
                 parameters->LiberaGpuTopologySurfaceCounters = graph.CreateSRV(graph.RegisterExternalBuffer(topology.Counters));
                 parameters->LiberaGpuTopologySurfaceDrawArgs = graph.CreateUAV(drawArgs);

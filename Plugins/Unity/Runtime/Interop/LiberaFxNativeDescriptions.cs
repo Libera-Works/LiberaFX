@@ -302,7 +302,7 @@ namespace LiberaFx.Unity
             TopologyDirect = 1u << 14; // #286: drawn by a Direct Draw's card (its own Draw Matrix alone)
         internal const uint FluidHasDrawMatrix = 1u << 0, FluidAutomaticPlane = 1u << 1, FluidHasFieldSource = 1u << 2;
         internal const uint StringRenderView = 0, StringProgramId = 1, StringContentHash = 2, StringKernelId = 4,
-            StringResourceId = 6, StringResourcePath = 7, StringRendererMaterial = 10, StringRendererTargetSlot = 11,
+            StringResourceId = 6, StringResourcePath = 7, StringRendererFlowId = 9, StringRendererMaterial = 10, StringRendererTargetSlot = 11,
             StringRendererModelAsset = 12, StringTopologyMaterial = 14, StringTopologyTargetSlot = 15,
             StringFieldSourceTag = 16, StringFluid2DMaterial = 17, StringFluid2DFieldTag = 18, StringFluid3DSourceTag = 19,
             StringFluid3DFieldTag = 20, StringGeneratedDrawName = 21, StringRendererMaterialParameter = 22, // #300

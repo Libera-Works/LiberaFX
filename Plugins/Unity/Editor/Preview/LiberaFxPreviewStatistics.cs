@@ -15,11 +15,14 @@ namespace LiberaFx.Unity
     /// has left new instances out.
     /// #445, #352: with "effects":[report], one for each effect that stopped with an error or sent an Output Signal
     /// (docs/design/preview-report.md).
+    /// #413: with "boxes":[{"node":uuid,"renderer":text,"camera":bool,"min":[x,y,z],"max":[x,y,z],"nearMin":[x,y,z],"nearMax":[x,y,z]}] once
+    /// GPU renderers have drawn (docs/design/bounds.md, "What the preview measures").
     /// </summary>
     internal static class LiberaFxPreviewStatistics
     {
         /// <summary>The message, or null when no effect plays.</summary>
-        internal static string Build(IEnumerable<LiberaFxEffect> effects, ulong programSequence, string failedStart = null)
+        internal static string Build(IEnumerable<LiberaFxEffect> effects, ulong programSequence, string failedStart = null,
+            LiberaGpuDrawBoxes drawBoxes = null)
         {
             var reports = new List<string>();
             if (failedStart != null) reports.Add(failedStart);
@@ -48,18 +51,35 @@ namespace LiberaFx.Unity
             text.Append("},\"limits\":{\"signalValuesPerFrame\":").Append(limit.ToString(CultureInfo.InvariantCulture)).Append('}');
             if (groups.Count != 0) text.Append(",\"groups\":[").Append(string.Join(",", groups.Take(32).Select(Group))).Append(']');
             if (reports.Count != 0) text.Append(",\"effects\":[").Append(string.Join(",", reports.Take(64))).Append(']');
+            var boxes = drawBoxes?.Boxes.Take(64).Select(item => Box(item.key, item.box)).ToArray();
+            if (boxes?.Length > 0) text.Append(",\"boxes\":[").Append(string.Join(",", boxes)).Append(']');
             return text.Append('}').ToString();
+        }
+
+        private static string Box((string node, string renderer, bool camera) key, LiberaGpuDrawBoxes.Seen box)
+        {
+            var corners = box.Corners();
+            return "{\"node\":\"" + key.node + "\",\"renderer\":\"" + Escaped(key.renderer) + "\",\"camera\":" + (key.camera ? "true" : "false") +
+                ",\"min\":" + Corner(0) + ",\"max\":" + Corner(3) + ",\"nearMin\":" + Corner(6) +
+                ",\"nearMax\":" + Corner(9) + "}";
+
+            string Corner(int first) => string.Format(CultureInfo.InvariantCulture, "[{0:R},{1:R},{2:R}]", corners[first], corners[first + 1], corners[first + 2]);
+        }
+
+        private static string Escaped(string text)
+        {
+            var escaped = new StringBuilder();
+            foreach (var letter in text)
+                if (letter == '"' || letter == '\\') escaped.Append('\\').Append(letter);
+                else if (letter < ' ') escaped.Append("\\u").Append(((int)letter).ToString("x4", CultureInfo.InvariantCulture));
+                else escaped.Append(letter);
+            return escaped.ToString();
         }
 
         private static string Group(LiberaFxGroupLimit group)
         {
-            var name = new StringBuilder();
-            foreach (var letter in group.Name)
-                if (letter == '"' || letter == '\\') name.Append('\\').Append(letter);
-                else if (letter < ' ') name.Append("\\u").Append(((int)letter).ToString("x4", CultureInfo.InvariantCulture));
-                else name.Append(letter);
             return string.Format(CultureInfo.InvariantCulture, "{{\"id\":\"{0}\",\"name\":\"{1}\",\"rejected\":{2},\"limit\":{3},\"memory\":{4}}}",
-                group.Id, name, group.Rejected, group.Limit, group.Memory ? "true" : "false");
+                group.Id, Escaped(group.Name), group.Rejected, group.Limit, group.Memory ? "true" : "false");
         }
     }
 }

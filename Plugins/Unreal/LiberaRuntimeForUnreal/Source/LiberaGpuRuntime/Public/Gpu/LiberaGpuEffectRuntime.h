@@ -38,6 +38,7 @@ struct FLiberaGpuFieldSource;
 struct FLiberaGpuFluidField;
 struct FLiberaGpuParticleFieldGather;
 struct FLiberaGpuPointSetPublishDesc;
+struct FLiberaGpuDrawBoxPlace;
 class FLiberaGpuPointSetPublish;
 struct FLiberaGpuFluid2DConfiguration;
 struct FLiberaGpuFluid3DConfiguration;
@@ -187,6 +188,9 @@ public:
     // #92: each topology draw's own Draw Matrix (effect space, column vectors; one per GetTopologyDraws()
     // entry). Topologies are built in effect world: this times the system's Draw Matrix.
     bool SetTopologyDrawTransforms(const TArray<FMatrix44f>& transforms);
+    // #413: where each topology draw's strips are seen from their Bounds (one per GetTopologyDraws() entry; unset: not
+    // measured). Only an effect in an editor's preview calls this.
+    void SetTopologyDrawBoxes(const TArray<TOptional<FLiberaGpuDrawBoxPlace>>& places);
     bool SetEmitterTransform(const FMatrix44f& matrix);
     // #128: the Owner Discontinuity rows read by Spawn/Update (EffectValues), set every frame; finite values only.
     bool SetEffectValues(const FLiberaGpuEffectValues& values);
@@ -260,10 +264,11 @@ public:
     /// evaluated for this camera (host world; cameraProjection in Unreal units, LiberaCameraProjection.h) and every
     /// particle slot becomes one instance; dead slots are hidden. Call once per frame on the game thread, after the
     /// frame's simulation. #340: wordVectors float4 of a sprite's custom data from the vector wordFirstVector on get its
-    /// particle's attribute words (Custom0 to Custom2, then the named attributes).
+    /// particle's attribute words (Custom0 to Custom2, then the named attributes). #413: with a place the box of the drawn
+    /// instances is measured (an editor's preview only).
     bool WriteModelInstances(FSceneInterface* scene, FPrimitiveSceneDesc* primitive, const FString& flowId,
         const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection, float time,
-        int32 wordFirstVector = 0, int32 wordVectors = 0);
+        int32 wordFirstVector = 0, int32 wordVectors = 0, const FLiberaGpuDrawBoxPlace* box = nullptr);
     /// #112 render targets: a sprite step under a Render Texture target draws into its slot instead of the GPU Scene.
     /// The source builds its instances per view on the render thread (the Render Graph for that view's camera,
     /// LiberaGpuSpriteInstances.usf); null while the program is not playing. Call on the game thread.

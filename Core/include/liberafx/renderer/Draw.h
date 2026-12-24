@@ -319,6 +319,19 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_draw_bounds_resolve(L
     uint32_t mode, double padding, const double center[3], const double extent[3], const double owner[16],
     const double camera[3], const double instance[16], const double measured[6], double out[6]);
 
+/* What an editor's preview measured of a GPU draw (docs/design/bounds.md, "What the preview measures"): the union of everything
+   that it drew, in the space of its Bounds, and the same around the camera's place at each time. Zeros before the first add. */
+typedef struct LiberaDrawnBoxSeen
+{
+    uint32_t any;      /* 0: nothing was drawn yet */
+    uint32_t reserved;
+    double min[3], max[3], nearMin[3], nearMax[3];
+} LiberaDrawnBoxSeen;
+/* Adds the box in the six words of the kernels gpu-draw-box and gpu-strip-box, seen from camera (in the box's space).
+   Words of a draw that drew nothing add nothing. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_drawn_box_add(LiberaDrawnBoxSeen* seen, const uint32_t words[6],
+    const double camera[3]);
+
 /* ---- Render Views ----
    A camera without a view list draws Game only; a camera with a list draws exactly the views it names. A scope draws
    into its Render View (libera_render_description_render_view; empty = Game). Names: 1 to 32 ASCII letters, digits

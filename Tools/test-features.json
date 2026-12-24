@@ -5427,14 +5427,20 @@
         "Plugins/Godot/Tests/bounds_smoke.gd",
         "Plugins/Godot/Tests/draw_box_smoke.gd",
         "Plugins/Unity/Runtime/Renderer/LiberaFxDrawOrder.cs",
-        "Plugins/Unity/Editor/Tests/Renderer/LiberaDrawOrderVerification.cs"
+        "Plugins/Unity/Runtime/Gpu/LiberaGpuDrawBoxes.cs",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Gpu/LiberaGpuDrawBoxes.h",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuDrawBox*",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderDrawBoxes.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaGpuDrawBoxTests.cpp",
+        "Plugins/Unity/Editor/Tests/Renderer/LiberaDrawOrderVerification.cs",
+        "Plugins/Unity/Editor/Tests/Gpu/LiberaGpuDrawBoxVerification.cs"
       ],
       "dependsOn": ["render-targets", "draw-order"],
       "tests": {
         "dotnet": ["--bounds"],
         "godot": ["bounds_smoke", "draw_box_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaDrawOrderVerification.Run"],
-        "unreal": ["Libera.Runtime.DrawOrder"]
+        "unity": ["LiberaFx.Unity.Editor.LiberaDrawOrderVerification.Run", "LiberaFx.Unity.Editor.LiberaGpuDrawBoxVerification.Run"],
+        "unreal": ["Libera.Runtime.DrawOrder", "Libera.Runtime.GpuDrawBoxes"]
       },
       "smoke": {
         "dotnet": ["--bounds"]

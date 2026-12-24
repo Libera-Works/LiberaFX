@@ -757,6 +757,7 @@ namespace LiberaFx.Unity
             Matrix4x4 worldMatrix, Matrix4x4 rows)
         {
             if (!gpuProgram.HasRenderGraph) return false;
+            graphCamera = camera;
             var view = RenderView(camera, worldMatrix);
             RenderProjection(camera, worldMatrix, renderProjection);
             for (var row = 0; row < 4; ++row)

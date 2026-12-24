@@ -88,6 +88,8 @@ namespace LiberaFx.Unity
 
         /// <summary>#445, #352: set on the effects of the editor's preview: they keep what they had to tell when they end.</summary>
         internal bool KeepsPreviewReport;
+        /// <summary>#413: set by an editor's preview before Play: where GPU draws are measured. Null in a game.</summary>
+        internal LiberaGpuDrawBoxes DrawBoxes;
         private string keptReport;
 
         /// <summary>What the preview sends of this effect (docs/design/preview-report.md); null when it never played.</summary>

@@ -85,7 +85,8 @@ Camera Wrap is a compile error (camera-views.md "Rain and snow").
 
 A GPU draw that leaves its box vanishes without a word when only the outside part is in view. Decided 2026-12-24:
 
-- **Who measures.** Only the editor's preview, and only when it asks (`LiberaFxEffect._set_measure_draw_boxes`); a game runs no kernel,
+- **Who measures.** Only the editor's preview, and only when it asks (Godot `LiberaFxEffect._set_measure_draw_boxes`, Unity
+  `LiberaFxEffect.DrawBoxes`, Unreal `ULiberaEffectComponent::DrawBoxes`); a game runs no kernel,
   makes no buffer and reads nothing back. The kernels `gpu-draw-box` (sprites, models: the rows that the draw reads) and `gpu-strip-box`
   (ribbons: the strips that the draw reads) reduce to six words, read back late, with one read-back per draw at a time.
 - **One formula for the size.** `GpuShared/InstanceSpan.lsl` gives the box of one instance, for these kernels and for `gpu-instance-reach`
@@ -101,10 +102,11 @@ A GPU draw that leaves its box vanishes without a word when only the outside par
   itself.
 - **Not measured:** metaballs, decals, World Offset, renderers in a linked Effect (their nodes have other ids). A draw whose box is out of
   view is not written, so it is not measured then either; what was seen before stays.
-- Tests: `RendererBoxTests` (`--bounds`), `drawnBox` in `UnitsBasisParityTests`, Godot `draw_box_smoke`.
+- Tests: `RendererBoxTests` (`--bounds`), `drawnBox` in `UnitsBasisParityTests`, Godot `draw_box_smoke`, Unity
+  `LiberaGpuDrawBoxVerification`, Unreal `Libera.Runtime.GpuDrawBoxes`, all with the fixtures of `--bounds-fixtures`.
 
-Godot has it. Unreal and Unity do not measure yet: the kernels are neutral and need an output for them, a pass after the instances are written,
-and `boxes` in their `statistics` message; the editor takes the boxes of every engine.
+All three engines have it. The preview keeps the boxes and the read-backs that are still on their way, not the effect: what a short effect
+drew last counts when it is over. An entry that is built once per view (#285) is measured for one of the views in each frame.
 
 ## 6. Later (#85, after RC)
 

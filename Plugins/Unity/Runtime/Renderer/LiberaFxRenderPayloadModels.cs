@@ -110,6 +110,7 @@ namespace LiberaFx.Unity
         public float spawnRate;
         public string nodeId;
         public byte[] nodeIdBytes; // the same, as Core reads it
+        public string rendererId; // #413: the flow id of its sprite, model or other renderer
         public LiberaFxUnityGpuProgramBinding binding;
         public LiberaGpuProgram program;
         public LiberaGpuMetadata packageMetadata;

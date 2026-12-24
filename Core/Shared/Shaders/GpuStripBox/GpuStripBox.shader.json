@@ -29,6 +29,8 @@
   "profiles": {
     "compute": {
       "outputs": {
+        "unreal": { "path": "Shaders/Private/LiberaGpuStripBox.usf" },
+        "unity": { "path": "Runtime/Resources/LiberaGpuStripBox.compute" },
         "godot": { "path": "src/Gpu/Shaders/LiberaGpuStripBox.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuStripBox" }
       }
     }

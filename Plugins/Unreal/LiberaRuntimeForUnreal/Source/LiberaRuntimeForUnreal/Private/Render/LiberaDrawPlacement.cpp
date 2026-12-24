@@ -126,6 +126,33 @@ FBox FLiberaDrawPlacement::TrueBox(const UObject* owner, const FBox& measured) c
     return FBox(Center - Extent, Center + Extent).TransformBy(effectToWorld).ExpandBy(padding);
 }
 
+bool FLiberaDrawPlacement::WorldToBox(const UObject* owner, FMatrix& matrix, FVector& eye) const
+{
+    const auto* component = Cast<ULiberaSpawnableComponent>(owner);
+    if (!component) return false;
+    auto rotation = FQuat::Identity;
+    auto projection = FVector4d{};
+    const auto seen = LiberaReadRenderCamera(*component, eye, rotation, projection, View) && !eye.ContainsNaN();
+    auto boxToWorld = FMatrix::Identity;
+    if (BoundsMode == ELiberaBoundsMode::Camera)
+    {
+        if (!seen) return false;
+        boxToWorld = component->EffectToHostMatrix().ConcatTranslation(eye);
+    }
+    else
+    {
+        auto anchor = FVector::ZeroVector;
+        if (!LiberaDrawPlacement::OwnerFrame(owner, anchor, boxToWorld)) return false;
+        if (Anchor) boxToWorld.SetOrigin(Anchor->Position);
+        if (!seen) eye = boxToWorld.GetOrigin();
+    }
+    const auto size = boxToWorld.Determinant();
+    if (size == 0 || !FMath::IsFinite(size)) return false;
+    matrix = boxToWorld.Inverse();
+    eye = matrix.TransformPosition(eye);
+    return !matrix.ContainsNaN();
+}
+
 FBoxSphereBounds FLiberaDrawPlacement::Resolve(const UObject* owner, const FBoxSphereBounds& measured) const
 {
     if (!ChangesBounds()) return measured;

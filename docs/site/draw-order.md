@@ -164,7 +164,7 @@ fails to compile and names the renderer. The package gives each renderer its
 
 An engine does not draw a renderer while its box is out of view. When GPU
 particles fly out of their box, they vanish as soon as only that part is on the
-screen. So the preview in Godot measures where GPU sprites, models and ribbons
+screen. So the preview in the engine measures where GPU sprites, models and ribbons
 are drawn, from the moment the preview of your last edit began:
 
 - When something was drawn outside, the renderer's card in the GPU Particle, its

@@ -83,6 +83,19 @@ int main(int argc, char** argv)
         LIBERA_OK && box[0] == -1.5 && box[5] == 1.5);
     require(libera_draw_bounds_resolve(host, 3, 1, nullptr, nullptr, nullptr, nullptr, instance, measured, box) ==
         LIBERA_INVALID_ARGUMENT);
+
+    // #413: the kernels' words; a number of 0 or more has the highest bit set (DrawnBox.lsl).
+    auto seen = LiberaDrawnBoxSeen{};
+    const uint32_t nothing[6]{};
+    const uint32_t two = 0xC0000000u, zero = 0x80000000u, minusOne = ~0xBF800000u;
+    const uint32_t first[6]{two, two, two, zero, zero, zero};        // 0 .. 2
+    const uint32_t second[6]{zero, two, two, two, minusOne, zero};   // x -2 .. 0, y 1 .. 2, z 0 .. 2
+    const double eye[3] = {0, 0, 0}, moved[3] = {-2, 0, 0};
+    require(libera_drawn_box_add(&seen, nothing, eye) == LIBERA_OK && seen.any == 0);
+    require(libera_drawn_box_add(&seen, first, eye) == LIBERA_OK && seen.any == 1 && seen.min[0] == 0 && seen.max[0] == 2);
+    require(libera_drawn_box_add(&seen, second, moved) == LIBERA_OK && seen.min[0] == -2 && seen.max[0] == 2 && seen.min[1] == 0 &&
+        seen.nearMin[0] == 0 && seen.nearMax[0] == 2);
+    require(libera_drawn_box_add(nullptr, first, eye) == LIBERA_INVALID_ARGUMENT);
     require(libera_spawnable_host_release(host) == LIBERA_OK);
     libera_frame_inputs_destroy(inputs);
     return 0;
