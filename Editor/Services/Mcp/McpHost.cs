@@ -1,6 +1,7 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json.Nodes;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Project;
@@ -19,11 +20,21 @@ namespace LiberaFx.Services.Mcp;
 public sealed class McpHost
 {
     public const int Port = 8765;
+    public const string TokenHeader = "X-LiberaFx-Token";
     public const string Endpoint = "http://127.0.0.1:8765/mcp";
     private readonly int _port;
     public string ActualEndpoint => $"http://127.0.0.1:{_port}/mcp";
     public string AccessToken { get; } = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
     private WebApplication? _app;
+
+    /// <summary>#466: endpoint and token in the form that most AI clients read. The token is that of this start of the editor.</summary>
+    public static string ClientSettings(string endpoint, string token) => new JsonObject
+    {
+        ["mcpServers"] = new JsonObject
+        {
+            ["liberafx"] = new JsonObject { ["type"] = "http", ["url"] = endpoint, ["headers"] = new JsonObject { [TokenHeader] = token } }
+        }
+    }.ToJsonString(new() { WriteIndented = true });
 
     public McpHost(int port = Port) => _port = port;
 
@@ -101,7 +112,7 @@ public sealed class McpHost
                 }
 
                 var suppliedToken = Encoding.UTF8.GetBytes(
-                    context.Request.Headers["X-LiberaFx-Token"].ToString());
+                    context.Request.Headers[TokenHeader].ToString());
                 var expectedToken = Encoding.UTF8.GetBytes(AccessToken);
                 if (suppliedToken.Length != expectedToken.Length ||
                     !CryptographicOperations.FixedTimeEquals(suppliedToken, expectedToken))

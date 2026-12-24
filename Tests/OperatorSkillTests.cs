@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -36,6 +37,9 @@ internal static class OperatorSkillTests
             var destination = window.FindControl<TextBox>("OperatorSkillsDirectoryBox")!;
             var replace = window.FindControl<CheckBox>("ReplaceOperatorSkillBox")!;
             var status = window.FindControl<TextBlock>("OperatorSkillStatus")!;
+            var settings = JsonDocument.Parse(McpHost.ClientSettings("http://127.0.0.1:8765/mcp", "SECRET")).RootElement.GetProperty("mcpServers").GetProperty("liberafx");
+            Require(settings.GetProperty("url").GetString() == "http://127.0.0.1:8765/mcp" && settings.GetProperty("headers").GetProperty("X-LiberaFx-Token").GetString() == "SECRET" &&
+                window.FindControl<Button>("CopySettingsButton") is { IsVisible: true }, "The settings for a client hold the endpoint and the token.");
             destination.Text = root;
             Install(window);
             var path = Path.Combine(root, OperatorSkillPackage.SkillName, "SKILL.md");

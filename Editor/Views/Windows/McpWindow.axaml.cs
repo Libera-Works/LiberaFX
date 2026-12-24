@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using LiberaFx.Services.Extensions;
+using LiberaFx.Services.Mcp;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Main;
 
@@ -45,6 +46,18 @@ public partial class McpWindow : UserControl
 
     private void OnShowTokenChanged(object? sender, RoutedEventArgs e) =>
         TokenBox.PasswordChar = sender is CheckBox { IsChecked: true } ? '\0' : '●';
+
+    private async void OnCopySettingsClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainViewModel model || TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return;
+        try
+        {
+            await clipboard.SetTextAsync(McpHost.ClientSettings(model.McpEndpoint, model.McpAccessToken));
+            CopySettingsStatus.Text = LocalizationService.Shared.Get("Panels.McpSettingsCopied");
+        }
+        catch (Exception ex) { CopySettingsStatus.Text = LocalizationService.Shared.Get("Panels.McpSettingsCopyFailed", ex.Message); }
+        CopySettingsStatus.IsVisible = true;
+    }
 
     private async void OnCopyTokenClick(object? sender, RoutedEventArgs e)
     {

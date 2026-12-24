@@ -158,5 +158,9 @@
   "Panels.StatisticsNoDrops": "Nothing was dropped.",
   "Panels.StatisticsDrops": "Some work was dropped: see the counters below.",
   "Panels.Limits": "Limits",
-  "Panels.LimitsHelp": "Every limit, in three classes: real constraint (memory, API, index or capacity), temporary limit (to be lifted later) and feature not available yet."
+  "Panels.LimitsHelp": "Every limit, in three classes: real constraint (memory, API, index or capacity), temporary limit (to be lifted later) and feature not available yet.",
+  "Panels.CopyMcpSettings": "Copy connection settings",
+  "Panels.CopyMcpSettingsHelp": "Copies the endpoint and the token as the JSON that AI clients take for an HTTP server. Paste it into the settings of the client, not into a chat.",
+  "Panels.McpSettingsCopied": "Copied. The token changes each time the editor starts: copy the settings again then.",
+  "Panels.McpSettingsCopyFailed": "The settings could not be copied: {0}"
 }

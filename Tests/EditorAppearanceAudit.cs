@@ -96,6 +96,9 @@ internal static class EditorAppearanceAudit
                         var tool = factory.Tools.Single(tool => tool.Id == pane);
                         var host = factory.FindRoot(tool)?.Window?.Host as Window;
                         Snapshot(host ?? workspace, pane);
+                        Dispatcher.UIThread.RunJobs();
+                        // The dock is lower than this pane: its settings button would be cut.
+                        if (pane == "Mcp") (host ?? workspace).GetVisualDescendants().OfType<McpWindow>().First().FindControl<Button>("CopySettingsButton")!.BringIntoView();
                     }
                     foreach (var (name, create) in windows)
                     {

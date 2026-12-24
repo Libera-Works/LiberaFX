@@ -30,6 +30,15 @@
                                           ToolTip.Tip="{DynamicResource Text.Panels.CopyAccessToken}"
                                           AutomationProperties.Name="{DynamicResource Text.Panels.CopyAccessToken}" />
                     </Grid>
+                    <Button x:Name="CopySettingsButton" Classes="editor-action" HorizontalAlignment="Left" Click="OnCopySettingsClick"
+                            ToolTip.Tip="{DynamicResource Text.Panels.CopyMcpSettingsHelp}"
+                            AutomationProperties.Name="{DynamicResource Text.Panels.CopyMcpSettings}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <viewsControls:EditorIconView Icon="Copy" />
+                            <TextBlock Text="{DynamicResource Text.Panels.CopyMcpSettings}" />
+                        </StackPanel>
+                    </Button>
+                    <TextBlock x:Name="CopySettingsStatus" Classes="editor-label" TextWrapping="Wrap" IsVisible="False" />
                 </StackPanel>
             </Border>
             <Border Classes="editor-card">

@@ -158,5 +158,9 @@
   "Panels.StatisticsNoDrops": "捨てたものはありません。",
   "Panels.StatisticsDrops": "捨てたものがあります。下の数を見てください。",
   "Panels.Limits": "制限",
-  "Panels.LimitsHelp": "すべての制限を、3 つに分けて示します。本当の制約（メモリ、API、インデックス、容量）、一時的な制限（あとで外すもの）、まだない機能です。"
+  "Panels.LimitsHelp": "すべての制限を、3 つに分けて示します。本当の制約（メモリ、API、インデックス、容量）、一時的な制限（あとで外すもの）、まだない機能です。",
+  "Panels.CopyMcpSettings": "接続の設定をコピー",
+  "Panels.CopyMcpSettingsHelp": "エンドポイントとトークンを、AI クライアントの HTTP サーバー設定で使う JSON にしてコピーします。クライアントの設定に貼り付けてください。チャットには貼らないでください。",
+  "Panels.McpSettingsCopied": "コピーしました。トークンはエディターを起動するたびに変わるので、次に起動したらもう一度コピーしてください。",
+  "Panels.McpSettingsCopyFailed": "設定をコピーできませんでした: {0}"
 }
