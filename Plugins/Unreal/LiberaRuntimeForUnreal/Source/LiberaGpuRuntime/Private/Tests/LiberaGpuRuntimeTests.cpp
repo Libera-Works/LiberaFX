@@ -699,8 +699,9 @@ bool FLiberaGpuBillboardReadbackTest::RunTest(const FString& parameters)
         render(state, litPixels[2], nullptr, nullptr, FMatrix44f::Identity);
     });
     FlushRenderingCommands();
-    TestTrue(TEXT("GPU billboard vertex/pixel pipeline produced framebuffer pixels"), litPixels[0] > 512);
-    TestTrue(TEXT("Connected draw Matrix rebases world-space particles and transforms the draw"), litPixels[1] > 512);
+    // A sprite 1 wide in a view 2 wide and 32 pixels across: 16 x 16. Moved by 0.75 (12 pixels), 4 columns leave the view.
+    TestEqual(TEXT("GPU billboard vertex/pixel pipeline produced framebuffer pixels"), litPixels[0], 16 * 16);
+    TestEqual(TEXT("Connected draw Matrix rebases world-space particles and transforms the draw"), litPixels[1], 12 * 16);
     TestTrue(TEXT("Translated draw Matrix moves billboard pixels to the expected side"), rightPixels > leftPixels);
     TestEqual(TEXT("Dead particles produce no framebuffer pixels"), litPixels[2], 0);
     auto sourceBounds = FBox(FVector(-1), FVector(1));
