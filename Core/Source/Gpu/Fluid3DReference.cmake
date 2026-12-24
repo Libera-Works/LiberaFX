@@ -11,7 +11,7 @@ function(liberafx_fluid3d_reference_text path out)
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${path}")
 endfunction()
 function(liberafx_fluid3d_reference shaders target)
-    foreach(shader GpuShared/LiberaMath Fluid3D/Fluid3D Fluid3DVolume/Fluid3DFire Fluid3DVolume/Fluid3DVolume Fluid3DLight/Fluid3DLighting
+    foreach(shader GpuShared/LiberaMath Fluid3D/Fluid3D Fluid3DVolume/Fluid3DRay Fluid3DVolume/Fluid3DFire Fluid3DVolume/Fluid3DVolume Fluid3DLight/Fluid3DLighting
             Fluid3DLight/Fluid3DLight GpuShared/Random GpuShared/GpuLayout.generated Fluid3DSurfaceEvents/Fluid3DSurfaceEvents)
         get_filename_component(name "${shader}" NAME)
         liberafx_fluid3d_reference_text("${shaders}/${shader}.lsl" text)
