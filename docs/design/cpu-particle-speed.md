@@ -910,6 +910,30 @@ the host offered. Three causes, three changes. No package changes, and every res
   no longer sends the block particle by particle either.
 - A number that is calculated, or that the particle does not have, still goes through the node's callback, which reports the error.
   That call cleared 2 KB for each particle; it now writes only the words of its inputs.
+- **A step is as wide as its live particles need.** More stages may now use wide blocks. A prepared pool host has storage for every
+  particle it can hold, so its few particles ran in columns for up to 1,024, each in a page of its own: small effects in a pool of
+  200 took 9 to 15 % longer. The thread keeps the columns of each width up to the widest, made together, and a step takes the
+  narrowest that holds the live particles (`stepWidthIndexOf`). A gap between the columns, against shared cache sets, did not help.
+
+The swarm in ms per frame, median of 9 under the measure lock; at 1,024 particles a block it has work for 4 threads:
+
+| Threads | Before | What a node reads | And columns | |
+| --- | --- | --- | --- | --- |
+| 1 | 2.742 | 2.578 | 1.201 | −56 % |
+| 4 | 2.763 | 0.721 | 0.335 | −88 % |
+| 8 | 2.812 | 0.718 | 0.347 | −88 % |
+
+Small effects in a pool of 200, against the build before, without the last change and with it. These are rough: a busy machine, no
+measure lock, and a second copy of one build can differ by more than 10 %. The quiet measurement is still to be done.
+
+| Package | Without | With (one or two runs) |
+| --- | --- | --- |
+| ReferenceAura | +9 to +12 % | −2 %, +8 % |
+| ReferenceBeam | +11 % | +1 % |
+| ReferenceFire | +12 % | −3 % |
+| ReferenceTrail | −1 to +10 % | −10 %, −4 % |
+| HitFlash | −7 to +2 % | −6 %, −3 % |
+| HitMarkBasic | −7 % | −11 % |
 
 Tests: `CpuOwn-values` and `CpuOwn-late-error` (Move fails for particle 40 after the writes) against the interpreter on 1, 2 and 8 lanes.
 
