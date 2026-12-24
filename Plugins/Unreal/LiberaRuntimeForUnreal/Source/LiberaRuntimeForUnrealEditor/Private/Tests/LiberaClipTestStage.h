@@ -148,12 +148,12 @@ struct FStage
         Body->RegisterComponent();
     }
 
-    void Step(int32 count = 1)
+    void Step(int32 count = 1, float seconds = kLbStep)
     {
         for (auto index = 0; index < count; ++index)
         {
             ++GFrameCounter; // a tick function runs once per engine frame
-            World->Tick(LEVELTICK_All, kLbStep);
+            World->Tick(LEVELTICK_All, seconds);
             World->SendAllEndOfFrameUpdates();
         }
     }

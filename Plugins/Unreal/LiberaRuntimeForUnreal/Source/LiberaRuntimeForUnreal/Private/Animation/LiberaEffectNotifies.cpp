@@ -100,7 +100,7 @@ void ULiberaEffectNotify::PostEditChangeProperty(FPropertyChangedEvent& Event)
 
 void ULiberaEffectNotify::Spawn(USkeletalMeshComponent* Mesh, UAnimSequenceBase* Animation, UAnimMontage* Montage) const
 {
-    auto* clips = ULiberaClipSubsystem::Of(Mesh);
+    auto* clips = ULiberaClipSubsystem::IsMovedByHand(Mesh) ? nullptr : ULiberaClipSubsystem::Of(Mesh);
     auto* effect = clips ? clips->Spawn(Mesh, Animation, Package, Place) : nullptr;
     if (!effect) return;
     FLiberaClipBegin begin;

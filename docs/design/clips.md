@@ -160,8 +160,15 @@ frame are what the clips see of it. Animation budgeting, which is a plugin of th
 
 ### Preview in the animation editor
 
-Playing works like any notify. While scrubbing, notifies do not follow the time [assumed]. Showing the right picture at a
-time needs replay from the start of the range, which is #76. It is a later step.
+Playing works like any notify. While the time is moved by hand, the notifies that the engine sends play nothing, and the
+subsystem shows the picture of the time itself (`LiberaClipPreview.cpp`), only in the world of an editor's preview:
+
+- Every Libera notify that has begun by then gets its effect, on by the difference when the time goes on, from its start
+  again when it goes back. After the end of its range a timed one is finished.
+- A longer way goes in steps of 1/30 s, and the mesh takes the pose of each step, so that a trail has the path of the sword.
+- Notifies of the sequences inside a montage or a composite are shown too, except those of a segment that plays backwards.
+- When the animation plays on, a range that has begun keeps its effect.
+- The project's functions run here, as they do when the animation editor plays.
 
 ### Starting in the middle
 

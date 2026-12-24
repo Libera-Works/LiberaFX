@@ -151,8 +151,12 @@ ULiberaEffectComponent* ULiberaClipSubsystem::Spawn(USkeletalMeshComponent* Mesh
 void ULiberaClipSubsystem::Begin(const ULiberaTimedEffectNotifyState& State, const FLiberaClipMoment& Moment, float Duration)
 {
     using namespace LiberaClipSubsystem_detail;
-    if (TakeUp(State, Moment)) return;
-    auto* effect = Spawn(Moment.Mesh, Moment.Animation, State.Package, State.Place);
+    if (IsMovedByHand(Moment.Mesh) || TakeUp(State, Moment)) return;
+    ULiberaEffectComponent* shown = nullptr;
+#if WITH_EDITOR
+    shown = TakeShown(State, Moment.Mesh); // it goes on from the picture that the editor showed
+#endif
+    auto* effect = shown ? shown : Spawn(Moment.Mesh, Moment.Animation, State.Package, State.Place);
     if (!effect) return;
     FPlay play;
     play.State = &State;
@@ -185,6 +189,7 @@ void ULiberaClipSubsystem::Begin(const ULiberaTimedEffectNotifyState& State, con
         player->OnMontageBlendingOut.AddUniqueDynamic(this, &ULiberaClipSubsystem::MontageBlendsOut);
     }
     Plays.Add(play);
+    if (shown) return; // the project's function has seen it
 
     FLiberaClipBegin begin;
     begin.Mesh = Moment.Mesh;
@@ -253,7 +258,15 @@ int32 ULiberaClipSubsystem::Find(const ULiberaTimedEffectNotifyState& State, con
 void ULiberaClipSubsystem::Move(const ULiberaTimedEffectNotifyState& State, const FLiberaClipMoment& Moment)
 {
     const auto index = Find(State, Moment);
-    if (index == INDEX_NONE) return;
+    if (index == INDEX_NONE)
+    {
+#if WITH_EDITOR
+        // The range began while the time was moved by hand, so the engine does not begin it again.
+        const auto waits = Shown.ContainsByPredicate([&](const FShown& item) { return item.Notify == &State && item.Mesh == Moment.Mesh; });
+        if (waits && Moment.Event) Begin(State, Moment, Moment.Event->GetDuration());
+#endif
+        return;
+    }
     // After a jump the time is outside the range. How far the effect came stays as it was.
     auto& play = Plays[index];
     if (play.MontageInstance == INDEX_NONE) Observe(play, play.Last); // the range went on after it, so it was inside
@@ -402,9 +415,31 @@ void ULiberaClipSubsystem::StopListening(UAnimInstance* Player)
     Player->OnMontageBlendingOut.RemoveDynamic(this, &ULiberaClipSubsystem::MontageBlendsOut);
 }
 
+bool ULiberaClipSubsystem::IsMovedByHand(const USkeletalMeshComponent* Mesh)
+{
+#if WITH_EDITOR
+    const auto* world = Mesh ? Mesh->GetWorld() : nullptr;
+    auto* player = world && world->WorldType == EWorldType::EditorPreview ? Mesh->GetSingleNodeInstance() : nullptr;
+    return player && !player->IsPlaying() && Cast<UAnimSequenceBase>(player->GetCurrentAsset());
+#else
+    return false;
+#endif
+}
+
+bool ULiberaClipSubsystem::IsTickable() const
+{
+#if WITH_EDITOR
+    if (const auto* world = GetWorld(); world && world->WorldType == EWorldType::EditorPreview) return true;
+#endif
+    return Spawned.Num() > 0 || Plays.Num() > 0;
+}
+
 void ULiberaClipSubsystem::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
+#if WITH_EDITOR
+    ShowStanding();
+#endif
     // Ends that the engine did not send, or that waited for a Begin that did not come.
     for (auto index = Plays.Num() - 1; index >= 0; index = FMath::Min(index, Plays.Num()) - 1)
     {

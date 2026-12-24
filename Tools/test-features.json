@@ -1831,7 +1831,7 @@
       "tests": {
         "godot": ["clip_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaClipVerification.Run"],
-        "unreal": ["Libera.Runtime.Clips", "Libera.Runtime.ClipCases", "Libera.Runtime.ClipFrame", "Libera.Runtime.ClipPlayInEditor", "Libera.Runtime.ClipSample", "Libera.Runtime.ClipSampleShipped", "Libera.Runtime.SequencerTrack"]
+        "unreal": ["Libera.Runtime.Clips", "Libera.Runtime.ClipCases", "Libera.Runtime.ClipFrame", "Libera.Runtime.ClipPlayInEditor", "Libera.Editor.ClipPreview", "Libera.Runtime.ClipSample", "Libera.Runtime.ClipSampleShipped", "Libera.Runtime.SequencerTrack"]
       },
       "smoke": {
         "godot": ["clip_smoke"],

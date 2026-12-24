@@ -137,6 +137,8 @@ Add a notify to an Animation Sequence or a Montage:
 | **Location**, **Rotation**, **Scale** | The place relative to the socket. |
 | **Remove at Once at the End** (Timed) | At the end of the range nothing of the effect is left. Off: it finishes. |
 
+In the animation editor the effects show the time of the timeline, also when you move it by hand or go back.
+
 Each play gets a component of its own, which is removed when the effect is over. An effect that never ends by itself stays with **Libera Effect**, so use the timed one for it.
 
 On a dedicated server the notify plays too. To leave it out there, turn off **Trigger on Dedicated Server** of the notify.

@@ -13,6 +13,8 @@ struct FLiberaClipTestLog
     TArray<FLiberaClipEnd> Ends;
     TArray<ELiberaEffectState> StatesAtEnd;
     bool bEndsItself = false;
+    TWeakObjectPtr<ULiberaEffectComponent> Effect;
+    TArray<FVector> Places; // of the effect: at its start, and after each move
 
     static FLiberaClipTestLog& Get()
     {
@@ -30,6 +32,13 @@ public:
     {
         ++FLiberaClipTestLog::Get().Begins;
         FLiberaClipTestLog::Get().Offset = Begin.Offset;
+        FLiberaClipTestLog::Get().Effect = Effect;
+        FLiberaClipTestLog::Get().Places = {Effect->GetComponentLocation()};
+        Effect->TransformUpdated.AddLambda([](USceneComponent* moved, EUpdateTransformFlags, ETeleportType)
+        {
+            auto& log = FLiberaClipTestLog::Get();
+            if (moved == log.Effect && !log.Places.Last().Equals(moved->GetComponentLocation(), 1e-3)) log.Places.Add(moved->GetComponentLocation());
+        });
     }
 
     virtual bool OnEffectEnding_Implementation(ULiberaEffectComponent* Effect, const FLiberaClipEnd& End) const override

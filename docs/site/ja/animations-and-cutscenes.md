@@ -137,6 +137,8 @@ public sealed class CancelledClip : LiberaFxEffectClip
 | **Location**、**Rotation**、**Scale** | ソケットからの相対的な位置・回転・大きさ。 |
 | **Remove at Once at the End**（Timed のみ） | 範囲の終わりでエフェクトをすぐに消します。オフのときは Finish します。 |
 
+アニメーションエディターでは、エフェクトはタイムラインの時間の絵を表示します。時間を手で動かしたときや、戻したときも同じです。
+
 再生のたびに専用のコンポーネントが作られ、エフェクトが終わると取り除かれます。自分では終わらないエフェクトを **Libera Effect** で出すと残り続けるので、その場合は Timed を使ってください。
 
 専用サーバーでも通知は再生されます。サーバーで出したくないときは、通知の **Trigger on Dedicated Server** をオフにします。

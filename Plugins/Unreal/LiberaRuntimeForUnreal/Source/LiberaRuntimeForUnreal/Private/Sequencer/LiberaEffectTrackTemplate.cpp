@@ -5,12 +5,12 @@
 #include "Evaluation/MovieSceneExecutionTokens.h"
 #include "GameFramework/Actor.h"
 #include "IMovieScenePlayer.h"
+#include "Animation/LiberaClipStep.h"
 #include "LiberaEffectComponent.h"
 #include "MovieSceneTimeHelpers.h"
 
 namespace LiberaEffectTrackDetail
 {
-constexpr double LongestPreviewStep = 1.0 / 30;
 constexpr double Tolerance = 1e-4;
 
 // One section while it plays one effect.
@@ -96,11 +96,8 @@ void Show(ULiberaEffectComponent& Effect, TSharedRef<double> Shown, double Secon
     }
     while (IsValid(&Effect) && Seconds - *Shown > Tolerance)
     {
-        // Not the effect's own time: with Fixed Step it stays for a frame that is shorter than a step, but the frame counts.
-        const auto Before = Effect.GetSteppedSeconds();
-        Effect.TickComponent(static_cast<float>(FMath::Min(Seconds - *Shown, LongestPreviewStep)), LEVELTICK_All, nullptr);
-        const auto Stepped = Effect.GetSteppedSeconds() - Before;
-        if (Stepped <= 0) break; // it has finished, or waits for a library or for poses
+        const auto Stepped = LiberaClipStep::Step(Effect, FMath::Min(Seconds - *Shown, LiberaClipStep::kLbLongest));
+        if (Stepped <= 0) break;
         *Shown += Stepped;
     }
 }
