@@ -375,10 +375,10 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     bool bPooled = false;
     std::atomic<uint32> StepsRecorded{0}; // #296: simulation steps recorded (render thread); tests compare it with the steps given
     liberafx::gpu_batch::Fallback BatchFallback = liberafx::gpu_batch::Fallback::Disabled;
-    // #108: the constraint solver (LiberaGpuConstraints.h) and the absolute spawn count it binds ids from.
-    FLiberaGpuConstraints Constraints;
+    // #108, #469: the Constraints in the order they run (LiberaGpuConstraints.h) and the absolute spawn count it binds ids from.
+    TArray<FLiberaGpuConstraints> Constraints;
     uint32 ConstraintSpawnTotal = 0;
-    // #193: the solver's persistent Links buffer (4 + 9 x capacity words), filled after each step's topology builds.
+    // #193: the solver's persistent Links buffer (4 + 9 x capacity words), filled before each Constraint.
     TRefCountPtr<FRDGPooledBuffer> ConstraintLinks;
     // Constructed once, never reassigned. GT cancellation must not read the
     // render-thread-selected ParticleResources (future adoption can replace it).
@@ -487,7 +487,9 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     bool bBlendsRender = false;
     float TopologyTime = 0; // the time of the last step that built or advanced the topologies
     // Every topology's passes of one stage, at the Draw Matrices of now (LiberaGpuParticleBlend.cpp).
-    void AddTopologyPasses(FRDGBuilder& graph, FRDGBufferRef particles, FRDGBufferRef drawn, float time, ELiberaGpuTopologyStage stage);
+    // linkGroup: the link topologies that are built behind that many Constraints (#469); INDEX_NONE: all the other topologies.
+    void AddTopologyPasses(FRDGBuilder& graph, FRDGBufferRef particles, FRDGBufferRef drawn, float time, ELiberaGpuTopologyStage stage,
+        int32 linkGroup = INDEX_NONE);
 
     // Private command-recording boundary, not a selectable playback mode.
     // Records a ParticleState receipt, NOT active-owner replacement, draw or CPU commit.

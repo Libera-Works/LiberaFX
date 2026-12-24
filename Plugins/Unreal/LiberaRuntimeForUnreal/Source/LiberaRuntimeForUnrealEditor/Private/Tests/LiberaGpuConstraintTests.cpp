@@ -19,16 +19,18 @@
 // Constraint System on GPU particles (#108, #193, docs/design/constraints.md) on a real RHI. The fixtures
 // (`CommentImageSmokeTests --gpu-constraint-fixtures <new dir>`, GpuConstraintSamples in LiberaFx.Converter.Gpu) spawn
 // every particle in one burst (slot = spawn id) and step at 1/60 s through LiberaGpuConstraint.usf, their links from
-// the particle's Topology Graph (link topology draws: the topology built at the end of a step links the next):
+// the particle's Topology Graph (link topology draws, built in the step they link):
 //   gpu-constraint-rope:  4 strands of 8 along +X (0.1 apart, strands 0.5 apart in Z), the first of each pinned,
 //                         gravity, a Chain broken past 0.2; after 120 steps the pins are where they spawned, every
 //                         link is within 8% of 0.1 and the free ends hang below -0.3.
 //   gpu-constraint-cloth: 8 x 8 Custom Topology grid with bend in the XY plane, top row pinned; links within 12%
 //                         after 120 steps.
-//   gpu-constraint-break: 4 pairs, linked from step 2, the second of each pushed +X at 6 m/s from step 3; the link
+//   gpu-constraint-break: 4 pairs, linked from their birth, the second of each pushed +X at 6 m/s from step 3; the link
 //                         breaks in step 3 and after 11 steps the pushed particle is at x = 1.0.
 //   gpu-constraint-ball:  a rope of 8 pinned at particle 0 falls over a Sphere shape at (0.2, -0.3, 0), radius 0.15, with
 //                         Collide radius 0.02; after 120 steps it lies on it and its links are within 8%.
+//   gpu-constraint-two:   the rope of -ball with a second Topology and Constraint below the first, whose Plane shape is a floor at
+//                         y = -0.4; after 120 steps the end lies on it and the links are within 10%.
 // The managed twin in Converter/Gpu.Tests/ConstraintTests.cs computes the same numbers.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuConstraintTest, "Libera.Runtime.GpuConstraints",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -212,6 +214,25 @@ bool FLiberaGpuConstraintTest::RunTest(const FString &)
         TestTrue(TEXT("Ball pin stays put"), FVector3f::Distance(position(particles, 0), FVector3f(0, 0, 0)) < 1e-4f);
         TestTrue(FString::Printf(TEXT("The rope lies on the ball (nearest %f)"), nearest), nearest > -1e-3f && nearest < 1e-2f);
         TestTrue(FString::Printf(TEXT("Links over the ball stay within 8%% of rest (worst %.2f%%)"), worst * 100), worst < 0.08f);
+    }
+    else
+    {
+        success = false;
+    }
+    if (play(TEXT("gpu-constraint-two.lfxp"), 120, 8, particles))
+    {
+        auto worst = 0.0f;
+        auto lowest = 0.0f;
+        for (auto index = 1; index < 8; ++index)
+        {
+            lowest = FMath::Min(lowest, position(particles, index).Y);
+            worst = FMath::Max(worst, FMath::Abs(FVector3f::Distance(position(particles, index - 1), position(particles, index)) - 0.1f) / 0.1f);
+        }
+        AddInfo(FString::Printf(TEXT("two: lowest %f, end x %f, worst link %.3f%%"), lowest, position(particles, 7).X, worst * 100));
+        TestTrue(TEXT("The pin of two Constraints stays put"), FVector3f::Distance(position(particles, 0), FVector3f(0, 0, 0)) < 1e-4f);
+        TestTrue(FString::Printf(TEXT("The floor of the lower Constraint holds the end (y %f, lowest %f)"), position(particles, 7).Y, lowest),
+                 lowest > -0.4005f && position(particles, 7).Y < -0.39f);
+        TestTrue(FString::Printf(TEXT("Links of two Constraints stay within 10%% of rest (worst %.2f%%)"), worst * 100), worst < 0.1f);
     }
     else
     {

@@ -143,6 +143,8 @@ FLiberaGpuTopologyDraw TopologyDraw(const lbgpu::TopologyDraw& source)
     }
     draw.bPublishOnly = source.publishOnly;
     draw.Links = source.links;
+    draw.Constraint = source.constraint;
+    draw.Group = source.group;
     draw.LodEntry = source.target.levels;
     return draw;
 }
@@ -333,28 +335,27 @@ bool ULiberaGpuEffectAsset::ImportProgram(const liberafx::gpu_payload::Program& 
         }
         newPointSetPublishes.Add(desc);
     }
-    auto newConstraints = FLiberaGpuConstraints{};
-    if (program.constraints)
+    auto newConstraints = TArray<FLiberaGpuConstraints>{};
+    for (const auto& c : program.constraints)
     {
-        const auto& c = *program.constraints;
-        newConstraints.bEnabled = true;
-        newConstraints.Iterations = c.iterations;
-        newConstraints.Substeps = c.substeps;
-        newConstraints.Compliance = c.compliance;
-        newConstraints.BendCompliance = c.bendCompliance;
-        newConstraints.Damping = c.damping;
-        newConstraints.BreakStretch = c.breakStretch;
-        newConstraints.IdOffset = c.idOffset;
-        newConstraints.PrevOffset = c.prevOffset;
-        newConstraints.RestOffset = c.restOffset;
-        newConstraints.InvMassOffset = c.invMassOffset;
-        newConstraints.LinkOffset = c.linkOffset;
-        newConstraints.RestScaleOffset = c.restScaleOffset;
-        newConstraints.TensionOffset = c.tensionOffset;
-        newConstraints.CollideRadius = c.collideRadius;
-        newConstraints.CollideFriction = c.collideFriction;
+        auto& constraint = newConstraints.AddDefaulted_GetRef();
+        constraint.Iterations = c.iterations;
+        constraint.Substeps = c.substeps;
+        constraint.Compliance = c.compliance;
+        constraint.BendCompliance = c.bendCompliance;
+        constraint.Damping = c.damping;
+        constraint.BreakStretch = c.breakStretch;
+        constraint.IdOffset = c.idOffset;
+        constraint.PrevOffset = c.prevOffset;
+        constraint.RestOffset = c.restOffset;
+        constraint.InvMassOffset = c.invMassOffset;
+        constraint.LinkOffset = c.linkOffset;
+        constraint.RestScaleOffset = c.restScaleOffset;
+        constraint.TensionOffset = c.tensionOffset;
+        constraint.CollideRadius = c.collideRadius;
+        constraint.CollideFriction = c.collideFriction;
         for (auto index = 0u; index < c.shapeCount * 2; ++index)
-            newConstraints.Shapes.Emplace(c.shapes[index * 4], c.shapes[index * 4 + 1], c.shapes[index * 4 + 2], c.shapes[index * 4 + 3]);
+            constraint.Shapes.Emplace(c.shapes[index * 4], c.shapes[index * 4 + 1], c.shapes[index * 4 + 2], c.shapes[index * 4 + 3]);
     }
     Capacity = static_cast<int32>(program.capacity);
     BatchFallback = liberafx::gpu_batch::programFallback(program); // #274
@@ -371,7 +372,7 @@ bool ULiberaGpuEffectAsset::ImportProgram(const liberafx::gpu_payload::Program& 
     PointSetPublishes = MoveTemp(newPointSetPublishes);
     EventSpawnSet = program.eventSpawn ? program.eventSpawn->set : 0u; // #212
     EventSpawnPerEvent = program.eventSpawn ? program.eventSpawn->perEvent : 0u;
-    Constraints = newConstraints;
+    Constraints = MoveTemp(newConstraints);
     error.Reset();
     return true;
 }

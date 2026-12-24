@@ -33,7 +33,7 @@ bool CanJoin(const FLiberaGpuState& state)
     return state.BatchFallback == liberafx::gpu_batch::Fallback::None && !state.bFluid2D && !state.Volume &&
         state.Capacity > 0 && owner.PoolSlot && owner.Registers && !owner.PhysicalBudget &&
         !owner.bWriteSealed && !owner.ExecutionTrace && !state.Programs.IsEmpty() &&
-        state.Programs.Num() == state.Kernels.Num() && !state.Constraints.bEnabled && state.Topologies.IsEmpty() &&
+        state.Programs.Num() == state.Kernels.Num() && state.Constraints.IsEmpty() && state.Topologies.IsEmpty() &&
         !state.FieldReadback && state.ParticleFields.IsEmpty() && state.EventSpawnPerEvent == 0 && !state.RecordsEvents();
 }
 

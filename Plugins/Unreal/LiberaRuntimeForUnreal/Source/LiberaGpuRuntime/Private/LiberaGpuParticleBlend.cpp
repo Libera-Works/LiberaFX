@@ -43,7 +43,7 @@ void FLiberaGpuState::CaptureRenderPrevious(FRHICommandListImmediate& commandLis
 }
 
 void FLiberaGpuState::AddTopologyPasses(FRDGBuilder& graph, FRDGBufferRef particles, FRDGBufferRef drawn, float time,
-    ELiberaGpuTopologyStage stage)
+    ELiberaGpuTopologyStage stage, int32 linkGroup)
 {
     if (Topologies.IsEmpty()) return;
     // #92: topologies are built in effect world. #286: one Draw Matrix per point, the drawer's: a Direct Draw's card
@@ -51,6 +51,8 @@ void FLiberaGpuState::AddTopologyPasses(FRDGBuilder& graph, FRDGBufferRef partic
     const auto systemDraw = EffectToHost.Inverse() * DrawTransform;
     for (auto& topology : Topologies)
     {
+        // #469: the link topologies run inside the step, before their Constraint; every other topology after it.
+        if ((topology.Draw.Links != 0 ? int32(topology.Draw.Group) : INDEX_NONE) != linkGroup) continue;
         if (topology.Draw.bPublishOnly && stage == ELiberaGpuTopologyStage::Frame) continue; // whole after its step
         topology.PointsToEffect = topology.Draw.bDirect ? topology.OwnDraw : topology.OwnDraw * systemDraw;
         AddLiberaGpuTopologyBuildPasses(graph, topology, particles, drawn, Capacity, time, stage, *ProfileName);

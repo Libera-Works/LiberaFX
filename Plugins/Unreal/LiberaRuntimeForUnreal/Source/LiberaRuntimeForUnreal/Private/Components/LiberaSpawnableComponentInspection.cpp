@@ -247,7 +247,7 @@ auto ULiberaSpawnableComponent::ReadCpuFieldBatch(FGuid containerId, int64 insta
 }
 
 auto ULiberaSpawnableComponent::ReadCpuBrokenLinks(FGuid containerId, int64 instanceId, FGuid systemId, int32 field,
-    std::vector<uint64_t>& pairs) const -> ELiberaRuntimeResult
+    uint32 constraints, std::vector<uint64_t>& pairs) const -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread()); pairs.clear();
@@ -258,7 +258,7 @@ auto ULiberaSpawnableComponent::ReadCpuBrokenLinks(FGuid containerId, int64 inst
     if (containerId.IsValid()) { scope.kind=liberafx::SpawnableScopeKind::Instance; LiberaNodeIdBytes(containerId,scope.containerId); scope.instanceId=instanceId; }
     uint8 system[16];
     LiberaNodeIdBytes(systemId,system);
-    return ToLiberaResult(NativeHost->cpuBrokenLinks(scope,system,field,pairs));
+    return ToLiberaResult(NativeHost->cpuBrokenLinks(scope,system,field,constraints,pairs));
 }
 
 auto ULiberaSpawnableComponent::ReadRibbonParticleValues(FGuid containerId, int64 instanceId,

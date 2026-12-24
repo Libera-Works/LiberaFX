@@ -729,9 +729,10 @@ public:
     // #341: the rows of particle values a CPU ribbon's Procedural Material and Render Graph read (ribbon_adapter::readRibbonParticleValues).
     ELiberaRuntimeResult ReadRibbonParticleValues(FGuid containerId, int64 instanceId, const liberafx::ribbon_adapter::Definition& ribbon,
         uint32 first, float* rows, uint32 capacity, uint32& written) const;
-    // #193: the links the Constraint of a CPU system (field -1) or of a Point Set (its field source) broke: two ids a link.
+    // #193: the links the Constraints of a CPU system (field -1; which: a ribbon definition's `tear`) or the one of a Point
+    // Set (its field source) broke: two ids a link.
     ELiberaRuntimeResult ReadCpuBrokenLinks(FGuid containerId, int64 instanceId, FGuid systemId, int32 field,
-        std::vector<uint64_t>& pairs) const;
+        uint32 constraints, std::vector<uint64_t>& pairs) const;
     // #192: Point Set `index` of the scope as it is now (effect space; the copy shares its data), for a Procedural Model;
     // NotReady while it has no points.
     ELiberaRuntimeResult ReadPointSet(FGuid containerId, int64 instanceId, SIZE_T index, liberafx::point_set::PointSet& set) const;

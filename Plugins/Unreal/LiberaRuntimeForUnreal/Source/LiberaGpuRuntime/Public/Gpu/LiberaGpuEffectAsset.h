@@ -227,16 +227,15 @@ struct FLiberaGpuPointSetPublishDesc
     UPROPERTY() uint32 Events = 0;
 };
 
-// #108, #193: the program's constraint solver (metadata.constraints, docs/design/constraints.md). The runtime
-// dispatches LiberaGpuConstraint.usf: Begin after Spawn, then Solve Substeps x Iterations times and Finish after
-// Update; after the topology builds, Reset / Gather (each link topology draw, Links != 0) / Link fill the link slots
-// for the next step. Offsets count custom words (CustomData, the custom float stride per particle); RestScaleOffset
-// and TensionOffset are 0xffffffff when the program has no such attribute.
+// #108, #193, #469: one Constraint of the program (metadata.constraints, docs/design/constraint-domain.md), in the order they
+// run. The runtime dispatches LiberaGpuConstraint.usf (LiberaGpuConstraints.h): Begin after Spawn, then for each Constraint its links
+// (Reset / Gather of each link topology draw that names it / Link) and Solve Substeps x Iterations times and Finish; the first
+// one's links before Update. Offsets count custom words (CustomData, the custom float stride per particle): LinkOffset and
+// RestOffset are the Constraint's own; RestScaleOffset and TensionOffset are 0xffffffff when the program has no such attribute.
 USTRUCT()
 struct FLiberaGpuConstraints
 {
     GENERATED_BODY()
-    UPROPERTY() bool bEnabled = false;
     UPROPERTY() uint32 Iterations = 8;
     UPROPERTY() uint32 Substeps = 1;
     UPROPERTY() float Compliance = 0;
@@ -255,7 +254,7 @@ struct FLiberaGpuConstraints
     UPROPERTY() float CollideFriction = 0;
     // Constraint Shapes, two a shape: center and kind (0 Plane, 1 Sphere, 2 Box; + 4 inside), then the size.
     UPROPERTY() TArray<FVector4f> Shapes;
-    uint32 Passes() const { return bEnabled ? Iterations * Substeps : 0u; }
+    uint32 Passes() const { return Iterations * Substeps; }
 };
 
 // Fluid Field (docs/design/field-kinds.md §7.1): a tagged Fluid 2D / 3D's coarse grid for Collect Libera
@@ -349,6 +348,9 @@ struct FLiberaGpuTopologyDraw
     UPROPERTY() bool bPublishOnly = false;
     // #193: a Constraint Solver link topology (publish-only): 1 Stretch, 2 Bend. Built with the identify bit.
     UPROPERTY() uint32 Links = 0;
+    // #469: of one, the Constraint it feeds, and the number of Constraints that run before it is built (0: before Update).
+    UPROPERTY() uint32 Constraint = 0;
+    UPROPERTY() uint32 Group = 0;
     // #181, #341: a material on the card's Material pin: the spawnable component draws the strips as a surface with it
     // (ULiberaGpuEffectRuntime::WriteTopologySurface) and the strip pass skips it. Otherwise the strip pass draws it white.
     UPROPERTY() bool bSurface = false;
@@ -429,7 +431,7 @@ public:
     // #212: K children per event of the Event Points set at scope index GetEventSpawnSet(), on the GPU (0: none).
     uint32 GetEventSpawnSet() const { return EventSpawnSet; }
     uint32 GetEventSpawnPerEvent() const { return EventSpawnPerEvent; }
-    const FLiberaGpuConstraints& GetConstraints() const { return Constraints; }
+    const TArray<FLiberaGpuConstraints>& GetConstraints() const { return Constraints; }
     const FString& GetContentHash() const { return ContentHash; }
 
 #if WITH_EDITORONLY_DATA
@@ -480,5 +482,5 @@ private:
     uint32 EventSpawnPerEvent = 0;
 
     UPROPERTY()
-    FLiberaGpuConstraints Constraints;
+    TArray<FLiberaGpuConstraints> Constraints;
 };
