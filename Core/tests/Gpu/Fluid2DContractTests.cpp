@@ -1,11 +1,13 @@
 #include "liberafx/engine/Fields/LbFluid2D.h"
 
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <iostream>
 #include <limits>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 namespace liberafx::tests {
@@ -50,6 +52,32 @@ auto verifyFluidContract(const char* fixture) -> void
         frame.stepDelta <= settings.maximumStep &&
         std::abs(frame.discardedDelta + frame.stepDelta * frame.substeps - 2) < 0.000001,
         "Fluid frame budget mismatch.");
+    // Water loses no time while its steps can get longer. The side-view preset: 128 x 128 cells on 1 m, 4 m/s, so the wanted step is 0.39 ms and
+    // 32 of them are 12.5 ms; the longest is 1.38 ms. Shallow water: 256 x 256 cells on 10 m, twice its 0.76 ms.
+    auto pool = Fluid2DSettings{};
+    pool.maximumSubsteps = 32;
+    pool.maximumWaterSpeed = 4;
+    pool.gravity = 9.81f;
+    for (const auto model : {1u, 2u})
+    {
+        pool.model = model;
+        pool.width = pool.height = model == 1 ? 128 : 256;
+        pool.initialWaterDepth = model == 1 ? .35f : .25f;
+        pool.domainWidth = pool.domainHeight = model == 1 ? 1.0f : 10.0f;
+        const auto cells = static_cast<double>(pool.width) / pool.domainWidth;
+        const auto speed = model == 1 ? 4 * std::sqrt(2.0) : 2 * (4 + std::sqrt(9.81 * .25 * 16));
+        for (const auto rate : {120, 60, 30, 24})
+        {
+            const auto delta = 1.0 / rate;
+            requireFluid(makeFluid2DFrame(pool, delta, frame) && frame.discardedDelta == 0 && frame.substeps <= pool.maximumSubsteps &&
+                std::abs(frame.substeps * static_cast<double>(frame.stepDelta) - delta) < 1e-8,
+                ("Water of model " + std::to_string(model) + " loses time at " + std::to_string(rate) + " frames per second.").c_str());
+            requireFluid(rate < 120 || frame.stepDelta <= maximumStableFluid2DStep(pool) * 1.000001, "Water steps are longer than the frame needs.");
+            requireFluid(frame.stepDelta * speed * cells <= 1.000001, "More water leaves a cell in one step than it has.");
+        }
+        requireFluid(makeFluid2DFrame(pool, 1, frame) && frame.substeps == 32 && frame.discardedDelta > .9 && frame.stepDelta * speed * cells <= 1.000001,
+            "A hitch still has a budget.");
+    }
     requireFluid(!makeFluid2DFrame(settings, -1, frame) &&
         !makeFluid2DFrame(settings, std::numeric_limits<double>::quiet_NaN(), frame),
         "Invalid fluid delta accepted.");

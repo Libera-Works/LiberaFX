@@ -19,8 +19,8 @@ Each frame the engine calls the effect with two numbers:
 Effect time is built from the change in **time**, multiplied by the effect's
 time scale. Nothing in the runtime caps a long frame: a one-second hitch is one
 one-second step. Fluids split a long frame into equal substeps up to their
-substep limit and drop the rest. The water of a Fluid 3D first takes longer
-substeps, so it keeps its speed at 30 frames per second. An effect with a
+substep limit and drop the rest. Water first takes longer
+substeps, so it keeps its speed at 30 frames per second with the settings of the presets. An effect with a
 [fixed step](#fixed-step) instead runs whole steps of its own length.
 
 ### When the first particles appear {#start-step}

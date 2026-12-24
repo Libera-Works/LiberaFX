@@ -134,6 +134,10 @@ public static class Fluid3DTests
         var pool = Fluid3DPresets.Create(Fluid3DModel.Water, 32);
         Require(Fluid3DCompiler.Frame(pool, 1.0 / 30) is { Substeps: 16, DiscardedDelta: 0 }, "Water at 30 frames per second loses time.");
         Require(Math.Abs(Fluid3DCompiler.Frame(pool, 1).DiscardedDelta - (1 - 16.0 / 128)) < 1e-6, "A hitch still has a budget.");
+        // The flat water, as Fluid2DContractTests.cpp.
+        foreach (var flat in new[] { Fluid2DPresets.Create(Fluid2DModel.FreeSurface), Fluid2DPresets.Create(Fluid2DModel.ShallowWater, 256, 256) })
+            Require(Fluid2DCompiler.Frame(flat, 1.0 / 30) is { Substeps: 32, DiscardedDelta: 0 } && Fluid2DCompiler.Frame(flat, 1).DiscardedDelta > .9,
+                flat.Model + " at 30 frames per second loses time.");
 
         // Layouts.
         var constants = Fluid3DCompiler.Constants(settings, .01f, 5);

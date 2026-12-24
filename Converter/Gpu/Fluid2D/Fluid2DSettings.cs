@@ -237,7 +237,7 @@ public static class Fluid2DCompiler
             return new(0, 0, 0);
         }
         var maximumStep = MaximumStableStep(settings);
-        var duration = Math.Min(delta, maximumStep * settings.MaximumSubsteps);
+        var duration = Math.Min(delta, LongestStep(settings) * settings.MaximumSubsteps);
         // #144 stage 5: a delta a tick above the maximum step (tick-grid frame times) does not add a substep.
         var substeps = (uint)Math.Clamp(Math.Ceiling(duration / maximumStep - StepTolerance), 1, settings.MaximumSubsteps);
         return new(substeps, (float)(duration / substeps), delta - duration);
@@ -252,6 +252,16 @@ public static class Fluid2DCompiler
             speed += Math.Sqrt((settings.Gravity ?? 9.81f) * (settings.InitialWaterDepth ?? .25f) * 16);
         // Two-dimensional CFL bound; all water kernels bound their velocity by this speed.
         return Math.Min(step, .4 / (speed * (settings.Width / (double)settings.DomainWidth + settings.Height / (double)settings.DomainHeight)));
+    }
+
+    // As longestFluid2DStep (LbFluid2D.h): a frame over the budget takes longer steps before it loses time.
+    private static double LongestStep(Fluid2DSettings settings)
+    {
+        var step = MaximumStableStep(settings);
+        if (settings.Model is not (Fluid2DModel.FreeSurface or Fluid2DModel.ShallowWater)) return step;
+        var (x, y) = (settings.Width / (double)settings.DomainWidth, settings.Height / (double)settings.DomainHeight);
+        var longest = settings.Model == Fluid2DModel.ShallowWater ? step * 2 : 1 / ((settings.MaximumWaterSpeed ?? 4) * Math.Sqrt(x * x + y * y));
+        return Math.Min(settings.MaximumStep, Math.Max(step, longest));
     }
 
     /// <summary>One substep, with versioned field contents and an explicit visualization consumer.</summary>

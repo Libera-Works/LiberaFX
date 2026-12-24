@@ -238,6 +238,19 @@ inline auto maximumStableFluid2DStep(const Fluid2DSettings& settings) noexcept -
         settings.height / static_cast<double>(settings.domainHeight))));
 }
 
+// Water takes the step above while the frame's budget lasts. A longer frame takes longer steps instead of losing time, up to the
+// limit of its transport. Side-view water moves amounts through the sides of the cells: no cell may send out more than it has in one
+// step, and the fastest water leaves a cell soonest along its diagonal. Shallow water adds waves to that: twice the step above is
+// 0.8 of what its scheme allows.
+inline auto longestFluid2DStep(const Fluid2DSettings& settings) noexcept -> double
+{
+    const auto step = maximumStableFluid2DStep(settings);
+    if (settings.model != 1 && settings.model != 2) return step;
+    const auto longest = settings.model == 2 ? step * 2 : 1 / (settings.maximumWaterSpeed *
+        std::hypot(settings.width / static_cast<double>(settings.domainWidth), settings.height / static_cast<double>(settings.domainHeight)));
+    return std::min(static_cast<double>(settings.maximumStep), std::max(step, longest));
+}
+
 // #144 stage 5: frame deltas are differences of tick-grid times, so one equal to the maximum step can come out a tick
 // (about 1.4 ns) above it; a relative excess below this does not add a substep.
 inline constexpr double kLbFluid2DStepTolerance = 1e-6;
@@ -252,7 +265,7 @@ inline auto makeFluid2DFrame(const Fluid2DSettings& settings, double delta, Flui
     if (delta > 0)
     {
         const auto step = maximumStableFluid2DStep(settings);
-        const auto duration = std::min(delta, step * settings.maximumSubsteps);
+        const auto duration = std::min(delta, longestFluid2DStep(settings) * settings.maximumSubsteps);
         frame.substeps = static_cast<std::uint32_t>(std::clamp(std::ceil(duration / step - kLbFluid2DStepTolerance),
             1.0, static_cast<double>(settings.maximumSubsteps)));
         frame.stepDelta = static_cast<float>(duration / frame.substeps);
