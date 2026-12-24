@@ -50,7 +50,7 @@ enum Binding : int { Lights, SceneDepth, SceneNormal, Picture, SmallNormal, Sum 
 struct Constants final { // FakeLight.shader.json, constants
     float screen[4], small[4], unproject[4], depthRead[4], options[4];
 };
-static_assert(sizeof(Constants) == 80);
+static_assert(sizeof(Constants) == 20 * sizeof(float)); // a push constant
 
 auto device() -> RD*
 {
