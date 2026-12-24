@@ -84,7 +84,7 @@ void WriteVertex(uint i, uint instance, uint vertex, float3 p, float3 n)
         float3 c0 = cross(m[1], m[2]);
         float3 c1 = cross(m[2], m[0]);
         float3 c2 = cross(m[0], m[1]);
-        float3 normal = side * (c0 * n.x + c1 * n.y + c2 * n.z);
+        float3 normal = side * float3(dot(c0, n), dot(c1, n), dot(c2, n)); // c0 to c2 are its rows
         float length2 = dot(normal, normal);
         normal = length2 > 0.0 ? normal * rsqrt(length2) : float3(0.0, 0.0, 0.0);
         uint stride = _FrameMode == 2u ? 28u : 12u;
