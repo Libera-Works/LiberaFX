@@ -151,24 +151,22 @@
             <TextBlock Classes="editor-warning" Text="{Binding PreviewWarning}" TextTrimming="CharacterEllipsis"
                        ToolTip.Tip="{Binding PreviewWarning}"
                        IsVisible="{Binding PreviewWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                    <viewsTimeline:PlaybackTransport ShowFrameTools="True" DataContext="{Binding Playback}" />
-                    <Border Classes="editor-toolbar-group" Padding="4,2">
-                        <viewsControls:IconButton Classes="editor-tool" Icon="Reset"
-                                          Command="{Binding ForceRefreshPreviewCommand}"
-                                          ToolTip.Tip="{DynamicResource Text.Editor.RefreshPreviewTip}"
-                                          AutomationProperties.Name="{DynamicResource Text.Editor.RefreshPreview}" />
-                    </Border>
-                </StackPanel>
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                    <TextBlock Classes="editor-label" VerticalAlignment="Center" Text="{Binding FileStatus}" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Classes="editor-label" VerticalAlignment="Center" Text="{Binding WindowLayouts.Status}"
-                               IsVisible="{Binding WindowLayouts.Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                               TextTrimming="CharacterEllipsis" />
-                </StackPanel>
-                <Button Grid.Column="2" Classes="editor-tool" Content="{Binding PreviewConnectionSummary}"
-                        Tag="PreviewConnections" Click="OnDockPanelClick" Padding="8,4" />
+            <!-- The tools have the whole width, and go on in a second row when the window is narrow. -->
+            <viewsTimeline:PlaybackTransport ShowFrameTools="True" DataContext="{Binding Playback}" />
+            <!-- #478: a line of its own. Beside the tools nothing was left for the texts in a window 1440 wide. -->
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="12">
+                <TextBlock x:Name="FileStatusText" Classes="editor-label" VerticalAlignment="Center" Text="{Binding FileStatus}"
+                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FileStatus}" />
+                <TextBlock x:Name="WindowLayoutStatusText" Grid.Column="1" Classes="editor-label" VerticalAlignment="Center" MaxWidth="480"
+                           Text="{Binding WindowLayouts.Status}" ToolTip.Tip="{Binding WindowLayouts.Status}"
+                           IsVisible="{Binding WindowLayouts.Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           TextTrimming="CharacterEllipsis" />
+                <viewsControls:IconButton Grid.Column="2" Classes="editor-tool" Icon="Reset"
+                                  Command="{Binding ForceRefreshPreviewCommand}"
+                                  ToolTip.Tip="{DynamicResource Text.Editor.RefreshPreviewTip}"
+                                  AutomationProperties.Name="{DynamicResource Text.Editor.RefreshPreview}" />
+                <Button x:Name="PreviewConnectionsButton" Grid.Column="3" Classes="editor-tool" Content="{Binding PreviewConnectionSummary}"
+                        Tag="PreviewConnections" Click="OnDockPanelClick" Padding="8,4" VerticalAlignment="Center" />
             </Grid>
             </StackPanel>
         </Border>

@@ -30,6 +30,7 @@ internal static class DockLayoutTests
         VerifyTopologyRoundtrip();
         VerifyPresetsAndFailures();
         VerifyGeometryAndMenu();
+        VerifyStatusLine();
         VerifyIndependentInspectors();
         VerifyHostedWindowReopening();
     }
@@ -417,6 +418,45 @@ internal static class DockLayoutTests
         try { action(); }
         catch (InvalidDataException) { return; }
         throw new InvalidOperationException("Invalid preset data was accepted.");
+    }
+
+    /// <summary>#478: beside the playback tools nothing was left for the status texts.</summary>
+    private static void VerifyStatusLine()
+    {
+        var localization = LocalizationService.Shared;
+        var language = localization.SelectedLanguage;
+        var main = new MainViewModel();
+        var window = new MainWindow { DataContext = main, Width = 1440, Height = 900 };
+        window.Show();
+        try
+        {
+            main.WindowLayouts.Create("Status line");
+            foreach (var width in new[] { 1440, 1100 })
+            {
+                foreach (var id in new[] { "en", "ja" })
+                {
+                    localization.SelectedLanguage = localization.Languages.Single(l => l.Id == id);
+                    window.Width = width;
+                    Dispatcher.UIThread.RunJobs();
+                    window.UpdateLayout();
+                    foreach (var name in new[] { "FileStatusText", "WindowLayoutStatusText", "PreviewConnectionsButton" })
+                    {
+                        var control = window.FindControl<Control>(name)!;
+                        var left = control.TranslatePoint(default, window)!.Value.X;
+                        var words = (control as TextBlock)?.Text;
+                        Check(control.IsEffectivelyVisible && control.Bounds.Width > 40 && left >= 0 && left + control.Bounds.Width <= window.Bounds.Width &&
+                              words != "" && (control as TextBlock)?.TextLayout.TextLines.Any(line => line.HasCollapsed) != true,
+                            $"{name} cannot be read in a window {width} wide ({id}): from {left:F0}, {control.Bounds.Width:F0} wide, \"{words}\".");
+                    }
+                }
+            }
+        }
+        finally
+        {
+            localization.SelectedLanguage = language;
+            window.Close();
+            main.DisposeStorageFiles();
+        }
     }
 
     private static void VerifyGeometryAndMenu()
