@@ -633,7 +633,7 @@
       "Id": "bbcf03b5-522c-449e-ad9f-0bb20330d8e8",
       "Name": "Letters",
       "Kind": "CpuParticle",
-      "X": 349,
+      "X": 371,
       "Y": 45,
       "Curve": null,
       "ChildGraph": {
@@ -1131,7 +1131,7 @@
                   "Kind": "PointSetSample",
                   "Name": "Own point",
                   "X": 360,
-                  "Y": 396,
+                  "Y": 378,
                   "PortType": "Location",
                   "PortCategory": "Parameter",
                   "Curve": null,
@@ -2526,7 +2526,7 @@
                     {
                       "Id": "height",
                       "Type": "float",
-                      "Value": 672
+                      "Value": 685
                     }
                   ],
                   "GroupAsset": null,
@@ -3304,7 +3304,7 @@
       "Name": "Attribute Graph",
       "Kind": "AttributeLayer",
       "X": 0,
-      "Y": 290,
+      "Y": 400,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -3402,7 +3402,7 @@
       "Id": "c33adf26-9138-47e2-a69a-9944f2eea000",
       "Name": "Sample guide",
       "Kind": "Comment",
-      "X": 942,
+      "X": 964,
       "Y": 0,
       "Curve": null,
       "ChildGraph": null,
@@ -4100,7 +4100,7 @@
               "Id": "bbcf03b5-522c-449e-ad9f-0bb20330d8e8",
               "Kind": "CpuParticle",
               "Name": "Letters",
-              "X": 349,
+              "X": 371,
               "Y": 45,
               "PortType": "Float",
               "PortCategory": "Parameter",
@@ -4600,7 +4600,7 @@
                           "Kind": "PointSetSample",
                           "Name": "Own point",
                           "X": 360,
-                          "Y": 396,
+                          "Y": 378,
                           "PortType": "Location",
                           "PortCategory": "Parameter",
                           "Curve": null,
@@ -5995,7 +5995,7 @@
                             {
                               "Id": "height",
                               "Type": "float",
-                              "Value": 672
+                              "Value": 685
                             }
                           ],
                           "GroupAsset": null,
@@ -6774,7 +6774,7 @@
               "Kind": "AttributeLayer",
               "Name": "Attribute Graph",
               "X": 0,
-              "Y": 290,
+              "Y": 400,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -6875,7 +6875,7 @@
               "Id": "c33adf26-9138-47e2-a69a-9944f2eea000",
               "Kind": "Comment",
               "Name": "Sample guide",
-              "X": 942,
+              "X": 964,
               "Y": 0,
               "PortType": "Comment",
               "PortCategory": "Parameter",

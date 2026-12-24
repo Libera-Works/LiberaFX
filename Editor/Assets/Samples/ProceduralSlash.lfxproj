@@ -13,7 +13,7 @@
       "Name": "End of the effect",
       "Kind": "LifeTime",
       "X": 0,
-      "Y": 0,
+      "Y": 148,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -33,7 +33,7 @@
       "Name": "Age (seconds)",
       "Kind": "EffectAge",
       "X": 0,
-      "Y": 776,
+      "Y": 619,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [],
@@ -47,7 +47,7 @@
       "Name": "Arc",
       "Kind": "ProceduralModel",
       "X": 762,
-      "Y": 570,
+      "Y": 303,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -193,7 +193,7 @@
       "Name": "Slash material",
       "Kind": "ProceduralMaterial",
       "X": 762,
-      "Y": 710,
+      "Y": 553,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -1034,7 +1034,7 @@
       "Name": "Where the light starts",
       "Kind": "FloatFCurve",
       "X": 370,
-      "Y": 680,
+      "Y": 523,
       "Curve": {
         "Keys": [
           {
@@ -1091,7 +1091,7 @@
       "Name": "Strength",
       "Kind": "FloatFCurve",
       "X": 370,
-      "Y": 836,
+      "Y": 679,
       "Curve": {
         "Keys": [
           {
@@ -1140,7 +1140,7 @@
       "Name": "In front, tilted",
       "Kind": "Transform",
       "X": 762,
-      "Y": 267,
+      "Y": 0,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -1173,7 +1173,7 @@
       "Name": "Owner Matrix",
       "Kind": "OwnerMatrix",
       "X": 370,
-      "Y": 432,
+      "Y": 165,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [],
@@ -1187,7 +1187,7 @@
       "Name": "Slash",
       "Kind": "DirectDraw",
       "X": 1229,
-      "Y": 492,
+      "Y": 261,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -1522,7 +1522,7 @@
               "Kind": "LifeTime",
               "Name": "End of the effect",
               "X": 0,
-              "Y": 0,
+              "Y": 148,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -1545,7 +1545,7 @@
               "Kind": "EffectAge",
               "Name": "Age (seconds)",
               "X": 0,
-              "Y": 776,
+              "Y": 619,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -1562,7 +1562,7 @@
               "Kind": "ProceduralModel",
               "Name": "Arc",
               "X": 762,
-              "Y": 570,
+              "Y": 303,
               "PortType": "Model",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -1711,7 +1711,7 @@
               "Kind": "ProceduralMaterial",
               "Name": "Slash material",
               "X": 762,
-              "Y": 710,
+              "Y": 553,
               "PortType": "Material",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -2555,7 +2555,7 @@
               "Kind": "FloatFCurve",
               "Name": "Where the light starts",
               "X": 370,
-              "Y": 680,
+              "Y": 523,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": {
@@ -2615,7 +2615,7 @@
               "Kind": "FloatFCurve",
               "Name": "Strength",
               "X": 370,
-              "Y": 836,
+              "Y": 679,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": {
@@ -2667,7 +2667,7 @@
               "Kind": "Transform",
               "Name": "In front, tilted",
               "X": 762,
-              "Y": 267,
+              "Y": 0,
               "PortType": "Matrix",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -2703,7 +2703,7 @@
               "Kind": "OwnerMatrix",
               "Name": "Owner Matrix",
               "X": 370,
-              "Y": 432,
+              "Y": 165,
               "PortType": "Matrix",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -2720,7 +2720,7 @@
               "Kind": "DirectDraw",
               "Name": "Slash",
               "X": 1229,
-              "Y": 492,
+              "Y": 261,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,

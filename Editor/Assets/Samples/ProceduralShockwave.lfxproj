@@ -33,7 +33,7 @@
       "Name": "Age (seconds)",
       "Kind": "EffectAge",
       "X": 0,
-      "Y": 778,
+      "Y": 892,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [],
@@ -47,7 +47,7 @@
       "Name": "Ring",
       "Kind": "ProceduralModel",
       "X": 1070,
-      "Y": 557,
+      "Y": 539,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -193,7 +193,7 @@
       "Name": "Streaks",
       "Kind": "ProceduralTexture",
       "X": 700,
-      "Y": 622,
+      "Y": 626,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -370,7 +370,7 @@
       "Name": "Shock wave material",
       "Kind": "ProceduralMaterial",
       "X": 1070,
-      "Y": 697,
+      "Y": 789,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -1061,7 +1061,7 @@
       "Name": "How much is gone",
       "Kind": "FloatFCurve",
       "X": 700,
-      "Y": 760,
+      "Y": 874,
       "Curve": {
         "Keys": [
           {
@@ -1102,7 +1102,7 @@
       "Name": "Strength",
       "Kind": "FloatFCurve",
       "X": 700,
-      "Y": 916,
+      "Y": 1030,
       "Curve": {
         "Keys": [
           {
@@ -1143,7 +1143,7 @@
       "Name": "Width (metres)",
       "Kind": "ComposeVector3",
       "X": 700,
-      "Y": 267,
+      "Y": 271,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -1163,7 +1163,7 @@
       "Name": "Growth",
       "Kind": "FloatFCurve",
       "X": 370,
-      "Y": 306,
+      "Y": 310,
       "Curve": {
         "Keys": [
           {
@@ -1220,7 +1220,7 @@
       "Name": "Just above the ground",
       "Kind": "Transform",
       "X": 1070,
-      "Y": 285,
+      "Y": 267,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [
@@ -1244,7 +1244,7 @@
       "Name": "Owner Matrix",
       "Kind": "OwnerMatrix",
       "X": 700,
-      "Y": 484,
+      "Y": 488,
       "Curve": null,
       "ChildGraph": null,
       "Parameters": [],
@@ -1258,7 +1258,7 @@
       "Name": "Shock wave",
       "Kind": "DirectDraw",
       "X": 1537,
-      "Y": 489,
+      "Y": 508,
       "Curve": null,
       "ChildGraph": {
         "Nodes": [
@@ -1646,7 +1646,7 @@
               "Kind": "EffectAge",
               "Name": "Age (seconds)",
               "X": 0,
-              "Y": 778,
+              "Y": 892,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -1663,7 +1663,7 @@
               "Kind": "ProceduralModel",
               "Name": "Ring",
               "X": 1070,
-              "Y": 557,
+              "Y": 539,
               "PortType": "Model",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -1812,7 +1812,7 @@
               "Kind": "ProceduralTexture",
               "Name": "Streaks",
               "X": 700,
-              "Y": 622,
+              "Y": 626,
               "PortType": "ProceduralTexture",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -1992,7 +1992,7 @@
               "Kind": "ProceduralMaterial",
               "Name": "Shock wave material",
               "X": 1070,
-              "Y": 697,
+              "Y": 789,
               "PortType": "Material",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -2686,7 +2686,7 @@
               "Kind": "FloatFCurve",
               "Name": "How much is gone",
               "X": 700,
-              "Y": 760,
+              "Y": 874,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": {
@@ -2730,7 +2730,7 @@
               "Kind": "FloatFCurve",
               "Name": "Strength",
               "X": 700,
-              "Y": 916,
+              "Y": 1030,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": {
@@ -2774,7 +2774,7 @@
               "Kind": "ComposeVector3",
               "Name": "Width (metres)",
               "X": 700,
-              "Y": 267,
+              "Y": 271,
               "PortType": "FloatX3",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -2797,7 +2797,7 @@
               "Kind": "FloatFCurve",
               "Name": "Growth",
               "X": 370,
-              "Y": 306,
+              "Y": 310,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": {
@@ -2857,7 +2857,7 @@
               "Kind": "Transform",
               "Name": "Just above the ground",
               "X": 1070,
-              "Y": 285,
+              "Y": 267,
               "PortType": "Matrix",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -2884,7 +2884,7 @@
               "Kind": "OwnerMatrix",
               "Name": "Owner Matrix",
               "X": 700,
-              "Y": 484,
+              "Y": 488,
               "PortType": "Matrix",
               "PortCategory": "Parameter",
               "Curve": null,
@@ -2901,7 +2901,7 @@
               "Kind": "DirectDraw",
               "Name": "Shock wave",
               "X": 1537,
-              "Y": 489,
+              "Y": 508,
               "PortType": "Float",
               "PortCategory": "Parameter",
               "Curve": null,
