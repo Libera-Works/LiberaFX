@@ -1396,13 +1396,15 @@ float4 ParticleMaterialStandard(float age, float life, float seed)
 
 // ---- The surface
 // 0 where the surface faces the camera and 1 at its rim; both sides of a surface give the same (#410).
-// The surface's normal in LIBERA's axes of the world, on the side that is seen. The engines turn the normal of a back face by different rules, so the
+// The surface's normal in LIBERA's axes of the world, or in those of the camera that draws, on the side that is seen. The engines turn the normal of a back face by different rules, so the
 // side comes from the triangle's plane and not from the engine. 0 without a surface.
-float4 PixelSurfaceNormal(ParticleMaterialValues particle)
+float4 PixelSurfaceNormal(ParticleMaterialValues particle, bool camera)
 {
     float3 seen = dot(particle.plane, particle.toward) < 0.0 ? -particle.plane : particle.plane;
     float3 turned = dot(particle.normal, seen) < 0.0 ? -particle.normal : particle.normal;
     float3 n = float3(dot(turned, particle.axisX), dot(turned, particle.axisY), dot(turned, particle.axisZ));
+    if (camera)
+        n = float3(dot(turned, particle.cameraX), dot(turned, particle.cameraY), dot(turned, particle.cameraZ));
     float size = dot(n, n);
     return size > 0.0 ? float4(n / sqrt(size), 1.0) : float4(0.0, 0.0, 0.0, 1.0);
 }
@@ -1878,7 +1880,7 @@ float4 PixelImage(uint op, uint variant, uint table, uint firstConstant, float4 
     }
     case 1057u: v = float4(LiberaExposureCompensation(a.xyz, LIBERA_EXPOSURE, b.x), a.w); break;
     case 1059u: v = ((float4)(PixelFresnel(particle.normal, particle.toward, b.x, variant == 1u))); break;
-    case 1060u: v = PixelSurfaceNormal(particle); break;
+    case 1060u: v = PixelSurfaceNormal(particle, variant == 1u); break;
 #ifdef LIBERA_PIXEL_BAKE
     case 1058u: v = PixelLines(a.xy, firstConstant + table, variant == 1u,context,program,texture0,texture1,texture2,texture3,extraTexture,linearSampler); break;
 #endif

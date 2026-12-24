@@ -4740,6 +4740,10 @@
           "to": "SurfaceNormalBall.lfxp"
         },
         {
+          "from": "procedural/SurfaceNormalBallCamera.lfxp",
+          "to": "SurfaceNormalBallCamera.lfxp"
+        },
+        {
           "from": "procedural/TileCellsHexagons.lfxp",
           "to": "TileCellsHexagons.lfxp"
         },

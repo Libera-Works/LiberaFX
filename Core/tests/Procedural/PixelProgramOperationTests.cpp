@@ -395,16 +395,18 @@ void testParticle()
     expect("Fresnel, inverted", fresnel(0.9f, 0.5f, 2, 1), all(0.84f));
     expect("Fresnel beside the ball", fresnel(0.01f, 0.01f, 2, 0), all(0));
     // The same ball in LIBERA's axes: X right, Y up, Z away from the one who looks (#490).
-    const auto surfaceNormal = [&](float x, float y) {
+    const auto surfaceNormal = [&](float x, float y, std::uint32_t space = 0) {
         program = ProgramBuilder{};
         auto place = Place{};
         place.u = x;
         place.v = y;
-        return run(program.step(PixelOperation::SurfaceNormal, 0), place);
+        return run(program.step(PixelOperation::SurfaceNormal, 0, kLbNone, kLbNone, kLbNone, kLbNone, 0, space), place);
     };
     expect("Surface Normal in the middle", surfaceNormal(0.5f, 0.5f), {0, 0, -1, 1});
     expect("Surface Normal on the right", surfaceNormal(0.9f, 0.5f), {0.8f, 0, -0.6f, 1});
     expect("Surface Normal at the top", surfaceNormal(0.5f, 0.1f), {0, 0.8f, -0.6f, 1});
+    expect("Surface Normal of the camera in the middle", surfaceNormal(0.5f, 0.5f, 1), {0, 0, 1, 1});
+    expect("Surface Normal of the camera on the right", surfaceNormal(0.9f, 0.5f, 1), {0.8f, 0, 0.6f, 1});
     expect("Surface Normal beside the ball", surfaceNormal(0.01f, 0.01f), {0, 0, 0, 1});
     program = ProgramBuilder{};
     expect("Sprite Time", run(program.step(PixelOperation::SpriteTime, 0)), all(0));

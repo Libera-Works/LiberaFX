@@ -1449,13 +1449,15 @@ vec4 ParticleMaterialStandard(float age, float life, float seed)
 
 // ---- The surface
 // 0 where the surface faces the camera and 1 at its rim; both sides of a surface give the same (#410).
-// The surface's normal in LIBERA's axes of the world, on the side that is seen. The engines turn the normal of a back face by different rules, so the
+// The surface's normal in LIBERA's axes of the world, or in those of the camera that draws, on the side that is seen. The engines turn the normal of a back face by different rules, so the
 // side comes from the triangle's plane and not from the engine. 0 without a surface.
-vec4 PixelSurfaceNormal(ParticleMaterialValues particle)
+vec4 PixelSurfaceNormal(ParticleMaterialValues particle, bool camera)
 {
     vec3 seen = dot(particle.plane, particle.toward) < 0.0 ? -particle.plane : particle.plane;
     vec3 turned = dot(particle.normal, seen) < 0.0 ? -particle.normal : particle.normal;
     vec3 n = vec3(dot(turned, particle.axisX), dot(turned, particle.axisY), dot(turned, particle.axisZ));
+    if (camera)
+        n = vec3(dot(turned, particle.cameraX), dot(turned, particle.cameraY), dot(turned, particle.cameraZ));
     float size = dot(n, n);
     return size > 0.0 ? vec4(n / sqrt(size), 1.0) : vec4(0.0, 0.0, 0.0, 1.0);
 }
@@ -1561,7 +1563,8 @@ vec4 PixelConstant(int source, uint firstConstant)
 vec4 PixelColorRamp(float position, uint table, uint mode)
 {
     uint keys = uint(PixelRow(table).x);
-    uint positions = (keys + 3u) / 4u;
+)LFX"
+R"LFX(    uint positions = (keys + 3u) / 4u;
     uint passed = 0u;
     float before = 0.0;
     float after = 0.0;
@@ -1570,8 +1573,7 @@ vec4 PixelColorRamp(float position, uint table, uint mode)
     {
         if (!ended)
         {
-)LFX"
-R"LFX(            vec4 four = PixelRow(table + 1u + i);
+            vec4 four = PixelRow(table + 1u + i);
             for (uint lane = 0u; lane < 4u; ++lane)
             {
                 if (!ended && i * 4u + lane < keys)
@@ -1849,13 +1851,13 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
         float cells = grid.x * grid.y;
         float frame = floor(b.x) + c.w;
         float cell = c.z >= 0.5 ? frame - floor(frame / cells) * cells : clamp(frame, 0.0, cells - 1.0);
-        float row = floor(cell / grid.x);
+)LFX"
+R"LFX(        float row = floor(cell / grid.x);
         v = vec4((a.x + cell - row * grid.x) / grid.x, (a.y + row) / grid.y, a.z, a.w);
         break;
     }
     case 1030u: v = vec4(dot(a.xy, b.xy) + b.z); break;
-)LFX"
-R"LFX(    case 1031u: v = vec4(length(a.xy - b.xy) * b.z); break;
+    case 1031u: v = vec4(length(a.xy - b.xy) * b.z); break;
     case 1032u: v = vec4(1.0 - PixelSmooth(b.w, b.w + max(c.x, 0.000001), abs(length(a.xy - b.xy) - b.z))); break;
     case 1033u: v = vec4(0.5 + 0.5 * LiberaMathSin((dot(a.xy, b.xy) + b.z) * 6.28318530718)); break;
     case 1034u: v = vec4(fmod(abs(floor(a.x * b.x) + floor(a.y * b.y)), 2.0)); break;
@@ -1933,7 +1935,7 @@ R"LFX(    case 1031u: v = vec4(length(a.xy - b.xy) * b.z); break;
     }
     case 1057u: v = vec4(LiberaExposureCompensation(a.xyz, LIBERA_EXPOSURE, b.x), a.w); break;
     case 1059u: v = vec4(PixelFresnel(particle.normal, particle.toward, b.x, variant == 1u)); break;
-    case 1060u: v = PixelSurfaceNormal(particle); break;
+    case 1060u: v = PixelSurfaceNormal(particle, variant == 1u); break;
 #ifdef LIBERA_PIXEL_BAKE
     case 1058u: v = PixelLines(a.xy, firstConstant + table, variant == 1u); break;
 #endif
@@ -2081,13 +2083,13 @@ vec4 SpritePixelMain(SpriteVaryings varyings)
     return color;
 }
 layout(location=0) out vec2 libera_uv;
-layout(location=1) out vec4 libera_color;
+)LFX"
+R"LFX(layout(location=1) out vec4 libera_color;
 layout(location=2) out vec4 libera_current;
 layout(location=3) out vec4 libera_next;
 layout(location=4) out vec4 libera_timing;
 layout(location=5) out vec4 libera_misc;
-)LFX"
-R"LFX(layout(location=6) flat out uint libera_index;
+layout(location=6) flat out uint libera_index;
 layout(location=7) flat out uint libera_valid;
 void main()
 {
@@ -3594,13 +3596,15 @@ vec4 ParticleMaterialStandard(float age, float life, float seed)
 
 // ---- The surface
 // 0 where the surface faces the camera and 1 at its rim; both sides of a surface give the same (#410).
-// The surface's normal in LIBERA's axes of the world, on the side that is seen. The engines turn the normal of a back face by different rules, so the
+// The surface's normal in LIBERA's axes of the world, or in those of the camera that draws, on the side that is seen. The engines turn the normal of a back face by different rules, so the
 // side comes from the triangle's plane and not from the engine. 0 without a surface.
-vec4 PixelSurfaceNormal(ParticleMaterialValues particle)
+vec4 PixelSurfaceNormal(ParticleMaterialValues particle, bool camera)
 {
     vec3 seen = dot(particle.plane, particle.toward) < 0.0 ? -particle.plane : particle.plane;
     vec3 turned = dot(particle.normal, seen) < 0.0 ? -particle.normal : particle.normal;
     vec3 n = vec3(dot(turned, particle.axisX), dot(turned, particle.axisY), dot(turned, particle.axisZ));
+    if (camera)
+        n = vec3(dot(turned, particle.cameraX), dot(turned, particle.cameraY), dot(turned, particle.cameraZ));
     float size = dot(n, n);
     return size > 0.0 ? vec4(n / sqrt(size), 1.0) : vec4(0.0, 0.0, 0.0, 1.0);
 }
@@ -3706,7 +3710,8 @@ vec4 PixelConstant(int source, uint firstConstant)
 vec4 PixelColorRamp(float position, uint table, uint mode)
 {
     uint keys = uint(PixelRow(table).x);
-    uint positions = (keys + 3u) / 4u;
+)LFX"
+R"LFX(    uint positions = (keys + 3u) / 4u;
     uint passed = 0u;
     float before = 0.0;
     float after = 0.0;
@@ -3715,8 +3720,7 @@ vec4 PixelColorRamp(float position, uint table, uint mode)
     {
         if (!ended)
         {
-)LFX"
-R"LFX(            vec4 four = PixelRow(table + 1u + i);
+            vec4 four = PixelRow(table + 1u + i);
             for (uint lane = 0u; lane < 4u; ++lane)
             {
                 if (!ended && i * 4u + lane < keys)
@@ -3994,13 +3998,13 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
         float cells = grid.x * grid.y;
         float frame = floor(b.x) + c.w;
         float cell = c.z >= 0.5 ? frame - floor(frame / cells) * cells : clamp(frame, 0.0, cells - 1.0);
-        float row = floor(cell / grid.x);
+)LFX"
+R"LFX(        float row = floor(cell / grid.x);
         v = vec4((a.x + cell - row * grid.x) / grid.x, (a.y + row) / grid.y, a.z, a.w);
         break;
     }
     case 1030u: v = vec4(dot(a.xy, b.xy) + b.z); break;
-)LFX"
-R"LFX(    case 1031u: v = vec4(length(a.xy - b.xy) * b.z); break;
+    case 1031u: v = vec4(length(a.xy - b.xy) * b.z); break;
     case 1032u: v = vec4(1.0 - PixelSmooth(b.w, b.w + max(c.x, 0.000001), abs(length(a.xy - b.xy) - b.z))); break;
     case 1033u: v = vec4(0.5 + 0.5 * LiberaMathSin((dot(a.xy, b.xy) + b.z) * 6.28318530718)); break;
     case 1034u: v = vec4(fmod(abs(floor(a.x * b.x) + floor(a.y * b.y)), 2.0)); break;
@@ -4078,7 +4082,7 @@ R"LFX(    case 1031u: v = vec4(length(a.xy - b.xy) * b.z); break;
     }
     case 1057u: v = vec4(LiberaExposureCompensation(a.xyz, LIBERA_EXPOSURE, b.x), a.w); break;
     case 1059u: v = vec4(PixelFresnel(particle.normal, particle.toward, b.x, variant == 1u)); break;
-    case 1060u: v = PixelSurfaceNormal(particle); break;
+    case 1060u: v = PixelSurfaceNormal(particle, variant == 1u); break;
 #ifdef LIBERA_PIXEL_BAKE
     case 1058u: v = PixelLines(a.xy, firstConstant + table, variant == 1u); break;
 #endif
@@ -4226,13 +4230,13 @@ vec4 SpritePixelMain(SpriteVaryings varyings)
     return color;
 }
 layout(location=0) in vec2 libera_uv;
-layout(location=1) in vec4 libera_color;
+)LFX"
+R"LFX(layout(location=1) in vec4 libera_color;
 layout(location=2) in vec4 libera_current;
 layout(location=3) in vec4 libera_next;
 layout(location=4) in vec4 libera_timing;
 layout(location=5) in vec4 libera_misc;
-)LFX"
-R"LFX(layout(location=6) flat in uint libera_index;
+layout(location=6) flat in uint libera_index;
 layout(location=7) flat in uint libera_valid;
 layout(location=0) out vec4 libera_target;
 void main()

@@ -30,9 +30,10 @@ namespace LiberaFx.Unity.Editor
         // #410: a ball that is red where Fresnel is above 0.4. How much of it is red follows from the camera (Tests/FresnelFixture.cs).
         private const string FresnelBall = "FresnelBall";
         // #490: the same ball, red, green and blue where the X, Y and Z of its normal in the axes of the world are above 0.3.
-        private const string NormalBall = "SurfaceNormalBall";
+        // The second one has the axes of the camera: right and up in the picture, and towards the viewer.
+        private static readonly string[] NormalBalls = { "SurfaceNormalBall", "SurfaceNormalBallCamera" };
         // The colour that a pixel must have follows from where its ray meets the ball. Pixels at the rim, and those near 0.3, are left out.
-        private static void CheckNormals(Camera camera, Color32[] pixels, int width, int height, string view)
+        private static void CheckNormals(Camera camera, Color32[] pixels, int width, int height, string name, string view)
         {
             var (right, wrong) = (0, 0);
             for (var y = 0; y < height; y += 2)
@@ -45,12 +46,13 @@ namespace LiberaFx.Unity.Editor
                     if (root < .05f) continue;
                     var normal = ray.origin + ray.direction * (-middle + (inside ? 1 : -1) * Mathf.Sqrt(root));
                     if (inside) normal = -normal;
+                    if (name == NormalBalls[1]) normal = Vector3.Scale(camera.transform.InverseTransformDirection(normal), new Vector3(1, 1, -1));
                     if (Enumerable.Range(0, 3).Any(axis => Math.Abs(normal[axis] - .3f) < .04f)) continue;
                     var c = pixels[y * width + x];
                     if (c.r > 100 == normal.x > .3f && c.g > 100 == normal.y > .3f && c.b > 100 == normal.z > .3f) ++right; else ++wrong;
                 }
-            Debug.Log("LIBERAFX " + NormalBall + " " + view + " right " + right + " wrong " + wrong);
-            Require(right > 1000 && wrong == 0, "Surface Normal, " + view + ": " + wrong + " of " + (right + wrong) + " pixels have another direction.");
+            Debug.Log("LIBERAFX " + name + " " + view + " right " + right + " wrong " + wrong);
+            Require(right > 1000 && wrong == 0, name + ", " + view + ": " + wrong + " of " + (right + wrong) + " pixels have another direction.");
         }
         private static void Require(bool condition, string message)
         {
@@ -75,7 +77,7 @@ namespace LiberaFx.Unity.Editor
                 LiberaFxProceduralCacheVerification.Run();
                 LiberaPixelFormsVerification.Run(Shader.Find("Hidden/LiberaFx/Verification/PixelForms"));
                 Directory.CreateDirectory("Assets/ProceduralFixtures");
-                foreach (var name in Samples.Concat(SplineSamples).Concat(SweepSamples).Concat(TileCells).Append(FresnelBall).Append(NormalBall))
+                foreach (var name in Samples.Concat(SplineSamples).Concat(SweepSamples).Concat(TileCells).Append(FresnelBall).Concat(NormalBalls))
                     File.Copy(Path.Combine(fixtures, name + ".lfxp"), "Assets/ProceduralFixtures/" + name + ".lfxp", true);
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
                 cameraObject = new GameObject("Procedural verification camera") { tag = "MainCamera" };
@@ -165,13 +167,14 @@ namespace LiberaFx.Unity.Editor
                     Require(player.Stop() == NativeResult.Ok, "Stop failed.");
                     UnityEngine.Object.DestroyImmediate(owner); owner = null;
                 }
-                owner = new GameObject("Procedural " + NormalBall) { layer = 8 }; owner.SetActive(false);
+                foreach (var name in NormalBalls)
                 {
+                    owner = new GameObject("Procedural " + name) { layer = 8 }; owner.SetActive(false);
                     var player = owner.AddComponent<LiberaFxEffect>();
-                    var package = AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>("Assets/ProceduralFixtures/" + NormalBall + ".lfxp");
+                    var package = AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>("Assets/ProceduralFixtures/" + name + ".lfxp");
                     Require(package && player.ConfigureForSession(package, null, true) == NativeResult.Ok, "Configure failed.");
                     owner.SetActive(true);
-                    Require(player.Play() == NativeResult.Ok, NormalBall + ": " + player.LastError);
+                    Require(player.Play() == NativeResult.Ok, name + ": " + player.LastError);
                     camera.nearClipPlane = .01f;
                     var turned = Quaternion.AngleAxis(40, new Vector3(1, 2, 3));
                     var (straight, aslant) = (new Vector3(0, 0, -3), new Vector3(1.6f, 1.2f, 1.8f));
@@ -182,12 +185,20 @@ namespace LiberaFx.Unity.Editor
                         owner.transform.rotation = rotation; owner.transform.localScale = new Vector3(scale, 1, 1);
                         camera.orthographic = angle == 0; if (angle > 0) camera.fieldOfView = angle;
                         camera.transform.position = eye; camera.transform.LookAt(Vector3.zero);
-                        Require(player.AdvancePreview(.1) == NativeResult.Ok, NormalBall + ": " + player.LastError);
+                        Require(player.AdvancePreview(.1) == NativeResult.Ok, name + ": " + player.LastError);
                         await NextFrame();
                         var ball = Capture(camera, target, image);
-                        File.WriteAllBytes(Path.Combine(output, NormalBall + "-" + view + ".png"), image.EncodeToPNG());
-                        LiberaTestCapture.Save(image, NormalBall + "-" + view);
-                        CheckNormals(camera, ball, image.width, image.height, view);
+                        File.WriteAllBytes(Path.Combine(output, name + "-" + view + ".png"), image.EncodeToPNG());
+                        LiberaTestCapture.Save(image, name + "-" + view);
+                        CheckNormals(camera, ball, image.width, image.height, name, view);
+                    }
+                    // Two cameras in one frame.
+                    owner.transform.localScale = Vector3.one; camera.fieldOfView = 60;
+                    await NextFrame();
+                    foreach (var (view, eye) in new[] { ("first camera", straight), ("second camera", aslant) })
+                    {
+                        camera.transform.position = eye; camera.transform.LookAt(Vector3.zero);
+                        CheckNormals(camera, Capture(camera, target, image), image.width, image.height, name, view);
                     }
                     Require(player.Stop() == NativeResult.Ok, "Stop failed.");
                     UnityEngine.Object.DestroyImmediate(owner); owner = null;

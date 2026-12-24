@@ -35,14 +35,16 @@ internal static class FresnelFixture
     /// from the place where its ray meets the ball, however the owner is turned or mirrored, so the engines need no table.
     /// </summary>
     public const string NormalName = "SurfaceNormalBall";
-    public static ProceduralRecipe NormalMaterial()
+    /// <summary>The same with the axes of the camera that draws: right and up in the picture, and towards the viewer.</summary>
+    public const string CameraNormalName = "SurfaceNormalBallCamera";
+    public static ProceduralRecipe NormalMaterial(bool camera = false)
     {
         var above = ProceduralResourceSchema.CreatePixel(26, 1);
         (above.Values[0], above.Values[1]) = (.3f - 1e-4f, .3f + 1e-4f);
         return ProceduralResourceSchema.Default("ProceduralMaterial") with
         {
             Blend = "opaque", Emission = 1, DoubleSided = true, OutputRegister = 2,
-            Operations = [ProceduralResourceSchema.CreatePixel(ProceduralResourceSchema.SurfaceNormalKind, 0), above]
+            Operations = [ProceduralResourceSchema.CreatePixel(ProceduralResourceSchema.SurfaceNormalKind, 0) with { Mode = camera ? 1 : 0 }, above]
         };
     }
 

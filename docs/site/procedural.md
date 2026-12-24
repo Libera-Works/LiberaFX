@@ -182,13 +182,18 @@ More: [Light the rim of a surface](procedural-resources.md#fresnel)
 
 ### Surface Normal {#surface-normal}
 
-Tells for each pixel in which direction the surface looks: X is right, Y is up, Z is forward in the world, each from -1 to 1.
+Tells for each pixel in which direction the surface looks, as three numbers from -1 to 1.
 
 **Use it for:** toon smoke with a light and a dark side, a rock that is lit from above, snow on everything that looks up.
 
-It has no settings. Connect it to a **Dot** with the direction to your light, and the result to a **Color Ramp**: 1 looks at the light, 0 is seen from the side by it, -1 looks away. A ramp with hard steps gives the clear tones of a drawing.
+| Space | X | Y | Z | Use it for |
+| --- | --- | --- | --- | --- |
+| **World** | Right | Up | Forward | Light and snow: they stay where they are when the camera moves |
+| **Camera** | Right in the picture | Up in the picture | Towards you, the viewer | A light rim on one side, shine that follows the eye, bending what lies behind |
 
-**Tip:** the directions belong to the world. When the model turns, its light side stays where the light is. Like Fresnel, it needs a round model.
+For light, connect it to a **Dot** with the direction to your light, and the result to a **Color Ramp**: 1 looks at the light, 0 is seen from the side by it, -1 looks away. A ramp with hard steps gives the clear tones of a drawing.
+
+**Tip:** when the model turns, its light side stays where the light is. Like Fresnel, it needs a round model. With **Camera**, each view has its own directions: both halves of a split screen are right. In a shadow, the light is the viewer.
 
 ### Depth Fade {#soft}
 

@@ -174,15 +174,16 @@ func has_fresnel(viewport: SubViewport, camera: Camera3D, output: String) -> boo
 
 # #490: a ball that is red, green and blue where the X, Y and Z of its normal in LIBERA's axes of the world are above 0.3 (Tests/FresnelFixture.cs). The
 # expected colour of a pixel follows from where its ray meets the ball. Turning or mirroring the owner changes nothing; from inside one sees the other side.
-func has_surface_normal(viewport: SubViewport, camera: Camera3D, output: String) -> bool:
-	const NAME := "SurfaceNormalBall"
+# SurfaceNormalBallCamera has the axes of the camera instead: right and up in the picture, and towards the viewer.
+func has_surface_normal(viewport: SubViewport, camera: Camera3D, output: String, sample: String) -> bool:
+	var of_camera := sample.ends_with("Camera")
 	var owner := Node3D.new()
 	viewport.add_child(owner)
 	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	owner.add_child(player)
-	if not is_there(NAME):
+	if not is_there(sample):
 		return false
-	if not require(player._play_package(FileAccess.get_file_as_bytes("res://" + NAME + ".lfxp")) == 0, "Cannot play " + NAME + ": " + player.get_gpu_error()):
+	if not require(player._play_package(FileAccess.get_file_as_bytes("res://" + sample + ".lfxp")) == 0, "Cannot play " + sample + ": " + player.get_gpu_error()):
 		return false
 	player.set_process(false)
 	camera.near = 0.01
@@ -192,15 +193,15 @@ func has_surface_normal(viewport: SubViewport, camera: Camera3D, output: String)
 	for view in [["front", straight * 3.0, 60.0, Basis.IDENTITY], ["aslant", aslant, 60.0, Basis.IDENTITY], ["turned", aslant, 60.0, turned],
 			["mirrored", aslant, 60.0, turned * Basis.from_scale(Vector3(-1, 1, 1))], ["orthographic", aslant, 0.0, turned], ["inside", straight * 0.001, 100.0, turned]]:
 		owner.basis = view[3]
-		if not require(player._advance(0.1) == 0, "Cannot advance " + NAME):
+		if not require(player._advance(0.1) == 0, "Cannot advance " + sample):
 			return false
 		camera.projection = Camera3D.PROJECTION_ORTHOGONAL if view[2] == 0.0 else Camera3D.PROJECTION_PERSPECTIVE
 		if view[2] > 0.0:
 			camera.fov = view[2]
 		camera.look_at_from_position(view[1], Vector3.ZERO, Vector3.UP)
 		await process_frame
-		var drawn: Image = await capture(viewport, NAME + "-" + view[0])
-		drawn.save_png(output + "/" + NAME + "-" + view[0] + ".png")
+		var drawn: Image = await capture(viewport, sample + "-" + view[0])
+		drawn.save_png(output + "/" + sample + "-" + view[0] + ".png")
 		var right := 0
 		var wrong := 0
 		for y in range(0, drawn.get_height(), 2):
@@ -216,7 +217,7 @@ func has_surface_normal(viewport: SubViewport, camera: Camera3D, output: String)
 				var normal := from + along * (-middle + (1.0 if inside else -1.0) * sqrt(root_of))
 				if inside:
 					normal = -normal
-				var expected := Vector3(normal.x, normal.y, -normal.z) # Godot's Z looks back
+				var expected := normal * camera.global_basis if of_camera else Vector3(normal.x, normal.y, -normal.z) # Godot's Z looks back
 				var near_edge := false
 				for axis in 3:
 					near_edge = near_edge or absf(expected[axis] - 0.3) < 0.04
@@ -227,7 +228,7 @@ func has_surface_normal(viewport: SubViewport, camera: Camera3D, output: String)
 					right += 1
 				else:
 					wrong += 1
-		print("LIBERAFX ", NAME, " ", view[0], " right ", right, " wrong ", wrong)
+		print("LIBERAFX ", sample, " ", view[0], " right ", right, " wrong ", wrong)
 		if not require(right > 1000 and wrong == 0, "Surface Normal, %s: %d of %d pixels have another direction" % [view[0], wrong, right + wrong]):
 			return false
 	player.stop()
@@ -335,8 +336,9 @@ func run() -> void:
 	for sample in ["LineDistances", "TileCellsHexagons", "TileCellsBricks", "TileCellsTriangles", "TileCellsRhombuses", "TileCellsSphere", "PictureMathsNumbers"]:
 		if not await has_core_tile_cells(viewport, output, sample):
 			return
-	if not await has_surface_normal(viewport, camera, output):
-		return
+	for sample in ["SurfaceNormalBall", "SurfaceNormalBallCamera"]:
+		if not await has_surface_normal(viewport, camera, output, sample):
+			return
 	if not await has_fresnel(viewport, camera, output):
 		return
 	print("PASS: compiler-produced procedural samples; Vulkan compute, generated Model Draw, animation and stop disappearance")

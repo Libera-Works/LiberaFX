@@ -207,6 +207,7 @@ public static class ProceduralResourceSchema
         DotKind or LengthKind or NormalizeKind => ("components", ["2", "3", "4"]),
         LinesKind => ("corners", ["sharp", "round"]),
         FresnelKind => ("glow", ["rim", "middle"]),
+        SurfaceNormalKind => ("space", ["world", "camera"]),
         _ => null
     };
     /// <summary>The compiler's Output Channels operation: a fixed stage id, distinct from every authored one.</summary>

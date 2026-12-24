@@ -5971,11 +5971,13 @@ This reference covers 505 built-in authoring definitions. Some typed variants ar
 <span id="node-imagesurfacenormal"></span>
 #### Surface Normal
 
-`ImageSurfaceNormal` — The direction in which the surface faces, in the axes of the world: X right, Y up, Z forward, each -1 to 1. For light that you paint yourself: a Dot with a direction is bright on that side. Turned to the side that one sees. 0 where there is no surface.
+`ImageSurfaceNormal` — The direction in which the surface faces, each axis -1 to 1. Space World: X right, Y up, Z forward in the world. Space Camera: X right and Y up in the picture, Z towards the viewer. For light that you paint yourself: a Dot with a direction is bright on that side. Turned to the side that one sees. 0 where there is no surface.
 
 - **Inputs:** None
 - **Outputs:** Value `value`: `FloatX4`
 - **Usable in:** Procedural Material
+- **Settings and defaults:**
+  - Space `space` (`string`): `"world"`
 
 <span id="node-imagetexturesample"></span>
 #### TextureSample

@@ -45,7 +45,7 @@ internal enum PictureKind
     DistanceToLines,
     /// <summary>Values: exponent. Variant: 0 the rim is 1, 1 the middle. A material only.</summary>
     Fresnel,
-    /// <summary>No input and no values. A material only.</summary>
+    /// <summary>No input and no values. Variant: 0 the axes of the world, 1 those of the camera. A material only.</summary>
     SurfaceNormal,
     /// <summary>Input: the position. <see cref="PictureNode.Keys"/>; variant 0 linear, 1 smooth, 2 step.</summary>
     ColorRamp
@@ -387,7 +387,7 @@ internal sealed class PixelProgramCompiler
             case PictureKind.ExposureCompensation: result = Step(PixelStepKind.ExposureCompensation, In(0), Splat(V(0))); break;
             case PictureKind.CameraFade: result = Step(PixelStepKind.CameraFade, b: Row(V(0), V(1))); break;
             case PictureKind.Fresnel: result = Step(PixelStepKind.Fresnel, b: Row(V(0)), variant: node.Variant); break;
-            case PictureKind.SurfaceNormal: result = Step(PixelStepKind.SurfaceNormal); break;
+            case PictureKind.SurfaceNormal: result = Step(PixelStepKind.SurfaceNormal, variant: node.Variant); break;
             case PictureKind.Displace:
             {
                 var mask = node.Inputs.Length > 2 && node.Inputs[2] > 0 ? In(2) : Splat(1);

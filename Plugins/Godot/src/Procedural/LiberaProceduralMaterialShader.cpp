@@ -1467,13 +1467,15 @@ vec4 ParticleMaterialStandard(float age, float life, float seed)
 
 // ---- The surface
 // 0 where the surface faces the camera and 1 at its rim; both sides of a surface give the same (#410).
-// The surface's normal in LIBERA's axes of the world, on the side that is seen. The engines turn the normal of a back face by different rules, so the
+// The surface's normal in LIBERA's axes of the world, or in those of the camera that draws, on the side that is seen. The engines turn the normal of a back face by different rules, so the
 // side comes from the triangle's plane and not from the engine. 0 without a surface.
-vec4 PixelSurfaceNormal(ParticleMaterialValues particle)
+vec4 PixelSurfaceNormal(ParticleMaterialValues particle, bool camera)
 {
     vec3 seen = dot(particle.plane, particle.toward) < 0.0 ? -particle.plane : particle.plane;
     vec3 turned = dot(particle.normal, seen) < 0.0 ? -particle.normal : particle.normal;
     vec3 n = vec3(dot(turned, particle.axisX), dot(turned, particle.axisY), dot(turned, particle.axisZ));
+    if (camera)
+        n = vec3(dot(turned, particle.cameraX), dot(turned, particle.cameraY), dot(turned, particle.cameraZ));
     float size = dot(n, n);
     return size > 0.0 ? vec4(n / sqrt(size), 1.0) : vec4(0.0, 0.0, 0.0, 1.0);
 }
@@ -1546,10 +1548,10 @@ vec4 PixelMaths(uint op, vec4 a, vec4 b, vec4 c, vec4 d)
     if (op == 20u) return floor(a);
     if (op == 21u) return ceil(a);
     if (op == 23u) return a - floor(a);
-    if (op == 30u) return vec4(LiberaFormulaLerp(a.x, b.x, c.x), LiberaFormulaLerp(a.y, b.y, c.y), LiberaFormulaLerp(a.z, b.z, c.z), LiberaFormulaLerp(a.w, b.w, c.w));
-    if (op == 36u) return saturate(a);
 )LFX"
-R"LFX(    // Several steps in one (#357): the compiler makes them, no card has them. The inner limits are those of the separate steps,
+R"LFX(    if (op == 30u) return vec4(LiberaFormulaLerp(a.x, b.x, c.x), LiberaFormulaLerp(a.y, b.y, c.y), LiberaFormulaLerp(a.z, b.z, c.z), LiberaFormulaLerp(a.w, b.w, c.w));
+    if (op == 36u) return saturate(a);
+    // Several steps in one (#357): the compiler makes them, no card has them. The inner limits are those of the separate steps,
     // so the result has the same bits.
     if (op == 1000u) return PixelLimit(a * b) + c;
     if (op == 1001u) return a * PixelLimit(b - c);
@@ -1820,7 +1822,8 @@ vec4 PixelLines(vec2 uv, uint table, bool isRound)
         if (ready)
         {
             uint set = uint(how.w);
-            result = PixelWithLane(result, set, max(PixelLane(result, set), value));
+)LFX"
+R"LFX(            result = PixelWithLane(result, set, max(PixelLane(result, set), value));
         }
     }
     return clamp(result - beside, vec4(-reach), vec4(reach));
@@ -1828,8 +1831,7 @@ vec4 PixelLines(vec2 uv, uint table, bool isRound)
 #endif
 
 // ---- The program
-)LFX"
-R"LFX(// Every operation with a number of its own; firstConstant + table is the first row of its table.
+// Every operation with a number of its own; firstConstant + table is the first row of its table.
 vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, vec4 b, vec4 c, vec4 d,
     vec2 pixelSize, ParticleMaterialValues particle)
 {
@@ -1951,7 +1953,7 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
     }
     case 1057u: v = vec4(LiberaExposureCompensation(a.xyz, LIBERA_EXPOSURE, b.x), a.w); break;
     case 1059u: v = vec4(PixelFresnel(particle.normal, particle.toward, b.x, variant == 1u)); break;
-    case 1060u: v = PixelSurfaceNormal(particle); break;
+    case 1060u: v = PixelSurfaceNormal(particle, variant == 1u); break;
 #ifdef LIBERA_PIXEL_BAKE
     case 1058u: v = PixelLines(a.xy, firstConstant + table, variant == 1u); break;
 #endif
