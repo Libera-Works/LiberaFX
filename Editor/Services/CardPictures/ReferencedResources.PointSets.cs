@@ -16,6 +16,13 @@ public static partial class ReferencedResources
     /// <summary>The Point Set <paramref name="name"/> of a document, for a card that keeps the name elsewhere than in its parameters.</summary>
     public static ReferencedResource PointSet(GraphSnapshot document, string name) => new PointSets(document).Find(name);
 
+    /// <summary>The points that a Point Set Output of an Attribute Graph gives.</summary>
+    public static ReferencedResource Output(GraphSnapshot attributeGraph, GraphNodeSnapshot output)
+    {
+        var name = PointSetTable.OutputName(output);
+        return PointSets.In(ShapeCards.Expand(WithoutReroutes(attributeGraph)), name, name) ?? new(ReferencedKind.Unfinished, name);
+    }
+
     // The Attribute Graph is read once for all cards, and only when a card names a Point Set.
     private sealed class PointSets(GraphSnapshot document)
     {
@@ -48,7 +55,7 @@ public static partial class ReferencedResources
             catch (Exception error) when (error is InvalidDataException or JsonException) { return null; } // the export says what is wrong
         }
 
-        private static ReferencedResource? In(GraphSnapshot graph, string output, string name)
+        public static ReferencedResource? In(GraphSnapshot graph, string output, string name)
         {
             if (graph.Nodes.FirstOrDefault(node => node.Kind.Value == PointSetTable.OutputKind && PointSetTable.OutputName(node) == output) is not { } card) return null;
             GraphNodeSnapshot? source;

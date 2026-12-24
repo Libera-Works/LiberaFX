@@ -8,6 +8,7 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.CardPictures;
 using LiberaFx.Services.PointSets;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
@@ -115,7 +116,7 @@ public sealed partial class LayerFlowView
         {
             Text = text.Get("Layers.Shape.Graph", rows.Count), TextWrapping = TextWrapping.Wrap, Foreground = ThemeBrush("EffectMutedForegroundBrush")
         });
-        var picture = Thumbnail(model, null);
+        var picture = Thumbnail(new(ReferencedKind.Points, "", model));
         ToolTip.SetTip(picture, text.Get("Layers.Card.OpenViewer"));
         Grid.SetColumn(picture, 1);
         middle.Children.Add(picture);

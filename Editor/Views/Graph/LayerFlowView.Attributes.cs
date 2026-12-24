@@ -6,6 +6,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Services.CardPictures;
 using LiberaFx.Services.PointSets;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
@@ -139,23 +140,37 @@ public sealed partial class LayerFlowView
         tagsButton.Click += (_, e) => { ShowTags(graph, node, tagsButton); e.Handled = true; };
         left.Children.Add(tagsButton);
         row.Children.Add(left);
-        GraphNodeSnapshot? source = null;
-        try { source = PointSetTable.Source(snapshot, output.Id)?.Source; }
-        catch (InvalidDataException) { } // an invalid source just has no thumbnail; compiling reports the graph error
-        var thumbnail = Thumbnail(source, WeightedPoints.ChainOf(snapshot, output));
+        var thumbnail = Thumbnail(ReferencedResources.Output(snapshot, output));
         Grid.SetColumn(thumbnail, 1);
         row.Children.Add(thumbnail);
         ToolTip.SetTip(row, text.Get("Layers.Card.OpenViewer"));
         body.Children.Add(row);
     }
 
-    private static Border Thumbnail(GraphNodeSnapshot? source, GraphSnapshot? chain) => new()
+    // The points, or why there are none to show (#473).
+    private static Border Thumbnail(ReferencedResource resource)
     {
-        Width = ThumbnailWidth, Height = ThumbnailHeight, CornerRadius = new CornerRadius(4), Margin = new Thickness(6, 0, 0, 0),
-        Background = PointPicture.Background, VerticalAlignment = VerticalAlignment.Top,
-        Child = source is not null && PointSetCardStats.TryGet(source, chain, out var stats) && stats is not null
-            ? new Image { Source = PointPicture.Create(stats, ThumbnailWidth, ThumbnailHeight), Stretch = Stretch.None } : null
-    };
+        var stats = default(PointSetStats);
+        var made = resource.Source is not { } source || PointSetCardStats.TryGet(source, resource.Chain, out stats);
+        var problem = "PictureNodes.Reference." + resource.Kind switch
+        {
+            ReferencedKind.Points => "NoPoints",
+            ReferencedKind.Engine => "WhilePlaying", // the engine has the mesh
+            var kind => kind.ToString()
+        };
+        return new()
+        {
+            Width = ThumbnailWidth, Height = ThumbnailHeight, CornerRadius = new CornerRadius(4), Margin = new Thickness(6, 0, 0, 0),
+            Background = PointPicture.Background, VerticalAlignment = VerticalAlignment.Top,
+            Child = stats is not null ? new Image { Source = PointPicture.Create(stats, ThumbnailWidth, ThumbnailHeight), Stretch = Stretch.None }
+                : new TextBlock
+                {
+                    Text = LocalizationService.Shared.Get(made || resource.Kind != ReferencedKind.Points ? problem : "Layers.Card.Computing"),
+                    FontSize = 9, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Foreground = Brushes.LightGray,
+                    VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(3, 0)
+                }
+        };
+    }
 
     private static void ShowTags(GraphWorkspaceViewModel graph, GraphNodeViewModel node, Control anchor)
     {

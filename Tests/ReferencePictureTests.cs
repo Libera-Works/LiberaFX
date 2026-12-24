@@ -23,6 +23,7 @@ internal static partial class ReferencePictureTests
         Samples();
         Wires();
         Names();
+        Outputs(output);
         Lines();
         Letters();
         Edges();
@@ -121,6 +122,39 @@ internal static partial class ReferencePictureTests
         Require(ReferencedResources.PointSetNames(Node("PointSetSample", Text("pointSet", "Ball"), Text("fitTo", "Sparks"))) is ["Ball"], "Fit To counts only while the index is fitted.");
         var sample = Node("PointSetSample", Text("pointSet", "Ball"), Text("fitTo", "Sparks"), Text("indexMode", "fit"));
         Require(ReferencedResources.Of(root, new([sample], []))[sample.Id].Select(item => item.Name).SequenceEqual(["Ball", "Sparks"]), "Both Point Sets of a Sample are shown.");
+    }
+
+    // #473: a Point Set Output says why it has no picture, where an empty black box was.
+    private static void Outputs(string? output)
+    {
+        foreach (var (kind, wanted) in new (string?, ReferencedKind)[] { (null, ReferencedKind.Unfinished), (PointSetTable.TopologyKind, ReferencedKind.WhilePlaying),
+            (PointSetTable.EngineMeshKind, ReferencedKind.Engine), (PointSetTable.ProceduralSplineKind, ReferencedKind.Points) })
+        {
+            var card = Node(PointSetTable.OutputKind, Text("name", "Shown"));
+            var source = kind is null ? null : Node(kind);
+            var graph = new GraphSnapshot(source is null ? [card] : [card, source], source is null ? [] : [new(source.Id, card.Id, "model", "points")]);
+            Require(ReferencedResources.Output(graph, card) is { Name: "Shown" } found && found.Kind == wanted && found.Source?.Id == source?.Id, "The output of " + (kind ?? "nothing"));
+        }
+
+        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        workspace.InitializeFromSnapshot(ParticleSamples.Create("CpuPointSetTopology"));
+        Require(workspace.EnterLayer(GraphLayer.Attribute), "The Attribute Graph opens.");
+        var window = new Window { Width = 1600, Height = 1000, Content = new GraphEditorView { DataContext = workspace } };
+        window.Show();
+        try
+        {
+            var text = LocalizationService.Shared.Get("PictureNodes.Reference.WhilePlaying");
+            var end = DateTime.UtcNow.AddSeconds(30);
+            bool Says() => window.GetVisualDescendants().OfType<TextBlock>().Any(block => block.Text == text && block.IsEffectivelyVisible && block.Bounds.Height is > 0 and <= 52);
+            while (!Says() && DateTime.UtcNow < end) { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); Thread.Sleep(5); }
+            Require(Says(), "The output of lines that are made while playing says so on its card.");
+            if (output is null) return;
+            Directory.CreateDirectory(output);
+            using var bitmap = new RenderTargetBitmap(new PixelSize(1600, 1000));
+            bitmap.Render(window);
+            bitmap.Save(Path.Combine(output, "output-cards.png"), PngBitmapEncoderOptions.Default);
+        }
+        finally { window.Close(); }
     }
 
     private static void Lines()
