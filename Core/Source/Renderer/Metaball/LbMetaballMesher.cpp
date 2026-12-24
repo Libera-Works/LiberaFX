@@ -308,12 +308,6 @@ constexpr int kCornerOffset[8][3] = {
     {0, 1, 0}, {1, 1, 0}, {1, 1, 1}, {0, 1, 1}
 };
 
-constexpr int kEdgeCorners[12][2] = {
-    {0, 1}, {1, 2}, {2, 3}, {3, 0},
-    {4, 5}, {5, 6}, {6, 7}, {7, 4},
-    {0, 4}, {1, 5}, {2, 6}, {3, 7}
-};
-
 // A sphere contributes only when every value that reaches the grid is finite and positive.
 // NaN fails every comparison, so `radius <= 0` alone lets it through; casting a NaN or
 // infinite grid coordinate to int is undefined behaviour.
@@ -518,7 +512,32 @@ struct Inside {
     const RowBits& at(std::int32_t y, std::int32_t z) const { return const_cast<Inside*>(this)->at(y, z); }
 };
 
-struct Cell { std::uint8_t x, y, z, cube; };
+// The vertices of the surface, one for each pair of neighbouring points with the surface between them. They are numbered
+// row by row (first the pairs along x, then along y, then along z), so that a triangle finds its vertices by counting bits.
+struct Pairs {
+    RowBits bits;
+    std::uint32_t first = 0;
+    std::uint32_t vertex(std::int32_t x) const {
+        const auto before = bits & RowBits::first(x);
+        return first + static_cast<std::uint32_t>(CountBits(before.word[0]) + CountBits(before.word[1]));
+    }
+};
+struct VertexRow { std::uint32_t first[3]{}; };
+
+RowBits PairsAlong(const Inside& inside, std::int32_t nx, int axis, std::int32_t y, std::int32_t z) {
+    const auto& row = inside.at(y, z);
+    if (axis == 0) return (row ^ row.after()) & RowBits::first(nx - 1);
+    if (axis == 1) return y + 1 < inside.ny ? row ^ inside.at(y + 1, z) : RowBits{};
+    return z + 1 < inside.nz ? row ^ inside.at(y, z + 1) : RowBits{};
+}
+
+// Where a cell's edge finds its vertex: the axis it goes along and its lower end in the cell.
+struct CellEdge { int axis, x, y, z; };
+constexpr CellEdge kCellEdges[12] = {
+    {0, 0, 0, 0}, {2, 1, 0, 0}, {0, 0, 0, 1}, {2, 0, 0, 0},
+    {0, 0, 1, 0}, {2, 1, 1, 0}, {0, 0, 1, 1}, {2, 0, 1, 0},
+    {1, 0, 0, 0}, {1, 1, 0, 0}, {1, 1, 0, 1}, {1, 0, 0, 1}
+};
 
 // Everything a vertex reads: the field, its slope and the colours at a point of the grid.
 struct Field {
@@ -652,9 +671,33 @@ Mesh BuildMesh(const Sphere* spheres, std::size_t count, const Settings& setting
             });
     }
 
-    // The cells that the surface passes through, x fastest, then y, then z.
-    std::vector<Cell> cells;
-    std::size_t corners = 0;
+    // One vertex for each place where the surface crosses the grid, shared by the triangles around it.
+    const auto rowAt = [&](std::int32_t y, std::int32_t z) {
+        return static_cast<std::size_t>(z) * static_cast<std::size_t>(grid.size[1]) + static_cast<std::size_t>(y);
+    };
+    std::vector<VertexRow> vertexRows(inside.rows.size());
+    std::uint32_t vertexCount = 0;
+    for (std::int32_t z = 0; z < grid.size[2]; ++z)
+        for (std::int32_t y = 0; y < grid.size[1]; ++y)
+            for (int axis = 0; axis < 3; ++axis) {
+                const auto bits = PairsAlong(inside, grid.size[0], axis, y, z);
+                vertexRows[rowAt(y, z)].first[axis] = vertexCount;
+                vertexCount += static_cast<std::uint32_t>(CountBits(bits.word[0]) + CountBits(bits.word[1]));
+            }
+    if (vertexCount == 0) return mesh;
+    mesh.vertices.resize(vertexCount);
+    const Field field{grid, bricks};
+    for (std::int32_t z = 0; z < grid.size[2]; ++z)
+        for (std::int32_t y = 0; y < grid.size[1]; ++y)
+            for (int axis = 0; axis < 3; ++axis) {
+                auto* out = mesh.vertices.data() + vertexRows[rowAt(y, z)].first[axis];
+                PairsAlong(inside, grid.size[0], axis, y, z).each([&](std::int32_t x) {
+                    *out++ = field.vertex({x, y, z}, {x + (axis == 0), y + (axis == 1), z + (axis == 2)}, iso);
+                });
+            }
+
+    // The triangles of the cells that the surface passes through: x fastest, then y, then z.
+    mesh.indices.reserve(static_cast<std::size_t>(vertexCount) * 6);
     const auto cellsOfRow = RowBits::first(grid.size[0] - 1);
     for (std::int32_t z = 0; z < grid.size[2] - 1; ++z)
         for (std::int32_t y = 0; y < grid.size[1] - 1; ++y) {
@@ -663,37 +706,26 @@ Mesh BuildMesh(const Sphere* spheres, std::size_t count, const Settings& setting
             if (!any.any()) continue;
             const auto all = rows[0] & rows[1] & rows[2] & rows[3];
             const auto mixed = ((any | any.after()) ^ (all & all.after())) & cellsOfRow;
+            if (!mixed.any()) continue;
+            Pairs pairs[3][4];
+            for (int axis = 0; axis < 3; ++axis)
+                for (int corner = 0; corner < 4; ++corner) {
+                    const auto py = y + corner / 2, pz = z + corner % 2;
+                    pairs[axis][corner] = {PairsAlong(inside, grid.size[0], axis, py, pz), vertexRows[rowAt(py, pz)].first[axis]};
+                }
             mixed.each([&](std::int32_t x) {
                 int cube = 0;
                 for (int c = 0; c < 8; ++c)
                     cube |= rows[kCornerOffset[c][1] * 2 + kCornerOffset[c][2]].bit(x + kCornerOffset[c][0]) << c;
-                cells.push_back({static_cast<std::uint8_t>(x), static_cast<std::uint8_t>(y), static_cast<std::uint8_t>(z), static_cast<std::uint8_t>(cube)});
-                for (int i = 0; kTriTable[cube][i] != -1; ++i) ++corners;
+                std::uint32_t vertices[12]{};
+                for (int e = 0; e < 12; ++e) {
+                    if ((kEdgeTable[cube] >> e & 1) == 0) continue;
+                    const auto& edge = kCellEdges[e];
+                    vertices[e] = pairs[edge.axis][edge.y * 2 + edge.z].vertex(x + edge.x);
+                }
+                for (int i = 0; kTriTable[cube][i] != -1; ++i) mesh.indices.push_back(vertices[kTriTable[cube][i]]);
             });
         }
-
-    const Field field{grid, bricks};
-    mesh.vertices.reserve(corners);
-    mesh.indices.reserve(corners);
-    for (const auto& cell : cells) {
-        std::array<Vertex, 12> edgeVerts{};
-        const int edgeMask = kEdgeTable[cell.cube];
-        for (int e = 0; e < 12; ++e) {
-            if ((edgeMask & (1 << e)) == 0) continue;
-            std::int32_t ends[2][3];
-            for (int k = 0; k < 2; ++k) {
-                const auto& offset = kCornerOffset[kEdgeCorners[e][k]];
-                ends[k][0] = cell.x + offset[0];
-                ends[k][1] = cell.y + offset[1];
-                ends[k][2] = cell.z + offset[2];
-            }
-            edgeVerts[static_cast<std::size_t>(e)] = field.vertex(ends[0], ends[1], iso);
-        }
-        for (int i = 0; kTriTable[cell.cube][i] != -1; ++i) {
-            mesh.indices.push_back(static_cast<std::uint32_t>(mesh.vertices.size()));
-            mesh.vertices.push_back(edgeVerts[static_cast<std::size_t>(kTriTable[cell.cube][i])]);
-        }
-    }
     return mesh;
 }
 

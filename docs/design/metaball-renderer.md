@@ -59,14 +59,16 @@ For each active particle $i$ with center $c_i$, radius $r_i > 0$, weight $w_i > 
 - Steps:
   1. Compute tight AABB of active spheres (`radius > 0`, `weight > 0`), padded by 1 voxel.
   2. Determine grid dimensions `(nx, ny, nz)` clamped to `maxGridResolution`.
-  3. Splat each sphere only into its local AABB of grid vertices, accumulating `density` and `density * color`.
-  4. Run Marching Cubes over `(nx - 1) x (ny - 1) x (nz - 1)` cells, interpolating edge positions, central-difference normals, and blended vertex colors.
-- Output: flat vertex array (`position`, `normal`, `uv`, `color`) and triangle `indices` in effect space (transformed to host space by the engine glue).
+  3. Keep the grid in bricks of 8 x 8 x 8 points. Only bricks that a ball reaches exist; each has the list of its balls in their given order. Sum `density` there, and note for each point if it is inside (one bit a point, a row of bits for each `(y, z)`).
+  4. Sum `density * color` again only for the rows of points next to the surface.
+  5. One vertex for each pair of neighbouring points with the surface between them, numbered row by row: position, central-difference normal, blended color.
+  6. Run Marching Cubes over the cells with inside and outside corners (found from the bits), x fastest, then y, then z. A triangle finds its vertices by counting bits.
+- Output: vertices (`position`, `normal`, `uv`, `color`), shared by the triangles around them, and triangle `indices` in effect space (transformed to host space by the engine glue).
 - Balls at rest keep their mesh (#492). `LbMetaballMemory.h` holds what a surface was last built from: the balls after the
   Render Graph, the settings and what the host works into the vertices (its basis). Each engine asks `mustBuild` first and
   neither builds nor uploads when every bit is the same. A Render Graph that reads the camera changes the balls, so such a
   surface follows the camera as before. C ABI: `libera_metaball_memory_*`.
-- Covered by native `ctest` in `Core/tests/Renderer/Metaball/MetaballMesherTests.cpp`.
+- Covered by native `ctest` in `Core/tests/Renderer/Metaball/MetaballMesherTests.cpp` and `MetaballSurfaceTests.cpp` (the same surface as summing every ball at every point and looking at every cell).
 
 ### 4.4 Shader SDK (GPU Metaball)
 - `Core/Shared/Shaders/GpuMetaball/GpuMetaball.shader.json` + `GpuMetaball.lsl`.

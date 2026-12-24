@@ -28,13 +28,14 @@ LiberaResult LIBERA_INTEROP_CALL libera_metaball_build(
         }
         const liberafx::metaball::Settings settings{isoLevel, voxelSize, maxGridResolution};
         const auto mesh = liberafx::metaball::BuildMesh(input.data(), input.size(), settings);
-        if (mesh.vertices.size() > UINT32_MAX) return LIBERA_INSUFFICIENT_WORK;
-        *vertexCount = static_cast<uint32_t>(mesh.vertices.size());
-        if (mesh.vertices.empty()) return LIBERA_OK;
-        if (!vertices || vertexCapacity < mesh.vertices.size()) return LIBERA_INSUFFICIENT_WORK;
+        if (mesh.indices.size() > UINT32_MAX) return LIBERA_INSUFFICIENT_WORK;
+        *vertexCount = static_cast<uint32_t>(mesh.indices.size());
+        if (mesh.indices.empty()) return LIBERA_OK;
+        if (!vertices || vertexCapacity < mesh.indices.size()) return LIBERA_INSUFFICIENT_WORK;
         auto* out = vertices;
-        for (const auto& vertex : mesh.vertices)
+        for (const auto index : mesh.indices)
         {
+            const auto& vertex = mesh.vertices[index];
             std::memcpy(out, vertex.position, sizeof(float) * 3);
             std::memcpy(out + 3, vertex.normal, sizeof(float) * 3);
             std::memcpy(out + 6, vertex.uv, sizeof(float) * 2);

@@ -24,7 +24,7 @@ int main() {
 
     liberafx::metaball::Sphere sphere{{0.0f, 0.0f, 0.0f}, 0.5f, 1.0f, {0.2f, 0.8f, 0.4f, 1.0f}};
     const auto reference = liberafx::metaball::BuildMesh(&sphere, 1, liberafx::metaball::Settings{0.5f, 0.1f, 32});
-    LIBERAFX_CHECK(reference.vertices.size() == count);
+    LIBERAFX_CHECK(reference.indices.size() == count);
 
     std::vector<float> vertices(static_cast<std::size_t>(count) * 12);
     uint32_t written = 0;
@@ -32,7 +32,7 @@ int main() {
     LIBERAFX_CHECK(written == count);
     for (uint32_t i = 0; i < count; ++i) {
         const float* v = vertices.data() + static_cast<std::size_t>(i) * 12;
-        const auto& r = reference.vertices[i];
+        const auto& r = reference.vertices[reference.indices[i]];
         for (int a = 0; a < 3; ++a) LIBERAFX_CHECK(v[a] == r.position[a] && v[3 + a] == r.normal[a]);
         LIBERAFX_CHECK(v[6] == r.uv[0] && v[7] == r.uv[1]);
         for (int c = 0; c < 4; ++c) LIBERAFX_CHECK(v[8 + c] == r.color[c]);

@@ -35,7 +35,7 @@ void TestSingleSphereOutwardNormalsAndColor() {
     liberafx::metaball::Settings settings{0.5f, 0.1f, 32};
     auto mesh = liberafx::metaball::BuildMesh(&sphere, 1, settings);
     LIBERAFX_CHECK(!mesh.vertices.empty());
-    LIBERAFX_CHECK(mesh.indices.size() == mesh.vertices.size());
+    LIBERAFX_CHECK(mesh.indices.size() > mesh.vertices.size() && mesh.indices.size() % 3 == 0); // shared vertices (#499)
 
     for (const auto& v : mesh.vertices) {
         const float dot = v.position[0] * v.normal[0] + v.position[1] * v.normal[1] + v.position[2] * v.normal[2];
