@@ -285,13 +285,19 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
     uvs.resize(vertexCount);
     colors.resize(vertexCount);
     indices.resize(static_cast<std::int64_t>(mesh.indices.size()));
+    // #486: one engine call an array and update. PackedArray::set and operator[] are one for each element.
+    auto* positionData = positions.ptrw();
+    auto* normalData = normals.ptrw();
+    auto* uvData = uvs.ptrw();
+    auto* colorData = colors.ptrw();
+    auto* indexData = indices.ptrw();
     for (auto index = std::int64_t{}; index < vertexCount; ++index)
     {
         const auto& vertex = mesh.vertices[static_cast<std::size_t>(index)];
-        positions.set(index, godot::Vector3(vertex.position[0], vertex.position[1], vertex.position[2]) + surfacePlacement.shift);
-        normals.set(index, godot::Vector3(vertex.normal[0], vertex.normal[1], vertex.normal[2]));
-        uvs.set(index, godot::Vector2(vertex.uv[0], vertex.uv[1]));
-        colors.set(index, godot::Color(vertex.color[0], vertex.color[1], vertex.color[2], vertex.color[3]));
+        positionData[index] = godot::Vector3(vertex.position[0], vertex.position[1], vertex.position[2]) + surfacePlacement.shift;
+        normalData[index] = godot::Vector3(vertex.normal[0], vertex.normal[1], vertex.normal[2]);
+        uvData[index] = godot::Vector2(vertex.uv[0], vertex.uv[1]);
+        colorData[index] = godot::Color(vertex.color[0], vertex.color[1], vertex.color[2], vertex.color[3]);
     }
     // Godot's front faces are clockwise: a triangle whose (b - a) x (c - a) agrees with its outward
     // vertex normals is reversed. Godot itself reverses culling for a mirrored instance transform.
@@ -299,11 +305,11 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
     {
         auto a = mesh.indices[first], b = mesh.indices[first + 1], c = mesh.indices[first + 2];
         if (a >= mesh.vertices.size() || b >= mesh.vertices.size() || c >= mesh.vertices.size()) return Result::InvalidBinary;
-        const auto pa = positions[a], pb = positions[b], pc = positions[c];
-        if ((pb - pa).cross(pc - pa).dot(normals[a] + normals[b] + normals[c]) > 0) std::swap(b, c);
-        indices.set(static_cast<std::int64_t>(first), static_cast<std::int32_t>(a));
-        indices.set(static_cast<std::int64_t>(first + 1), static_cast<std::int32_t>(b));
-        indices.set(static_cast<std::int64_t>(first + 2), static_cast<std::int32_t>(c));
+        const auto pa = positionData[a], pb = positionData[b], pc = positionData[c];
+        if ((pb - pa).cross(pc - pa).dot(normalData[a] + normalData[b] + normalData[c]) > 0) std::swap(b, c);
+        indexData[first] = static_cast<std::int32_t>(a);
+        indexData[first + 1] = static_cast<std::int32_t>(b);
+        indexData[first + 2] = static_cast<std::int32_t>(c);
     }
     auto arrays = godot::Array{};
     arrays.resize(godot::Mesh::ARRAY_MAX);

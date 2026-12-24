@@ -135,6 +135,8 @@ private:
     godot::PackedVector2Array segments_; // UV2 of a valued() ribbon, else empty
     godot::PackedColorArray colors_;
     godot::PackedInt32Array indices_;
+    // How many of the first elements may hold anything but 0: those of the last frame, or all of them after reserve().
+    std::uint32_t writtenVertices_ = 0, writtenIndices_ = 0;
     godot::PackedByteArray vertexBytes_;
     godot::PackedByteArray attributeBytes_;
     godot::PackedByteArray indexBytes_;

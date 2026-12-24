@@ -141,6 +141,8 @@ auto RibbonRenderer::reserve(std::uint32_t vertices, std::uint32_t indices) -> b
     if (valued()) segments_.resize(maxVertices_);
     colors_.resize(maxVertices_);
     indices_.resize(maxIndices_);
+    writtenVertices_ = maxVertices_; // what resize adds has no defined value
+    writtenIndices_ = maxIndices_;
     if (surfaceInitialized_) {
         // The dynamic surface has a fixed size: rebuild it at the next upload.
         mesh_->clear_surfaces();
@@ -509,20 +511,26 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
     }
     auto minimum = godot::Vector3{};
     auto maximum = godot::Vector3{};
-    for (auto index = 0u; index < maxVertices_; ++index) {
-        vertices_.set(index, godot::Vector3{});
-        uv_.set(index, godot::Vector2{});
-        colors_.set(index, godot::Color(0, 0, 0, 0));
+    // #486: one engine call an array and update. PackedArray::set is one for each element.
+    auto* vertices = vertices_.ptrw();
+    auto* uvs = uv_.ptrw();
+    auto* colors = colors_.ptrw();
+    auto* indices = indices_.ptrw();
+    // The rest of the surface is drawn too: triangles whose three corners are vertex 0, which have no area.
+    if (writtenVertices_ > counts.vertices) {
+        std::fill(vertices + counts.vertices, vertices + writtenVertices_, godot::Vector3{});
+        std::fill(uvs + counts.vertices, uvs + writtenVertices_, godot::Vector2{});
+        std::fill(colors + counts.vertices, colors + writtenVertices_, godot::Color(0, 0, 0, 0));
     }
-    for (auto index = 0u; index < maxIndices_; ++index) {
-        indices_.set(index, 0);
-    }
+    if (writtenIndices_ > counts.indices) std::fill(indices + counts.indices, indices + writtenIndices_, 0);
+    writtenVertices_ = counts.vertices;
+    writtenIndices_ = counts.indices;
     for (auto index = 0u; index < counts.vertices; ++index) {
         const auto& v = geometry_.vertices()[index];
         const auto vertex = godot::Vector3(v.x, v.y, v.z) + sortShift_;
-        vertices_.set(index, vertex);
-        uv_.set(index, godot::Vector2(v.u, v.v));
-        colors_.set(index, godot::Color(v.r, v.g, v.b, v.a));
+        vertices[index] = vertex;
+        uvs[index] = godot::Vector2(v.u, v.v);
+        colors[index] = godot::Color(v.r, v.g, v.b, v.a);
         minimum.x = index == 0 ? vertex.x : std::min(minimum.x, vertex.x);
         minimum.y = index == 0 ? vertex.y : std::min(minimum.y, vertex.y);
         minimum.z = index == 0 ? vertex.z : std::min(minimum.z, vertex.z);
@@ -540,7 +548,7 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
             std::memcpy(segments, material.rows.data(), std::size_t{counts.vertices} * sizeof(godot::Vector2));
     }
     for (auto index = 0u; index < counts.indices; ++index) {
-        indices_.set(index, static_cast<std::int32_t>(geometry_.indices()[godotCorner(index)]));
+        indices[index] = static_cast<std::int32_t>(geometry_.indices()[godotCorner(index)]);
     }
     // A new surface has no exact colours yet (CUSTOM0 is zero): updateSurface writes them, so it runs in its first
     // frame as well. Without it the ribbon was missing for that frame, at the start and each time its buffers grew.
