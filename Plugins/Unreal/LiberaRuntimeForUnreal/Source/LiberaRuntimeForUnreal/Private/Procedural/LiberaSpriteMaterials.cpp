@@ -7,6 +7,7 @@
 #include "MaterialDomain.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialFunction.h"
+#include "Render/LiberaCompilingMaterials.h"
 #include "MeshDescription.h"
 #include "StaticMeshAttributes.h"
 #include "UObject/Package.h"
@@ -552,7 +553,7 @@ UMaterialInterface* Default(bool additive, FString& error)
     }
 #if WITH_EDITOR
     material->UpdateCachedExpressionData();
-    material->ForceRecompileForRendering(EMaterialShaderPrecompileMode::Synchronous);
+    LiberaCompilingMaterials::PrepareMaster(*material);
 #endif
     slot.Reset(material);
     return material;
@@ -618,7 +619,7 @@ UMaterialInterface* DefaultRibbon(FString& error)
     }
 #if WITH_EDITOR
     material->UpdateCachedExpressionData();
-    material->ForceRecompileForRendering(EMaterialShaderPrecompileMode::Synchronous);
+    LiberaCompilingMaterials::PrepareMaster(*material);
 #endif
     cached.Reset(material);
     return material;
@@ -678,7 +679,7 @@ UMaterialInterface* DefaultDecal(FString& error)
     }
 #if WITH_EDITOR
     material->UpdateCachedExpressionData();
-    material->ForceRecompileForRendering(EMaterialShaderPrecompileMode::Synchronous);
+    LiberaCompilingMaterials::PrepareMaster(*material);
 #endif
     cached.Reset(material);
     return material;

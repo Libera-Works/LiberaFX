@@ -5,6 +5,7 @@
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include "MaterialDomain.h"
 #include "Materials/Material.h"
+#include "Render/LiberaCompilingMaterials.h"
 #include "TextureResource.h"
 #include "UObject/StrongObjectPtr.h"
 #include "Engine/Texture2D.h"
@@ -404,10 +405,10 @@ UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool dou
         return nullptr;
     }
 #if WITH_EDITOR
-    // Initialize expression metadata and the current platform shader map once
+    // Initialize expression metadata and ask for the current platform's shaders once
     // per editor process. This reuses DDC; effects and frames reuse the master.
     material->UpdateCachedExpressionData();
-    material->ForceRecompileForRendering(EMaterialShaderPrecompileMode::Synchronous);
+    LiberaCompilingMaterials::PrepareMaster(*material);
 #endif
     materials[index].Reset(material);
     return material;

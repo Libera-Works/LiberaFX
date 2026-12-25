@@ -94,6 +94,10 @@ Close Unreal and copy a `LiberaRuntimeForUnreal` folder to
   SDK's `Source` folder does (Python 3.11 or later, on every system), in
   `Plugins/Unreal`:
   `python Install-LiberaRuntimeForUnreal.py --project-path "C:/YourProject/YourProject.uproject"`.
+- To package a game, the project needs C++ code. In a project with Blueprints only, add an
+  empty C++ class first (**Tools → New C++ Class...**; this needs Visual Studio with its C++ tools).
+  Without it Unreal leaves the plugin out, and the packaged game stops with
+  `Plugin 'LiberaRuntimeForUnreal' failed to load`.
 
 See the [installation and verification reference](engine-integration.md).
 

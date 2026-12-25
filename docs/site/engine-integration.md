@@ -669,6 +669,9 @@ of dropped, truncated and skipped work, each with the limit behind it: Unreal
 
 In the Unreal editor, `CompilingMaterials` names the materials whose shaders are not
 ready yet. Until then you do not see what the effect draws with them.
+The editor makes the shaders of the alpha and additive materials of LIBERA FX when an
+effect first draws with them, so the first Play after an installation can take a while
+to show its picture. A packaged game has all its shaders.
 
 Effects of one template share one material, whatever their number. The statistics
 name each renderer that cannot, with the reason (`Unmerged`; Godot `unmerged`), and

@@ -93,6 +93,10 @@ Unreal を終了し、同じビルド番号の `LiberaRuntimeForUnreal` フォ�
 - どちらも Python は不要です。LIBERA FX のリポジトリや SDK の `Source` フォルダーから導入する場合だけ、
   Python 3.11 以降が必要です（どの OS でも同じ）。`Plugins/Unreal` で次を実行します:
   `python Install-LiberaRuntimeForUnreal.py --project-path "C:/YourProject/YourProject.uproject"`
+- ゲームをパッケージするには、プロジェクトに C++ のコードが必要です。ブループリントだけのプロジェクトでは、
+  先に空の C++ クラスを 1 つ足してください（**Tools → New C++ Class...**。Visual Studio の C++ のツールが必要です）。
+  足さないと Unreal がプラグインを入れず、パッケージしたゲームが
+  `Plugin 'LiberaRuntimeForUnreal' failed to load` と出て止まります。
 
 [導入・検証環境の詳細](engine-integration.md)も確認してください。
 

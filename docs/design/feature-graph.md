@@ -1713,7 +1713,7 @@ Mandatory Render Graph between simulation and renderers: contract, compilation, 
 | --- | --- | --- |
 | Logic | .NET | `--render-graph` (smoke), `--editor-checks` |
 | Native | ctest | `liberafx_render_graph_tests` (smoke), `liberafx_render_queue_tests` |
-| Engine | Unreal | `Libera.Runtime.Rendering.NativePrimitiveContracts` (smoke), `Libera.Runtime.Rendering.OpaqueBatchCompatibility`, `Libera.Runtime.Rendering.RealRhiAcceptance`, `Libera.Render.CompilingMaterial`, `Libera.Render.CompilingMaterialTold`, `Libera.Runtime.Spawnable.GeneratedDrawFramebuffer` |
+| Engine | Unreal | `Libera.Runtime.Rendering.NativePrimitiveContracts` (smoke), `Libera.Runtime.Rendering.OpaqueBatchCompatibility`, `Libera.Runtime.Rendering.RealRhiAcceptance`, `Libera.Render.CompilingMaterial`, `Libera.Render.CompilingMaterialTold`, `Libera.Render.MaterialsOnDemand`, `Libera.Runtime.Spawnable.GeneratedDrawFramebuffer` |
 | Engine | Godot | `real_graphics_render_smoke` (smoke) |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunInstancingParity`, `LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunOrdering`, `LiberaFx.Unity.Editor.LiberaFxSpawnableRenderVerification.Run` |
 

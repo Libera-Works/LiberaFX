@@ -7,16 +7,33 @@
 #include "LiberaSpawnableAsset.h"
 #include "LiberaTestSkip.h"
 #include "MaterialShared.h"
+#include "Materials/MaterialExpressionAdd.h"
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Camera/CameraComponent.h"
+#include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "Misc/ScopeExit.h"
+#include "Procedural/LiberaSpriteMaterials.h"
+#include "Render/LiberaCompilingMaterials.h"
 
 namespace LiberaCompilingMaterialTests
 {
-// Green, with source text no shader cache has seen: its shaders are compiled now, whatever ran before.
+// Green, in source text no shader cache has seen: what uses it is compiled now, whatever ran before.
+UMaterialExpressionCustom* NewGreen(UMaterial& material)
+{
+    auto* colour = NewObject<UMaterialExpressionCustom>(&material);
+    colour->OutputType = CMOT_Float3;
+    colour->Inputs.Reset();
+    colour->Code = FString::Printf(TEXT("return float3(0, 1, %u * 1e-13);"), GetTypeHash(FGuid::NewGuid()) >> 1); // never negative
+    material.GetExpressionCollection().AddExpression(colour);
+    return colour;
+}
+
 UMaterial* NewMaterial(EBlendMode blend)
 {
     auto* material = NewObject<UMaterial>(GetTransientPackage(), NAME_None, RF_Transient);
@@ -24,14 +41,32 @@ UMaterial* NewMaterial(EBlendMode blend)
     material->BlendMode = blend;
     material->TwoSided = true;
     material->SetUsageByFlag(MATUSAGE_InstancedStaticMeshes, true);
-    auto* colour = NewObject<UMaterialExpressionCustom>(material);
-    colour->OutputType = CMOT_Float3;
-    colour->Inputs.Reset();
-    colour->Code = FString::Printf(TEXT("return float3(0, 1, %u * 1e-13);"), GetTypeHash(FGuid::NewGuid()));
-    material->GetExpressionCollection().AddExpression(colour);
-    material->GetEditorOnlyData()->EmissiveColor.Connect(0, colour);
+    material->GetEditorOnlyData()->EmissiveColor.Connect(0, NewGreen(*material));
+    if (blend == BLEND_Masked)
+    {
+        auto* all = NewObject<UMaterialExpressionCustom>(material);
+        all->OutputType = CMOT_Float1;
+        all->Inputs.Reset();
+        all->Code = TEXT("return Parameters.SvPosition.x < 0 ? 0 : 1;"); // everywhere, which the compiler cannot know
+        material->GetExpressionCollection().AddExpression(all);
+        material->GetEditorOnlyData()->OpacityMask.Connect(0, all);
+    }
     material->PostEditChange();
     return material;
+}
+
+// An effect on an actor of its own that does not play yet.
+ULiberaSpawnableComponent* NewEffect(UWorld& world)
+{
+    auto* actor = world.SpawnActor<AActor>();
+    auto* root = NewObject<USceneComponent>(actor);
+    actor->SetRootComponent(root);
+    root->RegisterComponent();
+    auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+    effect->bAutoPlay = false;
+    effect->bUseSharedSimulation = false; // its own tick is the whole frame
+    actor->AddInstanceComponent(effect);
+    return effect;
 }
 
 struct FCase
@@ -181,16 +216,9 @@ bool FLiberaCompilingMaterialToldTest::RunTest(const FString&)
         !TestEqual(TEXT("Accept the package"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
     GShaderCompilingManager->FinishAllCompilation();
     const TStrongObjectPtr<UMaterial> material(NewMaterial(BLEND_Translucent));
-    auto* actor = world->SpawnActor<AActor>();
-    auto* root = NewObject<USceneComponent>(actor);
-    actor->SetRootComponent(root);
-    root->RegisterComponent();
-    auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
-    effect->bAutoPlay = false;
-    effect->bUseSharedSimulation = false; // its own tick is the whole frame
+    auto* effect = NewEffect(*world);
     effect->Package = package.Get();
     effect->AssetBindings.Add({TEXT("/Game/LiberaTests/M_Parameters"), material.Get()});
-    actor->AddInstanceComponent(effect);
     effect->RegisterComponent();
     const auto played = effect->Play();
     if (!TestEqual(*(TEXT("Plays: ") + effect->LastError), played, ELiberaRuntimeResult::Ok)) return false;
@@ -235,6 +263,140 @@ bool FLiberaCompilingMaterialToldTest::RunTest(const FString&)
     step();
     TestTrue(*FString::Printf(TEXT("The log says once that it is ready (%d, %d)"), heard.Compiles, heard.Ready), heard.Compiles == 1 && heard.Ready == 1);
     effect->Stop();
+    return true;
+}
+
+// #505: LIBERA's alpha and additive materials get their shaders when something is first drawn with them: an effect shows
+// nothing, then its picture, and never the engine's grey. An opaque or masked one asks for all of its shaders when it is
+// loaded, so that nothing is left to compile when it is drawn later. An unattended run asks for everything at the start, so
+// the test switches Libera.Materials.OnDemand for itself. Fixture: as above.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaMaterialsOnDemandTest, "Libera.Render.MaterialsOnDemand",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaMaterialsOnDemandTest::RunTest(const FString&)
+{
+    using namespace LiberaCompilingMaterialTests;
+    using namespace LiberaNativeRenderRhiTests;
+    auto directory = FString{};
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaMaterialParameterFixtures="), directory))
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaMaterialParameterFixtures"));
+    if (GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5)
+        return LiberaTestSkip::Skip(*this, TEXT("gpu:sm5"), TEXT("needs a real SM5 RHI"));
+    auto* setting = IConsoleManager::Get().FindConsoleVariable(TEXT("Libera.Materials.OnDemand"));
+    auto* cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+    auto* world = CreateWorld(*this, TEXT("LiberaMaterialsOnDemandWorld"));
+    if (!TestNotNull(TEXT("The setting"), setting) || !TestNotNull(TEXT("The engine's cube"), cube) || !world) return false;
+    const auto before = setting->GetInt();
+    setting->Set(1, ECVF_SetByCode);
+    ON_SCOPE_EXIT
+    {
+        setting->Set(before, ECVF_SetByCode);
+        DestroyWorld(world);
+        FlushRenderingCommands();
+    };
+    GShaderCompilingManager->FinishAllCompilation();
+    auto capture = CreateCapture(*world, FVector::ZeroVector, 400.0);
+    capture.Component->ShowFlags.SetLighting(true); // as a game's view
+    auto pixels = TArray<FColor>{};
+    // Seen at all, and seen in another colour than green.
+    const auto count = [&](int32& lit, int32& strange)
+    {
+        lit = strange = 0;
+        if (!CapturePixels(*world, capture, pixels)) return false;
+        for (const auto& pixel : pixels)
+        {
+            const auto seen = pixel.R > 12 || pixel.G > 12 || pixel.B > 12;
+            lit += seen;
+            strange += seen && pixel.G <= 2 * FMath::Max(pixel.R, pixel.B);
+        }
+        return true;
+    };
+    auto lit = 0, strange = 0;
+
+    // A cube with a green material of each kind, prepared as the editor prepares a shipped one.
+    for (const auto blend : {BLEND_Translucent, BLEND_Additive, BLEND_Opaque, BLEND_Masked})
+    {
+        const auto name = UEnum::GetValueAsString(blend);
+        const auto unseen = blend == BLEND_Translucent || blend == BLEND_Additive;
+        const TStrongObjectPtr<UMaterial> material(NewMaterial(blend));
+        LiberaCompilingMaterials::PrepareMaster(*material);
+        if (!unseen) GShaderCompilingManager->FinishAllCompilation(); // nobody has drawn with it yet
+        auto* owner = NewEffect(*world);
+        owner->RegisterComponent();
+        auto materials = TArray<TObjectPtr<UMaterialInterface>>{material.Get()};
+        FLiberaNativeInstancedMeshPrimitive primitive;
+        if (!TestTrue(name + TEXT(": registered"), primitive.CreateWithInstances(*owner, cube, materials, {FTransform::Identity}, {FLinearColor::White}, FTransform::Identity)) ||
+            !TestTrue(name + TEXT(": the first picture"), count(lit, strange))) return false;
+        const auto middle = [&] { return pixels[128 * 256 + 128].ToString(); };
+        TestTrue(*FString::Printf(TEXT("%s: %d pixels in the first picture, the middle %s"), *name, lit, *middle()), unseen ? lit == 0 : lit > 500);
+        TestEqual(*(name + TEXT(": pixels of another colour in the first picture")), strange, 0);
+        for (auto round = 0; round < 4; ++round)
+        {
+            GShaderCompilingManager->FinishAllCompilation();
+            if (!TestTrue(name + TEXT(": a later picture"), count(lit, strange))) return false;
+            TestEqual(*(name + TEXT(": pixels of another colour in a later picture")), strange, 0);
+        }
+        TestEqual(*(name + TEXT(": compile errors")),
+            FString::Join(material->GetMaterialResource(GMaxRHIShaderPlatform)->GetCompileErrors(), TEXT("\n")), FString());
+        TestTrue(*FString::Printf(TEXT("%s: %d pixels when it is ready, the middle %s"), *name, lit, *middle()), lit > 500);
+        AddInfo(FString::Printf(TEXT("%s: the middle %s when it is ready"), *name, *middle()));
+    }
+    if (!TestTrue(TEXT("Nothing is left of the cubes"), count(lit, strange) && lit == 0)) return false;
+
+    auto* camera = NewObject<UCameraComponent>(capture.Actor);
+    camera->SetWorldTransform(capture.Actor->GetActorTransform());
+    camera->RegisterComponent();
+    // An effect with the shipped sprite materials, each a copy that adds green.
+    auto bytes = TArray<uint8>{};
+    const TStrongObjectPtr<ULiberaSpawnableAsset> package(NewObject<ULiberaSpawnableAsset>());
+    if (!TestTrue(TEXT("Read plain-cpu-sprite.lfxp"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("plain-cpu-sprite.lfxp")))) ||
+        !TestEqual(TEXT("Accept the package"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
+    for (const auto additive : {false, true})
+    {
+        const auto name = FString(additive ? TEXT("The additive sprite") : TEXT("The alpha sprite"));
+        auto error = FString{};
+        auto* shipped = Cast<UMaterial>(LiberaSpriteMaterials::Default(additive, error));
+        if (!TestNotNull(*(name + TEXT(" is shipped: ") + error), shipped)) return false;
+        const TStrongObjectPtr<UMaterial> material(DuplicateObject<UMaterial>(shipped, GetTransientPackage()));
+        auto* sum = NewObject<UMaterialExpressionAdd>(material.Get());
+        material->GetExpressionCollection().AddExpression(sum);
+        auto& emissive = material->GetEditorOnlyData()->EmissiveColor;
+        sum->A.Connect(emissive.OutputIndex, emissive.Expression);
+        sum->B.Connect(0, NewGreen(*material)); // the fixture's particle is black
+        emissive.Connect(0, sum);
+        material->PostEditChange();
+        LiberaCompilingMaterials::PrepareMaster(*material);
+        auto* effect = NewEffect(*world);
+        effect->Package = package.Get();
+        effect->EffectCameraOverride = camera;
+        effect->AssetBindings.Add({TEXT("/Game/LiberaTests/M_Parameters"), material.Get()});
+        effect->RegisterComponent();
+        const auto played = effect->Play();
+        if (!TestEqual(*(name + TEXT(" plays: ") + effect->LastError), played, ELiberaRuntimeResult::Ok)) return false;
+        const auto step = [&](float seconds)
+        {
+            effect->TickComponent(seconds, LEVELTICK_All, &effect->PrimaryComponentTick);
+            effect->UpdateOwnerPresentation();
+            FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, seconds); // the sprites of a world are drawn together
+        };
+        for (auto frame = 0; frame < 100; ++frame) step(1.0f / 60); // a particle a second: the first one is there
+        if (!TestTrue(name + TEXT(": the first picture"), count(lit, strange))) return false;
+        TestEqual(*(name + TEXT(": pixels in the first picture")), lit, 0);
+        auto statistics = FLiberaEffectStatistics{};
+        TestTrue(name + TEXT(": the statistics name its material"), effect->GetStatistics(statistics) &&
+            statistics.CompilingMaterials == TArray<FString>{material->GetPathName()});
+        for (auto round = 0; round < 4; ++round)
+        {
+            GShaderCompilingManager->FinishAllCompilation();
+            step(0);
+            if (!TestTrue(name + TEXT(": a later picture"), count(lit, strange))) return false;
+            TestEqual(*(name + TEXT(": pixels of another colour in a later picture")), strange, 0);
+        }
+        TestTrue(*FString::Printf(TEXT("%s: %d pixels when it is ready"), *name, lit), lit > 100);
+        effect->Stop();
+        effect->GetOwner()->Destroy();
+        world->SendAllEndOfFrameUpdates();
+    }
     return true;
 }
 #endif

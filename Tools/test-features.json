@@ -4099,6 +4099,7 @@
           "Libera.Runtime.Rendering.RealRhiAcceptance",
           "Libera.Render.CompilingMaterial",
           "Libera.Render.CompilingMaterialTold",
+          "Libera.Render.MaterialsOnDemand",
           "Libera.Runtime.Spawnable.GeneratedDrawFramebuffer"
         ],
         "godot": ["real_graphics_render_smoke"],
