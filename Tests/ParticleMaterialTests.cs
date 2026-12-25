@@ -32,8 +32,8 @@ internal static class ParticleMaterialTests
         var boundary = system.ChildGraph.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleInputMaterial");
         var spawn = system.ChildGraph.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleSpawn");
         var output = spawn.ChildGraph!.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleAttributesOutput");
-        var scalar = Node("CpuParticleSetMaterialScalar", Param("parameterName", "string", "A"), Param("value", "float", .25));
-        var vector = Node("CpuParticleSetMaterialVector3", Param("parameterName", "string", "B"), Param("value", "vector3", new[] { .1, .2, .3 }));
+        var scalar = Node("CpuParticleSetMaterial", Param("parameterName", "string", "A"), Param("value", "float", .25));
+        var vector = Node("CpuParticleSetMaterial", Param("type", "string", "FloatX3"), Param("parameterName", "string", "B"), Param("value", "vector3", new[] { .1, .2, .3 }));
         spawn = spawn with { ChildGraph = spawn.ChildGraph with
         {
             Nodes = [.. spawn.ChildGraph.Nodes, scalar, vector],
@@ -100,8 +100,38 @@ internal static class ParticleMaterialTests
         using var flipRender = JsonDocument.Parse(SpawnableGroupPackage.Compile(Graph(flipRecipe)).RootRenderConfiguration);
         Require(flipRender.RootElement.GetProperty("proceduralResources")[0].GetProperty("recipe").GetProperty("operations").GetArrayLength() == 4,
             "Pruning must preserve the FlipbookUV phase input and its particle age dependency.");
+        TypeOfTheCard();
         Console.WriteLine("Particle material packing, type checks and FlipbookUV compilation passed.");
         ParticleMaterialBindingTests.Run();
+    }
+    /// <summary>#361: one card with a Type; another type takes the value and the wire of the old one away, and one undo brings both back.</summary>
+    private static void TypeOfTheCard()
+    {
+        Require(GraphNodeDefinition.AuthoringCore.Where(node => node.TypeName.StartsWith("CpuParticleSetMaterial", StringComparison.Ordinal))
+            .Select(node => node.TypeName).SequenceEqual(["CpuParticleSetMaterial"]), "Set Material Param is one card.");
+        Require(GraphNodeDefinition.AuthoringCore.Where(node => node.TypeName.StartsWith("CpuParticleReadById", StringComparison.Ordinal))
+            .Select(node => node.TypeName).SequenceEqual(["CpuParticleReadById"]), "Read Particle By ID is one card.");
+        var history = new LiberaFx.Models.Commands.UndoRedoManager();
+        var graph = new LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel(history);
+        var particle = graph.CreateNode(GraphNodeDefinition.Find(new("CpuParticle"))!.Kind);
+        Require(graph.EnterGraph(particle) && graph.EnterGraph(graph.Nodes.Single(node => node.Definition.TypeName == "CpuParticleUpdate")), "The Update stage opens.");
+        var card = graph.CreateNode(GraphNodeDefinition.Find(new("CpuParticleSetMaterial"))!.Kind);
+        var number = graph.CreateNode(GraphNodeKind.Float);
+        void Set(string id, object value) => graph.SetParameter(card, id, JsonSerializer.SerializeToElement(value));
+        Set("value", .5);
+        Require(graph.TryConnectNodes(number, card, out var error, "value"), error ?? "");
+        bool Wired() => graph.Connections.Any(edge => edge.Target == card && edge.TargetPortId == "value");
+        bool Has(string type) => card.Parameters!.Any(parameter => parameter.Id == "value" && parameter.Type == type);
+        Require(Wired() && Has("float") && card.Definition.GetInputPortType("value") == "Float", "A new card writes one number.");
+        var before = graph.CreateSnapshot();
+        Set("type", "FloatX3");
+        Require(!Wired() && !Has("float") && card.Definition.GetInputPortType("value") == "FloatX3", "Another type takes the old value and its wire away.");
+        Set("value", new[] { 1d, 2, 3 });
+        Require(Has("vector3"), "The value has the card's type.");
+        history.Undo(); history.Undo();
+        Require(GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()), "One undo of the type brings the value and the wire back.");
+        try { ParticleMaterialWriteSchema.TypeOf([Param("type", "string", "Matrix")]); throw new Exception("A material parameter of an unknown type was accepted."); }
+        catch (InvalidDataException) { }
     }
     private static void WriteRenderFixture(string directory)
     {
@@ -118,7 +148,7 @@ internal static class ParticleMaterialTests
         var life = Node("Float", Param("value", "float", 5d));
         var brightness = Node("Multiply", Param("b", "float", .5));
         var bias = Node("Subtract", Param("b", "float", .25));
-        var write = Node("CpuParticleSetMaterialScalar", Param("parameterName", "string", "Brightness"));
+        var write = Node("CpuParticleSetMaterial", Param("parameterName", "string", "Brightness"));
         spawn = spawn with { ChildGraph = new([entry, output, id, x, offset, compose, position, size, life, brightness, bias, write],
         [new(entry.Id, output.Id, "signal", "then"), new(output.Id, write.Id, "signal", "then"),
             new(id.Id, x.Id, "a", "value"), new(x.Id, offset.Id, "a"), new(offset.Id, compose.Id, "r"),

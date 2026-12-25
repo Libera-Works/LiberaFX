@@ -104,7 +104,7 @@ public static partial class ParticleSamples
         update.Set("color", light, null);
         if (strength is null)
         {
-            var tell = update.G.Add("CpuParticleSetMaterialScalar", "Tell the material", ("parameterName", "string", "Drawing"));
+            var tell = update.G.Add("CpuParticleSetMaterial", "Tell the material", ("parameterName", "string", "Drawing"));
             update.G.Wire(update.Out, tell, "signal", "then");
             update.G.Wire(number, tell, "value");
         }

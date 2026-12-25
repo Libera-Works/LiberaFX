@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 496 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 489 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -53,7 +53,7 @@ title: 標準ノード図鑑
   - [描画 (12)](#family-14)
   - [リボン (2)](#family-group-ribbon)
   - [Emitter (10)](#family-group-emitters)
-  - [CPU パーティクル (61)](#family-group-cpu-particles)
+  - [CPU パーティクル (54)](#family-group-cpu-particles)
   - [GPU (8)](#family-2)
 - [オーサリングとプレビュー](#category-tools)
   - [ユーティリティー (1)](#family-17)
@@ -3174,6 +3174,7 @@ title: 標準ノード図鑑
 - **入力:** なし
 - **出力:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Step Delta `stepDelta`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, 回転 `rotation`: `Float`, 向き `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, Source Color `sourceColor`: `Color`, InvMass `invMass`: `Float`, 自然長の倍率 `restScale`: `Float`, 張り `tension`: `Float`
 - **使える場所:** CPU ステージ、GPU カーネル
+- **検索でも見つかる語:** `Particle Position`, `Particle Velocity`, `Particle Color`, `Particle Size`, `Particle Life`, `Particle Age`, `Particle ID`, `Particle Seed`, `Particle Step Delta`, `パーティクルの色`, `パーティクルのサイズ`, `パーティクルの寿命`, `パーティクルの経過時間`, `パーティクル ID`, `パーティクルのシード`, `パーティクルのステップ時間差`
 
 <span id="node-cpuparticleattributesoutput"></span>
 #### パーティクルステージ出力
@@ -3183,6 +3184,7 @@ title: 標準ノード図鑑
 - **入力:** Set `signal`: `Signal`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, 回転 `rotation`: `Float`, 向き `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, Source Color `sourceColor`: `Color`, InvMass `invMass`: `Float`, 自然長の倍率 `restScale`: `Float`
 - **出力:** Then `then`: `Signal`
 - **使える場所:** CPU ステージ
+- **検索でも見つかる語:** `Set Particle Position`, `Set Particle Velocity`, `Set Particle Color`, `Set Particle Size`, `Set Particle Life`, `Set Particle Age`, `パーティクルの位置を設定`, `パーティクルの速度を設定`, `パーティクルの色を設定`, `パーティクルのサイズを設定`, `パーティクルの寿命を設定`, `パーティクルの経過時間を設定`
 
 <span id="node-cpuparticlecolor"></span>
 #### パーティクルの色
@@ -3491,58 +3493,6 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - ID `id` (`float`): `1`
 
-<span id="node-cpuparticlereadbyidcolor"></span>
-#### ID 指定でパーティクルを読み取る (Color)
-
-`CpuParticleReadByIdColor` — 指定した ID の生存パーティクルの属性を（ステップ開始時のスナップショットから）読み取ります。ID - 1 の追従や先頭パーティクル（ID 1）の参照に使えます。
-
-- **入力:** ID `id`: `Float`, Attribute `attr`: `Float`, Slot `slot`: `Float`
-- **出力:** Value `value`: `Color`
-- **使える場所:** CPU ステージ
-- **設定と既定値:**
-  - ID `id` (`float`): `1`
-  - Attribute `attr` (`int`): `3`
-  - Slot `slot` (`int`): `0`
-
-<span id="node-cpuparticlereadbyidscalar"></span>
-#### ID 指定でパーティクルを読み取る (Scalar)
-
-`CpuParticleReadByIdScalar` — 指定した ID の生存パーティクルの属性を（ステップ開始時のスナップショットから）読み取ります。ID - 1 の追従や先頭パーティクル（ID 1）の参照に使えます。
-
-- **入力:** ID `id`: `Float`, Attribute `attr`: `Float`, Slot `slot`: `Float`
-- **出力:** Value `value`: `Float`
-- **使える場所:** CPU ステージ
-- **設定と既定値:**
-  - ID `id` (`float`): `1`
-  - Attribute `attr` (`int`): `0`
-  - Slot `slot` (`int`): `0`
-
-<span id="node-cpuparticlereadbyidvec2"></span>
-#### ID 指定でパーティクルを読み取る (Vector2)
-
-`CpuParticleReadByIdVec2` — 指定した ID の生存パーティクルの属性を（ステップ開始時のスナップショットから）読み取ります。ID - 1 の追従や先頭パーティクル（ID 1）の参照に使えます。
-
-- **入力:** ID `id`: `Float`, Attribute `attr`: `Float`, Slot `slot`: `Float`
-- **出力:** Value `value`: `FloatX2`
-- **使える場所:** CPU ステージ
-- **設定と既定値:**
-  - ID `id` (`float`): `1`
-  - Attribute `attr` (`int`): `4`
-  - Slot `slot` (`int`): `0`
-
-<span id="node-cpuparticlereadbyidvec3"></span>
-#### ID 指定でパーティクルを読み取る (Vector3)
-
-`CpuParticleReadByIdVec3` — 指定した ID の生存パーティクルの属性を（ステップ開始時のスナップショットから）読み取ります。ID - 1 の追従や先頭パーティクル（ID 1）の参照に使えます。
-
-- **入力:** ID `id`: `Float`, Attribute `attr`: `Float`, Slot `slot`: `Float`
-- **出力:** Value `value`: `FloatX3`
-- **使える場所:** CPU ステージ
-- **設定と既定値:**
-  - ID `id` (`float`): `1`
-  - Attribute `attr` (`int`): `1`
-  - Slot `slot` (`int`): `0`
-
 <span id="node-cpuparticleseed"></span>
 #### パーティクルのシード
 
@@ -3598,53 +3548,18 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - Life `value` (`float`): `2`
 
-<span id="node-cpuparticlesetmaterialscalar"></span>
-#### マテリアル値を設定 (Scalar)
+<span id="node-cpuparticlesetmaterial"></span>
+#### マテリアル値を設定
 
-`CpuParticleSetMaterialScalar` — 名前付きマテリアルパラメーターにパーティクル単位のスカラー値を書き込みます。
+`CpuParticleSetMaterial` — パーティクルごとの値を、この名前のマテリアルパラメーターに書き込みます。Type は値の型です。数値、Vector2、Vector3、Vector4 から、マテリアルの ParticleParam ノードと同じものを選びます。型を変えると Value ピンの線は外れます。
 
 - **入力:** Set `signal`: `Signal`, Value `value`: `Float`
 - **出力:** Then `then`: `Signal`
 - **使える場所:** CPU ステージ
 - **設定と既定値:**
   - Parameter name `parameterName` (`string`): `"Parameter"`
+  - 型 `type` (`string`): `"Float"`
   - Value `value` (`float`): `0`
-
-<span id="node-cpuparticlesetmaterialvector2"></span>
-#### マテリアル値を設定 (Vector2)
-
-`CpuParticleSetMaterialVector2` — 名前付きマテリアルパラメーターにパーティクル単位の Vector2 値を書き込みます。
-
-- **入力:** Set `signal`: `Signal`, Value `value`: `FloatX2`
-- **出力:** Then `then`: `Signal`
-- **使える場所:** CPU ステージ
-- **設定と既定値:**
-  - Parameter name `parameterName` (`string`): `"Parameter"`
-  - Value `value` (`vector2`): `[0, 0]`
-
-<span id="node-cpuparticlesetmaterialvector3"></span>
-#### マテリアル値を設定 (Vector3)
-
-`CpuParticleSetMaterialVector3` — 名前付きマテリアルパラメーターにパーティクル単位の Vector3 値を書き込みます。
-
-- **入力:** Set `signal`: `Signal`, Value `value`: `FloatX3`
-- **出力:** Then `then`: `Signal`
-- **使える場所:** CPU ステージ
-- **設定と既定値:**
-  - Parameter name `parameterName` (`string`): `"Parameter"`
-  - Value `value` (`vector3`): `[0, 0, 0]`
-
-<span id="node-cpuparticlesetmaterialvector4"></span>
-#### マテリアル値を設定 (Vector4)
-
-`CpuParticleSetMaterialVector4` — 名前付きマテリアルパラメーターにパーティクル単位の Vector4 値を書き込みます。
-
-- **入力:** Set `signal`: `Signal`, Value `value`: `FloatX4`
-- **出力:** Then `then`: `Signal`
-- **使える場所:** CPU ステージ
-- **設定と既定値:**
-  - Parameter name `parameterName` (`string`): `"Parameter"`
-  - Value `value` (`vector4`): `[0, 0, 0, 0]`
 
 <span id="node-cpuparticlesetposition"></span>
 #### パーティクルの位置を設定

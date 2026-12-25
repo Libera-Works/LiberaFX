@@ -2,9 +2,10 @@
   "schemaVersion": 1,
   "typeId": "7c7e1000-2521-4bdb-b8a0-2100000000e0",
   "namespace": "LiberaFx",
-  "kind": "CpuParticleSetMaterialScalar",
-  "name": "Set Material Param (Scalar)",
+  "kind": "CpuParticleSetMaterial",
+  "name": "Set Material Param",
   "group": "CPU Particles",
+  "descriptionKey": "Cpu.Help.SetMaterial",
   "groupNameKey": "Editor.NodeGroup.CpuParticles",
   "portType": "Signal",
   "portCategory": "Signal",
@@ -40,11 +41,27 @@
       "nameKey": "Cpu.Material.ParameterName"
     },
     {
+      "id": "type",
+      "name": "Type",
+      "displayNameKey": "Variable.Parameter.Type",
+      "type": "string",
+      "defaultValue": "Float",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          { "value": "Float", "name": "Float", "displayNameKey": "Variable.Type.Float" },
+          { "value": "FloatX2", "name": "Vector2", "displayNameKey": "Variable.Type.Vector2" },
+          { "value": "FloatX3", "name": "Vector3", "displayNameKey": "Variable.Type.Vector3" },
+          { "value": "FloatX4", "name": "Vector4", "displayNameKey": "Variable.Type.Vector4" }
+        ]
+      }
+    },
+    {
       "id": "value",
       "name": "Value",
       "type": "float",
       "defaultValue": 0
     }
   ],
-  "displayNameKey": "Editor.Node.CpuParticleSetMaterialScalar"
+  "displayNameKey": "Editor.Node.CpuParticleSetMaterial"
 }

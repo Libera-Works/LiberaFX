@@ -411,6 +411,13 @@ public sealed partial class GraphWorkspaceViewModel
         parameters = WithVertexAnimation(node, parameters, id); // #351
         var commands = new List<IUndoableCommand>();
         if (VariableSchema.Is(node.Definition.Kind)) parameters = [.. EditVariable(node, id, parameters, commands)];
+        if (id == ParticleMaterialWriteSchema.Type && ParticleMaterialWriteSchema.Is(node.Definition.Kind) &&
+            ParticleMaterialWriteSchema.TypeOf(parameters) != ParticleMaterialWriteSchema.TypeOf(node.Parameters)) // #361: a value and a wire of the old type go
+        {
+            parameters = [.. ParticleMaterialWriteSchema.Fitting(parameters)];
+            commands.AddRange(Connections.Where(edge => edge.Target == node && edge.TargetPortId == ParticleMaterialWriteSchema.Value)
+                .Select(edge => (IUndoableCommand)new RemoveGraphConnectionCommand(this, edge)));
+        }
         if (id == RenderParticleCustomSchema.Attribute && RenderedGpuProgram is null) parameters = [.. ChooseParticleAttribute(node, parameters, commands)];
         else if (id == RenderParticleCustomSchema.Attribute && RenderParticleCustomSchema.Is(node.Definition.Kind))
         {

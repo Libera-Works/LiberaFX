@@ -241,7 +241,7 @@ public static partial class ParticleSamples
         update.Wire(eaten, left, "c", "value");
         Guid Set(string parameter, Guid value, string? port, Guid after)
         {
-            var set = update.Add("CpuParticleSetMaterialScalar", "Set " + parameter, ("parameterName", "string", parameter));
+            var set = update.Add("CpuParticleSetMaterial", "Set " + parameter, ("parameterName", "string", parameter));
             update.Wire(after, set, "signal", "then");
             update.Wire(value, set, "value", port);
             return set;

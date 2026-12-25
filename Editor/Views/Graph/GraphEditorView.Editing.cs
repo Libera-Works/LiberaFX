@@ -227,7 +227,7 @@ public partial class GraphEditorView : UserControl
         var available = workspace?.AvailableNodeDefinitions ?? GraphNodeDefinition.Core;
         // #361: a conversion that a wire inserts by itself is offered only here, where a wire waits for a node.
         var definitions = (_pendingSearchConnection is null ? GraphConversionRegistry.Offered(available)
-                : available.Where(definition => !GraphPolymorphism.IsHiddenVariant(definition.Kind)))
+                : available.Where(definition => !GraphConversionRegistry.IsNeverListed(definition.Kind)))
             .Where(definition => allowedKinds is null || allowedKinds.Contains(definition.Kind));
         if (_pendingSearchConnection is { } pending && workspace is not null)
         {

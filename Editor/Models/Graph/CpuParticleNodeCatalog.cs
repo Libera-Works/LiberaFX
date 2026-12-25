@@ -10,8 +10,7 @@ public static class CpuParticleNodeCatalog
             ("004", "CpuParticleSpriteDraw"), ("005", "CpuParticleStageEvent"),
             ("080", "CpuParticleModelDraw"), ("081", "CpuParticleMetaballRenderer"), ("082", "CpuParticleDecalRenderer"),
             ("083", "CpuParticleLightRenderer"),
-            ("0e0", "CpuParticleSetMaterialScalar"), ("0e1", "CpuParticleSetMaterialVector2"),
-            ("0e2", "CpuParticleSetMaterialVector3"), ("0e3", "CpuParticleSetMaterialVector4"),
+            ("0e0", "CpuParticleSetMaterial"), // 0e1 to 0e3 were its vector types: the numbers are not given to another node.
             ("010", "CpuParticlePosition"), ("011", "CpuParticleVelocity"), ("012", "CpuParticleColor"),
             ("013", "CpuParticleSize"), ("014", "CpuParticleLife"), ("015", "CpuParticleAge"),
             ("016", "CpuParticleId"), ("017", "CpuParticleSeed"),

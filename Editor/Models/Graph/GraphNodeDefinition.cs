@@ -490,6 +490,8 @@ public sealed record GraphNodeDefinition(
          TypeName is "FinishStateActive" or "FinishStateTime" or "FinishStateProgress" ||
          TypeName is "CpuParticleNeighborScalar" or "CpuParticleNeighborVec3" or "CpuParticleNeighborBool" ||
          TypeName is "CpuParticleCustomRead" or "CpuParticleCustomWrite" || // #359: numbered; authors place the cards that name an attribute
+         // #361: what Read Particle By ID becomes, one for each pin that is read.
+         TypeName is "CpuParticleReadByIdScalar" or "CpuParticleReadByIdVec2" or "CpuParticleReadByIdVec3" or "CpuParticleReadByIdColor" ||
          TypeName is "CpuParticleReadByIdBool" or "CpuParticlePathScalar" or "CpuParticlePathBool" ||
          TypeName is "CpuParticleWorldFieldScalar" or "CpuParticleWorldFieldVec3" or "CpuParticleWorldFieldColor" ||
          TypeName is PreviewMotionGraph.ContainerKind or GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or GraphLayers.AttributeLayerKind or GraphLayers.ParticleTopologyLayerKind or GraphLayers.ParticleConstraintLayerKind or GraphLayers.LocalFieldLayerKind ||

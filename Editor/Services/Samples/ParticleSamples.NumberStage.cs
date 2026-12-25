@@ -87,7 +87,7 @@ public static partial class ParticleSamples
         protected void Tell(string name, Pin value)
         {
             var from = _told ?? new(_stage.Out, "then");
-            var set = _stage.G.Add("CpuParticleSetMaterialVector4", "Tell the material: " + name, ("parameterName", "string", name));
+            var set = _stage.G.Add("CpuParticleSetMaterial", "Tell the material: " + name, ("parameterName", "string", name), ("type", "string", "FloatX4"));
             _stage.G.Wire(from.Node, set, "signal", from.Port);
             Connect(value, null, set, "value");
             _told = new(set, "then");

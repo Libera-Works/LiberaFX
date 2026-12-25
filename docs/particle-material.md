@@ -17,7 +17,7 @@ Draw を選択し、インスペクターの「粒子の値 → マテリアル�
 
 CPU の候補は、CPU Particle の「カスタム属性」の一覧です。名前で選びます。属性の数に上限はありません。リンクのないパラメータは、スプライトとモデルのカードでは、名前と値の数が同じ属性を読みます。選んだ項目を Render ごとに必要な長さで転送するため、粒子側に転送用 Buffer を追加する必要はありません。直接リンクに16個の固定上限はありません。GPU も既存の Custom0／Custom1／Custom2 に加え、Attributes で宣言した Float／Float2／Float3／Float4／Int／UInt／Bool を名前で選べます。属性名を変更してもリンクは維持されます。実際の容量は既存のマテリアル命令数、粒子メモリー予算、描画デバイスの容量に従います。EngineMaterial へ任意の粒子別カスタム値は渡しません。
 
-「自動（同じ名前の値）」を選ぶと、CPU の `Set Material Param (Scalar/Vector2/Vector3/Vector4)` で書き込んだ同名の値を使います。書き込みがなければ同じ名前のカスタム属性、それもなければゼロです。この名前付き書き込みでは、コンパイラが数値 Custom スロットの使用範囲を避けて最大 4 個の Vector4 ブロックへ割り当てます。型の競合・容量超過・動的スロットとの競合はコンパイルエラーです。Render カードで既存の属性を直接割り当てる場合、追加の書き込みノードやストレージは不要です。
+「自動（同じ名前の値）」を選ぶと、CPU の `Set Material Param` で書き込んだ同名の値を使います。書き込みがなければ同じ名前のカスタム属性、それもなければゼロです。この名前付き書き込みでは、コンパイラが数値 Custom スロットの使用範囲を避けて最大 4 個の Vector4 ブロックへ割り当てます。型の競合・容量超過・動的スロットとの競合はコンパイルエラーです。Render カードで既存の属性を直接割り当てる場合、追加の書き込みノードやストレージは不要です。
 
 UV スクロールでは、Scalar の `ParticleParam` に Age を割り当て、Material 内でその値を `Compose Vector2` の X（U）、Time を Y（V）へ接続します。それぞれの前に Multiply を置けば、U と V の速度を別々に設定できます。合成した Vector2 を UV に加算してください。
 
@@ -42,7 +42,7 @@ Disconnected ParticleParam nodes remain listed and retain their links until used
 
 CPU candidates are the Custom Attributes of the CPU Particle, by name, however many there are. On Sprite and Model cards a parameter without a link reads the attribute with the same name and number of values. Selected values use a variable-length stream per renderer, with no extra transfer buffer in the particle graph and no fixed 16-value limit for direct links. GPU links also expose declared Float/Float2/Float3/Float4/Int/UInt/Bool attributes by name, alongside existing Custom0/Custom1/Custom2. Links survive attribute renames. Capacity follows the existing material operation limit, particle memory budget and graphics device limits. Arbitrary particle custom values are not supplied to EngineMaterial.
 
-**Automatic (matching name)** reads a matching CPU `Set Material Param (Scalar/Vector2/Vector3/Vector4)` writer, then a custom attribute of that name, or zero when there is neither. The compiler packs written names into four Vector4 blocks while preserving occupied numeric slots. Conflicting types, capacity overflow and ambiguous dynamic slot overlap are compile errors. Direct renderer links require no additional writer nodes or storage.
+**Automatic (matching name)** reads a matching CPU `Set Material Param` writer, then a custom attribute of that name, or zero when there is neither. The compiler packs written names into four Vector4 blocks while preserving occupied numeric slots. Conflicting types, capacity overflow and ambiguous dynamic slot overlap are compile errors. Direct renderer links require no additional writer nodes or storage.
 
 For UV scroll, bind a scalar ParticleParam to Age and connect it to **Compose Vector2 → X (U)**. Connect Time to **Y (V)**. Multiply each value independently to control its speed, then add the resulting vector to UV. Value composition stays in the Material flow.
 

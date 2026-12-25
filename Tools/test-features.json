@@ -4057,6 +4057,7 @@
         "Plugins/Unity/Runtime/Resources/LiberaParticleCustom.hlsl.meta",
         "Plugins/Unity/Runtime/Resources/LiberaPixelProgram.hlsl.meta",
         "Editor/Models/Graph/ParticleMaterialBindings.cs",
+        "Editor/Models/Graph/ParticleMaterialWriteSchema.cs",
         "Converter/Cpu/ParticleMaterialCompilation.cs",
         "Converter/Cpu/ParticleMaterialRenderCompilation.cs",
         "Editor/Services/Assets/ParticleMaterialBindingAuthoring.cs",

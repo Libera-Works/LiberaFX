@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 496 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 489 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -53,7 +53,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
   - [Rendering (12)](#family-14)
   - [Ribbon (2)](#family-group-ribbon)
   - [Emitters (10)](#family-group-emitters)
-  - [CPU Particles (61)](#family-group-cpu-particles)
+  - [CPU Particles (54)](#family-group-cpu-particles)
   - [GPU (8)](#family-2)
 - [Authoring and preview](#category-tools)
   - [Utilities (1)](#family-17)
@@ -3174,6 +3174,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 - **Inputs:** None
 - **Outputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Step Delta `stepDelta`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, Rotation `rotation`: `Float`, Orientation `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, Source Color `sourceColor`: `Color`, InvMass `invMass`: `Float`, RestScale `restScale`: `Float`, Tension `tension`: `Float`
 - **Usable in:** CPU stage, GPU kernel
+- **Also found by:** `Particle Position`, `Particle Velocity`, `Particle Color`, `Particle Size`, `Particle Life`, `Particle Age`, `Particle ID`, `Particle Seed`, `Particle Step Delta`, `パーティクルの色`, `パーティクルのサイズ`, `パーティクルの寿命`, `パーティクルの経過時間`, `パーティクル ID`, `パーティクルのシード`, `パーティクルのステップ時間差`
 
 <span id="node-cpuparticleattributesoutput"></span>
 #### Particle Stage Output
@@ -3183,6 +3184,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Set `signal`: `Signal`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Rotation `rotation`: `Float`, Orientation `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, Source Color `sourceColor`: `Color`, InvMass `invMass`: `Float`, RestScale `restScale`: `Float`
 - **Outputs:** Then `then`: `Signal`
 - **Usable in:** CPU stage
+- **Also found by:** `Set Particle Position`, `Set Particle Velocity`, `Set Particle Color`, `Set Particle Size`, `Set Particle Life`, `Set Particle Age`, `パーティクルの位置を設定`, `パーティクルの速度を設定`, `パーティクルの色を設定`, `パーティクルのサイズを設定`, `パーティクルの寿命を設定`, `パーティクルの経過時間を設定`
 
 <span id="node-cpuparticlecolor"></span>
 #### Particle Color
@@ -3491,58 +3493,6 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - ID `id` (`float`): `1`
 
-<span id="node-cpuparticlereadbyidcolor"></span>
-#### Read Particle By ID (Color)
-
-`CpuParticleReadByIdColor` — Reads another active particle's attributes by its ID (from the step-start snapshot). Useful for following ID - 1 or targeting particle ID 1.
-
-- **Inputs:** ID `id`: `Float`, Attribute `attr`: `Float`, Slot `slot`: `Float`
-- **Outputs:** Value `value`: `Color`
-- **Usable in:** CPU stage
-- **Settings and defaults:**
-  - ID `id` (`float`): `1`
-  - Attribute `attr` (`int`): `3`
-  - Slot `slot` (`int`): `0`
-
-<span id="node-cpuparticlereadbyidscalar"></span>
-#### Read Particle By ID (Scalar)
-
-`CpuParticleReadByIdScalar` — Reads another active particle's attributes by its ID (from the step-start snapshot). Useful for following ID - 1 or targeting particle ID 1.
-
-- **Inputs:** ID `id`: `Float`, Attribute `attr`: `Float`, Slot `slot`: `Float`
-- **Outputs:** Value `value`: `Float`
-- **Usable in:** CPU stage
-- **Settings and defaults:**
-  - ID `id` (`float`): `1`
-  - Attribute `attr` (`int`): `0`
-  - Slot `slot` (`int`): `0`
-
-<span id="node-cpuparticlereadbyidvec2"></span>
-#### Read Particle By ID (Vector2)
-
-`CpuParticleReadByIdVec2` — Reads another active particle's attributes by its ID (from the step-start snapshot). Useful for following ID - 1 or targeting particle ID 1.
-
-- **Inputs:** ID `id`: `Float`, Attribute `attr`: `Float`, Slot `slot`: `Float`
-- **Outputs:** Value `value`: `FloatX2`
-- **Usable in:** CPU stage
-- **Settings and defaults:**
-  - ID `id` (`float`): `1`
-  - Attribute `attr` (`int`): `4`
-  - Slot `slot` (`int`): `0`
-
-<span id="node-cpuparticlereadbyidvec3"></span>
-#### Read Particle By ID (Vector3)
-
-`CpuParticleReadByIdVec3` — Reads another active particle's attributes by its ID (from the step-start snapshot). Useful for following ID - 1 or targeting particle ID 1.
-
-- **Inputs:** ID `id`: `Float`, Attribute `attr`: `Float`, Slot `slot`: `Float`
-- **Outputs:** Value `value`: `FloatX3`
-- **Usable in:** CPU stage
-- **Settings and defaults:**
-  - ID `id` (`float`): `1`
-  - Attribute `attr` (`int`): `1`
-  - Slot `slot` (`int`): `0`
-
 <span id="node-cpuparticleseed"></span>
 #### Particle Seed
 
@@ -3598,53 +3548,18 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Life `value` (`float`): `2`
 
-<span id="node-cpuparticlesetmaterialscalar"></span>
-#### Set Material Param (Scalar)
+<span id="node-cpuparticlesetmaterial"></span>
+#### Set Material Param
 
-`CpuParticleSetMaterialScalar` — Write a per-particle scalar value to a named material parameter.
+`CpuParticleSetMaterial` — Writes a value for each particle to the material parameter of this name. Type is the type of the value: a number, Vector2, Vector3 or Vector4, as in the ParticleParam node of the material. Another type removes the wire of the Value pin.
 
 - **Inputs:** Set `signal`: `Signal`, Value `value`: `Float`
 - **Outputs:** Then `then`: `Signal`
 - **Usable in:** CPU stage
 - **Settings and defaults:**
   - Parameter name `parameterName` (`string`): `"Parameter"`
+  - Type `type` (`string`): `"Float"`
   - Value `value` (`float`): `0`
-
-<span id="node-cpuparticlesetmaterialvector2"></span>
-#### Set Material Param (Vector2)
-
-`CpuParticleSetMaterialVector2` — Write a per-particle Vector2 value to a named material parameter.
-
-- **Inputs:** Set `signal`: `Signal`, Value `value`: `FloatX2`
-- **Outputs:** Then `then`: `Signal`
-- **Usable in:** CPU stage
-- **Settings and defaults:**
-  - Parameter name `parameterName` (`string`): `"Parameter"`
-  - Value `value` (`vector2`): `[0, 0]`
-
-<span id="node-cpuparticlesetmaterialvector3"></span>
-#### Set Material Param (Vector3)
-
-`CpuParticleSetMaterialVector3` — Write a per-particle Vector3 value to a named material parameter.
-
-- **Inputs:** Set `signal`: `Signal`, Value `value`: `FloatX3`
-- **Outputs:** Then `then`: `Signal`
-- **Usable in:** CPU stage
-- **Settings and defaults:**
-  - Parameter name `parameterName` (`string`): `"Parameter"`
-  - Value `value` (`vector3`): `[0, 0, 0]`
-
-<span id="node-cpuparticlesetmaterialvector4"></span>
-#### Set Material Param (Vector4)
-
-`CpuParticleSetMaterialVector4` — Write a per-particle Vector4 value to a named material parameter.
-
-- **Inputs:** Set `signal`: `Signal`, Value `value`: `FloatX4`
-- **Outputs:** Then `then`: `Signal`
-- **Usable in:** CPU stage
-- **Settings and defaults:**
-  - Parameter name `parameterName` (`string`): `"Parameter"`
-  - Value `value` (`vector4`): `[0, 0, 0, 0]`
 
 <span id="node-cpuparticlesetposition"></span>
 #### Set Particle Position

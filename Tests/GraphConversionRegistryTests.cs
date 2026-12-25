@@ -116,7 +116,19 @@ public static class GraphConversionRegistryTests
     {
         var hidden = GraphNodeDefinition.Core.Where(node => !GraphPolymorphism.IsHiddenVariant(node.Kind))
             .Except(GraphConversionRegistry.Offered(GraphNodeDefinition.Core)).Select(node => node.Kind.Value).ToHashSet();
-        Require(hidden.SetEquals(["BoolToFloat", "ColorToVector4", "FloatToInt32", "Int32ToFloat", "ScalarToVector2", "ScalarToVector3",
+        // The cards for one attribute of a particle; a wire's end does not offer them either.
+        string[] attributes = ["CpuParticleAge", "CpuParticleColor", "CpuParticleId", "CpuParticleLife", "CpuParticlePosition", "CpuParticleSeed",
+            "CpuParticleSetAge", "CpuParticleSetColor", "CpuParticleSetLife", "CpuParticleSetPosition", "CpuParticleSetSize", "CpuParticleSetVelocity",
+            "CpuParticleSize", "CpuParticleStepDelta", "CpuParticleVelocity"];
+        Require(attributes.All(GraphNodeDefinition.AuthoringCore.Select(node => node.TypeName).Contains) && attributes.All(hidden.Contains),
+            "Particle Stage Input and Output stand for the cards of one attribute.");
+        foreach (var kind in attributes)
+        {
+            var definition = GraphNodeDefinition.Find(new(kind))!;
+            var stage = GraphNodeDefinition.Find(new(kind.StartsWith("CpuParticleSet", StringComparison.Ordinal) ? "CpuParticleAttributesOutput" : "CpuParticleAttributesInput"))!;
+            Require(stage.Keywords.Contains(definition.Name), $"The search for '{definition.Name}' finds {stage.Name}.");
+        }
+        Require(hidden.Except(attributes).ToHashSet().SetEquals(["BoolToFloat", "ColorToVector4", "FloatToInt32", "Int32ToFloat", "ScalarToVector2", "ScalarToVector3",
                 "ScalarToVector4", "Vector2ToVector3", "Vector2ToVector4", "Vector3ToVector2", "Vector3ToVector4", "Vector4ToColor",
                 "Vector4ToVector2", "Vector4ToVector3"]),
             "Only conversions that a wire inserts by itself may be left out of the lists: " + string.Join(", ", hidden.Order()));
@@ -138,6 +150,7 @@ public static class GraphConversionRegistryTests
             var pending = typeof(GraphEditorView).GetField("_pendingSearchConnection", BindingFlags.Instance | BindingFlags.NonPublic)!;
             pending.SetValue(view, Activator.CreateInstance(Nullable.GetUnderlyingType(pending.FieldType) ?? pending.FieldType, number, null));
             Require(Search().Contains("Int32ToFloat"), "The search at the loose end of a wire must offer the conversions of its type.");
+            Require(!Search().Overlaps(attributes), "The search at the loose end of a wire offers no card for one attribute.");
             pending.SetValue(view, null);
         }
         finally { window.Close(); }

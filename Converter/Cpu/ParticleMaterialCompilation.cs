@@ -11,19 +11,14 @@ internal static class ParticleMaterialCompilation
     /// <summary>In value 3 of a Particle Param: nothing writes its name, so it is 0 unless a renderer links it.</summary>
     internal const float NoValue = 2;
 
-    internal static int WriterWidth(GraphNodeKind kind) => CpuParticleSchema.Name(kind) switch
-    {
-        "CpuParticleSetMaterialScalar" => 1,
-        "CpuParticleSetMaterialVector2" => 2,
-        "CpuParticleSetMaterialVector3" => 3,
-        "CpuParticleSetMaterialVector4" => 4,
-        _ => 0
-    };
+    /// <summary>How many numbers a Set Material Param writes; 0 for another node.</summary>
+    private static int WriterWidth(GraphNodeSnapshot node) => ParticleMaterialWriteSchema.Is(node.Kind)
+        ? VariableSchema.Width(ParticleMaterialWriteSchema.TypeOf(node.Parameters)) : 0;
 
     /// <summary>Whether something inside the particle writes a material value of this name.</summary>
     internal static bool HasWriter(GraphNodeSnapshot particle, string name)
     {
-        bool Visit(GraphSnapshot scope) => scope.Nodes.Any(node => WriterWidth(node.Kind) > 0 &&
+        bool Visit(GraphSnapshot scope) => scope.Nodes.Any(node => ParticleMaterialWriteSchema.Is(node.Kind) &&
                 node.Parameters?.FirstOrDefault(parameter => parameter.Id == "parameterName")?.Value.GetString() == name ||
             node.ChildGraph is { } child && Visit(child));
         return particle.ChildGraph is { } inside && Visit(inside);
@@ -51,7 +46,7 @@ internal static class ParticleMaterialCompilation
         {
             foreach (var node in scope.Nodes)
             {
-                if (WriterWidth(node.Kind) is > 0 and var width)
+                if (WriterWidth(node) is > 0 and var width)
                 {
                     var name = node.Parameters?.FirstOrDefault(p => p.Id == "parameterName")?.Value.GetString() ?? "Parameter";
                     Declare(name, width);
@@ -132,7 +127,7 @@ internal static class ParticleMaterialCompilation
                     }).ToArray() };
                     node = ProceduralGraph.WithRecipe(node, recipe);
                 }
-                var width = WriterWidth(node.Kind);
+                var width = WriterWidth(node);
                 if (width == 0)
                 {
                     nodes.Add(node);

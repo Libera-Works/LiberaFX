@@ -147,8 +147,8 @@ To make particles follow a moving emitter, connect a transform to **CPU Particle
 Inside Spawn and Update:
 
 * Readers such as Position give the value at the start of the stage, not a value written earlier in the same stage.
-* **Particle Age** is the particle's own age in seconds. **Time** is the time of the effect (or of the Spawnable instance) and the same for every particle; an F-Curve without a wire follows it. See [Time](signals-and-lifecycle.md#time).
-* **Particle Step Delta** is the simulation step time (zero at birth). **Frame Delta** is the game frame time.
+* **Age** on **Particle Stage Input** is the particle's own age in seconds. **Time** is the time of the effect (or of the Spawnable instance) and the same for every particle; an F-Curve without a wire follows it. See [Time](signals-and-lifecycle.md#time).
+* **Step Delta** on the same card is the simulation step time (zero at birth). **Frame Delta** is the game frame time.
 * A particle is removed when its age reaches its life.
 
 <a id="standard-modules"></a>
@@ -237,7 +237,7 @@ Place **Collide Plane**, **Collide Sphere** or **Collide Box** in Update to boun
 * **Friction** (0 to 1): how much of the sliding speed is lost on each contact. Bounce 0 with Friction 1 stops the particle where it lands.
 * **Plane**: **Point** and **Normal**; the side the normal points to is free. **Sphere** and **Box**: **Center** and **Sphere Radius** or **Half Size** (axis-aligned, in the particle's space). **Inside** 1 keeps particles inside the sphere or box instead (a room or a jar).
 * **Hit** is 1 in a step where the particle touches the shape, else 0:
-  * kill on hit: multiply Life by 1 − Hit, or use **Set Life** after a **Compare**;
+  * kill on hit: multiply Life by 1 − Hit, or put a second **Particle Stage Output** with only **Life** wired after a **Compare** (pins without a wire change nothing);
   * count hits: add Hit to a custom attribute (**Particle Custom Attribute** → Add → **Set Particle Custom Attribute**);
   * spawn from hits: **Compare** (Hit > 0.5) → **Emit Event**, then read the hits with [Event Points](point-sets.md#event-points), as `CpuCollideRain` does for its splashes.
 

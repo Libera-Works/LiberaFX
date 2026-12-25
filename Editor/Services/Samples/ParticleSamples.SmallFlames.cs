@@ -22,7 +22,7 @@ public static partial class ParticleSamples
         spawn.Init((1e6, 1e6), candle ? [.07, .12] : [1.1, 1.3], candle ? 0 : .12, [1, 1, 1, 1]);
         spawn.G.Block("Its own noise", "A random number for each particle of each copy. The material adds it to the place where it reads its noises.\n粒ごと、置いたエフェクトごとに違う乱数です。マテリアルは、ノイズを読む場所にこの数を足します。");
         var own = spawn.G.Add("RandomFloat", "Any part of the noise", ("sampleIndex", "float", 5d), ("min", "float", 0d), ("max", "float", 1d));
-        var tell = spawn.G.Add("CpuParticleSetMaterialScalar", "Tell the material", ("parameterName", "string", SmallFlamePicture.Place));
+        var tell = spawn.G.Add("CpuParticleSetMaterial", "Tell the material", ("parameterName", "string", SmallFlamePicture.Place));
         spawn.G.Wire(spawn.Out, tell, "signal", "then");
         spawn.G.Wire(own, tell, "value", "value");
 

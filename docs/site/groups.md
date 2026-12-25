@@ -70,7 +70,7 @@ Expose a number or an Enum that chooses in a [**Select**](signals-and-lifecycle.
 
 #### Where a group can be used
 
-The nodes inside decide it: a group that reads **Particle Age** works in the Spawn and Update stages of a CPU particle, a group of plain maths nearly everywhere. The Node List offers a linked group only where it works, and a group in the wrong place names the node that does not fit.
+The nodes inside decide it: a group that reads the **Age** of **Particle Stage Input** works in the Spawn and Update stages of a CPU particle, a group of plain maths nearly everywhere. The Node List offers a linked group only where it works, and a group in the wrong place names the node that does not fit.
 
 In the Inspector, **Usable in** lists the places. Uncheck one to keep the group out of it, for example a helper meant for **Update** only. You can narrow the places, not add to them.
 

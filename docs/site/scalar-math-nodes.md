@@ -68,7 +68,7 @@ The result is the shape × **Amplitude** + **Offset**. For a value between 0 and
 
 - **Frequency** is the number of waves per second. A negative one runs the wave backwards.
 - **Phase** moves the start, in turns: 0.25 starts a quarter into the wave, and 1 is a whole wave. Wire a random number from 0 to 1 to give every particle its own start.
-- **Time** is the time of the effect while nothing is wired to it, so all particles swing together. Wire **Particle Age** for a wave over each particle's life, or a distance for a wave along it.
+- **Time** is the time of the effect while nothing is wired to it, so all particles swing together. Wire the **Age** of **Particle Stage Input** for a wave over each particle's life, or a distance for a wave along it.
 
 Only the chosen shape is in the finished effect, so the others cost nothing. To make a shape of your own, copy the group to your project library and change the copy.
 

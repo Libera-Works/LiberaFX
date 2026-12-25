@@ -193,6 +193,7 @@
     <Compile Include="..\Cpu\ParticleChannels.cs" Link="Services\ParticleChannels.cs" />
     <Compile Include="..\..\Editor\Models\Graph\SelectSchema.cs" Link="Models\SelectSchema.cs" />
     <Compile Include="..\..\Editor\Models\Graph\ParticleAttributeSchema.cs" Link="Models\ParticleAttributeSchema.cs" />
+    <Compile Include="..\..\Editor\Models\Graph\ParticleMaterialWriteSchema.cs" Link="Models\ParticleMaterialWriteSchema.cs" />
     <Compile Include="..\..\Editor\Models\Graph\VariableSchema.cs" Link="Models\VariableSchema.cs" />
     <Compile Include="..\Cpu\CameraFollowLowering.cs" Link="Services\CameraFollowLowering.cs" />
     <Compile Include="..\Cpu\OwnerDiscontinuityLowering.cs" Link="Services\OwnerDiscontinuityLowering.cs" />

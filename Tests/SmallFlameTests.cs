@@ -69,7 +69,7 @@ internal static class SmallFlameTests
             Require(!graph.Nodes.Any(node => ProceduralResourceSchema.Name(node.Kind) == "ProceduralTexture"), name + " needs no texture.");
             Require(graph.Connections.Any(edge => edge.TargetPortId == "emitterMatrix"), name + " stands at its owner.");
             var spawn = graph.Nodes.Single(node => node.Kind.Value == "CpuParticle").ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpawn").ChildGraph!;
-            var told = spawn.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSetMaterialScalar");
+            var told = spawn.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSetMaterial");
             Require(told.Parameters!.Single(value => value.Id == "parameterName").Value.GetString() == SmallFlamePicture.Place, name + " gives each copy its own part of the noise.");
         }
     }
