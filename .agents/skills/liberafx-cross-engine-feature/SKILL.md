@@ -14,6 +14,7 @@ Before writing code, write down in the feature's `docs/design/*.md` which part C
 - **Core guarantees the meaning.** The data model, the package fields and how they are read and checked, the rules and formulas, and the CPU and GPU behaviour, including edge cases (non-finite values, dead or unborn partners, empty inputs, substeps). CPU and GPU must give the same result for the same input; add a CPU/GPU comparison test, not only per-path tests.
 - **Engines carry out the execution.** Resolving resources (meshes, materials, textures), uploading GPU data and issuing dispatches, timing inside the engine's frame, object lifecycles, and the editor/runtime boundary of that engine.
 - **Lift shared logic into Core when it appears.** You do not have to abstract everything up front. When the same rule shows up in two adapters (or an adapter starts interpreting package data), move it into Core (C++ and C ABI) before the next feature builds on it.
+- **A C function that gets a new argument** (2026-12-25, #391): search its name in `Tests`, `Editor` and `Plugins/Unity`, not only in the C++ code. A C# caller with a delegate or a `DllImport` of its own compiles without the argument and then crashes with 0xC0000005. A free C++ function that a plugin calls needs `LIBERA_RUNTIME_CORE_API`; only the Unreal link says that it is missing.
 - **Fix drift before adding.** When a review or test finds CPU/GPU or engine-to-engine drift, fixing it comes before the next feature in that area.
 
 ## 0. Engine targets (decided policy)
