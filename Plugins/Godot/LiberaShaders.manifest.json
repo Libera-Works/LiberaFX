@@ -2869,6 +2869,44 @@
       "bindings": []
     },
     {
+      "module": "post-modules-draw",
+      "moduleVersion": 1,
+      "profile": "raster",
+      "path": "src/Gpu/Shaders/LiberaPostModulesDraw.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaPostModulesDraw.cpp"
+      ],
+      "bindings": [
+        {
+          "name": "Screen",
+          "engineName": "_Screen",
+          "slot": 0
+        },
+        {
+          "name": "Buffer",
+          "engineName": "_Buffer",
+          "slot": 1
+        },
+        {
+          "name": "View",
+          "engineName": "pc.View",
+          "slot": -1
+        },
+        {
+          "name": "Values",
+          "engineName": "pc.Values",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "post-modules",
+      "moduleVersion": 1,
+      "profile": "material",
+      "path": "shaders/post_process/post_modules.gdshaderinc",
+      "bindings": []
+    },
+    {
       "module": "post-process-draw",
       "moduleVersion": 1,
       "profile": "raster",

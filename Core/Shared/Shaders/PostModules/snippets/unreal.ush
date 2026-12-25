@@ -1,0 +1,6 @@
+// The picture before this material (PostProcessInput0), at a place of the view: the engine turns it into the texels of that input,
+// whatever its size is at the chosen Blendable Location.
+float4 LiberaScreen(float2 uv)
+{
+    return SceneTextureLookup(ClampSceneTextureUV(ViewportUVToSceneTextureUV(uv, PPI_PostProcessInput0), PPI_PostProcessInput0), PPI_PostProcessInput0, true);
+}

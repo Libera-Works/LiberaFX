@@ -2646,6 +2646,13 @@
       "bindings": []
     },
     {
+      "module": "post-modules",
+      "moduleVersion": 1,
+      "profile": "material",
+      "path": "Shaders/Private/LiberaPostModules.ush",
+      "bindings": []
+    },
+    {
       "module": "post-process",
       "moduleVersion": 1,
       "profile": "compute",

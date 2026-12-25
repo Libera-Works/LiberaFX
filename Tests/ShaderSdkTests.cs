@@ -112,10 +112,12 @@ internal static partial class ShaderSdkTests
         // lists under "sources" so the GDExtension build compiles it.
         // #284: a material may be the .gdshaderinc itself, for a project's own shaders.
         var include = shaders.Single(item => item.Backend.Id == "godot" && item.Module.Id == "exposure");
+        var screen = shaders.Single(item => item.Backend.Id == "godot" && item.Module.Id == "post-modules"); // #526: its materials are files of the addon
+        Require(screen.Output.Path == "shaders/post_process/post_modules.gdshaderinc" && screen.Output.Sources.Count == 0, "The Godot screen modules are an include.");
         Require(include.Output.Path == "shaders/params/exposure.gdshaderinc" && include.Output.Sources.Count == 0 &&
             include.Output.Content.Contains("vec3 LiberaExposureCompensation(vec3 light, float exposure, float compensation)", StringComparison.Ordinal) &&
             include.Output.Content.TrimEnd().EndsWith("#endif", StringComparison.Ordinal), "The Godot exposure helper is a guarded include.");
-        Require(shaders.Where(item => item.Backend.Id == "godot" && item != include).All(item =>
+        Require(shaders.Where(item => item.Backend.Id == "godot" && item != include && item != screen).All(item =>
                 item.Output.Sources.Count == 1 && item.Output.Sources[0].Path == item.Output.Path[..^2] + ".cpp" &&
                 !item.Output.Content.Contains("R\"LFX(", StringComparison.Ordinal) &&
                 Regex.Matches(item.Output.Content, @"^extern const char\* const kLb\w+;$", RegexOptions.Multiline).Count ==
@@ -219,6 +221,9 @@ internal static partial class ShaderSdkTests
                             "exposure" => "\nvoid fragment()\n{\n    EMISSION=LiberaExposure(vec3(UV,0.0),0.5);\n}\n",
                             // #470: with Godot's reader of the water's picture, as a material uses it.
                             "water-fade" => "\nvoid fragment()\n{\n    ALBEDO=vec3(LIBERA_WATER);\n}\n",
+                            // #526: every module of the screen, as a material of the canvas calls it.
+                            "post-modules" => "\nvoid fragment()\n{\n    COLOR=LiberaPostDistortion(SCREEN_UV,vec2(0.01))+LiberaPostRadialBlur(SCREEN_UV,1.0,vec2(0.5))+LiberaPostChromaticAberration(SCREEN_UV,0.01)+\n" +
+                                "        LiberaPostNegative(SCREEN_UV,1.0,1.0)+LiberaPostVignette(SCREEN_UV,1.0)+LiberaPostFlash(SCREEN_UV,vec3(1.0),1.0);\n}\n",
                             "sdk-dialect-fixture" => "\nvoid fragment()\n{\n    ALBEDO=LiberaDialectShape(vec3(UV,0.0));\n}\n",
                             "gpu-topology-strip" => "\nvoid vertex()\n{\n    uint segment; uint plane; uint end; uint right;\n" +
                                 "    LiberaTopologyStripCorner(uint(VERTEX_ID),uint(1),segment,plane,end,right);\n" +
@@ -233,7 +238,7 @@ internal static partial class ShaderSdkTests
                         var reader = shader.Module.Id == "particle-sprite"
                             ? "uniform sampler2D sprite_timeline : filter_nearest;\nvec4 LiberaSpriteRead(uint i) { return texelFetch(sprite_timeline,ivec2(int(i%256u),int(i/256u)),0); }\n"
                             : shader.Module.Id == "water-fade" ? "uniform float libera_metres_per_unit=1.0;\n" : "";
-                        File.WriteAllText(Path.Combine(sources, name + ".gdshader"), "shader_type spatial;\n" + (shader.Module.Id == "exposure" ? "" : "render_mode unshaded;\n") + reader + code + stages);
+                        File.WriteAllText(Path.Combine(sources, name + ".gdshader"), (shader.Module.Id == "post-modules" ? "shader_type canvas_item;\n" : "shader_type spatial;\n") + (shader.Module.Id == "exposure" ? "" : "render_mode unshaded;\n") + reader + code + stages);
                         expected.Add(name + ".gdshader");
                         continue;
                     }
@@ -289,7 +294,9 @@ internal static partial class ShaderSdkTests
                 Require(!errors.ContainsKey(name), $"Godot compiles {name}:\n" + string.Join("\n", errors.GetValueOrDefault(name) ?? []));
                 Require(name.EndsWith(".gdshader", StringComparison.Ordinal) || log.Contains("LIBERA_OK " + name, StringComparison.Ordinal), $"Godot compiled {name}.");
             }
-            Console.WriteLine($"Godot compiled {expected.Count} shader source(s).");
+            Require(log.Contains("LIBERA_SAME 6", StringComparison.Ordinal), "Each module of the screen gives what the composite gave with only its value (#526):\n" +
+                string.Join("\n", log.Split('\n').Where(line => line.Contains("LIBERA_SAME", StringComparison.Ordinal) || line.Contains("LIBERA_DIFFERENT", StringComparison.Ordinal))));
+            Console.WriteLine($"Godot compiled {expected.Count} shader source(s), and the six modules of the screen draw what they must.");
         }
         finally
         {
@@ -351,7 +358,99 @@ func check() -> void:
         else:
             print("LIBERA_OK ", file)
     print("LIBERA_BEGIN end")
+    if rd != null:
+        screen(rd)
     print("LIBERA_DONE")
+
+# #526: a picture of noise through each module, against the composite with only that value.
+const SIZE := Vector2i(96, 64)
+
+func texture(rd: RenderingDevice, pixels: PackedByteArray) -> RID:
+    var format := RDTextureFormat.new()
+    format.width = SIZE.x
+    format.height = SIZE.y
+    format.format = RenderingDevice.DATA_FORMAT_R32G32B32A32_SFLOAT
+    format.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_COLOR_ATTACHMENT_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT | RenderingDevice.TEXTURE_USAGE_CAN_UPDATE_BIT
+    return rd.texture_create(format, RDTextureView.new(), [pixels])
+
+func draw(rd: RenderingDevice, module: String, pass_name: String, from: RID, buffer: RID, constants: PackedByteArray) -> PackedFloat32Array:
+    var path: String = "res://sources/" + module.replace("*", pass_name)
+    var source := RDShaderSource.new()
+    source.source_vertex = FileAccess.get_file_as_string(path + "Vertex.vert")
+    source.source_fragment = FileAccess.get_file_as_string(path + "Fragment.frag")
+    var shader := rd.shader_create_from_spirv(rd.shader_compile_spirv_from_source(source))
+    var blank := PackedByteArray()
+    blank.resize(SIZE.x * SIZE.y * 16)
+    var target := texture(rd, blank)
+    var framebuffer := rd.framebuffer_create([target])
+    var blend := RDPipelineColorBlendState.new()
+    blend.attachments = [RDPipelineColorBlendStateAttachment.new()]
+    var pipeline := rd.render_pipeline_create(shader, rd.framebuffer_get_format(framebuffer), -1, RenderingDevice.RENDER_PRIMITIVE_TRIANGLES,
+        RDPipelineRasterizationState.new(), RDPipelineMultisampleState.new(), RDPipelineDepthStencilState.new(), blend)
+    var state := RDSamplerState.new()
+    state.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
+    state.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
+    var sampler := rd.sampler_create(state)
+    var uniforms: Array[RDUniform] = []
+    for item in [from, buffer]:
+        var uniform := RDUniform.new()
+        uniform.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
+        uniform.binding = uniforms.size()
+        uniform.add_id(sampler)
+        uniform.add_id(item)
+        uniforms.append(uniform)
+    var list := rd.draw_list_begin(framebuffer, RenderingDevice.DRAW_CLEAR_COLOR_0, PackedColorArray([Color.BLACK]))
+    rd.draw_list_bind_render_pipeline(list, pipeline)
+    rd.draw_list_bind_uniform_set(list, rd.uniform_set_create(uniforms, shader, 0), 0)
+    rd.draw_list_set_push_constant(list, constants, constants.size())
+    rd.draw_list_draw(list, false, 1, 3)
+    rd.draw_list_end()
+    rd.submit()
+    rd.sync()
+    return rd.texture_get_data(target, 0).to_float32_array()
+
+func screen(rd: RenderingDevice) -> void:
+    var random := RandomNumberGenerator.new()
+    random.seed = 526
+    var picture := PackedFloat32Array()
+    var offsets := PackedFloat32Array()
+    for texel in SIZE.x * SIZE.y:
+        picture.append_array([random.randf() * 3.0, random.randf() * 3.0, random.randf() * 3.0, random.randf()])
+        offsets.append_array([random.randf_range(-0.05, 0.05), random.randf_range(-0.05, 0.05), 0.0, 0.0])
+    var from := texture(rd, picture.to_byte_array())
+    var buffer := texture(rd, offsets.to_byte_array())
+    var same := 0
+    for item in [["Distortion", {}, []], ["RadialBlur", {11: 0.8, 12: 0.3, 13: 0.6}, [0.8, 0.3, 0.6]], ["ChromaticAberration", {7: 0.03}, [0.03]],
+            ["Vignette", {6: 0.7}, [0.7]], ["Flash", {8: 0.5, 9: 1.5, 10: 4.0}, [0.5, 1.5, 4.0]], ["Negative", {}, [0.4]]]:
+        for light: float in [1.0, 0.5]:
+            var block := PackedFloat32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.5, 0.5, 0, 0])
+            for lane: int in item[1]:
+                block[lane] = item[1][lane]
+            var wanted := PackedInt32Array([SIZE.x, SIZE.y, 0, 0]).to_byte_array()
+            wanted.append_array(PackedFloat32Array([1.0 / SIZE.x, 1.0 / SIZE.y, 1.0 / SIZE.x, 1.0 / SIZE.y]).to_byte_array())
+            wanted.append_array(block.to_byte_array())
+            wanted.append_array(PackedFloat32Array([1.0, 1.0 if item[0] == "Distortion" else 0.0, 0.0, light]).to_byte_array())
+            var before := draw(rd, "post-process-draw-kLbPostProcessDraw*", "Composite", from, buffer, wanted)
+            var values := PackedFloat32Array([1.0 / SIZE.x, 1.0 / SIZE.y, light, 0.0, 0.0, 0.0, 0.0, 0.0])
+            for lane in item[2].size():
+                values[4 + lane] = item[2][lane]
+            var now := draw(rd, "post-modules-draw-kLbPostModulesDraw*", item[0], from, buffer, values.to_byte_array())
+            var most := 0.0
+            for lane in now.size():
+                var expected := before[lane]
+                if item[0] == "Negative" and lane % 4 != 3: # the composite never had it
+                    expected = lerpf(picture[lane], maxf(0.0, 1.0 - picture[lane] * light) / light, 0.4)
+                most = maxf(most, absf(now[lane] - expected))
+            var changed := 0.0
+            for lane in now.size():
+                changed = maxf(changed, absf(now[lane] - picture[lane]))
+            # One that moves the picture may differ by one step of the filter (its weights have 8 bits, the noise goes to 3).
+            var allowed: float = 3.0 / 256.0 if item[0] in ["Distortion", "RadialBlur", "ChromaticAberration"] else 0.002
+            if now.is_empty() or most > allowed or changed < 0.1:
+                print("LIBERA_DIFFERENT ", item[0], " light ", light, ": ", most, " from the composite, ", changed, " from the picture")
+                same -= 1
+        same += 1
+    print("LIBERA_SAME ", same)
 """;
 
     private static void Lint()
@@ -506,6 +605,17 @@ ParticleMaterialValues MakeParticle()
                 {
                     const string entry = "float4 Main(float3 light : TEXCOORD0) : SV_Target { return float4(LiberaExposure(light, 0.5), 1); }\n";
                     variants.Add(("material", (shader.Backend.Id == "unreal" ? unrealView : "") + text + entry, "Main", "ps_6_0"));
+                }
+                else if (shader.Module.Id == "post-modules")
+                {
+                    // #526: every module of the screen. What reads the picture is the engine's: a stand-in for it.
+                    const string entry = "float4 Main(float2 uv : TEXCOORD0) : SV_Target { return LiberaPostDistortion(uv, float2(0.01, 0)) + LiberaPostRadialBlur(uv, 1, float2(0.5, 0.5)) +" +
+                        " LiberaPostChromaticAberration(uv, 0.01) + LiberaPostNegative(uv, 1, 1) + LiberaPostVignette(uv, 1) + LiberaPostFlash(uv, float3(1, 1, 1), 1); }\n";
+                    var engine = shader.Backend.Id == "unity"
+                        ? "Texture2D _BlitTexture; SamplerState sampler_LinearClamp;\n#define SAMPLE_TEXTURE2D_X_LOD(name, s, uv, level) name.SampleLevel(s, uv, level)\n"
+                        : "Texture2D Screen0; SamplerState Clamp0;\n#define PPI_PostProcessInput0 14\nfloat2 ViewportUVToSceneTextureUV(float2 uv, uint id) { return uv; }\n" +
+                            "float2 ClampSceneTextureUV(float2 uv, uint id) { return uv; }\nfloat4 SceneTextureLookup(float2 uv, int id, bool filtered) { return Screen0.SampleLevel(Clamp0, uv, 0); }\n";
+                    variants.Add(("material", engine + text + entry, "Main", "ps_6_0"));
                 }
                 else if (shader.Module.Id == "distortion")
                 {

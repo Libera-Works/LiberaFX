@@ -121,7 +121,9 @@ def zip_folder(source: Path, target: Path, prefix: str = '') -> None:
 # --- The SDK sources of an engine --------------------------------------------------------------------------------------------
 def source_files(repository: Path, engine: str) -> list[str]:
     """The exported files, relative to the repository with forward slashes."""
-    roots = ['Core/Source', 'Core/include', *([f'Plugins/{engine}'] if engine != 'Core' else [])]
+    # An engine of its own also needs what the shipped plugins generate from: the changes of the screen (#526).
+    own = ['Core/Shared/PostProcess', 'Core/Shared/Shaders/PostModules']
+    roots = ['Core/Source', 'Core/include', *([f'Plugins/{engine}'] if engine != 'Core' else own)]
     found = [*_EXTRA_FILES, *(_EXAMPLE_FILES if engine != 'Core' else ())]
     for root in roots:
         refuse_links(repository / root)

@@ -2591,6 +2591,13 @@
       "bindings": []
     },
     {
+      "module": "post-modules",
+      "moduleVersion": 1,
+      "profile": "material",
+      "path": "Runtime/Resources/LiberaPostModules.hlsl",
+      "bindings": []
+    },
+    {
       "module": "post-process",
       "moduleVersion": 1,
       "profile": "compute",

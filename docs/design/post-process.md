@@ -304,7 +304,7 @@ Each lands green by itself. All six are before the release candidate; 3, 4 and 5
 1. **Contract.** `Modules.json`; the names and their errors; Core's merge for each module and the
    projection of a World Position; the C ABI. Nothing in an engine uses it yet. *Tests:* the names, all merge rules, split screen and
    orthographic centre, results equal to the old merge for one Screen.
-2. **Shaders.** The six modules as `.lsl` with their three outputs, and `Export-EngineSdk` for an own engine. *Tests:* they compile for every
+2. **Shaders.** The six modules as `.lsl` with their outputs, also in `Export-EngineSdk --engine Core` for an own engine. *Tests:* they compile for every
    engine; each alone equals today's composite with only that value.
 3. **Unreal.** Controller, buffer for each view, assets and their script, preview scene. The old pass stays quiet in a world with a Controller.
    *Tests:* the trial's pictures, on 5.8 and 5.9.

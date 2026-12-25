@@ -1,0 +1,27 @@
+{
+  // One function for each module that changes the screen, for the materials of the engines' own post process
+  // (docs/design/post-process.md, #526). Godot's Compositor draws the same functions with the module post-modules-draw.
+  "schemaVersion": 1,
+  "id": "post-modules",
+  "version": 1,
+  "prefix": "LiberaPostModules",
+  "source": "PostModules.lsl",
+  "resources": [
+    { "name": "Screen", "kind": "texture2D", "sampler": "LinearClamp" },
+    { "name": "LinearClamp", "kind": "sampler" }
+  ],
+  "profiles": {
+    "material": {
+      "backends": {
+        "unreal": { "declareResources": false, "before": "snippets/unreal.ush", "samples": { "Screen": "LiberaScreen({0})" } },
+        "unity": { "declareResources": false, "before": "snippets/unity.hlsl", "samples": { "Screen": "LiberaScreen({0})" } },
+        "godot": { "declareResources": false, "before": "snippets/godot.gdshaderinc", "samples": { "Screen": "textureLod(libera_screen,{0},0.0)" } }
+      },
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LiberaPostModules.ush", "guard": "LIBERA_POST_MODULES_INCLUDED" },
+        "unity": { "path": "Runtime/Resources/LiberaPostModules.hlsl", "guard": "LIBERA_POST_MODULES_INCLUDED" },
+        "godot": { "path": "shaders/post_process/post_modules.gdshaderinc", "guard": "LIBERA_POST_MODULES_INCLUDED" }
+      }
+    }
+  }
+}

@@ -195,6 +195,8 @@ Each export preserves `Core\Source`, `Core\include`, `Core\CMakeLists.txt`
 and its engine adapter's relative paths. `SDK\compatibility.json` records the
 shared ABI, bytecode/package/GPU payload versions (all 1) and actual verification boundaries.
 Compiler/editor sources are not runtime dependencies.
+The Core export also has `Core\Shared\PostProcess` and `Core\Shared\Shaders\PostModules`: what an effect can ask for on
+the screen, and the functions for the materials that do it.
 
 ## First effect in a new project
 

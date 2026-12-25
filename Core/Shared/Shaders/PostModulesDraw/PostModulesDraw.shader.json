@@ -1,0 +1,64 @@
+{
+  // The modules of post-modules drawn by Godot's Compositor (docs/design/post-process.md, #526).
+  "schemaVersion": 1,
+  "id": "post-modules-draw",
+  "version": 1,
+  "prefix": "LiberaPostModulesDraw",
+  "source": "PostModulesDraw.lsl",
+  "imports": [ "../PostModules/PostModules.lsl" ],
+  "resources": [
+    { "name": "Screen", "kind": "texture2D", "sampler": "LinearClamp" },
+    { "name": "Buffer", "kind": "texture2D", "sampler": "LinearClamp" },
+    { "name": "LinearClamp", "kind": "sampler" }
+  ],
+  "constants": [
+    // x, y = 1 / the size of the view in texels; z = the light that a 1 in the scene colour stands for.
+    { "name": "View", "type": "float4" },
+    // The module's values, in the order of PostProcess/Modules.json.
+    { "name": "Values", "type": "float4" }
+  ],
+  "passes": [
+    {
+      "name": "Distortion",
+      "varyings": [ { "name": "unused", "type": "float" } ],
+      "state": { "blend": "opaque", "cull": "off", "depthWrite": false, "depthTest": "always" }
+    },
+    {
+      "name": "RadialBlur",
+      "varyings": [ { "name": "unused", "type": "float" } ],
+      "state": { "blend": "opaque", "cull": "off", "depthWrite": false, "depthTest": "always" }
+    },
+    {
+      "name": "ChromaticAberration",
+      "varyings": [ { "name": "unused", "type": "float" } ],
+      "state": { "blend": "opaque", "cull": "off", "depthWrite": false, "depthTest": "always" }
+    },
+    {
+      "name": "Negative",
+      "varyings": [ { "name": "unused", "type": "float" } ],
+      "state": { "blend": "opaque", "cull": "off", "depthWrite": false, "depthTest": "always" }
+    },
+    {
+      "name": "Vignette",
+      "varyings": [ { "name": "unused", "type": "float" } ],
+      "state": { "blend": "opaque", "cull": "off", "depthWrite": false, "depthTest": "always" }
+    },
+    {
+      "name": "Flash",
+      "varyings": [ { "name": "unused", "type": "float" } ],
+      "state": { "blend": "opaque", "cull": "off", "depthWrite": false, "depthTest": "always" }
+    },
+    {
+      "name": "Copy",
+      "varyings": [ { "name": "unused", "type": "float" } ],
+      "state": { "blend": "opaque", "cull": "off", "depthWrite": false, "depthTest": "always" }
+    }
+  ],
+  "profiles": {
+    "raster": {
+      "outputs": {
+        "godot": { "path": "src/Gpu/Shaders/LiberaPostModulesDraw.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "postModulesDraw" }
+      }
+    }
+  }
+}
