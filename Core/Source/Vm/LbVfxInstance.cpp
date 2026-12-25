@@ -138,7 +138,7 @@ auto Instance::deinitialize() noexcept -> Result {
   initializedStateCount_=0;
   signalObserver_=nullptr; signalObserverContext_=nullptr;
   curveOverrides_=nullptr; curveOverrideCount_=0;
-  pointSetCounts_=nullptr; pointSetEventTotals_=nullptr; pointSetCountSize_=pointSetEventTotalSize_=0;
+  pointSetCounts_=nullptr; pointSetEventTotals_=nullptr; pointSetCountSize_=pointSetEventTotalSize_=0; pointSets_=nullptr;
   setDeferredCount(0); deferredPending_=nullptr; deferredSignals_=nullptr; deferredCapacity_=0; deferredStore_=nullptr;
   logicalQueueHead_=logicalQueueCount_=0;
   generatedQueueSeeded_=generatedSignalsPending_=false;

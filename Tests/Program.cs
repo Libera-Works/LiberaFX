@@ -705,6 +705,12 @@ internal static class Program
             LiberaFx.Tests.NodeAvailabilityTests.Run();
             return;
         }
+        if (args is ["--host-point-sets"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.HostPointSetTests.Run();
+            return;
+        }
         if (args is ["--constrain-points"])
         {
             InitializeIsolatedUi();

@@ -612,19 +612,24 @@ auto CpuParticleWorld::failedNodes(Result error, std::uint8_t (*out)[16], std::s
 }
 auto CpuParticleWorld::hasPointSets() const noexcept -> bool { return impl_->hasPointSets; }
 
-auto CpuParticleWorld::publishPointSetCounts(Instance& root) noexcept -> Result
+auto CpuParticleWorld::publishPointSets(Instance& root, double time) noexcept -> Result
 {
     if (!impl_->hasPointSets)
     {
         root.setPointSetCounts(nullptr, 0);
+        root.setPointSets(nullptr);
         return Result::Ok;
     }
     auto& library = *impl_->pointSets;
     try
     {
         // Engine meshes arrive between steps; refresh at the last time only swaps in new host meshes.
+        // #534: a graph that reads the sets gets them at its own time; the particles' step then finds them made. Points of
+        // particles and topologies are those of the last step, as a Spawn stage reads them.
+        const auto reads = root.readsPointSets();
         if (library.lastTime >= 0)
-            if (const auto result = library.refresh(library.lastTime); result != Result::Ok) return result;
+            if (const auto result = library.refresh(reads ? std::max(time, library.lastTime) : library.lastTime); result != Result::Ok) return result;
+        root.setPointSets(reads ? &library : nullptr);
         // #193: the points the host just gave are the Constraint's next input, not what this frame's readers see.
         for (auto& source : library.sources)
             if (source->constrained) source->constrained->hold(*source);
@@ -725,7 +730,7 @@ auto CpuParticleWorld::advance(Instance& root, double time, bool emitting, const
             else if (impl_->pointSets->gpu && impl_->pointSets->poseRevision != impl_->packedPoseRevision) impl_->patchGpuPoses();
         }
         catch (const std::bad_alloc&) { return Result::InsufficientWork; }
-        if (const auto result = publishPointSetCounts(root); result != Result::Ok) return result;
+        if (const auto result = publishPointSets(root, time); result != Result::Ok) return result;
     }
     return Result::Ok;
 }

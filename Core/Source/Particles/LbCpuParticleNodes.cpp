@@ -1,4 +1,5 @@
 #include "LbCpuParticlesInternal.h"
+#include "LbPointSetNodes.h"
 #include "../Math/LbDeterministicMath.h"
 #include "../Math/LbRandomMath.h"
 #include <algorithm>
@@ -638,113 +639,27 @@ auto System::ParticleOps::deltaEmitterPosition(System& system, const Callback& c
     return Result::Ok;
 }
 
-// Point Sets (docs/design/point-sets-attributes.md). Inputs are four-lane slots.
+// Point Sets: the nodes are in LbPointSetNodes.cpp, with what a particle gives them.
 auto System::ParticleOps::pointSetSample(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
 {
-    auto& particleData = system.particleData;
-    const auto operation = context.operation;
-    (void)particleData; (void)operation; (void)particle;
-    const auto setIndex = call.inputs[0], domainIndex = call.inputs[4];
-    if (!std::isfinite(setIndex) || !std::isfinite(domainIndex) || setIndex < 0 ||
-        !system.pointSets || setIndex >= static_cast<double>(system.pointSets->sources.size()) || domainIndex < 0 || domainIndex >= point_set::kLbDomainCount)
-        return Result::InvalidArgument;
-    const auto& source = *system.pointSets->sources[static_cast<std::size_t>(setIndex)];
-    if (!source.set) return Result::NotReady;
-    const auto domain = static_cast<point_set::Domain>(static_cast<std::uint32_t>(domainIndex));
-    if (operation == 0x96) {
-        call.outputs[0] = source.set->pickCount(domain); // #101: a weighted set counts its selected part
-        return Result::Ok;
-    }
+    if (context.operation == kLbPointSetCount) return cpu_particle_detail::pointSetCount(system.pointSets, call);
     // The same stream gives a particle the same location in every stage.
-    const auto stream = call.inputs[12];
-    if (!std::isfinite(stream) || stream < 0 || stream > 1000) return Result::InvalidArgument;
-    // #213: the particle's Seed with the reserved Point Set sample, as the GPU's LiberaPointSetSample.
-    const auto channel = static_cast<std::uint32_t>(stream) * 3u;
-    const auto seed = particleSeed(system.seed, particleData.id[particle]);
-    auto location = point_set::Location{};
-    const auto status = source.set->sample(static_cast<std::uint32_t>(setIndex), domain, call.inputs[8],
-        math::randomUnit(seed, math::kLbRandomPointSetSample, channel),
-        math::randomUnit(seed, math::kLbRandomPointSetSample, channel + 1),
-        math::randomUnit(seed, math::kLbRandomPointSetSample, channel + 2), location);
-    if (status != Result::Ok) return status;
-    point_set::encode(location, call.outputs);
-    return Result::Ok;
+    return cpu_particle_detail::pointSetSample(system.pointSets, particleSeed(system.seed, system.particleData.id[particle]), call.inputs[12], call);
 }
 
-// Curve Location (#105): a curve set, a value, a mode (0 u as given, 1 Sweep: effect time / duration,
-// 2 Uniform: spread over the particles spawned in this step) and the Sweep duration. 0x9b (#116) also names the curve of a
-// set of several; numbers past the last one begin again.
 auto System::ParticleOps::curveLocation(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
 {
-    auto& particleData = system.particleData;
-    const auto operation = context.operation;
-    (void)particleData; (void)operation; (void)particle;
-    const auto setIndex = call.inputs[0], mode = call.inputs[8];
-    if (!std::isfinite(setIndex) || setIndex < 0 || !system.pointSets || setIndex >= static_cast<double>(system.pointSets->sources.size()) ||
-        !(mode == 0 || mode == 1 || mode == 2))
-        return Result::InvalidArgument;
-    const auto& source = *system.pointSets->sources[static_cast<std::size_t>(setIndex)];
-    if (!source.set) return Result::NotReady;
-    if (!source.set->curve()) {
-        // An Engine Spline the host has not sent yet is empty: an empty Location (reads give zeros).
-        if (source.set->count(point_set::Domain::Primitive) != 0) return Result::InvalidValueType;
-        auto empty = point_set::Location{};
-        empty.set = static_cast<std::uint32_t>(setIndex);
-        empty.domain = point_set::Domain::Primitive;
-        point_set::encode(empty, call.outputs);
-        return Result::Ok;
-    }
-    auto strip = 0u;
-    if (operation == 0x9b) {
-        if (!std::isfinite(call.inputs[16])) return Result::InvalidArgument;
-        const auto number = std::floor(call.inputs[16]);
-        const auto strips = static_cast<double>(source.set->stripCount());
-        strip = static_cast<std::uint32_t>(std::clamp(number - std::floor(number / strips) * strips, 0.0, strips - 1));
-    }
-    auto u = call.inputs[4];
-    if (mode == 1) {
-        const auto duration = call.inputs[12];
-        if (!std::isfinite(duration) || duration <= 0) return Result::InvalidArgument;
-        u = (call.hasTimeContext ? call.effectTime : call.time) / duration;
-    } else if (mode == 2) {
-        const auto index = static_cast<double>(particleData.id[particle]) - static_cast<double>(system.spawnFirstId);
-        const auto count = static_cast<double>(system.spawnCount);
-        const auto spans = source.set->curveClosed(strip) ? count : count - 1;
-        u = spans > 0 && index >= 0 && index < count ? index / spans : 0;
-    }
-    auto location = point_set::Location{};
-    const auto status = source.set->curveLocation(static_cast<std::uint32_t>(setIndex), u, location, strip);
-    if (status != Result::Ok) return status;
-    point_set::encode(location, call.outputs);
-    return Result::Ok;
+    const auto spawned = SpawnedPlace{static_cast<double>(system.particleData.id[particle]) - static_cast<double>(system.spawnFirstId),
+        static_cast<double>(system.spawnCount)};
+    return cpu_particle_detail::curveLocation(system.pointSets, context.operation == kLbCurveNumberLocation, &spawned, call);
 }
 
 auto System::ParticleOps::pointSetRead(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
 {
-    auto& particleData = system.particleData;
+    (void)particle;
     const auto operation = context.operation;
-    (void)particleData; (void)operation; (void)particle;
-    auto location = point_set::Location{};
-    auto status = point_set::decode(call.inputs, location);
-    if (status != Result::Ok) return status;
-    const auto attribute = call.inputs[4];
-    if (!system.pointSets || location.set >= system.pointSets->sources.size() || !std::isfinite(attribute) || attribute < 0) return Result::InvalidArgument;
-    const auto& source = *system.pointSets->sources[location.set];
-    if (!source.set) return Result::NotReady;
-    const auto column = static_cast<std::uint32_t>(attribute);
-    const auto expected = operation == 0x95 ? 4u : operation == 0x9a ? 1u : static_cast<std::uint32_t>(operation - 0x90);
-    if (point_set::isUserColumn(column) || column == point_set::kLbBoneIndicesAttribute || column == point_set::kLbBoneWeightsAttribute) {
-        // #107 user columns hold 4 lanes; a reader takes the lanes of its declared type.
-        double lanes[4] = {};
-        if (const auto readStatus = source.set->read(location, column, lanes); readStatus != Result::Ok) return readStatus;
-        for (auto lane = 0u; lane < expected; ++lane) call.outputs[lane] = static_cast<float>(lanes[lane]);
-        return Result::Ok;
-    }
-    if (source.set->width(column) != expected) return Result::InvalidValueType;
-    double lanes[4] = {};
-    if (const auto readStatus = source.set->read(location, column, lanes); readStatus != Result::Ok) return readStatus;
-    for (auto lane = 0u; lane < expected; ++lane) call.outputs[lane] = static_cast<float>(lanes[lane]);
-    return Result::Ok;
+    const auto width = operation == kLbPointSetReadColor ? 4u : operation == kLbPointSetRead1 ? 1u : operation - 0x90u;
+    return cpu_particle_detail::pointSetRead(system.pointSets, width, call);
 }
 
 auto System::ParticleOps::readCustom4(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result

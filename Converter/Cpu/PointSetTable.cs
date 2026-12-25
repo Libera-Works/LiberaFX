@@ -140,6 +140,8 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
     public IReadOnlyList<PointAttributeColumns.Column> Columns { get; init; } = [];
     // #215: library sources the compilation wrote as table kind 17 (filled while the CPU programs are written).
     public PointSetLibraryPayloads LibraryPayloads { get; init; } = new();
+    // #534: the columns that the host graphs read, which are lowered before the table is written (HostPointSetLowering).
+    public IReadOnlySet<string> HostReads { get; init; } = new HashSet<string>();
 
     // The runtime attribute number of a user column, or throws with a readable message.
     public int ColumnAttribute(string name, string reader)

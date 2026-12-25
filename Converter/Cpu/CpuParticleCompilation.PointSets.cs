@@ -27,7 +27,7 @@ public static partial class CpuParticleCompilation
     private static Guid PointSetId(Guid node, string role) =>
         new(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.Cpu.PointSet.v1:{node:D}:{role}")).AsSpan(0, 16), true);
 
-    private static string ParameterText(GraphNodeSnapshot node, string id, string fallback) =>
+    internal static string ParameterText(GraphNodeSnapshot node, string id, string fallback) =>
         node.Parameters?.FirstOrDefault(parameter => parameter.Id == id)?.Value is { ValueKind: JsonValueKind.String } value
             ? value.GetString() ?? fallback : fallback;
 
@@ -102,7 +102,7 @@ public static partial class CpuParticleCompilation
         edges.Add(new(result.Id, node.Id, "index", "value"));
     }
 
-    private static GraphSnapshot LowerPointSets(GraphSnapshot graph, PointSetTable table, HashSet<string> names)
+    internal static GraphSnapshot LowerPointSets(GraphSnapshot graph, PointSetTable table, HashSet<string> names)
     {
         var choices = new PointSetChoices(graph, table, names);
         graph = CurveNodes.Expand(choices.Graph);
@@ -249,6 +249,14 @@ public static partial class CpuParticleCompilation
     // Constraint's Field is read through it.
     private static readonly Guid PointSetOwnerKey = Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5d01");
 
+    // #534: the nodes of the host graphs are lowered before, so the table brings what they read.
+    private static HashSet<string> ReadColumns(GraphSnapshot scope, PointSetTable table)
+    {
+        var reads = Services.PointSets.PointSetLibraryColumns.Reads(scope);
+        reads.UnionWith(table.HostReads);
+        return reads;
+    }
+
     private static void WritePointSetTable(BinaryWriter writer, PointSetTable table, bool publishes, bool used, bool gpu, GraphNodeSnapshot[] systems,
         Guid[] ownerRows, GraphSnapshot scope, WorldFieldTable world)
     {
@@ -275,7 +283,7 @@ public static partial class CpuParticleCompilation
                     if (set.Baked is { } baked)
                     {
                         // 8 Baked Points (#110, #116). A library is stored once for all its readers, whose columns have other numbers.
-                        reads ??= Services.PointSets.PointSetLibraryColumns.Reads(scope);
+                        reads ??= ReadColumns(scope, table);
                         if (set.Library is not null) baked.WriteLibrary(source_);
                         else baked.Write(source_, set.Name, table.Columns, reads);
                     }
@@ -466,7 +474,7 @@ public static partial class CpuParticleCompilation
                     var key = SpawnableGroupPackageBinary.LibraryKey(SpawnableGroupPackageBinary.LibraryPointSet, payload);
                     var pointKind = PointSetLibraryPayload.PointKindOf(payload);
                     var columns = Services.PointSets.PointSetLibraryColumns.Of(payload);
-                    reads ??= Services.PointSets.PointSetLibraryColumns.Reads(scope);
+                    reads ??= ReadColumns(scope, table);
                     table.LibraryPayloads.Add(new PointSetLibraryPayload(library.Id, library.Name, library.Revision, library.Soft, key, payload)
                     {
                         Output = library.Output, PointKind = pointKind, Columns = columns,

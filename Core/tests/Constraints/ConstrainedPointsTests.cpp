@@ -172,7 +172,7 @@ struct World final {
         LIBERAFX_CHECK(Program::load(empty.data(), empty.size(), program) == Result::Ok);
         LIBERAFX_CHECK(root.initialize(program, work.data(), work.size()) == Result::Ok);
     }
-    void prepare() { LIBERAFX_CHECK(world->prepare(root) == Result::Ok); }
+    void prepare() { LIBERAFX_CHECK(world->prepare(root, 0) == Result::Ok); }
     void advance(int frame) { LIBERAFX_CHECK(world->advance(root, frame / 60.0, true, {}, 1 / 60.0) == Result::Ok); }
     std::vector<float> points() const
     {

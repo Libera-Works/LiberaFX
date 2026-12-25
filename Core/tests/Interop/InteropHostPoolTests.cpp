@@ -262,6 +262,13 @@ void reuseFixtures(const std::string& root)
         const std::uint32_t indices[3]={0,1,2};
         check(libera_spawnable_host_set_point_set_mesh(host,names,vertices,3,indices,3));
     });
+    // #534: an Effect Graph that reads Point Sets before each step: a replay reads the sets of its own first step, not the last ones of the other user.
+    reuseMatchesFresh(root+"/effect-node/host-point-sets.lfxp","Points of the game",[&](LiberaSpawnableHostHandle host) {
+        LiberaProceduralModelVertex points[2]{};
+        points[1].position[0]=4; points[1].position[1]=5;
+        for (auto& point : points) { point.normal[2]=1; point.color[0]=point.color[3]=1; }
+        check(libera_spawnable_host_set_point_set_points(host,"Hits",points,2));
+    });
 }
 }
 int main(int argc,char** argv) {

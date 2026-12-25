@@ -7,6 +7,8 @@ extends SceneTree
 # Then scope-life.lfxp (#369): the game hears the Signals of groups that begin and end in the steps that scope-life.txt says.
 # Then warmup.lfxp and warmup-none.lfxp (#419): an effect with an Effect Warmup of 210 steps has as many particles as
 # the same one without it has 210 steps later.
+# Then host-point-sets.lfxp (#534): the births follow places that the Effect Graph reads from Point Sets, step by step
+# as host-point-sets.txt says.
 
 
 func _initialize() -> void:
@@ -79,6 +81,13 @@ func run() -> void:
 	var warmed := particle_counts(player, "warmup", 76)
 	if not check(without.size() == 286 and without.max() > 0 and warmed == without.slice(210),
 			"With a Warmup: %s, without it 210 steps later: %s" % [warmed, without.slice(210)]):
+		return
+	var folder := OS.get_environment("LIBERAFX_EFFECT_NODE_FIXTURE").get_base_dir()
+	var expected := Array(FileAccess.get_file_as_string(folder.path_join("host-point-sets.txt")).split_floats(" ")).map(
+			func(value: float) -> int: return int(value))
+	var born := particle_counts(player, "host-point-sets", 40)
+	if not check(expected.size() == 40 and born == expected,
+			"Births by the Point Sets of the Effect Graph: %s, expected %s" % [born, expected]):
 		return
 	viewport.queue_free()
 	await process_frame

@@ -34,6 +34,8 @@ public sealed partial class EditorNativeHostSession : IDisposable
     private static int _activeOwners;
     public static int ActiveOwnerCount => Volatile.Read(ref _activeOwners);
     public int ActiveCount => _instances.Count;
+    /// <summary>For a test that gives the host what an engine gives it.</summary>
+    internal ulong Handle => _handle;
     public bool RootVisible => !_finished;
     public IReadOnlyList<SpawnableSessionEvent> Events => _events;
     public IReadOnlyList<EditorNativeGameIoEvent> GameIoEvents => _gameEvents;

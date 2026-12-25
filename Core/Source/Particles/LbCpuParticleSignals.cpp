@@ -171,9 +171,9 @@ struct Delivery final {
 };
 } // namespace cpu_particle_signals_detail
 
-auto CpuParticleWorld::prepare(Instance& root) noexcept -> Result
+auto CpuParticleWorld::prepare(Instance& root, double time) noexcept -> Result
 {
-    if (const auto result = publishPointSetCounts(root); result != Result::Ok) return result;
+    if (const auto result = publishPointSets(root, time); result != Result::Ok) return result;
     for (auto& system : impl_->systems)
     {
         if (!system->queues) continue;

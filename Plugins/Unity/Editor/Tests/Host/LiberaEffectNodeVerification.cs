@@ -17,7 +17,8 @@ namespace LiberaFx.Unity.Editor
     /// their own sides of the camera, and end by themselves (a Stop notice each), after which the effect ends and
     /// releases its draws. Then scope-life.lfxp (#369): the game hears the Signals of groups that begin and end in the steps
     /// that scope-life.txt says. Then warmup.lfxp and warmup-none.lfxp (#419): an effect with an Effect Warmup of 210
-    /// steps has as many particles as the same one without it has 210 steps later. Exits the Editor (0 = pass).
+    /// steps has as many particles as the same one without it has 210 steps later. Then host-point-sets.lfxp (#534): the births follow places that
+    /// the Effect Graph reads from Point Sets, step by step as host-point-sets.txt says. Exits the Editor (0 = pass).
     /// </summary>
     public static class LiberaEffectNodeVerification
     {
@@ -32,6 +33,11 @@ namespace LiberaFx.Unity.Editor
                 var warmed = ParticleCounts("warmup", 76);
                 Require(without.Max() > 0 && warmed.SequenceEqual(without.Skip(210)),
                     $"With a Warmup: {string.Join(", ", warmed)}, without it 210 steps later: {string.Join(", ", without.Skip(210))}.");
+                var expected = File.ReadAllText(Path.Combine(Environment.GetEnvironmentVariable("LIBERAFX_EFFECT_NODE_FIXTURES"), "host-point-sets.txt"))
+                    .Split(' ').Select(long.Parse).ToList();
+                var born = ParticleCounts("host-point-sets", 40);
+                Require(expected.Count == 40 && born.SequenceEqual(expected),
+                    $"Births by the Point Sets of the Effect Graph: {string.Join(", ", born)}, expected {string.Join(", ", expected)}.");
             }
             catch (Exception error) { failure = error; }
             if (failure != null) Debug.LogError("Effect node FAILED: " + failure);

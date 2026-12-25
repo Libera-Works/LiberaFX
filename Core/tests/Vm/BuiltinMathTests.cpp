@@ -158,7 +158,7 @@ void verifyStatedReads(const CustomNodeDescriptor* registry, std::size_t count)
         if (node.reads != CustomNodeReads::Time) LIBERAFX_CHECK(first == clocks && same(1));
         if (node.reads != CustomNodeReads::Step) LIBERAFX_CHECK(first == step && same(2));
     }
-    LIBERAFX_CHECK(stated[1] > 80 && stated[2] == 11 && stated[3] == 5); // Step: 5 Random nodes, 2 of quality, 3 of the finish state, Point Set Count
+    LIBERAFX_CHECK(stated[1] > 80 && stated[2] == 18 && stated[3] == 7); // Step: 5 Random nodes, 2 of quality, 3 of the finish state, Point Set Count, 7 Point Set nodes (#534)
     // A host's node in the place of a Core node promises nothing by its id.
     auto replaced = registry[0];
     replaced.reads = CustomNodeReads::Unstated;
@@ -178,7 +178,7 @@ int main()
 #endif
     auto count = std::size_t{};
     auto registry = builtinNodes(count);
-    LIBERAFX_CHECK(registry != nullptr && count == 112); // Includes the three real-time clock primitives, the two quality nodes (#109), the three Finish State nodes (#290), Point Set Count (#101), the four noise nodes (#166), the three Collide nodes (#167) the seven Fast math nodes (#144) and Ease with speeds (#448).
+    LIBERAFX_CHECK(registry != nullptr && count == 121); // Includes the nine Point Set nodes (#534), the three real-time clock primitives, the two quality nodes (#109), the three Finish State nodes (#290), Point Set Count (#101), the four noise nodes (#166), the three Collide nodes (#167) the seven Fast math nodes (#144) and Ease with speeds (#448).
     const std::uint8_t expectedPrefix[] = {0x74, 0x30, 0x5a, 0xc1, 0x91, 0xb2, 0x4c, 0x33, 0x8d, 0x44};
     LIBERAFX_CHECK(std::memcmp(registry[0].typeId, expectedPrefix, sizeof(expectedPrefix)) == 0);
     verifyStatedReads(registry, count);
@@ -199,8 +199,11 @@ int main()
         auto instance = Instance{};
         LIBERAFX_CHECK(instance.initialize(program, work.data(), work.size()) == Result::Ok);
         LIBERAFX_CHECK(instance.setTimeContext(0, 0) == Result::Ok);
+        // #534: a Point Set node without the Point Sets of a scope says so.
+        const auto readsSets = instance.readsPointSets();
+        LIBERAFX_CHECK(readsSets == (registry[i].typeId[0] == 0x7c && registry[i].typeId[15] >= 0x90));
         LIBERAFX_CHECK(instance.updateAsync(0, enqueue, nullptr) == Result::Ok);
-        LIBERAFX_CHECK(instance.result() == Result::Ok);
+        LIBERAFX_CHECK(instance.result() == (readsSets ? Result::InvalidArgument : Result::Ok));
     }
 
     for (auto index = std::size_t{51}; index < 53; ++index)

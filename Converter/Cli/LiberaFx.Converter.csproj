@@ -214,6 +214,7 @@
     <Compile Include="..\Cpu\TextLetterPoints.cs" Link="Services\TextLetterPoints.cs" />
     <Compile Include="..\Cpu\TextPointSource.cs" Link="Services\TextPointSource.cs" />
     <Compile Include="..\Cpu\EmitShapeLowering.cs" Link="Services\EmitShapeLowering.cs" />
+    <Compile Include="..\Cpu\HostPointSetLowering.cs" Link="Services\HostPointSetLowering.cs" />
     <Compile Include="..\Cpu\ShapeAbilities.cs" Link="Services\ShapeAbilities.cs" />
     <Compile Include="..\Cpu\ProceduralSplineKnots.cs" Link="Services\ProceduralSplineKnots.cs" />
     <Compile Include="..\Cpu\CurveNodeLowering.cs" Link="Services\CurveNodeLowering.cs" />

@@ -44,13 +44,15 @@ public static partial class CpuParticleCompilation
         var topologyPointSets = graph.Nodes.Any(node => RibbonRendererSchema.Is(node.Kind) && TopologyLayer.ParticleRoute.Decode(node) is { } route && (route.PointSet >= 0 || route.Surface is not null));
         // #101: an Emission graph's Point Set Count reads the counts the CPU world publishes, also for GPU systems.
         var countPointSets = GraphLayers.ContainsPointSets(graph) && ContainsPointSetCount(graph);
+        // #534: Point Set nodes of the Effect Graph, a Spawnable Group or an Emission read the sets of the CPU world.
+        var hostPointSets = HostPointSetLowering.Reads(graph);
         // #192: a Procedural Model that reads a Point Set gets it from the CPU world.
         var geometryPointSets = GeometryPointSetBinding.ReadsPointSets(graph);
-        var pointSets = gpuPointSets || topologyPointSets || countPointSets || geometryPointSets || publishesPointSets ||
+        var pointSets = gpuPointSets || topologyPointSets || countPointSets || hostPointSets || geometryPointSets || publishesPointSets ||
             systems.Any(system => system.ChildGraph is { } child && GraphLayers.ContainsPointSets(child));
         var pointSetsUsed = new HashSet<string>(StringComparer.Ordinal);
         // A GPU-only effect still needs the CPU world, which collects and packs the Fields and Point Sets its GPU particles read.
-        if (systems.Length == 0 && options?.WorldFields?.NeedsWorld != true && !gpuPointSets && !topologyPointSets && !countPointSets && !geometryPointSets && !publishesPointSets)
+        if (systems.Length == 0 && options?.WorldFields?.NeedsWorld != true && !gpuPointSets && !topologyPointSets && !countPointSets && !hostPointSets && !geometryPointSets && !publishesPointSets)
         {
             return (graph, [], new Dictionary<Guid, Guid>());
         }

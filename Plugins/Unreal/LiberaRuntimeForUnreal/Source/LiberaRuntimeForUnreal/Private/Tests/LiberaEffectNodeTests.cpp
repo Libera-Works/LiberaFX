@@ -20,6 +20,8 @@
 // draws for two template instances), then end by themselves: the root finishes and every render object is released.
 // Then warmup.lfxp and warmup-none.lfxp (#419): an effect with an Effect Warmup of 210 steps has as many particles as the
 // same one without it has 210 steps later.
+// Then host-point-sets.lfxp (#534): the births follow places that the Effect Graph reads from Point Sets, step by step as
+// host-point-sets.txt says.
 // Where each instance draws is checked by the .NET --effect-node test and the Godot and Unity pixel checks.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaEffectNodeTest, "Libera.Runtime.EffectNode",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -124,6 +126,19 @@ bool FLiberaEffectNodeTest::RunTest(const FString&)
         if (!same) AddError(FString::Printf(TEXT("Step %d: %lld particles with a Warmup, %lld without it 210 steps later"), frame, warmed[frame], without[frame + 210]));
     }
     TestTrue(TEXT("A Warmup shows the particles of 210 steps later"), same);
+
+    FString text;
+    TArray<FString> expected;
+    TestTrue(TEXT("Read host-point-sets.txt"), FFileHelper::LoadFileToString(text, *FPaths::Combine(directory, TEXT("host-point-sets.txt"))));
+    text.ParseIntoArray(expected, TEXT(" "));
+    const auto born = particleCounts(TEXT("host-point-sets"), 40);
+    if (TestEqual(TEXT("Steps with births by the Point Sets of the Effect Graph"), born.Num(), 40) && TestEqual(TEXT("Expected steps"), expected.Num(), 40))
+    {
+        for (auto frame = 0; frame < born.Num(); ++frame)
+        {
+            TestEqual(*FString::Printf(TEXT("Births of step %d"), frame), born[frame], FCString::Atoi64(*expected[frame]));
+        }
+    }
     return true;
 }
 #endif

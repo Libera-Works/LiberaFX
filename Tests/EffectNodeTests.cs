@@ -434,6 +434,7 @@ internal static class EffectNodeTests
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(LiberaFx.Tests.ScopeLifeFixture.Graph())));
         File.WriteAllText(Path.Combine(directory, LiberaFx.Tests.ScopeLifeFixture.Script), LiberaFx.Tests.ScopeLifeFixture.Text.ReplaceLineEndings("\n") + "\n");
         LiberaFx.Tests.WarmupTests.WriteFixtures(directory);
+        LiberaFx.Tests.HostPointSetFixtures.Write(directory);
         LiberaFx.Tests.PlacedPicturesFixture.Write(directory);
     }
 

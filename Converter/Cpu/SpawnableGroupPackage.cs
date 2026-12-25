@@ -330,12 +330,15 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         var pointSets = new Dictionary<Guid, PointSetTable>();
         PointSetTable PointSets(Guid? effect) => pointSets.GetValueOrDefault(effect ?? Guid.Empty) ?? PointSetTable.Empty;
         if (options?.PointSets is { } givenPointSets) pointSets[Guid.Empty] = givenPointSets;
-        EffectNodeSchema.EachEffect(graph, (own, effect) =>
+        graph = EffectNodeSchema.EachEffect(graph, (own, effect) =>
         {
             if (!pointSets.ContainsKey(effect ?? Guid.Empty) && (GraphLayers.Find(own, GraphLayer.Attribute) is not null || WorldFieldTable.DerivedTopologies(own).Count > 0 ||
                     CpuParticleCompilation.ConstraintTopologies(own).Count > 0))
                 pointSets[effect ?? Guid.Empty] = PointSetTable.Extract(own, derivedNumbers);
-            return own;
+            // #534 Point Set nodes of the Effect Graph, the Spawnable Groups and the Emissions, while no step has bound an id of them.
+            var (lowered, read) = HostPointSetLowering.Lower(own, PointSets(effect));
+            if (!ReferenceEquals(read, PointSets(effect))) pointSets[effect ?? Guid.Empty] = read;
+            return lowered;
         });
         if (pointSets.Count != 0)
         {

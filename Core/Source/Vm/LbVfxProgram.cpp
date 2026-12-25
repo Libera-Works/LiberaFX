@@ -1,6 +1,7 @@
 // Program loading and validation for the typed program format (#144, docs/design/bytecode.md).
 #include "LbVfxRuntimeInternal.h"
 #include "../Math/LbCurveLut.h"
+#include "../Particles/LbPointSetNodes.h"
 
 #include <array>
 #include <vector>
@@ -746,6 +747,8 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
     out.version_ = version;
     out.flags_ = flags;
     out.bindings_ = hasCustomNodes ? bindings : nullptr;
+    out.readsPointSets_ = hasCustomNodes && std::any_of(bindings, bindings + count, [](const CustomNodeBinding& binding)
+        { return cpu_particle_detail::isHostPointSetNode(binding.descriptor); });
     out.nodeIdsOffset_ = nodes.offset;
     out.nodeMapOffset_ = map.offset;
     out.codeOffset_ = code.offset;

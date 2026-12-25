@@ -143,6 +143,7 @@ struct InstanceAccess final {
         out.pointSetCountSize = instance.pointSetCountSize_;
         out.pointSetEventTotals = instance.pointSetEventTotals_;
         out.pointSetEventTotalSize = instance.pointSetEventTotalSize_;
+        out.pointSets = instance.pointSets_;
     }
 };
 } // namespace liberafx::vfx_runtime_detail

@@ -3,6 +3,7 @@
 #include "LbVmFormulaNode.h"
 #include "liberafx/engine/Particles/LbCpuParticles.h"
 #include "../Math/ScalarNodes/LbFastMathNodes.h"
+#include "../Particles/LbPointSetNodes.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -14,7 +15,7 @@ auto builtinNodes(std::size_t& count) noexcept -> const CustomNodeDescriptor*
     static const auto descriptors = []
     {
         auto nodes = std::array<CustomNodeDescriptor, builtin_node_detail::kLbBuiltinNodeCount + 2 +
-                                       scalar_node_detail::kLbFastMathNodeCount + 1>{};
+                                       scalar_node_detail::kLbFastMathNodeCount + 1 + cpu_particle_detail::kLbHostPointSetNodeCount>{};
         auto offset = std::size_t{0};
         auto append = [&](const auto& source)
         {
@@ -50,6 +51,8 @@ auto builtinNodes(std::size_t& count) noexcept -> const CustomNodeDescriptor*
         append(scalar_node_detail::fastMathNodeDescriptors());
         // #448 Ease with chosen speeds at its start and end.
         nodes[offset++] = vm_formula::descriptor<vm_formula::EaseSpeeds>(66);
+        // #534 Point Set nodes of the Effect Graph, Spawnable Groups and Emissions.
+        append(cpu_particle_detail::hostPointSetNodeDescriptors());
         return nodes;
     }();
     count = descriptors.size();

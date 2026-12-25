@@ -81,7 +81,7 @@ auto SpawnableHost::Impl::startRoot(double initialFrameDelta) -> Result {
     return result;
   }
   // #101: Emission graphs read Point Set counts already at the start burst.
-  result = cpuParticles->publishPointSetCounts(*rootInstance);
+  result = cpuParticles->publishPointSets(*rootInstance, 0);
   if (result != Result::Ok) {
     return result;
   }
@@ -410,9 +410,12 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
     }
     if (result == Result::Ok && instance->cpuParticles && instance->cpuParticles->hasPointSets()) {
       // #377: the Emission graphs read Point Set counts already at the start burst, as at the root (startRoot).
-      result = state.pool->withInstance(event.instanceId, [](void *world, Instance &graph) noexcept -> Result {
-        return static_cast<CpuParticleWorld *>(world)->publishPointSetCounts(graph);
-      }, instance->cpuParticles.get());
+      struct Start { CpuParticleWorld *world; double time; };
+      auto start = Start{instance->cpuParticles.get(), event.startTime};
+      result = state.pool->withInstance(event.instanceId, [](void *context, Instance &graph) noexcept -> Result {
+        const auto &at = *static_cast<const Start *>(context);
+        return at.world->publishPointSets(graph, at.time);
+      }, &start);
     }
     if (result == Result::Ok) {
       auto ownerContext = OwnerTagOperation(currentOwnerTag, scopeTag);

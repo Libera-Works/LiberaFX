@@ -16,6 +16,7 @@
 
 namespace liberafx {
 
+namespace cpu_particle_detail { struct PointSetLibrary; }
 namespace vfx_runtime_detail {
 struct ProgramAccess;
 struct InstanceAccess;
@@ -150,6 +151,8 @@ struct CustomNodeInvocation final {
     bool inputsFinite = false;
     // #416: with instanceSeed: the play's truly random number, for the Emission of a system set to Truly Random.
     std::uint32_t trulyRandomSeed = 0;
+    // #534: the scope's Point Sets for the Point Set nodes of a program that the host evaluates; null elsewhere.
+    const cpu_particle_detail::PointSetLibrary* pointSets = nullptr;
 };
 
 struct CustomNodeBinding final {
@@ -341,6 +344,7 @@ private:
     std::uint32_t flags_ = 0;
     std::uint64_t generation_ = 0;
     CustomNodeBinding* bindings_ = nullptr;
+    bool readsPointSets_ = false; // #534: a node of LbPointSetNodes.h is bound as a built-in node
     // Block offsets into bytes_ (payload starts) and counts.
     std::size_t nodeIdsOffset_ = 0, nodeMapOffset_ = 0, codeOffset_ = 0, codeBytes_ = 0;
     std::size_t constantsOffset_ = 0, valuesOffset_ = 0, parametersOffset_ = 0, typesOffset_ = 0;
@@ -463,6 +467,10 @@ public:
     static constexpr std::uint32_t kMaxPointSetCounts = 128;
     // #152: `eventTotals` (size / 2 values, may be null) are the events each set has held so far (Event Points).
     void setPointSetCounts(const std::uint32_t* counts, std::uint32_t size, const double* eventTotals = nullptr) noexcept;
+    // #534: the Point Sets that the Point Set nodes of this program read. The particle world gives its own, kept as the counts are.
+    void setPointSets(const cpu_particle_detail::PointSetLibrary* sets) noexcept { pointSets_ = sets; }
+    // Whether the program has such a node.
+    bool readsPointSets() const noexcept { return program_ != nullptr && program_->readsPointSets_; }
     // `pending`, when given, counts the instances sharing it that hold a force request (a pool skips its scan at 0).
     Result enableForceRequests(std::atomic<std::uint32_t>* pending = nullptr) noexcept;
     // bindParameter for an input that nothing is wired to (InvalidValueType when it is connected): the check
@@ -615,6 +623,7 @@ private:
     std::uint32_t pointSetCountSize_ = 0;
     const double* pointSetEventTotals_ = nullptr;
     std::uint32_t pointSetEventTotalSize_ = 0;
+    const cpu_particle_detail::PointSetLibrary* pointSets_ = nullptr;
     DeferredSignal* deferredSignals_ = nullptr;
     std::size_t deferredCapacity_ = 0;
     std::vector<DeferredSignal>* deferredStore_ = nullptr; // #376: where they lie, when the list may grow

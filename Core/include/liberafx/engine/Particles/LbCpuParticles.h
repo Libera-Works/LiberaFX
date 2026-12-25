@@ -197,10 +197,12 @@ public:
     const std::vector<std::uint32_t>& gpuFieldData() const noexcept;
     // At a new effect step, deliver previous step's explicit LastById reductions
     // before root evaluation, and signals after it. Inputs are then sampled once.
-    Result prepare(Instance& root) noexcept;
+    Result prepare(Instance& root, double time) noexcept;
     // #101: hands `root` the scope's Point Set pick counts (Point Set Count in Emission graphs), after taking any engine
     // mesh the host has published. prepare and advance call it; hosts call it once before the first evaluation.
-    Result publishPointSetCounts(Instance& root) noexcept;
+    // #534: and the sets themselves when the program of `root` reads them. Then they are those of `time`, the time that `root` is
+    // evaluated at next; without such a reader they stay those of the last step, as before.
+    Result publishPointSets(Instance& root, double time) noexcept;
     auto hasPointSets() const noexcept -> bool;
     // The Signals that the particles sent in the last step, each with the output Properties of its particle.
     Result deliverSignals(Instance& root, double time, std::size_t budget) noexcept;

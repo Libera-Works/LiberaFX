@@ -3,6 +3,7 @@ target_sources(liberafx_runtime PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}/LbCpuParticlePackage.cpp
     ${CMAKE_CURRENT_LIST_DIR}/LbCpuParticleNodes.cpp
     ${CMAKE_CURRENT_LIST_DIR}/LbCpuParticlePointSets.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/LbPointSetNodes.cpp
     ${CMAKE_CURRENT_LIST_DIR}/LbCpuParticleSignals.cpp
     ${CMAKE_CURRENT_LIST_DIR}/LbCpuParticleSimulation.cpp
     ${CMAKE_CURRENT_LIST_DIR}/LbCpuParticleBatch.cpp

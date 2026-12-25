@@ -511,6 +511,21 @@ Each point also carries attributes for **Read Point Attribute**:
 
 `Letter` as a delay makes one letter come after the other. Position minus `LetterCenter` is the way out of the letter. **UV0** goes from left to right and from top to bottom over the whole text.
 
+### Put something on a letter {#place-in-the-effect-graph}
+
+The Effect Graph can read a Point Set too. So an effect finds one letter and puts an attack or a model there. When you change the text, everything follows.
+
+1. In the **Effect Graph**, add **Point Set Sample**. Choose the Point Set of the text, set **Pick** to **Vertex** and give an **Index**: the number of a point of that letter.
+2. Wire its **Location** into **Read Point Attribute**. Set **Attribute** to `LetterCenter` and **Type** to **Float3**.
+3. Wire the value into **Position** of a **Transform**, and the **Matrix** into a CPU Particle, an Effect node or a model.
+
+The same nodes work in a Spawnable Group and in an Emission. The effect reads the points of the same step as its particles do.
+
+- With an Index below 0, the effect picks one random place and keeps it for the whole play. **Random stream** gives another place.
+- A Point Set with no points yet, such as an engine mesh that has not arrived, gives the position 0, 0, 0.
+- **Curve uniform** needs particles. Use **Curve** with an Index from 0 to 1.
+- A Render Graph, a Custom Topology and a Point Attributes graph cannot read a Point Set. Read it in Update and hand it on with an attribute.
+
 <a id="text-curves"></a>
 ### Letters as lines
 

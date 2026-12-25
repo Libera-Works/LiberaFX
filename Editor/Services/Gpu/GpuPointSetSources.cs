@@ -323,7 +323,7 @@ public static class GpuPointSetSources
 
     /// <summary>
     /// Whether something on the CPU reads Point Set <paramref name="index"/> of <paramref name="sets"/>: World Field tags, a
-    /// CPU particle system's Point Set node naming it, an Emission graph's Point Set Count, a Derived Field, Topology Points
+    /// CPU particle system's or a host graph's (#534) Point Set node naming it, an Emission graph's Point Set Count, a Derived Field, Topology Points
     /// built from it, or a Topology graph that names it (a Topology Source of a Point Set).
     /// </summary>
     public static bool CpuReads(GraphSnapshot root, IReadOnlyList<PointSetDefinition> sets, int index)
@@ -332,7 +332,7 @@ public static class GpuPointSetSources
         if (set.Tags.Count > 0) return true;
         if (sets.Any(other => other.TopologyRoute?.PointSet == index)) return true;
         if (GraphLayers.Find(root, GraphLayer.Topology)?.ChildGraph is { } topology && NamesAnywhere(topology, set.Name)) return true;
-        return CpuNamesSet(root, set.Name, insideCpu: false);
+        return HostPointSetLowering.Names(root, set.Name) || CpuNamesSet(root, set.Name, insideCpu: false);
     }
 
     private static bool Names(GraphNodeSnapshot node, string name, params string[] ids) =>

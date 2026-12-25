@@ -158,6 +158,7 @@ internal static class PackageParameterDelta
     private static bool IsReplaced(GraphNodeSnapshot node)
     {
         if (SelectSchema.IsNode(node.Kind) || VariableSchema.Is(node.Kind) || // #359
+            HostPointSetLowering.IsAuthored(node) || // #534
             node.Kind.Value == QuaternionConstantLowering.Kind) return true; // #156: a compile normalizes it
         try { return PackNodes.Link(node.Kind) is { IsFormulaOnCpu: true }; } // #328
         catch (InvalidDataException) { return true; }

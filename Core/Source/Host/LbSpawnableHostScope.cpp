@@ -17,7 +17,7 @@ auto runCpuStep(void *context, Instance &instance) noexcept -> Result {
   }
   auto result = Result::Ok;
   if (step.prepare) {
-    result = step.world->prepare(instance);
+    result = step.world->prepare(instance, step.time);
   }
   if (result == Result::Ok && step.deliverSignals) {
     result = step.world->deliverSignals(instance, step.time,

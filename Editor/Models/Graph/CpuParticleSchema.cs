@@ -214,7 +214,7 @@ public static class CpuParticleSchema
                     throw new InvalidDataException("CPU Particle stages, Sprite Draw, and Particle Input Material must be directly inside CpuParticle.");
                 }
             }
-            if (IsStageOnly(node.Kind) && stageContext is null && (parent is null || !IsStage(parent.Value)))
+            if (IsStageOnly(node.Kind) && !LiberaFx.Converter.Cpu.HostPointSetLowering.IsRuntime(node.Kind) && stageContext is null && (parent is null || !IsStage(parent.Value)))
             {
                 throw new InvalidDataException($"'{node.Name}' is only valid directly inside a CPU Spawn/Update stage.");
             }
