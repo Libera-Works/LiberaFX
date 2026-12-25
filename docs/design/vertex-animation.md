@@ -1,7 +1,7 @@
 # Vertex animation: models that move from a texture (#351)
 
 Status: 2026-12-23. Stages 1, 2 and 4b of section 11 are built, and stage 4 in the three engines. The answers of the user are in section 12.
-Everything about the engines here is **read in the code** of batch 15, not run, unless it says so.
+Everything about the engines here is **read in the code** of batch 15, not run, unless it says so. Section 2 is tested since 2026-12-25 (stage 3).
 
 A vertex animation is a movement that was worked out beforehand and written into a texture: a flag, a breaking box. The vertex
 shader reads the place of each vertex for the present frame. Nothing is simulated in the game, and a thousand copies can each be at
@@ -48,6 +48,10 @@ one particle that is not turned or scaled the picture is right, so the fault is 
 - *Fix* (#403): the material gets the particle's transform. It existed already: the four rows per instance in `gpu.Instances`, and every copy
   carries its row (`liberaRow`, UV6). The buffer is bound beside the parameters, and `LiberaParams/ModelSpace.hlsl` has the functions:
   `LiberaModelPosition` and `LiberaModelToObjectPosition` for a vertex, the same two for a normal, and `LiberaModelToWorld`.
+
+**Tested** (2026-12-25, `Libera.Render.MaterialParameters.VertexTexture`, `LiberaVertexTextureCases.cs`, `vertex_texture_smoke`): a strip of 18 vertices with a
+texture of offsets, on turned and scaled effects, two particles in each, on every draw way of a CPU and a GPU model. Every pixel is where the texture
+puts its point, and each particle has its own place. Not tested: Direct Draw, normals from a texture, pieces, and a texture that another tool wrote.
 
 **World Offset (#375) is not the tool for this.** It gives one vector per particle; here each vertex has its own. But its handling of the
 boxes in Unreal shows the limit: an instance is hidden by the mesh's own box.
@@ -280,6 +284,11 @@ This is also step 3 of the issue: **our own model can be added without a change 
 | Package | a resource of a new kind in the table of the Procedural resources; the Model Renderer names it where it names a Procedural Model | no |
 | Package, Render Graph | the output `animation`, only when used | no: outputs have names |
 
+**Finished textures (stage 7) need no change either** (looked at in the code, 2026-12-25). The editor reads the mesh and its textures into the same frames, and
+Core writes the same file: *Vertices* or *Pieces*, in 16 bit fractions of the box. The game never sees the layout of the other tool. What the file cannot
+hold (a mesh that changes, a second UV or tangents of the resting mesh) becomes a new number of the movement or a new kind of LFBK: the file has an exact length and a
+reader refuses a number it does not know, so nothing that exists is read in another way. GPU particles (stage 5) add an entry to their draw, not a format.
+
 Every format version stays 1. Two effects in one package that use the same file share it (the key is its SHA-256).
 
 Not touched in the first stage: the draw descriptions, because #302 R1 (`feat/302-r1`) and #394 change them.
@@ -311,7 +320,7 @@ Each lands alone.
 | **1** | The file (LFBK kind 5) with reader, writer, limits and box; the texture in an engine's axes; the shader library for the three engines; the script that makes the flag and the box | Core: the shader's own text runs as C++ and puts every vertex where the formula of the script says, in the axes of the three engines; damaged files are refused. The compilers of the three engines take the library |
 | **2a** | Editor: `.glb` to frames, the C interface of Core that packs them and shows one, limits and messages | .NET (`--vertex-animation`): every vertex of every frame against the model itself |
 | **2b** | The node with its settings and its picture, converter, package. It lands together with the first engine, because a node that no engine draws would mislead | .NET |
-| **3** | Unity: the particle's transform for engine materials (section 2), and the guide for engine materials with a test in each engine, EN and JA | pictures of a turned and scaled particle, own time each. After #375 and #302 R1 have landed |
+| **3**, done | Unity: the particle's transform for engine materials (section 2, #403), and the guide for engine materials with a test in each engine, EN and JA | pictures of a turned and scaled particle, own time each. After #375 and #302 R1 have landed |
 | **4** | Godot, then Unity, then Unreal: CPU particles and Direct Draw, with a Procedural Material | the same places and pictures in the three engines, box, two views |
 | **4b** | `.glb` files with bones (skins), as soon as Godot draws the card: the reader's joint matrices, frames as *Vertices* | .NET: every vertex against the skinned model |
 | **5** | GPU particles in the three engines | the CPU against the GPU |

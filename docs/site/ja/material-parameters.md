@@ -41,6 +41,9 @@ Unreal、Unity、Godot のマテリアルは、**マテリアルパラメータ�
    パラメーターが入力ピンになります。
 3. Float4 の値をつなぎます（たとえば **描画パーティクルのカスタム属性**（Render Particle Custom）から）。つながないピンは既定値です。
 
+動きをテクスチャから再生するマテリアルに要るのは、`libera.params/ParticleTime` だけです。
+[すでにあるテクスチャを使う](vertex-animation.md#engine-material)を見てください。
+
 スプライトレンダラーは、LIBERA FX のパラメーターをいつも渡します。モデルレンダラーは色を
 いつも渡し、`libera.params/ParticleTime` はチェックを付けると渡します。いつも渡すもののほかに、
 1 つのレンダラーが渡せるのは 10 個までです。

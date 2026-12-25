@@ -69,9 +69,115 @@ With a loop, 1 is the first frame again.
 * **Drawing**: like a model that does not move, and a few texture reads for each vertex.
 * The largest sizes are in [Limits and costs](limits-and-costs.md).
 
+## Textures that you have already {#engine-material}
+
+Some 3D tools write such a movement as a model and a **vertex animation texture**, together with a material for one engine. That works too: the
+engine's material moves the vertices, and LIBERA FX gives each particle its own time.
+
+| | Take the **Vertex Animation** node | Take a texture and an **Engine Material** |
+| --- | --- | --- |
+| You have | an animated `.glb` | a model, a texture and a material that plays it |
+| Another engine | nothing to do | import both again and make the material again |
+| Colours | a [Procedural Material](procedural-resources.md) | your own material, with the engine's light |
+| **GPU Particles** | not yet | yes |
+| Liquids whose triangles change | no | when your material can do it |
+| In the preview of the editor | it moves | it does not: look at it in the engine |
+
+**In the effect**
+
+1. Wire an **Engine Model** and an **Engine Material** into the **CPU** or **GPU Model Renderer**.
+2. Open its **Render Graph**, select the **Render Output** and tick `libera.params/ParticleTime` under **Material parameters**
+   ([Material Parameters](material-parameters.md#pass)). It holds the age in seconds, the age / lifetime, the lifetime, and a random number
+   that each particle keeps.
+3. In the material, make the place in the movement from it, 0 to 1:
+
+| The particle plays it | Place |
+| --- | --- |
+| once in its life | `age / lifetime` |
+| as a loop, each from its own start | `fraction of (age / lifetime + random number)` |
+| at the speed of the file | `fraction of (age * frames a second / frames)` |
+| as your graph says | a [parameter of the project](material-parameters.md#project-list) with a wire |
+
+**The model and the texture**
+
+* The examples below read a texture with a column for each vertex and a row for each frame. A texel holds how far the vertex moves from its rest,
+  in the model's own axes and in the engine's unit. The model's second UV holds the middle of the vertex's column.
+  Other tools use other layouts: keep the part of your material that reads the texture, and change only where its time comes from.
+* Import the texture without compression, without sRGB, without mips and without a filter. With any of them the model tears.
+* The box around the model is that of its rest. When it moves out of the box, it can vanish at the edge of the view: make the box larger, as below.
+
+**Unreal.** Put this into a **Custom** node:
+
+```hlsl
+// Inputs: Movement (Texture Object), Column (TexCoord 1), Time (Libera Parameter). Output: float3
+const float frames = 8;
+float place = frac(Time.y + Time.w);
+float frame = place * frames, first = floor(frame);
+float3 a = Texture2DSampleLevel(Movement, MovementSampler, float2(Column.x, (first + 0.5) / frames), 0).xyz;
+float3 b = Texture2DSampleLevel(Movement, MovementSampler, float2(Column.x, (fmod(first + 1, frames) + 0.5) / frames), 0).xyz;
+return lerp(a, b, frame - first);
+```
+
+Wire it into **Transform Vector** from *Instance & Particle Space* to *World Space*, and that into **World Position Offset**. So the movement
+turns and grows with its particle. Turn on **Used with Instanced Static Meshes** in the material. In the mesh, turn on
+**Use Full Precision UVs**, and enlarge the box with **Positive** and **Negative Bounds Extension**.
+
+**Unity.** For CPU Particles, with the Built-in pipeline:
+
+```hlsl
+#include "UnityCG.cginc"
+#include "<LIBERA FX>/Runtime/LiberaParams/Parameters.hlsl"
+#include "<LIBERA FX>/Runtime/LiberaParams/ModelSpace.hlsl"
+sampler2D _Movement;
+float _Frames;
+struct appdata { float4 vertex : POSITION; float2 column : TEXCOORD1; float4 liberaRow : TEXCOORD6; };
+struct v2f { float4 position : SV_POSITION; };
+v2f vert(appdata v)
+{
+    v2f o;
+    float4 time = LIBERA_PARAMETER(libera, ParticleTime, v.liberaRow);
+    float place = frac(time.y + time.w);
+    float frame = place * _Frames, first = floor(frame);
+    float3 a = tex2Dlod(_Movement, float4(v.column.x, (first + 0.5) / _Frames, 0, 0)).xyz;
+    float3 b = tex2Dlod(_Movement, float4(v.column.x, (fmod(first + 1, _Frames) + 0.5) / _Frames, 0, 0)).xyz;
+    float3 position = LiberaModelPosition(v.vertex.xyz, v.liberaRow) + lerp(a, b, frame - first);
+    o.position = UnityObjectToClipPos(float4(LiberaModelToObjectPosition(position, v.liberaRow), 1));
+    return o;
+}
+```
+
+For GPU Particles, include `LiberaGpuModel.hlsl` too, as in [Engine integration](engine-integration.md), and call `UNITY_SETUP_INSTANCE_ID(v)` first.
+In Shader Graph the sub graphs of [The model's own space](material-parameters.md#model-space) do the same for CPU Particles. For the box, give *Auto* bounds some
+padding, or use *Fixed* bounds.
+
+**Godot.**
+
+```glsl
+shader_type spatial;
+#include "res://addons/liberafx/shaders/params/parameters.gdshaderinc"
+uniform sampler2D movement : filter_nearest;
+uniform float frames = 8.0;
+void vertex() {
+	vec4 time = LIBERA_PARAMETER(libera_ParticleTime);
+	float place = fract(time.y + time.w);
+	float frame = place * frames;
+	float first = floor(frame);
+	vec3 a = textureLod(movement, vec2(UV2.x, (first + 0.5) / frames), 0.0).xyz;
+	vec3 b = textureLod(movement, vec2(UV2.x, (mod(first + 1.0, frames) + 0.5) / frames), 0.0).xyz;
+	VERTEX += mix(a, b, frame - first);
+}
+```
+
+For the box, set **Custom AABB** of the mesh, or give *Auto* bounds some padding.
+
+*A test plays a small cloth in the three engines this way, on turned and scaled CPU and GPU Particles, each at its own place: Unreal with Deferred, Unity
+with the Built-in pipeline, Godot with its three renderers. The Compatibility renderer of Godot has no GPU Particles. Normals from a second texture, and
+pieces that turn, were not tested.*
+
 ## Not possible yet
 
 * **GPU Particles** do not draw one. Use a CPU Particle or a Direct Draw.
-* An **Engine Material** cannot move it, because the movement is in the shader that LIBERA FX makes. Use a Procedural Material.
+* An **Engine Material** cannot move this node's model, because the movement is in the shader that LIBERA FX makes. Use a Procedural Material, or
+  [a texture of your own](#engine-material).
 
 An AI assistant uses the tool `libera_vertex_animation` ([MCP guide](mcp-guide.md)).

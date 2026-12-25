@@ -45,6 +45,9 @@ and **Retire** takes one out of use without giving its place to another.
 3. Connect a Float4 value, for example from **Render Particle Custom**. A pin
    with nothing connected holds the default.
 
+A material that plays a movement from a texture needs only `libera.params/ParticleTime`: see
+[Textures that you have already](vertex-animation.md#engine-material).
+
 A Sprite Renderer always passes LIBERA FX's own values. A Model Renderer always
 passes the colour, and passes `libera.params/ParticleTime` when you tick it. A
 renderer passes at most 10 parameters besides those it always passes.
