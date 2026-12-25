@@ -226,7 +226,7 @@ public static partial class ParticleSamples
                 break;
             case "ReferenceMagicCircle":
                 var circleOwner = root.Add(OwnerMatrixLowering.KindName, "Owner Matrix");
-                AddCircle(root, "Outer circle", shape: 20, radius: 1.6, color: [.6, 1.4, 3], degreesPerSecond: 25, owner: circleOwner);
+                AddCircle(root, "Outer circle", shape: 4, radius: 1.75, color: [.6, 1.4, 3], degreesPerSecond: 25, owner: circleOwner, innerRadius: .84f, material: MarkedRingMaterial());
                 AddCircle(root, "Inner circle", shape: 4, radius: 1.0, color: [1.2, 2, 3.5], degreesPerSecond: -45, owner: circleOwner);
                 AddGroundDisk(root, "Ground glow", radius: 1.8, color: [.04, .1, .22], EvenGlowMaterial, owner: circleOwner);
                 AddLayer(root, new Layer("Rising motes")
@@ -589,6 +589,31 @@ public static partial class ParticleSamples
     private static ProceduralRecipe TornSmokeMaterial => SoftTorn(.05f, .7f, [.95f, .95f, .95f, 0], [.3f, .3f, .3f, .95f], .6f);
     // Even in the middle and weaker toward the rim: what stands on it stays the brightest.
     private static ProceduralRecipe EvenGlowMaterial => Light([Pixel(5, 0, 0, [.5f, .5f, 2]), Pixel(26, 1, 0, [.2f, 1]), Pixel(25, 2, 0, [])]);
+    // On a ring, U runs around it and V from the inside out: thin lines that are equally bright all the way, and small marks at equal
+    // distances, by which one sees it turn.
+    private static (ProceduralRecipe, PictureSteps) MarkedRingMaterial()
+    {
+        var steps = new List<ProceduralPixelOperation>();
+        var blocks = new PictureSteps(0);
+        uint Add(uint kind, string name, uint a = 0, uint b = 0, params float[] values)
+        {
+            steps.Add(Called(name, Pixel(kind, a, b, values)));
+            return (uint)steps.Count;
+        }
+        uint Near(string name, uint value, float middle, float half, float soft) =>
+            Add(25, name, Add(26, name + ": edge", Add(63, name + ": distance", Add(4, name + ": from its middle", value, 0, 1, 0, -middle)), 0, half, half + soft));
+        uint Marks(string name, uint around, uint across, uint count, float share, float half) => Add(18, name,
+            Near(name + " around", Add(65, name + ": place in one part", Add(4, name + $": {count} parts", around, 0, count, 0)), .5f, share, share * .5f),
+            Near(name + " across", across, .46f, half, .04f));
+        blocks.Block(steps.Count, "Lines", "Two closed lines, equally bright all the way round. The outer one has a weak glow.\n閉じた 2 本の線です。どこも同じ明るさで、外の線には弱い光が付きます。");
+        uint across = Add(4, "Across the ring", 0, 0, 0, 1), around = Add(4, "Around the ring", 0, 0, 1, 0);
+        var lines = Add(17, "Both lines", Near("Inner line", across, .1f, .02f, .06f), Near("Outer line", across, .84f, .05f, .07f));
+        lines = Add(17, "Lines and glow", lines, Add(18, "Weak glow", Near("Glow", across, .84f, 0, .16f), Add(1, "Weak", 0, 0, .25f, .25f, .25f, .25f)));
+        blocks.Block(steps.Count, "Marks", "36 dots, and a bar at every third one. By them one sees the ring turn.\n36 個の点と、3 つごとの短い棒です。回っているのが分かります。");
+        var marks = Add(17, "All marks", Marks("Dots", around, across, 36, .06f, .05f), Marks("Bars", around, across, 12, .012f, .3f));
+        Add(18, "Not too bright", Add(17, "Lines and marks", lines, marks), Add(1, "Brightness", 0, 0, .75f, .75f, .75f, .75f));
+        return (Light([.. steps]), blocks);
+    }
     private static ProceduralRecipe DiskGlowMaterial => Light([Pixel(5, 0, 0, [.5f, .5f, 2]), Pixel(25, 1, 0, []), Pixel(23, 2, 0, [1.8f])]);
     private static (float At, float Red, float Green, float Blue, float Alpha)[] FireColours =>
         [(0, 1, .05f, .01f, 0), (.2f, 1.3f, .16f, .01f, .5f), (.45f, 1.8f, .5f, .05f, .85f), (.85f, 2.3f, 1.15f, .22f, 1)];
@@ -663,11 +688,11 @@ public static partial class ParticleSamples
 
     // A procedural model drawn by a Direct Draw, placed by a Transform: rotation / scale driven by Effect Age.
     private static void AddDirectModel(Builder root, string name, ProceduralRecipe model, double[] color, Guid placement,
-        double fadeSeconds = 1e6, ProceduralRecipe? material = null)
+        double fadeSeconds = 1e6, ProceduralRecipe? material = null, PictureSteps? blocks = null)
     {
         var modelNode = ProceduralNode(root, "ProceduralModel", name + " model", model);
-        var look = ProceduralNode(root, "ProceduralMaterial", name + " material",
-            material ?? ProceduralResourceSchema.Default("ProceduralMaterial") with { Blend = "additive", Emission = 1.5f });
+        var look = root.AddProcedural("ProceduralMaterial", name + " material",
+            (material ?? ProceduralResourceSchema.Default("ProceduralMaterial") with { Blend = "additive", Emission = 1.5f }, blocks ?? new PictureSteps(0)));
         if (material is null) root.Wire(root.Add("ProceduralTexture", name + " texture"), look, "texture0", "value");
         var child = DirectDrawSchema.CreateModelChild(out var modelPin, out var materialPin);
         var draw = root.AddChild(DirectDrawSchema.KindName, name, child);
@@ -714,7 +739,7 @@ public static partial class ParticleSamples
 
     // A ring-like model turning about its axis by degreesPerSecond; upright stands it on the XY plane.
     private static void AddCircle(Builder root, string name, int shape, double radius, double[] color, double degreesPerSecond,
-        bool upright = false, Guid? owner = null)
+        bool upright = false, Guid? owner = null, float innerRadius = .82f, (ProceduralRecipe, PictureSteps)? material = null)
     {
         var age = root.Add("EffectAge", name + " age");
         var degrees = root.Add("Multiply", name + " degrees", ("b", "float", degreesPerSecond));
@@ -733,7 +758,7 @@ public static partial class ParticleSamples
         root.Wire(stand, turn, "parent", "value");
         AddDirectModel(root, name, new ProceduralRecipe
         {
-            Shape = shape, SegmentsU = 96, SegmentsV = 2, Size = stands ? [2, 2, 1] : [2, 1, 2], InnerRadius = .82f, PivotMode = 3, Turns = 3
-        }, color, turn);
+            Shape = shape, SegmentsU = 96, SegmentsV = 2, Size = stands ? [2, 2, 1] : [2, 1, 2], InnerRadius = innerRadius, PivotMode = 3, Turns = 3
+        }, color, turn, material: material?.Item1, blocks: material?.Item2);
     }
 }
