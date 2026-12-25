@@ -66,7 +66,7 @@ public sealed record SpawnableTemplate(Guid ContainerId, Guid SignalTypeId, byte
 /// §6). FinishSeconds and FinishKnown: the same after Finish, where children of GPU events are no longer born.</summary>
 public sealed record PackageGpuLifetime(double Seconds, bool Known, double FinishSeconds, bool FinishKnown)
 {
-    public static PackageGpuLifetime? Of(GraphSnapshot loweredScope) => GpuRootLifetime.Of(loweredScope) is { } gpu
+    public static PackageGpuLifetime? Of(GraphSnapshot loweredScope, bool instance = false) => GpuRootLifetime.Of(loweredScope, instance: instance) is { } gpu
         ? new(gpu.Seconds, gpu.Unbounded.Count == 0, gpu.FinishSeconds, gpu.FinishKnown) : null;
 }
 /// <summary>#290: a port that is global (header flag 1024): the id game code uses, and the name, type (null: a Signal
@@ -256,6 +256,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         PostProcessLowering.Validate(GraphLayers.StripLayers(graph));
         // #128: Camera Anchor becomes matrix math; each particle's On Camera Cut becomes Update / Emission nodes.
         graph = CameraFollowLowering.Lower(graph);
+        graph = ParticleStayLowering.Lower(graph); // #465, when the Updates of GPU particles are complete
         // #130: every renderer's Sort Group index and rank inside its section, from the authored document.
         graph = DrawOrderLowering.Lower(graph, out var sortGroups);
         // #146/#185: every renderer's quality and LOD entry, and each scope's resolved LOD bands (presets baked).
@@ -528,7 +529,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                         ? new(input.TemplateNodeId, input.Width, null, GameIoSchema.SignalValueNodeId(binding.Id), 0)
                         : new(input.TemplateNodeId, input.Width, null, binding.Id, ParameterSourceComponent(binding, edge.SourcePortId)));
                 }
-                var gpuLifetime = endWhenIdle.Contains(node.Id) ? PackageGpuLifetime.Of(childBuild.Graph) : null;
+                var gpuLifetime = endWhenIdle.Contains(node.Id) ? PackageGpuLifetime.Of(childBuild.Graph, instance: true) : null;
                 templates.Add(new(node.Id, SignalTypeId(node.Id, child), childBuild.Bytecode, inputs,
                     childBuild.RenderConfiguration, PackageGpuContainers.Collect(gpuChild).ToArray(),
                     new(onStart.SingleOrDefault()?.Id, life.SingleOrDefault()?.Id, ownerDestroy.SingleOrDefault()?.Id),
@@ -605,7 +606,10 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             GlobalGameIo = PackageGlobal.From(rootBuild.GameIoPorts, globalCards),
             RootRenderConfiguration = rootBuild.RenderConfiguration,
             CpuPrograms = rootBuild.CpuPrograms,
-            DynamicEmissionKeepAlive = KeepsAlive(rootBuild, rootGpuLifetime) || HasDynamicEmission(rootBuild.CpuPrograms, rootBuild.RenderConfiguration, rootBuild.Graph),
+            // #465: the CPU cannot count GPU particles that stay. (CPU ones keep the effect because they live; for an Effect
+            // node its GpuLifetime says it, so that Finish can end it.)
+            DynamicEmissionKeepAlive = rootBuild.Graph.Nodes.Any(node => node.Kind == GpuParticleEditorService.Kind && ParticleStaySetting.Stays(node)) ||
+                KeepsAlive(rootBuild, rootGpuLifetime) || HasDynamicEmission(rootBuild.CpuPrograms, rootBuild.RenderConfiguration, rootBuild.Graph),
             RootGpuContainers = PackageGpuContainers.Collect(rootBuild.Graph).ToArray(),
             RootGpuPrograms = CreateGpuPrograms(rootBuild.Graph, rootBuild.RenderConfiguration, resourceContext, GpuAncestorContext.Root),
             PointSetLibraries = options?.PointSets?.LibraryPayloads.Entries ?? [],

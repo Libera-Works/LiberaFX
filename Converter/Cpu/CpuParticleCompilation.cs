@@ -207,13 +207,16 @@ public static partial class CpuParticleCompilation
             var spread = !direct && emitterRows[system.Id].Length != 0 && BirthSpreadSetting.Of(system);
             var rates = spread && emission is not null ? BirthSpreadLowering.Rates(graph, emission.SourceNodeId) : [];
             spread &= emission is null || rates.Count != 0;
+            // + 8 (#465): the particles stay until their scope ends; the part of the Lifetime where their Age stops comes last.
+            var staysAt = direct ? null : ParticleStaySetting.StopsAt(system);
             writer.Write((byte)((direct ? 2
-                : (system.Parameters?.SingleOrDefault(p => p.Id == "liberafxEmissionCanContinue")?.Value.GetBoolean() ?? true) ? 1 : 0) + (spread ? 4 : 0)));
+                : (system.Parameters?.SingleOrDefault(p => p.Id == "liberafxEmissionCanContinue")?.Value.GetBoolean() ?? true) ? 1 : 0) + (spread ? 4 : 0) + (staysAt is null ? 0 : 8)));
             if (spread)
             {
                 writer.Write(rates.Count);
                 foreach (var node in rates) GuidId(writer, node);
             }
+            if (staysAt is { } part) writer.Write(part);
             foreach (var (stage, stageGraph, entry, loweredAttrs) in stageEntries)
             {
                 var io = new List<Io>();

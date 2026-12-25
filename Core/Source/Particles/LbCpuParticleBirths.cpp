@@ -55,7 +55,7 @@ auto System::born(std::uint32_t slot) noexcept -> bool
     if (data.life[slot] <= 0) return false;
     if (!birthSpread || !birthSpread->active || customUpdateAge) return true;
     data.age[slot] = birthSpread->lived(data.id[slot]);
-    return data.age[slot] < data.life[slot];
+    return !over(slot);
 }
 
 auto System::bear(std::uint32_t slot, double time, const HostQualitySnapshot& quality) noexcept -> Result
@@ -77,6 +77,7 @@ void System::finishBirth(std::uint32_t slot) noexcept
 {
     auto& data = particleData;
     if (pathIndex) pathIndex->noteBirth(slot, data.id[slot]);
+    holdAge(slot);
     // A spread birth may be over within its step.
     const auto dead = data.life[slot] <= 0 || (birthSpread && birthSpread->active && data.age[slot] >= data.life[slot]);
     if (dead) recordEventPoint(kLbEventDeath, slot);

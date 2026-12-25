@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "typeId": "4650416a-57a7-4b3f-9a52-000000000465",
+  "namespace": "LiberaFx",
+  "name": "ParticleLifeEnd",
+  "values": [
+    { "value": 0, "name": "Disappear", "displayNameKey": "LifeEnds.Disappear" },
+    { "value": 1, "name": "StayUntilTheEffectEnds", "displayNameKey": "LifeEnds.Stay" }
+  ]
+}

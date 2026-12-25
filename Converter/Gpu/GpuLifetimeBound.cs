@@ -28,7 +28,8 @@ public static class GpuLifetimeBound
     }
 
     /// <summary>Seconds from a particle's birth to its death at the latest, or <see cref="Unknown"/>.</summary>
-    public static double Of(GpuProgram program)
+    /// <param name="finishing">#465: from the moment on when the effect is finishing, which lets go of particles that stay.</param>
+    public static double Of(GpuProgram program, bool finishing = false)
     {
         var lowered = GpuCompiler.MaterializeUnconnectedDefaults(GpuCompiler.Lower(program));
         KernelGraph? Kernel(FlowKind kind) => lowered.Flow.FirstOrDefault(step => step.Kind == kind)?.Kernel is { } id
@@ -39,11 +40,11 @@ public static class GpuLifetimeBound
         if (update is null) return Unknown;
 
         var state = lowered.Attributes.ToDictionary(item => item.Id, item => Born(item), StringComparer.Ordinal);
-        if (spawn is not null) Write(state, new Evaluation(spawn, state, lowered.Capacity), join: false);
+        if (spawn is not null) Write(state, new Evaluation(spawn, state, lowered.Capacity, finishing), join: false);
         for (var pass = 0; ; pass++)
         {
             var before = state.ToDictionary(item => item.Key, item => item.Value.ToArray(), StringComparer.Ordinal);
-            Write(state, new Evaluation(update, state, lowered.Capacity), join: true);
+            Write(state, new Evaluation(update, state, lowered.Capacity, finishing), join: true);
             var changed = false;
             foreach (var (id, lanes) in state)
                 for (var lane = 0; lane < lanes.Length; lane++)
@@ -62,7 +63,7 @@ public static class GpuLifetimeBound
         if (!double.IsFinite(life)) return Unknown;
         // Age starts at 0 or more. Without an Age write it grows by the step's time; with one, by at least `rate` times it.
         var rate = update.Writes.FirstOrDefault(write => write.Attribute == "Age") is { } age
-            ? new Evaluation(update, state, lowered.Capacity).AgeRate(age.Value) ?? 0 : 1;
+            ? new Evaluation(update, state, lowered.Capacity, finishing).AgeRate(age.Value) ?? 0 : 1;
         if (!(rate > 0)) return Unknown;
         var bound = Math.Max(life, 0) / rate;
         return double.IsFinite(bound) ? bound + Math.Max(bound, 1) * Slack : Unknown;
@@ -94,7 +95,7 @@ public static class GpuLifetimeBound
         }
     }
 
-    private sealed class Evaluation(KernelGraph kernel, IReadOnlyDictionary<string, Range[]> state, uint capacity)
+    private sealed class Evaluation(KernelGraph kernel, IReadOnlyDictionary<string, Range[]> state, uint capacity, bool finishing)
     {
         private readonly Dictionary<string, GpuNode> _nodes = kernel.Nodes.ToDictionary(node => node.Id, StringComparer.Ordinal);
         private readonly Dictionary<string, Range[]> _values = new(StringComparer.Ordinal);
@@ -230,6 +231,7 @@ public static class GpuLifetimeBound
             "particleId" => new(0, Math.Max(0, capacity - 1.0)),
             "spawnIndex" => new(-1, Math.Max(0, capacity - 1.0)),
             "qualityTier" => new(0, 4),
+            "isFinishing" when finishing => new(1, 1),
             "isFinishing" or "finishProgress" => Range.Unit,
             "timeSinceFinish" => Range.NotNegative,
             _ => Range.Any
@@ -276,6 +278,7 @@ public static class GpuLifetimeBound
                         ({ } a, { } b) => Math.Max(a, b),
                         var (a, b) => a ?? b
                     };
+                case GpuOp.Select when Value(node.Inputs[0])[0] == new Range(1, 1): return AgeRate(node.Inputs[1]);
                 case GpuOp.Select:
                     return AgeRate(node.Inputs[1]) is { } yes && AgeRate(node.Inputs[2]) is { } no ? Math.Min(yes, no) : null;
                 default: return null;

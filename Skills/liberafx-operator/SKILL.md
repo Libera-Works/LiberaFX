@@ -1125,6 +1125,12 @@ and refreshes the graph context before the next shared message.
   the Emitter Matrix took in the step, so a fast blade or projectile leaves an even
   trail. Bursts stay together. Turn it off when a graph makes the Emitter Matrix jump by
   itself (a curve that starts over); a jump that the game reports is never spread.
+- **When life ends** (#465, node parameter `whenLifeEnds` of a CPU or GPU Particle): 0 disappear
+  (default), 1 stay until the effect ends. For something that opens and then stands, use 1 with
+  the Lifetime of the opening, never a Lifetime of 1e6 s. The Age stops at `ageStopsAt` (0 to 1,
+  default 1) x Lifetime, so drive a movement that never ends by Time, not by Age. Finish, a Life
+  Time or the end of the Spawnable instance plays the rest of the life; Stop removes at once. See
+  cpu-particles.md#stay.
 - Play runs a **start step** (time 0, delta 0) in every engine: a burst at time
   0 is born at Play on CPU and GPU and has not moved yet; frame N after Play
   shows N frame deltas of motion (Unreal, Unity and Godot alike, #224). When a

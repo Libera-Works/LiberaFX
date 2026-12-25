@@ -230,10 +230,15 @@ auto SpawnableHost::Impl::endScopeIfDone(const ScopeRef &scope, double at, bool 
     return Result::Ok;
   }
   const auto gpu = state ? state->data->gpuLifetime : rootGpuLifetime();
+  // #465: an Effect node whose GPU particles have no end but the scope's own: they stay until the game calls Finish.
+  const auto letsGo = gpu && gpu->finishKnown && quality.finish.requested;
+  if (state && gpu && !gpu->known && gpu->finishKnown && !letsGo) {
+    return Result::Ok;
+  }
   // An effect lasts at least a step, so two Effect nodes that start each other do not go round for ever in one. With GPU
   // particles only and no known lifetime nothing says when they are over: it stays. Signals and values keep nothing (#369).
   if (state ? !state->ownsTemplates : templates.empty()) {
-    const auto unknownGpu = state ? !scope.world && gpu && !gpu->known
+    const auto unknownGpu = state ? !scope.world && gpu && !gpu->known && !letsGo
                                   : packageData.cpuPrograms.empty() && !(gpu && gpu->known) &&
                                         hasGpuContainers(packageData.rootGpuContainersJson);
     if (!(at > record.start) || unknownGpu) {
@@ -249,7 +254,7 @@ auto SpawnableHost::Impl::endScopeIfDone(const ScopeRef &scope, double at, bool 
   if (lifetimeless(scope)) {
     return Result::Ok;
   }
-  if (scope.world && (scope.world->canEmit() || scope.world->holdsIdle() || scope.world->hasPendingRoutes() ||
+  if (scope.world && (scope.world->canEmit() || scope.world->holdsIdle(quality.finish.requested) || scope.world->hasPendingRoutes() ||
                       // #382: the root publishes the effect's Fields, and #377 the root of a placed effect its own.
                       ((!state || state->data->ownFields) &&
                        scope.world->publishesFields(state ? ticks::elapsedSeconds(at, record.start) : at)))) {

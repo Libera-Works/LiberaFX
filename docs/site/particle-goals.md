@@ -96,7 +96,7 @@ Edit either Procedural Texture to morph between your own logos, or pick an engin
 
 ![Lights that stand on the ground, then form a globe, a heart, a double helix and a butterfly, and land again](images/drone-show.png)
 
-A Goal may change while a particle lives. Open the `CpuDroneShowBreak` sample: 420 lights are born once and never die. They take off, form a globe, a heart, a double helix and a butterfly that beats its wings, land, and start again.
+A Goal may change while a particle lives. Open the `CpuDroneShowBreak` sample: 420 lights are born once and [stay until the effect ends](cpu-particles.md#stay). They take off, form a globe, a heart, a double helix and a butterfly that beats its wings, land, and start again.
 
 1. **Attribute Graph**: every shape is a **Procedural Spline** → **Point Set Output**.
 2. **Spawn**: each particle stands on its own place of the landing pad. **Life** is a very large number, so nobody dies.

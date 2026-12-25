@@ -11,7 +11,7 @@ namespace LiberaFx.Models.Graph;
 internal static class IdleEndHints
 {
     /// <summary>#393: why something at the effect's root may go on for ever.</summary>
-    public enum Cause { Rate, Game, Loop, Signal, Group, Gpu, Draw }
+    public enum Cause { Rate, Game, Loop, Signal, Group, Gpu, Draw, Stays }
 
     /// <summary>A node that keeps the effect from ending by itself, and the Graph Groups it is in.</summary>
     public sealed record GoingOn(IReadOnlyList<Guid> ParentPath, GraphNodeSnapshot Node, Cause Cause);
@@ -51,6 +51,7 @@ internal static class IdleEndHints
         foreach (var edge in root.Connections.Where(edge => edge.TargetPortId is "rate" or "spawnRate")) Add(edge.TargetNodeId, Cause.Rate);
         if (nodes.Any(node => GpuParticleEditorService.IsGpu(node.Kind)) && GpuRootLifetime.InEditor(root) is { } life)
             foreach (var program in life.Unbounded) Add(program.NodeId, Cause.Gpu);
+        foreach (var node in nodes.Where(node => ParticleEmission.IsContainer(node.Kind) && ParticleStaySetting.Stays(node))) Add(node.Id, Cause.Stays);
         foreach (var group in nodes.Where(node => node.Kind == GraphNodeKind.SpawnableGroup))
         {
             if (LeadsOn(root, group) && Leads(root, group.Id, group.Id)) Add(group.Id, Cause.Loop);

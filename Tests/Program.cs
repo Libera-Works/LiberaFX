@@ -1063,6 +1063,16 @@ internal static class Program
             LiberaFx.Tests.SpreadBirthsFixtures.Write(spreadBirthsDirectory);
             return;
         }
+        if (args is ["--particle-stay-fixtures", var particleStayDirectory])
+        {
+            LiberaFx.Tests.ParticleStayFixtures.Write(particleStayDirectory);
+            return;
+        }
+        if (args is ["--particle-stay"])
+        {
+            LiberaFx.Tests.ParticleStayTests.Run();
+            return;
+        }
         if (args is ["--spread-births"])
         {
             LiberaFx.Tests.SpreadBirthsFixtures.Run();

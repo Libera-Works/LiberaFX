@@ -567,6 +567,20 @@ struct System final : ProgramTraits {
     void spreadStep(Instance& root, bool emitting, bool jumped, double plain) noexcept;
     void fillBirths(BatchWork& work, const std::uint32_t* particles, std::size_t size) noexcept;
     auto born(std::uint32_t slot) noexcept -> bool;
+    // #465: this step holds the Age of the particles (SystemTables::staysAt, and the scope has not ended). Every death test
+    // is over(): it takes a particle whose Age is held, also after its Update wrote Age or Lifetime.
+    bool holdsAge = false;
+    void holdAge(std::uint32_t slot) noexcept
+    {
+        if (!holdsAge) return;
+        const auto last = static_cast<double>(static_cast<float>(particleData.life[slot]) * tables->staysAt);
+        if (particleData.age[slot] > last) particleData.age[slot] = last;
+    }
+    auto over(std::uint32_t slot) noexcept -> bool
+    {
+        holdAge(slot);
+        return particleData.age[slot] >= particleData.life[slot];
+    }
     // A particle's Spawn and first Update in the interpreter, and what follows a birth on either path.
     Result bear(std::uint32_t slot, double time, const HostQualitySnapshot& quality) noexcept;
     void finishBirth(std::uint32_t slot) noexcept;

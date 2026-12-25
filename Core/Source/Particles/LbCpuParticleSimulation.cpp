@@ -188,6 +188,7 @@ auto System::tick(Instance& root, double time, bool emitting, bool jumped, const
     } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
     // #144 stage 5: the step is a tick difference, so equal frames give equal steps at any effect time.
     stepDelta = lastTime < 0 ? 0 : ticks::elapsedSeconds(time, lastTime);
+    holdsAge = tables->staysAt >= 0 && emitting; // #465: what stays is let go when its scope ends
     lastTime = time;
     if (queues) queues->stepStart = queues->pending.list.size();
     ownerPhase = vfx_runtime_detail::InstanceAccess::phase(root);
@@ -355,7 +356,7 @@ auto System::tick(Instance& root, double time, bool emitting, bool jumped, const
         {
             particleData.age[slot] += stepDelta;
         }
-        if (particleData.age[slot] >= particleData.life[slot])
+        if (over(slot))
         {
             recordEventPoint(kLbEventDeath, slot);
             particleData.active[slot] = false;
@@ -367,7 +368,7 @@ auto System::tick(Instance& root, double time, bool emitting, bool jumped, const
         {
             return result;
         }
-        if (particleData.age[slot] >= particleData.life[slot])
+        if (over(slot))
         {
             recordEventPoint(kLbEventDeath, slot);
             particleData.active[slot] = false;

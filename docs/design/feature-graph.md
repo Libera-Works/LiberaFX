@@ -72,6 +72,7 @@ flowchart LR
     gpu_emitter_delta["GPU Emitter Delta Matrix"]
     particle_goal["Particle Goal"]
     spawn_timing["Spawn timing (start step)"]
+    particle_stay["Particles that stay until the effect ends"]
     spread_births["Births along the way of a moving emitter"]
     fixed_step_engines["Fixed step in the engines (GPU per step)"]
     point_set_ribbons["Point Set Ribbons"]
@@ -216,6 +217,7 @@ flowchart LR
   instance_groups --> runtime_host
   instance_groups --> thread_provider
   instance_groups --> emit_patterns
+  particle_stay --> finish
   spread_births --> spawn_timing
   spread_births --> fixed_step_engines
   fixed_step_engines --> spawn_timing
@@ -673,7 +675,7 @@ Named game inputs/outputs, instance properties and signals and scene bindings ex
 Finish and Finish(seconds) in Core, the C ABI and the engines, the longest lifetime of GPU particles at the effect root, the automatic end with them, and the Finish State node (finishing, time, progress) for CPU and GPU particles.
 
 - Depends on: `lifecycle-signals`, `runtime-host`, `cpu-particles`, `gpu-particles`, `render-graph`
-- Used by: `clips`
+- Used by: `clips`, `particle-stay`
 - Files: `Core/tests/cmake/finish.cmake`, `Core/Source/Host/LbSpawnableHostFinish.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostFinish.cpp`, `Core/include/liberafx/engine/Host/LbHostSignalContext.h`, `Core/tests/Host/FinishTests.cpp`, `Core/tests/Host/ScopeRecordTests.cpp`, `Core/tests/Host/StopTests.cpp`, `Core/tests/Package/ScopeLifePackages.h`, `Core/tests/Host/ScopeRecord.expected.txt`, `Core/tests/Package/ScopedPackageFixture.h`, `Editor/Assets/Nodes/FinishState*.json`, `Converter/Gpu/GpuFinishUniforms.cs`, `Converter/Gpu/GpuLifetimeBound.cs`, `Converter/Gpu.Tests/FinishUniformTests.cs`, `Converter/Gpu.Tests/LifetimeBoundTests.cs`, `Editor/Services/Gpu/GpuRootLifetime*.cs`, `Editor/Services/Preview/EditorNativeHostSession.Finish.cs`, `Tests/FinishTests.cs`, `Tests/FinishFixtures.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaFinishTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaFinishTestListener.h`, `Plugins/Unity/Editor/Tests/Host/LiberaFinishVerification.cs`, `Plugins/Godot/Tests/finish_smoke.gd`
 
 | Layer | Kind | Tests |
@@ -1110,6 +1112,21 @@ Play runs Core's start step: the t = 0 burst is born at Play on CPU and GPU in e
 | Engine | Unreal | `Libera.Runtime.SpawnTiming` (smoke) |
 | Engine | Godot | `spawn_timing_smoke` (smoke) |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaSpawnTimingVerification.Run` (smoke) |
+
+#### Particles that stay until the effect ends (`particle-stay`)
+
+#465 (docs/design/particle-stay.md): When life ends on the CPU and GPU Particle: disappear, or stay until the effect ends. The Age stops at a part of the Lifetime, always a hair below it; Finish, a Life Time and the end of a Spawnable instance let it go on. Core holds the Age of CPU particles; the converter writes it into the Update of GPU particles.
+
+- Depends on: `finish`
+- Used by: nothing
+- Files: `Editor/Models/Graph/ParticleStaySetting.cs`, `Editor/Assets/Enums/ParticleLifeEnd.json`, `Converter/Cpu/ParticleStayLowering.cs`, `Converter/Gpu/GpuStayLowering.cs`, `Tests/ParticleStayFixtures.cs`, `Tests/ParticleStayTests.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaParticleStayTests.cpp`, `Plugins/Godot/Tests/particle_stay_smoke.gd`, `Plugins/Unity/Editor/Tests/Host/LiberaParticleStayVerification.cs`
+
+| Layer | Kind | Tests |
+| --- | --- | --- |
+| Logic | .NET | `--particle-stay` (smoke) |
+| Engine | Unreal | `Libera.Runtime.ParticleStay` (smoke) |
+| Engine | Godot | `particle_stay_smoke` (smoke) |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaParticleStayVerification.Run` (smoke) |
 
 #### Births along the way of a moving emitter (`spread-births`)
 

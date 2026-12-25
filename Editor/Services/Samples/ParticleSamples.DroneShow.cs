@@ -5,7 +5,7 @@ using LiberaFx.Services.Assets;
 
 namespace LiberaFx.Services.Samples;
 
-// CpuDroneShowBreak: particles that never die and fly from shape to shape, like the lights of a drone show. Every shape is a
+// CpuDroneShowBreak: particles that stay until the effect ends (#465) and fly from shape to shape, like the lights of a drone show. Every shape is a
 // Point Set (a closed Procedural Spline). In Update a chain of Lerps, one for each shape, decides where the drone's Goal is
 // now, and a Spring flies it there. The last shape is the landing pad again, so the show loops without a jump.
 // A visitor flies through it: the drones make way, and one that it hits breaks, blinks and falls.
@@ -56,7 +56,7 @@ public static partial class ParticleSamples
 
         var spawn = new FireStage(false);
         spawn.AtEmitter(PadPlace(spawn.G), null);
-        spawn.Set("life", spawn.G.Add("Float", "Never dies", ("value", "float", 1e9)), null);
+        spawn.Set("life", spawn.G.Add("Float", "Lights up, then stays", ("value", "float", 1d)), null);
         spawn.Set("size", spawn.G.Add("FloatX2", "Light", ("value", "vector2", new[] { .55, .55 })), null);
         spawn.Set("color", spawn.G.Add("Color", "On the pad", ("value", "color", padColour)), null);
 
@@ -66,7 +66,8 @@ public static partial class ParticleSamples
         g.Block("Place on the pad", "30 columns on the ground, the start and the end of the show.\n地面に 30 列。ショーの始まりと終わりの場所です。");
         g.Block("Time", "The show starts again after a while. Each drone is a little late.\nショーは繰り返します。粒ごとに少し遅れて動きます。");
         var clock = g.Add("Modulo", "Time in the show", ("b", "float", period));
-        g.Wire(update.In, clock, "a", "age");
+        var time = g.Add("Time", "Time of the effect"); // the Age stops, the show does not
+        g.Wire(time, clock, "a");
         var own = g.Add("Subtract", "Own time");
         g.Wire(clock, own, "a", "value"); g.Wire(update.Random("Own delay", 31, 0, 1.1), own, "b", "value");
         g.Block("Which drone", "Its number gives its place on the line of every shape, and its row.\n番号から、形の線の上の場所と、何列目かが決まります。");
@@ -84,7 +85,7 @@ public static partial class ParticleSamples
         g.Wire(scale, size3, "a");
         g.Block("Turn the figure", "Every shape stands in the sky and turns to and fro.\nどの形も空に置き、左右にゆっくり回します。");
         var swing = g.Add("Multiply", "Swing speed", ("b", "float", .55));
-        g.Wire(update.In, swing, "a", "age");
+        g.Wire(time, swing, "a");
         var sine = g.Add("Sin", "To and fro");
         g.Wire(swing, sine, "a");
         var angle = g.Add("Multiply", "Up to 32 degrees", ("b", "float", 32d));
@@ -142,6 +143,7 @@ public static partial class ParticleSamples
 
         var drones = FireSystem(root, "Drones", 512, ParticleEmission.Create(Guid.NewGuid(), 0, Drones).ChildGraph!, spawn, update,
             FireMaterial(root, "Light material", GlintMaterial));
+        Stay(root, drones);
         root.Change(drones, node => ParticleAttributeSchema.Synchronize(node, [new(BrokenFor, "Float")]));
         root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", sets.Graph);
         return WithVisitor(root);
@@ -156,7 +158,7 @@ public static partial class ParticleSamples
             var away = g.Add("Abs", "Distance from the body");
             g.Wire(parts, away, "a", "x");
             var beat = g.Add("Multiply", "Beats", ("b", "float", 5d));
-            g.Wire(update.In, beat, "a", "age");
+            g.Wire(time, beat, "a");
             var wave = g.Add("Sin", "Up and down");
             g.Wire(beat, wave, "a");
             var fold = g.Add("Multiply", "Wing fold");
@@ -266,22 +268,30 @@ public static partial class ParticleSamples
         update.Set("color", light, null);
     }
 
+    // #465: its particles stay until the effect ends; their Age stops at their Lifetime.
+    private static void Stay(Builder root, Guid system) => root.Replace(system, root.Node(system) with
+    {
+        Parameters = [.. root.Node(system).Parameters ?? [], new(ParticleStaySetting.ParameterId, ParticleStaySetting.ParameterType,
+            JsonSerializer.SerializeToElement(ParticleStaySetting.Stay))]
+    });
+
     private static GraphSnapshot WithVisitor(Builder root)
     {
         double[] warm = [8, 7, 5, 1];
         var spawn = new FireStage(false);
         // It flies where the drones are, whose Goals the emitter places.
         spawn.Set("position", spawn.G.AtEmitter(spawn.G.Add("FloatX3", "Start", ("value", "vector3", new double[] { 0, 8.2, 14 }))), "value");
-        spawn.Set("life", spawn.G.Add("Float", "Never dies", ("value", "float", 1e9)), null);
+        spawn.Set("life", spawn.G.Add("Float", "Lights up, then stays", ("value", "float", 1d)), null);
         spawn.Set("size", spawn.G.Add("FloatX2", "Size", ("value", "vector2", new[] { 2.4, 2.4 })), null);
         spawn.Set("color", spawn.G.Add("Color", "Warm white", ("value", "color", warm)), null);
         var update = new FireStage(true);
         var g = update.G;
         var at = g.Add("ComposeVector3", "Flies through the show");
+        var time = g.Add("Time", "Time of the effect");
         foreach (var (axis, speed, reach, middle) in new[] { ("x", .8, 9d, 0d), ("y", 1.27, 2.6, 8.2), ("z", .55, 1.6, 0d) })
         {
             var turn = g.Add("Multiply", $"{axis}: speed", ("b", "float", speed));
-            g.Wire(update.In, turn, "a", "age");
+            g.Wire(time, turn, "a");
             var wave = g.Add("Sin", $"{axis}: to and fro");
             g.Wire(turn, wave, "a");
             var place = g.Add("Mad", $"{axis}: reach and middle", ("b", "float", reach), ("c", "float", middle));
@@ -289,15 +299,15 @@ public static partial class ParticleSamples
             g.Wire(place, at, axis, "value");
         }
         update.Set("position", g.AtEmitter(at, "value"), "value");
-        FireSystem(root, "Visitor", 4, ParticleEmission.Create(Guid.NewGuid(), 0, 1).ChildGraph!, spawn, update,
-            FireMaterial(root, "Visitor material", GlintMaterial));
+        Stay(root, FireSystem(root, "Visitor", 4, ParticleEmission.Create(Guid.NewGuid(), 0, 1).ChildGraph!, spawn, update,
+            FireMaterial(root, "Visitor material", GlintMaterial)));
         root.Comment("CpuDroneShowBreak · endless particles that fly from Goal to Goal, make way, and break when they are hit\n" +
-            $"The show: {Drones} drones are born once on a pad and never die. The Attribute Graph holds the shapes, one Point Set each. In Update, drone n reads its place on every shape's line (Sample Curve). A chain of Lerps, one per shape, moves its Goal to the next shape when that shape's time comes, " +
+            $"The show: {Drones} drones are born once on a pad and stay until the effect ends (When life ends, on the CPU Particle). Their Age stops with their life, so the show runs on Time. The Attribute Graph holds the shapes, one Point Set each. In Update, drone n reads its place on every shape's line (Sample Curve). A chain of Lerps, one per shape, moves its Goal to the next shape when that shape's time comes, " +
             "and a Spring flies the drone there. The last step is the pad again, so the show loops. To change a shape, move its knots. To add one: a Point Set, and one more row (Sample Curve → by row → in the sky → Lerp) in Update.\n" +
             "The Visitor, a bright light tagged Libera.Visitor, flies through it. Two World Fields tell each drone how near something is: Visitor collects that light, Player every Libera Field Source tagged Libera.Player in the game. " +
             "Their push is added to the Spring, so the drones make way and come back. A drone nearer than 1.4 m is hit: Broken for keeps the seconds since then, and it has no Spring any more, only gravity and the ground (Collide Plane), and blinks white, until the show starts over. " +
             "In a game, remove the Visitor and put a Field Source on the player or on a projectile.\n" +
-            $"ショー：{Drones} 個の粒が一度だけ離着陸の場所に生まれ、消えません。Attribute Graph に、形ごとに 1 つの Point Set があります。Update では、n 番目の粒がすべての形の線の上で自分の場所を読みます（Sample Curve）。形ごとに 1 つある Lerp の列が、時間が来ると Goal を次の形へ移し、" +
+            $"ショー：{Drones} 個の粒が一度だけ離着陸の場所に生まれ、エフェクトの終わりまで残ります（CPU Particle の「寿命が来たら」）。年齢は寿命で止まるので、ショーは Time で動きます。Attribute Graph に、形ごとに 1 つの Point Set があります。Update では、n 番目の粒がすべての形の線の上で自分の場所を読みます（Sample Curve）。形ごとに 1 つある Lerp の列が、時間が来ると Goal を次の形へ移し、" +
             "Spring が粒をそこへ飛ばします。最後は元の場所に戻るので、つなぎ目なく繰り返します。形を変えるには、点を動かします。形を足すには、Point Set を 1 つ、Update に 1 行（Sample Curve → by row → in the sky → Lerp）を足します。\n" +
             "明るい光 Visitor（タグ Libera.Visitor）が、その中を飛びます。2 つの World Field が、近くに何かがいることを粒ごとに教えます。Visitor はその光を、Player はゲームの中の Libera.Player タグの Libera Field Source を集めます。" +
             "その押す力を Spring に足すので、粒は避けて、また戻ります。1.4 m より近づかれた粒は壊れ、それからの秒数を Broken for が覚えます。もう Spring は効かず、重力と地面（Collide Plane）だけになり、ショーが最初に戻るまで白く点滅します。" +

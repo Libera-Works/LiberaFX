@@ -40,7 +40,7 @@ void System::runUpdateLane(UpdateLane& lane, BatchWork& work, double time, const
             const auto slot = cursor++;
             if (!particleData.active[slot]) continue;
             if (!customUpdateAge) particleData.age[slot] += stepDelta;
-            if (particleData.age[slot] >= particleData.life[slot])
+            if (over(slot))
             {
                 particleData.active[slot] = false;
                 lane.deaths.push_back(slot);
@@ -208,7 +208,7 @@ auto System::updateBatches(double time, const HostQualitySnapshot& quality) noex
             ++block;
             const auto replayed = run(slot, 1, time, quality);
             if (replayed != Result::Ok) return replayed;
-            if (particleData.age[slot] >= particleData.life[slot])
+            if (over(slot))
             {
                 particleData.active[slot] = false;
                 recordDeath(slot);
@@ -218,7 +218,7 @@ auto System::updateBatches(double time, const HostQualitySnapshot& quality) noex
         {
             if (!particleData.active[slot]) continue;
             if (!customUpdateAge) particleData.age[slot] += stepDelta;
-            if (particleData.age[slot] >= particleData.life[slot])
+            if (over(slot))
             {
                 particleData.active[slot] = false;
                 recordDeath(slot);
@@ -226,7 +226,7 @@ auto System::updateBatches(double time, const HostQualitySnapshot& quality) noex
             }
             const auto replayed = run(slot, 1, time, quality);
             if (replayed != Result::Ok) return replayed;
-            if (particleData.age[slot] >= particleData.life[slot])
+            if (over(slot))
             {
                 particleData.active[slot] = false;
                 recordDeath(slot);

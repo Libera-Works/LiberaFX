@@ -217,7 +217,7 @@ auto System::runColumnCommands(BatchWork& work, const std::uint32_t* particles, 
         for (auto p = std::size_t{}; p < size; ++p)
         {
             const auto slot = particles[p];
-            if (data.age[slot] >= data.life[slot])
+            if (over(slot))
             {
                 data.active[slot] = false;
                 deaths->push_back(slot);
@@ -351,7 +351,7 @@ auto System::runBatchCommands(BatchWork& work, const std::uint32_t* particles, s
         }
         if (blockEvents && !plan.extra().outputs.empty()) keepOutputs(work, particles, p, 1, *blockEvents);
         // Update retires the particle now; its death is recorded by the caller in slot order (#151).
-        if (deaths && particleData.age[slot] >= particleData.life[slot])
+        if (deaths && over(slot))
         {
             particleData.active[slot] = false;
             deaths->push_back(slot);

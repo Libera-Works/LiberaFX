@@ -235,7 +235,7 @@ GPU Model Renderer では、Engine Material はどちらの種類のモデルに
 
 1. Spawn カーネルを開き、**ステージ出力** の **Lifetime** につながる `Constant` を選びます。最初の試し方として、
    **インスペクター** で値を変えてコンパイルします。これはパーティクルの寿命で、それを含むエフェクトの寿命ではありません。
-   エフェクトが [Finish](signals-and-lifecycle.md#finish) で終わるときは、ルートの GPU パーティクルをこの Lifetime の最長の時間だけ待ちます。
+   エフェクトが [Finish](signals-and-lifecycle.md#finish) で終わるときは、ルートの GPU パーティクルをこの Lifetime の最長の時間だけ待ちます。エフェクトの終わりまで残すには、[残るパーティクル](cpu-particles.md#stay) を見てください。
 2. 計算を追加するときは、キャンバスで `Space` キーを押す（または右クリック）と演算を検索でき、出力を互換性のある入力へつなぎます。
    ノードを選ぶと、**インスペクター** で設定（`X / Y / Z / W` のベクトル成分、結果の型、カスタム属性など）を確認・編集できます。
 3. **パーティクルステージ入力** のピン（`Position`・`Velocity`・`Age`・カスタム属性・**パーティクル ID**（Particle ID））と

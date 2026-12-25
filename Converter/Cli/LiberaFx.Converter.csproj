@@ -222,6 +222,8 @@
     <Compile Include="..\..\Editor\Models\Graph\SeedSetting.cs" Link="Models\SeedSetting.cs" />
     <Compile Include="..\..\Editor\Models\Graph\SystemSeedSetting.cs" Link="Models\SystemSeedSetting.cs" />
     <Compile Include="..\..\Editor\Models\Graph\BirthSpreadSetting.cs" Link="Models\BirthSpreadSetting.cs" />
+    <Compile Include="..\..\Editor\Models\Graph\ParticleStaySetting.cs" Link="Models\ParticleStaySetting.cs" />
+    <Compile Include="..\Cpu\ParticleStayLowering.cs" Link="Services\ParticleStayLowering.cs" />
     <Compile Include="..\..\Editor\Models\Graph\PreviewTimeRange.cs" Link="Models\PreviewTimeRange.cs" />
     <Compile Include="..\..\Editor\Models\Graph\PreviewMotion.cs" Link="Models\PreviewMotion.cs" />
     <Compile Include="..\..\Editor\Models\Graph\PreviewMotionGraph.cs" Link="Models\PreviewMotionGraph.cs" />

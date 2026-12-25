@@ -32,6 +32,7 @@ WRITERS = [
     ['--finish-fixtures', 'finish'],
     ['--fixed-step-fixtures', 'fixed-step'],
     ['--spread-births-fixtures', 'spread-births'],
+    ['--particle-stay-fixtures', 'particle-stay'],
     ['--morph-color-fixtures', 'morph'],
     ['--constraint-fixtures', 'constraint'],
     ['--procedural-fixtures', 'procedural'],

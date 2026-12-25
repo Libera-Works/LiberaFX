@@ -3108,7 +3108,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticle"></span>
 #### CPU Particle
 
-`CpuParticle` — 有界プールで CPU パーティクルを実行します。Spawn・Update の子グラフを開いて編集し、通常の CPU 値と Signal をパーティクルごとのスコープで実行します。対応する更新版 SDK が必要です。
+`CpuParticle` — 有界プールで CPU パーティクルを実行します。Spawn・Update の子グラフを開いて編集し、通常の CPU 値と Signal をパーティクルごとのスコープで実行します。対応する更新版 SDK が必要です。「寿命が来たら」を「エフェクトの終わりまで残る」にすると、粒は消えません。年齢はここで止まります。終わらない動きには Time を使います。
 
 - **入力:** Emitter Matrix `emitterMatrix`: `Matrix`, Draw Matrix `drawMatrix`: `Matrix`
 - **出力:** なし
@@ -3120,6 +3120,8 @@ title: 標準ノード図鑑
   - シード `seed` (`float`): `1`
   - 乱数の元 `seedFrom` (`SystemSeedSource`): エフェクト (0) — 選択肢: エフェクト / いつも同じ（自分のシード） / 完全にランダム
   - 動いた道に沿って発生させる `spreadBirths` (`bool`): `true`
+  - 寿命が来たら `whenLifeEnds` (`ParticleLifeEnd`): 消える (0) — 選択肢: 消える / エフェクトの終わりまで残る
+  - 年齢が止まる所（× 寿命） `ageStopsAt` (`float`): `1`
   - Signal キューのサイズ `queueCapacity` (`int`): `4096`
 
 <span id="node-cpuparticleage"></span>
@@ -3749,7 +3751,7 @@ title: 標準ノード図鑑
 <span id="node-gpuparticle"></span>
 #### GPU Particle
 
-`GpuParticle` — 対応バックエンド向けの GPU パーティクルを構成します。エンジンの対応範囲を確認してください。
+`GpuParticle` — パーティクルを GPU で動かします。開くと Spawn・Update カーネルとレンダラーがあります。「寿命が来たら」を「エフェクトの終わりまで残る」にすると、粒は消えません。年齢はここで止まります。終わらない動きには Time を使います。
 
 - **入力:** 発生位置（既定値） `emitterPosition`: `FloatX3`, Emitter 行列 `emitterMatrix`: `Matrix`, 描画行列 `drawMatrix`: `Matrix`, 不連続: 起きた `discontinuityHappened`: `Float`, 不連続: 種類 `discontinuityKind`: `Float`, 不連続: 距離 `discontinuityDistance`: `Float`, 不連続: 移動量 `discontinuityOffset`: `FloatX3`, 不連続: 差分行列 `discontinuityDelta`: `Matrix`
 - **出力:** なし
@@ -3758,6 +3760,8 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - 乱数の元 `seedFrom` (`SystemSeedSource`): エフェクト (0) — 選択肢: エフェクト / いつも同じ（自分のシード） / 完全にランダム
   - 動いた道に沿って発生させる `spreadBirths` (`bool`): `true`
+  - 寿命が来たら `whenLifeEnds` (`ParticleLifeEnd`): 消える (0) — 選択肢: 消える / エフェクトの終わりまで残る
+  - 年齢が止まる所（× 寿命） `ageStopsAt` (`float`): `1`
   - ソース名 `sourceName` (`string`): `""`
   - World Field に書き込む `fieldWrite` (`bool`): `false`
   - Field 読み戻しのセル `fieldCell` (`float`): `0.5`

@@ -2061,6 +2061,36 @@
       }
     },
     {
+      "id": "particle-stay",
+      "title": "Particles that stay until the effect ends",
+      "group": "particles",
+      "summary": "#465 (docs/design/particle-stay.md): When life ends on the CPU and GPU Particle: disappear, or stay until the effect ends. The Age stops at a part of the Lifetime, always a hair below it; Finish, a Life Time and the end of a Spawnable instance let it go on. Core holds the Age of CPU particles; the converter writes it into the Update of GPU particles.",
+      "paths": [
+        "Editor/Models/Graph/ParticleStaySetting.cs",
+        "Editor/Assets/Enums/ParticleLifeEnd.json",
+        "Converter/Cpu/ParticleStayLowering.cs",
+        "Converter/Gpu/GpuStayLowering.cs",
+        "Tests/ParticleStayFixtures.cs",
+        "Tests/ParticleStayTests.cs",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaParticleStayTests.cpp",
+        "Plugins/Godot/Tests/particle_stay_smoke.gd",
+        "Plugins/Unity/Editor/Tests/Host/LiberaParticleStayVerification.cs"
+      ],
+      "dependsOn": ["finish"],
+      "tests": {
+        "dotnet": ["--particle-stay"],
+        "unreal": ["Libera.Runtime.ParticleStay"],
+        "godot": ["particle_stay_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaParticleStayVerification.Run"]
+      },
+      "smoke": {
+        "dotnet": ["--particle-stay"],
+        "unreal": ["Libera.Runtime.ParticleStay"],
+        "godot": ["particle_stay_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaParticleStayVerification.Run"]
+      }
+    },
+    {
       "id": "spread-births",
       "title": "Births along the way of a moving emitter",
       "group": "particles",

@@ -3108,7 +3108,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticle"></span>
 #### CPU Particle
 
-`CpuParticle` — Simulates a bounded CPU particle pool. Open Spawn and Update child graphs; ordinary CPU values and Signals run separately for each particle. Requires the matching updated SDK.
+`CpuParticle` — Simulates a bounded CPU particle pool. Open Spawn and Update child graphs; ordinary CPU values and Signals run separately for each particle. Requires the matching updated SDK. When life ends: Stay until the effect ends keeps the particles. Age stops here; use Time for a movement that never ends.
 
 - **Inputs:** Emitter Matrix `emitterMatrix`: `Matrix`, Draw Matrix `drawMatrix`: `Matrix`
 - **Outputs:** None
@@ -3120,6 +3120,8 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
   - Seed `seed` (`float`): `1`
   - Random from `seedFrom` (`SystemSeedSource`): Effect (0) — Options: Effect / Always the same (its Seed) / Truly Random
   - Spread births when moving `spreadBirths` (`bool`): `true`
+  - When life ends `whenLifeEnds` (`ParticleLifeEnd`): Disappear (0) — Options: Disappear / Stay until the effect ends
+  - Age stops at (× Lifetime) `ageStopsAt` (`float`): `1`
   - Signal queue size `queueCapacity` (`int`): `4096`
 
 <span id="node-cpuparticleage"></span>
@@ -3749,7 +3751,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 <span id="node-gpuparticle"></span>
 #### GPU Particle
 
-`GpuParticle` — Author GPU particle work for a supported backend; consult the engine compatibility guide.
+`GpuParticle` — Runs its particles on the GPU. Open it for its Spawn and Update kernels and its renderers. When life ends: Stay until the effect ends keeps the particles. Age stops here; use Time for a movement that never ends.
 
 - **Inputs:** Emitter Position (default) `emitterPosition`: `FloatX3`, Emitter Matrix `emitterMatrix`: `Matrix`, Draw Matrix `drawMatrix`: `Matrix`, Discontinuity: Happened `discontinuityHappened`: `Float`, Discontinuity: Kind `discontinuityKind`: `Float`, Discontinuity: Distance `discontinuityDistance`: `Float`, Discontinuity: Offset `discontinuityOffset`: `FloatX3`, Discontinuity: Delta Matrix `discontinuityDelta`: `Matrix`
 - **Outputs:** None
@@ -3758,6 +3760,8 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Random from `seedFrom` (`SystemSeedSource`): Effect (0) — Options: Effect / Always the same (its Seed) / Truly Random
   - Spread births when moving `spreadBirths` (`bool`): `true`
+  - When life ends `whenLifeEnds` (`ParticleLifeEnd`): Disappear (0) — Options: Disappear / Stay until the effect ends
+  - Age stops at (× Lifetime) `ageStopsAt` (`float`): `1`
   - Source name `sourceName` (`string`): `""`
   - Write to World Field `fieldWrite` (`bool`): `false`
   - Field readback cell `fieldCell` (`float`): `0.5`

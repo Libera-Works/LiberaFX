@@ -28,14 +28,18 @@ public sealed partial record GpuRootLifetime(double Seconds, IReadOnlyList<GpuRo
     /// <c>InEditor</c>. The editor's current graph comes without the layers: give <paramref name="document"/>, where its
     /// Attribute Graph is.
     /// </summary>
-    public static GpuRootLifetime? Of(GraphSnapshot scope, GraphSnapshot? document = null) => Of(scope, document, node =>
+    /// <param name="instance">The scope is a Spawnable Group: its particles that stay (#465) go away with the instance, so
+    /// they have no longest lifetime and nothing waits for them.</param>
+    public static GpuRootLifetime? Of(GraphSnapshot scope, GraphSnapshot? document = null, bool instance = false) => Of(scope, document, node =>
     {
         var state = GpuParticleEditorService.ReadState(node);
+        if (instance && ParticleStaySetting.Stays(node)) return 0;
         // #360: an edited graph still has the cards of the groups in its kernels.
-        return state.IsFluid ? GpuLifetimeBound.Unknown : GpuLifetimeBound.Of(GpuKernelGroups.Expand(state, node.ChildGraph).Program);
-    });
+        return state.IsFluid ? GpuLifetimeBound.Unknown : GpuLifetimeBound.Of(GpuKernelGroups.Expand(state, node.ChildGraph).Program,
+            finishing: ParticleStaySetting.Stays(node)); // #465: how long they go on when the end lets go of them
+    }, instance);
 
-    private static GpuRootLifetime? Of(GraphSnapshot scope, GraphSnapshot? document, Func<GraphNodeSnapshot, double> ownLife)
+    private static GpuRootLifetime? Of(GraphSnapshot scope, GraphSnapshot? document, Func<GraphNodeSnapshot, double> ownLife, bool instance = false)
     {
         var nodes = GpuProgramDeliveryService.Containers(scope).ToArray();
         if (nodes.Length == 0) return null;
@@ -58,7 +62,7 @@ public sealed partial record GpuRootLifetime(double Seconds, IReadOnlyList<GpuRo
             ? life : GpuLifetimeBound.Unknown)).ToArray();
         static bool Known(double seconds) => seconds <= Longest * 1.001;
         return new(lives.Where(item => double.IsFinite(item.Seconds)).Select(item => item.Seconds).DefaultIfEmpty().Max(),
-            lives.Where(item => !double.IsFinite(item.Seconds))
+            lives.Where(item => !double.IsFinite(item.Seconds) || instance && ParticleStaySetting.Stays(item.Node))
                 .Select(item => new Program(item.Node.Id, item.Node.Name, GpuParticleEditorService.ReadState(item.Node).IsFluid)).ToArray(),
             own.Values.Where(Known).DefaultIfEmpty().Max(), own.Values.All(Known));
     }

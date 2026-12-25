@@ -76,6 +76,7 @@ FIXTURES = {
     'LiberaFinishFixtures': 'finish',
     'LiberaFixedStepFixtures': 'fixed-step',
     'LiberaSpreadBirthsFixtures': 'spread-births',
+    'LiberaParticleStayFixtures': 'particle-stay',
     'LiberaSharedChandelierFixtures': 'shared-chandelier',
     'LiberaSharedChainsFixtures': 'shared-chains',
     'LiberaEngineContentFixtures': 'engine-content',

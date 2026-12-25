@@ -98,6 +98,7 @@ public static class EffectLengthMeasurement
         {
             var name = string.IsNullOrWhiteSpace(node.Name) ? node.Kind.Value : node.Name;
             if (GpuParticleEditorService.IsFluid(node.Kind)) return new(null, false, $"GPU fluid {name} has no lifetime");
+            if (ParticleStaySetting.Stays(node)) return new(null, false, $"GPU particles {name} stay until the effect ends");
             var program = GpuParticleEditorService.ReadProgram(node);
             var hosted = ParticleEmission.Stage(node.ChildGraph) is not null ||
                 node.Parameters?.Any(p => p.Id == "liberafxEmissionTotal") == true;

@@ -1004,11 +1004,12 @@ auto CpuParticleWorld::longestRemainingLife() const noexcept -> double
     }
     return longest;
 }
-auto CpuParticleWorld::holdsIdle() const noexcept -> bool
+auto CpuParticleWorld::holdsIdle(bool finishing) const noexcept -> bool
 {
     for (auto& system : impl_->systems)
     {
-        if (!system->persistent && system->live != 0) return true;
+        const auto waitsForTheEnd = finishing && system->tables->staysAt >= 0; // #465: the end is what lets them go
+        if (!system->persistent && system->live != 0 && !waitsForTheEnd) return true;
     }
     // #290 Event Points: readers see the events of this advance in the next one, where each can become particles.
     for (const auto& source : impl_->pointSets->sources)

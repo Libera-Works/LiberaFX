@@ -380,7 +380,11 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
             // + 4 (#437): births are spread along the emitter's way; the Emitter Rates whose births these are follow.
             constexpr auto kLbSpread = std::uint8_t{4};
             constexpr auto kLbMaxRates = 256u;
-            if (!reader.u8(active) || active > 2 + kLbSpread) return Result::InvalidBinary;
+            // + 8 (#465): particles stay until their scope ends; the part of the Lifetime where the Age stops follows last.
+            constexpr auto kLbStays = std::uint8_t{8};
+            if (!reader.u8(active) || active > 2 + kLbSpread + kLbStays) return Result::InvalidBinary;
+            const auto stays = (active & kLbStays) != 0;
+            active &= static_cast<std::uint8_t>(~kLbStays);
             tables.spreadBirths = (active & kLbSpread) != 0;
             active &= static_cast<std::uint8_t>(~kLbSpread);
             auto rates = std::uint32_t{};
@@ -388,6 +392,12 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
             tables.rateNodes.resize(rates);
             for (auto& node : tables.rateNodes)
                 if (!reader.id(node) || !nonzero(node)) return Result::InvalidBinary;
+            if (stays)
+            {
+                auto part = 0.0;
+                if (!reader.number(part) || !(part >= 0 && part <= 1) || active == 2) return Result::InvalidBinary;
+                tables.staysAt = std::min(static_cast<float>(part), kLbLongestStay);
+            }
             system->emissionCanContinue = active == 1;
             system->persistent = active == 2;
         }

@@ -83,6 +83,7 @@
   "Editor.GoesOn.Signal": "{0}: its Signal may start particles again",
   "Editor.GoesOn.Group": "{0}: has no Life Time, or something in it goes on",
   "Editor.GoesOn.Gpu": "{0}: no longest lifetime is known",
+  "Editor.GoesOn.Stays": "{0}: its particles stay until the effect ends",
   "Editor.GoesOn.Draw": "{0}: is drawn until the effect is stopped",
   "Editor.EffectStaysUntilStopped": "This effect stays until the game stops it (Finish or Stop) and keeps receiving Signals, like a launcher.",
   "Preview.Status.Seeking": "Seeking preview ({0:F1}s / {1:F1}s)...",

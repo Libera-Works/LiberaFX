@@ -258,7 +258,7 @@ public:
     double longestRemainingLife() const noexcept;
     // Whether live particles keep an auto-ending (idle) scope running: any non-persistent live particle.
     // Direct Draw items never do; a scope of Direct Draws only is lifetime-less instead (lifetimeless).
-    bool holdsIdle() const noexcept;
+    bool holdsIdle(bool finishing) const noexcept;
     // #194: no particle system of the scope ends by itself: every system is a Direct Draw item (persistent), or there
     // is none (a Direct Ribbon drawing a Point Set topology has no particle program). SpawnableHost decides with it
     // and with what the scope draws whether it is lifetime-less (it then stays until stopped).

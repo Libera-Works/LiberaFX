@@ -81,6 +81,7 @@
   "Editor.GoesOn.Signal": "{0}：このSignalで、また粒が出るかもしれません",
   "Editor.GoesOn.Group": "{0}：寿命がないか、中に続くものがあります",
   "Editor.GoesOn.Gpu": "{0}：いちばん長い寿命が分かりません",
+  "Editor.GoesOn.Stays": "{0}：パーティクルがエフェクトの終わりまで残ります",
   "Editor.GoesOn.Draw": "{0}：エフェクトが止まるまで描かれます",
   "Editor.EffectStaysUntilStopped": "ゲームが止める（FinishかStop）まで残り、Signalを受け取り続けます（ランチャー型）。",
   "Preview.Status.Seeking": "プレビューをシーク中 ({0:F1}s / {1:F1}s)...",

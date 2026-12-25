@@ -439,6 +439,16 @@
       "timeoutSeconds": 1800,
       "$comment": "#327: the same on Direct3D 12, where the project's particle shader is compiled with DXC, in seconds. The shipped shader it is compared with is compiled with FXC, and so is the file of an older export, which takes minutes once."
     },
+    "LiberaFx.Unity.Editor.LiberaParticleStayVerification.Run": {
+      "group": true,
+      "loop": true,
+      "env": {
+        "LIBERAFX_UNITY_PARTICLE_STAY_FIXTURES": "{fixtures}/particle-stay"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "$comment": "#465: particles that stay until the effect ends, on the CPU and the GPU, beside others that disappear."
+    },
     "LiberaFx.Unity.Editor.LiberaSpreadBirthsVerification.Run": {
       "group": true,
       "loop": true,

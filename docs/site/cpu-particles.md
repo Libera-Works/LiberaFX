@@ -149,7 +149,18 @@ Inside Spawn and Update:
 * Readers such as Position give the value at the start of the stage, not a value written earlier in the same stage.
 * **Age** on **Particle Stage Input** is the particle's own age in seconds. **Time** is the time of the effect (or of the Spawnable instance) and the same for every particle; an F-Curve without a wire follows it. See [Time](signals-and-lifecycle.md#time).
 * **Step Delta** on the same card is the simulation step time (zero at birth). **Frame Delta** is the game frame time.
-* A particle is removed when its age reaches its life.
+* A particle is removed when its age reaches its life, unless it [stays](#stay).
+
+<a id="stay"></a>
+
+### Particles that stay
+
+For lights, letters or a shield that should open and then stand, select the **CPU Particle** or **GPU Particle** and set **When life ends** to **Stay until the effect ends** in the Inspector. Give the particle the life of its opening, for example 2 seconds, and shape that with Age and the over Life modules as always. You do not need a life of a million seconds.
+
+* **Age stops at (× Lifetime)** says where. With 1, the default, the particle keeps the look of the end of its life. Age stops here; use Time for a movement that never ends.
+* With a smaller value, such as 0.7, the rest of the life is the farewell: when the effect ends, the age goes on from there and the particle disappears at the end of its life. With 1 nothing is left, so it disappears at once.
+* "The effect ends" means **Finish**, a **Life Time** or the end of the Spawnable instance that the particle is in. **Stop** removes everything at once. GPU particles in a Spawnable Group disappear with their instance.
+* While particles stay, **End automatically when idle** does not end the effect.
 
 <a id="standard-modules"></a>
 

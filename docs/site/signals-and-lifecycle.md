@@ -150,7 +150,7 @@ The game ends an effect in one of two ways. They can look alike and mean differe
 * Calling Finish again with a shorter time shortens the wait; it never makes it longer.
 * An instance cut off by the time does not fire its group's **Destroy (natural)**, because it did not end by itself.
 * `Stop` while an effect finishes is a plain Stop: no On Destroy.
-* For particles that live forever, give Finish a time, or call Stop.
+* Particles that [stay until the effect ends](cpu-particles.md#stay) play the rest of their life and disappear. For particles with an endless Lifetime, give Finish a time, or call Stop.
 * Bursts from [Event Points](point-sets.md#event-points) at the root stop too, on the CPU and on the GPU, from the first update after the call: a rocket in the air lives out its life and does not burst. When the effect ends by itself they are still born. To end with a burst, use [a Signal](#end-with-a-signal).
 * Spawnable instances that are already running are not stopped by Finish: they get **Owner Destroy (request)**, go on as they are built, and Finish waits for them. Instances that start each other in a ring through **Destroy (natural)** never end this way: give Finish a time.
 

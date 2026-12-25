@@ -113,3 +113,10 @@
 ## Input Property: one start value (#424, 2026-12-24)
 
 - An Input Property has an **Initial value** and no Preview Value: preview and game start with the same value. It counts for a placed effect too when nothing is wired.
+
+## Particles that stay (#465, 2026-12-25)
+
+- **"When life ends" on the CPU and GPU Particle: "Disappear" or "Stay until the effect ends"** (user, 2026-12-25; `docs/design/particle-stay.md`). The value where the normalized Age stops can be set, 1 at first. Finish plays the rest of the life, then the particle disappears; Stop removes at once.
+- **The Age itself stops, at stop value x Lifetime** (by recommendation, 2026-12-25): one meaning of Age / Lifetime everywhere is worth more than a clock that goes on, and nothing in the engines gets heavier. A movement that never ends uses Time. At 1 the Age stands a hair below the Lifetime, so no death test and no flipbook needs to know the setting.
+- **In a Spawnable Group the end of the instance lets its CPU particles go**, so an instance is never held by its own particles.
+- A new sample whose particles stay uses this setting and not a huge Lifetime (CpuDroneShowBreak does; CpuScanDome has no huge Lifetime).

@@ -262,6 +262,10 @@ struct BatchWorks final {
     void prepare(std::size_t count, const std::vector<ParticleBatchPlan>& spawn, const std::vector<ParticleBatchPlan>& update);
     auto bytes() const noexcept -> std::uint64_t;
 };
+// #465: the Age of a particle that stays never reaches its Lifetime, so every reader of the two takes it for alive and the
+// last frame of a flipbook stays the last. GpuStayLowering.LongestStay is the same number for GPU particles.
+inline constexpr auto kLbLongestStay = 1.0f - 1.0f / (1u << 22);
+
 struct SystemTables final {
     const System* owner = nullptr; // the system that counts these bytes
     ProgramTraits traits;
@@ -274,6 +278,9 @@ struct SystemTables final {
     // #437 (docs/design/spread-births.md): births are spread along the emitter's way; the Emitter Rates of the emission.
     bool spreadBirths = false;
     std::vector<Id> rateNodes;
+    // #465: the part of its Lifetime where a particle that stays until the end of its scope stops its Age (0 to
+    // kLbLongestStay); below 0 it dies at the end of its Lifetime.
+    float staysAt = -1;
     std::uint32_t inputCount = 0; // bound inputs of both stages (Io::input)
     std::uint32_t pinCount = 0;   // output Properties of both stages that the graph reads (Io::pin)
     std::vector<CustomNodeDescriptor> descriptors;
