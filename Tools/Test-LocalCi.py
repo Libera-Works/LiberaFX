@@ -23,6 +23,7 @@ from types import SimpleNamespace
 
 from liberatools import engine_run, files, memory_watch, paths, processes, test_selection
 from liberatools.local_ci import git as ci_git
+from liberatools.local_ci import kept as ci_kept
 from liberatools.local_ci import store
 from liberatools.local_ci import tests as ci_tests
 from liberatools.local_ci.stub_world import BATCH, GODOT_SOURCE, PATIENCE, SMOKES, World, check, wait_until
@@ -629,6 +630,41 @@ def another_batch_head(world: World) -> None:
     world.run_once()
     world.is_state(green=(a, b))
     check([names_of(call) for call in world.calls()[before:]] == [{'godot:e'}], f'what the new head changes runs: {world.calls()[before:]}')
+
+
+def new_tests_run(world: World) -> None:
+    """A pass of "every test of the kind" says nothing about a test that was not there yet (#541). No feature lists these, so nothing selects them."""
+    a, _ = a_red_one(world)
+    check('godot:*' in world.calls()[0], f'every test of the kind passed, or failed by name: {world.calls()}')
+
+    def added(name: str, names: str, *tests: str) -> set[str]:
+        world.change(name, {SMOKES: json.dumps({'smokes': dict.fromkeys(names, {})})}, 'one')
+        request, before = world.submit(name, *tests), len(world.calls())
+        world.run_once()
+        world.is_state(green=request)
+        world.good('reject', '--id', request, '--note', 'the next one')
+        return set().union(*map(names_of, world.calls()[before:]))
+    check(added('new', 'abcdeN', 'godot:N') == {'godot:N'}, f'the new one runs, the others are kept: {world.calls()}')
+    world.good('reject', '--id', a, '--note', 'what comes next brings its commit along, which wants every test of the kind')
+    check(added('unnamed', 'abcdeU') == {'godot:U'}, f'also when nobody names it, as all of the kind are wanted: {world.calls()}')
+    check(added('renamed', 'abcdR', 'godot:R') == {'godot:R'}, f'e has another name now: that one runs, and nobody asks for e: {world.calls()}')
+    check(added('old', 'abcde', 'godot:e') == set(), f'a test that was there is kept: {world.calls()}')
+
+
+def names_of_new_tests(world: World) -> None:
+    """Where each kind has its names, and the groups that a path in Unreal can name."""
+    ci = SimpleNamespace(git_dir=world.repo / '.git', root=world.root)
+    cpp, unity, cmake = 'Plugins/Unreal/Tests.cpp', 'Plugins/Unity/Editor/Tests/verifications.json', 'Core/tests/cmake/some.cmake'
+    before = world.change('before', {cpp: 'TEST(A,\n    "Libera.Group.Old", 1)', unity: '{"verifications": {"N.Old.Run": {}}}', cmake: 'add_test(NAME old_more_tests COMMAND x)'})
+    after = world.change('after', {cpp: 'TEST(A,\n    "Libera.Group.Renamed", 1) TEST(B, "Libera.Group", 2)', unity: '{"verifications": {"N.Old.Run": {}, "N.New.Run": {}}}',
+                                   cmake: 'add_test(NAME old_more_tests COMMAND x)\nadd_test(NAME old_more COMMAND y)', 'Tests/Program.cs': '"--net1" "--net2"\n',
+                                   SMOKES: '{"smokes": {"a": {}, "f": {}}}'}, 'before')
+    found = ci_git.new_tests(ci, before, after)
+    check(found == ['ctest:old_more', 'dotnet:--net2', 'godot:f', 'unity:N.New.Run', 'unreal:Libera.Group', 'unreal:Libera.Group.Renamed'], f'every kind: {found}')
+    check(ci_git.new_tests(ci, after, after) == [], 'nothing is new to itself')
+    group, child = 'unreal:Libera.Group', 'unreal:Libera.Group.Renamed'
+    check(ci_kept.concerns(group, [child]) and ci_kept.concerns(child, [group]) and ci_kept.concerns(child, ['unreal:*']), 'a group and its tests belong together')
+    check(not ci_kept.concerns(group, ['unreal:Libera.GroupOfOthers', 'godot:*']) and not ci_kept.concerns('ctest:old', ['ctest:old.more']), 'a name that only starts the same does not')
 
 
 def two_bad_ones_two_suites(world: World) -> None:
@@ -1537,7 +1573,7 @@ def the_scripts_change(world: World) -> None:
 
 SCENARIOS = {function.__name__.replace('_', ' '): function for function in (
     conflict_at_submit, a_merge_commit_at_submit, conflict_of_stacked_work, green_lands_after_review, change_that_needs_no_test, one_of_three_is_bad, rejected_during_the_search, two_rejected_and_a_restart, a_failure_shows_while_the_run_goes_on, a_file_in_no_feature, a_gap_at_submit, the_real_check_apart, called_from_another_checkout, the_check_breaks,
-    a_gap_that_shows_late, retest_affected_only, a_repair_after_a_stop, a_repair_during_the_run, a_repair_during_the_search, a_repair_that_is_none, a_repair_of_one_of_two, a_suite_beside_a_single_test, a_held_run, the_same_requests_again, a_chain_of_repairs, a_stopped_run, nothing_is_kept_in_doubt, another_batch_head, two_bad_ones_two_suites, clash_and_new_test, older_failure, broken_before_every_test,
+    a_gap_that_shows_late, retest_affected_only, a_repair_after_a_stop, a_repair_during_the_run, a_repair_during_the_search, a_repair_that_is_none, a_repair_of_one_of_two, a_suite_beside_a_single_test, a_held_run, the_same_requests_again, a_chain_of_repairs, a_stopped_run, nothing_is_kept_in_doubt, another_batch_head, new_tests_run, names_of_new_tests, two_bad_ones_two_suites, clash_and_new_test, older_failure, broken_before_every_test,
     a_fixture_step_that_fails_once,
     an_engine_suite_without_tests, pre_release_suites_are_refused, logs_of_the_compile_suites, a_skip_fails_alone_too, unreal_run_to_its_end, intermittent_failure, intermittent_beside_a_bad_one, crash_in_the_middle, half_done_run_starts_again,
     batch_moved_meanwhile, taken_back_after_green, handed_in_again_after_green, stacked_work, collecting_and_try_runs, a_try_on_the_batch, no_runner_held_timing, withdrawn_while_it_waits_for_a_lock, a_timing_waits_for_landings,
@@ -1604,6 +1640,7 @@ MUTATIONS = [
     ('kept', "(-fixture-ctest)?", "", a_suite_beside_a_single_test, 'the call of its own leaves no evidence'),
     ('kept', "reverse=True):\n        try", "reverse=False):\n        try", a_chain_of_repairs, 'the oldest pass counts, not the last run'),
     ('kept', "needed += [hit for hit in hits if", "needed += [hit for hit in [] if", another_batch_head, 'what changed is lost behind the pass of its kind'),
+    ('kept', "found += git.new_tests(ci, before, after)", "pass", new_tests_run, 'a test that is new counts as passed'),
     ('kept', "head = git.rewritten(ci, after, git.line(ci, 'rev-parse', f'{after}^{{tree}}'), before)", "head = after", a_chain_of_repairs, 'what only the older candidate has is overlooked'),
     ('tests', "store.write_json(step / 'results.json', {**progress.results(commit), 'untrusted': untrusted})", "pass", a_stopped_run, 'a stopped run leaves nothing'),
     ('runner', "'waiting', 'the runner stopped in the middle; tested again from the start'", "'green'", half_done_run_starts_again, 'a half-done run counts as passed'),

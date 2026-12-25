@@ -9,7 +9,7 @@ import json
 import os
 import re
 import time
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 from .. import paths
@@ -114,7 +114,8 @@ def _feature_tests(text: str) -> set[str]:
 
 
 def _touched(ci: Ci, before: str, after: str) -> list[str] | None:
-    """What Select-Tests picks for everything in which the two trees differ, also what only the older one has; None: every test."""
+    """What Select-Tests picks for everything in which the two trees differ, also what only the older one has, and every test that
+    the older one does not have: it cannot have passed there, whatever ran (#541). None: every test."""
     changed = git.run(ci, 'diff-tree', '-r', '--name-only', '--no-renames', before, after).lines
     if not changed:
         return []
@@ -131,6 +132,7 @@ def _touched(ci: Ci, before: str, after: str) -> list[str] | None:
             # Not the "every test" of a file that was in no feature: the new list says where it belongs.
             found += [test for test in tests.select(ci, before, head, '--features-path', str(file))['tests'] if test != tests.every(test)]
             found += sorted(_feature_tests(new) - _feature_tests(old))
+        found += git.new_tests(ci, before, after)
         return tests.joined(found)
     except (CannotRun, RuntimeError, ValueError, LookupError, TypeError, AttributeError) as error:
         ci.log(f'  Everything runs: no selection for {git.short(before)}..{git.short(after)}: {error}')
@@ -138,6 +140,12 @@ def _touched(ci: Ci, before: str, after: str) -> list[str] | None:
 
 
 # --- The answer ----------------------------------------------------------------------------------------------------------------
+def concerns(test: str, others: Iterable[str]) -> bool:
+    """Is the test among the others, by its own name, as one of its kind, or as a group of Unreal tests or a member of one?"""
+    return any(other in (test, tests.every(test)) or test.startswith('unreal:') and (other.startswith(f'{test}.') or test.startswith(f'{other}.'))
+               for other in others)
+
+
 def sort_out(ci: Ci, commit: str, wanted: list[str]) -> tuple[list[str], list[Kept]]:
     """The tests of wanted that run on this candidate, and those whose earlier pass counts. The CI's worktree
     is on the candidate."""
@@ -158,7 +166,7 @@ def sort_out(ci: Ci, commit: str, wanted: list[str]) -> tuple[list[str], list[Ke
         hits = touched.get(step.commit)
         for test in fresh:
             settled.add(test)
-            if hits is None or test in hits or tests.every(test) in hits:
+            if hits is None or concerns(test, hits):
                 needed.append(test)
                 continue
             kept[test] = Kept(test, f'{step.path.parent.name}/{step.path.name}', step.commit, [])
@@ -166,7 +174,7 @@ def sort_out(ci: Ci, commit: str, wanted: list[str]) -> tuple[list[str], list[Ke
                 needed += [hit for hit in hits if tests.every(hit) == test and hit not in settled_before]
     # Every name again, against what this candidate wants: a removed request's tests are not wanted, or not there, any more.
     needed = list(dict.fromkeys(needed))
-    run = [test for test in wanted if not (test in kept or tests.every(test) in kept) or test in needed or tests.every(test) in needed]
+    run = [test for test in wanted if not (test in kept or tests.every(test) in kept) or concerns(test, needed)]
     run += [test for test in needed if tests.every(test) in wanted and git.test_exists(ci, commit, test)]
     run = tests.joined(run)
     left = []

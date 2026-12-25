@@ -391,6 +391,27 @@ def test_exists(ci: Ci, commit: str, test: str) -> bool:
     return found or _has_text(ci, commit, f'"{name}"', 'Tools/test-features.json')
 
 
+_LISTS = {'godot': ('Plugins/Godot/Tests/smokes.json', 'smokes'), 'unity': ('Plugins/Unity/Editor/Tests/verifications.json', 'verifications')}
+_IN_CODE = {'dotnet': (r'"(--[a-z0-9-]+)"', 'Tests/Program.cs'), 'ctest': (r'add_test\(NAME +([A-Za-z0-9_.-]+)', 'Core/tests/cmake'),
+            'unreal': (r'"(Libera\.[A-Za-z0-9_.]+)"', 'Plugins/Unreal')}
+
+
+def _test_names(ci: Ci, commit: str) -> set[str]:
+    found = set()
+    for kind, (file, key) in _LISTS.items():
+        text = run(ci, 'show', f'{commit}:{file}', check=False).out.decode('utf-8-sig')
+        found |= {f'{kind}:{name}' for name in (json.loads(text)[key] if text else ())}
+    for kind, (pattern, where) in _IN_CODE.items():
+        text = run(ci, 'grep', '-h', '-E', '-e', pattern, commit, '--', where, check=False).out.decode('utf-8', errors='replace')
+        found |= {f'{kind}:{name}' for name in re.findall(pattern, text)}
+    return found
+
+
+def new_tests(ci: Ci, before: str, after: str) -> list[str]:
+    """The tests that only the second commit has, also under a new name (#541). Names that a loop makes are missing here."""
+    return sorted(_test_names(ci, after) - _test_names(ci, before))
+
+
 # --- Moving the batch branch -----------------------------------------------------------------------------------------------
 def may_land_on(ci: Ci, branch: str) -> bool:
     return fnmatch.fnmatchcase(branch, ci.config.branchPattern) and branch not in ('main', 'master')

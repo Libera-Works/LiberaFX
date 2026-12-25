@@ -142,6 +142,8 @@ red, was stopped, or is the present one before a request was taken out. A test i
 - Select-Tests does not select it for the difference between the two commits: the one on which it really ran, and the new candidate. The
   whole trees are compared, so a removed request and a moved batch head are part of the difference. After a chain of repairs the comparison
   is still with the commit on which the test ran;
+- it is on that earlier commit under the same name (#541). A pass of *every test of a kind*, or of a group of Unreal tests, says nothing about a
+  test that came later or was renamed: that one runs;
 - the engine paths, the engine programs, the `LIBERAFX_*` variables and the CI's folders are the same (`settings.json` in the step), and
   the result is younger than a day.
 
