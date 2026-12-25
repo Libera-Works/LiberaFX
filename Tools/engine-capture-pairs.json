@@ -40,6 +40,7 @@
         "place-flat-source": "The same with a source near one corner",
         "place-flat-light": "Top-down water seen from where it sends the light to",
         "place-flat-orthographic": "The same with an orthographic camera",
+        "place-flat-over": "The same water turned over: no highlight",
         "FluidSmoke": "",
         "FluidShallowWater": ""
       }

@@ -108,6 +108,11 @@ func run() -> void:
 					if level <= 0.05 or absf(seen - level) > level * 0.1:
 						fail("%s: light %.3f, and %.3f at %d" % [line, level, seen, other])
 				checks += 1
+			"dim":
+				var shown := brightness(picture, camera, words, 1)
+				if shown >= float(words[4]):
+					fail("%s: light %.3f" % [line, shown])
+				checks += 1
 			_:
 				fail("unknown line in place.txt: " + line)
 	if checks <= 20:

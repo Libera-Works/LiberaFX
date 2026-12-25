@@ -40,8 +40,10 @@ void fragment() {
     vec3 light_direction = normalize(mat3(VIEW_MATRIX) * (effect_to_world * LiberaFluid2DLight()));
     // Toward the viewer. Godot's VIEW points at the camera's position, also when an orthographic camera's rays are parallel.
     vec3 view = PROJECTION_MATRIX[3][3] == 0.0 ? VIEW : vec3(0.0, 0.0, 1.0);
+    // Godot turns NORMAL round on a back face; the shading wants the side of the height, as in the other engines.
+    vec3 normal = normalize(FRONT_FACING ? NORMAL : -NORMAL);
     vec4 shaded = LiberaFluid2DShade(texture(fluid_texture, uv), texture(fluid_fields, uv), uint(model_id),
-        ignition_temperature, normalize(NORMAL), view, light_direction);
+        ignition_temperature, normal, view, light_direction);
     ALBEDO = shaded.rgb;
     ALPHA = shaded.a;
 }

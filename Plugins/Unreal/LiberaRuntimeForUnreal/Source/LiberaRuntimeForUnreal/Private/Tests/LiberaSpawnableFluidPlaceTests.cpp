@@ -207,6 +207,12 @@ bool FLiberaFluid2DPlaceTest::RunTest(const FString&)
                     light > 0.05f && FMath::Abs(lightOf(other) - light) <= light * 0.1f);
             ++checks;
         }
+        else if (kind == TEXT("dim"))
+        {
+            const auto seen = pixelAt(pixelOf(point(1)));
+            TestTrue(FString::Printf(TEXT("%s: light %.3f"), *line, seen.R + seen.G), seen.R + seen.G < number(4));
+            ++checks;
+        }
         else AddError(TEXT("Unknown line in place.txt: ") + line);
     }
     TestTrue(TEXT("The list has points"), checks > 20);

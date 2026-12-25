@@ -2266,6 +2266,10 @@
           "to": "place-flat.lfxp"
         },
         {
+          "from": "f2d/place-flat-over.lfxp",
+          "to": "place-flat-over.lfxp"
+        },
+        {
           "from": "f2d/place-flat-source.lfxp",
           "to": "place-flat-source.lfxp"
         },

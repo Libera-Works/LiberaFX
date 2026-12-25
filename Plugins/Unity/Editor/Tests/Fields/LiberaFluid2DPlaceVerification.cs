@@ -139,6 +139,10 @@ namespace LiberaFx.Unity.Editor
                                 if (level <= .05f || Mathf.Abs(Light(other) - level) > level * .1f) failures.Add($"{line}: light {level:F3}, and {Light(other):F3} at {other}");
                             checks++;
                             break;
+                        case "dim":
+                            if (Light(1) >= Number(4)) failures.Add($"{line}: light {Light(1):F3}");
+                            checks++;
+                            break;
                         default: throw new InvalidDataException("Unknown line in place.txt: " + line);
                     }
                 }

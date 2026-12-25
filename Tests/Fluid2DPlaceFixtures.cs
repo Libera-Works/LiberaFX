@@ -20,7 +20,8 @@ namespace LiberaFx.Tests;
 /// camera (eye, look, vertical field of view in degrees), orthographic (eye, look, height of the view in metres), play (file, frames of 1/60 s; the camera has nothing else to see),
 /// picture (its name), wet and dry (a point that shows water or the black background), moved (a point, then three others: the
 /// picture has changed since the one before it, and nearest to the first), brighter (a point whose red and green light, linear, is
-/// at least 1.2 times that of each of the others), even (a point whose light is within a tenth of that of each of the others).
+/// at least 1.2 times that of each of the others), even (a point whose light is within a tenth of that of each of the others),
+/// dim (a point, then a limit: its light is less).
 /// </summary>
 internal static class Fluid2DPlaceFixtures
 {
@@ -84,6 +85,11 @@ internal static class Fluid2DPlaceFixtures
         lines.Append("orthographic ").AppendJoin(' ', eye.Concat(middle).Append(3).Select(value => value.ToString("0.#####", CultureInfo.InvariantCulture)))
             .Append("\nplay place-flat.lfxp 6\npicture place-flat-orthographic\n");
         Point("even", true, (.5, .5), (.5, .06), (.5, .94), (.05, .5), (.95, .5));
+        // Turned over, its upper side is away from the light: no highlight, also where an engine turns the normal of a back face.
+        Save("place-flat-over", new() { Model = Fluid2DModel.ShallowWater, SourceEnabled = false, InitialWaterDepth = (float)Depth }, [Rotation[0] + 180, .. Rotation[1..]]);
+        lines.Append("play place-flat-over.lfxp 6\npicture place-flat-over\n");
+        Point("wet", true, (.5, .5));
+        lines.Append("dim ").AppendJoin(' ', middle.Append(.5).Select(value => value.ToString("0.#####", CultureInfo.InvariantCulture))).Append('\n');
         // Two samples for the comparison of the engines' pictures: a plane that stands and one that lies.
         foreach (var (sample, frames, camera) in new[] { ("FluidSmoke", 150, "-1.8 1.2 -3.2 0 0 0 45"), ("FluidShallowWater", 60, "-7 6 -11 0 0 0 50") })
         {
@@ -93,7 +99,7 @@ internal static class Fluid2DPlaceFixtures
         }
         File.WriteAllText(Path.Combine(directory, "place.txt"), lines.ToString());
 
-        void Save(string name, Fluid2DSettings water)
+        void Save(string name, Fluid2DSettings water, double[]? rotation = null)
         {
             var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
             var (fluidGraph, fluid) = LocalFieldTestGraphs.AddFluid(graph);
@@ -109,7 +115,7 @@ internal static class Fluid2DPlaceFixtures
                 }
             }], requireValid: true);
             var matrix = fluidGraph.CreateNode(new("Transform"));
-            foreach (var (id, value) in new[] { ("position", Position), ("rotation", Rotation), ("scale", Scale) })
+            foreach (var (id, value) in new[] { ("position", Position), ("rotation", rotation ?? Rotation), ("scale", Scale) })
                 fluidGraph.SetParameter(matrix, id, JsonSerializer.SerializeToElement(value));
             if (!fluidGraph.TryConnectNodes(matrix, fluidGraph.GetNode(fluid.Id), out var error, targetPortId: "drawMatrix", sourcePortId: "value"))
                 throw new InvalidOperationException(error);
