@@ -6,6 +6,7 @@
 #include "ImageUtils.h"
 #include "LegacyScreenPercentageDriver.h"
 #include "LiberaScopeTestScene.h"
+#include "LiberaTestRenderer.h"
 #include "LiberaTestSkip.h"
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
@@ -237,9 +238,16 @@ bool FLiberaPostProcessControllerTest::RunTest(const FString&)
     only(EModule::Distortion);
     const auto ring = stage.Show(TEXT("direct-distortion.lfxp"), TEXT("new-Distortion"));
     AddInfo(FString::Printf(TEXT("Distortion: %d pixels change"), Different(plain, ring)));
-    TestTrue(TEXT("Distortion moves the picture"), Different(plain, ring) > 100);
-    controller->SetModuleWeight(EModule::Distortion, .5f);
-    TestTrue(TEXT("Half the weight is half the distortion"), Different(ring, stage.Show(TEXT("direct-distortion.lfxp"), TEXT("half-Distortion"))) > 20);
+    if (LiberaTestRenderer::Wanted() == TEXT("mobile"))
+    {
+        TestEqual(TEXT("Mobile draws nothing into the buffer of the distortion, so the picture stays"), Different(plain, ring, Noise), 0); // #391
+    }
+    else
+    {
+        TestTrue(TEXT("Distortion moves the picture"), Different(plain, ring) > 100);
+        controller->SetModuleWeight(EModule::Distortion, .5f);
+        TestTrue(TEXT("Half the weight is half the distortion"), Different(ring, stage.Show(TEXT("direct-distortion.lfxp"), TEXT("half-Distortion"))) > 20);
+    }
 
     // All of the flash of .6 up to 5 m, none from 15 m on.
     if (!stage.Play(TEXT("post-process.lfxp"))) return false;

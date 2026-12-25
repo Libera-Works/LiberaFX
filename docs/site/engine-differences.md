@@ -102,7 +102,7 @@ handled, so it is not grey for that renderer either.
 | [Post Process](engine-integration.md#post-process) | ✓ | ✓ | ✓ | ✓ (15) | ✓ | ✓ | △ (16) | ✗\* |
 | [Render Target: sprites](render-targets.md) | ✓ | ✓ | ✗\* | ✓ (15) | ✓ | ✓ | ✓ | ✗ |
 | [Render Target: models, ribbons and metaballs](render-targets.md) | △ (17) | △ (17) | ✗\* | ✓ (15) | ✓ | ✓ | △ (18) | ✗ |
-| [Distortion](render-targets.md) | ✓ | ✓ | ✗\* | ✓ (15) | ✓ | ✓ | ✓ | ✗ |
+| [Distortion](render-targets.md) | ✓ | ✓ | ✗ | ✓ (15) | ✓ | ✓ | ✓ | ✗ |
 
 1. Needs Shader Model 5.
 2. The material must be a shader that includes libera_metaball.gdshaderinc. Any other material gets the built-in look.
@@ -234,8 +234,8 @@ table, look there.
   scene mesh. The 3D volume is not hidden behind objects in any engine.
 * **Mobile renderer, Unreal:** below Shader Model 5 GPU particles, fluids and
   what shows a fluid's texture are left out, and the other parts of the effect
-  play. The game warns once for each effect. Render Targets, distortion, Scene
-  Depth and the radial blur do not work there either. An effect with a
+  play. The game warns once for each effect. Render Targets, distortion and Scene
+  Depth do not work there either. An effect with a
   Procedural Texture that no file shows does not start there. The editor's
   preview of the mobile renderer shows the same. We test it on a Windows
   computer, not on a phone.

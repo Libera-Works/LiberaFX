@@ -151,8 +151,8 @@ cell that had a **?** has its answer there, and the page about the engine differ
     the engine's matter and depends on the project's DBuffer setting. It was run since: they show in both (§16).
 14. Our plugin takes the scene depth in `PostRenderBasePassDeferred_RenderThread` and draws the slots and the distortion in
     `PrePostProcessPass_RenderThread`. Unreal's mobile renderer calls neither; it has hooks of its own (`…Mobile_RenderThread`), which we
-    do not implement. Both are called by the desktop renderer with Forward Shading too, and everything works there. Most Post Process
-    values go through the view's own settings, so Mobile shows them; only the radial blur needs our pass.
+    do not implement. Both are called by the desktop renderer with Forward Shading too, and everything works there. Post Process
+    is a material of the engine (#526), so Mobile shows it.
 15. Stage 1 of the Light Renderer ([light-renderer.md](light-renderer.md)): Godot makes a Fake Light as an engine light; Unity and
     Unreal leave the card out. Each later stage changes its cells.
 16. A Godot decal runs no shader, and Godot copies a decal's textures into an 8-bit atlas when they are set. A texture that a compute
@@ -611,7 +611,9 @@ engine's shaders for that renderer, which is long; the shader cache keeps them.
 - **The plugin asks the world, not the device**, so the editor's mobile preview shows what the game shows.
 - **A solid material of ours was never drawn in the editor's mobile preview** since #518, which waits until all its shaders are there. In the
   preview Unreal makes a shader only when something is drawn with it. The wait is only for the device's own level now.
-- **Decals and soft particles** work in Mobile, and every Post Process value but the radial blur.
+- **The Post Process materials did not compile for Mobile.** Unreal then draws its default material over the whole screen, so an effect that asked
+  for a flash or a blur hid the game. The mobile renderer has a lookup of its own for the picture, which our code calls there now.
+- **Decals, soft particles and Post Process** work in Mobile. Only the distortion does not: its buffer stays empty, so the picture stays as it is.
 - **Not run:** a phone, and Vulkan or Metal.
 
 ### What happens with what the runs find

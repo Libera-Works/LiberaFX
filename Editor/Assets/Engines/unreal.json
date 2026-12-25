@@ -98,7 +98,7 @@
         "postProcess": { "is": "yes", "from": "run", "check": "unreal:Libera.Runtime.PostProcessController" },
         "renderTargets": { "is": "no", "from": "code", "then": "leftOut" },
         "renderTargetModels": { "is": "no", "from": "code", "then": "leftOut" },
-        "distortion": { "is": "no", "from": "code", "then": "leftOut" }
+        "distortion": { "is": "no", "from": "run", "check": "unreal:Libera.Runtime.PostProcessController", "then": "leftOut" }
       }
     }
   ]

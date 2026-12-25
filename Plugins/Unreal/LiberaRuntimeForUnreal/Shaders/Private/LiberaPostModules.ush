@@ -10,7 +10,14 @@
 // whatever its size is at the chosen Blendable Location.
 float4 LiberaScreen(float2 uv)
 {
-    return SceneTextureLookup(ClampSceneTextureUV(ViewportUVToSceneTextureUV(uv, PPI_PostProcessInput0), PPI_PostProcessInput0), PPI_PostProcessInput0, true);
+    float2 at = ClampSceneTextureUV(ViewportUVToSceneTextureUV(uv, PPI_PostProcessInput0), PPI_PostProcessInput0);
+#if SHADING_PATH_MOBILE
+    // The mobile renderer has a lookup of its own, which wants the parameters of a pixel; the input 0 does not read them.
+    FMaterialPixelParameters parameters = MakeInitializedMaterialPixelParameters();
+    return MobileSceneTextureLookup(parameters, PPI_PostProcessInput0, at);
+#else
+    return SceneTextureLookup(at, PPI_PostProcessInput0, true);
+#endif
 }
 
 // offset is what the buffer Distortion holds at uv.
