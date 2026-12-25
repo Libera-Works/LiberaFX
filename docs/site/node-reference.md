@@ -2773,7 +2773,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticledecalrenderer"></span>
 #### CPU Decal Renderer
 
-`CpuParticleDecalRenderer` — Projects a decal box at every live CPU particle (or a Direct Draw point) onto the scene: scorch marks, ground magic circles, impact marks. The Render Graph places each box: Position is its center, Y Axis the surface normal it projects along (down onto the ground by default), X / Z Axis its footprint, Size (metres) its width (X), projection depth (Y) and length (Z), Color its tint (alpha fades it). Wire an Engine Material that is a decal material in each engine (Unreal: Deferred Decal domain; Unity: a URP decal shader; Godot: a StandardMaterial3D whose albedo, normal and emission textures the Decal uses). Max angle limits the surfaces it lands on (180 = every surface). Drawn by the engine's own decals, so they follow its lighting and limits (see Engine differences).
+`CpuParticleDecalRenderer` — Projects a decal box at every live CPU particle (or a Direct Draw point) onto the scene: scorch marks, ground magic circles, impact marks. The Render Graph places each box: Position is its center, Y Axis the surface normal it projects along (down onto the ground by default), X / Z Axis its footprint, Size (metres) its width (X), projection depth (Y) and length (Z), Color its tint (alpha fades it). Wire an Engine Material that is a decal material in each engine (Unreal: Deferred Decal domain; Unity: a URP decal shader; Godot: a StandardMaterial3D whose albedo, normal and emission textures the Decal uses). Without one, the decal shows as a plain square; a Procedural Material cannot draw a decal. Max angle limits the surfaces it lands on (180 = every surface). Drawn by the engine's own decals, so they follow its lighting and limits (see Engine differences).
 
 - **Inputs:** Material `material`: `Material`
 - **Outputs:** None
@@ -3872,7 +3872,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 <span id="node-gpuparticledecalrenderer"></span>
 #### GPU Decal Renderer
 
-`GpuParticleDecalRenderer` — Projects an engine decal box at each live GPU particle. The GPU runs its Render Graph (position, X/Y/Z Axis, size, color, as on the CPU Decal Renderer) and the rows are read back asynchronously, so decals follow the particles 2–3 frames late. The box projects along its −Y Axis; Size is width, projection depth and length in metres; Color tints it and its alpha fades it. Wire an Engine Material that is a decal material in each engine to this renderer's Material pin on the GPU Particle, or leave it unconnected for the engine's default decal. At most 65536 decals; keep the capacity small, each decal is an engine object.
+`GpuParticleDecalRenderer` — Projects an engine decal box at each live GPU particle. The GPU runs its Render Graph (position, X/Y/Z Axis, size, color, as on the CPU Decal Renderer) and the rows are read back asynchronously, so decals follow the particles 2–3 frames late. The box projects along its −Y Axis; Size is width, projection depth and length in metres; Color tints it and its alpha fades it. Wire an Engine Material that is a decal material in each engine to this renderer's Material pin on the GPU Particle, or leave it unconnected for the engine's default decal. It shows as a plain square; a Procedural Material cannot draw a decal. At most 65536 decals; keep the capacity small, each decal is an engine object.
 
 - **Inputs:** Material `material`: `Material`
 - **Outputs:** None

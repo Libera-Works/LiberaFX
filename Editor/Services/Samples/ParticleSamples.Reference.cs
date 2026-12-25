@@ -228,7 +228,7 @@ public static partial class ParticleSamples
                 var circleOwner = root.Add(OwnerMatrixLowering.KindName, "Owner Matrix");
                 AddCircle(root, "Outer circle", shape: 20, radius: 1.6, color: [.6, 1.4, 3], degreesPerSecond: 25, owner: circleOwner);
                 AddCircle(root, "Inner circle", shape: 4, radius: 1.0, color: [1.2, 2, 3.5], degreesPerSecond: -45, owner: circleOwner);
-                AddGroundDisk(root, "Ground glow", radius: 1.8, color: [.5, 1.1, 2.4], DiskGlowMaterial, owner: circleOwner);
+                AddGroundDisk(root, "Ground glow", radius: 1.8, color: [.04, .1, .22], EvenGlowMaterial, owner: circleOwner);
                 AddLayer(root, new Layer("Rising motes")
                 {
                     Rate = 40, Shape = EmitShape.GroundCircle, ShapeSize = [1.5], ShapeCenter = [0, .05, 0], Velocity = [0, .9, 0], VelocitySpread = [.05, .3, .05],
@@ -240,10 +240,11 @@ public static partial class ParticleSamples
                     "魔法陣。地面に沿った 2 つのリングが逆向きに回り、地面のすぐ上にやわらかい丸い光があり、縁から光の粒が上がります。");
                 break;
             case "ReferencePortal":
-                AddCircle(root, "Portal rim", shape: 20, radius: 1.4, color: [2.2, .6, 3.5], degreesPerSecond: 60, upright: true);
-                AddUprightGlow(root, "Portal depth", radius: 1.3, height: 1.6, color: [.22, .05, .6]);
-                AddCircle(root, "Portal swirl", shape: 19, radius: 1.25, color: [.8, .3, 2.5], degreesPerSecond: -120, upright: true);
-                AddCircle(root, "Slower swirl", shape: 19, radius: 1.25, color: [1.1, .25, 1.6], degreesPerSecond: -75, upright: true);
+                var portalOwner = root.Add(OwnerMatrixLowering.KindName, "Owner Matrix");
+                AddCircle(root, "Portal rim", shape: 20, radius: 1.4, color: [2.2, .6, 3.5], degreesPerSecond: 60, upright: true, owner: portalOwner);
+                AddUprightGlow(root, "Portal depth", radius: 1.3, height: 1.6, color: [.22, .05, .6], owner: portalOwner);
+                AddCircle(root, "Portal swirl", shape: 19, radius: 1.25, color: [.8, .3, 2.5], degreesPerSecond: -120, upright: true, owner: portalOwner);
+                AddCircle(root, "Slower swirl", shape: 19, radius: 1.25, color: [1.1, .25, 1.6], degreesPerSecond: -75, upright: true, owner: portalOwner);
                 AddLayer(root, new Layer("Drawn-in motes")
                 {
                     Rate = 60, Shape = EmitShape.Circle, ShapeSize = [1.8], ShapeCenter = [0, 1.6, 0], RadialSpeed = (-1.6, -1.1),
@@ -318,10 +319,11 @@ public static partial class ParticleSamples
                     Life = (.5, .9), Size = [.03, .03], NoiseStrength = 3, NoiseFrequency = 1.5, NoiseFlow = 1,
                     ColorStart = [2, 3, 5, 1], ColorEnd = [1, 1.5, 4, 1], Alpha = [(0, 1), (.7, 1), (1, 0)]
                 });
-                AddCircle(root, "Ground ring", shape: 4, radius: .7, color: [.6, 1.2, 3], degreesPerSecond: 40);
+                AddCircle(root, "Ground ring", shape: 4, radius: .7, color: [.6, 1.2, 3], degreesPerSecond: 40,
+                    owner: root.Add(OwnerMatrixLowering.KindName, "Owner Matrix"));
                 root.Comment("Reference · Aura (looping)\nAround a character standing at the effect origin: additive wisps rising " +
                     "from a 0.55 m circle and swayed by curl noise, small sparks and a turning ring at the feet. Attach it to the " +
-                    "character (Owner Matrix) to follow it.\n" +
+                    "character and it goes along; the wisps and sparks already in the air stay behind.\n" +
                     "オーラ。エフェクトの原点に立つキャラクターの周り：半径 0.55 m の円から上がり、カールノイズで揺れる加算の炎、小さな火花、足元で回るリング。キャラクターに付けると追従します。");
                 break;
             case "ReferenceBeam":
@@ -585,6 +587,8 @@ public static partial class ParticleSamples
     // Computed, because HitTorn is in another part of this class.
     private static ProceduralRecipe TornFlameMaterial => SoftTorn(.05f, .8f, [1.3f, .06f, .01f, 0], [2.4f, 1.1f, .16f, 1], .5f);
     private static ProceduralRecipe TornSmokeMaterial => SoftTorn(.05f, .7f, [.95f, .95f, .95f, 0], [.3f, .3f, .3f, .95f], .6f);
+    // Even in the middle and weaker toward the rim: what stands on it stays the brightest.
+    private static ProceduralRecipe EvenGlowMaterial => Light([Pixel(5, 0, 0, [.5f, .5f, 2]), Pixel(26, 1, 0, [.2f, 1]), Pixel(25, 2, 0, [])]);
     private static ProceduralRecipe DiskGlowMaterial => Light([Pixel(5, 0, 0, [.5f, .5f, 2]), Pixel(25, 1, 0, []), Pixel(23, 2, 0, [1.8f])]);
     private static (float At, float Red, float Green, float Blue, float Alpha)[] FireColours =>
         [(0, 1, .05f, .01f, 0), (.2f, 1.3f, .16f, .01f, .5f), (.45f, 1.8f, .5f, .05f, .85f), (.85f, 2.3f, 1.15f, .22f, 1)];
@@ -701,9 +705,10 @@ public static partial class ParticleSamples
     }
 
     // The same standing upright, 5 cm behind what turns in front of it.
-    private static void AddUprightGlow(Builder root, string name, double radius, double height, double[] color)
+    private static void AddUprightGlow(Builder root, string name, double radius, double height, double[] color, Guid owner)
     {
         var placement = root.Add("Transform", name + " placement", ("position", "vector3", new[] { 0, height, .05 }), ("scale", "vector3", new[] { radius, radius, 1 }));
+        root.Wire(owner, placement, "parent", "value");
         AddDirectModel(root, name, new ProceduralRecipe { Shape = 14, SegmentsU = 1, SegmentsV = 1, Size = [2, 2, 1] }, color, placement, material: DiskGlowMaterial);
     }
 

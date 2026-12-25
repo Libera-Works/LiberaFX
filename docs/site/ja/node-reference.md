@@ -2773,7 +2773,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticledecalrenderer"></span>
 #### CPU Decal Renderer
 
-`CpuParticleDecalRenderer` — 生きている CPU パーティクル（Direct Draw では 1 点）ごとに、デカールの箱をシーンに投影して貼ります。焦げ跡、地面の魔法陣、着弾の跡などに使います。Render Graph が箱を置きます。Position が中心、Y Axis が投影する面の法線（既定では地面へ下向きに投影）、X / Z Axis が貼る面の向き、Size（メートル）が幅（X）・投影の深さ（Y）・長さ（Z）、Color が色（アルファで薄くなる）です。Material には、各エンジンのデカール用のマテリアルを Engine Material でつなぎます（Unreal：Deferred Decal ドメイン、Unity：URP のデカールのシェーダー、Godot：Decal がアルベド・法線・エミッションのテクスチャを使う StandardMaterial3D）。Max angle で貼る面の傾きを制限します（180 ならすべての面）。エンジン自身のデカールで描くので、ライティングや制限はエンジンに従います（エンジンの違いを参照）。
+`CpuParticleDecalRenderer` — 生きている CPU パーティクル（Direct Draw では 1 点）ごとに、デカールの箱をシーンに投影して貼ります。焦げ跡、地面の魔法陣、着弾の跡などに使います。Render Graph が箱を置きます。Position が中心、Y Axis が投影する面の法線（既定では地面へ下向きに投影）、X / Z Axis が貼る面の向き、Size（メートル）が幅（X）・投影の深さ（Y）・長さ（Z）、Color が色（アルファで薄くなる）です。Material には、各エンジンのデカール用のマテリアルを Engine Material でつなぎます（Unreal：Deferred Decal ドメイン、Unity：URP のデカールのシェーダー、Godot：Decal がアルベド・法線・エミッションのテクスチャを使う StandardMaterial3D）。つながないと、デカールはただの四角になります。Procedural Material ではデカールを描けません。Max angle で貼る面の傾きを制限します（180 ならすべての面）。エンジン自身のデカールで描くので、ライティングや制限はエンジンに従います（エンジンの違いを参照）。
 
 - **入力:** Material `material`: `Material`
 - **出力:** なし
@@ -3872,7 +3872,7 @@ title: 標準ノード図鑑
 <span id="node-gpuparticledecalrenderer"></span>
 #### GPU Decal Renderer
 
-`GpuParticleDecalRenderer` — 生存している GPU パーティクルごとに、エンジンのデカールの箱を投影します。GPU が Render Graph（位置、X / Y / Z Axis、サイズ、色。CPU Decal Renderer と同じ）を計算し、その行を非同期に読み戻すので、デカールはパーティクルに 2〜3 フレーム遅れて付いていきます。箱は −Y Axis の向きに投影します。Size は幅・投影の深さ・長さ（メートル）、Color は色、そのアルファはフェードです。GPU Particle にあるこのレンダラーの Material ピンに、各エンジンのデカール用の Engine Material をつなぎます（未接続ならエンジンの既定のデカール）。最大 65536 個。デカールはそれぞれエンジンのオブジェクトなので、容量は小さく保ってください。
+`GpuParticleDecalRenderer` — 生存している GPU パーティクルごとに、エンジンのデカールの箱を投影します。GPU が Render Graph（位置、X / Y / Z Axis、サイズ、色。CPU Decal Renderer と同じ）を計算し、その行を非同期に読み戻すので、デカールはパーティクルに 2〜3 フレーム遅れて付いていきます。箱は −Y Axis の向きに投影します。Size は幅・投影の深さ・長さ（メートル）、Color は色、そのアルファはフェードです。GPU Particle にあるこのレンダラーの Material ピンに、各エンジンのデカール用の Engine Material をつなぎます（未接続ならエンジンの既定のデカール）。既定ではただの四角になります。Procedural Material ではデカールを描けません。最大 65536 個。デカールはそれぞれエンジンのオブジェクトなので、容量は小さく保ってください。
 
 - **入力:** Material `material`: `Material`
 - **出力:** なし

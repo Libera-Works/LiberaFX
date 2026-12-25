@@ -59,7 +59,7 @@ internal static class ParticleSamplesTests
         }
     }
 
-    // #503: all of the magic circle stands where its owner stands, and goes with it.
+    // #503: what does not end by itself stands where its owner stands, and goes with it.
     private static void RequireAtOwner(string name, GraphSnapshot graph)
     {
         bool FromOwner(Guid id) => graph.Nodes.Any(node => node.Id == id && OwnerMatrixLowering.IsNode(node.Kind)) ||
@@ -71,7 +71,7 @@ internal static class ParticleSamplesTests
 
     public static void Run()
     {
-        RequireAtOwner("ReferenceMagicCircle", ParticleSamples.Create("ReferenceMagicCircle"));
+        foreach (var name in new[] { "ReferenceMagicCircle", "ReferencePortal", "ReferenceAura" }) RequireAtOwner(name, ParticleSamples.Create(name));
         foreach (var name in ParticleSamples.Names)
         {
             Console.WriteLine("Validating particle sample: " + name);
