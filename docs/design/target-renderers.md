@@ -107,6 +107,9 @@ GPU particles whose operations live only inside a program, not as graph nodes, a
 
 ## 5. The table
 
+This is the state of 2026-12-23. The engine definitions are ahead of it, and the page about the engine differences is made from them. The
+cells that are still open are in §16.
+
 ✓ yes, △ limited, ✗ no, ? not known. **r** = run in the engine, **c** = read in the code. Unity HDRP is not listed (§11, question 4).
 
 | Feature | Unreal Deferred | Unreal Forward | Unreal Mobile | Unity URP | Unity Built-in | Godot Forward+ | Godot Mobile | Godot Compatibility |
@@ -163,11 +166,7 @@ little until the tests have run there once. Each `r` names its test in the defin
 depth. Of our materials only the Alpha and Additive ones read the scene, and only its depth. So no feature of the table is missing in
 Forward because of a GBuffer. A user's own material can need it (§14).
 
-**What a run in Unreal Forward or Mobile needs** (for request 7): `r.ForwardShading` and `r.Mobile.ShadingPath` are read when the engine
-starts, so each needs a test project of its own whose `DefaultEngine.ini` sets it, a first start that compiles the shaders for it (long,
-once per engine version), and an own entry in the Unreal runner with a list of tests. Mobile also needs the mobile renderer on the desktop
-(a mobile feature level preview or `-featureleveles31`). The existing tests can be used as they are; those that compare colours may need
-other limits.
+What a run in Unreal Forward or Mobile needs is in §16.
 
 ## 6. Quality levels, fallbacks and settings the editor cannot see
 
@@ -314,8 +313,7 @@ generated files are up to date. (b) In the engine: one test per renderer plays o
 | **4** (built) | The rules of §4, with Core's answer for textures | Moving and still textures are told apart |
 | **5** (built) | Catalog, menus, Problems section, log, export, converter, MCP results | |
 | **6** (built) | The plugins: shared sentences; Unity's look at all quality levels at import and build; Godot's overrides and real fallback; Unreal's project settings | The gaps that depend on a setting are named |
-| **7** | One engine test per renderer. First Godot (three renderers in one build), then Unity Built-in and URP, then Unreal Forward and Mobile | The question marks in §5 disappear |
-
+| **7** (designed, §16) | One engine run per renderer. First Godot (three renderers in one build), then Unity Built-in and URP, then Unreal Forward and Mobile | The question marks in §5 disappear; #404 can close its point about the renderers |
 | **8** (built) | §12: the renderer's Feature Level in Core and in the C ABI, the three plugins report it, conformance checks | A plugin says which renderer is in use; nothing changes in a picture |
 | **9** (built) | §12: the columns in the table, compiler, package, Core; MCP | A row can be off for a Feature Level |
 | **10** (built, at the import only) | §14: the import check of materials in Unreal, and its project settings for §6 | |
@@ -539,3 +537,70 @@ transparent with all and with nothing checked too: it is never drawn, and that i
   (measured 2026-12-23 beside other programs; `--quality-view <directory>` prints it).
 - **Dragging a card** makes it weaker than it is and gives it its own strength back at the end.
 - The Feature Levels of §12 can join the list when they are built.
+
+## 16. One engine run per renderer (request 7)
+
+**Designed 2026-12-25, not built.** #404 waits for the Unreal part. A cell of a definition may say `run` only when a test ran with that
+renderer. The page then changes by itself, because `Tools/Write-RendererTable.py` makes it from the definitions.
+
+### What is open
+
+| Renderer | No answer yet | Answer from the code only, can be run |
+| --- | --- | --- |
+| Godot Compatibility | `depthFade`, `decals`, `renderTargets`, `renderTargetModels` | `movingTextures`, `proceduralMaterials` |
+| Unity URP | `fluids`, `gpuSurfaceMaterials` | `stillTextures`, `movingTextures` |
+| Unity Built-in | `depthFade` | none |
+| Unreal Forward | everything but `lights` | none |
+| Unreal Mobile | `cpuSprites`, `cpuModels`, `cpuRibbons`, `cpuMetaballs`, `vertexAnimations`, `stillTextures`, `movingTextures`, `proceduralMaterials`, `depthFade`, `decals`, `postProcess` | that GPU particles, fluids, scene depth and Render Targets are left out and the rest plays |
+
+Godot Forward+, Godot Mobile and Unreal Deferred have a test for every feature.
+
+### Godot and Unity: more renderers for tests that exist
+
+- **Godot:** `gl_compatibility` joins the list of `visual_decal_soft_smoke`, `procedural_resources_smoke` and `render_target_smoke` in
+  `smokes.json`. A smoke that checks what Compatibility does not draw expects the part to be left out and the rest to play; it does not skip.
+- **Unity:** `LiberaFluid2DModelsVerification`, `LiberaGpuRibbonMaterialVerification` and `LiberaProceduralVerification` get a `RunUrp`
+  as `LiberaPostProcessVerification` has one, on the URP asset of `LiberaVisualScene`. `LiberaVisualDecalSoftVerification` gets a run in the
+  Built-in pipeline for the soft sprites alone. There is no copy of a test: the scene and the numbers stay the same, only the pipeline differs.
+
+### Unreal: the same project, another start
+
+**No project of its own is needed.** This corrects the first plan. Both settings are read when the editor starts, and the command line can
+set them for one start (read in the source of 5.9, not run yet):
+
+| Renderer | Arguments of the editor | Why it works |
+| --- | --- | --- |
+| Forward | `-ini:Engine:[/Script/Engine.RendererSettings]:r.ForwardShading=1` | The command line is the last layer of the settings files. The Windows target platform takes Forward Shading from that same variable |
+| Mobile | `-featureleveles31` | In the editor it forces the feature level of the whole device to ES3_1, so every world that a test makes has the mobile renderer |
+
+Mobile runs with the engine's default, the mobile forward path. The mobile deferred path (`r.Mobile.ShadingPath=1`) is not a renderer of
+its own in the definition (§6), so it gets a run only when something is found that depends on it.
+
+- **One option in the runner:** `run-ue-tests.py --renderer forward|mobile`. It adds the arguments above and `-LiberaRenderer=<id>`.
+- **Never a green run in the wrong renderer.** A small test, `Libera.Runtime.RendererInUse`, compares `-LiberaRenderer` with what the
+  plugin reports, and the runner always adds it to the list. If a setting did not arrive, that test is red; without it the run would play in
+  Deferred and pass.
+- **The list of tests is the definition.** The runner reads the `check` of every cell of that renderer that says `run` in
+  `Editor/Assets/Engines/unreal.json`. So no second list has to follow it, and a cell cannot say `run` for a test that does not run there.
+  `EngineRendererTests` then accepts the three renderers for Unreal; today it knows Deferred only.
+- **What a test expects in Mobile** comes from `-LiberaRenderer`, not from the plugin's own answer, or a wrong answer would excuse
+  itself. `ScopeDraws` has GPU and CPU cells side by side: in Mobile the GPU cells must be black, the CPU cells lit, and the effect must play.
+  The tests that end with "a real SM5 GPU is required" are not in Mobile's list.
+- **Colours:** the first run prints the numbers. A limit is changed only for a difference that is explained, and never for Deferred.
+- **MSAA** is a reason to choose Forward, and the scene depth has several samples then. `SceneDepth` and `RenderTargets` run once more with
+  `r.AntiAliasingMethod=3`. If something fails there, the cell is `limited` with that reason.
+
+**When it runs.** Two suites, `unreal-forward` and `unreal-mobile`, use the same build and the same project as `unreal`. They run when they are
+named, before a release, and when a change touches `unreal.json` or the files that decide about the renderer. They do not run in every batch: each is a
+start of the editor, and Unreal has one slot on the machine. The first start of each compiles the engine's shaders for that renderer, which is
+long; the shader cache keeps them.
+
+### What happens with what the runs find
+
+- A feature that works: the cell says `run` with its test.
+- A small mistake of ours: repaired in the same request.
+- Anything bigger: the cell says `no` or `limited` with the reason, and the repair is an issue. Drawing Render Targets, distortion and scene
+  depth in Mobile would need its own hooks (`...Mobile_RenderThread`), so that is not part of this request.
+- The default Feature Levels of §12 are looked at again when the Unreal cells are known.
+
+**Order:** Godot, Unity, the Unreal runner with Forward, then Mobile. Each step is of use alone.
