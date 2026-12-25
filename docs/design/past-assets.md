@@ -129,6 +129,22 @@ CpuDroneShowBreak could not compile any more. It was frozen again from the sampl
 attribute. Every recorded particle count and position is the same as before. Only the counts of nodes and connections differ (the
 sample has frames and comments since #358), and the package size and hash.
 
+**Fluids read by name (2026-12-25, #455).** Decided by our recommendation on 2026-12-25, under the user's standing instruction of that
+day. The user has not looked at this single case and can object. Fluids and Flow Maps became ordinary Fields, which are read by name,
+so two files that use the old way were changed as text, each in its graph and in its one history entry:
+- FluidWind: the entry of `worldForces` in its Fluid 2D (Field `Air`, output `Force`, strength 1) became the parameter `pushedBy` = `Air`.
+- GpuFluidVelocity: `fields` of the GPU program (`velocity` and `density` of the fluid) went away, and the two Sample Field nodes became
+  World Field nodes that read `Fluid 2D smoke`.
+
+A comparison of all values found no other difference, and `expected.json` of both stayed as it was. There is no reader for the old form.
+It would be a second implementation of the same reading, kept for projects of a preview that was never released. What a person with
+such a project meets:
+- A project that never used it opens. Each texture was saved with an empty `flowMap`; empty members are passed over.
+- A project that used it does not open. The message names the node and the Field or Flow Map and says what to do: take it out in the version that
+  saved the project, save, then open the project here and choose the Field in **Pushed by** (a fluid), or read it with the **World Field**
+  node (a GPU particle; a Flow Map becomes a **Flow Map Field**).
+- `Tests/PastFluidFormTests.cs` holds these messages.
+
 **One Set Material Param card (2026-12-25, #361).** Decided by our recommendation, under the user's standing instruction of
 2026-12-25 that design questions are decided that way and listed for them. The user has not looked at this point themselves and can object.
 The four Set Material Param cards of one type each became one card with a **Type**, and there is no stand-in for the old ones, so

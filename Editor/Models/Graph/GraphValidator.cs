@@ -106,7 +106,7 @@ public static class GraphValidator
                 throw new InvalidDataException(node.Parameters
                     .Where(p => p?.Id == Services.Gpu.GpuParticleEditorService.ParameterId)
                     .Select(p => Services.Gpu.GpuParticleEditorService.OperatorProblem(p.Value)).FirstOrDefault(p => p is not null) is { } problem
-                        ? $"GPU Particle \"{node.Name}\" ({node.Id:D}): {problem}"
+                        ? $"{GpuParticleEditorService.Title(node.Kind, node.Name, node.Id)}: {problem}"
                         : "The GPU workspace parameter has an invalid type or authoring shape.");
             if (node.Parameters is { } parameters)
             {

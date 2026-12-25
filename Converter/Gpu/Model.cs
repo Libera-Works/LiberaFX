@@ -32,6 +32,8 @@ public sealed record GpuProgram
     public uint? Seed { get; init; }
     public List<AttributeDeclaration> Attributes { get; init; } = ParticleAbi.Attributes.ToList();
     public List<ResourceDeclaration> Resources { get; init; } = [];
+    /// <summary>Gone with #455; passed over when it is empty.</summary>
+    public System.Text.Json.JsonElement? Fields { init => PastFluidForms.RequireEmpty(value); }
     /// <summary>
     /// The effect's Field table (#82 W6-1), set when the effect is compiled: World Field reads lower
     /// to an index in it. Null while authoring (reads then index the Fields they use, in order).
@@ -62,6 +64,8 @@ public sealed record ResourceDeclaration
     public ResourceKind Kind { get; init; }
     public uint Width { get; init; }
     public uint Height { get; init; }
+    /// <summary>Until #455 every resource was saved with this member, most of them empty.</summary>
+    public System.Text.Json.JsonElement? FlowMap { init => PastFluidForms.RequireEmpty(value); }
 }
 public sealed record KernelGraph
 {

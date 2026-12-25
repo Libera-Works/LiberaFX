@@ -26,6 +26,7 @@ internal static class PastAssetTests
     public static void Run(string? folder, bool update)
     {
         var root = Resolve(folder, update);
+        if (!update) PastFluidFormTests.Run();
         var assets = Directory.GetDirectories(root).OrderBy(path => path, StringComparer.Ordinal).ToArray();
         if (assets.Length == 0) throw new InvalidOperationException($"No past assets under {root}.");
         var actualRoot = Path.Combine(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")!, "past-assets");

@@ -49,6 +49,8 @@ public sealed record Fluid2DSettings
     public float? SourceTemperature { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<Fluid2DForceNode>? Forces { get; init; }
+    /// <summary>Gone with #455; passed over when it is empty.</summary>
+    public JsonElement? WorldForces { init => PastFluidForms.RequireEmpty(value); }
     public float ColorR { get; init; } = 1;
     public float ColorG { get; init; } = 1;
     public float ColorB { get; init; } = 1;

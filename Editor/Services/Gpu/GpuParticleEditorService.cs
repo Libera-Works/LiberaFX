@@ -166,7 +166,7 @@ public static class GpuParticleEditorService
         ? ReadState(node.Parameters, node.Id, node.Definition.Kind) : throw new ArgumentException("Node is not a GPU Particle.");
 #endif
     public static GpuEditorState ReadState(GraphNodeSnapshot node) => IsGpu(node.Kind)
-        ? ReadState(node.Parameters, node.Id, node.Kind) : throw new ArgumentException("Node is not a GPU Particle.");
+        ? ReadState(node.Parameters, node.Id, node.Kind, node.Name) : throw new ArgumentException("Node is not a GPU Particle.");
     internal static GraphNodeSnapshot WithState(GraphNodeSnapshot node, GpuEditorState state) => node with
     {
         Parameters = [.. (node.Parameters ?? []).Where(p => p.Id != ParameterId), new(ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, Json))]
@@ -193,14 +193,17 @@ public static class GpuParticleEditorService
         Program = GpuSamples.CreateEmitter() with { Id = "gpu_" + id.ToString("N") },
         RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) }
     };
-    internal static GpuEditorState ReadState(IReadOnlyList<NodeParameterSnapshot>? parameters, Guid id, GraphNodeKind? kind = null)
+    /// <summary>The node for a message about its state.</summary>
+    internal static string Title(GraphNodeKind kind, string? name, Guid id) =>
+        (IsFluid3D(kind) ? "Fluid 3D" : IsFluid(kind) ? "Fluid 2D" : "GPU Particle") + (name is null ? $" {id:D}" : $" \"{name}\" ({id:D})");
+    internal static GpuEditorState ReadState(IReadOnlyList<NodeParameterSnapshot>? parameters, Guid id, GraphNodeKind? kind = null, string? name = null)
     {
         var value = parameters?.FirstOrDefault(p => p.Id == ParameterId)?.Value;
         if (value is null || value.Value.GetRawText() == "{}")
             return InitialState(id, kind ?? Kind);
         if (!IsStateValue(value.Value))
             throw new InvalidDataException(OperatorProblem(value.Value) is { } problem
-                ? $"GPU Particle {id:D}: {problem}" : "Invalid GPU workspace state.");
+                ? $"{Title(kind ?? Kind, name, id)}: {problem}" : "Invalid GPU workspace state.");
         return value.Value.Deserialize<GpuEditorState>(Json)!;
     }
 #if !LIBERAFX_CONVERTER
@@ -209,8 +212,9 @@ public static class GpuParticleEditorService
     public static GpuProgram ReadProgram(GraphNodeSnapshot node) => ReadState(node).Program;
 
     /// <summary>What a saved state has that cannot be read: the first GPU node with an unknown operator name (#294), or a Constraints
-    /// section, which became the Constraint cards of the particle's Connect (#469). Null when there is neither.</summary>
-    public static string? OperatorProblem(JsonElement state) =>
+    /// section, which became the Constraint cards of the particle's Connect (#469), or an old way to read a fluid (#455). Null when
+    /// there is none.</summary>
+    public static string? OperatorProblem(JsonElement state) => PastFluidForms.Problem(state) is { } past ? past :
         state.ValueKind != JsonValueKind.Object || !state.TryGetProperty("program", out var program) ? null
             : program.ValueKind == JsonValueKind.Object && program.TryGetProperty("constraints", out var constraints) && constraints.ValueKind == JsonValueKind.Object
                 ? "the project has the Constraints section of an older preview. A GPU particle now takes a Constraint card in its Connect: make the particle and its Constraint again."

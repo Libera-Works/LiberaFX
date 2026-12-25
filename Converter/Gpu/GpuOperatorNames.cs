@@ -28,10 +28,12 @@ public static class GpuOperatorNames
     private const string Prefix = GpuBuiltInPack.Id + "/";
     private const string EmitterShapes = " It is gone: choose a shape of the Attribute Graph at the Spawn step (Emit from Shape). Inside a kernel, use the " +
         "standard module Sphere Location, Box Location or Torus Location (a circle with Minor Radius 0).";
+    private const string FieldReads = " It is gone: read the Field, the fluid or the Flow Map by its name with the World Field node.";
     /// <summary>What to use in place of an operator that the built-in pack once had.</summary>
     private static readonly Dictionary<string, string> Removed = new(StringComparer.Ordinal)
     {
-        [Prefix + "EmitterBox"] = EmitterShapes, [Prefix + "EmitterSphere"] = EmitterShapes, [Prefix + "EmitterCircle"] = EmitterShapes // #192
+        [Prefix + "EmitterBox"] = EmitterShapes, [Prefix + "EmitterSphere"] = EmitterShapes, [Prefix + "EmitterCircle"] = EmitterShapes, // #192
+        [Prefix + "SampleField"] = FieldReads, [Prefix + "FieldInside"] = FieldReads, [Prefix + "SampleFlowMap"] = FieldReads // #455
     };
     /// <summary>Converts projects saved with bare names.</summary>
     public const string ConvertCommand = "python Tools/Convert-GpuOperatorNames.py <project or folder>";

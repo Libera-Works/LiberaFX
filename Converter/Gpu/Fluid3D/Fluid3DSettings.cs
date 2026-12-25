@@ -69,6 +69,8 @@ public sealed record Fluid3DLight
 
 public sealed record Fluid3DSettings
 {
+    /// <summary>Gone with #455; passed over when it is empty.</summary>
+    public JsonElement? WorldForces { init => PastFluidForms.RequireEmpty(value); }
     public int Version { get; init; } = 1;
     public Fluid3DModel Model { get; init; }
     public uint Width { get; init; } = 64;
