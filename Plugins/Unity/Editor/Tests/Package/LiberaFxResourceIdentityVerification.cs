@@ -827,9 +827,9 @@ namespace LiberaFx.Unity.Editor
                 }
             };
             var resolve = lookupType.GetMethod("ResolveRenderNode", InstanceFields, null,
-                new[] { typeof(LiberaFxRenderNodePayload), typeof(bool), typeof(bool) }, null);
+                new[] { typeof(LiberaFxRenderNodePayload), typeof(bool), typeof(bool), typeof(bool) }, null);
             Require(resolve != null, "Runtime binding lookup ResolveRenderNode method was not found.");
-            var preparedNode = resolve.Invoke(lookup, new object[] { node, false, false });
+            var preparedNode = resolve.Invoke(lookup, new object[] { node, false, false, false });
             Require(ReferenceEquals(lookupTypeField(preparedNode, "mesh").GetValue(preparedNode), mesh),
                 "Runtime lookup did not resolve the delivered model by the render_config opaque identity.");
             var renderAssets = (System.Collections.IDictionary)lookupTypeField(lookup, "renderAssets").GetValue(lookup);
