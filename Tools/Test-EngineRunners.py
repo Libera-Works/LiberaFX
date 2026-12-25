@@ -432,6 +432,21 @@ def unreal(root: Path) -> None:
               ('FAIL: the editor was stopped because the machine was nearly out of memory' in text) == bool(code_wanted),
               f'Unreal: {name}: {editors} editors, exit {code_wanted}: {len(bench.calls()) - before} {code} {text}')
         check((output / 'stopped-ue.log').is_file() and (output / 'stopped-ue.memory.csv').is_file(), f'Unreal: {name}: what the stopped editor wrote is kept')
+    # #391: another renderer, for one start. The test that it arrived always runs; without a filter, what the definition names does too.
+    bench.play([{'when': '.', 'out': unreal_log({'Libera.Runtime.RendererInUse': 'Success', 'Libera.A': 'Success'})}])
+    for renderer, setting in (('forward', '-ini:Engine:[/Script/Engine.RendererSettings]:r.ForwardShading=1'), ('mobile', '-LiberaRenderer=mobile')):
+        code, text = bench.run(*arguments, '--renderer', renderer, '--filter', 'Libera.A')
+        words = bench.calls()[-1]['words']
+        check(code == 0 and setting in words and f'-LiberaRenderer={renderer}' in words and
+              words[-1] == '-ExecCmds=Automation RunTests Libera.Runtime.RendererInUse+Libera.A; Quit', f'Unreal: {renderer} is asked for and checked: {words}')
+    check('-game' not in bench.calls()[-1]['words'], 'Unreal: mobile is shown by the editor')
+    bench.run(*arguments, '--renderer', 'mobile', '--game', '--filter', 'Libera.A')
+    check({'-game', '-featureleveles31', '-LiberaRenderer=mobile'} <= set(bench.calls()[-1]['words']), 'Unreal: --game limits the device')
+    code, text = bench.run(*arguments, '--renderer', 'mobile', '--game', '--filter', 'Libera.A+Libera.EditorOnly')
+    check(code == 1 and 'no test ran for the name Libera.EditorOnly.' in text, f'Unreal: a named test that the game does not have fails the run: {text}')
+    bench.run(*arguments, '--renderer', 'forward')
+    check('Automation RunTests Libera.Runtime.RendererInUse' in bench.calls()[-1]['words'][-1] and 'StartsWith' not in bench.calls()[-1]['words'][-1],
+          'Unreal: without a filter the definition gives the tests')
     bench.play([{'when': '.', 'silent': True}])
     code, text = bench.run(*arguments, '--filter', 'Libera.A')
     check(code == 1 and 'never started its tests' in text, f'Unreal: an editor that writes no log is not judged by the last one: {text}')

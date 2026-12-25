@@ -1,6 +1,6 @@
 # Target renderers: what cannot be drawn is grey (#391)
 
-Status: design, 2026-12-23. Requests 1 to 5 and 11 of §10 are built. The questions for the user are in §11.
+Status: design, 2026-12-23. Requests 1 to 5, 7 and 11 of §10 are built. The questions for the user are in §11.
 
 A project checks the renderers its game uses: Unreal Deferred, Forward or Mobile, Unity URP or Built-in, Godot Forward+, Mobile or
 Compatibility. A node that one of them cannot draw is grey in the graph, and so is every node that contains it. The reason is on the
@@ -107,8 +107,8 @@ GPU particles whose operations live only inside a program, not as graph nodes, a
 
 ## 5. The table
 
-This is the state of 2026-12-23. The engine definitions are ahead of it, and the page about the engine differences is made from them. The
-cells that are still open are in §16.
+The table is the state of 2026-12-23, before the runs of §16, and shows why they were needed. The engine definitions are ahead of it: every
+cell that had a **?** has its answer there, and the page about the engine differences is made from them.
 
 ✓ yes, △ limited, ✗ no, ? not known. **r** = run in the engine, **c** = read in the code. Unity HDRP is not listed (§11, question 4).
 
@@ -133,8 +133,8 @@ cells that are still open are in §16.
 | `distortion` | ✓ r | ? | ✗ c (14) | ✓ r (8) | ✓ r | ✓ r | ✗ r | ✗ c |
 
 1. `real_graphics_render_smoke` draws a CPU sprite, a ribbon and models there. That is not a comparison of every picture.
-2. The runtime refuses below Shader Model 5 (`LiberaGpuEffectRuntime.cpp`), and the effect fails. A phone that offers SM5 is not covered
-   by this cell.
+2. The plugin leaves the part out below Shader Model 5 and the rest plays (§16); before, the whole effect failed. A phone that offers SM5
+   is not covered by this cell.
 3. The part is left out and the rest plays (`compatibility_smoke`). For a material on a GPU surface this follows from the missing particles.
 4. Drawn after tone mapping; the 2D surface is not hidden behind objects.
 5. From the file that the import makes (`texture_assets_smoke` plays an effect in a Compatibility project).
@@ -148,18 +148,18 @@ cells that are still open are in §16.
 11. Unity Built-in and Godot: the bloom change has no effect.
 12. Signed values and the depth test need Forward+.
 13. Our decals are the engine's decal component with a material that sets Base Color and Opacity. What Forward and Mobile do with it is
-    the engine's matter and depends on the project's DBuffer setting. To be run.
+    the engine's matter and depends on the project's DBuffer setting. It was run since: they show in both (§16).
 14. Our plugin takes the scene depth in `PostRenderBasePassDeferred_RenderThread` and draws the slots and the distortion in
     `PrePostProcessPass_RenderThread`. Unreal's mobile renderer calls neither; it has hooks of its own (`…Mobile_RenderThread`), which we
-    do not implement. Both are called by the desktop renderer with Forward Shading too, so Forward stays `?`, not `✗`. Most Post Process
-    values go through the view's own settings, so that cell stays `?`.
+    do not implement. Both are called by the desktop renderer with Forward Shading too, and everything works there. Most Post Process
+    values go through the view's own settings, so Mobile shows them; only the radial blur needs our pass.
 15. Stage 1 of the Light Renderer ([light-renderer.md](light-renderer.md)): Godot makes a Fake Light as an engine light; Unity and
     Unreal leave the card out. Each later stage changes its cells.
 16. A Godot decal runs no shader, and Godot copies a decal's textures into an 8-bit atlas when they are set. A texture that a compute
     shader writes is not copied again. The player leaves the fluid's texture out and warns once (#428).
 
-**What the table shows:** Unreal Forward and Mobile are almost entirely unknown: no test was found that runs with them. Checking them says
-little until the tests have run there once. Each `r` names its test in the definition file.
+**What the table shows:** Unreal Forward and Mobile were almost entirely unknown: no test ran with them. Each `r` names its test in the
+definition file.
 
 **What our own code reads of the scene** (searched in the code, the shaders and the expressions inside the shipped Unreal materials,
 2026-12-23): scene depth and scene colour, in all three engines. Nothing reads the GBuffer: no normals, base colour, roughness or custom
@@ -371,8 +371,8 @@ is refused in both files, with the three meanings in the message.
 | Renderer | Level | Why |
 | --- | :-: | --- |
 | Unreal Deferred | 3 | Draws everything that we have |
-| Unreal Forward | 3 | The same shader model, compute included, and nothing of ours reads the GBuffer. Not run yet (request 7) |
-| Unreal Mobile | 1 | Our GPU particles, fluids and Render Targets are not drawn there today. It moves to 2 if that is closed |
+| Unreal Forward | 3 | The same shader model, compute included, and nothing of ours reads the GBuffer. Every test that its definition names passes there (§16) |
+| Unreal Mobile | 1 | GPU particles, fluids, Render Targets and moving textures are not drawn there. It moves to 2 if that is closed |
 | Unity URP | 3 | Draws everything that was tried |
 | Unity Built-in | 2 | GPU particles and fluids, but no decals |
 | Godot Forward+ | 3 | Draws everything that we have |
@@ -441,14 +441,14 @@ page's list of required calls names it. (d) Live preview sends the id in its hel
 
 ### What "off" means when the effect starts
 
-A moving texture in Compatibility stops the whole effect today, before anything is drawn. So it is not enough to hide the row. **Core
+A moving texture in Compatibility or in Unreal's Mobile stops the whole effect today, before anything is drawn. So it is not enough to hide the row. **Core
 leaves the draws of such rows out of the description** that the engines prepare from (`libera_render_describe` gets the Feature Level). An
 engine then never sees them, and materials, textures and meshes that only they use are not made. For the procedural resources the compiler
 writes the levels at which nothing uses one (`"offAt"` on the resource); one that nothing names stays.
 
 A GPU Particle keeps its renderer, because every program has exactly one: Core gives a plain sprite without any resource, whose entry no
-tier draws. Its ribbons are left out. Where a renderer cannot run GPU particles, the plugin leaves a program out that draws nothing.
-The same holds there for a fluid that is off, and for a draw that would show its texture.
+tier draws. Its ribbons are left out. Where a renderer cannot run GPU particles and fluids, the plugin leaves all of them out, and
+the draws that show a fluid's texture. The rest plays. It warns once per effect, but not for what is off there.
 
 - **Hide:** the CPU simulation goes on, as at a tier, because Signals, Fields and events may depend on it.
 - **Stop:** the simulation stops too, and a Spawnable Group does not spawn.
@@ -540,10 +540,10 @@ transparent with all and with nothing checked too: it is never drawn, and that i
 
 ## 16. One engine run per renderer (request 7)
 
-**Designed 2026-12-25, not built.** #404 waits for the Unreal part. A cell of a definition may say `run` only when a test ran with that
+**Built 2026-12-26.** #404 waited for the Unreal part. A cell of a definition may say `run` only when a test ran with that
 renderer. The page then changes by itself, because `Tools/Write-RendererTable.py` makes it from the definitions.
 
-### What is open
+### What was open
 
 | Renderer | No answer yet | Answer from the code only, can be run |
 | --- | --- | --- |
@@ -565,35 +565,52 @@ Godot Forward+, Godot Mobile and Unreal Deferred have a test for every feature.
 
 ### Unreal: the same project, another start
 
-**No project of its own is needed.** This corrects the first plan. Both settings are read when the editor starts, and the command line can
-set them for one start (read in the source of 5.9, not run yet):
+**No project of its own is needed.** Forward is a setting that the command line can set for one start. For Mobile the design was wrong:
+`-featureleveles31` does not start the editor of 5.9 ("A Feature Level 5 video card is required to run the editor"). It starts a game. So
+Mobile has two runs:
 
-| Renderer | Arguments of the editor | Why it works |
+| Run | How it starts | What it shows |
 | --- | --- | --- |
 | Forward | `-ini:Engine:[/Script/Engine.RendererSettings]:r.ForwardShading=1` | The command line is the last layer of the settings files. The Windows target platform takes Forward Shading from that same variable |
-| Mobile | `-featureleveles31` | In the editor it forces the feature level of the whole device to ES3_1, so every world that a test makes has the mobile renderer |
+| Mobile, pictures | `--renderer mobile`: the tests switch the editor's preview to ES3_1 (`LiberaTestRendererStart.cpp`) and give every new world that level | The mobile renderer with all tests, also those of the editor module. The device below it can do more, so a compute shader that should not run would run |
+| Mobile, device | `--renderer mobile --game`: `-game -featureleveles31` | A device limited to ES3_1: a shader that is not made for it stops the game. Only tests with `ClientContext`, and none of the editor module |
 
 Mobile runs with the engine's default, the mobile forward path. The mobile deferred path (`r.Mobile.ShadingPath=1`) is not a renderer of
 its own in the definition (§6), so it gets a run only when something is found that depends on it.
 
 - **One option in the runner:** `run-ue-tests.py --renderer forward|mobile`. It adds the arguments above and `-LiberaRenderer=<id>`.
+- **A named test that did not run fails the run.** Unreal says nothing about it when it finds others: a game does not have the tests
+  without `ClientContext`, and a run with the renderer check alone was green.
 - **Never a green run in the wrong renderer.** A small test, `Libera.Runtime.RendererInUse`, compares `-LiberaRenderer` with what the
   plugin reports, and the runner always adds it to the list. If a setting did not arrive, that test is red; without it the run would play in
   Deferred and pass.
 - **The list of tests is the definition.** The runner reads the `check` of every cell of that renderer that says `run` in
   `Editor/Assets/Engines/unreal.json`. So no second list has to follow it, and a cell cannot say `run` for a test that does not run there.
-  `EngineRendererTests` then accepts the three renderers for Unreal; today it knows Deferred only.
+  `EngineRendererTests` accepts the three renderers for Unreal.
 - **What a test expects in Mobile** comes from `-LiberaRenderer`, not from the plugin's own answer, or a wrong answer would excuse
   itself. `ScopeDraws` has GPU and CPU cells side by side: in Mobile the GPU cells must be black, the CPU cells lit, and the effect must play.
   The tests that end with "a real SM5 GPU is required" are not in Mobile's list.
+- **Shaders of the preview** are compiled when something is drawn first, so a picture in Mobile is taken twice.
 - **Colours:** the first run prints the numbers. A limit is changed only for a difference that is explained, and never for Deferred.
 - **MSAA** is a reason to choose Forward, and the scene depth has several samples then. `SceneDepth` and `RenderTargets` run once more with
   `r.AntiAliasingMethod=3`. If something fails there, the cell is `limited` with that reason.
 
 **When it runs.** Two suites, `unreal-forward` and `unreal-mobile`, use the same build and the same project as `unreal`. They run when they are
 named, before a release, and when a change touches `unreal.json` or the files that decide about the renderer. They do not run in every batch: each is a
-start of the editor, and Unreal has one slot on the machine. The first start of each compiles the engine's shaders for that renderer, which is
-long; the shader cache keeps them.
+start of the editor, and Unreal has one slot on the machine. `unreal-mobile` makes both Mobile runs. The first start of each compiles the
+engine's shaders for that renderer, which is long; the shader cache keeps them.
+
+### What the runs found
+
+- **Forward** shows everything that Deferred does. `ScopeDraws`, `SceneDepth` and `RenderTargets` pass with MSAA too; the edges of the picture show that it was on.
+- **A CPU sprite stopped a game on an ES3_1 device.** Its Render Graph runs as a compute shader that is made for SM5 only. The CPU runs it
+  now below SM5, as in Godot's Compatibility. Only the run on the device showed it; the preview drew the sprite.
+- **A Procedural Texture that is made while the game runs** has the same limit. Below SM5 an effect with one does not start and says why, as in
+  Compatibility. The file that the import makes plays, so a texture that stays the same works.
+- **GPU particles and fluids** failed the whole effect. They are left out now, with one warning for each effect (§12).
+- **The plugin asks the world, not the device**, so the editor's mobile preview shows what the game shows.
+- **Decals and soft particles** work in Mobile, and every Post Process value but the radial blur.
+- **Not run:** a phone, and Vulkan or Metal.
 
 ### What happens with what the runs find
 

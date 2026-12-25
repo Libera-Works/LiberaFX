@@ -34,6 +34,7 @@ internal static class TargetRendererTests
             SavedList(root);
             NewAndExistingProjects(root);
             Interface(root, captureDirectory);
+            FeaturesNobodyChecked();
         }
         finally
         {
@@ -100,6 +101,39 @@ internal static class TargetRendererTests
         Require(profiles.SaveTargetRenderers(profiles.Active.Id, _ => []) && profiles.ReloadProjectSettings() && TargetRenderers.Current.Count == 0, "unchecking everything did not stay.");
     }
 
+    // An engine of one's own that says nothing about most features. Ours have an answer for all of them since each has run in an engine (#391).
+    private static void FeaturesNobodyChecked()
+    {
+        var file = Path.Combine(AppDataDirectory.Root, "LiberaFx", "Engines", "kiln.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        try
+        {
+            File.WriteAllText(file, """
+                { "id": "Kiln", "displayName": "Kiln", "fileSuffix": "kiln", "bindingFormat": "kiln.v1",
+                  "coordinates": { "axes": [1, 2, 3], "unitsPerMetre": 1 },
+                  "renderers": [ { "id": "clay", "name": "Clay", "engineName": "CLAY", "featureLevel": 1, "features": { "cpuSprites": { "is": "yes", "from": "run" } } } ] }
+                """);
+            EngineTargets.Reset();
+            var open = TargetRenderers.Choices([]).Single(choice => choice.Id == "Kiln/clay").NotChecked;
+            Require(open.Count == EngineFeatures.All.Count - 1, $"{open.Count} features of Kiln are not checked, expected all but one.");
+            var model = new MainViewModel();
+            Require(One(McpRenderers(model), "Kiln/clay").GetProperty("notChecked").GetArrayLength() == open.Count, "MCP does not say what nobody checked.");
+            var window = new SettingsWindow { DataContext = model };
+            window.SelectPage("TargetRenderersTab");
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            var told = LocalizationService.Shared.Get("TargetRenderers.Settings.NotChecked", open.Count, EngineFeatures.All.Count);
+            Require(window.FindControl<StackPanel>("TargetRendererRows")!.GetVisualDescendants().OfType<TextBlock>().Any(item => item.Text == told),
+                "the number of features that nobody checked is not shown.");
+            window.Close();
+        }
+        finally
+        {
+            File.Delete(file);
+            EngineTargets.Reset();
+        }
+    }
+
     private static void Interface(string root, string? captureDirectory)
     {
         var model = new MainViewModel();
@@ -136,8 +170,6 @@ internal static class TargetRendererTests
             Require(Boxes().Length == EngineTargets.Definitions.Sum(engine => engine.Renderers!.Count) + 1 && Boxes().Single(box => box.IsChecked == true).Tag is "Atelier/tuna",
                 "every renderer has a box, and one that is not installed is shown.");
             Require(Shown().Contains(text.Get("TargetRenderers.Settings.NotInstalled")), "it does not say that it is not installed.");
-            var mobile = TargetRenderers.Choices([]).Single(choice => choice.Id == "Unreal/mobile");
-            Require(mobile.NotChecked.Count > 0 && Shown().Contains(text.Get("TargetRenderers.Settings.NotChecked", mobile.NotChecked.Count, EngineFeatures.All.Count)), "the number of features that nobody checked is not shown.");
             Require(Shown().Count(item => item == text.Get("EngineNote.compatibilityFallback")) == 2, "the note about the fallback is not beside its two renderers.");
             Require(Card() == text.Get("TargetRenderers.Card.OtherEngines"), "the card must say that nothing is checked for its engines: " + Card());
 
@@ -204,19 +236,21 @@ internal static class TargetRendererTests
         }
     }
 
+    private static JsonElement McpRenderers(MainViewModel model, string? list = null)
+    {
+        var task = TargetRendererMcpTools.Renderers(model, list);
+        while (!task.IsCompleted) Dispatcher.UIThread.RunJobs();
+        return JsonDocument.Parse(task.GetAwaiter().GetResult()).RootElement.GetProperty("renderers");
+    }
+
+    private static JsonElement One(JsonElement list, string id) => list.EnumerateArray().Single(item => item.GetProperty("id").GetString() == id);
+
     private static void Mcp(MainViewModel model, Func<string[]> saved)
     {
-        static T Wait<T>(Task<T> task)
-        {
-            while (!task.IsCompleted) Dispatcher.UIThread.RunJobs();
-            return task.GetAwaiter().GetResult();
-        }
-        JsonElement Call(string? list = null) => JsonDocument.Parse(Wait(TargetRendererMcpTools.Renderers(model, list))).RootElement.GetProperty("renderers");
-        JsonElement One(JsonElement list, string id) => list.EnumerateArray().Single(item => item.GetProperty("id").GetString() == id);
+        JsonElement Call(string? list = null) => McpRenderers(model, list);
         var compatibility = One(Call(), "Godot/compatibility");
         Require(compatibility.GetProperty("used").GetBoolean() && compatibility.GetProperty("installed").GetBoolean() &&
             compatibility.GetProperty("features").GetProperty("gpuParticles").GetString()!.StartsWith("no", StringComparison.Ordinal), "MCP does not say what a renderer can draw: " + compatibility);
-        Require(One(Call(), "Unreal/mobile").GetProperty("notChecked").GetArrayLength() > 0, "MCP does not say what nobody checked.");
         Require(!One(Call("Unity/urp, Unreal/mobile"), "Godot/compatibility").GetProperty("used").GetBoolean() && saved().SequenceEqual(["Unity/urp", "Unreal/mobile"]), "MCP does not save the list.");
         var moved = One(Call("Unity/urp=1, Unreal/mobile"), "Unity/urp");
         Require(moved.GetProperty("featureLevel").GetInt32() == 1 && moved.GetProperty("defaultFeatureLevel").GetInt32() == 3 && One(Call("Unity/urp"), "Unity/urp").GetProperty("featureLevel").GetInt32() == 1, "MCP does not set a level, or a list without one loses it.");

@@ -79,7 +79,7 @@ internal static class EngineRendererTests
             "godot" => smokes.TryGetProperty(test, out var smoke) ? [.. Names(smoke, "renderers"), .. Names(smoke, "projectRenderers")] : null,
             "unity" => verifications.TryGetProperty(test, out var entry)
                 ? Names(entry, "pipelines").ToArray() is { Length: > 0 } pipelines ? pipelines : ["builtin"] : null,
-            "unreal" => unreal.Contains($"\"{test}\"", StringComparison.Ordinal) ? ["deferred"] : null, // the test project's renderer
+            "unreal" => unreal.Contains($"\"{test}\"", StringComparison.Ordinal) ? ["deferred", "forward", "mobile"] : null, // run-ue-tests.py --renderer runs the tests that the definition names
             _ => null
         };
 

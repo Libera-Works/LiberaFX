@@ -83,28 +83,28 @@ handled, so it is not grey for that renderer either.
 | Feature | Unreal Engine Deferred | Unreal Engine Forward | Unreal Engine Mobile | Unity URP | Unity Built-in | Godot Forward+ | Godot Mobile | Godot Compatibility |
 | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
 | LIBERA FX Feature Level (1 minimal, 2 reduced, 3 full) | 3 | 3 | 1 | 3 | 2 | 3 | 2 | 1 |
-| [CPU sprites](cpu-particles.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |
-| [CPU models](cpu-particles.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |
-| [Vertex Animation](vertex-animation.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |
-| [CPU ribbons](ribbon-renderer.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |
-| [CPU metaballs](render-graph.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |
-| [GPU particles](gpu-particles.md) | ✓ | ? | ✗\* (1) | ✓ | ✓ | ✓ | ✓ | ✗ |
-| [Engine Material on a GPU metaball or GPU ribbon](engine-integration.md#engine-materials) | ✓ | ? | ✗\* (1) | ? | ✓ | △ (2) | △ (2) | ✗\* |
-| [Fluids](fluid.md) | △ (3) | ? | ✗\* (1) | ? | ✓ | ✓ | ✓ | ✗ |
-| [Procedural Texture that stays the same](procedural-resources.md) | ✓ | ? | ? | ✓\* | ✓ | ✓ | ✓ | ✓ (4) |
-| [Procedural Texture that moves](procedural-resources.md) | ✓ | ? | ? | ✓\* | ✓ | ✓ | ✓ | ✗\* (5) |
-| [Procedural Material](procedural-resources.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓\* |
-| [Soft particles (Depth Fade)](procedural-resources.md#soft-particles) | ✓ | ? | ? | ✓ (6) | ? | ✓ | ✓ | ? |
-| [Decals](decal-renderer.md) | △ (7) | ? | ? | △ (8) | ✗\* (9) | △ (10) | △ (10) | ? |
-| [Fluid texture in a decal's material](decal-renderer.md#material) | ✓ | ? | ✗\* (1) | ✓ | ✗\* (9) | ✗ (11) | ✗ (11) | ✗\* (11) |
+| [CPU sprites](cpu-particles.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| [CPU models](cpu-particles.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| [Vertex Animation](vertex-animation.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| [CPU ribbons](ribbon-renderer.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| [CPU metaballs](render-graph.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| [GPU particles](gpu-particles.md) | ✓ | ✓ | ✗ (1) | ✓ | ✓ | ✓ | ✓ | ✗ |
+| [Engine Material on a GPU metaball or GPU ribbon](engine-integration.md#engine-materials) | ✓ | ✓ | ✗\* (1) | ✓ | ✓ | △ (2) | △ (2) | ✗\* |
+| [Fluids](fluid.md) | △ (3) | △ (3) | ✗ (1) | ✓ | ✓ | ✓ | ✓ | ✗ |
+| [Procedural Texture that stays the same](procedural-resources.md) | ✓ | ✓ | ✓ (4) | ✓ | ✓ | ✓ | ✓ | ✓ (4) |
+| [Procedural Texture that moves](procedural-resources.md) | ✓ | ✓ | ✗ (5) | ✓ | ✓ | ✓ | ✓ | ✗ (5) |
+| [Procedural Material](procedural-resources.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| [Soft particles (Depth Fade)](procedural-resources.md#soft-particles) | ✓ | ✓ | ✓ | ✓ (6) | ✓ | ✓ | ✓ | ✓ |
+| [Decals](decal-renderer.md) | △ (7) | △ (7) | △ (7) | △ (8) | ✗\* (9) | △ (10) | △ (10) | △ (10) |
+| [Fluid texture in a decal's material](decal-renderer.md#material) | ✓ | ✓ | ✗\* (1) | ✓ | ✗\* (9) | ✗ (11) | ✗ (11) | ✗\* (11) |
 | [Lights](light-renderer.md) | ✗\* (12) | ✗\* (12) | ✗\* (12) | ✗\* (12) | ✗\* (12) | ✓ | △ (13) | △ (14) |
-| [Scene Depth collision](fields.md#collide-with-the-scene-scene-depth) | ✓ | ? | ✗\* | ✓ | ✓ | ✓ | ✓ | ✗\* |
-| [Post Process](engine-integration.md#post-process) | ✓ | ? | ? | ✓ (15) | ✓ | ✓ | △ (16) | ✗\* |
-| [Render Target: sprites](render-targets.md) | ✓ | ? | ✗\* | ✓ (15) | ✓ | ✓ | ✓ | ? |
-| [Render Target: models, ribbons and metaballs](render-targets.md) | △ (17) | ? | ✗\* | ✓ (15) | ✓ | ✓ | △ (18) | ? |
-| [Distortion](render-targets.md) | ✓ | ? | ✗\* | ✓ (15) | ✓ | ✓ | ✓ | ✗\* |
+| [Scene Depth collision](fields.md#collide-with-the-scene-scene-depth) | ✓ | ✓ | ✗\* | ✓ | ✓ | ✓ | ✓ | ✗\* |
+| [Post Process](engine-integration.md#post-process) | ✓ | ✓ | ✓ | ✓ (15) | ✓ | ✓ | △ (16) | ✗\* |
+| [Render Target: sprites](render-targets.md) | ✓ | ✓ | ✗\* | ✓ (15) | ✓ | ✓ | ✓ | ✗ |
+| [Render Target: models, ribbons and metaballs](render-targets.md) | △ (17) | △ (17) | ✗\* | ✓ (15) | ✓ | ✓ | △ (18) | ✗ |
+| [Distortion](render-targets.md) | ✓ | ✓ | ✗\* | ✓ (15) | ✓ | ✓ | ✓ | ✗ |
 
-1. Needs Shader Model 5. The whole effect does not start.
+1. Needs Shader Model 5.
 2. The material must be a shader that includes libera_metaball.gdshaderinc. Any other material gets the built-in look.
 3. The 2D surface is not hidden behind objects and not sorted with other transparent objects.
 4. Plays from the picture file that the import makes.
@@ -225,14 +225,20 @@ table, look there.
   after the scene and its motion blur, before bloom, exposure and tone mapping.
   In views without post processing, and where Unreal's mobile renderer runs with
   Shader Model 5 (not tested), they are laid on the finished picture instead:
-  no exposure, bloom or tone curve. Below Shader Model 5 GPU effects do not
-  start. GPU ribbons without a material follow the same rules.
+  no exposure, bloom or tone curve. Below Shader Model 5 fluids are left out. GPU ribbons without a material follow the same rules.
   [Exposure compensation](fluid.md#exposure-compensation) takes the exposure out
   again; it changes the picture in Unreal, and in Unity
   with URP (Post Exposure). For materials see
   [Exposure compensation](procedural-resources.md#exposure-compensation). The 2D surface is not hidden behind scene objects and is
   not sorted with other transparent objects; Unity and Godot draw it as a
   scene mesh. The 3D volume is not hidden behind objects in any engine.
+* **Mobile renderer, Unreal:** below Shader Model 5 GPU particles, fluids and
+  what shows a fluid's texture are left out, and the other parts of the effect
+  play. The game warns once for each effect. Render Targets, distortion, Scene
+  Depth and the radial blur do not work there either. An effect with a
+  Procedural Texture that no file shows does not start there. The editor's
+  preview of the mobile renderer shows the same. We test it on a Windows
+  computer, not on a phone.
 * **Compatibility renderer, Godot:** use Forward+ or Mobile. In Compatibility GPU
   particles, fluids and what shows a fluid's texture are left out, Scene Depth
   cannot be captured, and the other parts of the effect play. For headless runs see

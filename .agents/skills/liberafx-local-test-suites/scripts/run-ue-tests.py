@@ -2,7 +2,7 @@
 
   python run-ue-tests.py --project <project>.uproject --fixtures <regen-fixtures output> --output <work folder>
       [--engine <Unreal folder>] [--filter StartsWith:Libera] [--debug-preview engine|text]
-      [--timings | --not-timing]
+      [--timings | --not-timing] [--renderer forward|mobile [--game]]
       [-- <more editor arguments>]
 
 The default filter "StartsWith:Libera" (Unreal appends the dot) is every product test, Libera.*. A plain filter is a
@@ -10,6 +10,10 @@ case-insensitive substring match, so a bare "Libera" also picked up the manual L
 plugin is junctioned in) and unrelated engine tests whose names contain "deliberate".
 The timing tests play a few frames of every case in a normal run, for their checks. --timings (or a filter that names Benchmark)
 gives their full timings, in ms per frame, under the measuring lock.
+--renderer starts the same project with another renderer (docs/design/target-renderers.md section 16). Without --filter its tests are
+those that the definition of Unreal names for that renderer, and the test that the renderer has arrived always runs with them.
+For mobile the editor only shows that renderer (its Preview Rendering Level), on a device that can do more. --game starts a game instead, on a
+device that is limited to ES3.1; only a test that also has the flag ClientContext runs there, and none of the editor module.
 Exit code 0 only when the log shows every matched test completed, none failed and the editor did not crash
 (Tools/liberatools/ue_automation_log.py), so Select-Tests and batch runs cannot pass a crashed run.
 The editor's memory is watched (Tools/liberatools/memory_watch.py): the peak and its test are printed, the curve is in
@@ -17,6 +21,7 @@ The editor's memory is watched (Tools/liberatools/memory_watch.py): the peak and
 that memory, the run waits for enough of it and starts once more; a second stop fails."""
 import argparse
 import dataclasses
+import json
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -103,6 +108,14 @@ REPOSITORY = {
 }
 # What --timings runs without a --filter.
 TIMING_TESTS = 'Libera.Runtime.GpuPoolScope.Timings+Libera.Runtime.GpuChildren.Timings+Libera.Runtime.Benchmark.PerView+Libera.Runtime.Benchmark.MaterialParameters'
+# #391: what starts the editor with another renderer than the project's. For mobile the plugin's tests switch the editor's preview
+# themselves, by -LiberaRenderer (LiberaTestRendererStart.cpp): the editor refuses to start on a device below Shader Model 5.
+RENDERERS = {
+    'forward': ['-ini:Engine:[/Script/Engine.RendererSettings]:r.ForwardShading=1'],
+    'mobile': [],
+}
+GAME = ['-game', '-featureleveles31']
+RENDERER_IN_USE = 'Libera.Runtime.RendererInUse'
 # Where tests write, in the work folder.
 OUTPUTS = {
     'LiberaRealRenderOutput': 'rr',
@@ -120,6 +133,13 @@ class Run:
     ended: Exit
     outcome: ue_automation_log.Outcome
     memory: memory_watch.MemoryWatch
+
+
+def renderer_tests(renderer: str) -> list[str]:
+    """The tests that the definition of Unreal names for what it says about this renderer."""
+    definition = json.loads((Path(__file__).resolve().parents[4] / 'Editor/Assets/Engines/unreal.json').read_text(encoding='utf-8'))
+    features = next(entry for entry in definition['renderers'] if entry['id'] == renderer).get('features', {})
+    return sorted({cell['check'].partition(':')[2] for cell in features.values() if cell.get('from') == 'run'})
 
 
 def editor_arguments(options: argparse.Namespace) -> list[str]:
@@ -192,7 +212,7 @@ def no_graphics_run(options: argparse.Namespace, first: Run) -> list[Run]:
     return [run_editor(options, '+'.join(tests), options.output / 'ue-no-graphics.log', ['-nullrhi'])] if tests else []
 
 
-def report(run: Run, main_run: bool) -> list[str]:
+def report(run: Run, main_run: bool, options: argparse.Namespace) -> list[str]:
     """Prints what the run did and returns what is wrong with it."""
     outcome = run.outcome
     print(f"Success: {outcome.passed} of {outcome.requested if outcome.requested >= 0 else '?'} ({run.log.name})")
@@ -214,6 +234,10 @@ def report(run: Run, main_run: bool) -> list[str]:
         problems.insert(0, f'the editor {crash}')
     if run.ended.why:
         problems.insert(0, f'the editor was {run.ended.why}')
+    # #391: Unreal says nothing about a name that it does not find among others, for example a test without ClientContext in a game.
+    if main_run and options.renderer and not options.filter.startswith('StartsWith'):
+        problems += [f'no test ran for the name {name}.' for name in options.filter.split('+')
+                     if not any(name.lower() in test.lower() for test in outcome.completed)]
     return [f'{problem} (log: {run.log})' for problem in problems]
 
 
@@ -244,7 +268,7 @@ def run_all(options: argparse.Namespace) -> int:
             *once_more_after_a_stop(options, lambda: no_graphics_run(options, first))]
     failed = [test for run in runs for test in [*run.outcome.failed, run.outcome.crash_test] if test]
     test_captures.complete_all(options.capture_name, failed)
-    problems = [problem for run in runs for problem in report(run, run is first)]
+    problems = [problem for run in runs for problem in report(run, run is first, options)]
     for problem in problems:
         print(f'FAIL: {problem}')
     return 1 if problems else 0
@@ -268,12 +292,19 @@ def main() -> int:
     parser.add_argument('--not-timing', action='store_true', help='a Benchmark test without the measuring lock')
     # Without it the timing tests play a few frames of every case, for their checks, and print no milliseconds.
     parser.add_argument('--timings', action='store_true', help='full timings (steady state, ms per frame), under the measuring lock')
+    parser.add_argument('--renderer', choices=sorted(RENDERERS), help="another renderer than the project's, for this start")
+    parser.add_argument('--game', action='store_true', help='with --renderer mobile: a game on a device of ES3.1, not the editor')
     options = parser.parse_args(words[:cut])
+    if options.game and options.renderer != 'mobile':
+        parser.error('--game goes with --renderer mobile')
     if options.timings and options.not_timing:
         parser.error('--timings and --not-timing exclude each other')
+    if options.renderer:
+        tests = [options.filter] if options.filter else renderer_tests(options.renderer)
+        options.filter = '+'.join(dict.fromkeys([RENDERER_IN_USE, *tests]))
     options.filter = options.filter or (TIMING_TESTS if options.timings else 'StartsWith:Libera')
     options.timings = options.timings or 'benchmark' in options.filter.lower() and not options.not_timing
-    options.extra = [*(['-LiberaTimings'] if options.timings else []), *words[cut + 1:]]
+    options.extra = [*(RENDERERS[options.renderer] + [f'-LiberaRenderer={options.renderer}', '-LiberaShaderCompileTimeout=1500'] if options.renderer else []), *(GAME if options.game else []), *(['-LiberaTimings'] if options.timings else []), *words[cut + 1:]]
     engine_run.open_output()
     crash_dialogs.disable_crash_dialogs()   # a crashed engine exits at once instead of waiting on the Windows crash dialog
     locks = engine_lock.EngineLocks()

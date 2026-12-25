@@ -282,6 +282,38 @@
         { "run": ["{python}", "Tools/Build-UnrealShippedPlugin.py", "--engine-root", "{ueEngineRoot}", "--output", "{work}/ue-ship"] }
       ]
     },
+    "unreal-forward": {
+      "parallel": true,
+      "tier": "L3",
+      "engine": "Unreal",
+      "title": "What Editor/Assets/Engines/unreal.json says about Forward, checked in the project of the unreal suite with another start (docs/design/target-renderers.md section 16)",
+      "requires": ["fixtures-regen"],
+      "steps": [
+        { "run": ["{python}", "Tools/Invoke-WithEngineLock.py", "--engine", "compile", "--purpose", "Unreal plugin build (Select-Tests)", "--", "{ueEngineRoot}/Engine/Build/BatchFiles/Build.bat", "{ueProjectName}Editor", "Win64", "Development", "-Project={ueProject}", "-WaitMutex", "-Log={work}/ue-build-forward/Log.txt"] },
+        {
+          "run": ["{python}", ".agents/skills/liberafx-local-test-suites/scripts/run-ue-tests.py", "--project", "{ueProject}", "--fixtures", "{fixtures}", "--output", "{work}/ue-out-forward", "--engine", "{ueEngineRoot}", "--renderer", "forward", "--capture-name", "unreal-forward"],
+          "failPattern": "Result=\\{Fail\\}|^Success: 0\\s*$"
+        }
+      ]
+    },
+    "unreal-mobile": {
+      "parallel": true,
+      "tier": "L3",
+      "engine": "Unreal",
+      "title": "What Editor/Assets/Engines/unreal.json says about Mobile, checked in the project of the unreal suite with another start (docs/design/target-renderers.md section 16)",
+      "requires": ["fixtures-regen"],
+      "steps": [
+        { "run": ["{python}", "Tools/Invoke-WithEngineLock.py", "--engine", "compile", "--purpose", "Unreal plugin build (Select-Tests)", "--", "{ueEngineRoot}/Engine/Build/BatchFiles/Build.bat", "{ueProjectName}Editor", "Win64", "Development", "-Project={ueProject}", "-WaitMutex", "-Log={work}/ue-build-mobile/Log.txt"] },
+        {
+          "run": ["{python}", ".agents/skills/liberafx-local-test-suites/scripts/run-ue-tests.py", "--project", "{ueProject}", "--fixtures", "{fixtures}", "--output", "{work}/ue-out-mobile", "--engine", "{ueEngineRoot}", "--renderer", "mobile", "--capture-name", "unreal-mobile"],
+          "failPattern": "Result=\\{Fail\\}|^Success: 0\\s*$"
+        },
+        {
+          "run": ["{python}", ".agents/skills/liberafx-local-test-suites/scripts/run-ue-tests.py", "--project", "{ueProject}", "--fixtures", "{fixtures}", "--output", "{work}/ue-out-mobile-game", "--engine", "{ueEngineRoot}", "--renderer", "mobile", "--game", "--filter", "Libera.Runtime.FluidOffAtLevel+Libera.Runtime.Procedural.RealRhi", "--capture-name", "unreal-mobile-game"],
+          "failPattern": "Result=\\{Fail\\}|^Success: 0\\s*$"
+        }
+      ]
+    },
     "unreal-ship-clean": {
       "parallel": true,
       "tier": "L3",
@@ -362,6 +394,11 @@
     "@all": ["dotnet-smoke", "shader-sdk", "gpu-core", "engine-parity", "local-ci", "generated-code", "docs-links", "docs-pages", "native-ctest", "core-compile", "fixtures-regen", "native-fixture-ctest", "packaging-verify", "unreal", "unreal-ship", "godot", "unity"]
   },
   "rules": [
+    {
+      "name": "Which renderer Unreal uses, and what each can do",
+      "globs": ["Editor/Assets/Engines/unreal.json", "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaGraphics.*"],
+      "suites": ["unreal-forward", "unreal-mobile"]
+    },
     {
       "name": "Shared native Core and public headers",
       "globs": ["Core/Source/**", "Core/include/**", "Core/CMakeLists.txt"],

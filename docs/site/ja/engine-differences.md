@@ -58,28 +58,28 @@ title: エンジンごとの違い
 | 機能 | Unreal Engine Deferred | Unreal Engine Forward | Unreal Engine Mobile | Unity URP | Unity Built-in | Godot Forward+ | Godot Mobile | Godot Compatibility |
 | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
 | LIBERA FX の Feature Level（1 最小、2 控えめ、3 フル） | 3 | 3 | 1 | 3 | 2 | 3 | 2 | 1 |
-| [CPU のスプライト](cpu-particles.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |
-| [CPU のモデル](cpu-particles.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |
-| [頂点アニメーション](vertex-animation.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |
-| [CPU のリボン](ribbon-renderer.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |
-| [CPU のメタボール](render-graph.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |
-| [GPU Particle](gpu-particles.md) | ✓ | ? | ✗\* (1) | ✓ | ✓ | ✓ | ✓ | ✗ |
-| [GPU のメタボールやリボンに付けた Engine Material](engine-integration.md#engine-materials) | ✓ | ? | ✗\* (1) | ? | ✓ | △ (2) | △ (2) | ✗\* |
-| [流体](fluid.md) | △ (3) | ? | ✗\* (1) | ? | ✓ | ✓ | ✓ | ✗ |
-| [変化しない Procedural Texture](procedural-resources.md) | ✓ | ? | ? | ✓\* | ✓ | ✓ | ✓ | ✓ (4) |
-| [動く Procedural Texture](procedural-resources.md) | ✓ | ? | ? | ✓\* | ✓ | ✓ | ✓ | ✗\* (5) |
-| [Procedural Material](procedural-resources.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓\* |
-| [ソフトパーティクル（Depth Fade）](procedural-resources.md#soft-particles) | ✓ | ? | ? | ✓ (6) | ? | ✓ | ✓ | ? |
-| [デカール](decal-renderer.md) | △ (7) | ? | ? | △ (8) | ✗\* (9) | △ (10) | △ (10) | ? |
-| [デカールのマテリアルで使う流体のテクスチャ](decal-renderer.md#material) | ✓ | ? | ✗\* (1) | ✓ | ✗\* (9) | ✗ (11) | ✗ (11) | ✗\* (11) |
+| [CPU のスプライト](cpu-particles.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| [CPU のモデル](cpu-particles.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| [頂点アニメーション](vertex-animation.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| [CPU のリボン](ribbon-renderer.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| [CPU のメタボール](render-graph.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| [GPU Particle](gpu-particles.md) | ✓ | ✓ | ✗ (1) | ✓ | ✓ | ✓ | ✓ | ✗ |
+| [GPU のメタボールやリボンに付けた Engine Material](engine-integration.md#engine-materials) | ✓ | ✓ | ✗\* (1) | ✓ | ✓ | △ (2) | △ (2) | ✗\* |
+| [流体](fluid.md) | △ (3) | △ (3) | ✗ (1) | ✓ | ✓ | ✓ | ✓ | ✗ |
+| [変化しない Procedural Texture](procedural-resources.md) | ✓ | ✓ | ✓ (4) | ✓ | ✓ | ✓ | ✓ | ✓ (4) |
+| [動く Procedural Texture](procedural-resources.md) | ✓ | ✓ | ✗ (5) | ✓ | ✓ | ✓ | ✓ | ✗ (5) |
+| [Procedural Material](procedural-resources.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| [ソフトパーティクル（Depth Fade）](procedural-resources.md#soft-particles) | ✓ | ✓ | ✓ | ✓ (6) | ✓ | ✓ | ✓ | ✓ |
+| [デカール](decal-renderer.md) | △ (7) | △ (7) | △ (7) | △ (8) | ✗\* (9) | △ (10) | △ (10) | △ (10) |
+| [デカールのマテリアルで使う流体のテクスチャ](decal-renderer.md#material) | ✓ | ✓ | ✗\* (1) | ✓ | ✗\* (9) | ✗ (11) | ✗ (11) | ✗\* (11) |
 | [ライト](light-renderer.md) | ✗\* (12) | ✗\* (12) | ✗\* (12) | ✗\* (12) | ✗\* (12) | ✓ | △ (13) | △ (14) |
-| [Scene Depth との衝突](fields.md#collide-with-the-scene-scene-depth) | ✓ | ? | ✗\* | ✓ | ✓ | ✓ | ✓ | ✗\* |
-| [ポストプロセス](engine-integration.md#post-process) | ✓ | ? | ? | ✓ (15) | ✓ | ✓ | △ (16) | ✗\* |
-| [Render Target：スプライト](render-targets.md) | ✓ | ? | ✗\* | ✓ (15) | ✓ | ✓ | ✓ | ? |
-| [Render Target：モデル・リボン・メタボール](render-targets.md) | △ (17) | ? | ✗\* | ✓ (15) | ✓ | ✓ | △ (18) | ? |
-| [ディストーション](render-targets.md) | ✓ | ? | ✗\* | ✓ (15) | ✓ | ✓ | ✓ | ✗\* |
+| [Scene Depth との衝突](fields.md#collide-with-the-scene-scene-depth) | ✓ | ✓ | ✗\* | ✓ | ✓ | ✓ | ✓ | ✗\* |
+| [ポストプロセス](engine-integration.md#post-process) | ✓ | ✓ | ✓ | ✓ (15) | ✓ | ✓ | △ (16) | ✗\* |
+| [Render Target：スプライト](render-targets.md) | ✓ | ✓ | ✗\* | ✓ (15) | ✓ | ✓ | ✓ | ✗ |
+| [Render Target：モデル・リボン・メタボール](render-targets.md) | △ (17) | △ (17) | ✗\* | ✓ (15) | ✓ | ✓ | △ (18) | ✗ |
+| [ディストーション](render-targets.md) | ✓ | ✓ | ✗\* | ✓ (15) | ✓ | ✓ | ✓ | ✗ |
 
-1. Shader Model 5 が必要です。エフェクト全体が再生を始めません。
+1. Shader Model 5 が必要です。
 2. libera_metaball.gdshaderinc を読み込むシェーダーのマテリアルが必要です。ほかのマテリアルでは組み込みの見た目になります。
 3. 2D の面は物の後ろに隠れず、ほかの半透明の物との並べ替えもしません。
 4. インポートのときに作る画像ファイルを使って再生します。
@@ -137,7 +137,8 @@ title: エンジンごとの違い
   ままなので、ビュー用のカメラにも映ります。映したくないときは、そのレイヤーをカメラのカリングマスクから外してください。
   Game 以外のビューは 4 つまでです。5 つ目は警告を出して Game に描きます。
 * **広いワールド（Unity・Godot）：** エフェクトはどこでも同じ結果を計算し、原点も倍精度で足しますが、その後エンジンは単精度のワールド座標で描画します（Unity は常に、Godot は標準ビルドで）。1,000 km 先では約 6 cm 刻みで、そこに置いたエンジン自身の物体と同じ精度です。Unreal は倍精度でカメラ相対に描画します。Unity の Fluid 3D のボリュームと Scene Depth、Godot の Fluid 3D のレイマーチは、変換を float で組み立てます。
-* **流体（Unreal）：** Fluid 2D の面と Fluid 3D のボリュームは、シーンとそのモーションブラーの後、ブルーム・露出・トーンマッピングの前に描きます。ポストプロセスを切ったビューと、Unreal のモバイルレンダラーが Shader Model 5 で動く場合（未確認）は、できあがった絵の上に描くので、露出・ブルーム・トーンカーブはかかりません。Shader Model 5 未満では GPU のエフェクトは始まりません。マテリアルのない GPU リボンも同じ決まりです。[露出の打ち消し](fluid.md#exposure-compensation)で露出の影響を取り除けます（絵が変わるのは Unreal と、Unity の URP の Post Exposure です）。マテリアルについては[露出の打ち消し](procedural-resources.md#exposure-compensation)を参照してください。2D の面はシーンの物体の後ろに隠れず、ほかの半透明物とも並べ替えられません。Unity と Godot は 2D の面をシーンのメッシュとして描きます。3D のボリュームは、どのエンジンでも物体の後ろに隠れません。
+* **流体（Unreal）：** Fluid 2D の面と Fluid 3D のボリュームは、シーンとそのモーションブラーの後、ブルーム・露出・トーンマッピングの前に描きます。ポストプロセスを切ったビューと、Unreal のモバイルレンダラーが Shader Model 5 で動く場合（未確認）は、できあがった絵の上に描くので、露出・ブルーム・トーンカーブはかかりません。Shader Model 5 未満では流体は描かれません。マテリアルのない GPU リボンも同じ決まりです。[露出の打ち消し](fluid.md#exposure-compensation)で露出の影響を取り除けます（絵が変わるのは Unreal と、Unity の URP の Post Exposure です）。マテリアルについては[露出の打ち消し](procedural-resources.md#exposure-compensation)を参照してください。2D の面はシーンの物体の後ろに隠れず、ほかの半透明物とも並べ替えられません。Unity と Godot は 2D の面をシーンのメッシュとして描きます。3D のボリュームは、どのエンジンでも物体の後ろに隠れません。
+* **モバイルレンダラー（Unreal）：** Shader Model 5 未満では GPU パーティクルと流体、流体のテクスチャを映す描画を出さず、エフェクトのほかの部分は再生します。ゲームはエフェクトごとに一度だけ警告します。Render Target、歪み、Scene Depth、放射ブラーも、そこでは働きません。ファイルのない Procedural Texture を使うエフェクトは始まりません。エディタのモバイルレンダラーのプレビューでも同じです。確認は Windows のコンピューターで行っていて、スマートフォンでは行っていません。
 * **Compatibility レンダラー（Godot）：** Forward+ か Mobile を使ってください。Compatibility では GPU パーティクルと流体、流体のテクスチャを映す描画を出さず、Scene Depth も取り込めませんが、エフェクトのほかの部分は再生します。ヘッドレス実行については[グラフィックスなしの実行](engine-integration.md#no-graphics)を参照してください。プロジェクトが Compatibility のときは、そうした部分のあるエフェクトをインポートすると、その部分の名前を挙げて警告します。Android・iOS・Web への書き出しだけが Compatibility のときも同じです。ゲーム中も、再生したときに警告し、そのコンピューターが Compatibility に切り替わったときはそれも伝えます。ファイルのない Procedural Texture を使うエフェクトは始まりません。一覧は [Compatibility レンダラーで再生できるもの](godot-compatibility.md) にあります。ComputeOnly の [Topology バックエンド](engine-integration.md#topology-backend) でも、そこでは CPU パーティクルの Topology を CPU で作ります（線は同じです）。
 * **拡張の再読み込み（Godot）：** 対応していません（`reloadable = false`）。エフェクトを再生したあとに、実行中のゲームで
   `GDExtensionManager` を使って拡張を外すと、Godot が落ちます。代わりに Godot を起動し直してください。
