@@ -65,7 +65,10 @@ def godot(work: Path) -> str:
 def unreal(work: Path) -> str:
     tool('Tests/Verify-UnrealPluginPackaging.py', '--scratch-root', work.parent)
     tool('Tools/Build-UnrealBinaryPlugin.py', '--output-directory', work / 'unreal', '--dry-run', '--build-version', VERSION, '--allow-dirty')
-    return 'the installer and the plugin without binaries'
+    for descriptor in (work / 'unreal').glob(f'UE*/{packaging.PLUGIN}/{packaging.PLUGIN}.uplugin'):
+        package_checks.check_unreal_descriptor(descriptor.read_bytes())
+        return 'the installer and the plugin without binaries, which is off until a project turns it on'
+    raise packaging.PackagingFailed('The dry run left no .uplugin.')
 
 
 STEPS = {'Core SDK': core, 'Unity package': unity, 'Godot SDK': godot, 'Unreal plugin': unreal}

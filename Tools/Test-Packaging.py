@@ -267,11 +267,14 @@ def unreal(repository: Path, folder: Path) -> None:
     def start(command: list[str], **options) -> subprocess.Popen:
         commands.append(command)
         package = next(Path(item.removeprefix('-Package=')) for item in command if item.startswith('-Package='))
-        write(package, dict.fromkeys(makes, ''))
+        write(package, {**dict.fromkeys(makes, ''), f'{PLUGIN}.uplugin': '{"FileVersion": 3, "EnabledByDefault": null}'})   # BuildPlugin empties the line
         return subprocess.Popen([sys.executable, '-c', f'raise SystemExit({builds[0]})'], **options)
 
     def build(name: str, engine: packaging.Engine | None) -> Path:
         return packaging.build_unreal_plugin(repository, folder / name, engine, '5.9', 'Win64', '2026.12.3')
+
+    def descriptor(plugin: Path) -> dict:
+        return packaging.read_json(plugin / f'{PLUGIN}.uplugin')
     kept = packaging.install_unreal_plugin, engine_run.start, packaging.EPIC_GAMES
     packaging.install_unreal_plugin, engine_run.start, packaging.EPIC_GAMES = install, start, folder / 'Epic'
     try:
@@ -281,6 +284,7 @@ def unreal(repository: Path, folder: Path) -> None:
               f'The dry run makes {listed(plugin)} in {plugin}.')
         check(version['unrealEngineVersion'] == '5.9' and version['targetPlatforms'] == 'Win64' and version['buildVersion'] == '2026.12.3', f'VERSION.json says {version}.')
         check(not commands, 'A dry run starts a build.')
+        check(descriptor(plugin) == {'EnabledByDefault': False}, f'The staged plugin has {descriptor(plugin)}.')
         root = folder / 'UE'
         fails('no Unreal Engine', packaging.Engine.at, root)
         write(root, {'Engine/Build/Build.version': '{"MajorVersion": 5, "MinorVersion": 9}'})
@@ -289,6 +293,7 @@ def unreal(repository: Path, folder: Path) -> None:
         write(root, {'Engine/Build/BatchFiles/RunUAT.bat': '', 'Engine/Build/BatchFiles/RunUAT.sh': ''})
         plugin = build('built', engine)
         check(listed(plugin) == {*makes, 'VERSION.json', 'LICENSE'}, f'The build makes {listed(plugin)}.')
+        check(descriptor(plugin) == {'FileVersion': 3, 'EnabledByDefault': False}, f'A project without code would be packaged without the plugin (#522): {descriptor(plugin)}.')
         check(commands[0][:2] == [str(engine.automation_tool), 'BuildPlugin'] and {'-TargetPlatforms=Win64', '-Rocket', f'-Package={plugin}'} <= set(commands[0]),
               f'The tool is called as {commands[0]}.')
         work = folder / 'w'

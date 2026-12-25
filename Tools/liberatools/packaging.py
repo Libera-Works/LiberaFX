@@ -263,6 +263,13 @@ def install_unreal_plugin(installer: Path, project: Path, *options: str) -> subp
                           capture_output=True, text=True, encoding='utf-8', errors='replace')
 
 
+def disable_by_default(descriptor: Path) -> None:
+    """A project without code gets a game of its own only when it turns a plugin on that is off by default; otherwise Unreal packages its
+    standard game, without this plugin, and that game does not start (#522). BuildPlugin removes the line, and without it a plugin of a
+    project counts as on."""
+    write_json(descriptor, {**read_json(descriptor), 'EnabledByDefault': False})
+
+
 def build_unreal_plugin(repository: Path, output: Path, engine: Engine | None, engine_version: str, platforms: str, version: str | None = None,
                         allow_dirty: bool = False) -> Path:
     """<output>/UE<version>/LiberaRuntimeForUnreal: the plugin as the installer copies it, built with BuildPlugin. Without an
@@ -294,6 +301,7 @@ def build_unreal_plugin(repository: Path, output: Path, engine: Engine | None, e
                 raise PackagingFailed(f'The prebuilt Unreal plugin is incomplete: {packaged}')
         else:
             shutil.copytree(files.long_path(staged), files.long_path(packaged))
+        disable_by_default(packaged / f'{PLUGIN}.uplugin')
         write_json(packaged / 'VERSION.json', {**read_json(source / 'VERSION.json'), 'unrealEngineVersion': engine_version, 'targetPlatforms': platforms})
         shutil.copy2(source / 'LICENSE', packaged / 'LICENSE')
     if tool:

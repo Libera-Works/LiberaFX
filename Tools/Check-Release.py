@@ -156,6 +156,10 @@ class Check:
         self.version_file(f'{file.name}: VERSION.json', there.get(f'{PLUGIN}/VERSION.json'), engine='Unreal', uncommittedSource=False, unrealEngineVersion=engine)
         for name in (f'{PLUGIN}.uplugin', 'LICENSE', f'Binaries/Win64/UnrealEditor-{PLUGIN}.dll', 'Binaries/Win64/UnrealEditor-LiberaRuntimeCore.dll'):
             self.need(f'{PLUGIN}/{name}' in there, f'{file.name}: has no {name}')
+        try:
+            package_checks.check_unreal_descriptor(there.get(f'{PLUGIN}/{PLUGIN}.uplugin', b''))
+        except PackagingFailed as error:
+            self.problems.append(f'{file.name}: {error}')
         self.need(all(name.startswith(f'{PLUGIN}/') for name in there), f'{file.name}: has files outside {PLUGIN}')
 
     def read(self, file: Path) -> Iterator[tuple[str, int, bytes]]:

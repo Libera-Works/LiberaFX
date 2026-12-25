@@ -60,7 +60,7 @@ def desktop(file: Path, system: str, revision: str) -> None:
 def unreal_zip(file: Path, engine: str, revision: str) -> None:
     about = {'engine': 'Unreal', 'sourceRevision': revision, 'uncommittedSource': False, 'buildVersion': VERSION, 'unrealEngineVersion': engine}
     with zipfile.ZipFile(file, 'w') as archive:
-        for name, text in {f'{PLUGIN}.uplugin': '', 'LICENSE': '', f'Binaries/Win64/UnrealEditor-{PLUGIN}.dll': '', 'Binaries/Win64/UnrealEditor-LiberaRuntimeCore.dll': '',
+        for name, text in {f'{PLUGIN}.uplugin': '{"EnabledByDefault": false}', 'LICENSE': '', f'Binaries/Win64/UnrealEditor-{PLUGIN}.dll': '', 'Binaries/Win64/UnrealEditor-LiberaRuntimeCore.dll': '',
                            'VERSION.json': json.dumps(about)}.items():
             archive.writestr(f'{PLUGIN}/{name}', text)
 
@@ -184,6 +184,8 @@ def checks(work: Path) -> None:
     wrong('library of every system', godot, member('liberafx/bin/libliberafx_godot.dylib'))
     wrong('works.libera.liberafx/VERSION.json: is missing', unity, member('works.libera.liberafx/VERSION.json'))
     wrong('has no Binaries/Win64/UnrealEditor-LiberaRuntimeCore.dll', binary, member(f'{PLUGIN}/Binaries/Win64/UnrealEditor-LiberaRuntimeCore.dll'))
+    for text in (b'{}', b'{"EnabledByDefault": true}', b'x'):
+        wrong('The .uplugin', binary, member(f'{PLUGIN}/{PLUGIN}.uplugin', text))
     wrong("unrealEngineVersion is '5.8'", binary, lambda file: shutil.copy2(assets / binary.replace('5.9', '5.8'), file))
     wrong('has files outside', binary, member('loose.txt', b''))
     for changed in ({'revision': '0' * 40}, {'version': '2026.12.4'}):

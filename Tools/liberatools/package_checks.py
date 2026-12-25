@@ -231,6 +231,16 @@ def check_godot(folder: Path) -> None:
             check_library(library)
 
 
+def check_unreal_descriptor(text: bytes) -> None:
+    """A prebuilt plugin is off until a project turns it on: only then Unreal packages a project without code together with the plugin (#522)."""
+    try:
+        enabled = json.loads(text.decode('utf-8-sig')).get('EnabledByDefault')
+    except ValueError as error:
+        raise PackagingFailed(f'The .uplugin cannot be read: {error}') from error
+    if enabled is not False:
+        raise PackagingFailed(f'The .uplugin needs "EnabledByDefault": false, not {json.dumps(enabled)}.')
+
+
 def check_artifact(artifact: Path, engine: str) -> str:
     """A whole artifact as build.yml uploads it; says what was verified."""
     artifact = Path(files.long_path(artifact))
