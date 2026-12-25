@@ -126,7 +126,7 @@ void vertex() {
             if (all(lessThan(abs(projected), vec4(3.0e38))) && all(lessThan(abs(color), vec4(3.0e38)))) {
                 POSITION = projected;
                 topology_color = color;
-                uint edge = LiberaTopologyStripEdge(right, plane, sim_to_world[0].xyz, sim_to_world[1].xyz, sim_to_world[2].xyz);
+                uint edge = LiberaTopologyStripEdge(right, plane, slanted, sim_to_world[0].xyz, sim_to_world[1].xyz, sim_to_world[2].xyz);
                 topology_uv = vec2(strip.x, LiberaTopologyStripAcross(held, half_width, edge));
                 topology_valid = 1.0;
 #if defined(LIBERA_RIBBON_PROGRAM)

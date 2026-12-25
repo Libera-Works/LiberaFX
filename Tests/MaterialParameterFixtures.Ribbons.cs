@@ -18,6 +18,9 @@ namespace LiberaFx.Tests;
 //   bump-{cpu,gpu}-{chain,sprite,model}.lfxp   the same with a picture in the material's Normal slot that leans by (0.28, -0.6) along U and V (#490). Sprites and
 //                                 the flat model show it in the axes of the camera
 //   bumpmirror-{cpu,gpu}-chain.lfxp   the strip of bump-* under a Draw Matrix that mirrors X (#511)
+//   normalgiven-*, bumpgiven-{cpu,gpu}-chain.lfxp   normal-* and bump-* whose Render Graph gives the Width Direction the strip has anyway, (0.8, 0, 0.6): the same picture
+//   bumpgivenmirror-{cpu,gpu}-chain.lfxp    bumpgiven-* under the mirror of bumpmirror-*: the same picture again
+//   normalflip-*, bumpflip-{cpu,gpu}-chain.lfxp    the same with the opposite direction: the strip faces the same way, and its picture is the other way round
 //   twist-{cpu,gpu}-chain.lfxp    normal-* on a strip that twists (#501): the Render Graph's Normal is (0.6 y - 0.9, 0, -0.8) at a particle y metres high in the world,
 //                                 and between two particles it turns evenly. twistvalues-*: its material also reads a particle value
 internal static partial class MaterialParameterFixtures
@@ -36,6 +39,11 @@ internal static partial class MaterialParameterFixtures
             Save($"normal-{engine}-chain", RibbonGraph(engine, "TopologyChain", Normal(false), Turned));
             Save($"bump-{engine}-chain", RibbonGraph(engine, "TopologyChain", Bumped(false), Turned));
             Save($"bumpmirror-{engine}-chain", Mirrored(RibbonGraph(engine, "TopologyChain", Bumped(false), Turned)));
+            Save($"normalgiven-{engine}-chain", Given(RibbonGraph(engine, "TopologyChain", Normal(false), Turned)));
+            Save($"bumpgiven-{engine}-chain", Given(RibbonGraph(engine, "TopologyChain", Bumped(false), Turned)));
+            Save($"bumpgivenmirror-{engine}-chain", Mirrored(Given(RibbonGraph(engine, "TopologyChain", Bumped(false), Turned))));
+            Save($"normalflip-{engine}-chain", Given(RibbonGraph(engine, "TopologyChain", Normal(false), Turned), -1));
+            Save($"bumpflip-{engine}-chain", Given(RibbonGraph(engine, "TopologyChain", Bumped(false), Turned), -1));
             Save($"twist-{engine}-chain", Twisted(RibbonGraph(engine, "TopologyChain", Normal(false), Turned)));
             Save($"twistvalues-{engine}-chain", Twisted(RibbonGraph(engine, "TopologyChain", WithAge(Normal(false)), Turned)));
             foreach (var renderer in new[] { "sprite", "model" }) Save($"bump-{engine}-{renderer}", RendererGraph($"{engine}-{renderer}", Bumped(true)));
@@ -50,6 +58,13 @@ internal static partial class MaterialParameterFixtures
         Nodes = [.. graph.Nodes.Select(node => node.ChildGraph?.Nodes.Any(item => RibbonRendererSchema.Is(item.Kind)) == true
             ? Changed(node, RibbonRendererSchema.Is, card => Link(recipe, attribute.Contains(':') ? attribute : card.Kind == RibbonRendererSchema.GpuKind
                 ? GpuAttribute(new(attribute, LiberaFx.Converter.Gpu.GpuType.Float)) : ParticleAttributeFixtures.Pin(attribute), 0)(card)) : node)]
+    };
+
+    // #494: the edges by the author's own direction.
+    private static GraphSnapshot Given(GraphSnapshot graph, double sign = 1) => graph with
+    {
+        Nodes = [.. graph.Nodes.Select(node => node.ChildGraph?.Nodes.Any(item => RibbonRendererSchema.Is(item.Kind)) == true
+            ? Changed(node, RibbonRendererSchema.Is, card => Constant(card, "widthDirection", Node("FloatX3", Parameter("value", "vector3", new[] { .8 * sign, 0, .6 * sign })))) : node)]
     };
 
     // The Ribbon card's Normal from the height of each particle.

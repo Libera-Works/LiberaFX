@@ -510,10 +510,11 @@ float LiberaTopologyStripAcross(float held, float reach, uint right)
 
 // Which edge of the picture a corner is (0: v = 0), as on a CPU ribbon (#511). A CPU strip takes its side in LIBERA's axes, a GPU strip in the
 // host's (x, y, z: LIBERA's axes there). Where the host's axes are LIBERA's in a mirror, as Godot's are, the cross product points the other
-// way. The second plane of a cross ribbon takes two of them, so it is right already.
-uint LiberaTopologyStripEdge(uint right, uint plane, vec3 x, vec3 y, vec3 z)
+// way. The second plane of a cross ribbon takes one more, and a Width Direction (given, #494) one less: two or none is right already.
+uint LiberaTopologyStripEdge(uint right, uint plane, bool given, vec3 x, vec3 y, vec3 z)
 {
-    return plane != 1u && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
+    bool turned = given ? plane == 1u : plane != 1u;
+    return turned && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
 }
 
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
@@ -691,9 +692,9 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 #endif
 
 
-// #277: which points a strip joins, and in which order, always comes from Particles (the last step), Meta, History and
 )LFX"
-R"LFX(// Counters. What a point shows (position, width, colour, values) comes from Drawn: a fixed-step effect's particles between
+R"LFX(// #277: which points a strip joins, and in which order, always comes from Particles (the last step), Meta, History and
+// Counters. What a point shows (position, width, colour, values) comes from Drawn: a fixed-step effect's particles between
 // its last two steps, else the same buffer as Particles.
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
 LiberaParticle LiberaTopologyPlace(LiberaParticle p)
@@ -1007,12 +1008,12 @@ float LiberaTopologyReach(uint slot)
 void LiberaTopologyOffer(uint slot, float reach)
 {
     float limit = pc.Neighbors.y;
-    if (limit > 0.0 && reach > limit) return;
+)LFX"
+R"LFX(    if (limit > 0.0 && reach > limit) return;
     LiberaTopologyAtomicMax(16u + slot, 0xffffffffu - asuint(reach));
 }
 
-)LFX"
-R"LFX(float LiberaTopologyInfluence(float reach)
+float LiberaTopologyInfluence(float reach)
 {
     uint falloff = LiberaTopologyMode(10u, 3u);
     float range = pc.Neighbors.y > 0.0 ? pc.Neighbors.y : asfloat(_Counters[8u]);
@@ -1290,9 +1291,9 @@ void BuildMain(uvec3 id)
     uint firstBits = closed ? (first | 2147483648u) : first;
     // Pass 2: the points, head (last) at along 0 and tail (first) at along 1.
     float travelled = 0.0;
-    // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
 )LFX"
-R"LFX(    float origin = rule == 1u && pc.UvMode == 4u ? _History[LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u].y : 0.0;
+R"LFX(    // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
+    float origin = rule == 1u && pc.UvMode == 4u ? _History[LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u].y : 0.0;
     chainSlot = slot;
     LiberaTopologyPoint strand = LiberaTopologyStripPoint(slot, meta, 0u);
     for (uint k = 0u; k < stored; ++k)
@@ -1995,10 +1996,11 @@ float LiberaTopologyStripAcross(float held, float reach, uint right)
 
 // Which edge of the picture a corner is (0: v = 0), as on a CPU ribbon (#511). A CPU strip takes its side in LIBERA's axes, a GPU strip in the
 // host's (x, y, z: LIBERA's axes there). Where the host's axes are LIBERA's in a mirror, as Godot's are, the cross product points the other
-// way. The second plane of a cross ribbon takes two of them, so it is right already.
-uint LiberaTopologyStripEdge(uint right, uint plane, vec3 x, vec3 y, vec3 z)
+// way. The second plane of a cross ribbon takes one more, and a Width Direction (given, #494) one less: two or none is right already.
+uint LiberaTopologyStripEdge(uint right, uint plane, bool given, vec3 x, vec3 y, vec3 z)
 {
-    return plane != 1u && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
+    bool turned = given ? plane == 1u : plane != 1u;
+    return turned && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
 }
 
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
@@ -2176,9 +2178,9 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 #endif
 
 
-// #277: which points a strip joins, and in which order, always comes from Particles (the last step), Meta, History and
 )LFX"
-R"LFX(// Counters. What a point shows (position, width, colour, values) comes from Drawn: a fixed-step effect's particles between
+R"LFX(// #277: which points a strip joins, and in which order, always comes from Particles (the last step), Meta, History and
+// Counters. What a point shows (position, width, colour, values) comes from Drawn: a fixed-step effect's particles between
 // its last two steps, else the same buffer as Particles.
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
 LiberaParticle LiberaTopologyPlace(LiberaParticle p)
@@ -2492,12 +2494,12 @@ float LiberaTopologyReach(uint slot)
 void LiberaTopologyOffer(uint slot, float reach)
 {
     float limit = pc.Neighbors.y;
-    if (limit > 0.0 && reach > limit) return;
+)LFX"
+R"LFX(    if (limit > 0.0 && reach > limit) return;
     LiberaTopologyAtomicMax(16u + slot, 0xffffffffu - asuint(reach));
 }
 
-)LFX"
-R"LFX(float LiberaTopologyInfluence(float reach)
+float LiberaTopologyInfluence(float reach)
 {
     uint falloff = LiberaTopologyMode(10u, 3u);
     float range = pc.Neighbors.y > 0.0 ? pc.Neighbors.y : asfloat(_Counters[8u]);
@@ -2775,9 +2777,9 @@ void BuildMain(uvec3 id)
     uint firstBits = closed ? (first | 2147483648u) : first;
     // Pass 2: the points, head (last) at along 0 and tail (first) at along 1.
     float travelled = 0.0;
-    // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
 )LFX"
-R"LFX(    float origin = rule == 1u && pc.UvMode == 4u ? _History[LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u].y : 0.0;
+R"LFX(    // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
+    float origin = rule == 1u && pc.UvMode == 4u ? _History[LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u].y : 0.0;
     chainSlot = slot;
     LiberaTopologyPoint strand = LiberaTopologyStripPoint(slot, meta, 0u);
     for (uint k = 0u; k < stored; ++k)
@@ -3480,10 +3482,11 @@ float LiberaTopologyStripAcross(float held, float reach, uint right)
 
 // Which edge of the picture a corner is (0: v = 0), as on a CPU ribbon (#511). A CPU strip takes its side in LIBERA's axes, a GPU strip in the
 // host's (x, y, z: LIBERA's axes there). Where the host's axes are LIBERA's in a mirror, as Godot's are, the cross product points the other
-// way. The second plane of a cross ribbon takes two of them, so it is right already.
-uint LiberaTopologyStripEdge(uint right, uint plane, vec3 x, vec3 y, vec3 z)
+// way. The second plane of a cross ribbon takes one more, and a Width Direction (given, #494) one less: two or none is right already.
+uint LiberaTopologyStripEdge(uint right, uint plane, bool given, vec3 x, vec3 y, vec3 z)
 {
-    return plane != 1u && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
+    bool turned = given ? plane == 1u : plane != 1u;
+    return turned && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
 }
 
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
@@ -3661,9 +3664,9 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 #endif
 
 
-// #277: which points a strip joins, and in which order, always comes from Particles (the last step), Meta, History and
 )LFX"
-R"LFX(// Counters. What a point shows (position, width, colour, values) comes from Drawn: a fixed-step effect's particles between
+R"LFX(// #277: which points a strip joins, and in which order, always comes from Particles (the last step), Meta, History and
+// Counters. What a point shows (position, width, colour, values) comes from Drawn: a fixed-step effect's particles between
 // its last two steps, else the same buffer as Particles.
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
 LiberaParticle LiberaTopologyPlace(LiberaParticle p)
@@ -3977,12 +3980,12 @@ float LiberaTopologyReach(uint slot)
 void LiberaTopologyOffer(uint slot, float reach)
 {
     float limit = pc.Neighbors.y;
-    if (limit > 0.0 && reach > limit) return;
+)LFX"
+R"LFX(    if (limit > 0.0 && reach > limit) return;
     LiberaTopologyAtomicMax(16u + slot, 0xffffffffu - asuint(reach));
 }
 
-)LFX"
-R"LFX(float LiberaTopologyInfluence(float reach)
+float LiberaTopologyInfluence(float reach)
 {
     uint falloff = LiberaTopologyMode(10u, 3u);
     float range = pc.Neighbors.y > 0.0 ? pc.Neighbors.y : asfloat(_Counters[8u]);
@@ -4260,9 +4263,9 @@ void BuildMain(uvec3 id)
     uint firstBits = closed ? (first | 2147483648u) : first;
     // Pass 2: the points, head (last) at along 0 and tail (first) at along 1.
     float travelled = 0.0;
-    // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
 )LFX"
-R"LFX(    float origin = rule == 1u && pc.UvMode == 4u ? _History[LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u].y : 0.0;
+R"LFX(    // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
+    float origin = rule == 1u && pc.UvMode == 4u ? _History[LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u].y : 0.0;
     chainSlot = slot;
     LiberaTopologyPoint strand = LiberaTopologyStripPoint(slot, meta, 0u);
     for (uint k = 0u; k < stored; ++k)
@@ -4965,10 +4968,11 @@ float LiberaTopologyStripAcross(float held, float reach, uint right)
 
 // Which edge of the picture a corner is (0: v = 0), as on a CPU ribbon (#511). A CPU strip takes its side in LIBERA's axes, a GPU strip in the
 // host's (x, y, z: LIBERA's axes there). Where the host's axes are LIBERA's in a mirror, as Godot's are, the cross product points the other
-// way. The second plane of a cross ribbon takes two of them, so it is right already.
-uint LiberaTopologyStripEdge(uint right, uint plane, vec3 x, vec3 y, vec3 z)
+// way. The second plane of a cross ribbon takes one more, and a Width Direction (given, #494) one less: two or none is right already.
+uint LiberaTopologyStripEdge(uint right, uint plane, bool given, vec3 x, vec3 y, vec3 z)
 {
-    return plane != 1u && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
+    bool turned = given ? plane == 1u : plane != 1u;
+    return turned && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
 }
 
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
@@ -5146,9 +5150,9 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 #endif
 
 
-// #277: which points a strip joins, and in which order, always comes from Particles (the last step), Meta, History and
 )LFX"
-R"LFX(// Counters. What a point shows (position, width, colour, values) comes from Drawn: a fixed-step effect's particles between
+R"LFX(// #277: which points a strip joins, and in which order, always comes from Particles (the last step), Meta, History and
+// Counters. What a point shows (position, width, colour, values) comes from Drawn: a fixed-step effect's particles between
 // its last two steps, else the same buffer as Particles.
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
 LiberaParticle LiberaTopologyPlace(LiberaParticle p)
@@ -5462,12 +5466,12 @@ float LiberaTopologyReach(uint slot)
 void LiberaTopologyOffer(uint slot, float reach)
 {
     float limit = pc.Neighbors.y;
-    if (limit > 0.0 && reach > limit) return;
+)LFX"
+R"LFX(    if (limit > 0.0 && reach > limit) return;
     LiberaTopologyAtomicMax(16u + slot, 0xffffffffu - asuint(reach));
 }
 
-)LFX"
-R"LFX(float LiberaTopologyInfluence(float reach)
+float LiberaTopologyInfluence(float reach)
 {
     uint falloff = LiberaTopologyMode(10u, 3u);
     float range = pc.Neighbors.y > 0.0 ? pc.Neighbors.y : asfloat(_Counters[8u]);
@@ -5745,9 +5749,9 @@ void BuildMain(uvec3 id)
     uint firstBits = closed ? (first | 2147483648u) : first;
     // Pass 2: the points, head (last) at along 0 and tail (first) at along 1.
     float travelled = 0.0;
-    // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
 )LFX"
-R"LFX(    float origin = rule == 1u && pc.UvMode == 4u ? _History[LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u].y : 0.0;
+R"LFX(    // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
+    float origin = rule == 1u && pc.UvMode == 4u ? _History[LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u].y : 0.0;
     chainSlot = slot;
     LiberaTopologyPoint strand = LiberaTopologyStripPoint(slot, meta, 0u);
     for (uint k = 0u; k < stored; ++k)
@@ -6450,10 +6454,11 @@ float LiberaTopologyStripAcross(float held, float reach, uint right)
 
 // Which edge of the picture a corner is (0: v = 0), as on a CPU ribbon (#511). A CPU strip takes its side in LIBERA's axes, a GPU strip in the
 // host's (x, y, z: LIBERA's axes there). Where the host's axes are LIBERA's in a mirror, as Godot's are, the cross product points the other
-// way. The second plane of a cross ribbon takes two of them, so it is right already.
-uint LiberaTopologyStripEdge(uint right, uint plane, vec3 x, vec3 y, vec3 z)
+// way. The second plane of a cross ribbon takes one more, and a Width Direction (given, #494) one less: two or none is right already.
+uint LiberaTopologyStripEdge(uint right, uint plane, bool given, vec3 x, vec3 y, vec3 z)
 {
-    return plane != 1u && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
+    bool turned = given ? plane == 1u : plane != 1u;
+    return turned && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
 }
 
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
@@ -6631,9 +6636,9 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 #endif
 
 
-// #277: which points a strip joins, and in which order, always comes from Particles (the last step), Meta, History and
 )LFX"
-R"LFX(// Counters. What a point shows (position, width, colour, values) comes from Drawn: a fixed-step effect's particles between
+R"LFX(// #277: which points a strip joins, and in which order, always comes from Particles (the last step), Meta, History and
+// Counters. What a point shows (position, width, colour, values) comes from Drawn: a fixed-step effect's particles between
 // its last two steps, else the same buffer as Particles.
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
 LiberaParticle LiberaTopologyPlace(LiberaParticle p)
@@ -6947,12 +6952,12 @@ float LiberaTopologyReach(uint slot)
 void LiberaTopologyOffer(uint slot, float reach)
 {
     float limit = pc.Neighbors.y;
-    if (limit > 0.0 && reach > limit) return;
+)LFX"
+R"LFX(    if (limit > 0.0 && reach > limit) return;
     LiberaTopologyAtomicMax(16u + slot, 0xffffffffu - asuint(reach));
 }
 
-)LFX"
-R"LFX(float LiberaTopologyInfluence(float reach)
+float LiberaTopologyInfluence(float reach)
 {
     uint falloff = LiberaTopologyMode(10u, 3u);
     float range = pc.Neighbors.y > 0.0 ? pc.Neighbors.y : asfloat(_Counters[8u]);
@@ -7230,9 +7235,9 @@ void BuildMain(uvec3 id)
     uint firstBits = closed ? (first | 2147483648u) : first;
     // Pass 2: the points, head (last) at along 0 and tail (first) at along 1.
     float travelled = 0.0;
-    // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
 )LFX"
-R"LFX(    float origin = rule == 1u && pc.UvMode == 4u ? _History[LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u].y : 0.0;
+R"LFX(    // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
+    float origin = rule == 1u && pc.UvMode == 4u ? _History[LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u].y : 0.0;
     chainSlot = slot;
     LiberaTopologyPoint strand = LiberaTopologyStripPoint(slot, meta, 0u);
     for (uint k = 0u; k < stored; ++k)
@@ -7935,10 +7940,11 @@ float LiberaTopologyStripAcross(float held, float reach, uint right)
 
 // Which edge of the picture a corner is (0: v = 0), as on a CPU ribbon (#511). A CPU strip takes its side in LIBERA's axes, a GPU strip in the
 // host's (x, y, z: LIBERA's axes there). Where the host's axes are LIBERA's in a mirror, as Godot's are, the cross product points the other
-// way. The second plane of a cross ribbon takes two of them, so it is right already.
-uint LiberaTopologyStripEdge(uint right, uint plane, vec3 x, vec3 y, vec3 z)
+// way. The second plane of a cross ribbon takes one more, and a Width Direction (given, #494) one less: two or none is right already.
+uint LiberaTopologyStripEdge(uint right, uint plane, bool given, vec3 x, vec3 y, vec3 z)
 {
-    return plane != 1u && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
+    bool turned = given ? plane == 1u : plane != 1u;
+    return turned && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
 }
 
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
@@ -8116,9 +8122,9 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 #endif
 
 
-// #277: which points a strip joins, and in which order, always comes from Particles (the last step), Meta, History and
 )LFX"
-R"LFX(// Counters. What a point shows (position, width, colour, values) comes from Drawn: a fixed-step effect's particles between
+R"LFX(// #277: which points a strip joins, and in which order, always comes from Particles (the last step), Meta, History and
+// Counters. What a point shows (position, width, colour, values) comes from Drawn: a fixed-step effect's particles between
 // its last two steps, else the same buffer as Particles.
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
 LiberaParticle LiberaTopologyPlace(LiberaParticle p)
@@ -8432,12 +8438,12 @@ float LiberaTopologyReach(uint slot)
 void LiberaTopologyOffer(uint slot, float reach)
 {
     float limit = pc.Neighbors.y;
-    if (limit > 0.0 && reach > limit) return;
+)LFX"
+R"LFX(    if (limit > 0.0 && reach > limit) return;
     LiberaTopologyAtomicMax(16u + slot, 0xffffffffu - asuint(reach));
 }
 
-)LFX"
-R"LFX(float LiberaTopologyInfluence(float reach)
+float LiberaTopologyInfluence(float reach)
 {
     uint falloff = LiberaTopologyMode(10u, 3u);
     float range = pc.Neighbors.y > 0.0 ? pc.Neighbors.y : asfloat(_Counters[8u]);
@@ -8715,9 +8721,9 @@ void BuildMain(uvec3 id)
     uint firstBits = closed ? (first | 2147483648u) : first;
     // Pass 2: the points, head (last) at along 0 and tail (first) at along 1.
     float travelled = 0.0;
-    // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
 )LFX"
-R"LFX(    float origin = rule == 1u && pc.UvMode == 4u ? _History[LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u].y : 0.0;
+R"LFX(    // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
+    float origin = rule == 1u && pc.UvMode == 4u ? _History[LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u].y : 0.0;
     chainSlot = slot;
     LiberaTopologyPoint strand = LiberaTopologyStripPoint(slot, meta, 0u);
     for (uint k = 0u; k < stored; ++k)

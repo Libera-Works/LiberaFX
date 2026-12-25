@@ -276,10 +276,11 @@ float LiberaTopologyStripAcross(float held, float reach, uint right)
 
 // Which edge of the picture a corner is (0: v = 0), as on a CPU ribbon (#511). A CPU strip takes its side in LIBERA's axes, a GPU strip in the
 // host's (x, y, z: LIBERA's axes there). Where the host's axes are LIBERA's in a mirror, as Godot's are, the cross product points the other
-// way. The second plane of a cross ribbon takes two of them, so it is right already.
-uint LiberaTopologyStripEdge(uint right, uint plane, vec3 x, vec3 y, vec3 z)
+// way. The second plane of a cross ribbon takes one more, and a Width Direction (given, #494) one less: two or none is right already.
+uint LiberaTopologyStripEdge(uint right, uint plane, bool given, vec3 x, vec3 y, vec3 z)
 {
-    return plane != 1u && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
+    bool turned = given ? plane == 1u : plane != 1u;
+    return turned && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
 }
 
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
@@ -473,13 +474,13 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 
 uint LiberaInterpolateBuilt()
 {
-    return min(_BuiltCounters[0u], pc.BuiltCapacity);
+)LFX"
+R"LFX(    return min(_BuiltCounters[0u], pc.BuiltCapacity);
 }
 
 vec3 LiberaInterpolatePosition(uint i)
 {
-)LFX"
-R"LFX(    return _BuiltPoints[i * 3u].xyz;
+    return _BuiltPoints[i * 3u].xyz;
 }
 
 // The strip a built point belongs to, or false for a point outside the built range.
@@ -922,10 +923,11 @@ float LiberaTopologyStripAcross(float held, float reach, uint right)
 
 // Which edge of the picture a corner is (0: v = 0), as on a CPU ribbon (#511). A CPU strip takes its side in LIBERA's axes, a GPU strip in the
 // host's (x, y, z: LIBERA's axes there). Where the host's axes are LIBERA's in a mirror, as Godot's are, the cross product points the other
-// way. The second plane of a cross ribbon takes two of them, so it is right already.
-uint LiberaTopologyStripEdge(uint right, uint plane, vec3 x, vec3 y, vec3 z)
+// way. The second plane of a cross ribbon takes one more, and a Width Direction (given, #494) one less: two or none is right already.
+uint LiberaTopologyStripEdge(uint right, uint plane, bool given, vec3 x, vec3 y, vec3 z)
 {
-    return plane != 1u && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
+    bool turned = given ? plane == 1u : plane != 1u;
+    return turned && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
 }
 
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
@@ -1119,13 +1121,13 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 
 uint LiberaInterpolateBuilt()
 {
-    return min(_BuiltCounters[0u], pc.BuiltCapacity);
+)LFX"
+R"LFX(    return min(_BuiltCounters[0u], pc.BuiltCapacity);
 }
 
 vec3 LiberaInterpolatePosition(uint i)
 {
-)LFX"
-R"LFX(    return _BuiltPoints[i * 3u].xyz;
+    return _BuiltPoints[i * 3u].xyz;
 }
 
 // The strip a built point belongs to, or false for a point outside the built range.
@@ -1568,10 +1570,11 @@ float LiberaTopologyStripAcross(float held, float reach, uint right)
 
 // Which edge of the picture a corner is (0: v = 0), as on a CPU ribbon (#511). A CPU strip takes its side in LIBERA's axes, a GPU strip in the
 // host's (x, y, z: LIBERA's axes there). Where the host's axes are LIBERA's in a mirror, as Godot's are, the cross product points the other
-// way. The second plane of a cross ribbon takes two of them, so it is right already.
-uint LiberaTopologyStripEdge(uint right, uint plane, vec3 x, vec3 y, vec3 z)
+// way. The second plane of a cross ribbon takes one more, and a Width Direction (given, #494) one less: two or none is right already.
+uint LiberaTopologyStripEdge(uint right, uint plane, bool given, vec3 x, vec3 y, vec3 z)
 {
-    return plane != 1u && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
+    bool turned = given ? plane == 1u : plane != 1u;
+    return turned && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
 }
 
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
@@ -1765,13 +1768,13 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 
 uint LiberaInterpolateBuilt()
 {
-    return min(_BuiltCounters[0u], pc.BuiltCapacity);
+)LFX"
+R"LFX(    return min(_BuiltCounters[0u], pc.BuiltCapacity);
 }
 
 vec3 LiberaInterpolatePosition(uint i)
 {
-)LFX"
-R"LFX(    return _BuiltPoints[i * 3u].xyz;
+    return _BuiltPoints[i * 3u].xyz;
 }
 
 // The strip a built point belongs to, or false for a point outside the built range.
@@ -2214,10 +2217,11 @@ float LiberaTopologyStripAcross(float held, float reach, uint right)
 
 // Which edge of the picture a corner is (0: v = 0), as on a CPU ribbon (#511). A CPU strip takes its side in LIBERA's axes, a GPU strip in the
 // host's (x, y, z: LIBERA's axes there). Where the host's axes are LIBERA's in a mirror, as Godot's are, the cross product points the other
-// way. The second plane of a cross ribbon takes two of them, so it is right already.
-uint LiberaTopologyStripEdge(uint right, uint plane, vec3 x, vec3 y, vec3 z)
+// way. The second plane of a cross ribbon takes one more, and a Width Direction (given, #494) one less: two or none is right already.
+uint LiberaTopologyStripEdge(uint right, uint plane, bool given, vec3 x, vec3 y, vec3 z)
 {
-    return plane != 1u && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
+    bool turned = given ? plane == 1u : plane != 1u;
+    return turned && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
 }
 
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
@@ -2411,13 +2415,13 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 
 uint LiberaInterpolateBuilt()
 {
-    return min(_BuiltCounters[0u], pc.BuiltCapacity);
+)LFX"
+R"LFX(    return min(_BuiltCounters[0u], pc.BuiltCapacity);
 }
 
 vec3 LiberaInterpolatePosition(uint i)
 {
-)LFX"
-R"LFX(    return _BuiltPoints[i * 3u].xyz;
+    return _BuiltPoints[i * 3u].xyz;
 }
 
 // The strip a built point belongs to, or false for a point outside the built range.

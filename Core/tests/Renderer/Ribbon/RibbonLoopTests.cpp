@@ -170,12 +170,11 @@ void surfaceNormals()
                 }
                 LIBERAFX_CHECK(wrong == 0);
             }
-    // #494: a width direction is the side: the normal lies across it and the strip, and has length 1 also where it lies along the strip.
+    // #494: a width direction is the side: the normal lies across it and the strip, on the side of the reference as on the GPU, and has length 1 also where it lies along the strip.
     const auto line = std::array<LiberaRibbonPoint, 2>{{{0, 0, 0, 0.5f, 1, 1, 1, 1}, {0, 1, 0, 0.5f, 1, 1, 1, 1}}};
     for (const auto x : {0.8f, -0.8f, 0.0f})
     {
         const auto direction = std::array<float, 3>{x, x != 0 ? 0.6f : 1.0f, 0};
-        const auto z = x < 0 ? -1.0 : 1.0;
         const auto directions = std::array{direction, direction};
         auto vertices = std::array<LiberaSpriteVertex, 4>{};
         auto indices = std::array<std::uint32_t, 6>{};
@@ -184,7 +183,7 @@ void surfaceNormals()
         LIBERAFX_CHECK(libera_ribbon_generate_strip(line.data(), 2, nullptr, directions[0].data(), &options, 0, 0, vertices.data(), 4,
             indices.data(), 6, normals.data(), &counts) == LIBERA_OK && counts.vertices == 4);
         for (auto vertex = 0u; vertex < 4; ++vertex)
-            LIBERAFX_CHECK(near(normals[vertex * 3], 0) && near(normals[vertex * 3 + 1], 0) && near(normals[vertex * 3 + 2], z));
+            LIBERAFX_CHECK(near(normals[vertex * 3], 0) && near(normals[vertex * 3 + 1], 0) && near(normals[vertex * 3 + 2], 1));
     }
 }
 

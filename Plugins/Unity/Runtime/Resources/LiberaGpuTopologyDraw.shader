@@ -270,10 +270,11 @@ float LiberaTopologyStripAcross(float held, float reach, uint right)
 
 // Which edge of the picture a corner is (0: v = 0), as on a CPU ribbon (#511). A CPU strip takes its side in LIBERA's axes, a GPU strip in the
 // host's (x, y, z: LIBERA's axes there). Where the host's axes are LIBERA's in a mirror, as Godot's are, the cross product points the other
-// way. The second plane of a cross ribbon takes two of them, so it is right already.
-uint LiberaTopologyStripEdge(uint right, uint plane, float3 x, float3 y, float3 z)
+// way. The second plane of a cross ribbon takes one more, and a Width Direction (given, #494) one less: two or none is right already.
+uint LiberaTopologyStripEdge(uint right, uint plane, bool given, float3 x, float3 y, float3 z)
 {
-    return plane != 1u && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
+    bool turned = given ? plane == 1u : plane != 1u;
+    return turned && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
 }
 
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
@@ -457,7 +458,7 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
         !(isfinite(color.x) && isfinite(color.y) && isfinite(color.z) && isfinite(color.w))) return o;
     o.position = projected;
     o.color = float4(color.rgb * LiberaDrawExposure(float3(_TargetLight, _TargetLight, _TargetLight)), color.a);
-    uint edge = LiberaTopologyStripEdge(right, plane, mul(_SimToHost,float4(1.0, 0.0, 0.0, 0.0)).xyz,
+    uint edge = LiberaTopologyStripEdge(right, plane, slanted, mul(_SimToHost,float4(1.0, 0.0, 0.0, 0.0)).xyz,
         mul(_SimToHost,float4(0.0, 1.0, 0.0, 0.0)).xyz, mul(_SimToHost,float4(0.0, 0.0, 1.0, 0.0)).xyz);
     o.uv = float2(strip.x, LiberaTopologyStripAcross(held, halfWidth, edge));
     o.valid = 1u;

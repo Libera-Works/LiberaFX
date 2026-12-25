@@ -194,6 +194,11 @@ func run() -> void:
 		await ribbon_normal("normal-" + engine + "-chain", Vector3(0.6, 0, -0.8))
 		await ribbon_normal("bump-" + engine + "-chain", BUMP_CHAIN)
 		await ribbon_normal("bumpmirror-" + engine + "-chain", BUMP_CHAIN)
+		await ribbon_normal("normalgiven-" + engine + "-chain", Vector3(0.6, 0, -0.8))
+		await ribbon_normal("bumpgiven-" + engine + "-chain", BUMP_CHAIN)
+		await ribbon_normal("bumpgivenmirror-" + engine + "-chain", BUMP_CHAIN)
+		await ribbon_normal("normalflip-" + engine + "-chain", Vector3(0.6, 0, -0.8))
+		await ribbon_normal("bumpflip-" + engine + "-chain", BUMP_FLIPPED)
 		await ribbon_normal("twist-" + engine + "-chain", Vector3.ZERO, 225)
 		await ribbon_normal("twistvalues-" + engine + "-chain", Vector3.ZERO, 225)
 		for renderer in ["sprite", "model"]:
@@ -653,8 +658,10 @@ func ribbon_edges() -> void:
 
 # The normals of the bump-* effects: a picture in the Normal slot that leans by (0.28, -0.6) along U and V. On the strip U runs down, from
 # the oldest particle, and V along (0.8, 0, 0.6). Sprites and the flat model show it in the axes of the camera: U to the right, V down on a sprite and up on a Plane.
+# bumpgiven-*, normalgiven-*: the same with the strip's own side as its Width Direction (#494). bumpflip-*, normalflip-*: with the opposite one, so V runs the other way.
 # bumpmirror-*: the same under a mirrored Draw Matrix (#511). The strip has the same places and the same UV.
 const BUMP_CHAIN := Vector3(-0.03, -0.28, -0.9595)
+const BUMP_FLIPPED := Vector3(0.9296, -0.28, -0.2395)
 const BUMP_FLAT := {"sprite": Vector3(0.28, 0.6, 0.7494), "model": Vector3(0.28, -0.6, 0.7494)}
 
 # twist-*: the strip's normal is another at each particle, and between two of them it turns evenly (#501); normal is not used.

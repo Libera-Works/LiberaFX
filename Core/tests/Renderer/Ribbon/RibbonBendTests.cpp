@@ -5,6 +5,7 @@
 // - no quad of a tight bend turns over, except the one at an open end, there no more than with the full width (and with the full width they do, so the shapes are tight enough to tell);
 // - a straight or gently bent ribbon keeps its corners and v bit by bit;
 // - CPU and GPU hold the same corners;
+// - the edge of the picture (v) is the same on both, also where the engine's axes are LIBERA's in a mirror (#511, #494);
 // - points with a Width Direction (#494) have the same edges on both, at their full width however tight the bend;
 // - the point before a trail's head does not move its corners while the head's link is still short.
 #include "liberafx/LiberaFX.h"
@@ -275,10 +276,44 @@ void slanted(const Shape& shape)
                 shape.name + ": plane " + std::to_string(plane) + ", slanted point " + std::to_string(i) + " is not as on the CPU");
         }
 }
+
+// Which corner has v = 1: the CPU strip in LIBERA's axes against the GPU strip in the engine's, which may be a mirror of them.
+void pictureEdges()
+{
+    LiberaRibbonOptions options{};
+    options.facing = 2;
+    options.cameraZ = -1;
+    const auto unit = [](const gr::float3& v) { return v * (1 / gr::length(v)); };
+    const auto tangent = unit(gr::float3(0.2f, 1, 0.3f));
+    const LiberaRibbonPoint strip[2] = {at(0, 0, 0, 1), at(tangent.x, tangent.y, tangent.z, 1)};
+    for (const auto mirror : {false, true})
+        for (const auto sign : {0.0f, 1.0f, -1.0f}) // of the Width Direction; 0: none
+        {
+            const auto host = [&](const gr::float3& v) { return gr::float3(v.x, v.y, mirror ? -v.z : v.z); };
+            const auto given = unit(gr::float3(0.8f, 0.1f, 0.6f)) * sign;
+            const float directions[6] = {given.x, given.y, given.z, given.x, given.y, given.z};
+            LiberaSpriteVertex vertices[8];
+            uint32_t indices[12];
+            LiberaRibbonCounts counts{};
+            check(libera_ribbon_generate_strip(strip, 2, nullptr, directions, &options, 1, 0, vertices, 8, indices, 12, nullptr, &counts) == LIBERA_OK &&
+                counts.vertices == 8, "the strip of two planes");
+            for (auto plane = 0u; plane < 2; ++plane)
+            {
+                const auto side = sign != 0 ? gr::LiberaTopologyStripGiven(host(given), host(tangent), plane)
+                    : gr::LiberaTopologyStripSide(host(tangent), host(gr::float3(0, 0, -1)), gr::float3(0, 0, 0), plane);
+                const auto edge = gr::LiberaTopologyStripEdge(1u, plane, sign != 0, host(gr::float3(1, 0, 0)), host(gr::float3(0, 1, 0)), host(gr::float3(0, 0, 1)));
+                const auto &zero = vertices[plane * 4], &one = vertices[plane * 4 + 1];
+                const auto along = gr::dot(host(gr::float3(one.x - zero.x, one.y - zero.y, one.z - zero.z)), side);
+                check(zero.v == 0 && one.v == 1 && std::abs(std::abs(along) - 1) < 1e-4f && (along > 0) == (edge == 1u),
+                    "plane " + std::to_string(plane) + ", Width Direction " + std::to_string(int(sign)) + (mirror ? ", mirrored" : "") + ": the picture is the other way round than on the CPU");
+            }
+        }
+}
 } // namespace
 
 int main()
 {
+    pictureEdges();
     for (const auto& shape : shapes())
     {
         run(shape);

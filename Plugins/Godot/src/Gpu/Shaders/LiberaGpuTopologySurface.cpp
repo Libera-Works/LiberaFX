@@ -283,10 +283,11 @@ float LiberaTopologyStripAcross(float held, float reach, uint right)
 
 // Which edge of the picture a corner is (0: v = 0), as on a CPU ribbon (#511). A CPU strip takes its side in LIBERA's axes, a GPU strip in the
 // host's (x, y, z: LIBERA's axes there). Where the host's axes are LIBERA's in a mirror, as Godot's are, the cross product points the other
-// way. The second plane of a cross ribbon takes two of them, so it is right already.
-uint LiberaTopologyStripEdge(uint right, uint plane, vec3 x, vec3 y, vec3 z)
+// way. The second plane of a cross ribbon takes one more, and a Width Direction (given, #494) one less: two or none is right already.
+uint LiberaTopologyStripEdge(uint right, uint plane, bool given, vec3 x, vec3 y, vec3 z)
 {
-    return plane != 1u && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
+    bool turned = given ? plane == 1u : plane != 1u;
+    return turned && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
 }
 
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
@@ -482,9 +483,9 @@ LiberaTopologySurfaceVertex LiberaTopologySurfaceCorner(uint quad, uint corner, 
     vec3 backAway = LiberaTopologyStripAway(LiberaTopologySurfacePosition(LiberaTopologyStripBefore(back, first, last, closed, backReach)), backAt,
         LiberaTopologySurfacePosition(LiberaTopologyStripAfter(back, first, last, closed, backReach)), at.xyz - backAt, !closed && back == first);
     vec3 nextAway = LiberaTopologyStripAway(LiberaTopologySurfacePosition(LiberaTopologyStripAfter(next, first, last, closed, nextReach)), nextAt,
-        LiberaTopologySurfacePosition(LiberaTopologyStripBefore(next, first, last, closed, nextReach)), at.xyz - nextAt, !closed && next == last);
 )LFX"
-R"LFX(    float held = LiberaTopologyStripHeld(halfWidth, across, along, (pc.SimToHost*vec4(at.xyz - backAt, 0.0)).xyz, (pc.SimToHost*vec4(backAway, 0.0)).xyz);
+R"LFX(        LiberaTopologySurfacePosition(LiberaTopologyStripBefore(next, first, last, closed, nextReach)), at.xyz - nextAt, !closed && next == last);
+    float held = LiberaTopologyStripHeld(halfWidth, across, along, (pc.SimToHost*vec4(at.xyz - backAt, 0.0)).xyz, (pc.SimToHost*vec4(backAway, 0.0)).xyz);
     held = LiberaTopologyStripHeld(held, across, along, (pc.SimToHost*vec4(at.xyz - nextAt, 0.0)).xyz, (pc.SimToHost*vec4(nextAway, 0.0)).xyz);
     if (slanted) held = halfWidth; // the author's own edge
     vec4 corner3 = vec4(host + side * (right != 0u ? held : -held), 1.0);
@@ -499,7 +500,7 @@ R"LFX(    float held = LiberaTopologyStripHeld(halfWidth, across, along, (pc.Sim
     v.position = corner3;
     v.normal = vec4(facing, 0.0);
     v.color = color;
-    uint edge = LiberaTopologyStripEdge(right, plane, (pc.SimToHost*vec4(1.0, 0.0, 0.0, 0.0)).xyz,
+    uint edge = LiberaTopologyStripEdge(right, plane, slanted, (pc.SimToHost*vec4(1.0, 0.0, 0.0, 0.0)).xyz,
         (pc.SimToHost*vec4(0.0, 1.0, 0.0, 0.0)).xyz, (pc.SimToHost*vec4(0.0, 0.0, 1.0, 0.0)).xyz);
     // #341: z, w the segment's first point and the place along it, for the particle values of a Procedural Material.
     v.uv0 = vec4(strip.x, LiberaTopologyStripAcross(held, halfWidth, edge), float(a), float(end));

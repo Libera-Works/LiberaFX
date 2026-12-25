@@ -3905,6 +3905,26 @@
           "to": "bumpmirror-cpu-chain.lfxp"
         },
         {
+          "from": "material-parameters/normalgiven-cpu-chain.lfxp",
+          "to": "normalgiven-cpu-chain.lfxp"
+        },
+        {
+          "from": "material-parameters/bumpgiven-cpu-chain.lfxp",
+          "to": "bumpgiven-cpu-chain.lfxp"
+        },
+        {
+          "from": "material-parameters/bumpgivenmirror-cpu-chain.lfxp",
+          "to": "bumpgivenmirror-cpu-chain.lfxp"
+        },
+        {
+          "from": "material-parameters/normalflip-cpu-chain.lfxp",
+          "to": "normalflip-cpu-chain.lfxp"
+        },
+        {
+          "from": "material-parameters/bumpflip-cpu-chain.lfxp",
+          "to": "bumpflip-cpu-chain.lfxp"
+        },
+        {
           "from": "material-parameters/twist-cpu-chain.lfxp",
           "to": "twist-cpu-chain.lfxp"
         },
@@ -3927,6 +3947,26 @@
         {
           "from": "material-parameters/bumpmirror-gpu-chain.lfxp",
           "to": "bumpmirror-gpu-chain.lfxp"
+        },
+        {
+          "from": "material-parameters/normalgiven-gpu-chain.lfxp",
+          "to": "normalgiven-gpu-chain.lfxp"
+        },
+        {
+          "from": "material-parameters/bumpgiven-gpu-chain.lfxp",
+          "to": "bumpgiven-gpu-chain.lfxp"
+        },
+        {
+          "from": "material-parameters/bumpgivenmirror-gpu-chain.lfxp",
+          "to": "bumpgivenmirror-gpu-chain.lfxp"
+        },
+        {
+          "from": "material-parameters/normalflip-gpu-chain.lfxp",
+          "to": "normalflip-gpu-chain.lfxp"
+        },
+        {
+          "from": "material-parameters/bumpflip-gpu-chain.lfxp",
+          "to": "bumpflip-gpu-chain.lfxp"
         },
         {
           "from": "material-parameters/twist-gpu-chain.lfxp",

@@ -139,6 +139,7 @@ auto generatePass(const LiberaRibbonPoint* points, const uint32_t* order, uint32
                 }
                 previousPlaneSide = side;
                 surface = normalized(cross(side, f.tangent));
+                if (f.given && frameDot(surface, f.reference) < 0) surface = {-surface.x, -surface.y, -surface.z}; // #494: any sign faces the reference, as on the GPU
                 if (length(surface) == 0) surface = {0, 0, 1}; // a width direction along the strip: as on the GPU
                 auto half = static_cast<double>(points[current].width) * 0.5;
                 // #412: in a tight bend a corner stops at the line across the strip at a neighbouring point; the end of an

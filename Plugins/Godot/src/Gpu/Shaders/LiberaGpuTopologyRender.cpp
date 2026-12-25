@@ -1629,10 +1629,11 @@ float LiberaTopologyStripAcross(float held, float reach, uint right)
 
 // Which edge of the picture a corner is (0: v = 0), as on a CPU ribbon (#511). A CPU strip takes its side in LIBERA's axes, a GPU strip in the
 // host's (x, y, z: LIBERA's axes there). Where the host's axes are LIBERA's in a mirror, as Godot's are, the cross product points the other
-// way. The second plane of a cross ribbon takes two of them, so it is right already.
-uint LiberaTopologyStripEdge(uint right, uint plane, vec3 x, vec3 y, vec3 z)
+// way. The second plane of a cross ribbon takes one more, and a Width Direction (given, #494) one less: two or none is right already.
+uint LiberaTopologyStripEdge(uint right, uint plane, bool given, vec3 x, vec3 y, vec3 z)
 {
-    return plane != 1u && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
+    bool turned = given ? plane == 1u : plane != 1u;
+    return turned && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
 }
 
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
@@ -1756,11 +1757,11 @@ void LiberaRibbonSpareStore(uint i, vec3 spare)
 {
     vec4 strip = _Points[i * 3u + 2u];
     if (LiberaTopologyStripSettled(asuint(strip.y))) return;
-    _Points[i * 3u + 2u]=vec4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w);
+)LFX"
+R"LFX(    _Points[i * 3u + 2u]=vec4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w);
 }
 
-)LFX"
-R"LFX(// Walks the strip [first, last] on one thread. A straight run takes the turn before it; one that starts the strip has
+// Walks the strip [first, last] on one thread. A straight run takes the turn before it; one that starts the strip has
 // none and takes the first turn after it. A strip with no turn at all stores 0 (the draw's fixed axis, the same along it).
 // #409: a Catmull-Rom strip swings before a turn, so its walk goes over the built points only, curvePieces apart (1: every
 // point), and the points added between two of them mix theirs.
@@ -2024,11 +2025,11 @@ void FrameMain(uvec3 id)
         {
             bits = LiberaTopologyStripPackWidth(given);
             previousSide = LiberaTopologyStripSafeNormal(given, previousSide);
-        }
+)LFX"
+R"LFX(        }
         else if (length(normal) > 0.000000000001)
         {
-)LFX"
-R"LFX(            vec3 tangent = LiberaRenderTangent(k, first, last, closed, true);
+            vec3 tangent = LiberaRenderTangent(k, first, last, closed, true);
             bool hasPrevious = length(previousSide) > 0.000000000001;
             vec3 side = vec3(0.0, 0.0, 0.0);
             if (!hasPrevious || !LiberaTopologyStripParallel(tangent, normal)) side = LiberaTopologyStripSafeNormal(cross(tangent, normal), side);
@@ -3695,10 +3696,11 @@ float LiberaTopologyStripAcross(float held, float reach, uint right)
 
 // Which edge of the picture a corner is (0: v = 0), as on a CPU ribbon (#511). A CPU strip takes its side in LIBERA's axes, a GPU strip in the
 // host's (x, y, z: LIBERA's axes there). Where the host's axes are LIBERA's in a mirror, as Godot's are, the cross product points the other
-// way. The second plane of a cross ribbon takes two of them, so it is right already.
-uint LiberaTopologyStripEdge(uint right, uint plane, vec3 x, vec3 y, vec3 z)
+// way. The second plane of a cross ribbon takes one more, and a Width Direction (given, #494) one less: two or none is right already.
+uint LiberaTopologyStripEdge(uint right, uint plane, bool given, vec3 x, vec3 y, vec3 z)
 {
-    return plane != 1u && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
+    bool turned = given ? plane == 1u : plane != 1u;
+    return turned && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
 }
 
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
@@ -3822,11 +3824,11 @@ void LiberaRibbonSpareStore(uint i, vec3 spare)
 {
     vec4 strip = _Points[i * 3u + 2u];
     if (LiberaTopologyStripSettled(asuint(strip.y))) return;
-    _Points[i * 3u + 2u]=vec4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w);
+)LFX"
+R"LFX(    _Points[i * 3u + 2u]=vec4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w);
 }
 
-)LFX"
-R"LFX(// Walks the strip [first, last] on one thread. A straight run takes the turn before it; one that starts the strip has
+// Walks the strip [first, last] on one thread. A straight run takes the turn before it; one that starts the strip has
 // none and takes the first turn after it. A strip with no turn at all stores 0 (the draw's fixed axis, the same along it).
 // #409: a Catmull-Rom strip swings before a turn, so its walk goes over the built points only, curvePieces apart (1: every
 // point), and the points added between two of them mix theirs.
@@ -4090,11 +4092,11 @@ void FrameMain(uvec3 id)
         {
             bits = LiberaTopologyStripPackWidth(given);
             previousSide = LiberaTopologyStripSafeNormal(given, previousSide);
-        }
+)LFX"
+R"LFX(        }
         else if (length(normal) > 0.000000000001)
         {
-)LFX"
-R"LFX(            vec3 tangent = LiberaRenderTangent(k, first, last, closed, true);
+            vec3 tangent = LiberaRenderTangent(k, first, last, closed, true);
             bool hasPrevious = length(previousSide) > 0.000000000001;
             vec3 side = vec3(0.0, 0.0, 0.0);
             if (!hasPrevious || !LiberaTopologyStripParallel(tangent, normal)) side = LiberaTopologyStripSafeNormal(cross(tangent, normal), side);
@@ -5761,10 +5763,11 @@ float LiberaTopologyStripAcross(float held, float reach, uint right)
 
 // Which edge of the picture a corner is (0: v = 0), as on a CPU ribbon (#511). A CPU strip takes its side in LIBERA's axes, a GPU strip in the
 // host's (x, y, z: LIBERA's axes there). Where the host's axes are LIBERA's in a mirror, as Godot's are, the cross product points the other
-// way. The second plane of a cross ribbon takes two of them, so it is right already.
-uint LiberaTopologyStripEdge(uint right, uint plane, vec3 x, vec3 y, vec3 z)
+// way. The second plane of a cross ribbon takes one more, and a Width Direction (given, #494) one less: two or none is right already.
+uint LiberaTopologyStripEdge(uint right, uint plane, bool given, vec3 x, vec3 y, vec3 z)
 {
-    return plane != 1u && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
+    bool turned = given ? plane == 1u : plane != 1u;
+    return turned && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
 }
 
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
@@ -5888,11 +5891,11 @@ void LiberaRibbonSpareStore(uint i, vec3 spare)
 {
     vec4 strip = _Points[i * 3u + 2u];
     if (LiberaTopologyStripSettled(asuint(strip.y))) return;
-    _Points[i * 3u + 2u]=vec4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w);
+)LFX"
+R"LFX(    _Points[i * 3u + 2u]=vec4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w);
 }
 
-)LFX"
-R"LFX(// Walks the strip [first, last] on one thread. A straight run takes the turn before it; one that starts the strip has
+// Walks the strip [first, last] on one thread. A straight run takes the turn before it; one that starts the strip has
 // none and takes the first turn after it. A strip with no turn at all stores 0 (the draw's fixed axis, the same along it).
 // #409: a Catmull-Rom strip swings before a turn, so its walk goes over the built points only, curvePieces apart (1: every
 // point), and the points added between two of them mix theirs.
@@ -6156,11 +6159,11 @@ void FrameMain(uvec3 id)
         {
             bits = LiberaTopologyStripPackWidth(given);
             previousSide = LiberaTopologyStripSafeNormal(given, previousSide);
-        }
+)LFX"
+R"LFX(        }
         else if (length(normal) > 0.000000000001)
         {
-)LFX"
-R"LFX(            vec3 tangent = LiberaRenderTangent(k, first, last, closed, true);
+            vec3 tangent = LiberaRenderTangent(k, first, last, closed, true);
             bool hasPrevious = length(previousSide) > 0.000000000001;
             vec3 side = vec3(0.0, 0.0, 0.0);
             if (!hasPrevious || !LiberaTopologyStripParallel(tangent, normal)) side = LiberaTopologyStripSafeNormal(cross(tangent, normal), side);
