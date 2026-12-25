@@ -41,6 +41,11 @@ internal static partial class WorldFieldTests
         Require(Pushes([Named(a, "B"), b], [Into(a, b)]).All(item => item.InLoop), "A loop of a name and a wire is found.");
         Require(Pushes([Named(a, "A")], []) is [{ InLoop: true, PushedBy: 0 }], "A fluid that pushes itself is the shortest loop.");
         Require(FluidPushes.InLoop(Scope([a, b, c], [Into(a, b), Into(b, a), Into(b, c)])).SetEquals([a.Id, b.Id]), "The cards of the loop have the note.");
+        // A placed effect is an effect of its own: a Field in it may have the name of one here.
+        var twice = Scope([wind, a, b], [Into(a, b), Into(b, a)]);
+        var placed = EffectNodePlayTests.Parent(Asset(Reader("Leaf", Scope([wind], []), "Wind", ("velocity", "x"), ("velocity", "y"), ("velocity", "z"), ("count", null)).Alike()));
+        Require(FluidPushes.InLoop(twice with { Nodes = [.. twice.Nodes, .. placed.Nodes], Connections = [.. twice.Connections, .. placed.Connections] }).SetEquals([a.Id, b.Id]),
+            "They have it beside an Effect node whose effect uses the same names.");
 
         // The wire counts before the name, also when the name is wrong.
         var both = Pushes([wind, b, Named(a, "B")], [Into(wind, a)]).Single(item => item.Id == a.Id);

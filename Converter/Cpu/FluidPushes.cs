@@ -56,16 +56,22 @@ public static class FluidPushes
         };
     }
 
-    /// <summary>The fluids of the effect that push themselves, also through others, for the note on their cards. Nothing when the
-    /// graph of the Fields has an error, which its own card shows.</summary>
-    public static IReadOnlySet<Guid> InLoop(GraphSnapshot effect)
+    /// <summary>The fluids that push themselves, also through others, for the note on their cards. Each placed effect is looked at
+    /// alone, because its names are its own. Nothing for an effect whose graph of the Fields has an error, which its own card shows.</summary>
+    public static IReadOnlySet<Guid> InLoop(GraphSnapshot graph)
     {
-        try
+        var found = new HashSet<Guid>();
+        EffectNodeSchema.EachEffect(graph, (effect, _) =>
         {
-            var hoisted = LocalFieldLowering.HoistProviders(effect);
-            return Find(hoisted, WorldFieldTable.Extract(hoisted)).Where(item => item.Value.InLoop).Select(item => item.Key).ToHashSet();
-        }
-        catch (InvalidDataException) { return new HashSet<Guid>(); }
+            try
+            {
+                var hoisted = LocalFieldLowering.HoistProviders(effect);
+                found.UnionWith(Find(hoisted, WorldFieldTable.Extract(hoisted)).Where(item => item.Value.InLoop).Select(item => item.Key));
+            }
+            catch (InvalidDataException) { }
+            return effect;
+        });
+        return found;
     }
 
     // Every fluid of an effect in which at least one is pushed.
