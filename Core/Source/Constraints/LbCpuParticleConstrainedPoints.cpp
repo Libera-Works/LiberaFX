@@ -249,6 +249,17 @@ auto ConstrainedPoints::step(PointSetSource& source, const PointSetLibrary& libr
             scratch[std::size_t{point} * 3 + axis] = static_cast<float>(x[axis]);
         }
     }
+    // #479 a point that was merged into another goes where that one goes, as far from it as it was.
+    for (auto point = 0u; point < count; ++point)
+    {
+        const auto first = input->mergedInto(point);
+        if (first == point) continue;
+        double at[4]{}, to[4]{};
+        if (input->read(point_set::Location{0, point_set::Domain::Point, point, 0, 0}, 0, at) != Result::Ok ||
+            input->read(point_set::Location{0, point_set::Domain::Point, first, 0, 0}, 0, to) != Result::Ok) return Result::InvalidBinary;
+        for (auto axis = 0u; axis < 3; ++axis)
+            scratch[std::size_t{point} * 3 + axis] = static_cast<float>(scratch[std::size_t{first} * 3 + axis] + (at[axis] - to[axis]));
+    }
     try
     {
         auto built = std::make_shared<point_set::PointSet>(*input);
@@ -261,8 +272,9 @@ auto ConstrainedPoints::step(PointSetSource& source, const PointSetLibrary& libr
                 columns[static_cast<std::size_t>(tensionColumn)][std::size_t{point} * 4] = static_cast<float>(core.tension[point]);
             if (const auto status = built->setUserColumns(std::move(columns)); status != Result::Ok) return status;
         }
-        if (source.weighted)
-            if (const auto status = built->weight(source.weighting); status != Result::Ok) return status;
+        // The points that were merged stay so, wherever they went; only the weights are gone.
+        if (source.picks())
+            if (const auto status = source.weighted ? built->weight(source.weighting) : built->weighMerged(); status != Result::Ok) return status;
         output = std::move(built);
     }
     catch (const std::bad_alloc&) { return Result::InsufficientWork; }

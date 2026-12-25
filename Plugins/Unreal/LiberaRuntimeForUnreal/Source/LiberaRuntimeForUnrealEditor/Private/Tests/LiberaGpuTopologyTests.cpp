@@ -57,7 +57,7 @@ bool FLiberaGpuTopologyTest::RunTest(const FString &)
     const TCHAR *names[] = {TEXT("gpu-trail"), TEXT("gpu-chain"), TEXT("gpu-radial"), TEXT("gpu-spatial"),
                             TEXT("gpu-shortest-path"), TEXT("gpu-propagation"), TEXT("gpu-sequential"), TEXT("gpu-filtered"),
                             TEXT("gpu-custom"), TEXT("gpu-custom-nearest"), TEXT("gpu-chain-loop"), TEXT("gpu-chain-placed"),
-                            TEXT("gpu-interpolated"), TEXT("gpu-surface")};
+                            TEXT("gpu-interpolated"), TEXT("gpu-surface"), TEXT("gpu-seams")};
     constexpr auto count = int32(UE_ARRAY_COUNT(names));
     ULiberaSpawnableComponent *effects[count] = {};
     for (auto i = 0; i < count; ++i)
@@ -161,6 +161,8 @@ bool FLiberaGpuTopologyTest::RunTest(const FString &)
         for (auto p = 0; p < shown; ++p) means[i] += FVector3f(points[p * 3]) / float(FMath::Max(shown, 1));
         if (FCString::Strcmp(names[i], TEXT("gpu-surface")) == 0) // #479
             TestEqual(TEXT("gpu-surface joins 42 particles along the 120 edges of a ball"), segments, 120u);
+        if (FCString::Strcmp(names[i], TEXT("gpu-seams")) == 0) // #479 Merge Distance
+            TestEqual(TEXT("gpu-seams joins 8 particles along the 18 lines of a box"), segments, 18u);
         if (FCString::Strcmp(names[i], TEXT("gpu-interpolated")) == 0)
         {
             // #409: Interpolate (Linear, 8 pieces): seven points between two particles, on the straight line between them.

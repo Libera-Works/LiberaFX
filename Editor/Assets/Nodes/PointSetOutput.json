@@ -29,6 +29,13 @@
       "defaultValue": "Mesh"
     },
     {
+      "id": "mergeDistance",
+      "name": "Merge Distance",
+      "displayNameKey": "PointSet.MergeDistance",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
       "id": "useFrozen",
       "name": "Use Frozen",
       "displayNameKey": "PointSet.UseFrozen",

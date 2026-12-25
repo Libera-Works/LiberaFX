@@ -75,7 +75,7 @@ auto readTags(const std::uint8_t*& cursor, std::size_t& left, std::vector<std::s
     return true;
 }
 
-// After the tags: u8 weighted, then (when 1) u8 attribute, u8 lane, f32 low, f32 high (Point Set Weight); attribute 6
+// After the tags: u8 bits, 2: f32 Merge Distance (#479); 1: u8 attribute, u8 lane, f32 low, f32 high (Point Set Weight); attribute 6
 // (bone groups) and 7 (#101 material sections) are followed by u32 count <= 256 names (u32 length <= 256, UTF-8).
 auto readWeighting(const std::uint8_t*& cursor, std::size_t& left, PointSetSource& source) -> bool;
 
@@ -142,10 +142,12 @@ auto readSuffix(const std::uint8_t*& cursor, std::size_t& left, PointSetSource& 
 }
 
 auto readWeighting(const std::uint8_t*& cursor, std::size_t& left, PointSetSource& source) -> bool {
-    if (!readTags(cursor, left, source.tags) || left < 1 || *cursor > 1) return false;
-    source.weighted = *cursor == 1;
+    if (!readTags(cursor, left, source.tags) || left < 1 || *cursor > 3) return false;
+    source.weighted = (*cursor & 1) != 0;
+    const auto merged = (*cursor & 2) != 0;
     ++cursor;
     --left;
+    if (merged && (!readF32(cursor, left, source.mergeDistance) || !(source.mergeDistance >= 0) || !std::isfinite(source.mergeDistance))) return false;
     if (!source.weighted) return true;
     if (left < 2) return false;
     source.weighting.attribute = cursor[0];
@@ -276,7 +278,7 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
             auto empty = std::make_shared<point_set::PointSet>();
             if (const auto status = empty->configure(LiberaProceduralModelView{}, kind == 10); status != Result::Ok) return status;
             source->set = std::move(empty);
-            if (!readSuffix(suffix, suffixLeft, *source) || source->weighted || source->rule || source->sorted || source->constrained)
+            if (!readSuffix(suffix, suffixLeft, *source) || source->picks() || source->rule || source->sorted || source->constrained)
                 return Result::InvalidBinary;
             sources.push_back(std::move(source));
             return Result::Ok;
@@ -847,15 +849,14 @@ auto PointSetLibrary::refresh(double time) -> Result {
             // Same geometry, new pose: the GPU block needs only its pose words rewritten.
             // #183: a sorted set owns its geometry, so a new pose sorts the posed copy again.
             const auto poseOnly = !source->sorted && source->set && found->animated() && found->geometry() == source->set->geometry();
-            if (source->weighted || source->rule || source->sorted) {
+            if (source->picks() || source->rule || source->sorted) {
                 // The host's mesh is shared: colour and weigh a copy (a new pose keeps the colours and weights already made).
                 auto copy = std::make_shared<point_set::PointSet>(*found);
                 if (source->rule && !(poseOnly && copy->shareColors(*source->set)))
                     if (const auto status = point_rule::apply(*source->rule, *copy, textures()); status != Result::Ok) return status;
                 if (source->sorted)
                     if (const auto status = copy->sort(source->sortOrder); status != Result::Ok) return status;
-                if (source->weighted && !(poseOnly && copy->shareWeights(*source->set)))
-                    if (const auto status = copy->weight(source->weighting); status != Result::Ok) return status;
+                if (const auto status = source->choose(*copy, poseOnly ? source->set.get() : nullptr); status != Result::Ok) return status;
                 found = std::move(copy);
             }
             source->set = std::move(found);

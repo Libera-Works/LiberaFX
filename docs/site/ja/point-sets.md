@@ -139,6 +139,17 @@ Skeletal Mesh では、**Read Point Attributes** の詳細ピンに **ボーン�
 
 Spawn では **パーティクル ID** を **Point Set Sample → 番号** につなぎ、**選び方** を **頂点** にします。粒 i が点 i の上に生まれます。数の違う 2 つの集合を対応させるには、2 つ目の集合を同じインデックスで、**番号の扱い** を **別の集合に合わせる**、**合わせる集合** を 1 つ目の集合にして選びます。番号 i が ⌊i × この集合の点の数 ÷ もう一方の点の数⌋ になるので、粒が 2 つ目の形の上に均等に広がります。[形から形へモーフ](particle-goals.md#morph-between-shapes) では、これで球をトーラスに変えます。
 
+### 継ぎ目の点を 1 つと数える：1 点にまとめる距離 {#merge-distance}
+
+箱の 2 つの面が出会う所では、それぞれの面が自分の点を持っています。箱の角は 8 個ですが、点は 24 個あります。点 1 つに粒 1 つを置くと、どの角にも粒が 3 つ重なります。**Point Set Output** の **1 点にまとめる距離** を 0.01 のような小さい値にすると、それより近い点を 1 つと数えます。
+
+* 点を数えるものと、点をつなぐもののすべてに効きます。Point Set Count、Point Set Sample、Topology、その集合を読む Field、Constrain Points です。Constrain Points では、まとめた点がいっしょに動くので、布が継ぎ目で開きません。
+* 面はそのままです。三角形の上に生まれる粒、UV、硬い辺は変わりません。
+* 大きい距離にすると、点を間引けます。残った点どうしは、その距離より離れています。
+* 設定は、このエフェクトの出力のものです。[Point Set ライブラリ](#point-set-libraries) を読むエフェクトでは、自分の出力で設定します。
+* 0（はじめの値）なら使いません。曲線と GPU の元では、点をまとめられません。
+* 再生中に形が変わる元では、毎フレーム点を比べ直します。点が何千個もあると、時間がかかります。
+
 ### 点に色を付ける {#colour-the-points}
 
 **Point Attributes** は、小さなグラフで各点に色を付けます。計算は Point Set を作るときに 1 回だけです。`Assets/Samples/CpuPointAttributes.lfxproj` を開きます。
@@ -675,4 +686,5 @@ hand_l, hand_r; foot_l, foot_r    2 つのグループ：1 本の線が両手を
 * **Engine Mesh からパーティクルが出ない**：エンジン側でアセットがバインドされているか確認します。Skeletal Mesh の場合は、そのアセットのスキンメッシュが、エンジンが探す場所（上記）にあるか確認します。
 * **Topology Points のエラー**：Topology Points が読めるのは、CPU / GPU パーティクル・覚える Field・メッシュの Point Set から作った Topology です。リボン点リスト / 点履歴の Topology、合成を含む Topology、別の Topology Points から作った Topology は読めません。
 * **「…comes from GPU particles: Point Set Weight runs on the CPU…」（または Point Attributes）**：GPU の元からそのカードを外してください。[GPU パーティクルを元にする](#gpu-particles-as-a-source) を参照。
+* **「…Merge Distance runs on the CPU…」「…a spline has only its knots」**：その Point Set Output の [1 点にまとめる距離](#merge-distance) を 0 にしてください。
 * **GPU の元を読む CPU パーティクルが遅れて見える**：仕様です。CPU の読み手には 2〜3 フレーム前の読み戻しが見えます。ぴったり追従させたいときは GPU パーティクルで読んでください。

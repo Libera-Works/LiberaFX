@@ -69,6 +69,50 @@ static void closedSurface(std::uint32_t shape)
     }
 }
 
+// Merge Distance: the points of a surface that are at one place count once, and the surface itself stays as it is.
+static void merged(std::uint32_t shape)
+{
+    const auto whole = surface(shape);
+    auto places = std::set<std::array<double, 3>>{};
+    for (auto point = 0u; point < whole.count(Domain::Point); ++point) places.insert(place(whole, point));
+    LIBERAFX_CHECK(places.size() < whole.count(Domain::Point)); // the shape has seams
+    auto set = whole;
+    LIBERAFX_CHECK(set.merge(1.e-4) == Result::Ok);
+    LIBERAFX_CHECK(set.count(Domain::Point) == whole.count(Domain::Point) && set.pickCount(Domain::Point) == places.size());
+    LIBERAFX_CHECK(set.pickCount(Domain::Primitive) == whole.pickCount(Domain::Primitive));
+    auto left = std::vector<std::uint32_t>{};
+    for (auto point = 0u; point < set.count(Domain::Point); ++point)
+    {
+        const auto first = set.mergedInto(point);
+        LIBERAFX_CHECK(first <= point && set.mergedInto(first) == first && place(set, first) == place(set, point));
+        if (first == point) left.push_back(point);
+    }
+    LIBERAFX_CHECK(set.chains() && set.chains()->leaveOutGone && set.chains()->points == left);
+    // The edges are numbered by the points that are left, so an edge is a pair of particles, one a point.
+    auto edges = SurfaceEdges{}, before = SurfaceEdges{};
+    LIBERAFX_CHECK(set.surfaceEdges(edges) == Result::Ok && whole.surfaceEdges(before) == Result::Ok);
+    LIBERAFX_CHECK(edges.points == places.size() && edges.edges.size() == before.edges.size());
+    for (auto index = std::size_t{}; index < edges.edges.size(); ++index)
+        for (auto end = 0u; end < 2; ++end) LIBERAFX_CHECK(left[edges.edges[index][end]] == before.edges[index][end]);
+    // The GPU picks its points from the same list: a count and the numbers.
+    auto words = std::vector<std::uint32_t>{};
+    std::uint32_t header[kLbGpuSetWords]{};
+    set.appendGpu(words, 0, header);
+    LIBERAFX_CHECK(header[25] != 0 && words[header[25] + 1] == 0);
+    const auto list = words[header[25]];
+    LIBERAFX_CHECK(words[list] == left.size() && std::equal(left.begin(), left.end(), words.begin() + list + 1));
+    // It lasts through a pose and a weight; a larger distance leaves fewer, a wrong one is refused.
+    auto xyz = std::vector<float>{};
+    for (auto point = 0u; point < set.count(Domain::Point); ++point)
+        for (const auto value : place(set, point)) xyz.push_back(static_cast<float>(value) * 2);
+    auto moved = set;
+    LIBERAFX_CHECK(moved.reposition(xyz.data(), set.count(Domain::Point)) == Result::Ok && moved.weighMerged() == Result::Ok);
+    LIBERAFX_CHECK(moved.pickCount(Domain::Point) == places.size());
+    auto one = whole;
+    LIBERAFX_CHECK(one.merge(1000) == Result::Ok && one.pickCount(Domain::Point) == 1);
+    LIBERAFX_CHECK(one.merge(-1) == Result::InvalidArgument && one.merge(std::nan("")) == Result::InvalidArgument);
+}
+
 static auto topology() -> LiberaRibbonTopologyHandle
 {
     auto desc = LiberaRibbonTopologyDesc{};
@@ -256,6 +300,7 @@ int main()
 {
     using namespace surface_edges_tests;
     for (const auto shape : {LIBERA_SHAPE_BOX, LIBERA_SHAPE_SPHERE, LIBERA_SHAPE_EVEN_SPHERE}) closedSurface(static_cast<std::uint32_t>(shape));
+    for (const auto shape : {LIBERA_SHAPE_BOX, LIBERA_SHAPE_SPHERE}) merged(static_cast<std::uint32_t>(shape));
     rule();
     linesAndPoints();
     gpu();

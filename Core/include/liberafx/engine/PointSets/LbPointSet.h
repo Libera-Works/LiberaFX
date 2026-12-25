@@ -174,14 +174,14 @@ struct Chains final {
     std::vector<std::uint32_t> points, strips;
     std::vector<std::uint64_t> keys;
     double origin[3] = {};
-    // #165 bone slots: a line leaves out the points that are gone also without a Constraint.
+    // #165 bone slots, #479 a merged set: a line leaves out the points that are gone also without a Constraint.
     bool leaveOutGone = false;
 };
 
 // #479 the edges of a set's triangles and lines (PointSet::surfaceEdges): points a < b, each edge once, rising. Of the points
-// that are at one place in the rest pose the first one stands for all.
+// that are at one place in the rest pose the first one stands for all. In a merged set the numbers count the points that are left.
 struct SurfaceEdges final {
-    std::uint32_t points = 0; // how many the set has
+    std::uint32_t points = 0; // how many the set has, or how many a merge left
     std::vector<std::array<std::uint32_t, 2>> edges;
     std::uint64_t revision = 0; // of the ones a CpuParticleWorld hands out: another number for other edges, never 0
 };
@@ -265,6 +265,16 @@ public:
     // Changes when the geometry (not the pose) changes, for engines patching only the pose.
     const void* geometry() const noexcept { return geometry_.get(); }
 
+    // #479 Merge Distance: of the points that are no more than `distance` from an earlier one that is left, that one stands for
+    // all, in every pick of a point, in the lines over the set and in surfaceEdges. The surface keeps its points, so a UV seam and
+    // a hard edge stay. The rest pose decides. Until the next configure or sort; weigh after it. InvalidArgument for curves.
+    Result merge(double distance) noexcept;
+    // Takes `other`'s merged points when both share one geometry (a new pose keeps them).
+    bool shareMerged(const PointSet& other) noexcept;
+    // Every pick of a merged set as it is without weights (after a reposition, which forgets the weights but not the merge).
+    Result weighMerged() noexcept;
+    // The point that stands for `point`: itself, unless a merge took it.
+    std::uint32_t mergedInto(std::uint32_t point) const noexcept { return merged_ && point < merged_->size() ? (*merged_)[point] : point; }
     // Weights every pick (both domains) until the next configure. Fails on an unknown attribute or lane.
     Result weight(const Weighting& weighting) noexcept;
     // Takes `other`'s weights when both share one geometry (a skinned set's new pose keeps its weights).
@@ -358,11 +368,13 @@ private:
     };
     void corner(std::uint32_t attribute, std::uint32_t point, double* value) const noexcept;
     Result weightByVolume() noexcept;
+    void weighPoints(Weights& weights, std::vector<double> point) const;
     std::shared_ptr<const Weights> weights_;
     std::shared_ptr<const std::vector<float>> colors_; // 4 a point, replacing the Color column
     std::shared_ptr<const std::vector<std::vector<float>>> user_; // #107: per user column, empty or 4 a point
     std::shared_ptr<const Strips> strips_; // #183 Sort Points, #116 curves; null: one strip
     std::shared_ptr<const Chains> chains_; // #193: Shared Points
+    std::shared_ptr<const std::vector<std::uint32_t>> merged_; // #479: a point each, the one that stands for it
     std::shared_ptr<const Geometry> geometry_ = std::make_shared<const Geometry>();
     std::shared_ptr<const std::vector<float>> pose_; // 12 a bone
     std::shared_ptr<const std::vector<float>> morphWeights_; // 1 a morph

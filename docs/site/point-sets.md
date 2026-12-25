@@ -139,6 +139,17 @@ On a Skeletal Mesh, **Read Point Attributes** also offers **Bone Indices** and *
 
 In Spawn, wire **Particle ID** into **Point Set Sample → Index** with **Pick** set to **Vertex**: particle i is born on point i. To pair two sets of different sizes, sample the second set with the same index, **Index mode** **Fit to another set** and **Fit to** the first set: index i becomes ⌊i × (points of this set) ÷ (points of the other)⌋, so the particles spread evenly over the second shape. [Morph between shapes](particle-goals.md#morph-between-shapes) uses this to turn a sphere into a torus.
 
+### Points at a seam count once: Merge Distance {#merge-distance}
+
+Where two sides of a box meet, each side has its own point: a box has 24 points at 8 corners. One particle per point then puts three particles into each other at every corner. Set **Merge Distance** on the **Point Set Output** to a small distance, such as 0.01, and all points that close to each other count as one.
+
+* It works for everything that counts or joins points: Point Set Count, Point Set Sample, a Topology, a Field that reads the set, and Constrain Points. With Constrain Points, the points that were merged move together, so a cloth does not open at its seam.
+* The surface stays as it is. Particles born on triangles, UV and hard edges do not change.
+* A larger distance also thins the points out: the points that are left are farther apart than the distance.
+* It belongs to the output of this effect. An effect that reads a [Point Set library](#point-set-libraries) sets it on its own output.
+* 0 (the default) turns it off. A spline and a source on the GPU cannot merge their points.
+* For a shape that changes its form while playing, the points are compared again in every frame. That costs time with thousands of points.
+
 ### Colour the points
 
 **Point Attributes** gives every point a colour from a small graph, once when the Point Set is built. Open `Assets/Samples/CpuPointAttributes.lfxproj`:
@@ -669,4 +680,5 @@ A Point Set whose points are expensive to build (a detailed Procedural Model, Po
 * **No particles from an Engine Mesh:** check that the asset is bound in the engine and, for a Skeletal Mesh, that a skinned mesh with that asset is where the engine looks for it (see above).
 * **Topology Points errors:** Topology Points read a topology of CPU or GPU particles, a remembering Field or a mesh Point Set. They cannot read a Ribbon Point List / Point History topology, a topology with a Merge, or a topology built from another Topology Points set.
 * **"…comes from GPU particles: Point Set Weight runs on the CPU…" (or Point Attributes):** remove the card from a GPU source; see [GPU particles as a source](#gpu-particles-as-a-source).
+* **"…Merge Distance runs on the CPU…" or "…a spline has only its knots":** set [Merge Distance](#merge-distance) of that Point Set Output to 0.
 * **CPU particles on a GPU source lag behind:** expected. CPU readers see a readback 2–3 frames old; read the set from GPU particles if they must follow exactly.

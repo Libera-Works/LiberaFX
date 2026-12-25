@@ -33,6 +33,15 @@ internal static class SurfaceEdgesTests
         Require(drawn.Order().SequenceEqual(new[] { Edges * 4, Edges * 4, Edges * 2 * 2 }.Order()),
             $"Each edge of the ball is one line, and Topology Points have them all: {string.Join(", ", drawn)}.");
 
+        // Merge Distance: the 24 points of a box are 8 corners. Twelve edges and a diagonal of each side, in the Point Set's own net and
+        // in that of 8 particles; without it each corner has three points, and only one of them has lines.
+        const int lines = 12 + 6;
+        drawn = Draw(SpawnableGroupPackage.Compile(Graph(box: true)));
+        Require(drawn.Order().SequenceEqual(new[] { lines * 4, lines * 4, lines * 2 * 2 }.Order()), $"8 particles are the corners of a merged box: {string.Join(", ", drawn)}.");
+        var apart = Draw(SpawnableGroupPackage.Compile(Graph(box: true, merge: 0)));
+        Require(!apart.Order().SequenceEqual(drawn.Order()), "Without Merge Distance 8 particles do not reach every corner.");
+        Merge();
+
         Expect(() => Compile(Graph(surface: "")), "needs a Surface");
         Expect(() => Compile(Graph(surface: "Nothing")), "'Nothing' is not in the Attribute Graph");
         Expect(() => Compile(Graph(surface: "Loose")), "has no surface");
@@ -40,17 +49,45 @@ internal static class SurfaceEdgesTests
         Console.WriteLine("Surface Edges: a Point Set and CPU particles are joined along the edges of a ball.");
     }
 
-    internal static GraphSnapshot Graph(string surface = Ball)
+    // The setting on the card: 0 writes nothing, and what cannot merge says what to do instead.
+    private static void Merge()
+    {
+        var plain = Graph(box: true, merge: 0);
+        var without = plain with { Nodes = [.. plain.Nodes.Select(node => node.Kind.Value != GraphLayers.AttributeLayerKind ? node : node with
+        {
+            ChildGraph = node.ChildGraph! with { Nodes = [.. node.ChildGraph!.Nodes.Select(item => item with { Parameters = [.. (item.Parameters ?? []).Where(value => value.Id != MergeId)] })] }
+        })] };
+        Require(Bytes(plain).AsSpan().SequenceEqual(Bytes(without)), "A Merge Distance of 0 writes the bytes of a graph without it.");
+        var merged = Merged(plain, item => item.Parameters!.Any(value => value.Id == MergeId));
+        Require(Bytes(merged).Length == Bytes(plain).Length + 4, "Merge Distance is one more number in the package.");
+        Expect(() => PointSetTable.Extract(Graph(box: true, merge: -1)), "0 or more");
+        Expect(() => PointSetTable.Extract(Merged(Create("CpuCurveSweep"))), "a spline has only its knots. Set it to 0");
+        Expect(() => Compile(Merged(GpuPointSetSources())), "Merge Distance runs on the CPU and is not available here. Set it to 0");
+    }
+
+    private const string MergeId = "mergeDistance";
+    private static byte[] Bytes(GraphSnapshot graph) => SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
+
+    private static GraphSnapshot Merged(GraphSnapshot graph, Func<GraphNodeSnapshot, bool>? which = null) => graph with { Nodes = [.. graph.Nodes.Select(node => node.Kind.Value != GraphLayers.AttributeLayerKind ? node : node with
+    {
+        ChildGraph = node.ChildGraph! with { Nodes = [.. node.ChildGraph!.Nodes.Select(item => item.Kind.Value != PointSetTable.OutputKind || which?.Invoke(item) == false ? item : item with
+        {
+            Parameters = [.. (item.Parameters ?? []).Where(value => value.Id != MergeId), new(MergeId, "float", JsonSerializer.SerializeToElement(.01))]
+        })] }
+    })] };
+
+    internal static GraphSnapshot Graph(string surface = Ball, bool box = false, double merge = .01)
     {
         var root = new Builder();
-        var system = root.System(false, Points, 0, 100, [1, 1, 1, 1], name: Dust).Node;
+        var system = root.System(false, box ? 8 : Points, 0, 100, [1, 1, 1, 1], name: Dust).Node;
         root.SetParameter(system, TopologyLayer.ProducerParameter, "string", Dust);
         var attributes = new Builder();
         var model = attributes.AddProcedural("ProceduralModel", "Even ball", new ProceduralRecipe
         {
             Shape = Array.IndexOf(ProceduralResourceSchema.ShapeNames, "EvenSphere"), Size = [2, 2, 2], SegmentsU = 4, SegmentsV = 1
         });
-        attributes.Wire(model, attributes.Add(PointSetTable.OutputKind, "Point Set", ("name", "string", Ball)), "model", "value");
+        if (box) model = attributes.AddProcedural("ProceduralModel", "Box", new ProceduralRecipe { Shape = Array.IndexOf(ProceduralResourceSchema.ShapeNames, "Box"), Size = [2, 2, 2], SegmentsU = 1, SegmentsV = 1 });
+        attributes.Wire(model, attributes.Add(PointSetTable.OutputKind, "Point Set", ("name", "string", Ball), (MergeId, "float", box ? merge : 0d)), "model", "value");
         var lines = attributes.Add(PointSetTable.TopologyKind, "Net as points", ("topology", "string", DustNet));
         attributes.Wire(lines, attributes.Add(PointSetTable.OutputKind, "Point Set (lines)", ("name", "string", NetPoints)), "model", "points");
         var loose = attributes.Add(PointSetTable.ParticlesKind, "Dust as points", ("system", "string", Dust));

@@ -486,8 +486,9 @@ public static partial class CpuParticleCompilation
                 }
                 else table_.Write(sourceStream.GetBuffer(), 0, (int)sourceStream.Length);
                 WorldFieldTable.WriteTags(table_, publishes ? set.Tags : []);
-                // Point Set Weight: u8 1, attribute, lane, f32 low, f32 high (u8 0 when unweighted).
-                table_.Write((byte)(set.Weighting is null ? 0 : 1));
+                // u8 bits (Core readWeighting). 2, #479: f32 Merge Distance. 1, Point Set Weight: attribute, lane, f32 low, f32 high.
+                table_.Write((byte)((set.Weighting is null ? 0 : 1) | (set.MergeDistance > 0 ? 2 : 0)));
+                if (set.MergeDistance > 0) table_.Write(set.MergeDistance);
                 if (set.Weighting is { } weighting)
                 {
                     table_.Write((byte)weighting.Attribute);

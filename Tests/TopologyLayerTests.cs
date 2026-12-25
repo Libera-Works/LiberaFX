@@ -439,7 +439,8 @@ public static partial class TopologyLayerTests
     }
 
     /// <summary>#479: <paramref name="graph"/> with one burst of <paramref name="count"/> GPU particles and the Point Set Ball, evenly spread points.</summary>
-    internal static GraphSnapshot OnBall(GraphSnapshot graph, uint count)
+    // The GPU particles of a graph are `count` born at once, with a ball next to them; box: a box whose corners are merged (#479).
+    internal static GraphSnapshot OnBall(GraphSnapshot graph, uint count, bool box = false)
     {
         var system = graph.Nodes.First(node => TopologyLayer.IsGpuParticleProducer(node.Kind));
         var state = LiberaFx.Services.Gpu.GpuParticleEditorService.ReadState(system);
@@ -449,7 +450,8 @@ public static partial class TopologyLayerTests
         {
             Shape = Array.IndexOf(ProceduralResourceSchema.ShapeNames, "EvenSphere"), Size = [2, 2, 2], SegmentsU = 2, SegmentsV = 1
         });
-        ball.Wire(model, ball.Add(PointSetTable.OutputKind, "Point Set", ("name", "string", "Ball")), "model", "value");
+        if (box) model = ball.AddProcedural("ProceduralModel", "Box", new ProceduralRecipe { Shape = Array.IndexOf(ProceduralResourceSchema.ShapeNames, "Box"), Size = [2, 2, 2], SegmentsU = 1, SegmentsV = 1 });
+        ball.Wire(model, ball.Add(PointSetTable.OutputKind, "Point Set", ("name", "string", "Ball"), ("mergeDistance", "float", box ? .01d : 0d)), "model", "value");
         graph = GraphLayers.Ensure(graph, GraphLayer.Attribute, out var layer); // the sample may have shapes there already
         return graph with
         {
@@ -686,7 +688,9 @@ public static partial class TopologyLayerTests
                      // #409: seven points between two particles of a Chain, on the straight line between them.
                      ("gpu-interpolated", Below(GpuParticles(chain, 32), chain, Interpolate(8, 2))),
                      // #479: 42 particles born at once are the corners of a ball, joined along its 120 edges.
-                     ("gpu-surface", OnBall(GpuParticles(Node(TopologyLayer.SurfaceEdgesKind, Text(TopologyLayer.SurfaceParameter, "Ball")), 64), 42)) })
+                     ("gpu-surface", OnBall(GpuParticles(Node(TopologyLayer.SurfaceEdgesKind, Text(TopologyLayer.SurfaceParameter, "Ball")), 64), 42)),
+                     // #479: 8 particles on the merged corners of a box: its 12 edges and a diagonal of each side.
+                     ("gpu-seams", OnBall(GpuParticles(Node(TopologyLayer.SurfaceEdgesKind, Text(TopologyLayer.SurfaceParameter, "Ball")), 32), 8, box: true)) })
         {
             File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph))));
             // Unity binds GPU programs by node id (W8-4).

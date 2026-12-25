@@ -401,6 +401,17 @@ struct PointSetSource final {
     // Point Set Weight: every rebuilt set is weighted (engine meshes through a copy of the shared mesh).
     bool weighted = false;
     point_set::Weighting weighting;
+    // #479 Merge Distance: every rebuilt set is merged after it is sorted and before it is weighted; below 0 for none.
+    float mergeDistance = -1;
+    bool picks() const noexcept { return weighted || mergeDistance >= 0; }
+    // Merges and weighs `built`; `posed`: the set with the same geometry whose choice it keeps (null: none).
+    Result choose(point_set::PointSet& built, const point_set::PointSet* posed = nullptr) const noexcept
+    {
+        if (mergeDistance >= 0 && !(posed && built.shareMerged(*posed)))
+            if (const auto status = built.merge(mergeDistance); status != Result::Ok) return status;
+        if (weighted && !(posed && built.shareWeights(*posed))) return built.weight(weighting);
+        return Result::Ok;
+    }
     // #106 Point Attributes: a per-point value graph run on every rebuilt set before it is weighted.
     std::shared_ptr<point_rule::Rule> rule;
     // #183 Sort Points: every rebuilt set is sorted after its Point Attributes and before it is weighted.
@@ -424,8 +435,7 @@ struct PointSetSource final {
             if (const auto status = point_rule::apply(*rule, *built, textures); status != Result::Ok) return status;
         if (sorted)
             if (const auto status = built->sort(sortOrder); status != Result::Ok) return status;
-        if (weighted)
-            if (const auto status = built->weight(weighting); status != Result::Ok) return status;
+        if (const auto status = choose(*built); status != Result::Ok) return status;
         set = std::move(built);
         return Result::Ok;
     }

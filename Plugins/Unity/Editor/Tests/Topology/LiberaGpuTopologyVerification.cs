@@ -42,7 +42,7 @@ namespace LiberaFx.Unity.Editor
                 var directory = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_TOPOLOGY_FIXTURES");
                 Require(!string.IsNullOrEmpty(directory) && Directory.Exists(directory), "Set LIBERAFX_UNITY_TOPOLOGY_FIXTURES.");
                 var lines = File.ReadAllLines(Path.Combine(directory, "gpu-topology.txt")).Select(line => line.Split(' ')).ToArray();
-                Require(lines.Length == 14, "Fourteen GPU topology fixtures (Trail, Chain, Radial, the restored rules, two Custom Topologies, the looped, the placed and the interpolated Chain, a surface).");
+                Require(lines.Length == 15, "Fifteen GPU topology fixtures (Trail, Chain, Radial, the restored rules, two Custom Topologies, the looped, the placed and the interpolated Chain, a surface).");
                 var camera = new GameObject("GPU topology camera").AddComponent<Camera>();
                 camera.transform.position = new Vector3(0, 1, -10);
                 camera.tag = "MainCamera";
@@ -109,6 +109,8 @@ namespace LiberaFx.Unity.Editor
                     Require(names[i] != "gpu-chain" || spares > 0, "gpu-chain stores spare side directions.");
                     var shown = (int)Math.Min(built, (uint)(points.Length / 3));
                     if (names[i] == "gpu-chain-loop") report += CheckLoop(points, shown, names[i]);
+                    Require(names[i] != "gpu-seams" || (segments == 18 && built == 36),
+                        "gpu-seams joins 8 particles along the 18 lines of a box: " + report);
                     Require(names[i] != "gpu-surface" || (segments == 120 && built == 240),
                         "gpu-surface joins 42 particles along the 120 edges of a ball: " + report);
                     if (names[i] == "gpu-interpolated") report += CheckInterpolated(points, shown, segments, names[i]);

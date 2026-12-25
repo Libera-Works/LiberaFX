@@ -57,6 +57,8 @@ public sealed record PointSetDefinition(string Name, byte[] ProceduralModel, str
     public (int A, int B) EndColumns { get; init; } = (-1, -1);
     // #183 Sort Points between the source and the output: the order (and strips) a topology joins the points in.
     public PointSetSortOrder? Sort { get; init; }
+    // #479 the output's Merge Distance: points this close to an earlier one count as one; 0 = every point counts.
+    public float MergeDistance { get; init; }
     // #193 Constrain Points between the source and the output: the Constraint owns the set's positions.
     public PointSetConstraint? Constraint { get; init; }
     // #215: the set comes from a Point Set library; its table source goes into the package's library block (kind 17 +
@@ -235,6 +237,11 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
         return found;
     }
 
+    private static float MergeDistance(GraphNodeSnapshot output) =>
+        Effective(output, "mergeDistance") is { ValueKind: System.Text.Json.JsonValueKind.Number } number && (float)number.GetDouble() is var value &&
+        float.IsFinite(value) && value >= 0 ? value
+            : throw new InvalidDataException($"Point Set '{Text(output).Trim()}': Merge Distance is a distance, 0 or more.");
+
     // #183: the Sort Points card between a Point Set Output and its source, or null.
     public static PointSetSortOrder? SortOrder(GraphSnapshot graph, Guid outputId) => Chain(graph, outputId)?.Sort;
 
@@ -402,7 +409,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             sets.Add(new PointSetDefinition(hiddenName, []) { Tags = tags, Topology = hiddenTopology, Velocities = velocities });
         foreach (var (hiddenName, hiddenTopology, branch) in constraints)
             sets.Add(new PointSetDefinition(hiddenName, []) { Topology = hiddenTopology, TopologyBranch = branch });
-        var ruleStarts = new List<(int Start, GraphNodeSnapshot? Rule, PointSetSortOrder? Sort)>();
+        var ruleStarts = new List<(int Start, GraphNodeSnapshot? Rule, PointSetSortOrder? Sort, float Merge)>();
         // #107: the user columns every Point Attributes card declares, numbered once for the scope.
         var columns = new List<PointAttributeColumns.Column>();
         var reads = new Lazy<IReadOnlySet<string>>(() => Services.PointSets.PointSetLibraryColumns.Reads(root));
@@ -417,7 +424,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
                 var frozenTags = GraphLayers.ReadTags(output);
                 foreach (var tag in frozenTags)
                     if (LiberaTag.Error(tag) is { } error) throw new InvalidDataException($"Point Set '{name}': {error}");
-                ruleStarts.Add((sets.Count, null, SortOrder(graph, output.Id)));
+                ruleStarts.Add((sets.Count, null, SortOrder(graph, output.Id), MergeDistance(output)));
                 sets.Add(new PointSetDefinition(name, [])
                 {
                     Tags = frozenTags.Distinct(StringComparer.Ordinal).OrderBy(tag => tag, StringComparer.Ordinal).ToArray(),
@@ -439,7 +446,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             var attributes = Attributes(graph, output.Id);
             if (attributes is not null)
                 Declare(PointAttributeColumns.Of(attributes));
-            ruleStarts.Add((sets.Count, attributes, SortOrder(graph, output.Id)));
+            ruleStarts.Add((sets.Count, attributes, SortOrder(graph, output.Id), MergeDistance(output)));
             var tags = GraphLayers.ReadTags(output);
             foreach (var tag in tags)
                 if (LiberaTag.Error(tag) is { } error) throw new InvalidDataException($"Point Set '{name}': {error}");
@@ -588,6 +595,13 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
                     if (sets[index].Curve is not null || sets[index].CurveSlot is not null)
                         throw new InvalidDataException($"Point Set '{sets[index].Name}': a spline's points are already in order along it. Remove Sort Points.");
                     sets[index] = sets[index] with { Sort = sort };
+                }
+            if (ruleStarts[range].Merge > 0)
+                for (var index = ruleStarts[range].Start; index < end; index++)
+                {
+                    if (sets[index].Curve is not null || sets[index].CurveSlot is not null)
+                        throw new InvalidDataException($"Point Set '{sets[index].Name}': Merge Distance joins the points of a surface or a cloud, and a spline has only its knots. Set it to 0; for fewer points on the spline, let fewer particles sample it.");
+                    sets[index] = sets[index] with { MergeDistance = ruleStarts[range].Merge };
                 }
             if (ruleStarts[range].Rule is not { } owner) continue;
             var rule = PointAttributeCompilation.Compile(owner, columns);

@@ -157,6 +157,7 @@ auto PointSet::sort(const SortOrder& order) noexcept -> Result
         user_ = std::move(user);
         strips_ = std::move(table);
         weights_.reset();
+        merged_.reset();
         ++revision_;
         return Result::Ok;
     } catch (const std::bad_alloc&) { return Result::InsufficientWork; }

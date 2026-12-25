@@ -138,6 +138,8 @@ public static class GpuPointSetSources
             throw new InvalidDataException($"Point Set '{set.Name}' comes from {(set.Spray is null ? "GPU particles" : "a fluid on the GPU")}: Point Attributes run on the CPU and are not available here. Remove the card, or compute the value in the reader.");
         if (set.Sort is not null)
             throw new InvalidDataException($"Point Set '{set.Name}' comes from {(set.Spray is null ? "GPU particles" : "a fluid on the GPU")}: Sort Points runs on the CPU and is not available here. Remove the card.");
+        if (set.MergeDistance > 0)
+            throw new InvalidDataException($"Point Set '{set.Name}' comes from {(set.Spray is null ? "GPU particles" : "a fluid on the GPU")}: Merge Distance runs on the CPU and is not available here. Set it to 0; to have the points farther apart, make fewer of them at the source{(set.Spray is null ? ", or use CPU particles" : "")}.");
     }
 
     /// <summary>

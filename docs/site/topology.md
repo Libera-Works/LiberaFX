@@ -120,7 +120,7 @@ Draws the edges of a surface: the wire frame of a ball, a box or a model. Who is
 | --- | --- |
 | **Surface** | The [Point Set](point-sets.md) whose edges are drawn. Leave it empty when the Source is that Point Set |
 
-**Tip:** the points of a **Sphere** crowd at its poles. Take the shape **Even Sphere** or **Even Hemisphere**: its points have nearly the same distance everywhere, and no place has two points, so the net and its joints are even too. For a net of particles, let them be born on the points of the same shape, one on each ([One particle per point](point-sets.md#one-particle-per-point)).
+**Tip:** the points of a **Sphere** crowd at its poles. Take the shape **Even Sphere** or **Even Hemisphere**: its points have nearly the same distance everywhere, and no place has two points, so the net and its joints are even too. For a net of particles, let them be born on the points of the same shape, one on each ([One particle per point](point-sets.md#one-particle-per-point)). If the shape has seams, as a box has, also set [Merge Distance](point-sets.md#merge-distance).
 
 More: [All rules](particle-topology.md#rules)
 

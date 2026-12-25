@@ -117,9 +117,15 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, world_field
                 reserveGrowing(ids, count);
                 reserveGrowing(colors, count);
                 if (source->lineVelocity) reserveGrowing(captured.velocities, std::size_t{count} * 3);
+                auto merged = 0u;
                 for (auto index = 0u; index < count; ++index)
                 {
                     double position[4];
+                    if (source->set->mergedInto(index) != index) // #479, and the ids count on: a gap would part a line
+                    {
+                        ++merged;
+                        continue;
+                    }
                     if (source->set->read({0, point_set::Domain::Point, index, 0, 0}, 0, position) != Result::Ok) continue;
                     double placedPosition[3];
                     world_field::transformPoint(pointSetPlacement, position, placedPosition);
@@ -127,7 +133,7 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, world_field
                     // Topology Points skip one id between strips, so a ribbon read (a Derived Field) never joins two lines.
                     const auto strip = source->topology && index < source->topologyVertices.size()
                         ? static_cast<std::uint64_t>(source->topologyVertices[index].uv2[1]) : 0;
-                    ids.push_back(std::uint64_t{index} + 1 + strip);
+                    ids.push_back(std::uint64_t{index} - merged + 1 + strip);
                     double color[4] = {1, 1, 1, 1};
                     source->set->read({0, point_set::Domain::Point, index, 0, 0}, 5, color);
                     colors.push_back(world_field::packColor(color));

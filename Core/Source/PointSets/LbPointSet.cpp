@@ -110,6 +110,7 @@ auto PointSet::configure(const LiberaProceduralModelView& view, bool lines) noex
         user_.reset();
         strips_.reset();
         chains_.reset();
+        merged_.reset();
         ++revision_;
         return Result::Ok;
     } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
@@ -237,8 +238,11 @@ auto PointSet::weight(const Weighting& weighting) noexcept -> Result {
         !std::isfinite(weighting.low) || !std::isfinite(weighting.high) || weighting.high < weighting.low)
         return Result::InvalidArgument;
     // Bone groups need the skin and its names; until the engine gives them the set picks unweighted.
-    if (bones && (!skinned() || g.boneNames.size() != g.boneCount)) { weights_.reset(); return Result::Ok; }
     try {
+        if (bones && (!skinned() || g.boneNames.size() != g.boneCount)) {
+            weights_.reset();
+            return weighMerged();
+        }
         auto weights = std::make_shared<Weights>();
         std::vector<char> grouped;
         if (bones) {
@@ -277,10 +281,8 @@ auto PointSet::weight(const Weighting& weighting) noexcept -> Result {
             if (!sections)
                 point[i] = weighting.high == weighting.low ? (value >= weighting.low ? 1.0 : 0.0)
                                                            : std::clamp((value - weighting.low) / (double(weighting.high) - weighting.low), 0.0, 1.0);
-            weights->points += point[i];
-            weights->pointEnd.push_back(weights->points);
-            if (point[i] > 0) weights->pointPicks.push_back(static_cast<std::uint32_t>(i));
         }
+        weighPoints(*weights, point);
         weights->primitiveEnd.reserve(g.triangles.size());
         for (auto t = std::size_t{}; t < g.triangles.size(); ++t) {
             const auto& triangle = g.triangles[t];
@@ -299,17 +301,45 @@ auto PointSet::weight(const Weighting& weighting) noexcept -> Result {
     } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
 }
 
+// The running weights and the picks of the points. Merged points count once, with the largest weight among them.
+void PointSet::weighPoints(Weights& weights, std::vector<double> point) const {
+    if (merged_) {
+        for (auto i = std::size_t{}; i < point.size(); ++i) {
+            const auto first = (*merged_)[i];
+            if (first == i) continue;
+            point[first] = std::max(point[first], point[i]);
+            point[i] = 0;
+        }
+        // Nothing weighs anything: every place that is left counts the same.
+        if (std::all_of(point.begin(), point.end(), [](double value) { return value == 0; }))
+            for (auto i = std::size_t{}; i < point.size(); ++i) point[i] = (*merged_)[i] == i ? 1.0 : 0.0;
+    }
+    weights.pointEnd.reserve(point.size());
+    for (auto i = std::size_t{}; i < point.size(); ++i) {
+        weights.points += point[i];
+        weights.pointEnd.push_back(weights.points);
+        if (point[i] > 0) weights.pointPicks.push_back(static_cast<std::uint32_t>(i));
+    }
+}
+
+auto PointSet::weighMerged() noexcept -> Result {
+    if (!merged_) return Result::Ok;
+    try {
+        auto places = std::make_shared<Weights>();
+        weighPoints(*places, std::vector<double>(geometry_->points, 1.0));
+        weights_ = std::move(places);
+        ++revision_;
+        return Result::Ok;
+    } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+}
+
 auto PointSet::weightByVolume() noexcept -> Result {
     const auto& g = *geometry_;
     try {
         const auto volumes = g.lines || g.curve ? std::vector<double>{} : pyramids(g.triangles, g.columns[0].values);
-        if (volumes.empty()) { weights_.reset(); return Result::Ok; }
+        if (volumes.empty() && !merged_) { weights_.reset(); return Result::Ok; }
         auto weights = std::make_shared<Weights>();
-        weights->pointEnd.reserve(g.points);
-        for (auto i = 0u; i < g.points; ++i) {
-            weights->pointEnd.push_back(++weights->points);
-            weights->pointPicks.push_back(i);
-        }
+        weighPoints(*weights, std::vector<double>(g.points, 1.0));
         weights->primitiveEnd.reserve(volumes.size());
         for (auto t = 0u; t < volumes.size(); ++t) {
             weights->primitives += volumes[t];
