@@ -73,7 +73,7 @@ public static partial class ParticleSamples
     /// once they are older than 0.1 s and die at 0.2 + id × 0.01 s. "Spark deaths" (deaths) and "Spark emits" (Emit Event)
     /// are their Event Points; GPU Copy moves particle i to the i-th death of the previous frame (y + 1), CPU Echo is born
     /// from the deaths read back.
-    /// #193 broken links: four GPU Pairs snap their link at 0.25 s; "Snapped links" holds them, GPU Link copy puts particle i at
+    /// #193 broken links: four GPU Pairs snap their link at 0.25 s, by the second of their two Constraints (#469); "Snapped links" holds them, GPU Link copy puts particle i at
     /// (PointA, PointB, stretch) of link i, CPU Link echo is born from the links read back.
     /// </summary>
     public static GraphSnapshot GpuEventPointSources()
@@ -139,7 +139,7 @@ public static partial class ParticleSamples
         return graph with
         {
             Nodes = graph.Nodes.Select(node => node.Id == pairs
-                ? WithGpuConstraints(node, snap, [[(GpuConstraintSamples.Links, 0)]], GpuConstraintSamples.ChainBreak, 2) : node).ToArray()
+                ? WithGpuConstraints(node, snap, [[(GpuConstraintSamples.Links, 0)], []], GpuConstraintSamples.ChainBreak, 2) : node).ToArray()
         };
     }
 

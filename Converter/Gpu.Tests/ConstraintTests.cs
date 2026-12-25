@@ -184,6 +184,13 @@ internal static partial class Program
         Check(pairs.Rest(1, 0) == GpuConstraints.Broken, "A broken link stays broken while both ends live, even when the topology gives it again.");
         Check(Vector3.Distance(pairs.Position(0), Vector3.Zero) < 1e-6f, "The pinned end stays put.");
 
+        // Only the second of two Constraints on the same links can break (the gpu-event-points fixture): each pair gives one broken link.
+        var snap = new ConstraintTwin(GpuConstraintSamples.CreateSnap(), ConstraintTwin.PairLinks, ConstraintTwin.PairLinks);
+        snap.Run(14, 1f / 60);
+        Check(snap.BrokenLinks(0) == 0 && snap.BrokenLinks(1) == 0, "The pairs hold until 0.25 s.");
+        snap.Run(6, 1f / 60);
+        Check(snap.BrokenLinks(0) == 0 && snap.BrokenLinks(1) == 4, $"The second Constraint breaks the four links, the first none ({snap.BrokenLinks(0)}, {snap.BrokenLinks(1)}).");
+
         // The engine rules fixture: substeps keep the rope together; the lone particle keeps its Update velocity.
         var rules = new ConstraintTwin(GpuConstraintSamples.CreateRules(), ConstraintTwin.Chain);
         rules.Run(30, 1f / 60);
@@ -275,6 +282,8 @@ internal static partial class Program
         /// the same two away (Bend).</summary>
         public static Func<ConstraintTwin, IEnumerable<(int A, int B, bool Bend)>> Grid(int width) => t => Pairs(t, width);
 
+        /// <summary>Slots 0 and 1, 2 and 3, ... whatever their distance.</summary>
+        public static IEnumerable<(int A, int B, bool Bend)> PairLinks(ConstraintTwin t) => Enumerable.Range(0, t.capacity / 2).Select(k => (2 * k, 2 * k + 1, false));
         private static IEnumerable<(int A, int B, bool Bend)> Pairs(ConstraintTwin t, int width)
         {
             for (var k = 0; k < t.capacity; k++)
@@ -295,6 +304,10 @@ internal static partial class Program
         /// <summary>The link slot naming the particle in <paramref name="partner"/> (bound ids = slots in a burst), or -1.</summary>
         public int Slot(int slot, int partner) => SlotOfId(slot, BoundId(partner));
         public int LinkCount(int slot, int of = 0) => Enumerable.Range(0, 8).Count(l => custom[slot * stride + constraints[of].LinkOffset + l] != 0);
+        /// <summary>The links that Constraint <paramref name="of"/> broke, each counted at the end with the lower spawn id (LiberaConstraintRecordBreak).</summary>
+        public int BrokenLinks(int of) => Enumerable.Range(0, capacity).Sum(slot => Enumerable.Range(0, 8).Count(l =>
+            BitConverter.UInt32BitsToSingle(custom[slot * stride + constraints[of].RestOffset + l]) == GpuConstraints.Broken &&
+            custom[slot * stride + constraints[of].IdOffset] < (custom[slot * stride + constraints[of].LinkOffset + l] & ~GpuConstraints.BendBit)));
         public bool Bend(int slot, int partner) => Slot(slot, partner) is var l && l >= 0 && (LinkWord(slot, l) & GpuConstraints.BendBit) != 0;
         public void Kill(int slot) => alive[slot] = false;
         public bool AllFinite() => Enumerable.Range(0, capacity).All(i => !alive[i] || float.IsFinite(positionAge[i].X + positionAge[i].Y + positionAge[i].Z));
@@ -683,6 +696,7 @@ internal static partial class Program
                     GpuOp.Div => Map(lane => Lane(1, lane) == 0 ? 0 : Lane(0, lane) / Lane(1, lane)),
                     GpuOp.Min => Map(lane => Math.Min(Lane(0, lane), Lane(1, lane))),
                     GpuOp.Max => Map(lane => Math.Max(Lane(0, lane), Lane(1, lane))),
+                    GpuOp.Saturate => Map(lane => Math.Clamp(Lane(0, lane), 0, 1)),
                     GpuOp.Mod => Map(lane => CoreGpu.Scalar(GpuOp.Mod, Lane(0, lane), Lane(1, lane))),
                     GpuOp.Floor => Map(lane => CoreGpu.Scalar(GpuOp.Floor, Lane(0, lane))),
                     GpuOp.Compose => inputs.SelectMany(input => input).ToArray(),

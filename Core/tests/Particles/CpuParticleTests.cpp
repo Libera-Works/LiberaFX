@@ -92,6 +92,15 @@ void constraintWithoutSetsTest()
     u32(list, 0); // no Constraint Shape
     auto parsed = cpu_particle_detail::ConstraintSolver{};
     LIBERAFX_CHECK(parsed.read(list.data(), list.size()));
+    // A damaged count of Constraints is refused before memory is taken for it, also when it is below the bytes that are left.
+    for (const auto claimed : {2u, static_cast<std::uint32_t>(list.size() - 5)})
+    {
+        auto damaged = Bytes{0};
+        u32(damaged, claimed);
+        damaged.insert(damaged.end(), list.begin() + 5, list.end());
+        auto refused = cpu_particle_detail::ConstraintSolver{};
+        LIBERAFX_CHECK(!refused.read(damaged.data(), damaged.size()) && refused.cards.capacity() == 0);
+    }
     auto bytes = plain;
     bytes[76] = cpu_particle_detail::ConstraintSolver::channels; // the system's custom channels
     auto blob = Bytes{};

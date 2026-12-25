@@ -80,6 +80,7 @@ public static class GpuConstraintTests
             State().Program.Constraints is null, "The compiled program takes its Constraints from the cards.");
         Require(SpawnableGroupPackage.Compile(graph.CreateSnapshot()).RootGpuPrograms.Length > 0, "The repaired Constraint compiles.");
         RefusesWiredMatrix(graph, node.Id, card);
+        RefusesSameNames(graph.CreateSnapshot(), node.Id);
         var old = JsonSerializer.SerializeToNode(State(), GpuParticleEditorService.Json)!;
         old["program"]!["constraints"] = System.Text.Json.Nodes.JsonNode.Parse("{\"stretchTopology\":\"Links\"}");
         var saved = JsonSerializer.SerializeToElement(old);
@@ -111,6 +112,26 @@ public static class GpuConstraintTests
         catch (Exception error) when (error.Message.Contains("'Moving floor'", StringComparison.Ordinal) &&
             error.Message.Contains("CPU particles and Point Sets", StringComparison.Ordinal)) { return; }
         throw new InvalidOperationException("A wired Matrix on a GPU particle must be refused with the name of its shape.");
+    }
+
+    // Two Topology cards with one ◆ name: the error names it.
+    private static void RefusesSameNames(GraphSnapshot graph, Guid particle)
+    {
+        GraphNodeSnapshot Twice(GraphNodeSnapshot node)
+        {
+            var links = ParticleConnect.Cards(node).Single(card => card.Kind == GraphLayers.ParticleTopologyKind).ChildGraph!;
+            var added = ParticleConnect.Add(node, GraphLayers.ParticleTopologyKind, out var card);
+            var ids = links.Nodes.ToDictionary(item => item.Id, _ => Guid.NewGuid());
+            var copy = links with
+            {
+                Nodes = links.Nodes.Select(item => item with { Id = ids[item.Id] }).ToArray(),
+                Connections = links.Connections.Select(wire => wire with { SourceNodeId = ids[wire.SourceNodeId], TargetNodeId = ids[wire.TargetNodeId] }).ToArray()
+            };
+            return ParticleConnect.Move(ParticleConnect.WithGraph(added, card.Id, copy), card.Id, 0);
+        }
+        try { SpawnableGroupPackage.Compile(graph with { Nodes = graph.Nodes.Select(node => node.Id == particle ? Twice(node) : node).ToArray() }); }
+        catch (InvalidDataException error) when (error.Message.Contains("Two Topology Outputs are named 'Links'", StringComparison.Ordinal)) { return; }
+        throw new InvalidOperationException("Two Topologies with one name on a GPU particle must be refused with the name.");
     }
 
     // A picked name that is not a topology, a topology of another particle, or a Trail is rejected with a message.

@@ -439,9 +439,10 @@ bool ConstraintSolver::read(const std::uint8_t* cursor, std::size_t left)
         return true;
     };
     constexpr auto kLbMostSets = std::uint32_t{64}; // merged branches of one ◆ (CpuParticleCompilation.MaximumConstraintBranches)
+    constexpr auto kLbLeastCardBytes = std::size_t{80}; // 6 u32, 6 f64, and the counts of its topologies and shapes
     auto flag = std::uint8_t{};
     auto count = std::uint32_t{};
-    if (!take(flag) || flag > 1 || !take(count) || count == 0 || count > left) return false;
+    if (!take(flag) || flag > 1 || !take(count) || count == 0 || count > left / kLbLeastCardBytes) return false;
     scaled = flag == 1;
     cards.resize(count);
     for (auto& card : cards)

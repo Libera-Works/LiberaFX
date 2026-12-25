@@ -94,6 +94,33 @@ bool FLiberaGpuAssetImportTest::RunTest(const FString& parameters)
     return true;
 }
 
+// An asset from before a particle could have several Constraints keeps its link topologies and loads without its Constraints: the
+// property was a struct and is an array now, and the engine skips a saved property of another type.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuOldConstraintTest,
+    "Libera.GPU.Assets.LinksWithoutConstraints",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaGpuOldConstraintTest::RunTest(const FString& parameters)
+{
+    FString error;
+    auto asset = ULiberaGpuEffectAsset::CreateInMemory(GetTransientPackage(), Bundle(), error);
+    if (!TestNotNull(TEXT("Asset"), asset)) return false;
+    const auto property = FindFProperty<FArrayProperty>(ULiberaGpuEffectAsset::StaticClass(), TEXT("Constraints"));
+    if (!TestNotNull(TEXT("Constraints is an array property"), property)) return false;
+    auto& constraints = *property->ContainerPtrToValuePtr<TArray<FLiberaGpuConstraints>>(asset);
+    auto& draws = const_cast<TArray<FLiberaGpuTopologyDraw>&>(asset->GetTopologyDraws());
+    draws.AddDefaulted();
+    TestTrue(TEXT("A topology that is drawn needs no Constraint"), asset->ValidateProgram(error));
+    draws[0].Links = 1;
+    TestFalse(TEXT("Links without their Constraint are refused"), asset->ValidateProgram(error));
+    TestTrue(TEXT("The message says to import again"), error.Contains(TEXT("Import its .lfxgpu file again")));
+    constraints.AddDefaulted();
+    TestTrue(TEXT("Links with their Constraint are valid"), asset->ValidateProgram(error));
+    draws[0].Constraint = 1;
+    TestFalse(TEXT("Links of a Constraint that is not there are refused"), asset->ValidateProgram(error));
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuBuiltinBindingTest,
     "Libera.GPU.Assets.ExplicitBuiltinRendererBindings",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

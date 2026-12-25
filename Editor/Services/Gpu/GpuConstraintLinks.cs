@@ -48,7 +48,9 @@ public static class GpuConstraintLinks
                 CpuParticleCompilation.GpuConstraints(node) is { Count: > 0 } constraints)
             {
                 changed = true;
-                var groups = constraints.SelectMany((item, group) => item.Before.Select(name => (name, group))).ToDictionary(item => item.name, item => item.group, StringComparer.Ordinal);
+                var groups = new Dictionary<string, int>(StringComparer.Ordinal);
+                foreach (var (name, group) in constraints.SelectMany((item, group) => item.Before.Select(name => (name, group))))
+                    if (!groups.TryAdd(name, group)) throw TopologyLayer.SameName(name);
                 var links = constraints.SelectMany((item, index) => new[] { (Name: item.Settings.StretchTopology, Bend: false), (Name: item.Settings.BendTopology, Bend: true) }
                     .Where(link => link.Name.Length > 0)
                     .SelectMany(link => Routes(root, node, link.Name, link.Bend, table).Select(route => new Pending(route, link.Bend, index, groups[link.Name])))).ToArray();

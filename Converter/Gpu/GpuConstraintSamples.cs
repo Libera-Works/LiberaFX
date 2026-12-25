@@ -78,11 +78,15 @@ public static class GpuConstraintSamples
     /// <summary>
     /// Pairs whose link snaps at 0.25 s, whatever the frame rate (the gpu-event-points fixture): from then on every step
     /// moves particle 1 of each pair 0.4 further along +X, so the first such step stretches the link from 0.1 to 0.5.
+    /// Two Constraints on the same links: only the second one can break them, the first is too soft to hold anything.
     /// </summary>
     public static GpuProgram CreateSnap(int pairs = 4) => Program("constraintSnap", (uint)(pairs * 2), PairSpawn(), GpuDsl.Compile("""
         @Position += float3(0.4, 0, 0) * @InvMass * saturate((@Age - 0.25) * 100000);
         """, "update", KernelStage.Update, options: Options),
-        new GpuConstraintSettings { StretchTopology = Links, Iterations = 4, Damping = 0, BreakStretch = 1.5 });
+        new GpuConstraintSettings { StretchTopology = Links, Iterations = 4, Damping = 0, Compliance = 1e6 }) is var snap ? snap with
+    {
+        Constraints = [snap.Constraints![0], snap.Constraints[0] with { Compliance = 0, BreakStretch = 1.5 }]
+    } : throw new InvalidOperationException();
 
     /// <summary>
     /// The CPU/GPU solver rules on an engine (docs/design/constraints.md): 5 particles, Chain strand 4, 4 substeps x

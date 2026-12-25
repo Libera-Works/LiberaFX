@@ -32,6 +32,18 @@ public static partial class ConstraintTests
                 new GraphSnapshot(chain, [.. chain.Skip(1).Select((node, index) => new GraphConnectionSnapshot(chain[index].Id, node.Id, "shapes"))]));
         });
 
+    /// <summary>The particle with other settings in its first Constraint.</summary>
+    private static GraphNodeSnapshot WithSolver(GraphNodeSnapshot system, params (string Id, string Type, object Value)[] values)
+    {
+        var card = ParticleConnect.Constraints(system).First();
+        var solver = ParticleConnect.Solver(card)!;
+        return ParticleConnect.WithGraph(system, card.Id, card.ChildGraph! with
+        {
+            Nodes = card.ChildGraph.Nodes.Select(node => node.Id != solver.Id ? node : node with
+                { Parameters = [.. (node.Parameters ?? []).Where(p => values.All(v => v.Id != p.Id)), .. values.Select(v => Parameter(v.Id, v.Type, v.Value))] }).ToArray()
+        });
+    }
+
     private static void VerifyConnectErrors()
     {
         var rope = Rope();
@@ -143,6 +155,10 @@ public static partial class ConstraintTests
         var heard = WithEvents(snapping, SystemName(snapping), PointSetTable.BrokenEventsValue);
         var set = (uint)PointSetTable.Extract(heard).IndexOf("Snaps");
         Require(native.Points(heard, set, 30).Sum(points => points.Length / 12) == 0, "The first Constraint holds the rope before the second one can break it.");
+        // Only the second one can break: the first is too soft to hold anything.
+        var soft = WithSecond(EditConnect(Rope(spread: 24), system => WithSolver(system, ("compliance", "float", 1e6))), [], ("compliance", "float", 0d), ("breakStretch", "float", 1.5));
+        Require(native.Points(WithEvents(soft, SystemName(soft), PointSetTable.BrokenEventsValue), set, 30).Sum(points => points.Length / 12) > 0,
+            "The links that only the second Constraint breaks give their events.");
         var both = WithSecond(Rope(breakStretch: 1.5, spread: 24), [], ("breakStretch", "float", 1.5));
         var alone = WithEvents(Rope(breakStretch: 1.5, spread: 24), SystemName(both), PointSetTable.BrokenEventsValue);
         var events = WithEvents(both, SystemName(both), PointSetTable.BrokenEventsValue);

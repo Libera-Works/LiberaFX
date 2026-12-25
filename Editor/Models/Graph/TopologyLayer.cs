@@ -202,6 +202,8 @@ public static partial class TopologyLayer
             (Text(node, DrawParameter).Length > 0 || Text(node, ProducerParameter).Length > 0) ||
         node.ChildGraph is { } child && Contains(child));
 
+    internal static InvalidDataException SameName(string name) => new($"Two Topology Outputs are named '{name}'.");
+
     /// <summary>Topology name → route, validated (unique names; Output ← optional rule ← Source).</summary>
     public static IReadOnlyDictionary<string, IReadOnlyList<Route>> Resolve(GraphSnapshot root)
     {
@@ -213,7 +215,7 @@ public static partial class TopologyLayer
         {
             var name = Text(output, OutputParameter);
             if (name.Length == 0) throw new InvalidDataException("A Topology Output needs a name.");
-            if (result.ContainsKey(name)) throw new InvalidDataException($"Two Topology Outputs are named '{name}'.");
+            if (result.ContainsKey(name)) throw SameName(name);
             GraphNodeSnapshot? Upstream(GraphNodeSnapshot node, string port = DrawPort)
             {
                 var wires = graph.Connections.Where(edge => edge.TargetNodeId == node.Id && edge.TargetPortId == port).ToArray();

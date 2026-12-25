@@ -183,7 +183,7 @@ internal static class GpuPointSetSourceTests
         {
             Nodes = graph.Nodes.Select(node => node.Name == ParticleSamples.GpuEventPairs ? change(node) : node).ToArray()
         };
-        Expect(() => PointSetTable.Extract(WithPairs(node => ParticleConnect.Remove(node, ParticleConnect.Constraints(node).Single().Id))), "which has no Constraint");
+        Expect(() => PointSetTable.Extract(WithPairs(node => ParticleConnect.Constraints(node).Aggregate(node, (left, card) => ParticleConnect.Remove(left, card.Id)))), "which has no Constraint");
         Expect(() => PointSetTable.Extract(WithPairs(node => ParticleSamples.WithGpuConstraints(ParticleConnect.WithCards(node, []), GpuConstraintSamples.CreateRope(), [[(GpuConstraintSamples.Links, 0)]], 0, 2))), "never break a link");
 
         // The running count of GPU events is not available on the CPU; this frame's points are.

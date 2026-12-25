@@ -90,6 +90,13 @@ bool ULiberaGpuEffectAsset::ValidateProgram(FString& error) const
         error = TEXT("Invalid GPU dispatch flow.");
         return false;
     }
+    // Constraints was one struct before #469. An asset saved then loads with its link topologies and no Constraints.
+    for (const auto& draw : TopologyDraws)
+        if (draw.Links != 0 && !Constraints.IsValidIndex(int32(draw.Constraint)))
+        {
+            error = TEXT("This GPU effect has links without their Constraint: it was saved by an older version. Import its .lfxgpu file again.");
+            return false;
+        }
     for (auto index = 2; index < Flow.Num(); ++index)
     {
         const auto& step = Flow[index];
