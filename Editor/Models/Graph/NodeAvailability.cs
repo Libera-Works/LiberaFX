@@ -237,6 +237,14 @@ public static class NodeAvailability
                 ? " Spawn runs once, so there is no later step to remember for. To pass a value from Spawn to another place, use an attribute."
             : CpuParticleSchema.IsConstraintCard(problem.Node.Kind)
                 ? " It belongs in a Constraint card of its particle's Connect, the stage after Update."
+            : PostProcessLowering.IsNode(problem.Node.Kind)
+                ? " " + PostProcessLowering.OnlyAtTheTop
+            : problem.Node.Kind.Value == "InstanceRemaining"
+                ? " Read it in the graph that has the Life Time, and hand the value on."
+            : problem.Node.Kind.Value == "PointSetCurveFollow"
+                ? " It moves a particle, so it belongs in Spawn or Update. For a place on the curve use Sample Curve."
+            : problem.Node.Kind.Value.StartsWith("PointSet", StringComparison.Ordinal) && GraphNodeDefinition.Find(problem.Node.Kind)?.Places.IsUsable(NodePlace.CpuUpdate) == true
+                ? " Read the Point Set in Update, or in the graph of the effect, and hand the value on, for example by an attribute."
                 : "";
 
     /// <summary>Compile check: every node of the document is usable where it is. Throws for the first that is not.</summary>

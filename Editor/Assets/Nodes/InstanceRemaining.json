@@ -9,6 +9,6 @@
   "groupNameKey": "Editor.NodeGroup.Lifecycle",
   "portType": "Float",
   "portCategory": "Parameter",
-  "places": { "default": "usable", "previewMotion": "unusable" },
+  "places": { "effect": "usable", "spawnable": "usable", "emission": "usable" },
   "inputPorts": []
 }

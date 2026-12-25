@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 490 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 488 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -28,7 +28,7 @@ title: 標準ノード図鑑
   - [ロジック (16)](#family-8)
   - [Emission (5)](#family-group-emission)
 - [値と演算](#category-values)
-  - [パラメーターノード (9)](#family-13)
+  - [パラメーターノード (7)](#family-13)
   - [算術 (47)](#family-9)
     - [スカラー演算 (29)](#family-9-scalars)
     - [角度と三角関数 (11)](#family-9-angles)
@@ -208,7 +208,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
+- **使える場所:** Effect Graph、Spawnable Group、Emission
 
 <span id="node-lifetime"></span>
 #### 寿命
@@ -781,28 +781,6 @@ title: 標準ノード図鑑
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - 値 `value` (`int`): `0`
-
-<span id="node-interpolationmode"></span>
-#### 補間方法
-
-`InterpolationMode` — 設定した値をグラフで使います。
-
-- **入力:** 定義上の既定ピン: `enum:c0bb0566-0892-4c0f-b8eb-ce5a38d3f0b2`
-- **出力:** 定義上の既定ピン: `enum:c0bb0566-0892-4c0f-b8eb-ce5a38d3f0b2`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
-- **設定と既定値:**
-  - 値 `value` (`Interpolation`): 線形 (1) — 選択肢: 一定 / 線形 / 滑らか
-
-<span id="node-string"></span>
-#### 文字列
-
-`String` — 設定した値をグラフで使います。
-
-- **入力:** 定義上の既定ピン: `String`
-- **出力:** 定義上の既定ピン: `String`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
-- **設定と既定値:**
-  - 値 `value` (`string`): `""`
 
 ### 算術 {#family-9}
 
@@ -3005,7 +2983,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Point Set `value`: `PointSet`
-- **使える場所:** CPU ステージ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 - **検索でも見つかる語:** `shape`, `choose shape`, `switch shape`, `形`, `形を選ぶ`, `形状`
 - **設定と既定値:**
   - Point Set `pointSet` (`string`): `""`
@@ -3029,7 +3007,7 @@ title: 標準ノード図鑑
 
 - **入力:** Signal `signal`: `Signal`, 開始 Location `location`: `Location`, 開始 U `start`: `Float`, 速さ（u/秒） `speed`: `Float`, 半径 `radius`: `Float`, 角速度（度/秒） `angularSpeed`: `Float`, 位相（度） `phase`: `Float`, 経過時間 `age`: `Float`, Matrix `matrix`: `Matrix`, Point Set `pointSet`: `PointSet`, 曲線の番号 `curve`: `Float`
 - **出力:** Then `then`: `Signal`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
+- **使える場所:** CPU ステージ
 - **設定と既定値:**
   - Point Set `pointSet` (`string`): `""`
   - 終点では `end` (`string`): `"loop"`
@@ -3047,7 +3025,7 @@ title: 標準ノード図鑑
 
 - **入力:** U `u`: `Float`, Point Set `pointSet`: `PointSet`, 曲線の番号 `curve`: `Float`
 - **出力:** 位置 `position`: `FloatX3`, 接線 `tangent`: `FloatX3`, 法線 `normal`: `FloatX3`, 従法線 `binormal`: `FloatX3`, 曲線の Matrix `matrix`: `Matrix`, Location `location`: `Location`, スケール `scale`: `FloatX3`, 長さ `length`: `Float`, ロール `roll`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 - **設定と既定値:**
   - Point Set `pointSet` (`string`): `""`
   - U `u` (`float`): `0`
@@ -3060,7 +3038,7 @@ title: 標準ノード図鑑
 
 - **入力:** Point Set `pointSet`: `PointSet`
 - **出力:** 点の数 `pointCount`: `Float`, 三角形の数 `primitiveCount`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 - **設定と既定値:**
   - Point Set `pointSet` (`string`): `""`
 
@@ -3071,7 +3049,7 @@ title: 標準ノード図鑑
 
 - **入力:** Location `location`: `Location`
 - **出力:** 位置 `Position`: `FloatX3`, 法線 `Normal`: `FloatX3`, UV0 `UV0`: `FloatX2`, 色 `Color`: `Color`, 接線 `Tangent`: `FloatX4`, UV1 `UV1`: `FloatX2`, 従法線 `Binormal`: `FloatX3`, スケール `Scale`: `FloatX3`, ボーン番号 `BoneIndices`: `FloatX4`, ボーンの重み `BoneWeights`: `FloatX4`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 
 <span id="node-pointsetreadattribute"></span>
 #### Read Point Attribute
@@ -3080,7 +3058,7 @@ title: 標準ノード図鑑
 
 - **入力:** Location `location`: `Location`
 - **出力:** 値 `value`: `FloatX4`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 - **設定と既定値:**
   - 属性 `attribute` (`string`): `""`
   - 型 `type` (`string`): `"Float"`
@@ -3092,7 +3070,7 @@ title: 標準ノード図鑑
 
 - **入力:** 番号 `index`: `Float`, Point Set `pointSet`: `PointSet`, 曲線の番号 `curve`: `Float`
 - **出力:** Location `location`: `Location`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 - **設定と既定値:**
   - Point Set `pointSet` (`string`): `""`
   - 選び方 `domain` (`string`): `"surface"`
@@ -4647,7 +4625,7 @@ title: 標準ノード図鑑
 
 - **入力:** Exposure `exposure`: `Float`, Saturation `saturation`: `Float`, Contrast `contrast`: `Float`, Tint R `tintR`: `Float`, Tint G `tintG`: `Float`, Tint B `tintB`: `Float`, Vignette `vignette`: `Float`, Chromatic Aberration `aberration`: `Float`, Flash R `flashR`: `Float`, Flash G `flashG`: `Float`, Flash B `flashB`: `Float`, Radial Blur `radialBlur`: `Float`, Blur Centre U `blurCenterU`: `Float`, Blur Centre V `blurCenterV`: `Float`, Bloom `bloom`: `Float`, Distortion Scale `distortion`: `Float`, Weight `weight`: `Float`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
+- **使える場所:** Effect Graph
 - **エンジンに必要な機能:** ポストプロセス（画面）（[レンダラーごとの表](engine-differences.md#renderers)）
 - **設定と既定値:**
   - 露出（EV） `exposure` (`float`): `0`

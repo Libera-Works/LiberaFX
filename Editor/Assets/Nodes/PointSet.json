@@ -18,9 +18,7 @@
   ],
   "portType": "PointSet",
   "portCategory": "Parameter",
-  "places": {
-    "cpuStage": "usable"
-  },
+  "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable", "previewMotion": "unusable" },
   "inputPorts": [],
   "outputPorts": [
     {

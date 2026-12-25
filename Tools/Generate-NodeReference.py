@@ -32,7 +32,7 @@ PLACE_NAMES = {
 INTERNAL_PREFIXES = ("MatrixRuntime", "LifecycleRuntime", "LogicRuntime", "MathRuntime", "VariableRuntime", "GameIoRuntime", "TemporalPrevious",
                      # What Point Set nodes lower to.
                      "CpuParticlePointSetRuntime", "CpuParticleLocationRuntime", "CpuParticleEmitterRuntime")
-INTERNAL_KINDS = {"FinishStateActive", "FinishStateTime", "FinishStateProgress", "RuntimeEffectAge", "RealEffectAge", "RealInstanceAge", "RealDeltaTime",
+INTERNAL_KINDS = {"String", "InterpolationMode", "FinishStateActive", "FinishStateTime", "FinishStateProgress", "RuntimeEffectAge", "RealEffectAge", "RealInstanceAge", "RealDeltaTime",
                   "CpuParticleNeighborScalar", "CpuParticleNeighborVec3", "CpuParticleNeighborBool",
                   "CpuParticleReadByIdScalar", "CpuParticleReadByIdVec2", "CpuParticleReadByIdVec3", "CpuParticleReadByIdColor",
                   "CpuParticleReadByIdBool", "CpuParticlePathScalar", "CpuParticlePathBool",
@@ -98,7 +98,7 @@ NOTES = {
     "FlowMapField": ("A fixed flow from a texture, as a Field: read it by name, let it push a fluid or carry another Field; see Local Field.",
                      "テクスチャに描いた固定の流れを Field として出します。名前で読むほか、流体を押す、別の Field を運ぶこともできます。Local Field のページを参照してください。"),
     "BoolToFloat": ("Convert false to 0 and true to 1 for numeric inputs.", "false を 0、true を 1 に変換し、数値入力へ渡します。"),
-    "PointSetSample": ("Pick a place in a Point Set for each particle and output it as a Location. Surface picks a triangle by area; Vertex picks a vertex; Index >= 0 picks that one. The same Random stream gives the same place in Spawn and Update.", "パーティクルごとに Point Set の中の場所を選び、Location として出力します。表面は三角形を面積で、頂点は頂点を選びます。インデックスが 0 以上ならその要素を選びます。乱数の系列が同じなら、生成と更新で同じ場所になります。"),
+    "PointSetSample": ("Pick a place in a Point Set for each particle and output it as a Location. Surface picks a triangle by area; Vertex picks a vertex; Index >= 0 picks that one. The same Random stream gives the same place in Spawn and Update. In the Effect Graph, a Spawnable Group and an Emission it picks one place for the whole effect; build a Matrix from it to put something there.", "パーティクルごとに Point Set の中の場所を選び、Location として出力します。表面は三角形を面積で、頂点は頂点を選びます。インデックスが 0 以上ならその要素を選びます。乱数の系列が同じなら、生成と更新で同じ場所になります。Effect Graph、Spawnable Group、Emission では、エフェクト全体で場所を 1 つ選びます。その場所から Matrix を作ると、そこに物を置けます。"),
     "EmitFromShape": ("Give each new particle a place on a shape of the Attribute Graph: Inside, Surface, Edge or Points. Outputs Position, Normal and a Location for Read Point Attributes. Follow emitter moves and turns the place with the effect; Offset is added in the shape's own space.", "新しいパーティクルごとに、Attribute Graph の形状の上の場所を出します。内側・表面・縁・点から選びます。位置・法線と、Read Point Attributes 用の Location を出力します。「エミッターに従う」は場所をエフェクトと一緒に動かして回し、オフセットは形状自身の空間で足します。"),
     "PointSetRead": ("Read Position, Normal, UV0 and Color (Tangent and UV1 under advanced) at a Location, blended from a triangle's corners. Positions are in the model's own space.", "Location にある位置・法線・UV0・色（接線と UV1 は詳細の中）を読みます。三角形の上では角の値を混ぜます。位置はモデル自身の空間です。"),
     "PointSetInfo": ("Return the number of points (vertices) and triangles in a Point Set.", "Point Set の点（頂点）の数と三角形の数を返します。"),

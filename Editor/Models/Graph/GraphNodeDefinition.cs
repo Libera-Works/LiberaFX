@@ -489,6 +489,7 @@ public sealed record GraphNodeDefinition(
          TypeName.StartsWith("VariableRuntime", StringComparison.Ordinal) ||
          TypeName.StartsWith(MathPrecision.FastPrefix, StringComparison.Ordinal) ||
          TypeName is "RuntimeEffectAge" or "RealEffectAge" or "RealInstanceAge" or "RealDeltaTime" ||
+         TypeName is "String" or "InterpolationMode" || // #534: no input takes them and no runtime has them; kept so that old files open
          TypeName is "FinishStateActive" or "FinishStateTime" or "FinishStateProgress" ||
          TypeName is "CpuParticleNeighborScalar" or "CpuParticleNeighborVec3" or "CpuParticleNeighborBool" ||
          TypeName is "CpuParticleCustomRead" or "CpuParticleCustomWrite" || // #359: numbered; authors place the cards that name an attribute

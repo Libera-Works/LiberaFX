@@ -11,7 +11,7 @@
   "portType": "Float",
   "portCategory": "Parameter",
   "needs": ["postProcess"],
-  "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable", "previewMotion": "unusable" },
+  "places": { "effect": "usable" },
   "inputPorts": [
     {
       "id": "exposure",

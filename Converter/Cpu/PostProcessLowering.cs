@@ -24,6 +24,8 @@ internal static class PostProcessLowering
 
     private static readonly string[] Channels = ["r", "g", "b", "a"];
 
+    public const string OnlyAtTheTop = "Post Process Screen must be at the top of the Effect Graph, not inside a group, particle system or spawned group.";
+
     public static bool IsNode(GraphNodeKind kind) => kind.Value == KindName;
 
     private static Guid Id(Guid owner, string role) => new(SHA256.HashData(
@@ -38,7 +40,7 @@ internal static class PostProcessLowering
         static bool Nested(GraphSnapshot graph) => graph.Nodes.Any(node =>
             node.ChildGraph is { } child && (child.Nodes.Any(item => IsNode(item.Kind)) || Nested(child)));
         if (Nested(root))
-            throw new InvalidDataException("Post Process Screen must be at the top of the Effect Graph, not inside a group, particle system or spawned group.");
+            throw new InvalidDataException(OnlyAtTheTop);
         if (root.Nodes.Count(node => IsNode(node.Kind)) > MaxScreens)
             throw new InvalidDataException($"An effect can contain at most {MaxScreens} Post Process Screen nodes." + LimitRegistry.Cite("post-process-screens"));
     }

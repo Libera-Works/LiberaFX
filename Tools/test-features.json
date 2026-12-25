@@ -2314,6 +2314,30 @@
       }
     },
     {
+      "id": "host-point-sets",
+      "title": "Point Sets in the Effect Graph",
+      "group": "geometry",
+      "summary": "Point Set Sample, Read, Read Attribute, Info and Sample Curve in the Effect Graph, a Spawnable Group and an Emission, with the values that the particles of the same step read (#534).",
+      "paths": [
+        "Converter/Cpu/HostPointSetLowering.cs",
+        "Core/Source/Particles/LbPointSetNodes.*",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Particles/LbUnrealPointSetNodes.cpp",
+        "Tests/HostPointSetFixtures.cs",
+        "Tests/HostPointSetTests.cs"
+      ],
+      "dependsOn": ["runtime-host", "point-sets", "spawnable-package"],
+      "tests": {
+        "dotnet": ["--host-point-sets"],
+        "ctest": ["liberafx_builtin_math_tests"],
+        "unreal": ["Libera.Runtime.EffectNode"],
+        "godot": ["effect_node_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaEffectNodeVerification.Run"]
+      },
+      "smoke": {
+        "dotnet": ["--host-point-sets"]
+      }
+    },
+    {
       "id": "surface-edges",
       "title": "Surface Edges",
       "group": "geometry",
@@ -6320,12 +6344,13 @@
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Availability.cs",
         "Tools/Write-NodeAvailability.py",
         "docs/design/node-availability.md",
-        "Tests/NodeAvailabilityTests.cs"
+        "Tests/NodeAvailabilityTests.cs",
+        "Tests/NodePlacesExportTests.cs"
       ],
       "dependsOn": ["graph-model", "builtin-nodes", "graph-editor", "render-graph"],
       "ui": ["--node-availability"],
       "tests": {
-        "dotnet": ["--node-availability"]
+        "dotnet": ["--node-availability", "--node-places-export"]
       },
       "smoke": {
         "dotnet": ["--node-availability"]

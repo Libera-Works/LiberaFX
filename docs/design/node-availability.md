@@ -67,6 +67,7 @@ Procedural Texture or Material `proceduralTexture` or `proceduralMaterial`. Any 
   `customTopology`, `pointAttributes`, `previewMotion`. Most math and utility nodes need no field. The GPU Render Graph, the particle
   level, the World layers and GPU kernels are opt-in, because each needs a translation or has its own contract.
   A renderer definition (`rendererTarget` set) without the field is usable only at the particle level.
+- What `places` names, the export keeps (#534): `--node-places-export` puts every node into every place that it names and exports the effect.
 - Errors at load: a value that is not an object, an unknown key or use, a key listed twice, and a node usable nowhere.
 
 Typical entries:

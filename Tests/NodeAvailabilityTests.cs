@@ -162,7 +162,7 @@ internal static class NodeAvailabilityTests
         graph.EnterScopeGraph([]);
     }
 
-    private static bool IsLeaf(GraphNodeDefinition definition) =>
+    internal static bool IsLeaf(GraphNodeDefinition definition) =>
         !GraphPolymorphism.IsHiddenVariant(definition.Kind) && !CpuParticleSchema.HasChild(definition.Kind) && !Plumbing.Contains(definition.Kind.Value) &&
         definition.Group != "Group boundary" && definition.Kind.Value != RenderGraphSchema.OutputKind &&
         !RenderGraphSchema.IsRenderer(definition.Kind) && !GpuRenderGraph.IsRenderer(definition.Kind) &&

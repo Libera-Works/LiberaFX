@@ -711,6 +711,12 @@ internal static class Program
             LiberaFx.Tests.HostPointSetTests.Run();
             return;
         }
+        if (args is ["--node-places-export"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.NodePlacesExportTests.Run();
+            return;
+        }
         if (args is ["--constrain-points"])
         {
             InitializeIsolatedUi();
