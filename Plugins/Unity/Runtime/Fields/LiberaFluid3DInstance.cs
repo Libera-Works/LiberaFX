@@ -276,9 +276,6 @@ namespace LiberaFx.Unity
             if (disposed || !visible || !started) return;
             var determinant = domainToWorld.determinant;
             if (float.IsNaN(determinant) || Math.Abs(determinant) < 1e-12f) return;
-            // World to clip as this camera renders (into a texture under SRP or a target texture).
-            var intoTexture = camera.targetTexture != null || GraphicsSettings.currentRenderPipeline != null;
-            var viewProjection = GL.GetGPUProjectionMatrix(camera.projectionMatrix, intoTexture) * camera.worldToCameraMatrix;
             // Perspective: the camera's position (w 1). Orthographic: the direction toward the viewer, -Forward (w 0).
             Vector4 local = camera.orthographic ? domainToWorld.inverse.MultiplyVector(-camera.transform.forward)
                 : domainToWorld.inverse.MultiplyPoint3x4(camera.transform.position);
@@ -287,8 +284,6 @@ namespace LiberaFx.Unity
             volumeSource.Bind(properties);
             light?.Bind(properties, volumeSource, domainToWorld);
             properties.SetMatrix(DomainToHostId, domainToWorld);
-            properties.SetMatrix(ViewProjectionId, viewProjection);
-            properties.SetVector(PreViewTranslationId, Vector4.zero);
             properties.SetVector(CameraId, local);
             properties.SetVector(GridId, new Vector4(volumeSource.Width, volumeSource.Height, volumeSource.Depth, settings.marchSteps));
             properties.SetVector(DomainId, new Vector4(settings.domainWidth, settings.domainHeight, settings.domainDepth, settings.absorption));
@@ -302,7 +297,14 @@ namespace LiberaFx.Unity
             properties.SetVector(SceneId, LiberaFxWaterExtent.DepthRead(camera, extent ? LiberaFxWaterExtent.AskForDepth(camera) : LiberaFxSoftParticles.HasDepth(camera)));
             properties.SetVector(SceneMapId, new Vector4(1, 1, 0, 0));
             properties.SetVector(ForwardId, along);
-            if (settings.model == 2) LiberaFxWaterExtent.Draw(camera, properties);
+            if (settings.model == 2)
+            {
+                properties.SetMatrix(ViewProjectionId, LiberaFxDrawView.IntoTexture(camera));
+                properties.SetVector(PreViewTranslationId, Vector4.zero);
+                LiberaFxWaterExtent.Draw(camera, properties);
+            }
+            properties.SetMatrix(ViewProjectionId, LiberaFxDrawView.Of(camera, out var preViewTranslation));
+            properties.SetVector(PreViewTranslationId, preViewTranslation);
             var bounds = new Bounds(domainToWorld.MultiplyPoint3x4(new Vector3(settings.domainWidth, settings.domainHeight, settings.domainDepth) * .5f), Vector3.zero);
             for (var corner = 0; corner < 8; corner++)
                 bounds.Encapsulate(domainToWorld.MultiplyPoint3x4(new Vector3((corner & 1) * settings.domainWidth,

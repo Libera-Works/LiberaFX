@@ -56,7 +56,7 @@ namespace LiberaFx.Unity
                     defaultMaterial = LiberaFxSharedMaterials.Of(shader, "Libera FX Default Decal", null);
                 else
                     Debug.LogWarning("LIBERA FX: " + nodeId + " has no decal material and URP's Shader Graphs/Decal " +
-                        "shader is not in the build; connect an Engine Material with a URP decal shader.");
+                        "shader is not in the build, so it draws nothing; connect an Engine Material with a URP decal shader, or put a material with that shader in a Resources folder.");
             }
             if (ProjectorType != null && material != null && material.HasValues)
             {
@@ -116,7 +116,7 @@ namespace LiberaFx.Unity
         internal void Add(Vector3 center, Vector3 width, Vector3 depth, Vector3 length, Color color)
         {
             var alpha = color.a;
-            if (ProjectorType == null) return;
+            if (ProjectorType == null || !SourceMaterial) return; // a projector without a material shows the colour of a missing shader
             if (depth.sqrMagnitude < 1e-12f || length.sqrMagnitude < 1e-12f || !float.IsFinite(center.x) ||
                 !float.IsFinite(center.y) || !float.IsFinite(center.z) || !float.IsFinite(alpha))
                 return;

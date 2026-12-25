@@ -69,7 +69,7 @@ The Material pin takes an **Engine Material** made for the engine's decals: a De
 
 A texture of the material can come from a [Fluid 2D](fluid.md), for example for a burning puddle on the ground. Not every engine can show it; see [Engine differences](engine-differences.md#renderers).
 
-Without a material, Unreal Engine and Godot fill the whole decal box with the Color (its alpha fades it), and Unity uses a material with URP's **Shader Graphs/Decal** shader (when the build includes it; otherwise it draws nothing and logs a warning).
+Without a material, Unreal Engine and Godot fill the whole decal box with the Color (its alpha fades it), and Unity uses a material with URP's **Shader Graphs/Decal** shader (when the build includes it; otherwise it draws nothing and logs a warning; a material with that shader in a **Resources** folder brings it into the build).
 
 A decal is equally strong at every height inside its box, with a material too: Godot's own fade towards the top and bottom of a Decal is off.
 

@@ -16,6 +16,15 @@ SamplerState libera_point_clamp_sampler;
 #include "LiberaSurface.hlsl"
 #include "LiberaWaterFade.hlsl"
 float _LiberaSceneDepthReady;
+// Where a pixel of this camera (0..1) lies in a picture that was drawn into a texture, as the depth and the water are. Direct3D, Metal and
+// Vulkan turn such a picture over, but not that of a camera which draws on the screen itself: no HDR, MSAA or post process.
+float2 LiberaPicturePart(float2 part)
+{
+#if UNITY_UV_STARTS_AT_TOP
+    if (_ProjectionParams.x > 0.0) part.y = 1.0 - part.y;
+#endif
+    return part;
+}
 // 1 / the effect's units per metre (#162), set with the procedural material binding; 0 (unset) counts as 1.
 float _LiberaMetresPerUnit;
 // x: how far the scene's depth lies behind the pixel along the view axis, y: the pixel's camera distance, in metres.
@@ -28,7 +37,7 @@ float4 LiberaSceneView(float4 svPosition, float3 viewPosition)
 #if defined(UNIVERSAL_PIPELINE_CORE_INCLUDED)
         float raw = LoadSceneDepth(uint2(svPosition.xy));
 #else
-        float2 uv = svPosition.xy / _ScreenParams.xy;
+        float2 uv = LiberaPicturePart(svPosition.xy / _ScreenParams.xy);
         float raw = _CameraDepthTexture.SampleLevel(libera_point_clamp_sampler, uv, 0).r;
 #endif
         float scene = 1.0 / (_ZBufferParams.z * raw + _ZBufferParams.w);
@@ -46,7 +55,7 @@ float LiberaWater(float4 svPosition, float3 viewPosition)
 #else
     float2 size = _ScreenParams.xy;
 #endif
-    return LiberaWaterRead(svPosition.xy / size, viewPosition, _LiberaMetresPerUnit > 0.0 ? _LiberaMetresPerUnit : 1.0);
+    return LiberaWaterRead(LiberaPicturePart(svPosition.xy / size), viewPosition, _LiberaMetresPerUnit > 0.0 ? _LiberaMetresPerUnit : 1.0);
 }
 // The last two members of ParticleMaterialValues, in view space (#410): the mesh's normal, and the way to the camera.
 float3 LiberaViewNormal(float3 normal) { return mul((float3x3)UNITY_MATRIX_V, mul(normal, (float3x3)unity_WorldToObject)); }

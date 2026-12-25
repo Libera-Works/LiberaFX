@@ -68,8 +68,9 @@
       "inserts": { "stepLight": "lit.lsl", "result": "result.lsl" },
       "backends": {
         "unity": {
-          "imports": [ "../Exposure/Exposure.lsl", "../Exposure/UnityDrawExposure.lsl", "../Fluid3DVolume/snippets/unity-depth.lsl" ],
-          "loads": { "SceneDepth": "_CameraDepthTexture[{0}]" },
+          "imports": [ "../Exposure/Exposure.lsl", "../Exposure/UnityDrawExposure.lsl", "../GpuShared/UnityDrawView.lsl", "../Fluid3DVolume/snippets/unity-depth.lsl" ],
+          "constants": { "ViewProjection": "LiberaDrawViewProjection()" },
+          "loads": { "SceneDepth": "LiberaCameraDepth({0})" },
           "inserts": { "result": "snippets/unity-result.lsl" }
         }
       },

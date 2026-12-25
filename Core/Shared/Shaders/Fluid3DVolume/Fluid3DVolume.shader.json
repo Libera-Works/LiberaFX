@@ -25,7 +25,7 @@
     // Domain metres to host world (column vectors), and host translated world to clip.
     { "name": "DomainToHost", "type": "float4x4" },
     { "name": "ViewProjection", "type": "float4x4" },
-    // xyz host world to translated world.
+    // xyz host world to translated world; w: Unity only (GpuShared/UnityDrawView.lsl).
     { "name": "PreViewTranslation", "type": "float4" },
     // w 1: xyz the camera position in domain metres (perspective). w 0: xyz the direction toward the viewer along the
     // domain axes, of any length (orthographic).
@@ -58,8 +58,9 @@
       "inserts": { "stepLight": "unlit.lsl", "result": "result.lsl" },
       "backends": {
         "unity": {
-          "imports": [ "../Exposure/Exposure.lsl", "../Exposure/UnityDrawExposure.lsl", "snippets/unity-depth.lsl" ],
-          "loads": { "SceneDepth": "_CameraDepthTexture[{0}]" },
+          "imports": [ "../Exposure/Exposure.lsl", "../Exposure/UnityDrawExposure.lsl", "../GpuShared/UnityDrawView.lsl", "snippets/unity-depth.lsl" ],
+          "constants": { "ViewProjection": "LiberaDrawViewProjection()" },
+          "loads": { "SceneDepth": "LiberaCameraDepth({0})" },
           "inserts": { "result": "snippets/unity-result.lsl" }
         }
       },

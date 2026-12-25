@@ -22,7 +22,8 @@ namespace LiberaFx.Unity.Editor
     /// LIBERAFX_DRIVEN_GPU_MODEL_FIXTURE=PATH.
     /// RunProceduralModel (#181): the same checks with a Procedural Model on the Model pin (no mesh binding): the scope's
     /// mesh is drawn by the Libera/Procedural GPU Model shader. Fixture: --gpu-procedural-model-fixture PATH; set
-    /// LIBERAFX_GPU_PROCEDURAL_MODEL_FIXTURE=PATH.
+    /// LIBERAFX_GPU_PROCEDURAL_MODEL_FIXTURE=PATH. RunProceduralModelDirect3D12: the same on
+    /// Direct3D 12, which skips a draw with a buffer that nobody bound.
     /// </summary>
     [InitializeOnLoad]
     public static class LiberaGpuModelVerification
@@ -42,6 +43,8 @@ namespace LiberaFx.Unity.Editor
         public static void RunDrivenMaterial() => Start(true);
 
         public static void RunProceduralModel() => Start(false, true);
+
+        public static void RunProceduralModelDirect3D12() => Start(false, true);
 
         static void Start(bool driven, bool procedural = false)
         {

@@ -76,6 +76,20 @@ float3 LiberaDrawExposure(float3 light)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_UNITYDRAWVIEW
+#define LIBERA_IMPORT_UNITYDRAWVIEW
+// Unity only: world to clip as the camera draws now. Direct3D, Metal and Vulkan turn the picture over when a camera draws into a texture, and
+// a camera without a target texture does that too as soon as it has HDR, MSAA or a post process. Only the shader sees which one it is.
+// _PreViewTranslation.w 1: _ViewProjection is the one for the screen; 0: it is final (docs/design/shader-sdk.md).
+float4 _ProjectionParams;
+float4x4 LiberaDrawViewProjection()
+{
+    float4x4 view = _ViewProjection;
+    if (_PreViewTranslation.w > 0.5 && _ProjectionParams.x < 0.0) view[1] = -view[1];
+    return view;
+}
+#endif
+
 #ifndef LIBERA_IMPORT_GPUTOPOLOGYSTRIP
 #define LIBERA_IMPORT_GPUTOPOLOGYSTRIP
 // The strip geometry of a GPU topology draw (#82 W6-2 / W8-4), shared by every engine's draw:
@@ -453,7 +467,7 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     held = LiberaTopologyStripHeld(held, across, along, mul(_SimToHost,float4(at.xyz - nextAt, 0.0)).xyz, mul(_SimToHost,float4(nextAway, 0.0)).xyz);
     if (slanted) held = halfWidth; // the author's own edge
     float3 corner3 = host + side * (right != 0u ? held : -held);
-    float4 projected = mul(_ViewProjection,float4(corner3, 1.0));
+    float4 projected = mul(LiberaDrawViewProjection(),float4(corner3, 1.0));
     if (!(isfinite(projected.x) && isfinite(projected.y) && isfinite(projected.z) && isfinite(projected.w)) ||
         !(isfinite(color.x) && isfinite(color.y) && isfinite(color.z) && isfinite(color.w))) return o;
     o.position = projected;

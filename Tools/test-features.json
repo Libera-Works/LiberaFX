@@ -4523,7 +4523,8 @@
           "LiberaFx.Unity.Editor.LiberaFxModelDrawVerification.VerifySavedMaterialAnimation",
           "LiberaFx.Unity.Editor.LiberaGpuModelVerification.Run",
           "LiberaFx.Unity.Editor.LiberaGpuModelVerification.RunDrivenMaterial",
-          "LiberaFx.Unity.Editor.LiberaGpuModelVerification.RunProceduralModel"
+          "LiberaFx.Unity.Editor.LiberaGpuModelVerification.RunProceduralModel",
+          "LiberaFx.Unity.Editor.LiberaGpuModelVerification.RunProceduralModelDirect3D12"
         ]
       },
       "smoke": {

@@ -118,6 +118,8 @@ namespace LiberaFx.Unity
         // blocks, so each parameter is its default. Global, so those draws cost nothing; Direct3D 12 skips a draw whose
         // declared buffer is unbound.
         private static ComputeBuffer none;
+        // LIBERA's own shaders declare the rows of a Procedural Material's program, also where a model or a ribbon has none.
+        private static readonly int ProgramRowsId = Shader.PropertyToID("_Rows");
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
 #if UNITY_EDITOR
@@ -138,6 +140,7 @@ namespace LiberaFx.Unity
             }
             Shader.SetGlobalBuffer(BufferId, none);
             Shader.SetGlobalBuffer(ModelInstancesId, none);
+            Shader.SetGlobalBuffer(ProgramRowsId, none);
             Shader.SetGlobalVector(LayoutId, Vector4.zero);
         }
 

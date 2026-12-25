@@ -399,8 +399,8 @@ namespace LiberaFx.Unity
                 return;
             }
             // The generated shader takes clip space from _ViewProjection (column vectors), not Unity's built-ins.
-            Bind(camera, effectToWorld, GL.GetGPUProjectionMatrix(camera.projectionMatrix, camera.targetTexture != null) * camera.worldToCameraMatrix,
-                draw.exposureCompensation);
+            var viewProjection = LiberaFxDrawView.Of(camera, out var preViewTranslation);
+            Bind(camera, effectToWorld, viewProjection, preViewTranslation, draw.exposureCompensation);
             Graphics.DrawProceduralIndirect(drawMaterial ? drawMaterial : material, bounds, MeshTopology.Triangles, args, 16, camera, properties,
                 ShadowCastingMode.Off, false, layer);
         }
@@ -451,11 +451,11 @@ namespace LiberaFx.Unity
                 surface.Record(commands, drawMaterial);
                 return;
             }
-            Bind(camera, effectToWorld, viewProjection, 0); // a texture is not a camera's picture: no exposure to take out
+            Bind(camera, effectToWorld, viewProjection, Vector4.zero, 0); // a texture is not a camera's picture: no exposure to take out
             commands.DrawProceduralIndirect(Matrix4x4.identity, drawMaterial, 0, MeshTopology.Triangles, args, 16, properties);
         }
 
-        void Bind(Camera camera, Matrix4x4 effectToWorld, Matrix4x4 viewProjection, float exposureCompensation)
+        void Bind(Camera camera, Matrix4x4 effectToWorld, Matrix4x4 viewProjection, Vector4 preViewTranslation, float exposureCompensation)
         {
             properties.SetBuffer(PointsId, PointsFor(camera)); // #258: the camera's group's copy
             properties.SetBuffer(SegmentsId, segments);
@@ -463,7 +463,7 @@ namespace LiberaFx.Unity
             properties.SetTexture(TextureId, Texture2D.whiteTexture);
             properties.SetMatrix(SimToHostId, effectToWorld);
             properties.SetMatrix(ViewProjectionId, viewProjection);
-            properties.SetVector(PreViewTranslationId, Vector4.zero);
+            properties.SetVector(PreViewTranslationId, preViewTranslation);
             // Perspective: the camera position (w 1). Orthographic (#124): the direction toward the viewer, -Forward (w 0).
             var position = camera.transform.position;
             var back = -camera.transform.forward;

@@ -71,10 +71,33 @@ float3 LiberaDrawExposure(float3 light)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_UNITYDRAWVIEW
+#define LIBERA_IMPORT_UNITYDRAWVIEW
+// Unity only: world to clip as the camera draws now. Direct3D, Metal and Vulkan turn the picture over when a camera draws into a texture, and
+// a camera without a target texture does that too as soon as it has HDR, MSAA or a post process. Only the shader sees which one it is.
+// _PreViewTranslation.w 1: _ViewProjection is the one for the screen; 0: it is final (docs/design/shader-sdk.md).
+float4 _ProjectionParams;
+float4x4 LiberaDrawViewProjection()
+{
+    float4x4 view = _ViewProjection;
+    if (_PreViewTranslation.w > 0.5 && _ProjectionParams.x < 0.0) view[1] = -view[1];
+    return view;
+}
+#endif
+
 #ifndef LIBERA_IMPORT_UNITY_DEPTH
 #define LIBERA_IMPORT_UNITY_DEPTH
 // Unity only: the camera's depth picture is a global of the pipeline, which exists when the volume is drawn but not when the draw is set up.
+// It is a texture and so upside down on Direct3D, Metal and Vulkan; a camera that draws on the screen itself is not (GpuShared/UnityDrawView.lsl).
 Texture2D<float4> _CameraDepthTexture;
+float4 _ScreenParams;
+float4 LiberaCameraDepth(uint2 pixel)
+{
+#if !defined(SHADER_API_GLCORE) && !defined(SHADER_API_GLES3)
+    if (_PreViewTranslation.w > 0.5 && _ProjectionParams.x > 0.0) pixel.y = uint(_ScreenParams.y) - 1u - pixel.y;
+#endif
+    return _CameraDepthTexture[pixel];
+}
 #endif
 
 #ifndef LIBERA_IMPORT_LIBERAMATH
@@ -442,7 +465,7 @@ float3 LiberaFluid3DVolumeCorner(uint vertexId)
 float4 LiberaFluid3DVolumeClip(float3 domainPosition)
 {
     float3 host = mul(_DomainToHost,float4(domainPosition, 1.0)).xyz;
-    return mul(_ViewProjection,float4(host + _PreViewTranslation.xyz, 1.0));
+    return mul(LiberaDrawViewProjection(),float4(host + _PreViewTranslation.xyz, 1.0));
 }
 #endif
 
@@ -665,7 +688,7 @@ float4 LiberaFluid3DVolumeWater(float3 origin, float3 direction, float2 span, fl
 float LiberaFluid3DVolumeSolid(float2 pixel, float3 origin, float3 direction)
 {
     if (_Scene.w < 0.5) return 1000000.0;
-    float raw = _CameraDepthTexture[uint2(pixel * _SceneMap.xy + _SceneMap.zw)].x + _Scene.y;
+    float raw = LiberaCameraDepth(uint2(pixel * _SceneMap.xy + _SceneMap.zw)).x + _Scene.y;
     // The distance along the view axis: x / (d + y), orthographic (d + y) * x.
     float depth = _Scene.z > 0.5 ? raw * _Scene.x : (abs(raw) > 0.000000001 ? _Scene.x / raw : 1000000.0);
     if (depth < 0.0) return 1000000.0; // the sky, where the depth of a far plane without end is 0

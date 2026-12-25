@@ -49,8 +49,8 @@
       "backends": {
         // Unreal and Godot put the exposure compensation into TargetLight; Unity knows the camera's exposure only in the shader.
         "unity": {
-          "imports": [ "../Exposure/Exposure.lsl", "../Exposure/UnityDrawExposure.lsl" ],
-          "constants": { "TargetLight": "LiberaDrawExposure(float3(_TargetLight, _TargetLight, _TargetLight))" }
+          "imports": [ "../Exposure/Exposure.lsl", "../Exposure/UnityDrawExposure.lsl", "../GpuShared/UnityDrawView.lsl" ],
+          "constants": { "TargetLight": "LiberaDrawExposure(float3(_TargetLight, _TargetLight, _TargetLight))", "ViewProjection": "LiberaDrawViewProjection()" }
         }
       },
       "outputs": {

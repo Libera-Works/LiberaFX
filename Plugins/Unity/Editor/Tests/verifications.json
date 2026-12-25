@@ -1159,6 +1159,15 @@
       "draws": true,
       "timeoutSeconds": 900
     },
+    "LiberaFx.Unity.Editor.LiberaGpuModelVerification.RunProceduralModelDirect3D12": {
+      "env": {
+        "LIBERAFX_GPU_PROCEDURAL_MODEL_FIXTURE": "{fixtures}/gpu-procedural-model.lfxp"
+      },
+      "graphics": "d3d12",
+      "draws": true,
+      "timeoutSeconds": 900,
+      "$comment": "Direct3D 12 skips a draw with a buffer that nobody bound; Direct3D 11 does not."
+    },
     "LiberaFx.Unity.Editor.LiberaGpuModelVerification.RunDrivenMaterial": {
       "group": true,
       "loop": true,
