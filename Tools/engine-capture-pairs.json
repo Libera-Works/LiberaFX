@@ -39,6 +39,7 @@
         "place-flat": "Top-down water at rest under the same matrix",
         "place-flat-source": "The same with a source near one corner",
         "place-flat-light": "Top-down water seen from where it sends the light to",
+        "place-flat-orthographic": "The same with an orthographic camera",
         "FluidSmoke": "",
         "FluidShallowWater": ""
       }

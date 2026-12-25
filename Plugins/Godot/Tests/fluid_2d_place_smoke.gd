@@ -45,6 +45,11 @@ func run() -> void:
 			"camera":
 				camera.look_at_from_position(point(words, 1), point(words, 4))
 				camera.fov = float(words[7])
+				camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+			"orthographic":
+				camera.look_at_from_position(point(words, 1), point(words, 4))
+				camera.size = float(words[7])
+				camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 			"play":
 				if player != null:
 					player.stop()
@@ -95,6 +100,13 @@ func run() -> void:
 					var less := brightness(picture, camera, words, other)
 					if light <= 0.05 or light < less * 1.2:
 						fail("%s: light %.3f, and %.3f at %d" % [line, light, less, other])
+				checks += 1
+			"even":
+				var level := brightness(picture, camera, words, 1)
+				for other in range(4, words.size() - 2, 3):
+					var seen := brightness(picture, camera, words, other)
+					if level <= 0.05 or absf(seen - level) > level * 0.1:
+						fail("%s: light %.3f, and %.3f at %d" % [line, level, seen, other])
 				checks += 1
 			_:
 				fail("unknown line in place.txt: " + line)

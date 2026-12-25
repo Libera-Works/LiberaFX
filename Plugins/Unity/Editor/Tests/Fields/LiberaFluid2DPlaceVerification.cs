@@ -5,6 +5,7 @@ using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
 using Object = UnityEngine.Object;
 
 namespace LiberaFx.Unity.Editor
@@ -19,7 +20,32 @@ namespace LiberaFx.Unity.Editor
 
         public static void Run() => LiberaVerification.End(Verify());
 
+        /// <summary>The list with the built-in pipeline, then with URP: the shader has a pass for each.</summary>
         internal static int Verify()
+        {
+            var (before, quality) = (GraphicsSettings.defaultRenderPipeline, QualitySettings.renderPipeline);
+            try
+            {
+                QualitySettings.renderPipeline = null;
+                GraphicsSettings.defaultRenderPipeline = null;
+                var result = VerifyList("built-in");
+                var urp = LiberaVisualScene.CreateUrp(out var note);
+                if (urp == null)
+                {
+                    Debug.LogWarning("LIBERA-SKIP {package:urp} the URP half did not run: " + note);
+                    return result;
+                }
+                GraphicsSettings.defaultRenderPipeline = urp;
+                return VerifyList("urp") | result;
+            }
+            finally
+            {
+                GraphicsSettings.defaultRenderPipeline = before;
+                QualitySettings.renderPipeline = quality;
+            }
+        }
+
+        static int VerifyList(string pipeline)
         {
             var failures = new List<string>();
             LiberaFxEffect effect = null;
@@ -57,11 +83,18 @@ namespace LiberaFx.Unity.Editor
                             camera.transform.position = Point(1);
                             camera.transform.LookAt(Point(4));
                             camera.fieldOfView = Number(7);
+                            camera.orthographic = false;
+                            break;
+                        case "orthographic":
+                            camera.transform.position = Point(1);
+                            camera.transform.LookAt(Point(4));
+                            camera.orthographicSize = Number(7) / 2;
+                            camera.orthographic = true;
                             break;
                         case "play":
                             if (effect) { effect.Stop(); Object.DestroyImmediate(effect.gameObject); }
                             effect = Play(Path.Combine(directory, words[1]), (int)Number(2));
-                            camera.Render();
+                            Draw(camera, target);
                             RenderTexture.active = target;
                             image.ReadPixels(new Rect(0, 0, Size, Size), 0, 0);
                             image.Apply();
@@ -69,7 +102,7 @@ namespace LiberaFx.Unity.Editor
                             (before, pixels) = (pixels, image.GetPixels());
                             break;
                         case "picture":
-                            LiberaTestCapture.Save(image, words[1]);
+                            LiberaTestCapture.Save(image, pipeline == "built-in" ? words[1] : words[1] + "-" + pipeline);
                             break;
                         case "wet":
                         case "dry":
@@ -100,12 +133,18 @@ namespace LiberaFx.Unity.Editor
                                 if (bright <= .05f || bright < Light(other) * 1.2f) failures.Add($"{line}: light {bright:F3}, and {Light(other):F3} at {other}");
                             checks++;
                             break;
+                        case "even":
+                            var level = Light(1);
+                            for (var other = 4; other + 2 < words.Length; other += 3)
+                                if (level <= .05f || Mathf.Abs(Light(other) - level) > level * .1f) failures.Add($"{line}: light {level:F3}, and {Light(other):F3} at {other}");
+                            checks++;
+                            break;
                         default: throw new InvalidDataException("Unknown line in place.txt: " + line);
                     }
                 }
                 Require(checks > 20, "The list has points.");
-                Require(failures.Count == 0, string.Join("\n", failures));
-                Debug.Log($"PASS: the plane of a Fluid 2D stands where its matrix puts it ({checks} checks)");
+                Require(failures.Count == 0, pipeline + ":\n" + string.Join("\n", failures));
+                Debug.Log($"PASS: the plane of a Fluid 2D stands where its matrix puts it ({pipeline}, {checks} checks)");
                 return 0;
             }
             catch (Exception error)
@@ -120,6 +159,14 @@ namespace LiberaFx.Unity.Editor
                 if (target) { target.Release(); Object.DestroyImmediate(target); }
                 if (image) Object.DestroyImmediate(image);
             }
+        }
+
+        static void Draw(Camera camera, RenderTexture target)
+        {
+            if (GraphicsSettings.currentRenderPipeline == null) { camera.Render(); return; }
+            var request = new RenderPipeline.StandardRequest { destination = target };
+            Require(RenderPipeline.SupportsRenderRequest(camera, request), "The pipeline takes a standard render request.");
+            RenderPipeline.SubmitRenderRequest(camera, request);
         }
 
         static LiberaFxEffect Play(string path, int frames)

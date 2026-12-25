@@ -67,6 +67,7 @@ bool FLiberaFluid2DPlaceTest::RunTest(const FString&)
     view->ShowFlags.SetAtmosphere(false);
     view->ShowFlags.SetLensFlares(false);
     view->ShowFlags.SetGrain(false);
+    view->ShowFlags.SetVignette(false); // the engine's own darkening towards the corners is a tenth at the edges of the water
     auto* actor = world->SpawnActor<AActor>();
     auto* root = NewObject<USceneComponent>(actor);
     actor->SetRootComponent(root);
@@ -78,7 +79,8 @@ bool FLiberaFluid2DPlaceTest::RunTest(const FString&)
     const auto pixelOf = [&](const FVector& point)
     {
         const auto local = captureActor->GetActorTransform().InverseTransformPosition(point);
-        const auto half = FMath::Tan(FMath::DegreesToRadians(view->FOVAngle / 2)) * local.X;
+        const auto half = view->ProjectionType == ECameraProjectionMode::Orthographic ? view->OrthoWidth / 2
+            : FMath::Tan(FMath::DegreesToRadians(view->FOVAngle / 2)) * local.X;
         return FVector2D((0.5 + local.Y / half / 2) * Size, (0.5 - local.Z / half / 2) * Size);
     };
     const auto pixelAt = [&](const FVector2D& at)
@@ -116,6 +118,14 @@ bool FLiberaFluid2DPlaceTest::RunTest(const FString&)
             const auto eye = point(1);
             captureActor->SetActorLocationAndRotation(eye, (point(4) - eye).Rotation());
             view->FOVAngle = float(number(7));
+            view->ProjectionType = ECameraProjectionMode::Perspective;
+        }
+        else if (kind == TEXT("orthographic"))
+        {
+            const auto eye = point(1);
+            captureActor->SetActorLocationAndRotation(eye, (point(4) - eye).Rotation());
+            view->OrthoWidth = float(number(7) * 100);
+            view->ProjectionType = ECameraProjectionMode::Orthographic;
         }
         else if (kind == TEXT("play"))
         {
@@ -182,6 +192,19 @@ bool FLiberaFluid2DPlaceTest::RunTest(const FString&)
             for (auto other = 4; other + 2 < words.Num(); other += 3)
                 TestTrue(FString::Printf(TEXT("%s: light %.3f, and %.3f at %d"), *line, light, lightOf(other), other),
                     light > 0.05f && light >= lightOf(other) * 1.2f);
+            ++checks;
+        }
+        else if (kind == TEXT("even"))
+        {
+            const auto lightOf = [&](int32 index)
+            {
+                const auto seen = pixelAt(pixelOf(point(index)));
+                return seen.R + seen.G;
+            };
+            const auto light = lightOf(1);
+            for (auto other = 4; other + 2 < words.Num(); other += 3)
+                TestTrue(FString::Printf(TEXT("%s: light %.3f, and %.3f at %d"), *line, light, lightOf(other), other),
+                    light > 0.05f && FMath::Abs(lightOf(other) - light) <= light * 0.1f);
             ++checks;
         }
         else AddError(TEXT("Unknown line in place.txt: ") + line);
