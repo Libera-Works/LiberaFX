@@ -4235,7 +4235,7 @@
                 },
                 {
                   "Id": "8b660f80-fbf3-4525-9082-879e4a1fd225",
-                  "Kind": "CpuParticleSetMaterialScalar",
+                  "Kind": "CpuParticleSetMaterial",
                   "Name": "Set Light",
                   "X": 4000,
                   "Y": 210,
@@ -4258,7 +4258,7 @@
                 },
                 {
                   "Id": "5925d551-8d4b-4861-90ad-2d9a3ae4c6ab",
-                  "Kind": "CpuParticleSetMaterialScalar",
+                  "Kind": "CpuParticleSetMaterial",
                   "Name": "Set Left",
                   "X": 4400,
                   "Y": 0,
@@ -9338,7 +9338,7 @@
                 },
                 {
                   "Id": "d54552f1-1c70-48e1-8a54-952bbf385070",
-                  "Kind": "CpuParticleSetMaterialScalar",
+                  "Kind": "CpuParticleSetMaterial",
                   "Name": "Set Light",
                   "X": 4000,
                   "Y": 210,
@@ -9361,7 +9361,7 @@
                 },
                 {
                   "Id": "694e1f8f-c100-47ae-aa17-c9154fc3a745",
-                  "Kind": "CpuParticleSetMaterialScalar",
+                  "Kind": "CpuParticleSetMaterial",
                   "Name": "Set Left",
                   "X": 4400,
                   "Y": 0,
@@ -16569,7 +16569,7 @@
                         },
                         {
                           "Id": "8b660f80-fbf3-4525-9082-879e4a1fd225",
-                          "Kind": "CpuParticleSetMaterialScalar",
+                          "Kind": "CpuParticleSetMaterial",
                           "Name": "Set Light",
                           "X": 4000,
                           "Y": 210,
@@ -16592,7 +16592,7 @@
                         },
                         {
                           "Id": "5925d551-8d4b-4861-90ad-2d9a3ae4c6ab",
-                          "Kind": "CpuParticleSetMaterialScalar",
+                          "Kind": "CpuParticleSetMaterial",
                           "Name": "Set Left",
                           "X": 4400,
                           "Y": 0,
@@ -21678,7 +21678,7 @@
                         },
                         {
                           "Id": "d54552f1-1c70-48e1-8a54-952bbf385070",
-                          "Kind": "CpuParticleSetMaterialScalar",
+                          "Kind": "CpuParticleSetMaterial",
                           "Name": "Set Light",
                           "X": 4000,
                           "Y": 210,
@@ -21701,7 +21701,7 @@
                         },
                         {
                           "Id": "694e1f8f-c100-47ae-aa17-c9154fc3a745",
-                          "Kind": "CpuParticleSetMaterialScalar",
+                          "Kind": "CpuParticleSetMaterial",
                           "Name": "Set Left",
                           "X": 4400,
                           "Y": 0,

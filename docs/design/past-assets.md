@@ -69,7 +69,7 @@ Added later (each frozen at the commit that added the sample):
 
 ### The exceptions
 
-Each was the user's decision for that one change. They are not a precedent: another edit of a frozen project needs its own
+Each was the user's decision for that one change, unless its entry says otherwise. They are not a precedent: another edit of a frozen project needs its own
 decision.
 
 **GPU operator names (2026-12-19, #294).** The 18 frozen projects with GPU Particles were converted once with
@@ -123,6 +123,12 @@ size and its hash in `expected.json` are new.
 CpuDroneShowBreak could not compile any more. It was frozen again from the sample, which was made again with a named
 attribute. Every recorded particle count and position is the same as before. Only the counts of nodes and connections differ (the
 sample has frames and comments since #358), and the package size and hash.
+
+**One Set Material Param card (2026-12-25, #361).** Decided by our recommendation, under the user's standing instruction of
+2026-12-25 that design questions are decided that way and listed for them. The user has not looked at this point themselves and can object.
+The four Set Material Param cards of one type each became one card with a **Type**, and there is no stand-in for the old ones, so
+CandleFlame, SimpleFlame and FieldSmokeSwirl, which have the card for a number, would not compile any more. In these three files only the
+`Kind` of that card has a new name, changed as text. The edit is a commit of its own, so that it can be taken back alone.
 
 **Interpolate instead of Smoothing (2026-12-23, #409).** The user allowed this one conversion (passed on by the coordinator).
 GpuRibbonDust had Smoothing 2 on its Trail, and the setting is gone. It got an Interpolate node with 2 pieces a link below the
