@@ -87,7 +87,7 @@ internal static class RibbonDocumentationCapture
         var names = language == "ja" ? new[] { "左端", "中央（アニメーション）", "右端" } : new[] { "Left end", "Middle (animate)", "Right end" };
         var points = ends.Select(end => new { position = end, width = 1.0, color = new[] { 1.0, 1.0, 1.0, 1.0 } }).ToArray();
         var listDefinition = GraphNodeDefinition.Find(Kind("RibbonPointList"))!;
-        var list = new GraphNodeSnapshot(Guid.NewGuid(), listDefinition.Kind, "Rope", 420, 160, listDefinition.PortType, listDefinition.PortCategory,
+        var list = new GraphNodeSnapshot(Guid.NewGuid(), listDefinition.Kind, "Rope", 520, 160, listDefinition.PortType, listDefinition.PortCategory,
             Parameters: [new NodeParameterSnapshot("pointCount", "int", JsonSerializer.SerializeToElement(3)),
                 new NodeParameterSnapshot("pointData", "string", JsonSerializer.SerializeToElement(JsonSerializer.Serialize(points)))]);
         var draw = Node(RibbonRendererSchema.CpuKind, 820, 160) with { Name = "Direct Ribbon Renderer" };
@@ -97,7 +97,7 @@ internal static class RibbonDocumentationCapture
         var graph = LiberaFx.Tests.RibbonTestGraphs.Direct(new GraphSnapshot([.. inputs, list, draw],
             [.. inputs.Select((input, index) => new GraphConnectionSnapshot(input.Id, list.Id, $"position{index}")),
                 new GraphConnectionSnapshot(list.Id, draw.Id, TopologyLayer.DrawPort)]));
-        var direct = graph.Nodes.Single(node => node.Kind == DirectDrawSchema.Kind) with { Name = "Rope Draw", X = 820, Y = 160 };
+        var direct = graph.Nodes.Single(node => node.Kind == DirectDrawSchema.Kind) with { Name = "Rope Draw", X = 940, Y = 160 };
         // #181: as in the editor, the card comes with its Material input, so the Direct Draw shows the card's Material pin.
         var directChild = direct.ChildGraph!;
         var (materialInputs, materialWires) = RendererInputs.Create(directChild.Nodes.Single(node => node.Id == draw.Id));

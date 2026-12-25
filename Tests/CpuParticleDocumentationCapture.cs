@@ -44,7 +44,7 @@ internal static class CpuParticleDocumentationCapture
         {
             var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
             workspace.EnterLayer(GraphLayer.Effect);
-            var system = Create("CpuParticle", 520, 140);
+            var system = Create("CpuParticle", 640, 140);
             var matrix = workspace.CreateNode(GraphNodeDefinition.Core.Single(item => item.Kind.ToString() == "MatrixCompose" || item.Name == "Compose Matrix").Kind, 80, 140);
             matrix.Name = "Emitter transform";
             if (!workspace.TryConnectNodes(matrix, system, out var error, targetPortId: "emitterMatrix", sourcePortId: "value"))

@@ -142,7 +142,7 @@ internal static class EditorDocumentationCapture
                     graph.EnterGraph(graph.Nodes.Single(node => node.Name == stage));
                 }, typeof(GraphEditorView), $"first-fire-{stage.ToLowerInvariant()}", trim: false, frame: true);
             // fields.md: the World Field graph of FieldSmokeSwirl, the four Fields and their sum.
-            (window.Width, window.Height) = (1800, 1270);
+            (window.Width, window.Height) = (1800, 1330);
             CaptureScreen("FieldSmokeSwirl", graph => graph.EnterLayer(GraphLayer.Field), typeof(GraphEditorView), "field-smoke-swirl");
             window.Width = width;
             window.Height = height;
@@ -178,6 +178,14 @@ internal static class EditorDocumentationCapture
         void CapturePanes()
         {
             var factory = (DockFactory)main.Layout.Factory!;
+            // The log in the language of the picture: both languages' shots of the main window have written to it.
+            main.Log.Clear();
+            var graph = main.RequireGraph();
+            graph.ShowRootOverview();
+            graph.EnterLayer(GraphLayer.Effect);
+            graph.EnterGraph(graph.Nodes.First(node => GraphLayers.IsParticle(node.Definition.Kind)));
+            graph.ShowRootOverview();
+            Settle(window);
             foreach (var (id, name) in new[] { ("Content", "content"), ("Log", "log"), ("Chat", "chat"),
                          ("PreviewProfiler", "profiler"), ("PreviewConnections", "preview-connections"),
                          ("LiveGame", "live-game"), ("RevisionHistory", "revision-history"), ("Problems", "problems"),

@@ -133,6 +133,8 @@ public sealed partial class DockFactory
             "SpriteEditor" => (1280, 800),
             "Content" or "PreviewProfiler" or "RevisionHistory" => (1160, 740),
             "LiveGame" => (840, 720),
+            "Chat" => (760, 640), // the bottom dock is too low for it: the rows lie over each other
+            "LocalProjects" => (980, 560),
             _ => (0, 0)
         };
         if (width == 0 || _main.WindowLayouts.CaptureMainWindow?.Invoke() is not { } mainBounds)
