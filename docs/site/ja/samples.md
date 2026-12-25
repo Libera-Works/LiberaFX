@@ -427,6 +427,54 @@ CPU · [CPU Particle](cpu-particles.md)
 </div>
 <div class="doc-card" markdown="1">
 
+![WeatherRain](../images/samples/WeatherRain.jpg){: loading="lazy"}
+
+WeatherRain
+{: .doc-card-title}
+
+3 つの奥行きで降る夜の雨。地面に当たると波紋としぶきが出て、上にもやが漂います。  
+CPU · [時間と決定性](time-and-determinism.md)
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+![WeatherSnow](../images/samples/WeatherSnow.jpg){: loading="lazy"}
+
+WeatherSnow
+{: .doc-card-title}
+
+風に揺れながら降り、白い地面に積もって溶ける雪。最初のフレームからもう降っています。  
+CPU · [時間と決定性](time-and-determinism.md)
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+![WeatherClouds](../images/samples/WeatherClouds.jpg){: loading="lazy"}
+
+WeatherClouds
+{: .doc-card-title}
+
+スプライト 3 枚の白い雲。形と光は、1 回だけ描く絵です。  
+CPU · [Procedural Resources](procedural-resources.md)
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+![WeatherCloudsOpen](../images/samples/WeatherCloudsOpen.jpg){: loading="lazy"}
+
+WeatherCloudsOpen
+{: .doc-card-title}
+
+後ろの光のまわりから、暗い雲が開きます。穴が雲を押しのけながら広がります。  
+CPU · [Procedural Resources](procedural-resources.md)
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 ![CameraRainVolume](../images/samples/CameraRainVolume.jpg){: loading="lazy"}
 
 CameraRainVolume

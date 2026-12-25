@@ -1,0 +1,299 @@
+{
+  "asset": "WeatherClouds",
+  "load": {
+    "problems": [],
+    "nodes": 169,
+    "connections": 162,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 3,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 3,
+      "proceduralResources": 5,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 160508,
+    "packageSha256": "db49a07573408149dede2ae87b08d08863cd89eb92625ac030050a84c6bfe2e8"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Cloud",
+            "count": 1,
+            "min": [
+              0.23,
+              -0.35,
+              0
+            ],
+            "max": [
+              0.23,
+              -0.35,
+              0
+            ],
+            "mean": [
+              0.23,
+              -0.35,
+              0
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Cloud far behind",
+            "count": 1,
+            "min": [
+              -8.57,
+              1.7,
+              9
+            ],
+            "max": [
+              -8.57,
+              1.7,
+              9
+            ],
+            "mean": [
+              -8.57,
+              1.7,
+              9
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Small cloud",
+            "count": 1,
+            "min": [
+              8.93,
+              0.3,
+              6
+            ],
+            "max": [
+              8.93,
+              0.3,
+              6
+            ],
+            "mean": [
+              8.93,
+              0.3,
+              6
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Cloud",
+            "count": 1,
+            "min": [
+              0.26,
+              -0.35,
+              0
+            ],
+            "max": [
+              0.26,
+              -0.35,
+              0
+            ],
+            "mean": [
+              0.26,
+              -0.35,
+              0
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Cloud far behind",
+            "count": 1,
+            "min": [
+              -8.54,
+              1.7,
+              9
+            ],
+            "max": [
+              -8.54,
+              1.7,
+              9
+            ],
+            "mean": [
+              -8.54,
+              1.7,
+              9
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Small cloud",
+            "count": 1,
+            "min": [
+              8.96,
+              0.3,
+              6
+            ],
+            "max": [
+              8.96,
+              0.3,
+              6
+            ],
+            "mean": [
+              8.96,
+              0.3,
+              6
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Cloud",
+            "count": 1,
+            "min": [
+              0.32,
+              -0.35,
+              0
+            ],
+            "max": [
+              0.32,
+              -0.35,
+              0
+            ],
+            "mean": [
+              0.32,
+              -0.35,
+              0
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Cloud far behind",
+            "count": 1,
+            "min": [
+              -8.48,
+              1.7,
+              9
+            ],
+            "max": [
+              -8.48,
+              1.7,
+              9
+            ],
+            "mean": [
+              -8.48,
+              1.7,
+              9
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Small cloud",
+            "count": 1,
+            "min": [
+              9.02,
+              0.3,
+              6
+            ],
+            "max": [
+              9.02,
+              0.3,
+              6
+            ],
+            "mean": [
+              9.02,
+              0.3,
+              6
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Cloud",
+            "count": 1,
+            "min": [
+              0.38,
+              -0.35,
+              0
+            ],
+            "max": [
+              0.38,
+              -0.35,
+              0
+            ],
+            "mean": [
+              0.38,
+              -0.35,
+              0
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Cloud far behind",
+            "count": 1,
+            "min": [
+              -8.4199,
+              1.7,
+              9
+            ],
+            "max": [
+              -8.4199,
+              1.7,
+              9
+            ],
+            "mean": [
+              -8.4199,
+              1.7,
+              9
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Small cloud",
+            "count": 1,
+            "min": [
+              9.0801,
+              0.3,
+              6
+            ],
+            "max": [
+              9.0801,
+              0.3,
+              6
+            ],
+            "mean": [
+              9.0801,
+              0.3,
+              6
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

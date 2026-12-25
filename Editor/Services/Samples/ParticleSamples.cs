@@ -19,7 +19,7 @@ public static partial class ParticleSamples
             "CpuConstraintRope", "CpuConstraintCloth", ClothOnBallName, RubberBandName, WaterMagicName, "CpuMetaball", "GpuMetaball", "DirectMetaball", ToonSmokeName, "HitFlash", PointFileName,
             "DistortionShockwave", "DistortionTrailFade", CpuTrailLights, RibbonFacingName,
             PointSetFireworksName, "GpuFireworks",
-            CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, TextBurstName, TextRevealName,
+            WeatherRainName, WeatherSnowName, WeatherCloudsName, WeatherCloudsOpenName, CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, TextBurstName, TextRevealName,
             .. GlowTrailNames, .. ReferenceNames, .. CollideNames, CpuDriftHome, GpuDecalLights, GpuStandardModules,
             SoundSignalsName, ElementHitsName, SolarSystemName, BulletHellName, PetalsName, TornadoName, VineName, SlashName, ShockwaveName, EnergyBallName, SimpleFlameName, CandleFlameName, SplineBeamName, ScanDomeName, RibbonDustName, RibbonSleeveName, PointSetBandName, DroneShowBreakName, HitMarkName, HitMarkFireName, HitMarkCriticalName, HitShieldName, DarkFlameName, ToonFlameName, OneByOneName, ButterfliesName, SwordTrailName, FootstepDustName];
 
@@ -34,6 +34,9 @@ public static partial class ParticleSamples
         if (!Names.Contains(name, StringComparer.Ordinal)) throw new ArgumentException("Unknown particle/fluid sample.", nameof(name));
         if (name == WaterMagicName) return WaterMagic(); // #489
         if (name == ToonSmokeName) return ToonSmoke(); // #468
+        if (name == WeatherRainName) return WeatherRain(); // #163
+        if (name == WeatherSnowName) return WeatherSnow();
+        if (name is WeatherCloudsName or WeatherCloudsOpenName) return WeatherClouds(opens: name == WeatherCloudsOpenName);
         if (name is "CpuMetaball" or "GpuMetaball" or "DirectMetaball") return Metaball(name);
         if (name == "HitFlash") return HitFlash();
         if (name == ElementHitsName) return ElementHits(); // #257

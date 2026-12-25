@@ -427,6 +427,54 @@ CPU · [CPU Particle](cpu-particles.md)
 </div>
 <div class="doc-card" markdown="1">
 
+![WeatherRain](images/samples/WeatherRain.jpg){: loading="lazy"}
+
+WeatherRain
+{: .doc-card-title}
+
+Rain at night in three depths, with rings and droplets where it hits the ground and mist above it.  
+CPU · [Time and determinism](time-and-determinism.md)
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+![WeatherSnow](images/samples/WeatherSnow.jpg){: loading="lazy"}
+
+WeatherSnow
+{: .doc-card-title}
+
+Snow that sways in the wind, comes to lie on white ground and melts. It is there from the first frame.  
+CPU · [Time and determinism](time-and-determinism.md)
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+![WeatherClouds](images/samples/WeatherClouds.jpg){: loading="lazy"}
+
+WeatherClouds
+{: .doc-card-title}
+
+Three white clouds out of three sprites. Form and light are pictures that are drawn once.  
+CPU · [Procedural Resources](procedural-resources.md)
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+![WeatherCloudsOpen](images/samples/WeatherCloudsOpen.jpg){: loading="lazy"}
+
+WeatherCloudsOpen
+{: .doc-card-title}
+
+A dark cloud opens around the light behind it: a hole pushes it aside and eats it.  
+CPU · [Procedural Resources](procedural-resources.md)
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 ![CameraRainVolume](images/samples/CameraRainVolume.jpg){: loading="lazy"}
 
 CameraRainVolume

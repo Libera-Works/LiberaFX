@@ -40,6 +40,10 @@
       "DistortionTrailFade": { "en": "Bent air that stays for some frames behind a moving point. The project needs a Render Target slot for it.", "ja": "動く点の後ろに、空気のゆがみがしばらく残ります。プロジェクトに Render Target の設定が必要です。", "pages": ["render-targets"], "picture": 1, "function": true } } },
     { "id": "weather", "en": "Weather and camera", "ja": "天気とカメラ", "samples": {
       "CpuCollideRain": { "en": "Rain that hits a roof, runs down and splashes.", "ja": "屋根に当たり、流れ落ち、しぶきを上げる雨。", "pages": ["cpu-particles"], "picture": 2 },
+      "WeatherRain": { "en": "Rain at night in three depths, with rings and droplets where it hits the ground and mist above it.", "ja": "3 つの奥行きで降る夜の雨。地面に当たると波紋としぶきが出て、上にもやが漂います。", "pages": ["time-and-determinism"], "picture": 2 },
+      "WeatherSnow": { "en": "Snow that sways in the wind, comes to lie on white ground and melts. It is there from the first frame.", "ja": "風に揺れながら降り、白い地面に積もって溶ける雪。最初のフレームからもう降っています。", "pages": ["time-and-determinism"], "picture": 1 },
+      "WeatherClouds": { "en": "Three white clouds out of three sprites. Form and light are pictures that are drawn once.", "ja": "スプライト 3 枚の白い雲。形と光は、1 回だけ描く絵です。", "pages": ["procedural-resources"], "picture": 1 },
+      "WeatherCloudsOpen": { "en": "A dark cloud opens around the light behind it: a hole pushes it aside and eats it.", "ja": "後ろの光のまわりから、暗い雲が開きます。穴が雲を押しのけながら広がります。", "pages": ["procedural-resources"], "picture": 2 },
       "CameraRainVolume": { "en": "Rain in a box around the camera. Drops that leave it come in again on the other side.", "ja": "カメラを囲む箱の中の雨。外へ出た粒は、反対側から戻ります。", "pages": ["game-io"], "picture": 1 },
       "CameraSnowFollow": { "en": "Snow around the camera that also stays right when the camera jumps.", "ja": "カメラについてくる雪。カメラが飛んでも、正しく降り続けます。", "pages": ["game-io"], "picture": 2 },
       "CameraDustAhead": { "en": "Fine dust in front of the camera, wherever it looks.", "ja": "カメラが向いた先に漂う、細かいちり。", "pages": ["game-io"], "picture": 2 } } },

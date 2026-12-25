@@ -592,6 +592,9 @@ Texture that does not move is computed once, and the material only reads it. So 
   each frame, but only once for all particles. A quarter of the **Resolution** is a sixteenth of the pixels.
 - **What cannot move to a texture:** anything that reads a particle value, such as its age. You can still add **Particle Seed** to the UV
   before **TextureSample**, so that each particle shows another part.
+- **An example:** the cloud of `WeatherClouds` has its form, its lumps and the light on them in one picture that is drawn once. Its material only bends that picture a
+  little: 6 steps for each pixel. An earlier version computed the light in the material, in 43 steps. On one graphics card at 1280 × 720 the frame went from 2.2 to 0.8 ms.
+  For `WeatherCloudsOpen`, where the hole in the cloud moves, it went from 299 steps to 26, and from 12.9 to 1.1 ms.
 
 ### When a texture is computed {#when-a-texture-is-computed}
 

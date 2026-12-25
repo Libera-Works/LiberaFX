@@ -1,0 +1,539 @@
+{
+  "asset": "WeatherSnow",
+  "load": {
+    "problems": [],
+    "nodes": 567,
+    "connections": 533,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 6,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 16,
+    "render": {
+      "cpuParticles": 6,
+      "proceduralResources": 5,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 134552,
+    "packageSha256": "c0d14094ce6ef44e514a813d7e19f0fdca5be3062ec46b6647e6d4f480fa48f3"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Far snow",
+            "count": 3680,
+            "min": [
+              -19.3941,
+              -2.668,
+              6.3052
+            ],
+            "max": [
+              19.4969,
+              7.2727,
+              17.9847
+            ],
+            "mean": [
+              -0.385,
+              3.4422,
+              12.0178
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Haze",
+            "count": 1,
+            "min": [
+              0,
+              0,
+              36
+            ],
+            "max": [
+              0,
+              0,
+              36
+            ],
+            "mean": [
+              0,
+              0,
+              36
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Lying flakes",
+            "count": 2063,
+            "min": [
+              -9.0089,
+              0.012,
+              -5.8605
+            ],
+            "max": [
+              11.476,
+              0.012,
+              5.8058
+            ],
+            "mean": [
+              1.2554,
+              0.012,
+              0.0047
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Near flakes",
+            "count": 184,
+            "min": [
+              -6.0644,
+              -1.6031,
+              -7.6747
+            ],
+            "max": [
+              5.5702,
+              7.0525,
+              -3.5785
+            ],
+            "mean": [
+              -0.277,
+              3.4567,
+              -5.5204
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Snow",
+            "count": 1547,
+            "min": [
+              -10.2793,
+              0.0065,
+              -5.6242
+            ],
+            "max": [
+              10.7185,
+              7.2788,
+              5.5707
+            ],
+            "mean": [
+              -0.4079,
+              3.5648,
+              0.0181
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "White ground",
+            "count": 1,
+            "min": [
+              0,
+              0.006,
+              8
+            ],
+            "max": [
+              0,
+              0.006,
+              8
+            ],
+            "mean": [
+              0,
+              0.006,
+              8
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Far snow",
+            "count": 3668,
+            "min": [
+              -19.196,
+              -2.5217,
+              6.2438
+            ],
+            "max": [
+              18.6831,
+              7.2362,
+              17.4769
+            ],
+            "mean": [
+              -0.3366,
+              3.4498,
+              12.0397
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Haze",
+            "count": 1,
+            "min": [
+              0,
+              0,
+              36
+            ],
+            "max": [
+              0,
+              0,
+              36
+            ],
+            "mean": [
+              0,
+              0,
+              36
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Lying flakes",
+            "count": 2167,
+            "min": [
+              -9.0089,
+              0.012,
+              -5.8605
+            ],
+            "max": [
+              11.476,
+              0.012,
+              5.8058
+            ],
+            "mean": [
+              1.2232,
+              0.012,
+              0.0058
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Near flakes",
+            "count": 183,
+            "min": [
+              -5.7551,
+              -1.4711,
+              -7.7565
+            ],
+            "max": [
+              6.0841,
+              7.1821,
+              -3.5472
+            ],
+            "mean": [
+              -0.1613,
+              3.4776,
+              -5.4897
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Snow",
+            "count": 1544,
+            "min": [
+              -10.4463,
+              0.0065,
+              -5.5101
+            ],
+            "max": [
+              10.8814,
+              7.2052,
+              5.5954
+            ],
+            "mean": [
+              -0.2382,
+              3.5698,
+              0.006
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "White ground",
+            "count": 1,
+            "min": [
+              0,
+              0.006,
+              8
+            ],
+            "max": [
+              0,
+              0.006,
+              8
+            ],
+            "mean": [
+              0,
+              0.006,
+              8
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Far snow",
+            "count": 3696,
+            "min": [
+              -19.2451,
+              -2.4808,
+              6.478
+            ],
+            "max": [
+              19.6,
+              7.2614,
+              17.514
+            ],
+            "mean": [
+              0.1176,
+              3.4028,
+              12.0319
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Haze",
+            "count": 1,
+            "min": [
+              0,
+              0,
+              36
+            ],
+            "max": [
+              0,
+              0,
+              36
+            ],
+            "mean": [
+              0,
+              0,
+              36
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Lying flakes",
+            "count": 2330,
+            "min": [
+              -9.0089,
+              0.012,
+              -5.8605
+            ],
+            "max": [
+              11.476,
+              0.012,
+              5.8058
+            ],
+            "mean": [
+              1.2613,
+              0.012,
+              0.0251
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Near flakes",
+            "count": 184,
+            "min": [
+              -5.1963,
+              -1.3265,
+              -7.9338
+            ],
+            "max": [
+              5.8928,
+              7.2629,
+              -3.2685
+            ],
+            "mean": [
+              0.1562,
+              3.4369,
+              -5.5149
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Snow",
+            "count": 1547,
+            "min": [
+              -10.3787,
+              0.0037,
+              -5.4333
+            ],
+            "max": [
+              10.795,
+              7.2288,
+              5.5205
+            ],
+            "mean": [
+              -0.0236,
+              3.5558,
+              0.0017
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "White ground",
+            "count": 1,
+            "min": [
+              0,
+              0.006,
+              8
+            ],
+            "max": [
+              0,
+              0.006,
+              8
+            ],
+            "mean": [
+              0,
+              0.006,
+              8
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Far snow",
+            "count": 3692,
+            "min": [
+              -19.4957,
+              -2.4253,
+              6.4007
+            ],
+            "max": [
+              19.688,
+              7.2862,
+              17.5066
+            ],
+            "mean": [
+              0.3137,
+              3.3886,
+              12.0506
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Haze",
+            "count": 1,
+            "min": [
+              0,
+              0,
+              36
+            ],
+            "max": [
+              0,
+              0,
+              36
+            ],
+            "mean": [
+              0,
+              0,
+              36
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Lying flakes",
+            "count": 2458,
+            "min": [
+              -9.0089,
+              0.012,
+              -5.8605
+            ],
+            "max": [
+              11.476,
+              0.012,
+              5.8058
+            ],
+            "mean": [
+              1.282,
+              0.012,
+              0.0468
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Near flakes",
+            "count": 183,
+            "min": [
+              -5.0109,
+              -1.3668,
+              -7.9117
+            ],
+            "max": [
+              6.0944,
+              7.0621,
+              -3.3291
+            ],
+            "mean": [
+              0.4552,
+              3.3795,
+              -5.4838
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Snow",
+            "count": 1546,
+            "min": [
+              -10.4238,
+              0.0002,
+              -5.6979
+            ],
+            "max": [
+              11.1384,
+              7.2732,
+              5.408
+            ],
+            "mean": [
+              0.1336,
+              3.5474,
+              -0.0373
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "White ground",
+            "count": 1,
+            "min": [
+              0,
+              0.006,
+              8
+            ],
+            "max": [
+              0,
+              0.006,
+              8
+            ],
+            "mean": [
+              0,
+              0.006,
+              8
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

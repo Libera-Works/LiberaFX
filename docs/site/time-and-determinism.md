@@ -46,6 +46,8 @@ particles, groups, Delays and Life Time.
   or of the [fixed step](#fixed-step) when the effect has one. At most 1200
   steps are allowed (20 s at 60). An effect with 900 CPU
   particles needs about 3 ms for 3 s on a desktop PC.
+* **Slow things need few steps.** The snow of the sample `WeatherSnow` falls and lies for 16 s before the first frame, with 5
+  steps a second: 80 steps instead of 960.
 * **The game hears nothing of it.** Signals to the game that fall into the
   warmup are not sent. The owner stands at its starting place, and the game's
   values are those of the start. Fields of other effects are not felt yet.

@@ -418,6 +418,9 @@ internal static class PixelProgramCompilerTests
                         var recipe = ProceduralResourceSchema.ReadEffective(node);
                         var program = PixelProgramCompiler.Compile(kind, recipe, node, incoming);
                         Rules(program);
+                        // A texture has 128 registers. A material has 8 and pays in every pixel for a value that it computes again (#163); the limit is where the editor warns.
+                        Require(kind == "ProceduralTexture" ? program.Registers <= PixelProgram.BakeRegisters : program.Registers <= PixelProgram.MaximumRegisters && program.Cost.ComputedAgain <= program.Cost.Weight * LiberaFx.ViewModels.Procedural.PictureCost.ClearPart,
+                            $"{path}, {node.Name}: {program.Registers} registers, {program.Cost.ComputedAgain:0.##} of its weight of {program.Cost.Weight:0.##} computed again.");
                         foreach (var port in incoming[node.Id].Select(edge => edge.TargetPortId).OfType<string>().Where(port => Reached(recipe).Contains(port)))
                             Require(program.Bindings.Any(binding => binding.Port == port), $"{path}: the wire to {port} writes no row.");
                         assets.Add(new(Path.GetRelativePath(repository, path).Replace('\\', '/'), node.Id,
@@ -427,7 +430,7 @@ internal static class PixelProgramCompilerTests
                 }
             }
         }
-        Require(assets.Count > 100 && assets.All(asset => asset.Program.Registers <= 8), $"{assets.Count} pictures; an asset needs many registers.");
+        Require(assets.Count > 100, $"Only {assets.Count} pictures.");
         return assets;
     }
 
