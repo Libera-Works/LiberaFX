@@ -1548,7 +1548,8 @@ vec2 PixelDirection(float degrees)
     return vec2(LiberaMathCos(angle), LiberaMathSin(angle));
 }
 
-// The one-number forms of the shared operation table (GpuShared/GpuSupport.lsl has the same rules): a value that has no
+)LFX"
+R"LFX(// The one-number forms of the shared operation table (GpuShared/GpuSupport.lsl has the same rules): a value that has no
 // answer is 0. One call site runs them lane by lane.
 float PixelScalar(uint op, float a, float b, float c)
 {
@@ -1561,8 +1562,7 @@ float PixelScalar(uint op, float a, float b, float c)
     if (op == 6u) return b == 0.0 ? 0.0 : a / b;
     if (op == 7u) return LiberaFormulaSin(a);
     if (op == 8u) return LiberaFormulaCos(a);
-)LFX"
-R"LFX(    if (op == 22u) return LiberaFormulaRound(a);
+    if (op == 22u) return LiberaFormulaRound(a);
     if (op == 24u) return b == 0.0 ? 0.0 : LiberaFormulaMod(a, b);
     if (op == 25u) return LiberaFormulaSign(a);
     if (op == 26u) return LiberaFormulaPow(a, b);
@@ -1609,8 +1609,7 @@ vec4 PixelMaths(uint op, vec4 a, vec4 b, vec4 c, vec4 d)
 
 // ---- Rows and tables
 vec4 PixelRow(uint row) { return LiberaRenderTargetSpriteReadRow(row); }
-)LFX"
-R"LFX(// The constant row that an input names; an input that is not there is 0.
+// The constant row that an input names; an input that is not there is 0.
 vec4 PixelConstant(int source, uint firstConstant)
 {
     if (source >= 0) return vec4(0.0, 0.0, 0.0, 0.0);
@@ -1827,7 +1826,8 @@ vec4 PixelLines(vec2 uv, uint table, bool isRound)
         bool ready = true;
         if (isRound)
         {
-            vec2 edge = PixelRoundPiece(p, left.xy, left.zw, right.x, right.y);
+)LFX"
+R"LFX(            vec2 edge = PixelRoundPiece(p, left.xy, left.zw, right.x, right.y);
             value = edge.x < 0.0 ? edge.x * mix(how.x, how.y, edge.y) : edge.x;
         }
         else
@@ -1838,8 +1838,7 @@ vec4 PixelLines(vec2 uv, uint table, bool isRound)
             {
                 if (side < 2u || (ends & (side == 2u ? 1u : 2u)) != 0u)
                 {
-)LFX"
-R"LFX(                    vec2 a = side == 0u ? left.xy : side == 1u ? right.xy : side == 2u ? left.xy : left.zw;
+                    vec2 a = side == 0u ? left.xy : side == 1u ? right.xy : side == 2u ? left.xy : left.zw;
                     vec2 b = side == 0u ? left.zw : side == 1u ? right.zw : side == 2u ? right.xy : right.zw;
                     vec2 nearest = PixelLineNear(p, a, b);
                     float fall = side == 2u ? how.x : side == 3u ? how.y : mix(how.x, how.y, nearest.y);
@@ -1895,8 +1894,7 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
         vec2 move = (b.xy - c.z) * (c.x * d.x);
         if (variant == 0u) move = PixelDirection(c.y) * move.x;
         v = vec4(a.xy + move, a.z, a.w);
-)LFX"
-R"LFX(        break;
+        break;
     }
     case 1028u:
     {
@@ -2069,13 +2067,13 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
 
 #ifndef LIBERA_IMPORT_SURFACE
 #define LIBERA_IMPORT_SURFACE
-// What a Procedural Material's Blend does with a pixel's opacity (docs/design/opaque-masked.md), one rule for every engine.
+)LFX"
+R"LFX(// What a Procedural Material's Blend does with a pixel's opacity (docs/design/opaque-masked.md), one rule for every engine.
 // surface: procedural_adapter::surfaceValue (LbProceduralAdapter.h): -2 Alpha or Additive, -1 Opaque, else a masked
 // material's cutoff. Portable Libera shader source: see docs/design/shader-sdk.md.
 // Whether a masked material leaves the pixel out: it draws where the opacity is the cutoff or more.
 bool LiberaSurfaceCut(float opacity, float surface) { return surface >= 0.0 && !(opacity >= surface); }
-)LFX"
-R"LFX(// What is blended: an opaque material, and what a masked one keeps, covers all of the pixel.
+// What is blended: an opaque material, and what a masked one keeps, covers all of the pixel.
 float LiberaSurfaceOpacity(float opacity, float surface) { return surface > -1.5 ? 1.0 : opacity; }
 #endif
 
@@ -2134,8 +2132,7 @@ vec4 SpritePixelMain(SpriteVaryings varyings)
     {
         // The slot sits in the world: a fragment behind the scene depth is discarded.
         vec4 map = pc.DepthMap;
-)LFX"
-R"LFX(        float sceneDepth = textureLod(_SceneDepth,varyings.position.xy * map.xy + map.zw,float(0)).x;
+        float sceneDepth = textureLod(_SceneDepth,varyings.position.xy * map.xy + map.zw,float(0)).x;
         if ((varyings.position.z - sceneDepth) * pc.Options.z < 0.0) ;
     }
     vec4 color = LiberaRenderTargetSpriteShade(varyings);
@@ -3757,7 +3754,8 @@ vec2 PixelDirection(float degrees)
     return vec2(LiberaMathCos(angle), LiberaMathSin(angle));
 }
 
-// The one-number forms of the shared operation table (GpuShared/GpuSupport.lsl has the same rules): a value that has no
+)LFX"
+R"LFX(// The one-number forms of the shared operation table (GpuShared/GpuSupport.lsl has the same rules): a value that has no
 // answer is 0. One call site runs them lane by lane.
 float PixelScalar(uint op, float a, float b, float c)
 {
@@ -3770,8 +3768,7 @@ float PixelScalar(uint op, float a, float b, float c)
     if (op == 6u) return b == 0.0 ? 0.0 : a / b;
     if (op == 7u) return LiberaFormulaSin(a);
     if (op == 8u) return LiberaFormulaCos(a);
-)LFX"
-R"LFX(    if (op == 22u) return LiberaFormulaRound(a);
+    if (op == 22u) return LiberaFormulaRound(a);
     if (op == 24u) return b == 0.0 ? 0.0 : LiberaFormulaMod(a, b);
     if (op == 25u) return LiberaFormulaSign(a);
     if (op == 26u) return LiberaFormulaPow(a, b);
@@ -3818,8 +3815,7 @@ vec4 PixelMaths(uint op, vec4 a, vec4 b, vec4 c, vec4 d)
 
 // ---- Rows and tables
 vec4 PixelRow(uint row) { return LiberaRenderTargetSpriteReadRow(row); }
-)LFX"
-R"LFX(// The constant row that an input names; an input that is not there is 0.
+// The constant row that an input names; an input that is not there is 0.
 vec4 PixelConstant(int source, uint firstConstant)
 {
     if (source >= 0) return vec4(0.0, 0.0, 0.0, 0.0);
@@ -4036,7 +4032,8 @@ vec4 PixelLines(vec2 uv, uint table, bool isRound)
         bool ready = true;
         if (isRound)
         {
-            vec2 edge = PixelRoundPiece(p, left.xy, left.zw, right.x, right.y);
+)LFX"
+R"LFX(            vec2 edge = PixelRoundPiece(p, left.xy, left.zw, right.x, right.y);
             value = edge.x < 0.0 ? edge.x * mix(how.x, how.y, edge.y) : edge.x;
         }
         else
@@ -4047,8 +4044,7 @@ vec4 PixelLines(vec2 uv, uint table, bool isRound)
             {
                 if (side < 2u || (ends & (side == 2u ? 1u : 2u)) != 0u)
                 {
-)LFX"
-R"LFX(                    vec2 a = side == 0u ? left.xy : side == 1u ? right.xy : side == 2u ? left.xy : left.zw;
+                    vec2 a = side == 0u ? left.xy : side == 1u ? right.xy : side == 2u ? left.xy : left.zw;
                     vec2 b = side == 0u ? left.zw : side == 1u ? right.zw : side == 2u ? right.xy : right.zw;
                     vec2 nearest = PixelLineNear(p, a, b);
                     float fall = side == 2u ? how.x : side == 3u ? how.y : mix(how.x, how.y, nearest.y);
@@ -4104,8 +4100,7 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
         vec2 move = (b.xy - c.z) * (c.x * d.x);
         if (variant == 0u) move = PixelDirection(c.y) * move.x;
         v = vec4(a.xy + move, a.z, a.w);
-)LFX"
-R"LFX(        break;
+        break;
     }
     case 1028u:
     {
@@ -4278,13 +4273,13 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
 
 #ifndef LIBERA_IMPORT_SURFACE
 #define LIBERA_IMPORT_SURFACE
-// What a Procedural Material's Blend does with a pixel's opacity (docs/design/opaque-masked.md), one rule for every engine.
+)LFX"
+R"LFX(// What a Procedural Material's Blend does with a pixel's opacity (docs/design/opaque-masked.md), one rule for every engine.
 // surface: procedural_adapter::surfaceValue (LbProceduralAdapter.h): -2 Alpha or Additive, -1 Opaque, else a masked
 // material's cutoff. Portable Libera shader source: see docs/design/shader-sdk.md.
 // Whether a masked material leaves the pixel out: it draws where the opacity is the cutoff or more.
 bool LiberaSurfaceCut(float opacity, float surface) { return surface >= 0.0 && !(opacity >= surface); }
-)LFX"
-R"LFX(// What is blended: an opaque material, and what a masked one keeps, covers all of the pixel.
+// What is blended: an opaque material, and what a masked one keeps, covers all of the pixel.
 float LiberaSurfaceOpacity(float opacity, float surface) { return surface > -1.5 ? 1.0 : opacity; }
 #endif
 
@@ -4343,8 +4338,7 @@ vec4 SpritePixelMain(SpriteVaryings varyings)
     {
         // The slot sits in the world: a fragment behind the scene depth is discarded.
         vec4 map = pc.DepthMap;
-)LFX"
-R"LFX(        float sceneDepth = textureLod(_SceneDepth,varyings.position.xy * map.xy + map.zw,float(0)).x;
+        float sceneDepth = textureLod(_SceneDepth,varyings.position.xy * map.xy + map.zw,float(0)).x;
         if ((varyings.position.z - sceneDepth) * pc.Options.z < 0.0) discard;
     }
     vec4 color = LiberaRenderTargetSpriteShade(varyings);

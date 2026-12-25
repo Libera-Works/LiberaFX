@@ -78,7 +78,7 @@ internal static class PixelProgramCompilerTests
                 ++counted;
             }
         }
-        Require(counted == 32 + 14, $"LbPixelProgram.h has {counted} operations.");
+        Require(counted == 32 + 15, $"LbPixelProgram.h has {counted} operations.");
         foreach (var (name, value) in new[] { ("kPixelNoInput", PixelProgram.NoInput), ("kPixelRegisters", PixelProgram.MaximumRegisters),
             ("kPixelBakeRegisters", PixelProgram.BakeRegisters), ("kPixelMaximumRows", PixelProgram.MaximumRows), ("kPixelCurveHolds", PixelProgram.CurveHolds), ("kPixelSaturate", PixelProgram.Saturate) })
             Require(Regex.IsMatch(header, $@"\b{name} = {value};"), $"{name} is not {value}.");

@@ -67,6 +67,7 @@
   "Move down": { "reason": "Not decided yet: the same meaning with several words, not in the table of #426.", "japanese": ["下へ", "下へ移動"] },
   "Move up": { "reason": "Not decided yet: the same meaning with several words, not in the table of #426.", "japanese": ["上へ", "上へ移動"] },
   "Noise": { "reason": "The pattern, and a modifier that shakes a mesh.", "japanese": ["ゆらぎ", "ノイズ"] },
+  "Normal": { "reason": "The way a surface faces, and the slot of a material, which keeps its name like the engines' own.", "japanese": ["Normal", "法線"] },
   "Offset": { "reason": "A shift, how far a camera jumped, and the share inside and outside of an outline.", "japanese": ["Offset", "オフセット", "内外の配分", "移動量"] },
   "On": { "reason": "A switch, and a loop that plays.", "japanese": ["する", "オン"] },
   "Operation": { "reason": "Not decided yet: the same meaning with several words, not in the table of #426.", "japanese": ["演算", "演算子"] },

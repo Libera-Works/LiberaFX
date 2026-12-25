@@ -1750,7 +1750,8 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
         vec3 tangent = LiberaRibbonSpareTangent(k, first, last, closed, pieces);
         if (length(tangent) > 0.0)
         {
-            spare = LiberaTopologyStripSpareStep(spare, before, tangent);
+)LFX"
+R"LFX(            spare = LiberaTopologyStripSpareStep(spare, before, tangent);
             before = tangent;
         }
         if (turned > last && length(spare) > 0.0)
@@ -1763,11 +1764,9 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
     // A strip that never turns has nothing to give the points before the turn.
     for (uint j = first; turned <= last && j < turned; j += pieces)
         LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
-)LFX"
-R"LFX(            LiberaRibbonSpareTangent(j, first, last, closed, pieces)));
+            LiberaRibbonSpareTangent(j, first, last, closed, pieces)));
     if (turned <= last && closed)
-)LFX"
-R"LFX(    {
+    {
         // The seam is the first point again (#186).
         vec4 seam = _Points[last * 3u + 2u];
         _Points[last * 3u + 2u]=vec4(seam.x, _Points[first * 3u + 2u].y, seam.z, seam.w);
@@ -2018,7 +2017,8 @@ void FrameMain(uvec3 id)
     LiberaRibbonStoreSpares(first, last, closed, pc.CurvePieces);
     if (closed && last > first)
     {
-        // #186: the seam is the first point again (its side too, so the loop does not twist there); only U stays its own.
+)LFX"
+R"LFX(        // #186: the seam is the first point again (its side too, so the loop does not twist there); only U stays its own.
         vec4 seam = _Points[last * 3u + 2u];
         _Points[last * 3u]=_Points[first * 3u];
         _Points[last * 3u + 1u]=_Points[first * 3u + 1u];
@@ -3780,7 +3780,8 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
         vec3 tangent = LiberaRibbonSpareTangent(k, first, last, closed, pieces);
         if (length(tangent) > 0.0)
         {
-            spare = LiberaTopologyStripSpareStep(spare, before, tangent);
+)LFX"
+R"LFX(            spare = LiberaTopologyStripSpareStep(spare, before, tangent);
             before = tangent;
         }
         if (turned > last && length(spare) > 0.0)
@@ -3793,11 +3794,9 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
     // A strip that never turns has nothing to give the points before the turn.
     for (uint j = first; turned <= last && j < turned; j += pieces)
         LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
-)LFX"
-R"LFX(            LiberaRibbonSpareTangent(j, first, last, closed, pieces)));
+            LiberaRibbonSpareTangent(j, first, last, closed, pieces)));
     if (turned <= last && closed)
-)LFX"
-R"LFX(    {
+    {
         // The seam is the first point again (#186).
         vec4 seam = _Points[last * 3u + 2u];
         _Points[last * 3u + 2u]=vec4(seam.x, _Points[first * 3u + 2u].y, seam.z, seam.w);
@@ -4048,7 +4047,8 @@ void FrameMain(uvec3 id)
     LiberaRibbonStoreSpares(first, last, closed, pc.CurvePieces);
     if (closed && last > first)
     {
-        // #186: the seam is the first point again (its side too, so the loop does not twist there); only U stays its own.
+)LFX"
+R"LFX(        // #186: the seam is the first point again (its side too, so the loop does not twist there); only U stays its own.
         vec4 seam = _Points[last * 3u + 2u];
         _Points[last * 3u]=_Points[first * 3u];
         _Points[last * 3u + 1u]=_Points[first * 3u + 1u];
@@ -5810,7 +5810,8 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
         vec3 tangent = LiberaRibbonSpareTangent(k, first, last, closed, pieces);
         if (length(tangent) > 0.0)
         {
-            spare = LiberaTopologyStripSpareStep(spare, before, tangent);
+)LFX"
+R"LFX(            spare = LiberaTopologyStripSpareStep(spare, before, tangent);
             before = tangent;
         }
         if (turned > last && length(spare) > 0.0)
@@ -5823,11 +5824,9 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
     // A strip that never turns has nothing to give the points before the turn.
     for (uint j = first; turned <= last && j < turned; j += pieces)
         LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
-)LFX"
-R"LFX(            LiberaRibbonSpareTangent(j, first, last, closed, pieces)));
+            LiberaRibbonSpareTangent(j, first, last, closed, pieces)));
     if (turned <= last && closed)
-)LFX"
-R"LFX(    {
+    {
         // The seam is the first point again (#186).
         vec4 seam = _Points[last * 3u + 2u];
         _Points[last * 3u + 2u]=vec4(seam.x, _Points[first * 3u + 2u].y, seam.z, seam.w);
@@ -6078,7 +6077,8 @@ void FrameMain(uvec3 id)
     LiberaRibbonStoreSpares(first, last, closed, pc.CurvePieces);
     if (closed && last > first)
     {
-        // #186: the seam is the first point again (its side too, so the loop does not twist there); only U stays its own.
+)LFX"
+R"LFX(        // #186: the seam is the first point again (its side too, so the loop does not twist there); only U stays its own.
         vec4 seam = _Points[last * 3u + 2u];
         _Points[last * 3u]=_Points[first * 3u];
         _Points[last * 3u + 1u]=_Points[first * 3u + 1u];

@@ -1555,7 +1555,8 @@ vec4 PixelMaths(uint op, vec4 a, vec4 b, vec4 c, vec4 d)
     if (op == 1001u) return a * PixelLimit(b - c);
     if (op == 1002u) return PixelLimit(a * b) * c;
     if (op == 1003u) return PixelLimit(PixelLimit(a * b) * c) * d;
-    if (op == 1004u) return PixelLimit(PixelLimit(a + b) + c) + d;
+)LFX"
+R"LFX(    if (op == 1004u) return PixelLimit(PixelLimit(a + b) + c) + d;
     if (op == 1005u) return max(max(a, b), max(c, d));
     vec4 r = vec4(0.0, 0.0, 0.0, 0.0);
     for (uint lane = 0u; lane < 4u; ++lane)
@@ -1568,8 +1569,7 @@ vec4 PixelMaths(uint op, vec4 a, vec4 b, vec4 c, vec4 d)
 }
 
 // ---- Rows and tables
-)LFX"
-R"LFX(vec4 PixelRow(uint row) { return _Rows[row]; }
+vec4 PixelRow(uint row) { return _Rows[row]; }
 // The constant row that an input names; an input that is not there is 0.
 vec4 PixelConstant(int source, uint firstConstant)
 {
@@ -1630,8 +1630,7 @@ float PixelCurveAt(float position, vec4 range, vec4 levels, uint firstConstant)
     uint index = min(steps / 256u, uint(levels.x) - 2u);
     float fraction = float(steps - index * 256u);
     uint first = firstConstant + uint(levels.y);
-)LFX"
-R"LFX(    vec4 row = PixelRow(first + index / 4u);
+    vec4 row = PixelRow(first + index / 4u);
     float low = PixelLane(row, index % 4u);
     if (index % 4u == 3u) row = PixelRow(first + (index + 1u) / 4u);
     float high = PixelLane(row, (index + 1u) % 4u);
@@ -1838,7 +1837,8 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
     // The operations that sample an image share one sampling: where, and how much of the second place.
     vec2 place = a.xy;
     vec2 nextPlace = a.xy;
-    float blend = 0.0;
+)LFX"
+R"LFX(    float blend = 0.0;
     switch (op)
     {
     case 1024u: v = vec4(pixelSize, 0.0, 0.0); break;
@@ -1853,8 +1853,7 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
     case 1027u:
     {
         vec2 move = (b.xy - c.z) * (c.x * d.x);
-)LFX"
-R"LFX(        if (variant == 0u) move = PixelDirection(c.y) * move.x;
+        if (variant == 0u) move = PixelDirection(c.y) * move.x;
         v = vec4(a.xy + move, a.z, a.w);
         break;
     }
@@ -1907,8 +1906,7 @@ R"LFX(        if (variant == 0u) move = PixelDirection(c.y) * move.x;
     }
     case 1045u:
     {
-)LFX"
-R"LFX(        vec4 lanes = PixelRow(firstConstant + table);
+        vec4 lanes = PixelRow(firstConstant + table);
         v = PixelRow(firstConstant + table + 1u);
         v = vec4(lanes.x < 0.0 ? v.x : PixelLane(a, uint(max(lanes.x, 0.0))), lanes.y < 0.0 ? v.y : PixelLane(b, uint(max(lanes.y, 0.0))),
             lanes.z < 0.0 ? v.z : PixelLane(c, uint(max(lanes.z, 0.0))), lanes.w < 0.0 ? v.w : PixelLane(d, uint(max(lanes.w, 0.0))));
@@ -2061,14 +2059,14 @@ void GenerateMain(uvec3 id)
     ParticleMaterialValues particle;
     particle.index=0.0;
     particle.standard=vec4(0,0,0,0); particle.color=particle.standard; particle.custom0=particle.standard;
-    particle.custom1=particle.standard; particle.custom2=particle.standard; particle.custom3=particle.standard;
+)LFX"
+R"LFX(    particle.custom1=particle.standard; particle.custom2=particle.standard; particle.custom3=particle.standard;
     particle.spriteCurrent=particle.standard; particle.spriteNext=particle.standard; particle.spriteTime=particle.standard;
     // A texture bake sees no scene: depth and camera are far, so Depth Fade and Camera Fade are 1.
     particle.view=vec4(65504.0,65504.0,0,0);
     particle.lodFade=vec4(0,0,0,0);
     particle.normal=vec3(0,0,0); particle.toward=vec3(0,0,0);
-)LFX"
-R"LFX(    particle.axisX=vec3(0,0,0); particle.axisY=vec3(0,0,0); particle.axisZ=vec3(0,0,0);
+    particle.axisX=vec3(0,0,0); particle.axisY=vec3(0,0,0); particle.axisZ=vec3(0,0,0);
     particle.cameraX=vec3(0,0,0); particle.cameraY=vec3(0,0,0); particle.cameraZ=vec3(0,0,0); particle.acrossX=vec3(0,0,0); particle.acrossY=vec3(0,0,0);
     imageStore(_Output,ivec2(texel),EvaluatePixel((vec2(texel)+.5)/float(pc.Resolution),particle));
 }
