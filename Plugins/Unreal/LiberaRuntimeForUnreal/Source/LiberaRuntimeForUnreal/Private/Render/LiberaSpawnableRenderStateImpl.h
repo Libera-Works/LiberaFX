@@ -719,6 +719,7 @@ struct FLiberaSpawnableRenderState::FImpl
 
     // #391: LIBERA FX's Feature Level of the renderer in use for the package; what is off at it is not made. 0: none.
     uint32 FeatureLevel = 0;
+    std::vector<std::array<std::uint8_t, 16>> LeftOut; // GPU particles and fluids that are off there, in a renderer that cannot run them
 
     // #139: a scope's render configuration arrives as Core's draw descriptions (liberafx::draw::describeRender); the
     // readers below only resolve engine assets, check material parameters and pick engine materials.

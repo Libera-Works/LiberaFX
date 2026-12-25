@@ -2521,8 +2521,10 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/LiberaQualityLibrary.h",
         "Tests/DrawOrderTests.QualityLod.cs",
         "Tests/DrawOrderTests.FeatureLevels.cs",
+        "Tests/DrawOrderTests.LevelsOff.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaLodViews.*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaLodViewTests.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaFeatureLevelTests.cpp",
         "Plugins/Unity/Runtime/Renderer/LiberaFxLodViews.cs",
         "Plugins/Unity/Editor/Tests/Renderer/LiberaLodViewVerification.cs",
         "Plugins/Godot/src/Renderer/LiberaFxGodotLodViews.*",
@@ -3416,7 +3418,7 @@
       "dependsOn": ["world-field", "fluid-2d", "fluid-3d"],
       "tests": {
         "ctest": ["liberafx_world_field_fluids_tests"],
-        "unreal": ["Libera.Runtime.FluidField", "Libera.Runtime.GpuFluid", "Libera.Runtime.FlowMap"],
+        "unreal": ["Libera.Runtime.FluidField", "Libera.Runtime.FluidOffAndOn", "Libera.Runtime.GpuFluid", "Libera.Runtime.FlowMap"],
         "godot": ["fluid_field_smoke", "gpu_fluid_smoke", "flow_map_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFluidFieldVerification.Run", "LiberaFx.Unity.Editor.LiberaGpuFluidVerification.Run", "LiberaFx.Unity.Editor.LiberaFlowMapVerification.Run"]
       },
@@ -4930,6 +4932,7 @@
         "Plugins/Unity/Editor/Tests/Renderer/Decal/LiberaGpuDecalVerification.cs",
         "Plugins/Unity/Editor/Tests/Renderer/Decal/LiberaFluidDecalVerification.cs",
         "Plugins/Unity/Editor/Tests/Renderer/Decal/LiberaDecalPictureVerification.cs",
+        "Plugins/Unity/Editor/Tests/Renderer/Decal/LiberaDecalOffVerification.cs",
         "Plugins/Godot/src/Gpu/LiberaFxGodotGpuDecals.h",
         "Plugins/Godot/src/Gpu/LiberaFxGodotGpuDecals.cpp",
         "Plugins/Godot/Tests/gpu_decal_smoke.gd",
@@ -4953,7 +4956,7 @@
         "ctest": ["liberafx_draw_description_tests", "liberafx_interop_draw_description_tests"],
         "unreal": ["Libera.Runtime.GpuDecal", "Libera.Runtime.DecalPicture"],
         "godot": ["gpu_decal_smoke", "decal_box_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaDecalPictureVerification.Run", "LiberaFx.Unity.Editor.LiberaFluidDecalVerification.Run", "LiberaFx.Unity.Editor.LiberaGpuDecalVerification.Run"]
+        "unity": ["LiberaFx.Unity.Editor.LiberaDecalOffVerification.Run", "LiberaFx.Unity.Editor.LiberaDecalPictureVerification.Run", "LiberaFx.Unity.Editor.LiberaFluidDecalVerification.Run", "LiberaFx.Unity.Editor.LiberaGpuDecalVerification.Run"]
       },
       "smoke": {
         "dotnet": ["--decal-renderer"],
@@ -6744,7 +6747,7 @@
         "dotnet": ["--engine-renderers", "--package-needs", "--target-renderers", "--not-drawn", "--quality-view", "--project-settings", "--preview-protocol"],
         "ctest": ["liberafx_renderer_level_tests"],
         "godot": ["quality_branch_smoke"],
-        "unreal": ["Libera.Runtime.Quality.GameThreadSnapshot", "Libera.Editor.Spawnable.RendererCheck"],
+        "unreal": ["Libera.Runtime.Quality.GameThreadSnapshot", "Libera.Runtime.FluidOffAtLevel", "Libera.Editor.Spawnable.RendererCheck"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch", "LiberaFx.Unity.Editor.LiberaRendererCheckVerification.Run"]
       },
       "smoke": {

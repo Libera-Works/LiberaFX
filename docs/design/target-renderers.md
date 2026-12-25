@@ -449,6 +449,7 @@ writes the levels at which nothing uses one (`"offAt"` on the resource); one tha
 
 A GPU Particle keeps its renderer, because every program has exactly one: Core gives a plain sprite without any resource, whose entry no
 tier draws. Its ribbons are left out. Where a renderer cannot run GPU particles, the plugin leaves a program out that draws nothing.
+The same holds there for a fluid that is off, and for a draw that would show its texture.
 
 - **Hide:** the CPU simulation goes on, as at a tier, because Signals, Fields and events may depend on it.
 - **Stop:** the simulation stops too, and a Spawnable Group does not spawn.
