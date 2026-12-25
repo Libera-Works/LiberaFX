@@ -235,6 +235,7 @@ namespace LiberaFx.Unity
             Mesh.subMeshCount = subFirst.Length;
             drawn = -1;
             Cut(0);
+            Mesh.bounds = default; // the positions are not written yet: a box around them can be of any size, and Unity then gives no buffer
             positions = Mesh.GetVertexBuffer(0);
             if (frameMode != 0) frames = Mesh.GetVertexBuffer(1);
             if (extraStride > 0) extras = Mesh.GetVertexBuffer(extraStream);
