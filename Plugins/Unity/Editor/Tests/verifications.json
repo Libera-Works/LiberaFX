@@ -171,6 +171,15 @@
       "timeoutSeconds": 600,
       "$comment": "#146/#185 quality and LOD per view: quality-lod.lfxp seen by cameras at 5 m and 30 m; at High the near camera shows red, green, blue and the far one red, green; at Low both only red; Core band rule with hysteresis. #236: at Low green and blue are off (quality/LOD) and build nothing; #231: quality-stop-gpu.lfxp has no GPU particle alive on Low and resumes empty."
     },
+    "LiberaFx.Unity.Editor.LiberaRendererCheckVerification.Run": {
+      "pipelines": ["urp"],
+      "env": {
+        "LIBERAFX_DRAW_ORDER_FIXTURES": "{fixtures}/draw-order"
+      },
+      "draws": false,
+      "timeoutSeconds": 600,
+      "$comment": "#391: what a quality level does not have for an effect (Depth Texture, the Decal and Post Process features, URP) is said after an import and for a build: made levels, then saved URP assets as the project's levels."
+    },
     "LiberaFx.Unity.Editor.LiberaEffectNodeVerification.Run": {
       "group": true,
       "loop": true,

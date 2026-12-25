@@ -7,6 +7,7 @@ extends SceneTree
 # - CpuFountain.lfxp and ToonFlame.lfxp: a still texture, and one that moves as well.
 # Fixtures: LiberaFx.Tests --emitter-delta-fixtures, --fluid-2d-fixtures and --particle-sample-fixtures.
 const RendererCheck := preload("res://liberafx_renderer_check.gd")
+var own := PackedStringArray([RendererCheck.OWN])
 var failures := 0
 
 
@@ -42,17 +43,34 @@ func run() -> void:
 	ribbon.free()
 
 	var bytes := FileAccess.get_file_as_bytes("res://emitter-delta.lfxp")
-	var said := RendererCheck.problem("res://a.lfxp", bytes, "gl_compatibility", {})
+	var said := RendererCheck.problem("res://a.lfxp", bytes, own, {})
 	check(said.contains("res://a.lfxp") and said.contains("its GPU particles.") and said.contains("other parts"), "GPU particles: " + said)
-	check(RendererCheck.problem("res://a.lfxp", bytes, "forward_plus", {}).is_empty(), "nothing to say for Forward+")
-	check(RendererCheck.problem("res://a.lfxp", bytes, "mobile", {}).is_empty(), "nothing to say for Mobile")
-	check(RendererCheck.problem("res://a.lfxp", PackedByteArray([1, 2, 3]), "gl_compatibility", {}).is_empty(), "bytes that are no package")
-	said = RendererCheck.problem("res://a.lfxp", FileAccess.get_file_as_bytes("res://generated-ribbon.lfxp"), "gl_compatibility", {})
+	check(RendererCheck.problem("res://a.lfxp", bytes, [], {}).is_empty(), "nothing to say without Compatibility")
+	said = RendererCheck.problem("res://a.lfxp", bytes, [RendererCheck.WEB], {})
+	check(said.contains("Web exports, Compatibility") and not said.contains("Forward+"), "a browser: " + said)
+	said = RendererCheck.problem("res://a.lfxp", bytes, [RendererCheck.PHONES, RendererCheck.WEB], {})
+	check(said.contains("iOS exports and the renderer of Web exports") and said.contains("Forward+"), "phones and a browser: " + said)
+	places()
+	check(RendererCheck.problem("res://a.lfxp", PackedByteArray([1, 2, 3]), own, {}).is_empty(), "bytes that are no package")
+	said = RendererCheck.problem("res://a.lfxp", FileAccess.get_file_as_bytes("res://generated-ribbon.lfxp"), own, {})
 	check(said.contains("its fluids."), "fluids: " + said)
+	said = RendererCheck.problem("res://a.lfxp", FileAccess.get_file_as_bytes("res://CpuCollideSparks.lfxp"), own, {})
+	check(said.contains("its collisions with the scene (Collide Scene Depth)."), "scene depth: " + said)
+	said = RendererCheck.problem("res://a.lfxp", FileAccess.get_file_as_bytes("res://HitFlash.lfxp"), own, {})
+	check(said.contains("its post process and procedural textures (Glow_texture)."), "post process, and the texture that moves: " + said)
 	textures()
 	if failures == 0:
 		print("PASS: Compatibility leaves the GPU parts out")
 	quit(1 if failures > 0 else 0)
+
+
+# Which renderers of a project count: its own, the one for phones, and the one for Web only with an export preset.
+func places() -> void:
+	const COMPATIBILITY := "gl_compatibility"
+	check(RendererCheck.places("forward_plus", "mobile", COMPATIBILITY, ["Windows Desktop"]).is_empty(), "a new project")
+	check(RendererCheck.places("forward_plus", "mobile", COMPATIBILITY, ["Web"]) == PackedStringArray([RendererCheck.WEB]), "a project for Web")
+	check(RendererCheck.places("mobile", COMPATIBILITY, "", []) == PackedStringArray([RendererCheck.PHONES]), "Compatibility on phones")
+	check(RendererCheck.places(COMPATIBILITY, COMPATIBILITY, COMPATIBILITY, ["Web"]) == own, "Compatibility everywhere")
 
 
 # A still and a moving texture: named while no file shows them, and then the effect does not start.
@@ -63,9 +81,9 @@ func textures() -> void:
 		for texture: Dictionary in ClassDB.class_call_static("LiberaTextureAssets", "constant_textures", bytes):
 			files["procedural:%s:%s" % [texture["node"], texture["content"]]] = PlaceholderTexture2D.new()
 		check(not files.is_empty(), file + " has a still texture")
-		var said := RendererCheck.problem("res://a.lfxp", bytes, "gl_compatibility", {})
+		var said := RendererCheck.problem("res://a.lfxp", bytes, own, {})
 		check(said.contains("procedural textures (") and said.contains("does not start"), file + ": " + said)
-		said = RendererCheck.problem("res://a.lfxp", bytes, "gl_compatibility", files)
+		said = RendererCheck.problem("res://a.lfxp", bytes, own, files)
 		check(said.is_empty() == (file == "CpuFountain.lfxp"), file + " with files for the still ones: " + said)
 
 

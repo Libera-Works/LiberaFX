@@ -164,6 +164,24 @@ public static class DrawLevelsLowering
         return JsonSerializer.SerializeToUtf8Bytes(root);
     }
 
+    /// <summary>#391: the renderers that the project checks (LbSpawnableHostQualityStops.cpp checksRenderer).</summary>
+    public const string CheckedRenderersProperty = "checkedRenderers";
+
+    /// <summary>
+    /// Adds the renderers of the package's engine that the project checks, by the id that the engine's plugin reports. Only the engine can look
+    /// into its own materials, so its import has to know for which renderers.
+    /// </summary>
+    public static byte[] AddCheckedRenderers(byte[] render, string engine)
+    {
+        var ids = TargetRenderers.Choices(TargetRenderers.Current)
+            .Where(choice => choice.Used && string.Equals(choice.Engine?.Id, engine, StringComparison.OrdinalIgnoreCase) && choice.Renderer is not null)
+            .Select(choice => (JsonNode?)JsonValue.Create(choice.Renderer!.Id)).ToArray();
+        if (ids.Length == 0 || render.Length == 0) return render;
+        var root = JsonNode.Parse(render)!.AsObject();
+        root[CheckedRenderersProperty] = new JsonArray(ids);
+        return JsonSerializer.SerializeToUtf8Bytes(root);
+    }
+
     /// <summary>#233: the root render configuration's budget settings (LbSpawnableHostQualityStops.cpp loadBudget).</summary>
     public const string BudgetProperty = "budget";
 

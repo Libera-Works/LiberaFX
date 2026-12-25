@@ -95,8 +95,13 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool UsesFeatureLevels { get; init; }
 
-    /// <summary>The package for one engine: its id, and with rows that are off at a Feature Level the level of each of its renderers.</summary>
-    public SpawnableGroupPackage For(string engine) => WithRendererLevels(engine) with { TargetEngine = engine };
+    /// <summary>The package for one engine: its id, the renderers that the project checks, and with rows that are off at a Feature Level
+    /// the level of each renderer.</summary>
+    public SpawnableGroupPackage For(string engine)
+    {
+        var package = WithRendererLevels(engine);
+        return package with { TargetEngine = engine, RootRenderConfiguration = DrawLevelsLowering.AddCheckedRenderers(package.RootRenderConfiguration, engine) };
+    }
 
     /// <summary>#391: the levels of an engine's renderers alone, for a preview: it plays in that engine and is not an export for it.</summary>
     public SpawnableGroupPackage WithRendererLevels(string engine) => !UsesFeatureLevels ? this

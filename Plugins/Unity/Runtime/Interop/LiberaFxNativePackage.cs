@@ -123,6 +123,18 @@ namespace LiberaFx.Unity
         private static extern unsafe NativeResult ReadInfo(byte* bytes, ulong count, NativePackageInfo* info);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "libera_package_seed_source")]
         private static extern unsafe NativeResult ReadSeedSource(byte* bytes, ulong count, uint* source, byte* takesShared, byte* takesTrulyRandom);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "libera_package_read_needs")]
+        private static extern unsafe NativeResult ReadNeeds(byte* bytes, ulong count, byte* renderer, uint* needs);
+
+        /// <summary>#391: what the package needs of a renderer ("urp"), as LIBERA_PACKAGE_NEEDS_* bits; 0 when it is no package.</summary>
+        internal static unsafe uint ReadNeeds(byte[] bytes, string renderer)
+        {
+            if (bytes == null || bytes.Length == 0) return 0;
+            uint needs = 0;
+            fixed (byte* data = bytes)
+            fixed (byte* id = Encoding.UTF8.GetBytes(renderer + "\0"))
+                return ReadNeeds(data, (ulong)bytes.LongLength, id, &needs) == NativeResult.Ok ? needs : 0;
+        }
         internal const uint SeedShared = 1, SeedTrulyRandom = 2; // LIBERA_SEED_*
 
         /// <summary>#416: where the seed of a play comes from when the placed effect sets none; false when it is no package.</summary>

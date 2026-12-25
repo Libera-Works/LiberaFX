@@ -230,6 +230,14 @@
           "to": "generated-ribbon.lfxp"
         },
         {
+          "from": "samples/CpuCollideSparks.lfxp",
+          "to": "CpuCollideSparks.lfxp"
+        },
+        {
+          "from": "samples/HitFlash.lfxp",
+          "to": "HitFlash.lfxp"
+        },
+        {
           "from": "samples/CpuFountain.lfxp",
           "to": "CpuFountain.lfxp"
         },

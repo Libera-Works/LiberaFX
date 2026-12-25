@@ -739,5 +739,10 @@ private:
 // #391: the Feature Level that the package gives to a renderer, as SpawnableHost::featureLevel after setRenderer: for an engine that
 // reads the draws before it makes the host. 0: none.
 LIBERA_RUNTIME_CORE_API auto featureLevelOf(const SpawnablePackage& package, std::string_view renderer) -> std::uint8_t;
+// Whether the author checked the effect for this renderer in the editor (a project that checks none writes no list). Only the engine can look
+// into its own materials, so its import asks.
+LIBERA_RUNTIME_CORE_API auto checksRenderer(const SpawnablePackage& package, std::string_view renderer) -> bool;
+// Whether the package has a Post Process Screen that is on at this Feature Level (0: at any).
+LIBERA_RUNTIME_CORE_API auto drawsScreen(const SpawnablePackage& package, std::uint8_t featureLevel) -> bool;
 
 }

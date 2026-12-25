@@ -100,8 +100,8 @@ handled, so it is not grey for that renderer either.
 | [Lights](light-renderer.md) | ✗\* (12) | ✗\* (12) | ✗\* (12) | ✗\* (12) | ✗\* (12) | ✓ | △ (13) | △ (14) |
 | [Scene Depth collision](fields.md#collide-with-the-scene-scene-depth) | ✓ | ? | ✗\* | ✓ | ✓ | ✓ | ✓ | ✗\* |
 | [Post Process Screen](engine-integration.md#post-process) | ✓ | ? | ? | ✓ (15) | △ (16) | ✓ | △ (17) | ✗\* |
-| [Render Target: sprites](render-targets.md) | ✓ | ? | ✗\* | ✓ | ✓ | ✓ | ✓ | ? |
-| [Render Target: models, ribbons and metaballs](render-targets.md) | △ (18) | ? | ✗\* | ✓ | ✓ | ✓ | △ (19) | ? |
+| [Render Target: sprites](render-targets.md) | ✓ | ? | ✗\* | ✓ (15) | ✓ | ✓ | ✓ | ? |
+| [Render Target: models, ribbons and metaballs](render-targets.md) | △ (18) | ? | ✗\* | ✓ (15) | ✓ | ✓ | △ (19) | ? |
 | [Distortion](render-targets.md) | ✓ | ? | ✗\* | ✓ (15) | ✓ | ✓ | ✓ | ✗\* |
 
 1. Needs Shader Model 5. The whole effect does not start.
@@ -130,6 +130,19 @@ parts of the effect play, unless a note says otherwise.
 
 An engine of your own states its renderers in the
 [same form](custom-engine.md#renderers).
+
+**Settings that the editor cannot see.** Some parts also need a setting of the engine's project. The plugins look at it and warn:
+
+* **Unity** looks at every quality level that an installed platform uses, not only at the one you work with: **Depth Texture** in its URP
+  asset for soft particles, the **Decal** feature for decals, and the **LIBERA FX Post Process** feature for Post Process Screens and
+  Render Targets. The warning names the levels. It comes once after the import of an effect, and once for all effects when you build,
+  because a changed quality level imports nothing again. It looks at the asset's default renderer; a camera can use another one.
+* **Unreal Engine** warns at the import of an effect when one of its Engine Materials reads the scene's base color, normal, roughness or
+  another GBuffer value (**Scene Texture** node) and the effect was checked for Forward or Mobile, or the project uses Forward Shading:
+  Unreal draws its default material there. Shader code in a **Custom** node is not looked into. It also warns for decals when the project
+  uses Forward Shading without **DBuffer Decals**.
+* **Godot** warns at the import when the project uses Compatibility, when it does so only for Android and iOS, and for Web when the
+  project has an export preset for it.
 
 ### Check your renderers {#check-renderers}
 
@@ -226,7 +239,9 @@ table, look there.
   cannot be captured, and the other parts of the effect play. For headless runs see
   [A server without graphics](engine-integration.md#no-graphics).
   The import of an effect with such parts warns when the project uses
-  Compatibility and names them, and the game warns when it plays one. An effect with
+  Compatibility, also when only its Android, iOS or Web exports do, and names
+  them. The game warns when it plays one, and says when the computer fell back
+  to Compatibility. An effect with
   a Procedural Texture that no file shows does not start there.
   [What plays in Compatibility](godot-compatibility.md) lists it all. A ComputeOnly [topology backend](engine-integration.md#topology-backend)
   builds CPU particle topologies on the CPU there (the lines are the same).

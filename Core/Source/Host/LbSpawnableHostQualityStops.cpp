@@ -17,10 +17,13 @@
 #include "liberafx/engine/Package/LbJson.h"
 
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
+#include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstring>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace liberafx {
 
@@ -122,6 +125,36 @@ auto featureLevelOf(const SpawnablePackage &package, std::string_view renderer) 
       readRendererLevels(root, levels) != Result::Ok)
     return 0;
   return levelIn(levels, renderer);
+}
+
+auto checksRenderer(const SpawnablePackage &package, std::string_view renderer) -> bool
+{
+  const auto &bytes = package.rootRenderConfiguration;
+  const auto text = std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+  auto root = json::Value{};
+  if (text.find("\"checkedRenderers\"") == std::string_view::npos || !json::parse(text, root)) return false;
+  const auto &list = root["checkedRenderers"].items();
+  return std::any_of(list.begin(), list.end(), [&](const json::Value &id) { return id.string() == renderer && !renderer.empty(); });
+}
+
+// A Screen is a pair of ports: its values, whose node id names it in simulationStops, and its control rows.
+auto drawsScreen(const SpawnablePackage &package, std::uint8_t featureLevel) -> bool
+{
+  const auto &bytes = package.rootRenderConfiguration;
+  auto off = std::vector<std::array<std::uint8_t, 16>>{};
+  auto root = json::Value{};
+  if (featureLevel != 0 && json::parse(std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size()), root))
+    for (const auto &item : root["simulationStops"].items())
+      if (auto id = std::array<std::uint8_t, 16>{}; item["kind"].string() == "screen" &&
+          ((item["offAt"].integer() >> (featureLevel - 1)) & 1) != 0 && parseUuid(item["system"].string(), id))
+        off.push_back(id);
+  auto values = true;
+  for (const auto &port : package.gameIoPorts) {
+    if (port.kind != static_cast<std::uint8_t>(NamedIoKind::PostProcess)) continue;
+    if (values && std::find(off.begin(), off.end(), port.nodeId) == off.end()) return true;
+    values = !values;
+  }
+  return false;
 }
 
 auto SpawnableHost::Impl::stoppedTiersOf(const QualityStop &stop) const noexcept -> std::uint8_t

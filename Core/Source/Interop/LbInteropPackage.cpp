@@ -103,6 +103,18 @@ LiberaResult LIBERA_INTEROP_CALL libera_package_read_game_io_port(
     return LIBERA_OK;
 }
 
+static_assert(LIBERA_PACKAGE_NEEDS_GPU_PARTICLES == liberafx::kLbNeedsGpuParticles && LIBERA_PACKAGE_NEEDS_FLUIDS == liberafx::kLbNeedsFluids &&
+    LIBERA_PACKAGE_NEEDS_MOVING_TEXTURES == liberafx::kLbNeedsMovingTextures && LIBERA_PACKAGE_NEEDS_DEPTH_FADE == liberafx::kLbNeedsDepthFade &&
+    LIBERA_PACKAGE_NEEDS_DECALS == liberafx::kLbNeedsDecals && LIBERA_PACKAGE_NEEDS_POST_PROCESS == liberafx::kLbNeedsPostProcess &&
+    LIBERA_PACKAGE_NEEDS_RENDER_TARGETS == liberafx::kLbNeedsRenderTargets &&
+    LIBERA_PACKAGE_NEEDS_SCENE_DEPTH == liberafx::kLbNeedsSceneDepth, "the two lists are one");
+LiberaResult LIBERA_INTEROP_CALL libera_package_read_needs(
+    const uint8_t* bytes, uint64_t byteCount, const char* renderer, uint32_t* needs)
+{
+    if (!bytes || !needs || byteCount > SIZE_MAX) return LIBERA_INVALID_ARGUMENT;
+    return static_cast<LiberaResult>(liberafx::readPackageNeeds(bytes, static_cast<std::size_t>(byteCount), renderer ? renderer : "", *needs));
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_library_read_info(const uint8_t* bytes, uint64_t byteCount, LiberaLibraryInfo* info)
 {
     if (!bytes || !info || info->structSize < sizeof(uint32_t) || byteCount > SIZE_MAX) return LIBERA_INVALID_ARGUMENT;

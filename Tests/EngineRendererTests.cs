@@ -22,6 +22,7 @@ internal static class EngineRendererTests
         OnlyDefinitionsNameRenderers();
         PluginsReportTheIds();
         Texts();
+        PluginSentences();
         Refusals();
         EngineWithOneRendererOfItsOwn();
         Console.WriteLine("Engine renderer tests passed.");
@@ -45,7 +46,7 @@ internal static class EngineRendererTests
         foreach (var (engine, file, function, returned) in new[]
         {
             ("Unreal", unreal, "std::string LiberaRendererId(", @"[?:] ""(\w+)""|return ""(\w+)"""),
-            ("Unity", "Plugins/Unity/Runtime/Host/LiberaFxGraphics.cs", "internal static string RendererId(", @"\? ""(\w+)"""),
+            ("Unity", "Plugins/Unity/Runtime/Host/LiberaFxGraphics.cs", "internal static string RendererIdOf(", @"\? ""(\w+)"""),
             ("Godot", "Plugins/Godot/src/Host/LiberaFxGodotGraphics.h", "inline auto rendererId(", @"return std::string\(""(\w+)""\)")
         })
         {
@@ -135,6 +136,19 @@ internal static class EngineRendererTests
                 foreach (var (key, value) in JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Path.Combine(root, "Editor", "Assets", "Translations", $"{file}.{language}.json")))!)
                     // The texts that a definition itself points to: its reasons (why) and its note.
                     if (!key.StartsWith("EngineWhy.", StringComparison.Ordinal) && !key.StartsWith("EngineNote.", StringComparison.Ordinal)) Clean($"{key} ({language})", value);
+    }
+
+    // What Unity's plugin says about a setting begins with the editor's own words: the name of the feature, then why.
+    private static void PluginSentences()
+    {
+        var texts = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Path.Combine(RepositoryRoot(), "Editor/Assets/Translations/EngineFeature.en.json")))!;
+        var file = File.ReadAllText(Path.Combine(RepositoryRoot(), "Plugins/Unity/Editor/Importers/LiberaFxRendererCheck.cs"));
+        foreach (var (feature, why) in new[] { ("depthFade", "needsUrpDepthTexture"), ("decals", "decalUrp"), ("decals", "decalNeedsUrp"), ("postProcess", "needsUrpFeature"), ("renderTargets", "needsUrpFeature") })
+        {
+            var said = $"\"{texts["EngineFeature." + feature].Split(": ")[0]}: {texts["EngineWhy." + why].Split(". ")[0].TrimEnd('.')}.\"";
+            Require(file.Contains(said, StringComparison.Ordinal), $"LiberaFxRendererCheck.cs does not say {said}.");
+            Require(EngineTargets.Require("Unity").Renderers!.Any(renderer => renderer.Features?.GetValueOrDefault(feature)?.Why == "EngineWhy." + why), $"the definition of Unity does not give {why} for {feature}.");
+        }
     }
 
     private static void Texts()

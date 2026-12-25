@@ -75,8 +75,8 @@ title: エンジンごとの違い
 | [ライト](light-renderer.md) | ✗\* (12) | ✗\* (12) | ✗\* (12) | ✗\* (12) | ✗\* (12) | ✓ | △ (13) | △ (14) |
 | [Scene Depth との衝突](fields.md#collide-with-the-scene-scene-depth) | ✓ | ? | ✗\* | ✓ | ✓ | ✓ | ✓ | ✗\* |
 | [ポストプロセス（画面）](engine-integration.md#post-process) | ✓ | ? | ? | ✓ (15) | △ (16) | ✓ | △ (17) | ✗\* |
-| [Render Target：スプライト](render-targets.md) | ✓ | ? | ✗\* | ✓ | ✓ | ✓ | ✓ | ? |
-| [Render Target：モデル・リボン・メタボール](render-targets.md) | △ (18) | ? | ✗\* | ✓ | ✓ | ✓ | △ (19) | ? |
+| [Render Target：スプライト](render-targets.md) | ✓ | ? | ✗\* | ✓ (15) | ✓ | ✓ | ✓ | ? |
+| [Render Target：モデル・リボン・メタボール](render-targets.md) | △ (18) | ? | ✗\* | ✓ (15) | ✓ | ✓ | △ (19) | ? |
 | [ディストーション](render-targets.md) | ✓ | ? | ✗\* | ✓ (15) | ✓ | ✓ | ✓ | ✗\* |
 
 1. Shader Model 5 が必要です。エフェクト全体が再生を始めません。
@@ -103,6 +103,12 @@ title: エンジンごとの違い
 印の意味は[上の表と同じ](#marks)です。描けない部分（✗）があっても、注に書いていなければ、エフェクトのほかの部分は再生します。
 
 自分のエンジンも、[同じ形式](custom-engine.md#renderers)でレンダラーを書きます。
+
+**エディターから見えない設定。** 部分によっては、エンジンのプロジェクトの設定も必要です。プラグインが設定を調べて警告します。
+
+* **Unity** は、いま使っている品質レベルだけでなく、インストール済みのプラットフォームが使うすべての品質レベルを調べます。ソフトパーティクルには URP アセットの **Depth Texture**、デカールには **Decal** の機能、ポストプロセス（画面）とレンダーターゲットには **LIBERA FX Post Process** の機能が必要です。警告には品質レベルの名前が出ます。エフェクトのインポートのあとに 1 回と、ビルドのときに全エフェクトをまとめて 1 回出ます。品質レベルを変えても、インポートはやり直されないためです。調べるのはアセットの既定のレンダラーです。カメラが別のレンダラーを使うこともできます。
+* **Unreal Engine** は、エフェクトの Engine Material がシーンのベースカラー、法線、ラフネスなど GBuffer の値を読み（**Scene Texture** ノード）、そのエフェクトを Forward か Mobile でも確かめる設定にしているとき、またはプロジェクトがフォワードシェーディングのときに、インポートで警告します。そのレンダラーでは、Unreal が既定のマテリアルで描くためです。**Custom** ノードに書いたシェーダーコードは調べません。フォワードシェーディングのプロジェクトで **DBuffer Decals** がオフのときは、デカールについても警告します。
+* **Godot** は、プロジェクトが Compatibility のとき、Android と iOS だけが Compatibility のとき、そして Web の書き出しプリセットがあるときに、インポートで警告します。
 
 ### レンダラーの確認 {#check-renderers}
 
@@ -133,7 +139,7 @@ title: エンジンごとの違い
   Game 以外のビューは 4 つまでです。5 つ目は警告を出して Game に描きます。
 * **広いワールド（Unity・Godot）：** エフェクトはどこでも同じ結果を計算し、原点も倍精度で足しますが、その後エンジンは単精度のワールド座標で描画します（Unity は常に、Godot は標準ビルドで）。1,000 km 先では約 6 cm 刻みで、そこに置いたエンジン自身の物体と同じ精度です。Unreal は倍精度でカメラ相対に描画します。Unity の Fluid 3D のボリュームと Scene Depth、Godot の Fluid 3D のレイマーチは、変換を float で組み立てます。
 * **流体（Unreal）：** Fluid 2D の面と Fluid 3D のボリュームは、シーンとそのモーションブラーの後、ブルーム・露出・トーンマッピングの前に描きます。ポストプロセスを切ったビューと、Unreal のモバイルレンダラーが Shader Model 5 で動く場合（未確認）は、できあがった絵の上に描くので、露出・ブルーム・トーンカーブはかかりません。Shader Model 5 未満では GPU のエフェクトは始まりません。マテリアルのない GPU リボンも同じ決まりです。[露出の打ち消し](fluid.md#exposure-compensation)で露出の影響を取り除けます（絵が変わるのは Unreal と、Unity の URP の Post Exposure です）。マテリアルについては[露出の打ち消し](procedural-resources.md#exposure-compensation)を参照してください。2D の面はシーンの物体の後ろに隠れず、ほかの半透明物とも並べ替えられません。Unity と Godot は 2D の面をシーンのメッシュとして描きます。3D のボリュームは、どのエンジンでも物体の後ろに隠れません。
-* **Compatibility レンダラー（Godot）：** Forward+ か Mobile を使ってください。Compatibility では GPU パーティクルと流体、流体のテクスチャを映す描画を出さず、Scene Depth も取り込めませんが、エフェクトのほかの部分は再生します。ヘッドレス実行については[グラフィックスなしの実行](engine-integration.md#no-graphics)を参照してください。プロジェクトが Compatibility のときは、そうした部分のあるエフェクトをインポートすると、その部分の名前を挙げて警告します。ゲーム中も、再生したときに警告します。ファイルのない Procedural Texture を使うエフェクトは始まりません。一覧は [Compatibility レンダラーで再生できるもの](godot-compatibility.md) にあります。ComputeOnly の [Topology バックエンド](engine-integration.md#topology-backend) でも、そこでは CPU パーティクルの Topology を CPU で作ります（線は同じです）。
+* **Compatibility レンダラー（Godot）：** Forward+ か Mobile を使ってください。Compatibility では GPU パーティクルと流体、流体のテクスチャを映す描画を出さず、Scene Depth も取り込めませんが、エフェクトのほかの部分は再生します。ヘッドレス実行については[グラフィックスなしの実行](engine-integration.md#no-graphics)を参照してください。プロジェクトが Compatibility のときは、そうした部分のあるエフェクトをインポートすると、その部分の名前を挙げて警告します。Android・iOS・Web への書き出しだけが Compatibility のときも同じです。ゲーム中も、再生したときに警告し、そのコンピューターが Compatibility に切り替わったときはそれも伝えます。ファイルのない Procedural Texture を使うエフェクトは始まりません。一覧は [Compatibility レンダラーで再生できるもの](godot-compatibility.md) にあります。ComputeOnly の [Topology バックエンド](engine-integration.md#topology-backend) でも、そこでは CPU パーティクルの Topology を CPU で作ります（線は同じです）。
 * **拡張の再読み込み（Godot）：** 対応していません（`reloadable = false`）。エフェクトを再生したあとに、実行中のゲームで
   `GDExtensionManager` を使って拡張を外すと、Godot が落ちます。代わりに Godot を起動し直してください。
 * **`SkeletonModifier3D`（IK）が動かすボーン（Godot）：** ボーンの名前を書いた[ボーンスロット](engine-integration.md#bone-slots)には、

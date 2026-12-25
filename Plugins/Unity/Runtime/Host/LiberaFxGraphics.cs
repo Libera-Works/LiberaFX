@@ -29,8 +29,13 @@ namespace LiberaFx.Unity
             var pipeline = GraphicsSettings.currentRenderPipeline;
             if (lastRenderer != null && ReferenceEquals(pipeline, lastPipeline)) return lastRenderer;
             lastPipeline = pipeline;
+            return lastRenderer = RendererIdOf(pipeline);
+        }
+
+        internal static string RendererIdOf(RenderPipelineAsset pipeline)
+        {
             var type = pipeline ? pipeline.GetType().Name : null;
-            return lastRenderer = type == null ? "builtin" : type == "UniversalRenderPipelineAsset" ? "urp" : type;
+            return type == null ? "builtin" : type == "UniversalRenderPipelineAsset" ? "urp" : type;
         }
 
         /// <summary>Says to the host which renderer draws, so that Core knows what is off at its Feature Level. Before every

@@ -193,6 +193,13 @@ The rule for the author is one sentence in the settings: **check every renderer 
 | **Godot** | The method, its overrides for mobile and web, whether the fallback is on | Whether a computer really fell back, or the command line changed the method (`RenderingServer.get_current_rendering_method`); whether the camera's Compositor has our effects |
 | **Unreal** | Forward Shading, the mobile shading path and DBuffer from the project settings; values set per platform must be read from that platform's configuration | The real feature level (`GMaxRHIFeatureLevel`), the values a player's quality level sets |
 
+- **Built.** One Core function, `readPackageNeeds` (`libera_package_read_needs`), says what a
+  package needs at a renderer's Feature Level; the plugins only compare it with their settings. `--package-needs` holds it against the
+  editor's rules for every sample. The words are the editor's (`EngineFeature.*`, `EngineWhy.*`), and `--engine-renderers` compares them
+  with the plugin's text, so no file is generated for them.
+- Unity says it after the import (`OnPostprocessAllAssets`), not in the importer: at the first import of a project the pipeline assets can
+  come later than the effects, and every level would look like Built-in.
+- **Godot's Web override** is Compatibility in every new project. It counts only when the project has an export preset for Web.
 - **Unity's import looks at all quality levels** and says it once per effect, with the names: "Fire: soft particles do not fade in the
   quality levels *Low* and *Medium*: Depth Texture is off in their URP asset." The first half is the editor's sentence for `depthFade`,
   the second belongs to the plugin, because only it knows the setting. Levels that no build platform uses are left out.
@@ -306,12 +313,12 @@ generated files are up to date. (b) In the engine: one test per renderer plays o
 | **3** (built) | The judgement (kinds first), grey card, mark, tooltip, Inspector, parents with number and jump, colour in every scheme, cost test | The main part |
 | **4** (built) | The rules of §4, with Core's answer for textures | Moving and still textures are told apart |
 | **5** (built) | Catalog, menus, Problems section, log, export, converter, MCP results | |
-| **6** | The plugins: shared sentences; Unity's look at all quality levels at import and build; Godot's overrides and real fallback; Unreal's project settings | The gaps that depend on a setting are named |
+| **6** (built) | The plugins: shared sentences; Unity's look at all quality levels at import and build; Godot's overrides and real fallback; Unreal's project settings | The gaps that depend on a setting are named |
 | **7** | One engine test per renderer. First Godot (three renderers in one build), then Unity Built-in and URP, then Unreal Forward and Mobile | The question marks in §5 disappear |
 
 | **8** (built) | §12: the renderer's Feature Level in Core and in the C ABI, the three plugins report it, conformance checks | A plugin says which renderer is in use; nothing changes in a picture |
 | **9** (built, without the rows of fluids, which come on their own) | §12: the columns in the table, compiler, package, Core; MCP | A row can be off for a Feature Level |
-| **10** | §14: the import check of materials in Unreal | |
+| **10** (built, at the import only) | §14: the import check of materials in Unreal, and its project settings for §6 | |
 | **11** (built, after 3) | §15: the drop-down with the quality levels in the Outliner, half transparent cards and rows | Only a view; no file changes |
 
 3 touches the same card as other editor work and should be alone in the queue. 7 is where the engines are needed and takes most of the
@@ -477,13 +484,14 @@ A material with a **Scene Texture** node for Base Color, World Normal, Roughness
 reports "GBuffer scene textures not available with forward shading" and draws its default material instead. Mobile does the same unless the
 project uses the mobile deferred path. With Deferred on the author's PC nobody notices.
 
-- **When:** at import and when an Engine Material is assigned, if the project checks a renderer that has no GBuffer. The package's list of
-  checked renderers (§12) tells the plugin.
+- **When:** at import, if the project checks a renderer that has no GBuffer. The levels of §12 are those of every renderer, so an export of
+  a project that checks some also has these, `"checkedRenderers"` in its root render configuration (`checksRenderer` in Core).
+  The project's own Forward Shading counts too.
 - **How:** the plugin goes through the material's expressions, those of its functions included, and looks for Scene Texture nodes with a
-  GBuffer id. It asks no compiler, because the shaders for the other renderer do not exist on that PC.
+  GBuffer id, by the list with which Unreal itself refuses them (`FMaterialCompilationOutput::GetGBufferMask`). It asks no compiler, because the shaders for the other renderer do not exist on that PC.
 - **What it says:** "Fire: the material M_Shield reads the scene's World Normal (Scene Texture). Unreal Forward has none; Unreal draws its
   default material there."
-- A definition says it with one more feature, `gbuffer`, that no node needs. Custom expressions with
+- It is no feature in the definitions: no node of ours needs it, and every feature there is needed by a node. Custom expressions with
   shader code cannot be looked into; the page says so.
 - Unity and Godot are not checked: materials there are shader files, and their use of normals or the GBuffer depends on passes that a
   search in the text cannot judge.

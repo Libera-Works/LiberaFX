@@ -215,6 +215,20 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaPackageGameIoPort {
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_package_read_game_io_port(
     const uint8_t* bytes, uint64_t byteCount, uint32_t index, LiberaPackageGameIoPort* port);
 
+/* #391 (docs/design/target-renderers.md, section 6): what a package needs of an engine's renderer, for the check at an import. renderer:
+   its id as libera_spawnable_host_set_renderer takes it; what is off at the Feature Level the package gives it does not count. NULL or empty:
+   all counts. */
+#define LIBERA_PACKAGE_NEEDS_GPU_PARTICLES 1u
+#define LIBERA_PACKAGE_NEEDS_FLUIDS 2u
+#define LIBERA_PACKAGE_NEEDS_MOVING_TEXTURES 4u /* a Procedural Texture that changes while the effect plays */
+#define LIBERA_PACKAGE_NEEDS_DEPTH_FADE 8u
+#define LIBERA_PACKAGE_NEEDS_DECALS 16u
+#define LIBERA_PACKAGE_NEEDS_POST_PROCESS 32u
+#define LIBERA_PACKAGE_NEEDS_RENDER_TARGETS 64u
+#define LIBERA_PACKAGE_NEEDS_SCENE_DEPTH 128u /* particles that collide with what the camera sees */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_package_read_needs(
+    const uint8_t* bytes, uint64_t byteCount, const char* renderer, uint32_t* needs);
+
 /* #215/#244 (docs/design/shared-libraries.md §5.3): a soft Point Set library file (.lfxpts): one Point Set Output of a
    library. structSize first, as above. */
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaLibraryInfo {

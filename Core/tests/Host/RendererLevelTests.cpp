@@ -99,6 +99,25 @@ void particlesOfTheRoot()
     LIBERAFX_CHECK(narrow.rootParticles() > 0);
 }
 
+void checkedRenderers()
+{
+    auto package = SpawnablePackage{};
+    const auto with = [&](std::string_view render) { package.rootRenderConfiguration.assign(render.begin(), render.end()); };
+    LIBERAFX_CHECK(!checksRenderer(package, "narrow"));
+    with(R"({"type":"render_config","checkedRenderers":["wide"]})");
+    LIBERAFX_CHECK(checksRenderer(package, "wide") && !checksRenderer(package, "narrow") && !checksRenderer(package, ""));
+    // A package with a Screen: its values, then its control rows. It is off at level 1.
+    with(R"({"type":"render_config","featureLevels":{"wide":3,"narrow":1},"simulationStops":[{"kind":"screen","system":"01000000-0000-0000-0000-000000000000","tiers":0,"offAt":1}]})");
+    LIBERAFX_CHECK(!drawsScreen(package, 0));
+    auto port = SpawnablePackageGameIoPort{};
+    port.kind = 5; // Post Process
+    port.nodeId = particleSystem();
+    package.gameIoPorts.push_back(port);
+    port.nodeId[0] = 2;
+    package.gameIoPorts.push_back(port);
+    LIBERAFX_CHECK(drawsScreen(package, 0) && drawsScreen(package, 3) && !drawsScreen(package, 1));
+}
+
 void tiersAndLevelsJoin()
 {
     // Off at High (bit 2) and at level 1.
@@ -188,6 +207,7 @@ void beforeTheHost()
 int main()
 {
     particlesOfTheRoot();
+    checkedRenderers();
     tiersAndLevelsJoin();
     groups();
     beforeTheHost();

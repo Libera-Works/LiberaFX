@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace liberafx::vertex_animation { struct Animation; }
@@ -122,6 +123,23 @@ struct PackageGameIoPort final {
     std::array<double, 16> initial{}; // of an Input Property, as the package has it (a World Position: from the effect's place)
 };
 LIBERA_RUNTIME_CORE_API auto readPackageGameIo(const std::uint8_t* bytes, std::size_t count, std::vector<PackageGameIoPort>& out)
+    -> Result;
+
+// #391 (docs/design/target-renderers.md, section 6): what a package needs of an engine's renderer, read without a host. An importer
+// compares it with the project's settings. The names are those of Editor/Assets/Engines/EngineFeatures.json.
+enum PackageNeeds : std::uint32_t {
+    kLbNeedsGpuParticles = 1,
+    kLbNeedsFluids = 2,
+    kLbNeedsMovingTextures = 4, // a Procedural Texture that changes while the effect plays
+    kLbNeedsDepthFade = 8,
+    kLbNeedsDecals = 16,
+    kLbNeedsPostProcess = 32,
+    kLbNeedsRenderTargets = 64,
+    kLbNeedsSceneDepth = 128 // particles that collide with what the camera sees
+};
+// renderer: its id as the engine reports it (SpawnableHost::setRenderer; "urp"). What is off at the Feature Level the package gives it is not needed there. Empty:
+// everything counts.
+LIBERA_RUNTIME_CORE_API auto readPackageNeeds(const std::uint8_t* bytes, std::size_t count, std::string_view renderer, std::uint32_t& out)
     -> Result;
 
 struct SpawnablePackageDestroyRoute final {

@@ -1914,6 +1914,12 @@ internal static class Program
             LiberaFx.Tests.NotDrawnTests.Run(args.Length == 2 ? args[1] : null);
             return;
         }
+        if (args is ["--package-needs"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.PackageNeedsTests.Run();
+            return;
+        }
         if (args is ["--target-renderers"] or ["--target-renderers", _])
         {
             InitializeIsolatedUi();

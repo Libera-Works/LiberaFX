@@ -4,8 +4,9 @@
 // package. Nothing is loaded here: ResourceLoader.exists only looks the path up.
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotTextureAssets.h"
-#include "liberafx/engine/Gpu/LbGpuPayload.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
+#include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>
 #include <mutex>
 #include <unordered_set>
@@ -114,20 +115,13 @@ PackedStringArray LiberaFxEffect::check_package_dependencies(const godot::Packed
 
 godot::Dictionary LiberaFxEffect::parts_for_rendering_device(const godot::PackedByteArray& bytes, const godot::Dictionary& textures)
 {
-    auto particles = false, fluids = false;
+    constexpr auto kLbRenderer = "compatibility"; // the renderer without a RenderingDevice
+    auto needs = std::uint32_t{}, level = std::uint32_t{};
     auto drawn = PackedStringArray{};
-    const auto read = [&](const std::vector<std::uint8_t>& containers, const std::vector<std::uint8_t>& programs,
-        const std::vector<std::uint8_t>& render)
+    const auto read = [&](const std::vector<std::uint8_t>& render)
     {
-        auto scope = gpu_payload::ScopePayload{};
-        const auto json = gpu_payload::ScopeJson{containers.data(), containers.size(), programs.data(), programs.size(), render.data(), render.size()};
-        if (gpu_payload::readGpuPayload(json, scope, nullptr) == Result::Ok)
-        {
-            particles = particles || !scope.programs.empty();
-            fluids = fluids || !scope.fluids2D.empty() || !scope.fluids3D.empty();
-        }
         auto description = draw::RenderDescription{};
-        if (render.empty() || draw::describeRender(render.data(), render.size(), description, false) != Result::Ok) return;
+        if (render.empty() || draw::describeRender(render.data(), render.size(), description, false, nullptr, level) != Result::Ok) return;
         for (const auto& resource : description.procedural)
         {
             if (resource.kind != draw::ProceduralKind::Texture) continue;
@@ -139,14 +133,20 @@ godot::Dictionary LiberaFxEffect::parts_for_rendering_device(const godot::Packed
         }
     };
     auto package = SpawnablePackage{};
-    if (!bytes.is_empty() && liberafx::loadSpawnablePackage(bytes.ptr(), static_cast<std::size_t>(bytes.size()), package) == Result::Ok)
+    const auto size = static_cast<std::size_t>(bytes.size());
+    if (size != 0 && liberafx::readPackageNeeds(bytes.ptr(), size, kLbRenderer, needs) == Result::Ok &&
+        liberafx::loadSpawnablePackage(bytes.ptr(), size, package) == Result::Ok)
     {
-        read(package.rootGpuContainersJson, package.rootGpuProgramsJson, package.rootRenderConfiguration);
-        for (const auto& entry : package.templates) read(entry.gpuContainersJson, entry.gpuProgramsJson, entry.renderConfiguration);
+        level = liberafx::featureLevelOf(package, kLbRenderer);
+        read(package.rootRenderConfiguration);
+        for (const auto& entry : package.templates) read(entry.renderConfiguration);
     }
     auto parts = godot::Dictionary{};
-    parts["particles"] = particles;
-    parts["fluids"] = fluids;
+    parts["particles"] = (needs & kLbNeedsGpuParticles) != 0;
+    parts["fluids"] = (needs & kLbNeedsFluids) != 0;
+    parts["post_process"] = (needs & kLbNeedsPostProcess) != 0;
+    // Without particles that this renderer leaves out as a whole: CPU particles play and collide with nothing.
+    parts["scene_depth"] = (needs & (kLbNeedsSceneDepth | kLbNeedsGpuParticles)) == kLbNeedsSceneDepth;
     parts["textures"] = drawn;
     return parts;
 }
@@ -157,9 +157,13 @@ void LiberaFxEffect::warnLeftOut(const godot::PackedByteArray& bytes) const
     if (!seen.first(bytes.ptr(), static_cast<std::size_t>(bytes.size()))) return;
     const auto parts = parts_for_rendering_device(bytes, {});
     const auto particles = static_cast<bool>(parts["particles"]), fluids = static_cast<bool>(parts["fluids"]);
+    const auto* settings = godot::ProjectSettings::get_singleton();
+    const auto fell = settings && settings->get_setting_with_override("rendering/renderer/rendering_method") != godot::Variant(String("gl_compatibility"));
     godot::UtilityFunctions::push_warning("LIBERA FX ", get_name(), ": its ",
         particles && fluids ? "GPU particles and fluids" : particles ? "GPU particles" : "fluids", " do not play. They need the Forward+ or "
-        "Mobile renderer, and this game runs with Compatibility. The other parts of the effect play.");
+        "Mobile renderer, and this game runs with Compatibility",
+        fell ? ", which is not the project's renderer: this computer cannot run that one, or the command line chose another" : "",
+        ". The other parts of the effect play.");
 }
 
 } // namespace liberafx::godot_adapter

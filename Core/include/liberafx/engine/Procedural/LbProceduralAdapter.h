@@ -110,6 +110,12 @@ inline auto readsNormal(const Definition& definition) -> bool
     };
     return has(procedural::PixelOperation::Fresnel) || has(procedural::PixelOperation::SurfaceNormal);
 }
+// #391: the material fades where it meets the scene, so it needs the scene's depth.
+inline auto readsDepthFade(const Definition& definition) -> bool
+{
+    return libera_procedural_pixel_has_operation(&definition.pixel, definition.rows.data(), rowCount(definition),
+        static_cast<std::uint32_t>(procedural::PixelOperation::DepthFade), 0xffffffffu) != 0;
+}
 // The last particle channel (LbParticleMaterial.h: 0-3 standard, 4-7 colour, 8 on the attributes) that a Particle Param of
 // the material reads, plus 1. 0: none.
 inline auto linkedChannels(const Definition& definition) -> std::uint32_t

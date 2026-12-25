@@ -51,8 +51,13 @@ public static partial class DrawOrderTests
                 }
             TargetRenderers.Current = [new("Unity/builtin", 1)];
             Write("feature-levels-unity.lfxp", "Unity");
+            WriteRendererChecks(directory);
         }
         finally { TargetRenderers.Current = before; }
+        // needs-{name}.lfxp: one effect for each thing that a quality level can lack.
+        foreach (var (name, need) in new[] { ("soft", "depthFade"), ("decal", "decals"), ("screen", "postProcess"), ("target", "renderTargets"), ("plain", "") })
+            File.WriteAllBytes(Path.Combine(directory, $"needs-{name}.lfxp"), SpawnableGroupPackageBinary.Serialize(
+                SpawnableGroupPackage.Compile(PackageNeedsTests.SampleWith(need)).For("Unity")));
 
         void Write(string file, string engine)
         {
@@ -61,6 +66,30 @@ public static partial class DrawOrderTests
             Require(package.UsesFeatureLevels && render.Contains("\"featureLevels\":{", StringComparison.Ordinal) &&
                 render.Contains("\"proceduralResources\":", StringComparison.Ordinal), $"{file} knows its engine's renderers.");
             File.WriteAllBytes(Path.Combine(directory, file), SpawnableGroupPackageBinary.Serialize(package));
+        }
+    }
+
+    // For Unreal's import check: renderer-check-material.lfxp has a material of the test's own and is checked for Forward and Mobile,
+    // -deferred only for Deferred; renderer-check-decal.lfxp has a decal.
+    private static void WriteRendererChecks(string directory)
+    {
+        const string path = "/Game/LiberaRendererCheck/M_Shield.M_Shield";
+        var material = MakeFadeNode("EngineMaterial", FadeValue("materialSchema", "string",
+            RenderNodeSchema.EncodeMaterials([new LiberaFx.Services.Assets.EngineMaterial(0, path, "M_Shield", [])])));
+        var draw = Node(DirectDrawSchema.Kind, CpuParticleSchema.CreateChild(DirectDrawSchema.Kind));
+        var graph = new GraphSnapshot([material, draw], [new(material.Id, draw.Id, MaterialPin(draw, DrawOrder.IsRenderer), "value")]);
+        TargetRenderers.Current = [new("Unreal/forward", 3), new("Unreal/mobile", 1)];
+        Write("material", graph);
+        TargetRenderers.Current = [new("Unreal/deferred", 3)];
+        Write("material-deferred", graph);
+        Write("decal", PackageNeedsTests.SampleWith("decals"));
+
+        void Write(string name, GraphSnapshot effect)
+        {
+            var package = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(effect)).For("Unreal");
+            var ids = string.Join(",", TargetRenderers.Current.Select(renderer => $"\"{renderer.Id["Unreal/".Length..]}\""));
+            Require(Encoding.UTF8.GetString(package.RootRenderConfiguration).Contains($"\"checkedRenderers\":[{ids}]", StringComparison.Ordinal), $"{name} knows which renderers were checked.");
+            File.WriteAllBytes(Path.Combine(directory, $"renderer-check-{name}.lfxp"), SpawnableGroupPackageBinary.Serialize(package));
         }
     }
 }

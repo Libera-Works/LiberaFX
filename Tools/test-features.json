@@ -6675,12 +6675,19 @@
         "Core/tests/cmake/target-renderers.cmake",
         "Plugins/Godot/src/Host/LiberaFxGodotGraphics.h",
         "Plugins/Unity/Runtime/Host/LiberaFxGraphics.cs",
+        "Plugins/Unity/Editor/Importers/LiberaFxRendererCheck.cs",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Assets/LiberaRendererCheck.*",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaRendererCheckTests.cpp",
+        "Plugins/Unity/Editor/Tests/Renderer/LiberaRendererCheckVerification.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaGraphics.*",
         "Editor/Models/Graph/TargetRenderers.cs",
         "Editor/Services/Mcp/TargetRendererMcpTools.cs",
         "Editor/ViewModels/Panels/NodePropertiesPaneViewModel.TargetRenderers.cs",
         "Editor/Views/Windows/SettingsWindow.TargetRenderers.cs",
         "Tests/TargetRendererTests.cs",
+        "Tests/PackageNeedsTests.cs",
+        "Core/Source/Package/LbPackageNeeds.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Package/LbUnrealPackageNeeds.cpp",
         "Editor/Models/Graph/RendererJudge.cs",
         "Editor/Models/Graph/RendererNeeds.cs",
         "Editor/Models/Graph/RendererReport.cs",
@@ -6706,11 +6713,11 @@
       "dependsOn": ["graph-model", "builtin-nodes"],
       "ui": ["--target-renderers", "--not-drawn", "--quality-view"],
       "tests": {
-        "dotnet": ["--engine-renderers", "--target-renderers", "--not-drawn", "--quality-view", "--project-settings", "--preview-protocol"],
+        "dotnet": ["--engine-renderers", "--package-needs", "--target-renderers", "--not-drawn", "--quality-view", "--project-settings", "--preview-protocol"],
         "ctest": ["liberafx_renderer_level_tests"],
         "godot": ["quality_branch_smoke"],
-        "unreal": ["Libera.Runtime.Quality.GameThreadSnapshot"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch"]
+        "unreal": ["Libera.Runtime.Quality.GameThreadSnapshot", "Libera.Editor.Spawnable.RendererCheck"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch", "LiberaFx.Unity.Editor.LiberaRendererCheckVerification.Run"]
       },
       "smoke": {
         "dotnet": ["--engine-renderers"]
