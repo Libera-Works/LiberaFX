@@ -344,7 +344,13 @@ void ribbonViews(const char* path)
         {
             const auto x = normals[i * 3], y = normals[i * 3 + 1], z = normals[i * 3 + 2];
             require(std::abs(x * x + y * y + z * z - 1) < 1e-4);
-            require(std::abs(x * (eye.position[0] - strip[i].x) + y * (eye.position[1] - strip[i].y) + z * (eye.position[2] - strip[i].z)) > 5);
+            // It stands on the edge across the strip, which faces the camera: so it looks at the camera as far as the strip lets it.
+            const auto& a = strip[i & ~1u];
+            const auto& b = strip[i | 1u];
+            const auto across = std::hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+            require(std::abs(x * (b.x - a.x) + y * (b.y - a.y) + z * (b.z - a.z)) < 1e-3 * across + 1e-6);
+            const auto toEye = std::abs(x * (eye.position[0] - strip[i].x) + y * (eye.position[1] - strip[i].y) + z * (eye.position[2] - strip[i].z));
+            require(toEye > 0.5);
         }
     }
     require(libera_ribbon_adapter_set_surface_normals(adapter, 0) == LIBERA_OK);
