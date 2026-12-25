@@ -593,6 +593,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_topology(
     {
         full.renderInstructions = draw->renderGraph->instructions;
         full.renderRegisters = draw->renderGraph->registers;
+        full.renderStride = draw->renderGraph->stride;
     }
     if (draw->drawMatrix) copyRows(full.drawMatrixRows, draw->drawMatrix->data(), 4);
     copyTarget(draw->target, full);

@@ -518,7 +518,8 @@ auto renderProgram(Reader& reader, const json::Value& graph, const std::string& 
     if (!graph.isObject() || !graph["outputs"].isArray()) return reader.fail(where, "expected a compiled Render Graph");
     auto stride = std::int64_t{};
     if (!reader.whole(graph["stride"], 1, 64, stride)) return reader.fail(where + ".stride", "must be 1..64");
-    if (ribbon && stride != 12) return reader.fail(where + ".stride", "a ribbon Render Graph has stride 12");
+    if (ribbon && stride != 12 && stride != 15)
+        return reader.fail(where + ".stride", "a ribbon Render Graph has stride 12, or 15 with a Width Direction");
     out.stride = static_cast<std::uint32_t>(stride);
     if (!base64(graph["base64"], kLbMaxRenderPacketText, out.packet))
         return reader.fail(where + ".base64", "missing or not canonical Base64 (at most 1 MiB)");
@@ -546,10 +547,11 @@ auto renderProgram(Reader& reader, const json::Value& graph, const std::string& 
     static const Slot metaball[] = {{"position", 3, -1}, {"radius", 1, -1}, {"weight", 1, -1}, {"color", 4, -1}};
     static const Slot decal[] = {{"position", 3, -1}, {"xAxis", 3, -1}, {"yAxis", 3, -1}, {"zAxis", 3, -1}, {"size", 3, -1},
         {"color", 4, -1}};
-    static const Slot strip[] = {{"position", 3, 0}, {"size", 2, 3}, {"color", 4, 5}, {"normal", 3, 9}};
+    static const Slot strip[] = {{"position", 3, 0}, {"size", 2, 3}, {"color", 4, 5}, {"normal", 3, 9},
+        {"widthDirection", 3, 12}};
     const Slot* slots = ribbon ? strip : kind == RendererKind::Model ? model : kind == RendererKind::Metaball ? metaball
         : kind == RendererKind::Decal ? decal : sprite;
-    const auto count = ribbon ? 4u : kind == RendererKind::Model || kind == RendererKind::Decal ? 6u
+    const auto count = ribbon ? (stride == 15 ? 5u : 4u) : kind == RendererKind::Model || kind == RendererKind::Decal ? 6u
         : kind == RendererKind::Metaball ? 4u : 5u;
     // Outputs have unique ids; the contract outputs have their widths. Sprite and model graphs may carry more
     // outputs (custom data); metaball and ribbon graphs only theirs.

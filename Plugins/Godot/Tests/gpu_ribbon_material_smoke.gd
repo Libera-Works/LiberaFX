@@ -4,7 +4,7 @@ extends SceneTree
 # (a ShaderMaterial that includes libera_metaball.gdshaderinc, red here) the strips the GPU builds are expanded into a
 # surface drawn with it; a Procedural Material runs in the strip's pixels (#341). Both must show on screen.
 # #378: then ribbon-width-*.lfxp, a white ribbon of Size 0.4 along +Y each, are measured in a flat picture: the GPU strip and
-# its surfaces are 0.4 m wide, as the CPU ribbon is.
+# its surfaces are 0.4 m wide, as the CPU ribbon is. #494: slant-* have a Width Direction that shows 0.6 of the width.
 # Fixtures: CommentImageSmokeTests --topology-fixtures <dir> (gpu-ribbon-engine.lfxp, gpu-ribbon-procedural.lfxp, ribbon-width-*.lfxp).
 # Needs a RenderingDevice: run windowed (not --headless).
 
@@ -35,14 +35,15 @@ func run() -> void:
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = METRES
 	var cpu := 0.0
-	for kind in ["cpu", "gpu-strip", "gpu-engine", "gpu-procedural"]:
+	for kind in ["cpu", "gpu-strip", "gpu-engine", "gpu-procedural", "slant-cpu", "slant-gpu-strip", "slant-gpu-procedural"]:
+		var wanted := 0.24 if kind.begins_with("slant") else 0.4
 		var width := await measure("res://ribbon-width-" + kind + ".lfxp", kind == "gpu-engine", METRES)
 		if width < 0.0:
 			return
-		if kind == "cpu":
+		if kind.ends_with("cpu"):
 			cpu = width
-		if not check(absf(width - 0.4) < 0.04 and absf(width - cpu) < 0.03,
-				"%s: Size 0.4 is %.3f m wide, the CPU ribbon %.3f m" % [kind, width, cpu]):
+		if not check(absf(width - wanted) < 0.04 and absf(width - cpu) < 0.03,
+				"%s: %.3f m wide, not %.2f; the CPU ribbon %.3f m" % [kind, width, wanted, cpu]):
 			return
 	print("GPU_RIBBON_MATERIAL_SMOKE_PASS")
 	quit(0)

@@ -129,6 +129,7 @@ auto topologyDraw(const payload::TopologyDraw& in, std::uint32_t capacity, const
     {
         out.renderPacket = bytes(in.renderGraph->packet);
         out.renderRegisters = in.renderGraph->registers;
+        out.renderStride = in.renderGraph->stride;
     }
     if (in.drawMatrix)
     {

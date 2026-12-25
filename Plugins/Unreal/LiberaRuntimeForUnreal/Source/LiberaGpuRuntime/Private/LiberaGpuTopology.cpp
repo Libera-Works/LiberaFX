@@ -252,7 +252,7 @@ FRDGBufferRef AddLiberaGpuTopologyRenderPasses(FRDGBuilder& graph, const FLibera
     if (packet.Num() < 64 || !topology.bBuilt || !topology.Points || !topology.Counters) return nullptr;
     const auto pointCapacity = topology.PointCapacity();
     const auto registerCount = *reinterpret_cast<const uint32*>(packet.GetData() + 16);
-    static constexpr uint32 OutputStride = 12; // GpuRenderKernel.RibbonStride
+    const auto outputStride = topology.Draw.RenderStride;
     if (pointCapacity == 0 || registerCount == 0 || uint64(pointCapacity) * registerCount * 4ull > 1024ull * 1024 * 1024)
         return nullptr;
     RDG_EVENT_SCOPE(graph, "LiberaGpu.TopologyRender");
@@ -263,7 +263,7 @@ FRDGBufferRef AddLiberaGpuTopologyRenderPasses(FRDGBuilder& graph, const FLibera
     auto program = CreateStructuredBuffer(graph, TEXT("LiberaGpu.TopologyRenderProgram"), 16, packet.Num() / 16, packet.GetData(), packet.Num());
     auto registers = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, pointCapacity * registerCount), // #225: words
         TEXT("LiberaGpu.TopologyRenderRegisters"));
-    auto outputs = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, pointCapacity * OutputStride),
+    auto outputs = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, pointCapacity * outputStride),
         TEXT("LiberaGpu.TopologyRenderOutputs"));
     AddClearUAVFloatPass(graph, graph.CreateUAV(outputs), 0.0f);
     auto shaderMap = GetGlobalShaderMap(GMaxRHIFeatureLevel);
@@ -277,7 +277,7 @@ FRDGBufferRef AddLiberaGpuTopologyRenderPasses(FRDGBuilder& graph, const FLibera
         parameters->LiberaGpuTopologyRenderRegisters = graph.CreateUAV(registers);
         parameters->LiberaGpuTopologyRenderOutputs = graph.CreateUAV(outputs);
         parameters->LiberaGpuTopologyRenderPointCapacity = pointCapacity;
-        parameters->LiberaGpuTopologyRenderOutputStride = OutputStride;
+        parameters->LiberaGpuTopologyRenderOutputStride = outputStride;
         parameters->LiberaGpuTopologyRenderTime = topology.Time;
         parameters->LiberaGpuTopologyRenderQualityTier = render.QualityTier;
         parameters->LiberaGpuTopologyRenderFinishTime = render.Finish.X; // #290

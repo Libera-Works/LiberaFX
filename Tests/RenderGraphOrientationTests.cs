@@ -93,6 +93,10 @@ internal static class RenderGraphOrientationTests
             var words = Convert.FromBase64String(program.Base64);
             Require(words.Length > 0, "The GPU ribbon packet is not empty.");
         }
+        // #494: a connected Width Direction makes the row 15 floats long, on the GPU as on the CPU.
+        var slanted = GpuRenderGraph.CompileRibbon(RenderGraphTests.SlantedRibbon());
+        Require(slanted.Stride == GpuRenderKernel.SlantedRibbonStride && slanted.Outputs.Select(o => (o.Id, o.Offset, o.Width))
+            .SequenceEqual(GpuRenderKernel.SlantedRibbonOutputs), "A GPU ribbon's Width Direction compiles to the longer ribbon row.");
         var rule = GraphNodeDefinition.Find(TopologyLayer.TrailKind)!;
         var trail = new GraphNodeSnapshot(Guid.NewGuid(), rule.Kind, rule.Name, 0, 0, rule.PortType, rule.PortCategory);
         var gpu = TopologyLayerTests.GpuParticles(trail);

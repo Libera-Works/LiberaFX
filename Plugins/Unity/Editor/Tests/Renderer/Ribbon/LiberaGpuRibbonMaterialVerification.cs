@@ -51,7 +51,7 @@ namespace LiberaFx.Unity.Editor
                 lines = File.ReadAllLines(Path.Combine(directory, "gpu-ribbon-material.txt")).Select(line => line.Split(' ')).ToArray();
                 Require(lines.Length == 2, "Two GPU ribbon material fixtures (engine, procedural).");
                 var widths = File.ReadAllLines(Path.Combine(directory, "gpu-ribbon-width.txt")).Select(line => line.Split(' ')).ToArray();
-                Require(widths.Length == 4 && widths[0][0] == "ribbon-width-cpu", "Four ribbon width fixtures, the CPU ribbon first.");
+                Require(widths.Length == 7 && widths[0][0] == "ribbon-width-cpu" && widths[4][0] == "ribbon-width-slant-cpu", "Seven ribbon width fixtures, the CPU ribbons first.");
                 lines = lines.Concat(widths).ToArray();
                 camera = new GameObject("GPU ribbon camera").AddComponent<Camera>();
                 camera.transform.position = new Vector3(0, 0, -4); // close: the strips are thin, and Unlit/Color culls back faces
@@ -78,7 +78,7 @@ namespace LiberaFx.Unity.Editor
         {
             var name = lines[current][0];
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
-            Set(bindings, "gpuPrograms", name == "ribbon-width-cpu" ? Array.Empty<LiberaFxUnityGpuProgramBinding>()
+            Set(bindings, "gpuPrograms", name.EndsWith("cpu", StringComparison.Ordinal) ? Array.Empty<LiberaFxUnityGpuProgramBinding>()
                 : new[] { new LiberaFxUnityGpuProgramBinding { nodeId = lines[current][1], spawnRate = 1, sizeScale = 1 } });
             Set(bindings, "renderAssets", Array.Empty<LiberaFxUnityRenderAssetBinding>());
             Set(bindings, "materials", new[] { new LiberaFxUnityMaterialBinding { assetIdentity = "/Game/LiberaTests/M_RibbonSurface",
@@ -108,9 +108,10 @@ namespace LiberaFx.Unity.Editor
                 {
                     var width = Width();
                     report += $"{name}: {width:F3} m\n";
-                    if (name == "ribbon-width-cpu") cpuWidth = width;
-                    Require(Math.Abs(width - .4f) < .04f && Math.Abs(width - cpuWidth) < .03f,
-                        $"{name}: Size 0.4 is {width:F3} m wide, the CPU ribbon {cpuWidth:F3} m: " + report);
+                    if (name.EndsWith("cpu", StringComparison.Ordinal)) cpuWidth = width;
+                    var wanted = name.Contains("slant") ? .24f : .4f; // #494: a Width Direction that shows 0.6 of the width
+                    Require(Math.Abs(width - wanted) < .04f && Math.Abs(width - cpuWidth) < .03f,
+                        $"{name}: {width:F3} m wide, not {wanted:F2}; the CPU ribbon {cpuWidth:F3} m: " + report);
                     Next();
                     return;
                 }

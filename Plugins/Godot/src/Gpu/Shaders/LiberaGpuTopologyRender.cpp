@@ -40,7 +40,8 @@ struct LiberaParticle
 // strip once and leaves Age and Life (RibbonStripLength.lsl) in the output rows. Evaluate writes
 // the outputs only (neighbours are read while other points evaluate); Frame then walks each strip on one thread, keeps
 // the sides of points with a Normal continuous (a side that would turn more than 90 degrees from the previous one is
-// reversed, a Normal parallel to the tangent takes the previous side) and writes the points back.
+// reversed, a Normal parallel to the tangent takes the previous side) and writes the points back. A Width Direction (#494, in
+// rows of 15 floats: a graph without one has 12) is the side itself and wins over the Normal.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
 layout(set=0,binding=0,std430) buffer PointsBlock { vec4 _Points[]; };
@@ -258,13 +259,13 @@ float LiberaMathFAtanUnit(float t)
     {
         u = (u * 1.73205081 - 1.0) / (u + 1.73205081);
         base = 0.523598776;
-    }
+)LFX"
+R"LFX(    }
     float z = u * u;
     return base + (u + (u * z) * (-3.330297064e-01 + z * 1.863118385e-01));
 }
 
-)LFX"
-R"LFX(// ---- Accurate ----------------------------------------------------------------------------------------------------
+// ---- Accurate ----------------------------------------------------------------------------------------------------
 
 // pi/2 in three parts (Cody-Waite): n * part is exact for |n| < 2^16 (part 1 and 2 have 8 and 12 significant bits).
 vec2 LiberaMathReduce(float x)
@@ -554,12 +555,12 @@ float LiberaFormulaSmoothstep(float x, float low, float high)
 {
     float t = (x - low) / (high - low);
     t = t > 0.0 ? (t < 1.0 ? t : 1.0) : 0.0;
-    return t * t * (3.0 - 2.0 * t);
+)LFX"
+R"LFX(    return t * t * (3.0 - 2.0 * t);
 }
 float LiberaGpuSmoothstep(float low, float high, float x)
 {
-)LFX"
-R"LFX(    return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
+    return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
 }
 
 float LiberaFormulaEaseSpeeds(float t, float start, float end)
@@ -832,10 +833,10 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
 float LiberaGpuFbm(vec3 p, uint seed, int octaves, float gain) { return clamp(LiberaGpuFbmDerivative3D(p, seed, octaves, gain).x, -1.0, 1.0); }
 float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 {
-    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
-    float value = 0.0;
 )LFX"
-R"LFX(    float amplitude = 1.0;
+R"LFX(    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
+    float value = 0.0;
+    float amplitude = 1.0;
     float frequency = 1.0;
     float weight = 0.0;
     for (int octave = 0; octave < octaves; octave++)
@@ -1038,10 +1039,10 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
     float cy = LiberaMathCos(angles.z);
     vec3 r0 = vec3(cy * cp, (cy * sp) * sr - sy * cr, (-cy * sp) * cr - sy * sr) * scale;
     vec3 r1 = vec3(sy * cp, (sy * sp) * sr + cy * cr, (-sy * sp) * cr + cy * sr) * scale;
-    vec3 r2 = vec3(sp, -cp * sr, cp * cr) * scale;
-    vec3 allowed = shear * abs(scale);
 )LFX"
-R"LFX(    vec3 d0 = abs(r0 - row0.xyz);
+R"LFX(    vec3 r2 = vec3(sp, -cp * sr, cp * cr) * scale;
+    vec3 allowed = shear * abs(scale);
+    vec3 d0 = abs(r0 - row0.xyz);
     vec3 d1 = abs(r1 - row1.xyz);
     vec3 d2 = abs(r2 - row2.xyz);
     if (!(d0.x <= allowed.x) || !(d0.y <= allowed.y) || !(d0.z <= allowed.z) ||
@@ -1273,10 +1274,10 @@ float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRan
     if (op == 25u) return LiberaGpuSign(a);
     if (op == 26u) return LiberaGpuPow(a, b);
     if (op == 27u) return LiberaGpuSqrt(a);
-    if (op == 28u) return LiberaGpuExp(a);
-    if (op == 29u) return LiberaGpuLog(a);
 )LFX"
-R"LFX(    if (op == 30u) return LiberaGpuLerp(a, b, c);
+R"LFX(    if (op == 28u) return LiberaGpuExp(a);
+    if (op == 29u) return LiberaGpuLog(a);
+    if (op == 30u) return LiberaGpuLerp(a, b, c);
     if (op == 31u) return LiberaGpuSmoothstep(a, b, c);
     if (op == 32u) return LiberaGpuRemap(a, sourceRange, targetRange);
     if (op == 48u) return LiberaGpuEase(a, b);
@@ -1520,11 +1521,11 @@ uint LiberaTopologyStripReach(uint i, uint first, uint curvePieces)
 bool LiberaTopologyStripParallel(vec3 tangent, vec3 reference)
 {
     vec3 side = cross(tangent, reference);
-    return !(dot(side, side) > 0.0000000001 * dot(reference, reference));
+)LFX"
+R"LFX(    return !(dot(side, side) > 0.0000000001 * dot(reference, reference));
 }
 
-)LFX"
-R"LFX(// #301: the spare direction at a point with the unit tangent, after a point with the unit tangent before and the spare
+// #301: the spare direction at a point with the unit tangent, after a point with the unit tangent before and the spare
 // direction carried: where the strip came from, made perpendicular to its direction here; without a turn, the carried
 // one (so a straight run keeps the turn before it). 0 when neither gives one. side = spare x reference then has the sign
 // of the neighbour's own side (its tangent x reference) for any reference parallel to the tangent.
@@ -1691,6 +1692,33 @@ vec3 LiberaTopologyStripUnpackNormal(uint bits)
     return LiberaTopologyStripUnpackDirection(bits);
 }
 
+// #494: a point with a Render Graph Width Direction holds it in the same lanes as a float in [0.5, 1).
+uint LiberaTopologyStripPackWidth(vec3 direction)
+{
+    uint bits = LiberaTopologyStripPackNormal(direction);
+    return bits == 0u ? 0u : (1056964608u | (bits & 8388607u));
+}
+
+vec3 LiberaTopologyStripUnpackWidth(uint bits)
+{
+    if ((bits >> 23u) != 126u) return vec3(0.0, 0.0, 0.0);
+    return LiberaTopologyStripUnpackDirection(bits);
+}
+
+// Whether the Render Graph settled the point's side: a Normal or a Width Direction.
+bool LiberaTopologyStripSettled(uint bits)
+{
+    return LiberaTopologyStripHasNormal(bits) || (bits >> 23u) == 126u;
+}
+
+// #494: the side at a point with a Width Direction (given, host space; not zero): the direction itself, with the author's sign.
+// Plane 1 of a cross ribbon is turned a quarter about the tangent, as LiberaTopologyStripSide does.
+vec3 LiberaTopologyStripGiven(vec3 given, vec3 tangent, uint plane)
+{
+    vec3 side = LiberaTopologyStripSafeNormal(given, vec3(0.0, 0.0, 1.0));
+    return plane == 1u ? LiberaTopologyStripSafeNormal(cross(tangent, side), side) : side;
+}
+
 vec3 LiberaTopologyStripUnpackSpare(uint bits)
 {
     if ((bits >> 23u) != 128u) return vec3(0.0, 0.0, 0.0);
@@ -1723,15 +1751,16 @@ vec3 LiberaRibbonSpareTangent(uint i, uint first, uint last, bool closed, uint r
     return LiberaTopologyStripSafeNormal(direction, vec3(0.0, 0.0, 0.0));
 }
 
-// A point with a Render Graph Normal keeps it: its side is already settled.
+// A point with a Render Graph Normal or Width Direction keeps it: its side is already settled.
 void LiberaRibbonSpareStore(uint i, vec3 spare)
 {
     vec4 strip = _Points[i * 3u + 2u];
-    if (LiberaTopologyStripHasNormal(asuint(strip.y))) return;
+    if (LiberaTopologyStripSettled(asuint(strip.y))) return;
     _Points[i * 3u + 2u]=vec4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w);
 }
 
-// Walks the strip [first, last] on one thread. A straight run takes the turn before it; one that starts the strip has
+)LFX"
+R"LFX(// Walks the strip [first, last] on one thread. A straight run takes the turn before it; one that starts the strip has
 // none and takes the first turn after it. A strip with no turn at all stores 0 (the draw's fixed axis, the same along it).
 // #409: a Catmull-Rom strip swings before a turn, so its walk goes over the built points only, curvePieces apart (1: every
 // point), and the points added between two of them mix theirs.
@@ -1750,8 +1779,7 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
         vec3 tangent = LiberaRibbonSpareTangent(k, first, last, closed, pieces);
         if (length(tangent) > 0.0)
         {
-)LFX"
-R"LFX(            spare = LiberaTopologyStripSpareStep(spare, before, tangent);
+            spare = LiberaTopologyStripSpareStep(spare, before, tangent);
             before = tangent;
         }
         if (turned > last && length(spare) > 0.0)
@@ -1982,16 +2010,25 @@ void FrameMain(uvec3 id)
         vec4 color = vec4(_Outputs[base + 5u], _Outputs[base + 6u], _Outputs[base + 7u],
             _Outputs[base + 8u]);
         vec3 normal = vec3(_Outputs[base + 9u], _Outputs[base + 10u], _Outputs[base + 11u]);
+        vec3 given = vec3(0.0, 0.0, 0.0);
+        if (pc.OutputStride >= 15u)
+            given = vec3(_Outputs[base + 12u], _Outputs[base + 13u], _Outputs[base + 14u]);
         if (!LiberaGpuIsFinite(vec4(position, width)) || !LiberaGpuIsFinite(color) || !LiberaGpuIsFinite(vec4(normal, 0.0)) ||
-            width < 0.0)
+            !LiberaGpuIsFinite(vec4(given, 0.0)) || width < 0.0)
         {
             previousSide = vec3(0.0, 0.0, 0.0);
             continue;
         }
         uint bits = 0u;
-        if (length(normal) > 0.000000000001)
+        if (length(given) > 0.000000000001)
         {
-            vec3 tangent = LiberaRenderTangent(k, first, last, closed, true);
+            bits = LiberaTopologyStripPackWidth(given);
+            previousSide = LiberaTopologyStripSafeNormal(given, previousSide);
+        }
+        else if (length(normal) > 0.000000000001)
+        {
+)LFX"
+R"LFX(            vec3 tangent = LiberaRenderTangent(k, first, last, closed, true);
             bool hasPrevious = length(previousSide) > 0.000000000001;
             vec3 side = vec3(0.0, 0.0, 0.0);
             if (!hasPrevious || !LiberaTopologyStripParallel(tangent, normal)) side = LiberaTopologyStripSafeNormal(cross(tangent, normal), side);
@@ -2013,12 +2050,11 @@ void FrameMain(uvec3 id)
         _Points[k * 3u + 1u]=color;
         _Points[k * 3u + 2u]=vec4(strip.x, asfloat(bits), strip.z, strip.w);
     }
-    // #301: the points may have moved, so the spare directions Build stored are made again (points without a Normal).
+    // #301: the points may have moved, so the spare directions Build stored are made again (points whose side is not settled).
     LiberaRibbonStoreSpares(first, last, closed, pc.CurvePieces);
     if (closed && last > first)
     {
-)LFX"
-R"LFX(        // #186: the seam is the first point again (its side too, so the loop does not twist there); only U stays its own.
+        // #186: the seam is the first point again (its side too, so the loop does not twist there); only U stays its own.
         vec4 seam = _Points[last * 3u + 2u];
         _Points[last * 3u]=_Points[first * 3u];
         _Points[last * 3u + 1u]=_Points[first * 3u + 1u];
@@ -2070,7 +2106,8 @@ struct LiberaParticle
 // strip once and leaves Age and Life (RibbonStripLength.lsl) in the output rows. Evaluate writes
 // the outputs only (neighbours are read while other points evaluate); Frame then walks each strip on one thread, keeps
 // the sides of points with a Normal continuous (a side that would turn more than 90 degrees from the previous one is
-// reversed, a Normal parallel to the tangent takes the previous side) and writes the points back.
+// reversed, a Normal parallel to the tangent takes the previous side) and writes the points back. A Width Direction (#494, in
+// rows of 15 floats: a graph without one has 12) is the side itself and wins over the Normal.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
 layout(set=0,binding=0,std430) buffer PointsBlock { vec4 _Points[]; };
@@ -2288,13 +2325,13 @@ float LiberaMathFAtanUnit(float t)
     {
         u = (u * 1.73205081 - 1.0) / (u + 1.73205081);
         base = 0.523598776;
-    }
+)LFX"
+R"LFX(    }
     float z = u * u;
     return base + (u + (u * z) * (-3.330297064e-01 + z * 1.863118385e-01));
 }
 
-)LFX"
-R"LFX(// ---- Accurate ----------------------------------------------------------------------------------------------------
+// ---- Accurate ----------------------------------------------------------------------------------------------------
 
 // pi/2 in three parts (Cody-Waite): n * part is exact for |n| < 2^16 (part 1 and 2 have 8 and 12 significant bits).
 vec2 LiberaMathReduce(float x)
@@ -2584,12 +2621,12 @@ float LiberaFormulaSmoothstep(float x, float low, float high)
 {
     float t = (x - low) / (high - low);
     t = t > 0.0 ? (t < 1.0 ? t : 1.0) : 0.0;
-    return t * t * (3.0 - 2.0 * t);
+)LFX"
+R"LFX(    return t * t * (3.0 - 2.0 * t);
 }
 float LiberaGpuSmoothstep(float low, float high, float x)
 {
-)LFX"
-R"LFX(    return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
+    return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
 }
 
 float LiberaFormulaEaseSpeeds(float t, float start, float end)
@@ -2862,10 +2899,10 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
 float LiberaGpuFbm(vec3 p, uint seed, int octaves, float gain) { return clamp(LiberaGpuFbmDerivative3D(p, seed, octaves, gain).x, -1.0, 1.0); }
 float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 {
-    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
-    float value = 0.0;
 )LFX"
-R"LFX(    float amplitude = 1.0;
+R"LFX(    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
+    float value = 0.0;
+    float amplitude = 1.0;
     float frequency = 1.0;
     float weight = 0.0;
     for (int octave = 0; octave < octaves; octave++)
@@ -3068,10 +3105,10 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
     float cy = LiberaMathCos(angles.z);
     vec3 r0 = vec3(cy * cp, (cy * sp) * sr - sy * cr, (-cy * sp) * cr - sy * sr) * scale;
     vec3 r1 = vec3(sy * cp, (sy * sp) * sr + cy * cr, (-sy * sp) * cr + cy * sr) * scale;
-    vec3 r2 = vec3(sp, -cp * sr, cp * cr) * scale;
-    vec3 allowed = shear * abs(scale);
 )LFX"
-R"LFX(    vec3 d0 = abs(r0 - row0.xyz);
+R"LFX(    vec3 r2 = vec3(sp, -cp * sr, cp * cr) * scale;
+    vec3 allowed = shear * abs(scale);
+    vec3 d0 = abs(r0 - row0.xyz);
     vec3 d1 = abs(r1 - row1.xyz);
     vec3 d2 = abs(r2 - row2.xyz);
     if (!(d0.x <= allowed.x) || !(d0.y <= allowed.y) || !(d0.z <= allowed.z) ||
@@ -3303,10 +3340,10 @@ float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRan
     if (op == 25u) return LiberaGpuSign(a);
     if (op == 26u) return LiberaGpuPow(a, b);
     if (op == 27u) return LiberaGpuSqrt(a);
-    if (op == 28u) return LiberaGpuExp(a);
-    if (op == 29u) return LiberaGpuLog(a);
 )LFX"
-R"LFX(    if (op == 30u) return LiberaGpuLerp(a, b, c);
+R"LFX(    if (op == 28u) return LiberaGpuExp(a);
+    if (op == 29u) return LiberaGpuLog(a);
+    if (op == 30u) return LiberaGpuLerp(a, b, c);
     if (op == 31u) return LiberaGpuSmoothstep(a, b, c);
     if (op == 32u) return LiberaGpuRemap(a, sourceRange, targetRange);
     if (op == 48u) return LiberaGpuEase(a, b);
@@ -3550,11 +3587,11 @@ uint LiberaTopologyStripReach(uint i, uint first, uint curvePieces)
 bool LiberaTopologyStripParallel(vec3 tangent, vec3 reference)
 {
     vec3 side = cross(tangent, reference);
-    return !(dot(side, side) > 0.0000000001 * dot(reference, reference));
+)LFX"
+R"LFX(    return !(dot(side, side) > 0.0000000001 * dot(reference, reference));
 }
 
-)LFX"
-R"LFX(// #301: the spare direction at a point with the unit tangent, after a point with the unit tangent before and the spare
+// #301: the spare direction at a point with the unit tangent, after a point with the unit tangent before and the spare
 // direction carried: where the strip came from, made perpendicular to its direction here; without a turn, the carried
 // one (so a straight run keeps the turn before it). 0 when neither gives one. side = spare x reference then has the sign
 // of the neighbour's own side (its tangent x reference) for any reference parallel to the tangent.
@@ -3721,6 +3758,33 @@ vec3 LiberaTopologyStripUnpackNormal(uint bits)
     return LiberaTopologyStripUnpackDirection(bits);
 }
 
+// #494: a point with a Render Graph Width Direction holds it in the same lanes as a float in [0.5, 1).
+uint LiberaTopologyStripPackWidth(vec3 direction)
+{
+    uint bits = LiberaTopologyStripPackNormal(direction);
+    return bits == 0u ? 0u : (1056964608u | (bits & 8388607u));
+}
+
+vec3 LiberaTopologyStripUnpackWidth(uint bits)
+{
+    if ((bits >> 23u) != 126u) return vec3(0.0, 0.0, 0.0);
+    return LiberaTopologyStripUnpackDirection(bits);
+}
+
+// Whether the Render Graph settled the point's side: a Normal or a Width Direction.
+bool LiberaTopologyStripSettled(uint bits)
+{
+    return LiberaTopologyStripHasNormal(bits) || (bits >> 23u) == 126u;
+}
+
+// #494: the side at a point with a Width Direction (given, host space; not zero): the direction itself, with the author's sign.
+// Plane 1 of a cross ribbon is turned a quarter about the tangent, as LiberaTopologyStripSide does.
+vec3 LiberaTopologyStripGiven(vec3 given, vec3 tangent, uint plane)
+{
+    vec3 side = LiberaTopologyStripSafeNormal(given, vec3(0.0, 0.0, 1.0));
+    return plane == 1u ? LiberaTopologyStripSafeNormal(cross(tangent, side), side) : side;
+}
+
 vec3 LiberaTopologyStripUnpackSpare(uint bits)
 {
     if ((bits >> 23u) != 128u) return vec3(0.0, 0.0, 0.0);
@@ -3753,15 +3817,16 @@ vec3 LiberaRibbonSpareTangent(uint i, uint first, uint last, bool closed, uint r
     return LiberaTopologyStripSafeNormal(direction, vec3(0.0, 0.0, 0.0));
 }
 
-// A point with a Render Graph Normal keeps it: its side is already settled.
+// A point with a Render Graph Normal or Width Direction keeps it: its side is already settled.
 void LiberaRibbonSpareStore(uint i, vec3 spare)
 {
     vec4 strip = _Points[i * 3u + 2u];
-    if (LiberaTopologyStripHasNormal(asuint(strip.y))) return;
+    if (LiberaTopologyStripSettled(asuint(strip.y))) return;
     _Points[i * 3u + 2u]=vec4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w);
 }
 
-// Walks the strip [first, last] on one thread. A straight run takes the turn before it; one that starts the strip has
+)LFX"
+R"LFX(// Walks the strip [first, last] on one thread. A straight run takes the turn before it; one that starts the strip has
 // none and takes the first turn after it. A strip with no turn at all stores 0 (the draw's fixed axis, the same along it).
 // #409: a Catmull-Rom strip swings before a turn, so its walk goes over the built points only, curvePieces apart (1: every
 // point), and the points added between two of them mix theirs.
@@ -3780,8 +3845,7 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
         vec3 tangent = LiberaRibbonSpareTangent(k, first, last, closed, pieces);
         if (length(tangent) > 0.0)
         {
-)LFX"
-R"LFX(            spare = LiberaTopologyStripSpareStep(spare, before, tangent);
+            spare = LiberaTopologyStripSpareStep(spare, before, tangent);
             before = tangent;
         }
         if (turned > last && length(spare) > 0.0)
@@ -4012,16 +4076,25 @@ void FrameMain(uvec3 id)
         vec4 color = vec4(_Outputs[base + 5u], _Outputs[base + 6u], _Outputs[base + 7u],
             _Outputs[base + 8u]);
         vec3 normal = vec3(_Outputs[base + 9u], _Outputs[base + 10u], _Outputs[base + 11u]);
+        vec3 given = vec3(0.0, 0.0, 0.0);
+        if (pc.OutputStride >= 15u)
+            given = vec3(_Outputs[base + 12u], _Outputs[base + 13u], _Outputs[base + 14u]);
         if (!LiberaGpuIsFinite(vec4(position, width)) || !LiberaGpuIsFinite(color) || !LiberaGpuIsFinite(vec4(normal, 0.0)) ||
-            width < 0.0)
+            !LiberaGpuIsFinite(vec4(given, 0.0)) || width < 0.0)
         {
             previousSide = vec3(0.0, 0.0, 0.0);
             continue;
         }
         uint bits = 0u;
-        if (length(normal) > 0.000000000001)
+        if (length(given) > 0.000000000001)
         {
-            vec3 tangent = LiberaRenderTangent(k, first, last, closed, true);
+            bits = LiberaTopologyStripPackWidth(given);
+            previousSide = LiberaTopologyStripSafeNormal(given, previousSide);
+        }
+        else if (length(normal) > 0.000000000001)
+        {
+)LFX"
+R"LFX(            vec3 tangent = LiberaRenderTangent(k, first, last, closed, true);
             bool hasPrevious = length(previousSide) > 0.000000000001;
             vec3 side = vec3(0.0, 0.0, 0.0);
             if (!hasPrevious || !LiberaTopologyStripParallel(tangent, normal)) side = LiberaTopologyStripSafeNormal(cross(tangent, normal), side);
@@ -4043,12 +4116,11 @@ void FrameMain(uvec3 id)
         _Points[k * 3u + 1u]=color;
         _Points[k * 3u + 2u]=vec4(strip.x, asfloat(bits), strip.z, strip.w);
     }
-    // #301: the points may have moved, so the spare directions Build stored are made again (points without a Normal).
+    // #301: the points may have moved, so the spare directions Build stored are made again (points whose side is not settled).
     LiberaRibbonStoreSpares(first, last, closed, pc.CurvePieces);
     if (closed && last > first)
     {
-)LFX"
-R"LFX(        // #186: the seam is the first point again (its side too, so the loop does not twist there); only U stays its own.
+        // #186: the seam is the first point again (its side too, so the loop does not twist there); only U stays its own.
         vec4 seam = _Points[last * 3u + 2u];
         _Points[last * 3u]=_Points[first * 3u];
         _Points[last * 3u + 1u]=_Points[first * 3u + 1u];
@@ -4100,7 +4172,8 @@ struct LiberaParticle
 // strip once and leaves Age and Life (RibbonStripLength.lsl) in the output rows. Evaluate writes
 // the outputs only (neighbours are read while other points evaluate); Frame then walks each strip on one thread, keeps
 // the sides of points with a Normal continuous (a side that would turn more than 90 degrees from the previous one is
-// reversed, a Normal parallel to the tangent takes the previous side) and writes the points back.
+// reversed, a Normal parallel to the tangent takes the previous side) and writes the points back. A Width Direction (#494, in
+// rows of 15 floats: a graph without one has 12) is the side itself and wins over the Normal.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
 layout(set=0,binding=0,std430) buffer PointsBlock { vec4 _Points[]; };
@@ -4318,13 +4391,13 @@ float LiberaMathFAtanUnit(float t)
     {
         u = (u * 1.73205081 - 1.0) / (u + 1.73205081);
         base = 0.523598776;
-    }
+)LFX"
+R"LFX(    }
     float z = u * u;
     return base + (u + (u * z) * (-3.330297064e-01 + z * 1.863118385e-01));
 }
 
-)LFX"
-R"LFX(// ---- Accurate ----------------------------------------------------------------------------------------------------
+// ---- Accurate ----------------------------------------------------------------------------------------------------
 
 // pi/2 in three parts (Cody-Waite): n * part is exact for |n| < 2^16 (part 1 and 2 have 8 and 12 significant bits).
 vec2 LiberaMathReduce(float x)
@@ -4614,12 +4687,12 @@ float LiberaFormulaSmoothstep(float x, float low, float high)
 {
     float t = (x - low) / (high - low);
     t = t > 0.0 ? (t < 1.0 ? t : 1.0) : 0.0;
-    return t * t * (3.0 - 2.0 * t);
+)LFX"
+R"LFX(    return t * t * (3.0 - 2.0 * t);
 }
 float LiberaGpuSmoothstep(float low, float high, float x)
 {
-)LFX"
-R"LFX(    return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
+    return LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(x) && low != high && abs(high - low) <= 8.0e37 ? LiberaFormulaSmoothstep(x, low, high) : 0.0;
 }
 
 float LiberaFormulaEaseSpeeds(float t, float start, float end)
@@ -4892,10 +4965,10 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
 float LiberaGpuFbm(vec3 p, uint seed, int octaves, float gain) { return clamp(LiberaGpuFbmDerivative3D(p, seed, octaves, gain).x, -1.0, 1.0); }
 float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 {
-    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
-    float value = 0.0;
 )LFX"
-R"LFX(    float amplitude = 1.0;
+R"LFX(    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
+    float value = 0.0;
+    float amplitude = 1.0;
     float frequency = 1.0;
     float weight = 0.0;
     for (int octave = 0; octave < octaves; octave++)
@@ -5098,10 +5171,10 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
     float cy = LiberaMathCos(angles.z);
     vec3 r0 = vec3(cy * cp, (cy * sp) * sr - sy * cr, (-cy * sp) * cr - sy * sr) * scale;
     vec3 r1 = vec3(sy * cp, (sy * sp) * sr + cy * cr, (-sy * sp) * cr + cy * sr) * scale;
-    vec3 r2 = vec3(sp, -cp * sr, cp * cr) * scale;
-    vec3 allowed = shear * abs(scale);
 )LFX"
-R"LFX(    vec3 d0 = abs(r0 - row0.xyz);
+R"LFX(    vec3 r2 = vec3(sp, -cp * sr, cp * cr) * scale;
+    vec3 allowed = shear * abs(scale);
+    vec3 d0 = abs(r0 - row0.xyz);
     vec3 d1 = abs(r1 - row1.xyz);
     vec3 d2 = abs(r2 - row2.xyz);
     if (!(d0.x <= allowed.x) || !(d0.y <= allowed.y) || !(d0.z <= allowed.z) ||
@@ -5333,10 +5406,10 @@ float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRan
     if (op == 25u) return LiberaGpuSign(a);
     if (op == 26u) return LiberaGpuPow(a, b);
     if (op == 27u) return LiberaGpuSqrt(a);
-    if (op == 28u) return LiberaGpuExp(a);
-    if (op == 29u) return LiberaGpuLog(a);
 )LFX"
-R"LFX(    if (op == 30u) return LiberaGpuLerp(a, b, c);
+R"LFX(    if (op == 28u) return LiberaGpuExp(a);
+    if (op == 29u) return LiberaGpuLog(a);
+    if (op == 30u) return LiberaGpuLerp(a, b, c);
     if (op == 31u) return LiberaGpuSmoothstep(a, b, c);
     if (op == 32u) return LiberaGpuRemap(a, sourceRange, targetRange);
     if (op == 48u) return LiberaGpuEase(a, b);
@@ -5580,11 +5653,11 @@ uint LiberaTopologyStripReach(uint i, uint first, uint curvePieces)
 bool LiberaTopologyStripParallel(vec3 tangent, vec3 reference)
 {
     vec3 side = cross(tangent, reference);
-    return !(dot(side, side) > 0.0000000001 * dot(reference, reference));
+)LFX"
+R"LFX(    return !(dot(side, side) > 0.0000000001 * dot(reference, reference));
 }
 
-)LFX"
-R"LFX(// #301: the spare direction at a point with the unit tangent, after a point with the unit tangent before and the spare
+// #301: the spare direction at a point with the unit tangent, after a point with the unit tangent before and the spare
 // direction carried: where the strip came from, made perpendicular to its direction here; without a turn, the carried
 // one (so a straight run keeps the turn before it). 0 when neither gives one. side = spare x reference then has the sign
 // of the neighbour's own side (its tangent x reference) for any reference parallel to the tangent.
@@ -5751,6 +5824,33 @@ vec3 LiberaTopologyStripUnpackNormal(uint bits)
     return LiberaTopologyStripUnpackDirection(bits);
 }
 
+// #494: a point with a Render Graph Width Direction holds it in the same lanes as a float in [0.5, 1).
+uint LiberaTopologyStripPackWidth(vec3 direction)
+{
+    uint bits = LiberaTopologyStripPackNormal(direction);
+    return bits == 0u ? 0u : (1056964608u | (bits & 8388607u));
+}
+
+vec3 LiberaTopologyStripUnpackWidth(uint bits)
+{
+    if ((bits >> 23u) != 126u) return vec3(0.0, 0.0, 0.0);
+    return LiberaTopologyStripUnpackDirection(bits);
+}
+
+// Whether the Render Graph settled the point's side: a Normal or a Width Direction.
+bool LiberaTopologyStripSettled(uint bits)
+{
+    return LiberaTopologyStripHasNormal(bits) || (bits >> 23u) == 126u;
+}
+
+// #494: the side at a point with a Width Direction (given, host space; not zero): the direction itself, with the author's sign.
+// Plane 1 of a cross ribbon is turned a quarter about the tangent, as LiberaTopologyStripSide does.
+vec3 LiberaTopologyStripGiven(vec3 given, vec3 tangent, uint plane)
+{
+    vec3 side = LiberaTopologyStripSafeNormal(given, vec3(0.0, 0.0, 1.0));
+    return plane == 1u ? LiberaTopologyStripSafeNormal(cross(tangent, side), side) : side;
+}
+
 vec3 LiberaTopologyStripUnpackSpare(uint bits)
 {
     if ((bits >> 23u) != 128u) return vec3(0.0, 0.0, 0.0);
@@ -5783,15 +5883,16 @@ vec3 LiberaRibbonSpareTangent(uint i, uint first, uint last, bool closed, uint r
     return LiberaTopologyStripSafeNormal(direction, vec3(0.0, 0.0, 0.0));
 }
 
-// A point with a Render Graph Normal keeps it: its side is already settled.
+// A point with a Render Graph Normal or Width Direction keeps it: its side is already settled.
 void LiberaRibbonSpareStore(uint i, vec3 spare)
 {
     vec4 strip = _Points[i * 3u + 2u];
-    if (LiberaTopologyStripHasNormal(asuint(strip.y))) return;
+    if (LiberaTopologyStripSettled(asuint(strip.y))) return;
     _Points[i * 3u + 2u]=vec4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w);
 }
 
-// Walks the strip [first, last] on one thread. A straight run takes the turn before it; one that starts the strip has
+)LFX"
+R"LFX(// Walks the strip [first, last] on one thread. A straight run takes the turn before it; one that starts the strip has
 // none and takes the first turn after it. A strip with no turn at all stores 0 (the draw's fixed axis, the same along it).
 // #409: a Catmull-Rom strip swings before a turn, so its walk goes over the built points only, curvePieces apart (1: every
 // point), and the points added between two of them mix theirs.
@@ -5810,8 +5911,7 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
         vec3 tangent = LiberaRibbonSpareTangent(k, first, last, closed, pieces);
         if (length(tangent) > 0.0)
         {
-)LFX"
-R"LFX(            spare = LiberaTopologyStripSpareStep(spare, before, tangent);
+            spare = LiberaTopologyStripSpareStep(spare, before, tangent);
             before = tangent;
         }
         if (turned > last && length(spare) > 0.0)
@@ -6042,16 +6142,25 @@ void FrameMain(uvec3 id)
         vec4 color = vec4(_Outputs[base + 5u], _Outputs[base + 6u], _Outputs[base + 7u],
             _Outputs[base + 8u]);
         vec3 normal = vec3(_Outputs[base + 9u], _Outputs[base + 10u], _Outputs[base + 11u]);
+        vec3 given = vec3(0.0, 0.0, 0.0);
+        if (pc.OutputStride >= 15u)
+            given = vec3(_Outputs[base + 12u], _Outputs[base + 13u], _Outputs[base + 14u]);
         if (!LiberaGpuIsFinite(vec4(position, width)) || !LiberaGpuIsFinite(color) || !LiberaGpuIsFinite(vec4(normal, 0.0)) ||
-            width < 0.0)
+            !LiberaGpuIsFinite(vec4(given, 0.0)) || width < 0.0)
         {
             previousSide = vec3(0.0, 0.0, 0.0);
             continue;
         }
         uint bits = 0u;
-        if (length(normal) > 0.000000000001)
+        if (length(given) > 0.000000000001)
         {
-            vec3 tangent = LiberaRenderTangent(k, first, last, closed, true);
+            bits = LiberaTopologyStripPackWidth(given);
+            previousSide = LiberaTopologyStripSafeNormal(given, previousSide);
+        }
+        else if (length(normal) > 0.000000000001)
+        {
+)LFX"
+R"LFX(            vec3 tangent = LiberaRenderTangent(k, first, last, closed, true);
             bool hasPrevious = length(previousSide) > 0.000000000001;
             vec3 side = vec3(0.0, 0.0, 0.0);
             if (!hasPrevious || !LiberaTopologyStripParallel(tangent, normal)) side = LiberaTopologyStripSafeNormal(cross(tangent, normal), side);
@@ -6073,12 +6182,11 @@ void FrameMain(uvec3 id)
         _Points[k * 3u + 1u]=color;
         _Points[k * 3u + 2u]=vec4(strip.x, asfloat(bits), strip.z, strip.w);
     }
-    // #301: the points may have moved, so the spare directions Build stored are made again (points without a Normal).
+    // #301: the points may have moved, so the spare directions Build stored are made again (points whose side is not settled).
     LiberaRibbonStoreSpares(first, last, closed, pc.CurvePieces);
     if (closed && last > first)
     {
-)LFX"
-R"LFX(        // #186: the seam is the first point again (its side too, so the loop does not twist there); only U stays its own.
+        // #186: the seam is the first point again (its side too, so the loop does not twist there); only U stays its own.
         vec4 seam = _Points[last * 3u + 2u];
         _Points[last * 3u]=_Points[first * 3u];
         _Points[last * 3u + 1u]=_Points[first * 3u + 1u];

@@ -67,8 +67,6 @@ namespace {
 // gpu-topology-render push constants (std430): PointCapacity, OutputStride, Time, QualityTier, ViewRows[4] at 16,
 // ViewProjection at 80, FinishTime and FinishProgress at 96 (#290), CurvePieces at 104 (#409). Godot requires the exact reflected size.
 constexpr auto renderPushBytes = 108u;
-// The Ribbon output row (GpuRenderKernel.RibbonOutputs): position 0-2, size 3-4, color 5-8, normal 9-11.
-constexpr auto ribbonStride = 12u;
 
 } // namespace
 
@@ -100,7 +98,8 @@ auto setupTopologyRender(RenderingDevice& device, const GpuTopologyPipelines& pi
     GpuTopologyResources& topology, String& error) -> Result
 {
     const auto registerBytes = std::uint64_t{topology.pointCapacity} * draw.renderRegisters * 4u; // #225: register words
-    const auto outputBytes = std::uint64_t{topology.pointCapacity} * ribbonStride * 4u;
+    topology.renderStride = draw.renderStride;
+    const auto outputBytes = std::uint64_t{topology.pointCapacity} * draw.renderStride * 4u;
     if (draw.renderRegisters == 0 || registerBytes > 512ull * 1024 * 1024 || outputBytes > 512ull * 1024 * 1024)
         return fail(error, "GPU ribbon Render Graph register budget exceeded", Result::InsufficientWork);
     topology.renderProgram = device.storage_buffer_create(static_cast<std::uint32_t>(draw.renderPacket.size()), draw.renderPacket);
@@ -132,7 +131,7 @@ void recordTopologyRender(RenderingDevice& device, std::int64_t list, const GpuT
     push.fill(0);
     auto* bytes = push.ptrw();
     putWord(bytes, topology.pointCapacity);
-    putWord(bytes + 4, ribbonStride);
+    putWord(bytes + 4, topology.renderStride);
     putFloat(bytes + 8, frame.time);
     putWord(bytes + 12, frame.qualityTier);
     for (auto lane = 0u; lane < 16u; ++lane) putFloat(bytes + 16 + lane * 4, frame.viewRows[lane]);

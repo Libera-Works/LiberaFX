@@ -253,6 +253,33 @@ float3 LiberaTopologyStripUnpackNormal(uint bits)
     return LiberaTopologyStripUnpackDirection(bits);
 }
 
+// #494: a point with a Render Graph Width Direction holds it in the same lanes as a float in [0.5, 1).
+uint LiberaTopologyStripPackWidth(float3 direction)
+{
+    uint bits = LiberaTopologyStripPackNormal(direction);
+    return bits == 0u ? 0u : (1056964608u | (bits & 8388607u));
+}
+
+float3 LiberaTopologyStripUnpackWidth(uint bits)
+{
+    if ((bits >> 23u) != 126u) return float3(0.0, 0.0, 0.0);
+    return LiberaTopologyStripUnpackDirection(bits);
+}
+
+// Whether the Render Graph settled the point's side: a Normal or a Width Direction.
+bool LiberaTopologyStripSettled(uint bits)
+{
+    return LiberaTopologyStripHasNormal(bits) || (bits >> 23u) == 126u;
+}
+
+// #494: the side at a point with a Width Direction (given, host space; not zero): the direction itself, with the author's sign.
+// Plane 1 of a cross ribbon is turned a quarter about the tangent, as LiberaTopologyStripSide does.
+float3 LiberaTopologyStripGiven(float3 given, float3 tangent, uint plane)
+{
+    float3 side = LiberaTopologyStripSafeNormal(given, float3(0.0, 0.0, 1.0));
+    return plane == 1u ? LiberaTopologyStripSafeNormal(cross(tangent, side), side) : side;
+}
+
 float3 LiberaTopologyStripUnpackSpare(uint bits)
 {
     if ((bits >> 23u) != 128u) return float3(0.0, 0.0, 0.0);

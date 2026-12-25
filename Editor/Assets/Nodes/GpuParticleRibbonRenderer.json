@@ -99,6 +99,21 @@
             0
           ]
         }
+      },
+      {
+        "id": "widthDirection",
+        "name": "Width Direction",
+        "displayNameKey": "RenderGraph.Output.WidthDirection",
+        "portType": "FloatX3",
+        "space": "Direction",
+        "optional": true,
+        "default": {
+          "value": [
+            0,
+            0,
+            0
+          ]
+        }
       }
     ]
   },

@@ -13,6 +13,8 @@ namespace LiberaFx.Tests;
 //   gpu-strip       nothing on Material: the built-in strip
 //   gpu-engine      an Engine Material: the strips as a surface
 //   gpu-procedural  a Procedural Material (particle colour)
+//   slant-*         #494: the same with a Width Direction (3, 0, 4) in the ribbon's Render Graph, so 0.6 of the width is across
+//                   the picture: 0.24 m (cpu, gpu-strip, and gpu-procedural for the surface)
 internal static partial class MaterialParameterFixtures
 {
     internal static IEnumerable<(string Name, GraphSnapshot Graph)> RibbonWidths()
@@ -20,11 +22,16 @@ internal static partial class MaterialParameterFixtures
         foreach (var (name, material) in new[]
                  {
                      ("cpu", null), ("gpu-strip", null), ("gpu-engine", TopologyLayerTests.RibbonEngineMaterial()),
-                     ("gpu-procedural", ProceduralGraph.WithRecipe(Node("ProceduralMaterial"), Pixel(37)))
+                     ("gpu-procedural", ProceduralGraph.WithRecipe(Node("ProceduralMaterial"), Pixel(37))),
+                     ("slant-cpu", null), ("slant-gpu-strip", null),
+                     ("slant-gpu-procedural", ProceduralGraph.WithRecipe(Node("ProceduralMaterial"), Pixel(37)))
                  })
         {
             var owner = Node("OwnerMatrix");
-            var (system, pin, layer) = ParticleRibbon(name != "cpu", Node("TopologyChain"), 1);
+            var (system, pin, layer) = ParticleRibbon(!name.EndsWith("cpu", StringComparison.Ordinal), Node("TopologyChain"), 1);
+            if (name.StartsWith("slant", StringComparison.Ordinal))
+                system = Changed(system, RibbonRendererSchema.Is, card => Constant(card, "widthDirection",
+                    Node("FloatX3", Parameter("value", "vector3", new double[] { 3, 0, 4 }))));
             var edges = new List<GraphConnectionSnapshot> { new(owner.Id, system.Id, "drawMatrix", "value") };
             if (material is not null) edges.Add(new(material.Id, system.Id, pin, "value"));
             yield return ("ribbon-width-" + name, new GraphSnapshot(material is null ? [owner, layer, system] : [owner, layer, system, material], edges)

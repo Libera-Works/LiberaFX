@@ -345,6 +345,33 @@ vec3 LiberaTopologyStripUnpackNormal(uint bits)
     return LiberaTopologyStripUnpackDirection(bits);
 }
 
+// #494: a point with a Render Graph Width Direction holds it in the same lanes as a float in [0.5, 1).
+uint LiberaTopologyStripPackWidth(vec3 direction)
+{
+    uint bits = LiberaTopologyStripPackNormal(direction);
+    return bits == 0u ? 0u : (1056964608u | (bits & 8388607u));
+}
+
+vec3 LiberaTopologyStripUnpackWidth(uint bits)
+{
+    if ((bits >> 23u) != 126u) return vec3(0.0, 0.0, 0.0);
+    return LiberaTopologyStripUnpackDirection(bits);
+}
+
+// Whether the Render Graph settled the point's side: a Normal or a Width Direction.
+bool LiberaTopologyStripSettled(uint bits)
+{
+    return LiberaTopologyStripHasNormal(bits) || (bits >> 23u) == 126u;
+}
+
+// #494: the side at a point with a Width Direction (given, host space; not zero): the direction itself, with the author's sign.
+// Plane 1 of a cross ribbon is turned a quarter about the tangent, as LiberaTopologyStripSide does.
+vec3 LiberaTopologyStripGiven(vec3 given, vec3 tangent, uint plane)
+{
+    vec3 side = LiberaTopologyStripSafeNormal(given, vec3(0.0, 0.0, 1.0));
+    return plane == 1u ? LiberaTopologyStripSafeNormal(cross(tangent, side), side) : side;
+}
+
 vec3 LiberaTopologyStripUnpackSpare(uint bits)
 {
     if ((bits >> 23u) != 128u) return vec3(0.0, 0.0, 0.0);
@@ -392,7 +419,10 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     // #128: a Render Graph Normal (GpuTopologyRender) twists the strip there: side = tangent x normal.
     vec3 normal = LiberaTopologyStripUnpackNormal(asuint(strip.y));
     bool twisted = length(normal) > 0.000001;
-    uint curvePieces = twisted ? 1u : pc.CurvePieces; // GpuTopologyRender settled the side of a twisted point
+    // #494: a Width Direction is the side itself.
+    vec3 given = LiberaTopologyStripUnpackWidth(asuint(strip.y));
+    bool slanted = length(given) > 0.000001;
+    uint curvePieces = twisted || slanted ? 1u : pc.CurvePieces; // GpuTopologyRender settled the side of a twisted point
     uint reach = LiberaTopologyStripReach(i, first, curvePieces);
     vec3 direction = LiberaTopologyStripDirection(LiberaTopologyDrawPosition(LiberaTopologyStripBefore(i, first, last, closed, reach)),
         at.xyz, LiberaTopologyDrawPosition(LiberaTopologyStripAfter(i, first, last, closed, reach)), chord);
@@ -415,6 +445,7 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
             LiberaTopologyDrawPosition(link.z), LiberaTopologyDrawPosition(link.w), t);
         side = LiberaTopologyStripHold(side, tangent, reference, (pc.SimToHost*vec4(guide, 0.0)).xyz, plane);
     }
+    if (slanted) side = LiberaTopologyStripGiven((pc.SimToHost*vec4(given, 0.0)).xyz, tangent, plane);
     float halfWidth = 0.5 * at.w * pc.WidthToHost;
     // #412: in a tight bend the corner stops at the line across the strip at a neighbouring point.
     vec3 across = right != 0u ? side : -side;
@@ -431,13 +462,15 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
         LiberaTopologyDrawPosition(LiberaTopologyStripBefore(next, first, last, closed, nextReach)), at.xyz - nextAt, !closed && next == last);
     float held = LiberaTopologyStripHeld(halfWidth, across, along, (pc.SimToHost*vec4(at.xyz - backAt, 0.0)).xyz, (pc.SimToHost*vec4(backAway, 0.0)).xyz);
     held = LiberaTopologyStripHeld(held, across, along, (pc.SimToHost*vec4(at.xyz - nextAt, 0.0)).xyz, (pc.SimToHost*vec4(nextAway, 0.0)).xyz);
+    if (slanted) held = halfWidth; // the author's own edge
     vec3 corner3 = host + side * (right != 0u ? held : -held);
     vec4 projected = (pc.ViewProjection*vec4(corner3, 1.0));
     if (!(isfinite(projected.x) && isfinite(projected.y) && isfinite(projected.z) && isfinite(projected.w)) ||
         !(isfinite(color.x) && isfinite(color.y) && isfinite(color.z) && isfinite(color.w))) return o;
     o.position = projected;
     o.color = vec4(color.rgb * pc.TargetLight, color.a);
-    uint edge = LiberaTopologyStripEdge(right, plane, (pc.SimToHost*vec4(1.0, 0.0, 0.0, 0.0)).xyz,
+)LFX"
+R"LFX(    uint edge = LiberaTopologyStripEdge(right, plane, (pc.SimToHost*vec4(1.0, 0.0, 0.0, 0.0)).xyz,
         (pc.SimToHost*vec4(0.0, 1.0, 0.0, 0.0)).xyz, (pc.SimToHost*vec4(0.0, 0.0, 1.0, 0.0)).xyz);
     o.uv = vec2(strip.x, LiberaTopologyStripAcross(held, halfWidth, edge));
     o.valid = 1u;
@@ -806,6 +839,33 @@ vec3 LiberaTopologyStripUnpackNormal(uint bits)
     return LiberaTopologyStripUnpackDirection(bits);
 }
 
+// #494: a point with a Render Graph Width Direction holds it in the same lanes as a float in [0.5, 1).
+uint LiberaTopologyStripPackWidth(vec3 direction)
+{
+    uint bits = LiberaTopologyStripPackNormal(direction);
+    return bits == 0u ? 0u : (1056964608u | (bits & 8388607u));
+}
+
+vec3 LiberaTopologyStripUnpackWidth(uint bits)
+{
+    if ((bits >> 23u) != 126u) return vec3(0.0, 0.0, 0.0);
+    return LiberaTopologyStripUnpackDirection(bits);
+}
+
+// Whether the Render Graph settled the point's side: a Normal or a Width Direction.
+bool LiberaTopologyStripSettled(uint bits)
+{
+    return LiberaTopologyStripHasNormal(bits) || (bits >> 23u) == 126u;
+}
+
+// #494: the side at a point with a Width Direction (given, host space; not zero): the direction itself, with the author's sign.
+// Plane 1 of a cross ribbon is turned a quarter about the tangent, as LiberaTopologyStripSide does.
+vec3 LiberaTopologyStripGiven(vec3 given, vec3 tangent, uint plane)
+{
+    vec3 side = LiberaTopologyStripSafeNormal(given, vec3(0.0, 0.0, 1.0));
+    return plane == 1u ? LiberaTopologyStripSafeNormal(cross(tangent, side), side) : side;
+}
+
 vec3 LiberaTopologyStripUnpackSpare(uint bits)
 {
     if ((bits >> 23u) != 128u) return vec3(0.0, 0.0, 0.0);
@@ -853,7 +913,10 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     // #128: a Render Graph Normal (GpuTopologyRender) twists the strip there: side = tangent x normal.
     vec3 normal = LiberaTopologyStripUnpackNormal(asuint(strip.y));
     bool twisted = length(normal) > 0.000001;
-    uint curvePieces = twisted ? 1u : pc.CurvePieces; // GpuTopologyRender settled the side of a twisted point
+    // #494: a Width Direction is the side itself.
+    vec3 given = LiberaTopologyStripUnpackWidth(asuint(strip.y));
+    bool slanted = length(given) > 0.000001;
+    uint curvePieces = twisted || slanted ? 1u : pc.CurvePieces; // GpuTopologyRender settled the side of a twisted point
     uint reach = LiberaTopologyStripReach(i, first, curvePieces);
     vec3 direction = LiberaTopologyStripDirection(LiberaTopologyDrawPosition(LiberaTopologyStripBefore(i, first, last, closed, reach)),
         at.xyz, LiberaTopologyDrawPosition(LiberaTopologyStripAfter(i, first, last, closed, reach)), chord);
@@ -876,6 +939,7 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
             LiberaTopologyDrawPosition(link.z), LiberaTopologyDrawPosition(link.w), t);
         side = LiberaTopologyStripHold(side, tangent, reference, (pc.SimToHost*vec4(guide, 0.0)).xyz, plane);
     }
+    if (slanted) side = LiberaTopologyStripGiven((pc.SimToHost*vec4(given, 0.0)).xyz, tangent, plane);
     float halfWidth = 0.5 * at.w * pc.WidthToHost;
     // #412: in a tight bend the corner stops at the line across the strip at a neighbouring point.
     vec3 across = right != 0u ? side : -side;
@@ -892,13 +956,15 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
         LiberaTopologyDrawPosition(LiberaTopologyStripBefore(next, first, last, closed, nextReach)), at.xyz - nextAt, !closed && next == last);
     float held = LiberaTopologyStripHeld(halfWidth, across, along, (pc.SimToHost*vec4(at.xyz - backAt, 0.0)).xyz, (pc.SimToHost*vec4(backAway, 0.0)).xyz);
     held = LiberaTopologyStripHeld(held, across, along, (pc.SimToHost*vec4(at.xyz - nextAt, 0.0)).xyz, (pc.SimToHost*vec4(nextAway, 0.0)).xyz);
+    if (slanted) held = halfWidth; // the author's own edge
     vec3 corner3 = host + side * (right != 0u ? held : -held);
     vec4 projected = (pc.ViewProjection*vec4(corner3, 1.0));
     if (!(isfinite(projected.x) && isfinite(projected.y) && isfinite(projected.z) && isfinite(projected.w)) ||
         !(isfinite(color.x) && isfinite(color.y) && isfinite(color.z) && isfinite(color.w))) return o;
     o.position = projected;
     o.color = vec4(color.rgb * pc.TargetLight, color.a);
-    uint edge = LiberaTopologyStripEdge(right, plane, (pc.SimToHost*vec4(1.0, 0.0, 0.0, 0.0)).xyz,
+)LFX"
+R"LFX(    uint edge = LiberaTopologyStripEdge(right, plane, (pc.SimToHost*vec4(1.0, 0.0, 0.0, 0.0)).xyz,
         (pc.SimToHost*vec4(0.0, 1.0, 0.0, 0.0)).xyz, (pc.SimToHost*vec4(0.0, 0.0, 1.0, 0.0)).xyz);
     o.uv = vec2(strip.x, LiberaTopologyStripAcross(held, halfWidth, edge));
     o.valid = 1u;

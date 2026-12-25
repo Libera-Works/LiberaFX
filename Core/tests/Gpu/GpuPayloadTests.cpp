@@ -765,6 +765,25 @@ void rendererRules()
         rejects(withPrograms(base64(renderPacket()), reads(12, 1)), "renderGraph");
     }
 
+    {
+        // #494: a ribbon's row is 12 floats, or 15 with a Width Direction, and then has that output.
+        const auto ribbon = [](const std::string& stride, const std::string& last) {
+            return withPrograms(R"("rule":"trail")", R"("rule":"trail","renderGraph":{"base64":")" + base64(renderPacket()) + R"(",)" +
+                renderOperators + R"(,"stride":)" + stride + R"(,"outputs":[{"id":"position","offset":0,"width":3},{"id":"size","offset":3,"width":2},)"
+                R"({"id":"color","offset":5,"width":4},{"id":"normal","offset":9,"width":3})" + last + "]}");
+        };
+        const std::string direction = R"(,{"id":"widthDirection","offset":12,"width":3})";
+        for (const auto& [stride, last] : {std::pair{std::string("12"), std::string()}, std::pair{std::string("15"), direction}})
+        {
+            auto payload = ScopePayload{};
+            require(read(ribbon(stride, last), payload) == Result::Ok);
+            require(std::to_string(payload.programs[0].topologyDraws[0].renderGraph->stride) == stride);
+        }
+        rejects(ribbon("15", ""), "widthDirection");
+        rejects(ribbon("12", direction), "outputs");
+        rejects(ribbon("13", ""), "stride");
+    }
+
     // Topology draws.
     rejects(withPrograms(R"("rule":"trail")", R"("rule":"braid")"), "rule");
     rejects(withPrograms(R"("trailPoints":8)", R"("trailPoints":1)"), "trail");

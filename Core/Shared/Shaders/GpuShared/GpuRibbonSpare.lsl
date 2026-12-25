@@ -15,11 +15,11 @@ float3 LiberaRibbonSpareTangent(uint i, uint first, uint last, bool closed, uint
     return LiberaTopologyStripSafeNormal(direction, float3(0.0, 0.0, 0.0));
 }
 
-// A point with a Render Graph Normal keeps it: its side is already settled.
+// A point with a Render Graph Normal or Width Direction keeps it: its side is already settled.
 void LiberaRibbonSpareStore(uint i, float3 spare)
 {
     float4 strip = LIBERA_LOAD(Points, i * 3u + 2u);
-    if (LiberaTopologyStripHasNormal(asuint(strip.y))) return;
+    if (LiberaTopologyStripSettled(asuint(strip.y))) return;
     LIBERA_STORE(Points, i * 3u + 2u, float4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w));
 }
 

@@ -80,9 +80,9 @@ struct GpuTopologyDraw {
     bool customWrap = false;
     std::vector<std::array<float, 4>> customInputs;
     // #128: the Ribbon renderer's own Render Graph (renderGraph, a Render-stage packet with the Ribbon row: position 0-2,
-    // size 3-4, color 5-8, normal 9-11) evaluated per built point by GpuTopologyRender; empty = the default graph.
+    // size 3-4, color 5-8, normal 9-11 and, only when wired, width direction 12-14: renderStride) evaluated per built point by GpuTopologyRender; empty = the default graph.
     godot::PackedByteArray renderPacket;
-    std::uint32_t renderRegisters = 0;
+    std::uint32_t renderRegisters = 0, renderStride = 0;
     std::uint32_t viewDependent = 0; // #285 draw::ViewDependence bits; view rows / projection: evaluated per camera
     // #92: the Ribbon renderer's own Draw Matrix rows (FloatX4 values in the program's scope) when connected;
     // it applies on top of the system's Draw Matrix.
@@ -161,10 +161,11 @@ struct GpuTopologyResources {
     // Custom Topology: the packet, registers, ranks, outputs, parameters and the Rank / Evaluate / Build sets.
     godot::RID customProgram, customRegisters, customRanks, customOutputs, customParameters;
     std::array<godot::RID, 3> customUniforms{};
-    // #128 Render Graph: the packet, registers (#225: points x register words), output rows (points x 12 floats) and the
+    // #128 Render Graph: the packet, registers (#225: points x register words), output rows (points x renderStride floats) and the
     // Measure / Evaluate / Frame sets.
     godot::RID renderProgram, renderRegisters, renderOutputs;
     std::array<godot::RID, 3> renderUniforms{};
+    std::uint32_t renderStride = 0; // GpuTopologyDraw::renderStride
     std::uint32_t pointCapacity = 0, width = 1, texels = 0;
     std::uint32_t curvePieces = 1; // GpuTopologyDraw::curvePieces
     // Three float4 a point, then the value rows (#341), rounded up to whole points: what the points buffer holds.

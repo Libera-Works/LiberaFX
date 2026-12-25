@@ -77,7 +77,10 @@ void vertex() {
             // #128: a Render Graph Normal (GpuTopologyRender, packed in the third texel's .y) twists the strip there.
             vec3 normal = LiberaTopologyStripUnpackNormal(floatBitsToUint(strip.y));
             bool twisted = length(normal) > 0.000001;
-            uint curve_pieces = twisted ? 1u : uint(max(topology_curve_pieces, 1));
+            // #494: a Width Direction is the side itself.
+            vec3 given = LiberaTopologyStripUnpackWidth(floatBitsToUint(strip.y));
+            bool slanted = length(given) > 0.000001;
+            uint curve_pieces = twisted || slanted ? 1u : uint(max(topology_curve_pieces, 1));
             uint reach = LiberaTopologyStripReach(i, first, curve_pieces);
             vec3 direction = LiberaTopologyStripDirection(topology_point(LiberaTopologyStripBefore(i, first, last, closed, reach), 0u).xyz,
                 at.xyz, topology_point(LiberaTopologyStripAfter(i, first, last, closed, reach), 0u).xyz, chord);
@@ -100,6 +103,7 @@ void vertex() {
                     topology_point(link.z, 0u).xyz, topology_point(link.w, 0u).xyz, t);
                 side = LiberaTopologyStripHold(side, tangent, reference, (sim_to_world * vec4(guide, 0.0)).xyz, plane);
             }
+            if (slanted) side = LiberaTopologyStripGiven((sim_to_world * vec4(given, 0.0)).xyz, tangent, plane);
             float half_width = 0.5 * at.w * topology_width_to_host;
             // #412: in a tight bend the corner stops at the line across the strip at a neighbouring point.
             vec3 across = right != 0u ? side : -side;
@@ -116,6 +120,7 @@ void vertex() {
                 topology_point(LiberaTopologyStripBefore(next, first, last, closed, next_reach), 0u).xyz, at.xyz - next_at, !closed && next == last);
             float held = LiberaTopologyStripHeld(half_width, across, along, (sim_to_world * vec4(at.xyz - back_at, 0.0)).xyz, (sim_to_world * vec4(back_away, 0.0)).xyz);
             held = LiberaTopologyStripHeld(held, across, along, (sim_to_world * vec4(at.xyz - next_at, 0.0)).xyz, (sim_to_world * vec4(next_away, 0.0)).xyz);
+            if (slanted) held = half_width; // the author's own edge
             vec3 corner = host + side * (right != 0u ? held : -held);
             vec4 projected = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(corner, 1.0));
             if (all(lessThan(abs(projected), vec4(3.0e38))) && all(lessThan(abs(color), vec4(3.0e38)))) {

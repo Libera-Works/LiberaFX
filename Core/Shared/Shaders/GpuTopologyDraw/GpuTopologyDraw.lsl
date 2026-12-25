@@ -40,7 +40,10 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     // #128: a Render Graph Normal (GpuTopologyRender) twists the strip there: side = tangent x normal.
     float3 normal = LiberaTopologyStripUnpackNormal(asuint(strip.y));
     bool twisted = length(normal) > 0.000001;
-    uint curvePieces = twisted ? 1u : LIBERA_CONST(CurvePieces); // GpuTopologyRender settled the side of a twisted point
+    // #494: a Width Direction is the side itself.
+    float3 given = LiberaTopologyStripUnpackWidth(asuint(strip.y));
+    bool slanted = length(given) > 0.000001;
+    uint curvePieces = twisted || slanted ? 1u : LIBERA_CONST(CurvePieces); // GpuTopologyRender settled the side of a twisted point
     uint reach = LiberaTopologyStripReach(i, first, curvePieces);
     float3 direction = LiberaTopologyStripDirection(LiberaTopologyDrawPosition(LiberaTopologyStripBefore(i, first, last, closed, reach)),
         at.xyz, LiberaTopologyDrawPosition(LiberaTopologyStripAfter(i, first, last, closed, reach)), chord);
@@ -63,6 +66,7 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
             LiberaTopologyDrawPosition(link.z), LiberaTopologyDrawPosition(link.w), t);
         side = LiberaTopologyStripHold(side, tangent, reference, LIBERA_TRANSFORM(SimToHost, float4(guide, 0.0)).xyz, plane);
     }
+    if (slanted) side = LiberaTopologyStripGiven(LIBERA_TRANSFORM(SimToHost, float4(given, 0.0)).xyz, tangent, plane);
     float halfWidth = 0.5 * at.w * LIBERA_CONST(WidthToHost);
     // #412: in a tight bend the corner stops at the line across the strip at a neighbouring point.
     float3 across = right != 0u ? side : -side;
@@ -79,6 +83,7 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
         LiberaTopologyDrawPosition(LiberaTopologyStripBefore(next, first, last, closed, nextReach)), at.xyz - nextAt, !closed && next == last);
     float held = LiberaTopologyStripHeld(halfWidth, across, along, LIBERA_TRANSFORM(SimToHost, float4(at.xyz - backAt, 0.0)).xyz, LIBERA_TRANSFORM(SimToHost, float4(backAway, 0.0)).xyz);
     held = LiberaTopologyStripHeld(held, across, along, LIBERA_TRANSFORM(SimToHost, float4(at.xyz - nextAt, 0.0)).xyz, LIBERA_TRANSFORM(SimToHost, float4(nextAway, 0.0)).xyz);
+    if (slanted) held = halfWidth; // the author's own edge
     float3 corner3 = host + side * (right != 0u ? held : -held);
     float4 projected = LIBERA_TRANSFORM(ViewProjection, float4(corner3, 1.0));
     if (!(isfinite(projected.x) && isfinite(projected.y) && isfinite(projected.z) && isfinite(projected.w)) ||

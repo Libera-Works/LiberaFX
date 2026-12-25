@@ -163,7 +163,7 @@ auto prepareTopologyViewVariants(RenderingDevice& device, const GpuTopologyPipel
         // Its own Render Graph registers and outputs: the device may run its passes beside the ribbon's own.
         variant.renderRegisters = device.storage_buffer_create(
             static_cast<std::uint32_t>(std::uint64_t{topology.pointCapacity} * draw.renderRegisters * 4u));
-        variant.renderOutputs = device.storage_buffer_create(static_cast<std::uint32_t>(std::uint64_t{topology.pointCapacity} * 12u * 4u));
+        variant.renderOutputs = device.storage_buffer_create(static_cast<std::uint32_t>(std::uint64_t{topology.pointCapacity} * draw.renderStride * 4u));
         if (!variant.points.is_valid() || !variant.output.is_valid() || !variant.renderRegisters.is_valid() ||
             !variant.renderOutputs.is_valid())
             return false;

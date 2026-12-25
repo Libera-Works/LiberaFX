@@ -571,6 +571,33 @@ vec3 LiberaTopologyStripUnpackNormal(uint bits)
     return LiberaTopologyStripUnpackDirection(bits);
 }
 
+// #494: a point with a Render Graph Width Direction holds it in the same lanes as a float in [0.5, 1).
+uint LiberaTopologyStripPackWidth(vec3 direction)
+{
+    uint bits = LiberaTopologyStripPackNormal(direction);
+    return bits == 0u ? 0u : (1056964608u | (bits & 8388607u));
+}
+
+vec3 LiberaTopologyStripUnpackWidth(uint bits)
+{
+    if ((bits >> 23u) != 126u) return vec3(0.0, 0.0, 0.0);
+    return LiberaTopologyStripUnpackDirection(bits);
+}
+
+// Whether the Render Graph settled the point's side: a Normal or a Width Direction.
+bool LiberaTopologyStripSettled(uint bits)
+{
+    return LiberaTopologyStripHasNormal(bits) || (bits >> 23u) == 126u;
+}
+
+// #494: the side at a point with a Width Direction (given, host space; not zero): the direction itself, with the author's sign.
+// Plane 1 of a cross ribbon is turned a quarter about the tangent, as LiberaTopologyStripSide does.
+vec3 LiberaTopologyStripGiven(vec3 given, vec3 tangent, uint plane)
+{
+    vec3 side = LiberaTopologyStripSafeNormal(given, vec3(0.0, 0.0, 1.0));
+    return plane == 1u ? LiberaTopologyStripSafeNormal(cross(tangent, side), side) : side;
+}
+
 vec3 LiberaTopologyStripUnpackSpare(uint bits)
 {
     if ((bits >> 23u) != 128u) return vec3(0.0, 0.0, 0.0);
@@ -603,11 +630,11 @@ vec3 LiberaRibbonSpareTangent(uint i, uint first, uint last, bool closed, uint r
     return LiberaTopologyStripSafeNormal(direction, vec3(0.0, 0.0, 0.0));
 }
 
-// A point with a Render Graph Normal keeps it: its side is already settled.
+// A point with a Render Graph Normal or Width Direction keeps it: its side is already settled.
 void LiberaRibbonSpareStore(uint i, vec3 spare)
 {
     vec4 strip = _Points[i * 3u + 2u];
-    if (LiberaTopologyStripHasNormal(asuint(strip.y))) return;
+    if (LiberaTopologyStripSettled(asuint(strip.y))) return;
     _Points[i * 3u + 2u]=vec4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w);
 }
 
@@ -668,7 +695,8 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
 LiberaParticle LiberaTopologyPlace(LiberaParticle p)
 {
-    vec4 position = vec4(LiberaParticleGetPosition(p), 1.0);
+)LFX"
+R"LFX(    vec4 position = vec4(LiberaParticleGetPosition(p), 1.0);
     vec4 velocity = vec4(LiberaParticleGetVelocity(p), 0.0);
     LiberaParticleSetPosition(p, vec3(dot(_PointRows[0u], position), dot(_PointRows[1u], position),
         dot(_PointRows[2u], position)));
@@ -710,8 +738,7 @@ bool LiberaTopologyFinite3(vec3 v)
 
 bool LiberaTopologyAlive(uint slot)
 {
-)LFX"
-R"LFX(    if (slot >= pc.Capacity) return false;
+    if (slot >= pc.Capacity) return false;
     LiberaParticle p = LiberaTopologyLoad(slot);
     vec4 color = LiberaParticleGetColor(p);
     float size = LiberaParticleGetSize(p).x;
@@ -991,7 +1018,8 @@ float LiberaTopologyInfluence(float reach)
     return falloff == 1u ? t : t * t * (3.0 - 2.0 * t);
 }
 
-// One two-point strip: the tail (a) at along 1, the head (b) at along 0.
+)LFX"
+R"LFX(// One two-point strip: the tail (a) at along 1, the head (b) at along 0.
 void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
 {
     float span = distance(a.position, b.position);
@@ -1013,8 +1041,7 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
         _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + 1u));
-)LFX"
-R"LFX(        LiberaTopologyStoreValues(first + k, strand.source, strand.recorded);
+        LiberaTopologyStoreValues(first + k, strand.source, strand.recorded);
     }
     if (segment < pc.SegmentCapacity) _Segments[segment]=first;
 }
@@ -1263,7 +1290,8 @@ void BuildMain(uvec3 id)
         }
         float along = LiberaRibbonTail(travelled, openLength, 1.0 - float(k) / float(count - 1u));
         float u = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, float(k) / float(stored - 1u));
-        if (rule == 6u)
+)LFX"
+R"LFX(        if (rule == 6u)
         {
             // Sequential: red (oldest, the tail) -> green -> blue (newest).
             float t = float(k) / float(count - 1u);
@@ -1282,8 +1310,7 @@ void BuildMain(uvec3 id)
     if (LiberaTopologyMode(15u, 1u) == 0u) LiberaRibbonStoreSpares(first, first + stored - 1u, closed, 1u);
 }
 
-)LFX"
-R"LFX(// Neighbour rules: each live particle's MaxNeighbors nearest within the radius (ties by slot).
+// Neighbour rules: each live particle's MaxNeighbors nearest within the radius (ties by slot).
 void NeighborsMain(uvec3 id)
 {
     uint slot = id.x;
@@ -1991,6 +2018,33 @@ vec3 LiberaTopologyStripUnpackNormal(uint bits)
     return LiberaTopologyStripUnpackDirection(bits);
 }
 
+// #494: a point with a Render Graph Width Direction holds it in the same lanes as a float in [0.5, 1).
+uint LiberaTopologyStripPackWidth(vec3 direction)
+{
+    uint bits = LiberaTopologyStripPackNormal(direction);
+    return bits == 0u ? 0u : (1056964608u | (bits & 8388607u));
+}
+
+vec3 LiberaTopologyStripUnpackWidth(uint bits)
+{
+    if ((bits >> 23u) != 126u) return vec3(0.0, 0.0, 0.0);
+    return LiberaTopologyStripUnpackDirection(bits);
+}
+
+// Whether the Render Graph settled the point's side: a Normal or a Width Direction.
+bool LiberaTopologyStripSettled(uint bits)
+{
+    return LiberaTopologyStripHasNormal(bits) || (bits >> 23u) == 126u;
+}
+
+// #494: the side at a point with a Width Direction (given, host space; not zero): the direction itself, with the author's sign.
+// Plane 1 of a cross ribbon is turned a quarter about the tangent, as LiberaTopologyStripSide does.
+vec3 LiberaTopologyStripGiven(vec3 given, vec3 tangent, uint plane)
+{
+    vec3 side = LiberaTopologyStripSafeNormal(given, vec3(0.0, 0.0, 1.0));
+    return plane == 1u ? LiberaTopologyStripSafeNormal(cross(tangent, side), side) : side;
+}
+
 vec3 LiberaTopologyStripUnpackSpare(uint bits)
 {
     if ((bits >> 23u) != 128u) return vec3(0.0, 0.0, 0.0);
@@ -2023,11 +2077,11 @@ vec3 LiberaRibbonSpareTangent(uint i, uint first, uint last, bool closed, uint r
     return LiberaTopologyStripSafeNormal(direction, vec3(0.0, 0.0, 0.0));
 }
 
-// A point with a Render Graph Normal keeps it: its side is already settled.
+// A point with a Render Graph Normal or Width Direction keeps it: its side is already settled.
 void LiberaRibbonSpareStore(uint i, vec3 spare)
 {
     vec4 strip = _Points[i * 3u + 2u];
-    if (LiberaTopologyStripHasNormal(asuint(strip.y))) return;
+    if (LiberaTopologyStripSettled(asuint(strip.y))) return;
     _Points[i * 3u + 2u]=vec4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w);
 }
 
@@ -2088,7 +2142,8 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
 LiberaParticle LiberaTopologyPlace(LiberaParticle p)
 {
-    vec4 position = vec4(LiberaParticleGetPosition(p), 1.0);
+)LFX"
+R"LFX(    vec4 position = vec4(LiberaParticleGetPosition(p), 1.0);
     vec4 velocity = vec4(LiberaParticleGetVelocity(p), 0.0);
     LiberaParticleSetPosition(p, vec3(dot(_PointRows[0u], position), dot(_PointRows[1u], position),
         dot(_PointRows[2u], position)));
@@ -2130,8 +2185,7 @@ bool LiberaTopologyFinite3(vec3 v)
 
 bool LiberaTopologyAlive(uint slot)
 {
-)LFX"
-R"LFX(    if (slot >= pc.Capacity) return false;
+    if (slot >= pc.Capacity) return false;
     LiberaParticle p = LiberaTopologyLoad(slot);
     vec4 color = LiberaParticleGetColor(p);
     float size = LiberaParticleGetSize(p).x;
@@ -2411,7 +2465,8 @@ float LiberaTopologyInfluence(float reach)
     return falloff == 1u ? t : t * t * (3.0 - 2.0 * t);
 }
 
-// One two-point strip: the tail (a) at along 1, the head (b) at along 0.
+)LFX"
+R"LFX(// One two-point strip: the tail (a) at along 1, the head (b) at along 0.
 void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
 {
     float span = distance(a.position, b.position);
@@ -2433,8 +2488,7 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
         _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + 1u));
-)LFX"
-R"LFX(        LiberaTopologyStoreValues(first + k, strand.source, strand.recorded);
+        LiberaTopologyStoreValues(first + k, strand.source, strand.recorded);
     }
     if (segment < pc.SegmentCapacity) _Segments[segment]=first;
 }
@@ -2683,7 +2737,8 @@ void BuildMain(uvec3 id)
         }
         float along = LiberaRibbonTail(travelled, openLength, 1.0 - float(k) / float(count - 1u));
         float u = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, float(k) / float(stored - 1u));
-        if (rule == 6u)
+)LFX"
+R"LFX(        if (rule == 6u)
         {
             // Sequential: red (oldest, the tail) -> green -> blue (newest).
             float t = float(k) / float(count - 1u);
@@ -2702,8 +2757,7 @@ void BuildMain(uvec3 id)
     if (LiberaTopologyMode(15u, 1u) == 0u) LiberaRibbonStoreSpares(first, first + stored - 1u, closed, 1u);
 }
 
-)LFX"
-R"LFX(// Neighbour rules: each live particle's MaxNeighbors nearest within the radius (ties by slot).
+// Neighbour rules: each live particle's MaxNeighbors nearest within the radius (ties by slot).
 void NeighborsMain(uvec3 id)
 {
     uint slot = id.x;
@@ -3411,6 +3465,33 @@ vec3 LiberaTopologyStripUnpackNormal(uint bits)
     return LiberaTopologyStripUnpackDirection(bits);
 }
 
+// #494: a point with a Render Graph Width Direction holds it in the same lanes as a float in [0.5, 1).
+uint LiberaTopologyStripPackWidth(vec3 direction)
+{
+    uint bits = LiberaTopologyStripPackNormal(direction);
+    return bits == 0u ? 0u : (1056964608u | (bits & 8388607u));
+}
+
+vec3 LiberaTopologyStripUnpackWidth(uint bits)
+{
+    if ((bits >> 23u) != 126u) return vec3(0.0, 0.0, 0.0);
+    return LiberaTopologyStripUnpackDirection(bits);
+}
+
+// Whether the Render Graph settled the point's side: a Normal or a Width Direction.
+bool LiberaTopologyStripSettled(uint bits)
+{
+    return LiberaTopologyStripHasNormal(bits) || (bits >> 23u) == 126u;
+}
+
+// #494: the side at a point with a Width Direction (given, host space; not zero): the direction itself, with the author's sign.
+// Plane 1 of a cross ribbon is turned a quarter about the tangent, as LiberaTopologyStripSide does.
+vec3 LiberaTopologyStripGiven(vec3 given, vec3 tangent, uint plane)
+{
+    vec3 side = LiberaTopologyStripSafeNormal(given, vec3(0.0, 0.0, 1.0));
+    return plane == 1u ? LiberaTopologyStripSafeNormal(cross(tangent, side), side) : side;
+}
+
 vec3 LiberaTopologyStripUnpackSpare(uint bits)
 {
     if ((bits >> 23u) != 128u) return vec3(0.0, 0.0, 0.0);
@@ -3443,11 +3524,11 @@ vec3 LiberaRibbonSpareTangent(uint i, uint first, uint last, bool closed, uint r
     return LiberaTopologyStripSafeNormal(direction, vec3(0.0, 0.0, 0.0));
 }
 
-// A point with a Render Graph Normal keeps it: its side is already settled.
+// A point with a Render Graph Normal or Width Direction keeps it: its side is already settled.
 void LiberaRibbonSpareStore(uint i, vec3 spare)
 {
     vec4 strip = _Points[i * 3u + 2u];
-    if (LiberaTopologyStripHasNormal(asuint(strip.y))) return;
+    if (LiberaTopologyStripSettled(asuint(strip.y))) return;
     _Points[i * 3u + 2u]=vec4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w);
 }
 
@@ -3508,7 +3589,8 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
 LiberaParticle LiberaTopologyPlace(LiberaParticle p)
 {
-    vec4 position = vec4(LiberaParticleGetPosition(p), 1.0);
+)LFX"
+R"LFX(    vec4 position = vec4(LiberaParticleGetPosition(p), 1.0);
     vec4 velocity = vec4(LiberaParticleGetVelocity(p), 0.0);
     LiberaParticleSetPosition(p, vec3(dot(_PointRows[0u], position), dot(_PointRows[1u], position),
         dot(_PointRows[2u], position)));
@@ -3550,8 +3632,7 @@ bool LiberaTopologyFinite3(vec3 v)
 
 bool LiberaTopologyAlive(uint slot)
 {
-)LFX"
-R"LFX(    if (slot >= pc.Capacity) return false;
+    if (slot >= pc.Capacity) return false;
     LiberaParticle p = LiberaTopologyLoad(slot);
     vec4 color = LiberaParticleGetColor(p);
     float size = LiberaParticleGetSize(p).x;
@@ -3831,7 +3912,8 @@ float LiberaTopologyInfluence(float reach)
     return falloff == 1u ? t : t * t * (3.0 - 2.0 * t);
 }
 
-// One two-point strip: the tail (a) at along 1, the head (b) at along 0.
+)LFX"
+R"LFX(// One two-point strip: the tail (a) at along 1, the head (b) at along 0.
 void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
 {
     float span = distance(a.position, b.position);
@@ -3853,8 +3935,7 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
         _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + 1u));
-)LFX"
-R"LFX(        LiberaTopologyStoreValues(first + k, strand.source, strand.recorded);
+        LiberaTopologyStoreValues(first + k, strand.source, strand.recorded);
     }
     if (segment < pc.SegmentCapacity) _Segments[segment]=first;
 }
@@ -4103,7 +4184,8 @@ void BuildMain(uvec3 id)
         }
         float along = LiberaRibbonTail(travelled, openLength, 1.0 - float(k) / float(count - 1u));
         float u = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, float(k) / float(stored - 1u));
-        if (rule == 6u)
+)LFX"
+R"LFX(        if (rule == 6u)
         {
             // Sequential: red (oldest, the tail) -> green -> blue (newest).
             float t = float(k) / float(count - 1u);
@@ -4122,8 +4204,7 @@ void BuildMain(uvec3 id)
     if (LiberaTopologyMode(15u, 1u) == 0u) LiberaRibbonStoreSpares(first, first + stored - 1u, closed, 1u);
 }
 
-)LFX"
-R"LFX(// Neighbour rules: each live particle's MaxNeighbors nearest within the radius (ties by slot).
+// Neighbour rules: each live particle's MaxNeighbors nearest within the radius (ties by slot).
 void NeighborsMain(uvec3 id)
 {
     uint slot = id.x;
@@ -4831,6 +4912,33 @@ vec3 LiberaTopologyStripUnpackNormal(uint bits)
     return LiberaTopologyStripUnpackDirection(bits);
 }
 
+// #494: a point with a Render Graph Width Direction holds it in the same lanes as a float in [0.5, 1).
+uint LiberaTopologyStripPackWidth(vec3 direction)
+{
+    uint bits = LiberaTopologyStripPackNormal(direction);
+    return bits == 0u ? 0u : (1056964608u | (bits & 8388607u));
+}
+
+vec3 LiberaTopologyStripUnpackWidth(uint bits)
+{
+    if ((bits >> 23u) != 126u) return vec3(0.0, 0.0, 0.0);
+    return LiberaTopologyStripUnpackDirection(bits);
+}
+
+// Whether the Render Graph settled the point's side: a Normal or a Width Direction.
+bool LiberaTopologyStripSettled(uint bits)
+{
+    return LiberaTopologyStripHasNormal(bits) || (bits >> 23u) == 126u;
+}
+
+// #494: the side at a point with a Width Direction (given, host space; not zero): the direction itself, with the author's sign.
+// Plane 1 of a cross ribbon is turned a quarter about the tangent, as LiberaTopologyStripSide does.
+vec3 LiberaTopologyStripGiven(vec3 given, vec3 tangent, uint plane)
+{
+    vec3 side = LiberaTopologyStripSafeNormal(given, vec3(0.0, 0.0, 1.0));
+    return plane == 1u ? LiberaTopologyStripSafeNormal(cross(tangent, side), side) : side;
+}
+
 vec3 LiberaTopologyStripUnpackSpare(uint bits)
 {
     if ((bits >> 23u) != 128u) return vec3(0.0, 0.0, 0.0);
@@ -4863,11 +4971,11 @@ vec3 LiberaRibbonSpareTangent(uint i, uint first, uint last, bool closed, uint r
     return LiberaTopologyStripSafeNormal(direction, vec3(0.0, 0.0, 0.0));
 }
 
-// A point with a Render Graph Normal keeps it: its side is already settled.
+// A point with a Render Graph Normal or Width Direction keeps it: its side is already settled.
 void LiberaRibbonSpareStore(uint i, vec3 spare)
 {
     vec4 strip = _Points[i * 3u + 2u];
-    if (LiberaTopologyStripHasNormal(asuint(strip.y))) return;
+    if (LiberaTopologyStripSettled(asuint(strip.y))) return;
     _Points[i * 3u + 2u]=vec4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w);
 }
 
@@ -4928,7 +5036,8 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
 LiberaParticle LiberaTopologyPlace(LiberaParticle p)
 {
-    vec4 position = vec4(LiberaParticleGetPosition(p), 1.0);
+)LFX"
+R"LFX(    vec4 position = vec4(LiberaParticleGetPosition(p), 1.0);
     vec4 velocity = vec4(LiberaParticleGetVelocity(p), 0.0);
     LiberaParticleSetPosition(p, vec3(dot(_PointRows[0u], position), dot(_PointRows[1u], position),
         dot(_PointRows[2u], position)));
@@ -4970,8 +5079,7 @@ bool LiberaTopologyFinite3(vec3 v)
 
 bool LiberaTopologyAlive(uint slot)
 {
-)LFX"
-R"LFX(    if (slot >= pc.Capacity) return false;
+    if (slot >= pc.Capacity) return false;
     LiberaParticle p = LiberaTopologyLoad(slot);
     vec4 color = LiberaParticleGetColor(p);
     float size = LiberaParticleGetSize(p).x;
@@ -5251,7 +5359,8 @@ float LiberaTopologyInfluence(float reach)
     return falloff == 1u ? t : t * t * (3.0 - 2.0 * t);
 }
 
-// One two-point strip: the tail (a) at along 1, the head (b) at along 0.
+)LFX"
+R"LFX(// One two-point strip: the tail (a) at along 1, the head (b) at along 0.
 void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
 {
     float span = distance(a.position, b.position);
@@ -5273,8 +5382,7 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
         _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + 1u));
-)LFX"
-R"LFX(        LiberaTopologyStoreValues(first + k, strand.source, strand.recorded);
+        LiberaTopologyStoreValues(first + k, strand.source, strand.recorded);
     }
     if (segment < pc.SegmentCapacity) _Segments[segment]=first;
 }
@@ -5523,7 +5631,8 @@ void BuildMain(uvec3 id)
         }
         float along = LiberaRibbonTail(travelled, openLength, 1.0 - float(k) / float(count - 1u));
         float u = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, float(k) / float(stored - 1u));
-        if (rule == 6u)
+)LFX"
+R"LFX(        if (rule == 6u)
         {
             // Sequential: red (oldest, the tail) -> green -> blue (newest).
             float t = float(k) / float(count - 1u);
@@ -5542,8 +5651,7 @@ void BuildMain(uvec3 id)
     if (LiberaTopologyMode(15u, 1u) == 0u) LiberaRibbonStoreSpares(first, first + stored - 1u, closed, 1u);
 }
 
-)LFX"
-R"LFX(// Neighbour rules: each live particle's MaxNeighbors nearest within the radius (ties by slot).
+// Neighbour rules: each live particle's MaxNeighbors nearest within the radius (ties by slot).
 void NeighborsMain(uvec3 id)
 {
     uint slot = id.x;
@@ -6251,6 +6359,33 @@ vec3 LiberaTopologyStripUnpackNormal(uint bits)
     return LiberaTopologyStripUnpackDirection(bits);
 }
 
+// #494: a point with a Render Graph Width Direction holds it in the same lanes as a float in [0.5, 1).
+uint LiberaTopologyStripPackWidth(vec3 direction)
+{
+    uint bits = LiberaTopologyStripPackNormal(direction);
+    return bits == 0u ? 0u : (1056964608u | (bits & 8388607u));
+}
+
+vec3 LiberaTopologyStripUnpackWidth(uint bits)
+{
+    if ((bits >> 23u) != 126u) return vec3(0.0, 0.0, 0.0);
+    return LiberaTopologyStripUnpackDirection(bits);
+}
+
+// Whether the Render Graph settled the point's side: a Normal or a Width Direction.
+bool LiberaTopologyStripSettled(uint bits)
+{
+    return LiberaTopologyStripHasNormal(bits) || (bits >> 23u) == 126u;
+}
+
+// #494: the side at a point with a Width Direction (given, host space; not zero): the direction itself, with the author's sign.
+// Plane 1 of a cross ribbon is turned a quarter about the tangent, as LiberaTopologyStripSide does.
+vec3 LiberaTopologyStripGiven(vec3 given, vec3 tangent, uint plane)
+{
+    vec3 side = LiberaTopologyStripSafeNormal(given, vec3(0.0, 0.0, 1.0));
+    return plane == 1u ? LiberaTopologyStripSafeNormal(cross(tangent, side), side) : side;
+}
+
 vec3 LiberaTopologyStripUnpackSpare(uint bits)
 {
     if ((bits >> 23u) != 128u) return vec3(0.0, 0.0, 0.0);
@@ -6283,11 +6418,11 @@ vec3 LiberaRibbonSpareTangent(uint i, uint first, uint last, bool closed, uint r
     return LiberaTopologyStripSafeNormal(direction, vec3(0.0, 0.0, 0.0));
 }
 
-// A point with a Render Graph Normal keeps it: its side is already settled.
+// A point with a Render Graph Normal or Width Direction keeps it: its side is already settled.
 void LiberaRibbonSpareStore(uint i, vec3 spare)
 {
     vec4 strip = _Points[i * 3u + 2u];
-    if (LiberaTopologyStripHasNormal(asuint(strip.y))) return;
+    if (LiberaTopologyStripSettled(asuint(strip.y))) return;
     _Points[i * 3u + 2u]=vec4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w);
 }
 
@@ -6348,7 +6483,8 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
 LiberaParticle LiberaTopologyPlace(LiberaParticle p)
 {
-    vec4 position = vec4(LiberaParticleGetPosition(p), 1.0);
+)LFX"
+R"LFX(    vec4 position = vec4(LiberaParticleGetPosition(p), 1.0);
     vec4 velocity = vec4(LiberaParticleGetVelocity(p), 0.0);
     LiberaParticleSetPosition(p, vec3(dot(_PointRows[0u], position), dot(_PointRows[1u], position),
         dot(_PointRows[2u], position)));
@@ -6390,8 +6526,7 @@ bool LiberaTopologyFinite3(vec3 v)
 
 bool LiberaTopologyAlive(uint slot)
 {
-)LFX"
-R"LFX(    if (slot >= pc.Capacity) return false;
+    if (slot >= pc.Capacity) return false;
     LiberaParticle p = LiberaTopologyLoad(slot);
     vec4 color = LiberaParticleGetColor(p);
     float size = LiberaParticleGetSize(p).x;
@@ -6671,7 +6806,8 @@ float LiberaTopologyInfluence(float reach)
     return falloff == 1u ? t : t * t * (3.0 - 2.0 * t);
 }
 
-// One two-point strip: the tail (a) at along 1, the head (b) at along 0.
+)LFX"
+R"LFX(// One two-point strip: the tail (a) at along 1, the head (b) at along 0.
 void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
 {
     float span = distance(a.position, b.position);
@@ -6693,8 +6829,7 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
         _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + 1u));
-)LFX"
-R"LFX(        LiberaTopologyStoreValues(first + k, strand.source, strand.recorded);
+        LiberaTopologyStoreValues(first + k, strand.source, strand.recorded);
     }
     if (segment < pc.SegmentCapacity) _Segments[segment]=first;
 }
@@ -6943,7 +7078,8 @@ void BuildMain(uvec3 id)
         }
         float along = LiberaRibbonTail(travelled, openLength, 1.0 - float(k) / float(count - 1u));
         float u = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, float(k) / float(stored - 1u));
-        if (rule == 6u)
+)LFX"
+R"LFX(        if (rule == 6u)
         {
             // Sequential: red (oldest, the tail) -> green -> blue (newest).
             float t = float(k) / float(count - 1u);
@@ -6962,8 +7098,7 @@ void BuildMain(uvec3 id)
     if (LiberaTopologyMode(15u, 1u) == 0u) LiberaRibbonStoreSpares(first, first + stored - 1u, closed, 1u);
 }
 
-)LFX"
-R"LFX(// Neighbour rules: each live particle's MaxNeighbors nearest within the radius (ties by slot).
+// Neighbour rules: each live particle's MaxNeighbors nearest within the radius (ties by slot).
 void NeighborsMain(uvec3 id)
 {
     uint slot = id.x;
@@ -7671,6 +7806,33 @@ vec3 LiberaTopologyStripUnpackNormal(uint bits)
     return LiberaTopologyStripUnpackDirection(bits);
 }
 
+// #494: a point with a Render Graph Width Direction holds it in the same lanes as a float in [0.5, 1).
+uint LiberaTopologyStripPackWidth(vec3 direction)
+{
+    uint bits = LiberaTopologyStripPackNormal(direction);
+    return bits == 0u ? 0u : (1056964608u | (bits & 8388607u));
+}
+
+vec3 LiberaTopologyStripUnpackWidth(uint bits)
+{
+    if ((bits >> 23u) != 126u) return vec3(0.0, 0.0, 0.0);
+    return LiberaTopologyStripUnpackDirection(bits);
+}
+
+// Whether the Render Graph settled the point's side: a Normal or a Width Direction.
+bool LiberaTopologyStripSettled(uint bits)
+{
+    return LiberaTopologyStripHasNormal(bits) || (bits >> 23u) == 126u;
+}
+
+// #494: the side at a point with a Width Direction (given, host space; not zero): the direction itself, with the author's sign.
+// Plane 1 of a cross ribbon is turned a quarter about the tangent, as LiberaTopologyStripSide does.
+vec3 LiberaTopologyStripGiven(vec3 given, vec3 tangent, uint plane)
+{
+    vec3 side = LiberaTopologyStripSafeNormal(given, vec3(0.0, 0.0, 1.0));
+    return plane == 1u ? LiberaTopologyStripSafeNormal(cross(tangent, side), side) : side;
+}
+
 vec3 LiberaTopologyStripUnpackSpare(uint bits)
 {
     if ((bits >> 23u) != 128u) return vec3(0.0, 0.0, 0.0);
@@ -7703,11 +7865,11 @@ vec3 LiberaRibbonSpareTangent(uint i, uint first, uint last, bool closed, uint r
     return LiberaTopologyStripSafeNormal(direction, vec3(0.0, 0.0, 0.0));
 }
 
-// A point with a Render Graph Normal keeps it: its side is already settled.
+// A point with a Render Graph Normal or Width Direction keeps it: its side is already settled.
 void LiberaRibbonSpareStore(uint i, vec3 spare)
 {
     vec4 strip = _Points[i * 3u + 2u];
-    if (LiberaTopologyStripHasNormal(asuint(strip.y))) return;
+    if (LiberaTopologyStripSettled(asuint(strip.y))) return;
     _Points[i * 3u + 2u]=vec4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w);
 }
 
@@ -7768,7 +7930,8 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
 LiberaParticle LiberaTopologyPlace(LiberaParticle p)
 {
-    vec4 position = vec4(LiberaParticleGetPosition(p), 1.0);
+)LFX"
+R"LFX(    vec4 position = vec4(LiberaParticleGetPosition(p), 1.0);
     vec4 velocity = vec4(LiberaParticleGetVelocity(p), 0.0);
     LiberaParticleSetPosition(p, vec3(dot(_PointRows[0u], position), dot(_PointRows[1u], position),
         dot(_PointRows[2u], position)));
@@ -7810,8 +7973,7 @@ bool LiberaTopologyFinite3(vec3 v)
 
 bool LiberaTopologyAlive(uint slot)
 {
-)LFX"
-R"LFX(    if (slot >= pc.Capacity) return false;
+    if (slot >= pc.Capacity) return false;
     LiberaParticle p = LiberaTopologyLoad(slot);
     vec4 color = LiberaParticleGetColor(p);
     float size = LiberaParticleGetSize(p).x;
@@ -8091,7 +8253,8 @@ float LiberaTopologyInfluence(float reach)
     return falloff == 1u ? t : t * t * (3.0 - 2.0 * t);
 }
 
-// One two-point strip: the tail (a) at along 1, the head (b) at along 0.
+)LFX"
+R"LFX(// One two-point strip: the tail (a) at along 1, the head (b) at along 0.
 void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
 {
     float span = distance(a.position, b.position);
@@ -8113,8 +8276,7 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
         _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + 1u));
-)LFX"
-R"LFX(        LiberaTopologyStoreValues(first + k, strand.source, strand.recorded);
+        LiberaTopologyStoreValues(first + k, strand.source, strand.recorded);
     }
     if (segment < pc.SegmentCapacity) _Segments[segment]=first;
 }
@@ -8363,7 +8525,8 @@ void BuildMain(uvec3 id)
         }
         float along = LiberaRibbonTail(travelled, openLength, 1.0 - float(k) / float(count - 1u));
         float u = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, float(k) / float(stored - 1u));
-        if (rule == 6u)
+)LFX"
+R"LFX(        if (rule == 6u)
         {
             // Sequential: red (oldest, the tail) -> green -> blue (newest).
             float t = float(k) / float(count - 1u);
@@ -8382,8 +8545,7 @@ void BuildMain(uvec3 id)
     if (LiberaTopologyMode(15u, 1u) == 0u) LiberaRibbonStoreSpares(first, first + stored - 1u, closed, 1u);
 }
 
-)LFX"
-R"LFX(// Neighbour rules: each live particle's MaxNeighbors nearest within the radius (ties by slot).
+// Neighbour rules: each live particle's MaxNeighbors nearest within the radius (ties by slot).
 void NeighborsMain(uvec3 id)
 {
     uint slot = id.x;

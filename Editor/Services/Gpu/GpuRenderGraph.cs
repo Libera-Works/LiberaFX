@@ -260,7 +260,7 @@ public static partial class GpuRenderGraph
 
     /// <summary>
     /// #128: a Ribbon renderer of GPU particles with its own Render Graph. The Ribbon contract (Position, Width = Size X,
-    /// Color, Normal) is evaluated per built strip point by GpuTopologyRender: a point is a particle with Position, Size
+    /// Color, Normal, an optional Width Direction) is evaluated per built strip point by GpuTopologyRender: a point is a particle with Position, Size
     /// (width, width) and Color in effect world, Tangent its strip direction (render uniform 24), the identity draw rows
     /// and the frame's view. Every node must be usable in a GPU Render Graph (also for a CPU card whose ◆ topology is
     /// built by GPU particles).
@@ -273,8 +273,10 @@ public static partial class GpuRenderGraph
                 $"Ribbon renderer '{ribbon.Name}' draws GPU particles: {NodeAvailability.Describe(problem)} Node {problem.Node.Id:D}.",
                 problem.Node.Id, problem.Path);
         var lowered = RenderGraphCompilation.Lower(ribbon, requireUsable: false);
-        if (lowered.Stride != GpuRenderKernel.RibbonStride || GpuRenderKernel.RibbonOutputs.Any(slot =>
-                lowered.Outputs.SingleOrDefault(output => output.Id == slot.Id) is not { } output || output.Offset != slot.Offset || output.Width != slot.Width))
+        var slanted = lowered.Outputs.Any(output => output.Id == "widthDirection");
+        if (lowered.Stride != (slanted ? GpuRenderKernel.SlantedRibbonStride : GpuRenderKernel.RibbonStride) ||
+            !lowered.Outputs.Select(output => (output.Id, output.Offset, output.Width))
+                .SequenceEqual(slanted ? GpuRenderKernel.SlantedRibbonOutputs : GpuRenderKernel.RibbonOutputs))
             throw new InvalidDataException($"Ribbon renderer '{ribbon.Name}': the Ribbon output row does not match the GPU ribbon layout.");
         var kernel = new GpuRenderKernelBuilder(ribbon, ribbon: true).Build(lowered);
         var compiled = GpuRenderKernel.Compile(kernel, ParticleAbi.Attributes, ribbon: true);

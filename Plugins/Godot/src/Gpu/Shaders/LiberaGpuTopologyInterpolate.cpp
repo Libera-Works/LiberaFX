@@ -339,6 +339,33 @@ vec3 LiberaTopologyStripUnpackNormal(uint bits)
     return LiberaTopologyStripUnpackDirection(bits);
 }
 
+// #494: a point with a Render Graph Width Direction holds it in the same lanes as a float in [0.5, 1).
+uint LiberaTopologyStripPackWidth(vec3 direction)
+{
+    uint bits = LiberaTopologyStripPackNormal(direction);
+    return bits == 0u ? 0u : (1056964608u | (bits & 8388607u));
+}
+
+vec3 LiberaTopologyStripUnpackWidth(uint bits)
+{
+    if ((bits >> 23u) != 126u) return vec3(0.0, 0.0, 0.0);
+    return LiberaTopologyStripUnpackDirection(bits);
+}
+
+// Whether the Render Graph settled the point's side: a Normal or a Width Direction.
+bool LiberaTopologyStripSettled(uint bits)
+{
+    return LiberaTopologyStripHasNormal(bits) || (bits >> 23u) == 126u;
+}
+
+// #494: the side at a point with a Width Direction (given, host space; not zero): the direction itself, with the author's sign.
+// Plane 1 of a cross ribbon is turned a quarter about the tangent, as LiberaTopologyStripSide does.
+vec3 LiberaTopologyStripGiven(vec3 given, vec3 tangent, uint plane)
+{
+    vec3 side = LiberaTopologyStripSafeNormal(given, vec3(0.0, 0.0, 1.0));
+    return plane == 1u ? LiberaTopologyStripSafeNormal(cross(tangent, side), side) : side;
+}
+
 vec3 LiberaTopologyStripUnpackSpare(uint bits)
 {
     if ((bits >> 23u) != 128u) return vec3(0.0, 0.0, 0.0);
@@ -385,11 +412,11 @@ vec3 LiberaRibbonSpareTangent(uint i, uint first, uint last, bool closed, uint r
     return LiberaTopologyStripSafeNormal(direction, vec3(0.0, 0.0, 0.0));
 }
 
-// A point with a Render Graph Normal keeps it: its side is already settled.
+// A point with a Render Graph Normal or Width Direction keeps it: its side is already settled.
 void LiberaRibbonSpareStore(uint i, vec3 spare)
 {
     vec4 strip = _Points[i * 3u + 2u];
-    if (LiberaTopologyStripHasNormal(asuint(strip.y))) return;
+    if (LiberaTopologyStripSettled(asuint(strip.y))) return;
     _Points[i * 3u + 2u]=vec4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w);
 }
 
@@ -451,7 +478,8 @@ uint LiberaInterpolateBuilt()
 
 vec3 LiberaInterpolatePosition(uint i)
 {
-    return _BuiltPoints[i * 3u].xyz;
+)LFX"
+R"LFX(    return _BuiltPoints[i * 3u].xyz;
 }
 
 // The strip a built point belongs to, or false for a point outside the built range.
@@ -484,8 +512,7 @@ vec3 LiberaInterpolateCurve(uint curve, vec3 p0, vec3 p1, vec3 p2, vec3 p3, floa
     vec3 b = p2 - p1;
     vec3 c = p3 - p1;
     if (curve == 2u) return p1 + b * t;
-)LFX"
-R"LFX(    float t2 = t * t;
+    float t2 = t * t;
     float t3 = t2 * t;
     if (curve == 0u)
         return p1 + 0.5 * (a * (2.0 * t2 - t - t3) + b * (t + 4.0 * t2 - 3.0 * t3) + c * (t3 - t2));
@@ -958,6 +985,33 @@ vec3 LiberaTopologyStripUnpackNormal(uint bits)
     return LiberaTopologyStripUnpackDirection(bits);
 }
 
+// #494: a point with a Render Graph Width Direction holds it in the same lanes as a float in [0.5, 1).
+uint LiberaTopologyStripPackWidth(vec3 direction)
+{
+    uint bits = LiberaTopologyStripPackNormal(direction);
+    return bits == 0u ? 0u : (1056964608u | (bits & 8388607u));
+}
+
+vec3 LiberaTopologyStripUnpackWidth(uint bits)
+{
+    if ((bits >> 23u) != 126u) return vec3(0.0, 0.0, 0.0);
+    return LiberaTopologyStripUnpackDirection(bits);
+}
+
+// Whether the Render Graph settled the point's side: a Normal or a Width Direction.
+bool LiberaTopologyStripSettled(uint bits)
+{
+    return LiberaTopologyStripHasNormal(bits) || (bits >> 23u) == 126u;
+}
+
+// #494: the side at a point with a Width Direction (given, host space; not zero): the direction itself, with the author's sign.
+// Plane 1 of a cross ribbon is turned a quarter about the tangent, as LiberaTopologyStripSide does.
+vec3 LiberaTopologyStripGiven(vec3 given, vec3 tangent, uint plane)
+{
+    vec3 side = LiberaTopologyStripSafeNormal(given, vec3(0.0, 0.0, 1.0));
+    return plane == 1u ? LiberaTopologyStripSafeNormal(cross(tangent, side), side) : side;
+}
+
 vec3 LiberaTopologyStripUnpackSpare(uint bits)
 {
     if ((bits >> 23u) != 128u) return vec3(0.0, 0.0, 0.0);
@@ -1004,11 +1058,11 @@ vec3 LiberaRibbonSpareTangent(uint i, uint first, uint last, bool closed, uint r
     return LiberaTopologyStripSafeNormal(direction, vec3(0.0, 0.0, 0.0));
 }
 
-// A point with a Render Graph Normal keeps it: its side is already settled.
+// A point with a Render Graph Normal or Width Direction keeps it: its side is already settled.
 void LiberaRibbonSpareStore(uint i, vec3 spare)
 {
     vec4 strip = _Points[i * 3u + 2u];
-    if (LiberaTopologyStripHasNormal(asuint(strip.y))) return;
+    if (LiberaTopologyStripSettled(asuint(strip.y))) return;
     _Points[i * 3u + 2u]=vec4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w);
 }
 
@@ -1070,7 +1124,8 @@ uint LiberaInterpolateBuilt()
 
 vec3 LiberaInterpolatePosition(uint i)
 {
-    return _BuiltPoints[i * 3u].xyz;
+)LFX"
+R"LFX(    return _BuiltPoints[i * 3u].xyz;
 }
 
 // The strip a built point belongs to, or false for a point outside the built range.
@@ -1103,8 +1158,7 @@ vec3 LiberaInterpolateCurve(uint curve, vec3 p0, vec3 p1, vec3 p2, vec3 p3, floa
     vec3 b = p2 - p1;
     vec3 c = p3 - p1;
     if (curve == 2u) return p1 + b * t;
-)LFX"
-R"LFX(    float t2 = t * t;
+    float t2 = t * t;
     float t3 = t2 * t;
     if (curve == 0u)
         return p1 + 0.5 * (a * (2.0 * t2 - t - t3) + b * (t + 4.0 * t2 - 3.0 * t3) + c * (t3 - t2));
@@ -1577,6 +1631,33 @@ vec3 LiberaTopologyStripUnpackNormal(uint bits)
     return LiberaTopologyStripUnpackDirection(bits);
 }
 
+// #494: a point with a Render Graph Width Direction holds it in the same lanes as a float in [0.5, 1).
+uint LiberaTopologyStripPackWidth(vec3 direction)
+{
+    uint bits = LiberaTopologyStripPackNormal(direction);
+    return bits == 0u ? 0u : (1056964608u | (bits & 8388607u));
+}
+
+vec3 LiberaTopologyStripUnpackWidth(uint bits)
+{
+    if ((bits >> 23u) != 126u) return vec3(0.0, 0.0, 0.0);
+    return LiberaTopologyStripUnpackDirection(bits);
+}
+
+// Whether the Render Graph settled the point's side: a Normal or a Width Direction.
+bool LiberaTopologyStripSettled(uint bits)
+{
+    return LiberaTopologyStripHasNormal(bits) || (bits >> 23u) == 126u;
+}
+
+// #494: the side at a point with a Width Direction (given, host space; not zero): the direction itself, with the author's sign.
+// Plane 1 of a cross ribbon is turned a quarter about the tangent, as LiberaTopologyStripSide does.
+vec3 LiberaTopologyStripGiven(vec3 given, vec3 tangent, uint plane)
+{
+    vec3 side = LiberaTopologyStripSafeNormal(given, vec3(0.0, 0.0, 1.0));
+    return plane == 1u ? LiberaTopologyStripSafeNormal(cross(tangent, side), side) : side;
+}
+
 vec3 LiberaTopologyStripUnpackSpare(uint bits)
 {
     if ((bits >> 23u) != 128u) return vec3(0.0, 0.0, 0.0);
@@ -1623,11 +1704,11 @@ vec3 LiberaRibbonSpareTangent(uint i, uint first, uint last, bool closed, uint r
     return LiberaTopologyStripSafeNormal(direction, vec3(0.0, 0.0, 0.0));
 }
 
-// A point with a Render Graph Normal keeps it: its side is already settled.
+// A point with a Render Graph Normal or Width Direction keeps it: its side is already settled.
 void LiberaRibbonSpareStore(uint i, vec3 spare)
 {
     vec4 strip = _Points[i * 3u + 2u];
-    if (LiberaTopologyStripHasNormal(asuint(strip.y))) return;
+    if (LiberaTopologyStripSettled(asuint(strip.y))) return;
     _Points[i * 3u + 2u]=vec4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w);
 }
 
@@ -1689,7 +1770,8 @@ uint LiberaInterpolateBuilt()
 
 vec3 LiberaInterpolatePosition(uint i)
 {
-    return _BuiltPoints[i * 3u].xyz;
+)LFX"
+R"LFX(    return _BuiltPoints[i * 3u].xyz;
 }
 
 // The strip a built point belongs to, or false for a point outside the built range.
@@ -1722,8 +1804,7 @@ vec3 LiberaInterpolateCurve(uint curve, vec3 p0, vec3 p1, vec3 p2, vec3 p3, floa
     vec3 b = p2 - p1;
     vec3 c = p3 - p1;
     if (curve == 2u) return p1 + b * t;
-)LFX"
-R"LFX(    float t2 = t * t;
+    float t2 = t * t;
     float t3 = t2 * t;
     if (curve == 0u)
         return p1 + 0.5 * (a * (2.0 * t2 - t - t3) + b * (t + 4.0 * t2 - 3.0 * t3) + c * (t3 - t2));
@@ -2196,6 +2277,33 @@ vec3 LiberaTopologyStripUnpackNormal(uint bits)
     return LiberaTopologyStripUnpackDirection(bits);
 }
 
+// #494: a point with a Render Graph Width Direction holds it in the same lanes as a float in [0.5, 1).
+uint LiberaTopologyStripPackWidth(vec3 direction)
+{
+    uint bits = LiberaTopologyStripPackNormal(direction);
+    return bits == 0u ? 0u : (1056964608u | (bits & 8388607u));
+}
+
+vec3 LiberaTopologyStripUnpackWidth(uint bits)
+{
+    if ((bits >> 23u) != 126u) return vec3(0.0, 0.0, 0.0);
+    return LiberaTopologyStripUnpackDirection(bits);
+}
+
+// Whether the Render Graph settled the point's side: a Normal or a Width Direction.
+bool LiberaTopologyStripSettled(uint bits)
+{
+    return LiberaTopologyStripHasNormal(bits) || (bits >> 23u) == 126u;
+}
+
+// #494: the side at a point with a Width Direction (given, host space; not zero): the direction itself, with the author's sign.
+// Plane 1 of a cross ribbon is turned a quarter about the tangent, as LiberaTopologyStripSide does.
+vec3 LiberaTopologyStripGiven(vec3 given, vec3 tangent, uint plane)
+{
+    vec3 side = LiberaTopologyStripSafeNormal(given, vec3(0.0, 0.0, 1.0));
+    return plane == 1u ? LiberaTopologyStripSafeNormal(cross(tangent, side), side) : side;
+}
+
 vec3 LiberaTopologyStripUnpackSpare(uint bits)
 {
     if ((bits >> 23u) != 128u) return vec3(0.0, 0.0, 0.0);
@@ -2242,11 +2350,11 @@ vec3 LiberaRibbonSpareTangent(uint i, uint first, uint last, bool closed, uint r
     return LiberaTopologyStripSafeNormal(direction, vec3(0.0, 0.0, 0.0));
 }
 
-// A point with a Render Graph Normal keeps it: its side is already settled.
+// A point with a Render Graph Normal or Width Direction keeps it: its side is already settled.
 void LiberaRibbonSpareStore(uint i, vec3 spare)
 {
     vec4 strip = _Points[i * 3u + 2u];
-    if (LiberaTopologyStripHasNormal(asuint(strip.y))) return;
+    if (LiberaTopologyStripSettled(asuint(strip.y))) return;
     _Points[i * 3u + 2u]=vec4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w);
 }
 
@@ -2308,7 +2416,8 @@ uint LiberaInterpolateBuilt()
 
 vec3 LiberaInterpolatePosition(uint i)
 {
-    return _BuiltPoints[i * 3u].xyz;
+)LFX"
+R"LFX(    return _BuiltPoints[i * 3u].xyz;
 }
 
 // The strip a built point belongs to, or false for a point outside the built range.
@@ -2341,8 +2450,7 @@ vec3 LiberaInterpolateCurve(uint curve, vec3 p0, vec3 p1, vec3 p2, vec3 p3, floa
     vec3 b = p2 - p1;
     vec3 c = p3 - p1;
     if (curve == 2u) return p1 + b * t;
-)LFX"
-R"LFX(    float t2 = t * t;
+    float t2 = t * t;
     float t3 = t2 * t;
     if (curve == 0u)
         return p1 + 0.5 * (a * (2.0 * t2 - t - t3) + b * (t + 4.0 * t2 - 3.0 * t3) + c * (t3 - t2));

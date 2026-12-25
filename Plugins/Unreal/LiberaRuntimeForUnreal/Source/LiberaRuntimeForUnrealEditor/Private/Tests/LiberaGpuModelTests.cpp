@@ -195,9 +195,12 @@ bool FLiberaGpuRibbonMaterialTest::RunTest(const FString& parameters)
         ESceneCaptureSource::SCS_FinalColorLDR});
     auto same = true;
     auto cpu = 0.0;
-    for (const auto* name : {TEXT("cpu"), TEXT("gpu-strip"), TEXT("gpu-engine"), TEXT("gpu-procedural")})
+    for (const auto* name : {TEXT("cpu"), TEXT("gpu-strip"), TEXT("gpu-engine"), TEXT("gpu-procedural"),
+             TEXT("slant-cpu"), TEXT("slant-gpu-strip"), TEXT("slant-gpu-procedural")})
     {
         auto width = 0.0;
+        // #494: the slanted ones have a Width Direction that shows 0.6 of the width.
+        const auto wanted = FStringView(name).StartsWith(TEXT("slant")) ? 0.24 : 0.4;
         const auto file = FString::Printf(TEXT("ribbon-width-%s.lfxp"), name);
         auto use = FGpuCaptureCase{TEXT("LiberaTopologyFixtures="), *file, ESceneCaptureSource::SCS_FinalColorLDR};
         if (file.Contains(TEXT("engine")))
@@ -208,9 +211,9 @@ bool FLiberaGpuRibbonMaterialTest::RunTest(const FString& parameters)
         }
         use.Width = &width;
         if (!RunGpuModelCapture(*this, use)) return false;
-        if (cpu == 0) cpu = width;
-        same &= TestTrue(*FString::Printf(TEXT("%s: Size 0.4 is %.3f m wide, the CPU ribbon %.3f m"), *file, width, cpu),
-            FMath::Abs(width - 0.4) < 0.04 && FMath::Abs(width - cpu) < 0.03);
+        if (FStringView(name).EndsWith(TEXT("cpu"))) cpu = width;
+        same &= TestTrue(*FString::Printf(TEXT("%s: %.3f m wide, not %.2f; the CPU ribbon %.3f m"), *file, width, wanted, cpu),
+            FMath::Abs(width - wanted) < 0.04 && FMath::Abs(width - cpu) < 0.03);
     }
     return engine && procedural && same;
 }

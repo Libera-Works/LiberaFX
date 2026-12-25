@@ -116,7 +116,7 @@ namespace LiberaFx.Unity
         public uint materialCount, textureCount, inputCount, surfaceVertices;
         public uint viewDependent; // #285 LIBERA_VIEW_DEPENDENT_* bits; 0 = evaluate once, share between cameras
         public float exposureCompensation; // without a material: 0 follows the camera's exposure, 1 cancels it
-        public uint curve, reserved; // #409 Interpolate: LIBERA_RIBBON_CURVE_*
+        public uint curve, renderStride; // #409 Interpolate: LIBERA_RIBBON_CURVE_*; #494 the Render Graph's output row in floats
     }
 
     // #140 (docs/design/gpu-point-set-sources.md §3): one Point Set this program publishes; topology 0xffffffff = particles.

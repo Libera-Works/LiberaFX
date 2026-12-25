@@ -30,11 +30,14 @@ public static class GpuRenderKernel
 
     /// <summary>
     /// #128: the Ribbon contract's output row, as GpuTopologyRender reads it: position 0-2, size 3-4 (Width = X),
-    /// color 5-8, normal 9-11. The CPU front end lays the contract out in this order.
+    /// color 5-8, normal 9-11 and, only when the graph writes one (#494), width direction 12-14. The CPU front end lays
+    /// the contract out in this order.
     /// </summary>
     public static IReadOnlyList<(string Id, int Offset, int Width)> RibbonOutputs { get; } =
         [("position", 0, 3), ("size", 3, 2), ("color", 5, 4), ("normal", 9, 3)];
     public const int RibbonStride = 12;
+    public static IReadOnlyList<(string Id, int Offset, int Width)> SlantedRibbonOutputs { get; } = [.. RibbonOutputs, ("widthDirection", 12, 3)];
+    public const int SlantedRibbonStride = 15;
 
     /// <summary>The index of a Custom Topology input uniform ("topologyInput7" → 7), or null.</summary>
     public static uint? TopologyInput(string? uniform) =>

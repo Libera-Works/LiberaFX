@@ -315,7 +315,8 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuTopologyInfo {
     /* Without a material: how much of the camera's exposure is taken out again, 0..1 (0 follows the exposure). */
     float exposureCompensation;
     /* #409 Interpolate: LIBERA_RIBBON_CURVE_* of the points between two points (subdivisions pieces a link). */
-    uint32_t curve, reserved;
+    uint32_t curve;
+    uint32_t renderStride; /* floats of a point's Render Graph output row: 12, or 15 with a Width Direction (#494) */
 } LiberaGpuTopologyInfo;
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuParticleField {

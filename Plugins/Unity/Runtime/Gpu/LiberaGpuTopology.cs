@@ -43,9 +43,9 @@ namespace LiberaFx.Unity
         internal byte[][] DrawRowBytes;
         // #130 / #133: its target, draw order and bounds.
         internal LiberaFxDrawSort sort = LiberaFxDrawSort.None;
-        // #128: the Ribbon renderer's own Render Graph (stride 12) when it is not the default; null: nothing to evaluate.
+        // #128: the Ribbon renderer's own Render Graph (rows of RenderStride floats) when it is not the default; null: nothing to evaluate.
         internal uint[] RenderWords;
-        internal uint RenderRegisters;
+        internal uint RenderRegisters, RenderStride;
 
         internal bool Neighbours => rule >= 3 && rule <= 5;
         internal bool Custom => rule == 7;
@@ -183,7 +183,7 @@ namespace LiberaFx.Unity
                 customBuildKernel = customShader.FindKernel("Build");
             }
             if (draw.subdivisions > 1) interpolate = new LiberaGpuTopologyInterpolatePass();
-            if (draw.RenderWords != null) renderPass = new LiberaGpuTopologyRenderPass(draw.RenderWords, draw.RenderRegisters);
+            if (draw.RenderWords != null) renderPass = new LiberaGpuTopologyRenderPass(draw.RenderWords, draw.RenderRegisters, draw.RenderStride);
             // Blend "dynamic": a ribbon without a material draws as alpha (#342); a slot draw sets the slot's blend on its
             // copy (LiberaFxRenderTargetBlending).
             const float destination = (float)BlendMode.OneMinusSrcAlpha;

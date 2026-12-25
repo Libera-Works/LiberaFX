@@ -360,9 +360,11 @@ struct FLiberaGpuTopologyDraw
     // #92: the Ribbon renderer's own Draw Matrix rows (four FloatX4 values in the program's scope) when connected;
     // it applies on top of the system's Draw Matrix. Empty: identity.
     UPROPERTY() TArray<FGuid> DrawRows;
-    // #128: the Ribbon renderer's non-default Render Graph (Render-stage register packet, Ribbon contract, stride 12),
+    // #128: the Ribbon renderer's non-default Render Graph (Render-stage register packet, Ribbon contract), its output
+    // row of RenderStride floats (12, or 15 with a Width Direction, #494),
     // evaluated per built point by GpuTopologyRender. Empty: the default graph, the built points draw as they are.
     UPROPERTY() TArray<uint8> RenderPacket;
+    UPROPERTY() uint32 RenderStride = 12;
     // #140: built only to publish GPU Topology Points (a pointSetPublishes entry names it); never drawn.
     UPROPERTY() bool bPublishOnly = false;
     // #193: a Constraint Solver link topology (publish-only): 1 Stretch, 2 Bend. Built with the identify bit.

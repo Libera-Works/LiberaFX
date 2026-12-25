@@ -5,6 +5,7 @@
 // - no quad of a tight bend turns over, except the one at an open end, there no more than with the full width (and with the full width they do, so the shapes are tight enough to tell);
 // - a straight or gently bent ribbon keeps its corners and v bit by bit;
 // - CPU and GPU hold the same corners;
+// - points with a Width Direction (#494) have the same edges on both, at their full width however tight the bend;
 // - the point before a trail's head does not move its corners while the head's link is still short.
 #include "liberafx/LiberaFX.h"
 #include "../../TestCheck.h"
@@ -225,6 +226,55 @@ void head()
         }
     }
 }
+
+// #494: each point its own Width Direction, one of them zero (today's rule), in a flat and in a cross ribbon.
+void slanted(const Shape& shape)
+{
+    const auto count = uint32_t(shape.points.size());
+    std::vector<float> directions;
+    for (auto i = 0u; i < count; ++i)
+    {
+        const auto a = 0.7 * i;
+        const auto none = i == 2;
+        for (const auto lane : {std::cos(a), std::sin(a), 0.5}) directions.push_back(none ? 0.0f : float(3 * lane));
+    }
+    LiberaRibbonOptions options{};
+    options.facing = 2;
+    options.cameraZ = -1;
+    LiberaRibbonCounts counts{};
+    std::vector<LiberaSpriteVertex> vertices(count * 4);
+    std::vector<uint32_t> indices(count * 12);
+    check(libera_ribbon_generate_strip(shape.points.data(), count, nullptr, directions.data(), &options, 1, 0, vertices.data(), count * 4,
+              indices.data(), count * 12, &counts) == LIBERA_OK && counts.vertices == count * 4, shape.name + ": the slanted CPU strip");
+    gr::Points.assign(count * 3, gr::float4());
+    for (auto i = 0u; i < count; ++i)
+    {
+        const auto& p = shape.points[i];
+        const auto bits = gr::LiberaTopologyStripPackWidth(gr::float3(directions[i * 3], directions[i * 3 + 1], directions[i * 3 + 2]));
+        check((bits != 0) == (i != 2) && !gr::LiberaTopologyStripHasNormal(bits), shape.name + ": the packed Width Direction");
+        gr::Points[i * 3] = gr::float4(p.x, p.y, p.z, p.width);
+        gr::Points[i * 3 + 2] = gr::float4(float(i), gr::asfloat(bits), gr::asfloat(0u), gr::asfloat(count - 1));
+    }
+    gr::LiberaRibbonStoreSpares(0, count - 1, false, 1); // leaves them
+    for (auto plane = 0u; plane < 2; ++plane)
+        for (auto i = 0u; i < count; ++i)
+        {
+            if (i == 2) continue;
+            const auto v = i + 1 < count ? gr::corner(i, 0, plane, 1, 2, gr::float3(0, 0, -1), gr::float3(0, 1, 0))
+                                         : gr::corner(i - 1, 1, plane, 1, 2, gr::float3(0, 0, -1), gr::float3(0, 1, 0));
+            const auto& l = vertices[(plane * count + i) * 2];
+            const auto& r = vertices[(plane * count + i) * 2 + 1];
+            const auto half = 0.5f * v.width;
+            const gr::float3 left(l.x, l.y, l.z), right(r.x, r.y, r.z), a = v.position - v.side * half, b = v.position + v.side * half;
+            // The packed direction is some 0.001 from the author's. Plane 1 turns it about the tangent, which makes that larger
+            // the nearer the two are to parallel; and the CPU keeps that plane's sign along the strip (#301), so left may be right.
+            const auto given = gr::LiberaTopologyStripUnpackWidth(gr::asuint(gr::Points[i * 3 + 2].y));
+            const auto apart = plane == 0 ? 1.0f : gr::length(gr::cross(v.tangent, given));
+            const auto near = [&](const gr::float3& p, const gr::float3& q) { return gr::length(p - q) <= 1e-6f + 2e-3f * v.width / apart; };
+            check(v.leftReach == half && v.rightReach == half && ((near(a, left) && near(b, right)) || (plane == 1 && near(a, right) && near(b, left))),
+                shape.name + ": plane " + std::to_string(plane) + ", slanted point " + std::to_string(i) + " is not as on the CPU");
+        }
+}
 } // namespace
 
 int main()
@@ -233,6 +283,7 @@ int main()
     {
         run(shape);
         cpu(shape, 1); // a cross ribbon is made too
+        if (!shape.ring) slanted(shape);
     }
     head();
     std::fprintf(stderr, "%d failures\n", failures);

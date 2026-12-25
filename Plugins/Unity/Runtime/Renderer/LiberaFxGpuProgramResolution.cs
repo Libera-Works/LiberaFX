@@ -343,6 +343,7 @@ namespace LiberaFx.Unity
             {
                 draw.RenderWords = LiberaGpuProgram.Words(payload.Values<byte>(NativeDescriptions.ValuesTopologyRenderGraph, program, index));
                 draw.RenderRegisters = info.renderRegisters;
+                draw.RenderStride = info.renderStride;
             }
             return draw;
         }

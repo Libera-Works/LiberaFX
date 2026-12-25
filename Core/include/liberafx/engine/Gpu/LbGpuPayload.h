@@ -123,7 +123,7 @@ struct Constraints final {
 //   Model:    position 3, xAxis 3, yAxis 3, zAxis 3, scale 3, color 4
 //   Metaball: position 3, radius 1, weight 1, color 4
 //   Decal:    position 3, xAxis 3, yAxis 3, zAxis 3, size 3, color 4 (#175, read back for engine decals)
-//   Ribbon:   position 3 at 0, size 2 at 3, color 4 at 5, normal 3 at 9 (stride 12)
+//   Ribbon:   position 3 at 0, size 2 at 3, color 4 at 5, normal 3 at 9 (stride 12); with widthDirection 3 at 12 (#494) stride 15
 struct RenderProgram final {
     std::vector<std::uint8_t> packet;
     std::uint32_t stride = 0, instructions = 0, registers = 0;

@@ -346,6 +346,33 @@ vec3 LiberaTopologyStripUnpackNormal(uint bits)
     return LiberaTopologyStripUnpackDirection(bits);
 }
 
+// #494: a point with a Render Graph Width Direction holds it in the same lanes as a float in [0.5, 1).
+uint LiberaTopologyStripPackWidth(vec3 direction)
+{
+    uint bits = LiberaTopologyStripPackNormal(direction);
+    return bits == 0u ? 0u : (1056964608u | (bits & 8388607u));
+}
+
+vec3 LiberaTopologyStripUnpackWidth(uint bits)
+{
+    if ((bits >> 23u) != 126u) return vec3(0.0, 0.0, 0.0);
+    return LiberaTopologyStripUnpackDirection(bits);
+}
+
+// Whether the Render Graph settled the point's side: a Normal or a Width Direction.
+bool LiberaTopologyStripSettled(uint bits)
+{
+    return LiberaTopologyStripHasNormal(bits) || (bits >> 23u) == 126u;
+}
+
+// #494: the side at a point with a Width Direction (given, host space; not zero): the direction itself, with the author's sign.
+// Plane 1 of a cross ribbon is turned a quarter about the tangent, as LiberaTopologyStripSide does.
+vec3 LiberaTopologyStripGiven(vec3 given, vec3 tangent, uint plane)
+{
+    vec3 side = LiberaTopologyStripSafeNormal(given, vec3(0.0, 0.0, 1.0));
+    return plane == 1u ? LiberaTopologyStripSafeNormal(cross(tangent, side), side) : side;
+}
+
 vec3 LiberaTopologyStripUnpackSpare(uint bits)
 {
     if ((bits >> 23u) != 128u) return vec3(0.0, 0.0, 0.0);
@@ -415,7 +442,10 @@ LiberaTopologySurfaceVertex LiberaTopologySurfaceCorner(uint quad, uint corner, 
     // #128: a Render Graph Normal (GpuTopologyRender) twists the strip there: side = tangent x normal.
     vec3 normal = LiberaTopologyStripUnpackNormal(asuint(strip.y));
     bool twisted = length(normal) > 0.000001;
-    uint curvePieces = twisted ? 1u : pc.CurvePieces; // GpuTopologyRender settled the side of a twisted point
+    // #494: a Width Direction is the side itself.
+    vec3 given = LiberaTopologyStripUnpackWidth(asuint(strip.y));
+    bool slanted = length(given) > 0.000001;
+    uint curvePieces = twisted || slanted ? 1u : pc.CurvePieces; // GpuTopologyRender settled the side of a twisted point
     uint reach = LiberaTopologyStripReach(i, first, curvePieces);
     vec3 direction = LiberaTopologyStripDirection(LiberaTopologySurfacePosition(LiberaTopologyStripBefore(i, first, last, closed, reach)),
         at.xyz, LiberaTopologySurfacePosition(LiberaTopologyStripAfter(i, first, last, closed, reach)), chord);
@@ -438,6 +468,7 @@ LiberaTopologySurfaceVertex LiberaTopologySurfaceCorner(uint quad, uint corner, 
             LiberaTopologySurfacePosition(link.z), LiberaTopologySurfacePosition(link.w), t);
         side = LiberaTopologyStripHold(side, tangent, reference, (pc.SimToHost*vec4(guide, 0.0)).xyz, plane);
     }
+    if (slanted) side = LiberaTopologyStripGiven((pc.SimToHost*vec4(given, 0.0)).xyz, tangent, plane);
     float halfWidth = 0.5 * at.w * pc.WidthToHost;
     // #412: in a tight bend the corner stops at the line across the strip at a neighbouring point.
     vec3 across = right != 0u ? side : -side;
@@ -452,8 +483,10 @@ LiberaTopologySurfaceVertex LiberaTopologySurfaceCorner(uint quad, uint corner, 
         LiberaTopologySurfacePosition(LiberaTopologyStripAfter(back, first, last, closed, backReach)), at.xyz - backAt, !closed && back == first);
     vec3 nextAway = LiberaTopologyStripAway(LiberaTopologySurfacePosition(LiberaTopologyStripAfter(next, first, last, closed, nextReach)), nextAt,
         LiberaTopologySurfacePosition(LiberaTopologyStripBefore(next, first, last, closed, nextReach)), at.xyz - nextAt, !closed && next == last);
-    float held = LiberaTopologyStripHeld(halfWidth, across, along, (pc.SimToHost*vec4(at.xyz - backAt, 0.0)).xyz, (pc.SimToHost*vec4(backAway, 0.0)).xyz);
+)LFX"
+R"LFX(    float held = LiberaTopologyStripHeld(halfWidth, across, along, (pc.SimToHost*vec4(at.xyz - backAt, 0.0)).xyz, (pc.SimToHost*vec4(backAway, 0.0)).xyz);
     held = LiberaTopologyStripHeld(held, across, along, (pc.SimToHost*vec4(at.xyz - nextAt, 0.0)).xyz, (pc.SimToHost*vec4(nextAway, 0.0)).xyz);
+    if (slanted) held = halfWidth; // the author's own edge
     vec4 corner3 = vec4(host + side * (right != 0u ? held : -held), 1.0);
     // The surface normal: across the side and along the tangent, toward the reference side.
     vec3 facing = LiberaTopologyStripSafeNormal(cross(side, tangent), vec3(0.0, 0.0, 1.0));
@@ -477,8 +510,7 @@ LiberaTopologySurfaceVertex LiberaTopologySurfaceCorner(uint quad, uint corner, 
 void ExpandMain(uvec3 id)
 {
     uint maxVertices = pc.MaxVertices - pc.MaxVertices % 6u;
-)LFX"
-R"LFX(    uint quads = min(_Counters[1u], pc.SegmentCapacity) * max(pc.Planes, 1u);
+    uint quads = min(_Counters[1u], pc.SegmentCapacity) * max(pc.Planes, 1u);
     if (id.x == 0u)
     {
         _DrawArgs[0u]=min(quads * 6u, maxVertices);

@@ -2711,6 +2711,18 @@
         {
           "from": "topo/ribbon-width-gpu-procedural.lfxp",
           "to": "ribbon-width-gpu-procedural.lfxp"
+        },
+        {
+          "from": "topo/ribbon-width-slant-cpu.lfxp",
+          "to": "ribbon-width-slant-cpu.lfxp"
+        },
+        {
+          "from": "topo/ribbon-width-slant-gpu-strip.lfxp",
+          "to": "ribbon-width-slant-gpu-strip.lfxp"
+        },
+        {
+          "from": "topo/ribbon-width-slant-gpu-procedural.lfxp",
+          "to": "ribbon-width-slant-gpu-procedural.lfxp"
         }
       ],
       "repoFiles": [],

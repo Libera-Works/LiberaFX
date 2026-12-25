@@ -12,8 +12,9 @@ namespace LiberaFx.Unity
     /// </summary>
     internal sealed class LiberaGpuTopologyRenderPass : IDisposable
     {
-        // The Ribbon contract's output row (GpuRenderKernel.RibbonOutputs): position 0-2, size 3-4, color 5-8, normal 9-11.
-        internal const int Stride = 12;
+        // The Ribbon contract's output row (GpuRenderKernel.RibbonOutputs): position 0-2, size 3-4, color 5-8, normal 9-11 and,
+        // only when it is wired, width direction 12-14 (#494).
+        readonly int stride;
 
         static readonly int PointsId = Shader.PropertyToID("_Points"), CountersId = Shader.PropertyToID("_Counters"),
             InstructionsId = Shader.PropertyToID("_Instructions"), RegistersId = Shader.PropertyToID("_Registers"),
@@ -32,8 +33,9 @@ namespace LiberaFx.Unity
         GraphicsBuffer instructions, registers, outputs;
         uint capacity;
 
-        internal LiberaGpuTopologyRenderPass(uint[] words, uint registerCount)
+        internal LiberaGpuTopologyRenderPass(uint[] words, uint registerCount, uint stride)
         {
+            this.stride = checked((int)stride);
             this.words = words ?? throw new ArgumentNullException(nameof(words));
             this.registerCount = registerCount;
             var source = Resources.Load<ComputeShader>("LiberaGpuTopologyRender");
@@ -62,13 +64,13 @@ namespace LiberaFx.Unity
                 instructions = new GraphicsBuffer(GraphicsBuffer.Target.Structured, words.Length / 4, 16);
                 instructions.SetData(words);
                 registers = new GraphicsBuffer(GraphicsBuffer.Target.Structured, checked((int)(pointCapacity * registerCount)), 4); // #225: register words
-                outputs = new GraphicsBuffer(GraphicsBuffer.Target.Structured, checked((int)pointCapacity * Stride), 4);
+                outputs = new GraphicsBuffer(GraphicsBuffer.Target.Structured, checked((int)pointCapacity * stride), 4);
             }
             var view = LiberaGpuParticleRuntime.RenderView(camera, effectToWorld);
             LiberaGpuParticleRuntime.RenderProjection(camera, effectToWorld, projection);
             for (var row = 0; row < 4; ++row) viewRows[row] = view.GetRow(row);
             shader.SetInt(PointCapacityId, (int)pointCapacity);
-            shader.SetInt(OutputStrideId, Stride);
+            shader.SetInt(OutputStrideId, stride);
             shader.SetInt(CurvePiecesId, curvePieces); // #409
             shader.SetFloat(TimeId, time);
             // #109: the same tier + 1 as the simulation and the sprite Render Graph (0 = not provided).

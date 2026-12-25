@@ -5,7 +5,8 @@
 // strip once and leaves Age and Life (RibbonStripLength.lsl) in the output rows. Evaluate writes
 // the outputs only (neighbours are read while other points evaluate); Frame then walks each strip on one thread, keeps
 // the sides of points with a Normal continuous (a side that would turn more than 90 degrees from the previous one is
-// reversed, a Normal parallel to the tangent takes the previous side) and writes the points back.
+// reversed, a Normal parallel to the tangent takes the previous side) and writes the points back. A Width Direction (#494, in
+// rows of 15 floats: a graph without one has 12) is the side itself and wins over the Normal.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
 LIBERA_DECLARATIONS
@@ -178,14 +179,22 @@ void FrameMain(uint3 id)
         float4 color = float4(LIBERA_LOAD(Outputs, base + 5u), LIBERA_LOAD(Outputs, base + 6u), LIBERA_LOAD(Outputs, base + 7u),
             LIBERA_LOAD(Outputs, base + 8u));
         float3 normal = float3(LIBERA_LOAD(Outputs, base + 9u), LIBERA_LOAD(Outputs, base + 10u), LIBERA_LOAD(Outputs, base + 11u));
+        float3 given = float3(0.0, 0.0, 0.0);
+        if (LIBERA_CONST(OutputStride) >= 15u)
+            given = float3(LIBERA_LOAD(Outputs, base + 12u), LIBERA_LOAD(Outputs, base + 13u), LIBERA_LOAD(Outputs, base + 14u));
         if (!LiberaGpuIsFinite(float4(position, width)) || !LiberaGpuIsFinite(color) || !LiberaGpuIsFinite(float4(normal, 0.0)) ||
-            width < 0.0)
+            !LiberaGpuIsFinite(float4(given, 0.0)) || width < 0.0)
         {
             previousSide = float3(0.0, 0.0, 0.0);
             continue;
         }
         uint bits = 0u;
-        if (length(normal) > 0.000000000001)
+        if (length(given) > 0.000000000001)
+        {
+            bits = LiberaTopologyStripPackWidth(given);
+            previousSide = LiberaTopologyStripSafeNormal(given, previousSide);
+        }
+        else if (length(normal) > 0.000000000001)
         {
             float3 tangent = LiberaRenderTangent(k, first, last, closed, true);
             bool hasPrevious = length(previousSide) > 0.000000000001;
@@ -209,7 +218,7 @@ void FrameMain(uint3 id)
         LIBERA_STORE(Points, k * 3u + 1u, color);
         LIBERA_STORE(Points, k * 3u + 2u, float4(strip.x, asfloat(bits), strip.z, strip.w));
     }
-    // #301: the points may have moved, so the spare directions Build stored are made again (points without a Normal).
+    // #301: the points may have moved, so the spare directions Build stored are made again (points whose side is not settled).
     LiberaRibbonStoreSpares(first, last, closed, LIBERA_CONST(CurvePieces));
     if (closed && last > first)
     {

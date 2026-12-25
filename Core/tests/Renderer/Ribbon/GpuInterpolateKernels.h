@@ -73,6 +73,7 @@ struct Corner
     float width;
     float leftReach, rightReach; // #412: how far the two corners are from the point: half the width, less in a tight bend
 };
+// A point with a Width Direction (#494) has its own side and is not held.
 inline Corner corner(uint a, uint end, uint plane, uint curvePieces, uint facing, const float3& camera, const float3& up)
 {
     const auto place = [](uint i) { return Points.at(i * 3u).xyz(); };
@@ -80,6 +81,9 @@ inline Corner corner(uint a, uint end, uint plane, uint curvePieces, uint facing
     const auto strip = Points.at(i * 3u + 2u);
     const auto first = LiberaTopologyStripFirst(strip), last = asuint(strip.w);
     const auto closed = LiberaTopologyStripClosed(strip);
+    const auto given = LiberaTopologyStripUnpackWidth(asuint(strip.y));
+    const auto slanted = length(given) > 0.000001f;
+    if (slanted) curvePieces = 1u;
     const auto reach = LiberaTopologyStripReach(i, first, curvePieces);
     const auto direction = LiberaTopologyStripDirection(place(LiberaTopologyStripBefore(i, first, last, closed, reach)), place(i),
         place(LiberaTopologyStripAfter(i, first, last, closed, reach)), place(a + 1u) - place(a));
@@ -95,10 +99,12 @@ inline Corner corner(uint a, uint end, uint plane, uint curvePieces, uint facing
         side = LiberaTopologyStripHold(side, tangent, reference,
             LiberaTopologyStripGuide(place(link.x), place(link.y), place(link.z), place(link.w), t), plane);
     }
+    if (slanted) side = LiberaTopologyStripGiven(given, tangent, plane);
     const auto half = 0.5f * Points.at(i * 3u).w;
     const auto along = LiberaTopologyStripFacing(side, tangent, reference, plane);
     const auto held = [&](const float3& across)
     {
+        if (slanted) return half;
         auto reach = half;
         for (const auto ahead : {false, true})
         {
