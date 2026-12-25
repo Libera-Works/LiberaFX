@@ -91,7 +91,7 @@
       "FieldActorSwarm": { "en": "Three swarms: one flees from the player, one gathers, one circles.", "ja": "3 つの群れ。プレイヤーから逃げる、集まる、まわりを回る、の違いがあります。", "pages": ["fields"], "picture": 1 },
       "FieldSmokeSwirl": { "en": "Toon smoke that is drawn into a swirl and blown away: four Fields, summed.", "ja": "うずに吸い込まれ、吹き払われるアニメ調の煙。4 つの Field を足します。", "pages": ["fields"], "picture": 3 },
       "FieldVortexPuff": { "en": "A puff of smoke rolls up into a ring that flies on: a Field that simulates air.", "ja": "ひと吹きの煙が、輪になって飛んでいきます。空気をシミュレーションする Field です。", "pages": ["fields"], "picture": 1 },
-      "FieldFluidCarry": { "en": "Rising smoke carries CPU particles with it.", "ja": "上る煙が、CPU の粒を運びます。", "pages": ["fields", "fluid"], "picture": 0 },
+      "FieldFluidCarry": { "en": "Rising smoke carries CPU particles with it.", "ja": "上る煙が、CPU の粒を運びます。", "pages": ["fields", "fluid"], "picture": 3 },
       "CpuDriftHome": { "en": "A swarm that is blown apart finds back into its flow.", "ja": "吹き飛ばされた群れが、もとの流れへ戻ります。", "pages": ["particle-goals"], "picture": 1 } } },
     { "id": "fluids", "en": "Fluids", "ja": "流体", "samples": {
       "FluidFire": { "en": "Fire out of a Fluid 2D that burns its fuel.", "ja": "燃料が燃える Fluid 2D の炎。", "pages": ["fluid"], "picture": 2 },

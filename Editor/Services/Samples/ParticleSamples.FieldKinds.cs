@@ -114,17 +114,25 @@ public static partial class ParticleSamples
         return WithChild(graph, fieldLayer.Id, fields.Graph);
     }
 
+    // A box twice as high as it is wide: the smoke fades before it reaches the top.
+    private static Fluid3DSettings CarryingSmoke => Fluid3DPresets.Create(Fluid3DModel.Smoke, 48) with
+    {
+        Height = 96, DomainHeight = 2, SourceY = .08f, SourceRadius = .1f, SourceVelocityY = 1, Buoyancy = .6f, Vorticity = 2,
+        DensityDissipation = .9f, VelocityDissipation = .5f, Absorption = 10, ExposureCompensation = 1,
+        Forces = [new() { Id = new(9, 0x368, 0x3d, 0, 0, 0, 0, 0, 0, 0, 0), Kind = Fluid2DForceKind.CurlNoise, Strength = .07f, Frequency = 3, AnimationSpeed = .6f, Seed = 5 }]
+    };
+
     // Fluid Field (field-kinds.md §7.1): rising Fluid 3D smoke tagged Libera.Smoke; Wind (Collect Libera Fluids,
     // this effect included) reads its velocity back from the GPU, and CPU dust in the box rides it.
     private static GraphSnapshot FieldFluidCarry()
     {
         var root = new Builder();
         var smoke = root.Add("Fluid3D", "Fluid 3D smoke", (GpuParticleEditorService.ParameterId, "gpuState",
-            System.Text.Json.JsonSerializer.SerializeToElement(new GpuEditorState { Fluid3D = Fluid3DPresets.Create(Fluid3DModel.Smoke) with { ExposureCompensation = 1 } },
+            System.Text.Json.JsonSerializer.SerializeToElement(new GpuEditorState { Fluid3D = CarryingSmoke },
                 GpuParticleEditorService.Json)));
-        var dust = root.AddChild("CpuParticle", "Dust", Drifting(FluidCarryWind, "In a 0.35 m ball", [.35, .35, .35], [.5, .3, .5],
-                [1, .8, .5, .9], 6, .015, .9, glowFromCapture: false),
-            ("capacity", "int", 1024), ("burst", "int", 600), ("rate", "float", 0d));
+        var dust = root.AddChild("CpuParticle", "Dust", Drifting(FluidCarryWind, "In a small ball", [.13, .13, .13], [.5, .22, .5],
+                [2.6, 1.3, .35, 1], 4, .03, .9, glowFromCapture: false),
+            ("capacity", "int", 1024), ("burst", "int", 0), ("rate", "float", 200d));
         Material(root, dust);
         root.Comment("FieldFluidCarry · Fluid Field: a fluid's flow carries another system\n" +
             "The Fluid 3D smoke writes to World Fields with the tag Libera.Smoke. Wind (Collect Libera Fluids, this effect included) " +

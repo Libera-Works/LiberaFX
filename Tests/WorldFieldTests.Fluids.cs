@@ -37,8 +37,8 @@ internal static partial class WorldFieldTests
         {
             var grid = gpu.RootElement.GetProperty("fluid3DPrograms")[0].GetProperty("fieldGrid");
             Require(grid.GetProperty("tags")[0].GetString() == "Libera.Smoke" && grid.GetProperty("factor").GetInt32() == 2 &&
-                grid.GetProperty("dims").EnumerateArray().Select(item => item.GetInt32()).SequenceEqual([32, 32, 32]),
-                "A tagged Fluid 3D delivers its 32³ coarse grid.");
+                grid.GetProperty("dims").EnumerateArray().Select(item => item.GetInt32()).SequenceEqual([24, 48, 24]),
+                "A tagged Fluid 3D delivers its coarse grid, half as fine as its 48 × 96 × 48 cells.");
         }
         Require(WorldFieldTable.Extract(ParticleSamples.Create("FieldFluidCarry")).Fields.Single().Kind == WorldFieldKind.CollectFluids,
             "FieldFluidCarry reads its smoke through Collect Libera Fluids.");
