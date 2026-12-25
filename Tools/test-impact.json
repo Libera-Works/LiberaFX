@@ -75,7 +75,7 @@
     "gpu-core": {
       "tier": "L0",
       "title": "LiberaFx.Converter.Gpu and Unreal export contract tests",
-      "$comment": "Builds Core/build-native, whose flags are those of the shipped library, and runs it (#430): every change of Core selects this suite.",
+      "$comment": "Builds Core/build-native, whose flags are those of the shipped library, and runs it (#430): every change of Core selects this suite. That these flags also play whole particle worlds is covered by the three engine plugins, which are built without the guard.",
       "steps": [
         { "run": ["dotnet", "run", "--project", "Converter/Gpu.Tests/LiberaFx.Converter.Gpu.Tests.csproj", "-c", "Release"] },
         { "run": ["{python}", "Plugins/Godot/Tests/RunGpuCanonical.py", "--artifact-directory", "{work}/godot-export", "--export-only"] },
