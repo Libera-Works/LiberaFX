@@ -54,11 +54,11 @@ public static class GpuSamples
     {
         var program = CreateEmitter(2048);
         var spawn = GpuDsl.Compile("""
-            @Position = emitterPosition + float3(0, -0.38, 0);
+            @Position = emitterPosition + float3(0, -0.84, 0);
             @Velocity = float3(0, 0, 0);
-            @Lifetime = 4;
-            @Size = float2(0.05, 0.05);
-            @Color = float4(1, 0.8, 0.2, 0.8);
+            @Lifetime = 5;
+            @Size = float2(0.022, 0.022);
+            @Color = float4(2.4, 1, 0.25, 0);
             """, "spawn", KernelStage.Spawn);
         var update = GpuDsl.Compile($$"""
             @Velocity = worldField("{{fluid}}:velocity", @Position);
@@ -68,9 +68,9 @@ public static class GpuSamples
             """, "update", KernelStage.Update);
         return program with
         {
-            Id = "fluidVelocityParticles", SpawnRate = 100, Kernels = [spawn, update],
+            Id = "fluidVelocityParticles", SpawnRate = 400, Kernels = [spawn, update],
             Flow = program.Flow.Select(flow => flow.Kind == FlowKind.Spawn
-                ? flow with { SpawnShape = new() { Kind = GpuSpawnShapeKind.Circle, Radius = 0.06 } } : flow).ToList()
+                ? flow with { SpawnShape = new() { Kind = GpuSpawnShapeKind.Circle, Radius = 0.12 } } : flow).ToList()
         };
     }
     /// <summary>GPU particles carried by a Fluid 3D's volume velocity, glowing where it is dense (docs/design/fluid-3d.md §6.1).</summary>

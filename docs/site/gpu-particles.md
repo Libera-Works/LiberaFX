@@ -100,9 +100,9 @@ share the same name, so use the connections and types above to identify them.
    written to `Velocity` and also multiplied by `DeltaTime` from **Emitter State
    Input** to advance Position. `◇ Fluid 2D smoke:density` raises the particle's opacity
    where the smoke is dense. Spawn places particles near the smoke source,
-   with capacity `2048`, `100` per second and a `4`-second lifetime.
+   with capacity `2048`, `400` per second and a `5`-second lifetime.
 4. Connect a compatible engine, set preview to `60` FPS and `0–600`, and play.
-   You should see yellow particles carried by the smoke and glowing brighter in
+   You should see orange particles carried by the smoke and glowing brighter in
    dense smoke. The fluid's output plane is off so the particles are easier to
    see; turn **Output plane** on in the fluid workspace to compare.
 

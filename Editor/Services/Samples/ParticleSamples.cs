@@ -328,7 +328,7 @@ public static partial class ParticleSamples
         var root = new Builder();
         var fluid = new GpuEditorState
         {
-            Fluid2D = Fluid2DPresets.Create(Fluid2DModel.Smoke, 64, 64),
+            Fluid2D = SmokeColumn(Fluid2DPresets.Create(Fluid2DModel.Smoke, 64, 64)) with { SourceVelocityY = 1, Buoyancy = .9f },
             FluidRenderer = new(Fluid2DPresets.RendererMaterial(Fluid2DModel.Smoke), 1),
             FluidAutomaticPlane = false
         };
@@ -346,9 +346,9 @@ public static partial class ParticleSamples
         root.Wire(gpuTex, gpuMat, "texture0", "value");
         root.WireGpu(gpuMat, gpuParticles);
         root.Comment("GpuFluidVelocity · Fluid 2D fields → GPU particles\n" +
-            "The smoke runs first. Particles sample its velocity and density fields: velocity moves them, density makes them glow.\n" +
-            "64 × 64 cells; 100 particles per second. Preview: 60 FPS, frames 0–600. Plays on Unreal, Unity and Godot.\n" +
-            "パーティクルが Fluid 2D の速度と密度の Field を読み、流れに乗って煙の濃い所で明るくなります。");
+            "The smoke runs first; it is not drawn. Particles sample its velocity and density fields: velocity moves them, density makes them glow.\n" +
+            "64 × 128 cells in a box of 1 × 2 m; 400 particles per second. Preview: 60 FPS, frames 0–600. Plays on Unreal, Unity and Godot.\n" +
+            "パーティクルが、描かれていない Fluid 2D の速度と密度の Field を読み、流れに乗って煙の濃い所で明るくなります。");
         return root.Graph;
     }
 
