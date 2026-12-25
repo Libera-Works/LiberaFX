@@ -38,6 +38,7 @@
         "place-water": "Side-view water at rest, moved, turned and scaled",
         "place-flat": "Top-down water at rest under the same matrix",
         "place-flat-source": "The same with a source near one corner",
+        "place-flat-light": "Top-down water seen from where it sends the light to",
         "FluidSmoke": "",
         "FluidShallowWater": ""
       }

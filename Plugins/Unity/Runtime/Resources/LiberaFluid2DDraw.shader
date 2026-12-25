@@ -50,12 +50,12 @@ Shader "Libera/Fluid 2D"
             }
             half4 frag(v2f i) : SV_Target
             {
-                // The look is the shader SDK module fluid-2d-shading (Unity is Y up).
+                // The look is the shader SDK module fluid-2d-shading (Unity's axes are those of the effect).
                 float4 dye = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv);
                 float4 field = SAMPLE_TEXTURE2D(_LiberaFluidFields, sampler_LiberaFluidFields, i.uv);
                 float3 view = normalize(GetCameraPositionWS() - i.world);
                 float4 shaded = LiberaFluid2DShade(dye, field, (uint)(_LiberaFluidModel + .5), _LiberaFluidIgnition,
-                    normalize(i.normal), view, normalize(float3(.3, .8, .5)));
+                    normalize(i.normal), view, LiberaFluid2DLight());
                 return half4(LiberaExposure(shaded.rgb, _ExposureCompensation), shaded.a);
             }
             ENDHLSL
@@ -103,12 +103,12 @@ Shader "Libera/Fluid 2D"
             }
             half4 frag(v2f i) : SV_Target
             {
-                // The look is the shader SDK module fluid-2d-shading (Unity is Y up).
+                // The look is the shader SDK module fluid-2d-shading (Unity's axes are those of the effect).
                 float4 dye = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv);
                 float4 field = SAMPLE_TEXTURE2D(_LiberaFluidFields, sampler_LiberaFluidFields, i.uv);
                 float3 view = normalize(GetCameraPositionWS() - i.world);
                 float4 shaded = LiberaFluid2DShade(dye, field, (uint)(_LiberaFluidModel + .5), _LiberaFluidIgnition,
-                    normalize(i.normal), view, normalize(float3(.3, .8, .5)));
+                    normalize(i.normal), view, LiberaFluid2DLight());
                 return half4(LiberaExposure(shaded.rgb, _ExposureCompensation), shaded.a);
             }
             ENDHLSL
@@ -153,13 +153,13 @@ Shader "Libera/Fluid 2D"
             }
             half4 frag(v2f i) : SV_Target
             {
-                // The look is the shader SDK module fluid-2d-shading (Unity is Y up).
+                // The look is the shader SDK module fluid-2d-shading (Unity's axes are those of the effect).
                 float4 dye = tex2D(_MainTex, i.uv);
                 float4 field = tex2D(_LiberaFluidFields, i.uv);
                 // Toward the viewer: an orthographic camera's rays are parallel.
                 float3 view = normalize(unity_OrthoParams.w > .5 ? UNITY_MATRIX_V[2].xyz : _WorldSpaceCameraPos.xyz - i.world);
                 float4 shaded = LiberaFluid2DShade(dye, field, (uint)(_LiberaFluidModel + .5), _LiberaFluidIgnition,
-                    normalize(i.normal), view, normalize(float3(.3, .8, .5)));
+                    normalize(i.normal), view, LiberaFluid2DLight());
                 return half4(LiberaExposure(shaded.rgb, _ExposureCompensation), shaded.a);
             }
             ENDCG

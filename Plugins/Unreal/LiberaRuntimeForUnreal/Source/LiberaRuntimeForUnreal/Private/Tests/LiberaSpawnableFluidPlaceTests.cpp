@@ -81,6 +81,10 @@ bool FLiberaFluid2DPlaceTest::RunTest(const FString&)
         const auto half = FMath::Tan(FMath::DegreesToRadians(view->FOVAngle / 2)) * local.X;
         return FVector2D((0.5 + local.Y / half / 2) * Size, (0.5 - local.Z / half / 2) * Size);
     };
+    const auto pixelAt = [&](const FVector2D& at)
+    {
+        return pixels[FMath::Clamp(int32(at.Y), 0, Size - 1) * Size + FMath::Clamp(int32(at.X), 0, Size - 1)].GetFloats();
+    };
     const auto shoot = [&]
     {
         world->SendAllEndOfFrameUpdates();
@@ -142,7 +146,7 @@ bool FLiberaFluid2DPlaceTest::RunTest(const FString&)
         else if (kind == TEXT("wet") || kind == TEXT("dry"))
         {
             const auto at = pixelOf(point(1));
-            const auto colour = pixels[FMath::Clamp(int32(at.Y), 0, Size - 1) * Size + FMath::Clamp(int32(at.X), 0, Size - 1)].GetFloats();
+            const auto colour = pixelAt(at);
             const auto light = FMath::Max3(colour.R, colour.G, colour.B);
             const auto wet = kind == TEXT("wet");
             TestTrue(FString::Printf(TEXT("%s: pixel %.0f, %.0f has light %.3f"), *line, at.X, at.Y, light), wet ? light > 0.1f : light < 0.02f);
@@ -165,6 +169,19 @@ bool FLiberaFluid2DPlaceTest::RunTest(const FString&)
             for (auto other = 4; other + 2 < words.Num(); other += 3)
                 TestTrue(FString::Printf(TEXT("%s: the change is around pixel %.0f, %.0f"), *line, centre.X, centre.Y),
                     FVector2D::Distance(centre, pixelOf(point(1))) < FVector2D::Distance(centre, pixelOf(point(other))));
+            ++checks;
+        }
+        else if (kind == TEXT("brighter"))
+        {
+            const auto lightOf = [&](int32 index)
+            {
+                const auto seen = pixelAt(pixelOf(point(index)));
+                return seen.R + seen.G;
+            };
+            const auto light = lightOf(1);
+            for (auto other = 4; other + 2 < words.Num(); other += 3)
+                TestTrue(FString::Printf(TEXT("%s: light %.3f, and %.3f at %d"), *line, light, lightOf(other), other),
+                    light > 0.05f && light >= lightOf(other) * 1.2f);
             ++checks;
         }
         else AddError(TEXT("Unknown line in place.txt: ") + line);

@@ -381,6 +381,13 @@ vec2 LiberaFluid2DSlope(float left, float right, float down, float up, vec2 texe
     return vec2((right - left) / max(2.0 * texel.x * domain.x, 0.000001), (up - down) / max(2.0 * texel.y * domain.y, 0.000001));
 }
 
+// Toward the light, in effect axes (X right, Y up, Z forward). Every engine turns it with the axes of its host, so that the
+// highlight lies at the same place of the water; the matrix of the plane and the owner's turn do not move the light.
+vec3 LiberaFluid2DLight()
+{
+    return normalize(vec3(0.3, 0.8, 0.5));
+}
+
 // model: 0 smoke, 1 side-view water, 2 shallow water, 3 combustion. normal, view and
 // lightDirection are unit vectors in one space (view points from the surface to the camera).
 vec4 LiberaFluid2DShade(vec4 dye, vec4 field, uint model, float ignition, vec3 normal, vec3 view, vec3 lightDirection)

@@ -230,6 +230,7 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaFluidSurfaceShaderParameters, )
     SHADER_PARAMETER_SAMPLER(SamplerState, LiberaFluid2DSurfaceLinear)
     SHADER_PARAMETER(FMatrix44f, LiberaFluid2DSurfaceViewProjection)
     SHADER_PARAMETER(FMatrix44f, LiberaFluid2DSurfaceModelToWorld)
+    SHADER_PARAMETER(FMatrix44f, LiberaFluid2DSurfaceEffectToWorld)
     SHADER_PARAMETER(FVector3f, LiberaFluid2DSurfacePreViewTranslation)
     SHADER_PARAMETER(FVector4f, LiberaFluid2DSurfaceCamera)
     SHADER_PARAMETER(FVector2f, LiberaFluid2DSurfaceDomainSize)
@@ -538,6 +539,8 @@ struct FLiberaFluidSurfaceParameters
     float IgnitionTemperature = .5f;
     // The camera position in translated world (w 1, perspective) or the direction toward the viewer (w 0, orthographic).
     FVector4f Camera = FVector4f(0, 0, 200, 1);
+    // Turns the light of the shading, which is given in effect axes.
+    FMatrix44f EffectToHost = FMatrix44f::Identity;
     FRDGTextureRef Fields = nullptr;
     // What the target stores for 1.0 of light (LiberaGpuSceneColour.h).
     float Light = 1;

@@ -19,7 +19,8 @@ namespace LiberaFx.Tests;
 /// fluid_2d_place_smoke. Lines of place.txt, all in effect space (X right, Y up, Z forward, metres):
 /// camera (eye, look, vertical field of view in degrees), play (file, frames of 1/60 s; the camera has nothing else to see),
 /// picture (its name), wet and dry (a point that shows water or the black background), moved (a point, then three others: the
-/// picture has changed since the one before it, and nearest to the first).
+/// picture has changed since the one before it, and nearest to the first), brighter (a point whose red and green light, linear, is
+/// at least 1.2 times that of each of the others).
 /// </summary>
 internal static class Fluid2DPlaceFixtures
 {
@@ -69,6 +70,16 @@ internal static class Fluid2DPlaceFixtures
         });
         lines.Append("play place-flat-source.lfxp 6\npicture place-flat-source\n");
         Point("moved", true, (.25, .25), (.75, .25), (.25, .75), (.75, .75));
+        // The highlight: seen from where the still water sends the light to, it lies in the middle and fades to all four edges.
+        // The light of LiberaFluid2DLight (Core/Shared/Shaders/Fluid2DShading), by hand and not through the code under test.
+        var light = new[] { .3, .8, .5 }.Select(value => value / Math.Sqrt(.98)).ToArray();
+        var middle = Place(true, .5, .5);
+        var normal = Rotated([0, 1, 0]);
+        var along = light.Zip(normal, (a, b) => a * b).Sum();
+        var eye = middle.Select((value, axis) => value + 2.4 * (2 * along * normal[axis] - light[axis]));
+        lines.Append("camera ").AppendJoin(' ', eye.Concat(middle).Append(50).Select(value => value.ToString("0.#####", CultureInfo.InvariantCulture)))
+            .Append("\nplay place-flat.lfxp 6\npicture place-flat-light\n");
+        Point("brighter", true, (.5, .5), (.5, .06), (.5, .94), (.05, .5), (.95, .5));
         // Two samples for the comparison of the engines' pictures: a plane that stands and one that lies.
         foreach (var (sample, frames, camera) in new[] { ("FluidSmoke", 150, "-1.8 1.2 -3.2 0 0 0 45"), ("FluidShallowWater", 60, "-7 6 -11 0 0 0 50") })
         {
@@ -109,7 +120,12 @@ internal static class Fluid2DPlaceFixtures
     {
         var x = (u - .5) * Width;
         var second = (v - .5) * Height;
-        var point = flat ? new[] { x, 0, second } : [x, second, 0];
+        double[] point = flat ? [x, 0, second] : [x, second, 0];
+        return Rotated(point.Zip(Scale, (value, scale) => value * scale).ToArray()).Zip(Position, (value, origin) => value + origin).ToArray();
+    }
+
+    private static double[] Rotated(double[] point)
+    {
         var (sr, cr) = Math.SinCos(Rotation[0] * Math.PI / 180);
         var (sp, cp) = Math.SinCos(Rotation[1] * Math.PI / 180);
         var (sy, cy) = Math.SinCos(Rotation[2] * Math.PI / 180);
@@ -119,6 +135,6 @@ internal static class Fluid2DPlaceFixtures
             [sy * cp, sy * sp * sr + cy * cr, -sy * sp * cr + cy * sr],
             [sp, -cp * sr, cp * cr]
         ];
-        return rows.Select((row, axis) => Position[axis] + row.Select((value, column) => value * Scale[column] * point[column]).Sum()).ToArray();
+        return rows.Select(row => row.Zip(point, (value, other) => value * other).Sum()).ToArray();
     }
 }

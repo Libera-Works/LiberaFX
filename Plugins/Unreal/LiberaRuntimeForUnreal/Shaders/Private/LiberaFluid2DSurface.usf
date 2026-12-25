@@ -7,6 +7,7 @@ Texture2D<float4> LiberaFluid2DSurfaceFields;
 SamplerState LiberaFluid2DSurfaceLinear;
 float4x4 LiberaFluid2DSurfaceViewProjection;
 float4x4 LiberaFluid2DSurfaceModelToWorld;
+float4x4 LiberaFluid2DSurfaceEffectToWorld;
 float3 LiberaFluid2DSurfacePreViewTranslation;
 float4 LiberaFluid2DSurfaceCamera;
 float2 LiberaFluid2DSurfaceDomainSize;
@@ -69,8 +70,8 @@ float4 SurfacePixelMain(SurfaceVaryings varyings)
     float4 dye = LiberaFluid2DSurfaceDye.SampleLevel(LiberaFluid2DSurfaceLinear,varyings.uv,0);
     float4 field = LiberaFluid2DSurfaceFields.SampleLevel(LiberaFluid2DSurfaceLinear,varyings.uv,0);
     float3 view = normalize(LiberaFluid2DSurfaceCamera.xyz - varyings.world * LiberaFluid2DSurfaceCamera.w);
-    // Unreal is Z up.
-    return LiberaFluid2DShade(dye, field, LiberaFluid2DSurfaceModel, LiberaFluid2DSurfaceIgnition, normalize(varyings.normal), view, normalize(float3(0.3, 0.5, 0.8)));
+    float3 light = normalize(mul(float4(LiberaFluid2DLight(), 0.0),LiberaFluid2DSurfaceEffectToWorld).xyz);
+    return LiberaFluid2DShade(dye, field, LiberaFluid2DSurfaceModel, LiberaFluid2DSurfaceIgnition, normalize(varyings.normal), view, light);
 }
 SurfaceVaryings SurfaceVS(uint vertexId : SV_VertexID)
 {

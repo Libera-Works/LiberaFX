@@ -13,9 +13,10 @@
     { "name": "Linear", "kind": "sampler" }
   ],
   "constants": [
-    // Translated world to clip, and the fluid plane to world (row vectors in Unreal).
+    // Translated world to clip, the fluid plane to world, and effect space to world (row vectors in Unreal).
     { "name": "ViewProjection", "type": "float4x4" },
     { "name": "ModelToWorld", "type": "float4x4" },
+    { "name": "EffectToWorld", "type": "float4x4" },
     { "name": "PreViewTranslation", "type": "float3" },
     // w 1: xyz the camera position in translated world (perspective). w 0: xyz the direction toward the viewer (orthographic).
     { "name": "Camera", "type": "float4" },

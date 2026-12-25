@@ -57,6 +57,11 @@
           "slot": -1
         },
         {
+          "name": "EffectToWorld",
+          "engineName": "LiberaFluid2DSurfaceEffectToWorld",
+          "slot": -1
+        },
+        {
           "name": "PreViewTranslation",
           "engineName": "LiberaFluid2DSurfacePreViewTranslation",
           "slot": -1

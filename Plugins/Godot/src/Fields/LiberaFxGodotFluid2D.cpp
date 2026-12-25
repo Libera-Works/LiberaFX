@@ -21,6 +21,7 @@ uniform float ignition_temperature = 0.5;
 uniform float height_scale = 1.0;
 uniform vec2 domain_size = vec2(1.0);
 uniform vec2 field_texel = vec2(0.0078125);
+uniform mat3 effect_to_world = mat3(1.0);
 )";
 constexpr auto fluidSpatialStages = R"(
 float depth_at(vec2 uv) { return textureLod(fluid_fields, clamp(uv, vec2(0), vec2(1)), 0.0).b; }
@@ -36,7 +37,7 @@ void vertex() {
 
 void fragment() {
     vec2 uv = vec2(UV.x, 1.0 - UV.y);
-    vec3 light_direction = normalize((VIEW_MATRIX * vec4(0.3, 0.8, 0.5, 0.0)).xyz);
+    vec3 light_direction = normalize(mat3(VIEW_MATRIX) * (effect_to_world * LiberaFluid2DLight()));
     // Toward the viewer. Godot's VIEW points at the camera's position, also when an orthographic camera's rays are parallel.
     vec3 view = PROJECTION_MATRIX[3][3] == 0.0 ? VIEW : vec3(0.0, 0.0, 1.0);
     vec4 shaded = LiberaFluid2DShade(texture(fluid_texture, uv), texture(fluid_fields, uv), uint(model_id),
@@ -58,6 +59,7 @@ struct FluidState final {
     Transform3D drawTransform; // Host world: the Draw Matrix (identity when unconnected) under the coordinate basis.
     // #144 stage 5: the same without the instance origin O (relative, like the GPU consumers' Draw Matrices).
     Transform3D drawRelative;
+    Basis lightAxes; // What the material has: effect axes to world, for the light of the shading.
     RID drawItem;
 };
 
@@ -607,6 +609,13 @@ auto PackageFluid2DRenderer::advance(SpawnableHost& host, double elapsed, double
         if (result != Result::Ok) {
             return result;
         }
+        // Before the ways out below: every fluid has a light, also one that no Field pushes.
+        auto effectToWorld = Transform3D{};
+        effectToHost(host.coordinateBasis(), Transform3D{}, effectToWorld);
+        if (state->material.is_valid() && state->lightAxes != effectToWorld.basis) {
+            state->lightAxes = effectToWorld.basis;
+            state->material->set_shader_parameter("effect_to_world", state->lightAxes);
+        }
         const auto localTime = std::max(0.0, elapsed - state->program.startTime);
         const auto localDelta = std::min(delta, localTime);
         Fluid2DFrame frame{};
@@ -652,8 +661,6 @@ auto PackageFluid2DRenderer::advance(SpawnableHost& host, double elapsed, double
             return error(detail, "Cannot read the World Fields of a fluid", fields);
         }
         state->resources.worldFieldWords = static_cast<std::uint32_t>(bytes.size() / 4);
-        auto effectToWorld = Transform3D{};
-        effectToHost(host.coordinateBasis(), Transform3D{}, effectToWorld);
         // Relative to O on both sides (effect basis and surface), so nothing far from the origin is rounded.
         const auto surfaceToWorld = state->drawRelative;
         const auto s = static_cast<real_t>(state->program.sizeScale);

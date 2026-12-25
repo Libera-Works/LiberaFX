@@ -49,6 +49,8 @@ namespace LiberaFx.Unity.Editor
                     float Number(int index) => float.Parse(words[index], CultureInfo.InvariantCulture);
                     Vector3 Point(int index) => new Vector3(Number(index), Number(index + 1), Number(index + 2)); // Unity's axes are those of the effect
                     Vector2 PixelOf(int index) => (Vector2)camera.WorldToViewportPoint(Point(index)) * Size;
+                    Color PixelAt(Vector2 place) => pixels[Mathf.Clamp((int)place.y, 0, Size - 1) * Size + Mathf.Clamp((int)place.x, 0, Size - 1)];
+                    float Light(int index) { var seen = PixelAt(PixelOf(index)); return seen.r + seen.g; }
                     switch (words[0])
                     {
                         case "camera":
@@ -72,7 +74,7 @@ namespace LiberaFx.Unity.Editor
                         case "wet":
                         case "dry":
                             var at = PixelOf(1);
-                            var colour = pixels[Mathf.Clamp((int)at.y, 0, Size - 1) * Size + Mathf.Clamp((int)at.x, 0, Size - 1)];
+                            var colour = PixelAt(at);
                             var light = colour.maxColorComponent;
                             if (words[0] == "wet" ? light <= .1f : light >= .02f) failures.Add($"{line}: pixel {at} has light {light:F3}");
                             checks++;
@@ -90,6 +92,12 @@ namespace LiberaFx.Unity.Editor
                             for (var other = 4; other + 2 < words.Length; other += 3)
                                 if (weight <= 0 || Vector2.Distance(sum / weight, PixelOf(1)) >= Vector2.Distance(sum / weight, PixelOf(other)))
                                     failures.Add($"{line}: the change is around pixel {sum / weight}, not {PixelOf(1)}");
+                            checks++;
+                            break;
+                        case "brighter":
+                            var bright = Light(1);
+                            for (var other = 4; other + 2 < words.Length; other += 3)
+                                if (bright <= .05f || bright < Light(other) * 1.2f) failures.Add($"{line}: light {bright:F3}, and {Light(other):F3} at {other}");
                             checks++;
                             break;
                         default: throw new InvalidDataException("Unknown line in place.txt: " + line);

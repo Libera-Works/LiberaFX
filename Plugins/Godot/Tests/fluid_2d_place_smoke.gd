@@ -89,6 +89,13 @@ func run() -> void:
 					if weight <= 0 or centre.distance_to(camera.unproject_position(point(words, 1))) >= centre.distance_to(camera.unproject_position(point(words, other))):
 						fail("%s: the change is around pixel %s" % [line, centre])
 				checks += 1
+			"brighter":
+				var light := brightness(picture, camera, words, 1)
+				for other in range(4, words.size() - 2, 3):
+					var less := brightness(picture, camera, words, other)
+					if light <= 0.05 or light < less * 1.2:
+						fail("%s: light %.3f, and %.3f at %d" % [line, light, less, other])
+				checks += 1
 			_:
 				fail("unknown line in place.txt: " + line)
 	if checks <= 20:
@@ -96,6 +103,13 @@ func run() -> void:
 	if failures == 0:
 		print("PASS: the plane of a Fluid 2D stands where its matrix puts it (%d checks)" % checks)
 	quit(0 if failures == 0 else 1)
+
+
+# Red and green light at a point, linear.
+func brightness(picture: Image, camera: Camera3D, words: PackedStringArray, index: int) -> float:
+	var at := camera.unproject_position(point(words, index))
+	var colour := picture.get_pixel(clampi(int(at.x), 0, SIZE - 1), clampi(int(at.y), 0, SIZE - 1)).srgb_to_linear()
+	return colour.r + colour.g
 
 
 # Effect space (X right, Y up, Z forward) in Godot, whose Z comes towards the camera.

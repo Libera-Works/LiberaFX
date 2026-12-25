@@ -45,6 +45,6 @@ float4 SurfacePixelMain(SurfaceVaryings varyings)
     float4 dye = LIBERA_SAMPLE_LEVEL(Dye, varyings.uv, 0);
     float4 field = LIBERA_SAMPLE_LEVEL(Fields, varyings.uv, 0);
     float3 view = normalize(LIBERA_CONST(Camera).xyz - varyings.world * LIBERA_CONST(Camera).w);
-    // Unreal is Z up.
-    return LiberaFluid2DShade(dye, field, LIBERA_CONST(Model), LIBERA_CONST(Ignition), normalize(varyings.normal), view, normalize(float3(0.3, 0.5, 0.8)));
+    float3 light = normalize(LIBERA_TRANSFORM(EffectToWorld, float4(LiberaFluid2DLight(), 0.0)).xyz);
+    return LiberaFluid2DShade(dye, field, LIBERA_CONST(Model), LIBERA_CONST(Ignition), normalize(varyings.normal), view, light);
 }
