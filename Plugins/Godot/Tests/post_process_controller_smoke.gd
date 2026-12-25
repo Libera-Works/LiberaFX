@@ -14,8 +14,11 @@ const COMPARED := {"RadialBlur": 2, "ChromaticAberration": 3, "Vignette": 5, "Fl
 class Ear extends Logger:
 	var missing := 0
 	var passes := 0
+	var second := 0
 	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String, _editor: bool, _type: int, _traces: Array[ScriptBacktrace]) -> void:
 		var text := code + rationale
+		if text.contains("the world already has a LiberaPostProcessController"):
+			second += 1
 		if text.contains("has no Controller for it"):
 			missing += 1
 		if text.contains("has none of the passes"):
@@ -106,6 +109,12 @@ func run() -> void:
 		expect(controller.add_passes(camera.compositor) and not controller.add_passes(camera.compositor), "The passes are added once")
 	var everything := await picture("all")
 	expect(different(plain, everything) > 1000, "All modules together")
+	for on in [false, true]:
+		var other: Variant = ClassDB.instantiate("LiberaPostProcessController")
+		other.enabled = on
+		controller.get_parent().add_child(other)
+		expect(ear.second == (1 if on else 0), "Only a second Controller that is on is one too many")
+		other.free()
 	controller.weight = 0.0
 	expect(different(plain, await picture("weight-0")) == 0, "Weight 0 is off")
 	controller.weight = 1.0

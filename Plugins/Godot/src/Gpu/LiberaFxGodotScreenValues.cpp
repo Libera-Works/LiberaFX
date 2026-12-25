@@ -163,14 +163,9 @@ auto controllerOf(const Node& node) -> const LiberaPostProcessController*
 
 auto isSecond(const LiberaPostProcessController& controller) -> bool
 {
-    if (!controller.is_inside_tree()) return false;
-    const auto world = worldOf(controller);
-    for (const auto* item : state().controllers)
-    {
-        if (item == &controller) return false;
-        if (worldOf(*item) == world) return true;
-    }
-    return false;
+    if (!controller.is_inside_tree() || !controller.isEnabled()) return false;
+    const auto* working = controllerOf(controller);
+    return working && working != &controller;
 }
 
 void add(LiberaPostProcessController& controller)

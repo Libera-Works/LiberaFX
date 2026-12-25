@@ -29,7 +29,7 @@ public:
     };
     static constexpr auto moduleHint = "Distortion:1,Radial Blur:2,Chromatic Aberration:3,Negative:4,Vignette:5,Flash:6";
 
-    void set_enabled(bool on) { enabled_ = on; }
+    void set_enabled(bool on);
     bool is_enabled() const { return enabled_; }
     void set_weight(double weight);
     double get_weight() const { return weight_; }

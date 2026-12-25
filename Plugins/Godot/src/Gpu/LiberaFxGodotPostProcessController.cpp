@@ -158,6 +158,12 @@ PackedStringArray LiberaPostProcessController::_get_configuration_warnings() con
     return warnings;
 }
 
+void LiberaPostProcessController::set_enabled(bool on)
+{
+    enabled_ = on;
+    update_configuration_warnings();
+}
+
 void LiberaPostProcessController::_notification(int what)
 {
     if (what == NOTIFICATION_ENTER_TREE)
