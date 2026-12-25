@@ -97,7 +97,7 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 | Facing and alignment modes | ✓ あり | Render Graph の向きのプリセット：**Camera Billboard（カメラを向く）**・**Particle Facing（速度の向き）**・**Target LookAt（対象を向く）**。固定の軸は **Facing** ノード。 |
 | Mesh Renderer | ✓ あり | **CPU / GPU Model Renderer** のカード（Engine Model か Procedural Model）。 |
 | Ribbon Renderer | ✓ あり | パーティクルのトレイルに沿う **CPU/GPU Ribbon Renderer**、またはリボン点履歴を描く **Direct Ribbon Renderer**。軌跡の長さを一定に保つ（**長さ（距離）** / **最大の長さ**）、テクスチャをワールドに固定する（UV モード **タイル (ワールド)**）、長さに沿って細く・薄くする（Render Graph の **Normalized Age**）ことができる。[リボンレンダラー](ribbon-renderer.md) を参照。 |
-| Beam Emitter Setup（ビームの始点と終点） | ↔ 別のやり方 | マテリアル [光る線](procedural-resources.md#glowing-line) の **Direct Ribbon** を **2 点の間の変換**で置いて伸ばす（始点と終点で位置・向き・長さが決まる。太さは **エフェクト経過時間**（Effect Age）で脈打つ）と、根元の光と当たった所の CPU パーティクル。`ReferenceBeam.lfxproj` を参照。動く 2 点の間のビームは、その 2 点を始点と終点につなぐだけです。 |
+| Beam Emitter Setup（ビームの始点と終点） | ↔ 別のやり方 | マテリアル [光る線](procedural-resources.md#glowing-line) の **Direct Ribbon** を **2 点の間の変換**で置いて伸ばす（始点と終点で位置・向き・長さが決まる。太さは **インスタンス経過時間**（Instance Age）で脈打つ）と、根元の光と当たった所の CPU パーティクル。`ReferenceBeam.lfxproj` を参照。動く 2 点の間のビームは、その 2 点を始点と終点につなぐだけです。 |
 | Light Renderer | ✗ なし | [Light のレンダラー](light-renderer.md)が動くのは、今は Godot だけ（#150）。 |
 | Decal Renderer | ✓ あり | **CPU Decal Renderer**（パーティクルごとに 1 枚）または Direct Draw の **Direct Decal Renderer**。[デカールのレンダラー](decal-renderer.md)を参照。GPU パーティクルには **GPU Decal Renderer** がある（デカールは数フレーム遅れてついていく）。 |
 | Component Renderer | ✗ なし | パーティクルごとのシーンオブジェクトはない。ゲームのコードは Game I/O のスクリプトアクションで呼ぶ。 |

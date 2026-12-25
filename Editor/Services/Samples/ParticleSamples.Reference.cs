@@ -198,7 +198,7 @@ public static partial class ParticleSamples
                 });
                 AddRing(root, "Shock ring", [3, 1.5, .55], growth: 9, startScale: .5, duration: .5, height: .05);
                 root.Comment("Reference · Explosion (one shot)\nFlash, fireball, debris sparks (along velocity), smoke, a ground " +
-                    "shock ring (Direct Draw of a Procedural Ring scaled by Effect Age) and a scorch mark fading over 6 s. " +
+                    "shock ring (Direct Draw of a Procedural Ring scaled by Instance Age) and a scorch mark fading over 6 s. " +
                     "The scorch mark is a flat Procedural Model 1 cm above the ground; its material tears the edge of a dark disk with a noise.\n" +
                     "閃光・火の玉・破片の火花・煙・地面の衝撃波・焦げ跡（6 秒で消える）の 6 層。焦げ跡は、地面の 1 cm 上に置いた平らな Procedural Model です。マテリアルが、暗い円の縁をノイズでちぎっています。1 回だけ再生します。");
                 break;
@@ -237,7 +237,7 @@ public static partial class ParticleSamples
                     ColorStart = [1.5, 2.4, 4, 1], ColorEnd = [.6, 1, 3, 1], Alpha = [(0, 0), (.2, 1), (1, 0)]
                 });
                 root.Comment("Reference · Magic circle (looping)\nTwo ground-aligned procedural rings (Direct Draw) turning in " +
-                    "opposite directions by Effect Age, a soft round glow just above the ground and motes rising from the rim.\n" +
+                    "opposite directions by Instance Age, a soft round glow just above the ground and motes rising from the rim.\n" +
                     "魔法陣。地面に沿った 2 つのリングが逆向きに回り、地面のすぐ上にやわらかい丸い光があり、縁から光の粒が上がります。");
                 break;
             case "ReferencePortal":
@@ -258,11 +258,11 @@ public static partial class ParticleSamples
                 break;
             case "ReferenceTrail":
                 AddReferenceTrail(root);
-                root.Comment("Reference · Trail (looping)\nA glowing head circles and bobs (position from Effect Age). Ribbon " +
+                root.Comment("Reference · Trail (looping)\nA glowing head circles and bobs (position from Instance Age). Ribbon " +
                     "Point History keeps its path with Max Length 3 m and Point spacing 0.05 m; a Direct Ribbon Renderer draws it " +
                     "with UV mode Tile (World), and its Render Graph makes the alpha weaker toward the tail (1 − Normalized " +
                     "Age). The width stays the same: the material Glowing Line makes a weaker line narrower. Across the trail it has a white core, a light color, the full color and a soft edge. The head glow and the sparks are CPU Particles emitted at the head.\n" +
-                    "光の頭が回りながら上下し（位置は Effect Age から）、Ribbon Point History が最大の長さ 3 m で通り道を覚え、" +
+                    "光の頭が回りながら上下し（位置は Instance Age から）、Ribbon Point History が最大の長さ 3 m で通り道を覚え、" +
                     "Direct Ribbon Renderer がタイル（ワールド）で描きます。Render Graph で末尾へ向かってアルファを小さくします。幅は変えません。アルファが弱いと「光る線」が自分で細くなります。マテリアルは「光る線」です。中央の白から明るい色、本来の色へと変わり、ふちはなめらかに消えます。頭の光と火花は頭から出る CPU パーティクルです。");
                 break;
             case "ReferenceLandingDust":
@@ -473,7 +473,7 @@ public static partial class ParticleSamples
     // drawn by a Direct Ribbon Renderer, with a head glow and sparks emitted where the head is.
     private static void AddReferenceTrail(Builder root)
     {
-        var age = root.Add("EffectAge", "Trail age");
+        var age = root.Add("InstanceAge", "Trail age");
         var angle = root.Add("Multiply", "Angle", ("b", "float", 2.2));
         root.Wire(age, angle, "a", "value");
         var cos = root.Add("Cos", "cos");
@@ -690,7 +690,7 @@ public static partial class ParticleSamples
     private static Guid ProceduralNode(Builder root, string kind, string name, ProceduralRecipe recipe) =>
         root.AddProcedural(kind, name, recipe);
 
-    // A procedural model drawn by a Direct Draw, placed by a Transform: rotation / scale driven by Effect Age.
+    // A procedural model drawn by a Direct Draw, placed by a Transform: rotation / scale driven by Instance Age.
     private static void AddDirectModel(Builder root, string name, ProceduralRecipe model, double[] color, Guid placement,
         double fadeSeconds = 1e6, ProceduralRecipe? material = null, PictureSteps? blocks = null)
     {
@@ -709,7 +709,7 @@ public static partial class ParticleSamples
     // A ground ring that grows from startScale by growth m/s and fades over duration.
     private static void AddRing(Builder root, string name, double[] color, double growth, double startScale, double duration, double height)
     {
-        var age = root.Add("EffectAge", name + " age");
+        var age = root.Add("InstanceAge", name + " age");
         var scale = root.Add("Mad", name + " scale", ("b", "float", growth), ("c", "float", startScale));
         root.Wire(age, scale, "a", "value");
         var scale3 = root.Add("MultiplyVector3", name + " scale (flat)", ("b", "vector3", new[] { 1, 1, 1d }));
@@ -745,7 +745,7 @@ public static partial class ParticleSamples
     private static void AddCircle(Builder root, string name, int shape, double radius, double[] color, double degreesPerSecond,
         bool upright = false, Guid? owner = null, float innerRadius = .82f, (ProceduralRecipe, PictureSteps)? material = null)
     {
-        var age = root.Add("EffectAge", name + " age");
+        var age = root.Add("InstanceAge", name + " age");
         var degrees = root.Add("Multiply", name + " degrees", ("b", "float", degreesPerSecond));
         root.Wire(age, degrees, "a", "value");
         var spin = root.Add("ScalarToVector3", name + " angle ×3");

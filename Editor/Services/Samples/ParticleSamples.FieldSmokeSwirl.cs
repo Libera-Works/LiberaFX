@@ -88,7 +88,7 @@ public static partial class ParticleSamples
         root.Replace(draw, DirectDrawAuthoring.WithFade(root.Node(draw), 1e6, [1, 1, 1]));
         root.Wire(disc, draw, modelPin, "value");
         root.Wire(material, draw, materialPin, "value");
-        var age = root.Add("EffectAge", "Effect age");
+        var age = root.Add("InstanceAge", "Seconds since the start");
         var close = root.Add("Smoothstep", "Closes as Push starts", ("b", "float", SmokeClears), ("c", "float", SmokeClears + .15));
         root.Wire(age, close, "a", "value");
         var size = root.Add("LerpVector3", "Hole size", ("a", "vector3", new[] { 5.4, 5.4, 5.4 }), ("b", "vector3", new double[] { 0, 0, 0 }));
@@ -145,9 +145,9 @@ public static partial class ParticleSamples
         var output = spawn.Add("CpuParticleAttributesOutput", "Spawn output");
         spawn.Wire(entry, output, "signal", "then");
         // The square root of a random number spreads the points evenly over a disc; with Min 1 they are all at its rim.
-        var emitter = spawn.Add("CpuParticleEmitterInput", "Emitter input");
+        var clock = spawn.Add("Time", "Seconds since the start");
         var later = spawn.Add("Smoothstep", "0 for the first layer, then 1", ("b", "float", .02), ("c", "float", .04));
-        spawn.Wire(emitter, later, "a", "time");
+        spawn.Wire(clock, later, "a");
         var chance = spawn.Add("RandomFloat", "Anywhere, then the rim", ("sampleIndex", "float", 12d), ("max", "float", 1d));
         spawn.Wire(later, chance, "min", "value");
         var even = spawn.Add("Sqrt", "Even over the disc");
@@ -229,10 +229,10 @@ public static partial class ParticleSamples
         var lit = update.Add("Multiply", "Light");
         update.Wire(light, lit, "a", "value");
         update.Wire(tone, lit, "b", "value");
-        var emitter = update.Add("CpuParticleEmitterInput", "Emitter input");
+        var clock = update.Add("Time", "Seconds since the start");
         var turn = update.Add("RandomFloat", "Own delay", ("sampleIndex", "float", 7d), ("min", "float", 0d), ("max", "float", flat ? .1 : 1.1));
-        var own = update.Add("Subtract", "Effect Time − own delay");
-        update.Wire(emitter, own, "a", "time");
+        var own = update.Add("Subtract", "Time − own delay");
+        update.Wire(clock, own, "a");
         update.Wire(turn, own, "b", "value");
         var eaten = Ramp("Eaten away", own, null, flat ? SmokeClears : 3.1, flat ? SmokeClears + .2 : 4.4);
         var grown = Ramp("Grows in", input, "age", -.1, .45);

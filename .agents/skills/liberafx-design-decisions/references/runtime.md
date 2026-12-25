@@ -68,6 +68,7 @@
 - **The old Warmup of a CPU Particle is gone**, with its code in Core. Its 8 bytes in the package are reserved and 0.
 - **Nothing reaches the game during it**: no Signals, and Output Properties once at its end. *Why:* it lies in the past; its sounds would all come at once. The owner and the game's values are those of the start.
 - **A Spawnable Group has no warm-up of its own**: a value above 0 is refused with a message. An Effect node plays its effect from the beginning. *Why:* an instance that runs ahead needs a clock of its own in the host's one queue of Delays.
+- **Effect Age is the time of the effect that the game plays, also inside a Spawnable Group and in the effect of an Effect node** (#25; kept in #514, by recommendation, 2026-12-25). Instance Age and Time start with the part they are in. *Why:* an inner part has no other way to read the outer time, and Instance Age already gives its own. The Problems list names an Effect node whose effect reads Effect Age and that can start late (`EffectAgeHints`).
 - **GPU particles and fluids start at the beginning** in this version; Graph problems names them. What an engine would have to do is in `docs/design/time-determinism.md`.
 - At most 1200 steps, refused above that and never cut short in silence.
 

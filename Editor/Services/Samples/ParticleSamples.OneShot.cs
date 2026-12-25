@@ -9,7 +9,7 @@ public static partial class ParticleSamples
     private static Guid OneShot(Builder root, double seconds)
     {
         root.Add("LifeTime", "End of the effect", ("seconds", "float", seconds));
-        return root.Add("EffectAge", "Age (seconds)");
+        return root.Add("InstanceAge", "Age (seconds)");
     }
 
     private static Guid AgeCurve(Builder root, Guid age, string name, params (double Second, double Value)[] keys)

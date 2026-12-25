@@ -87,7 +87,7 @@ public static partial class ParticleSamples
         };
         var trail = root.AddChild(DirectDrawSchema.KindName, "Trail quad", trailChild);
         var angle = root.Add("Multiply", "Angle (2 radians a second)", ("b", "float", 2d));
-        root.Wire(root.Add("EffectAge", "Age (seconds)"), angle, "a", "value");
+        root.Wire(root.Add("InstanceAge", "Age (seconds)"), angle, "a", "value");
         var circle = root.Add("ComposeVector3", "On a circle in front of the owner");
         foreach (var (kind, lane, radius, up) in new[] { ("Cos", "x", 1.8, 0d), ("Sin", "y", 1d, 1.5) })
         {

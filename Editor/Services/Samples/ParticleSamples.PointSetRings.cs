@@ -29,7 +29,7 @@ public static partial class ParticleSamples
             var name = $"Ring {index + 1}";
             var draw = root.DirectRibbon(name, (TopologyLayer.DrawParameter, "string", PointSetRingsTopology),
                 ("width", "float", .05d), ("tint", "vector4", color));
-            var age = root.Add("EffectAge", name + " age");
+            var age = root.Add("InstanceAge", name + " age");
             var degrees = root.Add("Multiply", name + " degrees", ("b", "float", speed));
             root.Wire(age, degrees, "a", "value");
             var spin = root.Add("ScalarToVector3", name + " angle ×3");

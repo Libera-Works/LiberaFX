@@ -92,7 +92,7 @@ lifecycle; instantiating render/GPU payloads still requires engine-side adapters
 The `Instance Age` graph node reads local elapsed seconds for the effect or
 Spawnable, using the same sample time as native evaluation.
 `Effect Age` reads seconds since the root effect began, even inside a
-Spawnable; an ordinary Group inherits the enclosing instance's clock.
+Spawnable or in the effect that an Effect node plays (#514); an ordinary Group inherits the enclosing instance's clock.
 `Delta Time` is the game host's frame delta, shared by instances and unchanged
 when the lifecycle host splits a frame at expiry or scheduled events. The host
 must call Instance::setTimeContext / libera_instance_set_time_context before

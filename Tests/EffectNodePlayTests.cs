@@ -22,7 +22,7 @@ internal static class EffectNodePlayTests
 
     // effect-node.md, Limits: a placed effect reads its Fields one step after its start, so particles born in the first step on a
     // topology of what a Field remembers differ from the effect alone. Its copies are still compared with each other.
-    private static readonly string[] LateTopology = ["CpuPointSetTopology"];
+    internal static readonly string[] LateTopology = ["CpuPointSetTopology"];
 
     /// <summary>How many particles there are, their middle and how far they spread on each axis.</summary>
     internal sealed record Cloud(int Count, double[] Middle, double[] Spread)
@@ -93,6 +93,7 @@ internal static class EffectNodePlayTests
             }
             catch (Exception exception) when (exception is NativeHostException or InvalidDataException) { different.Add($"{name}: {exception.Message}"); }
         }
+        EffectNodeLateTests.Run(library, different);
         PointsOfTheGame(library, different);
         TaggedPointSet();
         Unwired(different);
@@ -140,7 +141,7 @@ internal static class EffectNodePlayTests
 
     // A Random node of the effect itself (the angle of CpuWaterMagic and CpuToonSmoke), or in a group of a particle's stage, draws its
     // number from its id too, and a placed effect has ids of its own, so that two copies differ. Here these give their lower end.
-    private static GraphSnapshot WithoutChance(GraphSnapshot graph, bool own = true) => graph with
+    internal static GraphSnapshot WithoutChance(GraphSnapshot graph, bool own = true) => graph with
     {
         Nodes = [.. graph.Nodes.Select(node =>
             node.ChildGraph is { } child ? node with { ChildGraph = WithoutChance(child, node.Kind == GraphNodeKind.GraphGroup) }
@@ -286,7 +287,10 @@ internal static class EffectNodePlayTests
     /// <summary>The particles of every scope at each of <see cref="Steps"/>.</summary>
     /// <param name="prepare">What an engine does with the new host before its first step.</param>
     /// <param name="atOwner">False: the effect started at the world origin, and its owner has gone to <paramref name="owner"/>.</param>
-    internal static List<double[]>[] Points(GraphSnapshot graph, double[] owner, string library, Action<ulong>? prepare = null, int[]? steps = null, bool atOwner = true)
+    /// <param name="from">The step from which <paramref name="steps"/> count.</param>
+    /// <param name="seen">Called at each of the steps, with its index.</param>
+    internal static List<double[]>[] Points(GraphSnapshot graph, double[] owner, string library, Action<ulong>? prepare = null, int[]? steps = null, bool atOwner = true,
+        int from = 0, Action<EditorNativeHostSession, int>? seen = null)
     {
         steps ??= Steps;
         var package = SpawnableGroupPackage.Compile(graph);
@@ -316,10 +320,11 @@ internal static class EffectNodePlayTests
             catch (NativeHostException) { return null; }
         }
         var result = new List<List<double[]>>();
-        for (var step = 0; step <= steps[^1]; step++)
+        for (var step = 0; step <= from + steps[^1]; step++)
         {
             if (session.RootVisible) session.Advance(step / 60.0, step == 0 ? 0 : 1 / 60.0);
-            if (!steps.Contains(step)) continue;
+            if (!steps.Contains(step - from)) continue;
+            seen?.Invoke(session, result.Count);
             result.Add(!session.RootVisible ? [] : [.. session.ActiveInstances.Prepend((Guid.Empty, 0ul)).SelectMany(scope =>
                 session.ReadStatistics().SystemList.SelectMany(system => Drawn(scope.Item1, scope.Item2, system.SystemId)))]);
         }

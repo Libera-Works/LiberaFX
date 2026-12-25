@@ -90,8 +90,8 @@ The same four nodes are in the kernels of a GPU Particle.
 | --- | --- |
 | **Time** | Seconds since the current scope started: the effect at the root, the instance inside a Spawnable Group. A particle's Spawn and Update, a Render Graph and a Custom Topology read the same time. In **Point Attributes** it is 0. |
 | **Age** on **Particle Stage Input** | Seconds since the particle was born. In a CPU particle's Spawn and Update. |
-| **Effect Age** | Seconds since the whole effect started (scaled and real time). |
-| **Instance Age** | Seconds since the current Spawnable instance started (scaled and real). |
+| **Effect Age** | Seconds since the effect that the game plays started, also inside a Spawnable Group and in an effect that an Effect node plays (scaled and real time). |
+| **Instance Age** | Seconds since this part began (scaled and real): the instance inside a Spawnable Group, the effect at the root. In an effect that an [Effect node](groups.md#effect-nodes) plays, it starts at 0 with that effect. |
 | **Instance Normalized Age** / **Instance Remaining** | Age divided by the instance's Life Time, and the time left. Use them in a Spawnable Group that has a Life Time. |
 | **Delta Time** | The length of the current update. |
 | **Phase Time** | Seconds since the current phase was entered (below). |

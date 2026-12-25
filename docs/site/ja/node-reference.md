@@ -132,7 +132,7 @@ title: 標準ノード図鑑
 <span id="node-effectage"></span>
 #### エフェクト経過時間
 
-`EffectAge` — エフェクト全体の経過時間を、時間倍率適用後と実時間の二つの出力で読み取ります。
+`EffectAge` — エフェクト全体の経過時間を、時間倍率適用後と実時間の二つの出力で読み取ります。Effect ノードが再生するエフェクトの中では、いちばん外側のエフェクトが始まってからの時間です。このエフェクトと一緒に始まる動きには、Instance Age を使います。
 
 - **入力:** なし
 - **出力:** Scaled Time `value`: `Float`, Real Time `real`: `Float`
@@ -260,7 +260,7 @@ title: 標準ノード図鑑
 <span id="node-instanceage"></span>
 ##### インスタンス経過時間
 
-`InstanceAge` — 現在の生成済みインスタンスの経過時間を、時間倍率適用後と実時間の二つの出力で読み取ります。
+`InstanceAge` — 現在の生成済みインスタンスの経過時間を、ルートではエフェクトの経過時間を、時間倍率適用後と実時間の二つの出力で読み取ります。
 
 - **入力:** なし
 - **出力:** Scaled Age `value`: `Float`, Real Age `real`: `Float`

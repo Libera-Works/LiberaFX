@@ -132,7 +132,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 <span id="node-effectage"></span>
 #### Effect Age
 
-`EffectAge` — Read elapsed time for the whole effect, with separate scaled-time and real-time outputs.
+`EffectAge` — Read elapsed time for the whole effect, with separate scaled-time and real-time outputs. In an effect that an Effect node plays, it counts from the start of the outermost effect; use Instance Age for what begins with this effect.
 
 - **Inputs:** None
 - **Outputs:** Scaled Time `value`: `Float`, Real Time `real`: `Float`
@@ -260,7 +260,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 <span id="node-instanceage"></span>
 ##### Instance Age
 
-`InstanceAge` — Read elapsed time for the current spawned instance, with separate scaled-time and real-time outputs.
+`InstanceAge` — Read elapsed time for the current spawned instance, or for the effect at its root, with separate scaled-time and real-time outputs.
 
 - **Inputs:** None
 - **Outputs:** Scaled Age `value`: `Float`, Real Age `real`: `Float`

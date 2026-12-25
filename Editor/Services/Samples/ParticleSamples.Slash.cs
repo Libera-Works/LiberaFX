@@ -2,7 +2,7 @@ using LiberaFx.Models.Graph;
 
 namespace LiberaFx.Services.Samples;
 
-// #368: the light of a sword. One Direct Draw of a flat Arc; its material draws the picture and a curve over Effect Age moves it.
+// #368: the light of a sword. One Direct Draw of a flat Arc; its material draws the picture and a curve over Instance Age moves it.
 public static partial class ParticleSamples
 {
     public const string SlashName = "ProceduralSlash";

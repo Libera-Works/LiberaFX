@@ -818,7 +818,7 @@
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Effects.cs",
         "Editor/ViewModels/Panels/NodePropertiesPaneViewModel.Effect.cs",
         "Tests/EffectNodeTests.cs",
-        "Tests/EffectNodeEndTests.cs", "Tests/EffectNodePlayTests.cs", "Tests/InnerOnDestroyTests.cs", "Tests/InnerParticleSignalTests.cs", "Tests/RootDelayTests.cs",
+        "Tests/EffectNodeEndTests.cs", "Tests/EffectNodePlayTests.cs", "Tests/EffectNodeLateTests.cs", "Editor/Models/Graph/EffectAgeHints.cs", "Tests/InnerOnDestroyTests.cs", "Tests/InnerParticleSignalTests.cs", "Tests/RootDelayTests.cs",
         "Tests/PlacedPicturesFixture.cs", "Tests/ScopeDrawsFixture.cs", "Tests/ScopeLifeFixture.cs", "Tests/ScopeFixtureTests.cs",
         "Core/tests/Package/ScopeDrawsTests.cpp", "Core/tests/Package/ScopeLifeTests.cpp", "Core/tests/cmake/effect-node.cmake",
         "docs/design/effect-node.md",

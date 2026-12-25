@@ -4,7 +4,7 @@ namespace LiberaFx.Services.Samples;
 
 // #192 DirectPetals (docs/site/procedural-resources.md): one Procedural Model with branches. A Leaf is bent and repeated
 // around a middle, a Sphere is merged in, and Copy to Points puts the flower on every point of a low Sphere. The Bend's
-// Angle is a pin of the model, so Effect Age opens and closes all flowers. No particles.
+// Angle is a pin of the model, so Instance Age opens and closes all flowers. No particles.
 public static partial class ParticleSamples
 {
     public const string PetalsName = "DirectPetals";
@@ -13,7 +13,7 @@ public static partial class ParticleSamples
     {
         var root = new Builder();
         var model = root.AddChild("ProceduralModel", "Flowers", Flowers(out var bend));
-        var age = root.Add("EffectAge", "Effect age");
+        var age = root.Add("InstanceAge", "Seconds since the start");
         var speed = root.Add("Multiply", "Open and close speed", ("b", "float", 1.2));
         root.Wire(age, speed, "a", "value");
         var wave = root.Add("Sin", "Open and close");
@@ -31,8 +31,8 @@ public static partial class ParticleSamples
         root.Wire(material, draw, materialPin, "value");
         root.Wire(root.Add("Transform", "Placement", ("position", "vector3", new[] { 0, 1.2, 0 })), draw, "drawMatrix", "value");
         root.Comment("DirectPetals · a model with branches: Merge and Copy to Points (#192)\n" +
-            "Open the Procedural Model \"Flowers\" and switch to Nodes. A Leaf is laid down, bent and repeated around a middle by a radial Array. Merge joins the petals and a small Sphere into one flower. Copy to Points puts one flower on each point of a Sphere with few segments, standing along its normals, with a random scale and turn. The Angle of the Bend is exposed as a pin, so Effect Age opens and closes every flower.\n" +
-            "Procedural Model「Flowers」を開き、「ノード」表示に切り替えてください。Leaf を寝かせて曲げ、放射状の Array で中心のまわりに並べます。結合で花びらと小さな Sphere を 1 つの花にします。点にコピーは、分割の少ない Sphere の各点に花を 1 つずつ、法線に沿って立てて置きます。大きさと向きは少しずつ変わります。Bend の角度をピンに出しているので、Effect Age ですべての花が開いたり閉じたりします。");
+            "Open the Procedural Model \"Flowers\" and switch to Nodes. A Leaf is laid down, bent and repeated around a middle by a radial Array. Merge joins the petals and a small Sphere into one flower. Copy to Points puts one flower on each point of a Sphere with few segments, standing along its normals, with a random scale and turn. The Angle of the Bend is exposed as a pin, so Instance Age opens and closes every flower.\n" +
+            "Procedural Model「Flowers」を開き、「ノード」表示に切り替えてください。Leaf を寝かせて曲げ、放射状の Array で中心のまわりに並べます。結合で花びらと小さな Sphere を 1 つの花にします。点にコピーは、分割の少ない Sphere の各点に花を 1 つずつ、法線に沿って立てて置きます。大きさと向きは少しずつ変わります。Bend の角度をピンに出しているので、Instance Age ですべての花が開いたり閉じたりします。");
         return root.Graph;
     }
 

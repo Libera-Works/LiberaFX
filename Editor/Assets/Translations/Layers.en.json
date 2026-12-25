@@ -419,6 +419,7 @@
   "Root.GroupNeverEnds": "{0} has no Life Time, and nothing in it ends it. End automatically when idle is on: the effect begins to end, takes no more Signals and then waits for this group for good. Put a Life Time in the group, or turn the switch off (click empty space in the root Effect Graph, Effect lifetime card).",
   "Warmup.OnGpu": "{0}: GPU particles and fluids do not take part in the Effect Warmup. They start at the beginning when the effect starts. CPU particles are warmed up.",
   "Warmup.Group": "{0} has a Warmup of its own, which nothing runs, so the effect cannot be built. Set it to 0 in the inspector, or use the Effect Warmup (click empty space in the root Effect Graph).",
+  "EffectNode.ReadsEffectAge": "The effect of {0} reads Effect Age (or Effect Time of an Emitter Input). It counts from the start of the whole effect and not from the start of this node, so a node that starts later does not begin at 0. For what begins with that effect, use Instance Age in its file.",
   "Warmup.EffectNode": "The effect of {0} has an Effect Warmup. It runs only when that effect is played by itself: an Effect node plays it from the beginning.",
   "Warmup.EffectHelp": "The effect starts as if it had already played for this time. All steps run in its first frame, at most 1200. With a Fixed Step, its steps are used. GPU particles and fluids are not warmed up.",
   "Warmup.GroupHelp": "Nothing runs a Warmup of a group. Set it to 0, or use the Effect Warmup of the whole effect.",

@@ -762,6 +762,9 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         // #419: what the warm-up of the effect, or one typed on a group, does not do.
         foreach (var (nodeId, key) in WarmupHints.Of(snapshot, WarmupTime))
             if (byId.TryGetValue(nodeId, out var target)) problems.Add(new GraphProblemViewModel(target, LocalizationService.Shared.Get(key, target.Name)));
+        // #514: Effect Age in the effect of an Effect node goes on counting from the start of this effect.
+        foreach (var nodeId in EffectAgeHints.Of(snapshot, _graphPath.Count == 0))
+            if (byId.TryGetValue(nodeId, out var target)) problems.Add(new GraphProblemViewModel(target, LocalizationService.Shared.Get(EffectAgeHints.TextKey, target.Name)));
         // #396: a connected Emitter Matrix that no stage reads leaves the particles at the effect's origin.
         foreach (var (nodeId, system) in EmitterMatrixHints.Of(snapshot, _document.CreateSnapshot))
             if (byId.TryGetValue(nodeId, out var target)) problems.Add(new GraphProblemViewModel(target, LocalizationService.Shared.Get(EmitterMatrixHints.TextKey, system.Name)));

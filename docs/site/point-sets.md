@@ -203,7 +203,7 @@ A Point Set can be drawn directly: **Attribute Graph → Topology → Direct Rib
 
 1. **Attribute Graph:** a procedural **Disk** → **Sort Points** (by the angle around Y, one strip a ring by UV0.y) → the Point Set **Disk**.
 2. **World Topology (or Local Topology):** a **Source** named **Disk** → **Point Order** with **Closed** on → **◆ Rim**.
-3. **Effect Graph:** four Direct Draws, each with a **Direct Ribbon Renderer** that draws **◆ Rim**. Each Draw Matrix sizes, tilts and turns its ring (Effect Time × degrees a second).
+3. **Effect Graph:** four Direct Draws, each with a **Direct Ribbon Renderer** that draws **◆ Rim**. Each Draw Matrix sizes, tilts and turns its ring (Instance Age × degrees a second).
 
 To use Local Topology, press **Edit** on the Topology tile of the root's **Local Graph** card and place the cards of step 2 there. A ◆ name is unique in the effect, so World and Local cannot both hold the same one.
 

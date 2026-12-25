@@ -14,7 +14,7 @@ public static partial class ParticleSamples
     {
         var root = new Builder();
         var model = root.AddChild("ProceduralModel", "Vine", VineGeometry(out var sweep, out var leafSize));
-        var age = root.Add("EffectAge", "Effect age");
+        var age = root.Add("InstanceAge", "Seconds since the start");
         var grow = root.Add("Mad", "Grow along the path", ("b", "float", .4), ("c", "float", .05));
         root.Wire(age, grow, "a", "value");
         var whole = root.Add("Min", "Not longer than the path", ("b", "float", 1d));
@@ -36,8 +36,8 @@ public static partial class ParticleSamples
         attributes.Wire(spline, attributes.Add(PointSetTable.OutputKind, "Point Set", ("name", "string", VinePointSet)), "model", "points");
         root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", attributes.Graph);
         root.Comment("DirectVine · a section swept along a spline (#192)\n" +
-            "The Attribute Graph has a Procedural Spline with the name Path. In the Procedural Model \"Vine\" a Sweep moves a round section along it, thick at the start and thin at the end, and Solidify gives the flat leaf a thickness, and Copy to Points puts one on each knot of the same Point Set. Move a knot (double-click the Point Set Output) and the vine follows. End is exposed as a pin, so Effect Age lets the vine grow. The scale of the leaf is a pin too: the leaves unfold when the stem has arrived.\n" +
-            "Attribute Graph に「Path」という名前の Procedural Spline があります。Procedural Model「Vine」では、スイープが丸い断面をその線に沿って動かします。始まりは太く、終わりは細くなります。平らな葉には「厚みをつける」で厚みを付け、点にコピーが、同じ Point Set の knot ごとに葉を 1 枚置きます。knot を動かすと（Point Set Output をダブルクリック）、つるも変わります。「終わり」をピンに出しているので、Effect Age でつるが伸びます。葉の大きさもピンです。茎が伸びきると葉が開きます。");
+            "The Attribute Graph has a Procedural Spline with the name Path. In the Procedural Model \"Vine\" a Sweep moves a round section along it, thick at the start and thin at the end, and Solidify gives the flat leaf a thickness, and Copy to Points puts one on each knot of the same Point Set. Move a knot (double-click the Point Set Output) and the vine follows. End is exposed as a pin, so Instance Age lets the vine grow. The scale of the leaf is a pin too: the leaves unfold when the stem has arrived.\n" +
+            "Attribute Graph に「Path」という名前の Procedural Spline があります。Procedural Model「Vine」では、スイープが丸い断面をその線に沿って動かします。始まりは太く、終わりは細くなります。平らな葉には「厚みをつける」で厚みを付け、点にコピーが、同じ Point Set の knot ごとに葉を 1 枚置きます。knot を動かすと（Point Set Output をダブルクリック）、つるも変わります。「終わり」をピンに出しているので、Instance Age でつるが伸びます。葉の大きさもピンです。茎が伸びきると葉が開きます。");
         return root.Graph;
     }
 

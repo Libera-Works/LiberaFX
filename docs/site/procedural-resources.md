@@ -164,7 +164,7 @@ Attribute Graph. So one model can stand on an engine mesh or along a spline of t
 
 The sample `DirectPetals.lfxproj` is one model: a bent Leaf repeated around a middle,
 merged with a Sphere, and copied to the points of a larger Sphere. The angle of its
-Bend is a pin, so **Effect Age** opens and closes all flowers.
+Bend is a pin, so **Instance Age** opens and closes all flowers.
 
 ## Sweep a section along a path {#sweep}
 
@@ -200,7 +200,7 @@ tighten while the effect plays. The curves stay as they are.
 * The limits are 256 segments and 128 sides, and those of [every model](#merge-and-copy-to-points).
 
 The sample `DirectTornado.lfxproj` is a Sweep along a line of 4 m: narrow at the ground,
-wide at the top, with a twist. A **Noise** that moves lets it sway, and **Effect Age** drives the
+wide at the top, with a twist. A **Noise** that moves lets it sway, and **Instance Age** drives the
 pin of **End**, so it grows from the ground. A second, wider Sweep is around it. The materials of
 both are [Masked](#blending): the rim of the funnel is torn, and only streaks are left
 of the wider layer. A CPU Particle makes the dust at the foot.
@@ -234,7 +234,7 @@ that the game gives.
 
 The sample `DirectVine.lfxproj` has a **Procedural Spline** with the name Path. A Sweep makes
 the stem along it, and **Copy to Points** puts a leaf on each knot of the same Point Set.
-**Effect Age** drives the pin of **End**, so the vine grows. The scale of the leaf is a pin too (a
+**Instance Age** drives the pin of **End**, so the vine grows. The scale of the leaf is a pin too (a
 **Transform** before the copy), so the leaves open when the stem has arrived. The same works with a spline that
 the game sends: use an **Engine Spline** in place of the Procedural Spline.
 
@@ -659,7 +659,7 @@ truncating geometry or freezing animation.
 
 The bundled `ProceduralSlash.lfxproj` and `ProceduralShockwave.lfxproj`
 samples require no external mesh or image assets. Each is one flat model whose material draws the
-picture, and it plays once: curves over **Effect Age** drive pins of the material, and for the shock
+picture, and it plays once: curves over **Instance Age** drive pins of the material, and for the shock
 wave also the size in the Draw Matrix. Use
 the target engine preview to inspect their final appearance.
 

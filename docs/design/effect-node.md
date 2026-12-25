@@ -117,6 +117,9 @@ Set `Glow`. A Constraint Solver works for the same reason; in an ordinary Spawna
   free names that the group's particles follow, in the same undo step.
 - `Tests/EffectNodePlayTests.cs` plays every bundled effect alone, in an Effect node away from the origin, in a node of
   a placed effect and twice, and compares its CPU particles.
+- `Tests/EffectNodeLateTests.cs` (#514) starts every bundled effect six seconds late and compares its CPU particles and the
+  numbers of its own graph with the effect alone. Instance Age and Time begin with the placed effect. Effect Age counts from
+  the start of the effect that the game plays; the Problems list names a node that this can surprise (`EffectAgeHints`).
 
 Owner Discontinuity in a placed effect tells of the owner of the effect that the game plays, also when the node's Matrix
 is wired. The node is lifted to the root like the Game I/O cards.

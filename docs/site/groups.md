@@ -176,6 +176,7 @@ An Effect node is a reference: this project saves the file's path, its asset id 
 * An effect cannot contain itself, directly or through another effect's Effect nodes; adding or updating one that would is refused. Effect nodes nest at most 4 deep.
 * The other effect's Fields stay where the effect was placed when it started. They do not follow a later change of **Matrix**, as the Fields of an effect played alone stay where its owner was. See [Fields and Effect nodes](fields.md#effect-nodes).
 * The other effect plays as if the game had played it alone where the node's **Matrix** is at the start: birth positions, shapes and Fields all count from there. What reads its owner's matrix goes on following **Matrix**.
+* **Effect Age** in the other effect counts from the start of the effect that the game plays, so it is not 0 when the node starts later. For what begins with the other effect, use **Instance Age** (or **Time**) in its file. **Graph problems** names an Effect node whose effect reads Effect Age.
 * An effect that reads **External Points** or **Shared Points** is the exception. These points are places in the game's world, so the effect counts from the origin of the effect around it, and only what reads its owner's matrix follows the node.
 * The other effect cannot have a **Post Process Screen**. It changes the whole screen, so it belongs to the effect that the game plays: put it at the top of this effect.
 * An effect with a Field, Topology or Attribute graph cannot be made unique, because an ordinary Spawnable Group cannot hold those graphs.

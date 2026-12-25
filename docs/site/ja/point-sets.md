@@ -203,7 +203,7 @@ Point Set はそのまま描けます。**Attribute Graph → Topology → Direc
 
 1. **Attribute Graph：** Procedural の **Disk** → **Sort Points**（Y 軸まわりの角度で並べ、UV0.y で輪ごとにストリップを分ける）→ Point Set **Disk**。
 2. **World Topology（または Local Topology）：** ソース名 **Disk** の **ソース** → **閉じる** をオンにした **点の順** → **◆ Rim**。
-3. **Effect Graph：** 4 つの Direct Draw。それぞれの **Direct Ribbon Renderer** が **◆ Rim** を描きます。各 Draw Matrix が輪の大きさ・傾き・回転（Effect Time × 毎秒の角度）を決めます。
+3. **Effect Graph：** 4 つの Direct Draw。それぞれの **Direct Ribbon Renderer** が **◆ Rim** を描きます。各 Draw Matrix が輪の大きさ・傾き・回転（Instance Age × 毎秒の角度）を決めます。
 
 Local Topology に置くときは、ルートの **Local Graph** カードで、Topology のマスの **編集** を開き、手順 2 と同じカードを並べます。◆ 名前はエフェクト内で一意なので、同じ名前を World と Local の両方には置けません。
 

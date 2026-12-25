@@ -42,7 +42,8 @@ edges on the removed pins.
 ## Use time, curves, and lifetime
 
 - **Time** follows the current scope; inside a Spawnable instance it is local to
-  that instance. **Effect Age** reads the whole effect's time.
+  that instance. **Effect Age** reads the whole effect's time. For something that
+  begins with the effect, use **Instance Age**: it is also right when another effect plays this one later.
 - **F-Curve** maps an input to a numeric value. Use it for animation, not to
   keep an effect alive. Select the curve in the inspector and edit keys in the F-Curve panel.
 - **Life Time** sets the lifetime deadline. Reaching it does not mean every

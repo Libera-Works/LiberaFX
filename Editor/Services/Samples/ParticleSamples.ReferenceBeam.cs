@@ -4,7 +4,7 @@ using LiberaFx.Models.Resources;
 
 namespace LiberaFx.Services.Samples;
 
-// #163, #206 ReferenceBeam: a beam between two moving points. Compose Vector3 builds each point from Sin of Effect Age (#205);
+// #163, #206 ReferenceBeam: a beam between two moving points. Compose Vector3 builds each point from Sin of Instance Age (#205);
 // a Transform places it at the owner and is the Emitter Matrix of the particles there. Transform Between Points turns Start and
 // End into the Draw Matrix of a ribbon that is 1 m long along X and faces the camera, with the material Glowing Line (GlowingLineMaterial), so it stays attached to both ends.
 public static partial class ParticleSamples
@@ -13,7 +13,7 @@ public static partial class ParticleSamples
     {
         const double length = 10;
         root.Block("Start point", "Sways in front of the owner. Put your own point here.\nオーナーの前で揺れます。自分の点に置き換えられます。");
-        var age = root.Add("EffectAge", "Effect age");
+        var age = root.Add("InstanceAge", "Seconds since the start");
         var owner = root.Add(OwnerMatrixLowering.KindName, "Owner Matrix");
         var (source, start) = End("Start", (.3, 1.2), (.2, 1.7), 0);
         root.Block("End point", "Sways about 10 m ahead. Put your own point here.\n約 10 m 先で揺れます。自分の点に置き換えられます。");
@@ -38,12 +38,12 @@ public static partial class ParticleSamples
             Alpha = [(0, 1), (1, 0)], AlongVelocity = true
         });
         root.Comment("Reference · Beam (looping)\nA beam between two moving points, about 10 m along the owner's +Z (forward), " +
-            "a glow at the source and a flash and sparks where it hits. Compose Vector3 builds each point from Sin of Effect Age, and a Transform places it at the owner; that Matrix is also the Emitter Matrix of the particles at that end, so they move with it. " +
+            "a glow at the source and a flash and sparks where it hits. Compose Vector3 builds each point from Sin of Instance Age, and a Transform places it at the owner; that Matrix is also the Emitter Matrix of the particles at that end, so they move with it. " +
             "Transform Between Points turns Start and End into a Matrix: at Start, X along End − Start and scaled to the distance. That Matrix is the Draw Matrix of a ribbon from (0, 0, 0) to (1, 0, 0), so the beam always reaches from one point to the other. " +
             "The Direct Ribbon Renderer turns it to the camera, and its width pulses. " +
             "The material Glowing Line gives the light across the beam: a nearly white core, a light color, the full color, then a soft end. Weak spots run along it, so one sees the energy flow. Pick the color at its Line color. " +
             "Wire your own points (Game Input, a hit position) in place of the two that sway.\n" +
-            "動く 2 点の間のビーム。オーナーの +Z（前）へ約 10 m。根元の光、当たった所の閃光と火花。Compose Vector3 で Effect Age の Sin から点を作り、Transform でオーナーの所に置きます。その行列はその端のパーティクルの Emitter Matrix にもなるので、パーティクルも一緒に動きます。" +
+            "動く 2 点の間のビーム。オーナーの +Z（前）へ約 10 m。根元の光、当たった所の閃光と火花。Compose Vector3 で Instance Age の Sin から点を作り、Transform でオーナーの所に置きます。その行列はその端のパーティクルの Emitter Matrix にもなるので、パーティクルも一緒に動きます。" +
             "2 点の間の変換が始点と終点を行列にします：位置は始点、X を終点 − 始点の向きにして距離ぶん伸ばします。その行列を (0, 0, 0) から (1, 0, 0) までのリボンの Draw Matrix にするので、ビームは常に 2 点の間に張られます。Direct Ribbon Renderer がリボンをカメラに向け、太さは脈打ちます。" +
             "マテリアル「光る線」がビームを横切る光を作ります。中央はほぼ白、次に明るい色、本来の色、そしてなめらかに消えます。弱い所がビームに沿って走るので、エネルギーの流れが見えます。色は Line color で選びます。揺れる 2 点の代わりに、自分の点（Game Input、当たった位置など）をつなげます。");
 
