@@ -270,6 +270,7 @@
     <Compile Include="..\Cpu\VfxProgram*.cs" Link="Services\%(Filename)%(Extension)" />
     <Compile Include="..\Cpu\CurveLutPool.cs" Link="Services\CurveLutPool.cs" />
     <Compile Include="..\Cpu\SpawnableGroupPackage.cs" Link="Services\SpawnableGroupPackage.cs" />
+    <Compile Include="..\Cpu\PackageReferences.cs" Link="Services\PackageReferences.cs" />
     <Compile Include="..\Cpu\PackageGpuContainers.cs" Link="Services\PackageGpuContainers.cs" />
     <Compile Include="..\Cpu\PackageCostWeight.cs" Link="Services\PackageCostWeight.cs" />
     <Compile Include="..\Cpu\RenderTargetCompilation.cs" Link="Services\RenderTargetCompilation.cs" />

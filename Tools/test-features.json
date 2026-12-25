@@ -4138,6 +4138,8 @@
         "Tests/AssetAuthoringTests.cs",
         "Tests/ParticleMaterialTests.cs",
         "Tests/ParticleMaterialBindingTests.cs",
+        "Tests/CopiedMaterialTests.cs",
+        "Converter/Cpu/PackageReferences.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaParticleMaterialRhiTests.cpp",
         "Plugins/Godot/Tests/particle_material_smoke.gd",
         "Plugins/Godot/Tests/material_smoke.gd",
@@ -4149,7 +4151,7 @@
       "dependsOn": ["render-graph", "engine-resources"],
       "ui": ["--material-authoring"],
       "tests": {
-        "dotnet": ["--material-authoring", "--cpu-particles", "--editor-checks"],
+        "dotnet": ["--material-authoring", "--copied-material", "--cpu-particles", "--editor-checks"],
         "unreal": ["Libera.Runtime.ParticleMaterial.RealRhi"],
         "godot": ["particle_material_smoke", "material_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaParticleMaterialVerification.Run"]

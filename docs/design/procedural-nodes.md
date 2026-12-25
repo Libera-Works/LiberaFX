@@ -317,7 +317,10 @@ How to measure (quiet machine, through the local CI's `measure`, always ms per f
 - As built in stage 1: node ids are unique in a document, so every copy gives image nodes new ids (a hash
   of the owner's id and the old one). A Particle Param also has a hidden `link` value, the id that renderer links name it
   by. It stays the same in a copy of the material, so a particle wired to the copy keeps its links. From stage 2 on,
-  copying a Particle Param **inside one** graph gives the copy its own link.
+  copying a Particle Param **inside one** graph gives the copy its own link. The recipe in a render configuration keeps the link
+  too (`linkId`, only where it differs from the id), because the renderer links are put into the material there (#527).
+- A build stops when a draw or a GPU program names a Procedural Material, Model or Texture that the package does not hold
+  (`PackageReferences`, #527). The message names the node.
 - **What a project must do:** make the old parts again, export again. Old packages do not load.
 - The editor says "saved by an older preview" and what to make again, instead of a JSON error.
 - Frozen past assets are never edited without the user's word: P4.

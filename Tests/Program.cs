@@ -711,6 +711,12 @@ internal static class Program
             LiberaFx.Tests.ConstrainPointsTests.Run();
             return;
         }
+        if (args is ["--copied-material"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.CopiedMaterialTests.Run();
+            return;
+        }
         if (args is ["--surface-edges"])
         {
             LiberaFx.Tests.SurfaceEdgesTests.Run();

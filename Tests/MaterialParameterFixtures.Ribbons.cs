@@ -29,7 +29,7 @@ internal static partial class MaterialParameterFixtures
         foreach (var engine in new[] { "cpu", "gpu" })
         {
             var values = ParticleValues();
-            Save($"values-{engine}-chain", Linked(RibbonGraph(engine, "TopologyChain", values), values));
+            Save($"values-{engine}-chain", CopiedMaterialTests.Copied(Linked(RibbonGraph(engine, "TopologyChain", values), values)));
             Save($"values-{engine}-trail", Linked(RibbonGraph(engine, "TopologyTrail", values), values));
             Save($"color-{engine}-trail", RibbonGraph(engine, "TopologyTrail", Pixel(37)));
             Save($"tile-{engine}-chain", RibbonGraph(engine, "TopologyChain", Pixel(0), Tile));

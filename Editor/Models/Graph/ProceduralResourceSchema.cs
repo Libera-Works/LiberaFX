@@ -58,8 +58,9 @@ public sealed record ProceduralPixelOperation
     /// <summary>
     /// What renderer links name a Particle Param by (<see cref="ParticleMaterialBinding.ParameterId"/>). A copied
     /// material keeps it while its nodes get new ids, so a particle wired to the copy keeps its links. Empty = the id.
+    /// The recipe in a render configuration has it too: the renderers' links are put in there (#527).
     /// </summary>
-    [JsonIgnore] public Guid LinkId { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Guid LinkId { get; init; }
     [JsonIgnore] public Guid Link => LinkId == Guid.Empty ? Id : LinkId;
     /// <summary>One bit for each value that is a pin of the Texture or Material node ("Expose as pin").</summary>
     [JsonIgnore] public uint Exposed { get; init; }

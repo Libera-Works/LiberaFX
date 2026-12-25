@@ -30,7 +30,8 @@ namespace LiberaFx.Tests;
 //                                              the Render Graph (the rule), red where it gives the particle's own
 //   color-{cpu,gpu}-metaball.lfxp              the same on a surface (#337)
 //   values-{cpu,gpu}-{sprite,model}.lfxp       a Procedural Material that shows (normalized age, random, a link to Custom 0 = 0.5) of its
-//                                              particle; the normalized age is the height over the effect / 4 (#337)
+//                                              particle; the normalized age is the height over the effect / 4 (#337).
+//                                              The material is a copy made in the editor (#527), also in values-*-chain
 //   {values,color,tile}-*-{chain,trail,ribbon}.lfxp   the same on ribbons (MaterialParameterFixtures.Ribbons.cs, #341)
 //   metaball.lfxp                              a GPU metaball with an Engine Material: a renderer that cannot pass parameters
 //   surface-*.lfxp                             how a material blends (MaterialParameterFixtures.Surfaces.cs, #342)
@@ -94,7 +95,7 @@ internal static partial class MaterialParameterFixtures
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleColorGraph(renderer))));
         foreach (var renderer in Renderers)
             File.WriteAllBytes(Path.Combine(directory, $"values-{renderer}.lfxp"),
-                SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ValuesGraph(renderer))));
+                SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(CopiedMaterialTests.Copied(ValuesGraph(renderer)))));
         WriteSurfaces(directory);
         WriteLight(directory);
         WriteRibbons(directory);

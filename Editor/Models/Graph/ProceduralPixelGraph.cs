@@ -373,7 +373,7 @@ public static class ProceduralPixelGraph
             Seed = definition.Parameters.Any(parameter => parameter.Id == "seed") ? Seed(Read(node.Parameters, definition, "seed")) : 1,
             ParameterName = kind == 38 ? Read(node.Parameters, definition, "parameterName").GetString() : null,
             ParameterWidth = kind == 38 ? Whole(node.Parameters, definition, "parameterWidth") : 1,
-            LinkId = kind == 38 && Guid.TryParse(Read(node.Parameters, definition, LinkParameter).GetString(), out var link) ? link : Guid.Empty,
+            LinkId = kind == 38 && Guid.TryParse(Read(node.Parameters, definition, LinkParameter).GetString(), out var link) && link != node.Id ? link : Guid.Empty,
             Values = values
         };
     }
