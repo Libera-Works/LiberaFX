@@ -15,21 +15,59 @@ namespace LiberaFx.Unity
         // A lost/unavailable strict fence must not turn into a legacy frame-delay
         // release. Keep the physical wrappers alive and report the failure.
         static readonly List<Action> quarantine = new List<Action>();
-        // CPU notification polling ONLY. tick owns all readback pins until its
-        // asynchronous callback completes. No GPU wait or frame-delay release.
-        internal static void PollControlReceipt(Func<bool> tick)
+
+        // Runs the steps, one in each frame of the game.
+        static void RunInGame(IEnumerator steps)
         {
-            if (host==null)
+            if (host == null)
             {
-                var obj=new GameObject("Libera GPU resource retirement") { hideFlags=HideFlags.HideAndDontSave };
+                var obj = new GameObject("Libera GPU resource retirement") { hideFlags = HideFlags.HideAndDontSave };
                 DontDestroyOnLoad(obj);
-                host=obj.AddComponent<LiberaGpuRetirement>();
+                host = obj.AddComponent<LiberaGpuRetirement>();
             }
-            host.StartCoroutine(host.PollControlReceiptEachFrame(tick));
+#if UNITY_EDITOR
+            host.StartCoroutine(Noted(steps));
+#else
+            host.StartCoroutine(steps);
+#endif
         }
-        IEnumerator PollControlReceiptEachFrame(Func<bool> tick)
+
+#if UNITY_EDITOR
+        // A coroutine stands still when the editor leaves Play mode, so what still waited for the GPU then would keep its
+        // memory until the next start of a game. The editor's own loop takes over the steps that are left.
+        static readonly List<IEnumerator> running = new List<IEnumerator>();
+
+        static IEnumerator Noted(IEnumerator steps)
         {
-            while (!tick()) yield return null;
+            running.Add(steps);
+            while (steps.MoveNext()) yield return null;
+            running.Remove(steps);
+        }
+
+        [UnityEditor.InitializeOnLoadMethod]
+        static void ContinueInEditMode() => UnityEditor.EditorApplication.playModeStateChanged += change =>
+        {
+            if (change != UnityEditor.PlayModeStateChange.EnteredEditMode) return;
+            if (host != null) DestroyImmediate(host.gameObject);
+            var left = running.ToArray();
+            running.Clear();
+            foreach (var steps in left) RunInEditor(steps);
+        };
+
+        static void RunInEditor(IEnumerator steps)
+        {
+            UnityEditor.EditorApplication.CallbackFunction step = null;
+            step = () => { if (!steps.MoveNext()) UnityEditor.EditorApplication.update -= step; };
+            UnityEditor.EditorApplication.update += step;
+        }
+#endif
+
+        static void Run(IEnumerator steps)
+        {
+#if UNITY_EDITOR
+            if (!Application.isPlaying) { RunInEditor(steps); return; }
+#endif
+            RunInGame(steps);
         }
 
         // Exclusive, already-recorded CommandBuffer consumer only. The fence
@@ -46,42 +84,14 @@ namespace LiberaFx.Unity
                 Quarantine(release);
                 return;
             }
-#if UNITY_EDITOR
-            if (!Application.isPlaying)
-            {
-                UnityEditor.EditorApplication.CallbackFunction poll=null;
-                poll=() =>
-                {
-                    if (!TryPollStrictFence(fence,out bool passed))
-                    {
-                        UnityEditor.EditorApplication.update-=poll;
-                        unknown?.Invoke();
-                        Quarantine(release);
-                    }
-                    else if (passed)
-                    {
-                        UnityEditor.EditorApplication.update-=poll;
-                        release(); PendingCount--;
-                    }
-                };
-                UnityEditor.EditorApplication.update+=poll;
-                return;
-            }
-#endif
-            if (host==null)
-            {
-                var obj=new GameObject("Libera GPU resource retirement") { hideFlags=HideFlags.HideAndDontSave };
-                DontDestroyOnLoad(obj);
-                host=obj.AddComponent<LiberaGpuRetirement>();
-            }
-            host.StartCoroutine(host.RetireRecordedFenceAfterFrame(release,fence,unknown));
+            Run(AfterStrictFence(release, fence, unknown));
         }
 
-        IEnumerator RetireRecordedFenceAfterFrame(Action release, GraphicsFence fence,Action unknown)
+        static IEnumerator AfterStrictFence(Action release, GraphicsFence fence, Action unknown)
         {
             while (true)
             {
-                if (!TryPollStrictFence(fence,out bool passed))
+                if (!TryPollStrictFence(fence, out bool passed))
                 {
                     unknown?.Invoke();
                     Quarantine(release);
@@ -90,29 +100,15 @@ namespace LiberaFx.Unity
                 if (passed) break;
                 yield return null;
             }
-            release(); PendingCount--;
+            release();
+            PendingCount--;
         }
 
         internal static void Retire(ComputeBuffer particles, ComputeBuffer args, Mesh mesh, bool queuedDraw)
         {
             if (particles == null && args == null && mesh == null) return;
             if (!queuedDraw) { Release(particles, args, mesh); return; }
-            PendingCount++;
-#if UNITY_EDITOR
-            if (!Application.isPlaying)
-            {
-                UnityEditor.EditorApplication.delayCall += () =>
-                    UnityEditor.EditorApplication.delayCall += () => RetireInEditor(particles, args, mesh);
-                return;
-            }
-#endif
-            if (host == null)
-            {
-                var obj = new GameObject("Libera GPU resource retirement") { hideFlags = HideFlags.HideAndDontSave };
-                DontDestroyOnLoad(obj);
-                host = obj.AddComponent<LiberaGpuRetirement>();
-            }
-            host.StartCoroutine(host.RetireAfterFrame(particles, args, mesh));
+            Retire(() => Release(particles, args, mesh));
         }
 
         // A fluid owns more than two buffers plus a texture and private material.
@@ -121,21 +117,34 @@ namespace LiberaFx.Unity
         {
             if (release == null) return;
             PendingCount++;
-#if UNITY_EDITOR
-            if (!Application.isPlaying)
+            Run(AfterFrame(release, requireFence, consumersReady));
+        }
+
+        static IEnumerator AfterFrame(Action release, bool requireFence, Func<bool> consumersReady)
+        {
+            while (consumersReady != null && !consumersReady()) yield return null;
+            // Go on in the next frame, after queued camera draws have been submitted. The editor's loop may run once more
+            // before they are. (WaitForEndOfFrame does not resume in the Editor's batch mode.)
+            yield return null;
+            if (!Application.isPlaying) yield return null;
+            if (requireFence)
             {
-                UnityEditor.EditorApplication.delayCall += () =>
-                    UnityEditor.EditorApplication.delayCall += () => RetireActionInEditor(release, requireFence, consumersReady);
-                return;
+                if (!TryCreateStrictFence(out var strict))
+                {
+                    Quarantine(release);
+                    yield break;
+                }
+                var steps = AfterStrictFence(release, strict, null);
+                while (steps.MoveNext()) yield return null;
+                yield break;
             }
-#endif
-            if (host == null)
+            if (SystemInfo.supportsGraphicsFence && SystemInfo.supportsAsyncCompute)
             {
-                var obj = new GameObject("Libera GPU resource retirement") { hideFlags = HideFlags.HideAndDontSave };
-                DontDestroyOnLoad(obj);
-                host = obj.AddComponent<LiberaGpuRetirement>();
+                var fence = Graphics.CreateGraphicsFence(GraphicsFenceType.AsyncQueueSynchronisation, SynchronisationStageFlags.AllGPUOperations);
+                while (!fence.passed) yield return null;
             }
-            host.StartCoroutine(host.RetireActionAfterFrame(release, requireFence, consumersReady));
+            release();
+            PendingCount--;
         }
 
         static void Quarantine(Action release)
@@ -166,122 +175,6 @@ namespace LiberaFx.Unity
             catch (Exception) { return false; }
         }
 
-        IEnumerator RetireActionAfterFrame(Action release, bool requireFence, Func<bool> consumersReady)
-        {
-            while (consumersReady != null && !consumersReady()) yield return null;
-            yield return null;
-            if (requireFence)
-            {
-                if (!TryCreateStrictFence(out var fence))
-                {
-                    Quarantine(release);
-                    yield break;
-                }
-                while (true)
-                {
-                    if (!TryPollStrictFence(fence, out bool passed))
-                    {
-                        Quarantine(release);
-                        yield break;
-                    }
-                    if (passed) break;
-                    yield return null;
-                }
-            }
-            else if (SystemInfo.supportsGraphicsFence && SystemInfo.supportsAsyncCompute)
-            {
-                var fence = Graphics.CreateGraphicsFence(GraphicsFenceType.AsyncQueueSynchronisation, SynchronisationStageFlags.AllGPUOperations);
-                while (!fence.passed) yield return null;
-            }
-            release();
-            PendingCount--;
-        }
-
-        IEnumerator RetireAfterFrame(ComputeBuffer particles, ComputeBuffer args, Mesh mesh)
-        {
-            // Resume on the next frame, after queued camera draws have been submitted.
-            // WaitForEndOfFrame does not resume in the Editor's batch mode.
-            yield return null;
-            if (SystemInfo.supportsGraphicsFence && SystemInfo.supportsAsyncCompute)
-            {
-                var fence = Graphics.CreateGraphicsFence(GraphicsFenceType.AsyncQueueSynchronisation, SynchronisationStageFlags.AllGPUOperations);
-                while (!fence.passed) yield return null;
-            }
-            Finish(particles, args, mesh);
-        }
-
-#if UNITY_EDITOR
-        static void RetireActionInEditor(Action release, bool requireFence, Func<bool> consumersReady = null)
-        {
-            if (consumersReady != null && !consumersReady())
-            {
-                UnityEditor.EditorApplication.CallbackFunction waitConsumers = null;
-                waitConsumers = () =>
-                {
-                    if (!consumersReady()) return;
-                    UnityEditor.EditorApplication.update -= waitConsumers;
-                    RetireActionInEditor(release, requireFence);
-                };
-                UnityEditor.EditorApplication.update += waitConsumers;
-                return;
-            }
-            if (requireFence)
-            {
-                if (!TryCreateStrictFence(out var strictFence))
-                {
-                    Quarantine(release);
-                    return;
-                }
-                UnityEditor.EditorApplication.CallbackFunction strictPoll = null;
-                strictPoll = () =>
-                {
-                    if (!TryPollStrictFence(strictFence, out bool passed))
-                    {
-                        UnityEditor.EditorApplication.update -= strictPoll;
-                        Quarantine(release);
-                        return;
-                    }
-                    if (!passed) return;
-                    UnityEditor.EditorApplication.update -= strictPoll;
-                    release(); PendingCount--;
-                };
-                UnityEditor.EditorApplication.update += strictPoll;
-                return;
-            }
-            if (!SystemInfo.supportsGraphicsFence || !SystemInfo.supportsAsyncCompute)
-            {
-                release(); PendingCount--; return;
-            }
-            var fence = Graphics.CreateGraphicsFence(GraphicsFenceType.AsyncQueueSynchronisation, SynchronisationStageFlags.AllGPUOperations);
-            UnityEditor.EditorApplication.CallbackFunction poll = null;
-            poll = () =>
-            {
-                if (!fence.passed) return;
-                UnityEditor.EditorApplication.update -= poll;
-                release(); PendingCount--;
-            };
-            UnityEditor.EditorApplication.update += poll;
-        }
-
-        static void RetireInEditor(ComputeBuffer particles, ComputeBuffer args, Mesh mesh)
-        {
-            if (!SystemInfo.supportsGraphicsFence || !SystemInfo.supportsAsyncCompute) { Finish(particles, args, mesh); return; }
-            var fence = Graphics.CreateGraphicsFence(GraphicsFenceType.AsyncQueueSynchronisation, SynchronisationStageFlags.AllGPUOperations);
-            UnityEditor.EditorApplication.CallbackFunction poll = null;
-            poll = () =>
-            {
-                if (!fence.passed) return;
-                UnityEditor.EditorApplication.update -= poll;
-                Finish(particles, args, mesh);
-            };
-            UnityEditor.EditorApplication.update += poll;
-        }
-#endif
-        static void Finish(ComputeBuffer particles, ComputeBuffer args, Mesh mesh)
-        {
-            Release(particles, args, mesh);
-            PendingCount--;
-        }
         static void Release(ComputeBuffer particles, ComputeBuffer args, Mesh mesh)
         {
             particles?.Release(); args?.Release();

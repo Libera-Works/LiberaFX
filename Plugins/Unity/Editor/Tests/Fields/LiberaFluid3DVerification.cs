@@ -380,7 +380,22 @@ namespace LiberaFx.Unity.Editor
             Time.timeScale = 1;
             if (error != null) File.WriteAllText(ResultPath, "FAIL: " + error + "\n" + report);
             EditorApplication.isPlaying = false;
-            EditorApplication.delayCall += () => LiberaVerification.End(error == null ? 0 : 1);
+            if (error != null) { EditorApplication.delayCall += () => LiberaVerification.End(1); return; }
+            leaving = EditorApplication.timeSinceStartup;
+            EditorApplication.update += WaitForGrids;
+        }
+
+        static double leaving;
+
+        // The fluids stop when the editor leaves Play mode. They must give their grids back there too, not at the next start.
+        static void WaitForGrids()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+            var live = LiberaFxFluidPool.Statistics.live;
+            if (live != 0 && EditorApplication.timeSinceStartup - leaving < 20) return;
+            EditorApplication.update -= WaitForGrids;
+            if (live != 0) File.WriteAllText(ResultPath, $"FAIL: {live} fluids still hold their grids after Play mode\n" + report);
+            LiberaVerification.End(live == 0 ? 0 : 1);
         }
     }
 }
