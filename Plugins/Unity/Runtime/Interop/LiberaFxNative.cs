@@ -112,6 +112,33 @@ namespace LiberaFx.Unity
                     return result;
                 }
 
+                // The renderer last reported (#391); LiberaFxGraphics gives the same object while nothing changes.
+                private string renderer;
+
+                /// <summary>#391: the renderer in use, by its id in the engine definition.</summary>
+                internal NativeResult SetRenderer(string id, out bool changed)
+                {
+                    changed = !ReferenceEquals(id, renderer);
+                    if (!changed) return NativeResult.Ok;
+                    var result = NativeResult.Ok;
+                    fixed (byte* name = System.Text.Encoding.UTF8.GetBytes(id + "\0"))
+                        result = Native.libera_spawnable_host_set_renderer(Alive, name);
+                    if (result == NativeResult.Ok) renderer = id;
+                    return result;
+                }
+
+                internal NativeResult GetRendererWarning(out string warning)
+                {
+                    warning = "";
+                    var result = Native.libera_spawnable_host_copy_renderer_warning(Alive, null, 0, out var byteCount);
+                    if (result != NativeResult.Ok || byteCount == 0) return result;
+                    var bytes = new byte[checked((int)byteCount)];
+                    fixed (byte* destination = bytes)
+                        result = Native.libera_spawnable_host_copy_renderer_warning(Alive, destination, byteCount, out byteCount);
+                    if (result == NativeResult.Ok) warning = System.Text.Encoding.UTF8.GetString(bytes);
+                    return result;
+                }
+
                 /// <summary>#146: the tier the quality nodes read (the game's, else the project's default; -1 = High).</summary>
                 public int QualityTier() =>
                     Native.libera_spawnable_host_quality_tier(Alive, out var tier) == NativeResult.Ok ? tier : -1;

@@ -1,3 +1,4 @@
+renderer text
 root
   draw 0 model node=a3cb3513 target=0 group=0 order=0 bounds=0
   procedural 0 model node=f9e3fbac resolution=256 inputs=0 constant=0 identity=0 bytes=299838

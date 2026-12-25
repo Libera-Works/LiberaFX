@@ -45,6 +45,21 @@ internal static class PreviewStatisticsTests
                 $"The {language} warning text has the engine, count and limit: {text}");
         }
 
+        // #391: the renderer an engine draws with; one that its definition does not list gets a sentence.
+        foreach (var (renderer, name, warns) in new[] { ("compatibility", "Compatibility", false), ("other_one", "other_one", true) })
+        {
+            var id = Guid.NewGuid();
+            telemetry.Connect(id, 3, _ => Task.CompletedTask);
+            Require(telemetry.Receive(id, Utf8(
+                $$"""{"type":"hello","version":1,"engine":"Godot","role":"editor","capabilities":[],"renderer":"{{renderer}}"}""")), "Hello with a renderer.");
+            var client = telemetry.Clients(id).Single();
+            Require(client.Renderer == renderer && client.RendererName == name && client.RendererWarning is not null == warns &&
+                (!warns || client.RendererWarning!.Contains("other_one") && client.RendererWarning.Contains("forwardPlus, mobile, compatibility")),
+                "The renderer of the hello: " + client.RendererName + " " + client.RendererWarning);
+            telemetry.Disconnect(id);
+        }
+        Require(telemetry.Clients(engine).Single() is { Renderer: null, RendererName: null, RendererWarning: null }, "A hello without a renderer.");
+
         foreach (var invalid in new[]
         {
             Statistics(5, """{"signalValueRejects":-1}""", "{}"),

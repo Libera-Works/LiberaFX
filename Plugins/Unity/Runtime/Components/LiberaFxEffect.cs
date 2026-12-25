@@ -77,6 +77,12 @@ namespace LiberaFx.Unity
         }
         private HostQualitySnapshot ReadHostQuality() =>
             LiberaFxQuality.Read((ulong)Time.frameCount, previewQualityTier, LiberaFxRuntimeProfile.DefaultTier());
+        // Before every advance: the renderer in use (#391) and the quality tier.
+        private NativeResult PublishQuality(NativeSpawnableHost current)
+        {
+            var result = LiberaFxGraphics.ReportRenderer(current, package, this);
+            return result == NativeResult.Ok ? current.SetHostQuality(ReadHostQuality()) : result;
+        }
 
         private NativeSpawnableHost host;
         // #100: the native effect instance a Libera Field Source ignores (0 when not playing).
@@ -452,7 +458,7 @@ namespace LiberaFx.Unity
                 PreparedNative.libera_spawnable_host_execution_capabilities(current.RuntimeHandle, out var capabilities) == NativeResult.Ok && (capabilities & 1) != 0)
             {
                 if (!PublishFrameInputs(current)) return;
-                var quality = current.SetHostQuality(ReadHostQuality());
+                var quality = PublishQuality(current);
                 if (quality != NativeResult.Ok) { FailPlayback(quality, "Publishing host quality failed.", current); return; }
                 if (LiberaFxSharedSimulation.Queue(this, current, realElapsed + frameDelta, frameDelta)) return;
             }
@@ -516,7 +522,7 @@ namespace LiberaFx.Unity
                 return NativeResult.NotReady;
             }
             realElapsed = time;
-            var qualityResult = current.SetHostQuality(ReadHostQuality());
+            var qualityResult = PublishQuality(current);
             if (qualityResult != NativeResult.Ok)
             {
                 FailPlayback(qualityResult, "Publishing host quality failed: " + qualityResult + ".", current);
@@ -590,7 +596,7 @@ namespace LiberaFx.Unity
             }
             if (!PublishFrameInputs(current)) return;
             var status = current.SetTimeScale(timeScale);
-            if (status == NativeResult.Ok) status = current.SetHostQuality(ReadHostQuality());
+            if (status == NativeResult.Ok) status = PublishQuality(current);
             if (status == NativeResult.Ok) status = current.SubmitDebugger(0, debugTime, debugDelta);
             if (status == NativeResult.Ok) { debugPending = debugAdvance = true; debugRetries = 0; }
             else FailPlayback(status, "Could not queue debug Advance: " + status, current);
@@ -747,8 +753,7 @@ namespace LiberaFx.Unity
                 NativeInstance.Check(PublishCameraAndOwner(current));
                 // The first step births the burst: Skeletal Mesh poses and Engine Splines must already be there.
                 NativeInstance.Check(PublishPointSetPoses(current));
-                NativeInstance.Check(current.SetHostQuality(
-                    ReadHostQuality()));
+                NativeInstance.Check(PublishQuality(current));
                 var result = NativeResult.QueueRejected;
                 for (var attempt = 0; attempt < 16; ++attempt)
                 {

@@ -429,8 +429,23 @@ struct SpawnableHost::Impl final {
     std::array<std::uint8_t, 16> container{};
     std::array<std::uint8_t, 16> system{};
     std::uint8_t tiers = 0; // bit t = stopped at tier t
+    std::uint8_t offAt = 0; // #391: bit l - 1 = stopped at Feature Level l
   };
   std::vector<QualityStop> qualityStops;
+  // #391 (docs/design/target-renderers.md §12): the Feature Level of each renderer of the package's engine
+  // ("featureLevels"), the id the engine reported and its level (0: none).
+  struct RendererLevel final {
+    std::string id;
+    std::uint8_t level = 0;
+  };
+  std::vector<RendererLevel> rendererLevels;
+  std::string renderer;
+  std::uint8_t featureLevel = 0;
+  auto loadRendererLevels(const json::Value &root) -> Result;
+  // The tiers a row is stopped at with the renderer in use: all of them when it is off at the Feature Level.
+  auto stoppedTiersOf(const QualityStop &stop) const noexcept -> std::uint8_t;
+  // Gives the stops to the templates and to every CPU world there is.
+  auto configureStops() noexcept -> Result;
   // Reads "simulationStops" (InvalidBinary when malformed or naming an unknown group) and configures the templates
   // and the CPU worlds that exist (LbSpawnableHostQualityStops.cpp).
   auto loadQualityStops(const json::Value &root) -> Result;

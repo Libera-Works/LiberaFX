@@ -395,6 +395,21 @@ static int evaluateForCameras(const Adapter* adapter, const Scope* scope, uint32
     return ok;
 }
 
+/* Says which renderer draws, by its id in your engine definition: before the first step, and again if it can change while
+   the game runs. Core then knows what is off at its Feature Level. The warning is for a renderer that the effect does not
+   know: log it once per effect. */
+static int reportRenderer(Adapter* adapter)
+{
+    static const char renderer[] = "text"; /* your engine: ask which one is in use */
+    char warning[1024];
+    uint64_t bytes = 0;
+    if (libera_spawnable_host_set_renderer(adapter->host, renderer) != LIBERA_OK) return 0;
+    printf("renderer %s\n", renderer);
+    if (libera_spawnable_host_copy_renderer_warning(adapter->host, (uint8_t*)warning, sizeof(warning), &bytes) == LIBERA_OK && bytes)
+        printf("warning: %.*s\n", (int)bytes, warning);
+    return 1;
+}
+
 /* Creates the host from package bytes and describes every scope once: the root, then each template. */
 static int openAdapter(Adapter* adapter, const uint8_t* bytes, uint64_t size)
 {
@@ -402,6 +417,7 @@ static int openAdapter(Adapter* adapter, const uint8_t* bytes, uint64_t size)
     int status = 0;
     if (libera_spawnable_host_create(bytes, size, 8, 4u * 1024u * 1024u, 128, 10000, &adapter->host) != LIBERA_OK)
         return 0;
+    if (!reportRenderer(adapter)) return 0;
     libera_spawnable_host_template_count(adapter->host, &templates);
     adapter->described = (Draws*)calloc((size_t)templates + 1, sizeof(Draws));
     printf("root\n");

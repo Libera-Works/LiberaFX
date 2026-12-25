@@ -250,7 +250,7 @@ namespace LiberaFx.Unity
                     ? "\"assets\",\"resourceIdentity\",\"unityPackagePreview\",\"statistics\"" : "\"assets\",\"resourceIdentity\"";
                 var hello = Encoding.UTF8.GetBytes(
                     "{\"type\":\"hello\",\"engine\":\"Unity\",\"role\":\"editor\",\"version\":1," +
-                    "\"capabilities\":[" + acceptedCapabilities + "],\"viewerName\":\"Unity Editor\"}");
+                    "\"capabilities\":[" + acceptedCapabilities + "],\"viewerName\":\"Unity Editor\",\"renderer\":\"" + LiberaFxGraphics.RendererId() + "\"}");
                 await candidate.SendAsync(new ArraySegment<byte>(hello), WebSocketMessageType.Text, true, stop.Token);
                 if (disposed)
                 {

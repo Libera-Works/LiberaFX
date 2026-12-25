@@ -1,4 +1,5 @@
 #include "LiberaEditorConnectionComponent.h"
+#include "Render/LiberaGraphics.h"
 #include "LiberaEditorConnectionStatistics.h"
 #include "Render/LiberaLodViews.h"
 #include "Transport/LiberaQualityContext.h"
@@ -420,6 +421,7 @@ auto ULiberaEditorConnectionComponent::ConnectToEditor() -> bool
     hello->SetStringField(TEXT("viewerId"), ViewerId.ToString(EGuidFormats::DigitsWithHyphensLower));
     hello->SetStringField(TEXT("engineVersion"), FEngineVersion::Current().ToString());
     hello->SetStringField(TEXT("platform"), FPlatformProperties::PlatformName());
+    hello->SetStringField(TEXT("renderer"), UTF8_TO_TCHAR(LiberaRendererId(GetWorld()).c_str())); // #391
     auto helloText = FString{};
     auto helloWriter = TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&helloText);
     FJsonSerializer::Serialize(hello, helloWriter);

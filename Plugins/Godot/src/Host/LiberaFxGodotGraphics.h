@@ -1,5 +1,7 @@
 #pragma once
 #include <godot_cpp/classes/display_server.hpp>
+#include <godot_cpp/classes/rendering_server.hpp>
+#include <string>
 
 namespace liberafx::godot_adapter {
 
@@ -13,6 +15,22 @@ inline auto withoutPicture() -> bool
         return display && display->get_name() == godot::String("headless");
     }();
     return answer;
+}
+
+// #391 (docs/design/target-renderers.md §12): the renderer in use, by its id in the engine definition (Godot.json); also right
+// after Godot fell back to another one. Another renderer keeps its own name, which Core then warns of. It cannot change while
+// Godot runs, so it is asked once.
+inline auto rendererId() -> const std::string&
+{
+    static const auto id = [] {
+        const auto* server = godot::RenderingServer::get_singleton();
+        const auto method = server ? server->get_current_rendering_method() : godot::String{};
+        if (method == godot::String("forward_plus")) return std::string("forwardPlus");
+        if (method == godot::String("mobile")) return std::string("mobile");
+        if (method == godot::String("gl_compatibility")) return std::string("compatibility");
+        return std::string(method.utf8().get_data());
+    }();
+    return id;
 }
 
 } // namespace liberafx::godot_adapter

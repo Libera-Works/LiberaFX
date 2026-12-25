@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Text;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering;
 using Object = UnityEngine.Object;
 
 namespace LiberaFx.Unity.Editor
@@ -30,11 +31,27 @@ namespace LiberaFx.Unity.Editor
             Require(Path.IsPathRooted(directory ?? "") && Path.IsPathRooted(qualityDirectory ?? ""),
                 "Supply absolute compiler-produced lifecycle and quality fixtures.");
             VerifyQuality(qualityDirectory);
+            VerifyRenderer(qualityDirectory);
             foreach (var name in new[] { "ForceCurrent", "ForceEffect" }) VerifyForce(directory, name);
             VerifyPreset(directory);
             VerifyRenderedPreset(directory);
             Debug.Log("PASS AuthoredRuntime: LIBERA FX quality tier from the game, compiled quality/value Signals, " +
                 "authored scoped Force with real component scope cleanup, single-instance phase preset.");
+        }
+
+        // #391: the renderer it reports to Core, by its id in the engine definition; the host passes on only a change.
+        private static void VerifyRenderer(string directory)
+        {
+            var expected = GraphicsSettings.currentRenderPipeline ? "urp" : "builtin";
+            Require(LiberaFxGraphics.RendererId() == expected && ReferenceEquals(LiberaFxGraphics.RendererId(), LiberaFxGraphics.RendererId()),
+                "The renderer in use is " + expected + ", not " + LiberaFxGraphics.RendererId() + ".");
+            using (var host = new NativeSpawnableHost(File.ReadAllBytes(Path.Combine(directory, "AuthoredQuality.lfxp"))))
+            {
+                Check(host.SetRenderer(LiberaFxGraphics.RendererId(), out var first));
+                Check(host.SetRenderer(LiberaFxGraphics.RendererId(), out var again));
+                Check(host.GetRendererWarning(out var warning));
+                Require(first && !again && warning.Length == 0, "The renderer is passed on once, and this package has no Feature Levels.");
+            }
         }
 
         private static void VerifyQuality(string directory)

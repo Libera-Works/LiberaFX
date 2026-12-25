@@ -6549,6 +6549,12 @@
         "docs/site/_data/engine-differences.json",
         "docs/design/target-renderers.md",
         "Tests/EngineRendererTests.cs",
+        "Core/Source/Host/LbSpawnableHostQualityStops.cpp",
+        "Core/tests/Host/RendererLevelTests.cpp",
+        "Core/tests/cmake/target-renderers.cmake",
+        "Plugins/Godot/src/Host/LiberaFxGodotGraphics.h",
+        "Plugins/Unity/Runtime/Host/LiberaFxGraphics.cs",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaGraphics.*",
         "Editor/Models/Graph/TargetRenderers.cs",
         "Editor/Services/Mcp/TargetRendererMcpTools.cs",
         "Editor/ViewModels/Panels/NodePropertiesPaneViewModel.TargetRenderers.cs",
@@ -6579,7 +6585,11 @@
       "dependsOn": ["graph-model", "builtin-nodes"],
       "ui": ["--target-renderers", "--not-drawn", "--quality-view"],
       "tests": {
-        "dotnet": ["--engine-renderers", "--target-renderers", "--not-drawn", "--quality-view", "--project-settings"]
+        "dotnet": ["--engine-renderers", "--target-renderers", "--not-drawn", "--quality-view", "--project-settings", "--preview-protocol"],
+        "ctest": ["liberafx_renderer_level_tests"],
+        "godot": ["quality_branch_smoke"],
+        "unreal": ["Libera.Runtime.Quality.GameThreadSnapshot"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch"]
       },
       "smoke": {
         "dotnet": ["--engine-renderers"]

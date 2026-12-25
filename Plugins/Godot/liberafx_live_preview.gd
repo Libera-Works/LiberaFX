@@ -145,7 +145,8 @@ func _process(_delta: float) -> void:
 			caps.append("previewPictures")
 			caps.append("previewPictureSequence")
 		var hello := JSON.stringify({"type": "hello", "engine": "Godot", "role": "editor",
-				"version": 1, "capabilities": caps})
+				"version": 1, "capabilities": caps,
+				"renderer": ClassDB.class_call_static(&"LiberaFxEffect", &"_renderer_id")})
 		if _peer.send_text(hello) != OK:
 			disconnect_preview()
 			connection_closed.emit()

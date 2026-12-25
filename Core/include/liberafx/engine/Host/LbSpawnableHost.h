@@ -18,6 +18,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string>
+#include <string_view>
 #include <vector>
 
 namespace liberafx {
@@ -352,6 +354,19 @@ public:
     // The last snapshot setHostQuality accepted (Unprovided before the first). Owner thread, between
     // advances: engines pass it to Render Graph evaluators so Scalability follows the same tier (#109).
     HostQualitySnapshot hostQuality() const noexcept;
+    // #391 (docs/design/target-renderers.md §12): the renderer the engine draws with, by its id in the engine
+    // definition ("compatibility"). The package turns the id into LIBERA FX's own Feature Level (1 minimal, 2 reduced,
+    // 3 full; not Direct3D's or an engine's), and rows set to Stop that are off at that level stop. Call it before the
+    // first advance and again when the renderer changes; owner thread, between advances. The same id again does nothing.
+    // InvalidArgument: an empty id or one over kLbMaxRendererId bytes. An id the package does not list is no error:
+    // everything runs, and rendererWarning says so.
+    static constexpr std::size_t kLbMaxRendererId = 128;
+    Result setRenderer(std::string_view id);
+    // The Feature Level in use; 0 when the package has none for the reported renderer, or none at all.
+    std::uint8_t featureLevel() const noexcept;
+    // One sentence for the log when the package has Feature Levels and the renderer was not reported or is not one of
+    // them, with the reported id and the ids there are; empty otherwise.
+    std::string rendererWarning() const;
     // #231 (docs/design/quality-lod.md §8.1): whether a GPU Particle system set to Stop is stopped at the host's tier
     // (container null: a system of the root scope). Engines skip its simulation and clear its particles while it is.
     bool gpuSystemStopped(const std::uint8_t *containerId, const std::uint8_t systemId[16]) const noexcept;

@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using LiberaFx.Models.Graph;
 
 namespace LiberaFx.Tests;
@@ -19,6 +20,7 @@ internal static class EngineRendererTests
         ChecksExist();
         NodesSayWhatTheyNeed();
         OnlyDefinitionsNameRenderers();
+        PluginsReportTheIds();
         Texts();
         Refusals();
         EngineWithOneRendererOfItsOwn();
@@ -34,6 +36,28 @@ internal static class EngineRendererTests
         var reads = 0;
         var embedded = BuiltInAssets.Read("Engines", "godot", stream => ++reads == 1 ? throw new InvalidDataException("damaged") : EngineTargets.Read(stream));
         Require(reads == 2 && embedded.Id == "Godot", "a damaged file beside the program does not fall back to the embedded copy.");
+    }
+
+    // Each plugin has one function that says which renderer is in use. The ids it can return are those of the definition.
+    private static void PluginsReportTheIds()
+    {
+        const string unreal = "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaGraphics.cpp";
+        foreach (var (engine, file, function, returned) in new[]
+        {
+            ("Unreal", unreal, "std::string LiberaRendererId(", @"[?:] ""(\w+)""|return ""(\w+)"""),
+            ("Unity", "Plugins/Unity/Runtime/Host/LiberaFxGraphics.cs", "internal static string RendererId(", @"\? ""(\w+)"""),
+            ("Godot", "Plugins/Godot/src/Host/LiberaFxGodotGraphics.h", "inline auto rendererId(", @"return std::string\(""(\w+)""\)")
+        })
+        {
+            var text = File.ReadAllText(Path.Combine(RepositoryRoot(), file)).ReplaceLineEndings("\n");
+            var start = text.IndexOf(function, StringComparison.Ordinal);
+            Require(start >= 0, $"{file} has no {function}.");
+            var end = text.IndexOf(engine == "Unity" ? "\n        }\n" : "\n}\n", start, StringComparison.Ordinal);
+            var ids = Regex.Matches(text[start..end], returned).Select(match => match.Groups.Values.Skip(1).First(group => group.Success).Value);
+            var known = EngineTargets.Require(engine).Renderers!.Select(renderer => renderer.Id);
+            Require(ids.Order(StringComparer.Ordinal).SequenceEqual(known.Order(StringComparer.Ordinal)),
+                $"{file} reports {string.Join(", ", ids)}; the definition of {engine} lists {string.Join(", ", known)}.");
+        }
     }
 
     private static void ChecksExist()

@@ -103,7 +103,7 @@ public partial class PreviewConnectionsWindow : UserControl
         if (DataContext is not MainViewModel model) return;
         var peers = model.PreviewTelemetry.Clients();
         var signature = string.Join("|", peers.Select(peer =>
-            $"{peer.ClientId}:{peer.Engine}:{peer.ViewerName}:{peer.Role}:{peer.EngineVersion}:{peer.Platform}"));
+            $"{peer.ClientId}:{peer.Engine}:{peer.ViewerName}:{peer.Role}:{peer.EngineVersion}:{peer.Platform}:{peer.Renderer}"));
         if (signature != _signature)
         {
             var selected = _selectedId;

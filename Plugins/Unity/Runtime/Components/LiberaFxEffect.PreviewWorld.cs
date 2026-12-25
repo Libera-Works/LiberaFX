@@ -40,7 +40,7 @@ namespace LiberaFx.Unity
                 (capabilities & 1) == 0)
                 return PreviewStep.Alone;
             if (!PublishFrameInputs(host)) { result = NativeResult.NotReady; return PreviewStep.Done; }
-            result = host.SetHostQuality(ReadHostQuality());
+            result = PublishQuality(host);
             if (result != NativeResult.Ok)
             {
                 FailPlayback(result, "Publishing host quality failed: " + result + ".", host);

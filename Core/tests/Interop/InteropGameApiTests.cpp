@@ -705,6 +705,23 @@ void noGraphicsWarning(const std::filesystem::path &root)
     is("samples/GpuCollideDebris.lfxp", empty + "Point Set of GPU particles.");
 }
 
+// #391: the renderer in use. A package without Feature Levels takes any id and has nothing to say.
+void renderer(const Bytes &bytes)
+{
+    const auto host = Host(bytes);
+    auto level = std::uint32_t{99};
+    auto size = std::uint64_t{99};
+    require(libera_spawnable_host_set_renderer(host.value, nullptr) == LIBERA_INVALID_ARGUMENT &&
+                libera_spawnable_host_set_renderer(host.value, "") == LIBERA_INVALID_ARGUMENT &&
+                libera_spawnable_host_feature_level(host.value, nullptr) == LIBERA_INVALID_ARGUMENT &&
+                libera_spawnable_host_copy_renderer_warning(host.value, nullptr, 1, &size) == LIBERA_INVALID_ARGUMENT,
+            "Bad arguments are refused.");
+    check(libera_spawnable_host_set_renderer(host.value, "text"), "set the renderer");
+    check(libera_spawnable_host_feature_level(host.value, &level), "feature level");
+    check(libera_spawnable_host_copy_renderer_warning(host.value, nullptr, 0, &size), "renderer warning");
+    require(level == 0 && size == 0, "A package without Feature Levels has none and does not warn.");
+}
+
 // #424: what an engine's component shows of a package without playing it, and the values it gives a placed effect.
 void initialValues(const Bytes &bytes)
 {
@@ -790,6 +807,7 @@ void run(const std::filesystem::path &root)
     initialValues(read(root / "gameio" / "InitialValues.lfxp"));
     signalBeforeStart(listener);
     noGraphicsWarning(root);
+    renderer(listener);
     std::cout << "PASS: options, states and properties of one effect\n";
     const auto fixed = read(root / "fixed-step" / "fixed-step.lfxp");
     const auto system = readId(root / "fixed-step" / "fixed-step.txt", "cpu");

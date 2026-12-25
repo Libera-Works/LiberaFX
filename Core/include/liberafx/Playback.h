@@ -187,6 +187,22 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_qu
    into the package; -1 when neither (the nodes read High). Engines pass it to GPU Scalability. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_quality_tier(
     LiberaSpawnableHostHandle host, int32_t* outTier);
+/* #391 (docs/design/target-renderers.md §12): the renderer your engine draws with, by its id in the engine definition
+   ("compatibility"). Call it before the first advance and again when the renderer changes. The package turns the id into
+   LIBERA FX's own Feature Level (1 minimal, 2 reduced, 3 full; not Direct3D's or an engine's); rows set to Stop that are
+   off at that level stop. The same id again does nothing. LIBERA_INVALID_ARGUMENT: no id, or one over 128 bytes. An id that the
+   package does not list is no error: nothing is switched off then, and libera_spawnable_host_copy_renderer_warning says so. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_renderer(
+    LiberaSpawnableHostHandle host, const char* rendererId);
+/* The Feature Level in use; 0: the package has none for the reported renderer, or none at all. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_feature_level(
+    LiberaSpawnableHostHandle host, uint32_t* outLevel);
+/* One sentence for your log (UTF-8, no trailing NUL) when the package has Feature Levels and the renderer was not reported
+   or is not one of them: it names the reported id and the ids there are. No bytes: nothing to say. Ask once per effect,
+   after set_renderer. Query with destination=NULL/capacity=0; a short buffer is left unchanged and returns
+   INSUFFICIENT_WORK with the required byte count. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_renderer_warning(
+    LiberaSpawnableHostHandle host, uint8_t* destination, uint64_t capacity, uint64_t* outByteCount);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_node_parameter(
     LiberaSpawnableHostHandle host, const uint8_t containerId[16], const uint8_t nodeId[16],
     uint32_t inputSlot, uint32_t component, uint8_t isInt32, int32_t intValue, double floatValue);

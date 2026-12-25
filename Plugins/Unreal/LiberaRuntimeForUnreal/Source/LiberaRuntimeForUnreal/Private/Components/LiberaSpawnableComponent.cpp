@@ -313,6 +313,7 @@ auto ULiberaSpawnableComponent::CreateHost() -> ELiberaRuntimeResult
     if (result == liberafx::Result::UnsupportedBinary)
         LastError = Package->GetName() + TEXT(": the effect was exported by another version of LIBERA FX. Export it again.");
     if (result == liberafx::Result::Ok) result = host->setCoordinateBasis(coordinates);
+    if (result == liberafx::Result::Ok) result = LiberaReportRenderer(*host, GetWorld(), *Package); // #391
     if (result == liberafx::Result::Ok) result = host->setTimeScale(TimeScale);
     if (result == liberafx::Result::Ok && PlaySeed) result = host->setSeed(*PlaySeed); // #213: before the first advance
     if (result == liberafx::Result::Ok && PlayTrulyRandom) result = host->setTrulyRandomSeed(*PlayTrulyRandom);

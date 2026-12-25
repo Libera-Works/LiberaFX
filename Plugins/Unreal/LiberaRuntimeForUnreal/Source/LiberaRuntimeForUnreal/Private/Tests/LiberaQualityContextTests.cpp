@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "LiberaQualityContext.h"
+#include "Render/LiberaGraphics.h"
 #include "LiberaQualityLibrary.h"
 #include "Async/Async.h"
 #include "HAL/IConsoleManager.h"
@@ -18,6 +19,9 @@ bool FLiberaQualitySnapshotTest::RunTest(const FString&)
     const auto previousOverride = GetLiberaQualityOverride();
     const auto previousEffects = Scalability::GetQualityLevels().EffectsQuality;
     SetLiberaQualityOverride(-1);
+
+    // #391: the renderer it reports to Core, by its id in the engine definition; the test project uses Deferred.
+    TestEqual(TEXT("Renderer"), FString(UTF8_TO_TCHAR(LiberaRendererId(nullptr).c_str())), FString(TEXT("deferred")));
 
     ULiberaQualityLibrary::SetLiberaQualityTier(-1);
     auto snapshot = liberafx::HostQualitySnapshot{};

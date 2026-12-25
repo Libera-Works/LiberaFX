@@ -133,6 +133,28 @@ static void warnOfEmptyValues(const SpawnableHost& host, const String& path, con
         godot::UtilityFunctions::push_warning("LIBERA FX: ", effect, ": ", String::utf8(warning.c_str()));
 }
 
+// #391: says which renderer draws, so that Core knows what is off at its Feature Level. A renderer that the package does not
+// know is told of once for each package. A run without a picture has no renderer.
+static auto reportRenderer(SpawnableHost& host, const String& path, const String& name) -> Result
+{
+    if (withoutPicture() || rendererId().empty()) return Result::Ok;
+    if (const auto result = host.setRenderer(rendererId()); result != Result::Ok) return result;
+    if (const auto warning = host.rendererWarning(); !warning.empty()) {
+        static auto told = godot::HashSet<String>{};
+        const auto& effect = path.is_empty() ? name : path;
+        if (!told.has(effect)) {
+            told.insert(effect);
+            godot::UtilityFunctions::push_warning("LIBERA FX: ", effect, ": ", String::utf8(warning.c_str()));
+        }
+    }
+    return Result::Ok;
+}
+
+String LiberaFxEffect::renderer_id()
+{
+    return String::utf8(rendererId().c_str());
+}
+
 int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
 {
     failureReport_.clear(); // #445: of the play before
@@ -223,6 +245,7 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
         ? "The effect was exported by another version of LIBERA FX. Export it again" : "The effect cannot be made from its package");
     warnOfEmptyValues(*candidate->packageHost, package_.is_valid() ? package_->get_path() : String{}, get_name());
     if (result == Result::Ok) result = candidate->packageHost->setCoordinateBasis(coordinateBasis_);
+    if (result == Result::Ok) result = reportRenderer(*candidate->packageHost, package_.is_valid() ? package_->get_path() : String{}, get_name());
     if (result == Result::Ok) result = candidate->packageHost->setTimeScale(timeScale_);
     if (result == Result::Ok) result = candidate->packageHost->setRenderInterpolation(renderInterpolation_); // #250
     // #257: a prepared host keeps its pool's options; the profile's signalValuesPerFrame applies to it too.

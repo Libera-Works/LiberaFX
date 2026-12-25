@@ -1,3 +1,4 @@
+renderer text
 root
   draw 0 sprite node=13e3ab4a target=0 group=0 order=0 bounds=0
   procedural 0 texture node=e03c2442 resolution=256 inputs=0 constant=1 identity=152 bytes=540768

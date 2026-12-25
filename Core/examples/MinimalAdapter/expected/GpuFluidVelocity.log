@@ -1,3 +1,4 @@
+renderer text
 root
   procedural 0 texture node=52b20522 resolution=256 inputs=0 constant=1 identity=152 bytes=540768
   procedural 1 material node=a3e125c2 resolution=256 inputs=0 constant=1 identity=260 bytes=16432 texture0=52b20522

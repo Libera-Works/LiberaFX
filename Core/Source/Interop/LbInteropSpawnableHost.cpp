@@ -1,5 +1,6 @@
 #include "LbInteropThreads.h"
 #include <cstddef>
+#include <cstring>
 #include "LbInteropInternal.h"
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Live/LbPackagePreviewContract.h"
@@ -417,6 +418,43 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_quality_tier(
     *outTier = quality.availability == liberafx::HostQualityAvailability::Known
                    ? static_cast<int32_t>(quality.tier)
                    : -1;
+    return LIBERA_OK;
+  });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_renderer(
+    LiberaSpawnableHostHandle host, const char *rendererId) {
+  if (!rendererId) return LIBERA_INVALID_ARGUMENT;
+  return guardedSpawnable(host, [&]() -> LiberaResult {
+    auto native = findSpawnableHost(host);
+    return native ? toLiberaResult(native->setRenderer(rendererId)) : LIBERA_INVALID_HANDLE;
+  });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_feature_level(
+    LiberaSpawnableHostHandle host, uint32_t *outLevel) {
+  if (!outLevel) return LIBERA_INVALID_ARGUMENT;
+  return guardedSpawnable(host, [&]() -> LiberaResult {
+    auto native = findSpawnableHost(host);
+    if (!native) return LIBERA_INVALID_HANDLE;
+    *outLevel = native->featureLevel();
+    return LIBERA_OK;
+  });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_renderer_warning(
+    LiberaSpawnableHostHandle host, uint8_t *destination, uint64_t capacity, uint64_t *outByteCount) {
+  if (!outByteCount) return LIBERA_INVALID_ARGUMENT;
+  *outByteCount = 0;
+  if (!destination && capacity != 0) return LIBERA_INVALID_ARGUMENT;
+  return guardedSpawnable(host, [&]() -> LiberaResult {
+    auto native = findSpawnableHost(host);
+    if (!native) return LIBERA_INVALID_HANDLE;
+    const auto text = native->rendererWarning();
+    *outByteCount = text.size();
+    if (!destination) return LIBERA_OK;
+    if (capacity < text.size()) return LIBERA_INSUFFICIENT_WORK;
+    std::memcpy(destination, text.data(), text.size());
     return LIBERA_OK;
   });
 }

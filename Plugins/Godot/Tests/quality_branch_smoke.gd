@@ -33,6 +33,10 @@ func run() -> void:
 		"no tier provided reads the project's default tier (Low)")
 	check(selected("res://AuthoredQualityDefaultLow.lfxp", 4, quality) == 1.0,
 		"a tier the game provides wins over the project's default")
+	# #391: the renderer it reports to Core, by its id in the engine definition.
+	var ids_by_method := {"forward_plus": "forwardPlus", "mobile": "mobile", "gl_compatibility": "compatibility"}
+	var method := RenderingServer.get_current_rendering_method()
+	check(ClassDB.class_call_static(&"LiberaFxEffect", &"_renderer_id") == ids_by_method.get(method, method), "reports its renderer, " + method)
 	if failures == 0:
 		print("PASS: quality branch")
 	quit(0 if failures == 0 else 1)

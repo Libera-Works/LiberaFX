@@ -496,6 +496,7 @@ public:
     static godot::PackedStringArray check_package_dependencies(const godot::PackedByteArray& bytes);
     // For the importers: what of the effect the Compatibility renderer cannot play: {particles, fluids: bool, textures:
     // PackedStringArray, the names of the Procedural Textures that no file shows}. textures: the import's texture_assets.
+    static godot::String renderer_id(); // #391: for the hello of the live preview
     static godot::Dictionary parts_for_rendering_device(const godot::PackedByteArray& bytes, const godot::Dictionary& textures);
 
     int set_preview_transform(const PackedFloat64Array& values);

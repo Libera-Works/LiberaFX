@@ -309,7 +309,7 @@ generated files are up to date. (b) In the engine: one test per renderer plays o
 | **6** | The plugins: shared sentences; Unity's look at all quality levels at import and build; Godot's overrides and real fallback; Unreal's project settings | The gaps that depend on a setting are named |
 | **7** | One engine test per renderer. First Godot (three renderers in one build), then Unity Built-in and URP, then Unreal Forward and Mobile | The question marks in §5 disappear |
 
-| **8** | §12: the renderer's Feature Level in Core and in the C ABI, the three plugins report it, conformance checks | A plugin says which renderer is in use; nothing changes in a picture |
+| **8** (built) | §12: the renderer's Feature Level in Core and in the C ABI, the three plugins report it, conformance checks | A plugin says which renderer is in use; nothing changes in a picture |
 | **9** | §12: the columns in the table, compiler, package, Core; MCP | A row can be off for a Feature Level; fluids and Post Process Screens have a row |
 | **10** | §14: the import check of materials in Unreal | |
 | **11** (built, after 3) | §15: the drop-down with the quality levels in the Outliner, half transparent cards and rows | Only a view; no file changes |
@@ -416,7 +416,12 @@ per effect names the reported id and the ids there are. Never a silent hide. A p
 It costs nothing per frame either: the id is compared once, when it is set, and gives one bit per entry; the test at each draw is the one
 that the tiers make already.
 
-**Conformance.** (a) Without an engine: the ids in the three plugins' functions are the ids of their definitions, read from the source as
+**In the package** (read by Core since request 8, written by the compiler with request 9): the root render configuration has
+`"featureLevels": { "<renderer id>": 1 .. 3 }`, and an item of `simulationStops` has `"offAt"`, bit l - 1 for Feature Level l. Core gives a
+row that is off at the level in use the stop of every tier, once, when the renderer is set. So a frame costs nothing more. A
+run without graphics reports no renderer and does not warn.
+
+**Conformance.** (b) comes with request 9, because it needs a package of the compiler. (a) Without an engine: the ids in the three plugins' functions are the ids of their definitions, read from the source as
 `EngineCoordinateTests` does with the axes. (b) In each engine: a package with one row that is off at the Feature Level of the renderer in use,
 and one that is off at another level. (c) For an engine of one's own: the minimal adapter makes the call, its log has a line `renderer <id>`, and the
 page's list of required calls names it. (d) Live preview sends the id in its hello; the editor says when the definition does not list it.

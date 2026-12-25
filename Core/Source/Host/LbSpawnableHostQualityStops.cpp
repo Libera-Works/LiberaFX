@@ -7,6 +7,10 @@
 //                        { "kind": "cpu", "container": "<uuid>" (absent: the root), "system": "<uuid>", "tiers": 3 },
 //                        { "kind": "gpu", "container": "<uuid>", "system": "<uuid>", "tiers": 1 } ]
 //   tiers: bit t = stopped at quality tier t (0 Low .. 4 Cinematic).
+//   "offAt" (absent: 0): bit l - 1 = stopped at Feature Level l, whatever the tier.
+//
+// #391 (docs/design/target-renderers.md §12): the Feature Level comes from the renderer that the engine reports
+// (setRenderer) and the package's list "featureLevels": { "<renderer id>": 1 .. 3 }.
 #include "LbSpawnableHostInternal.h"
 #include "liberafx/engine/Package/LbJson.h"
 
@@ -21,6 +25,8 @@ namespace liberafx {
 namespace spawnable_host_quality_stops_detail {
 
 inline constexpr std::size_t kLbMaxQualityStops = 4096;
+inline constexpr std::size_t kLbMaxRendererLevels = 64;
+inline constexpr std::uint8_t kLbEveryTier = 0x1f;
 
 auto hexDigit(char value) noexcept -> int
 {
@@ -61,30 +67,90 @@ auto SpawnableHost::Impl::loadQualityStops(const json::Value &root) -> Result
     const auto kind = item["kind"].string();
     stop.kind = kind == "spawnable" ? 0 : kind == "cpu" ? 1 : kind == "gpu" ? 2 : 255;
     const auto tiers = item["tiers"].integer(-1);
-    if (stop.kind == 255 || tiers < 0 || tiers > 31) return Result::InvalidBinary;
+    const auto offAt = item.has("offAt") ? item["offAt"].integer(-1) : 0;
+    if (stop.kind == 255 || tiers < 0 || tiers > 31 || offAt < 0 || offAt > 7) return Result::InvalidBinary;
     stop.tiers = static_cast<std::uint8_t>(tiers);
+    stop.offAt = static_cast<std::uint8_t>(offAt);
     stop.root = !item.has("container");
     if (!stop.root && !parseUuid(item["container"].string(), stop.container)) return Result::InvalidBinary;
     if (stop.kind == 0) {
-      auto *state = stop.root ? nullptr : findTemplate(stop.container.data());
-      if (!state) return Result::InvalidBinary;
-      state->stoppedTiers = stop.tiers;
+      if (stop.root || !findTemplate(stop.container.data())) return Result::InvalidBinary;
     } else if (!parseUuid(item["system"].string(), stop.system)) {
       return Result::InvalidBinary;
     }
     qualityStops.push_back(stop);
   }
-  // Worlds made before the stops were read: the root's and the templates' prepared ones.
+  return configureStops();
+}
+
+auto SpawnableHost::Impl::loadRendererLevels(const json::Value &root) -> Result
+{
+  rendererLevels.clear();
+  if (!root.isObject() || !root.has("featureLevels")) return Result::Ok;
+  const auto &list = root["featureLevels"];
+  if (!list.isObject() || list.size() == 0 || list.size() > kLbMaxRendererLevels) return Result::InvalidBinary;
+  for (const auto &[id, value] : list.members()) {
+    const auto level = value.integer(0);
+    if (id.empty() || id.size() > SpawnableHost::kLbMaxRendererId || level < 1 || level > 3) return Result::InvalidBinary;
+    rendererLevels.push_back({std::string(id), static_cast<std::uint8_t>(level)});
+  }
+  return Result::Ok;
+}
+
+auto SpawnableHost::Impl::stoppedTiersOf(const QualityStop &stop) const noexcept -> std::uint8_t
+{
+  return featureLevel != 0 && ((stop.offAt >> (featureLevel - 1)) & 1u) != 0 ? kLbEveryTier : stop.tiers;
+}
+
+auto SpawnableHost::Impl::configureStops() noexcept -> Result
+{
+  if (qualityStops.empty()) return Result::Ok;
+  for (const auto &stop : qualityStops)
+    if (stop.kind == 0)
+      if (auto *state = findTemplate(stop.container.data())) state->stoppedTiers = stoppedTiersOf(stop);
   if (cpuParticles) {
     if (const auto result = configureCpuStops(*cpuParticles, nullptr); result != Result::Ok) return result;
   }
-  for (auto &state : templates)
+  for (auto &state : templates) {
+    const auto *container = state->data->containerId.data();
+    // The prepared worlds, and with a change of renderer while playing those of the live instances.
     for (auto &world : state->idleCpuWorlds)
       if (world) {
-        if (const auto result = configureCpuStops(*world, state->data->containerId.data()); result != Result::Ok)
-          return result;
+        if (const auto result = configureCpuStops(*world, container); result != Result::Ok) return result;
       }
+    for (auto &instance : state->instances)
+      if (instance.cpuParticles) {
+        if (const auto result = configureCpuStops(*instance.cpuParticles, container); result != Result::Ok) return result;
+      }
+  }
   return Result::Ok;
+}
+
+auto SpawnableHost::setRenderer(std::string_view id) -> Result
+{
+  if (id.empty() || id.size() > kLbMaxRendererId) return Result::InvalidArgument;
+  auto &host = *impl_;
+  if (host.renderer == id) return Result::Ok;
+  host.renderer = std::string(id);
+  auto level = std::uint8_t{};
+  for (const auto &known : host.rendererLevels)
+    if (known.id == id) level = known.level;
+  if (level == host.featureLevel) return Result::Ok;
+  host.featureLevel = level;
+  return host.configureStops();
+}
+
+auto SpawnableHost::featureLevel() const noexcept -> std::uint8_t { return impl_->featureLevel; }
+
+auto SpawnableHost::rendererWarning() const -> std::string
+{
+  const auto &host = *impl_;
+  if (host.rendererLevels.empty() || host.featureLevel != 0) return {};
+  auto known = std::string{};
+  for (const auto &entry : host.rendererLevels) known += (known.empty() ? "" : ", ") + entry.id;
+  return (host.renderer.empty() ? std::string("No renderer was reported")
+                                : "The renderer \"" + host.renderer + "\" is not in the effect's list") +
+         ", so nothing is switched off for a Feature Level. The effect knows: " + known + ".";
 }
 
 auto SpawnableHost::Impl::configureCpuStops(CpuParticleWorld &world, const std::uint8_t *container) noexcept -> Result
@@ -92,7 +158,7 @@ auto SpawnableHost::Impl::configureCpuStops(CpuParticleWorld &world, const std::
   for (const auto &stop : qualityStops) {
     if (stop.kind != 1 || stop.root != (container == nullptr)) continue;
     if (container && std::memcmp(container, stop.container.data(), 16) != 0) continue;
-    if (world.setQualityStops(stop.system.data(), stop.tiers) != Result::Ok) return Result::InvalidBinary;
+    if (world.setQualityStops(stop.system.data(), stoppedTiersOf(stop)) != Result::Ok) return Result::InvalidBinary;
   }
   return Result::Ok;
 }
@@ -142,7 +208,7 @@ auto SpawnableHost::gpuSystemStopped(const std::uint8_t *containerId, const std:
   for (const auto &stop : impl_->qualityStops) {
     if (stop.kind != 2 || stop.root != (containerId == nullptr)) continue;
     if (containerId && std::memcmp(containerId, stop.container.data(), 16) != 0) continue;
-    if (std::memcmp(systemId, stop.system.data(), 16) == 0) return ((stop.tiers >> tier) & 1u) != 0;
+    if (std::memcmp(systemId, stop.system.data(), 16) == 0) return ((impl_->stoppedTiersOf(stop) >> tier) & 1u) != 0;
   }
   return false;
 }
