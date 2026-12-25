@@ -275,7 +275,7 @@ Not tried: an editor's viewport, Unreal's mobile renderer, Unity 7, VR and a res
 
 ### 7.1 Cost
 
-Counted in the shader, not measured. One **read** is one sample of the full screen for each pixel.
+**Counted in the shader.** One **read** is one sample of the full screen for each pixel. *Today* is the pass that request 6 removed.
 
 | | Reads of the screen | Reads of a buffer |
 | --- | --- | --- |
@@ -289,13 +289,35 @@ Counted in the shader, not measured. One **read** is one sample of the full scre
 
 - The split reads less, because today every step of the blur reads three times even without aberration.
 - It has more passes: six for all, four for HitFlash, one for a shock wave; today it is one. Unity copies the screen once for each
-  feature. Godot's compute pass writes into a texture and copies it back (today too). Unreal changes between two textures without a copy.
+  feature. Godot draws into a texture and copies it back (the old pass too; in Forward+ it computed). Unreal changes between two textures without a copy.
 - On a phone each pass loads and stores the whole screen, so the number of passes weighs more there than the reads.
 - A module that is off costs no pass, a game without a playing effect pays nothing.
-- **Measuring (quiet PC, not done):** the trial's script gives the GPU time of one 1920 × 1080 view in Godot for nothing, Distortion, HitFlash, all six,
-  and for today's pass, in three turns of 300 frames:
-  `python <locks>/Invoke-WithEngineLock.py --engine godot --purpose "#526 cost" -- python Trial526/gdt.py 300` (in the trial's commit; its paths
-  are those of the machine it was written on). Unreal and Unity are measured with the real passes in requests 3 and 4.
+
+**Measured** (2026-12-26, quiet PC, Radeon RX 6700 XT, batch/16 at `e94721a37`): GPU time of one 1920 × 1080 view, in milliseconds. The first row is
+the whole view, a wall without light and a Controller without an effect. The other rows are what comes **on top** of it.
+
+| | Godot 4.8, Forward+ | Godot 4.8, Mobile | Unity 6.3, URP | Unreal 5.9 |
+| --- | --- | --- | --- | --- |
+| Nothing on (whole view) | 0.093 | 0.048 | 0.055 | 1.149 |
+| Distortion | + 0.08 | + 0.06 | + 0.11 | + 0.12 |
+| HitFlash (blur, aberration, vignette, flash) | + 0.33 | + 0.27 | + 0.30 | + 0.26 |
+| All six | + 0.47 | + 0.40 | + 0.48 | + 0.48 |
+| The old single pass, HitFlash | + 0.57 | + 0.25 | + 0.30 | + 0.33 |
+
+- Each number is the median of three turns, with the order of the cases changed between turns. A turn has 300 frames in Godot, 200 samples in
+  Unity and 150 in Unreal. The turns differ by at most 0.012 ms in Godot, 0.005 ms in Unity and 0.08 ms in Unreal.
+  Unreal's gain over the old pass is no larger than that. But in the build of request 3, which has both ways, the new one was
+  0.05 to 0.07 ms faster in each of the three turns.
+- Reads do not foretell the cost. The old pass reads 37 times and the new passes for HitFlash 17 times, but only Godot's Forward+ is clearly
+  faster now (there the old pass was computed, the new ones are drawn). Unity costs the same, and Godot's Mobile renderer 0.02 ms more.
+- A Controller without an effect costs nothing that could be measured: in Godot and Unity the view takes as long as in the old build without one.
+- Distortion includes clearing the buffer and drawing one small ring into it. A large or many distortions cost more.
+- HitFlash is its four modules, without its particles. Old and new give the same picture within 3 of 255 in Godot and Unity. In Unreal the old way
+  gave vignette, aberration and flash to the engine's own settings, and its picture differs by up to 29 of 255 with these strong values.
+- *How:* Godot by its own GPU time of the viewport. Unity and Unreal by the difference between many views and few (40 and 8, 10 and 2), behind
+  a load that lasts longer than the CPU needs to hand in the views; timestamps around one view were not reliable there. In Godot a second, heavy view keeps
+  the GPU at its full clock: without it the lightest cases took up to 80 % longer. In Unreal the light, shadow and reflection passes were off.
+- Not measured: a phone or any other GPU, Unity's built-in pipeline, Unreal's mobile renderer, other resolutions, VR, and the CPU time.
 
 ## 8. Requests
 
