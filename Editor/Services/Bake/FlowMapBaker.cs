@@ -70,6 +70,8 @@ public static class FlowMapBaker
             values[index * 2 + 1] = (float)samples[index * BakeHost.SampleStride + v];
             peak = Math.Max(peak, Math.Max(Math.Abs(values[index * 2]), Math.Abs(values[index * 2 + 1])));
         }
+        if (peak > FlowMapFieldSchema.MaximumScale)
+            throw new InvalidDataException(FormattableString.Invariant($"Flow Map Field '{flowMap.Name}': '{settings.FieldName}' reaches {peak:0.#} m/s there, more than the {FlowMapFieldSchema.MaximumScale:0} m/s that Scale can be. Make the Field weaker, or bake a part of it where it is weaker."));
         var scale = peak > 1e-9 ? peak : 1;
         var rgba = new byte[n * n * 4];
         for (var index = 0; index < n * n; index++)

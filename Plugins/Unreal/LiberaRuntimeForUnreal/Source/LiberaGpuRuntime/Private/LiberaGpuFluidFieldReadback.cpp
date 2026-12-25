@@ -84,7 +84,13 @@ int32 FLiberaGpuFluidFieldReadback::BeginStep()
     for (int32 index = 0; index < Ring; ++index)
     {
         if (!bPending[index] || !Readbacks[index]->IsReady()) continue;
-        if (const auto* data = static_cast<const float*>(Readbacks[index]->Lock(Bytes())))
+        const auto* data = static_cast<const float*>(Readbacks[index]->Lock(Bytes()));
+        if (LoseNext.load() > 0)
+        {
+            --LoseNext;
+            data = nullptr;
+        }
+        if (data)
         {
             FScopeLock scope(&Lock);
             Cells.SetNumUninitialized(Source.CellCount() * 4);
@@ -93,6 +99,7 @@ int32 FLiberaGpuFluidFieldReadback::BeginStep()
             LatencySteps = int32(Step - Enqueued[index]);
             bFresh = true;
         }
+        else bLost = true;
         Readbacks[index]->Unlock();
         bPending[index] = false;
     }

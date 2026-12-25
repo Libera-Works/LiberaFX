@@ -16,7 +16,11 @@ void FluidFieldReadbackState::received(std::uint32_t slot, const float* values, 
     const auto expected = static_cast<std::size_t>(config.grid.cellCount()) * 4;
     std::lock_guard<std::mutex> guard(lock);
     if (slot < Ring) pending[slot] = false;
-    if (slot >= Ring || count < expected) return;
+    if (slot >= Ring || count < expected)
+    {
+        lost.store(true);
+        return;
+    }
     cells.assign(values, values + expected);
     domainToEffect = matrices[slot];
     latencySteps = static_cast<int>(step - enqueued[slot]);
@@ -144,6 +148,14 @@ public:
             state->received(slot_, nullptr, 0);
             return;
         }
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+        if (loseFluidReadbacks.load() > 0)
+        {
+            --loseFluidReadbacks;
+            state->received(slot_, nullptr, 0);
+            return;
+        }
+#endif
         const auto bytes = PackedByteArray(*arguments[0]);
         state->received(slot_, reinterpret_cast<const float*>(bytes.ptr()), static_cast<std::size_t>(bytes.size()) / 4u);
     }

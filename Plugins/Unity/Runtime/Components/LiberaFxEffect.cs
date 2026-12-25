@@ -97,6 +97,13 @@ namespace LiberaFx.Unity
         // Verification: the root scope's Fluid 3D volumes.
         internal IReadOnlyList<LiberaFluid3DInstance> RootVolumesForDiagnostics =>
             rootRenderScope?.VolumesForDiagnostics ?? (IReadOnlyList<LiberaFluid3DInstance>)Array.Empty<LiberaFluid3DInstance>();
+        // Verification: the Fluid 2D instances of all living Spawnable Groups.
+        internal List<LiberaFluid2DInstance> GroupFluidsForDiagnostics()
+        {
+            var fluids = new List<LiberaFluid2DInstance>();
+            foreach (var scope in instanceScopes.Values) fluids.AddRange(scope.FluidsForDiagnostics);
+            return fluids;
+        }
         // Verification: the Fluid 3D volumes of all living Spawnable Groups.
         internal List<LiberaFluid3DInstance> GroupVolumesForDiagnostics()
         {

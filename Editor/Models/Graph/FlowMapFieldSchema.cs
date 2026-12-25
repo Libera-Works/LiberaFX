@@ -35,10 +35,13 @@ public static class FlowMapFieldSchema
         return place;
     }
 
+    /// <summary>The largest Scale of the card, in m/s.</summary>
+    public const double MaximumScale = 1000;
+
     /// <summary>Velocity (m/s) a full RG value means: the texture's signed-normalized RG times this.</summary>
     public static double Scale(GraphNodeSnapshot node) =>
         Parameter(node, "scale") is { ValueKind: JsonValueKind.Number } value
-            ? value.GetDouble() is var scale && double.IsFinite(scale) && scale is >= 0 and <= 1000 ? scale
+            ? value.GetDouble() is var scale && double.IsFinite(scale) && scale is >= 0 and <= MaximumScale ? scale
                 : throw new InvalidDataException($"Flow Map Field '{node.Name}': Scale must be 0 to 1000 m/s.")
             : 1;
 

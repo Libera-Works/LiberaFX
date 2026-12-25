@@ -157,6 +157,28 @@ struct PackageFluid2DRenderer::Impl {
     std::uint64_t reservedBytes = 0;
     bool reportedDrop = false;
     std::uint64_t droppedCount = 0; // #128: every dropped fluid, for the effect statistics
+    std::vector<std::pair<Ref<Texture2D>, RID>> maps; // the textures of the Flow Maps, each uploaded once
+
+    // A Flow Map stands still once it was read, so only the other fluids count against the number that may step.
+    static auto steps(const Fluid2DProgram& program) -> bool { return program.settings.model != 4; }
+    static auto stepping(const std::vector<Fluid2DProgram>& programs) -> std::size_t
+    {
+        return static_cast<std::size_t>(std::count_if(programs.begin(), programs.end(), steps));
+    }
+
+    auto mapOf(const Fluid2DProgram& program, RID& output, String& detail) -> Result
+    {
+        if (steps(program)) return Result::Ok;
+        const auto known = std::find_if(maps.begin(), maps.end(), [&](const auto& item) { return item.first == program.texture; });
+        if (known == maps.end())
+        {
+            const auto result = bridge->uploadMap(program.texture, output, detail);
+            if (result == Result::Ok) maps.emplace_back(program.texture, output);
+            return result;
+        }
+        output = known->second;
+        return Result::Ok;
+    }
 
     // A grid set refused by the pool cap (#123): output stays null and the fluid does not run.
     auto createState(const Fluid2DProgram& program, std::unique_ptr<FluidState>& output,
@@ -172,7 +194,9 @@ struct PackageFluid2DRenderer::Impl {
         if (!liberafx::gpu::makeFluid2DPlan(program.settings, state->plan)) {
             return error(detail, "Invalid Fluid2D settings or dispatch plan", Result::InvalidArgument);
         }
-        const auto result = bridge->allocate(program.settings, state->plan, state->resources, detail, program.texture);
+        auto map = RID{};
+        if (const auto uploaded = mapOf(program, map, detail); uploaded != Result::Ok) return uploaded;
+        const auto result = bridge->allocate(program.settings, state->plan, state->resources, detail, map);
         if (result == kLbFluid2DDroppedByPool) {
             if (!reportedDrop) {
                 UtilityFunctions::push_warning("LIBERA FX: a Fluid 2D domain was dropped: ", detail,
@@ -317,6 +341,11 @@ struct PackageFluid2DRenderer::Impl {
         for (auto& state : active) {
             releaseState(state);
         }
+        if (!maps.empty()) {
+            auto rids = std::vector<RID>{};
+            for (const auto& map : maps) rids.push_back(map.second);
+            bridge->releaseMaps(std::move(rids));
+        }
         if (root) {
             root->queue_free();
         }
@@ -348,7 +377,7 @@ auto PackageFluid2DRenderer::create(std::vector<Fluid2DProgram> rootPrograms,
     if (total == 0) {
         return Result::Ok;
     }
-    if (rootPrograms.size() > kLbMaximumActiveFluids) {
+    if (Impl::stepping(rootPrograms) > kLbMaximumActiveFluids) {
         return error(detail, "A Godot Fluid2D root scope can contain at most 16 fluid programs",
             Result::UnsupportedBinary);
     }
@@ -361,7 +390,7 @@ auto PackageFluid2DRenderer::create(std::vector<Fluid2DProgram> rootPrograms,
         }
     }
     for (const auto& definition : templates) {
-        if (definition.programs.size() > kLbMaximumActiveFluids) {
+        if (Impl::stepping(definition.programs) > kLbMaximumActiveFluids) {
             return error(detail, "A Godot Fluid2D Spawnable scope can contain at most 16 fluid programs",
                 Result::UnsupportedBinary);
         }
@@ -393,6 +422,13 @@ auto PackageFluid2DRenderer::create(std::vector<Fluid2DProgram> rootPrograms,
         }
         if (state) {
             impl->active.push_back(std::move(state));
+        }
+    }
+    // Now, so that no Spawnable Group waits for its texture in the middle of the play.
+    for (const auto& definition : impl->templates) {
+        for (const auto& program : definition.programs) {
+            auto map = RID{};
+            if (result = impl->mapOf(program, map, detail); result != Result::Ok) return result;
         }
     }
     out = std::unique_ptr<PackageFluid2DRenderer>(
@@ -476,7 +512,9 @@ auto PackageFluid2DRenderer::handleEvent(const SpawnableHostEvent& event, String
         if (definition == impl_->templates.end()) {
             return Result::Ok;
         }
-        if (impl_->active.size() + definition->programs.size() > kLbMaximumActiveFluids) {
+        const auto active = static_cast<std::size_t>(std::count_if(impl_->active.begin(), impl_->active.end(),
+            [](const auto& state) { return Impl::steps(state->program); }));
+        if (active + Impl::stepping(definition->programs) > kLbMaximumActiveFluids) {
             return error(detail, "Godot Fluid2D supports at most 16 active root and Spawnable programs",
                 Result::InsufficientWork);
         }
@@ -739,6 +777,7 @@ void PackageFluid2DRenderer::testFluidFields(Array& out) const
         item["deliveries"] = field->deliveries;
         item["grids"] = field->grids.load();
         item["max_speed"] = field->lastMaxSpeed;
+        item["map"] = static_cast<std::int64_t>(state->resources.sourceMap.get_id());
         out.append(item);
     }
 }

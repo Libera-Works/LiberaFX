@@ -433,7 +433,7 @@ bool ReadLiberaPackageResourceDrawKeys(const std::vector<std::uint8_t>& bytes,
     return true;
 }
 
-// The engine resources of a scope's GPU work: textures of its programs and Ribbon renderers, the Engine Materials of its
+// The engine resources of a scope's GPU work: textures of its Flow Maps, programs and Ribbon renderers, the Engine Materials of its
 // sprites and metaballs, and its models with their materials and textures (built-in identities ship with the plugin).
 bool ReadLiberaPackageResourceGpuKeys(const std::vector<std::uint8_t>& containers, const std::vector<std::uint8_t>& programs,
     const std::vector<std::uint8_t>& renderConfiguration, TArray<FLiberaPackageResourceOverride>& keys,
@@ -457,6 +457,8 @@ bool ReadLiberaPackageResourceGpuKeys(const std::vector<std::uint8_t>& container
             if (!add(texture.path, EKind::Texture)) return false;
         return true;
     };
+    for (const auto& fluid : payload.fluids2D)
+        if (!fluid.texture.empty() && !add(fluid.texture, EKind::Texture)) return false; // a Flow Map
     for (const auto& program : payload.programs)
     {
         for (const auto& resource : program.resources)

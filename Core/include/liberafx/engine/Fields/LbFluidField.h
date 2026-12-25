@@ -56,7 +56,12 @@ inline auto unpackFluidCell(float cell) noexcept -> FluidCellState
 inline constexpr std::uint32_t kLbFluidReadByCpu = 1, kLbFluidReadByGpu = 2;
 
 // A Flow Map (model 4) stands still: once its grid was made for each of its readers, it has nothing more to do. The engine keeps
-// `served` and sets it after a step whose texture was whole (a streamed texture may come in later).
+// `served` and sets it after a step whose texture was whole (a streamed texture may come in later). Before it asks, it takes the
+// readers out that went away, because the host forgets a grid that nobody reads, and the CPU when a read-back was lost.
+inline void updateFluidServed(std::uint32_t readers, bool lost, std::uint32_t& served) noexcept
+{
+    served &= lost ? readers & ~kLbFluidReadByCpu : readers;
+}
 inline auto fluid2DStandsStill(const Fluid2DSettings& settings, std::uint32_t readers, std::uint32_t served) noexcept -> bool
 {
     return settings.model == 4 && (readers & ~served) == 0;

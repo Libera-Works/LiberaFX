@@ -437,8 +437,8 @@ executable without --headless, in Forward+ or Mobile:
   --path C:\LiberaBuild\Smoke --script res://gpu_scope_smoke.gd --quit-after 120
 
 Expect "PASS: Godot child ownership, replay, dispatch, draw Matrix and retirement".
-This checks dispatch, Draw Matrix placement, billboard framebuffer pixels,
-scope cleanup and both world-coordinate and clamped UV FlowMap sampling.
+This checks dispatch, Draw Matrix placement, billboard framebuffer pixels
+and scope cleanup. flow_map_smoke.gd checks the Flow Maps.
 
 For Fluid2D, place `fluid-only.lfxp`, `mixed.lfxp`, `nested.lfxp`,
 `odd-grid.lfxp`, `draw-matrix.lfxp` and `owner-matrix.lfxp` beside
@@ -618,7 +618,7 @@ Existing Windows x86-64 Godot 4.7.2 smokes cover package Game I/O, SpriteDraw an
 Direct Draw model and material fixture admission through direct instances.
 sprite_smoke.gd checks rendered pixels of CPU and GPU sprites: the atlas cell of
 each time and the place, size, turn and order of a composition's parts. The Vulkan
-GPU scope smoke checks Matrix placement in the framebuffer, FlowMap sampling
+GPU scope smoke checks Matrix placement in the framebuffer
 and emitter retirement; the GPU renderer was not changed or rerun for this
 migration. Exported games, a sprite-specific child fixture and other Godot
 platforms remain unverified.

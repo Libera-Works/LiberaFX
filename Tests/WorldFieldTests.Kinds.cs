@@ -292,6 +292,7 @@ internal static partial class WorldFieldTests
             FlowMapFieldSchema.Scale(flowMap with { Parameters = FlowMapBaker.BakedParameters(flowMap, map.Scale) }) == map.Scale,
             "The bake sets the Flow Map's Scale.");
         Expect(() => FlowMapBaker.Bake(withMap, flowMap with { Parameters = [Parameter("bakeField", "string", "Nope")] }, native), "not a World Field");
+        FlowMapBakeLimit(withMap, flowMap, native);
         var cleared = ReplaceNode(playback, node with { Parameters = FieldBaker.BakedParameters(node, null) });
         Require(WorldFieldTable.Extract(cleared).Fields.Single(field => field.Name == "Air").Simulation!.Solver == WorldFieldSolver.Velocity,
             "Clearing the bake plays the live solver again.");

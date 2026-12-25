@@ -18,12 +18,15 @@ const ROWS := [
 	["finish-auto", 0, "", null, 40, "1:Ending 32:finished 32:Finished"],
 	["finish-gpu-rockets-auto", 0, "", null, 250, "1:Ending 245:Finished"],
 	["cold-fuel", 0, "", null, 20, ""],
+	["flow-map-many", 0, "", null, 20, ""], # a server has no texture for its Flow Maps
 	# Reads the Scene Depth, so a run without graphics warns: once, however often it plays.
 	["cpu-scene-depth-hit", 0, "", null, 20, "1:hit"],
 	["cpu-scene-depth-hit", 0, "", null, 20, "1:hit"],
 ]
 const WARNING := "cpu-scene-depth-hit: There is no graphics device, so these values from the GPU stay empty: Scene Depth. " + \
 	"An output that depends on them sends 0 or \"no hit\". The outputs of this effect: hit."
+
+const FLUID_WARNING := "flow-map-many: There is no graphics device, so these values from the GPU stay empty: Fluid Field."
 
 class Warnings:
 	extends Logger
@@ -60,7 +63,8 @@ func run() -> void:
 	refused()
 	OS.remove_logger(warnings)
 	var headless := DisplayServer.get_name() == "headless"
-	check(warnings.list.size() == (1 if headless else 0) and (not headless or warnings.list[0].ends_with(WARNING)), "warnings: %s" % [warnings.list])
+	check(warnings.list.size() == (2 if headless else 0) and (not headless or
+		warnings.list[0].ends_with(FLUID_WARNING) and warnings.list[1].ends_with(WARNING)), "warnings: %s" % [warnings.list])
 	check((drawn == 0) == headless, "nodes made to draw: %d" % drawn)
 	if failures == 0:
 		print("PASS: effects play and send their Signals, display %s" % DisplayServer.get_name())
@@ -76,6 +80,8 @@ func play(row: Array) -> void:
 	var heard: Array[String] = []
 	var step := [0]
 	effect.signal_received.connect(func(event: RefCounted) -> void: heard.append("%d:%s" % [step[0], event.name]))
+	if row[0] == "flow-map-many" and DisplayServer.get_name() != "headless":
+		effect.set_texture_binding("/Game/FX/T_FlowMapFixture.T_FlowMapFixture", ImageTexture.create_from_image(Image.create_empty(2, 2, false, Image.FORMAT_RGBAF)))
 	check(effect._play_package(bytes) == 0, "%s plays: %s" % [row[0], effect.get_gpu_error()])
 	effect.set_process_internal(false)
 	var state: int = effect.get_state()

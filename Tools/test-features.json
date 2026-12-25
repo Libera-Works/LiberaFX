@@ -1462,6 +1462,7 @@
         "Converter/Gpu/RegisterBytecode.cs",
         "Converter/Gpu/GpuPacketEncoder.cs",
         "Converter/Gpu/GpuOperatorNames.cs",
+        "Converter/Gpu/PastFluidForms.cs",
         "Converter/Gpu/GpuOperators.generated.cs",
         "Converter/Gpu.Nodes/**",
         "Tools/liberatools/gpu_operators.py",
@@ -3339,17 +3340,19 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaFluidFieldTests.cpp",
         "Plugins/Godot/Tests/fluid_field_smoke.gd",
         "Plugins/Godot/Tests/gpu_fluid_smoke.gd",
+        "Plugins/Godot/Tests/flow_map_smoke.gd",
         "Plugins/Unity/Editor/Tests/Fields/LiberaFluidFieldVerification.cs",
         "Plugins/Unity/Editor/Tests/Fields/LiberaGpuFluidVerification.cs",
-        "Tests/WorldFieldTests.FluidGrids.cs", "Tests/WorldFieldTests.FluidPushes.cs", "Converter/Cpu/WorldFieldTable.Fluids.cs",
+        "Plugins/Unity/Editor/Tests/Fields/LiberaFlowMapVerification.cs",
+        "Tests/WorldFieldTests.FluidGrids.cs", "Tests/WorldFieldTests.FlowMaps.cs", "Tests/WorldFieldTests.FluidPushes.cs", "Converter/Cpu/WorldFieldTable.Fluids.cs",
         "Editor/Assets/Nodes/WorldFieldCollectFluids.json"
       ],
       "dependsOn": ["world-field", "fluid-2d", "fluid-3d"],
       "tests": {
         "ctest": ["liberafx_world_field_fluids_tests"],
-        "unreal": ["Libera.Runtime.FluidField", "Libera.Runtime.GpuFluid"],
-        "godot": ["fluid_field_smoke", "gpu_fluid_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFluidFieldVerification.Run", "LiberaFx.Unity.Editor.LiberaGpuFluidVerification.Run"]
+        "unreal": ["Libera.Runtime.FluidField", "Libera.Runtime.GpuFluid", "Libera.Runtime.FlowMap"],
+        "godot": ["fluid_field_smoke", "gpu_fluid_smoke", "flow_map_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaFluidFieldVerification.Run", "LiberaFx.Unity.Editor.LiberaGpuFluidVerification.Run", "LiberaFx.Unity.Editor.LiberaFlowMapVerification.Run"]
       },
       "smoke": {
         "ctest": ["liberafx_world_field_fluids_tests"],
@@ -6562,6 +6565,7 @@
       "paths": [
         "Tests/PastAssets/**",
         "Tests/PastAssetTests.cs",
+        "Tests/PastFluidFormTests.cs",
         "Tests/PastAssetFreeze.cs",
         "docs/design/past-assets.md"
       ],

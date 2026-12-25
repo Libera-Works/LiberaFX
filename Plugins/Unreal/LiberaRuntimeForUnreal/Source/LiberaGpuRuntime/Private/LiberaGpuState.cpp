@@ -181,6 +181,8 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const
 
     if (!makeFluid2DFrame(FluidSettings, gpuFrame.Delta, frame)) return;
     const auto readers = FluidField ? FluidField->Readers.load() : 0u;
+    updateFluidServed(readers, FluidField && FluidField->bLost, FluidServed);
+    if (FluidField) FluidField->bLost = false;
     if (fluid2DStandsStill(FluidSettings, readers, FluidServed))
     {
         if (FluidField) FluidField->BeginStep(); // takes the read-back when it is there

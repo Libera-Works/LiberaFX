@@ -21,6 +21,14 @@ namespace
 int32 GLiberaGpuBatchDepth = 0;
 bool GLiberaGpuBatching = true;
 TArray<FLiberaGpuBatchEntry> GLiberaGpuBatchQueue;
+
+// The engine streams a texture in for the meshes that show it. Nothing shows a Flow Map, so it asks by itself.
+bool FlowMapIsWhole(UTexture2D& texture)
+{
+    const auto whole = texture.IsFullyStreamedIn();
+    if (!whole) texture.SetForceMipLevelsToBeResident(30.f);
+    return whole;
+}
 }
 
 UTexture* ULiberaGpuEffectRuntime::GetFluidOutputTexture(liberafx::gpu_payload::GeneratedOutput output)
@@ -376,7 +384,7 @@ bool ULiberaGpuEffectRuntime::SetFluidPresentation(const FMatrix44f& localToWorl
     if (effectToHost) FluidConfiguration->EffectToHost = *effectToHost;
     if (State)
     {
-        if (auto* texture = FluidConfiguration->Texture.Get()) State->bFluidTextureWhole.store(texture->IsFullyStreamedIn());
+        if (auto* texture = FluidConfiguration->Texture.Get()) State->bFluidTextureWhole.store(FlowMapIsWhole(*texture));
         auto state = State;
         auto nextTransform = localToWorld;
         ENQUEUE_RENDER_COMMAND(LiberaGpuFluidPresentation)(
@@ -843,7 +851,7 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
         if (auto* texture = FluidConfiguration->Texture.Get())
         {
             state->FluidTexture = texture->TextureReference.TextureReferenceRHI;
-            state->bFluidTextureWhole.store(texture->IsFullyStreamedIn());
+            state->bFluidTextureWhole.store(FlowMapIsWhole(*texture));
         }
         state->FluidLocalToWorld = FluidConfiguration->LocalToWorld;
         state->FluidEffectToHost = FluidConfiguration->EffectToHost;

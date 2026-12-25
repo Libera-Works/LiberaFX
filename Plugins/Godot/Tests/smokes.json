@@ -812,6 +812,10 @@
         {
           "from": "sd/cpu-scene-depth-hit.lfxp",
           "to": "cpu-scene-depth-hit.lfxp"
+        },
+        {
+          "from": "wf/flow-map-many.lfxp",
+          "to": "flow-map-many.lfxp"
         }
       ],
       "repoFiles": [],
@@ -869,6 +873,10 @@
         {
           "from": "sd/cpu-scene-depth-hit.lfxp",
           "to": "cpu-scene-depth-hit.lfxp"
+        },
+        {
+          "from": "wf/flow-map-many.lfxp",
+          "to": "flow-map-many.lfxp"
         }
       ],
       "repoFiles": [],
@@ -2507,6 +2515,28 @@
         {
           "from": "wf/gpu-fluid-flow-map.lfxp",
           "to": "gpu-fluid-flow-map.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
+    "flow_map_smoke": {
+      "files": [
+        {
+          "from": "wf/flow-map-many.lfxp",
+          "to": "flow-map-many.lfxp"
+        },
+        {
+          "from": "wf/flow-map-again.lfxp",
+          "to": "flow-map-again.lfxp"
         }
       ],
       "repoFiles": [],

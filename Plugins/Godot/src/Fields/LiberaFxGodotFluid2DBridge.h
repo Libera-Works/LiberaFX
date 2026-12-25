@@ -85,7 +85,7 @@ struct FluidResources final {
     RID fieldOutput;
     RID colorOutput;
     RID uniforms;
-    RID sourceMap; // the texture of a Flow Map (model 4), owned
+    RID sourceMap; // the texture of a Flow Map (model 4); the renderer owns it (uploadMap)
     std::shared_ptr<std::uint32_t> served = std::make_shared<std::uint32_t>(0); // render thread: its readers whose grid was made
     // Pushing Fields (world-layers.md §4.6, #191): the packed World Fields, worldFieldCapacity words; the
     // empty stand-in (dummy) until a frame has words. reserveWorldFields makes it the first frame's size and
@@ -120,7 +120,11 @@ public:
     auto initialize(String& detail) -> Result;
 
     auto allocate(const Fluid2DSettings& settings, const Fluid2DPlan& plan,
-        FluidResources& output, String& error, const Ref<Texture2D>& texture = {}) -> Result;
+        FluidResources& output, String& error, const RID& sourceMap = {}) -> Result;
+
+    // The texture of Flow Maps, for as many fluids as show it, until releaseMaps (main thread; waits).
+    auto uploadMap(const Ref<Texture2D>& texture, RID& output, String& error) -> Result;
+    void releaseMaps(std::vector<RID> maps);
 
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
     auto testReadFields(const FluidResources& resources, std::uint64_t fieldBytes,
@@ -189,7 +193,7 @@ private:
     auto initializeOnRenderThread(String& detail) -> Result;
 
     auto allocateOnRenderThread(const Fluid2DSettings& settings, const Fluid2DPlan& plan,
-        const Ref<Texture2D>& texture, FluidResources& resources, String& detail) -> Result;
+        FluidResources& resources, String& detail) -> Result;
 
     void dispatchOnRenderThread(const FluidResources& resources, const Fluid2DSettings& settings,
         const Fluid2DPlan& plan, const Fluid2DFrame& frame, const PackedByteArray& worldFields,

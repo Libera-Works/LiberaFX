@@ -118,6 +118,23 @@ bool FLiberaFluidFieldTest::RunTest(const FString&)
     return !HasAnyErrors();
 }
 
+// The texture of the fixtures' Flow Maps, found by its path like an asset of the project: 2 x 2 texels, the first row on top.
+static TStrongObjectPtr<UTexture2D> LiberaFlowMapFixtureTexture()
+{
+    static auto kept = TWeakObjectPtr<UTexture2D>{}; // one name, and two tests that need it
+    if (kept.IsValid()) return TStrongObjectPtr<UTexture2D>(kept.Get());
+    auto* texture = UTexture2D::CreateTransient(2, 2, PF_A32B32G32R32F);
+    if (!texture) return {};
+    texture->Rename(TEXT("T_FlowMapFixture"), CreatePackage(TEXT("/Game/FX/T_FlowMapFixture")), REN_DontCreateRedirectors | REN_NonTransactional);
+    auto& mip = texture->GetPlatformData()->Mips[0];
+    const FLinearColor texels[] = {{.75f, .125f, 0}, {.25f, .125f, 0}, {.75f, .875f, 0}, {.25f, .875f, 0}};
+    FMemory::Memcpy(mip.BulkData.Lock(LOCK_READ_WRITE), texels, sizeof(texels));
+    mip.BulkData.Unlock();
+    texture->UpdateResource();
+    kept = texture;
+    return TStrongObjectPtr<UTexture2D>(texture);
+}
+
 // #455 (docs/design/fluid-fields.md): GPU particles read a fluid by a copy on the GPU. Each fixture has a Fluid 2D and two systems of
 // GPU particles, "Near" of the fluid's own effect and "Far" of an effect placed in it; each stands at (3, 0, 0) + the velocity that it
 // reads, and a CPU particle at the origin sees how far away that is. In "gpu-only" nothing on the CPU reads the fluid, so no grid may
@@ -141,17 +158,8 @@ bool FLiberaGpuFluidTest::RunTest(const FString&)
     if (!TestTrue(TEXT("Read gpu-fluid.txt"), FFileHelper::LoadFileToStringArray(lines, *FPaths::Combine(directory, TEXT("gpu-fluid.txt")))) ||
         !TestEqual(TEXT("Five fixtures"), lines.Num(), 5))
         return false;
-    // The Flow Map's texture, found by its path like an asset of the project: 2 x 2 texels, the first row on top.
-    auto* texturePackage = CreatePackage(TEXT("/Game/FX/T_FlowMapFixture"));
-    auto* texture = UTexture2D::CreateTransient(2, 2, PF_A32B32G32R32F);
-    if (!TestNotNull(TEXT("The Flow Map texture"), texture)) return false;
-    texture->Rename(TEXT("T_FlowMapFixture"), texturePackage, REN_DontCreateRedirectors | REN_NonTransactional);
-    const auto keep = TStrongObjectPtr<UTexture2D>(texture);
-    auto& mip = texture->GetPlatformData()->Mips[0];
-    const FLinearColor texels[] = {{.75f, .125f, 0}, {.25f, .125f, 0}, {.75f, .875f, 0}, {.25f, .875f, 0}};
-    FMemory::Memcpy(mip.BulkData.Lock(LOCK_READ_WRITE), texels, sizeof(texels));
-    mip.BulkData.Unlock();
-    texture->UpdateResource();
+    const auto keep = LiberaFlowMapFixtureTexture();
+    if (!TestTrue(TEXT("The Flow Map texture"), keep.IsValid())) return false;
     struct FSeen
     {
         double Near = 0, Far = 0;
@@ -260,6 +268,83 @@ bool FLiberaGpuFluidTest::RunTest(const FString&)
             TestEqual(TEXT("GPU and CPU read the same flow"), upright.Near, (FVector(3, 0, 0) + upright.Leaf).Size(), 0.02);
         }
     }
+    return !HasAnyErrors();
+}
+
+// #455 (docs/design/fluid-fields.md): a Flow Map is a fluid that stands still, made once for each of its readers. In "flow-map-many"
+// one Spawnable Group is started 20 times at once and each instance has its own Flow Map; it plays a second time with every first
+// read-back lost, which is made again. In "flow-map-again" the only reader is a group that ends after 1.5 s and starts again after
+// 3 s: it reads the second time too. Same expectations as Godot's flow_map_smoke and Unity's LiberaFlowMapVerification.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaFlowMapTest, "Libera.Runtime.FlowMap",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaFlowMapTest::RunTest(const FString&)
+{
+    auto directory = FString{};
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaWorldFieldFixtures="), directory) || directory.IsEmpty())
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaWorldFieldFixtures"));
+    if (GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5)
+    {
+        AddError(TEXT("Fluid playback requires a real SM5 GPU."));
+        return false;
+    }
+    const auto keep = LiberaFlowMapFixtureTexture();
+    if (!TestTrue(TEXT("The Flow Map texture"), keep.IsValid())) return false;
+    auto worlds = 0;
+    const auto play = [&](const TCHAR* name, int32 frames, int32 lose, int32 fields, int32 deliveries)
+    {
+        auto bytes = TArray<uint8>{};
+        if (!TestTrue(TEXT("Read package"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, FString(name) + TEXT(".lfxp"))))) return;
+        auto* asset = NewObject<ULiberaSpawnableAsset>();
+        if (!TestEqual(TEXT("Package validates"), asset->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return;
+        // The inspector lists the texture, takes another one for it, and a cook finds it (as Core's resourceKeys does).
+        auto keys = TArray<FLiberaPackageResourceOverride>{};
+        auto error = FString{};
+        TestTrue(TEXT("Read the engine resources"), asset->GetPackageResourceKeys(keys, error));
+        TestTrue(TEXT("The Flow Map's texture is an engine resource of the package"), keys.ContainsByPredicate([](const auto& key)
+            { return key.Kind == ELiberaPackageResourceKind::Texture && key.Identity == TEXT("/Game/FX/T_FlowMapFixture.T_FlowMapFixture"); }));
+        auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false)
+            .CreatePhysicsScene(false).CreateNavigation(false).CreateAISystem(false)
+            .ShouldSimulatePhysics(false).SetTransactional(false);
+        auto* world = UWorld::CreateWorld(EWorldType::Game, false, FName(*FString::Printf(TEXT("LiberaFlowMapWorld%d"), ++worlds)), nullptr, true, ERHIFeatureLevel::Num, &init);
+        if (!TestNotNull(TEXT("Isolated world"), world)) return;
+        auto* actor = world->SpawnActor<AActor>();
+        auto* root = NewObject<USceneComponent>(actor);
+        actor->SetRootComponent(root);
+        root->RegisterComponent();
+        auto* component = NewObject<ULiberaEffectComponent>(actor);
+        component->bAutoPlay = false;
+        component->Package = asset;
+        actor->AddInstanceComponent(component);
+        component->RegisterComponent();
+        ULiberaGpuEffectRuntime::LoseFluidReadbacksForTest(lose);
+        TestEqual(TEXT("Plays"), component->Play(), ELiberaRuntimeResult::Ok);
+        for (auto frame = 0; frame < frames; ++frame)
+        {
+            component->TickComponent(1.f / 60.f, LEVELTICK_All, nullptr);
+            FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.f / 60.f);
+            LiberaTestFrame::EndAndWaitForGpu();
+        }
+        ULiberaGpuEffectRuntime::LoseFluidReadbacksForTest(0);
+        TestTrue(FString::Printf(TEXT("%s has no error (%s)"), name, *component->LastError), component->LastError.IsEmpty());
+        auto objects = TArray<UObject*>{};
+        GetObjectsWithOuter(actor, objects);
+        auto seen = 0;
+        for (auto* object : objects)
+        {
+            const auto* runtime = Cast<ULiberaGpuEffectRuntime>(object);
+            if (!runtime || !runtime->HasRuntimeState() || !runtime->GetFluidField()) continue;
+            ++seen;
+            TestEqual(FString::Printf(TEXT("%s, %d lost: each reader gets the map once"), name, lose), runtime->GetFluidFieldDeliveries(), deliveries);
+        }
+        TestEqual(FString::Printf(TEXT("%s: every group has its Flow Map"), name), seen, fields);
+        component->Stop();
+        component->DestroyComponent();
+        world->DestroyWorld(false);
+    };
+    play(TEXT("flow-map-many"), 60, 0, 20, 1);
+    play(TEXT("flow-map-many"), 60, 20, 20, 1);
+    play(TEXT("flow-map-again"), 210, 0, 1, 2);
     return !HasAnyErrors();
 }
 #endif

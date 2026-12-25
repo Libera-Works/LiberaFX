@@ -37,7 +37,7 @@ namespace LiberaFx.Unity
         int pending;
         float[] cells = Array.Empty<float>();
         double[] matrix = Identity;
-        bool fresh, disposed;
+        bool fresh, lost, disposed;
 
         internal LiberaFluidFieldReadback(LiberaFluidFieldGrid grid)
         {
@@ -83,7 +83,13 @@ namespace LiberaFx.Unity
         void Received(AsyncGPUReadbackRequest request, double[] placed)
         {
             --pending;
-            if (disposed || request.hasError) return;
+            if (disposed) return;
+            if (request.hasError || LoseNext > 0)
+            {
+                if (LoseNext > 0) --LoseNext;
+                lost = true;
+                return;
+            }
             var data = request.GetData<float>();
             if (data.Length < Grid.CellCount * 4) return;
             cells = new float[Grid.CellCount * 4];
@@ -95,6 +101,17 @@ namespace LiberaFx.Unity
             for (var index = 0; index + 3 < cells.Length; index += 4)
                 fastest = Math.Max(fastest, new Vector3(cells[index], cells[index + 1], cells[index + 2]).magnitude);
             LastMaxSpeed = fastest;
+        }
+
+        /// <summary>Tests: how many of the next read-backs fail.</summary>
+        internal static int LoseNext { get; set; }
+
+        /// <summary>Whether a read-back failed since the last call: a Flow Map, which stands still, is then made again.</summary>
+        internal bool TakeLost()
+        {
+            var taken = lost;
+            lost = false;
+            return taken;
         }
 
         /// <summary>The newest grid and its row-major domain -> effect, once.</summary>

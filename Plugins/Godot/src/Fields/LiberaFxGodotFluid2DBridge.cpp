@@ -113,13 +113,14 @@ auto FluidRenderBridge::initialize(String& detail) -> Result
 }
 
 auto FluidRenderBridge::allocate(const Fluid2DSettings& settings, const Fluid2DPlan& plan,
-    FluidResources& output, String& error, const Ref<Texture2D>& texture) -> Result
+    FluidResources& output, String& error, const RID& sourceMap) -> Result
 {
     auto result = std::make_shared<Result>(Result::NotReady);
     auto message = std::make_shared<String>();
     auto resources = std::make_shared<FluidResources>();
-    enqueue([this, settings, plan, resources, result, message, texture]() {
-        *result = allocateOnRenderThread(settings, plan, texture, *resources, *message);
+    resources->sourceMap = sourceMap;
+    enqueue([this, settings, plan, resources, result, message]() {
+        *result = allocateOnRenderThread(settings, plan, *resources, *message);
     });
     if (auto* server = RenderingServer::get_singleton()) {
         server->force_sync();
@@ -129,6 +130,31 @@ auto FluidRenderBridge::allocate(const Fluid2DSettings& settings, const Fluid2DP
         output = std::move(*resources);
     }
     return *result;
+}
+
+auto FluidRenderBridge::uploadMap(const Ref<Texture2D>& texture, RID& output, String& error) -> Result
+{
+    if (texture.is_null()) return detail::error(error, "A Flow Map has no texture", Result::InvalidArgument);
+    auto result = std::make_shared<Result>(Result::NotReady);
+    auto message = std::make_shared<String>();
+    auto map = std::make_shared<RID>();
+    enqueue([this, texture, map, result, message]() {
+        auto bytes = std::uint64_t{};
+        *result = device_ ? gpu_runtime_detail::uploadFlowMap(*device_, texture, *map, bytes, *message)
+            : detail::error(*message, "Godot Fluid2D RenderingDevice is not initialized");
+    });
+    if (auto* server = RenderingServer::get_singleton()) server->force_sync();
+    error = *message;
+    output = *map;
+    return *result;
+}
+
+void FluidRenderBridge::releaseMaps(std::vector<RID> maps)
+{
+    enqueue([this, maps = std::move(maps)]() {
+        if (!device_) return;
+        for (const auto& map : maps) device_->free_rid(map);
+    });
 }
 
 #if defined(LIBERAFX_GODOT_TEST_HOOKS)
@@ -333,7 +359,7 @@ auto FluidRenderBridge::initializeOnRenderThread(String& detail) -> Result
 }
 
 auto FluidRenderBridge::allocateOnRenderThread(const Fluid2DSettings& settings, const Fluid2DPlan& plan,
-    const Ref<Texture2D>& texture, FluidResources& resources, String& detail) -> Result
+    FluidResources& resources, String& detail) -> Result
 {
     if (!device_) {
         return error(detail, "Godot Fluid2D RenderingDevice is not initialized");
@@ -393,15 +419,6 @@ auto FluidRenderBridge::allocateOnRenderThread(const Fluid2DSettings& settings, 
     if (!resources.uniforms.is_valid()) {
         releaseOnRenderThread(resources);
         return error(detail, "Could not allocate Fluid2D uniform buffer", Result::NotReady);
-    }
-    if (settings.model == 4) {
-        auto bytes = std::uint64_t{};
-        const auto uploaded = texture.is_valid() ? gpu_runtime_detail::uploadFlowMap(*device_, texture, resources.sourceMap, bytes, detail)
-            : error(detail, "A Flow Map has no texture", Result::InvalidArgument);
-        if (uploaded != Result::Ok) {
-            releaseOnRenderThread(resources);
-            return uploaded;
-        }
     }
     // Pushing Fields (#191): no World Field buffer yet; the first frame with words makes one of that size.
     if (!createPassSets(resources, plan, resources.uniformSets, resources.fieldGridSet)) {
@@ -565,8 +582,8 @@ void FluidRenderBridge::dispatchOnRenderThread(const FluidResources& resources, 
     }
     // A Flow Map stands still: it is made once for each of its readers.
     const auto readers = resources.fluidField ? resources.fluidField->readers.load() : 0u;
+    liberafx::gpu::updateFluidServed(readers, resources.fluidField && resources.fluidField->lost.exchange(false), *resources.served);
     if (liberafx::gpu::fluid2DStandsStill(settings, readers, *resources.served)) return;
-    *resources.served |= readers;
     const auto uploadWords = static_cast<std::uint32_t>(worldFields.size() / 4);
     const auto worldWords = static_cast<std::uint32_t>(liberafx::world_field_pack::blockWords(
         reinterpret_cast<const std::uint32_t*>(worldFields.ptr()), uploadWords));
@@ -626,7 +643,7 @@ void FluidRenderBridge::dispatchOnRenderThread(const FluidResources& resources, 
         device_->compute_list_end();
         return true;
     };
-    gpu_detail::reduceFluidField(*device_, resources.fluidField, resources.fields[static_cast<std::size_t>(Fluid2DField::Divergence)],
+    *resources.served |= gpu_detail::reduceFluidField(*device_, resources.fluidField, resources.fields[static_cast<std::size_t>(Fluid2DField::Divergence)],
         gpu_detail::rowMajor(domainToEffect), [&](const auto& grid) { return reduce(Fluid2DPass::FieldGrid, grid); },
         [&](const auto& grid) { return reduce(Fluid2DPass::FieldGridGpu, grid); });
 }
@@ -674,10 +691,7 @@ void FluidRenderBridge::releaseOnRenderThread(FluidResources& resources)
         device_->free_rid(resources.uniforms);
         resources.uniforms = RID{};
     }
-    if (resources.sourceMap.is_valid()) {
-        device_->free_rid(resources.sourceMap);
-        resources.sourceMap = RID{};
-    }
+    resources.sourceMap = RID{}; // releaseMaps
     if (resources.worldFields.is_valid()) {
         device_->free_rid(resources.worldFields);
         resources.worldFields = RID{};

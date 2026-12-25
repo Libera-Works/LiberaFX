@@ -82,7 +82,7 @@ public:
     // Fluid Field sources: each tagged fluid's coarse grid downloads.
     auto fluidFieldSources() const -> std::vector<gpu_detail::FluidFieldSource>;
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
-    // Each Fluid Field source: kind, first tag, grids received and the newest grid's fastest cell.
+    // Each Fluid Field source: kind, first tag, grids received the newest grid's fastest cell and the texture of a Flow Map.
     void testFluidFields(godot::Array& out) const;
     auto testReadFields(godot::Dictionary& fields, godot::String& error) -> Result;
     auto testDisableSourceAndZeroForces(godot::String& error) -> Result;

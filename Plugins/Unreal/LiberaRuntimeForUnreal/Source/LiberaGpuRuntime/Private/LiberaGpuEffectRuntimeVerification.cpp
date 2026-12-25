@@ -110,6 +110,11 @@ void ULiberaGpuEffectRuntime::ReadStepCountsForTest(uint32& given, uint32& recor
     recorded = State ? State->StepsRecorded.load() : 0u;
 }
 
+void ULiberaGpuEffectRuntime::LoseFluidReadbacksForTest(int32 count)
+{
+    FLiberaGpuFluidFieldReadback::LoseNext = count;
+}
+
 void ULiberaGpuEffectRuntime::ReadFluidFieldStateForTest(uint32& readers, int32& grids, int32& pending)
 {
     readers = 0;

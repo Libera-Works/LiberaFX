@@ -27,12 +27,16 @@ struct FLiberaGpuFluidFieldReadback
     uint32 Enqueued[Ring] = {};
     bool bPending[Ring] = {};
     uint32 Step = 0;
+    bool bLost = false; // render thread: a read-back came back empty; a Flow Map, which stands still, is made again
     // Shared with the game thread under Lock.
     FCriticalSection Lock;
     TArray<float> Cells;
     std::array<double, 16> DomainToEffect = {};
     int32 LatencySteps = 0;
     bool bFresh = false;
+
+    // Tests: how many of the next read-backs of all fluids come back empty.
+    static inline std::atomic<int32> LoseNext{0};
 
     ~FLiberaGpuFluidFieldReadback() { RemoveGrid(); }
 

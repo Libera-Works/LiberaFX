@@ -324,7 +324,7 @@ auto readGpuScope(const Bytes& containers, const Bytes& manifest, const Bytes& r
         if (!fluid.texture.empty())
         {
             program.texture = lookup(textures, fluid.texture);
-            if (program.texture.is_null())
+            if (program.texture.is_null() && !withoutPicture()) // without a picture nothing reads it (#390)
                 return fail(error, "No Texture2D for the Flow Map texture " + String::utf8(fluid.texture.c_str()), Result::NotReady);
         }
         program.fluidField = fluidField(fluid.field);

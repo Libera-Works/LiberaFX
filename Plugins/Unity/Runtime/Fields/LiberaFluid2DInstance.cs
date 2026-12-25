@@ -34,6 +34,7 @@ namespace LiberaFx.Unity
         // A Flow Map (model 4): its texture, and the readers whose grid was made from all of it.
         private readonly Texture sourceMap;
         private uint served;
+        private bool askedForWhole;
         private ComputeBuffer worldFieldData, worldFieldStandIn;
         private int worldFieldWords;
         private readonly LiberaFluidGridReader fluidGrids;
@@ -180,7 +181,12 @@ namespace LiberaFx.Unity
             LastSubsteps = (int)frame.substeps;
             DiscardedDelta = frame.discardedDelta;
             if (LastSubsteps == 0) return;
-            // A Flow Map stands still: it is made once for each of its readers.
+            // A Flow Map stands still: it is made once for each of its readers. One that went away and comes back is served again.
+            if (FluidField != null)
+            {
+                served &= FluidField.Readers;
+                if (FluidField.TakeLost()) served &= ~NativeInstance.NativeSpawnableHostBase.FluidReadByCpu;
+            }
             if (settings.ModelId == 4 && ((FluidField?.Readers ?? 0) & ~served) == 0) return;
             if (worldFieldWords > 0) fluidGrids.Place(worldFieldData);
             FluidField?.BeginStep();
@@ -193,7 +199,7 @@ namespace LiberaFx.Unity
             // Fluid Field: once per frame while a Field collects the tags, the coarse grid into the Divergence
             // scratch (rewritten by the next step's Divergence pass), for its readers.
             if (FluidField == null) return;
-            var whole = !(sourceMap is Texture2D streamed) || !streamed.streamingMipmaps || streamed.loadedMipmapLevel == 0;
+            var whole = SourceMapIsWhole();
             if (FluidField.ForCpu)
             {
                 if (whole) served |= NativeInstance.NativeSpawnableHostBase.FluidReadByCpu;
@@ -206,6 +212,17 @@ namespace LiberaFx.Unity
                 Reduce(NativeFluid.Pass2DFieldGridGpu, FluidField.Grid.gpu);
                 FluidField.Made(buffers[NativeFluid.FieldDivergence], domainToEffect);
             }
+        }
+
+        // Unity streams a texture in for the renderers that draw it. Nothing draws a Flow Map, so it asks by itself.
+        private bool SourceMapIsWhole()
+        {
+            if (!(sourceMap is Texture2D texture) || !texture.streamingMipmaps) return true;
+            var whole = texture.loadedMipmapLevel <= QualitySettings.globalTextureMipmapLimit;
+            if (whole && askedForWhole) texture.ClearRequestedMipmapLevel();
+            if (!whole) texture.requestedMipmapLevel = 0;
+            askedForWhole = !whole;
+            return whole;
         }
 
         private void Reduce(uint pass, LiberaFluidFieldGrid grid) =>

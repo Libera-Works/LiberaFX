@@ -53,6 +53,7 @@ struct FluidFieldReadbackState {
     std::array<double, 16> domainToEffect{};
     int latencySteps = 0;
     bool fresh = false;
+    std::atomic<bool> lost{false}; // a download came back empty: a Flow Map, which stands still, is made again
     int deliveries = 0;      // test hooks: grids received
     std::atomic<int> grids{0}; // and grids made on the GPU
     float lastMaxSpeed = 0;  // and the newest grid's fastest cell
@@ -61,6 +62,10 @@ struct FluidFieldReadbackState {
     // Main thread: the newest grid and its placement, once.
     auto consume(std::vector<float>& outCells, std::array<double, 16>& outMatrix, int& latency) -> bool;
 };
+
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+inline std::atomic<int> loseFluidReadbacks{0}; // the next downloads come back empty
+#endif
 
 auto makeFluidFieldReadback(const FluidFieldConfig& config) -> std::shared_ptr<FluidFieldReadbackState>;
 
@@ -88,18 +93,26 @@ void abandonFluidFieldReadback(FluidFieldReadbackState& state, int slot);
 
 // Render thread, once per frame after the steps: the grids that somebody reads. forCpu and forGpu dispatch the fluid's
 // FieldGrid and FieldGridGpu for a grid and say whether they could; both write `cells`, so the CPU's download is queued
-// before the GPU's grid is written over it.
+// before the GPU's grid is written over it. Returns the readers (kLbFluidReadBy...) whose grid is on its way.
 template <typename ForCpu, typename ForGpu>
-void reduceFluidField(godot::RenderingDevice& device, const std::shared_ptr<FluidFieldReadbackState>& state, const godot::RID& cells,
-    const std::array<double, 16>& domainToEffect, ForCpu forCpu, ForGpu forGpu)
+auto reduceFluidField(godot::RenderingDevice& device, const std::shared_ptr<FluidFieldReadbackState>& state, const godot::RID& cells,
+    const std::array<double, 16>& domainToEffect, ForCpu forCpu, ForGpu forGpu) -> std::uint32_t
 {
+    auto served = 0u;
     if (const auto slot = beginFluidFieldReadback(*state, domainToEffect); slot >= 0)
     {
-        if (forCpu(state->config.grid)) queueFluidFieldReadback(device, state, cells, slot);
+        if (forCpu(state->config.grid))
+        {
+            if (queueFluidFieldReadback(device, state, cells, slot)) served |= liberafx::gpu::kLbFluidReadByCpu;
+        }
         else abandonFluidFieldReadback(*state, slot);
     }
     if ((state->readers.load() & liberafx::gpu::kLbFluidReadByGpu) != 0 && forGpu(state->config.gpuGrid))
+    {
         fluidGridMade(*state, cells, domainToEffect);
+        served |= liberafx::gpu::kLbFluidReadByGpu;
+    }
+    return served;
 }
 
 // Column-major domain -> effect (as the fluids pass it to their kernels) to row-major.

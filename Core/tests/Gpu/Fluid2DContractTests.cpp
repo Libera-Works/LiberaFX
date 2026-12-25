@@ -106,6 +106,12 @@ auto verifyFluidContract(const char* fixture) -> void
     requireFluid(makeFluid2DUniforms(map, 0).reaction == decltype(Fluid2DUniforms::reaction){}, "A Flow Map turns the picture only when the engine asks.");
     requireFluid(!fluid2DStandsStill(map, 3, 1) && fluid2DStandsStill(map, 3, 3) && !fluid2DStandsStill(settings, 1, 1),
         "A Flow Map rests once every reader was served; another fluid never does.");
+    auto served = 3u;
+    updateFluidServed(2, false, served);
+    requireFluid(served == 2 && !fluid2DStandsStill(map, 3, served), "A reader that went away and comes back is served again.");
+    served = 3;
+    updateFluidServed(3, true, served);
+    requireFluid(served == 2, "A lost read-back is made again, and only that.");
     map.model = 5;
     requireFluid(!validFluid2DSettings(map), "An unknown fluid model was accepted.");
     if (fixture == nullptr || *fixture == '\0')
