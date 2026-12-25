@@ -532,7 +532,7 @@ The **Normal** looks at the reader and the **Binormal** lies in the plane of the
 
 The text is fixed in the effect: a game cannot change it while it plays.
 
-Not possible yet: scripts whose letters join (such as Arabic), and vertical writing.
+Not possible yet: letters as filled faces or solid shapes, pairs of letters that move closer together (such as AV), scripts whose letters join (such as Arabic), and vertical writing.
 
 ## Points from the game
 

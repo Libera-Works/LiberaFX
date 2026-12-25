@@ -1,7 +1,7 @@
 # Text as points (#116)
 
 Status: design, 2026-12-23, third version: the letters are curves that the author adds in a dialog (the user's idea), and no font but the
-editor's own is shipped. Stages 1 and 2 are built. Stages are in section 8, decisions in section 9.
+editor's own is shipped. Stages 1 and 2 are built; 3 and 4 are not. Stages are in section 8, decisions in section 9.
 Builds on [Point Sets](point-sets-attributes.md), [baked data](bake.md), [shapes](shape-attribute.md) and
 [Particle Goal](particle-goal.md).
 
@@ -222,8 +222,8 @@ letters in a project file or in an effect no source above has a clear sentence**
 - **Emit from Shape:** Points always; Edge (anywhere along the line) for Outline and for Outline and Fill. Inside and Surface are grey until there are triangles, with
   the usual reason.
 - **Morph:** from letters to a model or another text with Point Set Count and Index, unchanged.
-- **Point Set library** (`.lfxpts`): *Curves* work, hard and soft. Points are refused with a clear message, when the library is saved and at a build:
-  the file would need the columns by name.
+- **Point Set library** (`.lfxpts`): *Curves* and points work, hard and soft. The file names the columns, so the attributes of the letters travel with
+  the points (#447).
 - **Freeze** works on a text, but the frozen set has no columns, as for every set today. It is never needed: a text is baked already.
 
 ## 8. Stages
