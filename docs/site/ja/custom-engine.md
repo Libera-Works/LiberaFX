@@ -308,11 +308,11 @@ Core は描画コールを渡しません。渡すのは **データと規則** 
 GPU パーティクルは、エフェクトごとにシェーダーをコンパイルしません。GPU のプログラムはすべて、プログラムパケットを読む **インタープリターシェーダー 1 本**（`GpuParticle` モジュール）で動きます。アダプターが持つものは次のとおりです。
 
 - 読み書きのバッファ：粒（1 粒 80 バイト）、カスタムデータ、レジスタ、トレース。
-- 読み取り専用のバッファ：命令パケット、ボリュームの Field、World Field のデータブロック（`worldFieldGpuData`。Point Set もここに入ります）、Field のマッピング、フローマップ。
+- 読み取り専用のバッファ：命令パケット、World Field のデータブロック（`worldFieldGpuData`。Point Set もここに入ります）、Field のマッピング、Scene Depth を読むプログラムの深度の画像。
 - 64 スレッド単位のディスパッチ：Spawn（ステージ 0）、Update（ステージ 1）、Render Graph とインスタンスのカーネル、描画の順。
 - GPU パーティクルが書く Field のための、必要に応じた読み戻し。
 
-GPU プログラムの JSON は自分でパースしないでください。`readGpuPayload` / `libera_gpu_payload_read` が、プログラムごとのカーネルのパケット、リソース（フローマップ、Field とシーン深度のスロット）、レンダラー（Render Graph のパケット、Target、バウンズつき）、Topology の描画、流体を、検査済みの状態で返します。パッケージは GPU の演算を完全な名前（`libera.nodes.gpu/Add`）で持ちます。Core は読み込むときに一度だけ、その名前をインタープリターシェーダーの番号に直します。別の命令表で作ったパッケージは拒否し、メッセージにノードパックの名前を出します。シェーダーと Core は同じリリースからビルドしてください。段階（Admit、Advance、Submit、Retire）、リソースの寿命、基準となるテストは `docs/gpu-backends.md` にあります。いちばん短い完全な例は Godot のアダプター（`PackageGpuRenderer::advance`）です。まず CPU パーティクルを出してください。CPU パーティクルだけのエフェクトなら、ここは要りません。
+GPU プログラムの JSON は自分でパースしないでください。`readGpuPayload` / `libera_gpu_payload_read` が、プログラムごとのカーネルのパケット、リソース（Scene Depth のスロット）、レンダラー（Render Graph のパケット、Target、バウンズつき）、Topology の描画、流体を、検査済みの状態で返します。Flow Map の Field は、動かない Fluid 2D（モデル 4）として、テクスチャのパスつきで届きます。読む相手ごとに 1 回だけ、そのグリッドを埋めてください。粒は、流体も Flow Map も、ほかの Field と同じように World Field のデータブロックから読みます。パッケージは GPU の演算を完全な名前（`libera.nodes.gpu/Add`）で持ちます。Core は読み込むときに一度だけ、その名前をインタープリターシェーダーの番号に直します。別の命令表で作ったパッケージは拒否し、メッセージにノードパックの名前を出します。シェーダーと Core は同じリリースからビルドしてください。段階（Admit、Advance、Submit、Retire）、リソースの寿命、基準となるテストは `docs/gpu-backends.md` にあります。いちばん短い完全な例は Godot のアダプター（`PackageGpuRenderer::advance`）です。まず CPU パーティクルを出してください。CPU パーティクルだけのエフェクトなら、ここは要りません。
 
 ### CPU パーティクルの Topology を compute で作る（任意） {#topology-backend}
 

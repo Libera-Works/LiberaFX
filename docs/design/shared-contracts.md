@@ -452,8 +452,8 @@ The CPU side stays on the custom node ABI.
   Goal; Collide Shape; Scalability. Its stage and id prefix stand in `LiberaGpuPack` (`GpuNodePacks.cs`, #320),
   where the built-in pack registers all its handlers. The converter's own
   steps (matrix rows, the Spawn shape, Home and Source Color, constraints, Orientation) run between the stages (`GpuCompiler.Lower`).
-- An **instruction handler** (`GpuInstructionHandlers.cs`) fills the extra words of one instruction: F-Curve, Decompose, Flow Map,
-  Fields, World Field, Scene Depth and Collide, Point Sets. An operator without one has none.
+- An **instruction handler** (`GpuInstructionHandlers.cs`) fills the extra words of one instruction: F-Curve, Decompose,
+  World Field, Scene Depth and Collide, Point Sets. An operator without one has none.
 - Generated node ids decide the order of instructions. A changed prefix or a changed order of calls in a handler changes converted files.
 - **Checks** (`GpuOperatorChecks.cs`): a handler also says which settings its nodes may carry and checks them, their stage and their
   resource. `GpuCompiler.Validate` keeps what holds for every node (input count, types, literals) and the operators without a handler.

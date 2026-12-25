@@ -104,13 +104,14 @@ A model that moves ([vertex-animation.md](vertex-animation.md)); effect axes, me
 
 ## 4. Stage 2 — Flow Map from a Field (done)
 
-- Flow Map Field gets **Scale** (m/s a full RG value means; the lowering multiplies Sample Flow Map by it when not 1)
+- Flow Map Field gets **Scale** (m/s a full RG value means; 0 to 1000; the still fluid that the Flow Map becomes multiplies its texture by it)
   and bake settings: `bakeField` (a World Field name), `bakeTime`, `bakeHeight` (the axis that is neither U nor V),
   `bakeResolution` (2–1024).
 - `FlowMapBaker` runs the effect headless to `bakeTime` (1/60 s steps), samples the field's force on the rectangle
   through `libera_spawnable_host_world_field_sample` (texel centres; image row 0 = V minimum, matching the shader's
   `uv = (p - minimum) / size`), and writes an 8-bit RGBA PNG (RG = U, V / Scale × 0.5 + 0.5, B 0.5, A 1) plus an LFBK
-  Flow Map (2 channels, m/s, `maxDistance` = Scale, source hash). Scale = the strongest component found.
+  Flow Map (2 channels, m/s, `maxDistance` = Scale, source hash). Scale = the strongest component found; a Field
+  that is stronger than 1000 m/s there is an error with that number.
 - The PNG is not an engine asset until the engine imports it, so the bake sets Scale only; the author imports the
   PNG (linear) and points Texture at it. Writing straight into connected engines is later (#97 resources).
 - Front ends: Node Properties **Bake Texture** (writes `<project>/Baked/<node>.png`), MCP `libera_field_bake`,

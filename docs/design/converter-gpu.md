@@ -77,9 +77,8 @@ Safe independent text frontend, same typed IR:
     parentheses; float literals, signed-i/unsigned-u literals, true/false.
   dt/time/emitterPosition or param("deltaTime")/param("time")/
     param("emitterPosition"); float2/3/4 constructors, sin/cos/min/max/clamp,
-    normalize/length/select/random, and sampleFlowMap("resourceId", coordinates).
-  Select takes bool, value, value. FlowMap coordinates are Float2 UVs or Float3
-  world positions.
+    normalize/length/select/random, and worldField("Name:output", position),
+    which reads any Field by its name. Select takes bool, value, value.
   No loops, arbitrary calls, declarations, shader injection or native code.
   Sequential component writes lower to Compose/Component nodes and final stores.
   GpuDsl.Emit(kernel) returns generated text plus NodeIdsBySpan/WriteIdsBySpan.
@@ -144,7 +143,7 @@ submitted resources until the renderer finishes with them. Core workers do
 not call engine or graphics SDKs. Reject failed replacement before publishing
 it, and retire each instance's GPU state on stop/destroy.
 
-Use the shared math/noise and FlowMap fixtures in LiberaFx.Converter.Gpu.Tests when
+Use the shared math/noise fixtures in LiberaFx.Converter.Gpu.Tests when
 adding an adapter. Compare actual GPU readbacks with the same canonical inputs
 and reference outputs; capability acceptance alone is not parity evidence.
 Custom engines and console SDK build/cook/hardware remain unverified.
@@ -226,7 +225,7 @@ Shared frontends / support / verification:
   GpuOperationRegistry.TryInferType/TypesMatch share compiler shape rules.
   GetDefaultInputs(op, preferredResult=Float) returns valid typed defaults.
   Safe DSL uses lowercase math/noise names, including gradientnoise3d/fbm/
-    turbulence/curlnoise; sampleFlowMap takes a quoted resource ID. Noise
+    turbulence/curlnoise; worldField takes a quoted Field name and output. Noise
     optional arguments materialize as ordinary constant nodes.
     E.g. curlnoise(@Position) -> position3, seed0u, octaves4i, gain0.5.
   Graph -> generated DSL -> typed IR preserves mapped node IDs for new ops too.

@@ -826,7 +826,7 @@ This fixes the open details of the two sections above. It is built in two parts 
   | 1 | destination register word; `0xffffffff` for stores (op 18) and Emit Event |
   | 2-5 | operands a, b, c, d |
   | 6 | aux (attribute or uniform slot, component, resource index, output offset) |
-  | 7 | integer immediate (selector or encoding). Flow Map: encoding in bits 0-15, axis u in 16-17, axis v in 18-19. |
+  | 7 | integer immediate (selector or encoding). |
 
 - **Operand word:** `0xffffffff` = none. Otherwise bits 0-23 = the word offset, bits 24-27 = the value's type (0 Float,
   1 Int, 2 UInt, 3 Bool, 4..6 Float2..Float4), bit 31 = the offset is in the constant pool, not the register file.
@@ -839,8 +839,8 @@ This fixes the open details of the two sections above. It is built in two parts 
   copies its lanes with op 17 instead.
 - **Unread values are left out** (#395): a node that no write and no Emit Event needs gets no instruction, whatever it reads.
   The checks see it before, and the resource lists are made after.
-- **Float4 immediates** (Flow Map bounds, Field default value, Scene Depth thickness, Point Set stream and sweep
-  duration) are a Float4 constant in operand d of ops 41, 52, 53, 55, 56 and 57 (none of them reads a register d).
+- **Float4 immediates** (Scene Depth thickness, Point Set stream and sweep
+  duration) are a Float4 constant in operand d of ops 55, 56 and 57 (none of them reads a register d).
 - **Registers:** a `uint` buffer, word-major: `Registers[word × Capacity + particle]`, where `Capacity` is the
   kernel's own thread bound, and the engines allocate `Capacity × max(register words of the kernels sharing it) × 4`
   bytes. Neighbouring threads read neighbouring words.

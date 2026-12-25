@@ -145,8 +145,7 @@ GPU Fluid3D smoke/fire/water (docs/design/fluid-3d.md)
   (LiberaFluid3DVolume, after tonemap, no depth test yet). The Draw Matrix (or
   the owner) places the box; pushing Fields read the effect's packed World Field
   data; a fieldSource runs Collect into the W6-3 readback ring. GPU particles
-  sample a Fluid3D through Field slots bound as (producer, "VolumeOutput"),
-  op 52/53 flag 0x200, one volume per program. Real SM5 GPU only. A root
+  read a Fluid3D by its name, from the World Field data like every other Field. Real SM5 GPU only. A root
   Fluid3D, like other root GPU systems, needs AutoDestroyWhenIdle off.
   Automation: Libera.Runtime.Spawnable.Fluid3DSamples with
     -LiberaFluid3DSamples=<dir of the Fluid3D*.lfxp samples>

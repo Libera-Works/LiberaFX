@@ -1,6 +1,6 @@
 // The GPU particle simulation interpreter. Shared operations come from GpuInterpreterCore.lsl;
-// this kernel adds particle attributes (with custom attributes), emitter globals, flow maps,
-// 2D and volume fields (op 52/53), World Fields (op 54), Scene Depth (op 55/56) and the recorded-frame trace.
+// this kernel adds particle attributes (with custom attributes), emitter globals,
+// World Fields (op 54; fluids and Flow Maps too), Scene Depth (op 55/56) and the recorded-frame trace.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
 LIBERA_DECLARATIONS
