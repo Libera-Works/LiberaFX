@@ -174,6 +174,8 @@ inline auto stripPoint(const LiberaRibbonTopology& topology, const LiberaRibbonP
     const auto row = found == topology.valueRows.end() ? 0u : found->second;
     return {point, {row, row, 0}};
 }
+// #479: the two rows of a link whose rule joins particles two by two (joinsPairs), with the link's own random value in lane 3.
+void ownRandom(LiberaRibbonTopology& topology, LiberaRibbonStripPoint* pair);
 // Row out = the mix of rows a and b at t: lane 3 (Particle Random) is a's, every other lane is interpolated.
 // GpuShared/RibbonMaterialValues.lsl is the same rule in the pixel.
 void mixValues(const float* a, const float* b, float t, std::uint32_t stride, float* out);

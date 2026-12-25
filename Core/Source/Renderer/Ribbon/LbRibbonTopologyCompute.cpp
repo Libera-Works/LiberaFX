@@ -3,6 +3,7 @@
 // Core sorts the strips into the CPU's order and styles them with the CPU's code, so the result is Parent's.
 #include "LbRibbonTopologyInternal.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
+#include "liberafx/engine/Renderer/LbRibbonAdapterDefinition.h"
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -418,6 +419,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_compute_complete(LiberaR
         // #451: a chain that does not hold every particle was cut by maxSegment.
         const auto flags = rule == LIBERA_RIBBON_TOPOLOGY_CHAIN && (strips.size() > 1 || used < slots)
             ? static_cast<std::uint32_t>(LIBERA_RIBBON_STRIP_TORN) : 0u;
+        if (liberafx::ribbon_adapter::joinsPairs(rule))
+            for (auto& strip : strips) liberafx::ribbon_topology::ownRandom(*topology, strip.points.data());
         for (const auto& strip : strips) liberafx::ribbon_topology::
             addStyledStrip(*topology, strip.points, strip.origin, flags, rule == LIBERA_RIBBON_TOPOLOGY_TRAIL ? nullptr : strip.ids.data());
         if (rule == LIBERA_RIBBON_TOPOLOGY_TRAIL) state.historyValid = true;

@@ -1,4 +1,5 @@
 // #479 the rule Surface Edges: PointSet::surfaceEdges and libera_ribbon_topology_set_surface, on procedural surfaces.
+#include "liberafx/engine/Math/LbRandom.generated.h"
 #include "liberafx/engine/PointSets/LbPointSet.h"
 #include "liberafx/LiberaFX.h"
 #include "../Procedural/ModelPacket.h"
@@ -9,6 +10,7 @@
 #include <cmath>
 #include <cstdint>
 #include <iostream>
+#include <map>
 #include <set>
 #include <vector>
 
@@ -220,10 +222,13 @@ static auto twin(std::uint32_t number, std::uint32_t corners) -> std::uint32_t
     return number % corners == 0 ? number + corners : number;
 }
 
+static auto seedOf(std::uint64_t id) -> std::uint32_t { return math::random_rule::LiberaParticleSeed(479, static_cast<std::uint32_t>(id)); }
+
 // The GPU build of the rule: `born` particles went through a ring of `capacity` slots, and those of `dead` are gone. The strips as
 // the numbers of their ends, as strips() gives them.
-static auto kernel(const SurfaceEdges& surface, std::uint32_t capacity, std::uint32_t born, const std::set<std::uint32_t>& dead)
-    -> std::vector<Pair>
+// randoms: the random value that the material gets on each strip, when it reads one.
+static auto kernel(const SurfaceEdges& surface, std::uint32_t capacity, std::uint32_t born, const std::set<std::uint32_t>& dead,
+    std::map<Pair, float>* randoms = nullptr) -> std::vector<Pair>
 {
     using namespace lfx_topology_lsl;
     auto emulator = TopologyComputeEmulator{};
@@ -242,10 +247,12 @@ static auto kernel(const SurfaceEdges& surface, std::uint32_t capacity, std::uin
         LiberaParticleSetSize(p, float2(1, 1));
         LiberaParticleSetColor(p, float4(1, 1, 1, 1));
         LiberaParticleSetAlive(p, dead.count(id) == 0);
+        LiberaParticleSetSeed(p, seedOf(id));
     }
     c.Drawn = c.Particles;
     c.Tint = float4(1, 1, 1, 1);
-    c.Points.resize(c.PointCapacity * 3);
+    c.Points.resize(c.PointCapacity * 4);
+    if (randoms) c.Planes = 1u | (1u << 9); // one value row a point
     c.Segments.resize(c.SegmentCapacity);
     c.Counters.resize(8);
     auto rows = std::vector<float>{};
@@ -260,6 +267,10 @@ static auto kernel(const SurfaceEdges& surface, std::uint32_t capacity, std::uin
     {
         const auto first = c.Segments[segment];
         out.push_back({static_cast<std::uint64_t>(c.Points[first * 3].x), static_cast<std::uint64_t>(c.Points[first * 3 + 3].x)});
+        if (!randoms) continue;
+        const auto* rows = &c.Points[c.PointCapacity * 3 + first];
+        LIBERAFX_CHECK(rows[0].w == rows[1].w);
+        randoms->emplace(out.back(), rows[0].w);
     }
     std::sort(out.begin(), out.end());
     return out;
@@ -294,6 +305,50 @@ static void gpu()
     }
     libera_ribbon_topology_destroy(handle);
 }
+
+// Particle Seed on a net: each link has a number of its own, the same on the CPU and the GPU, bit for bit.
+static void ownNumbers()
+{
+    using math::random_rule::LiberaLinkRandom;
+    LIBERAFX_CHECK(LiberaLinkRandom(.25f, .75f) == LiberaLinkRandom(.75f, .25f) && LiberaLinkRandom(.25f, .75f) != LiberaLinkRandom(.375f, .625f));
+    LIBERAFX_CHECK(LiberaLinkRandom(0, 0) == 0); // points without random values
+    const auto edges = edgesOf(surface(LIBERA_SHAPE_EVEN_SPHERE));
+    const auto handle = topology();
+    auto flat = std::vector<std::uint32_t>{};
+    for (const auto& edge : edges.edges) flat.insert(flat.end(), edge.begin(), edge.end());
+    LIBERAFX_CHECK(libera_ribbon_topology_set_surface(handle, flat.data(), static_cast<std::uint32_t>(edges.edges.size()), edges.points, 0) == LIBERA_OK);
+    auto ids = std::vector<std::uint64_t>{};
+    auto rows = std::vector<float>{};
+    for (auto number = 0u; number < edges.points; ++number)
+    {
+        ids.push_back(twin(number, edges.points));
+        rows.insert(rows.end(), {static_cast<float>(ids.back()), 0, 0, math::random_rule::LiberaParticleRandom(seedOf(ids.back()))});
+    }
+    LIBERAFX_CHECK(libera_ribbon_topology_set_values(handle, rows.data(), edges.points, 4) == LIBERA_OK);
+    const auto pairs = strips(handle, ids);
+    auto floats = std::uint32_t{};
+    LIBERAFX_CHECK(libera_ribbon_topology_point_values(handle, nullptr, 0, &floats) == LIBERA_INSUFFICIENT_WORK && floats == pairs.size() * 8);
+    auto values = std::vector<float>(floats);
+    LIBERAFX_CHECK(libera_ribbon_topology_point_values(handle, values.data(), floats, &floats) == LIBERA_OK);
+    auto cpu = std::map<Pair, float>{}, gpu = cpu;
+    auto corner = std::map<std::uint64_t, std::set<float>>{};
+    auto links = std::map<std::uint64_t, std::size_t>{};
+    for (auto index = std::size_t{}; index < pairs.size(); ++index)
+    {
+        const auto* own = &values[index * 8];
+        LIBERAFX_CHECK(own[3] == own[7] && own[0] == static_cast<float>(pairs[index][0]) && own[4] == static_cast<float>(pairs[index][1]));
+        cpu.emplace(pairs[index], own[3]);
+        for (const auto end : pairs[index])
+        {
+            corner[end].insert(own[3]);
+            ++links[end];
+        }
+    }
+    for (const auto& [end, numbers] : corner) LIBERAFX_CHECK(numbers.size() == links[end]); // no two links of a corner are alike
+    kernel(edges, edges.points, edges.points, {}, &gpu);
+    LIBERAFX_CHECK(gpu == cpu && cpu.size() == edges.edges.size());
+    libera_ribbon_topology_destroy(handle);
+}
 }
 
 int main()
@@ -304,5 +359,6 @@ int main()
     rule();
     linesAndPoints();
     gpu();
+    ownNumbers();
     std::cout << "Surface Edges tests passed\n";
 }

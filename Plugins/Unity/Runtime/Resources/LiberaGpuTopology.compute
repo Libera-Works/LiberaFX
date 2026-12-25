@@ -193,6 +193,22 @@ uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(syst
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
 #endif
 
+#ifndef LIBERA_IMPORT_LINKRANDOM
+#define LIBERA_IMPORT_LINKRANDOM
+// #479 the random value of a link between two particles (docs/design/ribbon-materials.md, Between two joined particles), for the
+// GPU and, in LbRandom.generated.h, for the CPU. After Random.lsl. No bindings. After a change run cmake -P Core/Source/Math/RandomCpp.cmake.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// From the particles' own random values: whole numbers of 24 bits, exact in both directions. Which one is first makes no difference.
+float LiberaLinkRandom(float first, float second)
+{
+    uint a = uint(first * 16777216.0);
+    uint b = uint(second * 16777216.0);
+    if (a == 0u && b == 0u) return 0.0; // points without random values
+    return LiberaRandomUnit(a < b ? a : b, a < b ? b : a, 0x4c494e4bu);
+}
+#endif
+
 #ifndef LIBERA_IMPORT_RIBBONMATERIALVALUES
 #define LIBERA_IMPORT_RIBBONMATERIALVALUES
 // #341 (docs/design/ribbon-materials.md): the particle values a Procedural Material reads on a ribbon. Every strip point has a
@@ -967,6 +983,20 @@ float LiberaTopologyInfluence(float reach)
     return falloff == 1u ? t : t * t * (3.0 - 2.0 * t);
 }
 
+// #479: the first value row of the link's stored points `first` and `first + 1` gets the link's own random value.
+void LiberaTopologyStoreLinkRandom(uint first)
+{
+    uint rows = LiberaTopologyValueRows();
+    if (rows == 0u) return;
+    uint index = _PointCapacity * 3u + first * rows;
+    float4 a = _Points[index];
+    float4 b = _Points[index + rows];
+    a.w = LiberaLinkRandom(a.w, b.w);
+    b.w = a.w;
+    _Points[index]=a;
+    _Points[index + rows]=b;
+}
+
 // One two-point strip: the tail (a) at along 1, the head (b) at along 0.
 void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
 {
@@ -991,6 +1021,7 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
         _Points[index + 2u]=float4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + 1u));
         LiberaTopologyStoreValues(first + k, strand.source, strand.recorded);
     }
+    LiberaTopologyStoreLinkRandom(first);
     if (segment < _SegmentCapacity) _Segments[segment]=first;
 }
 

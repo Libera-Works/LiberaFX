@@ -33,6 +33,7 @@ internal static partial class MaterialParameterFixtures
         {
             var values = ParticleValues();
             Save($"values-{engine}-chain", CopiedMaterialTests.Copied(Linked(RibbonGraph(engine, "TopologyChain", values), values)));
+            Save($"values-{engine}-net", NetGraph(engine, values));
             Save($"values-{engine}-trail", Linked(RibbonGraph(engine, "TopologyTrail", values), values));
             Save($"color-{engine}-trail", RibbonGraph(engine, "TopologyTrail", Pixel(37)));
             Save($"tile-{engine}-chain", RibbonGraph(engine, "TopologyChain", Pixel(0), Tile));
@@ -49,6 +50,7 @@ internal static partial class MaterialParameterFixtures
             foreach (var renderer in new[] { "sprite", "model" }) Save($"bump-{engine}-{renderer}", RendererGraph($"{engine}-{renderer}", Bumped(true)));
             Save($"normalcamera-{engine}-chain", RibbonGraph(engine, "TopologyChain", Normal(true), Turned));
         }
+        Save("links-direct-net", PointNet());
         Save("tile-direct-ribbon", RibbonGraph("direct", "", Pixel(0), Tile));
     }
 

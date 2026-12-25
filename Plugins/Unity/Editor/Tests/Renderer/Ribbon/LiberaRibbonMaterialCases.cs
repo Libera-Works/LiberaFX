@@ -16,7 +16,7 @@ namespace LiberaFx.Unity.Editor
         private static IEnumerable<Case> RibbonCases()
         {
             foreach (var urp in new[] { false, true })
-                foreach (var package in new[] { "values-cpu-chain", "values-gpu-chain", "values-cpu-trail", "values-gpu-trail", "color-cpu-trail",
+                foreach (var package in new[] { "values-cpu-chain", "values-gpu-chain", "values-cpu-net", "values-gpu-net", "links-direct-net", "values-cpu-trail", "values-gpu-trail", "color-cpu-trail",
                     "color-gpu-trail", "tile-cpu-chain", "tile-gpu-chain", "tile-direct-ribbon",
                     "normal-cpu-chain", "normal-gpu-chain", "normalcamera-cpu-chain", "normalcamera-gpu-chain",
                     "bump-cpu-chain", "bump-gpu-chain", "bump-cpu-sprite", "bump-gpu-sprite", "bump-cpu-model", "bump-gpu-model",
@@ -68,6 +68,21 @@ namespace LiberaFx.Unity.Editor
                     var wanted = Vector3.Lerp(Twist(lower), Twist(lower + 1), at.y - lower).normalized;
                     return Math.Abs(color.r - wanted.x * .5f - .5f) < .01f && Math.Abs(color.g - .5f) < .005f && Math.Abs(color.b - wanted.z * .5f - .5f) < .01f;
                 });
+                return;
+            }
+            if (item.package.StartsWith("links", StringComparison.Ordinal))
+            {
+                // #479: Particle Seed on a net over a Point Set, one grey for each link.
+                var greys = new Dictionary<int, int>();
+                Pixels(item, 0, (at, color) =>
+                {
+                    var grey = Mathf.RoundToInt(color.g * 200);
+                    greys[grey] = greys.TryGetValue(grey, out var seen) ? seen + 1 : 1;
+                    return Math.Abs(color.r - color.g) < .005f && Math.Abs(color.g - color.b) < .005f;
+                });
+                var own = greys.Where(pair => pair.Value > 100).Select(pair => pair.Key).OrderBy(grey => grey).ToArray();
+                Debug.Log(item.name + ": " + string.Join(", ", own) + " of 200");
+                Check(own.Length >= 5, item.name + ": each link has a random value of its own (" + string.Join(", ", own) + ")");
                 return;
             }
             if (item.package.StartsWith("tile", StringComparison.Ordinal))

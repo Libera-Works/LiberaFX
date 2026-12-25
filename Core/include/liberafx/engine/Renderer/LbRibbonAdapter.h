@@ -1,5 +1,6 @@
 #pragma once
 
+#include "liberafx/engine/Math/LbRandom.generated.h"
 #include "liberafx/engine/Renderer/LbRibbonAdapterDefinition.h"
 #include "liberafx/engine/Renderer/LbRibbonPointGroups.h"
 
@@ -93,6 +94,19 @@ class Geometry final {
             if (result != LIBERA_OK) return result;
             if (written == 0 || written > count - first) return LIBERA_INVALID_BINARY;
             first += written;
+        }
+        return libera_ribbon_topology_set_values(topology_.get(), particleRows_.data(), count, valueFloats_);
+    }
+
+    // #479: a Point Set's points have no age, life or custom values, but each has a random value of its own, so a link of theirs has one.
+    auto pointSetValues(std::uint32_t count) -> LiberaResult
+    {
+        particleRows_.assign(static_cast<std::size_t>(count) * valueFloats_, 0.0f);
+        for (auto point = 0u; point < count; ++point)
+        {
+            const auto id = particles_[point].id;
+            particleRows_[static_cast<std::size_t>(point) * valueFloats_ + 3] = math::random_rule::LiberaParticleRandom(
+                math::random_rule::LiberaParticleSeed(static_cast<std::uint32_t>(id >> 32), static_cast<std::uint32_t>(id)));
         }
         return libera_ribbon_topology_set_values(topology_.get(), particleRows_.data(), count, valueFloats_);
     }
@@ -519,12 +533,13 @@ class Geometry final {
             if (written < want) break;
         }
         if (!definition.graphSlots.empty() && !readParticleValues) return LIBERA_INVALID_ARGUMENT;
-        // #341: a Point Set's points are no particles and have no such values.
-        materialFloats_ = readParticleValues && materialRows_ && !definition.pointSet ? definition.materialFloats() : 0u;
+        const auto before = valueFloats_;
+        materialFloats_ = (readParticleValues || definition.pointSet) && materialRows_ ? definition.materialFloats() : 0u;
         valueFloats_ = materialFloats_ || !definition.graphSlots.empty() ? definition.valueFloats() : 0u;
         pointValuesRead_ = false;
         material_.clear();
-        auto result = valueFloats_ ? readValues(readParticleValues, count)
+        if (definition.pointSet && valueFloats_ != before) built_ = false;
+        auto result = valueFloats_ ? definition.pointSet ? LiberaResult{LIBERA_OK} : readValues(readParticleValues, count)
             : definition.valueFloats() ? libera_ribbon_topology_set_values(topology_.get(), nullptr, 0, 0)
             : LiberaResult{LIBERA_OK};
         if (result != LIBERA_OK) return result;
@@ -559,7 +574,8 @@ class Geometry final {
             if (!samePointSet(definition, count))
             {
                 grouped_ = false;
-                result = updateTopology(time, count);
+                if (valueFloats_) result = pointSetValues(count);
+                if (result == LIBERA_OK) result = updateTopology(time, count);
                 built_ = result == LIBERA_OK;
                 if (built_) builtBroken_ = brokenLinks_;
                 if (built_) builtInput_.assign(particles_.begin(), particles_.begin() + count);

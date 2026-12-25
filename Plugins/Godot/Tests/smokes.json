@@ -3468,6 +3468,10 @@
         {
           "from": "topo/gpu-surface.lfxp",
           "to": "gpu-surface.lfxp"
+        },
+        {
+          "from": "topo/gpu-seams.lfxp",
+          "to": "gpu-seams.lfxp"
         }
       ],
       "repoFiles": [],
@@ -4002,6 +4006,18 @@
         {
           "from": "material-parameters/values-gpu-chain.lfxp",
           "to": "values-gpu-chain.lfxp"
+        },
+        {
+          "from": "material-parameters/values-cpu-net.lfxp",
+          "to": "values-cpu-net.lfxp"
+        },
+        {
+          "from": "material-parameters/values-gpu-net.lfxp",
+          "to": "values-gpu-net.lfxp"
+        },
+        {
+          "from": "material-parameters/links-direct-net.lfxp",
+          "to": "links-direct-net.lfxp"
         },
         {
           "from": "material-parameters/values-cpu-trail.lfxp",

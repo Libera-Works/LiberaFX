@@ -60,8 +60,16 @@ Colour, age, life and custom values are interpolated linearly along the segment,
   of a chain dies and the whole ribbon would change its look at once. With the segment rule only the segment that goes
   away changes. An effect that wants one look per strip uses Custom or Color.
 
-A segment's first point is the older particle for the rules that join by birth or by pairs. Shortest Path, Radial and Custom
-Topology join from their own first point, which is then the one used.
+**A net is different (#479, 2026-12-25).** Spatial, Surface Edges, Shortest Path and Neighbor Propagation join particles two by two, and
+many links start at one particle. With the first particle's value all of them looked alike. So a link of these rules has a number of its
+own: a hash of the random values of its two particles, as whole numbers of 24 bits, the smaller one first. It does not matter which end
+is the first, and the link has the same number as long as both particles live. `LiberaLinkRandom` (`GpuShared/LinkRandom.lsl`) is the only
+place it is written; the CPU takes the same text as C++, so both give the same bits. The topology puts it into the rows of the link's two
+points, so the pixel does nothing new and §4 stays as it is. A net over a Point Set has it too: there a point's own value comes from its
+place in the set, and all other values are 0. Without a material that reads particle values nothing is computed.
+
+A segment's first point is the older particle for the rules that join by birth. Radial and Custom Topology join from their own first
+point, which is then the one used.
 
 ## 4. How the values reach the pixel
 
@@ -203,7 +211,9 @@ All of it after #337 part 2, whose shaders and masters it changes again.
 ## 9. Decisions
 
 1. Direct drawing only, on every ribbon, also where it is slower (user, 2026-12-20).
-2. Random: the segment's older particle, not interpolated (§3, 2026-12-20).
+2. Random: the segment's older particle, not interpolated (§3, 2026-12-20). Changed on 2026-12-25 (#479) for the four rules that join
+   two by two: the link's own number, because all links that start at one particle had the same. Chain, Trail, Radial, Sequential, Point
+   Order and Custom Topology are as before. No bundled sample changes its look: none reads Particle Seed on a net.
 3. Trail points keep the values of the moment they were laid, like their colour (§2, 2026-12-20).
 4. Blending, double-sided and emission come from the Procedural Material, not from **Additive**; the release note names it (§5,
    2026-12-20).

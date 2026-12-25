@@ -122,6 +122,7 @@ inline uint atomicCompareExchange(uint& target, uint compare, uint value)
 }
 #define out // out parameters: only functions the kernels do not call have them
 #include "../../Shared/Shaders/GpuShared/Random.lsl"
+#include "../../Shared/Shaders/GpuShared/LinkRandom.lsl"
 #include "../../Shared/Shaders/GpuShared/RibbonMaterialValues.lsl"
 #include "../../Shared/Shaders/GpuShared/RibbonParticleRows.lsl"
 #include "../../Shared/Shaders/GpuShared/GpuRibbonUv.lsl"

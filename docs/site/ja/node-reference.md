@@ -4507,13 +4507,14 @@ title: 標準ノード図鑑
 <span id="node-pointsetoutput"></span>
 #### Point Set Output
 
-`PointSetOutput` — Point Set に名前を付けます。中身は、つないだソース（Procedural Model、Procedural Spline、Engine Mesh、Skeletal Mesh、パーティクルの点、Topology Points）の点と属性です。Effect Graph の Point Set Sample が、この名前で点を選びます。例: Procedural Model（球）→ Point Set Output「Body」。ダブルクリックすると、点と三角形を表と 3D ビューで確認できます。Procedural Spline なら通る点とセグメントが表示され、そこで編集できます。
+`PointSetOutput` — Point Set に名前を付けます。中身は、つないだソース（Procedural Model、Procedural Spline、Engine Mesh、Skeletal Mesh、パーティクルの点、Topology Points）の点と属性です。Effect Graph の Point Set Sample が、この名前で点を選びます。例: Procedural Model（球）→ Point Set Output「Body」。ダブルクリックすると、点と三角形を表と 3D ビューで確認できます。Procedural Spline なら通る点とセグメントが表示され、そこで編集できます。「1 点にまとめる距離」（0 = 使わない）は、これより近い点を 1 つと数えます。箱の点は 24 個ではなく 8 個になります。
 
 - **入力:** ソース `model`: `Model`
 - **出力:** 定義上の既定ピン: `PointSetOutput`
 - **使える場所:** Attribute
 - **設定と既定値:**
   - Point Set 名 `name` (`string`): `"Mesh"`
+  - 1 点にまとめる距離 `mergeDistance` (`float`): `0`
   - 固定した点を使う `useFrozen` (`bool`): `false`
 
 <span id="node-pointsetparticles"></span>

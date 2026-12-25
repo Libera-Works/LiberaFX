@@ -361,6 +361,20 @@ float LiberaTopologyInfluence(float reach)
     return falloff == 1u ? t : t * t * (3.0 - 2.0 * t);
 }
 
+// #479: the first value row of the link's stored points `first` and `first + 1` gets the link's own random value.
+void LiberaTopologyStoreLinkRandom(uint first)
+{
+    uint rows = LiberaTopologyValueRows();
+    if (rows == 0u) return;
+    uint index = LIBERA_CONST(PointCapacity) * 3u + first * rows;
+    float4 a = LIBERA_LOAD(Points, index);
+    float4 b = LIBERA_LOAD(Points, index + rows);
+    a.w = LiberaLinkRandom(a.w, b.w);
+    b.w = a.w;
+    LIBERA_STORE(Points, index, a);
+    LIBERA_STORE(Points, index + rows, b);
+}
+
 // One two-point strip: the tail (a) at along 1, the head (b) at along 0.
 void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
 {
@@ -385,6 +399,7 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
         LIBERA_STORE(Points, index + 2u, float4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + 1u)));
         LiberaTopologyStoreValues(first + k, strand.source, strand.recorded);
     }
+    LiberaTopologyStoreLinkRandom(first);
     if (segment < LIBERA_CONST(SegmentCapacity)) LIBERA_STORE(Segments, segment, first);
 }
 

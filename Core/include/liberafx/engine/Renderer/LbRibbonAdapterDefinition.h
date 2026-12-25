@@ -135,6 +135,13 @@ struct Definition {
     }
 };
 
+// #479: the rules that join points two by two, each link a strip of its own with its own random value.
+constexpr auto joinsPairs(std::uint32_t rule) noexcept -> bool
+{
+    return rule == LIBERA_RIBBON_TOPOLOGY_SPATIAL || rule == LIBERA_RIBBON_TOPOLOGY_SHORTEST_PATH ||
+        rule == LIBERA_RIBBON_TOPOLOGY_PROPAGATION || rule == LIBERA_RIBBON_TOPOLOGY_SURFACE_EDGES;
+}
+
 inline auto decodeBase64(const std::string& text, std::vector<std::uint8_t>& out) -> bool;
 
 // Loads the payload's base64 "renderGraph" (empty text: none). A ribbon Render Graph declares

@@ -4594,6 +4594,7 @@
         "Plugins/Unity/Runtime/Resources/LiberaEngineMesh.hlsl",
         "Core/Shared/Shaders/GpuShared/RibbonMaterialValues.lsl",
         "Core/Shared/Shaders/GpuShared/RibbonParticleRows.lsl",
+        "Core/Shared/Shaders/GpuShared/LinkRandom.lsl",
         "Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxRibbon.cs",
         "Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxRibbon.Views.cs",
         "Plugins/Godot/src/Renderer/Ribbon/LiberaFxGodotRibbonViews.cpp",

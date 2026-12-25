@@ -1,4 +1,4 @@
-// Generated from Core/Shared/Shaders/GpuShared/Random.lsl by Core/Source/Math/RandomCpp.cmake. DO NOT EDIT.
+// Generated from Core/Shared/Shaders/GpuShared/Random.lsl and LinkRandom.lsl by Core/Source/Math/RandomCpp.cmake. DO NOT EDIT.
 #pragma once
 
 #include <cstdint>
@@ -38,4 +38,17 @@ constexpr uint LiberaParticleSeed(uint systemSeed, uint id) noexcept { return Li
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 constexpr float LiberaParticleRandom(uint seed) noexcept { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
+
+// #479 the random value of a link between two particles (docs/design/ribbon-materials.md, Between two joined particles), for the
+// GPU and, in LbRandom.generated.h, for the CPU. After Random.lsl. No bindings. After a change run cmake -P Core/Source/Math/RandomCpp.cmake.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// From the particles' own random values: whole numbers of 24 bits, exact in both directions. Which one is first makes no difference.
+constexpr float LiberaLinkRandom(float first, float second) noexcept
+{
+    uint a = uint(first * 16777216.0f);
+    uint b = uint(second * 16777216.0f);
+    if (a == 0u && b == 0u) return 0.0f; // points without random values
+    return LiberaRandomUnit(a < b ? a : b, a < b ? b : a, 0x4c494e4bu);
+}
 }

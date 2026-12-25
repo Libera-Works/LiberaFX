@@ -245,6 +245,22 @@ uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(syst
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
 #endif
 
+#ifndef LIBERA_IMPORT_LINKRANDOM
+#define LIBERA_IMPORT_LINKRANDOM
+// #479 the random value of a link between two particles (docs/design/ribbon-materials.md, Between two joined particles), for the
+// GPU and, in LbRandom.generated.h, for the CPU. After Random.lsl. No bindings. After a change run cmake -P Core/Source/Math/RandomCpp.cmake.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// From the particles' own random values: whole numbers of 24 bits, exact in both directions. Which one is first makes no difference.
+float LiberaLinkRandom(float first, float second)
+{
+    uint a = uint(first * 16777216.0);
+    uint b = uint(second * 16777216.0);
+    if (a == 0u && b == 0u) return 0.0; // points without random values
+    return LiberaRandomUnit(a < b ? a : b, a < b ? b : a, 0x4c494e4bu);
+}
+#endif
+
 #ifndef LIBERA_IMPORT_RIBBONMATERIALVALUES
 #define LIBERA_IMPORT_RIBBONMATERIALVALUES
 // #341 (docs/design/ribbon-materials.md): the particle values a Procedural Material reads on a ribbon. Every strip point has a
@@ -430,7 +446,8 @@ uvec4 LiberaTopologyStripLink(uint i, uint first, uint last, bool closed, uint p
 }
 
 // #301: the strip direction at t without the curve's swing: a Catmull-Rom curve next to a turn first swings the other
-// way, which can carry it through a reference parallel to the strip and turn the side over inside the link. Equal to
+)LFX"
+R"LFX(// way, which can carry it through a reference parallel to the strip and turn the side over inside the link. Equal to
 // the curve's derivative at both ends.
 vec3 LiberaTopologyStripGuide(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t)
 {
@@ -444,8 +461,7 @@ vec3 LiberaTopologyStripGuide(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t)
 vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, uint plane)
 {
     vec3 side = cross(tangent, reference);
-)LFX"
-R"LFX(    if (dot(spare, spare) > 0.0) // given only where the reference is parallel
+    if (dot(spare, spare) > 0.0) // given only where the reference is parallel
         side = cross(spare, dot(reference, tangent) < 0.0 ? -tangent : tangent);
     if (length(side) <= 0.000000000001)
     {
@@ -672,7 +688,8 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
     }
     // A strip that never turns has nothing to give the points before the turn.
     for (uint j = first; turned <= last && j < turned; j += pieces)
-        LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
+)LFX"
+R"LFX(        LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
             LiberaRibbonSpareTangent(j, first, last, closed, pieces)));
     if (turned <= last && closed)
     {
@@ -692,8 +709,7 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 #endif
 
 
-)LFX"
-R"LFX(// #277: which points a strip joins, and in which order, always comes from Particles (the last step), Meta, History and
+// #277: which points a strip joins, and in which order, always comes from Particles (the last step), Meta, History and
 // Counters. What a point shows (position, width, colour, values) comes from Drawn: a fixed-step effect's particles between
 // its last two steps, else the same buffer as Particles.
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
@@ -978,7 +994,8 @@ bool LiberaTopologyInList(uint slot, uint other, float d)
 
 bool LiberaTopologyEdge(uint a, uint b, float d)
 {
-    return LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d);
+)LFX"
+R"LFX(    return LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d);
 }
 
 void LiberaTopologyAtomicMax(uint index, uint value)
@@ -1008,8 +1025,7 @@ float LiberaTopologyReach(uint slot)
 void LiberaTopologyOffer(uint slot, float reach)
 {
     float limit = pc.Neighbors.y;
-)LFX"
-R"LFX(    if (limit > 0.0 && reach > limit) return;
+    if (limit > 0.0 && reach > limit) return;
     LiberaTopologyAtomicMax(16u + slot, 0xffffffffu - asuint(reach));
 }
 
@@ -1020,6 +1036,20 @@ float LiberaTopologyInfluence(float reach)
     if (falloff == 0u || !(range > 0.0)) return 1.0;
     float t = clamp(1.0 - reach / range, 0.0, 1.0);
     return falloff == 1u ? t : t * t * (3.0 - 2.0 * t);
+}
+
+// #479: the first value row of the link's stored points `first` and `first + 1` gets the link's own random value.
+void LiberaTopologyStoreLinkRandom(uint first)
+{
+    uint rows = LiberaTopologyValueRows();
+    if (rows == 0u) return;
+    uint index = pc.PointCapacity * 3u + first * rows;
+    vec4 a = _Points[index];
+    vec4 b = _Points[index + rows];
+    a.w = LiberaLinkRandom(a.w, b.w);
+    b.w = a.w;
+    _Points[index]=a;
+    _Points[index + rows]=b;
 }
 
 // One two-point strip: the tail (a) at along 1, the head (b) at along 0.
@@ -1046,6 +1076,7 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
         _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + 1u));
         LiberaTopologyStoreValues(first + k, strand.source, strand.recorded);
     }
+    LiberaTopologyStoreLinkRandom(first);
     if (segment < pc.SegmentCapacity) _Segments[segment]=first;
 }
 
@@ -1263,7 +1294,8 @@ void BuildMain(uvec3 id)
     // Pass 1: the strip's length (u and the taper run along it), with the closing segment on a ring.
     float total = 0.0;
     LiberaTopologyPoint previous = LiberaTopologyStripPoint(slot, meta, 0u);
-    LiberaTopologyPoint opening = previous;
+)LFX"
+R"LFX(    LiberaTopologyPoint opening = previous;
     uint chainSlot = slot;
     for (uint j = 1u; j < count; ++j)
     {
@@ -1291,8 +1323,7 @@ void BuildMain(uvec3 id)
     uint firstBits = closed ? (first | 2147483648u) : first;
     // Pass 2: the points, head (last) at along 0 and tail (first) at along 1.
     float travelled = 0.0;
-)LFX"
-R"LFX(    // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
+    // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
     float origin = rule == 1u && pc.UvMode == 4u ? _History[LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u].y : 0.0;
     chainSlot = slot;
     LiberaTopologyPoint strand = LiberaTopologyStripPoint(slot, meta, 0u);
@@ -1731,6 +1762,22 @@ uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(syst
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
 #endif
 
+#ifndef LIBERA_IMPORT_LINKRANDOM
+#define LIBERA_IMPORT_LINKRANDOM
+// #479 the random value of a link between two particles (docs/design/ribbon-materials.md, Between two joined particles), for the
+// GPU and, in LbRandom.generated.h, for the CPU. After Random.lsl. No bindings. After a change run cmake -P Core/Source/Math/RandomCpp.cmake.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// From the particles' own random values: whole numbers of 24 bits, exact in both directions. Which one is first makes no difference.
+float LiberaLinkRandom(float first, float second)
+{
+    uint a = uint(first * 16777216.0);
+    uint b = uint(second * 16777216.0);
+    if (a == 0u && b == 0u) return 0.0; // points without random values
+    return LiberaRandomUnit(a < b ? a : b, a < b ? b : a, 0x4c494e4bu);
+}
+#endif
+
 #ifndef LIBERA_IMPORT_RIBBONMATERIALVALUES
 #define LIBERA_IMPORT_RIBBONMATERIALVALUES
 // #341 (docs/design/ribbon-materials.md): the particle values a Procedural Material reads on a ribbon. Every strip point has a
@@ -1916,7 +1963,8 @@ uvec4 LiberaTopologyStripLink(uint i, uint first, uint last, bool closed, uint p
 }
 
 // #301: the strip direction at t without the curve's swing: a Catmull-Rom curve next to a turn first swings the other
-// way, which can carry it through a reference parallel to the strip and turn the side over inside the link. Equal to
+)LFX"
+R"LFX(// way, which can carry it through a reference parallel to the strip and turn the side over inside the link. Equal to
 // the curve's derivative at both ends.
 vec3 LiberaTopologyStripGuide(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t)
 {
@@ -1930,8 +1978,7 @@ vec3 LiberaTopologyStripGuide(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t)
 vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, uint plane)
 {
     vec3 side = cross(tangent, reference);
-)LFX"
-R"LFX(    if (dot(spare, spare) > 0.0) // given only where the reference is parallel
+    if (dot(spare, spare) > 0.0) // given only where the reference is parallel
         side = cross(spare, dot(reference, tangent) < 0.0 ? -tangent : tangent);
     if (length(side) <= 0.000000000001)
     {
@@ -2158,7 +2205,8 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
     }
     // A strip that never turns has nothing to give the points before the turn.
     for (uint j = first; turned <= last && j < turned; j += pieces)
-        LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
+)LFX"
+R"LFX(        LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
             LiberaRibbonSpareTangent(j, first, last, closed, pieces)));
     if (turned <= last && closed)
     {
@@ -2178,8 +2226,7 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 #endif
 
 
-)LFX"
-R"LFX(// #277: which points a strip joins, and in which order, always comes from Particles (the last step), Meta, History and
+// #277: which points a strip joins, and in which order, always comes from Particles (the last step), Meta, History and
 // Counters. What a point shows (position, width, colour, values) comes from Drawn: a fixed-step effect's particles between
 // its last two steps, else the same buffer as Particles.
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
@@ -2464,7 +2511,8 @@ bool LiberaTopologyInList(uint slot, uint other, float d)
 
 bool LiberaTopologyEdge(uint a, uint b, float d)
 {
-    return LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d);
+)LFX"
+R"LFX(    return LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d);
 }
 
 void LiberaTopologyAtomicMax(uint index, uint value)
@@ -2494,8 +2542,7 @@ float LiberaTopologyReach(uint slot)
 void LiberaTopologyOffer(uint slot, float reach)
 {
     float limit = pc.Neighbors.y;
-)LFX"
-R"LFX(    if (limit > 0.0 && reach > limit) return;
+    if (limit > 0.0 && reach > limit) return;
     LiberaTopologyAtomicMax(16u + slot, 0xffffffffu - asuint(reach));
 }
 
@@ -2506,6 +2553,20 @@ float LiberaTopologyInfluence(float reach)
     if (falloff == 0u || !(range > 0.0)) return 1.0;
     float t = clamp(1.0 - reach / range, 0.0, 1.0);
     return falloff == 1u ? t : t * t * (3.0 - 2.0 * t);
+}
+
+// #479: the first value row of the link's stored points `first` and `first + 1` gets the link's own random value.
+void LiberaTopologyStoreLinkRandom(uint first)
+{
+    uint rows = LiberaTopologyValueRows();
+    if (rows == 0u) return;
+    uint index = pc.PointCapacity * 3u + first * rows;
+    vec4 a = _Points[index];
+    vec4 b = _Points[index + rows];
+    a.w = LiberaLinkRandom(a.w, b.w);
+    b.w = a.w;
+    _Points[index]=a;
+    _Points[index + rows]=b;
 }
 
 // One two-point strip: the tail (a) at along 1, the head (b) at along 0.
@@ -2532,6 +2593,7 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
         _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + 1u));
         LiberaTopologyStoreValues(first + k, strand.source, strand.recorded);
     }
+    LiberaTopologyStoreLinkRandom(first);
     if (segment < pc.SegmentCapacity) _Segments[segment]=first;
 }
 
@@ -2749,7 +2811,8 @@ void BuildMain(uvec3 id)
     // Pass 1: the strip's length (u and the taper run along it), with the closing segment on a ring.
     float total = 0.0;
     LiberaTopologyPoint previous = LiberaTopologyStripPoint(slot, meta, 0u);
-    LiberaTopologyPoint opening = previous;
+)LFX"
+R"LFX(    LiberaTopologyPoint opening = previous;
     uint chainSlot = slot;
     for (uint j = 1u; j < count; ++j)
     {
@@ -2777,8 +2840,7 @@ void BuildMain(uvec3 id)
     uint firstBits = closed ? (first | 2147483648u) : first;
     // Pass 2: the points, head (last) at along 0 and tail (first) at along 1.
     float travelled = 0.0;
-)LFX"
-R"LFX(    // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
+    // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
     float origin = rule == 1u && pc.UvMode == 4u ? _History[LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u].y : 0.0;
     chainSlot = slot;
     LiberaTopologyPoint strand = LiberaTopologyStripPoint(slot, meta, 0u);
@@ -3217,6 +3279,22 @@ uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(syst
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
 #endif
 
+#ifndef LIBERA_IMPORT_LINKRANDOM
+#define LIBERA_IMPORT_LINKRANDOM
+// #479 the random value of a link between two particles (docs/design/ribbon-materials.md, Between two joined particles), for the
+// GPU and, in LbRandom.generated.h, for the CPU. After Random.lsl. No bindings. After a change run cmake -P Core/Source/Math/RandomCpp.cmake.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// From the particles' own random values: whole numbers of 24 bits, exact in both directions. Which one is first makes no difference.
+float LiberaLinkRandom(float first, float second)
+{
+    uint a = uint(first * 16777216.0);
+    uint b = uint(second * 16777216.0);
+    if (a == 0u && b == 0u) return 0.0; // points without random values
+    return LiberaRandomUnit(a < b ? a : b, a < b ? b : a, 0x4c494e4bu);
+}
+#endif
+
 #ifndef LIBERA_IMPORT_RIBBONMATERIALVALUES
 #define LIBERA_IMPORT_RIBBONMATERIALVALUES
 // #341 (docs/design/ribbon-materials.md): the particle values a Procedural Material reads on a ribbon. Every strip point has a
@@ -3402,7 +3480,8 @@ uvec4 LiberaTopologyStripLink(uint i, uint first, uint last, bool closed, uint p
 }
 
 // #301: the strip direction at t without the curve's swing: a Catmull-Rom curve next to a turn first swings the other
-// way, which can carry it through a reference parallel to the strip and turn the side over inside the link. Equal to
+)LFX"
+R"LFX(// way, which can carry it through a reference parallel to the strip and turn the side over inside the link. Equal to
 // the curve's derivative at both ends.
 vec3 LiberaTopologyStripGuide(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t)
 {
@@ -3416,8 +3495,7 @@ vec3 LiberaTopologyStripGuide(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t)
 vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, uint plane)
 {
     vec3 side = cross(tangent, reference);
-)LFX"
-R"LFX(    if (dot(spare, spare) > 0.0) // given only where the reference is parallel
+    if (dot(spare, spare) > 0.0) // given only where the reference is parallel
         side = cross(spare, dot(reference, tangent) < 0.0 ? -tangent : tangent);
     if (length(side) <= 0.000000000001)
     {
@@ -3644,7 +3722,8 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
     }
     // A strip that never turns has nothing to give the points before the turn.
     for (uint j = first; turned <= last && j < turned; j += pieces)
-        LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
+)LFX"
+R"LFX(        LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
             LiberaRibbonSpareTangent(j, first, last, closed, pieces)));
     if (turned <= last && closed)
     {
@@ -3664,8 +3743,7 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 #endif
 
 
-)LFX"
-R"LFX(// #277: which points a strip joins, and in which order, always comes from Particles (the last step), Meta, History and
+// #277: which points a strip joins, and in which order, always comes from Particles (the last step), Meta, History and
 // Counters. What a point shows (position, width, colour, values) comes from Drawn: a fixed-step effect's particles between
 // its last two steps, else the same buffer as Particles.
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
@@ -3950,7 +4028,8 @@ bool LiberaTopologyInList(uint slot, uint other, float d)
 
 bool LiberaTopologyEdge(uint a, uint b, float d)
 {
-    return LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d);
+)LFX"
+R"LFX(    return LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d);
 }
 
 void LiberaTopologyAtomicMax(uint index, uint value)
@@ -3980,8 +4059,7 @@ float LiberaTopologyReach(uint slot)
 void LiberaTopologyOffer(uint slot, float reach)
 {
     float limit = pc.Neighbors.y;
-)LFX"
-R"LFX(    if (limit > 0.0 && reach > limit) return;
+    if (limit > 0.0 && reach > limit) return;
     LiberaTopologyAtomicMax(16u + slot, 0xffffffffu - asuint(reach));
 }
 
@@ -3992,6 +4070,20 @@ float LiberaTopologyInfluence(float reach)
     if (falloff == 0u || !(range > 0.0)) return 1.0;
     float t = clamp(1.0 - reach / range, 0.0, 1.0);
     return falloff == 1u ? t : t * t * (3.0 - 2.0 * t);
+}
+
+// #479: the first value row of the link's stored points `first` and `first + 1` gets the link's own random value.
+void LiberaTopologyStoreLinkRandom(uint first)
+{
+    uint rows = LiberaTopologyValueRows();
+    if (rows == 0u) return;
+    uint index = pc.PointCapacity * 3u + first * rows;
+    vec4 a = _Points[index];
+    vec4 b = _Points[index + rows];
+    a.w = LiberaLinkRandom(a.w, b.w);
+    b.w = a.w;
+    _Points[index]=a;
+    _Points[index + rows]=b;
 }
 
 // One two-point strip: the tail (a) at along 1, the head (b) at along 0.
@@ -4018,6 +4110,7 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
         _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + 1u));
         LiberaTopologyStoreValues(first + k, strand.source, strand.recorded);
     }
+    LiberaTopologyStoreLinkRandom(first);
     if (segment < pc.SegmentCapacity) _Segments[segment]=first;
 }
 
@@ -4235,7 +4328,8 @@ void BuildMain(uvec3 id)
     // Pass 1: the strip's length (u and the taper run along it), with the closing segment on a ring.
     float total = 0.0;
     LiberaTopologyPoint previous = LiberaTopologyStripPoint(slot, meta, 0u);
-    LiberaTopologyPoint opening = previous;
+)LFX"
+R"LFX(    LiberaTopologyPoint opening = previous;
     uint chainSlot = slot;
     for (uint j = 1u; j < count; ++j)
     {
@@ -4263,8 +4357,7 @@ void BuildMain(uvec3 id)
     uint firstBits = closed ? (first | 2147483648u) : first;
     // Pass 2: the points, head (last) at along 0 and tail (first) at along 1.
     float travelled = 0.0;
-)LFX"
-R"LFX(    // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
+    // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
     float origin = rule == 1u && pc.UvMode == 4u ? _History[LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u].y : 0.0;
     chainSlot = slot;
     LiberaTopologyPoint strand = LiberaTopologyStripPoint(slot, meta, 0u);
@@ -4703,6 +4796,22 @@ uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(syst
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
 #endif
 
+#ifndef LIBERA_IMPORT_LINKRANDOM
+#define LIBERA_IMPORT_LINKRANDOM
+// #479 the random value of a link between two particles (docs/design/ribbon-materials.md, Between two joined particles), for the
+// GPU and, in LbRandom.generated.h, for the CPU. After Random.lsl. No bindings. After a change run cmake -P Core/Source/Math/RandomCpp.cmake.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// From the particles' own random values: whole numbers of 24 bits, exact in both directions. Which one is first makes no difference.
+float LiberaLinkRandom(float first, float second)
+{
+    uint a = uint(first * 16777216.0);
+    uint b = uint(second * 16777216.0);
+    if (a == 0u && b == 0u) return 0.0; // points without random values
+    return LiberaRandomUnit(a < b ? a : b, a < b ? b : a, 0x4c494e4bu);
+}
+#endif
+
 #ifndef LIBERA_IMPORT_RIBBONMATERIALVALUES
 #define LIBERA_IMPORT_RIBBONMATERIALVALUES
 // #341 (docs/design/ribbon-materials.md): the particle values a Procedural Material reads on a ribbon. Every strip point has a
@@ -4888,7 +4997,8 @@ uvec4 LiberaTopologyStripLink(uint i, uint first, uint last, bool closed, uint p
 }
 
 // #301: the strip direction at t without the curve's swing: a Catmull-Rom curve next to a turn first swings the other
-// way, which can carry it through a reference parallel to the strip and turn the side over inside the link. Equal to
+)LFX"
+R"LFX(// way, which can carry it through a reference parallel to the strip and turn the side over inside the link. Equal to
 // the curve's derivative at both ends.
 vec3 LiberaTopologyStripGuide(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t)
 {
@@ -4902,8 +5012,7 @@ vec3 LiberaTopologyStripGuide(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t)
 vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, uint plane)
 {
     vec3 side = cross(tangent, reference);
-)LFX"
-R"LFX(    if (dot(spare, spare) > 0.0) // given only where the reference is parallel
+    if (dot(spare, spare) > 0.0) // given only where the reference is parallel
         side = cross(spare, dot(reference, tangent) < 0.0 ? -tangent : tangent);
     if (length(side) <= 0.000000000001)
     {
@@ -5130,7 +5239,8 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
     }
     // A strip that never turns has nothing to give the points before the turn.
     for (uint j = first; turned <= last && j < turned; j += pieces)
-        LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
+)LFX"
+R"LFX(        LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
             LiberaRibbonSpareTangent(j, first, last, closed, pieces)));
     if (turned <= last && closed)
     {
@@ -5150,8 +5260,7 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 #endif
 
 
-)LFX"
-R"LFX(// #277: which points a strip joins, and in which order, always comes from Particles (the last step), Meta, History and
+// #277: which points a strip joins, and in which order, always comes from Particles (the last step), Meta, History and
 // Counters. What a point shows (position, width, colour, values) comes from Drawn: a fixed-step effect's particles between
 // its last two steps, else the same buffer as Particles.
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
@@ -5436,7 +5545,8 @@ bool LiberaTopologyInList(uint slot, uint other, float d)
 
 bool LiberaTopologyEdge(uint a, uint b, float d)
 {
-    return LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d);
+)LFX"
+R"LFX(    return LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d);
 }
 
 void LiberaTopologyAtomicMax(uint index, uint value)
@@ -5466,8 +5576,7 @@ float LiberaTopologyReach(uint slot)
 void LiberaTopologyOffer(uint slot, float reach)
 {
     float limit = pc.Neighbors.y;
-)LFX"
-R"LFX(    if (limit > 0.0 && reach > limit) return;
+    if (limit > 0.0 && reach > limit) return;
     LiberaTopologyAtomicMax(16u + slot, 0xffffffffu - asuint(reach));
 }
 
@@ -5478,6 +5587,20 @@ float LiberaTopologyInfluence(float reach)
     if (falloff == 0u || !(range > 0.0)) return 1.0;
     float t = clamp(1.0 - reach / range, 0.0, 1.0);
     return falloff == 1u ? t : t * t * (3.0 - 2.0 * t);
+}
+
+// #479: the first value row of the link's stored points `first` and `first + 1` gets the link's own random value.
+void LiberaTopologyStoreLinkRandom(uint first)
+{
+    uint rows = LiberaTopologyValueRows();
+    if (rows == 0u) return;
+    uint index = pc.PointCapacity * 3u + first * rows;
+    vec4 a = _Points[index];
+    vec4 b = _Points[index + rows];
+    a.w = LiberaLinkRandom(a.w, b.w);
+    b.w = a.w;
+    _Points[index]=a;
+    _Points[index + rows]=b;
 }
 
 // One two-point strip: the tail (a) at along 1, the head (b) at along 0.
@@ -5504,6 +5627,7 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
         _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + 1u));
         LiberaTopologyStoreValues(first + k, strand.source, strand.recorded);
     }
+    LiberaTopologyStoreLinkRandom(first);
     if (segment < pc.SegmentCapacity) _Segments[segment]=first;
 }
 
@@ -5721,7 +5845,8 @@ void BuildMain(uvec3 id)
     // Pass 1: the strip's length (u and the taper run along it), with the closing segment on a ring.
     float total = 0.0;
     LiberaTopologyPoint previous = LiberaTopologyStripPoint(slot, meta, 0u);
-    LiberaTopologyPoint opening = previous;
+)LFX"
+R"LFX(    LiberaTopologyPoint opening = previous;
     uint chainSlot = slot;
     for (uint j = 1u; j < count; ++j)
     {
@@ -5749,8 +5874,7 @@ void BuildMain(uvec3 id)
     uint firstBits = closed ? (first | 2147483648u) : first;
     // Pass 2: the points, head (last) at along 0 and tail (first) at along 1.
     float travelled = 0.0;
-)LFX"
-R"LFX(    // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
+    // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
     float origin = rule == 1u && pc.UvMode == 4u ? _History[LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u].y : 0.0;
     chainSlot = slot;
     LiberaTopologyPoint strand = LiberaTopologyStripPoint(slot, meta, 0u);
@@ -6189,6 +6313,22 @@ uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(syst
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
 #endif
 
+#ifndef LIBERA_IMPORT_LINKRANDOM
+#define LIBERA_IMPORT_LINKRANDOM
+// #479 the random value of a link between two particles (docs/design/ribbon-materials.md, Between two joined particles), for the
+// GPU and, in LbRandom.generated.h, for the CPU. After Random.lsl. No bindings. After a change run cmake -P Core/Source/Math/RandomCpp.cmake.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// From the particles' own random values: whole numbers of 24 bits, exact in both directions. Which one is first makes no difference.
+float LiberaLinkRandom(float first, float second)
+{
+    uint a = uint(first * 16777216.0);
+    uint b = uint(second * 16777216.0);
+    if (a == 0u && b == 0u) return 0.0; // points without random values
+    return LiberaRandomUnit(a < b ? a : b, a < b ? b : a, 0x4c494e4bu);
+}
+#endif
+
 #ifndef LIBERA_IMPORT_RIBBONMATERIALVALUES
 #define LIBERA_IMPORT_RIBBONMATERIALVALUES
 // #341 (docs/design/ribbon-materials.md): the particle values a Procedural Material reads on a ribbon. Every strip point has a
@@ -6374,7 +6514,8 @@ uvec4 LiberaTopologyStripLink(uint i, uint first, uint last, bool closed, uint p
 }
 
 // #301: the strip direction at t without the curve's swing: a Catmull-Rom curve next to a turn first swings the other
-// way, which can carry it through a reference parallel to the strip and turn the side over inside the link. Equal to
+)LFX"
+R"LFX(// way, which can carry it through a reference parallel to the strip and turn the side over inside the link. Equal to
 // the curve's derivative at both ends.
 vec3 LiberaTopologyStripGuide(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t)
 {
@@ -6388,8 +6529,7 @@ vec3 LiberaTopologyStripGuide(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t)
 vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, uint plane)
 {
     vec3 side = cross(tangent, reference);
-)LFX"
-R"LFX(    if (dot(spare, spare) > 0.0) // given only where the reference is parallel
+    if (dot(spare, spare) > 0.0) // given only where the reference is parallel
         side = cross(spare, dot(reference, tangent) < 0.0 ? -tangent : tangent);
     if (length(side) <= 0.000000000001)
     {
@@ -6616,7 +6756,8 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
     }
     // A strip that never turns has nothing to give the points before the turn.
     for (uint j = first; turned <= last && j < turned; j += pieces)
-        LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
+)LFX"
+R"LFX(        LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
             LiberaRibbonSpareTangent(j, first, last, closed, pieces)));
     if (turned <= last && closed)
     {
@@ -6636,8 +6777,7 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 #endif
 
 
-)LFX"
-R"LFX(// #277: which points a strip joins, and in which order, always comes from Particles (the last step), Meta, History and
+// #277: which points a strip joins, and in which order, always comes from Particles (the last step), Meta, History and
 // Counters. What a point shows (position, width, colour, values) comes from Drawn: a fixed-step effect's particles between
 // its last two steps, else the same buffer as Particles.
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
@@ -6922,7 +7062,8 @@ bool LiberaTopologyInList(uint slot, uint other, float d)
 
 bool LiberaTopologyEdge(uint a, uint b, float d)
 {
-    return LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d);
+)LFX"
+R"LFX(    return LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d);
 }
 
 void LiberaTopologyAtomicMax(uint index, uint value)
@@ -6952,8 +7093,7 @@ float LiberaTopologyReach(uint slot)
 void LiberaTopologyOffer(uint slot, float reach)
 {
     float limit = pc.Neighbors.y;
-)LFX"
-R"LFX(    if (limit > 0.0 && reach > limit) return;
+    if (limit > 0.0 && reach > limit) return;
     LiberaTopologyAtomicMax(16u + slot, 0xffffffffu - asuint(reach));
 }
 
@@ -6964,6 +7104,20 @@ float LiberaTopologyInfluence(float reach)
     if (falloff == 0u || !(range > 0.0)) return 1.0;
     float t = clamp(1.0 - reach / range, 0.0, 1.0);
     return falloff == 1u ? t : t * t * (3.0 - 2.0 * t);
+}
+
+// #479: the first value row of the link's stored points `first` and `first + 1` gets the link's own random value.
+void LiberaTopologyStoreLinkRandom(uint first)
+{
+    uint rows = LiberaTopologyValueRows();
+    if (rows == 0u) return;
+    uint index = pc.PointCapacity * 3u + first * rows;
+    vec4 a = _Points[index];
+    vec4 b = _Points[index + rows];
+    a.w = LiberaLinkRandom(a.w, b.w);
+    b.w = a.w;
+    _Points[index]=a;
+    _Points[index + rows]=b;
 }
 
 // One two-point strip: the tail (a) at along 1, the head (b) at along 0.
@@ -6990,6 +7144,7 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
         _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + 1u));
         LiberaTopologyStoreValues(first + k, strand.source, strand.recorded);
     }
+    LiberaTopologyStoreLinkRandom(first);
     if (segment < pc.SegmentCapacity) _Segments[segment]=first;
 }
 
@@ -7207,7 +7362,8 @@ void BuildMain(uvec3 id)
     // Pass 1: the strip's length (u and the taper run along it), with the closing segment on a ring.
     float total = 0.0;
     LiberaTopologyPoint previous = LiberaTopologyStripPoint(slot, meta, 0u);
-    LiberaTopologyPoint opening = previous;
+)LFX"
+R"LFX(    LiberaTopologyPoint opening = previous;
     uint chainSlot = slot;
     for (uint j = 1u; j < count; ++j)
     {
@@ -7235,8 +7391,7 @@ void BuildMain(uvec3 id)
     uint firstBits = closed ? (first | 2147483648u) : first;
     // Pass 2: the points, head (last) at along 0 and tail (first) at along 1.
     float travelled = 0.0;
-)LFX"
-R"LFX(    // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
+    // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
     float origin = rule == 1u && pc.UvMode == 4u ? _History[LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u].y : 0.0;
     chainSlot = slot;
     LiberaTopologyPoint strand = LiberaTopologyStripPoint(slot, meta, 0u);
@@ -7675,6 +7830,22 @@ uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(syst
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
 #endif
 
+#ifndef LIBERA_IMPORT_LINKRANDOM
+#define LIBERA_IMPORT_LINKRANDOM
+// #479 the random value of a link between two particles (docs/design/ribbon-materials.md, Between two joined particles), for the
+// GPU and, in LbRandom.generated.h, for the CPU. After Random.lsl. No bindings. After a change run cmake -P Core/Source/Math/RandomCpp.cmake.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// From the particles' own random values: whole numbers of 24 bits, exact in both directions. Which one is first makes no difference.
+float LiberaLinkRandom(float first, float second)
+{
+    uint a = uint(first * 16777216.0);
+    uint b = uint(second * 16777216.0);
+    if (a == 0u && b == 0u) return 0.0; // points without random values
+    return LiberaRandomUnit(a < b ? a : b, a < b ? b : a, 0x4c494e4bu);
+}
+#endif
+
 #ifndef LIBERA_IMPORT_RIBBONMATERIALVALUES
 #define LIBERA_IMPORT_RIBBONMATERIALVALUES
 // #341 (docs/design/ribbon-materials.md): the particle values a Procedural Material reads on a ribbon. Every strip point has a
@@ -7860,7 +8031,8 @@ uvec4 LiberaTopologyStripLink(uint i, uint first, uint last, bool closed, uint p
 }
 
 // #301: the strip direction at t without the curve's swing: a Catmull-Rom curve next to a turn first swings the other
-// way, which can carry it through a reference parallel to the strip and turn the side over inside the link. Equal to
+)LFX"
+R"LFX(// way, which can carry it through a reference parallel to the strip and turn the side over inside the link. Equal to
 // the curve's derivative at both ends.
 vec3 LiberaTopologyStripGuide(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t)
 {
@@ -7874,8 +8046,7 @@ vec3 LiberaTopologyStripGuide(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t)
 vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, uint plane)
 {
     vec3 side = cross(tangent, reference);
-)LFX"
-R"LFX(    if (dot(spare, spare) > 0.0) // given only where the reference is parallel
+    if (dot(spare, spare) > 0.0) // given only where the reference is parallel
         side = cross(spare, dot(reference, tangent) < 0.0 ? -tangent : tangent);
     if (length(side) <= 0.000000000001)
     {
@@ -8102,7 +8273,8 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
     }
     // A strip that never turns has nothing to give the points before the turn.
     for (uint j = first; turned <= last && j < turned; j += pieces)
-        LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
+)LFX"
+R"LFX(        LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
             LiberaRibbonSpareTangent(j, first, last, closed, pieces)));
     if (turned <= last && closed)
     {
@@ -8122,8 +8294,7 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 #endif
 
 
-)LFX"
-R"LFX(// #277: which points a strip joins, and in which order, always comes from Particles (the last step), Meta, History and
+// #277: which points a strip joins, and in which order, always comes from Particles (the last step), Meta, History and
 // Counters. What a point shows (position, width, colour, values) comes from Drawn: a fixed-step effect's particles between
 // its last two steps, else the same buffer as Particles.
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
@@ -8408,7 +8579,8 @@ bool LiberaTopologyInList(uint slot, uint other, float d)
 
 bool LiberaTopologyEdge(uint a, uint b, float d)
 {
-    return LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d);
+)LFX"
+R"LFX(    return LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d);
 }
 
 void LiberaTopologyAtomicMax(uint index, uint value)
@@ -8438,8 +8610,7 @@ float LiberaTopologyReach(uint slot)
 void LiberaTopologyOffer(uint slot, float reach)
 {
     float limit = pc.Neighbors.y;
-)LFX"
-R"LFX(    if (limit > 0.0 && reach > limit) return;
+    if (limit > 0.0 && reach > limit) return;
     LiberaTopologyAtomicMax(16u + slot, 0xffffffffu - asuint(reach));
 }
 
@@ -8450,6 +8621,20 @@ float LiberaTopologyInfluence(float reach)
     if (falloff == 0u || !(range > 0.0)) return 1.0;
     float t = clamp(1.0 - reach / range, 0.0, 1.0);
     return falloff == 1u ? t : t * t * (3.0 - 2.0 * t);
+}
+
+// #479: the first value row of the link's stored points `first` and `first + 1` gets the link's own random value.
+void LiberaTopologyStoreLinkRandom(uint first)
+{
+    uint rows = LiberaTopologyValueRows();
+    if (rows == 0u) return;
+    uint index = pc.PointCapacity * 3u + first * rows;
+    vec4 a = _Points[index];
+    vec4 b = _Points[index + rows];
+    a.w = LiberaLinkRandom(a.w, b.w);
+    b.w = a.w;
+    _Points[index]=a;
+    _Points[index + rows]=b;
 }
 
 // One two-point strip: the tail (a) at along 1, the head (b) at along 0.
@@ -8476,6 +8661,7 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
         _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + 1u));
         LiberaTopologyStoreValues(first + k, strand.source, strand.recorded);
     }
+    LiberaTopologyStoreLinkRandom(first);
     if (segment < pc.SegmentCapacity) _Segments[segment]=first;
 }
 
@@ -8693,7 +8879,8 @@ void BuildMain(uvec3 id)
     // Pass 1: the strip's length (u and the taper run along it), with the closing segment on a ring.
     float total = 0.0;
     LiberaTopologyPoint previous = LiberaTopologyStripPoint(slot, meta, 0u);
-    LiberaTopologyPoint opening = previous;
+)LFX"
+R"LFX(    LiberaTopologyPoint opening = previous;
     uint chainSlot = slot;
     for (uint j = 1u; j < count; ++j)
     {
@@ -8721,8 +8908,7 @@ void BuildMain(uvec3 id)
     uint firstBits = closed ? (first | 2147483648u) : first;
     // Pass 2: the points, head (last) at along 0 and tail (first) at along 1.
     float travelled = 0.0;
-)LFX"
-R"LFX(    // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
+    // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
     float origin = rule == 1u && pc.UvMode == 4u ? _History[LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u].y : 0.0;
     chainSlot = slot;
     LiberaTopologyPoint strand = LiberaTopologyStripPoint(slot, meta, 0u);

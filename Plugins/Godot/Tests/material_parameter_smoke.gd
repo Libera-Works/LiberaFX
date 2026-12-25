@@ -196,6 +196,7 @@ func cases() -> void: # engine_model_smoke.gd has its own
 			continue
 		await particle_color(engine + "-trail", "")
 		await ribbon_values(engine + "-chain")
+		await ribbon_values(engine + "-net")
 		await ribbon_values(engine + "-trail")
 		await ribbon_tiles(engine + "-chain")
 		await ribbon_normal("normal-" + engine + "-chain", Vector3(0.6, 0, -0.8))
@@ -211,6 +212,7 @@ func cases() -> void: # engine_model_smoke.gd has its own
 		for renderer in ["sprite", "model"]:
 			await ribbon_normal("bump-" + engine + "-" + renderer, BUMP_FLAT[renderer])
 		await ribbon_normal("normalcamera-" + engine + "-chain", Vector3(0.6, 0, 0.8)) # its Z looks at the viewer
+	await links()
 	await ribbon_tiles("direct-ribbon")
 	if not compatibility: # it blends in the screen's colour space, and draws no GPU particles
 		await surfaces()
@@ -628,6 +630,33 @@ func ribbon_values(ribbon: String) -> void:
 	for value_of: float in randoms.values():
 		own[roundi(value_of * 50.0)] = true
 	check(own.size() >= 2, "%s: each segment has the random value of a particle (%s)" % [what, randoms])
+	await finish(players)
+
+
+# #479: a net over a Point Set shows Particle Seed, one grey for each link. Fixture: Tests/MaterialParameterFixtures.Links.cs.
+func links() -> void:
+	var players: Array = await start("links-direct-net", StandardMaterial3D.new())
+	if players.is_empty():
+		return
+	await step(players, 10)
+	var image := await picture("links-direct-net")
+	var greys := {}
+	var wrong := 0
+	for y in image.get_height():
+		for x in image.get_width():
+			var shown := image.get_pixel(x, y)
+			if shown.get_luminance() < 0.02:
+				continue
+			wrong += 0 if absf(shown.r - shown.g) < 0.01 and absf(shown.g - shown.b) < 0.01 else 1
+			var grey := roundi(shown.srgb_to_linear().g * 200)
+			greys[grey] = greys.get(grey, 0) + 1
+	var own := []
+	for grey: int in greys:
+		if greys[grey] > 100:
+			own.append(grey)
+	own.sort()
+	print("OBS links-direct-net: %s of 200, %d pixels are no grey" % [own, wrong])
+	check(own.size() >= 5 and wrong == 0, "links-direct-net: each link has a random value of its own (%s)" % [own])
 	await finish(players)
 
 

@@ -684,7 +684,8 @@ auto proceduralReferences(Reader& reader, RenderDescription& description) -> boo
         if (draw.ribbon && draw.proceduralMaterial)
         {
             const auto& material = findProcedural(description, *draw.proceduralMaterial)->definition;
-            draw.ribbon->particleValues = draw.ribbon->particles && !draw.ribbon->pointSet &&
+            // Of a Point Set only a rule that joins points two by two has a value to give: the link's random number (#479).
+            draw.ribbon->particleValues = draw.ribbon->particles && (!draw.ribbon->pointSet || ribbon_adapter::joinsPairs(draw.ribbon->topology.rule)) &&
                 procedural_adapter::particleRows(material) != 0;
             draw.ribbon->materialSlots = draw.materialCustomSlots;
         }

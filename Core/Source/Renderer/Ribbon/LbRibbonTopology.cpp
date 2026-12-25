@@ -2,6 +2,7 @@
 #include "LbRibbonInterpolate.h"
 #include "LbRibbonTopologyInternal.h"
 #include "LbRibbonTrail.h"
+#include "liberafx/engine/Math/LbRandom.generated.h"
 #include "liberafx/engine/Renderer/LbRibbonUv.h"
 #include <algorithm>
 #include <array>
@@ -400,6 +401,7 @@ void addPairs(LiberaRibbonTopology& topology, const std::vector<LiberaCpuParticl
                     strip[end].r = static_cast<float>(c[0]); strip[end].g = static_cast<float>(c[1]);
                     strip[end].b = static_cast<float>(c[2]); strip[end].a = static_cast<float>(c[3]);
                 }
+            liberafx::ribbon_topology::ownRandom(topology, strip.data());
             const std::uint64_t ids[2] = {particles[index].id, particles[other].id};
             addStyledStrip(topology, strip, 0, 0, ids);
         }
@@ -459,6 +461,7 @@ void rebuildShortestPath(LiberaRibbonTopology& topology, const std::vector<Liber
         strip[1] = sourced(topology, particles[index]);
         strip[0].a = static_cast<float>(strip[0].a * influence(distances[previous[index]]));
         strip[1].a = static_cast<float>(strip[1].a * influence(distances[index]));
+        liberafx::ribbon_topology::ownRandom(topology, strip.data());
         const std::uint64_t ids[2] = {particles[previous[index]].id, particles[index].id};
         addStyledStrip(topology, strip, 0, 0, ids);
     }
@@ -778,6 +781,25 @@ void LIBERA_INTEROP_CALL libera_ribbon_topology_destroy(LiberaRibbonTopologyHand
 void liberafx::ribbon_topology::mixValues(const float* a, const float* b, float t, std::uint32_t stride, float* out)
 {
     for (auto lane = 0u; lane < stride; ++lane) out[lane] = lane == 3u ? a[lane] : a[lane] + (b[lane] - a[lane]) * t;
+}
+
+void liberafx::ribbon_topology::ownRandom(LiberaRibbonTopology& topology, LiberaRibbonStripPoint* pair)
+{
+    const auto stride = std::size_t{topology.valueStride};
+    if (stride == 0 || topology.values.empty()) return;
+    const std::size_t from[2] = {pair[0].source.a * stride, pair[1].source.a * stride};
+    if (topology.values[from[0] + 3] == 0 && topology.values[from[1] + 3] == 0) return; // the lane is not in use (a Line Velocity's rows)
+    const auto random = liberafx::math::random_rule::LiberaLinkRandom(topology.values[from[0] + 3], topology.values[from[1] + 3]);
+    for (auto end = 0u; end < 2; ++end)
+    {
+        const auto row = topology.values.size();
+        topology.values.resize(row + stride);
+        std::copy_n(topology.values.begin() + static_cast<std::ptrdiff_t>(from[end]), stride,
+            topology.values.begin() + static_cast<std::ptrdiff_t>(row));
+        topology.values[row + 3] = random;
+        const auto place = static_cast<std::uint32_t>(row / stride);
+        pair[end].source = {place, place, 0};
+    }
 }
 
 void liberafx::ribbon_topology::mapValues(LiberaRibbonTopology& topology, const LiberaCpuParticleSnapshot* particles,

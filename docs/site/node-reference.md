@@ -4507,13 +4507,14 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 <span id="node-pointsetoutput"></span>
 #### Point Set Output
 
-`PointSetOutput` — Names a Point Set: the points of the connected source (Procedural Model, Procedural Spline, Engine Mesh, Skeletal Mesh, Particle Points or Topology Points) and their attributes. In the Effect Graph, Point Set Sample picks points from it by this name. Example: Procedural Model (Sphere) → Point Set Output "Body". Double-click it to see its points and triangles in a table and a 3D view; for a Procedural Spline, its knots and segments, which you can edit there.
+`PointSetOutput` — Names a Point Set: the points of the connected source (Procedural Model, Procedural Spline, Engine Mesh, Skeletal Mesh, Particle Points or Topology Points) and their attributes. In the Effect Graph, Point Set Sample picks points from it by this name. Example: Procedural Model (Sphere) → Point Set Output "Body". Double-click it to see its points and triangles in a table and a 3D view; for a Procedural Spline, its knots and segments, which you can edit there. Merge Distance (0 = off): points this close to each other count as one, so a box has 8 corners and not 24.
 
 - **Inputs:** Source `model`: `Model`
 - **Outputs:** Implicit definition port: `PointSetOutput`
 - **Usable in:** Attribute
 - **Settings and defaults:**
   - Point Set name `name` (`string`): `"Mesh"`
+  - Merge Distance `mergeDistance` (`float`): `0`
   - Use Frozen `useFrozen` (`bool`): `false`
 
 <span id="node-pointsetparticles"></span>

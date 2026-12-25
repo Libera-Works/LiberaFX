@@ -57,6 +57,7 @@ void liberafx::ribbon_topology::rebuildSurface(LiberaRibbonTopology& topology, c
             addLink(topology, a.id, b.id);
             strip[0] = end(a);
             strip[1] = end(b);
+            ownRandom(topology, strip.data());
             const std::uint64_t ids[2] = {a.id, b.id};
             addStyledStrip(topology, strip, 0, 0, ids);
         }

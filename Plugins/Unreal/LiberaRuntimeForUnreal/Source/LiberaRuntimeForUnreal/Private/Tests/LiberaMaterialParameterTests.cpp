@@ -379,7 +379,7 @@ bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* ma
         auto primitives = TArray<FLiberaNativePrimitiveSortInfo>{};
         effect->GetNativePrimitiveSortInfo(primitives);
         // A particle ribbon's effect has a Sprite card of size zero too.
-        const auto ribbon = FString(name).StartsWith(TEXT("ribbon")) && (FString(name).Contains(TEXT("chain")) || FString(name).Contains(TEXT("trail")));
+        const auto ribbon = FString(name).StartsWith(TEXT("ribbon")) && (FString(name).Contains(TEXT("chain")) || FString(name).Contains(TEXT("trail")) || FString(name).Contains(TEXT("pu-net")));
         if (!stage) test.TestEqual(*FString::Printf(TEXT("%s: primitives that draw an effect"), name), primitives.Num(), ribbon ? 2 : 1);
         for (const auto& primitive : primitives) shown.CustomDataFloats = FMath::Max(shown.CustomDataFloats, primitive.CustomDataFloats);
     }
@@ -900,8 +900,8 @@ bool FLiberaRibbonMaterialPixelTest::RunTest(const FString&)
     // Normal / 2 + 0.5: on the strip U runs down, from the oldest particle, and V along (0.8, 0, 0.6). U is to the right on the others, V down on a
     // sprite and up on a Plane.
     const auto kLbBumpOnChain = FVector(.485, .36, .0203), kLbBumpFlipped = FVector(.9648, .36, .3803), kLbBumpOnSprite = FVector(.64, .8, .8747), kLbBumpOnModel = FVector(.64, .2, .8747);
-    for (const auto* package : {TEXT("values-cpu-chain"), TEXT("values-gpu-chain"), TEXT("values-cpu-trail"), TEXT("values-gpu-trail"),
-             TEXT("color-cpu-trail"), TEXT("color-gpu-trail"), TEXT("tile-cpu-chain"), TEXT("tile-gpu-chain"), TEXT("tile-direct-ribbon"),
+    for (const auto* package : {TEXT("values-cpu-chain"), TEXT("values-gpu-chain"), TEXT("values-cpu-net"), TEXT("values-gpu-net"), TEXT("links-direct-net"),
+             TEXT("values-cpu-trail"), TEXT("values-gpu-trail"), TEXT("color-cpu-trail"), TEXT("color-gpu-trail"), TEXT("tile-cpu-chain"), TEXT("tile-gpu-chain"), TEXT("tile-direct-ribbon"),
              TEXT("normal-cpu-chain"), TEXT("normal-gpu-chain"), TEXT("normalcamera-cpu-chain"), TEXT("normalcamera-gpu-chain"),
              TEXT("bump-cpu-chain"), TEXT("bump-gpu-chain"), TEXT("bump-cpu-sprite"), TEXT("bump-gpu-sprite"), TEXT("bump-cpu-model"), TEXT("bump-gpu-model"),
              TEXT("bumpmirror-cpu-chain"), TEXT("bumpmirror-gpu-chain"),
@@ -915,6 +915,8 @@ bool FLiberaRibbonMaterialPixelTest::RunTest(const FString&)
         if (!Show(*this, FPaths::Combine(directory, FString(package) + TEXT(".lfxp")), unused.Get(), *name, shown, {}, 225)) continue; // three particles live
         TestEqual(*(name + TEXT(": no texture is made for the material")), shown.Textures, 0);
         const auto color = name.Contains(TEXT("color")), tile = name.Contains(TEXT("tile")), normal = name.Contains(TEXT("normal")), bump = name.Contains(TEXT("bump")), twist = name.Contains(TEXT("twist"));
+        const auto links = name.Contains(TEXT("links")); // #479: Particle Seed on a net over a Point Set, one grey for each link
+        auto greys = TMap<int32, int32>{};
         const auto trail = name.Contains(TEXT("trail")), direct = name.Contains(TEXT("direct"));
         auto lit = 0, wrong = 0;
         auto first = FString{};
@@ -934,6 +936,11 @@ bool FLiberaRibbonMaterialPixelTest::RunTest(const FString&)
             const auto height = (up - kLbPlaces[effect].Z) / 100; // metres over the effect
             auto good = true;
             if (color) good = value.Equals(FVector(1, 1, 1), 0.004);
+            else if (links)
+            {
+                good = value.Equals(FVector(value.Y), 0.004);
+                ++greys.FindOrAdd(FMath::RoundToInt32(value.Y * 200));
+            }
             // #490: Surface Normal / 2 + 0.5 on a strip that faces (0.6, 0, -0.8) in LIBERA's axes; the camera's Z looks at the viewer.
             else if (normal) good = value.Equals(FVector(0.8, 0.5, name.Contains(TEXT("normalcamera")) ? 0.9 : 0.1), 0.004);
             // The same with a picture in the Normal slot that leans by (0.28, -0.6) along U and V. Sprites and models show it in the axes of the camera.
@@ -973,7 +980,17 @@ bool FLiberaRibbonMaterialPixelTest::RunTest(const FString&)
         AddInfo(FString::Printf(TEXT("%s: %d lit pixels, %d wrong"), *name, lit, wrong));
         TestTrue(*FString::Printf(TEXT("%s: the ribbons are drawn (%d pixels)"), *name, lit), lit > 300);
         TestEqual(*FString::Printf(TEXT("%s: every pixel shows its place's values (%s)"), *name, *first), wrong, 0);
-        if (!color && !tile && !normal && !bump && !twist)
+        if (links)
+        {
+            auto own = TArray<int32>{};
+            for (const auto& grey : greys)
+                if (grey.Value > 100) own.Add(grey.Key);
+            own.Sort();
+            const auto text = FString::JoinBy(own, TEXT(", "), [](int32 grey) { return FString::FromInt(grey); });
+            AddInfo(FString::Printf(TEXT("%s: %s of 200"), *name, *text));
+            TestTrue(*FString::Printf(TEXT("%s: each link has a random value of its own (%s)"), *name, *text), own.Num() >= 5);
+        }
+        if (!color && !tile && !normal && !bump && !twist && !links)
         {
             auto distinct = TSet<int32>{};
             for (const auto& item : randoms) distinct.Add(FMath::RoundToInt32(item.Value * 500));

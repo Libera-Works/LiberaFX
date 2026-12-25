@@ -195,6 +195,25 @@ int main()
             const auto& b = withValues.vertices()[withValues.indices()[index]];
             LIBERAFX_CHECK(a.x == b.x && a.y == b.y && a.z == b.z && a.u == b.u && a.v == b.v);
         }
+        // #479 a net over a Point Set, which has no particles to ask: only the random value, another for each link.
+        {
+            auto net = chain;
+            net.pointSet = true;
+            net.topology.rule = LIBERA_RIBBON_TOPOLOGY_SPATIAL;
+            net.topology.radius = 10;
+            net.topology.maxNeighbors = 8;
+            auto links = Geometry(net);
+            for (auto frame = 0; frame < 2; ++frame) // the second time the topology rests
+            {
+                LIBERAFX_CHECK(links.update(net, noScope, Read{}, frame, camera, readThree) == LIBERA_OK);
+                const auto& own = links.materialRows();
+                LIBERAFX_CHECK(own.values.size() == 6 && links.counts().vertices == 24); // three links of two crossed quads
+                for (auto link = 0u; link < 3; ++link)
+                    LIBERAFX_CHECK(own.values[link * 2].standard[3] > 0 && own.values[link * 2].standard[3] == own.values[link * 2 + 1].standard[3] &&
+                        own.values[link * 2].standard[1] == 0 && own.values[link * 2].custom[0] == 0);
+                LIBERAFX_CHECK(own.values[0].standard[3] != own.values[2].standard[3] && own.values[2].standard[3] != own.values[4].standard[3]);
+            }
+        }
         // A further camera's strip has the same values, in buffers of its own.
         chain.options.facing = 1;
         auto facing = Geometry(chain);
