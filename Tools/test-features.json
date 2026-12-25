@@ -3113,10 +3113,12 @@
         "Plugins/Unity/Runtime/Interop/LiberaFxNativeFluid.cs",
         "Plugins/Unity/Runtime/Resources/LiberaFluid2D*",
         "Tests/Fluid2DAuthoringTests.cs",
+        "Tests/Fluid2DPlaceFixtures.cs",
         "Tests/FluidInspectorRoutingTests.cs",
         "Tests/ResourcePlanAuthoringTests.cs",
         "Core/tests/Gpu/Fluid2DContractTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSpawnableFluidWindTests.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSpawnableFluidPlaceTests.cpp",
         "Plugins/Godot/Tests/fluid_2d_*.gd",
         "Plugins/Unity/Editor/Tests/Fields/LiberaFluid2D*.cs",
         "Plugins/Unity/Editor/Tests/Fields/LiberaFluidWindVerification.cs",
@@ -3133,6 +3135,7 @@
           "Libera.GPU.Fluid2D.VorticityConfinement",
           "Libera.Runtime.SceneColour",
           "Libera.Runtime.Spawnable.Fluid2DCompilerFixtures",
+          "Libera.Runtime.Spawnable.Fluid2DPlace",
           "Libera.Runtime.Spawnable.FluidWind"
         ],
         "godot": [
@@ -3143,6 +3146,7 @@
           "fluid_2d_gpu_smoke",
           "fluid_2d_matrix_production_smoke",
           "fluid_2d_models_smoke",
+          "fluid_2d_place_smoke",
           "fluid_2d_vorticity_smoke",
           "fluid_2d_wind_smoke"
         ],
@@ -3157,6 +3161,7 @@
           "LiberaFx.Unity.Editor.LiberaFluid2DFieldConsumersVerification.Run",
           "LiberaFx.Unity.Editor.LiberaFluid2DGeneratedVerification.Run",
           "LiberaFx.Unity.Editor.LiberaFluid2DModelsVerification.Run",
+          "LiberaFx.Unity.Editor.LiberaFluid2DPlaceVerification.Run",
           "LiberaFx.Unity.Editor.LiberaFluid2DVorticityVerification.Run",
           "LiberaFx.Unity.Editor.LiberaFluidWindVerification.Run"
         ]

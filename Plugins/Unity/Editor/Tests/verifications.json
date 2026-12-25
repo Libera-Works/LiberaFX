@@ -569,6 +569,15 @@
       "timeoutSeconds": 600,
       "forceD3d11": true
     },
+    "LiberaFx.Unity.Editor.LiberaFluid2DPlaceVerification.Run": {
+      "group": true,
+      "env": {
+        "LIBERAFX_FLUID_FIXTURES": "{fixtures}/f2d"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "forceD3d11": true
+    },
     "LiberaFx.Unity.Editor.LiberaFluid2DVerification.Run": {
       "group": true,
       "env": {

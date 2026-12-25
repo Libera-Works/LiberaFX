@@ -378,6 +378,7 @@ internal static class Fluid2DAuthoringTests
                     ? snapshot : snapshot.Nodes.Single(item => item.Id == owner.Id).ChildGraph!)));
         }
         LocalFieldTests.WriteFixture(directory);
+        Fluid2DPlaceFixtures.Write(directory);
     }
 
     private static void VerifyModelsAndDrawBindings()

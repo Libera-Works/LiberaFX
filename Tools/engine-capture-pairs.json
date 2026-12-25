@@ -27,6 +27,22 @@
       }
     },
     {
+      "name": "fluid-2d-place",
+      "title": "The plane of a Fluid 2D under a matrix, and two samples: place.txt, 256 x 256, the same camera in every engine",
+      "tests": {
+        "unreal": "Libera.Runtime.Spawnable.Fluid2DPlace",
+        "unity": "LiberaFluid2DPlaceVerification.Run",
+        "godot": "fluid_2d_place_smoke.forward_plus"
+      },
+      "images": {
+        "place-water": "Side-view water at rest, moved, turned and scaled",
+        "place-flat": "Top-down water at rest under the same matrix",
+        "place-flat-source": "The same with a source near one corner",
+        "FluidSmoke": "",
+        "FluidShallowWater": ""
+      }
+    },
+    {
       "name": "world-ports",
       "title": "World Offset and World Direction (#375): world-*.lfxp turned, halved and moved, 512 x 512, 8 m around (0, 3) in every engine",
       "tests": {

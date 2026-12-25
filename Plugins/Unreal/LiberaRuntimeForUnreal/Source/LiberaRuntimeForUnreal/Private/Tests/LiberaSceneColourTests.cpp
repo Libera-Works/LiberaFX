@@ -191,12 +191,12 @@ bool FLiberaSceneColourTest::RunTest(const FString&)
         {TEXT("LiberaTopologyFixtures="), TEXT("trail"), 40, FVector(0, 0, 0), 600, FVector(1, 0, 0), false},
         {TEXT("LiberaTopologyFixtures="), TEXT("gpu-trail"), 40, FVector(0, 0, 0), 600, FVector(1, 0, 0), false},
         {TEXT("LiberaFluid3DSamples="), TEXT("Fluid3DSmoke"), 66, FVector(50, 50, 50), 160, FVector(.75, .5, -.4), true},
-        {TEXT("LiberaFluidFixtures="), TEXT("fluid-only"), 60, FVector(0, 0, 0), 140, FVector(0, 1, 0), false},
+        {TEXT("LiberaFluidFixtures="), TEXT("fluid-only"), 60, FVector(0, 0, 0), 140, FVector(1, 0, 0), false},
         {TEXT("LiberaFluidFixtures="), TEXT("shallow-water-source"), 60, FVector(0, 0, 0), 600, FVector(.8, .3, -.3), true},
         {TEXT("LiberaTopologyFixtures="), TEXT("gpu-trail-compensated"), 40, FVector(0, 0, 0), 600, FVector(1, 0, 0), false, true},
         {TEXT("LiberaFluid3DSamples="), TEXT("Fluid3DSmokeCompensated"), 66, FVector(50, 50, 50), 160, FVector(.75, .5, -.4), false, true},
         // The bundled 2D smoke.
-        {TEXT("LiberaFluid3DSamples="), TEXT("FluidSmoke"), 66, FVector(0, 0, 0), 140, FVector(0, 1, 0), false, true},
+        {TEXT("LiberaFluid3DSamples="), TEXT("FluidSmoke"), 66, FVector(0, 0, 0), 140, FVector(1, 0, 0), false, true},
         // #284 a Procedural Material that ends in Exposure Compensation 0 and 1.
         {TEXT("LiberaDrawOrderFixtures="), TEXT("exposure-follows"), 3, FVector(0, 0, 0), 150, FVector(1, 0, 0), false},
         {TEXT("LiberaDrawOrderFixtures="), TEXT("exposure-free"), 3, FVector(0, 0, 0), 150, FVector(1, 0, 0), false, true},
@@ -253,7 +253,7 @@ bool FLiberaSceneColourTest::RunTest(const FString&)
             expose(AEM_Manual, 0);
             look(effect, false, effect.Width * 1000);
             const auto wanted = shoot(FString(effect.File) + TEXT("-perspective-far"), 4);
-            look(effect, true, distance);
+            look(effect, true, distance * 10); // so far that water which lies flat does not reach the camera below the picture
             const auto shown = shoot(FString(effect.File) + TEXT("-orthographic"), 4);
             auto sum = 0.0;
             auto either = 0;

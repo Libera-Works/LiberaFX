@@ -2251,6 +2251,43 @@
       "timeoutSeconds": 300,
       "testHooks": true
     },
+    "fluid_2d_place_smoke": {
+      "files": [
+        {
+          "from": "f2d/place.txt",
+          "to": "place.txt"
+        },
+        {
+          "from": "f2d/place-water.lfxp",
+          "to": "place-water.lfxp"
+        },
+        {
+          "from": "f2d/place-flat.lfxp",
+          "to": "place-flat.lfxp"
+        },
+        {
+          "from": "f2d/place-flat-source.lfxp",
+          "to": "place-flat-source.lfxp"
+        },
+        {
+          "from": "f2d/FluidSmoke.lfxp",
+          "to": "FluidSmoke.lfxp"
+        },
+        {
+          "from": "f2d/FluidShallowWater.lfxp",
+          "to": "FluidShallowWater.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180
+    },
     "fluid_2d_vorticity_smoke": {
       "files": [
         {

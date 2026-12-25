@@ -1,0 +1,103 @@
+extends SceneTree
+
+# Where the plane of a Fluid 2D stands and which way round, by the list place.txt (Tests/Fluid2DPlaceFixtures.cs says what its
+# lines mean). Unreal and Unity check the same list.
+const SIZE := 256
+var failures := 0
+
+
+func _initialize() -> void:
+	run.call_deferred()
+
+
+func fail(message: String) -> void:
+	push_error("FAIL: " + message)
+	failures += 1
+
+
+func run() -> void:
+	const EXTENSION := "res://liberafx.gdextension"
+	if not GDExtensionManager.is_extension_loaded(EXTENSION):
+		if GDExtensionManager.load_extension(EXTENSION) != GDExtensionManager.LOAD_STATUS_OK:
+			push_error("FAIL: extension library not loaded")
+			quit(1)
+			return
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(SIZE, SIZE)
+	viewport.world_3d = World3D.new()
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(viewport)
+	var black := WorldEnvironment.new()
+	black.environment = Environment.new()
+	black.environment.background_mode = Environment.BG_COLOR
+	black.environment.background_color = Color.BLACK
+	viewport.add_child(black)
+	var camera := Camera3D.new()
+	viewport.add_child(camera)
+	camera.make_current()
+	var player: Variant = null
+	var before: Image = null
+	var picture: Image = null
+	var checks := 0
+	for line in FileAccess.get_file_as_string("res://place.txt").split("\n", false):
+		var words := line.split(" ", false)
+		match words[0]:
+			"camera":
+				camera.look_at_from_position(point(words, 1), point(words, 4))
+				camera.fov = float(words[7])
+			"play":
+				if player != null:
+					player.stop()
+					player.queue_free()
+				player = ClassDB.instantiate("LiberaFxEffect")
+				viewport.add_child(player)
+				if player._play_package(FileAccess.get_file_as_bytes("res://" + words[1])) != 0:
+					fail("%s does not play: %s" % [words[1], player.get_gpu_error()])
+					break
+				player.set_process_internal(false)
+				for frame in int(words[2]):
+					if player._advance(1.0 / 60.0) != 0:
+						fail("%s does not advance: %s" % [words[1], player.get_gpu_error()])
+						break
+				for frame in 3:
+					await process_frame
+				await RenderingServer.frame_post_draw
+				before = picture
+				picture = viewport.get_texture().get_image()
+			"picture":
+				load("res://liberafx_test_capture.gd").save(picture, words[1])
+			"wet", "dry":
+				var at := camera.unproject_position(point(words, 1))
+				var colour := picture.get_pixel(clampi(int(at.x), 0, SIZE - 1), clampi(int(at.y), 0, SIZE - 1))
+				var light := maxf(colour.r, maxf(colour.g, colour.b))
+				if light <= 0.1 if words[0] == "wet" else light >= 0.02:
+					fail("%s: pixel %s has light %.3f" % [line, at, light])
+				checks += 1
+			"moved":
+				var sum := Vector2.ZERO
+				var weight := 0.0
+				for y in SIZE:
+					for x in SIZE:
+						var a := picture.get_pixel(x, y)
+						var b := before.get_pixel(x, y)
+						var change := absf(a.r - b.r) + absf(a.g - b.g) + absf(a.b - b.b)
+						if change >= 0.02:
+							sum += Vector2(x, y) * change
+							weight += change
+				var centre := sum / maxf(weight, 1e-9)
+				for other in range(4, words.size() - 2, 3):
+					if weight <= 0 or centre.distance_to(camera.unproject_position(point(words, 1))) >= centre.distance_to(camera.unproject_position(point(words, other))):
+						fail("%s: the change is around pixel %s" % [line, centre])
+				checks += 1
+			_:
+				fail("unknown line in place.txt: " + line)
+	if checks <= 20:
+		fail("the list has points")
+	if failures == 0:
+		print("PASS: the plane of a Fluid 2D stands where its matrix puts it (%d checks)" % checks)
+	quit(0 if failures == 0 else 1)
+
+
+# Effect space (X right, Y up, Z forward) in Godot, whose Z comes towards the camera.
+func point(words: PackedStringArray, index: int) -> Vector3:
+	return Vector3(float(words[index]), float(words[index + 1]), -float(words[index + 2]))

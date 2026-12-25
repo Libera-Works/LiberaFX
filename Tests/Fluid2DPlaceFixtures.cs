@@ -1,0 +1,124 @@
+using System.Globalization;
+using System.IO;
+using System.Text;
+using System.Text.Json;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Gpu;
+using LiberaFx.Services.Samples;
+using LiberaFx.ViewModels.Graph;
+using LiberaFx.Converter.Cpu;
+using LiberaFx.Converter.Gpu;
+using LiberaFx.Models.Commands;
+
+namespace LiberaFx.Tests;
+
+/// <summary>
+/// place-*.lfxp and place.txt: where the plane of a Fluid 2D stands, and which way round. Water at rest under a Transform that
+/// moves, turns and scales it, so that every point of the plane is known to be water or not. The three engines play the same list
+/// and look at the same points: Unreal Libera.Runtime.Spawnable.Fluid2DPlace, Unity LiberaFluid2DPlaceVerification, Godot
+/// fluid_2d_place_smoke. Lines of place.txt, all in effect space (X right, Y up, Z forward, metres):
+/// camera (eye, look, vertical field of view in degrees), play (file, frames of 1/60 s; the camera has nothing else to see),
+/// picture (its name), wet and dry (a point that shows water or the black background), moved (a point, then three others: the
+/// picture has changed since the one before it, and nearest to the first).
+/// </summary>
+internal static class Fluid2DPlaceFixtures
+{
+    private const double Width = 2, Height = 1, Pool = .35, Depth = .25;
+    private static readonly double[] Position = [.5, .4, .3], Rotation = [20, 25, 15], Scale = [1.3, .8, 1.1];
+
+    public static void Write(string directory)
+    {
+        var lines = new StringBuilder("camera -1.5 2.6 -4 0.5 0.4 0.3 40\n");
+        void Point(string kind, bool flat, params (double U, double V)[] places)
+        {
+            lines.Append(kind);
+            foreach (var (u, v) in places)
+                foreach (var value in Place(flat, u, v)) lines.Append(' ').Append(value.ToString("0.#####", CultureInfo.InvariantCulture));
+            lines.Append('\n');
+        }
+
+        // Side-view water fills the lower third: this shows the place, the size and which way is up.
+        Save("place-water", new() { Model = Fluid2DModel.FreeSurface, SourceEnabled = false, InitialWaterDepth = (float)Pool });
+        lines.Append("play place-water.lfxp 10\npicture place-water\n");
+        foreach (var u in new[] { .05, .5, .95 })
+        {
+            Point("wet", false, (u, .1));
+            Point("dry", false, (u, .6));
+            Point("dry", false, (u, .95));
+            Point("dry", false, (u, -.12));
+        }
+        Point("dry", false, (-.08, .1));
+        Point("dry", false, (1.08, .1));
+
+        // Top-down water lies in the x-z plane and covers all of it; a source near one corner shows which corner.
+        Save("place-flat", new() { Model = Fluid2DModel.ShallowWater, SourceEnabled = false, InitialWaterDepth = (float)Depth });
+        lines.Append("play place-flat.lfxp 6\npicture place-flat\n");
+        foreach (var u in new[] { .05, .5, .95 })
+        {
+            Point("wet", true, (u, .06));
+            Point("wet", true, (u, .94));
+            Point("dry", true, (u, -.12));
+            Point("dry", true, (u, 1.12));
+        }
+        Point("dry", true, (-.08, .5));
+        Point("dry", true, (1.08, .5));
+        Save("place-flat-source", new()
+        {
+            Model = Fluid2DModel.ShallowWater, InitialWaterDepth = (float)Depth,
+            SourceEnabled = true, SourceX = .25f, SourceY = .25f, SourceRadius = .12f, SourceDensity = 1
+        });
+        lines.Append("play place-flat-source.lfxp 6\npicture place-flat-source\n");
+        Point("moved", true, (.25, .25), (.75, .25), (.25, .75), (.75, .75));
+        // Two samples for the comparison of the engines' pictures: a plane that stands and one that lies.
+        foreach (var (sample, frames, camera) in new[] { ("FluidSmoke", 150, "-1.8 1.2 -3.2 0 0 0 45"), ("FluidShallowWater", 60, "-7 6 -11 0 0 0 50") })
+        {
+            File.WriteAllBytes(Path.Combine(directory, sample + ".lfxp"),
+                SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleSamples.Create(sample))));
+            lines.Append($"camera {camera}\nplay {sample}.lfxp {frames}\npicture {sample}\n");
+        }
+        File.WriteAllText(Path.Combine(directory, "place.txt"), lines.ToString());
+
+        void Save(string name, Fluid2DSettings water)
+        {
+            var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+            var (fluidGraph, fluid) = LocalFieldTestGraphs.AddFluid(graph);
+            GpuParticleEditorService.Apply(fluidGraph, fluid.Id, [new() { Action = "fluid-renderer", SizeScale = 1 }], requireValid: true);
+            GpuParticleEditorService.Apply(fluidGraph, fluid.Id, [new()
+            {
+                Action = "fluid-settings",
+                Fluid2D = water with
+                {
+                    Width = 64, Height = 32, DomainWidth = (float)Width, DomainHeight = (float)Height, PressureIterations = 64,
+                    MaximumSubsteps = 32, SourceVelocityX = 0, SourceVelocityY = 0, Buoyancy = 0, Gravity = 9.81f, MaximumWaterSpeed = 4,
+                    VelocityDissipation = 0, DensityDissipation = 0, ColorR = .1f, ColorG = .4f, ColorB = 1, ExposureCompensation = 1
+                }
+            }], requireValid: true);
+            var matrix = fluidGraph.CreateNode(new("Transform"));
+            foreach (var (id, value) in new[] { ("position", Position), ("rotation", Rotation), ("scale", Scale) })
+                fluidGraph.SetParameter(matrix, id, JsonSerializer.SerializeToElement(value));
+            if (!fluidGraph.TryConnectNodes(matrix, fluidGraph.GetNode(fluid.Id), out var error, targetPortId: "drawMatrix", sourcePortId: "value"))
+                throw new InvalidOperationException(error);
+            var snapshot = graph.CreateSnapshot() with { AutoDestroyWhenIdle = false };
+            File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"),
+                SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(snapshot))));
+        }
+    }
+
+    /// <summary>A place of the plane (0 to 1 both ways) in effect space: the matrix of the node Transform (makeTransform in Core).</summary>
+    private static double[] Place(bool flat, double u, double v)
+    {
+        var x = (u - .5) * Width;
+        var second = (v - .5) * Height;
+        var point = flat ? new[] { x, 0, second } : [x, second, 0];
+        var (sr, cr) = Math.SinCos(Rotation[0] * Math.PI / 180);
+        var (sp, cp) = Math.SinCos(Rotation[1] * Math.PI / 180);
+        var (sy, cy) = Math.SinCos(Rotation[2] * Math.PI / 180);
+        double[][] rows =
+        [
+            [cy * cp, cy * sp * sr - sy * cr, -cy * sp * cr - sy * sr],
+            [sy * cp, sy * sp * sr + cy * cr, -sy * sp * cr + cy * sr],
+            [sp, -cp * sr, cp * cr]
+        ];
+        return rows.Select((row, axis) => Position[axis] + row.Select((value, column) => value * Scale[column] * point[column]).Sum()).ToArray();
+    }
+}
