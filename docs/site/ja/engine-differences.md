@@ -63,7 +63,7 @@ title: エンジンごとの違い
 | [頂点アニメーション](vertex-animation.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |
 | [CPU のリボン](ribbon-renderer.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |
 | [CPU のメタボール](render-graph.md) | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ✓ |
-| [GPU パーティクル](gpu-particles.md) | ✓ | ? | ✗\* (1) | ✓ | ✓ | ✓ | ✓ | ✗ |
+| [GPU Particle](gpu-particles.md) | ✓ | ? | ✗\* (1) | ✓ | ✓ | ✓ | ✓ | ✗ |
 | [GPU のメタボールやリボンに付けた Engine Material](engine-integration.md#engine-materials) | ✓ | ? | ✗\* (1) | ? | ✓ | △ (2) | △ (2) | ✗\* |
 | [流体](fluid.md) | △ (3) | ? | ✗\* (1) | ? | ✓ | ✓ | ✓ | ✗ |
 | [変化しない Procedural Texture](procedural-resources.md) | ✓ | ? | ? | ✓\* | ✓ | ✓ | ✓ | ✓ (4) |
