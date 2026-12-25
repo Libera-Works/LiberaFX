@@ -150,7 +150,7 @@ auto PackageRenderRenderer::materialReadsLodFade(const CpuParticleDraw& draw, co
     if (!draw.sort.levels.table || draw.sort.levels.entry < 0 || renderable.renderTarget || renderable.layer) return false;
     return lod_fade_material::reads(renderable.drawMaterial.is_valid() ? renderable.drawMaterial
             : godot::Ref<godot::Material>(renderable.spriteMaterial)) ||
-        (draw.model && draw.proceduralModel.empty() && lod_fade_material::reads(renderable.modelMesh));
+        (draw.model && draw.proceduralModel.empty() && draw.proceduralMaterial.empty() && lod_fade_material::reads(renderable.modelMesh));
 }
 
 auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const SpawnableScope& scope,
@@ -480,7 +480,25 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
         server->multimesh_set_mesh(renderable.multiMesh.get(), mesh->get_rid());
         server->instance_geometry_set_material_override(renderable.instance.get(), renderable.drawMaterial->get_rid());
     }
-    if (draw.model && !draw.proceduralModel.empty() && !draw.proceduralMaterial.empty() &&
+    // #380: an engine's mesh, drawn with the Procedural Material on every surface.
+    if (draw.proceduralOnEngineModel() && renderable.drawMaterial.is_null())
+    {
+        auto blend = procedural_adapter::Blend::Alpha;
+        auto doubleSided = true;
+        auto lodFade = false;
+        if (!procedural_ || !procedural_->resolveMaterialFormat(containerPtr, scope.instanceId, draw.proceduralMaterial, blend, doubleSided, &lodFade))
+            return Result::InvalidBinary;
+        if (renderable.spriteMaterial.is_null()) // else a view's copy with the first one's (#300)
+        {
+            renderable.spriteMaterial.instantiate();
+            renderable.spriteMaterial->set_shader(sprites::proceduralModelShader(surface::inView(blend, draw.sort.viewLayer, draw.target.adds), doubleSided, lodFade,
+                renderable.parameters != nullptr, false));
+            draw_order::prioritize(renderable.spriteMaterial, draw.sort);
+        }
+        renderable.drawMaterial = renderable.spriteMaterial;
+        godot::RenderingServer::get_singleton()->instance_geometry_set_material_override(renderable.instance.get(), renderable.drawMaterial->get_rid());
+    }
+    if (draw.model && !draw.proceduralMaterial.empty() &&
         !procedural_->bindMaterial(containerPtr, scope.instanceId, draw.proceduralMaterial, renderable.spriteMaterial))
     {
         return Result::InvalidBinary;
@@ -662,7 +680,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
         const auto toDraw = godot::Transform3D(godot::Basis(), placement.shift) * evalInverse;
         const auto effectToInstance = godot::Transform3D(placement.instance.basis, godot::Vector3()) * toDraw;
         // #265: a batched draw hands its particle values to the batch (one texture for every member) instead.
-        if (!draw.proceduralMaterial.empty() && renderable.spriteMaterial.is_valid() && !batchDrawsCpuSprite(draw, renderable))
+        if (!draw.model && !draw.proceduralMaterial.empty() && renderable.spriteMaterial.is_valid() && !batchDrawsCpuSprite(draw, renderable))
             uploadCpuSpriteMaterialValues(draw, renderable, sourceCount, count, extraCount, extraLayout.width, extraLayout.height);
         // #285 stage 2: a model's host mesh axes in effect space (the inverse basis, units included), as the CPU path
         // below takes them: row k holds the k-th effect component of host axes X, Y and Z.

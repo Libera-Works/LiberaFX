@@ -3525,6 +3525,39 @@
       "args": [],
       "timeoutSeconds": 120
     },
+    "engine_model_smoke": {
+      "$comment": "#380: a Procedural Material on an Engine Model of two surfaces: its UV the right way up, no vertex colour, the particle's values, on the GPU chain and with CPU instances.",
+      "files": [
+        {
+          "from": "material-parameters/engine-cpu-uv.lfxp",
+          "to": "engine-cpu-uv.lfxp"
+        },
+        {
+          "from": "material-parameters/engine-direct-uv.lfxp",
+          "to": "engine-direct-uv.lfxp"
+        },
+        {
+          "from": "material-parameters/engine-cpu-values.lfxp",
+          "to": "engine-cpu-values.lfxp"
+        }
+      ],
+      "repoFiles": [
+        {
+          "from": "Plugins/Godot/Tests/material_parameter_smoke.gd",
+          "to": "material_parameter_smoke.gd"
+        }
+      ],
+      "renderers": [
+        "forward_plus",
+        "mobile",
+        "gl_compatibility"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 120,
+      "testHooks": true
+    },
     "material_parameter_smoke": {
       "$comment": "#300: four effects of one template per renderer draw with one material whose shader reads named parameters (text shader and the Libera Parameter node); every particle shows its own values and the defaults; unknown parameters are refused by name, materials that show none are said once, plain effects use nothing.",
       "files": [

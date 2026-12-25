@@ -31,8 +31,9 @@ public static class ParticleModelPayload
     /// <param name="draw">The node holding the model: an Engine Model (CPU / Direct Model Renderer) or the GPU Model Renderer.</param>
     /// <param name="rendererId">The renderer the payload belongs to (defaults to <paramref name="draw"/>).</param>
     /// <param name="flatIncoming">Graph wires into the model node: its dynamic material parameters read their sources.</param>
+    /// <param name="ownMaterials">False: a Procedural Material draws every slot, so the model's own materials are left out (#380).</param>
     public static object Create(GraphNodeSnapshot draw, IRenderResourceBindingContext? resources, IReadOnlyList<Guid> scope,
-        Guid? rendererId = null, ILookup<Guid, GraphConnectionSnapshot>? flatIncoming = null)
+        Guid? rendererId = null, ILookup<Guid, GraphConnectionSnapshot>? flatIncoming = null, bool ownMaterials = true)
     {
         var definition = RenderNodeSchema.Effective(GraphNodeDefinition.All.Single(item => item.Kind == draw.Kind), draw.Parameters);
         JsonElement Parameter(string id)
@@ -49,6 +50,9 @@ public static class ParticleModelPayload
         var slots = RenderNodeSchema.ReadMaterials(definition, draw.Parameters);
         resources?.ValidateRenderNode(draw.Id, entries.Select(entry => (entry.Id, entry.Kind, entry.Slot)), scope,
             slots.Select(slot => slot.Slot).ToArray());
+        if (!ownMaterials)
+            return new { nodeId = rendererId ?? draw.Id, kind = "model", assetPath = path, materials = Array.Empty<object>(),
+                inputs = Placement(), textures = Array.Empty<object>(), billboard = false };
         var mapped = entries.ToDictionary(entry => entry.Id, entry =>
             resources?.ResolveParameter(draw.Id, entry.Id, entry.Slot, entry.Kind, scope));
         var textures = entries.Where(entry => entry.Kind == "texture").Select(entry => new

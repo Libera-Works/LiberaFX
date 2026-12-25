@@ -40,7 +40,7 @@ Shader "Libera/Procedural"
             {
                 Pixel output; output.position = TransformObjectToHClip(input.position.xyz);
                 output.view = TransformWorldToView(TransformObjectToWorld(input.position.xyz)); output.normal = LiberaViewNormal(input.normal);
-                output.uv = input.uv; output.color = input.color * _Color * LiberaDrawColor(input.liberaRow);
+                output.uv = LiberaMeshUv(input.uv); output.color = LiberaMeshColor(input.color) * _Color * LiberaDrawColor(input.liberaRow);
                 output.row = LiberaDrawRow(input.segment.x, input.liberaRow); output.place = input.segment.y; return output;
             }
             half4 frag(Pixel input) : SV_Target
@@ -120,7 +120,7 @@ Shader "Libera/Procedural"
             {
                 Pixel output; output.position = TransformObjectToHClip(input.position.xyz);
                 output.view = output.normal = float3(0, 0, 0);
-                output.uv = input.uv; output.color = input.color * _Color * LiberaDrawColor(input.liberaRow);
+                output.uv = LiberaMeshUv(input.uv); output.color = LiberaMeshColor(input.color) * _Color * LiberaDrawColor(input.liberaRow);
                 output.row = LiberaDrawRow(input.segment.x, input.liberaRow); output.place = input.segment.y; return output;
             }
             half4 frag(Pixel input) : SV_Target
@@ -159,7 +159,7 @@ Shader "Libera/Procedural"
             {
                 Pixel output; output.position=UnityObjectToClipPos(input.position);
                 output.view=UnityObjectToViewPos(input.position); output.normal=LiberaViewNormal(input.normal);
-                output.uv = input.uv; output.color = input.color * _Color * LiberaDrawColor(input.liberaRow);
+                output.uv = LiberaMeshUv(input.uv); output.color = LiberaMeshColor(input.color) * _Color * LiberaDrawColor(input.liberaRow);
                 output.row = LiberaDrawRow(input.segment.x, input.liberaRow); output.place = input.segment.y; return output;
             }
             half4 frag(Pixel input) : SV_Target

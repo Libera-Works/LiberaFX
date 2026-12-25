@@ -61,6 +61,7 @@ namespace LiberaFx.Unity.Editor
             internal World world;  // #375 the world ports (LiberaWorldPortCases.cs)
             internal bool uv;      // #375 what a UV shows on an engine's mesh and on a ribbon (LiberaUvCases.cs)
             internal bool live;    // #380 a Procedural Model that changes while it plays (LiberaLiveShapeCases.cs)
+            internal bool square, noUv; // #380 a Procedural Material on an Engine Model (LiberaEngineModelCases.cs)
             internal bool tower;   // #192 a Procedural Model that starts from the engine's cube (LiberaModelShapeCases.cs)
             internal bool space;   // #403 the place in the model (LiberaModelSpaceCases.cs)
             internal bool graph;   // with a Shader Graph of its two sub graphs
@@ -98,7 +99,7 @@ namespace LiberaFx.Unity.Editor
             new Case { name = "URP sub graph, Glow", package = "parameters-cpu-model", shader = "Glow", route = "expanded", pick = "studio.params/Glow" },
             new Case { name = "URP sub graph, ParticleTime", package = "parameters-cpu-model", shader = "Time", route = "expanded", pick = "libera.params/ParticleTime" },
             new Case { name = "URP sub graph, a name the list lacks", package = "parameters-cpu-model", shader = "Gone", route = "expanded", pick = "studio.params/Gone" }
-        }.Concat(SpaceGraphCases()).Concat(WorldCases()).Concat(LiveCases()).Concat(TowerCases()).Concat(UvCases()).Concat(SpaceCases()).Concat(RibbonCases()).Concat(SurfaceCases()).ToArray();
+        }.Concat(SpaceGraphCases()).Concat(WorldCases()).Concat(LiveCases()).Concat(TowerCases()).Concat(EngineModelCases()).Concat(UvCases()).Concat(SpaceCases()).Concat(RibbonCases()).Concat(SurfaceCases()).ToArray();
 
         static LiberaMaterialParameterVerification() => EditorApplication.playModeStateChanged += Changed;
 
@@ -426,6 +427,11 @@ ENDCG } } }
                 BeginLive(item);
                 return;
             }
+            if (item.square)
+            {
+                BeginSquare(item);
+                return;
+            }
             if (item.tower)
             {
                 BeginTower(item);
@@ -490,6 +496,12 @@ ENDCG } } }
                 Pixels(item, 0, (at, color) => Near(color, 1, 1, 1));
                 return;
             }
+            if (item.square && !item.values)
+            {
+                VerifySquare(item);
+                return;
+            }
+            if (item.square) VerifySquareRoute(item);
             if (item.values)
             {
                 var randoms = new HashSet<int>();

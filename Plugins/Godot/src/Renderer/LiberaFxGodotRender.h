@@ -191,6 +191,7 @@ private:
         bool model = false;
         Draw modelDraw;
         auto engineMaterialOnProcedural() const -> bool { return !proceduralModel.empty() && !modelDraw.materials.empty(); }
+        auto proceduralOnEngineModel() const -> bool { return model && proceduralModel.empty() && !proceduralMaterial.empty(); } // #380
         // A metaball renderer surfaces particles as a fused Marching Cubes ArrayMesh, drawn with
         // material (Default = lit vertex colour, an Engine Material or a Procedural Material) and the
         // Fluid 2D outputs bound to its Engine Material (generatedTextures, by this renderer's node id).

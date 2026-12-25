@@ -25,6 +25,7 @@ namespace LiberaFx.Tests;
 //                                              the particles' must look like world-{cpu,gpu}-model
 //   shape-live-{cpu,direct,gpu}.lfxp           that box while it changes (MaterialParameterFixtures.LiveShapes.cs, #380)
 //   shape-model-{cpu,direct,gpu}.lfxp          copies of the engine's own cube, twisted (MaterialParameterFixtures.ModelShapes.cs, #192)
+//   engine-*.lfxp                              a Procedural Material on an Engine Model (MaterialParameterFixtures.EngineModels.cs, #380)
 //   color-{cpu,gpu}-{sprite,model}.lfxp        a Procedural Material whose colour is its Particle Color, on red particles that
 //                                              the Render Graph draws white: white where the node gives the draw's colour after
 //                                              the Render Graph (the rule), red where it gives the particle's own
@@ -90,6 +91,7 @@ internal static partial class MaterialParameterFixtures
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ShapeGraph(renderer, WorldPorts))));
         WriteLiveShapes(directory);
         WriteModelShapes(directory);
+        WriteEngineModels(directory);
         foreach (var renderer in Renderers.Concat(["cpu-metaball", "gpu-metaball"]))
             File.WriteAllBytes(Path.Combine(directory, $"color-{renderer}.lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleColorGraph(renderer))));
@@ -534,8 +536,8 @@ internal static partial class MaterialParameterFixtures
             Require(Of(RendererGraph(side + "-model", link, Link(link, "Age", 0))) == "ParticleTime", side + " model: a link to Age");
             Require(Of(RendererGraph(side + "-model", link, Link(link, side == "cpu" ? ParticleAttributeFixtures.Pin(Custom) : GpuAttribute(Look), 0))) == "FlipbookCurrent", side + " model: a link to a custom value");
         }
-        // No engine draws a Procedural Material on an Engine Model: refused here, not when a game loads the effect (#375).
-        var pair = RendererGraph("cpu-model", color);
+        // #380: a GPU Model Renderer does not take a Procedural Material on an Engine Model yet: refused here, not when a game loads the effect.
+        var pair = RendererGraph("gpu-model", color);
         Refused(MaterialParameterList.Current, pair with { Nodes = pair.Nodes.Select(node => node.Kind != Definition("ProceduralModel").Kind ? node
             : Node("EngineModel", Parameter("assetPath", "string", DirectDrawTests.Cube)) with { Id = node.Id }).ToArray() }, "an Engine Model takes an Engine Material");
         // #380: an Engine Material on a Procedural Model draws, with its parameters; the model has one slot.
@@ -551,6 +553,7 @@ internal static partial class MaterialParameterFixtures
             Require(entry.GetProperty("materialParameters").GetArrayLength() > 0, renderer + ": the material's parameters are passed");
             Refused(MaterialParameterList.Current, ShapeGraph(renderer, "", slot: 1), "has one material slot");
         }
+        EngineModelEntries();
         LiveShapeEntries();
         ModelShapeEntries();
         // #225: a GPU renderer's link names an attribute; an older preview's number is refused with the script that converts it.

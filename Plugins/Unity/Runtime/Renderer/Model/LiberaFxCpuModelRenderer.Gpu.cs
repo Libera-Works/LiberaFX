@@ -162,7 +162,7 @@ namespace LiberaFx.Unity
             gpuStates = new LiberaFxDrawPropertyState[slots];
             for (var slot = 0; slot < slots; ++slot)
             {
-                var state = new LiberaFxDrawPropertyState(5 + model.inputs.Length + model.textures.Length + generatedTextures.Length);
+                var state = new LiberaFxDrawPropertyState(6 + model.inputs.Length + model.textures.Length + generatedTextures.Length);
                 foreach (var texture in model.textures)
                     if (texture.slot == slot) state.SetTexture(Shader.PropertyToID(texture.name), texture.texture);
                 for (var i = 0; i < generatedTextures.Length; ++i)
@@ -177,6 +177,7 @@ namespace LiberaFx.Unity
                     if (parameter.kind == "scalar") state.SetFloat(id, lanes.Length > 0 ? ToFloat(lanes[0]) : 0);
                     else state.SetVector(id, new Vector4(Lane(lanes, 0), Lane(lanes, 1), Lane(lanes, 2), Lane(lanes, 3)));
                 }
+                if (onEngineModel) state.SetFloat(EngineModelId, 1);
                 var submission = new LiberaFxRenderSubmission(state, statistics)
                     { owner = parent, useMeshRendererLighting = true, sort = definition.sort };
                 submission.Configure(gpuMesh, materials[slot], slot, parent.gameObject.layer, statistics);

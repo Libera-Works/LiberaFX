@@ -81,6 +81,7 @@ void fragment() { ALBEDO = pair ? 0.5 + shown * vec3(1.0, 1.0, -1.0) / 8.0 : arr
 var failures := 0
 var camera: Camera3D
 var compatibility := false
+var extra_meshes := {} # bound beside the cube, by identity
 
 
 func _initialize() -> void:
@@ -113,7 +114,13 @@ func run() -> void:
 	camera.size = 5.6
 	camera.position = Vector3(0, 2, 10)
 	camera.make_current()
+	await cases()
+	if failures == 0:
+		print("MATERIAL_PARAMETER_SMOKE_PASS")
+	quit(0 if failures == 0 else 1)
 
+
+func cases() -> void: # engine_model_smoke.gd has its own
 	var shader := Shader.new()
 	shader.code = SHADER
 	var material := ShaderMaterial.new()
@@ -210,9 +217,6 @@ func run() -> void:
 	await not_an_effect(material)
 	await unknown_choice()
 	await refused(material)
-	if failures == 0:
-		print("MATERIAL_PARAMETER_SMOKE_PASS")
-	quit(0 if failures == 0 else 1)
 
 
 # A global switch of the extension.
@@ -236,6 +240,8 @@ func start(package: String, material: Material, count := 4, cube_size := 0.4, te
 		var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 		holder.add_child(player)
 		player.set_mesh_binding(CUBE, cube)
+		for identity in extra_meshes:
+			player.set_mesh_binding(identity, extra_meshes[identity])
 		player.set_material_binding(MATERIAL, material)
 		if texture:
 			player.set_texture_binding(TEXTURE, texture)
@@ -546,9 +552,11 @@ func world_pixels(image: Image) -> Vector2i:
 
 # #337: a Procedural Material that shows (normalized age, random, a link to Custom 0 = 0.5) of its particle: the age is the
 # height over the effect / 4, and a model shows what a sprite shows.
-func particle_values(renderer: String, how: String) -> void:
-	var what := "values-" + renderer + how
-	var players: Array = await start("values-" + renderer, StandardMaterial3D.new())
+func particle_values(renderer: String, how: String, kind := "values-", model: Mesh = null) -> void:
+	var what := kind + renderer + how
+	extra_meshes = {"/Game/LiberaTests/SM_TwoSlots": model} if model else {}
+	var players: Array = await start(kind + renderer, StandardMaterial3D.new())
+	extra_meshes = {}
 	if players.is_empty():
 		return
 	await step(players, 165)

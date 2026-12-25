@@ -25,6 +25,7 @@
 #include "LiberaProjectShaders.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
+#include "LiberaMaterialParameterScene.h"
 #include "LiberaTestCapture.h"
 #include "LiberaTestSkip.h"
 #include "MaterialShared.h"
@@ -179,15 +180,6 @@ int32 ProceduralTextures()
     return count;
 }
 
-struct FShown
-{
-    TArray<FFloat16Color> Pixels;
-    int32 CustomDataFloats = 0, Batches = 0, Members = 0, Materials = 0;
-    uint64 ParameterDispatches = 0;
-    int32 Textures = 0; // made by the effects for evaluated procedural textures (FLiberaProceduralGpu)
-    FMatrix HostToEffect = FMatrix::Identity;
-};
-
 // Four effects of one package at different places, seen from the front after 2.75 s (three particles each). Host units are
 // the default Unreal basis; the camera looks along +X at the effects' plane.
 const FVector kLbPlaces[kLbEffects]{{0, -300, 0}, {0, -100, 40}, {0, 120, -30}, {0, 310, 20}};
@@ -284,19 +276,8 @@ UMaterial* UvMaterial()
     return material;
 }
 
-// How the effects stand, and what sees them (#375).
-struct FPose
-{
-    FRotator Turn = FRotator::ZeroRotator;
-    double Scale = 1;
-    bool bMarkerOnly = false; // the camera has the second effect's marker and none of the particles
-    bool bPair = false; // the picture of all three engines: 8 m around (0, 3 m), the effects two metres apart
-    UTexture2D* Texture = nullptr; // #380 the material's own texture; with it the effects of the picture stand upright
-    bool bUpright = false; // #192 the same without a texture
-};
-
 bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* material, const TCHAR* name, FShown& shown,
-    TFunction<void(UWorld*)> stage = {}, int32 frames = 165, bool ownOrigin = false, const FPose& pose = {})
+    TFunction<void(UWorld*)> stage, int32 frames, bool ownOrigin, const FPose& pose)
 {
     auto bytes = TArray<uint8>{};
     auto package = TStrongObjectPtr<ULiberaSpawnableAsset>(NewObject<ULiberaSpawnableAsset>());
@@ -343,6 +324,7 @@ bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* ma
         if (!ownOrigin) effect->SetEffectOrigin(FVector::ZeroVector);
         effect->EffectCameraOverride = camera;
         effect->AssetBindings.Add({kLbMaterial, material});
+        if (pose.Model) effect->AssetBindings.Add({TEXT("/Game/LiberaTests/SM_TwoSlots"), pose.Model});
         if (pose.Texture) effect->AssetBindings.Add({TEXT("/Game/LiberaTests/T_Blue"), pose.Texture});
         actor->AddInstanceComponent(effect);
         effect->RegisterComponent();

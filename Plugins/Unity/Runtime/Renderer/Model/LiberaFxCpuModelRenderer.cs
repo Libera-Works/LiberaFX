@@ -33,11 +33,12 @@ namespace LiberaFx.Unity
         private readonly LiberaFxProceduralResource pixelMaterial;
         private readonly LiberaFxVertexAnimation movement; // #351: the model is a Vertex Animation (LiberaFxCpuModelRenderer.Movement.cs)
         private Material ownedMaterial;
+        private readonly bool onEngineModel; // #380: the Procedural Material draws an imported mesh
         // #300: the draw passes parameters, or a material asks for the colour (the mark); the CPU path's rows, one per drawn particle.
         private bool readsParameters;
         private LiberaFxParameterRows parameterRows;
         internal IReadOnlyList<Material> Materials => materials ?? Array.Empty<Material>();
-        private static readonly int ColorId = Shader.PropertyToID("_Color");
+        private static readonly int ColorId = Shader.PropertyToID("_Color"), EngineModelId = Shader.PropertyToID("_LiberaEngineModel");
         private bool disposed;
 
         internal LiberaFxCpuModelRenderer(Transform parent, LiberaFxPreparedCpuParticleRenderer definition,
@@ -58,19 +59,21 @@ namespace LiberaFx.Unity
                 mesh = producer.mesh;
                 movement = producer.Movement;
                 if (producer.Empty) waitingModel = producer;
-                if (materials == null || materials.Length == 0 || !materials[0])
+            }
+            if (definition.proceduralModel != null ? materials == null || materials.Length == 0 || !materials[0] : definition.proceduralMaterial != null)
+            {
+                var shader = Resources.Load<Shader>("LiberaProcedural");
+                if (!shader || !shader.isSupported) throw new InvalidOperationException("Procedural draw shader is unavailable.");
+                if (definition.proceduralMaterial != null)
                 {
-                    var shader = Resources.Load<Shader>("LiberaProcedural");
-                    if (!shader || !shader.isSupported) throw new InvalidOperationException("Procedural draw shader is unavailable.");
-                    if (definition.proceduralMaterial != null)
-                    {
-                        if (!proceduralResources.TryGetValue(definition.proceduralMaterial, out pixelMaterial) ||
-                            pixelMaterial.definition.kind != "ProceduralMaterial")
-                            throw new InvalidOperationException("CPU model procedural material is outside this resource scope.");
-                    }
-                    ownedMaterial = LiberaFxSharedMaterials.Procedural(shader, pixelMaterial); // #300
-                    materials = new[] { ownedMaterial };
+                    if (proceduralResources == null || !proceduralResources.TryGetValue(definition.proceduralMaterial, out pixelMaterial) ||
+                        pixelMaterial.definition.kind != "ProceduralMaterial")
+                        throw new InvalidOperationException("CPU model procedural material is outside this resource scope.");
                 }
+                ownedMaterial = LiberaFxSharedMaterials.Procedural(shader, pixelMaterial); // #300
+                onEngineModel = definition.proceduralModel == null;
+                materials = new Material[onEngineModel ? mesh.subMeshCount : 1]; // #380: every slot of an Engine Model
+                Array.Fill(materials, ownedMaterial);
             }
             generatedTextures = new Texture[definition.generatedTextures.Length];
             for (var i = 0; i < generatedTextures.Length; ++i)
@@ -86,7 +89,8 @@ namespace LiberaFx.Unity
             zSlot = renderGraph.Require("zAxis", 3);
             scaleSlot = renderGraph.Require("scale", 3);
             colorSlot = renderGraph.Require("color", 4);
-            readsParameters = definition.materialParameters != null || LiberaFxMaterialParameters.Marked(materials); // #300
+            readsParameters = definition.materialParameters != null || LiberaFxMaterialParameters.Marked(materials) || // #300
+                onEngineModel && definition.cpuSpriteGpu != null; // #380: the colour of a copy on the GPU chain is in the rows
             LiberaFxMaterialParameters.WarnUnread(definition.materialParameters, materials, "Model " + definition.nodeId);
             CreateGpuRoute(); // #285 stage 2
         }
@@ -247,7 +251,7 @@ namespace LiberaFx.Unity
                 var slotStates = new LiberaFxDrawPropertyState[slots];
                 for (var slot = 0; slot < slots; ++slot)
                 {
-                    var state = new LiberaFxDrawPropertyState(6 + model.inputs.Length + model.textures.Length + generatedTextures.Length);
+                    var state = new LiberaFxDrawPropertyState(7 + model.inputs.Length + model.textures.Length + generatedTextures.Length);
                     foreach (var texture in model.textures)
                         if (texture.slot == slot) state.SetTexture(Shader.PropertyToID(texture.name), texture.texture);
                     for (var i = 0; i < generatedTextures.Length; ++i)
@@ -262,6 +266,7 @@ namespace LiberaFx.Unity
                         if (parameter.kind == "scalar") state.SetFloat(id, lanes.Length > 0 ? ToFloat(lanes[0]) : 0);
                         else state.SetVector(id, new Vector4(Lane(lanes, 0), Lane(lanes, 1), Lane(lanes, 2), Lane(lanes, 3)));
                     }
+                    if (onEngineModel) state.SetFloat(EngineModelId, 1);
                     var submission = new LiberaFxRenderSubmission(state, statistics)
                         { owner = parent, useMeshRendererLighting = true, sort = definition.sort };
                     submission.Configure(mesh, materials[slot], slot, parent.gameObject.layer, statistics);

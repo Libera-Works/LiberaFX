@@ -141,7 +141,7 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
                     const auto bound = model.materials.find(slot);
                     reads |= material_parameters::reads(bound != model.materials.end() ? bound->second : mesh->surface_get_material(slot));
                 }
-                material_parameters::noteUnread(particle.proceduralModel.empty() || particle.engineMaterialOnProcedural() ? described.materialParameters
+                material_parameters::noteUnread((particle.proceduralModel.empty() && !particle.proceduralOnEngineModel()) || particle.engineMaterialOnProcedural() ? described.materialParameters
                         : material_parameters::withoutOwn(described.materialParameters), reads,
                     described.model ? described.model->assetPath : described.material,
                     described.model ? described.model->materials : described.materials, unmerged);
@@ -247,8 +247,12 @@ auto PackageRenderRenderer::readCpuModel(const draw::Draw& described, const Mesh
         draw.modelDraw.nodeId = described.nodeId;
         return readModelMaterials(*described.model, 1, {}, textureBindings, materialBindings, generated, draw.modelDraw);
     }
-    if (described.proceduralMaterial) return Result::UnsupportedBinary; // A Procedural Material colours Procedural Models only.
     if (!described.model) return Result::InvalidBinary;
+    if (described.proceduralMaterial) // #380: on every surface of the engine's mesh, in place of its own materials
+    {
+        if (!described.model->materials.empty()) return Result::InvalidBinary;
+        draw.proceduralMaterial = sprites::idText(*described.proceduralMaterial);
+    }
     // #285 stage 2: the Render Graph as a GPU program for the MultiMesh route, when Core compiled one.
     if (described.gpuRenderGraph && described.gpuRenderGraph->program)
         draw.gpuProgram = std::make_shared<const liberafx::draw::CpuSpriteGpuProgram>(*described.gpuRenderGraph);

@@ -152,7 +152,7 @@ namespace LiberaFx.Unity
                     case NativeDescriptions.DrawModel:
                         var prepared = ResolveCpuModel(description, draw, own);
                         if (prepared.cpuSpriteGpu != null && prepared.proceduralModel == null &&
-                            LiberaFxCpuModelExpansion.Unsupported(prepared.model.mesh, prepared.materialParameters != null ||
+                            LiberaFxCpuModelExpansion.Unsupported(prepared.model.mesh, prepared.materialParameters != null || prepared.proceduralMaterial != null ||
                                 LiberaFxMaterialParameters.Marked(prepared.model.materials)) ==
                             LiberaFxCpuModelExpansion.RowChannelUsed)
                             reasons.Add("Model " + draw.nodeId + ": " + LiberaFxCpuModelExpansion.RowChannelUsed + ": one draw for every particle");
@@ -289,7 +289,8 @@ namespace LiberaFx.Unity
                 inputs = Inputs(description, draw.index, NativeDescriptions.ListModelInputs),
                 generatedTextures = generated
             };
-            var model = ResolveRenderNode(node, false, proceduralModel != null);
+            var proceduralMaterial = OptionalId(info.flags, NativeDescriptions.DrawHasProceduralMaterial, info.proceduralMaterial);
+            var model = ResolveRenderNode(node, false, proceduralModel != null, proceduralMaterial != null);
             if (model.mesh == null && proceduralModel == null)
                 throw new InvalidOperationException("CPU model renderer requires a bound Unity Mesh.");
             return new LiberaFxPreparedCpuParticleRenderer
@@ -312,7 +313,7 @@ namespace LiberaFx.Unity
                 materialParameters = LiberaFxMaterialParameters.Read(description, draw.index),
                 model = model,
                 proceduralModel = proceduralModel,
-                proceduralMaterial = OptionalId(info.flags, NativeDescriptions.DrawHasProceduralMaterial, info.proceduralMaterial),
+                proceduralMaterial = proceduralMaterial,
                 generatedTextures = model.generatedTextures,
                 drawRows = draw.drawRows,
                 sort = draw.sort

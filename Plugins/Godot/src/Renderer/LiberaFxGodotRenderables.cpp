@@ -261,7 +261,9 @@ auto PackageRenderRenderer::makeCpuModelRenderable(godot::Node3D& parent,
     }
     auto mesh = found->second;
     // #300: a model with constant parameters is one mesh and material set for every effect.
-    const auto constant = hasConstantMaterials(draw.modelDraw);
+    const auto procedural = draw.proceduralOnEngineModel(); // #380: its material is made with the first update, as a Procedural Model's
+    if (procedural && first) out.spriteMaterial = first->spriteMaterial;
+    const auto constant = !procedural && hasConstantMaterials(draw.modelDraw);
     const auto key = constant ? modelKey(mesh, draw.modelDraw, draw.sort.priority) : godot::Array{};
     const auto shared = first ? first->modelMesh
         : constant ? godot::Ref<godot::Mesh>(shared_materials::find(key)) : godot::Ref<godot::Mesh>{};
@@ -269,21 +271,21 @@ auto PackageRenderRenderer::makeCpuModelRenderable(godot::Node3D& parent,
     if (first) materials.shaderMaterials = first->modelMaterials;
     auto result = Result::Ok;
     if (shared.is_valid()) mesh = shared;
-    else result = applyMaterials(mesh, draw.modelDraw, materials);
+    else if (!procedural) result = applyMaterials(mesh, draw.modelDraw, materials);
     // first or shared: its values are set already.
-    if (result == Result::Ok && shared.is_null()) result = setMaterialValues(draw.modelDraw, materials, container, instance);
+    if (result == Result::Ok && shared.is_null() && !procedural) result = setMaterialValues(draw.modelDraw, materials, container, instance);
     if (result != Result::Ok) return result;
     out.modelMaterials = materials.shaderMaterials;
     // Global Order (sort-order.md): this renderer's material copies change in place, shared ones are copied.
     auto ownedMaterials = std::vector<godot::Ref<godot::Material>>{};
     for (const auto& [slot, material] : materials.shaderMaterials) ownedMaterials.push_back(material);
-    if (shared.is_null())
+    if (shared.is_null() && !procedural)
     {
         mesh = draw_order::prioritizedMesh(mesh, draw.sort, mesh != found->second, ownedMaterials);
         if (constant) shared_materials::store(key, mesh);
     }
     out.modelMesh = mesh;
-    out.parameters = material_parameters::make(material_parameters::reads(mesh), false, draw.materialParameters);
+    out.parameters = material_parameters::make(procedural ? !draw.materialParameters.empty() : material_parameters::reads(mesh), false, draw.materialParameters);
     out.modelRadius = static_cast<double>(mesh->get_aabb().get_size().length() * 0.5f +
         mesh->get_aabb().get_center().length());
     const auto batch = makeCpuBatch(parent, mesh, out);

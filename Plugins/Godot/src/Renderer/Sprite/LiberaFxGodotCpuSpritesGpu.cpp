@@ -29,7 +29,7 @@ auto PackageRenderRenderer::cpuSpriteOnGpu(const CpuParticleDraw& draw, const Cp
         return false;
     // #285: the slot pass reads a Procedural Material's values by particle index; sorted GPU instances read them by
     // the slot they draw (libera_slots), which the slot pass does not have, so that one case stays on the CPU path.
-    if (renderable.renderTarget && !draw.proceduralMaterial.empty() && renderable.gpuSprites->sorted()) return false;
+    if (renderable.renderTarget && !draw.model && !draw.proceduralMaterial.empty() && renderable.gpuSprites->sorted()) return false;
     // Compatibility and headless runs have no RenderingDevice: the CPU path draws.
     auto* server = godot::RenderingServer::get_singleton();
     return server && server->get_rendering_device() != nullptr;
@@ -63,7 +63,7 @@ auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const Spaw
     // A Procedural Material sprite's random is its material value standard[3] (part 0's copy), as on the CPU path.
     auto& randoms = renderable.gpuSpriteRandoms; // #257: kept with the renderable, no allocation per frame
     randoms.clear();
-    if (!draw.proceduralMaterial.empty())
+    if (!draw.model && !draw.proceduralMaterial.empty())
     {
         const auto* values = reinterpret_cast<const LiberaParticleMaterialValues*>(renderable.particleMaterialBytes.ptr());
         randoms.resize(sourceCount);

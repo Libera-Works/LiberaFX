@@ -17,7 +17,9 @@ namespace LiberaFx.Unity
 
         // proceduralModel: a model card drawing a Procedural Model, so no model asset is bound; its one slot
         // may carry the card's Engine Material (else the procedural shader draws it).
-        private LiberaFxPreparedRenderNode ResolveRenderNode(LiberaFxRenderNodePayload node, bool requireTint, bool proceduralModel = false)
+        // proceduralMaterial: the procedural shader draws every slot of a model asset, whose own materials are not needed (#380).
+        private LiberaFxPreparedRenderNode ResolveRenderNode(LiberaFxRenderNodePayload node, bool requireTint, bool proceduralModel = false,
+            bool proceduralMaterial = false)
         {
             var generated = node.generatedTextures ?? Array.Empty<LiberaFxGeneratedRenderTexturePayload>();
             var generatedMain = generated.Any(binding => binding.mainTexture);
@@ -188,7 +190,7 @@ namespace LiberaFx.Unity
                 tintPropertyNames[material.slot] = binding.tintPropertyName;
                 materialBindings[material.slot] = binding;
             }
-            var requiredSlots = proceduralModel ? 0 : asset.mesh.subMeshCount;
+            var requiredSlots = proceduralModel || proceduralMaterial ? 0 : asset.mesh.subMeshCount;
             for (var slot = 0; slot < requiredSlots; ++slot)
             {
                 if (!resolvedMaterials[slot])

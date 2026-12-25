@@ -48,7 +48,19 @@ bool FLiberaSpawnableRenderState::FImpl::ReadCpuModel(const liberafx::draw::Draw
         return true;
     }
     if (description.proceduralMaterial)
-        return Fail(TEXT("A Procedural Material on an Engine Model is not supported by the Unreal runtime yet."));
+    {
+        // #380: the master that draws a Procedural Model draws the engine's mesh, on every slot. A Nanite mesh draws its fallback mesh:
+        // the instanced primitive is no Nanite one, and the master reads instance values in its vertex shader.
+        if (!description.model || !description.model->materials.empty()) return Fail(TEXT("A Model Renderer takes one material."));
+        const auto asset = Text(description.model->assetPath);
+        draw.Mesh.Reset(Resolve<UStaticMesh>(asset, ELiberaPackageResourceKind::Model, true));
+        if (!draw.Mesh.IsValid()) return Fail(TEXT("Missing StaticMesh binding: ") + asset);
+        draw.ProceduralMaterial = Guid(*description.proceduralMaterial).ToString(EGuidFormats::DigitsWithHyphens).ToLower();
+        draw.bModel = true;
+        if (!ReadProceduralModelMaster(definition, draw)) return false;
+        ConfigureCpuModelOnGpu(description, draw);
+        return true;
+    }
     if (!description.model || !ReadModel(*description.model, draw.Id, draw.ModelDraw)) return false;
     draw.bModel = true;
     draw.Mesh.Reset(draw.ModelDraw.Mesh.Get());
@@ -58,7 +70,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadCpuModel(const liberafx::draw::Draw
     return true;
 }
 
-// #342: the instanced master of a Procedural Model, with the blend and sides of its Procedural Material (CPU and GPU models).
+// #342: the instanced master of a Procedural Model or Material, with the blend and sides of its Procedural Material (CPU and GPU models).
 bool FLiberaSpawnableRenderState::FImpl::ReadProceduralModelMaster(const FDefinition& definition, FCpuParticleDraw& draw)
 {
     auto error = FString{};
@@ -95,15 +107,21 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuProceduralModel(const FInstanc
         batch.ModelFrame.Reset();
         batch.ModelMesh.Reset(mesh);
     }
-    if (!mesh || system.HasModelMaterials()) return true; // #380: its Engine Material was made with the batch
+    return !mesh || system.HasModelMaterials() || UpdateProceduralModelMaterial(instance, system, batch, 1); // #380: an Engine Material was made with the batch
+}
+
+// The instanced procedural master in the particle colour, with the renderer's Procedural Material (or white), on every slot of the mesh.
+bool FLiberaSpawnableRenderState::FImpl::UpdateProceduralModelMaterial(const FInstance& instance, const FCpuParticleDraw& system,
+    LiberaCpuParticleRendering::FBatch& batch, int32 slots)
+{
     if (batch.ModelMaterials.IsEmpty())
     {
         auto* created = UMaterialInstanceDynamic::Create(system.Material.Get(), &Owner);
         if (!created) return Fail(TEXT("Could not create a Procedural Model material."));
         created->SetTextureParameterValue(TEXT("Texture"), LiberaProceduralMaterial::WhiteTexture());
         created->SetScalarParameterValue(TEXT("ParticleValuesEnabled"), LiberaInstanceParameters::ModelValues(system.Parameters));
-        instance.Procedural->BindMovement(system.ProceduralModel, *created); // #351
-        batch.ModelMaterials = {TStrongObjectPtr<UMaterialInterface>(created)};
+        if (!system.ProceduralModel.IsEmpty()) instance.Procedural->BindMovement(system.ProceduralModel, *created); // #351
+        batch.ModelMaterials.Init(TStrongObjectPtr<UMaterialInterface>(created), slots);
     }
     if (system.ProceduralMaterial.IsEmpty()) return true;
     auto* material = CastChecked<UMaterialInstanceDynamic>(batch.ModelMaterials[0].Get());
@@ -215,8 +233,19 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
         batch.ModelRoute = TEXT("not-drawn");
         return true;
     }
-    if (system.ProceduralModel.IsEmpty()) batch.ModelMesh.Reset(system.Mesh.Get());
-    else if (!UpdateCpuProceduralModel(instance, system, batch)) return false;
+    if (!system.ProceduralModel.IsEmpty())
+    {
+        if (!UpdateCpuProceduralModel(instance, system, batch)) return false;
+    }
+    else
+    {
+        batch.ModelMesh.Reset(system.Mesh.Get());
+        if (!system.ProceduralMaterial.IsEmpty()) // #380
+        {
+            if (!instance.Procedural) return Fail(TEXT("A Procedural Material has no procedural scope."));
+            if (!UpdateProceduralModelMaterial(instance, system, batch, FMath::Max(1, system.Mesh->GetStaticMaterials().Num()))) return false;
+        }
+    }
     if (!batch.ModelMesh.IsValid())
     {
         batch.ModelRoute = TEXT("no-triangles");

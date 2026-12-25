@@ -174,9 +174,6 @@ public static partial class CpuParticleCompilation
                 var modelSource = modelEdge is not null && flatNodes.TryGetValue(modelEdge.SourceNodeId, out var source) ? source : null;
                 var proceduralModel = modelPort is null ? null : ProceduralProgramBindings.Source(system, modelPort,
                     "ProceduralModel", flatNodes, flatIncoming, emptyScopes);
-                // As a GPU Model Renderer: no engine draws the pair, and Unity would only ignore the material.
-                if (proceduralModel is null && material.Procedural is not null)
-                    throw new InvalidDataException($"Model renderer '{draw.Name}': a Procedural Material colours a Procedural Model; an Engine Model takes an Engine Material.");
                 // #380: an Engine Material on a Procedural Model draws it; the generated mesh has one slot.
                 var moving = proceduralModel is { } movingId && VertexAnimationPins.Is(flatNodes[movingId].Kind) ? flatNodes[movingId] : null; // #351
                 if (moving is not null && material.Engine is not null)
@@ -188,11 +185,12 @@ public static partial class CpuParticleCompilation
                         ? ParticleModelPayload.Create(modelSource, resources,
                             // The Engine Model sits beside the particle node, in its parent graph's scope.
                             resources?.GetInstancePath(modelSource.Id, item.Scope.Take(item.Scope.Count - 1).ToArray())
-                                ?? item.Scope.Take(item.Scope.Count - 1).ToArray(), draw.Id, flatIncoming)
+                                ?? item.Scope.Take(item.Scope.Count - 1).ToArray(), draw.Id, flatIncoming,
+                            ownMaterials: material.Procedural is null) // #380: a Procedural Material is on every slot
                         : throw new InvalidDataException($"Model renderer '{draw.Name}' needs an Engine Model or a Procedural Model on its Model pin.");
                 // #337: the particle values its Procedural Material reads, as material parameters of each instance.
                 var links = ParticleMaterialBindings.Read(draw.Parameters);
-                var passed = proceduralModel is not null && material.Procedural is { } pixels && flatNodes.TryGetValue(pixels, out var recipe)
+                var passed = material.Procedural is { } pixels && flatNodes.TryGetValue(pixels, out var recipe)
                     ? ModelParticleValues.Prepare(draw, ProceduralResourceSchema.ReadEffective(recipe), links)
                     : new ModelParticleValues.Passed(draw, []);
                 draw = VertexAnimationPins.Prepare(passed.Renderer, moving);
@@ -582,7 +580,7 @@ public static partial class CpuParticleCompilation
             throw new InvalidDataException(MetaballMaterialLinksUnsupported);
         for (var index = 0; index < descriptors.Length; ++index)
         {
-            if (descriptors[index] is CpuParticleModelDescriptor { AttributeBindings.Count: > 0, ProceduralModel: not null, ProceduralMaterial: { } pixels } model) // #337
+            if (descriptors[index] is CpuParticleModelDescriptor { AttributeBindings.Count: > 0, ProceduralMaterial: { } pixels } model) // #337
             {
                 draws![index]!["proceduralMaterial"] = JsonValue.Create(ParticleMaterialRenderCompilation.Specialize(
                     root, pixels, model.RendererId, null, model.AttributeBindings,

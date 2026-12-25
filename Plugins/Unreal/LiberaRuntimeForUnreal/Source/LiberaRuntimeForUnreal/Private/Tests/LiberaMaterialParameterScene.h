@@ -1,0 +1,45 @@
+// The scene of the material parameter tests (LiberaMaterialParameterTests.cpp), for tests in files of their own.
+#pragma once
+#if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
+#include "CoreMinimal.h"
+#include "Math/Float16Color.h"
+#include "Templates/Function.h"
+
+class FAutomationTestBase;
+class UMaterial;
+class UMaterialInterface;
+class UStaticMesh;
+class UTexture2D;
+class UWorld;
+
+namespace LiberaMaterialParameterPixels
+{
+struct FShown
+{
+    TArray<FFloat16Color> Pixels;
+    int32 CustomDataFloats = 0, Batches = 0, Members = 0, Materials = 0;
+    uint64 ParameterDispatches = 0;
+    int32 Textures = 0; // made by the effects for evaluated procedural textures (FLiberaProceduralGpu)
+    FMatrix HostToEffect = FMatrix::Identity;
+};
+
+// How the effects stand, and what sees them (#375).
+struct FPose
+{
+    FRotator Turn = FRotator::ZeroRotator;
+    double Scale = 1;
+    bool bMarkerOnly = false; // the camera has the second effect's marker and none of the particles
+    bool bPair = false; // the picture of all three engines: 8 m around (0, 3 m), the effects two metres apart
+    UTexture2D* Texture = nullptr; // #380 the material's own texture; with it the effects of the picture stand upright
+    bool bUpright = false; // #192 the same without a texture
+    UStaticMesh* Model = nullptr; // #380 the Engine Model of the engine-* packages
+};
+
+// Four effects of one package at different places, from the front.
+bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* material, const TCHAR* name, FShown& shown,
+    TFunction<void(UWorld*)> stage = {}, int32 frames = 165, bool ownOrigin = false, const FPose& pose = {});
+// The fixtures' folder; false: the test is skipped.
+bool Fixtures(FAutomationTestBase& test, FString& directory);
+UMaterial* NewMaterial();
+}
+#endif

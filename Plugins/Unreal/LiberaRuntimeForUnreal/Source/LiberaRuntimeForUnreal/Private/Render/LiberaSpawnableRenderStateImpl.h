@@ -757,6 +757,8 @@ struct FLiberaSpawnableRenderState::FImpl
     void ConfigureCpuModelOnGpu(const liberafx::draw::Draw& description, FCpuParticleDraw& draw);
     bool UpdateCpuProceduralModel(const FInstance& instance, const FCpuParticleDraw& system,
         LiberaCpuParticleRendering::FBatch& batch);
+    bool UpdateProceduralModelMaterial(const FInstance& instance, const FCpuParticleDraw& system,
+        LiberaCpuParticleRendering::FBatch& batch, int32 slots);
     bool SpawnCpuModel(const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);
     bool MakeModelMaterials(const FDraw& draw, TArray<TStrongObjectPtr<UMaterialInterface>>& materials);
     // CPU Sprite Renderer: quad instances drawn with its material (LiberaSpawnableRenderCpuSprites.cpp).
