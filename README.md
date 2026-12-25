@@ -48,11 +48,14 @@
 <h3 align="center">Hello, your new buddy.</h3>
 <p align="center">
   <a href="docs/images/ai-buddy.png">
-    <img src="docs/images/ai-buddy.png" width="1100" alt="LIBERA FX editor workspace with the AI Chat panel docked alongside the Fireworks node graph">
+    <img src="docs/images/ai-buddy.png" width="1100" alt="LIBERA FX editor with the Fireworks node graph and, beside it, the AI Chat panel with an example conversation">
   </a>
 </p>
 <p align="center">
   <sub>AI-native with built-in <strong>MCP</strong> and in-editor <strong>AI Chat</strong>—ready to inspect graphs, propose edits, and build alongside you.</sub>
+</p>
+<p align="center">
+  <sub>The picture shows a recorded example conversation, played back by a test adapter. The AI Chat panel comes with an OpenAI-compatible adapter; others are added as extensions. Claude works with the editor today through MCP, with Claude Code: see the <a href="docs/site/mcp-guide.md">MCP guide</a>.</sub>
 </p>
 
 <hr>
