@@ -21,10 +21,5 @@ public static partial class ParticleSamples
         "4. Dust（GPU）の Update：Sleeve の Influence が Heat を上げ、Carry が粒を連れていきます。つかまる強さ（grip）は粒ごとに違うので、光のそでは後ろへほどけていきます。\n" +
         "5. Ribbon material はカメラに近いと弱くなります（Camera Fade）。目の前を通るリボンが画面をおおいません。",
         GlowingLineMaterial.Create([1, .27f, .03f], soft: GlowingLineMaterial.SoftEnds.None, other: [1, .18f, .32f], near: (0, 12, .5)),
-        .3, "Sleeve", 1.5, "Fresh", "@Heat * @Heat", """
-            @Heat = max(@Heat * exp(dt * -1.1), smoothstep(0, 1, worldField("Sleeve:influence", @Position)));
-            let grip = 0.4 + 1.2 * random(@Seed, 30u);
-            @Velocity = (@Velocity + worldField("Carry:velocity", @Position) * grip * dt) * exp(dt * -1.3);
-
-            """));
+        .3, "Sleeve", 1.5, "Fresh", Squared: true, Cooling: 1.1, Gripped: true));
 }

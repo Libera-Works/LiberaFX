@@ -38,6 +38,7 @@ internal static class GpuKernelGroupTests
         VerifyProgram();
         VerifyPrecision();
         VerifyRandomNumber();
+        VerifySampleKernels();
         VerifyMistakes();
         VerifyLinked();
         VerifyEditor(null);
@@ -293,6 +294,95 @@ internal static class GpuKernelGroupTests
         Require(Lerps(2, 5) == 1 && Lerps(0, 2) == 1 && Lerps(-1, 1) == 1, "With other limits it needs one.");
         var wired = Expanded(Particle(One("RandomFloat", "min", ("max", "float", 1d)), true)).Program.Kernels.Single(kernel => kernel.Id == "update");
         Require(wired.Nodes.Any(node => node.Op == GpuOp.Lerp && node.Id.Contains(Card, StringComparison.Ordinal)), "A wire to a limit needs one too.");
+    }
+
+    // The kernels of GpuRibbonDust and GpuRibbonSleeve as text, as they were before they had Graph Groups.
+    private const string DustLook = """
+
+        let blink = 0.8 + 0.2 * sin(time * (1 + 3 * random(@Seed, 20u)) + 6.2832 * random(@Seed, 21u));
+        let cold = lerp(float3(0.13, 0.45, 1.35), float3(0.5, 0.9, 1.45), random(@Seed, 22u)) * @Brightness;
+        let hot = lerp(float3(3.4, 0.95, 0.12), float3(3, 0.5, 0.75), random(@Seed, 23u));
+        let shine = (cold * (1 - 0.6 * @Heat) + hot * HEAT) * blink;
+        @Color = float4(shine.x, shine.y, shine.z, 1);
+        @Size = float2(1, 1) * @Width * (1 + 1.1 * @Heat);
+        """, DustSpawn = """
+        let box = (float3(random(@Seed, 1u), random(@Seed, 2u), random(@Seed, 3u)) - float3(0.5, 0.5, 0.62)) * float3(40, 22, 24);
+        let spread = float3(random(@Seed, 4u) + random(@Seed, 5u), random(@Seed, 6u) + random(@Seed, 7u), random(@Seed, 8u) + random(@Seed, 9u)) - float3(1, 1, 1);
+        let beside = pointSetRead("Position", pointSetSample("Path:curve", random(@Seed, 10u))) + spread * 3.2;
+        let place = select(lessthan(random(@Seed, 11u), 0.5), box, beside);
+        @Position = place + float3(fbm(place * 0.35, 3u, 3i, 0.5), fbm(place * 0.35, 4u, 3i, 0.5), fbm(place * 0.35, 5u, 3i, 0.5)) * 6;
+        @Velocity = float3(0, 0, 0);
+        @Lifetime = 1000;
+        @Heat = 0;
+        let rare = pow(random(@Seed, 12u), 40);
+        @Width = 0.036 + 0.034 * random(@Seed, 12u) + 0.07 * rare;
+        @Brightness = 0.18 + 0.55 * random(@Seed, 13u) * random(@Seed, 13u) + 1.2 * rare;
+        """, DustStirred = """
+        let influence = worldField("Near:influence", @Position);
+        let near = influence * influence;
+        @Heat = max(@Heat * exp(dt * -0.9), smoothstep(0, 1, influence));
+        let push = worldField("Carry:velocity", @Position) * influence * 0.55 - worldField("Near:direction", @Position) * 2.2 * near;
+        @Velocity = (@Velocity + push * dt) * exp(dt * -1.3);
+
+        """, DustGripped = """
+        @Heat = max(@Heat * exp(dt * -1.1), smoothstep(0, 1, worldField("Sleeve:influence", @Position)));
+        let grip = 0.4 + 1.2 * random(@Seed, 30u);
+        @Velocity = (@Velocity + worldField("Carry:velocity", @Position) * grip * dt) * exp(dt * -1.3);
+
+        """, DustMoves = """
+        let drift = curlnoise(@Position * 0.25 + float3(0, time * 0.05, 0), 7u, 2i, 0.5) * 0.2;
+        @Position += (@Velocity + drift) * dt;
+        """;
+
+    /// <summary>The groups in the kernels of a sample cost nothing: the operators behind each written attribute are those of the text.</summary>
+    private static void VerifySampleKernels()
+    {
+        var others = new List<string>();
+        foreach (var (sample, heat, update) in new[] { (ParticleSamples.RibbonDustName, "@Heat", DustStirred), (ParticleSamples.RibbonSleeveName, "@Heat * @Heat", DustGripped) })
+        {
+            var dust = ParticleSamples.Create(sample).Nodes.Single(node => node.Kind == GpuParticleEditorService.Kind);
+            var program = Expanded(dust).Program;
+            var options = new DslLoweringOptions { AttributeDeclarations = [.. program.Attributes] };
+            var look = DustLook.Replace("HEAT", heat, StringComparison.Ordinal);
+            foreach (var before in new[] { GpuDsl.Compile(DustSpawn + look, "spawn", KernelStage.Spawn, options: options), GpuDsl.Compile(update + DustMoves + look, "update", KernelStage.Update, options: options) })
+            {
+                var after = program.Kernels.Single(kernel => kernel.Id == before.Id);
+                Require(before.Writes.Select(write => write.Attribute).Order(StringComparer.Ordinal).SequenceEqual(after.Writes.Select(write => write.Attribute).Order(StringComparer.Ordinal)), $"{sample}/{before.Id}: the same attributes are written.");
+                foreach (var write in before.Writes)
+                {
+                    var (old, now) = (Formula(before, write.Value), Formula(after, after.Writes.Single(item => item.Attribute == write.Attribute).Value));
+                    if (old == now) continue;
+                    var same = old.Zip(now).TakeWhile(pair => pair.First == pair.Second).Count();
+                    string Part(string text) => text[Math.Max(0, same - 60)..Math.Min(text.Length, same + 200)];
+                    others.Add($"{sample}/{before.Id}/{write.Attribute}: {Part(old)}\n  now {Part(now)}");
+                }
+                var (many, few) = (Operators(before), Operators(after));
+                Console.WriteLine($"{sample}/{before.Id}: {many} operators as text, {few} with groups.");
+                if (few > many) others.Add($"{sample}/{before.Id}: {few} operators with groups, {many} before.");
+            }
+        }
+        Require(others.Count == 0, "Another formula than before the groups:\n" + string.Join("\n", others));
+    }
+
+    // The operators that a write needs, without constants and reads: a group reads the time of the step for itself, which is no work.
+    private static int Operators(KernelGraph kernel)
+    {
+        var read = new HashSet<string>(StringComparer.Ordinal);
+        var waiting = new Stack<string>(kernel.Writes.Select(write => write.Value));
+        while (waiting.TryPop(out var id)) if (read.Add(id)) foreach (var input in kernel.Nodes.Single(node => node.Id == id).Inputs) waiting.Push(input);
+        return kernel.Nodes.Count(node => read.Contains(node.Id) && node.Op is not (GpuOp.Constant or GpuOp.ReadAttribute or GpuOp.ReadUniform));
+    }
+
+    // The operators behind a value as text. A vector of one number, and a vector of constants, read the same however they are made; 1 × a value is the value.
+    private static string Formula(KernelGraph kernel, string id)
+    {
+        var node = kernel.Nodes.Single(item => item.Id == id);
+        var inputs = node.Inputs.Select(input => Formula(kernel, input)).ToArray();
+        static string Numbers(IEnumerable<string> lanes) => lanes.Distinct().Count() == 1 ? lanes.First() : "(" + string.Join(" ", lanes) + ")";
+        if (node.Op == GpuOp.Constant) return Numbers(node.Value!.Select(value => ((float)value).ToString("R", System.Globalization.CultureInfo.InvariantCulture)));
+        if (node.Op == GpuOp.Compose && (inputs.Distinct().Count() == 1 || inputs.All(input => float.TryParse(input, System.Globalization.CultureInfo.InvariantCulture, out _)))) return Numbers(inputs);
+        if (node.Op == GpuOp.Mul && inputs[0] == "1") return inputs[1];
+        return $"{node.Op}[{node.Attribute}{node.Uniform}{node.Resource}{node.ComponentIndex}]({string.Join(", ", inputs)})";
     }
 
     private static void VerifyMistakes()

@@ -20,7 +20,8 @@ public static partial class ParticleSamples
 
     // What GpuRibbonDust and GpuRibbonSleeve have different: the line, the Field that says how near it is, and what the dust does there.
     // Fresh: a second, short Trail of the same heads that this Field reads; without it the Field reads the whole ribbons.
-    private sealed record RibbonDustLook(string Guide, ProceduralRecipe Line, double LineWidth, string Near, double Reach, string? Fresh, string Heat, string Update);
+    // Squared: heat shows late. Cooling: how fast it goes. Gripped: each grain holds on with its own strength, and nothing draws it in.
+    private sealed record RibbonDustLook(string Guide, ProceduralRecipe Line, double LineWidth, string Near, double Reach, string? Fresh, bool Squared, double Cooling, bool Gripped);
 
     private static GraphSnapshot RibbonDust() => RibbonDust(new(
             "GpuRibbonDust · ribbons light and stir 70,000 GPU particles\n" +
@@ -32,14 +33,7 @@ public static partial class ParticleSamples
             "2. Ribbon heads（CPU）がその上を進み、トポロジーグラフの Trail が軌跡を ◆ Ribbons として残します。\n" +
             "3. ワールドフィールド：Near は Derived Field で、いちばん近いリボンまでの近さです。Ribbon speed はその場所のリボンの速度で、Carry = Ribbon speed × Near です。\n" +
             "4. Dust（GPU）の Update：Near の Influence が粒の属性 Heat を上げ、Heat はゆっくり冷めます。色は Heat で決まります。Carry が粒を運び、リボンが速いところほど遠くまで運びます。",
-        RibbonDustRibbon, .55, RibbonDustField, 1.7, null, "@Heat", """
-            let influence = worldField("Near:influence", @Position);
-            let near = influence * influence;
-            @Heat = max(@Heat * exp(dt * -0.9), smoothstep(0, 1, influence));
-            let push = worldField("Carry:velocity", @Position) * influence * 0.55 - worldField("Near:direction", @Position) * 2.2 * near;
-            @Velocity = (@Velocity + push * dt) * exp(dt * -1.3);
-
-            """));
+        RibbonDustRibbon, .55, RibbonDustField, 1.7, null, Squared: false, Cooling: .9, Gripped: false));
 
     private static GraphSnapshot RibbonDust(RibbonDustLook look)
     {
@@ -72,42 +66,13 @@ public static partial class ParticleSamples
         var attributes = ParticleAbi.Attributes.Concat([
             new AttributeDeclaration("Heat", GpuType.Float), new AttributeDeclaration("Width", GpuType.Float),
             new AttributeDeclaration("Brightness", GpuType.Float)]).ToList();
-        var options = new DslLoweringOptions { AttributeDeclarations = attributes };
-        // Cold dust is blue, hot dust gold or pink; hot dust is also larger.
-        var look = $"""
-
-            let blink = 0.8 + 0.2 * sin(time * (1 + 3 * random(@Seed, 20u)) + 6.2832 * random(@Seed, 21u));
-            let cold = lerp(float3(0.13, 0.45, 1.35), float3(0.5, 0.9, 1.45), random(@Seed, 22u)) * @Brightness;
-            let hot = lerp(float3(3.4, 0.95, 0.12), float3(3, 0.5, 0.75), random(@Seed, 23u));
-            let shine = (cold * (1 - 0.6 * @Heat) + hot * {ribbons.Heat}) * blink;
-            @Color = float4(shine.x, shine.y, shine.z, 1);
-            @Size = float2(1, 1) * @Width * (1 + 1.1 * @Heat);
-            """;
-        // Half of the dust fills a box, half lies along the path, so the ribbons always have something to light.
-        // Noise moves it into thick and thin places; a few particles (random to the power 40) are large and bright.
-        var spawn = GpuDsl.Compile("""
-            let box = (float3(random(@Seed, 1u), random(@Seed, 2u), random(@Seed, 3u)) - float3(0.5, 0.5, 0.62)) * float3(40, 22, 24);
-            let spread = float3(random(@Seed, 4u) + random(@Seed, 5u), random(@Seed, 6u) + random(@Seed, 7u), random(@Seed, 8u) + random(@Seed, 9u)) - float3(1, 1, 1);
-            let beside = pointSetRead("Position", pointSetSample("Path:curve", random(@Seed, 10u))) + spread * 3.2;
-            let place = select(lessthan(random(@Seed, 11u), 0.5), box, beside);
-            @Position = place + float3(fbm(place * 0.35, 3u, 3i, 0.5), fbm(place * 0.35, 4u, 3i, 0.5), fbm(place * 0.35, 5u, 3i, 0.5)) * 6;
-            @Velocity = float3(0, 0, 0);
-            @Lifetime = 1000;
-            @Heat = 0;
-            let rare = pow(random(@Seed, 12u), 40);
-            @Width = 0.036 + 0.034 * random(@Seed, 12u) + 0.07 * rare;
-            @Brightness = 0.18 + 0.55 * random(@Seed, 13u) * random(@Seed, 13u) + 1.2 * rare;
-            """ + look, "spawn", KernelStage.Spawn, options: options);
-        var update = GpuDsl.Compile(ribbons.Update + """
-            let drift = curlnoise(@Position * 0.25 + float3(0, time * 0.05, 0), 7u, 2i, 0.5) * 0.2;
-            @Position += (@Velocity + drift) * dt;
-            """ + look, "update", KernelStage.Update, options: options);
+        var (kernels, groups) = DustKernels(ribbons, new DslLoweringOptions { AttributeDeclarations = attributes });
         var program = GpuSamples.CreateEmitter(RibbonDustCount) with
         {
-            Id = "ribbonDust", InitialBurst = RibbonDustCount, SpawnRate = 0, Attributes = attributes, Kernels = [spawn, update]
+            Id = "ribbonDust", InitialBurst = RibbonDustCount, SpawnRate = 0, Attributes = attributes, Kernels = [.. kernels]
         };
         var state = new GpuEditorState { Program = program, RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) } };
-        return root.AddChild("GpuParticle", "Dust", new GraphSnapshot([ParticleEmission.Create(Guid.NewGuid(), 0, RibbonDustCount)], []),
+        return root.AddChild("GpuParticle", "Dust", new GraphSnapshot([ParticleEmission.Create(Guid.NewGuid(), 0, RibbonDustCount), .. groups], []),
             (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)));
     }
 

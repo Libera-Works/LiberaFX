@@ -39,15 +39,19 @@ public static partial class ParticleSamples
         private string Read(GpuNode node) => _nodes.Any(item => item.Id == node.Id) ? node.Id : Node(node);
 
         /// <summary>A standard module; <paramref name="wires"/> go to its input pins by name. Returns the node of an output pin by its name.</summary>
-        public Func<string, string> Module(string card, Guid module, (string Setting, object Value)[] settings, params (string Pin, string Wire)[] wires)
+        public Func<string, string> Module(string card, Guid module, (string Setting, object Value)[] settings, params (string Pin, string Wire)[] wires) =>
+            Group(card, StandardModuleInstance.Create(module, StableId($"{emitter}.{start.Id}.{card}"), null, 0, 0, settings).Node, wires);
+
+        /// <summary>The same for any Graph Group.</summary>
+        public Func<string, string> Group(string card, GraphNodeSnapshot group, params (string Pin, string Wire)[] wires)
         {
-            var instance = StandardModuleInstance.Create(module, StableId($"{emitter}.{start.Id}.{card}"), null, 0, 0, settings);
-            Groups.Add(instance.Node);
-            Node(new() { Id = card, Op = GpuOp.Group, Type = GpuType.Float, Attribute = instance.Node.Id.ToString("D"), Inputs = [.. wires.Select(wire => wire.Wire)], GroupPins = [.. wires.Select(wire => instance.In(wire.Pin))] });
+            string Pin(string name, string kind, Func<Guid, string> port) => port(group.ChildGraph!.Nodes.Single(node => node.Name == name && node.Kind.Value.StartsWith(kind, StringComparison.Ordinal)).Id);
+            Groups.Add(group);
+            Node(new() { Id = card, Op = GpuOp.Group, Type = GpuType.Float, Attribute = group.Id.ToString("D"), Inputs = [.. wires.Select(wire => wire.Wire)], GroupPins = [.. wires.Select(wire => Pin(wire.Pin, "GroupInput", GroupBoundarySchema.InputPortId))] });
             return output =>
             {
-                var pin = instance.Out(output);
-                var type = GpuKernelGroups.Type(GpuKernelGroups.Outputs(instance.Node).Single(port => port.Id == pin).PortType)!.Value;
+                var pin = Pin(output, "GroupOutput", GroupBoundarySchema.OutputPortId);
+                var type = GpuKernelGroups.Type(GpuKernelGroups.Outputs(group).Single(port => port.Id == pin).PortType)!.Value;
                 return Read(new() { Id = $"{card}.{pin}", Op = GpuOp.GroupOutput, Type = type, Attribute = pin, Inputs = [card] });
             };
         }

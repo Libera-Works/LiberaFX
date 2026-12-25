@@ -2740,6 +2740,7 @@
         "Editor/Services/Gpu/GpuWorldFieldBinding.cs",
         "Converter/Gpu/GpuWorldFields.cs",
         "Converter/Gpu/Fields/**",
+        "Editor/Services/Samples/ParticleSamples.GpuRibbonDust.Kernels.cs",
         "Editor/Services/Samples/ParticleSamples.GpuRibbonDust.cs",
         "Editor/Assets/Samples/GpuRibbonDust.lfxproj",
         "Editor/Services/Samples/ParticleSamples.GpuRibbonSleeve.cs",
