@@ -126,7 +126,7 @@ static auto update(Ribbon& ribbon, SpawnableHost& host, double time, const ribbo
             return static_cast<LiberaResult>(ribbon_adapter::readRibbonParticleValues(host, scope, definition, first, output, capacity, written));
         };
     const auto broken = [&](std::vector<std::uint64_t>& pairs) {
-        return static_cast<LiberaResult>(host.cpuBrokenLinks(scope, definition.source.data(), definition.field, pairs));
+        return static_cast<LiberaResult>(host.cpuBrokenLinks(scope, definition.source.data(), definition.field, definition.tear, pairs));
     };
     ribbon.geometry->setQuality(host.hostQuality());
     ribbon.history.beginUpdate();
