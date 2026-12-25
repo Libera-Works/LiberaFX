@@ -62,6 +62,23 @@ auto NamedIo::postProcessScreens(double* out, std::size_t capacity, std::size_t&
     return values ? Result::InvalidBinary : Result::Ok;
 }
 
+auto NamedIo::postProcessProperty(std::size_t& next, std::size_t& property, double values[4]) const noexcept -> Result
+{
+    for (; next < impl_->ports.size(); ++next)
+    {
+        const auto& port = impl_->ports[next];
+        if (port.postProcess < 0) continue;
+        auto read = std::array<double, 16>{};
+        const auto result = impl_->readProperty(port, read);
+        if (result != Result::Ok) return result;
+        std::copy_n(read.data(), 4, values);
+        property = static_cast<std::size_t>(port.postProcess);
+        ++next;
+        return Result::Ok;
+    }
+    return Result::NodeNotFound;
+}
+
 auto NamedIo::Impl::readOutputValues(const named_io_detail::Port& port,
                                      std::array<double, 16>& values) noexcept -> Result
 {
@@ -100,7 +117,7 @@ auto NamedIo::Impl::publishProperties() noexcept -> Result
     auto pending = std::size_t{};
     for (const auto& port : ports)
     {
-        if (port.kind != NamedIoKind::OutputProperty || port.signalValue || port.signalPosition)
+        if (port.kind != NamedIoKind::OutputProperty || port.signalValue || port.signalPosition || port.postProcess >= 0)
         {
             continue;
         }
@@ -122,7 +139,7 @@ auto NamedIo::Impl::publishProperties() noexcept -> Result
     for (auto index = std::size_t{}; index < ports.size(); ++index)
     {
         auto& port = ports[index];
-        if (port.kind != NamedIoKind::OutputProperty || port.signalValue || port.signalPosition)
+        if (port.kind != NamedIoKind::OutputProperty || port.signalValue || port.signalPosition || port.postProcess >= 0)
         {
             continue;
         }

@@ -118,6 +118,9 @@ public:
     // #112: the Post Process Screens' current rows, 32 doubles each (16 values, then 16 control lanes), in
     // compile order. count = how many Screens; out may be null to ask only for the count.
     Result postProcessScreens(double* out, std::size_t capacity, std::size_t& count) const noexcept;
+    // #526: the Output Properties that post_process::propertyIndex knows, one for each call: starts at next = 0, NodeNotFound
+    // after the last. values: of the last completed evaluation, a World Position absolute.
+    Result postProcessProperty(std::size_t& next, std::size_t& property, double values[4]) const noexcept;
     // Must be called after initial input/binding setup. Calling it again is
     // idempotent; restart requires reinitializing the instance and resetting or replacing this facade.
     Result start(double time, const std::uint8_t* onStartNodeId,

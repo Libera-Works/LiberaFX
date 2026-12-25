@@ -9,6 +9,7 @@
 #include "liberafx/engine/Host/LbNamedIo.h"
 #include "liberafx/engine/Host/LbStateSignals.h"
 #include "liberafx/engine/Renderer/LbPostProcess.h"
+#include <array>
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/PointSets/LbBonePoints.h"
 #include "liberafx/engine/PointSets/LbSharedPointSets.h"
@@ -289,6 +290,10 @@ public:
     // Each entry's weight already includes the distance and screen falloffs; merge them with post_process::merge.
     Result postProcessEntries(const double hostCameraToWorld[16], const double hostProjection[4],
         post_process::Entry* out, std::size_t capacity, std::size_t& count) const;
+    // #526: the same for the Output Properties "PostProcess.…" (docs/design/post-process.md §2): one entry for each module
+    // that the effect gives a value, for post_process::mergeModules.
+    Result postProcessModules(const double hostCameraToWorld[16], const double hostProjection[4],
+        std::array<post_process::ModuleEntry, post_process::kLbModules>& out, std::size_t& count) const;
     // EffectWorld use only: owner thread, before any host of the frame runs.
     // keepCollected (#290): a host that may read this one's GPU sources is held and does not bind this frame, so what
     // it took last time stays reported.

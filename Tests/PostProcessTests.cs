@@ -99,8 +99,98 @@ internal static class PostProcessTests
             finally { Check(release(host)); }
         }
         finally { NativeLibrary.Free(library); }
-        Console.WriteLine("Post Process: Screen lowering, reserved names, placement, native entries (values, falloffs, blur centre) and merge passed.");
+        Modules();
+        Console.WriteLine("Post Process: the names of Modules.json, their values for a camera and their merge; Screen lowering, reserved names, placement, native entries (values, falloffs, blur centre) and merge passed.");
     }
+
+    // #526: Output Properties with the names of Modules.json, through the package and the C interface.
+    private static void Modules()
+    {
+        GraphNodeSnapshot Give(string name, int type, string kind = "OutputProperty") => Node(kind, Text("name", name),
+            new NodeParameterSnapshot("valueType", "enum:1e309707-1fa0-4d38-aed9-42d000000001", JsonSerializer.SerializeToElement(type)));
+        GraphSnapshot Alone(params GraphNodeSnapshot[] nodes) => new(nodes, []) { AutoDestroyWhenIdle = false };
+        foreach (var property in PostProcessModules.Properties)
+            Require(SpawnableGroupPackage.Compile(Alone(Give(property.Name, property.ValueType))).GameIoPorts.Single() is
+                { Kind: GameIoPortKind.OutputProperty } port && port.Name == property.Name, $"{property.Name} is an ordinary Output Property.");
+        Expect(() => SpawnableGroupPackage.Compile(Alone(Give("PostProcess.Blur", 0))), "there is no 'PostProcess.Blur'");
+        Expect(() => SpawnableGroupPackage.Compile(Alone(Give("PostProcess.Flash.Color", 0))), "has the Type Color");
+        Expect(() => SpawnableGroupPackage.Compile(Alone(Give("PostProcess.RadialBlur.Center", 2))), "has the Type World Position");
+        Expect(() => SpawnableGroupPackage.Compile(Alone(Give("PostProcess.Weight", 0, "InputProperty"))), "name of an Output Property");
+        Require(IdleEndHints.Of(new GraphSnapshot([Give("PostProcess.Negative.Strength", 0)], []) { AutoDestroyWhenIdle = true }).All(hint => hint.TextKey != "Root.OnlyValues") &&
+            IdleEndHints.Of(new GraphSnapshot([Give("PostProcess.Weight", 0)], []) { AutoDestroyWhenIdle = true }).Any(hint => hint.TextKey == "Root.OnlyValues"),
+            "An effect that gives a module a value shows something; one with only a weight does not.");
+
+        // Time drives the blur; a fixed place 1 m up; the flash is a color with half its alpha; 5 to 15 m; nothing off screen.
+        GraphNodeSnapshot Vector(string kind, string names, params double[] lanes) => Node(kind, lanes.Select((value, lane) => Number(names[lane].ToString(), value)).ToArray());
+        var time = Node("Time");
+        var (strength, centre, flash) = (Give("PostProcess.RadialBlur.Strength", 0), Give("PostProcess.RadialBlur.Center", 7), Give("PostProcess.Flash.Color", 4));
+        var place = Vector("ComposeVector3", "xyz", 3, 0, 0);
+        var color = Vector("ComposeVector4", "rgba", 2, 1, 4, .5);
+        var tint = Node("Vector4ToColor");
+        GraphNodeSnapshot One(string name, double value, List<GraphConnectionSnapshot> wires, List<GraphNodeSnapshot> nodes, int type = 0)
+        {
+            var (number, output) = (Node("Add", Number("a", value), Number("b", 0)), Give(name, type));
+            nodes.AddRange([number, output]);
+            wires.Add(new(number.Id, output.Id, "value"));
+            return output;
+        }
+        var nodes = new List<GraphNodeSnapshot> { time, strength, centre, flash, place, color, tint };
+        var wires = new List<GraphConnectionSnapshot> { new(time.Id, strength.Id, "value"), new(place.Id, centre.Id, "value", "value"), new(color.Id, tint.Id, "a", "value"), new(tint.Id, flash.Id, "value") };
+        One("PostProcess.FalloffStart", 5, wires, nodes);
+        One("PostProcess.FalloffEnd", 15, wires, nodes);
+        One("PostProcess.Priority", 3, wires, nodes);
+        var package = SpawnableGroupPackage.Compile(new GraphSnapshot(nodes.ToArray(), wires.ToArray()) { AutoDestroyWhenIdle = false });
+
+        var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
+        try
+        {
+            T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
+            var modules = Export<ModuleEntries>("libera_spawnable_host_post_process_modules");
+            var merge = Export<MergeModules>("libera_post_process_merge_modules");
+            var release = Export<Release>("libera_spawnable_host_release");
+            var bytes = SpawnableGroupPackageBinary.Serialize(package);
+            Check(Export<CreateHost>("libera_spawnable_host_create")(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
+            try
+            {
+                double[] projection = [0, Math.PI / 2, 2, .1];
+                var items = new ModuleEntry[6];
+                // The camera, its columns Right, Up, Forward and Position: it stands back along its own Forward.
+                double[] Back(double distance, double side = 0) => [1, 0, 0, side, 0, 1, 0, 0, 0, 0, 1, -distance, 0, 0, 0, 1];
+                Check(modules(host, Back(0), projection, items, 6, out var count));
+                Require(count == 0, "Before its first step an effect asks for nothing.");
+                Check(Export<Advance>("libera_spawnable_host_advance")(host, .5, .5));
+                Check(modules(host, Back(10), projection, items, 6, out count));
+                Require(count == 2 && items[0].module == 2 && items[1].module == 6, $"The blur and the flash, by number ({count}).");
+                Require(Close(items[0].weight, .5) && items[0].priority == 3 && items[0].mode == 0, $"10 m is half of 5 to 15: {Describe(items[0])}.");
+                Require(Close(items[0].values[0], .5), "The strength is the time.");
+                Require(Close(items[1].values[0], 1) && Close(items[1].values[1], .5) && Close(items[1].values[2], 2), "A color gives RGB times A: " + Describe(items[1]));
+                // The place is in the world: two cameras see it in different places, and an orthographic one by its height.
+                var first = items[0].values[1..3];
+                Check(modules(host, Back(10, 3), projection, items, 6, out count));
+                var second = items[0].values[1..3];
+                Check(modules(host, Back(10), [1, 4, 2, .1], items, 6, out count));
+                var flat = items[0].values[1..3];
+                Require(first.Concat(second).Concat(flat).All(float.IsFinite) && !first.SequenceEqual(second) && !first.SequenceEqual(flat),
+                    $"The centre is seen by each camera: {string.Join(",", first)} / {string.Join(",", second)} / {string.Join(",", flat)}.");
+                Check(modules(host, Back(40), projection, items, 6, out count));
+                Require(count == 2 && items[0].weight == 0, "Behind Falloff End nothing is left.");
+                Require(modules(host, Back(10), projection, items, 1, out count) != 0 && count == 2, "Too small a buffer reports the count.");
+                Require(modules(host, Back(10), [2, 1, 1, .1], items, 6, out _) != 0, "An invalid projection is refused.");
+
+                Check(modules(host, Back(10), projection, items, 6, out count));
+                var merged = new ModuleEntry[6];
+                Check(merge(items, count, null, 0, merged, 6, out var on));
+                Require(on == 2 && Close(merged[0].values[0], .25) && Close(merged[1].values[2], 1), "The merge applies the weight.");
+                Check(merge(items, count, [1, 0, 1, 1, 1, .5f], 6, merged, 6, out on));
+                Require(on == 1 && merged[0].module == 6 && Close(merged[0].values[2], .5), "A module that the game turns off is gone; one that it weakens is weaker.");
+                Require(merge(items, count, null, 0, merged, 1, out on) != 0 && on == 2, "The merge reports its count too.");
+            }
+            finally { Check(release(host)); }
+        }
+        finally { NativeLibrary.Free(library); }
+    }
+
+    private static string Describe(ModuleEntry entry) => $"{entry.module}: [{string.Join(", ", entry.values)}] w {entry.weight} p {entry.priority} m {entry.mode}";
 
     // Engine acceptance (Unreal Libera.Runtime.PostProcess): the same two Screens as post-process.lfxp.
     public static void WriteFixtures(string directory)
@@ -154,6 +244,21 @@ internal static class PostProcessTests
     private static NodeParameterSnapshot Text(string id, string value) => new(id, "string", JsonSerializer.SerializeToElement(value));
     private static void Require(bool valid, string message) { if (!valid) throw new InvalidOperationException(message); }
     private static void Check(int result) => Require(result == 0, "Native Post Process operation failed: " + result);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ModuleEntry
+    {
+        public uint module;
+        public int priority;
+        public uint mode;
+        public float weight;
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 8)] public float[] values;
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ModuleEntries(ulong host, double[] camera, double[] projection,
+        [In, Out] ModuleEntry[] entries, uint capacity, out uint count);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int MergeModules([In] ModuleEntry[] entries, uint count, float[]? weights, uint weightCount,
+        [In, Out] ModuleEntry[] merged, uint capacity, out uint mergedCount);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Entry

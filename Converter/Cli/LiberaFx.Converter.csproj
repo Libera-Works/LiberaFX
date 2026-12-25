@@ -128,6 +128,7 @@
     <Compile Include="..\..\Editor\Models\Graph\SingleValueRule.cs" Link="Models\SingleValueRule.cs" />
     <Compile Include="..\..\Editor\Models\Graph\RendererCards.cs" Link="Models\RendererCards.cs" />
     <Compile Include="..\..\Editor\Models\Graph\RenderTargets.cs" Link="Models\RenderTargets.cs" />
+    <Compile Include="..\..\Editor\Models\Graph\PostProcessModules.cs" Link="Models\PostProcessModules.cs" />
     <Compile Include="..\..\Editor\Models\Graph\LimitRegistry.cs" Link="Models\LimitRegistry.cs" />
     <Compile Include="..\..\Editor\Models\Graph\PackNodes.cs" Link="Models\PackNodes.cs" />
     <Compile Include="..\..\Editor\Models\Graph\UnknownNodes.cs" Link="Models\UnknownNodes.cs" />
@@ -341,6 +342,7 @@
     <EmbeddedResource Include="..\..\Editor\Assets\RenderTargets\*.json" LogicalName="LiberaFx.Assets.RenderTargets.%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\Editor\Assets\Limits\*.json" LogicalName="LiberaFx.Assets.Limits.%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\Core\Shared\MaterialParameters\*.json" LogicalName="LiberaFx.Assets.MaterialParameters.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\Core\Shared\PostProcess\*.json" LogicalName="LiberaFx.Assets.PostProcess.%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\Editor\Assets\Polymorphism\*.json" LogicalName="LiberaFx.Assets.Polymorphism.%(Filename)%(Extension)" />
     <None Include="..\..\Editor\Assets\Nodes\*.json" Link="Assets\Nodes\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\Editor\Assets\Enums\*.json" Link="Assets\Enums\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

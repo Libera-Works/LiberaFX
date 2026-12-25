@@ -1,4 +1,5 @@
 #include "LbGlobalGameIoInternal.h"
+#include "liberafx/engine/Renderer/LbPostProcess.h"
 
 #include <algorithm>
 #include <new>
@@ -82,6 +83,11 @@ auto NamedIo::Impl::addPort(const NamedIoPort& source) -> Result
     auto port = named_io_detail::Port{};
     port.name = std::move(name);
     port.kind = source.kind;
+    if (port.kind == NamedIoKind::OutputProperty && !source.signalValue && !source.signalPosition)
+    {
+        port.postProcess = static_cast<std::int8_t>(post_process::propertyIndex(port.name.c_str()));
+        if (port.postProcess >= 0 && source.width != post_process::propertyWidth(port.postProcess)) return Result::InvalidArgument;
+    }
     std::memcpy(port.nodeId.data(), source.nodeId, 16);
     port.nodeIds[0] = port.nodeId;
     for (auto row = 1u; row < nodeCount; ++row)

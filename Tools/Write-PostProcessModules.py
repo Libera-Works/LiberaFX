@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Write Core/include/liberafx/engine/Renderer/LbPostProcessModules.generated.h from Core/Shared/PostProcess/Modules.json (#526).
+
+Core reads the modules, their Output Properties and how they combine from this header; the editor and the compiler read the JSON.
+Run after editing Modules.json; --check fails when the header is out of date.
+"""
+import json
+import pathlib
+import re
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+SOURCE = ROOT / "Core" / "Shared" / "PostProcess" / "Modules.json"
+TARGET = ROOT / "Core" / "include" / "liberafx" / "engine" / "Renderer" / "LbPostProcessModules.generated.h"
+PREFIX = "PostProcess."
+# Numbers that a value takes in an entry, and lanes of its Output Property.
+WIDTHS = {"Float": (1, 1), "Bool": (1, 1), "Color": (3, 4), "WorldPosition": (2, 3)}
+VALUES = 8
+
+
+def number(value: float) -> str:
+    return repr(float(value)) + "f"
+
+
+def render() -> str:
+    data = json.loads(re.sub(r"^\s*//.*$", "", SOURCE.read_text(encoding="utf-8"), flags=re.MULTILINE))
+    modules, effect = data["modules"], data["effect"]
+    if [module["number"] for module in modules] != list(range(1, len(modules) + 1)):
+        raise SystemExit("Modules.json: the numbers of the modules count up from 1 without a gap.")
+    lines = [
+        "// Generated from Core/Shared/PostProcess/Modules.json by Tools/Write-PostProcessModules.py. DO NOT EDIT.",
+        "#pragma once",
+        "",
+        "#include <cstddef>",
+        "#include <cstdint>",
+        "",
+        "namespace liberafx::post_process",
+        "{",
+        "enum class Module : std::uint32_t",
+        "{",
+        *(f"    {module['name']} = {module['number']}," for module in modules),
+        "};",
+        f"inline constexpr std::uint32_t kLbModules = {len(modules)};",
+        f"inline constexpr std::size_t kLbModuleValues = {VALUES};",
+        "",
+        "enum class PropertyType : std::uint8_t { Float, Bool, Color, WorldPosition };",
+        "enum class Combine : std::uint8_t { Max, Sum, Average };",
+        "",
+        "// An Output Property that belongs to a module: its values begin at `first` in the module's entry.",
+        "struct ModuleProperty final",
+        "{",
+        "    const char *name;",
+        "    Module module;",
+        "    PropertyType type;",
+        "    Combine combine;",
+        "    std::uint8_t first, count; // in the entry",
+        "    std::uint8_t width;        // of the Output Property",
+        "    float low, high;",
+        "};",
+        "",
+    ]
+    rows = []
+    for module in modules:
+        first = 0
+        for index, parameter in enumerate(module["parameters"]):
+            count, width = WIDTHS[parameter["type"]]
+            combine = parameter["combine"].capitalize()
+            if (combine == "Average") != (parameter["type"] == "WorldPosition") or (combine == "Average" and index == 0):
+                raise SystemExit(f"Modules.json: {module['name']}.{parameter['name']}: a place is an average, and only a place, behind the value that weighs it.")
+            low, high = parameter["range"]
+            rows.append(f"    {{\"{PREFIX}{module['name']}.{parameter['name']}\", Module::{module['name']}, PropertyType::{parameter['type']}, "
+                        f"Combine::{combine}, {first}, {count}, {width}, {number(low)}, {number(high)}}},")
+            first += count
+        if first > VALUES:
+            raise SystemExit(f"Modules.json: {module['name']} has more than {VALUES} values.")
+    lines += [f"inline constexpr std::size_t kLbModuleProperties = {len(rows)};",
+              "inline constexpr ModuleProperty kLbModulePropertyTable[kLbModuleProperties] = {", *rows, "};", "",
+              "// The values about the whole effect.",
+              "enum class EffectValue : std::uint8_t { " + ", ".join(item["name"] for item in effect) + " };",
+              "struct EffectProperty final { const char *name; PropertyType type; double without; };",
+              f"inline constexpr std::size_t kLbEffectProperties = {len(effect)};",
+              "inline constexpr EffectProperty kLbEffectPropertyTable[kLbEffectProperties] = {",
+              *(f"    {{\"{PREFIX}{item['name']}\", PropertyType::{item['type']}, {float(item['default'])}}}," for item in effect),
+              "};", "} // namespace liberafx::post_process", ""]
+    return "\n".join(lines)
+
+
+def reads() -> list[str]:
+    """What --check reads, as globs of Tools/test-impact.json: the suite generated-code runs for a change to any of it."""
+    return ["Tools/Write-PostProcessModules.py", *(path.relative_to(ROOT).as_posix() for path in (SOURCE, TARGET))]
+
+
+def main() -> int:
+    content = render()
+    if "--check" in sys.argv:
+        current = TARGET.read_text(encoding="utf-8") if TARGET.exists() else ""
+        if current.replace("\r\n", "\n") != content:
+            print(f"{TARGET} is out of date: run python Tools/Write-PostProcessModules.py", file=sys.stderr)
+            return 1
+        return 0
+    TARGET.write_text(content, encoding="utf-8", newline="\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

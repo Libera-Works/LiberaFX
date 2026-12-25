@@ -38,6 +38,8 @@ struct Port final {
     std::uint16_t editedLanes = 0;
     bool hasStart = false;
     bool fromGame = false;
+    // #526: this Output Property's place in LbPostProcessModules.generated.h (post_process::propertyIndex), or -1.
+    std::int8_t postProcess = -1;
     std::uint64_t sent = 0; // #352: an Output Signal: how often it was sent since the effect started
 };
 

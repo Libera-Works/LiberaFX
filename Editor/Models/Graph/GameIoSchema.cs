@@ -514,6 +514,8 @@ public static class GameIoSchema
                 text = global.PortName;
                 for (var number = 2; global.IsOutput && names.Contains(text); number++) text = $"{global.PortName}/{number}";
             }
+            PostProcessModules.Check(text, node.Kind == GraphNodeKind.OutputProperty,
+                ValueTypeValue(definition, node.Parameters) is { } typed && typed.TryGetInt32(out var typeNumber) ? typeNumber : null);
             if (!names.Add(text))
                 throw new InvalidDataException($"Game I/O port name '{text}' must be unique.");
             var kind = SharedKind(node.Kind).Value switch

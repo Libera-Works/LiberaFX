@@ -109,8 +109,8 @@
     },
     "generated-code": {
       "tier": "Docs",
-      "title": "The generated tables of the GPU record and of the VM and GPU instructions are up to date, and no code has a copy of its own; the limits header, the blue noise, the vertex animation test data and the point file Shell.ply are as their scripts write them",
-      "readsFrom": ["Tools/Write-GpuLayout.py", "Tools/Write-VmOperations.py", "Tools/Write-VmFormulas.py", "Tools/Write-LimitsHeader.py", "Tools/Write-BlueNoise.py", "Tools/Write-VertexAnimationData.py", "Tools/Write-ShellPointFile.py"],
+      "title": "The generated tables of the GPU record and of the VM and GPU instructions are up to date, and no code has a copy of its own; the limits header, the header of the post process modules, the blue noise, the vertex animation test data and the point file Shell.ply are as their scripts write them",
+      "readsFrom": ["Tools/Write-GpuLayout.py", "Tools/Write-VmOperations.py", "Tools/Write-VmFormulas.py", "Tools/Write-LimitsHeader.py", "Tools/Write-PostProcessModules.py", "Tools/Write-BlueNoise.py", "Tools/Write-VertexAnimationData.py", "Tools/Write-ShellPointFile.py"],
       "sideBySide": true,
       "steps": [
         { "run": ["{python}", "Tools/Write-GpuLayout.py", "--check"] },
@@ -118,6 +118,7 @@
         { "run": ["{python}", "Tools/Write-VmFormulas.py", "--check"] },
         { "run": ["{python}", "Tools/Test-VmFormulas.py"] },
         { "run": ["{python}", "Tools/Write-LimitsHeader.py", "--check"] },
+        { "run": ["{python}", "Tools/Write-PostProcessModules.py", "--check"] },
         { "run": ["{python}", "Tools/Write-BlueNoise.py", "--check"] },
         { "run": ["{python}", "Tools/Write-VertexAnimationData.py", "--check"] },
         { "run": ["{python}", "Tools/Write-ShellPointFile.py", "--check"] }

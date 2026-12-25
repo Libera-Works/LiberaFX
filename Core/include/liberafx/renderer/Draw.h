@@ -33,6 +33,36 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_post_p
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_post_process_merge(
     const LiberaPostProcessEntry* entries, uint32_t count, float out[16], uint32_t* active);
 
+/* #526 What effects ask of the engine's post process (docs/design/post-process.md §2, §3): their Output Properties
+   "PostProcess.<module>.<parameter>". A module is one change of the screen, one material of the engine; its number never changes, and a
+   later version can add some. */
+enum {
+    LIBERA_POST_PROCESS_DISTORTION = 1,           /* no values: what it reads is the render target slot "Distortion" */
+    LIBERA_POST_PROCESS_RADIAL_BLUR = 2,          /* strength (0 to 1), centre u, v (0 to 1 over the view, v down) */
+    LIBERA_POST_PROCESS_CHROMATIC_ABERRATION = 3, /* strength (part of the screen's width) */
+    LIBERA_POST_PROCESS_NEGATIVE = 4,             /* strength (0 to 1) */
+    LIBERA_POST_PROCESS_VIGNETTE = 5,             /* strength (0 to 1) */
+    LIBERA_POST_PROCESS_FLASH = 6,                /* red, green, blue (linear, added) */
+    LIBERA_POST_PROCESS_MODULES = 6
+};
+typedef struct LiberaPostProcessModule {
+    uint32_t module;  /* LIBERA_POST_PROCESS_* */
+    int32_t priority;
+    uint32_t mode;    /* 0 Blend, 1 Override */
+    float weight;     /* after the falloffs */
+    float values[8];  /* in the order above, then zeros */
+} LiberaPostProcessModule;
+/* One entry for each module that this effect gives a value, as one drawing camera sees it (cameraToWorld and projection as above).
+   *count is always set; LIBERA_INSUFFICIENT_WORK when capacity is smaller (nothing written). LIBERA_POST_PROCESS_MODULES are enough. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_post_process_modules(
+    LiberaSpawnableHostHandle host, const double cameraToWorld[16], const double projection[4],
+    LiberaPostProcessModule* entries, uint32_t capacity, uint32_t* count);
+/* Merges the entries of every effect in view. weights (null: all 1): the game's, for each module at its number - 1. Writes only the
+   modules that change something, by number, with weight 1; *mergedCount 0: nothing to draw. Room as above. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_post_process_merge_modules(
+    const LiberaPostProcessModule* entries, uint32_t count, const float* weights, uint32_t weightCount,
+    LiberaPostProcessModule* merged, uint32_t capacity, uint32_t* mergedCount);
+
 typedef struct LiberaRenderDescription* LiberaRenderDescriptionHandle;
 enum { LIBERA_DRAW_TARGET_FRAMEBUFFER = 0, LIBERA_DRAW_TARGET_RENDER_TEXTURE = 1 };
 enum { LIBERA_DRAW_SLOT_BLEND_SLOT = 0, LIBERA_DRAW_SLOT_BLEND_ADD = 1, LIBERA_DRAW_SLOT_BLEND_MAX = 2,

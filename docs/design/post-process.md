@@ -1,6 +1,6 @@
 # Post process: effects give values, materials change the screen (#526)
 
-Status: design of 2026-12-25, after a trial in all three engines (§7). It replaces the design of 2026-12-10 (#112). Until
+Status: design of 2026-12-25, after a trial in all three engines (§7). The recommendations of §6 are decided (by recommendation, 2026-12-25). It replaces the design of 2026-12-10 (#112). Until
 request 6 of §8 has landed, the node Post Process Screen and the plugins' own pass still do the work.
 
 Decided by the user:
@@ -79,7 +79,10 @@ and not nodes in the graph.
 ### 2.3 In the editor and in the package
 
 - An author uses the ordinary **Output Property** node. Its Name offers the list of §2.1 and §2.2; choosing one sets the Type.
-  Add Node finds the same entries by name ("Radial Blur" gives an Output Property with that name).
+  Add Node finds the same entries by name ("Radial Blur" gives an Output Property with that name). Both come with request 6, when
+  every engine reads them.
+- An effect inside an **Effect node** hands these values out as pins of the node, like its other Output Properties. The outer effect
+  decides what becomes of them.
 - The beginning `PostProcess.` is reserved. A name that is not in the table, or a wrong type, is an error when the effect is built.
   So a later version can add names without meeting one that somebody already uses.
 - A package holds them as ordinary Output Properties. The game can read them with the ordinary getter. They raise no
@@ -92,11 +95,12 @@ and not nodes in the graph.
 
 The rule of 2026-12-10 stays and moves from "all 16 numbers" to "each module":
 
-1. weight = `Weight` × distance × view × quality fade × the Controller's weights.
-2. In a module, only effects that give it a value take part. Effects with Override count at the highest priority that has one;
+1. weight = `Weight` × distance × view.
+2. Each module is merged by itself, and only effects that give it a value take part. Effects with Override count at the highest priority that has one;
    they are averaged by weight and replace everything below.
 3. Effects without Override at that priority or above are added by the rule in the table (sum, max, average).
-4. The result is cut to its range. A module whose result is 0 is **off**: its material does not run.
+4. The result is cut to its range and multiplied by the Controller's weights (§3.2). A module whose result is 0 is **off**: its
+   material does not run.
 
 ### 3.2 Core and C ABI
 
@@ -104,15 +108,17 @@ The rule of 2026-12-10 stays and moves from "all 16 numbers" to "each module":
 each module:
 
 ```c
-typedef struct LiberaPostProcessEntry {   /* 48 bytes */
+typedef struct LiberaPostProcessModule {   /* 48 bytes */
     uint32_t module; int32_t priority; uint32_t mode; float weight;
-    float values[8];                      /* in the table's order; a World Position is already screen UV, V down */
-} LiberaPostProcessEntry;
+    float values[8];                       /* in the table's order; a World Position is already screen UV, V down */
+} LiberaPostProcessModule;
 
-libera_spawnable_host_post_process_entries(host, cameraToWorld, projection, entries, capacity, &count);
-libera_post_process_merge(entries, count, merged, capacity, &mergedCount);   /* only modules that are on */
+libera_spawnable_host_post_process_modules(host, cameraToWorld, projection, entries, capacity, &count);
+libera_post_process_merge_modules(entries, count, weights, weightCount, merged, capacity, &mergedCount);   /* only modules that are on */
 ```
 
+`weights` are the Controller's, for each module at its number - 1, already multiplied by its overall weight. The merge multiplies the
+**result** by them: half a weight is half of what a player would see, also where the result was cut to its range.
 Numbers of modules are never given twice. An engine that does not know a number skips it.
 
 ## 4. The Controller
@@ -128,6 +134,8 @@ Numbers of modules are never given twice. An engine that does not know a number 
 | What a camera gets now | `GetModuleValues` | `TryGetModuleValues` | `get_module_values` |
 
 - One Controller for each world. **Without one, no effect changes the screen.** A second one does nothing and says so once in the log.
+- When an effect that gives such values, or draws into the buffer Distortion, plays in a world without a Controller, the log says so
+  **once**, with what to place. The inspector of the effect says the same.
 - The weights also hold for Distortion: they become its material's strength.
 - Weights of modules are shown in the inspector as one slider for each module of the table.
 - The Controller has no place and no order: these are on the engine's asset.
@@ -183,7 +191,7 @@ Shipped in `Runtime/PostProcess`: for each module `Libera<Module>.shader` and `L
 URP's own feature with our material works too, and then always costs its pass.
 
 Built-in pipeline: the component **Libera Fx Screen Material** on the camera, one for each material (`OnRenderImage`). The order is the
-order of the components, the place is set by the engine's attribute for effects before tone mapping. *Not tried yet (§7).*
+order of the components, so a material stands before or behind the game's own tone mapping (tried, §7).
 
 ### 5.3 Godot
 
@@ -208,7 +216,7 @@ change of size, and a material that still held it drew nothing (seen in the tria
 The Live Preview scene of each plugin holds a Controller with the shipped materials. An author sees the effect as a game with the
 defaults shows it.
 
-## 6. Recommendations
+## 6. Decided by recommendation on 2026-12-25
 
 ### 6.1 The node Post Process Screen goes
 
@@ -218,7 +226,8 @@ It goes in the last request before the release candidate, in one step with the b
 - **HitFlash** is written again by its generator with Output Properties and must look as before (compared with its old pictures).
 - **Projects made with a preview version** show the node as an unknown node and keep all its data. The documentation has one table
   "old input → new name". As before, there is no reader for old formats before the first release.
-- **The frozen HitFlash in `Tests/PastAssets`** has to be converted once. This needs the user's permission, as each time before.
+- **The frozen HitFlash in `Tests/PastAssets`** is converted once in request 6. The user sees the old and the new picture side by side
+  before it lands.
 - Several Screens in one effect, each with its own distance, become one set of values for each effect. No bundled sample uses more than one.
 
 ### 6.2 Exposure, contrast, saturation, tint and bloom go to the game
@@ -256,7 +265,11 @@ the game". Straight lines: Distortion ran before them. Bent lines: after them.
 At 50 % Unity and Godot equal today's pass too. In Unreal that pair was compared by eye only: its temporal upscaler gives slightly
 different edges in the whole picture from one run to the next.
 
-Not tried: an editor's viewport, Unreal 5.8, Unreal's mobile renderer, Unity's built-in pipeline and Unity 7, Godot's Mobile renderer, VR,
+**Unity's built-in pipeline and Godot's Mobile renderer** (tried later the same day, two views side by side): the material reads the buffer of this frame, both orders of
+two components, or of two entries in the Compositor, work, the first draw is right, and no pixel differs by more than 8 of 255 from today's pass. In Godot this pass **draws** a
+triangle instead of computing. It gives the same picture in Forward+, so one way serves both renderers.
+
+Not tried: an editor's viewport, Unreal 5.8, Unreal's mobile renderer, Unity 7, VR,
 a resolution that changes while the game runs, any module but Distortion, the exposure of §6.3 (read from Unreal's shader source only), the
 Controller itself and the merge for each module.
 
@@ -288,7 +301,7 @@ Counted in the shader, not measured. One **read** is one sample of the full scre
 
 Each lands green by itself. All six are before the release candidate; 3, 4 and 5 can run side by side.
 
-1. **Contract.** `Modules.json`; the names, their list in the editor and the errors; the lowering; Core's merge for each module and the
+1. **Contract.** `Modules.json`; the names and their errors; Core's merge for each module and the
    projection of a World Position; the C ABI. Nothing in an engine uses it yet. *Tests:* the names, all merge rules, split screen and
    orthographic centre, results equal to the old merge for one Screen.
 2. **Shaders.** The six modules as `.lsl` with their three outputs, and `Export-EngineSdk` for an own engine. *Tests:* they compile for every
@@ -296,8 +309,8 @@ Each lands green by itself. All six are before the release candidate; 3, 4 and 5
 3. **Unreal.** Controller, buffer for each view, assets and their script, preview scene. The old pass stays quiet in a world with a Controller.
    *Tests:* the trial's pictures, on 5.8 and 5.9.
 4. **Unity.** The same for URP and the built-in pipeline.
-5. **Godot.** The same for Forward+ and Mobile (Mobile draws instead of computing, as today), and the rectangle after tone mapping.
-6. **The old way goes.** The node, the block of 16, the composite, `consumer`, the bloom code; HitFlash and its frozen copy; the pages of
+5. **Godot.** The same for Forward+ and Mobile (one pass that draws, for both), and the rectangle after tone mapping.
+6. **The old way goes.** The names in Add Node and in the Name of an Output Property; the node, the block of 16, the composite, `consumer`, the bloom code; HitFlash and its frozen copy; the pages of
    the documentation in both languages; the tables of the engines (`postProcess` then means the Controller). *Tests:* HitFlash looks as before.
 
 Later, in any order: modules of a project, choosing by Game Tag, more modules.

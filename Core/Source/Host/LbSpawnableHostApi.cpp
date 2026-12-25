@@ -717,7 +717,8 @@ auto SpawnableHost::create(std::shared_ptr<const SpawnablePackage> package,
     impl->gpuBirthRows.reserve(impl->rootGpuBirths.size() *
         (impl->packageData.fixedStepRate ? std::max(1u, static_cast<unsigned>(impl->packageData.fixedStepMaxSteps)) : 1u));
     for (const auto &port : impl->packageData.gameIoPorts)
-      impl->rootDraws = impl->rootDraws || port.kind == static_cast<std::uint8_t>(NamedIoKind::PostProcess);
+      impl->rootDraws = impl->rootDraws || port.kind == static_cast<std::uint8_t>(NamedIoKind::PostProcess) ||
+          post_process::propertyIndex(port.name.c_str()) >= 0;
     if (result != Result::Ok) return result;
     // #146: the project's default tier, applied until the game provides one.
     if (const auto& render = impl->packageData.rootRenderConfiguration; !render.empty())

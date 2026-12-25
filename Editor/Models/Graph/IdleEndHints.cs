@@ -63,7 +63,8 @@ internal static class IdleEndHints
         return found;
     }
 
-    private static bool IsDrawn(GraphNodeSnapshot node) => DirectDrawSchema.IsNode(node.Kind) || node.Kind.Value == "PostProcessScreen";
+    private static bool IsDrawn(GraphNodeSnapshot node) => DirectDrawSchema.IsNode(node.Kind) || node.Kind.Value == "PostProcessScreen" ||
+        PostProcessModules.Draws(node);
 
     // Whether a wire leads from one node to the other, through any number of nodes.
     private static bool Leads(GraphSnapshot graph, Guid from, Guid to)

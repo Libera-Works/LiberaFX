@@ -1,0 +1,31 @@
+{
+  // What an effect can ask for on the screen (#526, docs/design/post-process.md, section 2). A module is one change of the screen: one shader, one material.
+  // "number" is part of the C interface and of games: never change one and never give one again. A new module or parameter goes at the end.
+  // "type" is the Property Value Type of the Output Property "PostProcess.<module>.<parameter>"; a Color gives RGB times A, a World Position the place on
+  // the screen of the camera (0 to 1, V down). "combine": how several effects give one value; "average" is weighted by the module's first value.
+  // 0 is always "no change". Run python Tools/Write-PostProcessModules.py after an edit.
+  "schemaVersion": 1,
+  "modules": [
+    { "number": 1, "name": "Distortion", "buffer": "Distortion", "parameters": [] },
+    { "number": 2, "name": "RadialBlur", "parameters": [
+      { "name": "Strength", "type": "Float", "combine": "max", "range": [0, 1] },
+      { "name": "Center", "type": "WorldPosition", "combine": "average", "range": [0, 1] } ] },
+    { "number": 3, "name": "ChromaticAberration", "parameters": [
+      { "name": "Strength", "type": "Float", "combine": "max", "range": [0, 0.05] } ] },
+    { "number": 4, "name": "Negative", "parameters": [
+      { "name": "Strength", "type": "Float", "combine": "max", "range": [0, 1] } ] },
+    { "number": 5, "name": "Vignette", "parameters": [
+      { "name": "Strength", "type": "Float", "combine": "max", "range": [0, 1] } ] },
+    { "number": 6, "name": "Flash", "parameters": [
+      { "name": "Color", "type": "Color", "combine": "sum", "range": [0, 64] } ] }
+  ],
+  // Values about the whole effect: "PostProcess.<name>". "default" holds when the effect has no such Output Property.
+  "effect": [
+    { "name": "Weight", "type": "Float", "default": 1 },
+    { "name": "FalloffStart", "type": "Float", "default": 0 },
+    { "name": "FalloffEnd", "type": "Float", "default": 0 },
+    { "name": "FadeOffScreen", "type": "Bool", "default": 0 },
+    { "name": "Priority", "type": "Float", "default": 0 },
+    { "name": "Override", "type": "Bool", "default": 0 }
+  ]
+}

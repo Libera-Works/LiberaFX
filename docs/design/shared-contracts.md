@@ -40,6 +40,7 @@ User decisions (2026-12-17, issue #291):
 |---|---|---|---|
 | `Editor/Assets/Vm/Operations.json` (CPU VM operations × types, result records, batch eligibility, system instructions) | `Tools/Write-VmOperations.py` | `Core/include/liberafx/engine/Vm/LbVmOperations.generated.h`, `Converter/Cpu/VmOperations.generated.cs` | ctest `liberafx_vm_operations_generated` (`--check`) |
 | `Editor/Assets/Limits/Limits.json` (limits and the counters they drive) | `Tools/Write-LimitsHeader.py` | `Core/include/liberafx/engine/Host/LbLimits.generated.h`; the editor and MCP read the JSON | `--check` in CI |
+| `Core/Shared/PostProcess/Modules.json` (what an effect can ask for on the screen) | `Tools/Write-PostProcessModules.py` | `Core/include/liberafx/engine/Renderer/LbPostProcessModules.generated.h`; the editor and the converter read the JSON | `--check` in CI |
 | `Core/Shared/Shaders/**/*.shader.json` + `.lsl` (Shader SDK modules) | `Converter/Cli` `shaders` command (`LiberaFx.Shaders.Backends`) | Unity `.compute`, Unreal `.usf`, Godot `Shaders/*.cpp` | `shaders --verify` |
 
 `Operations.json` already does what decision 3 asks for **on the CPU side**: the C++ opcode enum and the C# opcode table
