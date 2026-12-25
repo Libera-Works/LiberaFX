@@ -100,6 +100,7 @@ internal static class PostProcessTests
         }
         finally { NativeLibrary.Free(library); }
         Modules();
+        ScreensSwitchedOff();
         Console.WriteLine("Post Process: the names of Modules.json, their values for a camera and their merge; Screen lowering, reserved names, placement, native entries (values, falloffs, blur centre) and merge passed.");
     }
 
@@ -191,6 +192,50 @@ internal static class PostProcessTests
     }
 
     private static string Describe(ModuleEntry entry) => $"{entry.module}: [{string.Join(", ", entry.values)}] w {entry.weight} p {entry.priority} m {entry.mode}";
+
+    // #391: a Screen has a row in the Quality and LOD table, on or off per quality tier and per Feature Level.
+    private static void ScreensSwitchedOff()
+    {
+        var (low, small, always) = (Node(PostProcessLowering.KindName, Number("bloom", 1)), Node(PostProcessLowering.KindName, Number("bloom", 2)), Node(PostProcessLowering.KindName, Number("bloom", 4)));
+        var graph = new GraphSnapshot([low, small, always], []) { AutoDestroyWhenIdle = false };
+        var rows = DrawLevelsTree.Build(graph);
+        Require(rows.Count == 3 && rows.All(row => row is { Kind: DrawLevelsRowKind.Screen, TiersOnly: true, Children.Count: 0 }) && !DrawLevels.CanStop(low), "Each Screen has a row, without Hide or Stop.");
+        Expect(() => DrawLevelsEdits.SetMembership(graph, low.Id, 0, new TierMembership(false, [0])), "has no LOD");
+        graph = DrawLevelsEdits.SetTierOn(graph, low.Id, 0, false);
+        graph = DrawLevelsEdits.SetFeatureLevelOn(graph, small.Id, 1, false);
+        var package = SpawnableGroupPackage.Compile(graph);
+        using (var render = JsonDocument.Parse(package.For("Godot").RootRenderConfiguration))
+            Require(render.RootElement.GetProperty(DrawLevelsLowering.StopsProperty).GetRawText() ==
+                $"[{{\"kind\":\"screen\",\"system\":\"{PostProcessLowering.RowId(low.Id):D}\",\"tiers\":1}},{{\"kind\":\"screen\",\"system\":\"{PostProcessLowering.RowId(small.Id):D}\",\"tiers\":0,\"offAt\":1}}]",
+                "The package names the Screens that are off somewhere: " + render.RootElement.GetRawText());
+
+        var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
+        try
+        {
+            T Call<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
+            var bytes = SpawnableGroupPackageBinary.Serialize(package.For("Godot"));
+            Check(Call<CreateHost>("libera_spawnable_host_create")(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
+            try
+            {
+                // The bloom of each Screen that is left.
+                string Bloom(string renderer, byte tier, double time)
+                {
+                    Check(Call<SetRenderer>("libera_spawnable_host_set_renderer")(host, renderer));
+                    Check(Call<SetQuality>("libera_spawnable_host_set_quality")(host, 1, tier, 1, (ulong)(time * 4) + 1));
+                    Check(Call<Advance>("libera_spawnable_host_advance")(host, time, .25));
+                    var items = new Entry[4];
+                    double[] camera = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], projection = [0, Math.PI / 2, 1, .1];
+                    Check(Call<Entries>("libera_spawnable_host_post_process_entries")(host, camera, projection, items, 4, out var count));
+                    Require(items.Take((int)count).All(item => item.weight == 1), "What is on has its whole weight.");
+                    return string.Join(' ', items.Take((int)count).Select(item => item.values[14]));
+                }
+                var seen = new[] { Bloom("forwardPlus", 2, 0), Bloom("forwardPlus", 0, .25), Bloom("compatibility", 2, .5), Bloom("compatibility", 0, .75), Bloom("forwardPlus", 4, 1) };
+                Require(seen.SequenceEqual(["1 2 4", "2 4", "1 4", "4", "1 2 4"]), "A Screen is there where its tier and its Feature Level are on: " + string.Join(" | ", seen));
+            }
+            finally { Check(Call<Release>("libera_spawnable_host_release")(host)); }
+        }
+        finally { NativeLibrary.Free(library); }
+    }
 
     // Engine acceptance (Unreal Libera.Runtime.PostProcess): the same two Screens as post-process.lfxp.
     public static void WriteFixtures(string directory)
@@ -305,6 +350,8 @@ internal static class PostProcessTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Advance(ulong host, double time, double delta);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetOwner(ulong host, double[] values);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetRenderer(ulong host, [MarshalAs(UnmanagedType.LPUTF8Str)] string renderer);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetQuality(ulong host, byte availability, byte tier, byte source, ulong frame);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Entries(ulong host, double[] camera, double[] projection,
         [In, Out] Entry[] entries, uint capacity, out uint count);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Merge([In] Entry[] entries, uint count, [Out] float[] block, out uint active);

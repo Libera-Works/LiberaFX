@@ -324,6 +324,7 @@ setting. A Stop row is stopped where its **effective** membership (the row met w
   `{ "kind": "spawnable", "container": "<group id>", "tiers": 2 }` and
   `{ "kind": "cpu", "container": "<group id>" (absent: the root), "system": "<CPU Particle id>", "tiers": 3 }`,
   `{ "kind": "gpu", ... }` likewise for a GPU Particle;
+  `{ "kind": "screen", ... }` for a Post Process Screen that is off somewhere (#391), which has no Hide or Stop;
   `tiers` has bit t set where the row is off at tier t. A system inside an Effect node's shared body (#180) is named by
   the shared copy's id. Compiler: `DrawLevelsLowering` (`Stops`, `AddStops`).
 - Core (`LbSpawnableHostQualityStops.cpp`) reads it when the host is created (malformed data or an unknown group:

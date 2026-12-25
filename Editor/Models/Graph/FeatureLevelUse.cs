@@ -37,7 +37,8 @@ public static class FeatureLevelUse
         return off[true].Any() ? [.. off[false].DistinctBy(user => user.Id)] : [];
     }
 
-    private static bool IsRow(GraphNodeSnapshot node) => node.Kind == GraphNodeKind.SpawnableGroup || RendererInputs.IsHolder(node.Kind) || RendererInputs.IsCard(node.Kind);
+    private static bool IsRow(GraphNodeSnapshot node) => node.Kind == GraphNodeKind.SpawnableGroup || RendererInputs.IsHolder(node.Kind) || RendererInputs.IsCard(node.Kind) ||
+        node.Kind.Value == DrawLevelsTree.ScreenKindName;
 
     private static bool IsOffSomewhere(GraphNodeSnapshot node) => IsRow(node) && (Own(node) != 0 || node.ChildGraph?.Nodes.Any(IsOffSomewhere) == true);
 

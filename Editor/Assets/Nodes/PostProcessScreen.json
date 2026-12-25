@@ -278,6 +278,8 @@
       "displayNameKey": "PostProcess.Parameter.Mode",
       "type": "enum:5c7e0112-0000-4a11-9d00-0000000000e1",
       "defaultValue": 0
-    }
+    },
+    { "id": "drawLevels", "name": "Quality", "type": "string", "defaultValue": "", "hidden": true },
+    { "id": "offAtFeatureLevels", "name": "Off at Feature Levels", "type": "string", "defaultValue": "", "hidden": true }
   ]
 }

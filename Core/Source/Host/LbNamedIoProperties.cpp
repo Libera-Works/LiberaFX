@@ -34,7 +34,7 @@ auto NamedIo::Impl::setParameters(const ParameterHandle* parameters, const doubl
     return Result::Ok;
 }
 
-auto NamedIo::postProcessScreens(double* out, std::size_t capacity, std::size_t& count) const noexcept -> Result
+auto NamedIo::postProcessScreens(double* out, std::uint8_t (*nodes)[16], std::size_t capacity, std::size_t& count) const noexcept -> Result
 {
     count = 0;
     const named_io_detail::Port* values = nullptr;
@@ -46,6 +46,7 @@ auto NamedIo::postProcessScreens(double* out, std::size_t capacity, std::size_t&
             values = &port;
             continue;
         }
+        if (nodes && count < capacity) std::memcpy(nodes[count], values->nodeId.data(), 16);
         if (out && count < capacity)
         {
             auto lanes = std::array<double, 16>{};

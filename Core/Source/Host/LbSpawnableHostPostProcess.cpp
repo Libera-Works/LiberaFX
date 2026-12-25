@@ -86,10 +86,20 @@ auto SpawnableHost::postProcessEntries(const double hostCameraToWorld[16], const
         return Result::InvalidArgument;
     if (!impl_->gameIo) return Result::Ok;
     auto rows = std::array<double, kMaxScreens * 32>{};
+    std::uint8_t nodes[kMaxScreens][16]{};
     auto screens = std::size_t{};
-    auto status = impl_->gameIo->postProcessScreens(rows.data(), kMaxScreens, screens);
+    auto status = impl_->gameIo->postProcessScreens(rows.data(), nodes, kMaxScreens, screens);
     if (status != Result::Ok) return status;
     if (screens > kMaxScreens) return Result::InvalidBinary;
+    // #391: a Screen that is off at the quality tier or Feature Level is not there, so no engine looks for a camera for it.
+    auto shown = std::size_t{};
+    for (auto index = std::size_t{}; index < screens; ++index)
+    {
+        if (impl_->screenOff(nodes[index])) continue;
+        if (shown != index) std::copy_n(rows.data() + index * 32, 32, rows.data() + shown * 32);
+        ++shown;
+    }
+    screens = shown;
     if (screens > capacity)
     {
         count = screens;

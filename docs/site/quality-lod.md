@@ -27,6 +27,8 @@ One row per **draw** (a CPU Particle, GPU Particle or Direct Draw) with its **re
 
 A row above is the **parent**. Uncheck a draw or a group at a tier and nothing below it draws at that tier; the checks below it are greyed out until you check the parent again. With the parent checked, each card can still be switched on its own. ▼ / ▶ fold a row's children away.
 
+A **Post Process Screen** has a row at the end of the table. It is on or off per tier; it has no LODs, because its falloffs already fade it with distance.
+
 A small **LOD** mark next to a check means the row draws in some LODs only at that tier (see below).
 
 #### Off for a Feature Level {#feature-levels}
@@ -51,7 +53,7 @@ ones.
   again after you changed a level in the project settings.
 - **When off** counts here too: with **Hide** the simulation goes on. GPU particles
   that a renderer cannot run do not run there with either choice.
-- Fluids and Post Process Screens have no row yet.
+- Fluids have no row yet.
 
 Feature Levels are LIBERA FX's own scale, not the one of your engine or of
 Direct3D.
@@ -76,8 +78,8 @@ of them looks normal.
 
 Half transparent is not [grey](engine-differences.md#grey-nodes): grey means
 that a renderer your project chose cannot draw the node. A node can be both.
-Fluids and Post Process Screens have no row in the table, so they never become
-half transparent on their own.
+Fluids have no row in the table, so they never become half transparent on their
+own.
 
 #### When off: Hide or Stop {#when-off}
 

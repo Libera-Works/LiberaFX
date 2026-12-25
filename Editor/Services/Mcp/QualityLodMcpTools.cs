@@ -197,7 +197,7 @@ public sealed class QualityLodMcpTools
         {
             nodeId = row.Node.Id,
             name = row.Node.Name,
-            kind = row.Kind switch { DrawLevelsRowKind.Group => row.OwnBands ? "effect" : "spawnableGroup", DrawLevelsRowKind.Draw => "draw", _ => "card" },
+            kind = row.Kind switch { DrawLevelsRowKind.Group => row.OwnBands ? "effect" : "spawnableGroup", DrawLevelsRowKind.Draw => "draw", DrawLevelsRowKind.Screen => "screen", _ => "card" },
             readOnly = row.ReadOnly ? true : (bool?)null,
             membership = row.Membership.Select(item => item.All ? (object)"all" : item.IsNever ? "never" : item.Bands),
             whenOff = DrawLevels.CanStop(row.Node) ? (DrawLevels.Stops(row.Node) ? "stop" : "hide") : null,

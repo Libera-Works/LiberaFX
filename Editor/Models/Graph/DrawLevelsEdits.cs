@@ -103,8 +103,9 @@ public static class DrawLevelsEdits
     {
         CheckTier(tier);
         var place = Editable(root, nodeId, tier);
-        if (place.Row.OwnBands && !membership.All && membership.Bands.Count > 0)
-            throw new InvalidOperationException($"'{place.Row.Node.Name}' plays its own effect's LOD: it is on or off per tier.");
+        if (place.Row.TiersOnly && !membership.All && membership.Bands.Count > 0)
+            throw new InvalidOperationException(place.Row.OwnBands ? $"'{place.Row.Node.Name}' plays its own effect's LOD: it is on or off per tier."
+                : $"'{place.Row.Node.Name}' has no LOD: it is on or off per tier.");
         var list = place.Row.Membership.ToArray();
         list[tier] = membership.All ? TierMembership.Always : new TierMembership(false, membership.Bands.Distinct().Order().ToArray());
         return SetRowMembership(root, place.Row.Node, list);
@@ -223,7 +224,7 @@ public static class DrawLevelsEdits
         if (remap.Select((target, index) => target == index).All(same => same) && after.Count >= before.Count) return changed;
         foreach (var place in DrawLevelsTree.Walk(DrawLevelsTree.Build(changed)).ToArray())
         {
-            if (place.Row.ReadOnly || place.Row.OwnBands) continue;
+            if (place.Row.ReadOnly || place.Row.TiersOnly) continue;
             var node = DrawOrderEdits.Find(changed, place.Row.Node.Id)!;
             var membership = DrawLevels.Membership(node).ToArray();
             if (membership[tier].All || membership[tier].Bands.Count == 0) continue;

@@ -11,7 +11,9 @@ public enum DrawLevelsRowKind
 {
     Group,
     Draw,
-    Card
+    Card,
+    /// <summary>A Post Process Screen (#391): on or off per tier only, for the whole effect.</summary>
+    Screen
 }
 
 /// <summary>One row of the Quality and LOD table.</summary>
@@ -23,6 +25,8 @@ public sealed record DrawLevelsRow(GraphNodeSnapshot Node, DrawLevelsRowKind Kin
     public DrawOrderScope? Scope { get; init; }
     /// <summary>An Effect node copy: it counts its own effect's bands, so its row is on or off per tier only.</summary>
     public bool OwnBands { get; init; }
+    /// <summary>It has no LOD bands of this effect: on or off per tier.</summary>
+    public bool TiersOnly => OwnBands || Kind == DrawLevelsRowKind.Screen;
     /// <summary>A row inside an Effect node copy: shown, not edited.</summary>
     public bool ReadOnly { get; init; }
 
@@ -83,7 +87,7 @@ public static class DrawLevelsTree
     {
         var source = place.BandSource;
         var outside = source is null ? -1 : place.Row == source ? place.Ancestors.Count : IndexOf(place.Ancestors, source);
-        var result = place.Row == source ? DrawLevels.TiersOnly(place.Row.Membership) : place.Row.Membership;
+        var result = place.Row.TiersOnly ? DrawLevels.TiersOnly(place.Row.Membership) : place.Row.Membership;
         for (var index = 0; index < place.Ancestors.Count; index++)
         {
             var membership = index <= outside ? DrawLevels.TiersOnly(place.Ancestors[index].Membership) : place.Ancestors[index].Membership;
@@ -135,8 +139,13 @@ public static class DrawLevelsTree
                 Scope = child, OwnBands = copy, ReadOnly = readOnly
             });
         }
+        // Over everything that is drawn; the compiler takes them at the top of the effect only.
+        if (scope.GroupId is null)
+            rows.AddRange(root.Nodes.Where(node => node.Kind.Value == ScreenKindName).Select(node => new DrawLevelsRow(node, DrawLevelsRowKind.Screen, []) { ReadOnly = readOnly }));
         return rows;
     }
+
+    public const string ScreenKindName = "PostProcessScreen";
 
     // The scope holding a Spawnable Group's node: the innermost other scope whose graph path starts its own.
     private static DrawOrderScope Parent(IReadOnlyList<DrawOrderScope> scopes, DrawOrderScope scope) =>

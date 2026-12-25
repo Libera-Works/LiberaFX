@@ -156,11 +156,14 @@ internal static class QualityViewTests
         off = Off(two, inner, Low);
         Is(off, 1 << Low, inner, true, "a draw in a group does not fade.");
         Is(off, 1 << Low, group, false, "a group with one draw off fades.");
-        // A Post Process Screen has no row, so it is drawn at every level.
+        // A Post Process Screen inside a group has no row, so it counts as drawn at every level. At the top it has one.
         var screen = new GraphNodeSnapshot(Guid.NewGuid(), Kind("PostProcessScreen"), "Screen", 0, 0, GraphNodeDefinition.Find(Kind("PostProcessScreen"))!.PortType,
             GraphNodeDefinition.Find(Kind("PostProcessScreen"))!.PortCategory);
         var with = root with { Nodes = [.. root.Nodes.Select(node => node.Id == group ? node with { ChildGraph = node.ChildGraph! with { Nodes = [.. node.ChildGraph.Nodes, screen] } } : node)] };
         Is(Off(with, inner, Low), 1 << Low, group, false, "a group with a screen effect that is drawn fades.");
+        with = root with { Nodes = [.. root.Nodes, screen] };
+        Is(Off(with, screen.Id, Low), 1 << Low, screen.Id, true, "a screen effect that is off does not fade.");
+        Is(with, 1 << Low, screen.Id, false, "a screen effect that is on fades.");
         // A row that cannot be read is the converter's to report; the walk after an edit must not fail on it.
         var broken = root with { Nodes = [.. root.Nodes.Select(node => node.Id == cpu ? node with { Parameters = DrawOrderEdits.With(node.Parameters, DrawLevels.RendererParameterId, "string", System.Text.Json.JsonSerializer.SerializeToElement("[1")) } : node)] };
         Require(QualityFade.Of(broken, All).Count == 0, "a row that cannot be read fades something.");

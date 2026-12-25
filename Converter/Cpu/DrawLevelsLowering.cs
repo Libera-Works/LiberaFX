@@ -128,7 +128,8 @@ public static class DrawLevelsLowering
         foreach (var place in DrawLevelsTree.Walk(DrawLevelsTree.Build(graph, scopes)))
         {
             var node = place.Row.Node;
-            if (!DrawLevels.Stops(node)) continue;
+            var screen = place.Row.Kind == DrawLevelsRowKind.Screen; // it has nothing to hide or stop: off is off
+            if (!screen && !DrawLevels.Stops(node)) continue;
             var membership = DrawLevelsTree.Effective(place);
             var tiers = 0;
             for (var tier = 0; tier < membership.Count; tier++)
@@ -136,8 +137,8 @@ public static class DrawLevelsLowering
             var offAt = place.EffectiveOffAt;
             if (tiers == 0 && offAt == 0) continue;
             var container = place.Ancestors.LastOrDefault(row => row.Kind == DrawLevelsRowKind.Group)?.Node.Id;
-            var kind = node.Kind == GraphNodeKind.SpawnableGroup ? "spawnable" : node.Kind.Value == "CpuParticle" ? "cpu" : "gpu";
-            yield return new Stop(kind, kind == "spawnable" ? node.Id : container, node.Id, tiers, offAt);
+            var kind = node.Kind == GraphNodeKind.SpawnableGroup ? "spawnable" : node.Kind.Value == "CpuParticle" ? "cpu" : screen ? "screen" : "gpu";
+            yield return new Stop(kind, kind == "spawnable" ? node.Id : container, screen ? PostProcessLowering.RowId(node.Id) : node.Id, tiers, offAt);
         }
     }
 

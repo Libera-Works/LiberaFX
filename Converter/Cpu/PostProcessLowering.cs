@@ -12,7 +12,7 @@ namespace LiberaFx.Converter.Cpu;
 //   control = (weight, falloff start, falloff end, screen falloff) (priority, mode, blur centre at effect, 0) (0…) (0…)
 internal static class PostProcessLowering
 {
-    public const string KindName = "PostProcessScreen";
+    public const string KindName = DrawLevelsTree.ScreenKindName;
     public const string PortPrefix = "__LFX_POST_PROCESS.";
     public const int MaxScreens = 16;
 
@@ -28,6 +28,9 @@ internal static class PostProcessLowering
 
     private static Guid Id(Guid owner, string role) => new(SHA256.HashData(
         Encoding.UTF8.GetBytes($"LiberaFx.post-process.v1:{owner:D}:{role}")).AsSpan(0, 16), true);
+
+    /// <summary>The first row of a Screen's values: the name Core knows it by (#391, "simulationStops").</summary>
+    internal static Guid RowId(Guid screen) => Id(screen, "values-row0");
 
     // A Screen is effect-wide: only at the top of the Effect Graph (not in groups, particles or spawned children).
     public static void Validate(GraphSnapshot root)

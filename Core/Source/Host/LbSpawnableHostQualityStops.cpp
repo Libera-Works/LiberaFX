@@ -5,7 +5,9 @@
 //
 //   "simulationStops": [ { "kind": "spawnable", "container": "<uuid>", "tiers": 4 },
 //                        { "kind": "cpu", "container": "<uuid>" (absent: the root), "system": "<uuid>", "tiers": 3 },
-//                        { "kind": "gpu", "container": "<uuid>", "system": "<uuid>", "tiers": 1 } ]
+//                        { "kind": "gpu", "container": "<uuid>", "system": "<uuid>", "tiers": 1 },
+//                        { "kind": "screen", "system": "<uuid>", "tiers": 1 } ]
+//   A Post Process Screen has nothing to stop: postProcessEntries leaves it out. It is always of the root.
 //   tiers: bit t = stopped at quality tier t (0 Low .. 4 Cinematic).
 //   "offAt" (absent: 0): bit l - 1 = stopped at Feature Level l, whatever the tier.
 //
@@ -87,7 +89,7 @@ auto SpawnableHost::Impl::loadQualityStops(const json::Value &root) -> Result
     if (!item.isObject()) return Result::InvalidBinary;
     auto stop = QualityStop{};
     const auto kind = item["kind"].string();
-    stop.kind = kind == "spawnable" ? 0 : kind == "cpu" ? 1 : kind == "gpu" ? 2 : 255;
+    stop.kind = kind == "spawnable" ? 0 : kind == "cpu" ? 1 : kind == "gpu" ? 2 : kind == "screen" ? 3 : 255;
     const auto tiers = item["tiers"].integer(-1);
     const auto offAt = item.has("offAt") ? item["offAt"].integer(-1) : 0;
     if (stop.kind == 255 || tiers < 0 || tiers > 31 || offAt < 0 || offAt > 7) return Result::InvalidBinary;
@@ -97,7 +99,7 @@ auto SpawnableHost::Impl::loadQualityStops(const json::Value &root) -> Result
     if (!stop.root && !parseUuid(item["container"].string(), stop.container)) return Result::InvalidBinary;
     if (stop.kind == 0) {
       if (stop.root || !findTemplate(stop.container.data())) return Result::InvalidBinary;
-    } else if (!parseUuid(item["system"].string(), stop.system)) {
+    } else if ((stop.kind == 3 && !stop.root) || !parseUuid(item["system"].string(), stop.system)) {
       return Result::InvalidBinary;
     }
     qualityStops.push_back(stop);
@@ -233,6 +235,13 @@ auto SpawnableHost::gpuSystemStopped(const std::uint8_t *containerId, const std:
     if (containerId && std::memcmp(containerId, stop.container.data(), 16) != 0) continue;
     if (std::memcmp(systemId, stop.system.data(), 16) == 0) return ((impl_->stoppedTiersOf(stop) >> tier) & 1u) != 0;
   }
+  return false;
+}
+
+auto SpawnableHost::Impl::screenOff(const std::uint8_t node[16]) const noexcept -> bool
+{
+  for (const auto &stop : qualityStops)
+    if (stop.kind == 3 && std::memcmp(node, stop.system.data(), 16) == 0) return ((stoppedTiersOf(stop) >> qualityStopTier()) & 1u) != 0;
   return false;
 }
 
