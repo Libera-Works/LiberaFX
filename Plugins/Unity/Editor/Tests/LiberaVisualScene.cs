@@ -113,6 +113,31 @@ namespace LiberaFx.Unity.Editor
             setting.SetValue(data, Enum.Parse(setting.PropertyType, value));
         }
 
+        // A check that the menu or the batch starts, in URP; then the pipeline from before.
+        internal static int InUrp(Func<int> verify)
+        {
+            var (project, quality) = (GraphicsSettings.defaultRenderPipeline, QualitySettings.renderPipeline);
+            var cameras = 0;
+            void Count(ScriptableRenderContext context, Camera camera) => cameras++;
+            RenderPipelineManager.beginCameraRendering += Count;
+            try
+            {
+                var urp = CreateUrp(out var note);
+                if (urp == null) { Debug.LogError("URP: " + note); return 1; }
+                UsePipeline(urp);
+                var result = verify();
+                Debug.Log($"URP drew {cameras} cameras.");
+                if (result == 0 && cameras == 0) { Debug.LogError("The checks passed, but URP drew no camera."); return 1; }
+                return result;
+            }
+            finally
+            {
+                RenderPipelineManager.beginCameraRendering -= Count;
+                GraphicsSettings.defaultRenderPipeline = project;
+                QualitySettings.renderPipeline = quality;
+            }
+        }
+
         internal static void UsePipeline(RenderPipelineAsset pipeline)
         {
             GraphicsSettings.defaultRenderPipeline = pipeline;
@@ -127,9 +152,9 @@ namespace LiberaFx.Unity.Editor
             ground.transform.localScale = new Vector3(3, 1, 3);
             // #282 an empty black world: the ground is only a receiver (decals land on it, soft sprites fade at its depth)
             // and shows nothing itself: albedo 0, no specular highlights or environment reflections.
-            var lit = new Material(Shader.Find("Universal Render Pipeline/Lit"));
-            lit.SetColor("_BaseColor", Color.black);
-            lit.SetFloat("_Smoothness", 0);
+            var lit = new Material(Shader.Find(GraphicsSettings.currentRenderPipeline ? "Universal Render Pipeline/Lit" : "Standard"));
+            lit.SetColor(GraphicsSettings.currentRenderPipeline ? "_BaseColor" : "_Color", Color.black);
+            lit.SetFloat(GraphicsSettings.currentRenderPipeline ? "_Smoothness" : "_Glossiness", 0);
             lit.SetFloat("_SpecularHighlights", 0);
             lit.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
             lit.SetFloat("_EnvironmentReflections", 0);

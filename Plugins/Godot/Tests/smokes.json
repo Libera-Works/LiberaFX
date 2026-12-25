@@ -3027,6 +3027,7 @@
       ],
       "repoFiles": [],
       "renderers": [
+        "gl_compatibility",
         "mobile",
         "forward_plus"
       ],
@@ -5239,6 +5240,7 @@
       ],
       "repoFiles": [],
       "renderers": [
+        "gl_compatibility",
         "mobile",
         "forward_plus"
       ],
@@ -5301,6 +5303,7 @@
       ],
       "repoFiles": [],
       "renderers": [
+        "gl_compatibility",
         "mobile",
         "forward_plus"
       ],

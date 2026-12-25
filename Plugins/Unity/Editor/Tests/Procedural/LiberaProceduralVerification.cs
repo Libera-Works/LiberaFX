@@ -81,9 +81,13 @@ namespace LiberaFx.Unity.Editor
         {
             if (!condition) throw new InvalidOperationException(message);
         }
-        public static async void Run()
+        public static void Run() => Verify(false);
+        /// <summary>The same in URP.</summary>
+        public static void RunUrp() => Verify(true);
+        private static async void Verify(bool urp)
         {
             var exit = 0;
+            var (project, quality) = (GraphicsSettings.defaultRenderPipeline, QualitySettings.renderPipeline);
             GameObject owner = null, cameraObject = null;
             RenderTexture target = null; Texture2D image = null;
             try
@@ -93,6 +97,12 @@ namespace LiberaFx.Unity.Editor
                 Require(Path.IsPathRooted(fixtures) && Path.IsPathRooted(output), "Absolute fixture/output paths required.");
                 Directory.CreateDirectory(output);
                 Require(SystemInfo.graphicsDeviceType == GraphicsDeviceType.Direct3D11, "Expected a real D3D11 graphics device.");
+                if (urp)
+                {
+                    var pipeline = LiberaVisualScene.CreateUrp(out var note);
+                    Require(pipeline, "URP: " + note);
+                    LiberaVisualScene.UsePipeline(pipeline);
+                }
                 var compute = Resources.Load<ComputeShader>("LiberaProcedural");
                 Require(compute && ShaderUtil.GetComputeShaderMessages(compute).All(m => m.severity.ToString() != "Error"), "Procedural compute failed.");
                 var shader = Resources.Load<Shader>("LiberaProcedural");
@@ -239,6 +249,8 @@ namespace LiberaFx.Unity.Editor
                 if (cameraObject) UnityEngine.Object.DestroyImmediate(cameraObject);
                 if (target) { target.Release(); UnityEngine.Object.DestroyImmediate(target); }
                 if (image) UnityEngine.Object.DestroyImmediate(image);
+                GraphicsSettings.defaultRenderPipeline = project;
+                QualitySettings.renderPipeline = quality;
                 LiberaVerification.End(exit);
             }
         }

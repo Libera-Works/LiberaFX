@@ -39,10 +39,18 @@ namespace LiberaFx.Unity.Editor
 
         static LiberaVisualDecalSoftVerification() => EditorApplication.playModeStateChanged += Changed;
 
-        public static void Run()
+        public static void Run() => Start(false);
+
+        /// <summary>The soft sprites alone, in the built-in pipeline. Its decals are another matter.</summary>
+        public static void RunBuiltin() => Start(true);
+
+        static bool Builtin => SessionState.GetBool(Key + ".Builtin", false);
+
+        static void Start(bool builtin)
         {
             File.WriteAllText(ResultPath, "STARTED\n");
-            try
+            SessionState.SetBool(Key + ".Builtin", builtin);
+            if (!builtin) try
             {
                 var urp = LiberaVisualScene.CreateUrp(out var note);
                 SessionState.SetString(Key + ".Urp", "URP: " + (urp != null ? note : "not created: " + note) + "\n");
@@ -63,8 +71,8 @@ namespace LiberaFx.Unity.Editor
                 Require(!string.IsNullOrEmpty(directory) && Directory.Exists(directory), "Set LIBERAFX_UNITY_VISUAL_CHECK_FIXTURES.");
                 previousPipeline = GraphicsSettings.defaultRenderPipeline;
                 report += SessionState.GetString(Key + ".Urp", "");
-                var urp = LiberaVisualScene.SavedUrp();
-                Require(urp != null, "URP with a Decal renderer feature: " + report);
+                var urp = Builtin ? null : LiberaVisualScene.SavedUrp();
+                Require(Builtin || urp != null, "URP with a Decal renderer feature: " + report);
                 LiberaVisualScene.UsePipeline(urp);
                 LiberaVisualScene.GroundAndSun();
                 var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
@@ -101,6 +109,14 @@ namespace LiberaFx.Unity.Editor
                 // capture's: keep the capture's aspect so WorldToScreenPoint maps onto the captured image.
                 camera.aspect = (float)Width / Height;
 
+                if (Builtin)
+                {
+                    SoftSprites(camera);
+                    File.WriteAllText(ResultPath, report + "PASS: soft sprites (procedural and built-in) fade at the ground in the built-in pipeline\n");
+                    Finish(null);
+                    return;
+                }
+
                 // Top-down, orthographic.
                 camera.orthographic = true;
                 camera.orthographicSize = 4.5f;
@@ -135,51 +151,7 @@ namespace LiberaFx.Unity.Editor
 
                 // Side view: twin sprites cutting the ground (Procedural Material Depth Fade at effect z = -6; #219 the built-in
                 // sprite material's Soft distance and Camera fade at z = +6, seen from the other side).
-                camera.orthographic = false;
-                camera.fieldOfView = 60;
-                // The same views at URP render scale 1 and 0.5 (the camera renders at half size and is upscaled):
-                // the soft sprites read the depth at their own pixel either way.
-                var renderScale = GraphicsSettings.currentRenderPipeline.GetType().GetProperty("renderScale");
-                foreach (var scale in new[] { 1f, .5f })
-                {
-                    renderScale?.SetValue(GraphicsSettings.currentRenderPipeline, scale);
-                    Func<double, double, float> View(double z, string label)
-                    {
-                        camera.transform.position = World(0, 1.2, z > 0 ? -2 : 2);
-                        camera.transform.LookAt(World(0, .4, z), Vector3.up);
-                        var side = LiberaVisualScene.Capture(camera, Width, Height, label + (scale == 1 ? "" : "-half"));
-                        float Luminance(Vector3 point)
-                        {
-                            var screen = camera.WorldToScreenPoint(point);
-                            // Read in linear light (#282): over the black ground the sRGB curve would squeeze the soft/hard ratio.
-                            var colour = side.GetPixel((int)(screen.x * Width / camera.pixelWidth), (int)(screen.y * Height / camera.pixelHeight)).linear;
-                            return .2126f * colour.r + .7152f * colour.g + .0722f * colour.b;
-                        }
-                        // Measured right away, while the camera still looks this way.
-                        var lifts = new Dictionary<(double, double), float>();
-                        foreach (var x in new[] { -1.5, 1.5, 4.5 })
-                            foreach (var y in new[] { .03, .8 })
-                                lifts[(x, y)] = Luminance(World(x, y, z)) - Luminance(World(0, y, z));
-                        return (x, y) => lifts[(x, y)];
-                    }
-                    var Lift = View(-6, "visual-side");
-                    var (nearSoft, nearHard, highSoft, highHard) = (Lift(-1.5, .03), Lift(1.5, .03), Lift(-1.5, .8), Lift(1.5, .8));
-                    report += $"render scale {scale}: sprite lift near ground soft {nearSoft:F3} hard {nearHard:F3}; 0.8 m up soft {highSoft:F3} hard {highHard:F3}\n";
-                    Require(renderScale != null || scale == 1, "The URP asset has a render scale: " + report);
-                    Require(nearHard > .05f && highHard > .05f, "The hard sprite shows: " + report);
-                    Require(nearSoft < .6f * nearHard, "The soft sprite fades where it meets the ground: " + report);
-                    Require(highSoft > .8f * highHard, "Away from the ground the soft sprite matches the hard one: " + report);
-                    var BuiltIn = View(6, "visual-side-builtin");
-                    var (bNearSoft, bNearHard, bHighSoft, bHighHard, bHighFade) =
-                        (BuiltIn(-1.5, .03), BuiltIn(1.5, .03), BuiltIn(-1.5, .8), BuiltIn(1.5, .8), BuiltIn(4.5, .8));
-                    report += $"render scale {scale}: built-in lift near ground soft {bNearSoft:F3} hard {bNearHard:F3}; 0.8 m up soft {bHighSoft:F3} hard {bHighHard:F3}; camera fade {bHighFade:F3}\n";
-                    Require(bNearHard > .05f && bHighHard > .05f, "The built-in hard sprite shows: " + report);
-                    Require(bNearSoft < .6f * bNearHard, "The built-in soft sprite fades where it meets the ground: " + report);
-                    Require(bHighSoft > .8f * bHighHard, "Away from the ground the built-in soft sprite matches the hard one: " + report);
-                    Require(bHighFade > .1f * bHighHard && bHighFade < .85f * bHighHard,
-                        "The built-in camera fade sprite is fainter than the hard one but still shows: " + report);
-                }
-                renderScale?.SetValue(GraphicsSettings.currentRenderPipeline, 1f);
+                SoftSprites(camera);
 
                 // #223 HDR ribbon colours: the two rings at effect z = +10, seen from above in an HDR capture.
                 var hdrProperty = GraphicsSettings.currentRenderPipeline.GetType().GetProperty("supportsHDR");
@@ -224,6 +196,56 @@ namespace LiberaFx.Unity.Editor
                 EditorApplication.update += CheckSort;
             }
             catch (Exception error) { EditorApplication.update -= Check; Finish(error); }
+        }
+
+        // The side views: a soft sprite fades where it meets the ground, a hard one does not.
+        static void SoftSprites(Camera camera)
+        {
+            camera.orthographic = false;
+            camera.fieldOfView = 60;
+            // The same views at URP render scale 1 and 0.5 (the camera renders at half size and is upscaled):
+            // the soft sprites read the depth at their own pixel either way.
+            var renderScale = Builtin ? null : GraphicsSettings.currentRenderPipeline.GetType().GetProperty("renderScale");
+            foreach (var scale in Builtin ? new[] { 1f } : new[] { 1f, .5f })
+            {
+                renderScale?.SetValue(GraphicsSettings.currentRenderPipeline, scale);
+                Func<double, double, float> View(double z, string label)
+                {
+                    camera.transform.position = World(0, 1.2, z > 0 ? -2 : 2);
+                    camera.transform.LookAt(World(0, .4, z), Vector3.up);
+                    var side = LiberaVisualScene.Capture(camera, Width, Height, label + (scale == 1 ? "" : "-half"));
+                    float Luminance(Vector3 point)
+                    {
+                        var screen = camera.WorldToScreenPoint(point);
+                        // Read in linear light (#282): over the black ground the sRGB curve would squeeze the soft/hard ratio.
+                        var colour = side.GetPixel((int)(screen.x * Width / camera.pixelWidth), (int)(screen.y * Height / camera.pixelHeight)).linear;
+                        return .2126f * colour.r + .7152f * colour.g + .0722f * colour.b;
+                    }
+                    // Measured right away, while the camera still looks this way.
+                    var lifts = new Dictionary<(double, double), float>();
+                    foreach (var x in new[] { -1.5, 1.5, 4.5 })
+                        foreach (var y in new[] { .03, .8 })
+                            lifts[(x, y)] = Luminance(World(x, y, z)) - Luminance(World(0, y, z));
+                    return (x, y) => lifts[(x, y)];
+                }
+                var Lift = View(-6, "visual-side");
+                var (nearSoft, nearHard, highSoft, highHard) = (Lift(-1.5, .03), Lift(1.5, .03), Lift(-1.5, .8), Lift(1.5, .8));
+                report += $"render scale {scale}: sprite lift near ground soft {nearSoft:F3} hard {nearHard:F3}; 0.8 m up soft {highSoft:F3} hard {highHard:F3}\n";
+                Require(renderScale != null || scale == 1, "The URP asset has a render scale: " + report);
+                Require(nearHard > .05f && highHard > .05f, "The hard sprite shows: " + report);
+                Require(nearSoft < .6f * nearHard, "The soft sprite fades where it meets the ground: " + report);
+                Require(highSoft > .8f * highHard, "Away from the ground the soft sprite matches the hard one: " + report);
+                var BuiltIn = View(6, "visual-side-builtin");
+                var (bNearSoft, bNearHard, bHighSoft, bHighHard, bHighFade) =
+                    (BuiltIn(-1.5, .03), BuiltIn(1.5, .03), BuiltIn(-1.5, .8), BuiltIn(1.5, .8), BuiltIn(4.5, .8));
+                report += $"render scale {scale}: built-in lift near ground soft {bNearSoft:F3} hard {bNearHard:F3}; 0.8 m up soft {bHighSoft:F3} hard {bHighHard:F3}; camera fade {bHighFade:F3}\n";
+                Require(bNearHard > .05f && bHighHard > .05f, "The built-in hard sprite shows: " + report);
+                Require(bNearSoft < .6f * bNearHard, "The built-in soft sprite fades where it meets the ground: " + report);
+                Require(bHighSoft > .8f * bHighHard, "Away from the ground the built-in soft sprite matches the hard one: " + report);
+                Require(bHighFade > .1f * bHighHard && bHighFade < .85f * bHighHard,
+                    "The built-in camera fade sprite is fainter than the hard one but still shows: " + report);
+            }
+            renderScale?.SetValue(GraphicsSettings.currentRenderPipeline, 1f);
         }
 
         static Camera sortCamera;

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace LiberaFx.Unity.Editor
 {
@@ -22,6 +23,8 @@ namespace LiberaFx.Unity.Editor
     public static class LiberaGpuRibbonMaterialVerification
     {
         const string Key = "LiberaGpuRibbonMaterialVerification.Active";
+        const string UrpKey = "LiberaGpuRibbonMaterialVerification.Urp";
+        static RenderPipelineAsset project, quality;
         static string[][] lines;
         static string directory, report;
         static Material red;
@@ -33,8 +36,13 @@ namespace LiberaFx.Unity.Editor
 
         static LiberaGpuRibbonMaterialVerification() => EditorApplication.playModeStateChanged += Changed;
 
-        public static void Run()
+        public static void Run() => Start(false);
+        /// <summary>The same in URP.</summary>
+        public static void RunUrp() => Start(true);
+
+        static void Start(bool urp)
         {
+            SessionState.SetBool(UrpKey, urp);
             File.WriteAllText(ResultPath, "STARTED\n");
             SessionState.SetBool(Key, true);
             EditorSettings.enterPlayModeOptionsEnabled = false;
@@ -53,6 +61,13 @@ namespace LiberaFx.Unity.Editor
                 var widths = File.ReadAllLines(Path.Combine(directory, "gpu-ribbon-width.txt")).Select(line => line.Split(' ')).ToArray();
                 Require(widths.Length == 7 && widths[0][0] == "ribbon-width-cpu" && widths[4][0] == "ribbon-width-slant-cpu", "Seven ribbon width fixtures, the CPU ribbons first.");
                 lines = lines.Concat(widths).ToArray();
+                (project, quality) = (GraphicsSettings.defaultRenderPipeline, QualitySettings.renderPipeline);
+                if (SessionState.GetBool(UrpKey, false))
+                {
+                    var urp = LiberaVisualScene.CreateUrp(out var note);
+                    Require(urp, "URP: " + note);
+                    LiberaVisualScene.UsePipeline(urp);
+                }
                 camera = new GameObject("GPU ribbon camera").AddComponent<Camera>();
                 camera.transform.position = new Vector3(0, 0, -4); // close: the strips are thin, and Unlit/Color culls back faces
                 camera.clearFlags = CameraClearFlags.SolidColor;
@@ -214,6 +229,12 @@ namespace LiberaFx.Unity.Editor
         static void Finish(Exception error)
         {
             SessionState.EraseBool(Key);
+            if (SessionState.GetBool(UrpKey, false))
+            {
+                GraphicsSettings.defaultRenderPipeline = project;
+                QualitySettings.renderPipeline = quality;
+                SessionState.EraseBool(UrpKey);
+            }
             if (error != null) File.WriteAllText(ResultPath, "FAIL: " + error + "\n");
             EditorApplication.isPlaying = false;
             EditorApplication.delayCall += () => LiberaVerification.End(error == null ? 0 : 1);

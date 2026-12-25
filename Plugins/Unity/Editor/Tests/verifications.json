@@ -578,7 +578,18 @@
       "timeoutSeconds": 600,
       "forceD3d11": true
     },
+    "LiberaFx.Unity.Editor.LiberaFluid2DModelsVerification.RunUrp": {
+      "pipelines": ["urp"],
+      "env": {
+        "LIBERAFX_FLUID_FIXTURES": "{fixtures}/f2d",
+        "LIBERAFX_FLUID_UNITY_OUTPUT": "{artifacts}"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "forceD3d11": true
+    },
     "LiberaFx.Unity.Editor.LiberaFluid2DPlaceVerification.Run": {
+      "pipelines": ["builtin", "urp"],
       "group": true,
       "env": {
         "LIBERAFX_FLUID_FIXTURES": "{fixtures}/f2d"
@@ -1277,6 +1288,14 @@
       "timeoutSeconds": 900,
       "$comment": "#175: top-down, the Direct Decal lies along a same-footprint marker model; from the side, the soft sprite fades where it cuts the ground (docs/design/visual-checks.md). Needs URP; the check saves its own URP asset with a Decal feature."
     },
+    "LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.RunBuiltin": {
+      "env": {
+        "LIBERAFX_UNITY_VISUAL_CHECK_FIXTURES": "{fixtures}/visual-check"
+      },
+      "draws": true,
+      "timeoutSeconds": 900,
+      "$comment": "#391: the soft sprites alone, in the built-in pipeline."
+    },
     "LiberaFx.Unity.Editor.LiberaGpuEventPointsVerification.Run": {
       "group": true,
       "loop": true,
@@ -1332,6 +1351,14 @@
     "LiberaFx.Unity.Editor.LiberaGpuRibbonMaterialVerification.Run": {
       "group": true,
       "loop": true,
+      "env": {
+        "LIBERAFX_UNITY_TOPOLOGY_FIXTURES": "{fixtures}/topo"
+      },
+      "draws": true,
+      "timeoutSeconds": 900
+    },
+    "LiberaFx.Unity.Editor.LiberaGpuRibbonMaterialVerification.RunUrp": {
+      "pipelines": ["urp"],
       "env": {
         "LIBERAFX_UNITY_TOPOLOGY_FIXTURES": "{fixtures}/topo"
       },
@@ -1522,6 +1549,16 @@
     "LiberaFx.Unity.Editor.LiberaProceduralVerification.Run": {
       "group": true,
       "loop": true,
+      "env": {
+        "LIBERAFX_PROCEDURAL_FIXTURES": "{fixtures}/procedural",
+        "LIBERAFX_PROCEDURAL_OUTPUT": "{artifacts}"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "forceD3d11": true
+    },
+    "LiberaFx.Unity.Editor.LiberaProceduralVerification.RunUrp": {
+      "pipelines": ["urp"],
       "env": {
         "LIBERAFX_PROCEDURAL_FIXTURES": "{fixtures}/procedural",
         "LIBERAFX_PROCEDURAL_OUTPUT": "{artifacts}"

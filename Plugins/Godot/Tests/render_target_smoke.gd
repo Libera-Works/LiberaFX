@@ -53,6 +53,11 @@ func run() -> void:
 		return
 	if not await framebuffer():
 		return
+	if RenderingServer.get_rendering_device() == null:
+		if await compatibility():
+			print("PASS: Compatibility leaves out what draws under a Render Texture target, and the effect plays")
+			quit(0)
+		return
 	for name in ["cpu-distortion", "gpu-distortion", "direct-distortion", "direct-masked-distortion"]:
 		if not await distortion(name, true):
 			return
@@ -67,6 +72,26 @@ func run() -> void:
 	print("PASS: Godot draws sprites under a Render Texture target into the slot, and the module Distortion reads it")
 	print("PASS: Godot draws models, ribbons, metaballs and Engine Material sprites under a Render Texture target through the slot's layer")
 	quit(0)
+
+
+# #391: Compatibility has no slots, because their textures are made with a RenderingDevice. What draws under a target is left out, also from
+# the scene, nothing is distorted, and the effect plays.
+func compatibility() -> bool:
+	for name in ["cpu-distortion", "gpu-distortion", "direct-distortion", "direct-masked-distortion", "slot-direct-model", "slot-direct-ribbon", "slot-gpu-model",
+			"slot-engine-material", "direct-metaball-distortion", "gpu-metaball-distortion", "direct-material-metaball-distortion"]:
+		var scene := make_scene(true)
+		for i in range(4):
+			await process_frame
+		await RenderingServer.frame_post_draw
+		var before: Image = scene.viewport.get_texture().get_image()
+		var player: Variant = await play(scene, name)
+		if player == null:
+			return false
+		var after: Image = load("res://liberafx_test_capture.gd").save(scene.viewport.get_texture().get_image(), name)
+		if not check(player.is_playing() and before.get_data() == after.get_data(), name + ": Compatibility leaves out what draws under a target"):
+			return false
+		finish(scene, player)
+	return true
 
 
 # The same CPU particle without a target draws into the scene as before.

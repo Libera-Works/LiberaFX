@@ -63,6 +63,8 @@ namespace LiberaFx.Unity.Editor
         }
 
         public static void Run() => LiberaVerification.End(Verify());
+        /// <summary>The same in URP.</summary>
+        public static void RunUrp() => LiberaVerification.End(LiberaVisualScene.InUrp(Verify));
         internal static int Verify()
         {
             var fixtures = Environment.GetEnvironmentVariable("LIBERAFX_FLUID_FIXTURES");

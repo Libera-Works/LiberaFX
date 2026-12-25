@@ -257,12 +257,77 @@ func has_surface_normal(viewport: SubViewport, camera: Camera3D, output: String,
 	await process_frame
 	return true
 
+# It plays, draws, changes with time and is gone when it stops.
+func animates(viewport: SubViewport, output: String, sample: String) -> bool:
+	var owner := Node3D.new()
+	viewport.add_child(owner)
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
+	owner.add_child(player)
+	if not is_there(sample):
+		return false
+	if not require(player._play_package(FileAccess.get_file_as_bytes("res://" + sample + ".lfxp")) == 0, "Cannot play " + sample + ": " + player.get_gpu_error()):
+		return false
+	player.set_process_internal(false)
+	if not require(player._advance(0.1) == 0, "Cannot advance " + sample):
+		return false
+	var first: Image = await capture(viewport, sample)
+	if not require(colored(first) > 20, sample + " produced no visible pixels"):
+		return false
+	first.save_png(output + "/" + sample + "-first.png")
+	if not require(player._advance(0.5) == 0, "Cannot animate " + sample):
+		return false
+	var second: Image = await capture(viewport, sample)
+	if not require(first.get_data() != second.get_data(), sample + " did not animate"):
+		return false
+	second.save_png(output + "/" + sample + "-animated.png")
+	player.stop()
+	var stopped: Image = await capture(viewport)
+	if not require(colored(stopped) == 0, "Stopped procedural output remained visible"):
+		return false
+	owner.queue_free()
+	await process_frame
+	return true
+
+# #391: Compatibility has no compute, which draws the textures that move, and an effect that needs one does not start.
+# With a picture for its still textures, as an import makes them, an effect plays with its models and materials.
+func compatibility(viewport: SubViewport, camera: Camera3D, output: String) -> void:
+	for sample in ["Slash", "Shockwave", "Beam", "FixedModel", "ConnectedModel", "PointModels", "Tornado", "EnergyBall"]:
+		var player: Variant = ClassDB.instantiate("LiberaFxEffect")
+		viewport.add_child(player)
+		if not is_there(sample):
+			return
+		var bytes := FileAccess.get_file_as_bytes("res://" + sample + ".lfxp")
+		var still := give_pictures(player, bytes)
+		var played: int = player._play_package(bytes)
+		player.set_process_internal(false)
+		player._advance(0.1)
+		var drawn: Image = await capture(viewport, sample)
+		print("OBS %s: %d still textures, play %d, %d pixels" % [sample, still, played, colored(drawn)])
+		player.stop()
+		player.queue_free()
+		await process_frame
+	for sample in ["Petals", "PointSetPetals", "Vine"]:
+		if not await animates(viewport, output, sample):
+			return
+	for sample in ["SurfaceNormalBall", "SurfaceNormalBallCamera", "BentNormalBall", "BentNormalBallWorld"]:
+		if not await has_surface_normal(viewport, camera, output, sample):
+			return
+	if not await has_fresnel(viewport, camera, output):
+		return
+	print("PASS: procedural models and materials in Compatibility")
+	quit(0)
+
+func give_pictures(player: Variant, bytes: PackedByteArray) -> int:
+	var still: Array = ClassDB.class_call_static("LiberaTextureAssets", "constant_textures", bytes)
+	for texture: Dictionary in still:
+		player.set_texture_binding("procedural:%s:%s" % [texture["node"], texture["content"]],
+			ImageTexture.create_from_image(ClassDB.class_call_static("LiberaTextureAssets", "bake", bytes, texture["node"])))
+	return still.size()
+
 func run() -> void:
 	if not GDExtensionManager.is_extension_loaded("res://liberafx.gdextension"):
 		if not require(GDExtensionManager.load_extension("res://liberafx.gdextension") == GDExtensionManager.LOAD_STATUS_OK, "Cannot load procedural extension"):
 			return
-	if not require(RenderingServer.get_rendering_device() != null, "A real RenderingDevice is required"):
-		return
 	RenderingServer.set_default_clear_color(Color.BLACK)
 	var output := "res://proof"
 	if OS.get_cmdline_user_args().size() > 0:
@@ -280,36 +345,14 @@ func run() -> void:
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 5.0
 	camera.current = true
+	if RenderingServer.get_rendering_device() == null:
+		await compatibility(viewport, camera, output)
+		return
 	# #192: a fixed and a connected model, particles on a model's points drawn as models, and a model with
 	# branches (Merge, Copy to Points), also with the points of a Point Set.
 	for sample in ["Slash", "Shockwave", "Beam", "FixedModel", "ConnectedModel", "PointModels", "Petals", "PointSetPetals", "Tornado", "Vine", "EnergyBall"]:
-		var owner := Node3D.new()
-		viewport.add_child(owner)
-		var player: Variant = ClassDB.instantiate("LiberaFxEffect")
-		owner.add_child(player)
-		if not is_there(sample):
+		if not await animates(viewport, output, sample):
 			return
-		if not require(player._play_package(FileAccess.get_file_as_bytes("res://" + sample + ".lfxp")) == 0, "Cannot play " + sample + ": " + player.get_gpu_error()):
-			return
-		player.set_process_internal(false)
-		if not require(player._advance(0.1) == 0, "Cannot advance " + sample):
-			return
-		var first: Image = await capture(viewport, sample)
-		if not require(colored(first) > 20, sample + " produced no visible pixels"):
-			return
-		first.save_png(output + "/" + sample + "-first.png")
-		if not require(player._advance(0.5) == 0, "Cannot animate " + sample):
-			return
-		var second: Image = await capture(viewport, sample)
-		if not require(first.get_data() != second.get_data(), sample + " did not animate"):
-			return
-		second.save_png(output + "/" + sample + "-animated.png")
-		player.stop()
-		var stopped: Image = await capture(viewport)
-		if not require(colored(stopped) == 0, "Stopped procedural output remained visible"):
-			return
-		owner.queue_free()
-		await process_frame
 	# #192: a model on the points of a spline that the game adds after Play, drawn by the CPU and by the GPU: until then it
 	# draws nothing and says so once, then it appears without a restart.
 	var log := WarningLog.new()

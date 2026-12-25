@@ -16,9 +16,11 @@ extends SceneTree
 # - #226 the sort row at effect y = 20, seen from effect +z: each sorted particle pair (Exact, Cells, Buckets; CPU and
 #   GPU) shows its near blue sprite over the far red one, the unsorted pairs the other way round.
 # - #240 the same row: CPU and GPU sprites of Size 1.5 both draw 1.5 m wide.
+# Compatibility plays the same effect without its GPU sprites and its water (#391): their places are empty, and the rest is the same.
 # Fixtures: LiberaFx.Tests --visual-check-fixtures <dir>; copy visual-check.lfxp next to this script.
 
 const TOLERANCE_DEGREES := 8.0
+var gpu_parts := RenderingServer.get_rendering_device() != null
 
 
 func _initialize() -> void:
@@ -66,6 +68,11 @@ func run() -> void:
 		return
 	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(player)
+	if not gpu_parts:
+		# Compatibility shows a still texture from the picture that an import makes (liberafx_texture_assets.gd).
+		for texture: Dictionary in ClassDB.class_call_static("LiberaTextureAssets", "constant_textures", bytes):
+			player.set_texture_binding("procedural:%s:%s" % [texture["node"], texture["content"]],
+				ImageTexture.create_from_image(ClassDB.class_call_static("LiberaTextureAssets", "bake", bytes, texture["node"])))
 	var played: int = player._play_package(bytes)
 	if not check(played == 0, "Play visual-check: %d %s" % [played, player.get_gpu_error()]):
 		return
@@ -169,6 +176,10 @@ func run() -> void:
 				sum += sort_row.get_pixel(clampi(at.x + dx, 0, sort_row.get_width() - 1),
 						clampi(at.y + dy, 0, sort_row.get_height() - 1))
 		var colour := sum / 49.0
+		if not gpu_parts and pair[2].begins_with("GPU"):
+			if not check(maxf(colour.r, maxf(colour.g, colour.b)) < 0.01, "%s: a GPU sprite is left out in Compatibility: %s" % [pair[2], colour]):
+				return
+			continue
 		var margin := colour.b - colour.r
 		print("OBS: sort %s: %s blue - red %.3f" % [pair[2], colour, margin])
 		if pair[1]:
@@ -189,13 +200,15 @@ func run() -> void:
 	var widths := {"CPU": 0, "GPU": 0}
 	for x in [-7.0, -5.0, -3.0, -1.0, 1.0, 3.0, 5.0, 7.0]:
 		var kind: String = "CPU" if x < 0.0 else "GPU"
+		if kind == "GPU" and not gpu_parts:
+			continue
 		var width := run_width(sort_row, Vector2i(camera.unproject_position(Vector3(x, 20, 0))), background)
 		print("OBS: sprite size %s %.0f: %d px (1.5 m is %.1f px)" % [kind, x, width, expected])
 		if not check(absf(width - expected) <= maxf(3.0, expected * 0.1),
 				"%s sprite at %.0f: Size 1.5 draws 1.5 m wide (%d px, expected %.1f)" % [kind, x, width, expected]):
 			return
 		widths[kind] = maxi(widths[kind], width)
-	if not check(absi(widths["CPU"] - widths["GPU"]) <= 2,
+	if gpu_parts and not check(absi(widths["CPU"] - widths["GPU"]) <= 2,
 			"CPU and GPU sprites of the same Size are equally wide (CPU %d px, GPU %d px)" % [widths["CPU"], widths["GPU"]]):
 		return
 	if not await water_order(camera, gray):
@@ -234,6 +247,8 @@ func water_order(camera: Camera3D, black: Material) -> bool:
 	print("OBS: water %.3f, post before it %.3f; sprite before it %.3f, in it %.3f, behind it %.3f; without water %.3f" % [
 		water, solid, before, inside, behind, far])
 	post.queue_free()
+	if not gpu_parts:
+		return check(water < 0.001 and minf(before, minf(inside, behind)) > 0.9 and far > 0.9, "Compatibility leaves the water out, and no sprite fades by it")
 	return check(water > 0.02, "The water shows") \
 		and check(solid < 0.2 * water, "A solid thing hides the water behind it") \
 		and check(before > 0.9, "The water does not cover a sprite before it") \
