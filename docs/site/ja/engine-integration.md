@@ -653,7 +653,8 @@ Godot が 1 回警告を出します。CPU と Direct の Metaball Renderer は�
 頂点カラーには、利用者が独自のデータを詰めていることが多いためです。
 どの描き方になったかは、統計とレンダラーの検査で確認できます。
 Procedural Model（CPU・GPU・Direct の Model Renderer）は、Material ピンの Engine Material か Procedural Material、なければ白で描きます。
-Engine Model に Procedural Material をつなぐと、ビルドが止まります。
+Engine Model に Procedural Material をつなぐと、すべてのスロットをそれで描きます。このとき、モデル自身のマテリアルの割り当ては要りません。
+Unreal の Nanite メッシュは、フォールバックメッシュで描きます。
 
 **リボン**は、カードの Material ピンのマテリアルで白いテクスチャの上に描きます（Fluid 2D の出力でそのテクスチャを置き換えられます）。
 ピンのエンジンマテリアルはほかのマテリアルと同じように割り当てます。テクスチャとパラメーターは名前で設定します。

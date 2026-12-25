@@ -204,12 +204,12 @@ GPU Particle の描画のカードには、それぞれ GPU Particle 上に自�
 | カード | Material なし | Engine Material | Procedural Material |
 |---|---|---|---|
 | **GPU Sprite Renderer** | パーティクルの色の無地の四角（アルファ合成） | 各四角形をそのマテリアルで描きます。フリップブックと Render Graph の色を読めます（[エンジンのマテリアル](engine-integration.md#engine-materials)） | 各四角形をそのマテリアルで描きます |
-| **GPU Model Renderer** | モデル自身のマテリアル（Engine Model）、または白（Procedural Model） | **Engine Model** 自身のマテリアルを置き換えます。**Procedural Model** も描けます（マテリアルはスロット 0 の 1 つ） | **Procedural Model** に色を付けます |
+| **GPU Model Renderer** | モデル自身のマテリアル（Engine Model）、または白（Procedural Model） | **Engine Model** 自身のマテリアルを置き換えます。**Procedural Model** も描けます（マテリアルはスロット 0 の 1 つ） | **Procedural Model** か、**Engine Model** のすべてのスロットを描きます |
 | **GPU Metaball Renderer** | 組み込みのライティング付き頂点カラーの面 | 面をそのマテリアルで描きます（Godot では `libera_metaball.gdshaderinc` 経由） | 面をそのマテリアルで描きます |
 | **GPU Decal Renderer** | デカールの箱全体をパーティクルの色で塗ります | それを投影します（エンジンのデカール用のマテリアル） | 使えません |
 | **GPU Ribbon Renderer** | 組み込みの白い帯（点の色と乗算色を掛ける） | 毎フレーム帯をカメラに向いた面に展開し、そのマテリアル（ちょうど 1 つ）で描きます | 帯にそのテクスチャを貼ります |
 
-GPU Model Renderer では、Engine Material はどちらの種類のモデルにも使えます。Procedural Material は Procedural Model だけに使え、Engine Model につなぐとビルドがメッセージを出して止まります。GPU のリボンの詳細は [リボンレンダラー](ribbon-renderer.md#ribbons-of-gpu-particles) を参照してください。
+Engine Model では、Procedural Material はメッシュの最初の UV を使います。どのエンジンでも V = 0 が画像の上端です。UV のないメッシュは 1 色になります。メッシュの頂点カラーは使いません。GPU のリボンの詳細は [リボンレンダラー](ribbon-renderer.md#ribbons-of-gpu-particles) を参照してください。
 
 通常合成の GPU のスプライトやモデルも、カードの **パーティクルの並べ替え** で奥から順に描けます。CPU のレンダラーと
 同じです（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。

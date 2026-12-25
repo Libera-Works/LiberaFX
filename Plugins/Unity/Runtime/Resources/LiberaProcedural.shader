@@ -32,6 +32,7 @@ Shader "Libera/Procedural"
             #include "LiberaRibbonValues.hlsl"
             #include "LiberaPixelProgram.hlsl"
             #include "LiberaDrawParticle.hlsl"
+            #include "LiberaEngineMesh.hlsl"
             #include "LiberaSceneView.hlsl"
             int _UsePixelProgram;
             struct Vertex { float4 position : POSITION; float3 normal : NORMAL; float2 uv : TEXCOORD0; float4 color : COLOR; float2 segment : TEXCOORD1; float4 liberaRow : TEXCOORD6; };
@@ -112,6 +113,7 @@ Shader "Libera/Procedural"
             #include "LiberaRibbonValues.hlsl"
             #include "LiberaPixelProgram.hlsl"
             #include "LiberaDrawParticle.hlsl"
+            #include "LiberaEngineMesh.hlsl"
             #include "LiberaSurface.hlsl"
             int _UsePixelProgram;
             struct Vertex { float4 position : POSITION; float3 normal : NORMAL; float2 uv : TEXCOORD0; float4 color : COLOR; float2 segment : TEXCOORD1; float4 liberaRow : TEXCOORD6; };
@@ -151,6 +153,7 @@ Shader "Libera/Procedural"
             #include "LiberaRibbonValues.hlsl"
             #include "LiberaPixelProgram.hlsl"
             #include "LiberaDrawParticle.hlsl"
+            #include "LiberaEngineMesh.hlsl"
             #include "LiberaSceneView.hlsl"
             int _UsePixelProgram;
             struct Vertex { float4 position : POSITION; float3 normal : NORMAL; float2 uv : TEXCOORD0; float4 color : COLOR; float2 segment : TEXCOORD1; float4 liberaRow : TEXCOORD6; };

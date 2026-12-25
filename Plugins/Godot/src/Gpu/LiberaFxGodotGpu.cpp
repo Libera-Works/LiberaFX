@@ -186,10 +186,11 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
                 node->set_material_override(emitter.modelMaterial);
                 resourceOwner.parameters = attachParameters(emitter, material_parameters::reads(emitter.modelMaterial), node->get_instance());
             }
-            else if (!emitter.proceduralModel.empty())
+            else if (!emitter.ownMaterials())
             {
                 // #181: the scope's Procedural Model (its mesh set by bindProceduralMaterials), coloured by its
-                // Procedural Material or white, times the Render Graph colour (INSTANCE_CUSTOM).
+                // Procedural Material or white, times the Render Graph colour (INSTANCE_CUSTOM); or every surface of an
+                // Engine Model with its Procedural Material (#380).
                 auto material = godot::Ref<godot::ShaderMaterial>{};
                 material.instantiate();
                 material->set_shader(sprites::proceduralModelShader(procedural_adapter::Blend::Alpha, true, false, !emitter.materialParameters.empty()));

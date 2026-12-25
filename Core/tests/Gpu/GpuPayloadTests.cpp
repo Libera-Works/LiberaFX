@@ -703,7 +703,7 @@ void rendererRules()
         require(payload.programs[0].renderers.size() == 2 && payload.programs[0].renderers[1].flowId == "render2");
     }
     {
-        // #181, #380: a Procedural Model draws with one engine material on slot 0, or a procedural material, or white.
+        // #181, #380: a Procedural Model draws with one engine material on slot 0, or a procedural material, or white; an Engine Model with a procedural material in place of its own.
         const auto model = [](const std::string& assetPath, const std::string& materials, const std::string& ids) {
             auto out = withPrograms(spriteOutputs, R"([{"id":"position","offset":0,"width":3},{"id":"xAxis","offset":3,"width":3},)"
                 R"({"id":"yAxis","offset":6,"width":3},{"id":"zAxis","offset":9,"width":3},{"id":"scale","offset":12,"width":3},)"
@@ -730,7 +730,9 @@ void rendererRules()
         rejects(model("", first + "," + second, shape), "one material, on slot 0");
         rejects(model("", first, shape + pixels), "one material, on slot 0");
         rejects(model("res://a.tres", "", shape), "no model asset");
-        rejects(model("res://a.tres", "", pixels), "an Engine Model");
+        require(read(model("res://a.tres", "", pixels), payload) == Result::Ok && payload.programs[0].renderers[0].proceduralMaterial);
+        rejects(model("res://a.tres", first, pixels), "not both");
+        rejects(model("", "", pixels), "needs its asset path");
     }
     // Render-stage uniforms: 13..23 for particle renderers; 24 only for ribbons.
     rejects(withPrograms(base64(renderPacket()), base64(renderPacket(24))), "unsupported instruction");

@@ -48,7 +48,7 @@ namespace LiberaFx.Unity
             LiberaFxPreparedMetaballMaterial metaballMaterial = null, decalMaterial = null;
             ParticleSpriteAnimation spriteAnimation = null;
             // #181: a Procedural Model on the Model pin: the scope's mesh, drawn with its Procedural Material or white, or with an
-            // Engine Material (#380): then model has the material and no mesh.
+            // Engine Material (#380): then model has the material and no mesh. A Procedural Material on an Engine Model: model has the mesh only.
             var proceduralModel = isModel && (renderer.flags & NativeDescriptions.RendererHasProceduralModel) != 0
                 ? NativeDescriptions.Guid(renderer.proceduralModel) : null;
             if (isModel && (proceduralModel == null || renderer.modelMaterialCount != 0))
@@ -62,7 +62,7 @@ namespace LiberaFx.Unity
                     materials = RendererMaterials(payload, index, NativeDescriptions.ListModelMaterials, renderer.modelMaterialCount),
                     textures = RendererTextures(payload, index, NativeDescriptions.ListModelTextures, renderer.modelTextureCount),
                     inputs = RendererInputs(payload, index, NativeDescriptions.ListModelInputs, renderer.modelInputCount)
-                }, false, proceduralModel != null);
+                }, false, proceduralModel != null, proceduralMaterial != null);
                 if (model.mesh == null && proceduralModel == null)
                     throw new InvalidOperationException("Unity GPU model renderer " + nodeId + " requires a bound Unity Mesh.");
             }
@@ -186,7 +186,7 @@ namespace LiberaFx.Unity
                 generatedResources = generated,
                 model = model, // null for a Procedural Model without an Engine Material
                 proceduralModel = proceduralModel,
-                proceduralModelMaterial = proceduralModel != null ? proceduralMaterial : null,
+                proceduralModelMaterial = isModel ? proceduralMaterial : null,
                 // The render configuration's bindings of this program, matched to it by Core.
                 drawMatrixRowNodeBytes = (info.flags & NativeDescriptions.ProgramHasDrawMatrix) != 0
                     ? NativeDescriptions.Rows(info.drawMatrixRows, 4) : null,

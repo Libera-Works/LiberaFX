@@ -285,15 +285,16 @@ auto renderer(Reader& reader, const json::Value& item, const std::string& where,
             return reader.fail(modelPath, "invalid model");
         out.model = std::move(model);
         // #181: a Procedural Model on the Model pin draws with a Procedural Material, an Engine Material on its one
-        // slot (#380) or white; an Engine Model with its own (or its Engine Material's) slots.
+        // slot (#380) or white; an Engine Model with its own (or its Engine Material's) slots, or a Procedural Material on every slot.
         if (!reader.optionalId(item["proceduralModel"], where + ".proceduralModel", out.proceduralModel)) return false;
         if (out.proceduralModel && !out.model->assetPath.empty())
             return reader.fail(modelPath, "a Procedural Model has no model asset");
         if (out.proceduralModel && !out.model->materials.empty() &&
             (out.proceduralMaterial || out.model->materials.size() != 1 || out.model->materials[0].slot != 0))
             return reader.fail(modelPath, "a Procedural Model takes one material, on slot 0");
-        if (!out.proceduralModel && (out.proceduralMaterial || out.model->assetPath.empty()))
-            return reader.fail(modelPath, "an Engine Model needs its asset path and draws with engine materials");
+        if (!out.proceduralModel && out.model->assetPath.empty()) return reader.fail(modelPath, "an Engine Model needs its asset path");
+        if (!out.proceduralModel && out.proceduralMaterial && !out.model->materials.empty())
+            return reader.fail(modelPath, "an Engine Model takes a Procedural Material or engine materials, not both");
     }
     out.json = text(item);
     return true;

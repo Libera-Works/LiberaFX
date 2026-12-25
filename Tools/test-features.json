@@ -4553,6 +4553,7 @@
         "Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxRibbonValues.cs",
         "Plugins/Unity/Runtime/Resources/LiberaRibbonValues.hlsl",
         "Plugins/Unity/Runtime/Resources/LiberaDrawParticle.hlsl",
+        "Plugins/Unity/Runtime/Resources/LiberaEngineMesh.hlsl",
         "Core/Shared/Shaders/GpuShared/RibbonMaterialValues.lsl",
         "Core/Shared/Shaders/GpuShared/RibbonParticleRows.lsl",
         "Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxRibbon.cs",

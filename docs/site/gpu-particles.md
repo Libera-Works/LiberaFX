@@ -217,12 +217,12 @@ Each renderer card in a GPU Particle has its own **Material** pin on the GPU Par
 | Card | Nothing on Material | Engine Material | Procedural Material |
 |---|---|---|---|
 | **GPU Sprite Renderer** | A plain square in the particle's colour, blended as alpha | Draws each quad with it; it can read the flipbook and Render Graph colour ([Engine materials](engine-integration.md#engine-materials)) | Draws each quad with it |
-| **GPU Model Renderer** | The model's own materials (Engine Model), or white (Procedural Model) | Replaces an **Engine Model**'s own materials, or draws a **Procedural Model** (one material, on slot 0) | Colours a **Procedural Model** |
+| **GPU Model Renderer** | The model's own materials (Engine Model), or white (Procedural Model) | Replaces an **Engine Model**'s own materials, or draws a **Procedural Model** (one material, on slot 0) | Draws a **Procedural Model**, or every slot of an **Engine Model** |
 | **GPU Metaball Renderer** | The built-in lit vertex-colour surface | Draws the surface with it (in Godot through `libera_metaball.gdshaderinc`) | Draws the surface with it |
 | **GPU Decal Renderer** | The whole decal box in the particle's colour | Projects it (a material made for the engine's decals) | Not allowed |
 | **GPU Ribbon Renderer** | The built-in white strip, times point colour and Tint | Turns the strips into a camera-facing surface each frame and draws it with the material (exactly one material) | Puts its texture on the strip and decides the blending |
 
-On a GPU Model Renderer an Engine Material goes on both kinds of model, and a Procedural Material only on a Procedural Model: on an Engine Model it stops the build with a message. See [Ribbon renderer](ribbon-renderer.md#ribbons-of-gpu-particles) for the GPU ribbon details.
+On an Engine Model a Procedural Material uses the first UV set of the mesh, with V = 0 at the top of an image in every engine. A mesh without UVs shows one colour. The vertex colour of the mesh is not used. See [Ribbon renderer](ribbon-renderer.md#ribbons-of-gpu-particles) for the GPU ribbon details.
 
 Alpha-blended GPU sprites and models can be drawn back to front with **Sort particles** on the card, as on CPU
 renderers ([Draw smoke back to front](cpu-particles.md#sort-particles)).

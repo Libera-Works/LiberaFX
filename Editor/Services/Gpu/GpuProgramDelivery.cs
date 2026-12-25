@@ -913,7 +913,7 @@ public static class GpuProgramDeliveryService
                 var links = ParticleMaterialBindings.GpuLinks(renderer.Name, pixels, ParticleMaterialBindings.Read(renderer.Parameters), sources);
                 linkedMaterial = ParticleMaterialRenderCompilation.DrawnMaterial(nodeId, f.Id, own, pixels, links);
                 // #337: a model passes the particle values its Procedural Material reads.
-                if (settings.Renderer == GpuSpriteRenderer.Model && pin.ProceduralModel is not null)
+                if (settings.Renderer == GpuSpriteRenderer.Model)
                     renderer = ModelParticleValues.Prepare(renderer, pixels, links, sources).Renderer;
             }
             var renderGraph = GpuRenderGraph.Compile(renderer, state);
@@ -928,7 +928,8 @@ public static class GpuProgramDeliveryService
             if (settings.Renderer == GpuSpriteRenderer.Model)
             {
                 // A model at each live particle, placed by the Render Graph. #181: a Procedural Model on its Model pin draws
-                // with a Procedural Material, an Engine Material (#380) or white; an Engine Model with its own slots, or an Engine Material's.
+                // with a Procedural Material, an Engine Material (#380) or white; an Engine Model with its own slots, an Engine Material's, or a
+                // Procedural Material on every slot (#380).
                 if (pin?.ProceduralModel is { } proceduralModel)
                 {
                     if (drawMaterials is not null && pin.OtherSlots)
@@ -947,15 +948,14 @@ public static class GpuProgramDeliveryService
                         SortResolution = ParticleSort.Resolution(renderer)
                     };
                 }
-                if (proceduralMaterial is not null)
-                    throw new InvalidDataException($"GPU Model Renderer '{renderer.Name}': a Procedural Material colours a Procedural Model; an Engine Model takes an Engine Material.");
                 var engineModel = pin?.EngineModel ?? throw new InvalidDataException(
                     $"GPU Model Renderer '{renderer.Name}' needs an Engine Model on its Model pin.");
                 var scope = resources?.GetInstancePath(engineModel.Id, []) ?? [];
-                return new GpuRendererBinding(f.Id, "builtin:model", settings.Material, settings.SizeScale, RenderGraph: renderGraph)
+                return new GpuRendererBinding(f.Id, "builtin:model", proceduralMaterial is not null ? SpriteMaterial.Procedural : settings.Material,
+                    settings.SizeScale, ProceduralMaterial: linkedMaterial, RenderGraph: renderGraph)
                 {
                     MaterialParameters = materialParameters,
-                    Model = WithMaterialPin(ParticleModelPayload.Create(engineModel, resources, scope, renderer.Id, pin.Incoming), drawMaterials),
+                    Model = WithMaterialPin(ParticleModelPayload.Create(engineModel, resources, scope, renderer.Id, pin.Incoming, ownMaterials: proceduralMaterial is null), drawMaterials),
                     Target = target,
                     ViewDependent = viewBits, // #285
                     Bounds = bounds,

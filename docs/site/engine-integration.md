@@ -742,7 +742,8 @@ colour is never written: it often carries packed data of your own. Statistics
 and the renderer's inspection show the route each draw took.
 A Procedural Model (CPU, GPU or Direct Model Renderer) draws with the Engine
 Material or the Procedural Material on the Material pin, or white. A Procedural
-Material on an Engine Model stops the build.
+Material on an Engine Model draws every slot of it; the materials of the model
+itself need no binding then. In Unreal a Nanite mesh draws its fallback mesh.
 
 **Ribbons** draw with the material on the card's Material pin over a white
 texture (a Fluid 2D output can replace that texture). Bind an Engine Material

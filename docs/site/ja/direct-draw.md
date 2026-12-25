@@ -31,7 +31,7 @@ Direct Draw は **レンダラーカード** を持ちます。CPU パーティ�
 | **Direct Light Renderer** | まわりのシーンを照らす光。影は出ません（[Light のレンダラー](light-renderer.md)） | — |
 | **Direct Ribbon Renderer** | 点の列、または ◆ Topology に沿ったリボン（[リボンレンダラー](ribbon-renderer.md)） | **Points**・**Material** |
 
-ピンの名前にはカード名が付きます（*カード名: Material*）。どの Material ピンにも **エンジンマテリアル** と **Procedural Material** のどちらもつなげ（Decal のカードだけはデカール用のエンジンマテリアルのみ）、Model ピンには **エンジンモデル** か **Procedural Model** をつなぎます。Procedural Material は Procedural Model に使います。エンジンモデルに使うと、メッセージが出てビルドが止まります。エンジンマテリアルはどちらにも使えます。Procedural Model のスロットは 0 の 1 つだけです。カードにはテクスチャのピンも設定もなく、テクスチャはマテリアルを通してだけレンダラーに届きます。Material ピンに何もつながないカードは、エンジン組み込みの見た目で描きます（無地の四角、モデル自身のマテリアル、頂点カラーの面、既定のデカール、白いリボン）。
+ピンの名前にはカード名が付きます（*カード名: Material*）。どの Material ピンにも **エンジンマテリアル** と **Procedural Material** のどちらもつなげ（Decal のカードだけはデカール用のエンジンマテリアルのみ）、Model ピンには **エンジンモデル** か **Procedural Model** をつなぎます。どちらのマテリアルも、どちらのモデルにも使えます。Procedural Material はエンジンモデルのすべてのスロットを描きます。Procedural Model のスロットは 0 の 1 つだけです。カードにはテクスチャのピンも設定もなく、テクスチャはマテリアルを通してだけレンダラーに届きます。Material ピンに何もつながないカードは、エンジン組み込みの見た目で描きます（無地の四角、モデル自身のマテリアル、頂点カラーの面、既定のデカール、白いリボン）。
 
 カードごとに [Render Graph](render-graph.md) があり、どこに、どの大きさで、どの色で描くかを決めます。1 つの Direct Draw に複数のカードを入れられます。たとえば、同じ場所にモデルと光のスプライトを重ねられます。
 

@@ -91,11 +91,14 @@ bool FLiberaSpawnableRenderState::FImpl::CreateGpuProceduralModel(FInstance& ins
     else if (auto* material = instance.GpuSpriteMaterials[index].IsValid() ? instance.GpuSpriteMaterials[index].Get() : MakeSpriteMaterial(model.Sprite))
     {
         material->SetScalarParameterValue(TEXT("ParticleValuesEnabled"), LiberaInstanceParameters::ModelValues(model.Sprite.Parameters));
-        materials = {TStrongObjectPtr<UMaterialInterface>(material)};
+        // One slot, or every slot of an Engine Model (#380).
+        const auto slots = model.ProceduralModel.IsEmpty() && mesh ? FMath::Max(1, mesh->GetStaticMaterials().Num()) : 1;
+        materials.Init(TStrongObjectPtr<UMaterialInterface>(material), slots);
         instance.GpuSpriteMaterials[index].Reset(material);
     }
     if (!runtime || materials.IsEmpty()) return Fail(TEXT("Could not create a GPU Procedural Model material."));
-    auto overrides = TArray<TObjectPtr<UMaterialInterface>>{materials[0].Get()};
+    auto overrides = TArray<TObjectPtr<UMaterialInterface>>{};
+    for (const auto& material : materials) overrides.Add(material.Get());
     auto primitive = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
     primitive->Placement = InstancePlacement(model.Placement, instance);
     primitive->bVertexOffset = LiberaInstanceParameters::MovesVertices(model.Sprite.Parameters);
@@ -179,8 +182,7 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                 }
                 if (!primitive) continue; // nothing to draw yet
             }
-            if ((model.bSprite || model.bMetaball || model.bRibbonSurface || !model.ProceduralModel.IsEmpty()) &&
-                !model.Sprite.ProceduralMaterial.IsEmpty() && instance->Procedural &&
+            if (!model.Sprite.ProceduralMaterial.IsEmpty() && instance->Procedural &&
                 instance->GpuSpriteMaterials.IsValidIndex(index) && instance->GpuSpriteMaterials[index].IsValid())
             {
                 auto* material = instance->GpuSpriteMaterials[index].Get();

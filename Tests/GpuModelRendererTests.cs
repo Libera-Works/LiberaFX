@@ -137,12 +137,16 @@ public static class GpuModelRendererTests
         Require((string)skinned["model"]!["assetPath"]! == "" && (Guid)skinned["proceduralModel"]! == procedural.Id && skinned["proceduralMaterial"] is null &&
             (string)skinned["model"]!["materials"]!.AsArray().Single()!["path"]! == "/Game/LiberaTests/M_Model",
             "An Engine Material draws the GPU Procedural Model: " + skinned.ToJsonString());
-        Refused(graph with
+        // #380: on an Engine Model it replaces the model's own materials.
+        var painted = Binding(graph with
         {
             Nodes = [gpuWithMaterial, graph.Nodes[1], pixels, texture],
             Connections = [new(graph.Nodes[1].Id, gpuWithMaterial.Id, pin, "value"), new(pixels.Id, gpuWithMaterial.Id, materialPin, "value"),
                 new(texture.Id, pixels.Id, "texture0", "value")]
-        }, "A GPU Engine Model with a Procedural Material was packaged.");
+        });
+        Require((string)painted["material"]! == "builtin:procedural-material" && (Guid)painted["proceduralMaterial"]! == pixels.Id && painted["proceduralModel"] is null &&
+            (string)painted["model"]!["assetPath"]! != "" && painted["model"]!["materials"]!.AsArray().Count == 0,
+            "A Procedural Material draws the GPU Engine Model: " + painted.ToJsonString());
         ProjectRenderer();
         Console.WriteLine("GPU Model Renderer tests passed.");
     }

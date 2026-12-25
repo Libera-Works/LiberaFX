@@ -154,7 +154,7 @@ auto PackageGpuRenderer::Impl::materialReadsLodFade(Emitter& emitter) -> bool
     auto& resources = emitter.particleResources();
     if (lod_fade_material::reads(godot::Ref<godot::Material>(resources.material))) return true;
     if (lod_fade_material::reads(emitter.modelMaterial)) return true; // #380
-    return emitter.model && emitter.proceduralModel.empty() && resources.multiMesh.is_valid() &&
+    return emitter.model && emitter.ownMaterials() && resources.multiMesh.is_valid() &&
         lod_fade_material::reads(resources.multiMesh->get_mesh());
 }
 

@@ -20,6 +20,9 @@ namespace LiberaFx.Unity.Editor
             foreach (var (what, chain, route, used) in new[] { ("", true, "expanded", false), (" on the CPU path", false, "cpu", false), (" with UV channel 6", true, "cpu", true) })
                 yield return new Case { name = "engine-cpu-uv" + what, package = "engine-cpu-uv", world = World.Pair, square = true, gpuChain = chain, route = route, secondUv = used };
             yield return new Case { name = "engine-cpu-uv without UVs", package = "engine-cpu-uv", world = World.Pair, square = true, noUv = true, route = "expanded" };
+            foreach (var bare in new[] { false, true })
+                yield return new Case { name = "engine-gpu-uv" + (bare ? " without UVs" : ""), package = "engine-gpu-uv", world = World.Pair, square = true, noUv = bare };
+            yield return new Case { name = "engine-gpu-values", package = "engine-gpu-values", square = true, values = true };
             yield return new Case { name = "engine-direct-uv", package = "engine-direct-uv", world = World.Pair, square = true };
             yield return new Case { name = "engine-cpu-values", package = "engine-cpu-values", square = true, values = true, route = "expanded" };
             yield return new Case { name = "engine-cpu-values on the CPU path", package = "engine-cpu-values", square = true, values = true, gpuChain = false, route = "cpu" };
@@ -52,6 +55,7 @@ namespace LiberaFx.Unity.Editor
 
         private static void VerifySquareRoute(Case item)
         {
+            if (item.package.StartsWith("engine-gpu", StringComparison.Ordinal)) return; // one route
             foreach (var effect in effects)
             {
                 var renderer = effect.GetComponent<LiberaFxEffect>().RootRenderScopeForDiagnostics.CpuRenderersForDiagnostics.Single().Model;
@@ -75,14 +79,14 @@ namespace LiberaFx.Unity.Editor
                     if (color.a < .5f) continue;
                     ++drawn;
                     var u = Mathf.Repeat((x + .5f) / 64 - .5f, 1); // the squares stand 2 m apart, at -3, -1, 1 and 3 m
-                    // Direct Draw: the middle at 0 m. The particles: at 0.75, 1.75 and 2.75 m.
+                    // Direct Draw: the middle at 0 m. The particles: at 0.75 and 1.75 m, on the GPU at 2.75 m too: its first is born at 0 s, not at 1 s.
                     var v = Mathf.Repeat((direct ? .5f : 1.25f) - ((y + .5f) / 64 - 1), 1);
                     if (u >= .5f) ++halves;
                     if (item.noUv) { seen.Add(color); continue; }
                     if (v < .06f || v > .94f || Math.Abs(color.r - u) < .02f && Math.Abs(color.g - v) < .05f && Math.Abs(color.b - .5f) < .01f) continue;
                     if (wrong++ == 0) first = color + " where (" + u + ", " + v + ", 0.5) belongs";
                 }
-            var squares = direct ? 4 : 12;
+            var squares = direct ? 4 : item.package == "engine-gpu-uv" ? 12 : 8;
             report += item.name + ": " + drawn + " pixels, " + halves + " of the right half, " + wrong + " wrong " + first + (item.noUv ? " colours " + string.Join(" ", seen.Take(4)) : "") + "\n";
             Check(drawn > squares * 64 * 64 * .95f && drawn < squares * 64 * 64 * 1.05f, item.name + ": the squares draw whole (" + drawn + " pixels)");
             Check(Math.Abs(halves * 2 - drawn) < drawn * .05f, item.name + ": both slots draw (" + halves + " of " + drawn + ")");

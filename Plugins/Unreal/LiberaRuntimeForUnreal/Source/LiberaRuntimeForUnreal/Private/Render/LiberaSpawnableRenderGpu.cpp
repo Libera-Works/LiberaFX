@@ -252,6 +252,17 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuRenderer(const liberafx::gpu_pay
             if (!ReadProceduralModelMaster(definition, entry.Sprite)) return false;
             break;
         }
+        if (renderer.proceduralMaterial)
+        {
+            // #380: the master that draws a Procedural Model draws every slot of the engine's mesh (LiberaSpawnableRenderCpuModels.cpp).
+            if (!renderer.model || !renderer.model->materials.empty()) return Fail(TEXT("A GPU Model Renderer takes one material."));
+            const auto asset = Text(renderer.model->assetPath);
+            entry.Draw.Mesh.Reset(Resolve<UStaticMesh>(asset, ELiberaPackageResourceKind::Model, true));
+            if (!entry.Draw.Mesh.IsValid()) return Fail(TEXT("Missing StaticMesh binding: ") + asset);
+            entry.Sprite.ProceduralMaterial = procedural;
+            if (!ReadProceduralModelMaster(definition, entry.Sprite)) return false;
+            break;
+        }
         // An engine model drawn by engine instancing, read like a CPU model renderer's.
         if (!renderer.model || !ReadModel(*renderer.model, definition.GpuNodeIds.IsValidIndex(gpuIndex)
                 ? definition.GpuNodeIds[gpuIndex] : FGuid{}, entry.Draw))
@@ -793,6 +804,15 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
             instance.GpuModelMaterials.Emplace();
             // An empty model (its Point Set has no points yet) gets its primitive in WriteGpuModels, with its first mesh.
             if (mesh && !CreateGpuProceduralModel(instance, instance.GpuModels.Num() - 1, mesh)) return false;
+            continue;
+        }
+        if (!model.Sprite.ProceduralMaterial.IsEmpty())
+        {
+            // #380: the same draw with the engine's mesh.
+            instance.GpuSpriteMaterials.Emplace();
+            instance.GpuModels.Emplace();
+            instance.GpuModelMaterials.Emplace();
+            if (!CreateGpuProceduralModel(instance, instance.GpuModels.Num() - 1, model.Draw.Mesh.Get())) return false;
             continue;
         }
         instance.GpuSpriteMaterials.Emplace();

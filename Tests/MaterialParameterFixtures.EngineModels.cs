@@ -7,16 +7,16 @@ using LiberaFx.Services.Assets;
 namespace LiberaFx.Tests;
 
 // #380 a Procedural Material on an Engine Model.
-//   engine-{cpu,direct}-uv.lfxp       the material shows (U, V, 0.5) and is opaque, on the model EngineModelPath: a square of one metre
+//   engine-{cpu,gpu,direct}-uv.lfxp       the material shows (U, V, 0.5) and is opaque, on the model EngineModelPath: a square of one metre
 //                                     that stands, its left half on slot 0 and its right half on slot 1. The engine checks make it, with black vertex
 //                                     colours, U from its left to its right edge and the image's first row at its top.
-//   engine-cpu-values.lfxp            the material of values-cpu-model on that model
+//   engine-{cpu,gpu}-values.lfxp      the material of values-{cpu,gpu}-model on that model
 // Every engine must show the same picture: both halves, U = 0 at the left, V = 0 at the top, and nothing of the vertex colours.
 // The model has materials of its own, which the package must not name: the Procedural Material is on every slot.
 internal static partial class MaterialParameterFixtures
 {
     public const string EngineModelPath = "/Game/LiberaTests/SM_TwoSlots";
-    private static readonly string[] EngineModels = ["cpu-uv", "direct-uv", "cpu-values"];
+    private static readonly string[] EngineModels = ["cpu-uv", "gpu-uv", "direct-uv", "cpu-values", "gpu-values"];
 
     private static void WriteEngineModels(string directory)
     {
@@ -59,8 +59,7 @@ internal static partial class MaterialParameterFixtures
     {
         foreach (var name in EngineModels)
         {
-            var entry = JsonDocument.Parse(Encoding.UTF8.GetString(SpawnableGroupPackage.Compile(EngineModelGraph(name)).RootRenderConfiguration))
-                .RootElement.GetProperty("cpuParticles")[0];
+            var entry = Entry(name, SpawnableGroupPackage.Compile(EngineModelGraph(name)));
             bool Has(string id) => entry.TryGetProperty(id, out var value) && value.ValueKind == JsonValueKind.String;
             Require(Has("proceduralMaterial") && !Has("proceduralModel"), name + ": the Procedural Material on the engine's model");
             var model = entry.GetProperty("model");

@@ -31,6 +31,7 @@ Shader "Libera/Procedural GPU Model"
             CBUFFER_END
             #include "LiberaPixelProgram.hlsl"
             #include "LiberaModelParticle.hlsl"
+            #include "LiberaEngineMesh.hlsl"
             #include "LiberaSceneView.hlsl"
             int _UsePixelProgram;
             float4 _LiberaLodFade; // quality-lod.md 8.2.9: 1 - fade, 1 - progress, direction
@@ -45,7 +46,7 @@ Shader "Libera/Procedural GPU Model"
                 float3 local = input.position.xyz;
                 output.position = TransformObjectToHClip(local);
                 output.view = TransformWorldToView(TransformObjectToWorld(local)); output.normal = LiberaViewNormal(input.normal);
-                output.uv = input.uv; output.color = input.color * LiberaGpuModelCustomData();
+                output.uv = LiberaMeshUv(input.uv); output.color = LiberaMeshColor(input.color) * LiberaGpuModelCustomData();
                 LiberaModelParticle(float4(0, 0, 0, 0), output.standard, output.custom0, output.custom1, output.custom2); return output;
             }
             half4 frag(Pixel input) : SV_Target
@@ -121,6 +122,7 @@ Shader "Libera/Procedural GPU Model"
             float _Emission;
             #include "LiberaPixelProgram.hlsl"
             #include "LiberaModelParticle.hlsl"
+            #include "LiberaEngineMesh.hlsl"
             #include "LiberaSceneView.hlsl"
             int _UsePixelProgram;
             float4 _LiberaLodFade; // quality-lod.md 8.2.9: 1 - fade, 1 - progress, direction
@@ -135,7 +137,7 @@ Shader "Libera/Procedural GPU Model"
                 float4 local = float4(input.position.xyz, 1);
                 output.position=UnityObjectToClipPos(local);
                 output.view=UnityObjectToViewPos(local); output.normal=LiberaViewNormal(input.normal);
-                output.uv=input.uv; output.color=input.color*LiberaGpuModelCustomData();
+                output.uv=LiberaMeshUv(input.uv); output.color=LiberaMeshColor(input.color)*LiberaGpuModelCustomData();
                 LiberaModelParticle(float4(0, 0, 0, 0), output.standard, output.custom0, output.custom1, output.custom2); return output;
             }
             half4 frag(Pixel input) : SV_Target

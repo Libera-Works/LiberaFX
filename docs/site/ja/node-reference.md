@@ -3800,7 +3800,7 @@ title: 標準ノード図鑑
 <span id="node-gpuparticlemodelrenderer"></span>
 #### GPU Model Renderer
 
-`GpuParticleModelRenderer` — 生存している GPU パーティクルごとに、モデルをエンジンのインスタンス描画で描きます（読み戻しなし）。GPU Particle にあるこのレンダラーの Model ピンには Engine Model か Procedural Model をつなぎます。Engine Model はモデル自身のマテリアルで描き、Material ピンに Engine Material をつなぐとそれで置き換えます。Procedural Model は Material ピンの Engine Material（スロット 0 に 1 つ）か Procedural Material で描き、なければ白で描きます。Engine Model と Procedural Material の組み合わせはビルドで止まります。GPU 上で評価される Render Graph が位置・軸・スケール・色を決めます。色はインスタンスごとのカスタムデータとしてマテリアルに届きます（Unreal PerInstanceCustomData 0-3、Godot INSTANCE_CUSTOM、Unity は LiberaGpuModelCustomData()。Unity のシェーダーは LiberaGpuModel.hlsl を読み込んで GPU モデルを描きます。既製の Libera/GPU Model Unlit も使えます）。
+`GpuParticleModelRenderer` — 生存している GPU パーティクルごとに、モデルをエンジンのインスタンス描画で描きます（読み戻しなし）。GPU Particle にあるこのレンダラーの Model ピンには Engine Model か Procedural Model をつなぎます。Engine Model はモデル自身のマテリアルで描き、Material ピンに Engine Material をつなぐとそれで置き換えます。Procedural Model は Material ピンの Engine Material（スロット 0 に 1 つ）か Procedural Material で描き、なければ白で描きます。Procedural Material は Engine Model のすべてのスロットを描きます。GPU 上で評価される Render Graph が位置・軸・スケール・色を決めます。色はインスタンスごとのカスタムデータとしてマテリアルに届きます（Unreal PerInstanceCustomData 0-3、Godot INSTANCE_CUSTOM、Unity は LiberaGpuModelCustomData()。Unity のシェーダーは LiberaGpuModel.hlsl を読み込んで GPU モデルを描きます。既製の Libera/GPU Model Unlit も使えます）。
 
 - **入力:** Model `model`: `Model`, Material `material`: `Material`
 - **出力:** なし

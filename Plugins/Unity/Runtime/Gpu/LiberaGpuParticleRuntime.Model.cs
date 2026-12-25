@@ -15,7 +15,8 @@ namespace LiberaFx.Unity
     {
         static readonly int ModelInstancesId = Shader.PropertyToID("_Instances"),
             ModelSlotsId = Shader.PropertyToID("_Slots"), ModelMoreSlotsId = Shader.PropertyToID("_MoreSlots"),
-            ModelDrawInstancesId = Shader.PropertyToID("_LiberaGpuModelInstances");
+            ModelDrawInstancesId = Shader.PropertyToID("_LiberaGpuModelInstances"),
+            EngineModelId = Shader.PropertyToID("_LiberaEngineModel");
         Mesh modelMesh;
         Material[] modelMaterials;
         Material[] ownedModelMaterials;
@@ -36,13 +37,15 @@ namespace LiberaFx.Unity
 
         // A GPU Model Renderer with a Procedural Model on its Model pin: the scope's mesh, drawn by procedural instancing
         // with the Procedural GPU Model shader (its Procedural Material's pixels, or white, times the Render Graph colour), or
-        // with engine's Engine Material (#380: its slot 0, textures and inputs, without a mesh).
+        // with engine's Engine Material (#380: its slot 0, textures and inputs, without a mesh). Without a modelId the shader draws
+        // every slot of engine's mesh, an imported one (#380).
         internal void ConfigureProceduralModel(string modelId, string materialId, LiberaFxPreparedRenderNode engine,
             System.Collections.Generic.IReadOnlyDictionary<string, LiberaFxProceduralResource> procedural)
         {
-            if (procedural == null || !procedural.TryGetValue(modelId, out var producer) || !producer.mesh)
+            LiberaFxProceduralResource producer = null;
+            if (procedural == null || modelId != null && (!procedural.TryGetValue(modelId, out producer) || !producer.mesh))
                 throw new InvalidOperationException("GPU model Procedural Model is outside this resource scope.");
-            if (engine != null)
+            if (modelId != null && engine != null)
             {
                 ConfigureModel(new LiberaFxPreparedRenderNode
                 {
@@ -60,11 +63,14 @@ namespace LiberaFx.Unity
             if (!shader || !shader.isSupported) throw new InvalidOperationException("The procedural GPU model shader is unavailable.");
             var material = LiberaFxSharedMaterials.Procedural(shader, pixels); // #300
             material.enableInstancing = true;
+            var mesh = modelId != null ? producer.mesh : engine.mesh;
+            var materials = new Material[modelId != null ? 1 : mesh.subMeshCount];
+            Array.Fill(materials, material);
             try
             {
                 ConfigureModel(new LiberaFxPreparedRenderNode
                 {
-                    nodeId = modelId, mesh = producer.mesh, materials = new[] { material },
+                    nodeId = modelId ?? engine.nodeId, mesh = mesh, materials = materials,
                     textures = Array.Empty<LiberaFxPreparedTextureParameter>(), inputs = Array.Empty<LiberaFxRenderInputPayload>(),
                     materialParameterPropertyNames = Array.Empty<string>()
                 });
@@ -75,18 +81,25 @@ namespace LiberaFx.Unity
                 throw;
             }
             ownedModelMaterials[0] = material;
-            pixels?.BindFragment(modelProperties[0]);
-            proceduralModelDraw = true;
-            proceduralModelIndexCount = producer.mesh.GetIndexCount(0);
             proceduralModelPixels = pixels;
+            foreach (var block in modelProperties)
+            {
+                pixels?.BindFragment(block);
+                if (modelId == null) block.SetFloat(EngineModelId, 1);
+            }
+            if (modelId == null) return;
+            proceduralModelDraw = true;
+            proceduralModelIndexCount = mesh.GetIndexCount(0);
         }
 
-        // Each frame before a Procedural Model draws: its material's pixel program, and the draw arguments when the mesh
+        // Each frame before the model draws: its Procedural Material's pixel program, and the draw arguments when a Procedural Model's mesh
         // was rebuilt with another triangle count.
         void RefreshProceduralModel()
         {
-            if (!proceduralModelDraw || modelMesh == null) return;
-            if (proceduralModelPixels != null) proceduralModelPixels.BindFragment(modelProperties[0]);
+            if (modelMesh == null) return;
+            if (proceduralModelPixels != null)
+                foreach (var block in modelProperties) proceduralModelPixels.BindFragment(block);
+            if (!proceduralModelDraw) return;
             var indices = modelMesh.GetIndexCount(0);
             if (indices == proceduralModelIndexCount) return;
             proceduralModelIndexCount = indices;

@@ -111,13 +111,12 @@ internal static partial class MaterialParameterFixtures
         With(Project, () => SpawnableGroupPackage.Compile(Graph(renderer, parameters)));
 
     /// <summary>The renderer's package entry (cpuParticles[0] or rendererBindings[0]).</summary>
-    internal static JsonElement Entry(string renderer, bool parameters)
-    {
-        var package = Package(renderer, parameters);
-        return renderer.StartsWith("gpu", StringComparison.Ordinal)
+    internal static JsonElement Entry(string renderer, bool parameters) => Entry(renderer, Package(renderer, parameters));
+
+    private static JsonElement Entry(string renderer, SpawnableGroupPackage package) =>
+        renderer.StartsWith("gpu", StringComparison.Ordinal)
             ? JsonDocument.Parse(package.RootGpuPrograms).RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings")[0]
             : JsonDocument.Parse(Encoding.UTF8.GetString(package.RootRenderConfiguration)).RootElement.GetProperty("cpuParticles")[0];
-    }
 
     internal static GraphSnapshot Graph(string renderer, bool parameters) => Graph(renderer, !parameters ? ""
         : (renderer.EndsWith("model", StringComparison.Ordinal) ? "libera.params/ParticleTime, " : "") + "studio.params/Glow, studio.params/Rim");
@@ -536,10 +535,6 @@ internal static partial class MaterialParameterFixtures
             Require(Of(RendererGraph(side + "-model", link, Link(link, "Age", 0))) == "ParticleTime", side + " model: a link to Age");
             Require(Of(RendererGraph(side + "-model", link, Link(link, side == "cpu" ? ParticleAttributeFixtures.Pin(Custom) : GpuAttribute(Look), 0))) == "FlipbookCurrent", side + " model: a link to a custom value");
         }
-        // #380: a GPU Model Renderer does not take a Procedural Material on an Engine Model yet: refused here, not when a game loads the effect.
-        var pair = RendererGraph("gpu-model", color);
-        Refused(MaterialParameterList.Current, pair with { Nodes = pair.Nodes.Select(node => node.Kind != Definition("ProceduralModel").Kind ? node
-            : Node("EngineModel", Parameter("assetPath", "string", DirectDrawTests.Cube)) with { Id = node.Id }).ToArray() }, "an Engine Model takes an Engine Material");
         // #380: an Engine Material on a Procedural Model draws, with its parameters; the model has one slot.
         foreach (var renderer in Shapes)
         {

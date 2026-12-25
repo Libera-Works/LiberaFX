@@ -94,6 +94,12 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
             }
             if (!resolveModel || resolveModel(config.modelSource, config.modelMesh, config.modelMaterial, config.modelInputs) != Result::Ok || config.modelMesh.is_null())
                 return fail(error, "The GPU model renderer's model or materials are unbound", Result::InvalidArgument);
+            if (!config.ownMaterials()) // #380: its Procedural Material
+            {
+                if (!config.modelSource.materials.empty()) return fail(error, "The GPU model renderer takes one material", Result::InvalidArgument);
+                material_parameters::noteUnread(material_parameters::withoutOwn(config.materialParameters), false, config.modelSource.assetPath, {}, unreadParameters);
+                continue;
+            }
             material_parameters::noteUnread(config.materialParameters, material_parameters::reads(config.modelMesh),
                 config.modelSource.assetPath, config.modelSource.materials, unreadParameters);
         }

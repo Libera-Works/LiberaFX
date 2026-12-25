@@ -3526,11 +3526,19 @@
       "timeoutSeconds": 120
     },
     "engine_model_smoke": {
-      "$comment": "#380: a Procedural Material on an Engine Model of two surfaces: its UV the right way up, no vertex colour, the particle's values, on the GPU chain and with CPU instances.",
+      "$comment": "#380: a Procedural Material on an Engine Model of two surfaces: its UV the right way up, no vertex colour, the particle's values, on the GPU chain and with CPU instances, and of GPU Particles.",
       "files": [
         {
           "from": "material-parameters/engine-cpu-uv.lfxp",
           "to": "engine-cpu-uv.lfxp"
+        },
+        {
+          "from": "material-parameters/engine-gpu-uv.lfxp",
+          "to": "engine-gpu-uv.lfxp"
+        },
+        {
+          "from": "material-parameters/engine-gpu-values.lfxp",
+          "to": "engine-gpu-values.lfxp"
         },
         {
           "from": "material-parameters/engine-direct-uv.lfxp",

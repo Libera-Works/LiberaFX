@@ -19,11 +19,6 @@ float4 LiberaDrawColor(float4 row)
     float4 one = float4(1, 1, 1, 1);
     return _LiberaParameterLayout.z > 0.5 ? LiberaParameterRead(row, LIBERA_CHANNEL_libera_Color, one) : one;
 }
-// #380: 1 when the draw's mesh is an imported one (LiberaFxCpuModelRenderer). Its V grows up, a Procedural Material's down; its vertex
-// colour is not a colour of the effect.
-float _LiberaEngineModel;
-float2 LiberaMeshUv(float2 uv) { return _LiberaEngineModel > 0.5 ? float2(uv.x, 1.0 - uv.y) : uv; }
-float4 LiberaMeshColor(float4 color) { return _LiberaEngineModel > 0.5 ? float4(1, 1, 1, 1) : color; }
 // color: the one this draw has after its Render Graph (#337); view: LiberaSceneView; normal and toward: LiberaViewNormal, LiberaViewToward.
 ParticleMaterialValues LiberaDrawParticle(float2 segment, float4 color, float4 view, float3 normal, float3 toward)
 {

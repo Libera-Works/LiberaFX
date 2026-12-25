@@ -129,7 +129,7 @@ Results and nodes that change in the next release (#389, #359, #192, #402 and pi
 - GPU ribbons no longer show single dark or bright pixels between two pieces, above all far from the origin (#408).
 - A CPU ribbon that faces the camera no longer stops the effect when there is no camera (#422).
 - Unreal and Unity: reading a place by name no longer adds the origin of the effect twice (#290). Take out a correction that a script made for it.
-- A Procedural Material on an Engine Model is refused at export for CPU Particles and Direct Draw too, as for GPU Particles (#375): no engine drew the pair.
+- A Procedural Material draws an Engine Model on CPU Particles, GPU Particles and Direct Draw (#380): on every slot, with the first UV set, without the vertex colour of the mesh.
 - **An Input Property has one start value, its Initial value** (#424): the preview and the game start with it, and each engine's component can give one object its own. The Preview Value is gone; a number that was typed there is not taken over, so enter it again.
 - **Set Property works before Play, and its value stays until Clear Property** (#290, results change): over Stop, Restart and a new Play. Before, a value set by the game was forgotten when the play ended. A script that counted on that calls Clear Property; a game that pools its own objects calls Clear Properties when one goes back.
 - Writing pictures of a Procedural Texture or a fluid asks for the folder each time (#450). For AI clients `libera_write_pictures` needs the folder.

@@ -124,6 +124,7 @@ struct EmitterConfig {
     // proceduralMaterial or white, or with modelMaterial (#380, an Engine Material: the node's override).
     std::string proceduralModel;
     godot::Ref<godot::Material> modelMaterial;
+    auto ownMaterials() const -> bool { return proceduralModel.empty() && proceduralMaterial.empty(); } // a model with the materials on its mesh
     godot::Ref<godot::Mesh> modelMesh;
     std::vector<GpuModelInput> modelInputs;
     MatrixRows matrixRows{};

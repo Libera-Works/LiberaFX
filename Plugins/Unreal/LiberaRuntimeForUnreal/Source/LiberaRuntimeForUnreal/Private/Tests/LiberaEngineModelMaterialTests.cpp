@@ -60,7 +60,7 @@ UStaticMesh* TwoSlots(bool uvs, bool nanite)
     return mesh;
 }
 
-void CheckSquares(FAutomationTestBase& test, const LiberaMaterialParameterPixels::FShown& shown, const FString& name, bool direct, bool uvs)
+void CheckSquares(FAutomationTestBase& test, const LiberaMaterialParameterPixels::FShown& shown, const FString& name, int32 squares, bool uvs)
 {
     constexpr auto size = 512, metre = 64;
     auto drawn = 0, halves = 0, wrong = 0;
@@ -72,8 +72,8 @@ void CheckSquares(FAutomationTestBase& test, const LiberaMaterialParameterPixels
         if (color.X + color.Y + color.Z < 0.01) continue;
         ++drawn;
         const auto u = FMath::Frac((index % size + 0.5) / metre + 0.5); // the squares stand 2 m apart, at -3, -1, 1 and 3 m
-        // Direct Draw: the middle at 0 m. The particles: at 0.75, 1.75 and 2.75 m.
-        const auto v = FMath::Frac((direct ? 0.5 : 1.25) - (7.0 - (index / size + 0.5) / metre) + 8);
+        // Direct Draw: the middle at 0 m. The particles: at 0.75 and 1.75 m, on the GPU at 2.75 m too: its first is born at 0 s, not at 1 s.
+        const auto v = FMath::Frac((squares == 4 ? 0.5 : 1.25) - (7.0 - (index / size + 0.5) / metre) + 8);
         halves += u >= 0.5;
         if (!uvs)
         {
@@ -83,7 +83,7 @@ void CheckSquares(FAutomationTestBase& test, const LiberaMaterialParameterPixels
         if (v < 0.06 || v > 0.94 || (FMath::Abs(color.X - u) < 0.02 && FMath::Abs(color.Y - v) < 0.05 && FMath::Abs(color.Z - 0.5) < 0.01)) continue;
         if (wrong++ == 0) first = FString::Printf(TEXT("%s where (%.3f, %.3f, 0.5) belongs"), *color.ToString(), u, v);
     }
-    const auto whole = (direct ? 4 : 12) * metre * metre;
+    const auto whole = squares * metre * metre;
     test.AddInfo(FString::Printf(TEXT("%s: %d pixels, %d of the right half, %d wrong %s %s"), *name, drawn, halves, wrong, *first, *FString::Join(seen, TEXT(" "))));
     test.TestTrue(*FString::Printf(TEXT("%s: the squares draw whole (%d pixels)"), *name, drawn), FMath::Abs(drawn - whole) < whole * 0.05);
     test.TestTrue(*FString::Printf(TEXT("%s: both slots draw (%d of %d)"), *name, halves, drawn), FMath::Abs(halves * 2 - drawn) < drawn * 0.05);
@@ -108,10 +108,11 @@ bool FLiberaEngineModelMaterialTest::RunTest(const FString&)
     const auto plain = TStrongObjectPtr<UStaticMesh>(TwoSlots(true, false)), bare = TStrongObjectPtr<UStaticMesh>(TwoSlots(false, false)),
         nanite = TStrongObjectPtr<UStaticMesh>(TwoSlots(true, true));
     TestTrue(TEXT("the Nanite mesh has Nanite data"), nanite->HasValidNaniteData());
-    for (const auto gpu : {1, 0})
-        for (const auto* package : {TEXT("engine-cpu-uv"), TEXT("engine-direct-uv")})
+    for (const auto gpu : {1, 0}) // the chain of CPU Particles; GPU Particles have one route
+        for (const auto& [package, squares] : {TPair<const TCHAR*, int32>{TEXT("engine-cpu-uv"), 8}, {TEXT("engine-direct-uv"), 4}, {TEXT("engine-gpu-uv"), 12}})
             for (const auto& [mesh, what] : {TPair<UStaticMesh*, const TCHAR*>{plain.Get(), TEXT("")}, {bare.Get(), TEXT(" without UVs")}, {nanite.Get(), TEXT(" of Nanite")}})
             {
+                if (squares == 12 && !gpu) continue;
                 chain->Set(gpu, ECVF_SetByCode);
                 auto pose = FPose{};
                 pose.bPair = pose.bUpright = true;
@@ -119,18 +120,18 @@ bool FLiberaEngineModelMaterialTest::RunTest(const FString&)
                 auto shown = FShown{};
                 const auto name = FString(package) + what + (gpu ? TEXT("") : TEXT(" on the CPU path"));
                 if (Show(*this, FPaths::Combine(directory, FString(package) + TEXT(".lfxp")), unused.Get(), *name, shown, {}, 165, true, pose))
-                    CheckSquares(*this, shown, name, FString(package).Contains(TEXT("direct")), mesh != bare.Get());
+                    CheckSquares(*this, shown, name, squares, mesh != bare.Get());
             }
     // The particle's values: (normalized age, random, Custom 0 = 0.5), as MaterialParameters.ParticleValues sees them on a Procedural Model.
-    for (const auto gpu : {1, 0})
+    for (const auto& [package, gpu, particles] : {TTuple<const TCHAR*, int32, int32>{TEXT("engine-cpu-values"), 1, 2}, {TEXT("engine-cpu-values"), 0, 2}, {TEXT("engine-gpu-values"), 1, 3}})
     {
         chain->Set(gpu, ECVF_SetByCode);
         auto pose = FPose{};
         pose.bPair = pose.bUpright = true;
         pose.Model = plain.Get();
         auto shown = FShown{};
-        const auto name = FString(gpu ? TEXT("engine-cpu-values") : TEXT("engine-cpu-values on the CPU path"));
-        if (!Show(*this, FPaths::Combine(directory, TEXT("engine-cpu-values.lfxp")), unused.Get(), *name, shown, {}, 165, true, pose)) continue;
+        const auto name = FString(package) + (gpu ? TEXT("") : TEXT(" on the CPU path"));
+        if (!Show(*this, FPaths::Combine(directory, FString(package) + TEXT(".lfxp")), unused.Get(), *name, shown, {}, 165, true, pose)) continue;
         auto lit = 0, wrong = 0;
         auto ages = TSet<int32>{}, randoms = TSet<int32>{};
         for (const auto& pixel : shown.Pixels)
@@ -144,8 +145,8 @@ bool FLiberaEngineModelMaterialTest::RunTest(const FString&)
         AddInfo(FString::Printf(TEXT("%s: %d pixels, %d wrong, %d ages, %d random values"), *name, lit, wrong, ages.Num(), randoms.Num()));
         TestTrue(*FString::Printf(TEXT("%s: it draws (%d pixels)"), *name, lit), lit > 1000);
         TestEqual(*(name + TEXT(": pixels with another Custom 0")), wrong, 0);
-        TestEqual(*(name + TEXT(": three particles of different ages")), ages.Num(), 3);
-        TestTrue(*(name + TEXT(": each has its own random value")), randoms.Num() >= 3);
+        TestEqual(*(name + TEXT(": particles of different ages")), ages.Num(), particles);
+        TestTrue(*(name + TEXT(": each has its own random value")), randoms.Num() >= particles);
     }
     return !HasAnyErrors();
 }
