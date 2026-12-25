@@ -83,7 +83,8 @@ any open state -> cancelled, and for land also -> rejected
 Each request's own commits are replayed on the batch head in order of arrival. The replay uses `git merge-tree` and writes the commits
 directly, without a worktree, so `submit` does exactly what the runner does later. Author, date and message stay. A commit that already
 sits on the right parent keeps its hash, a commit whose change is already there is dropped, and the same input gives the same hashes.
-Merge commits are refused: the batch branch stays linear.
+Merge commits are refused: the batch branch stays linear. The refusal gives the command for a joined tree: a rebase, then a comparison
+with the merged form, which must print nothing.
 
 What a request gives on top of a commit depends on nothing but the commits and the CI's own script, so each such step is written to
 `replayed/`. The next `submit` and the runner compute only the steps that are new in the queue. Before that, with 22 open requests, a

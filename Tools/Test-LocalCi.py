@@ -51,6 +51,33 @@ def conflict_at_submit(world: World) -> None:
     world.is_state(conflict=first)
 
 
+def a_merge_commit_at_submit(world: World) -> None:
+    """The refusal gives a command, and that command keeps the joined files without the merge commit."""
+    world.change('one', {'features/a.txt': BETTER})
+    world.change('two', {'features/b.txt': BETTER})
+    world.git('merge', '-q', '--no-ff', '-m', 'joined', 'one')
+    joined = world.git('rev-parse', 'HEAD')
+    refused = world.ci('submit', '--commit', 'two', '--batch', BATCH)
+    rebase, compare = f'git rebase {world.head()}', f'git diff --stat {joined} HEAD'
+    check(refused.code == 1 and f'{rebase} && {compare}' in refused.text, f'the refusal gives the command: {refused.text}')
+    world.git(*rebase.split()[1:])
+    check(not world.git(*compare.split()[1:]), 'the files are those of the merged form')
+    first = world.submit('two')
+    # On top of a waiting request the command starts from that one.
+    base = world.change('base', {'features/c.txt': BETTER})
+    below = world.submit('base')
+    world.change('side', {'features/d.txt': BETTER}, 'base')
+    world.change('top', {'features/e.txt': BETTER}, 'base')
+    world.git('merge', '-q', '--no-ff', '-m', 'joined again', 'side')
+    check(f'git rebase {base} && ' in world.ci('submit', '--commit', 'top', '--batch', BATCH).text, 'stacked work starts from the request below')
+    # A request below that has landed is no start any more: the branch went on.
+    world.review(below, first)
+    world.run_once()
+    world.is_state(landed=(below, first))
+    world.move_batch({'notes.md': 'later\n'})
+    check(f'git rebase {world.head()} && ' in world.ci('submit', '--commit', 'top', '--batch', BATCH).text, 'after the landing it starts from the batch branch')
+
+
 def conflict_of_stacked_work(world: World) -> None:
     """The queue: one that has nothing to do with it, the one it conflicts with, the one it is stacked on."""
     world.change('apart', {'features/a.txt': BETTER})
@@ -1509,7 +1536,7 @@ def the_scripts_change(world: World) -> None:
 
 
 SCENARIOS = {function.__name__.replace('_', ' '): function for function in (
-    conflict_at_submit, conflict_of_stacked_work, green_lands_after_review, change_that_needs_no_test, one_of_three_is_bad, rejected_during_the_search, two_rejected_and_a_restart, a_failure_shows_while_the_run_goes_on, a_file_in_no_feature, a_gap_at_submit, the_real_check_apart, called_from_another_checkout, the_check_breaks,
+    conflict_at_submit, a_merge_commit_at_submit, conflict_of_stacked_work, green_lands_after_review, change_that_needs_no_test, one_of_three_is_bad, rejected_during_the_search, two_rejected_and_a_restart, a_failure_shows_while_the_run_goes_on, a_file_in_no_feature, a_gap_at_submit, the_real_check_apart, called_from_another_checkout, the_check_breaks,
     a_gap_that_shows_late, retest_affected_only, a_repair_after_a_stop, a_repair_during_the_run, a_repair_during_the_search, a_repair_that_is_none, a_repair_of_one_of_two, a_suite_beside_a_single_test, a_held_run, the_same_requests_again, a_chain_of_repairs, a_stopped_run, nothing_is_kept_in_doubt, another_batch_head, two_bad_ones_two_suites, clash_and_new_test, older_failure, broken_before_every_test,
     a_fixture_step_that_fails_once,
     an_engine_suite_without_tests, pre_release_suites_are_refused, logs_of_the_compile_suites, a_skip_fails_alone_too, unreal_run_to_its_end, intermittent_failure, intermittent_beside_a_bad_one, crash_in_the_middle, half_done_run_starts_again,

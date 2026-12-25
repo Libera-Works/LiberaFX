@@ -375,12 +375,12 @@
     {
       "name": "Compiler, package and format writers, node and schema definitions",
       "globs": [
-        "Converter/Cpu/**", "Editor/Services/Gpu/**", "Editor/Services/Procedural/**", "Editor/Services/PointSets/**", "Editor/Services/Materials/**", "Editor/Services/Sprite/**",
+        "Converter/Cpu/**", "Editor/Services/Gpu/**", "Editor/Services/Procedural/**", "Editor/Services/PointSets/**", "Editor/Services/Bake/**", "Editor/Services/Materials/**", "Editor/Services/Sprite/**",
         "Editor/Services/Assets/EnginePackageExport.cs", "Editor/Services/Assets/EngineResourceBindings.cs", "Editor/Services/Assets/ResourceIdentity*.cs",
         "Editor/Models/Graph/**", "Editor/Models/Resources/**", "Editor/Models/Dependencies/**", "Editor/Services/Dependencies/**",
         "Editor/Assets/Nodes/**", "Editor/Assets/Enums/**", "Editor/Assets/Modules/**", "Editor/Assets/Polymorphism/**", "Editor/Assets/Tags/**", "Editor/Assets/Engines/**",
         "Converter/Gpu/**", "Converter/Gpu.Nodes/**", "Converter/Cli/**", "Editor/LiberaFx.csproj", "LiberaFx.slnx", "SDK/*.json",
-        "Editor/Assets/Vm/**", "Tools/Write-VmOperations.py", "Core/Shared/Vm/**", "Tools/Write-VmFormulas.py", "Tools/Test-VmFormulas.py", "Tools/liberatools/gpu_operators.py", "Editor/Assets/Gpu/**", "Tools/Write-GpuLayout.py", "Editor/Services/Native/**", "Tools/Packaging/Native/**"
+        "Editor/Assets/Vm/**", "Tools/Write-VmOperations.py", "Core/Shared/Vm/**", "Tools/Write-VmFormulas.py", "Tools/Test-VmFormulas.py", "Tools/liberatools/gpu_operators.py", "Editor/Assets/Gpu/**", "Tools/Write-GpuLayout.py", "Tools/Write-PostProcessModules.py", "Editor/Services/Native/**", "Tools/Packaging/Native/**"
       ],
       "exclude": ["**/*.txt", "**/*.md"],
       "suites": ["@allButPackaging"]

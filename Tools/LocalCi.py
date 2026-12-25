@@ -139,7 +139,10 @@ def check_hand_in(ci: Ci, commit: str, branch: str) -> tuple[list[dict], list[st
     if not own:
         raise Refused(f'{git.short(commit)} brings nothing new: {branch} or an open request already has it.')
     if merge := git.line(ci, 'rev-list', '--min-parents=2', commit, f'^{head}', *(f"^{below['commit']}" for below in stacked)):
-        raise Refused(f'The batch branch stays linear: rebase onto {branch} first (merge commit {git.short(merge)}).')
+        base = next((below['commit'] for below in reversed(stacked) if below['state'] != 'landed'), head)
+        raise Refused(f'The batch branch stays linear: rebase onto {git.short(base)} first (merge commit {git.short(merge)}).\n'
+                      f'  git rebase {base} && git diff --stat {commit} HEAD\n'
+                      'The second command prints nothing when the files are still those of the merged form.')
     refuse_conflicts(ci, {'id': '99999999', 'commit': commit, 'branch': branch}, stacked)
     return stacked, own
 
