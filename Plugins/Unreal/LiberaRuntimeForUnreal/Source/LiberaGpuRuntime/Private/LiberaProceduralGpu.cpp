@@ -74,7 +74,7 @@ bool FLiberaProceduralGpu::Initialize(const LiberaProceduralPixelProgram& progra
 {
     const auto resolution = program.resolution;
     const auto rowCount = static_cast<uint32>(rows.Num() / 4);
-    if (libera_procedural_pixel_validate(&program, rows.GetData(), rowCount, nullptr) != LIBERA_OK || textures.Num() != 4)
+    if (libera_procedural_pixel_validate(&program, rows.GetData(), rowCount, nullptr) != LIBERA_OK || textures.Num() > LIBERA_PIXEL_MAX_TEXTURES)
     {
         error = TEXT("Invalid procedural GPU resource limits.");
         return false;
