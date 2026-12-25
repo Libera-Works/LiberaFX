@@ -457,7 +457,7 @@ public sealed partial class GraphWorkspaceViewModel
     internal void RestoreSnapshotForCommand(GraphSnapshot snapshot) => _document.RestoreState(snapshot);
 
     private void CacheCurrentHierarchy(string key) =>
-        _hierarchyCache[key] = new CachedHierarchyState(Nodes.ToArray(), Connections.ToArray());
+        _hierarchyCache[key] = new CachedHierarchyState(Nodes.ToArray(), Connections.ToArray(), CommentNodes, ForegroundNodes);
 
     private void RestoreHierarchy(GraphSnapshot snapshot)
     {
@@ -489,7 +489,7 @@ public sealed partial class GraphWorkspaceViewModel
         try
         {
             SelectNode(null);
-            Connections.Clear();
+            ClearConnections();
             Nodes.ReplaceAll(cached.Nodes);
             Connections.ReplaceAll(cached.Connections);
             var nodesById = cached.Nodes.ToDictionary(n => n.Id);
@@ -509,6 +509,19 @@ public sealed partial class GraphWorkspaceViewModel
         RefreshSelectedConnections();
         RefreshSignalOrder();
         RefreshTypeDiagnostics();
+        foreach (var refresh in cached.Missed)
+            foreach (var node in cached.Nodes) refresh(node);
+        cached.Missed.Clear();
+    }
+
+    /// <summary>The connections go because another level opens, not because somebody removed them.</summary>
+    internal bool IsLeavingLevel { get; private set; }
+
+    private void ClearConnections()
+    {
+        IsLeavingLevel = true;
+        try { Connections.Clear(); }
+        finally { IsLeavingLevel = false; }
     }
 
     private void RestoreCurrentGraph(GraphSnapshot snapshot)
@@ -553,7 +566,7 @@ public sealed partial class GraphWorkspaceViewModel
         try
         {
         SelectNode(null);
-        Connections.Clear();
+        ClearConnections();
         Nodes.ReplaceAll(snapshot.Nodes.Select(specification => nodesById[specification.Id]));
         Connections.ReplaceAll(connections);
 

@@ -122,3 +122,17 @@
 - **The Age itself stops, at stop value x Lifetime** (by recommendation, 2026-12-25): one meaning of Age / Lifetime everywhere is worth more than a clock that goes on, and nothing in the engines gets heavier. A movement that never ends uses Time. At 1 the Age stands a hair below the Lifetime, so no death test and no flipbook needs to know the setting.
 - **In a Spawnable Group the end of the instance lets its CPU particles go**, so an instance is never held by its own particles.
 - A new sample whose particles stay uses this setting and not a huge Lifetime (CpuDroneShowBreak does; CpuScanDome has no huge Lifetime).
+
+## Large graphs in the editor (#364, 2026-12-25)
+
+- **A level that one leaves is hidden, not taken apart** (`GraphCardLayer`). *Why:* 99% of the time of "back" was taking the cards out of the window, and putting them in again costs nearly as much as making them. A view keeps at most 1000 hidden cards; the oldest levels go first. Undo and every new snapshot make new nodes, and with them new cards.
+- **What walks through the cards of a view asks for `IsEffectivelyVisible`**: selection, wires, drops, pictures and agents see the open level only.
+- **What changes for the whole project and not by an edit goes through `RefreshOnEveryLevel`, not through `Nodes`** (language, precision, shared names, global Game I/O): a level that opens again is not made anew, so nothing else brings it up to date. It runs when the level opens, because the nodes of a level that is away have no connections. For the same reason a card is made with the layout and not when its node comes. `--graph-cards` compares such a level with a new window, text and picture. A new project-wide setting that a card shows gets a line there.
+- **Cards outside the window get no outline** while a level fills: nobody sees it, and it costs a layout and a picture.
+- **A changed width of a card only queues the size of the canvas** (`QueueCanvasExtent`): all cards of a level say it when its connections come, and each time every card would be asked for its width.
+- **Every card has its place (an empty `Decorator`) from the start.** A child that is added to a panel makes Avalonia go through all visuals of that panel again, so cards added one after another cost more and more. Fill places; do not add children bit by bit. The same holds for taking away.
+- **While a level fills, the wires are drawn at most every 0.2 s**: each card that comes moves ends of wires, and that draws every wire again.
+- `--graph-cards` limits the number of controls of a card. A part that most cards do not show belongs into a `LazyPart`.
+- `Tools/Measure-GraphOpening.py` compares builds; let them take turns. What measures must not walk through the controls of all cards after each step: that was part of an apparent loss of 1.3 to 1.4 times.
+- Making cards beforehand in idle time gained nothing in a release build.
+- Open: the longest pause of a first visit is about 0.1 s, and about half of it is the garbage collector. Only fewer controls in a card make that smaller; another size of its first generation did not in a short trial.

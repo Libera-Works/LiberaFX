@@ -1191,6 +1191,7 @@ internal static class Program
         {
             InitializeIsolatedUi();
             GraphUxTests.Run();
+            GraphCardLayerTests.Run();
             GraphRerouteTests.Run();
             LiberaFx.Tests.ViewSmokeTests.VerifyOutlinerView();
             LiberaFx.Tests.ViewSmokeTests.VerifyHistoryView();
@@ -1200,6 +1201,12 @@ internal static class Program
         {
             InitializeIsolatedUi();
             LiberaFx.Tests.LanguageSwitchTests.Run();
+            return;
+        }
+        if (args is ["--graph-cards"])
+        {
+            InitializeIsolatedUi();
+            GraphCardLayerTests.Run();
             return;
         }
         if (args is ["--graph-reroute"])

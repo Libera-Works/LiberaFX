@@ -8,7 +8,7 @@ public sealed partial class GraphWorkspaceViewModel
 {
     internal void RefreshMathPrecision()
     {
-        foreach (var node in Nodes) node.RefreshMathPrecision();
+        RefreshOnEveryLevel(static node => node.RefreshMathPrecision());
     }
 }
 

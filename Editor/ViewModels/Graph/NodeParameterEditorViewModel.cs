@@ -23,6 +23,8 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
     private readonly AssetBrowserCoordinator? _assetBrowser;
     private string _status = string.Empty;
     private bool _disposed;
+    private GraphConnectionViewModel? _shownConnection;
+    private bool _shownReadOnly;
 
     public string Name => IsMaterialSlot ? LocalizationService.Shared.Get("Resources.MaterialSlot", MaterialSlot) :
         _exposed is { Category.Length: > 0 } item
@@ -328,6 +330,7 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
             { Reject(MessageLocalization.Error(ex.Message)); }
         }, () => ShowPublish);
         MessageLocalization.Observe(this, static editor => editor.Refresh());
+        (_shownConnection, _shownReadOnly) = (InputConnection, _graph.IsReadOnly);
         if (_exposed is null) _graph.Connections.CollectionChanged += OnGraphConnectionsChanged;
         AttachEngineAssets();
     }
@@ -442,6 +445,7 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
 
     public void Refresh()
     {
+        (_shownConnection, _shownReadOnly) = (InputConnection, _graph.IsReadOnly);
         OnPropertyChanged(nameof(Name));
         OnPropertyChanged(nameof(Description));
         OnPropertyChanged(nameof(ValueText));
@@ -552,8 +556,18 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
     private void OnGraphConnectionsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         if (_disposed) return;
-        if (e.Action == NotifyCollectionChangedAction.Reset ||
-            (e.OldItems?.OfType<GraphConnectionViewModel>().Any(connection => connection.Target == _node) ?? false) ||
+        if (e.Action == NotifyCollectionChangedAction.Reset)
+        {
+            // Another level opens. The parameters of the one that is left keep what they show, and a level that comes back has the
+            // same connections as before (#364).
+            if (!_graph.IsLeavingLevel && _graph.IsOpen(_node) &&
+                (!ReferenceEquals(_shownConnection, InputConnection) || _shownReadOnly != _graph.IsReadOnly))
+            {
+                Refresh();
+                _node.RefreshWidth(); // a field that comes or goes
+            }
+        }
+        else if ((e.OldItems?.OfType<GraphConnectionViewModel>().Any(connection => connection.Target == _node) ?? false) ||
             (e.NewItems?.OfType<GraphConnectionViewModel>().Any(connection => connection.Target == _node) ?? false))
         {
             Refresh();

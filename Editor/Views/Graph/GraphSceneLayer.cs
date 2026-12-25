@@ -1,5 +1,6 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
@@ -113,6 +114,8 @@ public sealed class GraphSceneLayer : Control
     public override void Render(DrawingContext context)
     {
         base.Render(context);
+        _drawn = Stopwatch.GetTimestamp();
+        _drawsLater = false;
         if (!ConnectionsOnly) DrawGrid(context);
         if (_workspace is null || GridOnly)
         {
@@ -384,6 +387,24 @@ public sealed class GraphSceneLayer : Control
         }
     }
 
+    // While a level fills, each card that comes moves the ends of its wires a little, and that draws every wire of the graph again.
+    private const double WhileFilling = 200; // milliseconds
+    private bool _isFilling, _drawsLater;
+    private long _drawn;
+
+    /// <summary>Whether the cards of the graph are still coming (#364): until then the wires are drawn again only now and then.</summary>
+    internal bool IsFilling
+    {
+        get => _isFilling;
+        set
+        {
+            _isFilling = value;
+            if (value || !_drawsLater) return;
+            _drawsLater = false;
+            InvalidateVisual();
+        }
+    }
+
     private void OnConnectionsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         SynchronizeConnections();
@@ -412,7 +433,10 @@ public sealed class GraphSceneLayer : Control
             nameof(GraphConnectionViewModel.EndPoint) or nameof(GraphConnectionViewModel.SignalOrder) or
             nameof(GraphConnectionViewModel.IsSelected))
         {
-            InvalidateVisual();
+            if (GridOnly || DraggedOnly && _onlyConnections is null) return; // it draws no wire
+            var moved = e.PropertyName is nameof(GraphConnectionViewModel.StartPoint) or nameof(GraphConnectionViewModel.EndPoint);
+            if (moved && _isFilling && Stopwatch.GetElapsedTime(_drawn).TotalMilliseconds < WhileFilling) _drawsLater = true;
+            else InvalidateVisual();
         }
     }
 }

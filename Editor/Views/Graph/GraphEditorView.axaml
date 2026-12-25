@@ -7,10 +7,6 @@
              Focusable="True"
              KeyDown="OnGraphKeyDown"
              x:DataType="vmGraph:GraphWorkspaceViewModel">
-    <UserControl.Resources>
-        <viewsGraph:GraphPositionConverter x:Key="GraphPositionConverter" />
-        <viewsGraph:GraphNodeViewTemplate x:Key="GraphNodeViewTemplate" />
-    </UserControl.Resources>
     <Grid RowDefinitions="Auto,*,Auto">
         <Border Grid.Row="0" Classes="editor-bar" BorderThickness="0,0,0,1"
                 IsVisible="{Binding ShowTopNavigationBar}">
@@ -212,61 +208,9 @@
                     </StackPanel>
                 </Border>
 
-                <ItemsControl ItemsSource="{Binding CommentNodes}">
-                    <ItemsControl.ItemContainerTheme>
-                        <ControlTheme TargetType="ContentPresenter">
-                            <Setter Property="Canvas.Left">
-                                <MultiBinding Converter="{StaticResource GraphPositionConverter}">
-                                    <ReflectionBinding Path="DisplayX" />
-                                    <ReflectionBinding Path="OriginX"
-                                                       RelativeSource="{RelativeSource FindAncestor, AncestorType={x:Type viewsGraph:GraphEditorView}}" />
-                                </MultiBinding>
-                            </Setter>
-                            <Setter Property="Canvas.Top">
-                                <MultiBinding Converter="{StaticResource GraphPositionConverter}">
-                                    <ReflectionBinding Path="DisplayY" />
-                                    <ReflectionBinding Path="OriginY"
-                                                       RelativeSource="{RelativeSource FindAncestor, AncestorType={x:Type viewsGraph:GraphEditorView}}" />
-                                </MultiBinding>
-                            </Setter>
-                        </ControlTheme>
-                    </ItemsControl.ItemContainerTheme>
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate><Canvas Classes="graphNodePanel" /></ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <StaticResource ResourceKey="GraphNodeViewTemplate" />
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                <viewsGraph:GraphCardLayer x:Name="CommentCards" Nodes="{Binding CommentNodes}" />
                 <viewsGraph:GraphSceneLayer x:Name="ConnectionLayer" DataContext="{Binding}" ConnectionsOnly="True" />
-                <ItemsControl x:Name="NodeItems" ItemsSource="{Binding ForegroundNodes}">
-                    <ItemsControl.ItemContainerTheme>
-                        <ControlTheme TargetType="ContentPresenter">
-                            <Setter Property="Canvas.Left">
-                                <MultiBinding Converter="{StaticResource GraphPositionConverter}">
-                                    <ReflectionBinding Path="DisplayX" />
-                                    <ReflectionBinding Path="OriginX"
-                                                       RelativeSource="{RelativeSource FindAncestor, AncestorType={x:Type viewsGraph:GraphEditorView}}" />
-                                </MultiBinding>
-                            </Setter>
-                            <Setter Property="Canvas.Top">
-                                <MultiBinding Converter="{StaticResource GraphPositionConverter}">
-                                    <ReflectionBinding Path="DisplayY" />
-                                    <ReflectionBinding Path="OriginY"
-                                                       RelativeSource="{RelativeSource FindAncestor, AncestorType={x:Type viewsGraph:GraphEditorView}}" />
-                                </MultiBinding>
-                            </Setter>
-                        </ControlTheme>
-                    </ItemsControl.ItemContainerTheme>
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <Canvas Classes="graphNodePanel" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <StaticResource ResourceKey="GraphNodeViewTemplate" />
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                <viewsGraph:GraphCardLayer x:Name="NodeCards" Nodes="{Binding ForegroundNodes}" />
                 <viewsGraph:GraphSceneLayer x:Name="DraggedConnectionLayer" DataContext="{Binding}" ConnectionsOnly="True" DraggedOnly="True" />
                 <Canvas IsHitTestVisible="False">
                     <Border x:Name="SelectionBox" IsVisible="False"

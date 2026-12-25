@@ -51,9 +51,16 @@ public sealed class LazyPart : Decorator
         if (When) Make();
     }
 
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (When) Make();
+    }
+
     // The bindings of this control can come before its content.
     private void Make()
     {
-        if (!_held && Child is null && Part is not null) Child = TemplateContent.Load(Part)?.Result;
+        // Without data the view is on its way out, and conditions like "not connected" become true: nothing is made for that.
+        if (!_held && Child is null && Part is not null && DataContext is not null) Child = TemplateContent.Load(Part)?.Result;
     }
 }

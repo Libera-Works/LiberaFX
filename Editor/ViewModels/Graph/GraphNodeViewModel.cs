@@ -725,6 +725,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         OnPropertyChanged(nameof(FieldReadbackSummary));
         RefreshAdvancedPresentation();
     }
+    internal void RefreshWidth() => OnPropertyChanged(nameof(RenderedWidth));
     internal void RefreshLifecyclePresentation()
     {
         OnPropertyChanged(nameof(PreviewDebugDrawStatus));

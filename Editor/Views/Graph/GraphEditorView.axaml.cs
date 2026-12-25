@@ -22,71 +22,6 @@ using Avalonia.Threading;
 
 namespace LiberaFx.Views.Graph;
 
-/// <summary>
-/// The cards of a graph. A card is kept for as long as its node. In a large graph (#364) the first cards come at once and
-/// the others as outlines, which are filled one after another, from the middle of the view outwards, while the editor
-/// stays usable.
-/// </summary>
-public sealed class GraphNodeViewTemplate : IDataTemplate
-{
-    private const int LargeGraph = 40;
-    private const double AtOnce = 40, PerStep = 12; // milliseconds
-    private readonly ConditionalWeakTable<GraphNodeViewModel, GraphNodeView> _cache = new();
-    private readonly List<GraphNodeView> _outlines = [];
-    private long _start;
-    private bool _filling;
-
-    public Control? Build(object? param)
-    {
-        if (param is not GraphNodeViewModel node) return null;
-        if (!_cache.TryGetValue(node, out var view) || view.Parent is not null)
-        {
-            view = new GraphNodeView();
-            _cache.AddOrUpdate(node, view);
-        }
-        view.ShowCard();
-        if (node.IsComment || node.IsReroute || node.Workspace.Nodes.Count < LargeGraph) return view;
-        if (!_filling)
-        {
-            _filling = true;
-            _start = Stopwatch.GetTimestamp();
-            Dispatcher.UIThread.Post(() => Fill(true), DispatcherPriority.Background);
-        }
-        if (Stopwatch.GetElapsedTime(_start).TotalMilliseconds > AtOnce)
-        {
-            view.ShowOutline(node);
-            _outlines.Add(view);
-        }
-        return view;
-    }
-
-    private void Fill(bool first)
-    {
-        // The graph can have been left in the meantime.
-        _outlines.RemoveAll(view => !view.IsOutline || !view.IsAttachedToVisualTree());
-        if (first && _outlines.FirstOrDefault()?.FindAncestorOfType<GraphEditorView>() is { } editor)
-        {
-            var middle = editor.ViewCenter;
-            double Away(GraphNodeView view) => view.DataContext is GraphNodeViewModel node
-                ? Math.Pow(node.DisplayX + node.RenderedWidth / 2 - middle.X, 2) + Math.Pow(node.DisplayY - middle.Y, 2) : 0;
-            GraphNodeView[] nearestLast = [.. _outlines.OrderByDescending(Away)]; // the last is taken first
-            _outlines.Clear();
-            _outlines.AddRange(nearestLast);
-        }
-        var step = Stopwatch.GetTimestamp();
-        while (_outlines.Count > 0 && Stopwatch.GetElapsedTime(step).TotalMilliseconds < PerStep)
-        {
-            _outlines[^1].ShowCard();
-            _outlines[^1].UpdateLayout();
-            _outlines.RemoveAt(_outlines.Count - 1);
-        }
-        if (_outlines.Count > 0) Dispatcher.UIThread.Post(() => Fill(false), DispatcherPriority.Background);
-        else _filling = false;
-    }
-
-    public bool Match(object? data) => data is GraphNodeViewModel;
-}
-
 public partial class GraphEditorView : UserControl
 {
     private bool _isPanning;
@@ -100,17 +35,13 @@ public partial class GraphEditorView : UserControl
     private bool _updatingZoomSlider;
     private const double OriginStep = 2400;
     private Vector _graphOrigin = new(OriginStep, OriginStep);
-    public static readonly DirectProperty<GraphEditorView, double> OriginXProperty =
-        AvaloniaProperty.RegisterDirect<GraphEditorView, double>(nameof(OriginX), view => view.OriginX);
-    public static readonly DirectProperty<GraphEditorView, double> OriginYProperty =
-        AvaloniaProperty.RegisterDirect<GraphEditorView, double>(nameof(OriginY), view => view.OriginY);
-    public double OriginX => _graphOrigin.X;
-    public double OriginY => _graphOrigin.Y;
+    internal double OriginX => _graphOrigin.X;
+    internal double OriginY => _graphOrigin.Y;
     private readonly ScaleTransform _graphScale = new(1, 1);
     private bool _viewportInitialized;
-    /// <summary>The place in the graph that is in the middle of the view.</summary>
-    internal Point ViewCenter => new((GraphScrollViewer.Offset.X + GraphScrollViewer.Viewport.Width / 2) / _zoom - _graphOrigin.X,
-        (GraphScrollViewer.Offset.Y + GraphScrollViewer.Viewport.Height / 2) / _zoom - _graphOrigin.Y);
+    /// <summary>The part of the graph that is in the window.</summary>
+    internal Rect ViewArea => new(GraphScrollViewer.Offset.X / _zoom - _graphOrigin.X, GraphScrollViewer.Offset.Y / _zoom - _graphOrigin.Y,
+        GraphScrollViewer.Viewport.Width / _zoom, GraphScrollViewer.Viewport.Height / _zoom);
     private bool _isSelecting;
     private Point _selectionStart;
     private GraphNodeViewModel[] _selectionBefore = [];
@@ -130,6 +61,7 @@ public partial class GraphEditorView : UserControl
         // A view of its own may lie over the canvas, for a layer or a particle.
         _references = new(() => GraphScrollViewer.IsEffectivelyVisible ? SceneLayer.VisibleArea.Translate(-_graphOrigin) : null);
         GraphCanvas.RenderTransform = _graphScale;
+        CommentCards.Origin = NodeCards.Origin = _graphOrigin;
         SceneLayer.GraphOrigin = _graphOrigin;
         ConnectionLayer.GraphOrigin = _graphOrigin;
         DraggedConnectionLayer.GraphOrigin = _graphOrigin;
@@ -408,8 +340,26 @@ public partial class GraphEditorView : UserControl
     private void OnNodePositionChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(GraphNodeViewModel.DisplayX) or nameof(GraphNodeViewModel.DisplayY) or
-            nameof(GraphNodeViewModel.RenderedWidth) or nameof(GraphNodeViewModel.CommentHeight))
+            nameof(GraphNodeViewModel.CommentHeight))
             UpdateCanvasExtent();
+        else if (e.PropertyName is nameof(GraphNodeViewModel.RenderedWidth))
+            QueueCanvasExtent(); // all cards of a level say it when its connections come
+    }
+
+    /// <summary>The cards of the open level are coming, or have all come.</summary>
+    internal void ShowFilling(bool isFilling) => ConnectionLayer.IsFilling = isFilling;
+
+    private bool _extentQueued;
+    /// <summary>For the cards that take their size: once for all of them.</summary>
+    internal void QueueCanvasExtent()
+    {
+        if (_extentQueued) return;
+        _extentQueued = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _extentQueued = false;
+            UpdateCanvasExtent();
+        });
     }
 
     internal void UpdateCanvasExtent()
@@ -443,13 +393,11 @@ public partial class GraphEditorView : UserControl
     private void ShiftOrigin(double x, double y)
     {
         if (x == 0 && y == 0) return;
-        var oldOrigin = _graphOrigin;
         _graphOrigin += new Vector(x, y);
         GraphCanvas.Width += x;
         GraphCanvas.Height += y;
         UpdateZoomExtent();
-        RaisePropertyChanged(OriginXProperty, oldOrigin.X, _graphOrigin.X);
-        RaisePropertyChanged(OriginYProperty, oldOrigin.Y, _graphOrigin.Y);
+        CommentCards.Origin = NodeCards.Origin = _graphOrigin;
         SceneLayer.GraphOrigin = _graphOrigin;
         ConnectionLayer.GraphOrigin = _graphOrigin;
         DraggedConnectionLayer.GraphOrigin = _graphOrigin;

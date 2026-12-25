@@ -50,15 +50,14 @@ public partial class GraphNodeView : UserControl
         RegisterInputDrag();
         LayoutUpdated += (_, _) =>
         {
-            if (_anchorsDirty && !IsOutline) UpdatePortAnchors();
+            if (_anchorsDirty && !IsOutline && IsEffectivelyVisible) UpdatePortAnchors();
         };
         SizeChanged += (_, _) =>
         {
             _anchorsDirty = true;
             if (IsOutline || DataContext is not GraphNodeViewModel node) return;
             node.RenderedHeight = Bounds.Height;
-            var editor = this.FindAncestorOfType<GraphEditorView>();
-            if (editor is not null) Dispatcher.UIThread.Post(editor.UpdateCanvasExtent);
+            this.FindAncestorOfType<GraphEditorView>()?.QueueCanvasExtent();
         };
     }
 

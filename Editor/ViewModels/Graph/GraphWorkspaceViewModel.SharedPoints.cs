@@ -7,7 +7,7 @@ public sealed partial class GraphWorkspaceViewModel
 {
     internal void RefreshSharedPointNames()
     {
-        foreach (var node in Nodes) node.RefreshSharedPointName();
+        RefreshOnEveryLevel(static node => node.RefreshSharedPointName());
         RefreshTypeDiagnostics();
         OnPropertyChanged(nameof(SharedPointNames)); // the cards of the layer flow
     }

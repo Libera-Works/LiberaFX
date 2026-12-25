@@ -131,7 +131,7 @@ internal static class PictureTextureTests
         window.Show();
         try
         {
-            string[] Marks() => view.GetVisualDescendants().OfType<CardRunsMark>().Select(mark => mark.Text).OfType<string>().ToArray();
+            string[] Marks() => view.GetVisualDescendants().OfType<CardRunsMark>().Where(mark => mark.IsEffectivelyVisible).Select(mark => mark.Text).OfType<string>().ToArray();
             graph.OpenProceduralEditor(graph.GetNode(id));
             Pump(window, () => Marks().Length >= 2);
             Require(Marks().Length >= 2, "The noise and what follows it run four times, in Stack.");
@@ -154,6 +154,13 @@ internal static class PictureTextureTests
             Require(graph.History.Undo() && graph.Nodes.Count == 1 && graph.Connections.Count == 0, "It is one step of the history.");
             Pump(window, () => Marks().Length >= 2);
             Require(Marks().Length >= 2, "Undo must bring the marks back.");
+            // The level of the nodes was open before the change and was kept.
+            Require(graph.History.Redo() && graph.Nodes.Count == 2, "The offer can be done again.");
+            graph.OpenProceduralEditor(graph.GetNode(id));
+            graph.SwitchCardDisplay(true);
+            Pump(window, () => graph.IsCardGraph);
+            Require(graph.IsCardGraph && Marks().Length == 0 && view.GetVisualDescendants().OfType<GraphNodeView>()
+                .Where(card => card.IsEffectivelyVisible).Select(card => card.DataContext).ToHashSet().SetEquals(graph.Nodes), "Nodes must show the light material, not the cards from before.");
         }
         finally { window.Close(); }
     }

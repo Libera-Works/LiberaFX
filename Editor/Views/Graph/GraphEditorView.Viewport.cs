@@ -275,7 +275,7 @@ public partial class GraphEditorView : UserControl
         var top = selected.Min(node => node.DisplayY);
         var right = selected.Max(node => node.DisplayX + node.RenderedWidth);
         var bottom = selected.Max(node => node.DisplayY +
-            (views.FirstOrDefault(view => ReferenceEquals(view.DataContext, node))?.Bounds.Height ?? 80));
+            (views.FirstOrDefault(view => ReferenceEquals(view.DataContext, node))?.Bounds.Height ?? Services.Project.GraphFlowLayout.Bounds(node).Height));
         var viewport = GraphScrollViewer.Viewport;
         if (viewport.Width <= 0 || viewport.Height <= 0) return;
         var zoom = Math.Min(Math.Max(1, viewport.Width - 80) / Math.Max(1, right - left),

@@ -114,7 +114,7 @@ public sealed partial class GraphWorkspaceViewModel
             RestoreSnapshotForCommand(after);
             RequestPreviewRefresh(); // no edit, so the history does not tell the preview
         }
-        foreach (var node in Nodes) node.RefreshGlobalGameIo();
+        RefreshOnEveryLevel(static node => node.RefreshGlobalGameIo());
         return problems;
     }
 }

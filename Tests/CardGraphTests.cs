@@ -191,9 +191,10 @@ internal static class CardGraphTests
             graph.SwitchCardDisplay(false);
             Pump(window, () => graph.IsCardStackOpen);
             graph.SwitchCardDisplay(true);
-            Pump(window, () => view.GetVisualDescendants().OfType<GraphNodeView>().Count() == 9);
+            GraphNodeView[] Shown() => [.. view.GetVisualDescendants().OfType<GraphNodeView>().Where(node => node.IsEffectivelyVisible)];
+            Pump(window, () => Shown().Length == 9);
             var canvas = view.GetVisualDescendants().OfType<ScrollViewer>().Single(item => item.Name == "GraphScrollViewer");
-            bool Whole() => view.GetVisualDescendants().OfType<GraphNodeView>().All(node =>
+            bool Whole() => Shown().All(node =>
                 node.TranslatePoint(default, canvas) is { X: >= 0, Y: >= 0 } && node.TranslatePoint(new(node.Bounds.Width, node.Bounds.Height), canvas) is { } end &&
                 end.X <= canvas.Viewport.Width + 1 && end.Y <= canvas.Viewport.Height + 1);
             Pump(window, Whole);

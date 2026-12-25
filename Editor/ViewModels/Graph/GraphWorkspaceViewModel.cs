@@ -115,7 +115,12 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
     private string? _connectionStatusKey;
     private object?[] _connectionStatusArgs = [];
     public sealed record GraphCameraState(double Zoom, double RelativeOffsetX, double RelativeOffsetY);
-    private sealed record CachedHierarchyState(GraphNodeViewModel[] Nodes, GraphConnectionViewModel[] Connections);
+    private sealed record CachedHierarchyState(GraphNodeViewModel[] Nodes, GraphConnectionViewModel[] Connections,
+        ObservableCollection<GraphNodeViewModel> Comments, ObservableCollection<GraphNodeViewModel> Others)
+    {
+        /// <summary>What its nodes have to do when the level opens again.</summary>
+        public HashSet<Action<GraphNodeViewModel>> Missed { get; } = [];
+    }
     private readonly Dictionary<string, CachedHierarchyState> _hierarchyCache = new(StringComparer.Ordinal);
     private GraphSnapshot _rootSnapshot = new([], []);
     private readonly List<Guid> _graphPath = [];
@@ -134,8 +139,10 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
     private GraphNodeViewModel? _containingSpawnable;
 
     public GraphItemCollection<GraphNodeViewModel> Nodes { get; } = [];
-    public ObservableCollection<GraphNodeViewModel> CommentNodes { get; } = [];
-    public ObservableCollection<GraphNodeViewModel> ForegroundNodes { get; } = [];
+    /// <summary>The nodes of the level that is open, for the cards. Each level has collections of its own, so that a view can
+    /// keep the cards of a level while another one is open (#364).</summary>
+    public ObservableCollection<GraphNodeViewModel> CommentNodes { get; private set; } = [];
+    public ObservableCollection<GraphNodeViewModel> ForegroundNodes { get; private set; } = [];
     public ObservableCollection<GraphBreadcrumb> Breadcrumbs { get; } = [new(LocalizationService.Shared.Get("Messages.Untitled"), 0, EditorIcon.Document)];
 
     public GraphItemCollection<GraphConnectionViewModel> Connections { get; } = [];
@@ -544,12 +551,9 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         RefreshBreadcrumbs();
         OnPropertyChanged(nameof(SelectedNodeType));
         if (TypeProblems.Count > 0) RefreshTypeDiagnostics();
-        foreach (var node in Nodes)
-        {
-            node.RefreshLocalizedText();
-        }
+        RefreshOnEveryLevel(static node => node.RefreshLocalizedText());
 
-        foreach (var connection in Connections)
+        foreach (var connection in Connections.Union(_hierarchyCache.Values.SelectMany(level => level.Connections)))
         {
             connection.RefreshLocalizedText();
         }
@@ -597,7 +601,6 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         _graphPath.AddRange(path);
         TypeProblems.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasTypeProblems));
         Nodes.CollectionChanged += (_, _) => OnPropertyChanged(nameof(IsGraphEmpty));
-        CommentNodes.CollectionChanged += (_, _) => OnPropertyChanged(nameof(IsGraphEmpty));
         if (document is not null)
         {
             _rootSnapshot = document._rootSnapshot;
@@ -836,17 +839,38 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         ScheduleQualityFade();
     }
 
+    /// <summary>Whether a level with these nodes can be opened again as it is, so that its cards are worth keeping.</summary>
+    internal bool KeepsCards(ObservableCollection<GraphNodeViewModel> nodes) =>
+        _hierarchyCache.Values.Any(level => ReferenceEquals(level.Comments, nodes) || ReferenceEquals(level.Others, nodes));
+
+    /// <summary>For what changes for the whole project, and not by an edit of the effect: a level that opens again is not made anew.
+    /// The nodes of a level that is away have no connections, so their turn is when it opens. Give a static function: it runs once.</summary>
+    private void RefreshOnEveryLevel(Action<GraphNodeViewModel> refresh)
+    {
+        foreach (var node in Nodes) refresh(node);
+        foreach (var level in _hierarchyCache.Values) level.Missed.Add(refresh);
+    }
+
+    private HashSet<GraphNodeViewModel>? _openNodes;
+    /// <summary>Whether the node is in the level that is open; the others are kept for when their level opens again.</summary>
+    internal bool IsOpen(GraphNodeViewModel node) => (_openNodes ??= [.. Nodes]).Contains(node);
+
     private void OnNodesChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
+        _openNodes = null;
         if (e.Action is NotifyCollectionChangedAction.Reset or NotifyCollectionChangedAction.Move)
         {
-            CommentNodes.Clear();
-            ForegroundNodes.Clear();
-            foreach (var node in Nodes)
+            var comments = Nodes.Where(node => node.IsComment).ToArray();
+            var others = Nodes.Where(node => !node.IsComment).ToArray();
+            if (_hierarchyCache.TryGetValue(CurrentHierarchyKey, out var kept) && kept.Comments.SequenceEqual(comments) && kept.Others.SequenceEqual(others))
+                (CommentNodes, ForegroundNodes) = (kept.Comments, kept.Others);
+            else
             {
-                (node.IsComment ? CommentNodes : ForegroundNodes).Add(node);
+                _hierarchyCache.Remove(CurrentHierarchyKey);
+                (CommentNodes, ForegroundNodes) = ([.. comments], [.. others]);
             }
-
+            OnPropertyChanged(nameof(CommentNodes));
+            OnPropertyChanged(nameof(ForegroundNodes));
             return;
         }
         if (e.OldItems is not null)

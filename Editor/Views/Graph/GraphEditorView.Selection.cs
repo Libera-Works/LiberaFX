@@ -161,7 +161,7 @@ public partial class GraphEditorView : UserControl
         if (rect.Width >= 3 || rect.Height >= 3)
         {
             var matches = GraphCanvas.GetVisualDescendants().OfType<GraphNodeView>()
-                .Where(view => ReferenceEquals(view.FindAncestorOfType<GraphEditorView>(), this) &&
+                .Where(view => view.IsEffectivelyVisible && ReferenceEquals(view.FindAncestorOfType<GraphEditorView>(), this) &&
                                view.DataContext is GraphNodeViewModel &&
                                view.TranslatePoint(default, GraphCanvas) is { } origin &&
                                rect.Intersects(new Rect(origin, view.Bounds.Size)))

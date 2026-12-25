@@ -443,7 +443,7 @@ internal static class GraphFlowLayoutTests
                 }
                 window.UpdateLayout();
                 var sizes = SnapshotLayout.Sizes(graph.Nodes, graph.Connections);
-                foreach (var card in view.GetVisualDescendants().OfType<GraphNodeView>())
+                foreach (var card in view.GetVisualDescendants().OfType<GraphNodeView>().Where(card => card.IsEffectivelyVisible)) // not the levels that are kept
                     if (card.DataContext is GraphNodeViewModel node && fresh.Contains(node.Id))
                     {
                         measured++;
@@ -516,6 +516,7 @@ internal static class GraphFlowLayoutTests
         var whole = new ProjectFileService().LoadAsync(stream).GetAwaiter().GetResult().Graph;
         var names = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
         if (cardsBefore) MakeCardsBefore(whole);
+        var closed = new List<WeakReference>();
         for (var round = 0; round < 3; round++)
         {
             var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
@@ -531,29 +532,60 @@ internal static class GraphFlowLayoutTests
                 {
                     var (methods, compiling, bytes, collections) = Costs();
                     var processor = Environment.CpuUsage.TotalTime;
+                    var cleaning = GC.GetTotalPauseDuration();
                     var clock = System.Diagnostics.Stopwatch.StartNew();
                     graph.EnterGraph(graph.Nodes.Single(node => node.Name == names[^1]));
                     var model = clock.Elapsed.TotalMilliseconds;
                     Dispatcher.UIThread.RunJobs(DispatcherPriority.Loaded); // everything before the filling of the outlines
                     var shown = clock.Elapsed.TotalMilliseconds;
-                    var outlines = view.GetVisualDescendants().OfType<GraphNodeView>().Count(card => card.IsOutline);
+                    var outlines = Cards(view).Count(card => card.IsOutline);
+                    // What the user looks at: the cards in the window. And the longest time that a click has to wait.
+                    var area = new Rect(view.Bounds.Size);
+                    var seen = Cards(view).Where(card => card.IsOutline &&
+                        card.TransformToVisual(view) is { } place && new Rect(card.Bounds.Size).TransformToAABB(place).Intersects(area)).ToArray();
+                    var (ready, step, pause) = (seen.Length == 0 ? shown : 0d, clock.Elapsed.TotalMilliseconds, 0d);
+                    var (cleaned, ownPause) = (GC.GetTotalPauseDuration(), 0d); // the pause without the time of the garbage collector
+                    void Look()
+                    {
+                        var now = clock.Elapsed.TotalMilliseconds;
+                        ownPause = Math.Max(ownPause, now - step - (GC.GetTotalPauseDuration() - cleaned).TotalMilliseconds);
+                        (pause, step, cleaned) = (Math.Max(pause, now - step), now, GC.GetTotalPauseDuration());
+                        if (ready == 0 && seen.All(card => !card.IsOutline)) ready = now;
+                        if (Cards(view).Count(card => !card.IsOutline && card.IsEffectivelyVisible) < graph.Nodes.Count)
+                            Dispatcher.UIThread.Post(Look, DispatcherPriority.Background);
+                    }
+                    Dispatcher.UIThread.Post(Look, DispatcherPriority.Background);
                     Dispatcher.UIThread.RunJobs();
                     var jobs = clock.Elapsed.TotalMilliseconds;
                     window.UpdateLayout();
                     var layout = clock.Elapsed.TotalMilliseconds;
                     Dispatcher.UIThread.RunJobs();
                     var all = clock.Elapsed.TotalMilliseconds;
-                    var cards = view.GetVisualDescendants().OfType<GraphNodeView>().ToArray();
+                    var cards = Cards(view).Where(card => card.IsEffectivelyVisible).ToArray();
                     Console.WriteLine($"round {round} visit {visit}: {graph.Nodes.Count} nodes, {cards.Length} cards, {cards.Sum(card => card.GetVisualDescendants().Count())} controls; " +
                         $"model {model:0}, shown {shown:0} ({outlines} outlines), jobs {jobs - model:0}, layout {layout - jobs:0}, after {all - layout:0}, all {all:0} ms; processor {(Environment.CpuUsage.TotalTime - processor).TotalMilliseconds:0} ms, " +
-                        $"compiled {Costs().Methods - methods} methods in {(Costs().Compiling - compiling).TotalMilliseconds:0} ms, allocated {(Costs().Bytes - bytes) / 1e6:0} MB, {Costs().Collections - collections} collections");
+                        $"compiled {Costs().Methods - methods} methods in {(Costs().Compiling - compiling).TotalMilliseconds:0} ms, allocated {(Costs().Bytes - bytes) / 1e6:0} MB, {Costs().Collections - collections} collections of {(GC.GetTotalPauseDuration() - cleaning).TotalMilliseconds:0} ms");
+                    clock.Restart();
                     graph.NavigateToGraph(names.Length - 1);
                     Pump(window);
+                    var back = clock.Elapsed.TotalMilliseconds;
+                    Console.WriteLine($"  round {round} visit {visit}: in view {seen.Length} outlines, ready {ready:0}, longest pause {pause:0}, without the collector {ownPause:0}, back {back:0} ms, " +
+                        $"kept {GC.GetTotalMemory(forceFullCollection: true) / 1e6:0} MB");
                 }
             }
-            finally { window.Close(); }
+            finally { window.Close(); graph.Dispose(); }
+            closed.Add(new WeakReference(view));
         }
+        Dispatcher.UIThread.RunJobs();
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        Console.WriteLine($"closed windows still in memory: {closed.Count(view => view.IsAlive)} of {closed.Count}"); // the last one can still be on the stack
+        if (int.TryParse(Environment.GetEnvironmentVariable("LFX_OPEN_TIMES_WAIT"), out var seconds)) Thread.Sleep(seconds * 1000); // for a heap dump
     }
+
+    // Not GetVisualDescendants: that walks through every control inside the cards, after each step of the filling.
+    private static IEnumerable<GraphNodeView> Cards(Visual view) => view is GraphNodeView card ? [card] : view.GetVisualChildren().SelectMany(Cards);
 
     private static void MakeCardsBefore(GraphSnapshot whole)
     {
