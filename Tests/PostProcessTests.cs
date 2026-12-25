@@ -210,6 +210,38 @@ internal static class PostProcessTests
         // #404: the whole radial blur and nothing else, its centre where the effect is.
         File.WriteAllBytes(Path.Combine(directory, "post-process-blur.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
             new GraphSnapshot([Node(PostProcessLowering.KindName, Number("radialBlur", 1))], []) { AutoDestroyWhenIdle = false })));
+        // #526: every module at once, and for each that a Screen has too, that Screen: an engine must show the same with either.
+        void Write(string name, GraphSnapshot graph) => File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+        Write("modules", AllModules());
+        Write("screen-RadialBlur", new([Node(PostProcessLowering.KindName, Number("radialBlur", .8))], []) { AutoDestroyWhenIdle = false });
+        Write("screen-ChromaticAberration", new([Node(PostProcessLowering.KindName, Number("aberration", .03))], []) { AutoDestroyWhenIdle = false });
+        Write("screen-Vignette", new([Node(PostProcessLowering.KindName, Number("vignette", .7))], []) { AutoDestroyWhenIdle = false });
+        Write("screen-Flash", new([Node(PostProcessLowering.KindName, Number("flashR", .5), Number("flashG", .2), Number("flashB", .1))], []) { AutoDestroyWhenIdle = false });
+    }
+
+    // #526: radial blur .8 at the effect, chromatic aberration .03, negative .4, vignette .7, flash (.5, .2, .1).
+    private static GraphSnapshot AllModules()
+    {
+        var nodes = new List<GraphNodeSnapshot>();
+        var wires = new List<GraphConnectionSnapshot>();
+        GraphNodeSnapshot Give(string name)
+        {
+            var property = PostProcessModules.Find(name)!;
+            var output = Node("OutputProperty", Text("name", name),
+                new NodeParameterSnapshot("valueType", "enum:1e309707-1fa0-4d38-aed9-42d000000001", JsonSerializer.SerializeToElement(property.ValueType)));
+            nodes.Add(output);
+            return output;
+        }
+        foreach (var (name, value) in new[] { ("RadialBlur", .8), ("ChromaticAberration", .03), ("Negative", .4), ("Vignette", .7) })
+        {
+            var number = Node("Add", Number("a", value), Number("b", 0));
+            nodes.Add(number);
+            wires.Add(new(number.Id, Give($"PostProcess.{name}.Strength").Id, "value"));
+        }
+        var (four, tint) = (Node("ComposeVector4", Number("r", .5), Number("g", .2), Number("b", .1), Number("a", 1)), Node("Vector4ToColor"));
+        nodes.AddRange([four, tint]);
+        wires.AddRange([new(four.Id, tint.Id, "a", "value"), new(tint.Id, Give("PostProcess.Flash.Color").Id, "value")]);
+        return new GraphSnapshot(nodes.ToArray(), wires.ToArray()) { AutoDestroyWhenIdle = false };
     }
 
     // A flash Screen (exposure 1, flash red = time, falloff 5…15 m, fades off screen, priority 2) and an Override

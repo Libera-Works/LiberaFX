@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace LiberaFx.Unity
 {
@@ -14,7 +16,7 @@ namespace LiberaFx.Unity
         // Called when the Game I/O ports of a new host have been read.
         private void UpdatePostProcessRegistration()
         {
-            if (postProcessPresent)
+            if (postProcessPresent || screenValuesPresent)
             {
                 LiberaFxPostProcess.Register(this);
             }
@@ -41,6 +43,36 @@ namespace LiberaFx.Unity
                 into.Add(postProcessEntries[index]);
             }
             return count != 0;
+        }
+
+        // #526: the package gives values for the engine's post process: Output Properties PostProcess.<module>.<parameter>.
+        internal const string ScreenValuePrefix = "PostProcess.";
+        private bool screenValuesPresent;
+        private readonly NativePostProcessModule[] screenValues = new NativePostProcessModule[LiberaFxPostProcessValues.Modules];
+
+        internal static bool GivesScreenValues(string port) => port != null && port.StartsWith(ScreenValuePrefix, StringComparison.Ordinal);
+
+        internal void CollectScreenValues(double[] cameraToWorld, double[] projection, List<NativePostProcessModule> into)
+        {
+            var current = host;
+            if (!screenValuesPresent || current == null || rootFinished || effectForced || !isActiveAndEnabled ||
+                current.PostProcessModules(cameraToWorld, projection, screenValues, out var count) != NativeResult.Ok)
+            {
+                return;
+            }
+            for (var index = 0; index < count; ++index)
+            {
+                into.Add(screenValues[index]);
+            }
+        }
+
+        // Once for the whole game, from the effect's second frame on: a Controller of the same scene has woken up by then.
+        private void ReportMissingController()
+        {
+            if (screenValuesPresent && realElapsed > 0 && Application.isPlaying)
+            {
+                LiberaFxPostProcessController.ReportMissing(this);
+            }
         }
     }
 }

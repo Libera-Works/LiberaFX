@@ -1463,6 +1463,23 @@
       "timeoutSeconds": 900,
       "$comment": "#404: the same in URP with the LIBERA FX feature on the renderer, and the bloom. Needs URP."
     },
+    "LiberaFx.Unity.Editor.LiberaPostProcessControllerVerification.Run": {
+      "env": {
+        "LIBERAFX_POST_PROCESS_FIXTURE_DIR": "{fixtures}/pp",
+        "LIBERAFX_RENDER_TARGET_FIXTURE_DIR": "{fixtures}/rt"
+      },
+      "draws": true,
+      "timeoutSeconds": 900
+    },
+    "LiberaFx.Unity.Editor.LiberaPostProcessControllerVerification.RunUrp": {
+      "pipelines": ["urp"],
+      "env": {
+        "LIBERAFX_POST_PROCESS_FIXTURE_DIR": "{fixtures}/pp",
+        "LIBERAFX_RENDER_TARGET_FIXTURE_DIR": "{fixtures}/rt"
+      },
+      "draws": true,
+      "timeoutSeconds": 900
+    },
     "LiberaFx.Unity.Editor.LiberaRenderTargetVerification.Run": {
       "pipelines": ["builtin", "urp"],
       "env": {

@@ -212,6 +212,7 @@ namespace LiberaFx.Unity
             {
                 ownerPortPresent = false;
                 postProcessPresent = false;
+                screenValuesPresent = false;
                 for (var index = 0u; index < 256; index++)
                 {
                     var result = current.GetGameIoPortName(index, out var name);
@@ -230,6 +231,10 @@ namespace LiberaFx.Unity
                     else if (name != null && name.StartsWith(PostProcessPortPrefix, StringComparison.Ordinal))
                     {
                         postProcessPresent = true;
+                    }
+                    else if (GivesScreenValues(name))
+                    {
+                        screenValuesPresent = true;
                     }
                 }
                 ownerPortHost = current;

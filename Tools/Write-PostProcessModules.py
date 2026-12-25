@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Write Core/include/liberafx/engine/Renderer/LbPostProcessModules.generated.h from Core/Shared/PostProcess/Modules.json (#526).
+"""Write what Core and the Unity plugin know about Core/Shared/PostProcess/Modules.json (#526).
 
-Core reads the modules, their Output Properties and how they combine from this header; the editor and the compiler read the JSON.
-Run after editing Modules.json; --check fails when the header is out of date.
+Core reads the modules, their Output Properties and how they combine from LbPostProcessModules.generated.h, the plugin for Unity the names
+that its materials read from LiberaFxPostProcessModules.generated.cs; the editor and the compiler read the JSON.
+Run after editing Modules.json; --check fails when a file is out of date.
 """
 import json
 import pathlib
@@ -12,6 +13,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "Core" / "Shared" / "PostProcess" / "Modules.json"
 TARGET = ROOT / "Core" / "include" / "liberafx" / "engine" / "Renderer" / "LbPostProcessModules.generated.h"
+UNITY = ROOT / "Plugins" / "Unity" / "Runtime" / "PostProcess" / "LiberaFxPostProcessModules.generated.cs"
 PREFIX = "PostProcess."
 # Numbers that a value takes in an entry, and lanes of its Output Property.
 WIDTHS = {"Float": (1, 1), "Bool": (1, 1), "Color": (3, 4), "WorldPosition": (2, 3)}
@@ -22,8 +24,45 @@ def number(value: float) -> str:
     return repr(float(value)) + "f"
 
 
+def read() -> dict:
+    return json.loads(re.sub(r"^\s*//.*$", "", SOURCE.read_text(encoding="utf-8"), flags=re.MULTILINE))
+
+
+def unity() -> str:
+    modules = read()["modules"]
+    rows = []
+    for module in modules:
+        first = 0
+        for parameter in module["parameters"]:
+            count = WIDTHS[parameter["type"]][0]
+            rows.append(f"            new Value(LiberaFxPostProcessModule.{module['name']}, \"_Libera{module['name']}{parameter['name']}\", {first}, {count}),")
+            first += count
+    return "\n".join([
+        "// Generated from Core/Shared/PostProcess/Modules.json by Tools/Write-PostProcessModules.py. DO NOT EDIT.",
+        "namespace LiberaFx.Unity",
+        "{",
+        "    /// <summary>One change of the screen that effects can ask for, and one material of the engine's post process.</summary>",
+        "    public enum LiberaFxPostProcessModule",
+        "    {",
+        "        None = 0,",
+        *(f"        {module['name']} = {module['number']}," for module in modules),
+        "    }",
+        "",
+        "    internal static partial class LiberaFxPostProcessValues",
+        "    {",
+        f"        internal const int Modules = {len(modules)};",
+        "        // What a material reads: Count numbers of the module's values from First on.",
+        "        internal static readonly Value[] Table =",
+        "        {",
+        *rows,
+        "        };",
+        "    }",
+        "}",
+        ""])
+
+
 def render() -> str:
-    data = json.loads(re.sub(r"^\s*//.*$", "", SOURCE.read_text(encoding="utf-8"), flags=re.MULTILINE))
+    data = read()
     modules, effect = data["modules"], data["effect"]
     if [module["number"] for module in modules] != list(range(1, len(modules) + 1)):
         raise SystemExit("Modules.json: the numbers of the modules count up from 1 without a gap.")
@@ -87,18 +126,16 @@ def render() -> str:
 
 def reads() -> list[str]:
     """What --check reads, as globs of Tools/test-impact.json: the suite generated-code runs for a change to any of it."""
-    return ["Tools/Write-PostProcessModules.py", *(path.relative_to(ROOT).as_posix() for path in (SOURCE, TARGET))]
+    return ["Tools/Write-PostProcessModules.py", *(path.relative_to(ROOT).as_posix() for path in (SOURCE, TARGET, UNITY))]
 
 
 def main() -> int:
-    content = render()
-    if "--check" in sys.argv:
-        current = TARGET.read_text(encoding="utf-8") if TARGET.exists() else ""
-        if current.replace("\r\n", "\n") != content:
-            print(f"{TARGET} is out of date: run python Tools/Write-PostProcessModules.py", file=sys.stderr)
+    for path, content in ((TARGET, render()), (UNITY, unity())):
+        if "--check" not in sys.argv:
+            path.write_text(content, encoding="utf-8", newline="\n")
+        elif not path.exists() or path.read_text(encoding="utf-8").replace("\r\n", "\n") != content:
+            print(f"{path} is out of date: run python Tools/Write-PostProcessModules.py", file=sys.stderr)
             return 1
-        return 0
-    TARGET.write_text(content, encoding="utf-8", newline="\n")
     return 0
 
 

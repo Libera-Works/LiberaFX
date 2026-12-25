@@ -42,6 +42,7 @@ namespace LiberaFx.Unity
         static readonly int OutputTempId = Shader.PropertyToID("_LiberaPostProcessOutput");
 
         static readonly List<LiberaFxEffect> effects = new List<LiberaFxEffect>();
+        static readonly List<LiberaFxEffect> seen = new List<LiberaFxEffect>(); // by the camera at hand
         static readonly List<NativePostProcessEntry> entries = new List<NativePostProcessEntry>();
         static NativePostProcessEntry[] mergeBuffer = new NativePostProcessEntry[64];
         static readonly double[] cameraLanes = new double[16];
@@ -68,13 +69,44 @@ namespace LiberaFx.Unity
         }
 
         // The merged block for this camera; false (and a neutral block) when no Screen takes part.
-        public static unsafe bool Merge(Camera camera, float[] block)
+        public static bool Merge(Camera camera, float[] block)
         {
             if (block == null || block.Length < Parameters)
             {
                 return false;
             }
             Neutral(block);
+            if (!Look(camera))
+            {
+                return false;
+            }
+            entries.Clear();
+            foreach (var effect in seen)
+            {
+                effect.CollectPostProcess(cameraLanes, cameraProjection, entries);
+            }
+            return MergeEntries(block);
+        }
+
+        // #526: what the effects that this camera draws ask of each module.
+        internal static bool CollectModules(Camera camera, List<NativePostProcessModule> into)
+        {
+            into.Clear();
+            if (!Look(camera))
+            {
+                return false;
+            }
+            foreach (var effect in seen)
+            {
+                effect.CollectScreenValues(cameraLanes, cameraProjection, into);
+            }
+            return into.Count != 0;
+        }
+
+        // The camera in host convention, and the registered effects that it draws.
+        static bool Look(Camera camera)
+        {
+            seen.Clear();
             if (!camera || !LiberaGpuParticleRuntime.HostProjection(camera, cameraProjection) ||
                 camera.cameraType != CameraType.Game && camera.cameraType != CameraType.SceneView)
             {
@@ -92,7 +124,6 @@ namespace LiberaFx.Unity
             }
             // #124: orthographic cameras too (screen falloff and blur centre by the orthographic height).
             var cameraScene = camera.scene; // valid only for preview-scene cameras
-            entries.Clear();
             for (var index = effects.Count - 1; index >= 0; --index)
             {
                 var effect = effects[index];
@@ -113,8 +144,13 @@ namespace LiberaFx.Unity
                 {
                     continue;
                 }
-                effect.CollectPostProcess(cameraLanes, cameraProjection, entries);
+                seen.Add(effect);
             }
+            return seen.Count != 0;
+        }
+
+        static unsafe bool MergeEntries(float[] block)
+        {
             if (entries.Count == 0)
             {
                 return false;
@@ -235,10 +271,14 @@ namespace LiberaFx.Unity
             {
                 return;
             }
-            var screens = Enabled && Merge(camera, builtinBlock);
+            // #526: with a Controller the materials on the camera change the screen, and this pass stays quiet.
+            var controlled = LiberaFxPostProcessController.For(camera) != null;
+            var screens = Enabled && !controlled && Merge(camera, builtinBlock);
             var slots = LiberaFxRenderTargetDraw.Prepare(camera);
-            var composite = Enabled && (screens || slots?.Distortion != null) && TryGetComposite(out _, out _);
-            var active = composite || slots != null;
+            if (controlled) LiberaFxPostProcessValues.Prepare(camera, slots?.Distortion);
+            else LiberaFxPostProcessValues.Forget(camera);
+            var composite = Enabled && !controlled && (screens || slots?.Distortion != null) && TryGetComposite(out _, out _);
+            var active = composite || slots != null || controlled;
             if (!builtinCommands.TryGetValue(camera, out var commands))
             {
                 if (!active)
@@ -257,6 +297,10 @@ namespace LiberaFx.Unity
                 if (slots.NeedsDepth) camera.depthTextureMode |= DepthTextureMode.Depth;
                 LiberaFxRenderTargetDraw.Record(commands, slots, (camera.depthTextureMode & DepthTextureMode.Depth) != 0);
                 commands.SetRenderTarget(BuiltinRenderTextureType.CameraTarget);
+            }
+            if (controlled)
+            {
+                LiberaFxPostProcessValues.Record(commands, camera, slots?.Distortion);
             }
             if (composite)
             {

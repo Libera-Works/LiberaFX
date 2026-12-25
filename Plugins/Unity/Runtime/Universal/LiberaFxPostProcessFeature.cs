@@ -12,12 +12,14 @@ namespace LiberaFx.Unity.Universal
         LiberaFxRenderTargetPass targets;
         LiberaFxPostProcessPass pass;
         LiberaFxPostProcessBloom bloom;
+        LiberaFxPostProcessValuesPass values;
 
         public override void Create()
         {
             targets = new LiberaFxRenderTargetPass();
             pass = new LiberaFxPostProcessPass();
             bloom = new LiberaFxPostProcessBloom();
+            values = new LiberaFxPostProcessValuesPass();
         }
 
         public override void AddRenderPasses(ScriptableRenderer renderer, ref RenderingData renderingData)
@@ -34,6 +36,15 @@ namespace LiberaFx.Unity.Universal
                 targets.Setup(slots);
                 renderer.EnqueuePass(targets);
             }
+            // #526: with a Controller the features Libera Fx Screen Material change the screen, and the pass below stays quiet.
+            if (LiberaFxPostProcessController.For(camera))
+            {
+                LiberaFxPostProcessValues.Prepare(camera, slots?.Distortion);
+                values.Setup(camera);
+                renderer.EnqueuePass(values);
+                return;
+            }
+            LiberaFxPostProcessValues.Forget(camera);
             if (!LiberaFxPostProcess.Enabled)
             {
                 return;

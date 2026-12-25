@@ -27,6 +27,7 @@ IMPORTER = {
     ".cs": "",
     ".asmdef": "AssemblyDefinitionImporter:\n  externalObjects: {}\n" + NO_BUNDLE,
     ".shader": "ShaderImporter:\n  externalObjects: {}\n  defaultTextures: []\n  nonModifiableTextures: []\n" + NO_BUNDLE,
+    ".mat": "NativeFormatImporter:\n  externalObjects: {}\n  mainObjectFileID: 2100000\n" + NO_BUNDLE,
     # The script is Shader Graph's own importer of subgraphs.
     ".shadersubgraph": "ScriptedImporter:\n  internalIDToNameTable: []\n  externalObjects: {}\n  serializedVersion: 2\n" + NO_BUNDLE
                        + "  script: {fileID: 11500000, guid: 60072b568d64c40a485e0fc55012dc9f, type: 3}\n",
@@ -42,7 +43,7 @@ def needs_guid(path, text):
     suffix = Path(path).suffix
     if suffix == ".cs":
         return bool(scripts(text))
-    return suffix in (".asmdef", ".shadersubgraph") or suffix == ".shader" and not re.search(r'^\s*Shader\s+"Hidden/', text, re.M)
+    return suffix in (".asmdef", ".shadersubgraph", ".mat") or suffix == ".shader" and not re.search(r'^\s*Shader\s+"Hidden/', text, re.M)
 
 
 def self_test():

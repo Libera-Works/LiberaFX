@@ -135,7 +135,8 @@ Numbers of modules are never given twice. An engine that does not know a number 
 
 - One Controller for each world. **Without one, no effect changes the screen.** A second one does nothing and says so once in the log.
 - When an effect that gives such values, or draws into the buffer Distortion, plays in a world without a Controller, the log says so
-  **once**, with what to place. The inspector of the effect says the same.
+  **once**, with what to place. The inspector of the effect says the same in Unity, where the plugin knows the names without playing it.
+  (Until request 6 the old pass still shows Distortion without a Controller, so that message comes with request 6.)
 - The weights also hold for Distortion: they become its material's strength.
 - Weights of modules are shown in the inspector as one slider for each module of the table.
 - The Controller has no place and no order: these are on the engine's asset.
@@ -183,11 +184,11 @@ Shipped in `Runtime/PostProcess`: for each module `Libera<Module>.shader` and `L
 
 1. On the Universal Renderer asset choose **LIBERA FX → Add Post Process** (a button of the Controller does the same). It adds
    **Libera Fx Post Process Feature** (it draws the buffers and sets the values of the camera) and one
-   **Libera Fx Screen Material** feature for each module.
+   **Libera Fx Screen Material Feature** for each module.
 2. Place **Libera Fx Post Process Controller** in the scene. Done.
 3. To change an order: drag the feature in the renderer's list. To change a place: set its **Injection Point**.
 
-`Libera Fx Screen Material` is URP's own `FullScreenPassRendererFeature` with one addition: it adds no pass while its module is off.
+`Libera Fx Screen Material Feature` is URP's own `FullScreenPassRendererFeature` with one addition: it adds no pass while its module is off.
 URP's own feature with our material works too, and then always costs its pass.
 
 Built-in pipeline: the component **Libera Fx Screen Material** on the camera, one for each material (`OnRenderImage`). The order is the
@@ -195,16 +196,17 @@ order of the components, so a material stands before or behind the game's own to
 
 ### 5.3 Godot
 
-Shipped in the addon, folder `post_process`: `libera_post_process.tres`, a **Compositor** with the entries below, and for each module a
-canvas shader and its `ShaderMaterial`. They are files in the repository.
+Shipped in the addon, folder `shaders/post_process`: for each module a canvas shader. They are files in the repository.
 
-1. Place **LiberaPostProcessController** in the scene. A camera without a Compositor (its own or the one of the WorldEnvironment) then draws
-   with the shipped one. Done.
-2. With a Compositor of the game: press **Add LIBERA passes** on the Controller. It adds `LiberaPostProcessEffect` first (it draws
-   the buffers) and one **LiberaScreenEffect** for each module. Its only property is the module.
-3. To change an order: move the entry in the Compositor's list.
-4. After tone mapping: remove the entry there and place a **LiberaScreenRect** (a `ColorRect` that fills its viewport) with the module's material
-   in a CanvasLayer. The order is the order in the tree.
+1. Place **LiberaPostProcessController** in the scene. A camera without a Compositor (its own or the one of the WorldEnvironment) then gets one
+   with all modules in the shipped order while something needs it. Done.
+2. To set a place or an order: press **Add LIBERA passes** on the Controller. It adds `LiberaPostProcessEffect` first (it draws
+   the buffers) and one **LiberaScreenEffect** for each module to the Compositor of the scene, and makes one where there is none. A game that
+   makes its Compositor in code calls `LiberaPostProcessController.add_passes(compositor)`. A Compositor of the game that has none of
+   these entries stays as it is, and the log says once what to press.
+3. To change an order: move the entry in the Compositor's list. To change the place: its `effect_callback_type`, as for every CompositorEffect.
+4. After tone mapping: place a **LiberaScreenRect** (a Control that fills its viewport) with the module in a CanvasLayer, and remove the module's entry
+   from the Compositor, if you made that. The order is the order in the tree. Its material can be one of the game that reads the same names.
 
 The buffers are named textures of the viewport's own render buffers (`RenderSceneBuffersRD.create_texture("LiberaFX", "Distortion")`): the
 engine keeps them apart for each viewport and frees them when the size changes.

@@ -26,6 +26,22 @@ namespace LiberaFx.Unity
                         (uint)entries.Length, out count);
                 }
             }
+
+            // #526: what this host asks of each module, for the same camera.
+            internal NativeResult PostProcessModules(double[] cameraToWorld, double[] projection, NativePostProcessModule[] entries, out uint count)
+            {
+                count = 0;
+                if (cameraToWorld == null || cameraToWorld.Length != 16 || projection == null || projection.Length != 4 || entries == null)
+                {
+                    return NativeResult.InvalidArgument;
+                }
+                fixed (double* camera = cameraToWorld)
+                fixed (double* lens = projection)
+                fixed (NativePostProcessModule* items = entries)
+                {
+                    return Native.libera_spawnable_host_post_process_modules(Alive, camera, lens, items, (uint)entries.Length, out count);
+                }
+            }
         }
     }
 }

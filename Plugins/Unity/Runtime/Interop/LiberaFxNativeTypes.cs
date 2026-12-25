@@ -139,6 +139,17 @@ namespace LiberaFx.Unity
         public uint reserved;
     }
 
+    // #526 (LiberaPostProcessModule, 48 bytes): what one effect asks of one module, as one camera sees it; or all of them merged.
+    [StructLayout(LayoutKind.Sequential, Size = 48)]
+    internal unsafe struct NativePostProcessModule
+    {
+        public uint module;
+        public int priority;
+        public uint mode;
+        public float weight;
+        public fixed float values[8];
+    }
+
     public sealed class SpawnableHostEvent
     {
         public uint Kind { get; }
@@ -583,6 +594,12 @@ namespace LiberaFx.Unity
             NativePostProcessEntry* entries, uint capacity, out uint count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_post_process_merge(NativePostProcessEntry* entries, uint count, float* block, out uint active);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_spawnable_host_post_process_modules(ulong host, double* cameraToWorld, double* projection,
+            NativePostProcessModule* entries, uint capacity, out uint count);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_post_process_merge_modules(NativePostProcessModule* entries, uint count, float* weights, uint weightCount,
+            NativePostProcessModule* merged, uint capacity, out uint mergedCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_scoped_cpu_particle_read(ulong host, byte* containerId, ulong instance, byte* systemId, uint first, NativeCpuParticleSnapshot* snapshots, NativeCpuParticleTiming* timings, uint capacity, out uint written);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]

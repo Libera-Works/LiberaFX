@@ -62,6 +62,7 @@ namespace LiberaFx.Unity.Universal
                         commands.SetGlobalTexture(CameraDepthTextureId, depth);
                     }
                     LiberaFxRenderTargetDraw.Record(commands, pass.frame, pass.hasDepth);
+                    if (pass.frame.Distortion) LiberaFxPostProcessValues.RecordBuffer(commands, pass.frame.Distortion); // #526
                 });
             }
             frame = null;

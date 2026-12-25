@@ -15,6 +15,7 @@ namespace LiberaFx.Unity.Editor
     public sealed class LiberaFxEffectEditor : UnityEditor.Editor
     {
         private byte[] read;
+        private bool screen;
         private List<LiberaFxGameIoPort> ports = new List<LiberaFxGameIoPort>();
 
         /// <summary>The Input Properties that the selected effects have in common: all of them play one package, or none.</summary>
@@ -24,7 +25,9 @@ namespace LiberaFx.Unity.Editor
             var bytes = package.hasMultipleDifferentValues ? null : (package.objectReferenceValue as LiberaFxEffectAsset)?.PackageBytes;
             if (ReferenceEquals(bytes, read)) return ports;
             read = bytes;
-            ports = LiberaFxPackage.ReadGameIoPorts(bytes).Where(port => port.InitialValue != null).ToList();
+            var all = LiberaFxPackage.ReadGameIoPorts(bytes);
+            ports = all.Where(port => port.InitialValue != null).ToList();
+            screen = all.Any(port => LiberaFxEffect.GivesScreenValues(port.Name)); // #526
             return ports;
         }
 
@@ -33,6 +36,8 @@ namespace LiberaFx.Unity.Editor
             DrawDefaultInspector();
             serializedObject.Update();
             var list = Ports();
+            if (screen && !LiberaFxPostProcessController.Any)
+                EditorGUILayout.HelpBox("This effect " + LiberaFxPostProcessController.MissingText, MessageType.Warning);
             if (list.Count == 0) return;
             EditorGUILayout.Space();
             EditorGUILayout.LabelField(new GUIContent("Input Properties", "What this effect starts its Input Properties with, until the game sets a value."), EditorStyles.boldLabel);

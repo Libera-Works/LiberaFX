@@ -5135,6 +5135,11 @@
         "Core/Shared/Shaders/PostModulesDraw/**",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaPostModules.ush",
         "Plugins/Unity/Runtime/Resources/LiberaPostModules.hlsl*",
+        "Plugins/Unity/Runtime/PostProcess/**",
+        "Plugins/Unity/Runtime/Universal/LiberaFxScreenMaterialFeature*",
+        "Plugins/Unity/Editor/Universal/**",
+        "Plugins/Unity/Editor/Inspectors/LiberaFxPostProcess*",
+        "Plugins/Unity/Editor/Tests/Renderer/LiberaPostProcessControllerVerification.cs",
         "Plugins/Godot/shaders/post_process/**",
         "Plugins/Godot/src/Gpu/Shaders/LiberaPostModulesDraw.*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuPostProcess.*",
@@ -5167,7 +5172,8 @@
         "ctest": ["liberafx_post_process_tests"],
         "unreal": ["Libera.Runtime.PostProcess", "Libera.Runtime.PostProcessRadialBlur", "Libera.Runtime.PostProcessViewBlocks"],
         "godot": ["post_process_smoke", "post_process_views_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaPostProcessVerification.Run", "LiberaFx.Unity.Editor.LiberaPostProcessVerification.RunUrp"]
+        "unity": ["LiberaFx.Unity.Editor.LiberaPostProcessVerification.Run", "LiberaFx.Unity.Editor.LiberaPostProcessVerification.RunUrp",
+          "LiberaFx.Unity.Editor.LiberaPostProcessControllerVerification.Run", "LiberaFx.Unity.Editor.LiberaPostProcessControllerVerification.RunUrp"]
       },
       "smoke": {
         "dotnet": ["--post-process"],

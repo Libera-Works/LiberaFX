@@ -451,6 +451,7 @@ namespace LiberaFx.Unity
             }
             if (current == null || rootFinished || manualPreviewTime || paused) return;
             if (debugging) { UpdateDebugger(current); return; }
+            ReportMissingController();
             var frameDelta = (double)(useUnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime); // #289 time source
             var rate = (double)timeScale;
             if (double.IsNaN(rate) || double.IsInfinity(rate) || rate < 0)
