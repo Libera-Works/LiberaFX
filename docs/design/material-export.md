@@ -281,10 +281,15 @@ Unreal and Unity cannot compile there; Godot can. A package therefore always hol
 
 ### 7.6 Engine Models (#380)
 
-An Engine Model would always take the written material: it is then a material like any other, and no new interpreter
-shaders are needed for the engine's meshes. Two consequences to accept: a simple graph on a model costs a shader too, and #380 depends on this work.
-In a package loaded in a running Unity or Unreal game such a model cannot have its Procedural Material. The setting *Interpreter* is refused there, with that reason.
-For World Offset (#379) the same rule is the natural one. What the engines need for it is in section 8.
+**An Engine Model uses the interpreter, with the shader that draws a Procedural Model** (2026-12-25; before, 2026-12-22, it was to take only the written material).
+The reason of the older rule was that the engine's meshes would need new interpreter shaders. They do not: in all three engines that shader is an ordinary
+mesh material with instances, and it draws an imported mesh as it is. So a simple graph on a model costs no shader of its own, #380 does not wait for this work,
+and a package loaded in a running game has its Procedural Material on a model too. Material export keeps its own reasons (section 7.1).
+
+- The same material is on every slot; the materials of the model itself are neither packaged nor needed.
+- The vertex colour of the mesh is not read.
+- V grows down in the pattern on every model: Unity gives the program `1 - v` for an imported mesh, by one value of the draw and not by another shader.
+- World Offset (#379) stays with the written material: the interpreter gets no vertex stage (section 8.4).
 
 ### 7.7 The bundled effects under this rule
 
@@ -312,7 +317,7 @@ merge today either. So the bundled effects lose no merge; an effect with both fo
 3. Unreal comes last: it is the engine with the most work by hand.
 
 **When not to do it:** if the run in Unity shows less than about a third of the time saved for the pictures above any sensible L, baking the parts that do not change
-gives more, for no new machinery (`procedural-textures-2.md`). Case 1 of section 7.1 and #380 would then be the only reasons.
+gives more, for no new machinery (`procedural-textures-2.md`). Case 1 of section 7.1 would then be the only reason.
 
 ## 8. What the engines must provide
 
@@ -324,6 +329,9 @@ made or one that was imported, and it should be built once for both.
 A model draw has a mesh and a set of materials (slots, parameters, textures, graph inputs, generated textures). Today the second is prepared only
 together with a mesh **asset**. That is why an Engine Material on a Procedural Model plays in Unity alone, and why the converter refuses the pair until
 this is built (6032f703c).
+
+Since then (#380): an Engine Material on a Procedural Model draws in every engine, and a Procedural Material on an Engine Model draws with the interpreter
+(section 7.6). The table is how it was before.
 
 | | Today | Needed |
 | --- | --- | --- |
@@ -341,7 +349,7 @@ The setup does not depend on the triangles, only on the number of slots. So a me
 | --- | --- | --- |
 | **UV** | first set, V as LIBERA FX defines it | first set. Unity's V grows up there, so the Unity wrapper gives the program `1 - v`; Unreal and Godot give it as it is. One value for the draw, not another shader. Without a UV set the picture is one colour: say so once in the log |
 | **Normal, tangent** | not read: the materials are unlit | the same. World Offset along a normal (#379) would need the normal in the vertex stage; lit materials would need both, and the tangent only with a normal map |
-| **Vertex colour** | Unity and Unreal multiply it, Godot does not | proposal: read in no engine, because imported meshes often keep masks there. The question is with the user (#380) |
+| **Vertex colour** | Unity and Unreal multiply it, Godot does not | read in no engine, because imported meshes often keep masks there (2026-12-25, #380) |
 | **Particle colour** | from the draw, as today | the same |
 | **Age, lifetime, random, custom values** | as LIBERA FX's own material parameters (#337, `LiberaModelParticle.hlsl` and its counterparts) | the same parameters. An Engine Material can receive them already (#300); the written wrapper must read them, and the converter must pass them for an Engine Model as it does for a Procedural Model now |
 | **Scene depth, camera distance, LOD Fade** | from the wrapper | the same |
@@ -352,14 +360,14 @@ The setup does not depend on the triangles, only on the number of slots. So a me
 - **Unreal:** the generated `UMaterial` must have *Used with Instanced Static Meshes*. Without it the model is not drawn, which `CheckInstancedUsage` reports.
 - **Unity, many particles in one draw:** a CPU or Direct Draw model goes through the merged route only when its mesh is readable and, with parameters, its row
   channel is free. Otherwise each particle is a draw. A Procedural Model never takes the GPU route today, in Unity or in Godot (in Godot because the kernel does not take its pivot).
-- **Slots:** first the same written material on all slots. A material for each slot can come later.
+- **Slots:** the same material on all slots, as with the interpreter (section 7.6). A material for each slot can come later.
 - **Skinned meshes:** a Model Renderer draws static meshes only. Not part of this.
 - **To look at in a picture:** a Nanite mesh with a translucent written material in Unreal.
 
 ### 8.4 Changing the shape: vertex movement in the written material (#379)
 
 The user decided (2026-12-22): an imported mesh does **not** become the source of a Procedural Model. It stays the engine's own model, and its shape changes
-only by vertex movement in the written material. So #379 belongs to the main part of #380. The interpreter gets no vertex stage.
+only by vertex movement in the written material. So #379 needs the written material, and #380 does not wait for it (section 7.6). The interpreter gets no vertex stage.
 
 **What it can do.** A vertex moves to another place; that is all.
 
@@ -394,7 +402,7 @@ the model**, in LIBERA FX's axes and metres. Twist, bend and taper also need the
 
 1. The setup apart from the mesh (8.1) with ordinary Engine Materials on a Procedural Model. It needs no written material and can be tested alone.
 2. The written form with its picture test, on LIBERA FX's own models (section 7).
-3. Engine Models (#380): the UV rule, the particle values, all slots. This removes the refusal of a Procedural Material on an Engine Model.
+3. The written form on Engine Models: the UV rule, the particle values, all slots, as the interpreter has them (#380, section 7.6).
 4. Vertex movement (#379), directly after 3 and in the same wrappers: first a free World Offset, then twist, bend and the others as nodes. The wrappers of 3
    should already have the empty vertex function, so that 4 does not touch every pass again.
 
