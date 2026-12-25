@@ -111,6 +111,19 @@ internal static partial class WorldFieldTests
             graph with { Nodes = [.. graph.Nodes, ink with { Name = "Ink" }, smoke], AutoDestroyWhenIdle = false }));
     }
 
+    // #391 (Libera.Runtime.FluidOffAndOn): fluids that the CPU reads and that are off on Low. fluid-stop-grid.lfxp: both fluids of the fixture
+    // above; fluid-stop-points.lfxp: a Fluid 3D whose dense cells World Fields collect.
+    private static void WriteStoppingFluids(string directory)
+    {
+        foreach (var (name, source) in new[] { ("grid", RibbonTestGraphs.Direct(FluidFieldFixture())), ("points", ParticleSamples.Create("Fluid3DWorldField")) })
+        {
+            var graph = source;
+            foreach (var row in DrawLevelsTree.Walk(DrawLevelsTree.Build(graph)).Where(place => place.Row.Kind == DrawLevelsRowKind.Fluid).Select(place => place.Row.Node.Id).ToArray())
+                graph = DrawLevelsEdits.SetTierOn(graph, row, 0, false);
+            File.WriteAllBytes(Path.Combine(directory, $"fluid-stop-{name}.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+        }
+    }
+
     private static void Fluid(GraphSnapshot graph, string kind, out GraphNodeSnapshot node) =>
         node = LocalFieldTestGraphs.LocalGraph(graph)!.Nodes.Single(item => item.Kind.Value == kind);
 

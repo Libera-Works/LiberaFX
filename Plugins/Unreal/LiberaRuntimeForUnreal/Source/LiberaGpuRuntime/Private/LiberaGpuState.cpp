@@ -193,6 +193,7 @@ void FLiberaGpuState::RestartFluid()
         Volume->Time = 0;
     }
     if (FluidField) FluidField->ForgetGrid();
+    if (FieldReadback) FieldReadback->Forget(); // the points of a Fluid 3D
 }
 
 void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& gpuFrame)

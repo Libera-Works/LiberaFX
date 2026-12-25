@@ -40,6 +40,7 @@ struct FLiberaGpuFieldReadback
     TUniquePtr<FRHIGPUBufferReadback> Readbacks[Ring];
     uint32 Enqueued[Ring] = {};
     bool bPending[Ring] = {};
+    bool bForgotten[Ring] = {}; // in flight, and of a source that has begun anew since
     uint32 Step = 0;
     // Shared with the game thread under Lock.
     FCriticalSection Lock;
@@ -57,6 +58,9 @@ struct FLiberaGpuFieldReadback
     // Render thread, once per simulation step: decodes finished readbacks and returns a free ring
     // slot when a Field collects these tags, or -1 (nothing to do, or every readback in flight).
     int32 BeginStep();
+
+    // Render thread: the source begins anew; nothing that it had before comes back.
+    void Forget();
 
     // The cleared cell table a reduce kernel fills this step.
     FRDGBufferRef ClearedCells(FRDGBuilder& graph);

@@ -32,6 +32,11 @@ int32 FLiberaGpuFieldReadback::BeginStep()
     for (int32 index = 0; index < Ring; ++index)
     {
         if (!bPending[index] || !Readbacks[index]->IsReady()) continue;
+        if (bForgotten[index])
+        {
+            bPending[index] = bForgotten[index] = false;
+            continue;
+        }
         const auto bytes = Words() * 4;
         if (const auto* data = static_cast<const uint32*>(Readbacks[index]->Lock(bytes)))
             Decode(data, int32(Step - Enqueued[index]));
@@ -45,6 +50,13 @@ int32 FLiberaGpuFieldReadback::BeginStep()
     if (free < 0) return -1; // never wait
     if (!Readbacks[free]) Readbacks[free] = MakeUnique<FRHIGPUBufferReadback>(TEXT("LiberaGpu.FieldReadback"));
     return free;
+}
+
+void FLiberaGpuFieldReadback::Forget()
+{
+    for (int32 index = 0; index < Ring; ++index) bForgotten[index] = bPending[index];
+    FScopeLock scope(&Lock);
+    bFresh = false;
 }
 
 FRDGBufferRef FLiberaGpuFieldReadback::ClearedCells(FRDGBuilder& graph)

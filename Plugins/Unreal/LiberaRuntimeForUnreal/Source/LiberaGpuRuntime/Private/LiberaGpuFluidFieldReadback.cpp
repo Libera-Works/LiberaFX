@@ -55,6 +55,9 @@ void FLiberaGpuFluidFieldReadback::RemoveGrid()
 void FLiberaGpuFluidFieldReadback::ForgetGrid()
 {
     LiberaFluidGridTable().remove(GridId.load());
+    for (int32 index = 0; index < Ring; ++index) bForgotten[index] = bPending[index];
+    FScopeLock scope(&Lock);
+    bFresh = false;
 }
 
 FRDGBufferRef AddLiberaGpuWorldFieldWords(FRDGBuilder& graph, const TArray<uint32>* words, uint32 uploaded, bool bLate,
@@ -89,6 +92,11 @@ int32 FLiberaGpuFluidFieldReadback::BeginStep()
     for (int32 index = 0; index < Ring; ++index)
     {
         if (!bPending[index] || !Readbacks[index]->IsReady()) continue;
+        if (bForgotten[index])
+        {
+            bPending[index] = bForgotten[index] = false;
+            continue;
+        }
         const auto* data = static_cast<const float*>(Readbacks[index]->Lock(Bytes()));
         if (LoseNext.load() > 0)
         {

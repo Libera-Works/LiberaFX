@@ -349,4 +349,95 @@ bool FLiberaFlowMapTest::RunTest(const FString&)
     play(TEXT("flow-map-again"), 210, 0, 1, 2);
     return !HasAnyErrors();
 }
+
+// #391: a fluid that was off begins anew, so nobody on the CPU may get what it was before. "fluid-stop-grid.lfxp" is the effect of
+// Libera.Runtime.FluidField, "fluid-stop-points.lfxp" a Fluid 3D whose dense cells World Fields collect; in both the fluids are off on Low.
+// What a step makes on the GPU can reach the CPU two ticks later at the earliest: the next step finds the read-back, and the tick after
+// it takes it. So nothing may come in the first two ticks after the fluid is on again. Fixtures: `--world-field-fixtures`.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaFluidOffAndOnTest, "Libera.Runtime.FluidOffAndOn",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaFluidOffAndOnTest::RunTest(const FString&)
+{
+    auto directory = FString{};
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaWorldFieldFixtures="), directory) || directory.IsEmpty())
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaWorldFieldFixtures"));
+    if (GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5)
+    {
+        AddError(TEXT("Fluid playback requires a real SM5 GPU."));
+        return false;
+    }
+    const auto previousTier = GetLiberaQualityTier();
+    auto worlds = 0;
+    const auto play = [&](const TCHAR* name, bool points)
+    {
+        auto bytes = TArray<uint8>{};
+        if (!TestTrue(TEXT("Read package"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, FString(name) + TEXT(".lfxp"))))) return;
+        auto* asset = NewObject<ULiberaSpawnableAsset>();
+        if (!TestEqual(TEXT("Package validates"), asset->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return;
+        auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false)
+            .CreatePhysicsScene(false).CreateNavigation(false).CreateAISystem(false)
+            .ShouldSimulatePhysics(false).SetTransactional(false);
+        auto* world = UWorld::CreateWorld(EWorldType::Game, false, FName(*FString::Printf(TEXT("LiberaFluidOffWorld%d"), ++worlds)), nullptr, true, ERHIFeatureLevel::Num, &init);
+        if (!TestNotNull(TEXT("Isolated world"), world)) return;
+        auto* actor = world->SpawnActor<AActor>();
+        auto* root = NewObject<USceneComponent>(actor);
+        actor->SetRootComponent(root);
+        root->RegisterComponent();
+        auto* component = NewObject<ULiberaEffectComponent>(actor);
+        component->bAutoPlay = false;
+        component->Package = asset;
+        actor->AddInstanceComponent(component);
+        component->RegisterComponent();
+        const auto tick = [&](int32 tier, int32 frames)
+        {
+            SetLiberaQualityTier(tier);
+            for (auto frame = 0; frame < frames; ++frame)
+            {
+                component->TickComponent(1.f / 30.f, LEVELTICK_All, nullptr);
+                FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.f / 30.f);
+                LiberaTestFrame::EndAndWaitForGpu();
+            }
+        };
+        SetLiberaQualityTier(2);
+        TestEqual(TEXT("Plays"), component->Play(), ELiberaRuntimeResult::Ok);
+        tick(2, 60);
+        auto fluids = TArray<ULiberaGpuEffectRuntime*>{};
+        auto objects = TArray<UObject*>{};
+        GetObjectsWithOuter(actor, objects, EGetObjectsFlags::None);
+        for (auto* object : objects)
+            if (auto* runtime = Cast<ULiberaGpuEffectRuntime>(object); runtime && runtime->HasRuntimeState() &&
+                (points ? runtime->GetFieldSource() != nullptr : runtime->GetFluidField() != nullptr)) fluids.Add(runtime);
+        TestEqual(FString::Printf(TEXT("%s: the fluids that are read"), name), fluids.Num(), points ? 1 : 2);
+        const auto delivered = [&](const ULiberaGpuEffectRuntime* fluid) { return points ? fluid->GetFieldPointDeliveries() : fluid->GetFluidFieldDeliveries(); };
+        auto played = TArray<int32>{}, off = TArray<int32>{};
+        for (const auto* fluid : fluids) played.Add(delivered(fluid));
+        tick(0, 5);
+        for (const auto* fluid : fluids)
+        {
+            TestTrue(TEXT("The fluid is off on Low"), fluid->IsQualityStopped());
+            off.Add(delivered(fluid));
+        }
+        tick(2, 2);
+        for (auto index = 0; index < fluids.Num(); ++index)
+        {
+            const auto early = delivered(fluids[index]) - off[index];
+            AddInfo(FString::Printf(TEXT("%s, fluid %d: %d deliveries while on, %d while off, %d in the first two ticks after"), name, index,
+                played[index], off[index] - played[index], early));
+            TestTrue(TEXT("It is read back while it is on"), played[index] > 0);
+            TestEqual(FString::Printf(TEXT("%s, fluid %d: nothing of what it was before comes back"), name, index), early, 0);
+        }
+        tick(2, 60);
+        for (auto index = 0; index < fluids.Num(); ++index)
+            TestTrue(TEXT("Then it is read back again"), delivered(fluids[index]) > off[index]);
+        TestTrue(FString::Printf(TEXT("%s has no error (%s)"), name, *component->LastError), component->LastError.IsEmpty());
+        component->Stop();
+        component->DestroyComponent();
+        world->DestroyWorld(false);
+    };
+    play(TEXT("fluid-stop-grid"), false);
+    play(TEXT("fluid-stop-points"), true);
+    SetLiberaQualityTier(previousTier);
+    return !HasAnyErrors();
+}
 #endif

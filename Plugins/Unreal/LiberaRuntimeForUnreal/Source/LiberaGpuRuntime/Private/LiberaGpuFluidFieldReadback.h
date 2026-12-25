@@ -26,6 +26,7 @@ struct FLiberaGpuFluidFieldReadback
     std::array<double, 16> Matrices[Ring] = {};
     uint32 Enqueued[Ring] = {};
     bool bPending[Ring] = {};
+    bool bForgotten[Ring] = {}; // in flight, and of a fluid that has begun anew since
     uint32 Step = 0;
     bool bLost = false; // render thread: a read-back came back empty; a Flow Map, which stands still, is made again
     // Shared with the game thread under Lock.
@@ -46,7 +47,7 @@ struct FLiberaGpuFluidFieldReadback
     void GridMade(FRDGBuilder& graph, FRDGBufferRef grid, const std::array<double, 16>& domainToEffect);
     // Any thread: the fluid stopped, nobody finds its grid any more.
     void RemoveGrid();
-    // Render thread: nobody finds its grid until it steps again.
+    // Render thread: nobody finds its grid until it steps again, on the GPU or on the CPU.
     void ForgetGrid();
 
     uint32 Bytes() const { return uint32(Source.CellCount()) * 16u; }
