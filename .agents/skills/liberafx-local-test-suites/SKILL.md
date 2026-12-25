@@ -279,6 +279,16 @@ The full pass takes tens of minutes. During development, run only the suites a c
 - **Order of runs.** Rerun a fixed test alone first, then run the full suite again.
 - **Temporary diagnostics.** Mark them (for example `// LIBERA-TEMP`) and grep for the marker before committing.
 
+## Easy to miss when checking by hand (batch 16)
+
+- `--shader-sdk` does not compile the hand-written `LgpkTopology.gdshader.inc`. When a shared struct, macro or rule changes, search every hand-written user of it and run
+  `topology_ribbon_smoke` and `gpu_ribbon_material_smoke`.
+- A native test that reads a fixture runs only in `native-fixture-ctest`, not in `native-ctest`.
+- After each rebase run the converter's `shaders`, and renew the shipped samples once, at the top of the stack.
+- A Unity check that enters Play mode needs `"loop": true` in its registration.
+- A new file in `Tests/` that names `Plugins/` or `Tools/` needs its entry in `REVIEWED`; a new bundled sample must pass `--effect-node-plays`.
+- Say in the report WHICH engine tests ran, on which commit. "Green" without names is not an answer.
+
 ## Engine locks: counted slots, and a measuring lock for timings (#269)
 
 Each engine has a machine-wide lock with a number of **slots** (`Tools/liberatools/engine_lock.py`): `unity` 2, `unreal` 1, `godot` 1. **Compiling has slots of its own, `compile` 2, and never takes one of an engine** (next paragraph). That many jobs of one engine run at once, and jobs on different engines run side by side. Tests that only decide pass/fail may share a loaded machine; each concurrent run uses its own staged project, `--output` folder and work folder (two Unity runs never share a project, Library, log or artifact folder). `$env:LIBERAFX_ENGINE_SLOTS` overrides the counts, for example `unity=2,unreal=1,godot=1,compile=2` (1-8 each). `run-ue-tests.py` takes an `unreal` slot, `run-unity-verifications.py` a `unity` slot and `run-godot-smokes.py` a `godot` slot; each waits while every slot is held. **`--exclusive`** takes every slot of the engine: the Unity template build (`unity_template.py`) uses it, because other Unity runs copy the template. A waiting exclusive job queues in `<engine>.wait.lock`, and jobs that arrive after it leave freed slots to it. Wrap any other engine launch (UnrealEditor-Cmd, Unity -batchmode, Godot) with `python Tools/Invoke-WithEngineLock.py --engine <unreal|unity|godot> [--exclusive] --purpose "<what>" -- <program> <arguments>`. The command is an argument list, not a shell text; `--then` starts another one under the same lock when the first ended with 0. `--status` shows the holder of every slot and of the measuring lock, and who waits, in order.

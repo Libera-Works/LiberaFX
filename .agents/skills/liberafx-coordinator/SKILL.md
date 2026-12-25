@@ -60,6 +60,7 @@ The main session never waits for everything to finish. The parts that used to st
   It is no condition for starting RC. **RC前** is for wrong results, crashes, features the user wants before RC, and what would break users' files or the ABI
   when changed later. Faster or more convenient is RC中 or リリース後, unless it is the most common use (#336). Judge a newly
   found issue by this, so that RC前 does not grow without end. Take RC中 after RC前.
+- **While a release is being prepared (user, 2026-12-25)**: what is newly found gets **リリース後**, except a crash, lost data or a wrong picture. *Why:* otherwise the list grows faster than it is worked off.
 - **Roots first (user, 2026-12-19).** 今やる still comes before RC前. Inside each label, take the issue that others build on, or whose change would make their work be done again, before the ones that depend on it. A 今やる issue that only waits (a failure that has not come back, an answer from the user) holds nothing up: go on to RC前 issues whose prerequisites are in. Judge prerequisites by the code and the design document's stage table, not by the issue's check boxes or comments, which lag behind.
 - **The particle record is one piece of work**: #225 part B (declared layout) and #291 stage 1b (the layout generated from one definition) rewrite the same shaders and readers, so one agent does them together, before #309, #277 and #293.
 - When reporting progress, quote the 今やる count, not the total.
@@ -264,6 +265,23 @@ Run every step joined with `&&`, never `;` — a rebase that stops on a conflict
 - **Waiting on the user:** #199 (docs review) and #200 (screenshots, after #199) start only when the user says so. #243 is closed: the user decided not to report the Godot bug upstream (2026-12-16); keep the workaround.
 - **Synthetic load only inside your own engine slot** (batch 10, 2026-12-18): an agent that loads the machine on purpose (to reproduce a failure under load) starts that load only while it holds an engine lock slot, which keeps measure-lock timings out. Load started outside a slot ran during another agent's timing and spoiled it; those timings were thrown away.
 - An agent run of the editor can write its app data into the repo root (`LiberaFx/`, now ignored): look at `git show --stat` of each agent commit for files that are not source.
+
+### 5.1 Lessons of batch 16 (2026-12-25)
+
+- **Many small requests: join them into one candidate.** One agent merges them in a worktree of its own, runs the fast suites, then makes one straight line of it (the batch branch
+  takes no merge commits): `git rebase <batch>`, then `git diff <merged form> HEAD` must show nothing but generated pages. Hold the single requests first and cancel them just before the
+  join is handed in; the CI refuses work that is stacked on a held request.
+- **A change of the engine lock lands at once, and the runner moves to it.** Agents drew tickets with the new lock, the CI waited with the old one that has none: a landing waited one
+  hour and a half for Unreal. Until both are the same, agents ask for no turn of an engine that the CI waits for.
+- **A lock that is held long is not proof of a hang.** Look for the engine process with the holder's own project path, and at the last lines of its log, before asking anybody to end it.
+- **Large requests get a second, read-only reviewer** while the CI runs. For #455 and #469 this found real faults that every test had passed.
+- **Small samples made in earnest find product faults.** The logo film and three weather samples found a copied material lost from the package (#527), a node that the reference
+  promises and the export refuses (#534), and a warm-up that stopped the game for 1.4 s. When a promise of the reference is wrong once, add a test over all nodes and all places.
+- **Heavy material: count the steps first.** A material holds eight values at a time; beyond that the converter computes values again (94 steps became 299, 12.9 ms). What does not move
+  belongs into the picture that is drawn once; the material does only what moves (26 steps, 1.1 ms).
+- **A film from fixed steps needs a check of the effect's own clock** against the steps given, for each recorded frame. In Godot the effect also ran in real time, because its internal
+  processing goes on again after play: `set_process_internal(false)` after each start. Compare engines only with the same seed and the same time.
+- **Withdrawing is normal.** An author who finds that a new test cannot fail, or fails for its own reason, takes the request back at once and says why.
 
 ## 6. Where decisions live
 
