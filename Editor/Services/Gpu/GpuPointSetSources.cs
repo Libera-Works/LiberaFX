@@ -343,11 +343,21 @@ public static class GpuPointSetSources
         (node.Parameters ?? []).Any(parameter => parameter.Value is { ValueKind: JsonValueKind.String } value && value.GetString()?.Trim() == name) ||
         node.ChildGraph is { } child && NamesAnywhere(child, name));
 
+    // The events so far are left out: GpuEventSpawnLowering counts them on the GPU, or refuses.
+    private static bool CountsPoints(GraphSnapshot graph, string name) => graph.Nodes.Any(node =>
+        node.Kind.Value == "PointSetCount" && Names(node, name, "pointSet") && !Names(node, "events", "domain") ||
+        node.ChildGraph is { } child && CountsPoints(child, name));
+
     private static bool CpuNamesSet(GraphSnapshot graph, string name, bool insideCpu)
     {
         foreach (var node in graph.Nodes)
         {
-            if (IsGpuSystem(node)) continue; // GPU kernels read the published points on the GPU
+            if (IsGpuSystem(node))
+            {
+                // GPU kernels read the published points on the GPU; the Emission of the system runs on the CPU (#534).
+                if (ParticleEmission.Stage(node.ChildGraph)?.ChildGraph is { } emission && CountsPoints(emission, name)) return true;
+                continue;
+            }
             var cpu = insideCpu || node.Kind.Value == "CpuParticle";
             if (node.Kind.Value is "PointSetCount" or "WorldFieldDerived" && Names(node, name, "pointSet")) return true;
             if (cpu && Names(node, name, "pointSet", "fitTo")) return true;

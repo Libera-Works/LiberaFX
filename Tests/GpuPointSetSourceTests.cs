@@ -17,6 +17,18 @@ namespace LiberaFx.Tests;
 // shaders) installed and read through the C# twin of PointSet.lsl.
 internal static class GpuPointSetSourceTests
 {
+    private static GraphSnapshot CountedByCopy(GraphSnapshot graph, string domain)
+    {
+        var copy = graph.Nodes.Single(node => node.Name == ParticleSamples.GpuPointSetCopy);
+        var stage = ParticleEmission.Stage(copy.ChildGraph)!;
+        var definition = GraphNodeDefinition.Find(new GraphNodeKind(PointSetCountBinding.Kind))!;
+        var count = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, "Points", 0, 0, definition.PortType, definition.PortCategory, Parameters:
+            [new("pointSet", "string", JsonSerializer.SerializeToElement(ParticleSamples.GpuPointSetLines)), new("domain", "string", JsonSerializer.SerializeToElement(domain))]);
+        var counted = stage with { ChildGraph = stage.ChildGraph! with { Nodes = [.. stage.ChildGraph!.Nodes, count] } };
+        var changed = copy with { ChildGraph = copy.ChildGraph! with { Nodes = copy.ChildGraph!.Nodes.Select(node => node.Id == stage.Id ? counted : node).ToArray() } };
+        return graph with { Nodes = graph.Nodes.Select(node => node.Id == copy.Id ? changed : node).ToArray() };
+    }
+
     public static void Run()
     {
         var graph = ParticleSamples.GpuPointSetSources();
@@ -26,6 +38,10 @@ internal static class GpuPointSetSourceTests
         Require(points >= 0 && lines >= 0 && table.Sets[points].ParticleSystem == ParticleSamples.GpuPointSetSwarm &&
             table.Sets[lines].TopologyRoute is { Gpu: true, Rule: "chain" }, "Particle Points name a GPU system; Topology Points a topology of GPU particles.");
         Require(table.Sets[points].CpuRead && !table.Sets[lines].CpuRead, "Echo (CPU) reads Swarm Points; nothing on the CPU reads Swarm Lines.");
+        // #534: the Emission of GPU particles runs on the CPU, so its Point Set Count needs the points there; the events so far are counted on the GPU.
+        Require(PointSetTable.Extract(CountedByCopy(graph, "vertex")).Sets[lines].CpuRead && PointSetTable.Extract(CountedByCopy(graph, "surface")).Sets[lines].CpuRead,
+            "The Emission of Copy (GPU) counts Swarm Lines, so they are read back.");
+        Require(!PointSetTable.Extract(CountedByCopy(graph, "events")).Sets[lines].CpuRead, "The events so far need no read-back.");
 
         // The GPU program publishes both: its particles and a publish-only chain.
         var package = SpawnableGroupPackage.Compile(graph);
