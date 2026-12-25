@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Procedural;
 using LiberaFx.Services.Samples;
@@ -59,6 +60,28 @@ internal static class PackageNeedsTests
                 Require(!Needs(package, "builtin").Contains(need, StringComparison.Ordinal), $"{name}: {need} is off at Feature Level 1 and counts.");
                 Require(Needs(package, "urp").Contains(need, StringComparison.Ordinal) && Needs(package, null).Contains(need, StringComparison.Ordinal), $"{name}: {need} is on at Feature Level 3 and does not count.");
             }
+
+            // CPU particles that collide with the Scene Depth: off with Stop and with Hide, and a second one beside them that stays on.
+            foreach (var stop in new[] { true, false })
+                foreach (var second in new[] { false, true })
+                {
+                    var graph = CollideFixtures.SceneDepth();
+                    var sparks = graph.Nodes.Single(node => node.Kind.Value == "CpuParticle");
+                    if (second)
+                    {
+                        var other = GroupCompilationResolver.Clone(graph, Guid.NewGuid(), out _);
+                        graph = graph with
+                        {
+                            Nodes = [.. graph.Nodes, .. other.Nodes.Select(node => node with { Name = node.Name + " that stay" })],
+                            Connections = [.. graph.Connections, .. other.Connections]
+                        };
+                    }
+                    graph = DrawLevelsEdits.SetFeatureLevelOn(DrawLevelsEdits.SetStop(graph, sparks.Id, stop), sparks.Id, 1, false);
+                    var package = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph).For("Unity"));
+                    var text = $"Scene Depth of CPU particles that are off with {(stop ? "Stop" : "Hide")}{(second ? ", beside some that are on" : "")}";
+                    Require(Needs(package, "builtin").Contains("sceneDepth", StringComparison.Ordinal) == second, $"{text}: {(second ? "does not count" : "counts")} at Feature Level 1.");
+                    Require(Needs(package, "urp").Contains("sceneDepth", StringComparison.Ordinal), $"{text}: does not count at Feature Level 3.");
+                }
         }
         finally { TargetRenderers.Current = before; }
 

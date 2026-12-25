@@ -128,6 +128,8 @@ public:
     bool usesWorldFields() const noexcept;
     // #175: a system collides with the engine's scene depth (Collide Scene Depth).
     bool usesSceneDepth() const noexcept;
+    // The same of one system, by the index of systemIdAt.
+    bool systemUsesSceneDepth(std::size_t index) const noexcept;
     // §4.6: a published Field still lives at effect time `time` (Always, or a
     // Burst / Fade within its duration); it keeps the effect from ending idle.
     bool publishesFields(double time) const noexcept;

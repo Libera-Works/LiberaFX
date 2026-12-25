@@ -13,6 +13,10 @@ CpuParticleWorld::CpuParticleWorld(std::unique_ptr<Impl> impl) noexcept : impl_(
 
 bool CpuParticleWorld::usesWorldFields() const noexcept { return impl_->usesWorldFields; }
 bool CpuParticleWorld::usesSceneDepth() const noexcept { return impl_->usesSceneDepth; }
+bool CpuParticleWorld::systemUsesSceneDepth(std::size_t index) const noexcept
+{
+    return index < impl_->systems.size() && impl_->systems[index]->usesSceneDepth;
+}
 
 bool CpuParticleWorld::publishesFields(double time) const noexcept
 {

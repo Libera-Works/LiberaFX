@@ -63,13 +63,28 @@ auto needsOf(const gpu_payload::ScopePayload& scope, const std::vector<std::arra
     return needs;
 }
 
+auto drawsSystem(const draw::RenderDescription& description, const std::array<std::uint8_t, 16>& system) -> bool
+{
+    return std::any_of(description.draws.begin(), description.draws.end(), [&](const draw::Draw& draw) {
+        return (draw.ribbon ? draw.ribbon->source : draw.systemNodeId) == system;
+    });
+}
+
 // A CPU particle that collides with what the camera sees. Only the loaded programs tell it. Programs that do not load without the game's
-// Node Packs say nothing here.
-auto needsOf(const std::vector<std::uint8_t>& cpuPrograms) -> std::uint32_t
+// Node Packs say nothing here. One that is off at the Feature Level does not count: with Stop it is in off, with Hide everything that
+// draws it is missing in atLevel. One that nothing ever draws does count.
+auto needsOf(const std::vector<std::uint8_t>& cpuPrograms, const std::vector<std::array<std::uint8_t, 16>>& off,
+    const draw::RenderDescription& all, const draw::RenderDescription& atLevel) -> std::uint32_t
 {
     auto world = std::unique_ptr<CpuParticleWorld>{};
     if (cpuPrograms.empty() || CpuParticleWorld::create(cpuPrograms.data(), cpuPrograms.size(), nullptr, 0, world, false) != Result::Ok) return 0;
-    return world->usesSceneDepth() ? kLbNeedsSceneDepth : 0u;
+    for (auto index = std::size_t{}; index < world->systemCount(); ++index)
+    {
+        auto id = std::array<std::uint8_t, 16>{};
+        if (!world->systemUsesSceneDepth(index) || world->systemIdAt(index, id.data()) != Result::Ok) continue;
+        if (std::find(off.begin(), off.end(), id) == off.end() && (drawsSystem(atLevel, id) || !drawsSystem(all, id))) return kLbNeedsSceneDepth;
+    }
+    return 0;
 }
 } // namespace liberafx::package_needs_detail
 
@@ -82,26 +97,30 @@ auto readPackageNeeds(const std::uint8_t* bytes, std::size_t count, std::string_
     auto package = SpawnablePackage{};
     if (const auto result = loadSpawnablePackage(bytes, count, package); result != Result::Ok) return result;
     const auto level = featureLevelOf(package, renderer);
-    const auto off = systemsOffAt(package, "gpu", level);
+    const auto off = systemsOffAt(package, "gpu", level), cpuOff = systemsOffAt(package, "cpu", level);
     auto needs = std::uint32_t{};
     const auto add = [&](const std::vector<std::uint8_t>& containers, const std::vector<std::uint8_t>& programs,
-        const std::vector<std::uint8_t>& render) {
+        const std::vector<std::uint8_t>& render, const std::vector<std::uint8_t>& cpuPrograms) {
         auto scope = gpu_payload::ScopePayload{};
         const auto json = gpu_payload::ScopeJson{containers.data(), containers.size(), programs.data(), programs.size(), render.data(), render.size(), level};
         if (const auto result = gpu_payload::readGpuPayload(json, scope, nullptr); result != Result::Ok) return result;
         needs |= needsOf(scope, off);
-        if (render.empty()) return Result::Ok;
-        auto description = draw::RenderDescription{};
-        const auto result = draw::describeRender(render.data(), render.size(), description, false, nullptr, level);
-        if (result == Result::Ok) needs |= needsOf(description);
-        return result;
+        auto all = draw::RenderDescription{}, atLevel = draw::RenderDescription{};
+        if (!render.empty())
+        {
+            auto result = draw::describeRender(render.data(), render.size(), all, false, nullptr, 0);
+            if (result == Result::Ok) result = draw::describeRender(render.data(), render.size(), atLevel, false, nullptr, level);
+            if (result != Result::Ok) return result;
+            needs |= needsOf(atLevel);
+        }
+        needs |= needsOf(cpuPrograms, cpuOff, all, atLevel);
+        return Result::Ok;
     };
-    if (const auto result = add(package.rootGpuContainersJson, package.rootGpuProgramsJson, package.rootRenderConfiguration); result != Result::Ok)
-        return result;
+    if (const auto result = add(package.rootGpuContainersJson, package.rootGpuProgramsJson, package.rootRenderConfiguration, package.cpuPrograms);
+        result != Result::Ok) return result;
     for (const auto& entry : package.templates)
-        if (const auto result = add(entry.gpuContainersJson, entry.gpuProgramsJson, entry.renderConfiguration); result != Result::Ok) return result;
-    needs |= needsOf(package.cpuPrograms);
-    for (const auto& entry : package.templates) needs |= needsOf(entry.cpuPrograms);
+        if (const auto result = add(entry.gpuContainersJson, entry.gpuProgramsJson, entry.renderConfiguration, entry.cpuPrograms);
+            result != Result::Ok) return result;
     if (drawsScreen(package, level)) needs |= kLbNeedsPostProcess;
     out = needs;
     return Result::Ok;
