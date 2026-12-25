@@ -81,7 +81,7 @@ internal static class SurfaceEdgesTests
         Check(Export<PointSetSortTests.Create>("libera_spawnable_host_create")(bytes, (ulong)bytes.Length, 8, 64 * 1024 * 1024, 1024, 10000, out var host), "create");
         var json = package.RootRenderConfiguration;
         var message = new byte[256];
-        Check(Export<PointSetSortTests.Describe>("libera_render_describe")(json, (ulong)json.Length, 0, out var description, message, (uint)message.Length),
+        Check(Export<PointSetSortTests.Describe>("libera_render_describe")(json, (ulong)json.Length, 0, 0, out var description, message, (uint)message.Length),
             "describe: " + System.Text.Encoding.UTF8.GetString(message).TrimEnd('\0'));
         var adapters = new List<IntPtr>();
         for (var draw = 0u; draw < 16; draw++)
