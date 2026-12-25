@@ -97,8 +97,7 @@
       "FluidFire": { "en": "Fire out of a Fluid 2D that burns its fuel.", "ja": "燃料が燃える Fluid 2D の炎。", "pages": ["fluid"], "picture": 2 },
       "FluidShallowWater": { "en": "Waves that run around a basin: the Shallow water model.", "ja": "水面を回る波。Shallow water のモデルです。", "pages": ["fluid"], "picture": 2 },
       "FluidSmoke": { "en": "Smoke out of a Fluid 2D that curls and leans in a light wind of the World Field.", "ja": "Fluid 2D の煙。うずを巻き、World Field の弱い風になびきます。", "pages": ["fluid"], "picture": 2 },
-      "FluidWater": { "en": "Water with a free surface in a Fluid 2D.", "ja": "Fluid 2D の、水面のある水。", "pages": ["fluid"], "picture": 1 },
-      "GpuFluidVelocity": { "en": "A fluid that carries GPU particles.", "ja": "流体が、GPU の粒を運びます。", "pages": ["gpu-particles", "fluid"], "picture": 1 } } },
+      "GpuFluidVelocity": { "en": "A fluid that carries GPU particles.", "ja": "流体が、GPU の粒を運びます。", "pages": ["gpu-particles", "fluid"], "picture": 3 } } },
     { "id": "gpu", "en": "Many particles on the GPU", "ja": "GPU のたくさんの粒", "samples": {
       "GpuCurl100k": { "en": "100,000 particles in Curl Noise.", "ja": "Curl Noise の中を動く、10 万個の粒。", "pages": ["gpu-particles"], "picture": 2 },
       "GpuCurlTurbulence": { "en": "Curl Noise whose strength changes from place to place.", "ja": "場所によって強さが変わる Curl Noise。", "pages": ["gpu-particles"], "picture": 2 },

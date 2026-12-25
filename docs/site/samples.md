@@ -987,18 +987,6 @@ GPU · [Fluid](fluid.md)
 </div>
 <div class="doc-card" markdown="1">
 
-![FluidWater](images/samples/FluidWater.jpg){: loading="lazy"}
-
-FluidWater
-{: .doc-card-title}
-
-Water with a free surface in a Fluid 2D.  
-GPU · [Fluid](fluid.md)
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
 ![GpuFluidVelocity](images/samples/GpuFluidVelocity.jpg){: loading="lazy"}
 
 GpuFluidVelocity

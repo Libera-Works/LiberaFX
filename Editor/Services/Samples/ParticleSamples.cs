@@ -14,7 +14,7 @@ public static partial class ParticleSamples
 {
     public const string MeshSurfacePointSet = "Sphere";
     public static IReadOnlyList<string> Names { get; } =
-        ["CpuRadial", "CpuFountain", "CpuMeshSurface", "CpuPointSetTopology", PointSetRingsName, SharedChandelierName, SharedChainsName, "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "FieldTethers", "FieldExplosion", "FieldPlasmaBall", "FieldActorSwarm", "FieldNoiseSphere", "FieldVortexPuff", "FieldSmokeSwirl", "FieldSdfCrawl", "FieldFluidCarry", "FieldParticleVortex", "FieldParentExplosion", "FluidSmoke", "FluidWater", "FluidShallowWater", "FluidFire", "Fireworks",
+        ["CpuRadial", "CpuFountain", "CpuMeshSurface", "CpuPointSetTopology", PointSetRingsName, SharedChandelierName, SharedChainsName, "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "FieldTethers", "FieldExplosion", "FieldPlasmaBall", "FieldActorSwarm", "FieldNoiseSphere", "FieldVortexPuff", "FieldSmokeSwirl", "FieldSdfCrawl", "FieldFluidCarry", "FieldParticleVortex", "FieldParentExplosion", "FluidSmoke", "FluidShallowWater", "FluidFire", "Fireworks",
             "Fluid3DSmoke", "Fluid3DFire", "Fluid3DWater", "Fluid3DParticles", "Fluid3DWorldField", LitSmokeName, LitExplosionName, "CpuCurveSweep", "CpuPointAttributes", FireBreathName, LightningStrikeName, LightningStrikeToonName, LightningStrikeInkName, "CpuLogoMorph",
             "CpuConstraintRope", "CpuConstraintCloth", ClothOnBallName, RubberBandName, WaterMagicName, "CpuMetaball", "GpuMetaball", "DirectMetaball", ToonSmokeName, "HitFlash", PointFileName,
             "DistortionShockwave", "DistortionTrailFade", CpuTrailLights, RibbonFacingName,
@@ -143,7 +143,6 @@ public static partial class ParticleSamples
             {
                 var model = name switch
                 {
-                    "FluidWater" => Fluid2DModel.FreeSurface,
                     "FluidShallowWater" => Fluid2DModel.ShallowWater,
                     _ => Fluid2DModel.Combustion
                 };
