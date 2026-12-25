@@ -61,7 +61,7 @@ func square(package: String, how: String, uvs: bool) -> void:
 				continue
 			drawn += 1
 			var u := fposmod((x + 0.5) / 64.0 - 0.5, 1.0) # the squares stand 2 m apart, at -3, -1, 1 and 3 m
-			# Direct Draw: the middle at 0 m. The particles: at 0.75 and 1.75 m, on the GPU at 2.75 m too: its first is born at 0 s, not at 1 s.
+			# Direct Draw: the middle at 0 m. The particles: born after 1 s and 2 s, at 0.75 and 1.75 m.
 			var v := fposmod((0.5 if direct else 1.25) - (7.0 - (y + 0.5) / 64.0), 1.0)
 			if u >= 0.5:
 				halves += 1
@@ -74,7 +74,7 @@ func square(package: String, how: String, uvs: bool) -> void:
 			wrong += 1
 			if first.is_empty():
 				first = "%s where (%.3f, %.3f, 0.5) belongs" % [shown, u, v]
-	var whole := (4 if direct else 12 if package.contains("gpu") else 8) * 64 * 64
+	var whole := (4 if direct else 8) * 64 * 64
 	print("OBS %s: %d pixels, %d of the right half, %d wrong %s %s" % [what, drawn, halves, wrong, first, seen.keys().slice(0, 4)])
 	check(absf(drawn - whole) < whole * 0.05, "%s: the squares draw whole (%d pixels)" % [what, drawn])
 	check(absf(halves * 2.0 - drawn) < drawn * 0.05, "%s: both surfaces draw (%d of %d)" % [what, halves, drawn])

@@ -79,14 +79,14 @@ namespace LiberaFx.Unity.Editor
                     if (color.a < .5f) continue;
                     ++drawn;
                     var u = Mathf.Repeat((x + .5f) / 64 - .5f, 1); // the squares stand 2 m apart, at -3, -1, 1 and 3 m
-                    // Direct Draw: the middle at 0 m. The particles: at 0.75 and 1.75 m, on the GPU at 2.75 m too: its first is born at 0 s, not at 1 s.
+                    // Direct Draw: the middle at 0 m. The particles: born after 1 s and 2 s, at 0.75 and 1.75 m.
                     var v = Mathf.Repeat((direct ? .5f : 1.25f) - ((y + .5f) / 64 - 1), 1);
                     if (u >= .5f) ++halves;
                     if (item.noUv) { seen.Add(color); continue; }
                     if (v < .06f || v > .94f || Math.Abs(color.r - u) < .02f && Math.Abs(color.g - v) < .05f && Math.Abs(color.b - .5f) < .01f) continue;
                     if (wrong++ == 0) first = color + " where (" + u + ", " + v + ", 0.5) belongs";
                 }
-            var squares = direct ? 4 : item.package == "engine-gpu-uv" ? 12 : 8;
+            var squares = direct ? 4 : 8;
             report += item.name + ": " + drawn + " pixels, " + halves + " of the right half, " + wrong + " wrong " + first + (item.noUv ? " colours " + string.Join(" ", seen.Take(4)) : "") + "\n";
             Check(drawn > squares * 64 * 64 * .95f && drawn < squares * 64 * 64 * 1.05f, item.name + ": the squares draw whole (" + drawn + " pixels)");
             Check(Math.Abs(halves * 2 - drawn) < drawn * .05f, item.name + ": both slots draw (" + halves + " of " + drawn + ")");
