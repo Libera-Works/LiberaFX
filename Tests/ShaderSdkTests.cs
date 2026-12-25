@@ -680,11 +680,50 @@ ParticleMaterialValues MakeParticle()
             // The first failure in the serial order, so the message is the same on every run.
             if (!failures.IsEmpty) Require(false, failures.OrderBy(failure => failure.Index).First().Message);
             Console.WriteLine($"DXC compiled every HLSL output ({compiles.Count} compiles).");
+            var fxc = Path.Combine(Path.GetDirectoryName(dxc)!, "fxc.exe");
+            if (File.Exists(fxc))
+            {
+                var material = shaders.Single(item => item.Backend.Id == "unreal" && item.Profile == ShaderProfiles.Material && item.Module.Id == "procedural");
+                VerifyWordsKeepTheirBits(fxc, folder, unrealView, material.AllText());
+            }
+            else
+            {
+                Require(!required, "FXC not found beside DXC, but LIBERAFX_REQUIRE_DXC=1 requires the SM5 check.");
+                TestEnvironment.Skip("tool:fxc", "FXC not found beside DXC: the SM5 code of Unreal's material is not checked.");
+            }
         }
         finally
         {
             Directory.Delete(folder, recursive: true);
         }
+    }
+
+    /// <summary>#538: a GPU particle's attributes reach Unreal's material as raw bits in a float4. The SM5 compiler picks a lane of a float4 with
+    /// a dot product, which loses the bits of an int, a uint and a bool. The engine tests run on SM6, so this looks at the compiled SM5 code.</summary>
+    private static void VerifyWordsKeepTheirBits(string fxc, string folder, string view, string text)
+    {
+        var path = Path.Combine(folder, "unreal-material-words.hlsl");
+        // The read is a macro that names the caller's program, textures and sampler.
+        var textures = Regex.Match(text, @"#define LIBERA_PARTICLE_CUSTOM_READ\(particle,channel,kind\) ParticleMaterialCustom\(([^)]*)\)").Groups[1].Value
+            .Split(',').Where(name => name == "program" || name.Contains("exture", StringComparison.Ordinal));
+        // The engine's instance data is outside the module: a stand-in for it. Only the read of a word is left in the compiled code.
+        File.WriteAllText(path, "#define LIBERA_INSTANCE_WORDS 1\n#define VF_USE_PRIMITIVE_SCENE_DATA 1\n#define SHADER_USES_PRIMITIVE_UBO 0\n" +
+            "StructuredBuffer<float4> Payload; float4 LoadInstancePayloadDataElement(uint index) { return Payload[index]; }\n" + view +
+            text.Replace("#include \"/Engine/Public/Platform.ush\"\n", "", StringComparison.Ordinal) +
+            "\nuint Channel; uint Kind; ParticleMaterialValues Particle; PixelProgramContext context; Texture2D " + string.Join(", ", textures) +
+            "; SamplerState linearSampler;\nfloat4 Main() : SV_Target { ParticleMaterialValues particle = Particle; particle.wordCount = 32u;" +
+            " return LIBERA_PARTICLE_CUSTOM_READ(particle, Channel, Kind); }\n");
+        var start = new ProcessStartInfo(fxc) { RedirectStandardError = true, RedirectStandardOutput = true };
+        foreach (var argument in new[] { "/nologo", "/T", "ps_5_0", "/E", "Main", "/Fc", path + ".asm", path }) start.ArgumentList.Add(argument);
+        using var process = Process.Start(start)!;
+        var errorsTask = process.StandardError.ReadToEndAsync();
+        var output = process.StandardOutput.ReadToEnd();
+        process.WaitForExit();
+        Require(process.ExitCode == 0, $"FXC compiles the read of a particle's word:\n{errorsTask.Result}{output}");
+        var code = File.ReadAllText(path + ".asm");
+        Require(code.Contains("ld_structured", StringComparison.Ordinal) && !Regex.IsMatch(code, @"^\s*dp4 ", RegexOptions.Multiline),
+            "SM5 reads a particle's word without a dot product, which would lose the bits of an int, a uint and a bool.");
+        Console.WriteLine("FXC: Unreal's material keeps the bits of a particle's words.");
     }
 
     private static int Compatibility(string root)

@@ -36,6 +36,7 @@ The contract is `docs/design/shader-sdk.md`; read it before changing a module. T
   - Before a `LIBERA_LOOP`, copy constant-buffer arrays into a local array with constant indices (a dynamic constant-buffer index breaks Unreal D3D12).
   - Measure with `fxc.exe /T cs_5_0 /E <kernel> /O3` on the generated Unity file (`ps_5_0` for a pixel path), or with the Unity warm-up log.
   - The slow compiler is FXC: Unity uses it without `#pragma use_dxc`, and DXC compiles even the unfixed code in seconds. Do not add `#pragma use_dxc` to a shipped shader (the one exception is the project's own interpreter on Direct3D 12, #327). It breaks `Libera/Sprite` (writes to `unity_ObjectToWorld`), slows the Fluid kernels, and changes the compiler behind cross-engine parity.
+- **Raw bits in a `float4`: `asuint` the whole vector, then pick the lane** (`asuint(v)[i]`, never `asuint(v[i])` with a variable `i`, #538). FXC picks a lane of a float vector with a dot product, which makes 0 of a small integer and NaN of a negative one. DXC does not, so a run on SM6 stays green. The CI's Unreal project is SM6; a project without its own renderer settings runs SM5.
 - **Binding budget (GpuParticle and any big kernel).**
   - Unreal SM5: at most 64 SRVs per kernel; going over is a fatal error at editor start ("Shader is using too many SRVs").
   - Unity D3D11: at most 8 UAVs.

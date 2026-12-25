@@ -12,7 +12,9 @@ float ParticleMaterialCustom(ParticleMaterialValues particle, uint channel, uint
     {
 #if VF_USE_PRIMITIVE_SCENE_DATA && !SHADER_USES_PRIMITIVE_UBO
         if(channel<particle.wordCount)
-            return ParticleCustomDecode(LoadInstancePayloadDataElement(particle.wordOffset+channel/4u)[channel%4u],kind);
+            // The words are bits, not numbers. The SM5 compiler picks a lane of a float4 with a dot product, which makes 0 of a small
+            // integer and NaN of a negative one, so take the bits of the vector before its lane.
+            return ParticleCustomDecodeBits(asuint(LoadInstancePayloadDataElement(particle.wordOffset+channel/4u))[channel%4u],kind);
 #endif
         return 0.0;
     }
